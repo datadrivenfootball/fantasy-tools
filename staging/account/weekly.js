@@ -329,7 +329,10 @@
       weeks.forEach(function (w) {
         var b = w === cur ? bankedOf(t.team_key, w) : null;
         var rule = t.team_key === meKey ? "best" : "set";
-        var l = b === null ? weekFor(summary, weekly, t.roster, w, slots, rule, cur) : liveWeek(summary, weekly, t, w, slots, b, lockAt, rule);
+        // a roster change (a trade made now) counts only from opts.fromWeek; earlier weeks keep the rosters in opts.before
+        var tt = t;
+        if (opts.fromWeek && w < opts.fromWeek && opts.before) { var bt = (opts.before.teams || []).filter(function (x) { return x.team_key === t.team_key; })[0]; if (bt) tt = Object.assign({}, t, {roster: bt.roster}); }
+        var l = b === null ? weekFor(summary, weekly, tt.roster, w, slots, rule, cur) : liveWeek(summary, weekly, tt, w, slots, b, lockAt, rule);
         tw[t.team_key][w] = l;
         sdOf[t.team_key][w] = l.live && l.full_projection ? sd * Math.sqrt(Math.max(0.05, Math.min(1, (l.still_to_come || 0) / l.full_projection))) : sd;
       });

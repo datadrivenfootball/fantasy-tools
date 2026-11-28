@@ -500,3 +500,16 @@ Deno.test("addImpact: one live pickup card's weekly gain, win change, dollars an
   lg.teams[0].roster.push(p(129, "WR1d", "WR", "NE"));
   assert(W.addImpact(lg, wk, "470.l.1.t.1", fa, null, { plan }).drop !== null);
 });
+
+Deno.test("plan fromWeek: a trade made now leaves the live week's lineups as they were", async () => {
+  const lg = league();
+  const wk = await buildWeekly(lg, deps(lg));
+  // swap team 1's QB for team 2's TE: with fromWeek 14, week 13 must be exactly as before
+  const t1 = lg.teams[0].roster, t2 = lg.teams[1].roster;
+  const qb = t1.find((e: { name: string }) => e.name === "QB1")!, te = t2.find((e: { name: string }) => e.name === "TE2")!;
+  const after = { ...lg, teams: lg.teams.map((t, i) => i === 0 ? { ...t, roster: t1.filter((e) => e !== qb).concat([{ ...te, slot: "BN" }]) } : i === 1 ? { ...t, roster: t2.filter((e) => e !== te).concat([{ ...qb, slot: "BN" }]) } : t) };
+  const before = W.plan(lg, wk, { runs: 500 });
+  const p = W.plan(after, wk, { runs: 500, fromWeek: 14, before: lg });
+  assertEquals(p.games[0].mine.total, before.games[0].mine.total); // week 13 unchanged
+  assert(p.games[1].mine.total !== before.games[1].mine.total); // week 14 has the trade
+});
