@@ -685,7 +685,8 @@
         var sp = standings.filter(function (x) { return x.team_key === t.team_key; })[0] || {};
         return {team_key: t.team_key, name: t.name, faab: num(t.faab_remaining), waiver_priority: num(t.waiver_priority), playoff_p: sp.playoff_p, me: t.team_key === meKey};
       }).sort(function (a, b) { return (b.faab === null ? -1 : b.faab) - (a.faab === null ? -1 : a.faab); }),
-      sources: sources, missing: missing, spreads: sdOf[meKey], payouts: payouts, money: {expected: expMoney, high_score_left: r1(hsDollars), source: payouts.source || null},
+      sources: sources, missing: missing, spreads: sdOf[meKey], payouts: payouts, money: {expected: expMoney, high_score_left: r1(hsDollars), source: payouts.source || null,
+        expected_exact: places && full ? acc.money / acc.n : null, high_score_exact: hsDollars}, // unrounded, for comparing two plans
       lineup_rule: "Your lineup: your best legal lineup. Opponents: their lineup as set, with byes, Outs and empty slots filled from their bench (nothing else changed).",
       win_note: "How the Sim is calculated: your best legal lineup against the opponent's lineup as set (byes, Outs and empty slots filled from their bench), from weekly player projections" + (sb.rescored ? " rescored to your league's scoring" : " (each source's default scoring, not your league's)") + "; the gap becomes a chance with a weekly spread of " + sd + " points per team. Yahoo's number, shown for this week only, is Yahoo's own."
     };
