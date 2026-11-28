@@ -15,11 +15,7 @@ const DraftData = require(path.join(ROOT, "app", "draft", "draft-data.js"));
 
 const i = process.argv.indexOf("--out");
 if (i === -1) throw new Error("--out <file.json> is required");
-const names = JSON.parse(fs.readFileSync(path.join(ROOT, "app", "next", "players-table-1.json"), "utf8"));
-const fetchWithNames = (url, init) => String(url).endsWith("players-table-1.json")
-  ? Promise.resolve({ ok: true, json: async () => names })
-  : fetch(url, init);
-const bundle = await DraftData.loadSupabase({ fetch: fetchWithNames });
+const bundle = await DraftData.loadSupabase({ fetch });
 fs.writeFileSync(process.argv[i + 1], JSON.stringify(bundle));
 const count = (f) => bundle.players.filter(f).length;
 process.stdout.write(JSON.stringify({ out: process.argv[i + 1], season: bundle.season, asOf: bundle.asOf,

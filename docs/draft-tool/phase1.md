@@ -17,7 +17,7 @@ Auction mode, V1. Not live: the page is served from `app/draft/` only and
 ## Data
 
 The page reads, client side and read only: `draft_pulls`,
-`draft_market_latest`, `fp_season_projections` (latest snapshot),
+`draft_market_latest`, `draft_projections_latest`,
 `draft_vegas_lines` (latest pasted snapshot; while it is empty,
 `vegas_season_totals`). League math runs in the browser.
 
@@ -31,10 +31,14 @@ The page reads, client side and read only: `draft_pulls`,
 - Two books' lines for the same player and market are averaged (both are
   Vegas; no source is mixed). The Phase 0 backtest took whichever row came
   last.
-- Projection rows carry no player name and `public.players` is not public, so
-  names come from `app/next/players-table-1.json` (520 of 534 rows). A row
-  with no name is named by the one market-only player of the same position
-  and team, else left out and counted (11 left out on 2026 data).
+- Projection names come from `public.draft_projections_latest` (Jeremy,
+  2026-11-28: "a public Supabase view with names"; migration
+  `supabase/migrations/draft_projections_latest_20261128.sql`): the latest
+  projection snapshot joined to the player's name. The view runs with its
+  owner's rights because `public.players` is not public; it shows the name
+  only. A row with no name falls back to a player table when one is passed,
+  else to the one market-only player of the same position and team, else it
+  is left out and counted.
 - Stale: the warning shows when the oldest of the sources' latest ok pulls is
   more than 25 hours old (a day, plus an hour for the daily job).
 

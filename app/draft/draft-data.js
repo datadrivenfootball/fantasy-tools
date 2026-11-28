@@ -3,12 +3,14 @@
 // supabase") and shapes it into one bundle. League math stays in
 // draft-core.js and draft-engine.js, client side. Pure except loadSupabase.
 //
-// DraftData.loadSupabase({fetch, namesUrl}) -> Promise<bundle>
+// DraftData.loadSupabase({fetch}) -> Promise<bundle>
 //   Public-read tables only, with the project's publishable key (not a
-//   secret): draft_pulls, draft_market_latest, fp_season_projections,
+//   secret): draft_pulls, draft_market_latest, draft_projections_latest
+//   (the latest projection snapshot with player names; Jeremy, 2026-11-28),
 //   draft_vegas_lines (else vegas_season_totals). Nothing is written.
 // DraftData.assemble(raw) -> bundle (pure; raw = the rows of those tables
-//   plus names: the player table rows "Name|POS|TEAM|player_key")
+//   plus, optionally, names: player table rows "Name|POS|TEAM|player_key"
+//   for projection rows that carry no player_name)
 // DraftData.staleness(bundle, now) -> {stale, hours, pullDate, label}
 //
 // bundle = {v: 1, season, asOf: {pullDate, pulledAt, sources: {source:
@@ -91,7 +93,7 @@
       if (SKILL.indexOf(pos) === -1) return;
       var proj = {};
       Object.keys(STAT_COLUMNS).forEach(function (k) { var v = numOrNull(r[STAT_COLUMNS[k]]); proj[k] = v === null ? 0 : v; });
-      var nm = names[key];
+      var nm = r.player_name ? { name: r.player_name, team: r.team || "" } : names[key];
       if (!nm) { unnamed.push({ key: key, pos: pos, team: r.team || "", proj: proj }); return; }
       add(blank(key, nm.name, pos, r.team || nm.team)).proj = proj;
     });
@@ -199,13 +201,6 @@
     return next(0);
   }
 
-  function getFirst(f, path) {
-    return f(CONFIG.url + "/rest/v1/" + path + "&limit=1", { headers: { apikey: CONFIG.key } }).then(function (r) {
-      if (!r.ok) throw new Error("data " + path.split("?")[0] + ": HTTP " + r.status);
-      return r.json();
-    });
-  }
-
   function loadSupabase(opts) {
     var o = opts || {};
     var f = o.fetch || root.fetch.bind(root);
@@ -216,15 +211,11 @@
       return getAll(f, "draft_market_latest?select=source,scoring,source_player_id,player_name,pos,team,bye,rank_overall,tier,rank_sd,dollars,aav,credit&order=source,scoring,source_player_id");
     }).then(function (market) {
       raw.market = market;
-      return getFirst(f, "fp_season_projections?select=snapshot_date&season=eq." + raw.season + "&order=snapshot_date.desc");
-    }).then(function (snaps) {
-      raw.projectionSnapshot = snaps.length ? snaps[0].snapshot_date : null;
-      if (!raw.projectionSnapshot) return [];
-      var cols = ["player_key", "position", "team"].concat(Object.keys(STAT_COLUMNS).map(function (k) { return STAT_COLUMNS[k]; }));
-      return getAll(f, "fp_season_projections?select=" + cols.join(",") + "&season=eq." + raw.season +
-        "&snapshot_date=eq." + raw.projectionSnapshot + "&order=player_key");
+      var cols = ["snapshot_date", "player_key", "player_name", "position", "team"].concat(Object.keys(STAT_COLUMNS).map(function (k) { return STAT_COLUMNS[k]; }));
+      return getAll(f, "draft_projections_latest?select=" + cols.join(",") + "&season=eq." + raw.season + "&order=player_key");
     }).then(function (proj) {
       raw.projections = proj;
+      raw.projectionSnapshot = proj.length ? proj[0].snapshot_date : null;
       return getAll(f, "draft_vegas_lines?select=snapshot_date,player_key,player_name,market,line&season=eq." + raw.season + "&order=snapshot_date.desc,player_key,market");
     }).then(function (pasted) {
       if (pasted.length) {
@@ -237,12 +228,6 @@
       });
     }).then(function (vegas) {
       raw.vegas = vegas;
-      return f(o.namesUrl || "../next/players-table-1.json").then(function (r) {
-        if (!r.ok) throw new Error("player table: HTTP " + r.status);
-        return r.json();
-      });
-    }).then(function (names) {
-      raw.names = names;
       return assemble(raw);
     });
   }

@@ -267,7 +267,8 @@ class AssembleBundle(unittest.TestCase):
                 {"player_key": 1, "position": "RB", "team": "DET", "rushing_yards": 1200, "receptions": 50, "passing_yards": None},
                 {"player_key": 2, "position": "WR", "team": "CIN", "receiving_yards": 1400},
                 {"player_key": 3, "position": "TE", "team": "KC", "receiving_yards": 900},
-                {"player_key": 4, "position": "TE", "team": "SF", "receiving_yards": 800}],
+                {"player_key": 4, "position": "TE", "team": "SF", "receiving_yards": 800},
+                {"player_key": 5, "player_name": "Eta Passer", "position": "QB", "team": "BUF", "passing_yards": 3900}],
             "market": [
                 {"source": "fantasypros_ecr", "scoring": "HALF", "source_player_id": "11", "player_name": "Alpha Back Jr.", "pos": "RB", "team": "DET", "bye": 6, "rank_overall": 1, "tier": 1, "credit": "Rankings: FantasyPros"},
                 {"source": "espn", "scoring": "PPR", "source_player_id": "91", "player_name": "Alpha Back", "pos": "RB", "team": "DET", "dollars": 57, "aav": 73.2, "credit": "ESPN"},
@@ -296,6 +297,9 @@ class AssembleBundle(unittest.TestCase):
         self.assertIsNone(by["Delta End"]["proj"])
         self.assertEqual(b["dropped"], {"unnamedProjections": 1, "vegasUnmatched": 1})
         self.assertEqual(by["Zeta Kicker"]["pos"], "K")
+        # a row from the public view carries its own name (no name table needed)
+        self.assertEqual(by["Eta Passer"]["key"], "5")
+        self.assertEqual(by["Eta Passer"]["proj"]["pass_yds"], 3900)
         # the oldest of the latest ok pulls decides freshness
         self.assertEqual(b["asOf"]["pullDate"], "2026-11-27")
         self.assertEqual(b["asOf"]["sources"]["espn"]["pullDate"], "2026-11-28")
