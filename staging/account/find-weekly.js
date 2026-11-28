@@ -260,6 +260,20 @@
       pass();
     });
     observer.observe(page, {childList: true, subtree: true});
+    // The live "Filters N" count treats any sort but its own default as a filter. Ours is the default while connected,
+    // so after each live redraw of the chips, un-mark the Sort chip and take it out of the count (idempotent).
+    var chips = document.getElementById("filter-chips");
+    if (chips) { fixChips(); new MutationObserver(fixChips).observe(chips, {childList: true, subtree: true, attributes: true, attributeFilter: ["class"]}); }
+  }
+  function fixChips() {
+    if (!ourSort()) return;
+    var n = document.getElementById("filters-n"), chips = document.getElementById("filter-chips");
+    if (!n || !chips) return;
+    var sortChip = [].filter.call(chips.querySelectorAll(".fchip.nd"), function (c) { return /^Sort: /.test(c.textContent || ""); })[0];
+    if (!sortChip) return;
+    sortChip.classList.remove("nd");
+    var v = Math.max(0, (parseInt(n.textContent, 10) || 0) - 1);
+    n.textContent = String(v); n.hidden = !v;
   }
 
   /* ---------- panel 1: Your moves, in time order ---------- */
