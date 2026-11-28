@@ -122,7 +122,8 @@
        saved league is replaced without asking (the reader chose to replace it) */
     var prev = DDF.state.get("editprev", null);
     if (prev && prev.team && src.kind === "pasted" && src.me < 0) {
-      var at = src.teams.map(function (t) { return t.name; }).indexOf(prev.team);
+      var names = src.teams.map(function (t) { return t.name; }), at = names.indexOf(prev.team);
+      if (at < 0 && prev.teamAlt) at = names.indexOf(prev.teamAlt);   /* JEG-1740: renamed on Edit teams */
       if (at >= 0) { src.me = at; src.rec.me = at; src.rec.own = at; DDF.state.set("pasted", src.rec); }
     }
     src.me = ownIndex(src);

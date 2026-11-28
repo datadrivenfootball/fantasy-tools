@@ -254,6 +254,62 @@ class EditTeamsRenderTest(unittest.TestCase):
         self.assertEqual(page.evaluate("DDF.engine.settings()"), before)
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
+    def test_review_fixes_link_own_count_only_undo(self):
+        """Review of dfbb835: a chat link keeps your team (ddf:link.own) after an edit; undo restores a count-only team."""
+        state = {"v": 1, "settings": {"scoring": "ppr", "teams": 12, "superflex": False, "slots": [1, 2, 2, 1, 1, 7]}, "me": 0,
+                 "teams": [{"name": "Chat One", "players": ["Josh Allen"]}, {"name": "Chat Two", "players": ["Jahmyr Gibbs"]}]}
+        seed = ("(() => { if (sessionStorage.getItem('ddf:seeded')) return; sessionStorage.setItem('ddf:league', " + json.dumps(json.dumps(state))
+                + "); sessionStorage.setItem('ddf:link', JSON.stringify({source: 'chat', at: 1, own: 1})); sessionStorage.setItem('ddf:seeded', '1'); })()")
+        page = self.page(seed=seed)
+        self.open(page, "teams.html")
+        self.assertIn("Chat Two", page.text_content("#tm-editor-title"), "opens on your own team, not the one in view")
+        page.fill("#tm-name", "Chat Deux")
+        page.click("#tm-rename")
+        self.assertEqual(page.evaluate("JSON.parse(sessionStorage.getItem('ddf:link')).own"), 1)
+        self.assertEqual(page.evaluate("DDF.viewAs.read().own"), 1)
+        self.assertEqual(page.errors, [])
+
+        seed = seed_script(2).replace('"players": [{"name": "Puka Nacua", "key": "1370", "pos": "WR", "team": "LA", "id": 3}]', '"players": 13', 1)
+        page = self.page(seed=seed)
+        self.open(page, "teams.html?team=2")
+        self.assertIn("13 players counted", page.text_content("#tm-editor-sub"))
+        page.fill("#tm-name", "Caleb Land")
+        page.click("#tm-rename")
+        self.assertEqual(page.evaluate(PASTED)["teams"][2]["players"], 13, "a rename keeps the count")
+        page.fill("#tm-find", self.free_player_any(page)["label"])
+        page.click("#tm-add")
+        self.assertEqual(len(page.evaluate(PASTED)["teams"][2]["players"]), 1)
+        page.click("#tm-undo")
+        self.assertEqual(page.evaluate(PASTED)["teams"][2]["players"], 13, "undo puts the count back")
+        self.assertEqual(page.errors, [])
+
+    def test_paste_again_finds_your_team_after_a_rename_or_while_viewing_another(self):
+        for label, seed, rename in (("renamed", seed_script(8), True),
+                                    ("viewing another", seed_script(8, me=0).replace('"me": 0,', '"me": 0, "own": 1,', 1), False)):
+            with self.subTest(label):
+                page = self.page(seed=seed)
+                self.open(page, "teams.html")
+                self.assertIn("Hail Marys", page.text_content("#tm-editor-title"))
+                if rename:
+                    page.fill("#tm-name", "Hail Yes")
+                    page.click("#tm-rename")
+                    self.assertEqual(page.evaluate(PASTED)["teams"][1]["pastedAs"], "Hail Marys")
+                page.click("#tm-again")
+                page.wait_for_url("**/connect.html?edit=1&again=1", timeout=20000)
+                page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()", timeout=60000)
+                page.fill("#rosters", (FIXTURES / "01-yahoo-iphone.txt").read_text(encoding="utf-8"))
+                page.click("#recognize-button")
+                page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
+                self.assertEqual(page.locator("#team-pick-list .team-pick-option.selected strong").all_text_contents(), ["Hail Marys"])
+                self.assertEqual(page.errors, [])
+
+    def free_player_any(self, page):
+        return page.evaluate("""() => {
+            const r = DDF.engine.controls().getAllRows().filter(x => x && x.name && x.pos === 'TE');
+            const names = r.map(x => x.name), one = r.find(x => names.filter(n => n === x.name).length === 1);
+            return {label: one.name + ' (' + one.pos + (one.team ? ', ' + one.team : '') + ')'};
+        }""")
+
     def test_phone_width(self):
         page = self.page(width=390, seed=seed_script(5))
         self.open(page, "teams.html")

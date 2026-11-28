@@ -80,18 +80,22 @@
     try {
       if (model.kind === "link") {
         var st = linkLeague(); if (!st) return false;
+        /* DDF.link.update rewrites ddf:link as {source:'chat', at}; keep what it held (own = your team, source) */
+        var info = DDF.state.get("link", null);
         DDF.link.update({teams: st.teams.map(function (t, i) {
           var m = model.teams[i];
           return Object.assign({}, t, {name: m.name, players: m.players.map(function (p) { return p.raw; })});
         })});
+        if (info) DDF.state.set("link", info);
         return true;
       }
       if (model.kind === "pasted") {
         var rec = DDF.state.get("pasted", null); if (!rec || !Array.isArray(rec.teams)) return false;
         rec.teams = rec.teams.map(function (t, i) {
           var m = model.teams[i], o = Object.assign({}, t, {name: m.name});
-          if (m.countOnly !== null && !m.touched) return o;
-          o.players = m.players.filter(function (p) { return !p.kdef; }).map(function (p) { return p.raw; });
+          /* the name the platform uses, so a later paste of the same league still finds a renamed team */
+          if (m.name !== t.name && !t.pastedAs) o.pastedAs = t.name;
+          o.players = m.countOnly !== null && !m.touched ? m.countOnly : m.players.filter(function (p) { return !p.kdef; }).map(function (p) { return p.raw; });
           o.unmatched = m.players.filter(function (p) { return p.kdef; }).map(function (p) { return p.raw; }).concat(m.unmatched);
           return o;
         });
@@ -108,8 +112,10 @@
           var m = model.teams[i];
           var changed = m.name !== t.name || JSON.stringify(m.players.map(function (p) { return p.raw; })) !== JSON.stringify(t.entries || []);
           if (!changed) return t;
-          return Object.assign({}, t, {name: m.name, entries: m.players.map(function (p) { return p.raw; }), updatedAt: now,
+          var out = Object.assign({}, t, {name: m.name, entries: m.players.map(function (p) { return p.raw; }), updatedAt: now,
             provenance: Object.assign({}, t.provenance || {}, {editedAt: now})});
+          if (m.name !== t.name && !t.pastedAs) out.pastedAs = t.name;
+          return out;
         });
         ws.updatedAt = now;
         localStorage.setItem(WS_KEY, JSON.stringify(store));
@@ -238,8 +244,11 @@
     var old = t.name;
     change(function () { model.teams[current].name = v; }, "Renamed " + old + " to " + v + ".");
   }
-  function owner(key) {
-    for (var i = 0; i < model.teams.length; i++) if (model.teams[i].players.some(function (p) { return p.key === key; })) return i;
+  function owner(player) {
+    var name = player.name.toLowerCase();
+    for (var i = 0; i < model.teams.length; i++) {
+      if (model.teams[i].players.some(function (p) { return p.key ? p.key === player.key : p.name.toLowerCase() === name; })) return i;
+    }
     return -1;
   }
   function find(q) {
@@ -257,7 +266,7 @@
   function add() {
     var q = $("tm-find").value, res = find(q), t = model.teams[current];
     if (res.error) { status(res.error, "warn"); return; }
-    var p = res.player, at = owner(p.key);
+    var p = res.player, at = owner(p);
     if (at === current) { status(p.name + " is already on " + t.name + ".", "warn"); return; }
     if (at >= 0) {
       status("", "warn", esc(p.name) + " is on " + esc(model.teams[at].name) + '. <button type="button" class="primary" id="tm-move" data-key="' + esc(p.key) + '" data-from="' + at + '">Move to ' + esc(t.name) + "</button>");
@@ -273,7 +282,8 @@
     $("tm-find").focus();
   }
   function move(key, from) {
-    var src = model.teams[from], i = src ? src.players.map(function (p) { return p.key; }).indexOf(key) : -1;
+    var src = model.teams[from], i = -1;
+    if (src) { var hit = (rows() || []).filter(function (r) { return r.key === key; })[0]; src.players.forEach(function (p, j) { if (i < 0 && (p.key ? p.key === key : !!hit && p.name.toLowerCase() === hit.name.toLowerCase())) i = j; }); }
     if (i < 0) return;
     var p = src.players[i], dest = model.teams[current], line = pendingLine;
     change(function () {
@@ -305,7 +315,10 @@
   function dismissLine(i) {
     var u = model.teams[current].unmatched[i];
     if (!u) return;
-    change(function () { model.teams[current].unmatched.splice(i, 1); if (pendingLine === i) pendingLine = null; }, "Removed the line " + (u.line || "") + ".", true);
+    change(function () { model.teams[current].unmatched.splice(i, 1); }, "Removed the line " + (u.line || "") + ".", true);
+    if (pendingLine === i) pendingLine = null; else if (pendingLine !== null && pendingLine > i) pendingLine -= 1;
+    var nextLine = document.querySelector("#tm-unmatched-list [data-find]");
+    (nextLine || $("tm-find")).focus();
   }
   function undoLast() {
     var last = undo.pop();
@@ -317,6 +330,7 @@
     if (DDF.leagueMeta && DDF.leagueMeta.refresh) DDF.leagueMeta.refresh();
     render();
     status("Undone.", "ok");
+    if ($("tm-undo").disabled) $("tm-editor-title").focus();
   }
 
   function fillOptions() {
