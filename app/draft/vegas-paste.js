@@ -78,23 +78,26 @@
   // passed). Any other word refuses the market.
   var HEADER_WORDS = ("pass passing rush rushing rec receiving yards yard yds yd touchdowns touchdown " +
     "td tds receptions reception catches regular reg season long full player players futures " +
-    "future props prop total totals nfl o u over under ou").split(" ");
+    "future props prop total totals nfl o u over under ou rookie rookies").split(" ");
+  // Years are "2026", "'26", or "25/26" / "25-26" in a header with season
+  // words. Any other number is an extra word (fifth review of 5cc769c:
+  // "Regular Season Receiving Yards 16" passed as a year).
   function extraWords(text) {
-    return String(text).toLowerCase().replace(/['’‘]\d{2}\b/g, " ").split(/[^a-z0-9]+/)
-      .filter(function (w) {
-        if (!w) return false;
-        if (/^20\d\d$/.test(w) || /^\d{2}$/.test(w)) return false; // a year or "25/26"
-        return HEADER_WORDS.indexOf(w) === -1;
-      });
+    var s = String(text).toLowerCase().replace(/\b20\d\d\b/g, " ").replace(/['’‘]\d{2}\b/g, " ");
+    if (SEASON.test(text)) {
+      s = s.replace(/\b(\d{2})\s*[\/–-]\s*(\d{2})\b/g, function (m, a, b) { return +b === (+a + 1) % 100 ? " " : m; });
+    }
+    return s.split(/[^a-z0-9]+/).filter(function (w) { return w && HEADER_WORDS.indexOf(w) === -1; });
   }
 
   function marketOf(text) {
     for (var i = 0; i < MARKETS.length; i += 1) if (MARKETS[i].re.test(text)) return MARKETS[i].key;
     return null;
   }
-  // -> null (not a header) | {market, season} | {refused}
+  // -> null (not a header) | {market, season, who} | {refused}
   // isPlayer(name) (optional): a header may start with a known player's
-  // name ("Josh Allen - Regular Season Passing Yards").
+  // name, with or without a dash ("Josh Allen - Regular Season Passing
+  // Yards", "Josh Allen Regular Season Passing Yards"); who is that name.
   function headerOf(text, isPlayer) {
     if (!STATLIKE.test(text)) return null;
     var t = text.replace(/\breceptions?\b/ig, " receptions ");
@@ -105,17 +108,23 @@
     for (var i = 0; i < REFUSED.length; i += 1) if (REFUSED[i].re.test(text)) return { refused: REFUSED[i].why };
     var m = marketOf(text);
     if (!m) return { refused: "unsupported market" };
-    var extra = extraWords(text);
-    if (extra.length) {
+    var extra = extraWords(text), who = null;
+    if (extra.length && isPlayer) {
       var parts = text.split(/\s[-–|:]\s/);
-      var who = parts.length > 1 ? parts[0] : null;
-      if (who && isPlayer && isPlayer(who)) extra = extraWords(parts.slice(1).join(" - "));
-      else if (who && isPlayer && nameLike(stripTeam(who)) && !extraWords(parts.slice(1).join(" - ")).length) {
-        return { refused: "unknown player " + who };
+      if (parts.length > 1 && isPlayer(parts[0])) { who = parts[0]; extra = extraWords(parts.slice(1).join(" - ")); }
+      else if (parts.length > 1 && nameLike(stripTeam(parts[0])) && !extraWords(parts.slice(1).join(" - ")).length) {
+        return { refused: "unknown player " + parts[0] };
+      } else {
+        // No dash: the longest leading run of words that is a known player.
+        var words = text.trim().split(/\s+/);
+        for (var n = Math.min(5, words.length - 1); n >= 2; n -= 1) {
+          var pre = words.slice(0, n).join(" ");
+          if (isPlayer(pre) && !extraWords(words.slice(n).join(" ")).length) { who = pre; extra = []; break; }
+        }
       }
     }
     if (extra.length) return { refused: "partial-season or conditional market (\"" + extra.join(" ") + "\")" };
-    return { market: m, season: SEASON.test(text) };
+    return { market: m, season: SEASON.test(text), who: who };
   }
 
   var NUM = "(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d{1,5}(?:\\.\\d+)?)";
@@ -123,9 +132,15 @@
   // Receiving Yards (Week 1)") is not a line we can trust (fourth review).
   var OU_ONLY = new RegExp("^(o|over|u|under)\\s*" + NUM + "(?:\\s*\\(?[+\\-]\\d{2,4}\\)?)?$", "i");
   var OU_START = /^(o|over|u|under)\s*\d/i;
-  // A number that reads like a line: a decimal, or a short token then digits
-  // ("Ο 1375.5" with a Greek omicron).
-  var LINE_NUMBER = /\d\.\d|^[^\d\s]{1,6}\s*\d{2,5}\b/;
+  // Inside a section, a line with a number is page noise ("NFL 2026",
+  // "Top 25", "Rk 12", decimal odds "1.91", a stats table's "Ja'Marr Chase
+  // 1375.5"): skipped and listed (fifth review of 5cc769c). It still fails
+  // closed when it could be a stat line: a non-ASCII or abbreviated side
+  // before a number ("Ο 1375.5" with a Greek omicron, "Ov 1375.5"), or a bare
+  // number in the market's range under a selected player (a line whose side
+  // was lost).
+  var SIDE_LOOKALIKE = /(?:^|\s)(?:[^\x00-\x7F\d\s]{1,6}|ov|ovr|und|un)\.?\s*\d/i;
+  var DECIMAL_ODDS = /^\d{1,2}\.\d{2}$/;
   var OU_INLINE = new RegExp("^(.+?)\\s+(o|over|u|under)\\s*" + NUM + "(?![\\d,])(.*)$", "i");
   var ODDS_ONLY = /^\(?[+\-−]\d{2,4}\)?$/;
   // "CIN - WR" under a name is a team/position line and keeps the player.
@@ -148,7 +163,8 @@
 
   // players: {key: {name, pos?, team?}}. options: {season, snapshotDate}.
   // -> {ok, season, snapshotDate, rows: [{key, name, team, market, line,
-  //    side, lineNo}], errors: [{lineNo, text, reason}], ignored}
+  //    side, lineNo}], errors: [{lineNo, text, reason}], ignored (count),
+  //    ignoredLines: [{lineNo, text, reason}] (page lines with numbers skipped)}
   function parse(text, players, options) {
     var opts = options || {};
     var season = Number(opts.season);
@@ -160,13 +176,14 @@
       byName[n] = byName[n] === undefined ? k : AMBIGUOUS;
     });
     var lines = String(text || "").replace(/\r/g, "").split("\n");
-    var errors = [], found = {}, ignored = 0;
+    var errors = [], found = {}, ignored = 0, ignoredLines = [];
     // The current section: its market (or why it is refused), whether it
     // carries a season marker, and the selected player.
     var market = null, refused = null, sectionSeason = false, player = null, pendingName = null;
     var pendingSide = null; // FanDuel style: "Over" on one line, "1375.5" on the next
 
     function err(i, t, reason) { errors.push({ lineNo: i + 1, text: t, reason: reason }); }
+    function skip(i, t, reason) { ignoredLines.push({ lineNo: i + 1, text: t, reason: reason }); ignored += 1; }
     function lookup(t) { var k = byName[normName(stripTeam(t))]; return k === AMBIGUOUS ? undefined : k; }
     function ambiguous(t) { return byName[normName(stripTeam(t))] === AMBIGUOUS; }
     function record(i, t, k, mkt, side, value) {
@@ -221,7 +238,7 @@
       if (hdr) {
         startSection(hdr, t);
         // "Josh Allen - Regular Season Passing Yards": the player is named too.
-        var named = t.split(/\s[-–|:]\s/)[0];
+        var named = hdr.who || t.split(/\s[-–|:]\s/)[0];
         if (ambiguous(named)) { err(i, t, "ambiguous name: " + named + " matches more than one player"); startSection({ refused: "ambiguous player" }, t); }
         player = lookup(named) || null;
         return;
@@ -248,7 +265,16 @@
       if (ambiguous(t)) { err(i, t, "ambiguous name: " + t + " matches more than one player"); player = null; return; }
       var key = lookup(t);
       if (key) { player = key; pendingName = null; return; }
-      if ((market || refused) && LINE_NUMBER.test(t)) { err(i, t, "unread line with a number"); player = null; return; }
+      if ((market || refused) && HAS_DIGIT.test(t)) {
+        if (DECIMAL_ODDS.test(t)) { skip(i, t, "decimal odds"); return; }
+        if (SIDE_LOOKALIKE.test(t)) { err(i, t, "unread line with a number (over/under lookalike?)"); player = null; return; }
+        if (NUM_ONLY.test(t) && player && market && toNum(t) >= RANGES[market][0] && toNum(t) <= RANGES[market][1]) {
+          err(i, t, "unread line with a number (no over/under side)"); player = null; return;
+        }
+        skip(i, t, "page text with a number");
+        player = null;
+        return;
+      }
       // Anything else clears the selected player, so an unknown name can
       // never hand its lines to the player above it.
       player = null;
@@ -270,7 +296,7 @@
         line: f.over !== null ? f.over : f.under, side: f.over !== null ? "over" : "under", lineNo: f.lineNo };
     }).sort(function (a, b) { return a.lineNo - b.lineNo; });
     return { ok: errors.length === 0 && rows.length > 0, season: season || null,
-      snapshotDate: opts.snapshotDate || null, rows: rows, errors: errors, ignored: ignored };
+      snapshotDate: opts.snapshotDate || null, rows: rows, errors: errors, ignored: ignored, ignoredLines: ignoredLines };
   }
 
   // Parsed rows -> {playerKey: {market: line}}, the input vegasStatLine takes.

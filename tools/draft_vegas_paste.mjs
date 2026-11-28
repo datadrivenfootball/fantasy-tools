@@ -41,13 +41,17 @@ if (!res.ok) {
   res.errors.forEach(e => process.stderr.write(`  line ${e.lineNo}: ${e.text}  (${e.reason})\n`));
   process.exit(1);
 }
+if (res.ignoredLines.length) {
+  process.stderr.write(`Skipped ${res.ignoredLines.length} page line(s) with numbers:\n`);
+  res.ignoredLines.forEach(e => process.stderr.write(`  line ${e.lineNo}: ${e.text}  (${e.reason})\n`));
+}
 const rows = res.rows.map(r => ({ name: r.name, player_key: Number(r.key), team: r.team, market: r.market, line: r.line }));
 fs.mkdirSync(a.out, { recursive: true });
 const file = path.join(a.out, `vegas_${a.date}.json`);
 fs.writeFileSync(file, JSON.stringify(rows, null, 1));
 fs.writeFileSync(path.join(a.out, `vegas_${a.date}.meta.json`), JSON.stringify({
   snapshot_date: a.date, pulled_at: new Date().toISOString(), season: res.season, label: `${res.season} data`, source: "paste",
-  rows: rows.length, players: new Set(rows.map(r => r.player_key)).size, ignored_lines: res.ignored,
+  rows: rows.length, players: new Set(rows.map(r => r.player_key)).size, ignored_lines: res.ignored, skipped_number_lines: res.ignoredLines,
   // No scale factors are stored: the engine recomputes them on every build
   // from the projection it prices (fourth review of 31faf01: stored factors
   // were never read back).

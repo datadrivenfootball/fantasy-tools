@@ -632,3 +632,21 @@ class FourthReviewEngine(unittest.TestCase):
               "catch(e){process.stdout.write(e.message)}")
         self.assertIn("needs a ddfDraftValues build",
                       subprocess.run([_node(), "-e", js], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+class FifthReviewEngine(unittest.TestCase):
+    """Fifth Opus review of 5cc769c, item 4: Number() read "0x10" as 16."""
+
+    def test_only_decimal_strings_are_lines(self):
+        fp = {"rec": 100, "rec_yds": 1400, "rec_tds": 10}
+        got = _js("[" + ",".join(f"E.vegasStatLine({json.dumps(l)},{json.dumps(fp)})" for l in (
+            {"season_rec_yds": "0x10"}, {"season_rec_yds": "0b11"}, {"season_rec_yds": "1e3"},
+            {"season_rec_yds": "Infinity"}, {"season_rec_yds": "1,375.5"})) + "]")
+        self.assertEqual(got, [None] * 5)
+
+    def test_decimal_strings_and_numbers_still_read(self):
+        fp = {"rec": 100, "rec_yds": 1400, "rec_tds": 10}
+        got = _js("[" + ",".join(f"E.vegasStatLine({json.dumps(l)},{json.dumps(fp)}).rec_yds" for l in (
+            {"season_rec_yds": "1375.5"}, {"season_rec_yds": " 1375.5 "}, {"season_rec_yds": 1375.5})) + "]")
+        self.assertEqual(len(set(got)), 1)
+        self.assertIsNotNone(got[0])

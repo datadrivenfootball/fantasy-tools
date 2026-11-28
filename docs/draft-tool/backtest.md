@@ -76,13 +76,21 @@ All-player MAE for ours across today's builds:
 `tools/draft_outcome.mjs` (adapted from the third Opus review of bc19862):
 how close each pre-draft price came to what players were worth in 2026
 (weeks 1-11 scaled to 17 games, priced through the same value build at each
-league's settings). All-player MAE in league dollars:
+league's settings). Every predictor is scored on one set: players any of
+ours, market or platform priced above $1, or whose realized value is above
+$1, so a player only one predictor priced who busted counts against it
+(fourth and fifth Opus reviews). All-player MAE in league dollars, on head
+after the fifth review:
 
-| League shape | Ours, Vegas unscaled | **Ours, scaled (current)** | Market | Platform |
-| --- | --- | --- | --- | --- |
-| Standard keeper room | $9.3 | **$9.2** | $10.5 | $10.8 |
-| Half PPR (USO settings) | $8.3 | **$8.3** | $9.1 | $9.3 |
-| ESPN PPR default | $7.9 | **$7.7** | $8.4 | $8.2 |
+| League shape | n | Ours, Vegas unscaled | **Ours, scaled (current)** | Market | Platform |
+| --- | --- | --- | --- | --- | --- |
+| Standard keeper room | 188 | $9.26 | **$9.18** | $10.48 | $10.77 |
+| Half PPR (USO settings) | 199 | $8.31 | **$8.29** | $9.11 | $9.30 |
+| ESPN PPR default | 182 | $7.85 | **$7.67** | $8.36 | $8.21 |
+
+(The unscaled run picks its own set, 194 / 202 / 184 players, since ours
+moves; its market and platform are $10.16 / $8.98 / $8.27 and $10.44 /
+$9.16 / $8.12.)
 
 Ours is closer to the realized 2026 value than the market and the platform
 in all three shapes. (The reviewer's run before scaling: ours $9.4 / $8.4 /

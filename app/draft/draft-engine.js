@@ -77,11 +77,13 @@
   // A line or stat is a number or a numeric string; null, "", booleans and
   // anything else are missing, never 0 (fourth review of 31faf01: a null rec
   // yds line read as a Vegas 0).
+  // A string must be a plain decimal ("1375.5", "-3", ".5"); Number() also
+  // reads "0x10" as 16, "1e3" and "Infinity" (fifth review of 5cc769c).
+  var DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
   function num(x) {
-    if (typeof x !== "number" && typeof x !== "string") return NaN;
-    if (typeof x === "string" && !x.trim()) return NaN;
-    var v = Number(x);
-    return isFinite(v) ? v : NaN;
+    if (typeof x === "number") return isFinite(x) ? x : NaN;
+    if (typeof x !== "string" || !DECIMAL.test(x.trim())) return NaN;
+    return Number(x.trim());
   }
   function hasNum(x) { return !isNaN(num(x)); }
 

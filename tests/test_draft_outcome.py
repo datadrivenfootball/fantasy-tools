@@ -47,9 +47,10 @@ if __name__ == "__main__":
 
 
 class CommonSet(unittest.TestCase):
-    """Fourth review of 31faf01: every predictor is scored on one set picked
-    by market and realized value only, so the market row cannot move when
-    ours's scaling does, and the platform never adds players."""
+    """Every predictor is scored on one set (fourth review of 31faf01): anyone
+    a predictor or the season priced above $1. Fifth review of 5cc769c: a
+    player only ours or the platform priced, who busted, is in that set, so
+    the miss counts (the market-only set left it out)."""
 
     def _errors(self, maps):
         node = shutil.which("node")
@@ -57,19 +58,21 @@ class CommonSet(unittest.TestCase):
             if _render_env.required():
                 raise AssertionError("node is required (RENDER_TESTS_REQUIRED=1) but not installed")
             raise unittest.SkipTest("node not installed")
-        players = {"a": {"pos": "WR"}, "b": {"pos": "WR"}, "c": {"pos": "RB"}, "d": {"pos": "RB"}}
+        players = {"a": {"pos": "WR"}, "b": {"pos": "WR"}, "c": {"pos": "RB"}, "d": {"pos": "RB"},
+                   "e": {"pos": "TE"}, "f": {"pos": "TE"}}
         real = {"a": 30, "b": 1, "c": 12}
         js = ("import { errors } from './tools/draft_outcome.mjs';"
               f"process.stdout.write(JSON.stringify(errors({json.dumps(maps)}, {json.dumps(real)}, {json.dumps(players)}, 1)));")
         return json.loads(subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True,
                                          check=True, cwd=ROOT).stdout)
 
-    def test_market_row_ignores_ours_and_platform(self):
-        market = {"a": 25, "b": 8}
-        one = self._errors({"ours": {"a": 28}, "market": market, "platform": {"d": 40}})
-        two = self._errors({"ours": {"a": 40, "d": 30}, "market": market, "platform": {"a": 20}})
-        # a and b (market) and c (realized); d is priced only by ours or the platform.
-        self.assertEqual((one["n"], two["n"]), (3, 3))
-        self.assertEqual(one["byPredictor"]["market"], two["byPredictor"]["market"])
-        self.assertEqual(one["byPredictor"]["market"]["ALL"]["n"], 3)
-        self.assertNotEqual(one["byPredictor"]["ours"], two["byPredictor"]["ours"])
+    def test_one_set_includes_busts_only_ours_or_platform_priced(self):
+        # a, b: market; c: realized; d: only ours (busted, realized 0);
+        # e: only the platform (busted); f: nobody above $1.
+        r = self._errors({"ours": {"a": 28, "d": 30}, "market": {"a": 25, "b": 8}, "platform": {"e": 15}})
+        self.assertEqual(r["n"], 5)
+        for name in ("ours", "market", "platform"):
+            self.assertEqual(r["byPredictor"][name]["ALL"]["n"], 5, name)
+        # d's $29 miss counts against ours; e's $14 against the platform.
+        self.assertEqual(r["byPredictor"]["ours"]["RB"], {"n": 2, "mae": (29 + 11) / 2, "bias": (29 - 11) / 2})
+        self.assertEqual(r["byPredictor"]["platform"]["TE"], {"n": 1, "mae": 14, "bias": 14})
