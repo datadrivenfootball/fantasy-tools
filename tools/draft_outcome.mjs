@@ -52,16 +52,18 @@ export function realizedPoints(csvText, column, weeks, keys) {
   return out;
 }
 
-// One common player set for every predictor: players the market prices above
-// the minimum bid or whose realized value is above it. Neither ours nor the
-// platform picks players, so the market row cannot move when ours's scaling
-// does (fourth review of 31faf01).
-export function commonSet(market, real, players, minBid) {
-  return Object.keys(players).filter(k => (market[k] || 0) > minBid || (real[k] || 0) > minBid);
+// One common player set for every predictor (fourth review of 31faf01):
+// players any predictor prices above the minimum bid, or whose realized
+// value is above it. A player only ours or the platform priced, who then
+// busted, counts against that predictor (fifth review of 5cc769c: the
+// market-only set left those misses out).
+export function commonSet(maps, real, players, minBid) {
+  return Object.keys(players).filter(k => (real[k] || 0) > minBid ||
+    Object.values(maps).some(m => (m[k] || 0) > minBid));
 }
 
 export function errors(maps, real, players, minBid) {
-  const keys = commonSet(maps.market || {}, real, players, minBid);
+  const keys = commonSet(maps, real, players, minBid);
   const out = {};
   Object.entries(maps).forEach(([name, m]) => {
     const by = {};

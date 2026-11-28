@@ -125,12 +125,15 @@ of f662c66 and f0fcfb1):
   every line under it is refused.
 - **The right year on every line.** Any line naming another year ("2025
   Receiving Yards", "'25 Regular Season", "25/26") is refused, and so is its
-  section.
+  section. In a header a number is a year only as "2026", "'26", or "26/27"
+  / "26-27" beside season words; any other number ("Regular Season Receiving
+  Yards 16") refuses the market (fifth review of 5cc769c).
 - **A header is a stat, season words and a year, nothing else.** Any other
   word refuses the market: "September Receiving Yards (Regular Season)",
   "Rest of Regular Season ...", "... at Home", "... if Burrow Misses Time"
-  (fourth review of 31faf01). A known player's name may lead the header
-  ("Jahmyr Gibbs - Regular Season Rushing Yards").
+  (fourth review of 31faf01). "Rookie" is a season word. A known player's
+  name may lead the header, with or without a dash ("Jahmyr Gibbs - Regular
+  Season Rushing Yards", "Jahmyr Gibbs Regular Season Rushing Yards").
 - **One stat per market.** A header that names two stats in any order or
   joiner ("Receiving and Rushing Yards", "Receiving Yds plus Rushing Yds",
   "Rush + Rec", "Rushing and Passing Yards") is refused as combined.
@@ -144,8 +147,16 @@ of f662c66 and f0fcfb1):
 - **Whole lines only.** An over/under line is the side, the number and
   optional odds: "O 1375.5 Receiving Yards (Week 1)" is listed, not read.
   "1375½" reads as 1375.5. Under a split "Over" a whole number ("110") may be
-  unsigned odds and is listed. A line in a market section with a number it
-  cannot read (a Greek "Ο 1375.5") is listed, never dropped.
+  unsigned odds and is listed.
+- **Page noise is skipped, possible lines are not.** Inside a market section
+  a line with a number that cannot be a line ("NFL 2026", "Top 25", "Rk 12",
+  decimal odds "1.91", a stats table's "Ja'Marr Chase 1375.5") is skipped
+  and listed as ignored (`ignoredLines`; the paste tool prints them and the
+  meta file keeps them), and clears the selected player (decimal odds keep
+  him). A line that could still be a stat line fails closed: a non-ASCII or
+  abbreviated side before a number (a Greek "Ο 1375.5", "Ov 1375.5"), or a
+  bare number in the market's range under a player (fifth review of
+  5cc769c).
 - **Consistent lines.** Two different over (or under) lines for the same
   player and market, an over and under more than 5% apart, a number outside
   a plausible season range, or an over/under it cannot read.

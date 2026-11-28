@@ -361,3 +361,65 @@ class FourthReviewProbes(unittest.TestCase):
                                "902": {"name": "Mike Williams", "pos": "WR", "team": "NYJ"}})
         r = self._refused("Regular Season Receiving Yards\nMike Williams\nO 650.5", "ambiguous name: Mike Williams", dup)
         self.assertIn("Mike Williams", [e["text"] for e in r["errors"]])
+
+
+class FifthReviewProbes(unittest.TestCase):
+    """Fifth Opus review of 5cc769c: each probe input it ran."""
+
+    CHASE = [("301", 1375.5)]
+
+    def _read(self, text):
+        r = parse_with(text, PLAYERS)
+        self.assertTrue(r["ok"], (text, r["errors"]))
+        return r
+
+    # Item 1: a number is a year only as 2026, '26 or 25/26 beside season words.
+    def test_stray_two_digit_number_in_header_refused(self):
+        r = parse_with("Regular Season Receiving Yards 16\nJa'Marr Chase\nO 1375.5", PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["rows"], [])
+        self.assertTrue(any("partial-season or conditional" in e["reason"] and "16" in e["reason"] for e in r["errors"]),
+                        r["errors"])
+
+    def test_real_year_forms_still_read(self):
+        for hdr in ("2026 Regular Season Receiving Yards", "'26 Regular Season Receiving Yards",
+                    "26/27 Regular Season Receiving Yards", "Receiving Yards 26-27 Regular Season"):
+            r = self._read(f"{hdr}\nJa'Marr Chase\nO 1375.5")
+            self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], self.CHASE, hdr)
+
+    # Item 2: page noise with numbers inside a section is skipped and listed.
+    def test_page_noise_skipped_and_listed(self):
+        for noise in ("NFL 2026", "Top 25", "Rk 12", "1.91", "Ja'Marr Chase 1375.5"):
+            r = self._read(f"Regular Season Receiving Yards\n{noise}\nJa'Marr Chase\nO 1375.5\n1.91")
+            self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], self.CHASE, noise)
+            self.assertIn(noise, [x["text"] for x in r["ignoredLines"]], noise)
+
+    def test_decimal_odds_keep_the_player(self):
+        r = self._read("Regular Season Receiving Yards\nJa'Marr Chase\n1.91\nO 1375.5")
+        self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], self.CHASE)
+
+    def test_noise_line_clears_the_player(self):
+        r = parse_with("Regular Season Receiving Yards\nJa'Marr Chase\nTop 25\nO 1375.5", PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("over/under with no player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_possible_stat_lines_still_fail_closed(self):
+        for line, why in (("Ο 1375.5", "lookalike"), ("Ov 1375.5", "lookalike"), ("Ja'Marr Chase Ο 1375.5", "lookalike"),
+                          ("1375.5", "no over/under side")):
+            r = parse_with(f"Regular Season Receiving Yards\nJa'Marr Chase\n{line}", PLAYERS)
+            self.assertFalse(r["ok"], line)
+            self.assertEqual(r["rows"], [], line)
+            self.assertTrue(any(why in e["reason"] and e["text"] == line for e in r["errors"]), (line, r["errors"]))
+
+    def test_rookie_season_header_read(self):
+        r = self._read("Rookie Regular Season Receiving Yards\nJa'Marr Chase\nO 1375.5")
+        self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], self.CHASE)
+
+    def test_player_named_before_header_without_dash(self):
+        r = self._read("Jahmyr Gibbs Regular Season Rushing Yards\nO 1225.5")
+        self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], [("202", 1225.5)])
+
+    def test_unknown_name_before_header_without_dash_refused(self):
+        r = parse_with("Joe Nobody Regular Season Rushing Yards\nO 1225.5", PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["rows"], [])

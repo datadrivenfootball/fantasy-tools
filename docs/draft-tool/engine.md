@@ -55,7 +55,8 @@ least 10 players with both a line and a projection (`MIN_FACTOR_N`); below
 that it takes the pooled factor over every market of the same stat type
 (yards, TDs, receptions) when that pool reaches 10, else 1. Each build
 reports which (`vegasFactorBasis`: market, pooled or none) and the counts
-(`vegasFactorN`, `vegasFactorPooledN`); the audit page shows them. The
+(`vegasFactorN`, `vegasFactorPooledN`), and the backtest report
+(`tools/draft_backtest.mjs`) prints them. The
 factors are recomputed on every build from the projection being priced;
 nothing is stored or read back. 2026 factors, all on their own market's
 sample (2026-09-12 lines vs FantasyPros 2026-09-11):
