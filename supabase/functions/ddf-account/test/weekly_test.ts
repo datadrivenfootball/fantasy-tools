@@ -135,7 +135,7 @@ Deno.test("planner math: win chance, fitted spread, best lineup with flex and em
 Deno.test("planner: games, wins distribution, bracket, goals and moves", async () => {
   const lg = league();
   const wk = await buildWeekly(lg, deps(lg));
-  const plan = W.plan(lg, wk, { runs: 4000 });
+  const plan = W.plan(lg, wk, { objective: "money", runs: 4000 });
   assertEquals(plan.games.map((g: { week: number }) => g.week), [13, 14, 15, 16]);
   const g13 = plan.games[0];
   assertEquals(g13.opp.name, "Team 2");
@@ -204,7 +204,7 @@ Deno.test("trade impact: both sides by week, the game against the partner counts
 Deno.test("recommendations: adds and trades ranked by weekly gain, moves in time order", async () => {
   const lg = league();
   const wk = await buildWeekly(lg, deps(lg));
-  const plan = W.plan(lg, wk, { runs: 2000 });
+  const plan = W.plan(lg, wk, { objective: "money", runs: 2000 });
   const r = W.recommendations(lg, wk, "470.l.1.t.1", { plan });
   assertEquals(r.adds[0].name, "FA WR"); // 16 a week beats the bench every week
   assert(!r.adds.some((a: { pos: string }) => a.pos === "K"), "a kicker no better than the waiver average is not a pickup");
@@ -264,7 +264,7 @@ Deno.test("review fixes: the live week counts the score so far plus the open slo
   // KC played already (Thursday); everyone else plays Sunday
   wk.kickoffs = { 13: { KC: "2026-11-26T18:00:00Z", BUF: "2026-11-29T18:00:00Z", MIA: "2026-11-29T18:00:00Z", DAL: "2026-11-29T18:00:00Z", MIN: "2026-11-29T18:00:00Z", NYJ: "2026-11-29T18:00:00Z", LV: "2026-11-29T18:00:00Z" } };
   lg.pulled_at = "2026-11-27T19:00:00Z";
-  const plan = W.plan(lg, wk, { runs: 2000, now: "2026-11-27T20:00:00Z" });
+  const plan = W.plan(lg, wk, { objective: "money", runs: 2000, now: "2026-11-27T20:00:00Z" });
   const g = plan.games[0];
   assert(g.mine.live);
   assertEquals(g.mine.banked, 40);
@@ -274,7 +274,7 @@ Deno.test("review fixes: the live week counts the score so far plus the open slo
   assert(!g.moves.some((mv: { kind: string; text: string }) => mv.kind === "watch" && /WR1a|QB1/.test(mv.text)));
   const short = league(); short.current_week = 16; // final week: one round of a two-round bracket left
   const wk2 = await buildWeekly(short, deps(short));
-  const p2 = W.plan(short, wk2, { runs: 500 });
+  const p2 = W.plan(short, wk2, { objective: "money", runs: 500 });
   assertEquals(p2.sim.title_p, null);
 });
 
@@ -324,12 +324,12 @@ Deno.test("review fixes 2: advice uses the current time; a game in progress keep
   const wk = await buildWeekly(lg, deps(lg));
   wk.kickoffs = { 13: { KC: "2026-11-29T18:00:00Z", BUF: "2026-11-29T21:00:00Z", MIA: "2026-11-29T21:00:00Z", DAL: "2026-11-29T21:00:00Z", MIN: "2026-11-29T21:00:00Z", NYJ: "2026-11-29T21:00:00Z", LV: "2026-11-29T21:00:00Z" } };
   // pulled before KC kicked off, viewed while KC plays: KC players are not movable any more, so no advice names them
-  const p = W.plan(lg, wk, { runs: 500, now: "2026-11-29T18:30:00Z" });
+  const p = W.plan(lg, wk, { objective: "money", runs: 500, now: "2026-11-29T18:30:00Z" });
   const g = p.games[0];
   assert(g.moves.every((mv: { text: string }) => !/QB1|WR1a|TE1/.test(mv.text)), JSON.stringify(g.moves));
   // pulled mid-game (KC 1 hour in): the rest of their projections still count
   lg.pulled_at = "2026-11-29T19:00:00Z";
-  const q = W.plan(lg, wk, { runs: 500, now: "2026-11-29T19:00:00Z" });
+  const q = W.plan(lg, wk, { objective: "money", runs: 500, now: "2026-11-29T19:00:00Z" });
   const left = 2.5 / 3.5, kc = (20 + 15 + 9) * 1.15;
   assertAlmostEquals(q.games[0].mine.still_to_come, 13.8 + 16.1 + 12.65 + 12 + 6 + kc * left, 0.1);
   // cover, trade impact and recommendations count from next week once the current week has kicked off
@@ -362,7 +362,7 @@ Deno.test("JEG-1737 rule A: an opponent keeps his set lineup with holes filled; 
   const lg = league();
   // Team 2 (week 13 opponent) has a bye RB in his set flex slot: MIA on bye in week 14 is RB2b (slot W/R/T)
   const wk = await buildWeekly(lg, deps(lg));
-  const p = W.plan(lg, wk, { runs: 2000, payouts: { title: 500, high_score_week: 50 } });
+  const p = W.plan(lg, wk, { objective: "money", runs: 2000, payouts: { title: 500, high_score_week: 50 } });
   const g14 = p.games.find((g: { week: number }) => g.week === 14); // v Team 3
   const theirs = g14.theirs;
   assertEquals(theirs.rule, "set_filled");
@@ -379,7 +379,7 @@ Deno.test("JEG-1737 rule A: an opponent keeps his set lineup with holes filled; 
   assertEquals(g14.yahoo_proj, null);
   // stakes: with a title payout given (old shape), the stake is the change in expected prize money, in dollars
   const s13 = p.games[0].stake;
-  assert(typeof s13.dollars === "number" && /^\$/.test(s13.text), s13.text);
+  assert(typeof s13.dollars === "number" && /^a \$\d+ game \(prize money at stake\)$/.test(s13.text), s13.text);
   assertEquals(s13.unpriced, []);
   assertAlmostEquals(p.games[0].high_score.expected_dollars, 50 * p.games[0].high_score.chance, 0.01);
   // a playoff game has a stake too (title and runner-up)
@@ -390,7 +390,7 @@ Deno.test("review fixes 3: no title stake without the bracket; both trade sides 
   const lg = league();
   (lg.settings as Record<string, unknown>).playoff_teams = 5; // no bracket DDF can play out
   const wk = await buildWeekly(lg, deps(lg));
-  const p = W.plan(lg, wk, { runs: 1000 });
+  const p = W.plan(lg, wk, { objective: "money", runs: 1000 });
   assertEquals(p.sim.title_p, null);
   assert(/only best record counts/.test(p.games[0].stake.text), p.games[0].stake.text);
   const t = W.tradeImpact(league(), wk, "470.l.1.t.1", "470.l.1.t.2", ["470.p.105"], ["470.p.205"]);
@@ -421,7 +421,7 @@ Deno.test("Build a Trade: waiver adds for both teams, skill positions only, neve
 Deno.test("rulings 2026-11-27 (2): K/DEF waiver average for us and opponents; playoff score to clear; waiver money", async () => {
   const lg = league();
   const wk = await buildWeekly(lg, deps(lg));
-  const p = W.plan(lg, wk, { runs: 3000 });
+  const p = W.plan(lg, wk, { objective: "money", runs: 3000 });
   // an opponent's set K (K2, 8) is below the waiver average (12): his slot takes the assumed pickup too
   const theirs = p.games[0].theirs;
   const k = theirs.starters.find((x: { slot: string }) => x.slot === "K");
@@ -440,7 +440,7 @@ Deno.test("rulings 2026-11-27 (2): K/DEF waiver average for us and opponents; pl
 Deno.test("review fixes 4: the assumed waiver pickup is never a start move or a bench row", async () => {
   const lg = league();
   const wk = await buildWeekly(lg, deps(lg));
-  const p = W.plan(lg, wk, { runs: 500 });
+  const p = W.plan(lg, wk, { objective: "money", runs: 500 });
   const g13 = p.games[0]; // K1 (8) is below the waiver average (12): the assumed kicker starts
   assert(g13.mine.starters.some((x: { assumed: boolean }) => x.assumed));
   assert(!g13.moves.some((m: { kind: string; text: string }) => m.kind === "start" && /Waiver/.test(m.text)), JSON.stringify(g13.moves));
@@ -451,7 +451,7 @@ Deno.test("payouts (USO, from league emails): places 1-4, a 3rd-place game, high
   const lg = league();
   (lg.settings as Record<string, unknown>).payouts = { source: "from league emails, 2024-25", place: { 1: 450, 2: 300, 3: 200, 4: 100 }, high_score_week: 50, high_score_through_week: 14, best_record: 0 };
   const wk = await buildWeekly(lg, deps(lg));
-  const p = W.plan(lg, wk, { runs: 3000 });
+  const p = W.plan(lg, wk, { objective: "money", runs: 3000 });
   // every team makes a 4-team bracket, so the least anyone wins is $100 and the expected money is between $100 and $450
   assert(p.money.expected >= 100 && p.money.expected <= 450, String(p.money.expected));
   const last = p.games[p.games.length - 1];
@@ -469,7 +469,7 @@ Deno.test("payouts review: equal 3rd/4th pay both semifinal losers; playoff $/pt
   const lg = league();
   (lg.settings as Record<string, unknown>).payouts = { place: { 1: 450, 2: 300, 3: 100, 4: 100 }, high_score_week: 50, high_score_through_week: 14 };
   const wk = await buildWeekly(lg, deps(lg));
-  const p = W.plan(lg, wk, { runs: 3000 });
+  const p = W.plan(lg, wk, { objective: "money", runs: 3000 });
   assert(p.money.expected >= 100, String(p.money.expected)); // all four teams make it: nobody can finish with $0
   const semi = p.games.find((g: { week: number }) => g.week === 15);
   assert(semi.stake.dollars <= 350, String(semi.stake.dollars)); // final ($300-450) v a tied 3rd ($100)
@@ -490,7 +490,7 @@ Deno.test("trades: offered only when the partner could accept (the live trade-ch
   lg.teams[1].roster.push(p(224, "RB2c", "RB", "BUF")); // a bench RB they do not need (15.4 a week, beats my flex)
   lg.teams[1].roster.push(p(232, "WR2d", "WR", "BUF")); // their flex (16.5) even in the week their MIA players are on bye
   const wk = await buildWeekly(lg, deps(lg));
-  const plan = W.plan(lg, wk, { runs: 500 });
+  const plan = W.plan(lg, wk, { objective: "money", runs: 500 });
   assertEquals(W.recommendations(lg, wk, "470.l.1.t.1", { plan }).trades, []); // no gate, no trade ideas
   // a gate that accepts only when they get a QB: everything else is out, and the trade line in the moves uses what is left
   const accept = (t: { give: { pos: string }[] }) => ({ ok: t.give[0].pos === "QB", agree: t.give[0].pos === "QB" ? 1 : 0, total: 4, names: [] });
@@ -509,7 +509,7 @@ Deno.test("addImpact: one live pickup card's weekly gain, win change, dollars an
   const lg = league();
   (lg.settings as Record<string, unknown>).payouts = { place: { 1: 450, 2: 300, 3: 200, 4: 100 }, high_score_week: 50, high_score_through_week: 14 };
   const wk = await buildWeekly(lg, deps(lg));
-  const plan = W.plan(lg, wk, { runs: 1000 });
+  const plan = W.plan(lg, wk, { objective: "money", runs: 1000 });
   const fa = lg.free_agents.find((f: { name: string }) => f.name === "FA WR");
   const a = W.addImpact(lg, wk, "470.l.1.t.1", fa, "470.p.106", { plan }); // the live card's own drop (RB1b)
   assertEquals(a.drop.name, "RB1b");
@@ -531,8 +531,32 @@ Deno.test("plan fromWeek: a trade made now leaves the live week's lineups as the
   const t1 = lg.teams[0].roster, t2 = lg.teams[1].roster;
   const qb = t1.find((e: { name: string }) => e.name === "QB1")!, te = t2.find((e: { name: string }) => e.name === "TE2")!;
   const after = { ...lg, teams: lg.teams.map((t, i) => i === 0 ? { ...t, roster: t1.filter((e) => e !== qb).concat([{ ...te, slot: "BN" }]) } : i === 1 ? { ...t, roster: t2.filter((e) => e !== te).concat([{ ...qb, slot: "BN" }]) } : t) };
-  const before = W.plan(lg, wk, { runs: 500 });
-  const p = W.plan(after, wk, { runs: 500, fromWeek: 14, before: lg });
+  const before = W.plan(lg, wk, { objective: "money", runs: 500 });
+  const p = W.plan(after, wk, { objective: "money", runs: 500, fromWeek: 14, before: lg });
   assertEquals(p.games[0].mine.total, before.games[0].mine.total); // week 13 unchanged
   assert(p.games[1].mine.total !== before.games[1].mine.total); // week 14 has the trade
+});
+
+Deno.test("objective (Jeremy, 2026-11-29): Wins & title by default, prize money only when asked", async () => {
+  const lg = league();
+  const wk = await buildWeekly(lg, deps(lg));
+  const wins = W.plan(lg, wk, { runs: 2000 });
+  const money = W.plan(lg, wk, { runs: 2000, objective: "money", payouts: { title: 500, high_score_week: 50 } });
+  assertEquals(wins.objective, "wins");
+  assertEquals(money.objective, "money");
+  for (const g of wins.games) {
+    assert(!g.stake.text || !/\$/.test(g.stake.text), g.stake.text);
+    assertEquals(g.high_score.expected_dollars, undefined);
+    assert(!g.goals.includes("high_score"));
+  }
+  assert(!wins.goals.some((x: { id: string; detail: string }) => x.id === "high_score" || /\$/.test(x.detail)), JSON.stringify(wins.goals));
+  // every game with an odds stake has a per-point odds weight; a regular game reads as playoff odds
+  const reg = wins.games.find((g: { phase: string; stake: { odds?: unknown } }) => g.phase === "regular" && g.stake.odds);
+  assert(/^Playoff odds \d+% with a win, /.test(reg.stake.text), reg.stake.text);
+  assert(wins.games.every((g: { odds_stake: number | null; odds_per_point: number | null; margin: number | null }) => g.odds_stake === null || g.margin === null || typeof g.odds_per_point === "number"));
+  // recommendations weigh by the objective
+  const rw = W.recommendations(lg, wk, "470.l.1.t.1", { plan: wins, sort: "games" });
+  const rm = W.recommendations(lg, wk, "470.l.1.t.1", { plan: money, sort: "games", objective: "money" });
+  assertEquals(rw.objective, "wins");
+  assertEquals(rm.objective, "money");
 });

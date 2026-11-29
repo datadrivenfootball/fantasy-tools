@@ -98,6 +98,10 @@
     return p;
   }
 
+  /* Shown only because Optimize for is Prize money: gold tint and a "$" chip (Jeremy, 2026-11-29) */
+  function money(node) { return el("span", {class: "gl-money"}, el("span", {class: "gl-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}), " ", node); }
+  var MONEY = false;
+
   /* ---------- header ---------- */
   function renderHeader(plan) {
     var lg = plan.league || {}, me = plan.me || {}, sim = plan.sim || {}, wins = plan.wins || {}, box = el("section", {"aria-labelledby": "gl-title"});
@@ -125,24 +129,24 @@
     var top = el("div", {class: "gl-top"});
     var goals = el("section", {class: "card", "aria-labelledby": "gl-goals-t"}, el("h2", {id: "gl-goals-t", text: "What you're playing for"}));
     var gl = el("ul", {class: "gl-goals"});
-    (plan.goals || []).forEach(function (g) { gl.appendChild(el("li", {}, el("b", {class: "gchip goal-label", text: g.label || GOAL_SHORT[g.id] || g.id}), el("span", {text: g.detail || ""}))); });
+    (plan.goals || []).forEach(function (g) { gl.appendChild(el("li", {}, el("b", {class: "gchip goal-label", text: g.label || GOAL_SHORT[g.id] || g.id}), MONEY && /\$/.test(g.detail || "") ? money(g.detail) : el("span", {text: g.detail || ""}))); });
     goals.appendChild(gl);
     top.appendChild(goals);
     /* waiver money: who will still have FAAB when it matters (balances only go down) */
     if ((plan.faab || []).length) {
       var mine0 = plan.faab.filter(function (f) { return f.me; })[0] || {};
-      var money = el("section", {class: "card", "aria-labelledby": "gl-faab-t"}, el("h2", {id: "gl-faab-t", text: "Waiver money"}));
+      var faabBox = el("section", {class: "card", "aria-labelledby": "gl-faab-t"}, el("h2", {id: "gl-faab-t", text: "Waiver budget"}));
       var richer = plan.faab.filter(function (f) { return !f.me && isNum(f.faab) && isNum(mine0.faab) && f.faab > mine0.faab; });
-      money.appendChild(el("p", {text: (isNum(mine0.faab) ? "You have $" + mine0.faab + (isNum(mine0.waiver_priority) ? ", waiver priority " + mine0.waiver_priority : "") + ". " : "") +
+      faabBox.appendChild(el("p", {text: (isNum(mine0.faab) ? "You have $" + mine0.faab + (isNum(mine0.waiver_priority) ? ", waiver priority " + mine0.waiver_priority : "") + ". " : "") +
         (richer.length ? richer.length + (richer.length === 1 ? " team has" : " teams have") + " more: " + richer.map(function (f) { return f.name + " $" + f.faab; }).join(", ") + "." : "No team has more.")}));
       var ul = el("ul", {class: "gl-faab"});
       plan.faab.forEach(function (f) {
         ul.appendChild(el("li", {class: f.me ? "me" : ""}, el("b", {text: f.name}), el("span", {class: "mono", text: isNum(f.faab) ? " $" + f.faab : " —"}),
           el("small", {text: isNum(f.playoff_p) ? " · playoffs " + pctText(f.playoff_p) : ""})));
       });
-      money.appendChild(ul);
-      money.appendChild(el("p", {class: "fine", text: "FAAB never comes back, so today's balance is the most each team can have at any later waiver run. Spending before then only lowers it. Balances as of the league data's pull."}));
-      top.appendChild(money);
+      faabBox.appendChild(ul);
+      faabBox.appendChild(el("p", {class: "fine", text: "FAAB never comes back, so today's balance is the most each team can have at any later waiver run. Spending before then only lowers it. Balances as of the league data's pull."}));
+      top.appendChild(faabBox);
     }
 
     var dist = el("section", {class: "card", "aria-labelledby": "gl-wins-t"}, el("h2", {id: "gl-wins-t", text: "Wins from the games left"}));
@@ -275,12 +279,12 @@
     var st0 = g.stake || {};
     var labelCell = el("td", {class: "typ"}, lab("Game"),
       g.type ? el("span", {class: "type " + (TYPES[g.type] ? g.type : "free"), text: TYPES[g.type] || g.type}) : null,
-      st0.text ? el("small", {class: "stake", title: (st0.unpriced || []).length ? "Payouts not set yet (" + st0.unpriced.join(", ").replace(/_/g, " ") + ") count as points of title odds: 1 = one point of title chance, best record = 20." : "", text: st0.text}) : null);
+      st0.text ? el("small", {class: "stake", title: (st0.unpriced || []).length ? "Payouts not set yet (" + st0.unpriced.join(", ").replace(/_/g, " ") + ") count as points of title odds: 1 = one point of title chance, best record = 20." : "", text: MONEY && /\$/.test(st0.text) ? null : st0.text}, MONEY && /\$/.test(st0.text) ? money(st0.text) : null) : null);
 
     /* goals live in the header (Jeremy, 2026-11-27); the week's high-score chance moves to the opened row */
     var hsLine = el("span", {}, "Weekly high score: ", hs ? pct(hs.chance, "No high-score chance for this week") : na("No high-score chance for this week"));
     if (hs && isNum(hs.my_rank)) hsLine.appendChild(document.createTextNode(" · you project " + ordinal(hs.my_rank) + (isNum(hs.of) ? " of " + hs.of : "")));
-    if (hs && isNum(hs.expected_dollars)) hsLine.appendChild(document.createTextNode(" · worth $" + hs.expected_dollars.toFixed(2) + " expected"));
+    if (hs && isNum(hs.expected_dollars)) { hsLine.appendChild(document.createTextNode(" · ")); hsLine.appendChild(money("$" + hs.expected_dollars.toFixed(2) + " expected prize money")); }
 
     var movesCell = el("td", {class: "moves" + ((g.moves || []).length ? "" : " none")});
     if ((g.moves || []).length) {
@@ -341,10 +345,13 @@
   }
 
   function render(plan, flaim, summary, weekly) {
+    MONEY = plan.objective === "money";
     var root = $("gl-root");
     root.textContent = "";
     var head = renderHeader(plan);
     if (summary) head.insertBefore(ageStrip(summary, weekly), head.querySelector(".gl-record").nextSibling); /* under the record line */
+    var BRo = window.DDFStaging; /* "Optimize for" (Jeremy, 2026-11-29): the same per-user setting as the other staging pages */
+    if (BRo && BRo.objectiveControl) { var oc = el("p", {class: "gl-objective"}); oc.appendChild(BRo.objectiveControl()); head.insertBefore(oc, head.querySelector(".gl-facts")); }
     root.appendChild(head);
     root.appendChild(renderGames(plan));
     root.appendChild(renderFooter(plan, flaim));
@@ -379,7 +386,7 @@
       if (!d || !d.league || !d.summary) throw new Error("This league has not been read yet. Open it on the Add your league page.");
       if (!d.weekly) throw new Error("Weekly projections could not be read" + (BR.weeklyError ? ": " + BR.weeklyError : "."));
       if (!d.league.my_team_key) { status(addLeagueLine("Pick your team in this league first.")); return; }
-      var p0 = window.DDFWeekly.plan(d.summary, d.weekly, {myTeamKey: d.league.my_team_key});
+      var p0 = window.DDFWeekly.plan(d.summary, d.weekly, {myTeamKey: d.league.my_team_key, objective: BR.objective ? BR.objective() : "wins"});
       render(p0, !!(d.summary.source && d.summary.source.kind === "flaim"), d.summary, d.weekly);
       return;
     }

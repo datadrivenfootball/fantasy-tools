@@ -37,6 +37,23 @@
     mock: IS_LOCAL && QS.get("mock") === "1", url: function (name) { return new URL(name, HERE).href; }};
   S.ready = new Promise(function (r) { resolveReady = r; });
 
+  /* "Optimize for: Wins & title / Prize money" (Jeremy, 2026-11-29: "By default we want to set up the tool screens to
+     optimize for winning the regular season and then the championship; with a toggle to optimize for prize money.")
+     One setting for every staging page, per signed-in user (this browser), default Wins & title. It sets the engine's
+     objective and whether any $ shows. Changing it reloads the page so every panel reads the same objective. */
+  function objectiveKey() { return "ddf:optimize:" + (S.userId || "anon"); }
+  S.objective = function () { try { return localStorage.getItem(objectiveKey()) === "money" ? "money" : "wins"; } catch (e) { return "wins"; } };
+  S.objectiveControl = function () {
+    var wrap = document.createElement("label"); wrap.className = "ddf-objective";
+    wrap.appendChild(document.createTextNode("Optimize for "));
+    var sel = document.createElement("select"); sel.setAttribute("aria-label", "Optimize for");
+    [["wins", "Wins & title"], ["money", "Prize money"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+    sel.value = S.objective();
+    sel.addEventListener("change", function () { try { localStorage.setItem(objectiveKey(), sel.value); } catch (e) { /* not stored: this visit only */ } location.reload(); });
+    wrap.appendChild(sel);
+    return wrap;
+  };
+
   function say(text, link) {
     var box = document.getElementById("bridge-status");
     if (!box) return;
@@ -156,7 +173,9 @@
       if (at) at.insertAdjacentElement("afterend", p); else main.insertBefore(p, main.firstChild);
     }
     var a = dataAge(S.summary, S.weekly, Date.now());
-    p.textContent = "NEW · " + a.text;
+    var txt = p.querySelector(".ddf-age-text");
+    if (!txt) { p.textContent = ""; txt = document.createElement("span"); txt.className = "ddf-age-text"; p.appendChild(txt); p.appendChild(document.createTextNode(" ")); p.appendChild(S.objectiveControl()); }
+    txt.textContent = "NEW · " + a.text;
     p.className = "ddf-data-age" + (a.stale ? " stale" : "");
   }
   /* Staging tag, and nav links that stay on staging (site.js redraws the nav, so this is re-applied). */
@@ -178,6 +197,7 @@
       st.textContent = /* the staging tag sits under the wordmark and takes no width in the live header row */
         "header .ddf-staging-tag{position:absolute;bottom:1px;border:0!important;padding:0!important;font-size:8px!important;line-height:1}" + /* any width: the tag takes no room in the live row */
         /* the data-age line: fine print, and the live attention colours when the snapshot is behind */
+        "main .ddf-objective{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600;color:var(--text,#12202c)}main .ddf-objective select{min-height:32px;font:inherit;font-weight:500}" +
         "main .ddf-data-age{margin:0 0 16px;max-width:none;font-size:13px;line-height:1.45;color:var(--muted)}main .ddf-data-age.stale{padding:8px 12px;border-left:3px solid var(--attention-text);border-radius:0 8px 8px 0;background:var(--attention);color:var(--attention-text)}";
       document.head.appendChild(st);
     }
@@ -217,7 +237,9 @@
   async function boot() {
     if (!window.supabase) throw new Error("Sign-in did not load. Check your connection and reload.");
     sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: location.hostname !== "datadrivenfootball.github.io" ? window.localStorage : window.sessionStorage /* remembered on DDF's own origin (ddf-app.github.io), this tab only on the shared one (JEG-1732) */}});
-    if (!(await sb.auth.getSession()).data.session) { say("Sign in to see your league here.", true); return; }
+    var sess = (await sb.auth.getSession()).data.session;
+    if (!sess) { say("Sign in to see your league here.", true); return; }
+    S.userId = sess.user && sess.user.id || null;
     var id = QS.get("league");
     if (!id) {
       var me = await api("/me");

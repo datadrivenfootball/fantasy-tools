@@ -45,11 +45,17 @@
   function na(reason) { var r = reason || "Not available"; return el("span", {class: "fw-na", title: r, "aria-label": "Not available. " + r, text: "—"}); }
   function signed(x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1); }
   function pts(x) { return signed(x) + " pts"; }
-  function winDelta(before, after) { /* change in win chance, in whole points of percent */
+  /* no percentages on the trade pages (Jeremy, 2026-11-29): the projected margin in words, before -> after */
+  function favText(m) { var r = Math.round(Math.abs(m)); return r < 1 ? "even" : (m > 0 ? "favored by " : "underdog by ") + r; }
+  function marginWords(before, after) {
     if (!isNum(before) || !isNum(after)) return null;
-    var d = Math.round((after - before) * 100);
-    return (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(d) + "% win";
+    var a = favText(before), b = favText(after);
+    if (a === b) return a;
+    var same = (before >= 0.5 && after >= 0.5) || (before <= -0.5 && after <= -0.5);
+    return same ? a + " → " + Math.round(Math.abs(after)) : a + " → " + b;
   }
+  function weeksText(weeks) { return weeks && weeks.length ? "weeks " + weeks[0] + (weeks.length > 1 ? "–" + weeks[weeks.length - 1] : "") : "the weeks left"; }
+  function moneyChip() { return el("span", {class: "fw-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}); }
   function dates(s) { /* "by 2026-11-28 (trade deadline)" -> "by Nov 28 (trade deadline)" */
     return String(s || "").replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, function (m, y, mo, d) {
       var dt = new Date(Date.UTC(+y, +mo - 1, +d));
@@ -81,8 +87,8 @@
     var ul = el("ul", {class: "fw-chips", "aria-label": "Your gain by week"});
     weeks.forEach(function (w) {
       var gm = (games || []).filter(function (x) { return x.week === w; })[0], g = gameOf(w);
-      var win = gm ? winDelta(gm.win_before, gm.win_after) : null;
-      ul.appendChild(chip(w, delta[w], win, !win && g && !g.opp ? (g.opp_note || "Opponent not set yet, so no win chance") : null));
+      var win = gm ? marginWords(gm.margin_before, gm.margin_after) : null;
+      ul.appendChild(chip(w, delta[w], win, !win && g && !g.opp ? (g.opp_note || "Opponent not set yet, so no projected margin") : null));
     });
     return ul;
   }
@@ -128,6 +134,7 @@
       return {kind: "offer", partner: pt.name, weeks: imp.weeks, delta: imp.sides[0].delta, their: imp.sides[1].delta, games: imp.games, total: total,
         /* priced only when every week has a number: a week left out would understate it */
         dollars: isNum(total) ? W.dollarsFor(state.plan, imp.sides[0].delta) : null,
+        odds: isNum(total) ? W.oddsFor(state.plan, imp.sides[0].delta) : null,
         give: g.ids.map(function (id) { return rosterName(myKey(), id); }), get: r.ids.map(function (id) { return rosterName(pt.team_key, id); })};
     }};
   }
@@ -144,7 +151,7 @@
       if (drop) { dropId = matchedTeam(myKey())[drop] || null; if (!dropId) return {why: nameOfKey(drop) + ", the drop, is not matched to a player on your team in the league data"}; }
       var a = W.addImpact(sm, state.data.weekly, myKey(), fa, dropId, {plan: state.plan, sd: state.plan.spread && state.plan.spread.sd});
       if (!a) return {why: "the league data has no team for you"};
-      return {kind: "pickup", weeks: a.weeks, delta: a.delta, games: a.games, total: a.total, dollars: isNum(a.total) ? a.dollars : null, rivals: a.rivals || [],
+      return {kind: "pickup", weeks: a.weeks, delta: a.delta, games: a.games, total: a.total, dollars: isNum(a.total) ? a.dollars : null, odds: isNum(a.total) ? a.odds : null, rivals: a.rivals || [],
         /* the live card names no drop: with an open roster spot nobody goes; with a full roster addImpact counts the
            cheapest drop and the card says who */
         assumedDrop: !drop && a.drop ? a.drop.name : null,
@@ -154,15 +161,19 @@
 
   /* ---------- the block inside a live card ---------- */
   function headLine(res) {
+    /* Wins & title (default): plain projected points over the weeks left, ranked by what they do for your playoff and
+       title chances. Prize money: the expected $ first, tinted, with a "$" chip (Jeremy, 2026-11-29). */
     var p = el("p", {class: "fw-line"});
     if (state.usd) {
-      p.appendChild(el("span", {class: "fw-lab", text: "Season Plan, expected $ "}));
-      p.appendChild(isNum(res.dollars) ? el("b", {"data-dir": res.dollars >= 0.005 ? "up" : res.dollars <= -0.005 ? "down" : "flat", text: dollarText(res.dollars)}) : na(NO_PROJ));
-      p.appendChild(document.createTextNode(" · "));
-    } else p.appendChild(el("span", {class: "fw-lab", text: "Season Plan, weekly points "}));
-    if (isNum(res.total)) p.appendChild(el(state.usd ? "span" : "b", {text: pts(res.total)}));
+      var m = el("span", {class: "fw-money"}, moneyChip(), " ");
+      m.appendChild(isNum(res.dollars) ? el("b", {"data-dir": res.dollars >= 0.005 ? "up" : res.dollars <= -0.005 ? "down" : "flat", text: dollarText(res.dollars)}) : na(NO_PROJ));
+      m.appendChild(document.createTextNode(" expected prize money"));
+      p.appendChild(m); p.appendChild(document.createTextNode(" · "));
+    } else p.appendChild(el("span", {class: "fw-lab", text: "Helps your season: "}));
+    if (isNum(res.total)) p.appendChild(el(state.usd ? "span" : "b", {"data-dir": state.usd ? null : res.total >= 0.05 ? "up" : res.total <= -0.05 ? "down" : "flat", text: pts(res.total)}));
     else p.appendChild(na(NO_PROJ));
-    p.appendChild(document.createTextNode(" over the weeks left"));
+    p.appendChild(document.createTextNode(" projected points, " + weeksText(res.weeks)));
+    if (!state.usd && res.odds && isNum(res.odds.peak) && isNum(res.total) && Math.abs(res.total) >= 0.05) p.appendChild(el("small", {class: "fw-peak", text: " · counts most in week " + res.odds.peak}));
     return p;
   }
   function partnerFlags(res) { /* "plays you in week N": a trade that helps them that week is a trade against yourself */
@@ -189,7 +200,8 @@
     }
     return box;
   }
-  function sortValue(res) { var v = res && !res.why ? (state.usd ? res.dollars : res.total) : null; return isNum(v) ? v : null; }
+  /* the sort ranks by the objective: expected $ (Prize money) or the odds-weighted gain (Wins & title) */
+  function sortValue(res) { var v = res && !res.why ? (state.usd ? res.dollars : res.odds ? res.odds.value : res.total) : null; return isNum(v) ? v : null; }
   function apply(card, job) {
     var done = Object.prototype.hasOwnProperty.call(state.cache, job.sig), res = done ? state.cache[job.sig] : null;
     var want = (done ? "" : "wait:") + job.sig, old = card.querySelector(".fw-enrich");
@@ -212,7 +224,7 @@
     // our own line in the live Sort info popover, after the live #sort-note (the live page rewrites that note's text on
     // every render, so a line inside it would vanish)
     var note = document.getElementById("sort-note");
-    if (note && !document.querySelector("[data-fw-note]")) note.insertAdjacentElement("afterend", el("span", {"data-fw-note": "", class: "fw-sortnote", role: "note", text: "NEW · Helps your season most: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth to your season." : "the projected points a move adds to your best lineup over the weeks left.") + " It orders the offers listed in each section, and the waiver pickups."}));
+    if (note && !document.querySelector("[data-fw-note]")) note.insertAdjacentElement("afterend", el("span", {"data-fw-note": "", class: "fw-sortnote", role: "note", text: "NEW · Helps your season most: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth in prize money (Optimize for: Prize money)." : "the projected points a move adds to your best lineup, each week weighted by what that game does for your playoff and title chances (Optimize for: Wins & title).") + " It orders the offers listed in each section, and the waiver pickups."}));
   }
   /* Only while our option is picked. Each card is stamped with its live position before the first move, so a live sort
      gets the live order back exactly, also in a list the live page does not redraw on a sort change (the pickups). */
@@ -296,7 +308,7 @@
     if (!b || !dl || !dl.date) return [];
     var r = b.res;
     return [{week: null, kind: "trade", when: "by " + dl.date + " (trade deadline)", when_sort: 0, gain: r.total,
-      text: "Trade window: best Natural fit offer below, " + r.give.join(" and ") + " for " + r.get.join(" and ") + " with " + r.partner + (state.usd ? " (" + dollarText(r.dollars) + " expected over the season)" : "")}];
+      text: "Trade window: best Natural fit offer below, " + r.give.join(" and ") + " for " + r.get.join(" and ") + " with " + r.partner + (state.usd && isNum(r.dollars) ? " (" + dollarText(r.dollars) + " expected prize money)" : "")}];
   }
   function setBest(best) { /* redraw the panel only when the best offer changes */
     var sig = best ? best.sig : null;
@@ -374,10 +386,11 @@
     message(root, "Working out your moves…", "Reading weekly projections for the games you have left.");
     setTimeout(function () {
       try {
-        state.plan = W.plan(data.summary, data.weekly, {});
-        state.usd = state.plan.games.some(function (g) { return isNum(g.dollars_per_point); });
+        state.obj = S && S.objective ? S.objective() : "wins"; /* "Optimize for" (Jeremy, 2026-11-29), default Wins & title */
+        state.plan = W.plan(data.summary, data.weekly, {objective: state.obj});
+        state.usd = state.obj === "money" && state.plan.games.some(function (g) { return isNum(g.dollars_per_point); });
         /* the planner's timed moves; its own trade ideas are not used (no acceptance test is passed, so it offers none) */
-        state.moves = W.recommendations(data.summary, data.weekly, myKey(), {plan: state.plan}).moves_in_time.filter(function (m) { return m.kind !== "trade"; });
+        state.moves = W.recommendations(data.summary, data.weekly, myKey(), {plan: state.plan, objective: state.obj}).moves_in_time.filter(function (m) { return m.kind !== "trade"; });
       } catch (e) { state.plan = null; return message(root, "Your moves could not be worked out.", String((e && e.message) || e)); }
       root.textContent = "";
       state.movesBox = el("div", {class: "fw-moves"});
@@ -386,7 +399,7 @@
         el("summary", {}, el("span", {class: "fw-new", text: "NEW"}), el("span", {"aria-hidden": "true", text: " · "}), state.movesCount),
         state.movesBox);
       root.appendChild(panel);
-      panel.appendChild(el("p", {class: "muted fw-below", text: "On the offer and pickup cards below, the “" + (state.usd ? "Season Plan, expected $" : "Season Plan, weekly points") + "” lines come from weekly projections only, never DDF Value. Each chip is one week left: points gained in your best lineup, and the change in your win chance where the opponent is known." + (data.mock ? " Sample data: an invented league." : "")}));
+      panel.appendChild(el("p", {class: "muted fw-below", text: "On the offer and pickup cards below, the “" + (state.usd ? "expected prize money" : "Helps your season") + "” lines come from weekly projections only, never DDF Value. Each chip is one week left: points gained in your best lineup, and your projected margin in that game before → after, where the opponent is known." + (data.mock ? " Sample data: an invented league." : "")}));
       renderMoves(state.movesBox);
       addSortOption(); watch(); pass();
     }, 30);

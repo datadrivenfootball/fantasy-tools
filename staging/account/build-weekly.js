@@ -94,6 +94,26 @@
     catch (e) { return {error: "The weekly numbers could not be worked out for this trade (" + (e && e.message ? e.message : "error") + ")."}; }
   }
 
+  // ---------- the objective ("Optimize for", Jeremy 2026-11-29) ----------
+  /* The summary reads against the objective: Wins & title names the week that matters most; Prize money adds the
+     expected $ (the panel title is plain text, so the $ sign itself is the marker there). One plan per page visit. */
+  var planCache = null;
+  function planFor() {
+    if (planCache !== null) return planCache;
+    try { planCache = W.plan(ST.summary, ST.weekly, {objective: objective(), runs: 4000}); } catch (e) { planCache = false; }
+    return planCache;
+  }
+  function objective() { return ST && ST.objective ? ST.objective() : "wins"; }
+  function objectiveTail(delta) {
+    var p = planFor(); if (!p || !delta) return "";
+    if (objective() === "money") {
+      var d = W.dollarsFor(p, delta); if (!isNum(d)) return "";
+      return el("span", {class: "bw-money"}, el("span", {class: "bw-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}), " " + (d < 0 ? "−$" : "$") + Math.abs(d).toFixed(2) + " expected prize money");
+    }
+    var o = W.oddsFor(p, delta);
+    return o && isNum(o.peak) ? " · counts most in week " + o.peak : "";
+  }
+
   // ---------- Week by week, both sides ----------
   /* "Include waiver adds (both teams)" (Jeremy, 2026-11-29: "This needs explanation, and we also need to include their
      waiver adds."). Off by default; kept while the page is open. */
@@ -148,19 +168,20 @@
       row("Change", "bw-change", function (w) { return deltaCell(s.delta[w]); }, deltaCell(s.total_delta, true));
     });
     var game = {}; d.games.forEach(function (g) { game[g.week] = g; });
-    var NO_OPP = "No opponent set for that week yet", NO_WIN = "No win chance without both lineup totals";
+    var NO_OPP = "No opponent set for that week yet", NO_WIN = "No projected margin without both lineup totals";
     group("Your game that week");
     row("Opponent", "bw-opp", function (w) {
       var g = game[w] || {};
       if (!g.opp_name) return el("td", {class: "bw-num"}, notes.na(NO_OPP));
       return el("td", {class: "bw-num" + (g.is_partner ? " bw-twice" : "")}, el("span", {class: "bw-oppname", text: g.opp_name}), g.is_partner ? el("span", {class: "bw-chip", text: "counts twice"}) : null);
     });
-    var pct = function (v, g) { return isNum(v) ? Math.round(v * 100) + "%" : notes.na(g && g.opp_name ? NO_WIN : NO_OPP); };
-    row("Win chance before", null, function (w) { var g = game[w] || {}; return el("td", {class: "bw-num"}, pct(g.win_before, g)); });
-    row("Win chance after", "bw-change", function (w) {
-      var g = game[w] || {}, both = isNum(g.win_before) && isNum(g.win_after);
-      var diff = both ? Math.round(g.win_after * 100) - Math.round(g.win_before * 100) : null;
-      return el("td", {class: "bw-num", "data-dir": diff === null || diff === 0 ? "flat" : diff > 0 ? "up" : "down"}, pct(g.win_after, g));
+    // no percentages on the trade pages (Jeremy, 2026-11-29): the projected margin in words
+    var fav = function (m, g) { if (!isNum(m)) return notes.na(g && g.opp_name ? NO_WIN : NO_OPP); var r = Math.round(Math.abs(m)); return r < 1 ? "even" : (m > 0 ? "favored by " : "underdog by ") + r; };
+    row("Before", null, function (w) { var g = game[w] || {}; return el("td", {class: "bw-num bw-fav"}, fav(g.margin_before, g)); });
+    row("After", "bw-change", function (w) {
+      var g = game[w] || {}, both = isNum(g.margin_before) && isNum(g.margin_after);
+      var diff = both ? g.margin_after - g.margin_before : null;
+      return el("td", {class: "bw-num bw-fav", "data-dir": diff === null || Math.abs(diff) < 0.5 ? "flat" : diff > 0 ? "up" : "down"}, fav(g.margin_after, g));
     });
     body.replaceChildren(el("p", {class: "bw-rule", text: "Both teams play their best legal lineup every week in this panel."}), waiverToggle(d));
     var twice = d.games.filter(function (g) { return g.is_partner; });
@@ -232,8 +253,13 @@
         playersP.sec.hidden = true;
         return;
       }
-      var myName = r.data.sides[0].name, gain = r.data.sides[0].total_delta;
-      if (isNum(gain)) weeksP.extra.textContent = " · " + signed(gain) + " points for you over the weeks left";
+      var myName = r.data.sides[0].name, gain = r.data.sides[0].total_delta, wk = r.data.weeks;
+      var span = wk.length ? "weeks " + wk[0] + (wk.length > 1 ? "–" + wk[wk.length - 1] : "") : "the weeks left";
+      if (isNum(gain)) {
+        var tail = objectiveTail(r.data.sides[0].delta);
+        weeksP.extra.textContent = " · " + signed(gain) + " projected points for you, " + span + (typeof tail === "string" ? tail : " · ");
+        if (typeof tail !== "string") weeksP.extra.appendChild(tail);
+      }
       var hadFocus = document.activeElement && document.activeElement.id === "bw-waivers-cb";
       renderWeeks(weeksP.body, r.data, t);
       if (hadFocus) { var cb = document.getElementById("bw-waivers-cb"); if (cb) cb.focus(); } /* the redraw replaces the checkbox */

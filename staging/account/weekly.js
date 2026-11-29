@@ -292,6 +292,9 @@
   function plan(summary, weekly, opts) {
     opts = opts || {};
     var RUNS = opts.runs || 10000;
+    // objective (Jeremy, 2026-11-29): "wins" (default) = regular-season wins, then the title, no prize money shown;
+    // "money" = expected prize money from settings.payouts
+    var objMoney = opts.objective === "money";
     var rand = rng(opts.seed || 1736);
     var st = summary.settings || {};
     var teams = summary.teams || [];
@@ -491,7 +494,7 @@
       if (places) { // the league's payouts are known: the stake is the change in expected prize money
         g.stake.dollars = isNum(dMoney) ? Math.round(dMoney) : null;
         g.stake.title_points = null; g.stake.unpriced = [];
-        g.stake.text = isNum(dMoney) ? "$" + Math.round(dMoney) + " at stake" : null;
+        g.stake.text = isNum(dMoney) ? "a $" + Math.max(0, Math.round(dMoney)) + " game (prize money at stake)" : null; // below 0 is simulation noise
         return;
       }
       var dollars = 0, priced = false, te = 0, unpriced = false;
@@ -505,6 +508,12 @@
       g.stake.title_points = unpriced ? r1(te) : null;
       g.stake.text = (priced ? "$" + Math.round(dollars) : "") + (priced && unpriced ? " + " : "") + (unpriced ? r1(te).toFixed(1) + " pts of title odds" : "") + " at stake";
       g.stake.unpriced = ["title", "runner_up", "best_record"].filter(function (k) { return !isNum(payouts[k]); });
+    }
+    function oddsText(o) {
+      if (!o) return null;
+      var pc = function (x) { return x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(100 * x) + "%"; };
+      var pair = function (lab, x) { return lab + " " + pc(x.win) + " with a win, " + (x.loss === 0 ? "out with a loss" : pc(x.loss) + " with a loss"); };
+      return o.playoffs ? pair("Playoff odds", o.playoffs) : o.title ? pair("Title odds", o.title) : o.seed ? pair((o.seed.basis || "Seed") + " odds", o.seed) : null;
     }
     var gamesOut = [];
     var myWinP = [];
@@ -566,12 +575,20 @@
         var titleSim = !!(bp && poWeeks.length >= bp.rounds.length); // title and runner-up counts exist only with the full bracket
         var diff = function (k) { var a = rate(bw, k), b = rate(bl, k); return a === null || b === null ? null : a - b; };
         priceStake(g, titleSim ? diff("title") : null, titleSim ? diff("runner") : null, tp, titleSim ? diff("money") : null);
+        // Wins & title (Jeremy, 2026-11-29: "optimize for winning the regular season and then the championship"): a
+        // regular-season game is worth its swing in playoff odds plus half its swing in seed (bye or 1st seed) odds
+        g.stake.odds = {playoffs: spots ? {win: r3(rate(bw, "playoff")), loss: r3(rate(bl, "playoff"))} : null,
+          seed: ss === null ? null : {win: r3(rate(bw, key2)), loss: r3(rate(bl, key2)), basis: g.stake.seed_basis},
+          title: titleSim && bw.n && bl.n ? {win: r3(bw.title / bw.n), loss: r3(bl.title / bl.n)} : null};
+        g.odds_stake = sp === null && ss === null ? null : (sp || 0) + 0.5 * (ss || 0);
         if (!titleSim && g.stake.text) g.stake.text += places ? "" : " (title odds need the full bracket, so only best record counts)";
         if (!titleSim && places) g.stake.text = "Stake needs the full bracket";
       }
       if (phase === "playoffs" && poStake[w] && poStake[w].win.n && poStake[w].loss.n) {
         var pw = poStake[w].win, pl = poStake[w].loss;
         priceStake(g, pw.title / pw.n - pl.title / pl.n, pw.runner / pw.n - pl.runner / pl.n, 0, pw.money / pw.n - pl.money / pl.n);
+        g.stake.odds = {title: {win: r3(pw.title / pw.n), loss: r3(pl.title / pl.n)}}; // a playoff game: its swing in title odds
+        g.odds_stake = pw.title / pw.n - pl.title / pl.n;
         if (places && thirdGame && w === poWeeks[poWeeks.length - 1] && g.stake.text) // the last week is the final or the 3rd-place game
           g.stake.text += " (final: $" + ((places[1] || 0) - (places[2] || 0)) + ", 3rd-place game: $" + ((places[3] || 0) - (places[4] || 0)) + ")";
       }
@@ -579,18 +596,28 @@
       else if (isNum(payouts.high_score_week)) g.high_score.no_payout = true; // e.g. USO pays the high score in weeks 1-15 only
       // dollars per projected point this week: the game's stake times how much a point moves the win chance, plus the
       // high-score payout times how much a point moves the chance of the week's top score (Portfolio Value in $/pt)
+      var sdM = sdOf[meKey][w], sdO = oppKey ? sdOf[oppKey][w] : sd, sdd = Math.sqrt(sdM * sdM + sdO * sdO);
+      var reach = phase === "playoffs" ? (poAlive[w] || 0) / acc.n : 1; // the stake is conditional on playing the game; per-point weights are not
+      var dens = isNum(g.margin) ? Math.exp(-0.5 * Math.pow(g.margin / sdd, 2)) / (sdd * Math.sqrt(2 * Math.PI)) : null;
+      g.reach = r3(reach);
+      // odds per projected point this week (the Wins & title objective): the game's odds stake times how much a point
+      // moves the win chance; no payouts and no high score in it
+      g.odds_per_point = isNum(g.odds_stake) && dens !== null ? reach * g.odds_stake * dens : null;
       if (places) {
-        var sdM = sdOf[meKey][w], sdO = oppKey ? sdOf[oppKey][w] : sd, sdd = Math.sqrt(sdM * sdM + sdO * sdO);
-        var reach = phase === "playoffs" ? (poAlive[w] || 0) / acc.n : 1; // the stake is conditional on playing the game; $/pt is not
-        g.reach = r3(reach);
-        var lg = isNum(g.stake.dollars) && isNum(g.margin) ? reach * g.stake.dollars * Math.exp(-0.5 * Math.pow(g.margin / sdd, 2)) / (sdd * Math.sqrt(2 * Math.PI)) : null;
+        var lg = isNum(g.stake.dollars) && dens !== null ? reach * g.stake.dollars * dens : null;
         var lh = hsWeekPays(w) ? payouts.high_score_week * hsSlope(w) : 0;
         g.dollars_per_point = lg === null && !lh ? null : Math.round(((lg || 0) + lh) * 100) / 100;
       }
-      if (g.high_score.chance >= 0.08) g.goals.push("high_score");
+      if (objMoney && g.high_score.chance >= 0.08) g.goals.push("high_score");
       if (phase === "regular" && g.stake.top_seed !== null && Math.abs(g.stake.top_seed) >= 0.02) g.goals.push("record");
       if (phase === "regular" && g.stake.seed !== null && Math.abs(g.stake.seed) >= 0.02) g.goals.push("seed");
       if (phase === "playoffs" || (g.stake.playoffs !== null && Math.abs(g.stake.playoffs) >= 0.02)) g.goals.push("playoffs");
+      if (!objMoney) { // Wins & title: the stake reads as odds (Season Plan keeps percentages), and no $ anywhere
+        g.stake.text = oddsText(g.stake.odds);
+        g.stake.unpriced = [];
+        delete g.high_score.expected_dollars;
+      }
+      g.objective = objMoney ? "money" : "wins";
       g.moves = movesFor(summary, weekly, me, w, slots, mine, cur, m, {now: now, lockAt: lockAt});
       gamesOut.push(g);
     });
@@ -631,13 +658,15 @@
     var expMoney = places && full ? Math.round(acc.money / acc.n) : null;
     var minPlace = places && spots ? Math.min.apply(null, Object.keys(places).filter(function (k) { return +k <= spots; }).map(function (k) { return places[k]; })) : null;
     var psrc = payouts.source ? " (" + payouts.source + ")" : "";
-    var goals = GOALS.filter(function (g) { return !(g.id === "record" && payouts.best_record === 0); }).map(function (g) { // no prize, no goal
+    // Wins & title: the weekly high score is a prize, not a win, so it is not a goal; no $ in the details
+    var pay = objMoney ? payouts : {};
+    var goals = GOALS.filter(function (g) { return objMoney ? !(g.id === "record" && payouts.best_record === 0) : g.id !== "high_score"; }).map(function (g) { // no prize, no goal
       var detail = g.id === "high_score" ? (isNum(payouts.high_score_week)
           ? "$" + payouts.high_score_week + " a week" + (isNum(payouts.high_score_through_week) ? " through week " + payouts.high_score_through_week : "") + psrc + ". Expected from the weeks left: $" + hsDollars.toFixed(2) + "."
           : "Expected weekly high scores left: " + hsExpected.toFixed(1))
-        : g.id === "record" ? (isNum(payouts.best_record) ? "$" + payouts.best_record + " prize" + psrc + "; " : "") + "best record in " + Math.round(100 * simOut.top_seed_p) + "% of runs"
+        : g.id === "record" ? (isNum(pay.best_record) ? "$" + pay.best_record + " prize" + psrc + "; " : "") + "best record in " + Math.round(100 * simOut.top_seed_p) + "% of runs"
         : g.id === "seed" ? "Expected seed " + simOut.expected_seed + (simOut.bye_p !== null ? "; bye in " + Math.round(100 * simOut.bye_p) + "%" : "")
-        : expMoney !== null ? "Expected prize money $" + expMoney + psrc + ": playoffs " + Math.round(100 * (simOut.playoff_p || 0)) + "% (worth at least $" + minPlace + "), title " + Math.round(100 * simOut.title_p) + "% ($" + (places[1] || 0) + ")"
+        : objMoney && expMoney !== null ? "$" + expMoney + " expected prize money" + psrc + ": playoffs " + Math.round(100 * (simOut.playoff_p || 0)) + "% (worth at least $" + minPlace + "), title " + Math.round(100 * simOut.title_p) + "% ($" + (places[1] || 0) + ")"
         : simOut.title_p !== null ? "Playoffs in " + Math.round(100 * (simOut.playoff_p || 0)) + "%; title in " + Math.round(100 * simOut.title_p) + "%"
         : spots ? "Playoffs in " + Math.round(100 * (simOut.playoff_p || 0)) + "%; title odds need the bracket's remaining rounds" : "Playoff format not in the data";
       return {id: g.id, label: g.label, detail: detail};
@@ -661,7 +690,8 @@
     if (liveNote) sources.push("Week " + cur + " is under way: each team's total is its score so far (Yahoo) plus the best lineup among players whose game has not kicked off (nflverse kickoff times), with a spread that shrinks as games are played.");
     sources.push("Lineups: yours is your best legal lineup; each opponent's is the lineup they have set, with players on bye, Out or IR (or projected 0) and empty slots filled by their best bench player, nothing else changed. Yahoo's win chance is shown for the current week only, because for later weeks Yahoo projects lineups as they sit today.");
     sources.push("Kickers and defenses: when a team's kicker or defense is on bye, or no better than the average of the top four available on waivers that week, that average is counted as an assumed pickup (so it does not depend on winning one claim). Every team gets the same assumption.");
-    if (places) sources.push("Payouts" + psrc + ": " + Object.keys(places).sort().map(function (k) { return ord(+k) + " $" + places[k]; }).join(", ") +
+    if (!objMoney) sources.push("Optimizing for wins and the title: a regular-season game's stake is its swing in playoff odds plus half its swing in " + (bp && bp.byes ? "first-round bye" : "1st seed") + " odds; a playoff game's stake is its swing in title odds. Prize money is not used here (switch Optimize for to Prize money to see it).");
+    else if (places) sources.push("Payouts" + psrc + ": " + Object.keys(places).sort().map(function (k) { return ord(+k) + " $" + places[k]; }).join(", ") +
       (isNum(payouts.high_score_week) ? "; weekly high score $" + payouts.high_score_week + (isNum(payouts.high_score_through_week) ? " in weeks 1-" + payouts.high_score_through_week : "") : "") +
       (isNum(payouts.best_record) ? "; best record $" + payouts.best_record : "") + ". A game's stake is the change in expected prize money between winning and losing it; the high score is shown on its own, since points decide it, not the result." +
       (thirdGame ? " The semifinal losers play for 3rd in the last week." : ""));
@@ -688,6 +718,7 @@
         var sp = standings.filter(function (x) { return x.team_key === t.team_key; })[0] || {};
         return {team_key: t.team_key, name: t.name, faab: num(t.faab_remaining), waiver_priority: num(t.waiver_priority), playoff_p: sp.playoff_p, me: t.team_key === meKey};
       }).sort(function (a, b) { return (b.faab === null ? -1 : b.faab) - (a.faab === null ? -1 : a.faab); }),
+      objective: objMoney ? "money" : "wins",
       sources: sources, missing: missing, spreads: sdOf[meKey], payouts: payouts, money: {expected: expMoney, high_score_left: r1(hsDollars), source: payouts.source || null,
         expected_exact: places && full ? acc.money / acc.n : null, high_score_exact: hsDollars}, // unrounded, for comparing two plans
       lineup_rule: "Your lineup: your best legal lineup. Opponents: their lineup as set, with byes, Outs and empty slots filled from their bench (nothing else changed).",
@@ -918,6 +949,7 @@
       var oa = isP ? sides[1].after[w] : ob;
       var mb = sides[0].before[w], ma = sides[0].after[w];
       return {week: w, opp_name: opp.name, is_partner: isP,
+        margin_before: mb !== null && ob !== null ? r1(mb - ob) : null, margin_after: ma !== null && oa !== null ? r1(ma - oa) : null,
         win_before: mb !== null && ob !== null ? r3(winChance(mb - ob, sd)) : null,
         win_after: ma !== null && oa !== null ? r3(winChance(ma - oa, sd)) : null};
     });
@@ -971,13 +1003,16 @@
     var me = teamOf(summary, myKey || summary.my_team_key); if (!me) throw new Error("Pick your team first.");
     var slots = slotsOf(summary), weeks = weeksLeft(summary, weekly, opts.now);
     var p = opts.plan || null;
-    var weight = {}; // "For your games left": each week's points priced by what they are worth that week
-    var inDollars = !!(p && p.games.some(function (g) { return isNum(g.dollars_per_point); }));
+    // "For your games left": each week's points weighted by what they are worth that week. objective "money": $ per
+    // point (league payouts); otherwise Wins & title (the default, Jeremy 2026-11-29): odds per point. With neither, plain points.
+    var weight = {};
+    var money = opts.objective === "money";
+    var inDollars = money && !!(p && p.games.some(function (g) { return isNum(g.dollars_per_point); }));
+    var inOdds = !money && !!(p && p.games.some(function (g) { return isNum(g.odds_per_point); }));
     weeks.forEach(function (w) {
       var g = p ? p.games.filter(function (x) { return x.week === w; })[0] : null;
-      if (inDollars) { weight[w] = g && isNum(g.dollars_per_point) ? g.dollars_per_point : 0; return; } // $ per point (league payouts)
-      var st = g ? (g.phase === "playoffs" ? 1 : Math.max(Math.abs(g.stake.playoffs || 0), Math.abs(g.stake.seed || 0) * 0.5)) : 1;
-      weight[w] = g && g.phase === "playoffs" ? 1 : Math.max(0.05, st * 4); // no payouts: a swing of 25 points of odds weighs like a playoff game
+      var k = inDollars ? "dollars_per_point" : "odds_per_point";
+      weight[w] = inDollars || inOdds ? (g && isNum(g[k]) ? g[k] : 0) : 1;
     });
     var base = {}; weeks.forEach(function (w) { base[w] = teamWeek(summary, weekly, me.roster, w, slots).total; });
     var gainOver = function (roster) {
@@ -987,7 +1022,7 @@
         if (t === null || base[w] === null) { by[w] = null; ok = false; return; }
         by[w] = r1(t - base[w]); tot += t - base[w]; wt += (t - base[w]) * weight[w];
       });
-      return {by: by, total: ok ? r1(tot) : null, weighted: ok ? r1(wt) : null};
+      return {by: by, total: ok ? r1(tot) : null, weighted: ok ? (inOdds ? wt : r1(wt)) : null}; // odds stay unrounded (a chance, for ranking)
     };
     // adds: each free agent, with the drop that costs least once he is in
     // no K or DEF pickups or moves here (Jeremy, 2026-11-29: DDF does not evaluate them in the trade tool); the
@@ -1064,7 +1099,7 @@
       adds.forEach(function (x) { if (isNum(x.weighted_gain)) x.weighted_gain = Math.round(x.weighted_gain * 100) / 100; });
       trades.forEach(function (x) { if (isNum(x.my_weighted)) x.my_weighted = Math.round(x.my_weighted * 100) / 100; });
     }
-    return {weeks: weeks, weight: weight, weight_unit: inDollars ? "$" : "points", adds: adds, trades: trades, trades_unchecked: unchecked, moves_in_time: moves,
+    return {weeks: weeks, weight: weight, weight_unit: inDollars ? "$" : inOdds ? "odds" : "points", objective: inDollars ? "money" : inOdds ? "wins" : "points", adds: adds, trades: trades, trades_unchecked: unchecked, moves_in_time: moves,
       me: {faab: num(me.faab_remaining), waiver_priority: num(me.waiver_priority), faab_budget: num((summary.settings || {}).faab_budget)}};
   }
   // ---------- one pickup, as the live Waiver pickups card names it (JEG-1736: enrich the live cards, not a second list) ----------
@@ -1095,10 +1130,19 @@
       out.games.push({week: w, opp_name: opp ? opp.name : null, win_before: b !== null && o !== null ? r3(winChance(b - o, sd)) : null, win_after: a !== null && o !== null ? r3(winChance(a - o, sd)) : null});
     });
     out.dollars = dollarsFor(opts.plan, out.delta);
+    out.odds = oddsFor(opts.plan, out.delta);
     out.rivals = rivalsFor(summary, weekly, me, entry, weeks, slots);
     return out;
   }
   // expected dollars of a week-by-week point change, at the plan's $/pt (null without league payouts)
+  // the Wins & title value of a change in weekly points: sum of points x odds per point (a chance, 0-1; ranking only,
+  // never shown as a percentage on the trade pages). `peak` = the week that carries most of it.
+  function oddsFor(plan, delta) {
+    if (!plan || !plan.games || !plan.games.some(function (g) { return isNum(g.odds_per_point); })) return null;
+    var t = 0, any = false, peak = null, pv = 0;
+    plan.games.forEach(function (g) { var d = delta[g.week]; if (isNum(d) && isNum(g.odds_per_point)) { var v = d * g.odds_per_point; t += v; any = true; if (Math.abs(v) > pv) { pv = Math.abs(v); peak = g.week; } } });
+    return any ? {value: t, peak: peak} : null;
+  }
   function dollarsFor(plan, delta) {
     if (!plan || !plan.games || !plan.games.some(function (g) { return isNum(g.dollars_per_point); })) return null;
     var t = 0, any = false;
@@ -1123,5 +1167,5 @@
   }
 
   root.DDFWeekly = {plan: plan, slotsOf: slotsOf, lineup: lineup, teamWeek: teamWeek, playerWeek: playerWeek, winChance: winChance, fitSpread: fitSpread, phi: phi, dropCandidate: dropCandidate, cover: cover, tradeImpact: tradeImpact, waiverAdds: waiverAdds, recommendations: recommendations,
-    addImpact: addImpact, dollarsFor: dollarsFor};
+    addImpact: addImpact, dollarsFor: dollarsFor, oddsFor: oddsFor};
 })(typeof globalThis !== "undefined" ? globalThis : this);
