@@ -239,6 +239,34 @@ class LiveDump(unittest.TestCase):
         from spec_reference import pipeline_live as pl
         self._check_live(pl.build(only=["ppr/12/sf0", "ppr/12/sf1"]))
 
+    def test_ppr12_and_superflex_per_team_basis(self):
+        # JEG-1745 flag-on twin (Jeremy, 2026-11-28, off by default): pie =
+        # 200 x 12 = 2400 on both the 7-slot and the 8-slot (superflex) roster,
+        # every included source's Adjusted values total it, and each value is
+        # the default's times one factor (2400/2352 and 2400/2688).
+        from spec_reference import pipeline_live as pl
+        only = ["ppr/12/sf0", "ppr/12/sf1"]
+        base = pl.build(only=only)
+        on = pl.build(only=only, setting_extra={"pie_basis": "per_team", "budget_per_team": 200.0})
+        for sid, default_pie in (("ppr/12/sf0", 2352.0), ("ppr/12/sf1", 2688.0)):
+            s, b = on["settings"][sid], base["settings"][sid]
+            self.assertEqual(b["pie"], default_pie)
+            self.assertEqual(s["pie"], 2400.0)
+            self.assertEqual(s["included"], b["included"])
+            self.assertEqual(s["ddf_weights"], b["ddf_weights"])
+            ratio = 2400.0 / default_pie
+            for src in s["included"]:
+                tot = sum(v for v in s["values"]["adjusted"][src].values() if v)
+                self.assertAlmostEqual(tot, 2400.0, 6, f"{sid} {src}")
+                for k, v in s["values"]["adjusted"][src].items():
+                    bv = b["values"]["adjusted"][src][k]
+                    self.assertEqual(v is None, bv is None)
+                    if v is not None:
+                        self.assertAlmostEqual(v, bv * ratio, 9, f"{sid} {src} {k}")
+            ddf = sum(r["ddf"]["blended"]["value"] for r in s["rows"].values()
+                      if r["ddf"]["blended"]["value"] is not None)
+            self.assertAlmostEqual(ddf, 2400.0, 6, sid)
+
     def test_every_projection_held_is_a_degenerate_week(self):
         # Chain run 573 (2026-10-17, JEG-chain573): the fidelity pulse held
         # espn, cbsros and razzball, so no projection was in I. VP-2.2 f (no

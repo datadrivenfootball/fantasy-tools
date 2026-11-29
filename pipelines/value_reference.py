@@ -81,6 +81,13 @@ IMPUTE_MIN_FIT = 3
 ESTIMATE_FIT_N = 10
 DEFAULT_BENCH_SHARE = 0.15
 PIE_PER_STARTING_SLOT = 28.0
+# Optional total basis (Jeremy, 2026-11-28: "change the engine total", flag off
+# by default). "per_slot_28" = 28 x teams x starting slots (OC-1, the default);
+# "per_team" = budget_per_team x teams, so a league's values sum to its budget.
+PIE_BASIS_PER_SLOT = "per_slot_28"
+PIE_BASIS_PER_TEAM = "per_team"
+PIE_BASES = (PIE_BASIS_PER_SLOT, PIE_BASIS_PER_TEAM)
+BUDGET_PER_TEAM = 200.0
 GROUPS = tuple(f"{p}|{r}" for p in POSITIONS for r in ("starter", "bench"))
 
 # The page's sources (VP-0) and series (VP-11).
@@ -209,6 +216,11 @@ def setting_id(s: dict) -> str:
         keys = basis.get("sources") or ([basis["source"]] if basis.get("source") else sorted(w))
         base += "/basis:" + basis["mode"] + ":" + "+".join(
             f"{k}.{w[k]}" if k in w and basis["mode"] == "blend" else str(k) for k in keys)
+    # JEG-1745: a non-default pie basis is part of the setting's identity.
+    if s.get("pie_basis") not in (None, PIE_BASIS_PER_SLOT):
+        base += f"/pie:{s['pie_basis']}"
+        if s.get("budget_per_team") not in (None, BUDGET_PER_TEAM):
+            base += f"{s['budget_per_team']:g}"
     lineup = s.get("lineup")
     if not lineup:
         return base
@@ -269,6 +281,9 @@ class League:
     # projections their own split; live since the flip). Setting resolves it (argument, then the DDF_VALUE_SPLIT
     # environment variable); a League built directly takes this default.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
+    # JEG-1745: the pie's total basis (PIE_BASES); the default keeps OC-1.
+    pie_basis: str = PIE_BASIS_PER_SLOT
+    budget_per_team: float = BUDGET_PER_TEAM
 
     @property
     def starting_slots(self) -> int:
@@ -276,8 +291,18 @@ class League:
 
     @property
     def pie(self) -> float:
-        """VP-5.1 (OC-1): 28 per starting slot."""
-        return PIE_PER_STARTING_SLOT * self.teams * self.starting_slots
+        """VP-5.1 (OC-1): 28 per starting slot; per_team basis: budget x teams."""
+        return pie_total(self.teams, self.starting_slots, self.pie_basis, self.budget_per_team)
+
+
+def pie_total(teams: int, starting_slots: int, basis: str = PIE_BASIS_PER_SLOT,
+              budget_per_team: float = BUDGET_PER_TEAM) -> float:
+    """VP-5.1: the league's value total under the chosen basis (JEG-1745)."""
+    if basis == PIE_BASIS_PER_SLOT:
+        return PIE_PER_STARTING_SLOT * teams * starting_slots
+    if basis == PIE_BASIS_PER_TEAM:
+        return float(budget_per_team) * teams
+    raise ValueError(f"unknown pie basis {basis!r}; expected one of {PIE_BASES}")
 
 
 @dataclass
@@ -1965,8 +1990,11 @@ class Setting:
                  promotion_model: bool = True, flex_bench_seats: bool = True,
                  basis: dict | None = None, week: int | None = None,
                  league_rostered=None, bench_level: str = "ddf", league_reserve=(),
-                 ddf_split: str | None = None):
-        """league_rostered / bench_level / league_reserve: JEG-1188, a loaded
+                 ddf_split: str | None = None, pie_basis: str = PIE_BASIS_PER_SLOT,
+                 budget_per_team: float = BUDGET_PER_TEAM):
+        """pie_basis / budget_per_team: JEG-1745, the pie's total basis
+        (League fields; the default keeps 28 per starting slot).
+        league_rostered / bench_level / league_reserve: JEG-1188, a loaded
         league's rostered keys, the bench level to price at and the keys in
         IR or taxi slots (League fields).
         basis: JEG-1044, the reader's value basis (None = default).
@@ -2005,7 +2033,8 @@ class Setting:
             position_shares=position_shares, bench_share_override=bench_share_override,
             league_rostered=tuple(league_rostered) if league_rostered is not None else None,
             bench_level=bench_level, league_reserve=tuple(league_reserve or ()),
-            ddf_split=resolve_ddf_split(ddf_split))
+            ddf_split=resolve_ddf_split(ddf_split),
+            pie_basis=pie_basis, budget_per_team=float(budget_per_team))
         self.pos_of = {k: p["pos"] for k, p in inp.players.items()}
         self._current = None
         self._prior = None
@@ -2303,7 +2332,10 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
                 # JEG-1188: a loaded league (absent = the modeled bench).
                 league_rostered=setting_spec.get("league_rostered"),
                 bench_level=setting_spec.get("bench_level", "ddf"),
-                league_reserve=setting_spec.get("league_reserve", ()))
+                league_reserve=setting_spec.get("league_reserve", ()),
+                # JEG-1745: the optional per-team total basis (absent = OC-1).
+                pie_basis=setting_spec.get("pie_basis", PIE_BASIS_PER_SLOT),
+                budget_per_team=setting_spec.get("budget_per_team", BUDGET_PER_TEAM))
     res, st = s.result(), s.state()
     prior = s.prior_result()
     out = {"setting": setting_spec, "views": {}, "prior": {}, "composite": {}}

@@ -550,6 +550,13 @@ that day). JEG-1393 R4 (OP-01, OP-11).
    starting slot. It depends on neither scoring nor bench. At the default
    roster (7 starters) it is 1,568 / 1,960 / 2,352 / 2,744 at 8 / 10 / 12 /
    14 teams, and 2,688 at 12 teams with one superflex slot.
+   Optional per-team basis (Jeremy, 2026-11-28; off by default, staged per
+   surface): `pie_basis = "per_team"` gives `Pie(L) = 200 x T`, so a league's
+   values sum to its budget (2,400 at 12 teams on either roster). The output
+   is the default's times `200 / (28 x starters)`, one factor per setting, so
+   order, weights and allocation do not move. Python references only so far
+   (`League.pie_basis`, `Setting.pie_basis`); the JS engine takes it as
+   `input.pie`.
 2. **Budgets**: `b[g] = Pie x W[g]`. In fixed-share mode the bench budgets
    total `Pie x bs` (15% of the pie by default) for every source. Under
    expected starts (the live method) they total the bench groups' share of
