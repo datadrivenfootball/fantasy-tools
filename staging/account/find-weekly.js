@@ -131,6 +131,7 @@
         give: g.ids.map(function (id) { return rosterName(myKey(), id); }), get: r.ids.map(function (id) { return rosterName(pt.team_key, id); })};
     }};
   }
+  function kdefCard(card) { var p = enginePlayer(String(card.dataset.add || "")), pos = posOf(p && p.pos); return pos === "K" || pos === "DEF"; }
   /* one live pickup card -> {sig, run} (DDFWeekly.addImpact, with the drop the live card names) */
   function pickupJob(card) {
     var add = String(card.dataset.add || ""), drop = String(card.dataset.drop || "");
@@ -225,7 +226,7 @@
   }
   function reorder(box) {
     var cards = cardsOf(box);
-    if (cards.length < 2 || cards.some(function (c) { var b = c.querySelector(".fw-enrich"); return !b || /^wait:/.test(b.getAttribute("data-fw")); })) return;
+    if (cards.length < 2 || cards.some(function (c) { var b = c.querySelector(".fw-enrich"); return !c.hasAttribute("data-fw-skip") && (!b || /^wait:/.test(b.getAttribute("data-fw"))); })) return;
     if (!cards.some(function (c) { return c.hasAttribute("data-fw-live"); })) cards.forEach(function (c, i) { c.setAttribute("data-fw-live", String(i)); });
     var val = function (c) { var v = c.getAttribute("data-fw-value"); return v === null ? -Infinity : +v; };
     var live = function (c) { return +c.getAttribute("data-fw-live"); };
@@ -251,7 +252,12 @@
       // the trade line names only a Natural fit offer (at least 2 public charts even or better for them, both sides gain)
       if (card.getAttribute("data-cls") === "natural" && v !== null && v > 0 && (!best || v > best.v)) best = {v: v, res: res, sig: job.sig};
     });
-    [].forEach.call(document.querySelectorAll("[data-pickup]"), function (card) { if (!apply(card, pickupJob(card))) pending++; });
+    [].forEach.call(document.querySelectorAll("[data-pickup]"), function (card) {
+      // K and DEF pickups get no weekly block and no Season Plan rank (Jeremy, 2026-11-29: DDF does not evaluate kickers
+      // and defenses in the trade tool); the live card itself stays as it is, and our sort leaves it last in live order
+      if (kdefCard(card)) { card.setAttribute("data-fw-skip", ""); var o = card.querySelector(".fw-enrich"); if (o) o.remove(); card.removeAttribute("data-fw-value"); return; }
+      if (!apply(card, pickupJob(card))) pending++;
+    });
     [].forEach.call(document.querySelectorAll(".find-page .pkgs"), ourSort() ? reorder : restore);
     if (!pending) setBest(best);
     if (observer) observer.takeRecords(); /* our own writes are not a redraw */

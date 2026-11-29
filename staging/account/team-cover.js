@@ -48,27 +48,6 @@
       return tr;
     });
   }
-  function kdefRows(cover) {
-    return (cover.kdef || []).map(function (k) {
-      var label = k.pos === "DEF" ? "Defense" : "Kicker";
-      var who = el("th", {scope: "row", class: "cv-who"}, el("span", {class: "posname", text: k.starter ? k.starter.name : "No " + label.toLowerCase()}), el("span", {class: "players", text: k.pos}));
-      var state = el("td", {class: "cv-state"}, el("b", {class: "tier " + (k.backup ? "strong" : k.starter ? "average" : "weak"), text: k.backup ? "Backup" : k.starter ? "No backup" : "Hole"}),
-        el("small", {text: k.backup ? k.backup.name : k.best_add ? "Best add: " + k.best_add.name : "No add found in the league's free agents"}));
-      var tr = el("tr", {class: "cv-kdef"}, who, state), sum = 0, ok = !!k.starter;
-      cover.weeks.forEach(function (w) {
-        var sw = (k.starter_weeks || {})[w], c = (k.cost || {})[w], td = el("td", {class: "cv-wk", "data-week": "Wk " + w});
-        if (sw && sw.bye) td.appendChild(el("span", {class: "cv-bye", text: "BYE"}));
-        else td.appendChild(el("b", {class: "cv-cost"}, isNum(c) ? cost(c) : na(k.starter ? "No projection for week " + w : "No " + label.toLowerCase() + " on your roster")));
-        var add = k.best_add && k.best_add.weeks ? k.best_add.weeks[w] : null;
-        if (!k.backup && k.best_add) td.appendChild(el("small", {}, last(k.best_add.name) + " ", isNum(add) ? add.toFixed(1) : na("No projection for week " + w)));
-        if (isNum(c)) sum += c; else if (!(sw && sw.bye)) ok = false;
-        tr.appendChild(td);
-      });
-      tr.appendChild(el("td", {class: "cv-total num", "data-week": "Weeks left"}, ok ? cost(sum) : na("A week has no projection, so there is no total")));
-      return tr;
-    });
-  }
-
   function panel(summaryText) {
     var body = el("div", {class: "cv-body"});
     var det = el("details", {class: "card cover", id: "team-cover"},
@@ -79,7 +58,7 @@
   function render(cover, sample) {
     var counts = {hole: 0, thin: 0};
     cover.starters.forEach(function (s) { if (counts[s.kind] !== undefined) counts[s.kind]++; });
-    var any = cover.starters.length || (cover.kdef || []).length;
+    var any = cover.starters.length;
     var p = panel(TITLE + (any ? " · " + (counts.hole ? counts.hole + (counts.hole === 1 ? " hole" : " holes") : "no holes") + (counts.thin ? ", " + counts.thin + " thin" : "") : "")), sec = p.body;
     sec.appendChild(el("p", {class: "cv-intro"}, "What losing each starter costs your lineup in the weeks left, and who steps in. Holes first." + (sample ? " Sample numbers." : "") + " ",
       el("details", {class: "info"}, el("summary", {"aria-label": "How cover is worked out", text: "ⓘ"}),
@@ -94,8 +73,6 @@
     head.appendChild(el("th", {scope: "col", class: "num", text: "WEEKS LEFT"}));
     var body = el("tbody");
     starterRows(cover).forEach(function (r) { body.appendChild(r); });
-    var kd = kdefRows(cover);
-    if (kd.length) { body.appendChild(el("tr", {class: "cv-sep"}, el("th", {colspan: String(cover.weeks.length + 3), scope: "rowgroup", text: "Kicker and defense: starter over backup"}))); kd.forEach(function (r) { body.appendChild(r); }); }
     sec.appendChild(el("div", {class: "table-wrap"}, el("table", {class: "cv-table"}, el("caption", {class: "cv-sr", text: "Points your best lineup loses each week without each starter, and who steps in"}), el("thead", {}, head), body)));
     var notes = el("ul", {class: "cv-notes"});
     (cover.notes || []).forEach(function (n) { notes.appendChild(el("li", {text: n})); });

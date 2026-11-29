@@ -721,8 +721,9 @@
       var outs = startersNow.filter(function (p) { return openBest.every(function (s) { return s.player_id !== p.player_id; }); });
       if (!unknown && ins.length && mine.total !== null && bestOpen - nowOpen >= 0.5) {
         var ks = ins.concat(outs).map(function (x) { return kickoffOf(weekly, x, w); }).filter(function (x) { return x !== null; });
+        var who = function (x) { return {name: x.name, pos: x.pos, points: x.points, kickoff: kickoffOf(weekly, x, w)}; };
         out.push({kind: "start", text: "Start " + ins.map(function (s) { return s.name; }).join(", ") + (outs.length ? " over " + outs.map(function (p) { return p.name; }).join(", ") : ""), gain: r1(bestOpen - nowOpen),
-          when: ks.length ? "before the first of those games, " + kickText(Math.min.apply(null, ks)) : "before their games start"});
+          when: ks.length ? "before the first of those games, " + kickText(Math.min.apply(null, ks)) : "before their games start", ins: ins.map(who), outs: outs.map(who)});
       }
     }
     // watch: a starter listed Q or D who has not played yet (an injury designation is this week's news only)
@@ -732,7 +733,7 @@
       var without = mine.live ? null : teamWeek(summary, weekly, roster.filter(function (e) { return e.player_id !== s.player_id; }), w, slots);
       var sub = without ? without.starters.filter(function (x) { return x.player_id && mine.starters.every(function (y) { return y.player_id !== x.player_id; }); })[0] : null;
       var sk = kickoffOf(weekly, s, w);
-      out.push({kind: "watch", text: s.name + " is " + s.status + ": if he sits, " + (sub ? sub.name + " starts" : without ? "the slot is empty" : "the next best player starts"), gain: t !== null && mine.total !== null ? r1(t - mine.total) : null,
+      out.push({kind: "watch", pos: s.pos, text: s.name + " is " + s.status + ": if he sits, " + (sub ? sub.name + " starts" : without ? "the slot is empty" : "the next best player starts"), gain: t !== null && mine.total !== null ? r1(t - mine.total) : null,
         when: sk !== null ? "decide before his game, " + kickText(sk) : "decide before his game starts"});
     });
     // adds from the free agents in the snapshot: this week's gain once the cheapest drop is made
@@ -766,12 +767,13 @@
     return out;
   }
   // the bench player whose loss costs the least over the weeks left (weekly projections, never DDF Value)
-  function dropCandidate(summary, weekly, roster, slots, fromWeek, keepId) {
+  // noKdef: never K or DEF (the trade pages make no K/DEF recommendations, so they never say "drop your kicker")
+  function dropCandidate(summary, weekly, roster, slots, fromWeek, keepId, noKdef) {
     var weeks = (weekly.weeks || []).filter(function (w) { return w >= fromWeek; });
     var base = {}; weeks.forEach(function (w) { base[w] = teamWeek(summary, weekly, roster, w, slots).total; });
     var best = null;
     roster.forEach(function (e) {
-      if (RESERVE[String(e.slot || "").toUpperCase()] || e.player_id === keepId) return;
+      if (RESERVE[String(e.slot || "").toUpperCase()] || e.player_id === keepId || (noKdef && isKdef(posOf(e)))) return;
       var rest = roster.filter(function (x) { return x.player_id !== e.player_id; });
       var cost = 0, ok = true, own = 0;
       weeks.forEach(function (w) {
@@ -827,28 +829,11 @@
     });
     var rank = {hole: 0, thin: 1, ok: 2};
     starters.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || (b.total_cost || 0) - (a.total_cost || 0); });
-    // K and DEF: the starter, a backup on the roster, and the best add from the free agents in the data
-    var fas = summary.free_agents || [];
-    var kdef = ["K", "DEF"].filter(function (pos) { return slots.some(function (s) { return (ELIGIBLE[s] || []).indexOf(pos) >= 0; }); }).map(function (pos) {
-      var mine = roster.filter(function (e) { return posOf(e) === pos && e.slot !== "IR"; });
-      var tot = function (e) { return weeks.reduce(function (a, w) { return a + (playerWeek(weekly, e, w).points || 0); }, 0); };
-      mine.sort(function (a, b) { return tot(b) - tot(a); });
-      var cands = fas.filter(function (f) { return posOf(f) === pos; }).sort(function (a, b) { return tot(b) - tot(a); });
-      // the cover is the better of a rostered backup and the assumed waiver pickup (top-4 average that week)
-      var cost = {}, waiver = {};
-      weeks.forEach(function (w) {
-        var st = streamPlayers(summary, weekly, w, slots).filter(function (x) { return x.pos === pos; })[0];
-        waiver[w] = st ? st.points : null;
-        var s = mine[0] ? playerWeek(weekly, mine[0], w) : null, bk = mine[1] ? playerWeek(weekly, mine[1], w) : null;
-        var repl = Math.max(bk && bk.points !== null && !bk.bye ? bk.points : 0, st ? st.points : 0);
-        cost[w] = !s || s.points === null ? null : s.bye ? 0 : r1(Math.max(0, s.points - repl));
-      });
-      return {pos: pos, starter: mine[0] ? {player_id: mine[0].player_id, name: mine[0].name} : null, backup: mine[1] ? {player_id: mine[1].player_id, name: mine[1].name} : null,
-        best_add: {player_id: "stream:" + pos, name: "Waiver average (top 4)", weeks: waiver}, cost: cost,
-        starter_weeks: mine[0] ? weeks.reduce(function (o, w) { var x = playerWeek(weekly, mine[0], w); o[w] = {points: x.points, bye: x.bye}; return o; }, {}) : null};
-    });
-    var notes = ["Cost = your best lineup that week minus your best lineup without him, from weekly projections."];
-    return {weeks: weeks, starters: starters, kdef: kdef, notes: notes};
+    // No K or DEF (Jeremy, 2026-11-29): "we don't evaluate kickers and defenses in the trade tool, so we shouldn't be
+    // surfacing recommendations about them here." The lineups above still count them; Cover lists QB/RB/WR/TE only.
+    var notes = ["Cost = your best lineup that week minus your best lineup without him, from weekly projections.",
+      "QB, RB, WR and TE only: DDF does not evaluate kickers and defenses, so it does not cover them. Your lineup totals still count them."];
+    return {weeks: weeks, starters: starters, notes: notes};
   }
 
   // ---------- Build a Trade: both sides by week, and player by player ----------
@@ -908,6 +893,33 @@
   }
 
   // ---------- Trade & Waiver Recommendations: ranked by weekly gain ----------
+  function isKdef(pos) { return pos === "K" || pos === "DEF"; }
+  // a start/sit move with the K and DEF swaps taken out: K and DEF fill only their own slots, so the gain of the rest is
+  // exactly their points in minus their points out. Null when only K or DEF changed.
+  // an add whose drop is K or DEF: the best other drop for that week instead, or null (the live week is not redone)
+  function addWithoutKdefDrop(summary, weekly, me, m, g) {
+    var ros = active(me.roster);
+    var dropped = ros.filter(function (e) { return e.player_id === m.drop_id; })[0];
+    if (!dropped || !isKdef(posOf(dropped))) return m;
+    var fa = (summary.free_agents || []).filter(function (f) { return f.player_id === m.player_id; })[0];
+    if (!fa || g.mine.live || g.mine.total === null) return null; /* the live week counts banked points: not redone here */
+    var slots = slotsOf(summary), withFa = ros.concat([fa]);
+    var drop = dropCandidate(summary, weekly, withFa, slots, g.week, fa.player_id, true);
+    var t = teamWeek(summary, weekly, drop ? withFa.filter(function (e) { return e.player_id !== drop.player_id; }) : withFa, g.week, slots).total;
+    var gain = t === null ? null : r1(t - g.mine.total);
+    if (gain === null || gain < 2) return null;
+    return Object.assign({}, m, {text: m.text.replace(/; drop .*$/, "") + (drop ? "; drop " + drop.name : ""), gain: gain, drop_id: drop ? drop.player_id : null});
+  }
+  function startWithoutKdef(m) {
+    var ins = m.ins.filter(function (x) { return !isKdef(x.pos); }), outs = m.outs.filter(function (x) { return !isKdef(x.pos); });
+    if (ins.length === m.ins.length && outs.length === m.outs.length) return m;
+    if (!ins.length) return null;
+    var sum = function (l) { return l.reduce(function (a, x) { return a + (x.points || 0); }, 0); };
+    var gain = r1(sum(ins) - sum(outs)); if (gain < 0.5) return null;
+    var ks = ins.concat(outs).map(function (x) { return x.kickoff; }).filter(function (x) { return x !== null && x !== undefined; });
+    return Object.assign({}, m, {text: "Start " + ins.map(function (x) { return x.name; }).join(", ") + (outs.length ? " over " + outs.map(function (x) { return x.name; }).join(", ") : ""), gain: gain,
+      when: ks.length ? "before the first of those games, " + kickText(Math.min.apply(null, ks)) : "before their games start"});
+  }
   function recommendations(summary, weekly, myKey, opts) {
     opts = opts || {};
     var me = teamOf(summary, myKey || summary.my_team_key); if (!me) throw new Error("Pick your team first.");
@@ -932,9 +944,11 @@
       return {by: by, total: ok ? r1(tot) : null, weighted: ok ? r1(wt) : null};
     };
     // adds: each free agent, with the drop that costs least once he is in
-    var adds = (summary.free_agents || []).map(function (fa) {
+    // no K or DEF pickups or moves here (Jeremy, 2026-11-29: DDF does not evaluate them in the trade tool); the
+    // Season Plan page is the one place their assumed waiver pickups are planned
+    var adds = (summary.free_agents || []).filter(function (fa) { return !isKdef(posOf(fa)); }).map(function (fa) {
       var withFa = me.roster.concat([fa]);
-      var drop = dropCandidate(summary, weekly, withFa, slots, weeks[0], fa.player_id);
+      var drop = dropCandidate(summary, weekly, withFa, slots, weeks[0], fa.player_id, true);
       var after = drop ? withFa.filter(function (e) { return e.player_id !== drop.player_id; }) : withFa;
       var g = gainOver(after);
       return {player_id: fa.player_id, name: fa.name, pos: posOf(fa), nfl_team: fa.nfl_team || null, status: fa.status || null, percent_owned: num(fa.percent_owned),
@@ -990,8 +1004,11 @@
     var moves = [];
     if (p) p.games.forEach(function (g) {
       g.moves.forEach(function (m) {
-        if (m.kind === "bye") return;
-        moves.push({week: g.week, kind: m.kind, text: m.text, gain: m.gain, when: m.when || "week " + g.week, when_sort: g.week * 10 + (m.kind === "add" ? 0 : m.kind === "start" ? 2 : m.kind === "assumed" ? 5 : 1)}); // assumed K/DEF pickups: quiet, after the real moves
+        if (m.kind === "bye" || m.kind === "assumed" || (m.kind === "watch" && isKdef(m.pos))) return;
+        if (m.kind === "start" && m.ins) m = startWithoutKdef(m);
+        if (m && m.kind === "add" && m.drop_id) m = addWithoutKdefDrop(summary, weekly, me, m, g);
+        if (!m) return;
+        moves.push({week: g.week, kind: m.kind, text: m.text, gain: m.gain, when: m.when || "week " + g.week, when_sort: g.week * 10 + (m.kind === "add" ? 0 : m.kind === "start" ? 2 : 1)});
       });
     });
     var dl = summary.settings && summary.settings.trade_deadline;
@@ -1017,7 +1034,7 @@
     var spots = ((summary.settings || {}).roster_positions || []).filter(function (x) { return !RESERVE[String(x).toUpperCase()]; }).length;
     var room = spots > 0 && roster.length < spots;
     var drop = dropId ? roster.filter(function (e) { return e.player_id === dropId; })[0] || null
-      : room ? null : dropCandidate(summary, weekly, roster.concat([entry]), slots, weeks[0], fa.player_id);
+      : room ? null : dropCandidate(summary, weekly, roster.concat([entry]), slots, weeks[0], fa.player_id, true);
     var after = roster.concat([entry]).filter(function (e) { return !drop || e.player_id !== drop.player_id; });
     var sd = opts.sd || fitSpread(summary).sd, sched = {};
     (summary.schedule || []).forEach(function (w) { sched[w.week] = w.matchups || []; });

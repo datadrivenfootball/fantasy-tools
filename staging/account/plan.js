@@ -221,7 +221,9 @@
     (plan.goals || []).forEach(function (g) { goalLabel[g.id] = GOAL_SHORT[g.id] || g.label || g.id; });
     var sec = el("section", {"aria-labelledby": "gl-games-t"}, el("h2", {id: "gl-games-t", text: "Game by game"}),
       el("p", {class: "muted", text: "Each side's total is its best legal lineup on this week's projections. Tap a game to see both lineups."}),
-      plan.win_note ? el("p", {class: "fine gl-how", text: plan.win_note}) : null);
+      plan.win_note ? el("p", {class: "fine gl-how", text: plan.win_note}) : null,
+      /* Jeremy, 2026-11-29: the trade pages make no K or DEF recommendations; this page is where they are planned */
+      el("p", {class: "fine gl-kdef", text: "Kicker and defense moves are planned only here: Team, Trade & Waiver Recommendations and Build a Trade leave K and DEF out, because DDF does not evaluate them for trades."}));
     var table = el("table", {class: "gl-games"}, el("thead", {}, el("tr", {},
       el("th", {scope: "col", text: "Wk"}), el("th", {scope: "col", text: "Opponent"}), el("th", {scope: "col", text: "You – them"}), el("th", {scope: "col", text: "Win chance"}),
       el("th", {scope: "col", text: "Game"}), el("th", {scope: "col", text: "Moves"}), el("th", {scope: "col"}, el("span", {class: "sr", text: "Lineups"})))));

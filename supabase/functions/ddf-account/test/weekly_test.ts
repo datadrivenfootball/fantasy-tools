@@ -181,12 +181,9 @@ Deno.test("cover: cost by week, who covers, holes first, K/DEF row with the best
   assertEquals(rb.weeks[13].cover.name, "RB1b");
   assertAlmostEquals(rb.weeks[13].cost, 16.1 - 11.5, 0.06);
   assertEquals(c.starters[0].kind, "hole");
-  const k = c.kdef.find((x: { pos: string }) => x.pos === "K");
-  assertEquals(k.starter.name, "K1");
-  assertEquals(k.backup, null);
-  assertEquals(k.best_add.name, "Waiver average (top 4)");
-  assertEquals(k.best_add.weeks[13], 12);
-  assertEquals(k.cost[13], 0); // K1 (8) is below the waiver average (12): losing him costs nothing
+  // Jeremy, 2026-11-29: no K or DEF on the trade pages; Cover is QB/RB/WR/TE only
+  assertEquals(c.kdef, undefined);
+  assert(c.starters.every((x: { pos: string }) => ["QB", "RB", "WR", "TE"].includes(x.pos)), JSON.stringify(c.starters.map((x: { pos: string }) => x.pos)));
 });
 
 Deno.test("trade impact: both sides by week, the game against the partner counts on both sides", async () => {
@@ -215,6 +212,9 @@ Deno.test("recommendations: adds and trades ranked by weekly gain, moves in time
   for (let i = 1; i < r.trades.length; i++) assert(r.trades[i - 1].my_total >= r.trades[i].my_total);
   assert(r.trades.every((t: { my_total: number; their_total: number }) => t.my_total >= 2 && t.their_total >= -1));
   for (let i = 1; i < r.moves_in_time.length; i++) assert(r.moves_in_time[i - 1].when_sort <= r.moves_in_time[i].when_sort);
+  // no K or DEF pickups or moves on the trade pages (Jeremy, 2026-11-29); the Season Plan keeps its assumed K/DEF moves
+  assert(!r.adds.some((x: { pos: string }) => x.pos === "K" || x.pos === "DEF"));
+  assert(!r.moves_in_time.some((m: { kind: string; text: string }) => m.kind === "assumed" || /kicker|defense|\bK1\b|\bK2\b/i.test(m.text)), JSON.stringify(r.moves_in_time));
   const g = W.recommendations(lg, wk, "470.l.1.t.1", { plan, sort: "games" });
   for (let i = 1; i < g.trades.length; i++) assert((g.trades[i - 1].my_weighted || 0) >= (g.trades[i].my_weighted || 0));
 });
