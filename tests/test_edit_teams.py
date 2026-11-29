@@ -304,11 +304,31 @@ class EditTeamsRenderTest(unittest.TestCase):
                 self.assertEqual(page.errors, [])
 
     def free_player_any(self, page):
+        """A priced TE on no team (JEG-1742: a rostered one would bring up the Move prompt)."""
         return page.evaluate("""() => {
-            const r = DDF.engine.controls().getAllRows().filter(x => x && x.name && x.pos === 'TE');
+            const on = new Set(JSON.parse(sessionStorage.getItem('ddf:pasted')).teams.flatMap(t => Array.isArray(t.players) ? t.players.map(p => p.key) : []));
+            const r = DDF.engine.controls().getAllRows().filter(x => x && x.name && x.pos === 'TE' && !on.has(String(x.player_key)));
             const names = r.map(x => x.name), one = r.find(x => names.filter(n => n === x.name).length === 1);
             return {label: one.name + ' (' + one.pos + (one.team ? ', ' + one.team : '') + ')'};
         }""")
+
+    def test_returning_visitor_paste_again_finds_a_renamed_team(self):
+        """JEG-1742: the saved league copy keeps pastedAs, so after the tab session ends the next paste still finds your team."""
+        page = self.page(seed=seed_script(8))
+        self.open(page, "teams.html")
+        page.evaluate("DDF.setupEntry.bridge(" + PASTED + ")")   # as setup.html does when you confirm your team
+        page.fill("#tm-name", "Hail Yes")
+        page.click("#tm-rename")
+        saved = page.evaluate("JSON.parse(localStorage.getItem('ddf.v2.workspaces')).workspaces[0].teams[1]")
+        self.assertEqual((saved["name"], saved.get("pastedAs")), ("Hail Yes", "Hail Marys"))
+        page.evaluate("sessionStorage.clear(); sessionStorage.setItem('ddf:seeded', '1')")   # the tab session ended
+        self.open(page, "connect.html?edit=1&again=1", "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()")
+        self.assertEqual(page.evaluate("JSON.parse(sessionStorage.getItem('ddf:editprev')).teamAlt"), "Hail Marys")
+        page.fill("#rosters", (FIXTURES / "01-yahoo-iphone.txt").read_text(encoding="utf-8"))
+        page.click("#recognize-button")
+        page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
+        self.assertEqual(page.locator("#team-pick-list .team-pick-option.selected strong").all_text_contents(), ["Hail Marys"])
+        self.assertEqual(page.errors, [])
 
     def test_phone_width(self):
         page = self.page(width=390, seed=seed_script(5))
