@@ -194,16 +194,14 @@ PYEOF
 fi
 
 # ---- secrets flags for act -------------------------------------------------
-# Pass NAME=VALUE so act never prompts interactively.
-# Missing (unset) secrets are passed as empty strings; act will pass them
-# to the workflow env as empty, letting the workflow fail with a clear error
-# rather than hanging waiting for interactive input.
+# Pass `-s NAME` so act reads each value from the environment. Values never appear
+# on the command line (visible in `ps`), and multi-line values like PEM keys work.
+# Unset secrets are exported empty so act never prompts interactively.
 SECRET_ARGS=()
 _add_secret() {
   local name="$1"
-  local val
-  eval "val=\"\${${name}:-}\""
-  SECRET_ARGS+=( "-s" "${name}=${val}" )
+  export "${name}=${!name:-}"
+  SECRET_ARGS+=( "-s" "${name}" )
 }
 _add_secret SUPABASE_URL
 _add_secret SUPABASE_SERVICE_KEY
@@ -213,6 +211,8 @@ _add_secret LINEAR_API_KEY
 _add_secret ALERT_WEBHOOK_URL
 _add_secret CLOUDFLARE_API_TOKEN
 _add_secret CLOUDFLARE_ACCOUNT_ID
+_add_secret MAIN_WRITER_APP_ID
+_add_secret MAIN_WRITER_APP_PRIVATE_KEY
 _add_secret GITHUB_TOKEN
 unset -f _add_secret
 
