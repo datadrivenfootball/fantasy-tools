@@ -243,6 +243,7 @@ set +e
   --artifact-server-path "${ARTIFACT_RUN_DIR}" \
   --artifact-server-addr 127.0.0.1 \
   --artifact-server-port "${ARTIFACT_PORT}" \
+  --env SUPABASE_FOOTBALL_SIGNAL_BIN=/tmp/gh_shim \
   "${SECRET_ARGS[@]}" \
   ${INPUT_ARGS[@]+"${INPUT_ARGS[@]}"} ) \
   >> "${LOG_FILE}" 2>&1
