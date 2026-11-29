@@ -14,6 +14,11 @@
     <key>StartInterval</key>
     <integer>60</integer>
 
+    <!-- The poller exits after launching workflow runs in the background.
+         Without this, launchd kills those child runs when the poller exits. -->
+    <key>AbandonProcessGroup</key>
+    <true/>
+
     <key>StandardOutPath</key>
     <string>HOME_PLACEHOLDER/Library/Logs/ddf-runner/poller.log</string>
 
