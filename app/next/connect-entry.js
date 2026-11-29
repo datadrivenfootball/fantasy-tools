@@ -227,10 +227,36 @@
     if (partial) partial.hidden = !(res.look || res.missing);
     card.hidden = false;
     $("recognize-button").setAttribute("aria-expanded", "true");
+    lastRead = {res: res, from: platformName || null};
+    drawCoverage();
+  }
+  /* JEG-1743: a read that leaves 10 or more of the top 100 players by DDF Value on no team probably missed a team or part of
+     the page. Redrawn when values change (the paste's settings reach the engine after the card shows). */
+  var lastRead = null;
+  function drawCoverage() {
+    var el = $("recognition-coverage"), card = $("recognized");
+    if (!el) return;
+    var players = null;
+    try { players = lastRead && card && !card.hidden && DDF.engine && DDF.engine.players ? DDF.engine.players() : null; } catch (e) { players = null; }
+    var ranked = (players || []).filter(function (r) { return r && typeof r.ddf === "number" && isFinite(r.ddf); })
+      .sort(function (a, b) { return b.ddf - a.ddf || String(a.key).localeCompare(String(b.key)); })
+      .map(function (r) { return {key: r.key, name: r.n, pos: r.pos, team: r.team, ddf: r.ddf}; });
+    var c = players ? DDF.leaguePaste.coverage(lastRead.res.teams, ranked) : null;
+    el.hidden = !(c && c.flag);
+    if (el.hidden) { el.innerHTML = ""; return; }
+    var names = c.missing.slice(0, 5).map(function (r) { return "<strong>" + esc(r.name) + "</strong>"; });
+    var list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
+    var from = lastRead.from ? "loaded from " + lastRead.from : "read from your paste";
+    var fix = lastRead.from ? "Load the league again" : "Copy the whole rosters page again (select all, then copy) and paste it here";
+    el.innerHTML = "<strong>Check your rosters.</strong> " + c.missing.length + " of the top " + c.top + " players by DDF Value are not on any team we "
+      + from + ", including " + list + ". A full league usually has nearly all of them, so a team or part of the page may be missing. "
+      + fix + ", or add the missing players on Edit teams after setup.";
   }
   function hideResult() {
     var card = $("recognized");
     if (card) card.hidden = true;
+    lastRead = null;
+    drawCoverage();
     var b = $("recognize-button"); if (b) b.setAttribute("aria-expanded", "false");
   }
 
@@ -839,6 +865,7 @@
     var ta = $("rosters");
     ta.addEventListener("paste", function () { setTimeout(function () { check(false, true); }, 0); });
     initSleeper();
+    if (DDF.engine && DDF.engine.on) DDF.engine.on(drawCoverage);   /* JEG-1743 */
     editing = startEditing();
     if (!editing) DDF.state.remove("editprev");
     showEditing();
