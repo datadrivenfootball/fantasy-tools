@@ -19,6 +19,7 @@ teams easily.
 from __future__ import annotations
 
 import json
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -52,6 +53,15 @@ class EditTeamsSourceTest(unittest.TestCase):
         build = (ROOT / "pipelines" / "build_root_pages.py").read_text(encoding="utf-8")
         self.assertIn('"teams.html"', build)
         self.assertIn('"teams-entry.js"', build)
+
+
+    def test_live_workspace_keeps_pasted_as(self):
+        """JEG-1742: the live pages re-save the saved league through normalizeWorkspace; pastedAs survives it."""
+        script = ("const W = require(process.argv[1]); const ws = W.normalizeWorkspace({v: 1, id: 'l', name: 'L', teams: ["
+                  "{id: 'a', name: 'Hail Yes', pastedAs: 'Hail Marys', entries: []}, {id: 'b', name: 'Plain', entries: []}]});"
+                  "console.log(JSON.stringify(ws.teams.map(t => t.pastedAs === undefined ? null : t.pastedAs)));")
+        out = subprocess.run(["node", "-e", script, str(ROOT / "app" / "v2" / "workspace.js")], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), ["Hail Marys", None])
 
 
 class EditTeamsRenderTest(unittest.TestCase):
@@ -322,7 +332,10 @@ class EditTeamsRenderTest(unittest.TestCase):
         saved = page.evaluate("JSON.parse(localStorage.getItem('ddf.v2.workspaces')).workspaces[0].teams[1]")
         self.assertEqual((saved["name"], saved.get("pastedAs")), ("Hail Yes", "Hail Marys"))
         page.evaluate("sessionStorage.clear(); sessionStorage.setItem('ddf:seeded', '1')")   # the tab session ended
-        self.open(page, "connect.html?edit=1&again=1", "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()")
+        ready = "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()"
+        self.open(page, "connect.html?edit=1", ready)
+        self.assertIsNone(page.evaluate("JSON.parse(sessionStorage.getItem('ddf:editprev')).teamAlt"), "Edit league may bring another league")
+        self.open(page, "connect.html?edit=1&again=1", ready)
         self.assertEqual(page.evaluate("JSON.parse(sessionStorage.getItem('ddf:editprev')).teamAlt"), "Hail Marys")
         page.fill("#rosters", (FIXTURES / "01-yahoo-iphone.txt").read_text(encoding="utf-8"))
         page.click("#recognize-button")
