@@ -172,7 +172,7 @@
 
   async function boot() {
     if (!window.supabase) throw new Error("Sign-in did not load. Check your connection and reload.");
-    sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: window.sessionStorage}});
+    sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: location.hostname !== "datadrivenfootball.github.io" ? window.localStorage : window.sessionStorage /* remembered on DDF's own origin (ddf-app.github.io), this tab only on the shared one (JEG-1732) */}});
     if (!(await sb.auth.getSession()).data.session) { say("Sign in to see your league here.", true); return; }
     var id = QS.get("league");
     if (!id) {
