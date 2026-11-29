@@ -198,12 +198,15 @@ fi
 # ---- secrets flags for act -------------------------------------------------
 # Pass `-s NAME` so act reads each value from the environment. Values never appear
 # on the command line (visible in `ps`), and multi-line values like PEM keys work.
-# Unset secrets are exported empty so act never prompts interactively.
+# act prompts for a `-s NAME` whose value is empty, so only set secrets are passed;
+# the rest resolve to "" in the workflow, as on GitHub.
 SECRET_ARGS=()
 _add_secret() {
   local name="$1"
-  export "${name}=${!name:-}"
-  SECRET_ARGS+=( "-s" "${name}" )
+  if [ -n "${!name:-}" ]; then
+    export "${name?}"
+    SECRET_ARGS+=( "-s" "${name}" )
+  fi
 }
 _add_secret SUPABASE_URL
 _add_secret SUPABASE_SERVICE_KEY
