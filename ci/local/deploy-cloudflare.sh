@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-RUNNER_REPO="${HOME}/ddf-runner/repo"
+RUNNER_REPO="${DDF_RUN_DIR:-${HOME}/ddf-runner/repo}"
 
 cd "${RUNNER_REPO}"
 
