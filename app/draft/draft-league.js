@@ -397,6 +397,9 @@
 
   function _detectPlatform(text) {
     var lower = text.toLowerCase();
+    // Yahoo's own page words come first: its settings page also says
+    // "Defense/Special Teams", which is otherwise an ESPN marker.
+    if (/yahoo default value|salary cap draft budget|yahoo sports fantasy football/i.test(text)) return "yahoo";
     // ESPN: "passing yards (py)" or "defense/special teams" or "scoring type" (ESPN-only label)
     if (/passing yards.*\bpy\b|rushing yards.*\bry\b|defense\/special teams|scoring type/i.test(text)) return "espn";
     // ESPN: "interceptions thrown" or "passing touchdowns (ptd)" label patterns
@@ -416,7 +419,108 @@
 
   // ---- ESPN paste parser -----------------------------------------------
 
+  // The real League Settings page (select all, copy): a label on one line and
+  // its value on the next; the roster table as "Quarterback (QB)", starters,
+  // maximum; scoring as "Passing Yards (PY)0.04" under Passing / Rushing /
+  // Receiving / Kicking / Team Defense / Miscellaneous headings.
+  var ESPN_PAGE_SLOT = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", FLEX: "FLEX", "RB/WR": "FLEX", "WR/TE": "FLEX",
+    SFLEX: "SUPERFLEX", OP: "SUPERFLEX", "D/ST": "DST", K: "K", BE: "BN" };
+  var ESPN_PAGE_IGNORED_SLOT = { IR: 1 };
+  var ESPN_PAGE_STAT = { PY: "pass_yds", PTD: "pass_tds", RY: "rush_yds", RTD: "rush_tds", REC: "rec", REY: "rec_yds",
+    RETD: "rec_tds", FUML: "fum_lost" };
+  var ESPN_PAGE_SECTIONS = ["passing", "rushing", "receiving", "kicking", "team defense / special teams", "miscellaneous",
+    "head coach", "punting", "defensive players"];
+
+  function _isEspnSettingsPage(text) {
+    return /^Position\s+Starters\s+Maximums\s*$/m.test(text) || /^.+\([A-Z0-9]{2,8}\)-?(?:\d+\.?\d*|\.\d+)\s*$/m.test(text);
+  }
+
+  function _parseEspnSettingsPage(text) {
+    var lines = text.split(/\n/).map(function (l) { return l.replace(/\s+/g, " ").trim(); });
+    var found = [], missing = [], unread = [], notes = [];
+    var slots = {}, scoring = {};
+    var budget = null, teams = null, leagueName = null, section = null, sawScoring = false;
+    var opposing = [], teamLines = [];
+    var next = function (i) { return i + 1 < lines.length ? lines[i + 1] : ""; };
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line) continue;
+      var lower = line.toLowerCase();
+
+      if (lower === "opposing teams") {
+        // "Team Name (ABBR)" then the member's name, until "Get Another Team".
+        for (var j = i + 1; j < lines.length && !/^get another team$/i.test(lines[j]) && !/^league settings/i.test(lines[j]); j++) {
+          var opp = lines[j].match(/^(.+) \([^()]{1,6}\)$/);
+          if (opp) opposing.push(opp[1]);
+        }
+        continue;
+      }
+      if (lower === "league name" && next(i)) { leagueName = next(i); found.push("name"); i++; continue; }
+      if (lower === "number of teams" && /^\d+$/.test(next(i))) { teams = Number(next(i)); found.push("teams"); i++; continue; }
+      // "Salary Cap" is also the Draft Type's value; the budget is the one followed by a number.
+      if ((lower === "salary cap" || lower === "auction budget") && /^\$?\d+$/.test(next(i))) {
+        budget = Number(next(i).replace("$", "")); found.push("budget"); i++; continue;
+      }
+      if (/^\d{4} keepers per team$/.test(lower) && /^\d+$/.test(next(i)) && Number(next(i)) > 0) {
+        if (!notes.some(function (n) { return n.indexOf("Keepers:") === 0; })) {
+          notes.push("Keepers: up to " + next(i) + " per team (" + line.slice(0, 4) + "); enter kept players as sales");
+        }
+        i++; continue;
+      }
+
+      var slot = line.match(/^.+ \(([A-Z/]+)\)$/);
+      if (slot && /^\d+$/.test(next(i)) && section === null) {
+        var count = Number(next(i)), key = ESPN_PAGE_SLOT[slot[1]];
+        if (key) { slots[key] = (slots[key] || 0) + count; if (count > 0 || key === slot[1]) found.push(count + " " + slot[1]); }
+        else if (count > 0 && !ESPN_PAGE_IGNORED_SLOT[slot[1]]) { notes.push(line + ": " + count + " (slot not supported)"); unread.push(line + " " + count); }
+        i += 2; // starters, then the maximum
+        continue;
+      }
+
+      if (lower === "scoring") { sawScoring = true; continue; }
+      if (sawScoring && ESPN_PAGE_SECTIONS.indexOf(lower) !== -1) { section = lower; continue; }
+      if (lower === "teams and divisions settings") {
+        section = "done";
+        for (var t = i + 1; t < lines.length && !/^player rules$/i.test(lines[t]); t++) if (lines[t]) teamLines.push(lines[t]);
+        continue;
+      }
+      var stat = line.match(/^(.+) \(([A-Z0-9]{2,8})\)(-?(?:\d+\.?\d*|\.\d+))$/);
+      if (stat && section && section !== "done") {
+        var code = stat[2], points = Number(stat[3]);
+        // INT is the passer's interception under Passing and the defense's under Team Defense.
+        var statKey = code === "INT" ? (section === "passing" ? "ints" : null) : ESPN_PAGE_STAT[code];
+        if (statKey) { scoring[statKey] = points; found.push("scoring." + statKey); }
+        else if (["passing", "rushing", "receiving", "miscellaneous"].indexOf(section) !== -1) {
+          notes.push(stat[1] + " " + stat[3]); unread.push(stat[1] + " " + stat[3]);
+        }
+      }
+    }
+
+    // The page lists only stats that score: one left out is worth 0 here
+    // (no reception line = no points per reception).
+    if (Object.keys(scoring).length) {
+      Object.keys(DEFAULT_SCORING).forEach(function (k) {
+        if (scoring[k] === undefined) { scoring[k] = 0; found.push("scoring." + k); }
+      });
+    }
+
+    var out = _buildPasteResult("espn", slots, scoring, budget, 1, teams, leagueName, found, missing, unread, notes);
+    // Team names: the Teams and Divisions list holds division headings too.
+    // Every opposing team is a team; of the rest, division headings are
+    // dropped, and what remains must be exactly the one team that is ours.
+    var names = teamLines.filter(function (n) { return opposing.indexOf(n) !== -1 || !/\bdivision\b/i.test(n); });
+    var mine = names.filter(function (n) { return opposing.indexOf(n) === -1; });
+    if (teams && names.length === teams) {
+      out.league.teams = names.map(function (n) { return { name: n, budget: out.league.budget }; });
+      out.found.push("team names");
+      if (opposing.length === teams - 1 && mine.length === 1) { out.me = names.indexOf(mine[0]); out.found.push("my team"); }
+    } else if (teams) out.missing.push("team names");
+    return out;
+  }
+
   function _parseEspnPaste(text) {
+    if (_isEspnSettingsPage(text)) return _parseEspnSettingsPage(text);
     var lines = text.split(/\n/);
     var found = [], missing = [], unread = [], notes = [];
     var slots = {};
@@ -559,10 +663,40 @@
     var minBid = 1;
 
     function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    var leagueId = null;
+    // The real page's scoring tables: "Offense  League Value  Yahoo Default
+    // Value", then Kickers and Defense/Special Teams. Only Offense rows are
+    // player scoring; a defense's "Interception 2" is not the passer's.
+    var section = null;
 
     for (var i = 0; i < lines.length; i++) {
       var line = norm(lines[i]);
       if (!line) continue;
+
+      var sec = line.match(/^(offense|kickers|defense\/special teams)\s+league value/i);
+      if (sec) { section = sec[1].toLowerCase(); continue; }
+      if (section && section !== "offense") continue;
+
+      // The real page: "Label:<tab>Value" on one line.
+      var kv = line.match(/^(league id#|league name|max teams|salary cap draft budget):?\s+(.+)$/i);
+      if (kv) {
+        var label = kv[1].toLowerCase(), value = kv[2].trim();
+        if (label === "league id#" && /^\d+$/.test(value)) { leagueId = value; continue; }
+        if (label === "league name") { leagueName = value; found.push("name"); continue; }
+        if (label === "max teams" && /^\d+$/.test(value)) { teams = Number(value); found.push("teams"); continue; }
+        if (label === "salary cap draft budget" && /^\$?\d+$/.test(value)) { budget = Number(value.replace("$", "")); found.push("budget"); continue; }
+      }
+      // "Passing Yards  25 yards per point" = 1/25 of a point per yard.
+      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point$/i);
+      if (perPoint && _yahooStatLine(perPoint[1]) && Number(perPoint[2]) > 0) {
+        var ypp = _yahooStatLine(perPoint[1]);
+        scoring[ypp] = 1 / Number(perPoint[2]); found.push("scoring." + ypp);
+        continue;
+      }
+      // An Offense row the engine has no stat for is read and listed, not applied.
+      if (section === "offense" && !_yahooStatLine(line.replace(/\s+-?[\d.]+$/, "")) && /\s-?[\d.]+$/.test(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
 
       // League name follows a "League Name" header
       if (/^league name$/i.test(line) && i + 1 < lines.length) {
@@ -629,7 +763,9 @@
       }
     }
 
-    return _buildPasteResult("yahoo", slots, scoring, budget, minBid, teams, leagueName, found, missing, unread, notes);
+    var out = _buildPasteResult("yahoo", slots, scoring, budget, minBid, teams, leagueName, found, missing, unread, notes);
+    if (leagueId) out.league.leagueId = leagueId;
+    return out;
   }
 
   function _parseYahooRosterLine(rp, slots, found) {
@@ -640,7 +776,8 @@
       else if (tok === "RB")      slotMap.RB++;
       else if (tok === "WR")      slotMap.WR++;
       else if (tok === "TE")      slotMap.TE++;
-      else if (tok === "W/R/T" || tok === "W/R" || tok === "FLEX") slotMap.FLEX++;
+      else if (tok === "W/R/T" || tok === "W/R" || tok === "W/T" || tok === "FLEX") slotMap.FLEX++;
+      else if (tok === "Q/W/R/T") slotMap.SUPERFLEX++;
       else if (tok === "K")       slotMap.K++;
       else if (tok === "DEF" || tok === "D/ST" || tok === "DST") slotMap.DST++;
       else if (tok === "BN")      slotMap.BN++;
@@ -664,7 +801,7 @@
   }
 
   function _extractNum(line) {
-    var m = line.match(/(-?\d+\.?\d*)/);
+    var m = line.match(/(-?(?:\d+\.?\d*|\.\d+))/);
     if (!m) return null;
     var v = Number(m[1]);
     return isFinite(v) ? v : null;

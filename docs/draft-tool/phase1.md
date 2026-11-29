@@ -77,16 +77,15 @@ draft loses nothing. Nothing the user enters is sent to a server.
 | Full 12-team mock auction from the keyboard | `test_draft_app_render.test_full_12_team_auction_from_the_keyboard` (180 sales) |
 | Recompute under 200 ms | same test (every sale timed by the page) and `test_draft_core.BoardSpeed` |
 | League-ID import, Sleeper and ESPN | `test_draft_league` (Sleeper: real API responses, names replaced; ESPN: reconstructed from the documented response shape, since no public ESPN league answered) |
-| Paste fallback | `test_draft_league`: settings pages are reconstructions (the real pages need a sign-in); rosters pages use the live site's ESPN, Yahoo and Sleeper page fixtures |
+| Paste fallback | `test_draft_league.RealSettingsPages`: the real Yahoo and ESPN settings pages (Jeremy's pastes, 2026-11-28) read exactly. Sleeper's web pages need a sign-in, so its settings paste stays a reconstruction; Sleeper is read by ID from the public API. Rosters pages use the live site's page fixtures |
 | Mid-draft link reopens deep-equal | `test_draft_core.LinkRoundTrip`, `test_draft_app_render.test_mid_draft_link_reopens_identical` |
 | Stale warning | `test_draft_core.Staleness`, `test_draft_app_render.test_stale_warning` |
 | Worked example to the dollar | `test_draft_core.WorkedExample` (from a draft state), `test_draft_app_render.test_worked_example_on_the_board_to_the_dollar` (the drawn cells) |
 
 ## Not done, known limits
 
-- Real settings-page text from ESPN, Yahoo and Sleeper has not been tested:
-  those pages need a sign-in. Fixtures named `*-reconstructed.txt` are not
-  real pages.
+- Sleeper's settings-page paste is tested on a reconstruction only (its web
+  pages need a sign-in); the Yahoo and ESPN readers are tested on real pages.
 - The ESPN league endpoint is tested against a reconstructed response only.
 - Platform prices are ESPN's for every league; Yahoo and Sleeper draft-room
   values are not loaded.

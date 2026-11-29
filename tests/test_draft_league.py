@@ -836,5 +836,58 @@ class RostersPagePaste(unittest.TestCase):
         self.assertFalse(self.out["noRows"]["ok"])
 
 
+# ---------------------------------------------------------------------------
+# real settings pages (Jeremy's own select-all pastes, 2026-11-28)
+# ---------------------------------------------------------------------------
+
+class RealSettingsPages(unittest.TestCase):
+    """yahoo_settings_paste-real.txt and espn_settings_paste-real.txt are the text of the real pages, as pasted by
+    Jeremy on 2026-11-28 (ESPN member names replaced with "Member N"; nothing else changed). Both were unreadable
+    before this test: the Yahoo page was taken for ESPN's, and neither layout matched the reconstructions."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = _run("""
+const fs=require('fs');const out={};
+for (const f of ['yahoo','espn']) out[f]=DL.parsePaste(fs.readFileSync('tests/fixtures/draft_league/'+f+'_settings_paste-real.txt','utf8'));
+process.stdout.write(JSON.stringify(out));""")
+
+    def test_yahoo_uso_league(self):
+        r = self.out["yahoo"]
+        lg = r["league"]
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["platform"], "yahoo")
+        self.assertEqual((lg["name"], lg["leagueId"], len(lg["teams"]), lg["budget"]), ("USO Season XVIII", "848938", 12, 200))
+        # the same league as tools/draft_leagues/uso-season-xviii-2026.json
+        uso = json.loads((ROOT / "tools" / "draft_leagues" / "uso-season-xviii-2026.json").read_text())
+        self.assertEqual({k: v for k, v in lg["slots"].items() if v}, uso["slots"])
+        self.assertEqual(lg["scoring"], {"pass_yds": 0.04, "pass_tds": 4, "ints": -1, "rush_yds": 0.1, "rush_tds": 6,
+                                         "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2})
+        self.assertEqual(lg["scoringLabel"], "Half PPR")
+        self.assertEqual(r["missing"], [])
+        # offense rows with no engine stat are listed, not applied; kicker and defense rows are not player scoring
+        self.assertEqual(r["unread"], ["Return Touchdowns 6", "2-Point Conversions 2", "Offensive Fumble Return TD 6"])
+
+    def test_espn_keeper_league(self):
+        r = self.out["espn"]
+        lg = r["league"]
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["platform"], "espn")
+        self.assertEqual((lg["name"], len(lg["teams"]), lg["budget"]), ("Ross 2015 Skeeper League", 12, 200))
+        self.assertEqual(lg["slots"], {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 5})
+        # no reception line on the page = no points per reception; the defense's "Each Interception 2" is not the passer's
+        self.assertEqual(lg["scoring"], {"pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
+                                         "rec": 0, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2})
+        self.assertEqual(lg["scoringLabel"], "Standard")
+        self.assertEqual(r["missing"], [])
+        names = [t["name"] for t in lg["teams"]]
+        self.assertEqual(names[0], "Cig Pope")
+        self.assertNotIn("Dalton Memorial Division", names)   # a division heading, not a team
+        self.assertEqual(names[r["me"]], "Luther Burstyn")    # the one team not listed under Opposing Teams
+        self.assertEqual([n for n in lg["notes"] if n.startswith("Keepers")], ["Keepers: up to 10 per team (2026); enter kept players as sales"])
+        self.assertIn("2pt Passing Conversion 2", r["unread"])
+        self.assertFalse(any("Sack" in u or "points allowed" in u for u in r["unread"]))
+
+
 if __name__ == "__main__":
     unittest.main()

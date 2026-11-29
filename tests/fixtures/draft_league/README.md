@@ -62,3 +62,23 @@ Format notes based on observed platform layouts:
 - ESPN: tab-separated label/value pairs under section headers
 - Yahoo: label on one line, value on the next; roster positions as comma list
 - Sleeper: similar pattern to Yahoo
+
+## Real settings pages (added 2026-11-28)
+
+**yahoo_settings_paste-real.txt**: the Yahoo "Scoring & Settings" page of USO
+Season XVIII (league 848938), select all and copy, pasted by Jeremy on
+2026-11-28. Unchanged.
+
+**espn_settings_paste-real.txt**: the ESPN "League Settings" page of the Ross
+2015 Skeeper League, pasted by Jeremy on 2026-11-28. The eleven member names
+under "Opposing Teams" are replaced with "Member One" .. "Member Eleven";
+nothing else is changed.
+
+Both real pages were unreadable by the reader built on the reconstructions
+(the Yahoo page was detected as ESPN's; neither layout matched), which is why
+the `*-reconstructed.txt` files are not evidence. The reconstructed Yahoo and
+ESPN files stay only as extra layouts the reader also accepts.
+
+Sleeper: league pages on sleeper.com redirect to sign-in (checked 2026-11-28),
+so there is no real Sleeper settings-page fixture. Sleeper leagues are public
+through the API, which is the tested path (`sleeper_*.json`, real data).
