@@ -3,14 +3,16 @@
 Jeremy, 2026-11-28: "When pasting in a league, if 10 of the top ddf 100 players aren't on rosters, that should be a warning
 flag that the paste didn't work properly".
 
-The ranking is the published DDF Value (the site's default settings), so the check does not move with settings that
-reach the engine only on Next. The pasted league is built in the page from the engine's own player list (10 teams of 13,
-dealt in that order), so the test does not depend on a fixture's player names staying current.
+The ranking is the DDF Value at the engine's settings (before the reader's overrides), redrawn when the engine changes, so
+the paste's own settings (applied right after the read) count. Pastes only: Sleeper and ESPN imports are not checked. The
+pasted league is built in the page from the engine's own player list (10 teams of 13, dealt in that order), so the test
+does not depend on a fixture's player names staying current. Each read is pasted twice: the first applies the paste's
+settings, the second is built on the ranking those settings give, and the count is checked again after the read.
 1. The whole league: no warning.
 2. One team cut from the paste (10 of the top 100 missing): the warning, with the count and the best missing names.
 3. Nine top-100 players missing: no warning; ten: the warning (the flag starts at 10).
-5. The warning goes with its read: an emptied box, manual rosters.
-4. The pure rule (DDF.leaguePaste.coverage): keys from players and K/DEF lines count; fewer than 100 priced players never flag.
+4. The warning goes with its read (an emptied box, manual rosters) and recounts when the settings change.
+5. The pure rule (DDF.leaguePaste.coverage): keys from players and K/DEF lines count; fewer than 100 priced players never flag.
 """
 from __future__ import annotations
 
@@ -38,7 +40,14 @@ BUILD = """({cutTeam, target}) => {
   }
   const expected = top.filter(r => !placed.has(r.key));
   const text = kept.map(t => t.name + '\\n' + t.players.filter(r => placed.has(r.key)).map(r => r.pos + ' ' + r.n).join('\\n')).join('\\n\\n');
-  return {text: text, expected: expected.length, firstMissing: expected.length ? expected[0].n : null};
+  return {text: text, expected: expected.length, firstMissing: expected.length ? expected[0].n : null, placed: [...placed]};
+}"""
+# the count at the engine's ranking now, for the players a read placed
+NOW = """(placed) => {
+  const val = r => typeof r.base === 'number' && isFinite(r.base) ? r.base : (typeof r.ddf === 'number' && isFinite(r.ddf) ? r.ddf : null);
+  const on = new Set(placed);
+  const top = DDF.engine.players().filter(r => val(r) !== null).sort((a, b) => val(b) - val(a) || String(a.key).localeCompare(String(b.key))).slice(0, 100);
+  return top.filter(r => !on.has(r.key)).length;
 }"""
 
 
@@ -83,12 +92,18 @@ class PasteCoverageTest(unittest.TestCase):
         page.wait_for_function(ENGINE_READY, timeout=60000)
         return page
 
-    def read(self, page, cut_team=None, target=None):
-        built = page.evaluate(BUILD, {"cutTeam": cut_team, "target": target})
-        page.fill("#rosters", built["text"])
+    def paste(self, page, text):
+        page.fill("#rosters", text)
         page.click("#recognize-button")
         page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
         page.wait_for_timeout(300)
+
+    def read(self, page, cut_team=None, target=None):
+        # the first paste applies its settings (team count, lineup); the second is dealt on the ranking they give
+        self.paste(page, page.evaluate(BUILD, {"cutTeam": cut_team, "target": None})["text"])
+        built = page.evaluate(BUILD, {"cutTeam": cut_team, "target": target})
+        self.paste(page, built["text"])
+        self.assertEqual(page.evaluate(NOW, built["placed"]), built["expected"], "the ranking held through the read")
         return built
 
     def test_whole_league_has_no_warning(self):
@@ -138,6 +153,21 @@ class PasteCoverageTest(unittest.TestCase):
         page.fill("#manual-names", "One\nTwo")
         page.dispatch_event("#manual-names", "input")
         self.assertTrue(page.locator("#recognition-coverage").is_hidden())
+        self.assertEqual(page.errors, [])
+
+    def test_warning_recounts_when_settings_change(self):
+        """Codex review of 65f7f0e: the top 100 follows the engine's settings, so a change there redraws the count."""
+        page = self.page()
+        built = self.read(page, cut_team=0)
+        # superflex lifts quarterbacks the 1QB deal left off the cut team's rivals into the top 100
+        page.evaluate("() => DDF.engine.apply({superflexSlots: 1})")
+        page.wait_for_timeout(300)
+        now = page.evaluate(NOW, built["placed"])
+        self.assertNotEqual(now, built["expected"], "superflex moves the top 100")
+        if now >= 10:
+            self.assertIn(f"{now} of the top 100 players", page.text_content("#recognition-coverage"))
+        else:
+            self.assertTrue(page.locator("#recognition-coverage").is_hidden())
         self.assertEqual(page.errors, [])
 
     def test_rule(self):

@@ -230,13 +230,14 @@
     if (partial) partial.hidden = !(res.look || res.missing);
     card.hidden = false;
     $("recognize-button").setAttribute("aria-expanded", "true");
-    lastRead = {res: res, from: platformName || null};
+    lastRead = platformName ? null : {res: res};   /* JEG-1743: pastes only */
     drawCoverage();
   }
-  /* JEG-1743: a read that leaves 10 or more of the top 100 players by DDF Value on no team probably missed a team or part of
-     the page. Ranked on the published DDF Value (record.base, the site's default settings), not the engine's current
-     settings: a paste's scoring and a Sleeper or ESPN league's settings reach the engine only on Next, and a check of the
-     paste must not move with whichever league this browser held before. */
+  /* JEG-1743: a paste that leaves 10 or more of the top 100 players by DDF Value on no team probably missed a team or part
+     of the page. Ranked on the DDF Value at the engine's settings before the reader's own overrides (record.base), and
+     redrawn when the engine changes, so the paste's own settings (pastedSettings, right after the read) count. Pastes
+     only: a Sleeper or ESPN import reads every roster from the league itself, and its settings reach the engine only on
+     Next, so a check there would rank at whichever league this browser held before. */
   var lastRead = null;
   function clearRead() { lastRead = null; drawCoverage(); }
   function drawCoverage() {
@@ -252,11 +253,9 @@
     if (!(c && c.flag)) { el.hidden = true; if (el.innerHTML) el.innerHTML = ""; return; }
     var names = c.missing.slice(0, 5).map(function (r) { return "<strong>" + esc(r.name) + "</strong>"; });
     var list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
-    var from = lastRead.from ? "loaded from " + lastRead.from : "read from your paste";
-    var fix = lastRead.from ? "Load the league again" : "Copy the whole rosters page again (select all, then copy) and paste it here";
     var html = "<strong>Check your rosters.</strong> " + c.missing.length + " of the top " + c.top + " players by DDF Value are not on any team we "
-      + from + ", including " + list + ". A full league usually has nearly all of them, so a team or part of the page may be missing. "
-      + fix + ", or add the missing players on Edit teams after setup.";
+      + "read from your paste, including " + list + ". A full league usually has nearly all of them, so a team or part of the page may be missing. "
+      + "Copy the whole rosters page again (select all, then copy) and paste it here, or add the missing players on Edit teams after setup.";
     if (el.innerHTML !== html) el.innerHTML = html;   /* a status region: rewrite only on a change, so it is announced once */
     el.hidden = false;
   }
@@ -873,6 +872,7 @@
     ta.addEventListener("paste", function () { setTimeout(function () { check(false, true); }, 0); });
     initSleeper();
     if (DDF.engine && DDF.engine.ready && DDF.engine.ready.then) DDF.engine.ready.then(drawCoverage, function () { /* no warning without values */ });   /* JEG-1743 */
+    if (DDF.engine && DDF.engine.on) DDF.engine.on(drawCoverage);   /* JEG-1743: the paste's settings re-rank the top 100 */
     editing = startEditing();
     if (!editing) DDF.state.remove("editprev");
     showEditing();
