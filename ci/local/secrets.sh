@@ -3,6 +3,16 @@
 # Source this file; never execute it directly.
 # NEVER print, log, or write any secret value.
 
+# Pipelines need Python 3.11+ (fromisoformat with "+00" offsets); macOS ships 3.9.
+# Put a python3 -> Homebrew python3.12 shim first on PATH for make and scripts.
+_ddf_py="${DDF_PYTHON:-/opt/homebrew/bin/python3.12}"
+if [ -x "${_ddf_py}" ]; then
+  mkdir -p "${HOME}/ddf-runner/bin"
+  ln -sf "${_ddf_py}" "${HOME}/ddf-runner/bin/python3"
+  ln -sf "${_ddf_py}" "${HOME}/ddf-runner/bin/python"
+  export PATH="${HOME}/ddf-runner/bin:${PATH}"
+fi
+
 _ddf_secret() {
   local name="$1"
   local val
