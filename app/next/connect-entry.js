@@ -105,6 +105,7 @@
     return {team: r.names[i] || info.team || null, alt: alt};
   }
   function restoreEditing() {
+    clearRead();
     ["pasted", "league", "link"].forEach(function (k) {
       try { if (editing[k] === null) sessionStorage.removeItem("ddf:" + k); else sessionStorage.setItem("ddf:" + k, editing[k]); } catch (e) { /* storage blocked */ }
     });
@@ -137,6 +138,7 @@
     return keepSettings(record);
   }
   function save(record) {
+    if (record && record.source === "manual") clearRead();   /* JEG-1743: manual rosters are not checked */
     if (pickable(record) && !Number.isInteger(record.me)) {
       var known = knownTeam(record, kept() || dropped);
       if (known !== null) { record.me = known; record.own = known; }
@@ -158,6 +160,7 @@
     if (Number.isInteger(record.me) && pickable(record)) pickTeam(record.me, {quiet: true});
   }
   function drop() {
+    clearRead();   /* JEG-1743: the warning belongs to the read that was dropped */
     if (editing) { restoreEditing(); return; }
     dropped = kept() || dropped;
     DDF.state.remove("pasted");
@@ -231,32 +234,36 @@
     drawCoverage();
   }
   /* JEG-1743: a read that leaves 10 or more of the top 100 players by DDF Value on no team probably missed a team or part of
-     the page. Redrawn when values change (the paste's settings reach the engine after the card shows). */
+     the page. Ranked on the published DDF Value (record.base, the site's default settings), not the engine's current
+     settings: a paste's scoring and a Sleeper or ESPN league's settings reach the engine only on Next, and a check of the
+     paste must not move with whichever league this browser held before. */
   var lastRead = null;
+  function clearRead() { lastRead = null; drawCoverage(); }
   function drawCoverage() {
     var el = $("recognition-coverage"), card = $("recognized");
     if (!el) return;
     var players = null;
     try { players = lastRead && card && !card.hidden && DDF.engine && DDF.engine.players ? DDF.engine.players() : null; } catch (e) { players = null; }
-    var ranked = (players || []).filter(function (r) { return r && typeof r.ddf === "number" && isFinite(r.ddf); })
-      .sort(function (a, b) { return b.ddf - a.ddf || String(a.key).localeCompare(String(b.key)); })
-      .map(function (r) { return {key: r.key, name: r.n, pos: r.pos, team: r.team, ddf: r.ddf}; });
+    var value = function (r) { return r && typeof r.base === "number" && isFinite(r.base) ? r.base : (r && typeof r.ddf === "number" && isFinite(r.ddf) ? r.ddf : null); };
+    var ranked = (players || []).filter(function (r) { return value(r) !== null; })
+      .sort(function (a, b) { return value(b) - value(a) || String(a.key).localeCompare(String(b.key)); })
+      .map(function (r) { return {key: r.key, name: r.n, pos: r.pos, team: r.team, ddf: value(r)}; });
     var c = players ? DDF.leaguePaste.coverage(lastRead.res.teams, ranked) : null;
-    el.hidden = !(c && c.flag);
-    if (el.hidden) { el.innerHTML = ""; return; }
+    if (!(c && c.flag)) { el.hidden = true; if (el.innerHTML) el.innerHTML = ""; return; }
     var names = c.missing.slice(0, 5).map(function (r) { return "<strong>" + esc(r.name) + "</strong>"; });
     var list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
     var from = lastRead.from ? "loaded from " + lastRead.from : "read from your paste";
     var fix = lastRead.from ? "Load the league again" : "Copy the whole rosters page again (select all, then copy) and paste it here";
-    el.innerHTML = "<strong>Check your rosters.</strong> " + c.missing.length + " of the top " + c.top + " players by DDF Value are not on any team we "
+    var html = "<strong>Check your rosters.</strong> " + c.missing.length + " of the top " + c.top + " players by DDF Value are not on any team we "
       + from + ", including " + list + ". A full league usually has nearly all of them, so a team or part of the page may be missing. "
       + fix + ", or add the missing players on Edit teams after setup.";
+    if (el.innerHTML !== html) el.innerHTML = html;   /* a status region: rewrite only on a change, so it is announced once */
+    el.hidden = false;
   }
   function hideResult() {
     var card = $("recognized");
     if (card) card.hidden = true;
-    lastRead = null;
-    drawCoverage();
+    clearRead();
     var b = $("recognize-button"); if (b) b.setAttribute("aria-expanded", "false");
   }
 
@@ -865,7 +872,7 @@
     var ta = $("rosters");
     ta.addEventListener("paste", function () { setTimeout(function () { check(false, true); }, 0); });
     initSleeper();
-    if (DDF.engine && DDF.engine.on) DDF.engine.on(drawCoverage);   /* JEG-1743 */
+    if (DDF.engine && DDF.engine.ready && DDF.engine.ready.then) DDF.engine.ready.then(drawCoverage, function () { /* no warning without values */ });   /* JEG-1743 */
     editing = startEditing();
     if (!editing) DDF.state.remove("editprev");
     showEditing();

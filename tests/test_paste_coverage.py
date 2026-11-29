@@ -3,11 +3,13 @@
 Jeremy, 2026-11-28: "When pasting in a league, if 10 of the top ddf 100 players aren't on rosters, that should be a warning
 flag that the paste didn't work properly".
 
-The pasted league is built in the page from the engine's own player list (10 teams of 13, dealt in DDF Value order, so
-each team holds 10 of the top 100), so the test does not depend on a fixture's player names staying current.
+The ranking is the published DDF Value (the site's default settings), so the check does not move with settings that
+reach the engine only on Next. The pasted league is built in the page from the engine's own player list (10 teams of 13,
+dealt in that order), so the test does not depend on a fixture's player names staying current.
 1. The whole league: no warning.
 2. One team cut from the paste (10 of the top 100 missing): the warning, with the count and the best missing names.
-3. Nine top-100 players cut: no warning (the flag starts at 10).
+3. Nine top-100 players missing: no warning; ten: the warning (the flag starts at 10).
+5. The warning goes with its read: an emptied box, manual rosters.
 4. The pure rule (DDF.leaguePaste.coverage): keys from players and K/DEF lines count; fewer than 100 priced players never flag.
 """
 from __future__ import annotations
@@ -18,15 +20,25 @@ from tests import _render_env
 from tests._dist_server import serve
 
 ENGINE_READY = "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls() && DDF.leaguePaste && DDF.leaguePaste.coverage"
-# 10 teams x 13 from the best 130 priced players with a unique name (round-robin by DDF Value) as "Team N" + "POS Name" lines.
-BUILD = """({cutTeam, cutTop}) => {
-  const all = DDF.engine.players().filter(r => typeof r.ddf === 'number').sort((a, b) => b.ddf - a.ddf || String(a.key).localeCompare(String(b.key)));
+# 10 teams x 13 from the best 130 priced players with a unique name (round-robin by the published DDF Value, the ranking
+# the warning uses) as "Team N" + "POS Name" lines. cutTeam drops a whole team; target drops placed top-100 players, best
+# first, until that many of the top 100 are on no team. Returns the exact expected count and the best missing name.
+BUILD = """({cutTeam, target}) => {
+  const val = r => typeof r.base === 'number' && isFinite(r.base) ? r.base : (typeof r.ddf === 'number' && isFinite(r.ddf) ? r.ddf : null);
+  const all = DDF.engine.players().filter(r => val(r) !== null).sort((a, b) => val(b) - val(a) || String(a.key).localeCompare(String(b.key)));
   const count = {}; DDF.engine.controls().getAllRows().forEach(r => { count[r.name] = (count[r.name] || 0) + 1; });
-  const top = all.filter(r => count[r.n] === 1).slice(0, 130);
-  const teams = Array.from({length: 10}, (_, i) => ({name: 'Squad ' + String.fromCharCode(65 + i), lines: []}));
-  top.forEach((r, i) => { const rank = all.indexOf(r); if (cutTop && rank < 100 && cutTop.indexOf(rank) >= 0) return; teams[i % 10].lines.push(r.pos + ' ' + r.n); });
+  const teams = Array.from({length: 10}, (_, i) => ({name: 'Squad ' + String.fromCharCode(65 + i), players: []}));
+  all.filter(r => count[r.n] === 1).slice(0, 130).forEach((r, i) => teams[i % 10].players.push(r));
   const kept = teams.filter((t, i) => i !== cutTeam);
-  return {text: kept.map(t => t.name + '\\n' + t.lines.join('\\n')).join('\\n\\n'), first: top[0].n, dupesInTop: all.slice(0, 100).filter(r => count[r.n] !== 1).length};
+  const placed = new Set(kept.flatMap(t => t.players.map(r => r.key)));
+  const top = all.slice(0, 100);
+  if (target !== null && target !== undefined) {
+    let missing = top.filter(r => !placed.has(r.key)).length;
+    for (const r of top) { if (missing >= target) break; if (placed.has(r.key)) { placed.delete(r.key); missing += 1; } }
+  }
+  const expected = top.filter(r => !placed.has(r.key));
+  const text = kept.map(t => t.name + '\\n' + t.players.filter(r => placed.has(r.key)).map(r => r.pos + ' ' + r.n).join('\\n')).join('\\n\\n');
+  return {text: text, expected: expected.length, firstMissing: expected.length ? expected[0].n : null};
 }"""
 
 
@@ -71,18 +83,19 @@ class PasteCoverageTest(unittest.TestCase):
         page.wait_for_function(ENGINE_READY, timeout=60000)
         return page
 
-    def read(self, page, cut_team=None, cut_top=None):
-        built = page.evaluate(BUILD, {"cutTeam": cut_team, "cutTop": cut_top})
+    def read(self, page, cut_team=None, target=None):
+        built = page.evaluate(BUILD, {"cutTeam": cut_team, "target": target})
         page.fill("#rosters", built["text"])
         page.click("#recognize-button")
         page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
-        page.wait_for_timeout(300)   # the paste's settings reach the engine after the card shows; the warning redraws
+        page.wait_for_timeout(300)
         return built
 
     def test_whole_league_has_no_warning(self):
         page = self.page()
-        self.read(page)
+        built = self.read(page)
         self.assertEqual(len(page.evaluate("JSON.parse(sessionStorage.getItem('ddf:pasted')).teams")), 10)
+        self.assertLess(built["expected"], 10, "the built league holds nearly all of the top 100")
         self.assertTrue(page.locator("#recognition-coverage").is_hidden())
         self.assertEqual(page.errors, [])
 
@@ -92,8 +105,9 @@ class PasteCoverageTest(unittest.TestCase):
         self.assertFalse(page.locator("#recognition-coverage").is_hidden())
         text = page.text_content("#recognition-coverage")
         self.assertIn("Check your rosters.", text)
-        self.assertIn(f"{10 + built['dupesInTop']} of the top 100 players by DDF Value are not on any team we read from your paste", text)
-        self.assertIn(built["first"], text, "the best missing player is named")   # Squad A held the best unique name
+        self.assertGreaterEqual(built["expected"], 10)
+        self.assertIn(f"{built['expected']} of the top 100 players by DDF Value are not on any team we read from your paste", text)
+        self.assertIn(built["firstMissing"], text, "the best missing player is named")
         self.assertIn("Copy the whole rosters page again", text)
         self.assertIn("Edit teams", text)
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
@@ -104,8 +118,27 @@ class PasteCoverageTest(unittest.TestCase):
 
     def test_nine_missing_is_not_flagged(self):
         page = self.page()
-        self.read(page, cut_top=[0, 1, 2, 3, 4, 5, 6, 7, 8])
+        built = self.read(page, target=9)
+        self.assertEqual(built["expected"], 9)
         self.assertTrue(page.locator("#recognition-coverage").is_hidden())
+        built = self.read(page, target=10)
+        self.assertEqual(built["expected"], 10)
+        self.assertFalse(page.locator("#recognition-coverage").is_hidden(), "the flag starts at exactly 10")
+
+    def test_warning_clears_with_its_read(self):
+        """Codex review of f5cbef2: the warning goes when its read goes (box emptied, manual rosters entered)."""
+        page = self.page()
+        self.read(page, cut_team=0)
+        self.assertFalse(page.locator("#recognition-coverage").is_hidden())
+        page.fill("#rosters", "")
+        page.dispatch_event("#rosters", "input")
+        self.assertTrue(page.locator("#recognition-coverage").is_hidden())
+        self.read(page, cut_team=0)
+        page.click("#manual-toggle")
+        page.fill("#manual-names", "One\nTwo")
+        page.dispatch_event("#manual-names", "input")
+        self.assertTrue(page.locator("#recognition-coverage").is_hidden())
+        self.assertEqual(page.errors, [])
 
     def test_rule(self):
         page = self.page()
