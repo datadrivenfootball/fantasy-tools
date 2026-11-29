@@ -1,7 +1,7 @@
 /* DDF staging: "Season standing and odds", a NEW table under Team › "How the league compares" (JEG-1736).
  * Jeremy, 2026-11-28: "We are enriching, not replacing." The live table is not touched: no added columns, no classes,
  * no styles. This is a separate <details> placed straight after the live section, so nothing above it moves; it is
- * open on a wide screen and closed on a phone, where twelve more rows would push the page's Back / Next row down.
+ * closed at every width, so twelve more rows never push the page's Back / Next row down.
  * Columns: Team, W-L, Playoffs, Title, FAAB, Posture. Odds are DDFWeekly.plan(...).standings; W-L and FAAB are
  * summary.teams[]. Posture is the playoff-odds band in plain words (lead's audit item 5, 2026-11-28, relaying
  * the JEG-1737 spec: stake-based wording, no arbitrary labels) and the note under the table gives the ranges. Missing is "—" with its reason, never 0.
