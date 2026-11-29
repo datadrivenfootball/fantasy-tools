@@ -150,7 +150,10 @@
     /* the ways in for a private league */
     $("choice-signin").hidden = !fast;
     $("choice-signin-p").textContent = IS_APP ? "ESPN's own sign-in opens. DDF never sees your ESPN password." : "DDF finds the leagues for the ESPN account signed in to Chrome. It never sees your ESPN password.";
-    $("choice-helper").hidden = fast || IS_PHONE;
+    /* Computers: the free drag-to-bookmarks-bar button (Jeremy, 2026-11-28: "go" on the free path). The
+       Chrome helper shows only once it has a store listing, so nobody sees Developer-mode steps. */
+    $("choice-drag").hidden = fast || IS_PHONE;
+    $("choice-helper").hidden = fast || IS_PHONE || !EXT_STORE_URL;
     $("helper-store").hidden = !EXT_STORE_URL; if (EXT_STORE_URL) $("helper-store").href = EXT_STORE_URL;
     $("ext-help").hidden = !!EXT_STORE_URL;
     $("choice-computer").hidden = fast || !IS_PHONE;
@@ -274,14 +277,17 @@
      page in the same tab with it in the URL fragment, which never reaches a server. A head script takes
      it out of the address bar at once; this page sends it to DDF's server and forgets it. */
   var BOOKMARKLET = "javascript:(function(){" +
-    "if(!/(^|[.])espn[.]com$/.test(location.hostname)){alert('Open espn.com first, signed in, then tap DDF ESPN.');return}" +
+    "if(!/(^|[.])espn[.]com$/.test(location.hostname)){alert('Open espn.com first, signed in, then use the DDF ESPN bookmark.');return}" +
     "var g=function(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?m[1]:''};" +
     "var s2=g('espn_s2'),sw=decodeURIComponent(g('SWID'));" +
     "var inEspn=!!(window.espn&&espn.core&&espn.core.loggedIn);" +
     "if(!s2&&inEspn){alert('ESPN shows you signed in, but did not let DDF read your sign-in. Tell DDF (code s2-hidden).');return}" +
-    "if(!s2||!sw){alert('Sign in to ESPN first, then tap DDF ESPN again.');return}" +
+    "if(!s2||!sw){alert('Sign in to ESPN first, then use the DDF ESPN bookmark again.');return}" +
     "location.href='" + HERE + "#espn='+encodeURIComponent(btoa(JSON.stringify({espn_s2:s2,swid:sw})))})()";
   $("bm-code").value = BOOKMARKLET;
+  $("bm-drag").href = BOOKMARKLET;
+  $("bm-drag").addEventListener("click", function (e) { e.preventDefault(); say("Drag the DDF ESPN button up to your bookmarks bar, then open ESPN and click it there.", "ok"); });
+  $("espn-open2").addEventListener("click", function () { location.href = "https://www.espn.com/fantasy/football/"; });
   $("bm-copy").addEventListener("click", function () {
     var done = function () { $("bm-copied").textContent = "Copied"; };
     try { navigator.clipboard.writeText(BOOKMARKLET).then(done, function () { $("bm-code").select(); }); } catch (e) { $("bm-code").select(); }
