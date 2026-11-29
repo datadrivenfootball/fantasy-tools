@@ -84,6 +84,8 @@ done
 HOLD_RUN_LOCK=1
 echo $$ > "${RUN_LOCK}/pid"
 log "Acquired run lock"
+# A GitHub job starts with a clean /tmp; clear the shared paths workflows write to.
+rm -rf /tmp/gh_shim /tmp/dispatches.jsonl /tmp/resyncs.txt
 
 # ---- source secrets --------------------------------------------------------
 # shellcheck source=ci/local/secrets.sh
