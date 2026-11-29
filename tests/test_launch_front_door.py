@@ -86,16 +86,19 @@ def chart_build_in_footer(html: str) -> bool:
 
 class FrontDoorIdentityTests(unittest.TestCase):
     def test_site_matches_configured_repository_identity(self):
+        # JEG-1748 (2026-11-29): SITE_URL is now the custom domain regardless
+        # of DDF_GITHUB_REPOSITORY. DDF_SITE_URL is the override.
+        base_env = {k: v for k, v in os.environ.items() if k != "DDF_SITE_URL"}
         cases = (
-            ("", "https://jb-barrel-droid.github.io/fantasy-tools/"),
-            ("JB-barrel-droid/fantasy-tools", "https://jb-barrel-droid.github.io/fantasy-tools/"),
-            ("datadrivenfootball/fantasy-tools", "https://datadrivenfootball.github.io/fantasy-tools/"),
+            ("", "https://ddf.galleryparkholdings.com/"),
+            ("JB-barrel-droid/fantasy-tools", "https://ddf.galleryparkholdings.com/"),
+            ("datadrivenfootball/fantasy-tools", "https://ddf.galleryparkholdings.com/"),
         )
         for repository, expected in cases:
             with self.subTest(repository=repository):
                 result = subprocess.run(
                     [sys.executable, "-c", "from tests.test_launch_front_door import SITE; print(SITE)"],
-                    cwd=ROOT, env={**os.environ, "DDF_GITHUB_REPOSITORY": repository},
+                    cwd=ROOT, env={**base_env, "DDF_GITHUB_REPOSITORY": repository},
                     capture_output=True, text=True, check=True,
                 )
                 self.assertEqual(expected, result.stdout.strip())
