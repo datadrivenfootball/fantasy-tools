@@ -45,9 +45,14 @@ LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.lock"
 
 SHARED_REPO="${RUNNER_REPO}"
 RUN_DIR=""
+# Workflows hard-code shared /tmp paths (/tmp/gh_shim, /tmp/dispatches.jsonl, ...).
+# On GitHub each job has its own VM; on this Mac they would collide, so runs are serialized.
+RUN_LOCK="${LOCK_DIR}/run.lock.d"
+HOLD_RUN_LOCK=0
 
 cleanup_lock() {
   rm -f "${LOCK_FILE}"
+  if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then rm -rf "${RUN_LOCK}"; fi
   if [ -n "${RUN_DIR}" ] && [ -d "${RUN_DIR}" ]; then
     git -C "${SHARED_REPO}" worktree remove --force "${RUN_DIR}" >/dev/null 2>&1 || rm -rf "${RUN_DIR}"
   fi
@@ -65,6 +70,20 @@ if ! ( set -C; echo $$ > "${LOCK_FILE}" ) 2>/dev/null; then
   fi
 fi
 trap cleanup_lock EXIT
+
+# Wait for any other workflow run to finish (one at a time; see RUN_LOCK above).
+until mkdir "${RUN_LOCK}" 2>/dev/null; do
+  holder="$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")"
+  if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
+    log "Removing stale run lock (pid ${holder} is gone)"
+    rm -rf "${RUN_LOCK}"
+    continue
+  fi
+  sleep 5
+done
+HOLD_RUN_LOCK=1
+echo $$ > "${RUN_LOCK}/pid"
+log "Acquired run lock"
 
 # ---- source secrets --------------------------------------------------------
 # shellcheck source=ci/local/secrets.sh
