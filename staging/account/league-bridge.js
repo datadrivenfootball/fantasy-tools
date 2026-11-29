@@ -31,7 +31,7 @@
   var QS = new URLSearchParams(location.search);
   var IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var list = function (s) { return String(s || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); };
-  var LIVE_PAGE = cfg.livePage || "team.html", ADD = list(cfg.add), STAGING_PAGES = list(cfg.stagingPages || "team.html,find.html,build.html");
+  var LIVE_PAGE = cfg.livePage || "team.html", ADD = list(cfg.add), OWN_MAIN = cfg.ownMain || null, STAGING_PAGES = list(cfg.stagingPages || "team.html,find.html,build.html");
   var sb = null, resolveReady;
   var S = window.DDFStaging = {league: null, summary: null, weekly: null, weeklyError: null, me: null, matched: {teams: []},
     mock: IS_LOCAL && QS.get("mock") === "1", url: function (name) { return new URL(name, HERE).href; }};
@@ -99,7 +99,9 @@
   function patchPage(html) {
     var head = '<base href="' + LIVE + '"><meta name="robots" content="noindex, nofollow">';
     html = html.replace(/<head([^>]*)>/i, function (m) { return m + head; });
-    html = html.replace(/<title>([^<]*)<\/title>/i, function (m, t) { return "<title>" + t + " (staging)</title>"; });
+    html = html.replace(/<title>([^<]*)<\/title>/i, function (m, t) { return "<title>" + (OWN_MAIN ? "DDF · " + OWN_MAIN : t) + " (staging)</title>"; });
+    // a NEW page (Season Plan) keeps the live header, Menu, footer and site.js, and puts its own content in <main>
+    if (OWN_MAIN) html = html.replace(/<main\b[\s\S]*<\/main>/i, '<main class="gl"><div id="gl-status" role="status" aria-live="polite"><p class="muted">Loading your games…</p></div><div id="gl-root" hidden></div></main>');
     /* Deferred scripts run in page order, so this one runs after ddf-engine.js and before ddf-league.js. */
     var hook = '<script defer src="data:text/javascript,window.DDFStaging._engine()"></script>';
     var at = html.search(/<script\b[^>]*\bsrc="ddf-league\.js/i);
@@ -145,9 +147,15 @@
     var main = document.querySelector("main");
     if (!main || !S.summary) return;
     var p = document.getElementById("ddf-data-age");
-    if (!p) { p = document.createElement("p"); p.id = "ddf-data-age"; main.insertBefore(p, main.firstChild); }
+    // a small NEW strip after the page's own first block (its heading and intro), so the live content keeps its place
+    if (!p) {
+      p = document.createElement("p"); p.id = "ddf-data-age";
+      var h = main.querySelector("h1"), block = h;
+      while (block && block.parentElement && block.parentElement !== main) block = block.parentElement;
+      if (block && block.parentElement === main) block.insertAdjacentElement("afterend", p); else main.appendChild(p);
+    }
     var a = dataAge(S.summary, S.weekly, Date.now());
-    p.textContent = a.text;
+    p.textContent = "NEW · " + a.text;
     p.className = "ddf-data-age" + (a.stale ? " stale" : "");
   }
   /* Staging tag, and nav links that stay on staging (site.js redraws the nav, so this is re-applied). */
@@ -159,15 +167,14 @@
       t.style.cssText = 'font:500 10px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#cfe3d6;border:1px solid rgba(255,255,255,.35);border-radius:99px;padding:2px 7px;white-space:nowrap';
       brand.insertAdjacentElement("afterend", t);
     }
-    /* One more nav link and the tag do not fit beside the league chip on a laptop, so the nav takes its own row there. */
+    /* Only our own additions are styled; the live header layout is left as it is (Jeremy, 2026-11-28: enrich, not replace). */
     if (!document.getElementById("ddf-staging-style")) {
       var st = document.createElement("style");
       st.id = "ddf-staging-style";
-      st.textContent = "@media(min-width:901px) and (max-width:1500px){body:not(.home2) header .header-inner{flex-wrap:wrap;row-gap:0;padding-top:10px}body:not(.home2) header nav{order:9;flex:1 0 100%;padding:6px 0 8px;margin-left:-13px}body:not(.home2) header .ddf-staging-tag{margin-right:auto}}" +
-        /* phone: no room in the row, so the tag sits under the wordmark and takes no width */
-        "@media(max-width:900px){header .header-inner{position:relative}header .ddf-staging-tag{position:absolute;left:16px;bottom:1px;border:0!important;padding:0!important;font-size:8px!important;line-height:1}}" +
+      st.textContent = /* the staging tag sits under the wordmark and takes no width in the live header row */
+        "header .header-inner{position:relative}header .ddf-staging-tag{position:absolute;left:16px;bottom:1px;border:0!important;padding:0!important;font-size:8px!important;line-height:1}" + /* any width: the tag takes no room in the live row */
         /* the data-age line: fine print, and the live attention colours when the snapshot is behind */
-        "main>.ddf-data-age{margin:0 0 16px;max-width:none;font-size:13px;line-height:1.45;color:var(--muted)}main>.ddf-data-age.stale{padding:8px 12px;border-left:3px solid var(--attention-text);border-radius:0 8px 8px 0;background:var(--attention);color:var(--attention-text)}";
+        "main .ddf-data-age{margin:0 0 16px;max-width:none;font-size:13px;line-height:1.45;color:var(--muted)}main .ddf-data-age.stale{padding:8px 12px;border-left:3px solid var(--attention-text);border-radius:0 8px 8px 0;background:var(--attention);color:var(--attention-text)}";
       document.head.appendChild(st);
     }
     ageStrip();
@@ -189,6 +196,8 @@
       // the Team link, matched by its path (its href now carries ?league=)
       Array.prototype.filter.call(nav.querySelectorAll("a[href]"), function (x) { try { return /\/team\.html$/.test(new URL(x.href, location.href).pathname); } catch (e) { return false; } }).forEach(function (team) {
         var next = team.nextElementSibling;
+        // NEW link in the live Menu only: the live top row is left exactly as it is (it has no room to spare at laptop widths)
+        if (!team.closest(".menu")) return;
         if (next && next.dataset && next.dataset.staging === "plan") return;
         var g = document.createElement("a");
         g.href = S.url("plan.html" + (S.league ? "?league=" + encodeURIComponent(S.league.id) : "")); g.textContent = "Season Plan"; g.dataset.staging = "plan";
@@ -231,6 +240,8 @@
       .map(function (r) { return {player_key: r.player_key, name: r.name, pos: r.pos || "", team: r.team || ""}; }); } catch (e) { rows = []; }
     if (!rows.length) throw new Error("The live page has no player data to match your rosters against.");
     var rec = buildRecord(league, summary, rows);
+    // ddf:league / ddf:link are a chat-link league for this tab; the live ddf-league.js reads them before ddf:pasted, so
+    // leaving one in place would show that other league instead of the signed-in one. This tab's sessionStorage only.
     try { sessionStorage.setItem("ddf:pasted", JSON.stringify(rec)); ["ddf:league", "ddf:link"].forEach(function (k) { sessionStorage.removeItem(k); }); }
     catch (e) { throw new Error("This browser is blocking storage for this tab, so the league cannot be shown."); }
 

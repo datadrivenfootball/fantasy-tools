@@ -1,4 +1,6 @@
-/* Build a Trade on staging (JEG-1736, piece 4): two panels below "Starting lineup after this trade".
+/* Build a Trade on staging (JEG-1736, piece 4): two panels below "Starting lineup after this trade", each a <details>
+ * that is closed by default and marked NEW, so the live checks, charts and message below keep their place
+ * (Jeremy, 2026-11-28: "We are enriching, not replacing."). They still follow the live trade while closed.
  *   Week by week, both sides  each team's best lineup per week before and after the trade, and my game that week
  *                             (win chance before and after; a game against the trade partner counts twice).
  *   Player by player          each moving player's projection per week and whether he starts for the team that ends
@@ -183,9 +185,10 @@
     var anchor = document.getElementById("lineup-card");
     if (!anchor || document.getElementById("bw-weeks")) return;
     var mk = function (id, title) {
-      var body = el("div", {id: id + "-body"});
-      var sec = el("section", {class: "card bw-card", id: id, "aria-labelledby": id + "-title", hidden: true}, el("h2", {id: id + "-title", text: title}), body);
-      return {sec: sec, body: body};
+      var body = el("div", {id: id + "-body", class: "bw-body"}), extra = el("span", {class: "bw-extra"});
+      var sec = el("details", {class: "card bw-card", id: id, hidden: true},
+        el("summary", null, el("span", {class: "bw-new", text: "NEW"}), el("span", {class: "bw-title", id: id + "-title"}, title, extra)), body);
+      return {sec: sec, body: body, extra: extra};
     };
     var weeksP = mk("bw-weeks", "Week by week, both sides"), playersP = mk("bw-players", "Player by player");
     anchor.after(weeksP.sec, playersP.sec);
@@ -195,14 +198,17 @@
       if (sig === last) return;
       last = sig;
       weeksP.sec.hidden = playersP.sec.hidden = !t;
+      weeksP.extra.textContent = "";
       if (!t) return;
       var r = impact(ctx, t);
       if (r.error) {
+        weeksP.extra.textContent = " · not available for this trade";
         weeksP.body.replaceChildren(el("p", {class: "muted bw-fine", text: r.error}));
         playersP.sec.hidden = true;
         return;
       }
-      var myName = r.data.sides[0].name;
+      var myName = r.data.sides[0].name, gain = r.data.sides[0].total_delta;
+      if (isNum(gain)) weeksP.extra.textContent = " · " + signed(gain) + " points for you over the weeks left";
       renderWeeks(weeksP.body, r.data, t);
       renderPlayers(playersP.body, r.data, myName);
     }

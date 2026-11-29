@@ -1,6 +1,13 @@
 /* Cover panel on Team (JEG-1736, staging). Built from the live page's own pieces: .card, .tier chips,
    .team-context, the pos-table name/players pair, and styles.css tokens. */
 .team-page .cover{margin:24px 0}
+/* closed by default: one line, marked NEW in the wireframe's violet (a colour the live site does not use) */
+.team-page .cover>summary{cursor:pointer;list-style:none;display:flex;gap:8px 10px;align-items:center;font-weight:600}
+.team-page .cover>summary::-webkit-details-marker{display:none}
+.team-page .cover>summary::after{content:"+";margin-left:auto;font-size:20px;font-weight:400;line-height:1;color:var(--muted)}
+.team-page .cover[open]>summary::after{content:"−"}
+.team-page .cover .cv-new{flex:none;font:600 10px/1 "IBM Plex Mono",monospace;letter-spacing:.08em;border-radius:3px;padding:3px 5px;background:#6b35c9;color:#fff}
+.team-page .cover .cv-body{margin-top:12px}
 .team-page .cover .cv-intro{margin:0 0 4px}
 .team-page .cover .cv-sum{margin:14px 0!important}
 .team-page .cover .table-wrap{border:1px solid var(--border);border-radius:12px;background:#fff;margin-top:8px}

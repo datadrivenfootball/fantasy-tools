@@ -3,12 +3,15 @@
  * not create duplicate screens from new info; enrich not replace."
  * Loaded by league-bridge.js (data-add) after the live find page is in the document. This file lists no trades and no
  * pickups of its own. It does three things:
- *   1. "Your moves, in time order": the one panel the live site has no screen for. Its trade line is the live offer
- *      card with the highest expected $ (below), never a trade found here.
- *   2. Every live offer card ([data-offer]) and pickup card ([data-pickup]) gets a compact weekly block inside it:
- *      expected $ over the rest of the season (the Season Plan), points over the weeks left, one chip per week, and who the partner plays.
- *   3. One more option in the live Sort control, "Season Plan (expected $)", the default while the league is
- *      connected. It reorders the cards inside each live list; the live options keep working as they do.
+ *   1. "Your moves, in time order": the one panel the live site has no screen for, as one collapsed line above the
+ *      live filters. Its trade line is the live offer card with the highest expected $ (below), never a trade found here.
+ *   2. Every live offer card ([data-offer]) and pickup card ([data-pickup]) gets a compact weekly block at its foot,
+ *      after all the live card content: expected $ over the rest of the season (the Season Plan), points over the
+ *      weeks left, one chip per week, and who the partner plays. The long pickup notes sit in a collapsed line.
+ *   3. One more option at the END of the live Sort control, "Season Plan (expected $)". It is never the default.
+ *      While it is picked the cards are reordered inside each live list; on any live sort the order is the live page's.
+ * Additions only (Jeremy, 2026-11-28: "We are enriching, not replacing."): no live control, label, count, default or
+ * order is changed, and the live Reset is not touched.
  * The live page redraws its cards on every filter and sort change, so the block is re-applied (idempotent, by a
  * signature on the card) and each card's numbers are worked out once and kept.
  * Weekly projections only, never DDF Value. A missing value is never 0: it renders as "—" with its reason.
@@ -24,7 +27,7 @@
   var MOVES_SHOWN = 6;
   var SORT_VALUE = "fw-games"; /* our option in the live #sort; the live sorter treats an unknown value as its first option */
   var NO_PROJ = "A starter has no projection in one of the weeks left";
-  var state = {data: null, plan: null, moves: [], usd: false, cache: {}, queue: [], queued: {}, running: false, best: null, bestSig: null, movesBox: null, showAllMoves: false};
+  var state = {data: null, plan: null, moves: [], usd: false, cache: {}, queue: [], queued: {}, running: false, best: null, bestSig: null, movesBox: null, movesCount: null, showAllMoves: false, open: {}};
 
   function el(tag, attrs) {
     var n = document.createElement(tag);
@@ -175,9 +178,13 @@
     box.appendChild(headLine(res));
     if (res.kind === "offer") partnerFlags(res).forEach(function (f) { box.appendChild(f); });
     box.appendChild(chipsOf(res.weeks, res.delta, res.games));
-    if (res.kind === "pickup") {
-      if (res.assumedDrop) box.appendChild(el("p", {class: "fw-rivals", text: "Your roster is full in the league data" + (res.spots ? " (" + res.spots + " of " + res.spots + " spots, K and DEF included)" : "") + ", so a pickup needs a drop: these numbers drop " + res.assumedDrop + ", your cheapest by weekly projections. The card above counts an open spot because it cannot see your K and DEF."}));
-      box.appendChild(rivalsLine(res));
+    if (res.kind === "pickup") { /* the long notes: one collapsed line, its open state kept across live redraws */
+      var key = sig.replace(/^wait:/, "");
+      var more = el("details", {class: "fw-more-notes", open: !!state.open[key], ontoggle: function () { state.open[key] = more.open; }},
+        el("summary", {text: res.assumedDrop ? "Drop counted, other teams and FAAB" : "Other teams and FAAB"}));
+      if (res.assumedDrop) more.appendChild(el("p", {class: "fw-rivals", text: "Your roster is full in the league data" + (res.spots ? " (" + res.spots + " of " + res.spots + " spots, K and DEF included)" : "") + ", so a pickup needs a drop: these numbers drop " + res.assumedDrop + ", your cheapest by weekly projections. The card above counts an open spot because it cannot see your K and DEF."}));
+      more.appendChild(rivalsLine(res));
+      box.appendChild(more);
     }
     return box;
   }
@@ -187,8 +194,7 @@
     var want = (done ? "" : "wait:") + job.sig, old = card.querySelector(".fw-enrich");
     if (old && old.getAttribute("data-fw") === want) return done;
     if (old) old.remove();
-    var main = card.querySelector(".pk-main") || card, why = main.querySelector("details.why");
-    main.insertBefore(block(res, want), why && why.parentNode === main ? why : null); /* above the live "Why", below the live notes */
+    card.appendChild(block(res, want)); /* the foot of the card, after all the live card content */
     var v = sortValue(res);
     if (v === null) card.removeAttribute("data-fw-value"); else card.setAttribute("data-fw-value", String(v));
     if (!done && !state.queued[job.sig]) { state.queued[job.sig] = true; state.queue.push(job); }
@@ -198,26 +204,37 @@
   /* ---------- sort: our option in the live control, the cards reordered inside each live list ---------- */
   function sortSelect() { return document.getElementById("sort"); }
   function ourSort() { var s = sortSelect(); return !!s && s.value === SORT_VALUE; }
-  function addSortOption() {
+  function addSortOption() { /* the last option in the live control; never selected here, and the live Reset is left alone */
     var sel = sortSelect();
     if (!sel || sel.querySelector('option[value="' + SORT_VALUE + '"]')) return;
-    sel.insertBefore(el("option", {value: SORT_VALUE, text: state.usd ? "Season Plan (expected $)" : "Season Plan (weekly points)"}), sel.firstChild);
+    sel.appendChild(el("option", {value: SORT_VALUE, text: state.usd ? "Season Plan (expected $)" : "Season Plan (weekly points)"}));
     var note = document.getElementById("sort-note");
     if (note) note.appendChild(el("span", {"data-fw-note": "", text: " Season Plan sort: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth to your season." : "the projected points a move adds to your best lineup over the weeks left.") + " It orders the offers listed in each section, and the waiver pickups."}));
-    sel.value = SORT_VALUE; /* the default while the league is connected (framework 3d) */
-    sel.dispatchEvent(new Event("change", {bubbles: true})); /* the live page redraws: its Sort chip now names this option */
-    var reset = document.getElementById("reset"); /* the live Reset goes back to the live default; ours is the default here */
-    if (reset) reset.addEventListener("click", function () { sel.value = SORT_VALUE; sel.dispatchEvent(new Event("change", {bubbles: true})); });
+  }
+  /* Only while our option is picked. Each card is stamped with its live position before the first move, so a live sort
+     gets the live order back exactly, also in a list the live page does not redraw on a sort change (the pickups). */
+  function cardsOf(box) { return [].filter.call(box.children, function (c) { return c.matches("[data-offer],[data-pickup]"); }); }
+  function place(box, cards, order) {
+    if (order.every(function (c, i) { return c === cards[i]; })) return;
+    var focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
+    var after = cards[cards.length - 1].nextSibling; /* the cards keep their place among the list's other children */
+    order.forEach(function (c) { c.classList.add("fw-moved"); box.insertBefore(c, after); });
+    if (focus) focus.focus();
   }
   function reorder(box) {
-    var cards = [].filter.call(box.children, function (c) { return c.matches("[data-offer],[data-pickup]"); });
+    var cards = cardsOf(box);
     if (cards.length < 2 || cards.some(function (c) { var b = c.querySelector(".fw-enrich"); return !b || /^wait:/.test(b.getAttribute("data-fw")); })) return;
+    if (!cards.some(function (c) { return c.hasAttribute("data-fw-live"); })) cards.forEach(function (c, i) { c.setAttribute("data-fw-live", String(i)); });
     var val = function (c) { var v = c.getAttribute("data-fw-value"); return v === null ? -Infinity : +v; };
-    var sorted = cards.map(function (c, i) { return {c: c, i: i, v: val(c)}; }).sort(function (a, b) { return b.v - a.v || a.i - b.i; }); /* no number: last, in the live order */
-    if (sorted.every(function (x, i) { return x.c === cards[i]; })) return;
-    var focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
-    sorted.forEach(function (x) { x.c.classList.add("fw-moved"); box.appendChild(x.c); });
-    if (focus) focus.focus();
+    var live = function (c) { return +c.getAttribute("data-fw-live"); };
+    place(box, cards, cards.slice().sort(function (a, b) { return val(b) - val(a) || live(a) - live(b); })); /* no number: last, in the live order */
+  }
+  function restore(box) { /* a live sort is picked: put back any list we reordered */
+    var cards = cardsOf(box);
+    if (!cards.some(function (c) { return c.hasAttribute("data-fw-live"); })) return;
+    var live = function (c) { return +c.getAttribute("data-fw-live"); };
+    place(box, cards, cards.slice().sort(function (a, b) { return live(a) - live(b); }));
+    cards.forEach(function (c) { c.removeAttribute("data-fw-live"); });
   }
 
   /* ---------- one pass over the live cards: safe to run any number of times ---------- */
@@ -233,7 +250,7 @@
       if (card.getAttribute("data-cls") === "natural" && v !== null && v > 0 && (!best || v > best.v)) best = {v: v, res: res, sig: job.sig};
     });
     [].forEach.call(document.querySelectorAll("[data-pickup]"), function (card) { if (!apply(card, pickupJob(card))) pending++; });
-    if (ourSort()) [].forEach.call(document.querySelectorAll(".find-page .pkgs"), reorder);
+    [].forEach.call(document.querySelectorAll(".find-page .pkgs"), ourSort() ? reorder : restore);
     if (!pending) setBest(best);
     if (observer) observer.takeRecords(); /* our own writes are not a redraw */
     if (state.queue.length && !state.running) { state.running = true; work(); }
@@ -260,20 +277,8 @@
       pass();
     });
     observer.observe(page, {childList: true, subtree: true});
-    // The live "Filters N" count treats any sort but its own default as a filter. Ours is the default while connected,
-    // so after each live redraw of the chips, un-mark the Sort chip and take it out of the count (idempotent).
-    var chips = document.getElementById("filter-chips");
-    if (chips) { fixChips(); new MutationObserver(fixChips).observe(chips, {childList: true, subtree: true, attributes: true, attributeFilter: ["class"]}); }
-  }
-  function fixChips() {
-    if (!ourSort()) return;
-    var n = document.getElementById("filters-n"), chips = document.getElementById("filter-chips");
-    if (!n || !chips) return;
-    var sortChip = [].filter.call(chips.querySelectorAll(".fchip.nd"), function (c) { return /^Sort: /.test(c.textContent || ""); })[0];
-    if (!sortChip) return;
-    sortChip.classList.remove("nd");
-    var v = Math.max(0, (parseInt(n.textContent, 10) || 0) - 1);
-    n.textContent = String(v); n.hidden = !v;
+    var sel = sortSelect(); /* the pickups are not redrawn on a sort change: our own pass puts their order right */
+    if (sel) sel.addEventListener("change", function () { setTimeout(pass, 0); });
   }
 
   /* ---------- panel 1: Your moves, in time order ---------- */
@@ -307,8 +312,8 @@
   }
   function renderMoves(box) {
     box.textContent = "";
-    box.appendChild(el("h2", {id: "fw-moves-h", text: "Your moves, in time order"}));
     var rows = movesList();
+    if (state.movesCount) state.movesCount.textContent = "Your moves, in time order (" + rows.length + ")";
     if (!rows.length) { box.appendChild(el("p", {class: "muted", text: "No timed moves right now: your best lineup is set, no available player adds a point or more in any game left, and no offer listed below adds to your games left."})); return; }
     box.appendChild(el("p", {class: "muted", text: "What to do and by when, from weekly projections for the games you have left. The first deadline comes first."}));
     var ol = el("ol", {class: "fw-movelist"});
@@ -348,7 +353,7 @@
     var main = document.querySelector("main.find-page") || document.querySelector("main") || document.body;
     var old = document.getElementById("fw-root"); if (old) old.remove();
     var root = el("div", {id: "fw-root", class: "fw"});
-    /* above the live filters, below the page title and its notes */
+    /* after the live page's intro, before the live filters: one collapsed line, so the live content keeps its place */
     var anchor = main.querySelector(".pw-flagrow") || main.querySelector(".find-chiprow") || main.querySelector("#find-filters");
     if (anchor && anchor.parentNode === main) main.insertBefore(root, anchor); else main.insertBefore(root, main.children[1] || null);
     return root;
@@ -369,9 +374,13 @@
         state.moves = W.recommendations(data.summary, data.weekly, myKey(), {plan: state.plan}).moves_in_time.filter(function (m) { return m.kind !== "trade"; });
       } catch (e) { state.plan = null; return message(root, "Your moves could not be worked out.", String((e && e.message) || e)); }
       root.textContent = "";
-      state.movesBox = el("section", {class: "card fw-moves", "aria-labelledby": "fw-moves-h"});
-      root.appendChild(state.movesBox);
-      root.appendChild(el("p", {class: "muted fw-below", text: "On the offer and pickup cards below, the “" + (state.usd ? "Season Plan, expected $" : "Season Plan, weekly points") + "” lines come from weekly projections only, never DDF Value. Each chip is one week left: points gained in your best lineup, and the change in your win chance where the opponent is known." + (data.mock ? " Sample data: an invented league." : "")}));
+      state.movesBox = el("div", {class: "fw-moves"});
+      state.movesCount = el("span", {text: "Your moves, in time order"});
+      var panel = el("details", {class: "fw-panel"}, /* closed by default */
+        el("summary", {}, el("span", {class: "fw-new", text: "NEW"}), el("span", {"aria-hidden": "true", text: " · "}), state.movesCount),
+        state.movesBox);
+      root.appendChild(panel);
+      panel.appendChild(el("p", {class: "muted fw-below", text: "On the offer and pickup cards below, the “" + (state.usd ? "Season Plan, expected $" : "Season Plan, weekly points") + "” lines come from weekly projections only, never DDF Value. Each chip is one week left: points gained in your best lineup, and the change in your win chance where the opponent is known." + (data.mock ? " Sample data: an invented league." : "")}));
       renderMoves(state.movesBox);
       addSortOption(); watch(); pass();
     }, 30);

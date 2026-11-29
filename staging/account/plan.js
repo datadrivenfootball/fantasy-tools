@@ -346,7 +346,7 @@
     root.appendChild(head);
     root.appendChild(renderGames(plan));
     root.appendChild(renderFooter(plan, flaim));
-    if (plan.league && plan.league.name) $("ctx-league").textContent = "My league · " + plan.league.name;
+    if (plan.league && plan.league.name && $("ctx-league")) $("ctx-league").textContent = "My league · " + plan.league.name; /* the live header carries its own league chip through the bridge */
     $("gl-status").textContent = "";
     root.hidden = false;
     /* ?open=<week> opens that game's lineups (a link from another page can point at one game). */
@@ -362,11 +362,25 @@
   function addLeagueLine(lead) { return el("p", {}, lead + " ", el("a", {href: "./", text: "Add your league"}), "."); }
 
   /* ---------- boot ---------- */
+  /* Through the bridge (league-bridge.js data-own-main) the live header and Menu are the live site's own; the old
+     hand-written header and its Menu toggle are gone. */
   var more = $("gl-more");
-  more.querySelector("button").addEventListener("click", function () { var open = more.classList.toggle("open"); this.setAttribute("aria-expanded", String(open)); });
-  document.addEventListener("click", function (e) { if (!more.contains(e.target)) { more.classList.remove("open"); more.querySelector("button").setAttribute("aria-expanded", "false"); } });
+  if (more) {
+    more.querySelector("button").addEventListener("click", function () { var open = more.classList.toggle("open"); this.setAttribute("aria-expanded", String(open)); });
+    document.addEventListener("click", function (e) { if (!more.contains(e.target)) { more.classList.remove("open"); more.querySelector("button").setAttribute("aria-expanded", "false"); } });
+  }
 
   async function boot() {
+    var BR = window.DDFStaging;
+    if (BR && BR.ready) { // the bridge already signed in and loaded the league and its weekly projections
+      var d = await BR.ready;
+      if (!d || !d.league || !d.summary) throw new Error("This league has not been read yet. Open it on the Add your league page.");
+      if (!d.weekly) throw new Error("Weekly projections could not be read" + (BR.weeklyError ? ": " + BR.weeklyError : "."));
+      if (!d.league.my_team_key) { status(addLeagueLine("Pick your team in this league first.")); return; }
+      var p0 = window.DDFWeekly.plan(d.summary, d.weekly, {myTeamKey: d.league.my_team_key});
+      render(p0, !!(d.summary.source && d.summary.source.kind === "flaim"), d.summary, d.weekly);
+      return;
+    }
     if (MOCK) {
       var r = await fetch(MOCK_URL);
       if (!r.ok) throw new Error("Sample plan not found at " + MOCK_URL + ". Serve the staging folder, not staging/account.");
