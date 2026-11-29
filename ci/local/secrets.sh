@@ -39,6 +39,15 @@ _ddf_secret LINEAR_API_KEY     || true
 _ddf_secret ALERT_WEBHOOK_URL  || true
 _ddf_secret CLOUDFLARE_API_TOKEN || true
 _ddf_secret CLOUDFLARE_ACCOUNT_ID || true
+_ddf_secret MAIN_WRITER_APP_ID || true
+# The App private key is a multi-line PEM; `security -w` hex-encodes values with
+# newlines, so it is stored base64-encoded on one line and decoded here.
+_ddf_pem_b64="$(security find-generic-password -s "ddf-runner/MAIN_WRITER_APP_PRIVATE_KEY_B64" -w 2>/dev/null || true)"
+if [ -n "${_ddf_pem_b64}" ]; then
+  MAIN_WRITER_APP_PRIVATE_KEY="$(printf '%s' "${_ddf_pem_b64}" | base64 -D)"
+  export MAIN_WRITER_APP_PRIVATE_KEY
+fi
+unset _ddf_pem_b64
 
 # GITHUB_TOKEN from gh CLI
 GITHUB_TOKEN="$(gh auth token 2>/dev/null)" && export GITHUB_TOKEN || true
