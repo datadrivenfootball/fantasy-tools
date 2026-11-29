@@ -6,9 +6,11 @@
   var PUBLISHABLE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7"; /* public by design */
   var FN = window.DDF_STAGING_FN || SUPABASE_URL + "/functions/v1/ddf-account"; /* override only in the local test harness */
   var HERE = location.origin + location.pathname;
-  /* The session lives in this tab's sessionStorage, not localStorage: the origin is shared with the public
-     site (datadrivenfootball.github.io), and other tabs on it cannot read another tab's sessionStorage. */
-  var sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: window.sessionStorage}});
+  /* Staying signed in (Jeremy, 2026-11-28: the app moves to its own address, https://ddf-app.github.io).
+     On its own origin the session is remembered (localStorage), like FantasyPros. On the shared
+     datadrivenfootball.github.io origin (the public site lives there too) it stays in this tab only. */
+  var REMEMBER = location.hostname !== "datadrivenfootball.github.io";
+  var sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: REMEMBER ? window.localStorage : window.sessionStorage}});
   var $ = function (id) { return document.getElementById(id); };
   var NAMES = {espn: "ESPN", yahoo: "Yahoo", sleeper: "Sleeper"};
   var state = {me: null, league: null, view: "plain"};

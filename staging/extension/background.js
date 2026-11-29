@@ -4,7 +4,7 @@
  * them straight to DDF's ddf-account function with the user's DDF sign-in. The cookies never go back
  * to the page, are never stored here, and are never logged. DDF never sees the ESPN password. */
 const FN = "https://iskiybsimubiujwuchsl.supabase.co/functions/v1/ddf-account";
-const PAGES = ["https://datadrivenfootball.github.io", "http://localhost:8791"];
+const PAGES = ["https://ddf-app.github.io", "https://datadrivenfootball.github.io", "http://localhost:8791"];
 
 async function espnSession() {
   const get = (name) => chrome.cookies.get({ url: "https://www.espn.com/", name });

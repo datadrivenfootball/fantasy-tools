@@ -3,7 +3,9 @@
 Private test build of DDF sign-in and league connections. Not the live site.
 
 - Page source: `staging/account/` (static HTML + JS, noindex, linked from nowhere).
-- Published to the separate repo `datadrivenfootball/ddf-staging` on GitHub Pages
+- Published to its own origin, `ddf-app/ddf-app.github.io` on GitHub Pages (Jeremy, 2026-11-28:
+  "Free GitHub org"), served at https://ddf-app.github.io/. The old `datadrivenfootball/ddf-staging`
+  site redirects there. Earlier: published to the separate repo `datadrivenfootball/ddf-staging` on GitHub Pages
   (Jeremy, 2026-11-27: "Separate staging repo"), served at
   https://datadrivenfootball.github.io/ddf-staging/. The fantasy-tools Pages deploy
   never includes it (`make sync` does not copy `staging/`).
