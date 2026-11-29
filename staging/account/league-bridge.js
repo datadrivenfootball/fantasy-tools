@@ -37,17 +37,17 @@
     mock: IS_LOCAL && QS.get("mock") === "1", url: function (name) { return new URL(name, HERE).href; }};
   S.ready = new Promise(function (r) { resolveReady = r; });
 
-  /* "Optimize for: Wins & title / Prize money" (Jeremy, 2026-11-29: "By default we want to set up the tool screens to
-     optimize for winning the regular season and then the championship; with a toggle to optimize for prize money.")
-     One setting for every staging page, per signed-in user (this browser), default Wins & title. It sets the engine's
+  /* "Optimize for: Championship / Prize money" (Jeremy, 2026-11-29: "they may just have pride in winning their league
+     championship, assume the championship goal is the default"). One setting for every staging page, per signed-in
+     user (this browser), default Championship. It sets the engine's
      objective and whether any $ shows. Changing it reloads the page so every panel reads the same objective. */
   function objectiveKey() { return "ddf:optimize:" + (S.userId || "anon"); }
-  S.objective = function () { try { return localStorage.getItem(objectiveKey()) === "money" ? "money" : "wins"; } catch (e) { return "wins"; } };
+  S.objective = function () { try { return localStorage.getItem(objectiveKey()) === "money" ? "money" : "championship"; } catch (e) { return "championship"; } };
   S.objectiveControl = function () {
     var wrap = document.createElement("label"); wrap.className = "ddf-objective";
     wrap.appendChild(document.createTextNode("Optimize for "));
     var sel = document.createElement("select"); sel.setAttribute("aria-label", "Optimize for");
-    [["wins", "Wins & title"], ["money", "Prize money"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+    [["championship", "Championship"], ["money", "Prize money"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
     sel.value = S.objective();
     sel.addEventListener("change", function () { try { localStorage.setItem(objectiveKey(), sel.value); } catch (e) { /* not stored: this visit only */ } location.reload(); });
     wrap.appendChild(sel);

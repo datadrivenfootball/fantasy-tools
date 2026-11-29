@@ -107,6 +107,7 @@
     var lg = plan.league || {}, me = plan.me || {}, sim = plan.sim || {}, wins = plan.wins || {}, box = el("section", {"aria-labelledby": "gl-title"});
     box.appendChild(el("p", {class: "eyebrow", text: [lg.name, lg.season, isNum(lg.current_week) ? "Week " + lg.current_week : null, MOCK ? "Sample data" : null].filter(Boolean).join(" · ")}));
     box.appendChild(el("h1", {id: "gl-title", text: "Season Plan"}));
+    box.appendChild(el("p", {class: "gl-optimizing", text: "Optimizing for: " + (MONEY ? "prize money" : "winning your league championship")}));
     var rank = ordinal(me.rank);
     box.appendChild(el("p", {class: "gl-record"}, el("strong", {text: me.name || "Your team"}), " · ", record(me) || na("Record not read from the league"), " · ",
       rank ? rank + (isNum(lg.num_teams) ? " of " + lg.num_teams : "") : na("Rank not read from the league"),
@@ -119,6 +120,8 @@
 
     var facts = el("dl", {class: "gl-facts"});
     function fact(label, value, sub) { facts.appendChild(el("div", {}, el("dt", {text: label}), el("dd", {}, value, sub ? el("small", {text: sub}) : null))); }
+    /* the objective as the headline (Jeremy, 2026-11-29): title odds first, the steps to it as context */
+    if (!MONEY) fact("Win the championship", pct(sim.title_p, "Title odds need the full bracket in the data"), "What this page optimizes for");
     fact("Make the playoffs", pct(sim.playoff_p, "The season has not been simulated"), isNum(lg.playoff_teams) ? "Top " + lg.playoff_teams + " get in" : null);
     fact("Expected seed", one(sim.expected_seed, "The season has not been simulated"), null);
     fact("Top seed", pct(sim.top_seed_p, "The season has not been simulated"), null);

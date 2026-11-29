@@ -95,7 +95,8 @@
   }
 
   // ---------- the objective ("Optimize for", Jeremy 2026-11-29) ----------
-  /* The summary reads against the objective: Wins & title names the week that matters most; Prize money adds the
+  /* The summary reads against the objective: Championship adds season points (the title-odds change in point units) and
+     the week that matters most; Prize money adds the
      expected $ (the panel title is plain text, so the $ sign itself is the marker there). One plan per page visit. */
   var planCache = null;
   function planFor() {
@@ -103,7 +104,7 @@
     try { planCache = W.plan(ST.summary, ST.weekly, {objective: objective(), runs: 4000}); } catch (e) { planCache = false; }
     return planCache;
   }
-  function objective() { return ST && ST.objective ? ST.objective() : "wins"; }
+  function objective() { return ST && ST.objective ? ST.objective() : "championship"; }
   function objectiveTail(delta) {
     var p = planFor(); if (!p || !delta) return "";
     if (objective() === "money") {
@@ -111,7 +112,8 @@
       return el("span", {class: "bw-money"}, el("span", {class: "bw-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}), " " + (d < 0 ? "−$" : "$") + Math.abs(d).toFixed(2) + " expected prize money");
     }
     var o = W.oddsFor(p, delta);
-    return o && isNum(o.peak) ? " · counts most in week " + o.peak : "";
+    if (!o || !isNum(o.season_points)) return "";
+    return " · " + signed(o.season_points) + " season points toward the championship" + (isNum(o.peak) ? ", most in week " + o.peak : "");
   }
 
   // ---------- Week by week, both sides ----------

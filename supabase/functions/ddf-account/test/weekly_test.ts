@@ -537,26 +537,34 @@ Deno.test("plan fromWeek: a trade made now leaves the live week's lineups as the
   assert(p.games[1].mine.total !== before.games[1].mine.total); // week 14 has the trade
 });
 
-Deno.test("objective (Jeremy, 2026-11-29): Wins & title by default, prize money only when asked", async () => {
+Deno.test("objective (Jeremy, 2026-11-29): the championship by default, prize money only when asked", async () => {
   const lg = league();
   const wk = await buildWeekly(lg, deps(lg));
   const wins = W.plan(lg, wk, { runs: 2000 });
   const money = W.plan(lg, wk, { runs: 2000, objective: "money", payouts: { title: 500, high_score_week: 50 } });
-  assertEquals(wins.objective, "wins");
+  assertEquals(wins.objective, "championship");
   assertEquals(money.objective, "money");
   for (const g of wins.games) {
     assert(!g.stake.text || !/\$/.test(g.stake.text), g.stake.text);
     assertEquals(g.high_score.expected_dollars, undefined);
     assert(!g.goals.includes("high_score"));
   }
-  assert(!wins.goals.some((x: { id: string; detail: string }) => x.id === "high_score" || /\$/.test(x.detail)), JSON.stringify(wins.goals));
-  // every game with an odds stake has a per-point odds weight; a regular game reads as playoff odds
+  assert(!wins.goals.some((x: { id: string; detail: string }) => x.id === "high_score" || x.id === "record" || /\$/.test(x.detail)), JSON.stringify(wins.goals));
+  // one number: every game's stake is its swing in title odds (the bracket is played from each seed)
+  for (const g of wins.games.filter((x: { odds_stake: number | null }) => x.odds_stake !== null)) {
+    assertEquals(g.odds_basis, "title");
+    assertAlmostEquals(g.odds_stake, g.stake.odds.title.win - g.stake.odds.title.loss, 0.0011); // the shown odds are rounded
+  }
   const reg = wins.games.find((g: { phase: string; stake: { odds?: unknown } }) => g.phase === "regular" && g.stake.odds);
-  assert(/^Playoff odds \d+% with a win, /.test(reg.stake.text), reg.stake.text);
+  assert(/^Title odds \d+% with a win, /.test(reg.stake.text), reg.stake.text);
+  // season points: title odds in projected-point units; a flat +1 point every week is +1 season point a week
+  const flat: Record<number, number> = {}; for (const g of wins.games) flat[g.week] = 1;
+  const o = W.oddsFor(wins, flat);
+  assertAlmostEquals(o.season_points, wins.games.filter((g: { odds_per_point: number | null }) => typeof g.odds_per_point === "number").length, 0.06);
   assert(wins.games.every((g: { odds_stake: number | null; odds_per_point: number | null; margin: number | null }) => g.odds_stake === null || g.margin === null || typeof g.odds_per_point === "number"));
   // recommendations weigh by the objective
   const rw = W.recommendations(lg, wk, "470.l.1.t.1", { plan: wins, sort: "games" });
   const rm = W.recommendations(lg, wk, "470.l.1.t.1", { plan: money, sort: "games", objective: "money" });
-  assertEquals(rw.objective, "wins");
+  assertEquals(rw.objective, "championship");
   assertEquals(rm.objective, "money");
 });
