@@ -205,6 +205,10 @@ RUNNER_TOOL_CACHE="${HOME}/ddf-runner/tool-cache"
 RUNNER_TEMP="${HOME}/ddf-runner/tmp"
 mkdir -p "${RUNNER_TOOL_CACHE}" "${RUNNER_TEMP}"
 
+# act's artifact server defaults to a fixed port (34567), so a second concurrent
+# run fails with "address already in use". Give each run its own free localhost port.
+ARTIFACT_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+
 set +e
 ( cd "${RUNNER_REPO}" && \
   RUNNER_TOOL_CACHE="${RUNNER_TOOL_CACHE}" \
@@ -213,6 +217,8 @@ set +e
   -W ".github/workflows/${WORKFLOW_NAME}" \
   -P ubuntu-latest=-self-hosted \
   --artifact-server-path "${ARTIFACT_RUN_DIR}" \
+  --artifact-server-addr 127.0.0.1 \
+  --artifact-server-port "${ARTIFACT_PORT}" \
   "${SECRET_ARGS[@]}" \
   ${INPUT_ARGS[@]+"${INPUT_ARGS[@]}"} ) \
   >> "${LOG_FILE}" 2>&1
