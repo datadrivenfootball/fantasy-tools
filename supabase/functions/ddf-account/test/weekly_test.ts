@@ -215,6 +215,9 @@ Deno.test("recommendations: adds and trades ranked by weekly gain, moves in time
   // no K or DEF pickups or moves on the trade pages (Jeremy, 2026-11-29); the Season Plan keeps its assumed K/DEF moves
   assert(!r.adds.some((x: { pos: string }) => x.pos === "K" || x.pos === "DEF"));
   assert(!r.moves_in_time.some((m: { kind: string; text: string }) => m.kind === "assumed" || /kicker|defense|\bK1\b|\bK2\b/i.test(m.text)), JSON.stringify(r.moves_in_time));
+  // the planner's "Add FA WR; drop K1" becomes the best other drop, and keeps its player id (Find merges by it)
+  const addMoves = r.moves_in_time.filter((m: { kind: string }) => m.kind === "add");
+  assert(addMoves.length > 0 && addMoves.every((m: { player_id: string | null; text: string }) => m.player_id && /^Add FA WR/.test(m.text)), JSON.stringify(addMoves));
   const g = W.recommendations(lg, wk, "470.l.1.t.1", { plan, sort: "games" });
   for (let i = 1; i < g.trades.length; i++) assert((g.trades[i - 1].my_weighted || 0) >= (g.trades[i].my_weighted || 0));
 });
@@ -383,7 +386,7 @@ Deno.test("JEG-1737 rule A: an opponent keeps his set lineup with holes filled; 
   assert(p.games.filter((g: { phase: string }) => g.phase === "playoffs").some((g: { stake: { dollars: number | null } }) => typeof g.stake.dollars === "number"));
 });
 
-Deno.test("review fixes 3: no title stake without the bracket; partner rows use the set lineup", async () => {
+Deno.test("review fixes 3: no title stake without the bracket; both trade sides play their best lineup", async () => {
   const lg = league();
   (lg.settings as Record<string, unknown>).playoff_teams = 5; // no bracket DDF can play out
   const wk = await buildWeekly(lg, deps(lg));
@@ -391,8 +394,28 @@ Deno.test("review fixes 3: no title stake without the bracket; partner rows use 
   assertEquals(p.sim.title_p, null);
   assert(/only best record counts/.test(p.games[0].stake.text), p.games[0].stake.text);
   const t = W.tradeImpact(league(), wk, "470.l.1.t.1", "470.l.1.t.2", ["470.p.105"], ["470.p.205"]);
-  assertEquals(t.sides[1].rule, "set");
+  // Jeremy, 2026-11-29: "Both rosters need to assume they are putting in their best lineups each week."
+  assertEquals(t.sides[1].rule, "best");
   assertEquals(t.sides[0].rule, "best");
+  assertEquals(t.sides[0].adds_before, undefined); // waiver adds only when asked for
+});
+
+Deno.test("Build a Trade: waiver adds for both teams, skill positions only, never the same player twice", async () => {
+  const lg = league();
+  const wk = await buildWeekly(lg, deps(lg));
+  const plain = W.tradeImpact(lg, wk, "470.l.1.t.1", "470.l.1.t.2", ["470.p.105"], ["470.p.205"]);
+  const t = W.tradeImpact(lg, wk, "470.l.1.t.1", "470.l.1.t.2", ["470.p.105"], ["470.p.205"], { waivers: true });
+  const all = [t.sides[0].adds_before, t.sides[1].adds_before, t.sides[0].adds_after, t.sides[1].adds_after];
+  for (const l of all) assert(Array.isArray(l) && l.length <= 2);
+  for (const l of all) assert(l.every((a: { pos: string; gain: number }) => ["QB", "RB", "WR", "TE"].includes(a.pos) && a.gain >= 2), JSON.stringify(l));
+  for (const pair of [[0, 1], [2, 3]]) {
+    const ids = all[pair[0]].concat(all[pair[1]]).map((a: { player_id: string }) => a.player_id);
+    assertEquals(new Set(ids).size, ids.length); // one claim per player
+  }
+  assert(all.some((l) => l.length > 0), "the fixture's FA WR (16 a week) is somebody's add");
+  // each add is worth at least 2 points over the weeks left, so a team with adds totals more than without them
+  const total = (m: Record<string, number | null>) => t.weeks.reduce((a: number, w: number) => a + (m[w] ?? 0), 0);
+  for (const i of [0, 1]) if (t.sides[i].adds_before.length) assert(total(t.sides[i].before) >= total(plain.sides[i].before) + 2 - 1e-6);
 });
 
 Deno.test("rulings 2026-11-27 (2): K/DEF waiver average for us and opponents; playoff score to clear; waiver money", async () => {

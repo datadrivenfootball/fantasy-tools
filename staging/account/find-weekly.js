@@ -8,7 +8,7 @@
  *   2. Every live offer card ([data-offer]) and pickup card ([data-pickup]) gets a compact weekly block at its foot,
  *      after all the live card content: expected $ over the rest of the season (the Season Plan), points over the
  *      weeks left, one chip per week, and who the partner plays. The long pickup notes sit in a collapsed line.
- *   3. One more option at the END of the live Sort control, "Season Plan (expected $)". It is never the default.
+ *   3. One more option at the END of the live Sort control, "Helps your season most" (the wireframe's name). It is never the default.
  *      While it is picked the cards are reordered inside each live list; on any live sort the order is the live page's.
  * Additions only (Jeremy, 2026-11-28: "We are enriching, not replacing."): no live control, label, count, default or
  * order is changed, and the live Reset is not touched.
@@ -208,11 +208,11 @@
   function addSortOption() { /* the last option in the live control; never selected here, and the live Reset is left alone */
     var sel = sortSelect();
     if (!sel || sel.querySelector('option[value="' + SORT_VALUE + '"]')) return;
-    sel.appendChild(el("option", {value: SORT_VALUE, text: state.usd ? "Season Plan (expected $)" : "Season Plan (weekly points)"}));
+    sel.appendChild(el("option", {value: SORT_VALUE, text: "Helps your season most"}));
     // our own line in the live Sort info popover, after the live #sort-note (the live page rewrites that note's text on
     // every render, so a line inside it would vanish)
     var note = document.getElementById("sort-note");
-    if (note && !document.querySelector("[data-fw-note]")) note.insertAdjacentElement("afterend", el("span", {"data-fw-note": "", class: "fw-sortnote", role: "note", text: "NEW · Season Plan sort: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth to your season." : "the projected points a move adds to your best lineup over the weeks left.") + " It orders the offers listed in each section, and the waiver pickups."}));
+    if (note && !document.querySelector("[data-fw-note]")) note.insertAdjacentElement("afterend", el("span", {"data-fw-note": "", class: "fw-sortnote", role: "note", text: "NEW · Helps your season most: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth to your season." : "the projected points a move adds to your best lineup over the weeks left.") + " It orders the offers listed in each section, and the waiver pickups."}));
   }
   /* Only while our option is picked. Each card is stamped with its live position before the first move, so a live sort
      gets the live order back exactly, also in a list the live page does not redraw on a sort change (the pickups). */
@@ -306,11 +306,9 @@
   }
   function movesList() {
     /* The planner aims an add at each game it helps; one line per player, at its first deadline. */
-    var idOf = {};
-    state.plan.games.forEach(function (g) { (g.moves || []).forEach(function (m) { if (m.kind === "add" && m.player_id) idOf[g.week + "|" + m.text] = m.player_id; }); });
     var seen = {}, out = [];
     state.moves.concat(tradeMove()).sort(function (a, b) { return a.when_sort - b.when_sort; }).forEach(function (m) {
-      var pid = m.kind === "add" ? idOf[m.week + "|" + m.text] : null;
+      var pid = m.kind === "add" ? m.player_id : null;
       if (pid && seen[pid]) { seen[pid].also.push(m.week); return; }
       var row = {m: m, also: []};
       if (pid) seen[pid] = row;

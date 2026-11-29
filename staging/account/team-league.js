@@ -2,7 +2,7 @@
  * Jeremy, 2026-11-28: "We are enriching, not replacing." The live table is not touched: no added columns, no classes,
  * no styles. This is a separate <details> placed straight after the live section, so nothing above it moves; it is
  * closed at every width, so twelve more rows never push the page's Back / Next row down.
- * Columns: Team, W-L, Playoffs, Title, FAAB, Posture. Odds are DDFWeekly.plan(...).standings; W-L and FAAB are
+ * Columns: Team, W-L, Playoffs, Title, Waiver budget, Posture. Odds are DDFWeekly.plan(...).standings; W-L and FAAB are
  * summary.teams[]. Posture is the playoff-odds band in plain words (lead's audit item 5, 2026-11-28, relaying
  * the JEG-1737 spec: stake-based wording, no arbitrary labels) and the note under the table gives the ranges. Missing is "—" with its reason, never 0.
  * Text is written with textContent. Loaded by league-bridge.js (data-add) once the live page has its league. */
@@ -35,7 +35,7 @@
     {key: "wl", head: "W-L", info: "Win-loss record, as the league's platform had it when the league data was pulled."},
     {key: "playoffs", head: "PLAYOFFS", info: "Share of simulated seasons in which this team makes the playoffs."},
     {key: "title", head: "TITLE", info: "Share of simulated seasons in which this team wins the championship. Shown only when the full bracket can be played out."},
-    {key: "faab", head: "FAAB", info: "Waiver budget left, as the league's platform had it when the league data was pulled."}
+    {key: "faab", head: "WAIVER BUDGET", info: "Waiver budget left, as the league's platform had it when the league data was pulled."}
   ];
 
   function build(d) {
@@ -63,7 +63,7 @@
         (sb && sb.rescored === false ? " in each source's default scoring (your league's settings are not in the data)" : " rescored with your league's scoring settings") +
         "; games independent, tiebreak points for. Title odds need the full bracket. DDF Value is not used."
       : "Playoffs and Title odds are not available: " + planError + ".";
-    fine += " W-L and FAAB (waiver budget left) are as " + platformName() + " had them when the league data was pulled. A dash (—) means the number is missing, not zero.";
+    fine += " W-L and waiver budget left are as " + platformName() + " had them when the league data was pulled. A dash (—) means the number is missing, not zero.";
     fine += " Posture is the playoff-odds range, not a judgement: in 99% or more, likely 75 to 99%, bubble 25 to 75%, long shot 1 to 25%, out under 1%.";
     return {teams: teams, fine: fine, planError: planError};
   }
@@ -77,7 +77,7 @@
       td("wl", isNum(t.wins) && isNum(t.losses) ? t.wins + "-" + t.losses + (t.ties ? "-" + t.ties : "") : na("Record not read from the league")),
       td("playoffs", pct(t.playoff_p, noOdds)),
       td("title", pct(t.title_p, t.odds ? "Title odds need the full bracket, and the playoff weeks are not all in the data" : noOdds)),
-      td("faab", isNum(t.faab) ? "$" + t.faab : noFaab() ? na("This league has no FAAB") : na("FAAB not read from the league")),
+      td("faab", isNum(t.faab) ? "$" + t.faab : noFaab() ? na("This league has no waiver budget") : na("Waiver budget not read from the league")),
       el("td", {class: "tl-posture"}, isNum(t.playoff_p) ? posture(t.playoff_p) : na(noOdds)));
   }
   function render() {
@@ -87,7 +87,7 @@
     var body = el("tbody");
     data.teams.forEach(function (t) { body.appendChild(row(t)); });
     var det = el("details", {class: "card tl-season", id: "team-league"},
-      el("summary", {}, el("span", {class: "tl-new", text: "NEW"}), el("span", {class: "tl-sum", text: "Season standing and odds: W-L, playoffs, title, FAAB and posture for every team"})),
+      el("summary", {}, el("span", {class: "tl-new", text: "NEW"}), el("span", {class: "tl-sum", text: "Season standing and odds: W-L, playoffs, title, waiver budget and posture for every team"})),
       el("div", {class: "table-wrap"}, el("table", {class: "tl-table"},
         el("caption", {class: "tl-sr", text: "Every team's record, playoff and title odds, waiver budget left and posture"}), el("thead", {}, head), body)),
       el("p", {class: "tl-fine", text: data.fine}));

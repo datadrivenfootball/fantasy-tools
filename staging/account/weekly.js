@@ -839,6 +839,35 @@
   // ---------- Build a Trade: both sides by week, and player by player ----------
   // a player who arrives in a trade starts on the bench (he can fill a hole, not take a set slot)
   function swap(roster, outIds, ins) { return roster.filter(function (e) { return outIds.indexOf(e.player_id) < 0; }).concat(ins.map(function (e) { return Object.assign({}, e, {slot: "BN"}); })); }
+  // The best waiver adds for one roster (Build a Trade, Jeremy 2026-11-29: "we also need to include their waiver adds"):
+  // greedy, up to `max` adds, QB/RB/WR/TE only (no K or DEF recommendations), each the free agent that adds the most to
+  // the best lineup over the weeks left, with the cheapest non-K/DEF drop when the roster is full. An add must be worth
+  // at least 2 points over those weeks. `taken` is shared, so two teams never add the same player.
+  function waiverAdds(summary, weekly, roster, weeks, slots, taken, max) {
+    var spots = ((summary.settings || {}).roster_positions || []).filter(function (x) { return !RESERVE[String(x).toUpperCase()]; }).length;
+    var ros = roster.slice(), adds = [];
+    var totals = function (r) { return weeks.map(function (w) { return teamWeek(summary, weekly, r, w, slots).total; }); };
+    var gainOver = function (base, r) { var t = totals(r); return weeks.reduce(function (a, w, i) { return t[i] === null || base[i] === null ? a : a + t[i] - base[i]; }, 0); };
+    var onRoster = function (id) { return ros.some(function (e) { return e.player_id === id; }); };
+    for (var k = 0; k < (max || 2); k++) {
+      var base = totals(ros), room = spots > 0 && active(ros).length < spots;
+      var cands = (summary.free_agents || []).filter(function (fa) { return !taken[fa.player_id] && !isKdef(posOf(fa)) && !onRoster(fa.player_id); })
+        .map(function (fa) { var e = Object.assign({}, fa, {slot: "BN"}); return {e: e, g: gainOver(base, ros.concat([e]))}; })
+        .filter(function (c) { return c.g >= 2; }).sort(function (a, b) { return b.g - a.g; }).slice(0, 4);
+      var best = null;
+      cands.forEach(function (c) {
+        var withFa = ros.concat([c.e]);
+        var drop = room ? null : dropCandidate(summary, weekly, withFa, slots, weeks[0], c.e.player_id, true);
+        if (!room && !drop) return;
+        var after = drop ? withFa.filter(function (e) { return e.player_id !== drop.player_id; }) : withFa, g = gainOver(base, after);
+        if (g >= 2 && (!best || g > best.gain)) best = {e: c.e, drop: drop, gain: g, roster: after};
+      });
+      if (!best) break;
+      taken[best.e.player_id] = true; ros = best.roster;
+      adds.push({player_id: best.e.player_id, name: best.e.name, pos: posOf(best.e), drop: best.drop ? {player_id: best.drop.player_id, name: best.drop.name} : null, gain: r1(best.gain)});
+    }
+    return {roster: ros, adds: adds};
+  }
   function tradeImpact(summary, weekly, myKey, partnerKey, giveIds, getIds, opts) {
     opts = opts || {};
     var me = teamOf(summary, myKey || summary.my_team_key), them = teamOf(summary, partnerKey);
@@ -847,12 +876,26 @@
     var give = me.roster.filter(function (e) { return giveIds.indexOf(e.player_id) >= 0; });
     var get = them.roster.filter(function (e) { return getIds.indexOf(e.player_id) >= 0; });
     var myAfter = swap(me.roster, giveIds, get), theirAfter = swap(them.roster, getIds, give);
+    var myBefore = me.roster, theirBefore = them.roster, added = null;
+    if (opts.waivers) { // both teams' best waiver adds, before and after the trade; claims in waiver-priority order
+      var wp = function (t) { var x = num(t.waiver_priority); return x === null ? 99 : x; };
+      var first = wp(them) < wp(me) ? 1 : 0;
+      var claim = function (rosters) {
+        var taken = {}, out = [null, null];
+        [first, 1 - first].forEach(function (i) { out[i] = waiverAdds(summary, weekly, rosters[i], weeks, slots, taken, 2); });
+        return out;
+      };
+      var pre = claim([me.roster, them.roster]), post = claim([myAfter, theirAfter]);
+      myBefore = pre[0].roster; theirBefore = pre[1].roster; myAfter = post[0].roster; theirAfter = post[1].roster;
+      added = {before: [pre[0].adds, pre[1].adds], after: [post[0].adds, post[1].adds], first: first};
+    }
     var sd = opts.sd || fitSpread(summary).sd;
     var curW = num(summary.current_week);
-    var side = function (t, after, rule) { // rule "set": the partner's lineup as set, holes filled (as in the game rows)
+    // Jeremy, 2026-11-29: "Both rosters need to assume they are putting in their best lineups each week."
+    var side = function (t, before, after, rule) {
       var o = {team_key: t.team_key, name: t.name, before: {}, after: {}, delta: {}, total_delta: 0, lineups: {}, rule: rule};
       weeks.forEach(function (w) {
-        var b = weekFor(summary, weekly, t.roster, w, slots, rule, curW), a = weekFor(summary, weekly, after, w, slots, rule, curW);
+        var b = weekFor(summary, weekly, before, w, slots, rule, curW), a = weekFor(summary, weekly, after, w, slots, rule, curW);
         o.before[w] = b.total; o.after[w] = a.total;
         o.delta[w] = b.total !== null && a.total !== null ? r1(a.total - b.total) : null;
         o.lineups[w] = {before: b, after: a};
@@ -860,17 +903,19 @@
       });
       return o;
     };
-    var sides = [side(me, myAfter, "best"), side(them, theirAfter, "set")];
+    var sides = [side(me, myBefore, myAfter, "best"), side(them, theirBefore, theirAfter, "best")];
+    if (added) { sides[0].adds_before = added.before[0]; sides[0].adds_after = added.after[0]; sides[1].adds_before = added.before[1]; sides[1].adds_after = added.after[1]; sides[added.first].claims_first = true; }
     var sched = {}; (summary.schedule || []).forEach(function (w) { sched[w.week] = w.matchups || []; });
     var games = weeks.map(function (w) {
       var m = (sched[w] || []).filter(function (x) { return x.team_keys && x.team_keys.indexOf(me.team_key) >= 0; })[0];
       if (!m) return {week: w, opp_name: null, is_partner: false, win_before: null, win_after: null};
       var ok = m.team_keys[1 - m.team_keys.indexOf(me.team_key)], opp = teamOf(summary, ok);
       var isP = ok === them.team_key;
-      // the opponent's lineup follows rule A (set lineup, holes filled), as on the Season Plan page
+      // the partner plays its best lineup (both teams in this trade do); any other opponent follows rule A (set lineup,
+      // holes filled), as on the Season Plan page
       var cur = num(summary.current_week);
-      var ob = setFilled(summary, weekly, opp.roster, w, slots, {cur: cur}).total;
-      var oa = isP ? setFilled(summary, weekly, theirAfter, w, slots, {cur: cur}).total : ob;
+      var ob = isP ? sides[1].before[w] : setFilled(summary, weekly, opp.roster, w, slots, {cur: cur}).total;
+      var oa = isP ? sides[1].after[w] : ob;
       var mb = sides[0].before[w], ma = sides[0].after[w];
       return {week: w, opp_name: opp.name, is_partner: isP,
         win_before: mb !== null && ob !== null ? r3(winChance(mb - ob, sd)) : null,
@@ -894,8 +939,6 @@
 
   // ---------- Trade & Waiver Recommendations: ranked by weekly gain ----------
   function isKdef(pos) { return pos === "K" || pos === "DEF"; }
-  // a start/sit move with the K and DEF swaps taken out: K and DEF fill only their own slots, so the gain of the rest is
-  // exactly their points in minus their points out. Null when only K or DEF changed.
   // an add whose drop is K or DEF: the best other drop for that week instead, or null (the live week is not redone)
   function addWithoutKdefDrop(summary, weekly, me, m, g) {
     var ros = active(me.roster);
@@ -905,11 +948,14 @@
     if (!fa || g.mine.live || g.mine.total === null) return null; /* the live week counts banked points: not redone here */
     var slots = slotsOf(summary), withFa = ros.concat([fa]);
     var drop = dropCandidate(summary, weekly, withFa, slots, g.week, fa.player_id, true);
+    if (!drop) return null; /* the planner's move had a drop, so the roster is full: no add without one */
     var t = teamWeek(summary, weekly, drop ? withFa.filter(function (e) { return e.player_id !== drop.player_id; }) : withFa, g.week, slots).total;
     var gain = t === null ? null : r1(t - g.mine.total);
     if (gain === null || gain < 2) return null;
     return Object.assign({}, m, {text: m.text.replace(/; drop .*$/, "") + (drop ? "; drop " + drop.name : ""), gain: gain, drop_id: drop ? drop.player_id : null});
   }
+  // a start/sit move with the K and DEF swaps taken out: K and DEF fill only their own slots, so the gain of the rest is
+  // exactly their points in minus their points out. Null when only K or DEF changed.
   function startWithoutKdef(m) {
     var ins = m.ins.filter(function (x) { return !isKdef(x.pos); }), outs = m.outs.filter(function (x) { return !isKdef(x.pos); });
     if (ins.length === m.ins.length && outs.length === m.outs.length) return m;
@@ -1008,7 +1054,7 @@
         if (m.kind === "start" && m.ins) m = startWithoutKdef(m);
         if (m && m.kind === "add" && m.drop_id) m = addWithoutKdefDrop(summary, weekly, me, m, g);
         if (!m) return;
-        moves.push({week: g.week, kind: m.kind, text: m.text, gain: m.gain, when: m.when || "week " + g.week, when_sort: g.week * 10 + (m.kind === "add" ? 0 : m.kind === "start" ? 2 : 1)});
+        moves.push({week: g.week, kind: m.kind, text: m.text, gain: m.gain, when: m.when || "week " + g.week, when_sort: g.week * 10 + (m.kind === "add" ? 0 : m.kind === "start" ? 2 : 1), player_id: m.player_id || null});
       });
     });
     var dl = summary.settings && summary.settings.trade_deadline;
@@ -1076,6 +1122,6 @@
     return hit ? hit.week : null;
   }
 
-  root.DDFWeekly = {plan: plan, slotsOf: slotsOf, lineup: lineup, teamWeek: teamWeek, playerWeek: playerWeek, winChance: winChance, fitSpread: fitSpread, phi: phi, dropCandidate: dropCandidate, cover: cover, tradeImpact: tradeImpact, recommendations: recommendations,
+  root.DDFWeekly = {plan: plan, slotsOf: slotsOf, lineup: lineup, teamWeek: teamWeek, playerWeek: playerWeek, winChance: winChance, fitSpread: fitSpread, phi: phi, dropCandidate: dropCandidate, cover: cover, tradeImpact: tradeImpact, waiverAdds: waiverAdds, recommendations: recommendations,
     addImpact: addImpact, dollarsFor: dollarsFor};
 })(typeof globalThis !== "undefined" ? globalThis : this);

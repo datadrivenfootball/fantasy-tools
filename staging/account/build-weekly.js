@@ -90,11 +90,36 @@
     };
     var giveIds = ids(t.give, mine), getIds = ids(t.get, theirs);
     if (lost.length) return {error: joinNames(lost) + (lost.length === 1 ? " is" : " are") + " not on these two rosters in your connected league, so there are no weekly numbers for this trade."};
-    try { return {data: W.tradeImpact(ctx.summary, ctx.weekly, mine.team.team_key, theirs.team.team_key, giveIds, getIds), myKey: mine.team.team_key}; }
+    try { return {data: W.tradeImpact(ctx.summary, ctx.weekly, mine.team.team_key, theirs.team.team_key, giveIds, getIds, {waivers: withWaivers}), myKey: mine.team.team_key}; }
     catch (e) { return {error: "The weekly numbers could not be worked out for this trade (" + (e && e.message ? e.message : "error") + ")."}; }
   }
 
   // ---------- Week by week, both sides ----------
+  /* "Include waiver adds (both teams)" (Jeremy, 2026-11-29: "This needs explanation, and we also need to include their
+     waiver adds."). Off by default; kept while the page is open. */
+  var withWaivers = false;
+  var WAIVER_ON = "On: each team also makes up to two waiver adds (QB, RB, WR or TE), the free agents that add the most to its best lineups over the weeks left, dropping its least-needed player when the roster is full. Claims go in waiver-priority order, so the two teams never add the same player.";
+  var WAIVER_OFF = "Off: both teams use their rosters as they are today.";
+  function waiverToggle(d) {
+    var box = el("div", {class: "bw-waivers"});
+    var cb = el("input", {type: "checkbox", id: "bw-waivers-cb"}); cb.checked = withWaivers;
+    cb.addEventListener("change", function () { withWaivers = cb.checked; });
+    box.appendChild(el("label", {class: "bw-toggle", for: "bw-waivers-cb"}, cb, " Include waiver adds (both teams)"));
+    box.appendChild(el("p", {class: "muted bw-fine bw-waivers-note", text: withWaivers ? WAIVER_ON : WAIVER_OFF}));
+    if (withWaivers) {
+      var line = function (s, which) {
+        var l = s[which] || [];
+        return l.length ? l.map(function (a) { return a.name + " (" + a.pos + (a.drop ? ", drops " + a.drop.name : "") + ")"; }).join(" and ") : "no add worth 2 or more points";
+      };
+      var ul = el("ul", {class: "bw-adds"});
+      d.sides.forEach(function (sd) {
+        var same = line(sd, "adds_before") === line(sd, "adds_after");
+        ul.appendChild(el("li", null, el("strong", {text: sd.name + ": "}), same ? line(sd, "adds_after") : "before the trade " + line(sd, "adds_before") + "; after it " + line(sd, "adds_after"), sd.claims_first ? el("small", {text: " · claims first"}) : null));
+      });
+      box.appendChild(ul);
+    }
+    return box;
+  }
   function weekHead(weeks, last) {
     var tr = el("tr", null, el("th", {scope: "col", class: "bw-lab"}, el("span", {class: "bw-sr", text: "Row"})));
     weeks.forEach(function (w) { tr.appendChild(el("th", {scope: "col", class: "bw-num"}, el("small", {text: "WK "}), String(w))); });
@@ -137,7 +162,7 @@
       var diff = both ? Math.round(g.win_after * 100) - Math.round(g.win_before * 100) : null;
       return el("td", {class: "bw-num", "data-dir": diff === null || diff === 0 ? "flat" : diff > 0 ? "up" : "down"}, pct(g.win_after, g));
     });
-    body.replaceChildren();
+    body.replaceChildren(el("p", {class: "bw-rule", text: "Both teams play their best legal lineup every week in this panel."}), waiverToggle(d));
     var twice = d.games.filter(function (g) { return g.is_partner; });
     if (twice.length) {
       var wk = joinNames(twice.map(function (g) { return "Week " + g.week; }));
@@ -147,7 +172,7 @@
     body.appendChild(el("div", {class: "bw-scroll", role: "region", tabindex: "0", "aria-label": "Week by week, both sides"}, table));
     var n = notes.node(); if (n) body.appendChild(n);
     var sbW = ((window.DDFStaging && window.DDFStaging.weekly) || {}).scoring_basis;
-    body.appendChild(el("p", {class: "muted bw-fine", text: "Each number is the best lineup that team can start that week, on weekly projections." + (sbW && sbW.text ? " " + sbW.text : "")}));
+    body.appendChild(el("p", {class: "muted bw-fine", text: "Each number is that team's best lineup that week, on weekly projections. Other opponents in your game row: their lineup as set, with byes, Outs and empty slots filled from their bench." + (sbW && sbW.text ? " " + sbW.text : "")}));
   }
 
   // ---------- Player by player ----------
@@ -194,7 +219,7 @@
     anchor.after(weeksP.sec, playersP.sec);
     var last = null;
     function update() {
-      var t = liveTrade(), sig = t ? t.sig : "";
+      var t = liveTrade(), sig = t ? t.sig + "|" + withWaivers : "";
       if (sig === last) return;
       last = sig;
       weeksP.sec.hidden = playersP.sec.hidden = !t;
