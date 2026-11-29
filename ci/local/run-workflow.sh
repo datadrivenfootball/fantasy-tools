@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# ci/local/run-workflow.sh <file.yml> [json-inputs]
+# Run a GitHub Actions workflow locally using act (host mode).
+# Special case: pages.yml delegates to ci/local/deploy-cloudflare.sh.
+#
+# Locks: one concurrent run per workflow file.
+# Logs:  ~/Library/Logs/ddf-runner/<UTC-ts>-<file>.log
+# Alert: POSTs to ALERT_WEBHOOK_URL on failure (if set).
+# Exit:  act's (or the sub-script's) exit code.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  echo "Usage: $0 <workflow-file.yml> [json-inputs]" >&2
+  echo "  json-inputs: JSON object of workflow_dispatch inputs, e.g. '{\"source\":\"manual\"}'" >&2
+  exit 1
+}
+
+[ $# -ge 1 ] || usage
+WORKFLOW_FILE="$1"
+if [ $# -ge 2 ]; then INPUTS_JSON="$2"; else INPUTS_JSON="{}"; fi
+
+WORKFLOW_NAME="$(basename "${WORKFLOW_FILE}")"
+
+# ---- directories -----------------------------------------------------------
+RUNNER_REPO="${HOME}/ddf-runner/repo"
+LOCK_DIR="${HOME}/ddf-runner/locks"
+LOG_DIR="${HOME}/Library/Logs/ddf-runner"
+ARTIFACT_DIR="${HOME}/ddf-runner/artifacts"
+mkdir -p "${LOCK_DIR}" "${LOG_DIR}" "${ARTIFACT_DIR}"
+
+# ---- log file --------------------------------------------------------------
+UTC_TS="$(date -u '+%Y%m%dT%H%M%SZ')"
+LOG_FILE="${LOG_DIR}/${UTC_TS}-${WORKFLOW_NAME}.log"
+
+log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*" | tee -a "${LOG_FILE}"; }
+log_err() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] ERROR: $*" | tee -a "${LOG_FILE}" >&2; }
+
+log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}"
+
+# ---- lock ------------------------------------------------------------------
+LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.lock"
+
+cleanup_lock() { rm -f "${LOCK_FILE}"; }
+
+if ! ( set -C; echo $$ > "${LOCK_FILE}" ) 2>/dev/null; then
+  LOCKED_PID="$(cat "${LOCK_FILE}" 2>/dev/null || echo unknown)"
+  log_err "workflow ${WORKFLOW_NAME} is already running (pid ${LOCKED_PID}); skipping."
+  exit 1
+fi
+trap cleanup_lock EXIT
+
+# ---- source secrets --------------------------------------------------------
+# shellcheck source=ci/local/secrets.sh
+# shellcheck disable=SC1091
+source "${SCRIPT_DIR}/secrets.sh"
+
+# ---- update runner clone ---------------------------------------------------
+if [ ! -d "${RUNNER_REPO}/.git" ]; then
+  log "Cloning repo into ${RUNNER_REPO}"
+  mkdir -p "$(dirname "${RUNNER_REPO}")"
+  CLONE_URL="$(git -C "${SCRIPT_DIR}" remote get-url origin 2>/dev/null || echo "")"
+  if [ -z "${CLONE_URL}" ]; then
+    # Fall back to GitHub URL if we can't determine from the worktree
+    CLONE_URL="https://github.com/datadrivenfootball/fantasy-tools.git"
+  fi
+  git clone "${CLONE_URL}" "${RUNNER_REPO}" >> "${LOG_FILE}" 2>&1
+fi
+
+log "Updating runner clone"
+git -C "${RUNNER_REPO}" fetch origin >> "${LOG_FILE}" 2>&1
+git -C "${RUNNER_REPO}" reset --hard origin/main >> "${LOG_FILE}" 2>&1
+
+# ---- dispatch --------------------------------------------------------------
+alert_on_failure() {
+  local rc="$1"
+  if [ "${rc}" -ne 0 ] && [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
+    local payload
+    payload="$(printf '{"workflow":"%s","status":"failed","log":"%s"}' \
+      "${WORKFLOW_NAME}" "${LOG_FILE}")"
+    curl -sf -X POST -H 'Content-Type: application/json' \
+      -d "${payload}" "${ALERT_WEBHOOK_URL}" >/dev/null 2>&1 || true
+  fi
+}
+
+# Special case: pages.yml uses Cloudflare Pages instead of act
+if [ "${WORKFLOW_NAME}" = "pages.yml" ]; then
+  log "Delegating to deploy-cloudflare.sh"
+  set +e
+  "${SCRIPT_DIR}/deploy-cloudflare.sh" >> "${LOG_FILE}" 2>&1
+  RC=$?
+  set -e
+  alert_on_failure "${RC}"
+  if [ "${RC}" -eq 0 ]; then
+    log "deploy-cloudflare.sh succeeded"
+    # Follow-on: record-pages-deploy.yml just records a monitoring check.
+    # Run the pipeline script directly with the conclusion (no GHA run context needed).
+    if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_KEY:-}" ]; then
+      log "Recording pages deploy monitoring check"
+      (
+        cd "${RUNNER_REPO}"
+        python3 pipelines/record_monitor_check.py \
+          --check-id site_deploy --owner pages.yml --outcome success \
+          >> "${LOG_FILE}" 2>&1
+      ) || log "Warning: record_monitor_check.py failed (non-fatal)"
+    else
+      log "Skipping record_monitor_check.py (secrets missing)"
+    fi
+  else
+    log_err "deploy-cloudflare.sh failed (rc=${RC})"
+    if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_KEY:-}" ]; then
+      (
+        cd "${RUNNER_REPO}"
+        python3 pipelines/record_monitor_check.py \
+          --check-id site_deploy --owner pages.yml --outcome failure \
+          >> "${LOG_FILE}" 2>&1
+      ) || true
+    fi
+  fi
+  log "run-workflow.sh done: ${WORKFLOW_FILE} rc=${RC}"
+  exit "${RC}"
+fi
+
+# ---- parse JSON inputs into act --input flags ------------------------------
+# Requires python3; produces "key1=val1 key2=val2 ..."
+INPUT_ARGS=()
+if command -v python3 >/dev/null 2>&1 && [ "${INPUTS_JSON}" != "{}" ] && [ -n "${INPUTS_JSON}" ]; then
+  while IFS= read -r pair; do
+    INPUT_ARGS+=( "--input" "${pair}" )
+  done < <(python3 - "${INPUTS_JSON}" <<'PYEOF'
+import json, sys
+d = json.loads(sys.argv[1])
+for k, v in d.items():
+    print(f"{k}={v}")
+PYEOF
+  )
+fi
+
+# ---- secrets flags for act -------------------------------------------------
+# Pass NAME=VALUE so act never prompts interactively.
+# Missing (unset) secrets are passed as empty strings; act will pass them
+# to the workflow env as empty, letting the workflow fail with a clear error
+# rather than hanging waiting for interactive input.
+SECRET_ARGS=()
+_add_secret() {
+  local name="$1"
+  local val
+  eval "val=\"\${${name}:-}\""
+  SECRET_ARGS+=( "-s" "${name}=${val}" )
+}
+_add_secret SUPABASE_URL
+_add_secret SUPABASE_SERVICE_KEY
+_add_secret ANTHROPIC_API_KEY
+_add_secret FIRECRAWL_API_KEY
+_add_secret LINEAR_API_KEY
+_add_secret ALERT_WEBHOOK_URL
+_add_secret CLOUDFLARE_API_TOKEN
+_add_secret CLOUDFLARE_ACCOUNT_ID
+_add_secret GITHUB_TOKEN
+unset -f _add_secret
+
+ARTIFACT_RUN_DIR="${ARTIFACT_DIR}/${UTC_TS}-${WORKFLOW_NAME}"
+mkdir -p "${ARTIFACT_RUN_DIR}"
+
+log "Running act for ${WORKFLOW_FILE}"
+RUNNER_TOOL_CACHE="${HOME}/ddf-runner/tool-cache"
+RUNNER_TEMP="${HOME}/ddf-runner/tmp"
+mkdir -p "${RUNNER_TOOL_CACHE}" "${RUNNER_TEMP}"
+
+set +e
+( cd "${RUNNER_REPO}" && \
+  RUNNER_TOOL_CACHE="${RUNNER_TOOL_CACHE}" \
+  RUNNER_TEMP="${RUNNER_TEMP}" \
+  act workflow_dispatch \
+  -W ".github/workflows/${WORKFLOW_NAME}" \
+  -P ubuntu-latest=-self-hosted \
+  --artifact-server-path "${ARTIFACT_RUN_DIR}" \
+  "${SECRET_ARGS[@]}" \
+  ${INPUT_ARGS[@]+"${INPUT_ARGS[@]}"} ) \
+  >> "${LOG_FILE}" 2>&1
+RC=$?
+set -e
+
+alert_on_failure "${RC}"
+
+if [ "${RC}" -eq 0 ]; then
+  log "act succeeded for ${WORKFLOW_FILE}"
+  # Follow-on chain: after rebuild-chain.yml succeeds, run fidelity-pulse.yml
+  if [ "${WORKFLOW_NAME}" = "rebuild-chain.yml" ]; then
+    log "Triggering follow-on: fidelity-pulse.yml"
+    # Run in background; remove our lock first so fidelity-pulse can't be blocked by rebuild-chain's lock
+    cleanup_lock
+    trap - EXIT
+    nohup "${SCRIPT_DIR}/run-workflow.sh" fidelity-pulse.yml '{}' \
+      >> "${LOG_DIR}/${UTC_TS}-fidelity-pulse-followon.log" 2>&1 &
+    log "fidelity-pulse.yml launched in background (pid $!)"
+    trap cleanup_lock EXIT  # re-arm for the remaining EXIT path (cleanup already done)
+    exit 0
+  fi
+else
+  log_err "act failed for ${WORKFLOW_FILE} (rc=${RC})"
+fi
+
+log "run-workflow.sh done: ${WORKFLOW_FILE} rc=${RC}"
+exit "${RC}"
