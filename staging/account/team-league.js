@@ -3,8 +3,8 @@
  * no styles. This is a separate <details> placed straight after the live section, so nothing above it moves; it is
  * open on a wide screen and closed on a phone, where twelve more rows would push the page's Back / Next row down.
  * Columns: Team, W-L, Playoffs, Title, FAAB, Posture. Odds are DDFWeekly.plan(...).standings; W-L and FAAB are
- * summary.teams[]. Posture is the playoff-odds band in plain words (JEG-1737 ruling: stake-based wording, no
- * arbitrary labels) and the note under the table gives the ranges. Missing is "—" with its reason, never 0.
+ * summary.teams[]. Posture is the playoff-odds band in plain words (lead's audit item 5, 2026-11-28, relaying
+ * the JEG-1737 spec: stake-based wording, no arbitrary labels) and the note under the table gives the ranges. Missing is "—" with its reason, never 0.
  * Text is written with textContent. Loaded by league-bridge.js (data-add) once the live page has its league. */
 (function () {
   "use strict";
@@ -91,7 +91,6 @@
       el("div", {class: "table-wrap"}, el("table", {class: "tl-table"},
         el("caption", {class: "tl-sr", text: "Every team's record, playoff and title odds, waiver budget left and posture"}), el("thead", {}, head), body)),
       el("p", {class: "tl-fine", text: data.fine}));
-    det.open = !!(window.matchMedia && window.matchMedia("(min-width:761px)").matches);
     return det;
   }
 

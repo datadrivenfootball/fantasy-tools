@@ -208,8 +208,10 @@
     var sel = sortSelect();
     if (!sel || sel.querySelector('option[value="' + SORT_VALUE + '"]')) return;
     sel.appendChild(el("option", {value: SORT_VALUE, text: state.usd ? "Season Plan (expected $)" : "Season Plan (weekly points)"}));
+    // our own line in the live Sort info popover, after the live #sort-note (the live page rewrites that note's text on
+    // every render, so a line inside it would vanish)
     var note = document.getElementById("sort-note");
-    if (note) note.appendChild(el("span", {"data-fw-note": "", text: " Season Plan sort: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth to your season." : "the projected points a move adds to your best lineup over the weeks left.") + " It orders the offers listed in each section, and the waiver pickups."}));
+    if (note && !document.querySelector("[data-fw-note]")) note.insertAdjacentElement("afterend", el("span", {"data-fw-note": "", class: "fw-sortnote", role: "note", text: "NEW · Season Plan sort: " + (state.usd ? "expected prize money from weekly projections, each week's points priced by what that game is worth to your season." : "the projected points a move adds to your best lineup over the weeks left.") + " It orders the offers listed in each section, and the waiver pickups."}));
   }
   /* Only while our option is picked. Each card is stamped with its live position before the first move, so a live sort
      gets the live order back exactly, also in a list the live page does not redraw on a sort change (the pickups). */

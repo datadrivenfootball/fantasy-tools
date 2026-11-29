@@ -128,7 +128,7 @@
   };
   /* Data age (JEG-1736): the league data is a snapshot that does not refresh by itself, so every page says how old it
    * is. Attention when it is over 6 hours old, or when a game of the current week has kicked off since the pull.
-   * plan.js carries the same function (that page does not load the bridge). */
+   * The Season Plan page (data-own-main) shows its own line under its record, so the bridge adds none there. */
   function dataAge(summary, weekly, now) {
     var flaim = !!(summary.source && summary.source.kind === "flaim"), site = String(summary.platform || "");
     var from = "League data from " + (site ? site.charAt(0).toUpperCase() + site.slice(1) : "your league site") + (flaim ? " via Flaim" : "");
@@ -145,14 +145,15 @@
   }
   function ageStrip() {
     var main = document.querySelector("main");
-    if (!main || !S.summary) return;
+    if (!main || !S.summary || OWN_MAIN) return;
     var p = document.getElementById("ddf-data-age");
-    // a small NEW strip after the page's own first block (its heading and intro), so the live content keeps its place
+    // a small NEW line after the page's visible heading and its intro paragraphs, so the live heading keeps its intro
+    // and everything after keeps its order (Team's hidden empty-state heading is skipped)
     if (!p) {
       p = document.createElement("p"); p.id = "ddf-data-age";
-      var h = main.querySelector("h1"), block = h;
-      while (block && block.parentElement && block.parentElement !== main) block = block.parentElement;
-      if (block && block.parentElement === main) block.insertAdjacentElement("afterend", p); else main.appendChild(p);
+      var h = [].filter.call(main.querySelectorAll("h1"), function (x) { return !x.closest("[hidden]"); })[0], at = h;
+      while (at && at.nextElementSibling && at.nextElementSibling.tagName === "P" && !at.nextElementSibling.hidden) at = at.nextElementSibling;
+      if (at) at.insertAdjacentElement("afterend", p); else main.insertBefore(p, main.firstChild);
     }
     var a = dataAge(S.summary, S.weekly, Date.now());
     p.textContent = "NEW · " + a.text;
@@ -166,13 +167,16 @@
       t.className = "ddf-staging-tag"; t.title = "Private test build, not the live site"; t.textContent = "staging";
       t.style.cssText = 'font:500 10px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#cfe3d6;border:1px solid rgba(255,255,255,.35);border-radius:99px;padding:2px 7px;white-space:nowrap';
       brand.insertAdjacentElement("afterend", t);
+      // under the wordmark, taking no width in the live row; the live sticky header is its containing block
+      var placeTag = function () { var hd = t.offsetParent; if (hd) t.style.left = Math.round(brand.getBoundingClientRect().left - hd.getBoundingClientRect().left) + "px"; };
+      placeTag(); window.addEventListener("resize", placeTag);
     }
     /* Only our own additions are styled; the live header layout is left as it is (Jeremy, 2026-11-28: enrich, not replace). */
     if (!document.getElementById("ddf-staging-style")) {
       var st = document.createElement("style");
       st.id = "ddf-staging-style";
       st.textContent = /* the staging tag sits under the wordmark and takes no width in the live header row */
-        "header .header-inner{position:relative}header .ddf-staging-tag{position:absolute;left:16px;bottom:1px;border:0!important;padding:0!important;font-size:8px!important;line-height:1}" + /* any width: the tag takes no room in the live row */
+        "header .ddf-staging-tag{position:absolute;bottom:1px;border:0!important;padding:0!important;font-size:8px!important;line-height:1}" + /* any width: the tag takes no room in the live row */
         /* the data-age line: fine print, and the live attention colours when the snapshot is behind */
         "main .ddf-data-age{margin:0 0 16px;max-width:none;font-size:13px;line-height:1.45;color:var(--muted)}main .ddf-data-age.stale{padding:8px 12px;border-left:3px solid var(--attention-text);border-radius:0 8px 8px 0;background:var(--attention);color:var(--attention-text)}";
       document.head.appendChild(st);
