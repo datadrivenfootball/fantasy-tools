@@ -1,0 +1,108 @@
+# Local GitHub Actions Runner (DDF)
+
+**Why it exists.** The datadrivenfootball GitHub org has an active flag that
+disables GitHub Actions and GitHub Pages. While the flag is in place, Supabase
+pg_cron jobs that dispatch workflows via `dispatch_gha_workflow()` would stall.
+This local runner replaces that path: a launchd agent polls the cron dispatch
+table and runs each workflow on this Mac using
+[act](https://github.com/nektos/act) in host mode (no Docker).
+Cloudflare Pages replaces GitHub Pages for the static site deploy.
+
+**Status.** Active while the GitHub org flag is in place.
+Revert with `ci/local/uninstall.sh` once Actions are restored.
+
+**Owner.** JEG-1749. Last updated 2026-11-29.
+
+---
+
+## Running a workflow by hand
+
+```sh
+# Source: clone at ~/ddf-runner/repo (created on first run)
+# Logs:   ~/Library/Logs/ddf-runner/<timestamp>-<workflow>.log
+
+# Trigger any workflow_dispatch workflow
+ci/local/run-workflow.sh loader-dry-run.yml
+
+# With inputs JSON
+ci/local/run-workflow.sh rebuild-chain.yml '{"source":"manual","bake_players":"false"}'
+
+# Deploy the site (calls deploy-cloudflare.sh instead of act)
+ci/local/run-workflow.sh pages.yml
+```
+
+`run-workflow.sh` sources secrets automatically from Keychain before each run.
+One lock per workflow prevents the same workflow from running twice at once.
+
+## Where the logs are
+
+| Path | What |
+|---|---|
+| `~/Library/Logs/ddf-runner/poller.log` | launchd poller output |
+| `~/Library/Logs/ddf-runner/<ts>-<workflow>.log` | per-run act output |
+| `~/ddf-runner/repo/` | runner clone (kept up-to-date before each run) |
+| `~/ddf-runner/artifacts/` | act artifact uploads |
+| `~/Library/Application Support/ddf-runner/last_runid` | last-seen cron row id |
+
+## Adding secrets to Keychain
+
+Each secret is stored under the service name `ddf-runner/<NAME>`:
+
+```sh
+security add-generic-password -a "$USER" -s "ddf-runner/SUPABASE_URL" -w
+# (macOS prompts for the value; nothing appears as you type)
+```
+
+Repeat for each name: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+`ANTHROPIC_API_KEY`, `FIRECRAWL_API_KEY`, `LINEAR_API_KEY`,
+`ALERT_WEBHOOK_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+
+The Postgres DB URL uses a different service key:
+```sh
+security add-generic-password -a "$USER" -s "fantasy-tools-supabase-db-url" -w
+```
+
+`GITHUB_TOKEN` comes from `gh auth token`; no Keychain entry needed.
+
+Check presence (never prints values):
+```sh
+ci/local/check-secrets.sh
+```
+
+## Managing the launchd poller
+
+The poller runs every 60 seconds and dispatches any new `dispatch_gha_workflow`
+or `dispatch_vintage_check` rows in `cron.job_run_details`.
+
+```sh
+# Install (writes plist; does NOT load it)
+ci/local/install.sh
+
+# Load (Jeremy runs this – launchd changes require his explicit yes per AGENTS.md)
+launchctl load ~/Library/LaunchAgents/com.ddf.runner.poll.plist
+
+# Check it is running
+launchctl list com.ddf.runner.poll
+
+# Dry-run the poller once to see what it would dispatch (no side effects)
+ci/local/poll-dispatches.sh --dry-run
+```
+
+## Reverting when the flag lifts
+
+1. `ci/local/uninstall.sh` – unloads and removes the launchd plist.
+2. Re-enable GitHub Actions in the org/repo settings (Jeremy).
+3. The Supabase pg_cron jobs continue dispatching to GitHub Actions automatically.
+
+The runner clone (`~/ddf-runner/repo`) and logs can be deleted manually after
+confirming that GitHub Actions are healthy.
+
+## Follow-on workflow chains
+
+The local runner replicates GitHub `workflow_run` chaining:
+
+| Trigger | Follow-on |
+|---|---|
+| `rebuild-chain.yml` succeeds | `fidelity-pulse.yml` launched in background |
+| `pages.yml` succeeds or fails | `record_monitor_check.py` called directly with conclusion |
+| `chain-run-feedback.yml` | **Skipped.** Requires real GitHub Actions run IDs (`github.event.workflow_run.id`) which are unavailable without a live GHA run. It only records latency metrics and does not affect correctness. |
