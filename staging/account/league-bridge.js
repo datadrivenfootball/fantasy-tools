@@ -42,14 +42,16 @@
      user (this browser), default Championship. It sets the engine's
      objective and whether any $ shows. Changing it reloads the page so every panel reads the same objective. */
   function objectiveKey() { return "ddf:optimize:" + (S.userId || "anon"); }
-  S.objective = function () { try { return localStorage.getItem(objectiveKey()) === "money" ? "money" : "championship"; } catch (e) { return "championship"; } };
+  // remembered on DDF's own origin; on the origin shared with the live site, this tab only (as the sign-in, JEG-1732)
+  function store() { return location.hostname !== "datadrivenfootball.github.io" ? window.localStorage : window.sessionStorage; }
+  S.objective = function () { try { return store().getItem(objectiveKey()) === "money" ? "money" : "championship"; } catch (e) { return "championship"; } };
   S.objectiveControl = function () {
     var wrap = document.createElement("label"); wrap.className = "ddf-objective";
     wrap.appendChild(document.createTextNode("Optimize for "));
     var sel = document.createElement("select"); sel.setAttribute("aria-label", "Optimize for");
     [["championship", "Championship"], ["money", "Prize money"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
     sel.value = S.objective();
-    sel.addEventListener("change", function () { try { localStorage.setItem(objectiveKey(), sel.value); } catch (e) { /* not stored: this visit only */ } location.reload(); });
+    sel.addEventListener("change", function () { try { store().setItem(objectiveKey(), sel.value); } catch (e) { /* not stored: this visit only */ } location.reload(); });
     wrap.appendChild(sel);
     return wrap;
   };

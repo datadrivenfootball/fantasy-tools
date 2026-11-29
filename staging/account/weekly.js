@@ -581,7 +581,8 @@
         g.stake.odds = {playoffs: spots ? {win: r3(rate(bw, "playoff")), loss: r3(rate(bl, "playoff"))} : null,
           seed: ss === null ? null : {win: r3(rate(bw, key2)), loss: r3(rate(bl, key2)), basis: g.stake.seed_basis},
           title: titleSim && bw.n && bl.n ? {win: r3(bw.title / bw.n), loss: r3(bl.title / bl.n)} : null};
-        g.odds_stake = g.stake.odds.title ? g.stake.odds.title.win - g.stake.odds.title.loss : sp;
+        g.odds_stake = Math.max(0, g.stake.odds.title ? g.stake.odds.title.win - g.stake.odds.title.loss : (sp || 0)); /* below 0 is simulation noise */
+        if (!g.stake.odds.title && sp === null) g.odds_stake = null;
         g.odds_basis = g.stake.odds.title ? "title" : sp === null ? null : "playoffs";
         if (!titleSim && g.stake.text) g.stake.text += places ? "" : " (title odds need the full bracket, so only best record counts)";
         if (!titleSim && places) g.stake.text = "Stake needs the full bracket";
@@ -590,7 +591,7 @@
         var pw = poStake[w].win, pl = poStake[w].loss;
         priceStake(g, pw.title / pw.n - pl.title / pl.n, pw.runner / pw.n - pl.runner / pl.n, 0, pw.money / pw.n - pl.money / pl.n);
         g.stake.odds = {title: {win: r3(pw.title / pw.n), loss: r3(pl.title / pl.n)}}; // a playoff game: its swing in title odds
-        g.odds_stake = pw.title / pw.n - pl.title / pl.n; g.odds_basis = "title";
+        g.odds_stake = Math.max(0, pw.title / pw.n - pl.title / pl.n); g.odds_basis = "title";
         if (places && thirdGame && w === poWeeks[poWeeks.length - 1] && g.stake.text) // the last week is the final or the 3rd-place game
           g.stake.text += " (final: $" + ((places[1] || 0) - (places[2] || 0)) + ", 3rd-place game: $" + ((places[3] || 0) - (places[4] || 0)) + ")";
       }

@@ -553,7 +553,7 @@ Deno.test("objective (Jeremy, 2026-11-29): the championship by default, prize mo
   // one number: every game's stake is its swing in title odds (the bracket is played from each seed)
   for (const g of wins.games.filter((x: { odds_stake: number | null }) => x.odds_stake !== null)) {
     assertEquals(g.odds_basis, "title");
-    assertAlmostEquals(g.odds_stake, g.stake.odds.title.win - g.stake.odds.title.loss, 0.0011); // the shown odds are rounded
+    assertAlmostEquals(g.odds_stake, Math.max(0, g.stake.odds.title.win - g.stake.odds.title.loss), 0.0011); // clamped at 0: below is simulation noise // the shown odds are rounded
   }
   const reg = wins.games.find((g: { phase: string; stake: { odds?: unknown } }) => g.phase === "regular" && g.stake.odds);
   assert(/^Title odds \d+% with a win, /.test(reg.stake.text), reg.stake.text);

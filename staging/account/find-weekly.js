@@ -172,10 +172,11 @@
     } else {
       p.appendChild(el("span", {class: "fw-lab", text: "Toward the championship: "}));
       var sp = res.odds && isNum(res.odds.season_points) ? res.odds.season_points : null;
-      p.appendChild(sp === null ? na(NO_PROJ) : el("b", {"data-dir": sp >= 0.05 ? "up" : sp <= -0.05 ? "down" : "flat", title: "The change in your title odds, in projected-point units: each week's points weighted by what that week does for your championship chances (an average week = 1).", text: signed(sp) + " season points"}));
+      p.appendChild(sp === null ? na("No title odds for these weeks (the season could not be simulated)") : el("b", {"data-dir": sp >= 0.05 ? "up" : sp <= -0.05 ? "down" : "flat", title: "The change in your title odds, in projected-point units: each week's points weighted by what that week does for your championship chances (an average week = 1).", text: signed(sp) + " season points"}));
+      p.appendChild(el("small", {class: "fw-def", text: " (your title odds, in points)"}));
       p.appendChild(document.createTextNode(" · "));
     }
-    if (isNum(res.total)) p.appendChild(el("span", {text: pts(res.total)}));
+    if (isNum(res.total)) p.appendChild(el("span", {text: signed(res.total)}));
     else p.appendChild(na(NO_PROJ));
     p.appendChild(document.createTextNode(" projected points, " + weeksText(res.weeks)));
     if (!state.usd && res.odds && isNum(res.odds.peak) && isNum(res.total) && Math.abs(res.total) >= 0.05) p.appendChild(el("small", {class: "fw-peak", text: " · counts most in week " + res.odds.peak}));
@@ -404,7 +405,7 @@
         el("summary", {}, el("span", {class: "fw-new", text: "NEW"}), el("span", {"aria-hidden": "true", text: " · "}), state.movesCount),
         state.movesBox);
       root.appendChild(panel);
-      panel.appendChild(el("p", {class: "muted fw-below", text: "On the offer and pickup cards below, the “" + (state.usd ? "expected prize money" : "Toward the championship") + "” lines come from weekly projections only, never DDF Value. Each chip is one week left: points gained in your best lineup, and your projected margin in that game before → after, where the opponent is known." + (data.mock ? " Sample data: an invented league." : "")}));
+      panel.appendChild(el("p", {class: "muted fw-below", text: "On the offer and pickup cards below, the “" + (state.usd ? "expected prize money" : "Toward the championship") + "” lines come from weekly projections only, never DDF Value." + (state.usd ? "" : " Season points are the change in your chance of winning the championship, written in projected-point units: a point in an average week left counts 1, a point in a week that decides more of your title odds (usually the playoffs) counts more.") + " Each chip is one week left: points gained in your best lineup, and your projected margin in that game before → after, where the opponent is known." + (data.mock ? " Sample data: an invented league." : "")}));
       renderMoves(state.movesBox);
       addSortOption(); watch(); pass();
     }, 30);

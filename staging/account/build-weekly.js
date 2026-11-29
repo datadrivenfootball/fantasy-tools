@@ -101,7 +101,7 @@
   var planCache = null;
   function planFor() {
     if (planCache !== null) return planCache;
-    try { planCache = W.plan(ST.summary, ST.weekly, {objective: objective(), runs: 4000}); } catch (e) { planCache = false; }
+    try { planCache = W.plan(ST.summary, ST.weekly, {objective: objective()}); } catch (e) { planCache = false; } /* same runs as the other pages */
     return planCache;
   }
   function objective() { return ST && ST.objective ? ST.objective() : "championship"; }
@@ -113,7 +113,7 @@
     }
     var o = W.oddsFor(p, delta);
     if (!o || !isNum(o.season_points)) return "";
-    return " · " + signed(o.season_points) + " season points toward the championship" + (isNum(o.peak) ? ", most in week " + o.peak : "");
+    return " · " + signed(o.season_points) + " season points (your title odds, in points)" + (isNum(o.peak) ? ", most in week " + o.peak : "");
   }
 
   // ---------- Week by week, both sides ----------
