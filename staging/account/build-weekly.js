@@ -234,7 +234,9 @@
       }
       var myName = r.data.sides[0].name, gain = r.data.sides[0].total_delta;
       if (isNum(gain)) weeksP.extra.textContent = " · " + signed(gain) + " points for you over the weeks left";
+      var hadFocus = document.activeElement && document.activeElement.id === "bw-waivers-cb";
       renderWeeks(weeksP.body, r.data, t);
+      if (hadFocus) { var cb = document.getElementById("bw-waivers-cb"); if (cb) cb.focus(); } /* the redraw replaces the checkbox */
       renderPlayers(playersP.body, r.data, myName);
     }
     // The live page redraws these on every pick, partner change and mode switch (build-trade.js render()).
