@@ -43,12 +43,26 @@ log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}"
 # ---- lock ------------------------------------------------------------------
 LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.lock"
 
-cleanup_lock() { rm -f "${LOCK_FILE}"; }
+SHARED_REPO="${RUNNER_REPO}"
+RUN_DIR=""
+
+cleanup_lock() {
+  rm -f "${LOCK_FILE}"
+  if [ -n "${RUN_DIR}" ] && [ -d "${RUN_DIR}" ]; then
+    git -C "${SHARED_REPO}" worktree remove --force "${RUN_DIR}" >/dev/null 2>&1 || rm -rf "${RUN_DIR}"
+  fi
+}
 
 if ! ( set -C; echo $$ > "${LOCK_FILE}" ) 2>/dev/null; then
   LOCKED_PID="$(cat "${LOCK_FILE}" 2>/dev/null || echo unknown)"
-  log_err "workflow ${WORKFLOW_NAME} is already running (pid ${LOCKED_PID}); skipping."
-  exit 1
+  if [ "${LOCKED_PID}" != "unknown" ] && ! kill -0 "${LOCKED_PID}" 2>/dev/null; then
+    log "Removing stale lock for ${WORKFLOW_NAME} (pid ${LOCKED_PID} is gone)"
+    rm -f "${LOCK_FILE}"
+    ( set -C; echo $$ > "${LOCK_FILE}" ) 2>/dev/null || { log_err "could not take lock"; exit 1; }
+  else
+    log_err "workflow ${WORKFLOW_NAME} is already running (pid ${LOCKED_PID}); skipping."
+    exit 1
+  fi
 fi
 trap cleanup_lock EXIT
 
@@ -69,9 +83,31 @@ if [ ! -d "${RUNNER_REPO}/.git" ]; then
   git clone "${CLONE_URL}" "${RUNNER_REPO}" >> "${LOG_FILE}" 2>&1
 fi
 
-log "Updating runner clone"
-git -C "${RUNNER_REPO}" fetch origin >> "${LOG_FILE}" 2>&1
-git -C "${RUNNER_REPO}" reset --hard origin/main >> "${LOG_FILE}" 2>&1
+# Concurrent runs must not share a working tree. Update the shared clone under a
+# global lock, then give this run its own detached worktree of origin/main.
+CLONE_LOCK="${LOCK_DIR}/clone.lock.d"
+waited=0
+until mkdir "${CLONE_LOCK}" 2>/dev/null; do
+  sleep 1
+  waited=$((waited + 1))
+  if [ "${waited}" -ge 300 ]; then
+    log "Clone lock held for 300 s; treating it as stale"
+    rm -rf "${CLONE_LOCK}"
+  fi
+done
+RUN_DIR="${HOME}/ddf-runner/runs/${UTC_TS}-${WORKFLOW_NAME}-$$"
+mkdir -p "$(dirname "${RUN_DIR}")"
+log "Preparing run checkout ${RUN_DIR}"
+if ! { git -C "${SHARED_REPO}" fetch origin \
+       && git -C "${SHARED_REPO}" worktree prune \
+       && git -C "${SHARED_REPO}" worktree add --detach "${RUN_DIR}" origin/main; } >> "${LOG_FILE}" 2>&1; then
+  rmdir "${CLONE_LOCK}" 2>/dev/null || true
+  log_err "could not prepare run checkout"
+  exit 1
+fi
+rmdir "${CLONE_LOCK}" 2>/dev/null || true
+RUNNER_REPO="${RUN_DIR}"
+export DDF_RUN_DIR="${RUN_DIR}"
 
 # ---- dispatch --------------------------------------------------------------
 alert_on_failure() {

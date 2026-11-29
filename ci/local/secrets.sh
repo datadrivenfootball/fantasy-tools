@@ -8,9 +8,20 @@
 _ddf_py="${DDF_PYTHON:-/opt/homebrew/bin/python3.12}"
 if [ -x "${_ddf_py}" ]; then
   mkdir -p "${HOME}/ddf-runner/bin"
-  ln -sf "${_ddf_py}" "${HOME}/ddf-runner/bin/python3"
-  ln -sf "${_ddf_py}" "${HOME}/ddf-runner/bin/python"
+  # Concurrent runs can race here: create each link under a temp name, then rename it into place.
+  for _ddf_name in python3 python; do
+    if [ "$(readlink "${HOME}/ddf-runner/bin/${_ddf_name}" 2>/dev/null)" != "${_ddf_py}" ]; then
+      _ddf_tmp="${HOME}/ddf-runner/bin/.${_ddf_name}.$$"
+      ln -sf "${_ddf_py}" "${_ddf_tmp}" && mv -f "${_ddf_tmp}" "${HOME}/ddf-runner/bin/${_ddf_name}" || true
+    fi
+  done
   export PATH="${HOME}/ddf-runner/bin:${PATH}"
+fi
+
+# While GitHub Actions is down, `gh workflow run` must start workflows locally (see gh-shim/gh).
+_ddf_shim_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gh-shim"
+if [ -x "${_ddf_shim_dir}/gh" ]; then
+  export PATH="${_ddf_shim_dir}:${PATH}"
 fi
 
 _ddf_secret() {

@@ -39,6 +39,9 @@ fi
 INSTALL_ROOT="${HOME}/ddf-runner"
 mkdir -p "${INSTALL_ROOT}/ci/local"
 cp "${SCRIPT_DIR}"/*.sh "${SCRIPT_DIR}"/*.plist "${INSTALL_ROOT}/ci/local/"
+mkdir -p "${INSTALL_ROOT}/ci/local/gh-shim"
+cp "${SCRIPT_DIR}/gh-shim/gh" "${INSTALL_ROOT}/ci/local/gh-shim/gh"
+chmod +x "${INSTALL_ROOT}/ci/local/gh-shim/gh"
 
 # Substitute placeholders in the plist
 sed \
