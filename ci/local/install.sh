@@ -18,9 +18,31 @@ LOG_DIR="${HOME}/Library/Logs/ddf-runner"
 
 mkdir -p "${LAUNCH_AGENTS_DIR}" "${LOG_DIR}"
 
+# Seed the act tool cache with a Python 3.12 venv. Without it, actions/setup-python
+# in host mode runs `sudo installer -pkg ...` and hangs on a password prompt.
+# /Users/runner must exist and be owned by this user (one-time sudo, see docs).
+PY_SRC="${DDF_PYTHON:-/opt/homebrew/bin/python3.12}"
+if [ -x "${PY_SRC}" ] && [ -w /Users/runner ]; then
+  PY_VER="$("${PY_SRC}" -c 'import platform; print(platform.python_version())')"
+  PY_DIR="/Users/runner/hostedtoolcache/Python/${PY_VER}/arm64"
+  if [ ! -f "${PY_DIR}.complete" ]; then
+    mkdir -p "$(dirname "${PY_DIR}")"
+    "${PY_SRC}" -m venv "${PY_DIR}"
+    touch "${PY_DIR}.complete"
+  fi
+  echo "Tool cache Python: ${PY_DIR}"
+else
+  echo "WARNING: could not seed the Python tool cache (need ${PY_SRC} and a writable /Users/runner)" >&2
+fi
+
+# Copy the scripts to a stable location so the poller does not depend on a git worktree.
+INSTALL_ROOT="${HOME}/ddf-runner"
+mkdir -p "${INSTALL_ROOT}/ci/local"
+cp "${SCRIPT_DIR}"/*.sh "${SCRIPT_DIR}"/*.plist "${INSTALL_ROOT}/ci/local/"
+
 # Substitute placeholders in the plist
 sed \
-  -e "s|INSTALL_PREFIX|${SCRIPT_DIR%/ci/local}|g" \
+  -e "s|INSTALL_PREFIX|${INSTALL_ROOT}|g" \
   -e "s|HOME_PLACEHOLDER|${HOME}|g" \
   "${PLIST_SRC}" > "${PLIST_DEST}"
 

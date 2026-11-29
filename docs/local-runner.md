@@ -74,8 +74,15 @@ ci/local/check-secrets.sh
 The poller runs every 60 seconds and dispatches any new `dispatch_gha_workflow`
 or `dispatch_vintage_check` rows in `cron.job_run_details`.
 
+One-time prerequisite: `sudo mkdir -p /Users/runner && sudo chown "$USER" /Users/runner`.
+`install.sh` seeds `/Users/runner/hostedtoolcache/Python/<3.12.x>/arm64` with a
+Homebrew Python 3.12 venv. Without it, `actions/setup-python` in host mode runs
+`sudo installer -pkg` and hangs on a password prompt. It also copies the scripts
+to `~/ddf-runner/ci/local`, so the poller doesn't depend on a git worktree.
+Re-run `install.sh` after changing anything in `ci/local/`.
+
 ```sh
-# Install (writes plist; does NOT load it)
+# Install (seeds the Python cache, copies scripts, writes plist; does NOT load it)
 ci/local/install.sh
 
 # Load (Jeremy runs this – launchd changes require his explicit yes per AGENTS.md)
