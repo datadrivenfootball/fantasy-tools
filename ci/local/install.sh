@@ -42,6 +42,8 @@ cp "${SCRIPT_DIR}"/*.sh "${SCRIPT_DIR}"/*.plist "${INSTALL_ROOT}/ci/local/"
 mkdir -p "${INSTALL_ROOT}/ci/local/gh-shim"
 cp "${SCRIPT_DIR}/gh-shim/gh" "${INSTALL_ROOT}/ci/local/gh-shim/gh"
 chmod +x "${INSTALL_ROOT}/ci/local/gh-shim/gh"
+mkdir -p "${INSTALL_ROOT}/ci/local/app-token-override"
+cp "${SCRIPT_DIR}/app-token-override/action.yml" "${INSTALL_ROOT}/ci/local/app-token-override/action.yml"
 
 # Substitute placeholders in the plist
 sed \

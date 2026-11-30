@@ -95,11 +95,28 @@ launchctl list com.ddf.runner.poll
 ci/local/poll-dispatches.sh --dry-run
 ```
 
+## Main writes: temporary bypass
+
+While the org is flagged, GitHub answers every `fantasy-tools-main-writer` App
+token with 403 "The owner of this application has been marked as spammy". The
+token mints but cannot read or push. Jeremy chose a temporary bypass on
+2026-11-29 (JEG-1749):
+
+- Main's ruleset `main-requires-pull-request` (id 26296400) lists the
+  repository admin role (`RepositoryRole` 5) as a bypass actor next to the App.
+- `run-workflow.sh` passes `--local-repository` to act, replacing
+  `actions/create-github-app-token` with `ci/local/app-token-override/`. That
+  action returns the gh token act gets as `GITHUB_TOKEN`, so main publications
+  push as Jeremy. Set `DDF_USE_APP_TOKEN=1` to use the real App instead.
+
 ## Reverting when the flag lifts
 
 1. `ci/local/uninstall.sh` – unloads and removes the launchd plist.
-2. Re-enable GitHub Actions in the org/repo settings (Jeremy).
-3. The Supabase pg_cron jobs continue dispatching to GitHub Actions automatically.
+2. Remove the admin bypass from main's ruleset, keeping only the App:
+   `gh api -X PUT repos/datadrivenfootball/fantasy-tools/rulesets/26296400 --input -`
+   with body `{"bypass_actors":[{"actor_id":5555063,"actor_type":"Integration","bypass_mode":"always"}]}`.
+3. Re-enable GitHub Actions in the org/repo settings (Jeremy).
+4. The Supabase pg_cron jobs continue dispatching to GitHub Actions automatically.
 
 The runner clone (`~/ddf-runner/repo`) and logs can be deleted manually after
 confirming that GitHub Actions are healthy.
