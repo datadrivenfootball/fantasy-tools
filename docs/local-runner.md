@@ -212,6 +212,13 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 
 ## Known local-only traps
 
+- Never edit or `cp` over an installed script while runs are waiting: bash reads
+  a running script as it goes, so a waiting run resumes at a stale offset and
+  dies. On 2026-11-30 this left an empty `run.lock.d` (no `pid`) that stalled
+  13 runs for 90 minutes. `install.sh` now replaces each file with a rename, and
+  the run, gate and merge locks clear a lock directory that has had no `pid`
+  for 2 minutes. Reinstall only with `bash ci/local/install.sh`.
+
 - `~/workspace/skills/supabase-football-signal/bin` is hard-coded first on the
   import path by several pipelines. A stale Python 3.9 `sbclient.pyc` there broke
   every Supabase read; it was renamed to `sbclient.pyc.stale-3.9` on
