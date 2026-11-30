@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-11-30T00:57:56.381510Z",
- "run_id": "df356fef-2b11-4a14-bc45-68708846a176",
+ "checked_at": "2026-11-30T01:28:07.189948Z",
+ "run_id": "37701d79-cd6b-4b34-a919-b76028989eee",
  "overall": "red",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -33,7 +33,7 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "fpwk12_2026-11-25t0401_v1",
    "measured_site": null,
-   "since": "2026-11-30T00:57:56.381510Z",
+   "since": "2026-11-30T01:28:07.189948Z",
    "summary": "438/438 values match exactly across 6 columns; 0 value mismatches, 0 publisher players not stored, 32 stored players not on the page; parse notes: no table found for QB"
   }
  },
@@ -171,17 +171,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "13/1152 values match exactly across 6 columns; 1139 of 1152 values moved since the save at 2026-11-29T02:05:44.712966Z (largest 160%; 54 outside the max(25%, 50) band: Aaron Rodgers, Anthony Richardson Sr., Baker Mayfield, Brian Thomas Jr., Deshaun Watson, Jacoby Brissett, Jakobi Meyers, Joe Milton, Josh Cameron, Justin Herbert, Konata Mumpfield, Kyle McCord, Lamar ); 7 players entered or left the bottom of the list since the save (churn)",
+     "summary": "6/1152 values match exactly across 6 columns; 1146 of 1152 values moved since the save at 2026-11-29T02:05:44.712966Z (largest 153%; 69 outside the max(25%, 50) band: Aaron Rodgers, Anthony Richardson Sr., Baker Mayfield, Brandon Aiyuk, Brian Thomas Jr., Deshaun Watson, Jacoby Brissett, Jakobi Meyers, Joe Milton, Josh Cameron, Justin Herbert, Konata Mumpfield, Kyle); 6 players entered or left the bottom of the list since the save (churn)",
      "counts": {
-      "publisher_players": 196,
+      "publisher_players": 195,
       "stored_players": 195,
       "compared": 1152,
-      "matched": 13,
-      "mismatched": 1139,
+      "matched": 6,
+      "mismatched": 1146,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 7,
+      "list_churn": 6,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
@@ -193,7 +193,7 @@
       "full|1": {
        "left": 195,
        "right": 195,
-       "mismatched": 190,
+       "mismatched": 192,
        "missing": 3,
        "extra": 3
       },
@@ -207,7 +207,7 @@
       "half|1": {
        "left": 195,
        "right": 195,
-       "mismatched": 190,
+       "mismatched": 192,
        "missing": 3,
        "extra": 3
       },
@@ -221,7 +221,7 @@
       "std|1": {
        "left": 195,
        "right": 195,
-       "mismatched": 189,
+       "mismatched": 192,
        "missing": 3,
        "extra": 3
       },
@@ -236,6 +236,26 @@
      "examples": [
       {
        "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 51,
+       "name": "Brock Bowers",
+       "pos": "TE",
+       "left": "5818",
+       "right": 6483.0,
+       "delta": 665.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|2",
+       "player_key": 51,
+       "name": "Brock Bowers",
+       "pos": "TE",
+       "left": "5687",
+       "right": 6337.0,
+       "delta": 650.0
+      },
+      {
+       "type": "value_mismatch",
        "grain": "half|2",
        "player_key": 51,
        "name": "Brock Bowers",
@@ -246,33 +266,13 @@
       },
       {
        "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3541,
-       "name": "Kirk Cousins",
-       "pos": "QB",
-       "left": "3489",
-       "right": 2904.0,
-       "delta": -585.0
-      },
-      {
-       "type": "value_mismatch",
        "grain": "full|1",
        "player_key": 51,
        "name": "Brock Bowers",
        "pos": "TE",
-       "left": "5657",
+       "left": "5604",
        "right": 6227.0,
-       "delta": 570.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 51,
-       "name": "Brock Bowers",
-       "pos": "TE",
-       "left": "5921",
-       "right": 6483.0,
-       "delta": 562.0
+       "delta": 623.0
       },
       {
        "type": "value_mismatch",
@@ -280,9 +280,9 @@
        "player_key": 51,
        "name": "Brock Bowers",
        "pos": "TE",
-       "left": "5530",
+       "left": "5478",
        "right": 6087.0,
-       "delta": 557.0
+       "delta": 609.0
       },
       {
        "type": "value_mismatch",
@@ -290,29 +290,29 @@
        "player_key": 51,
        "name": "Brock Bowers",
        "pos": "TE",
-       "left": "5518",
+       "left": "5466",
        "right": 6074.0,
-       "delta": 556.0
+       "delta": 608.0
       },
       {
        "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 51,
-       "name": "Brock Bowers",
-       "pos": "TE",
-       "left": "5788",
-       "right": 6337.0,
-       "delta": 549.0
+       "grain": "full|2",
+       "player_key": 3541,
+       "name": "Kirk Cousins",
+       "pos": "QB",
+       "left": "3487",
+       "right": 2902.0,
+       "delta": -585.0
       },
       {
        "type": "value_mismatch",
        "grain": "half|2",
-       "player_key": 28,
-       "name": "Aaron Rodgers",
+       "player_key": 3541,
+       "name": "Kirk Cousins",
        "pos": "QB",
-       "left": "317",
-       "right": 836.0,
-       "delta": 519.0
+       "left": "3489",
+       "right": 2904.0,
+       "delta": -585.0
       }
      ],
      "outside_universe": [],
@@ -339,8 +339,8 @@
        "week_compared": 11,
        "publisher": {
         "QB": 35,
-        "RB": 59,
-        "WR": 76,
+        "RB": 58,
+        "WR": 77,
         "TE": 25
        },
        "stored": {
@@ -365,6 +365,28 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 51,
+     "name": "Brock Bowers",
+     "pos": "TE",
+     "left": "5818",
+     "right": 6483.0,
+     "delta": 665.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|2",
+     "player_key": 51,
+     "name": "Brock Bowers",
+     "pos": "TE",
+     "left": "5687",
+     "right": 6337.0,
+     "delta": 650.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
      "grain": "half|2",
      "player_key": 51,
      "name": "Brock Bowers",
@@ -376,35 +398,13 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3541,
-     "name": "Kirk Cousins",
-     "pos": "QB",
-     "left": "3489",
-     "right": 2904.0,
-     "delta": -585.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
      "grain": "full|1",
      "player_key": 51,
      "name": "Brock Bowers",
      "pos": "TE",
-     "left": "5657",
+     "left": "5604",
      "right": 6227.0,
-     "delta": 570.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 51,
-     "name": "Brock Bowers",
-     "pos": "TE",
-     "left": "5921",
-     "right": 6483.0,
-     "delta": 562.0
+     "delta": 623.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -413,9 +413,9 @@
      "player_key": 51,
      "name": "Brock Bowers",
      "pos": "TE",
-     "left": "5530",
+     "left": "5478",
      "right": 6087.0,
-     "delta": 557.0
+     "delta": 609.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -424,31 +424,31 @@
      "player_key": 51,
      "name": "Brock Bowers",
      "pos": "TE",
-     "left": "5518",
+     "left": "5466",
      "right": 6074.0,
-     "delta": 556.0
+     "delta": 608.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 51,
-     "name": "Brock Bowers",
-     "pos": "TE",
-     "left": "5788",
-     "right": 6337.0,
-     "delta": 549.0
+     "grain": "full|2",
+     "player_key": 3541,
+     "name": "Kirk Cousins",
+     "pos": "QB",
+     "left": "3487",
+     "right": 2902.0,
+     "delta": -585.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "half|2",
-     "player_key": 28,
-     "name": "Aaron Rodgers",
+     "player_key": 3541,
+     "name": "Kirk Cousins",
      "pos": "QB",
-     "left": "317",
-     "right": 836.0,
-     "delta": 519.0
+     "left": "3489",
+     "right": 2904.0,
+     "delta": -585.0
     }
    ],
    "held": null,
@@ -738,7 +738,7 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "fpwk12_2026-11-25t0401_v1",
     "measured_site": null,
-    "since": "2026-11-30T00:57:56.381510Z",
+    "since": "2026-11-30T01:28:07.189948Z",
     "summary": "438/438 values match exactly across 6 columns; 0 value mismatches, 0 publisher players not stored, 32 stored players not on the page; parse notes: no table found for QB"
    }
   },
@@ -1153,17 +1153,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "482/1053 values match exactly across 3 columns; 571 value mismatches, 7 publisher players not stored, 13 stored players not on the page; the change probe saw new publisher content at 2026-11-29T23:26:00.639188+00:00 that no ingest has saved yet (ingest pending); 1 publisher names do not resolve to a canonical player; 8 players at the page's last listed value swapped in or out (ties at the row cap: Carter Runyon, E.J. Jenkins, Eli Stowers, Grant Calcaterra, Isaiah Davis, Jake Browning, Joey Aguilar, KaVontae Turpin); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "482/1056 values match exactly across 3 columns; 574 value mismatches, 7 publisher players not stored, 12 stored players not on the page; the change probe saw new publisher content at 2026-11-29T23:26:00.639188+00:00 that no ingest has saved yet (ingest pending); 1 publisher names do not resolve to a canonical player; 7 players at the page's last listed value swapped in or out (ties at the row cap: Carter Runyon, E.J. Jenkins, Eli Stowers, Grant Calcaterra, Jake Browning, Joey Aguilar, KaVontae Turpin); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 364,
       "stored_players": 366,
-      "compared": 1053,
+      "compared": 1056,
       "matched": 482,
-      "mismatched": 571,
+      "mismatched": 574,
       "missing_in_stored": 7,
-      "extra_in_stored": 13,
+      "extra_in_stored": 12,
       "outside_universe": 0,
-      "list_churn": 8,
+      "list_churn": 7,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1174,23 +1174,23 @@
       "full|1": {
        "left": 364,
        "right": 366,
-       "mismatched": 191,
-       "missing": 13,
-       "extra": 15
+       "mismatched": 192,
+       "missing": 12,
+       "extra": 14
       },
       "half|1": {
        "left": 364,
        "right": 366,
-       "mismatched": 191,
-       "missing": 13,
-       "extra": 15
+       "mismatched": 192,
+       "missing": 12,
+       "extra": 14
       },
       "std|1": {
        "left": 364,
        "right": 366,
-       "mismatched": 189,
-       "missing": 13,
-       "extra": 15
+       "mismatched": 190,
+       "missing": 12,
+       "extra": 14
       }
      },
      "publisher_version": null,
@@ -2232,8 +2232,8 @@
    "probe_dispatched_at": "2026-11-29T23:26:00.639188Z",
    "dispatch": false,
    "requested_at": "2026-11-29T23:26:00.639188Z",
-   "note": "the change probe already dispatched this version's ingest"
+   "note": "already requested for this publisher version"
   }
  },
- "holds_changed": true
+ "holds_changed": false
 }
