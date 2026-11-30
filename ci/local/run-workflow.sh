@@ -229,6 +229,15 @@ RUNNER_TOOL_CACHE="${HOME}/ddf-runner/tool-cache"
 RUNNER_TEMP="${HOME}/ddf-runner/tmp"
 mkdir -p "${RUNNER_TOOL_CACHE}" "${RUNNER_TEMP}"
 
+# Temporary bypass (JEG-1749, Jeremy 2026-11-29): the flagged org's App tokens get 403,
+# so swap actions/create-github-app-token for a local action that returns the gh token.
+# Set DDF_USE_APP_TOKEN=1 to use the real App again once the appeal clears.
+APP_TOKEN_ACTION="actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349"
+LOCAL_REPO_ARGS=()
+if [ "${DDF_USE_APP_TOKEN:-0}" != "1" ]; then
+  LOCAL_REPO_ARGS=( --local-repository "${APP_TOKEN_ACTION}=${SCRIPT_DIR}/app-token-override" )
+fi
+
 # act's artifact server defaults to a fixed port (34567), so a second concurrent
 # run fails with "address already in use". Give each run its own free localhost port.
 ARTIFACT_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
@@ -245,6 +254,7 @@ set +e
   --artifact-server-port "${ARTIFACT_PORT}" \
   --env SUPABASE_FOOTBALL_SIGNAL_BIN=/tmp/gh_shim \
   "${SECRET_ARGS[@]}" \
+  ${LOCAL_REPO_ARGS[@]+"${LOCAL_REPO_ARGS[@]}"} \
   ${INPUT_ARGS[@]+"${INPUT_ARGS[@]}"} ) \
   >> "${LOG_FILE}" 2>&1
 RC=$?
