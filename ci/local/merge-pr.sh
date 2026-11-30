@@ -21,6 +21,10 @@ mkdir -p "$(dirname "${MERGE_LOCK}")"
 
 until mkdir "${MERGE_LOCK}" 2>/dev/null; do
   holder="$(cat "${MERGE_LOCK}/pid" 2>/dev/null || true)"
+  if [ -z "${holder}" ] && [ -n "$(find "${MERGE_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
+    rmdir "${MERGE_LOCK}" 2>/dev/null || true; continue
+  fi
   if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then rm -rf "${MERGE_LOCK}"; continue; fi
   sleep 2
 done

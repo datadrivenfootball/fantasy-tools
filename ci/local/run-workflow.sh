@@ -101,6 +101,10 @@ if [ "${IS_PAGES}" -eq 1 ]; then
 else
 until mkdir "${RUN_LOCK}" 2>/dev/null; do
   holder="$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")"
+  if [ -z "${holder}" ] && [ -n "$(find "${RUN_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
+    rmdir "${RUN_LOCK}" 2>/dev/null || true; continue
+  fi
   if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
     log "Removing stale run lock (pid ${holder} is gone)"
     rm -rf "${RUN_LOCK}"

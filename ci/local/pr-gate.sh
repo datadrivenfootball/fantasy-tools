@@ -46,6 +46,10 @@ post_status() {
 GATE_LOCK="${GATE_HOME}/gate.lock.d"
 until mkdir "${GATE_LOCK}" 2>/dev/null; do
   holder="$(cat "${GATE_LOCK}/pid" 2>/dev/null || true)"
+  if [ -z "${holder}" ] && [ -n "$(find "${GATE_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
+    rmdir "${GATE_LOCK}" 2>/dev/null || true; continue
+  fi
   if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then rm -rf "${GATE_LOCK}"; continue; fi
   [ -z "${waiting:-}" ] && { echo "pr-gate: waiting for the gate running as pid ${holder:-?}" >&2; waiting=1; }
   sleep 15

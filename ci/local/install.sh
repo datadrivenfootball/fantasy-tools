@@ -38,7 +38,14 @@ fi
 # Copy the scripts to a stable location so the poller does not depend on a git worktree.
 INSTALL_ROOT="${HOME}/ddf-runner"
 mkdir -p "${INSTALL_ROOT}/ci/local"
-cp "${SCRIPT_DIR}"/*.sh "${SCRIPT_DIR}"/*.py "${SCRIPT_DIR}"/*.plist "${INSTALL_ROOT}/ci/local/"
+# Replace each file with a rename, never in place: bash reads a running script
+# incrementally, so overwriting run-workflow.sh while a run waits for the lock
+# makes that run resume at a stale offset and die mid-command (JEG-1754,
+# 2026-11-30: it left an empty run lock that stalled 13 runs for 90 minutes).
+for src in "${SCRIPT_DIR}"/*.sh "${SCRIPT_DIR}"/*.py "${SCRIPT_DIR}"/*.plist; do
+  dest="${INSTALL_ROOT}/ci/local/$(basename "${src}")"
+  cp -p "${src}" "${dest}.new.$$" && mv -f "${dest}.new.$$" "${dest}"
+done
 mkdir -p "${INSTALL_ROOT}/ci/local/gh-shim"
 cp "${SCRIPT_DIR}/gh-shim/gh" "${INSTALL_ROOT}/ci/local/gh-shim/gh"
 chmod +x "${INSTALL_ROOT}/ci/local/gh-shim/gh"
