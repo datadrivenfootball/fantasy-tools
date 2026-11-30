@@ -22,7 +22,7 @@ to wire the JS engine only after PR 1332 merges or the hot-file slot is released
   --rerun-engine --strict` (0 differences) and `check_rank_guard.py` (12 checks, 0 inversions) ran after it.
   This PR touches no DDF code path. The Tuesday-rule commit was re-checked with `tests.test_eddf` and
   `tests.test_validate_shards` only, not a second full `make validate`.
-- Makefile shard parity after adding the test to test-core and shard 2: `tests.test_validate_shards`.
+- Test placement: `tests/registry/eddf_alternate_value.txt` (shard 4), not the Makefile; `python3 tests/registry/run.py --shard 4` and `tests.test_registry_runner` pass.
 
 - Variants (per_expert default, site_once, grouped) and weights: `tests.test_eddf.Variants`.
 - Correction inside the session: the first scramble-robustness figure (EDDF 14 to 26% less moved)
@@ -51,6 +51,14 @@ to wire the JS engine only after PR 1332 merges or the hot-file slot is released
   sharing the average rank, QBs without an implied value, and `value_reference.py` never mentioning eddf.
   Evidence reruns as enabled: Half PPR leave-one-chart-out 0.752 vs 0.919 for DDF.
   FanDuel page read 2026-11-27 (WebFetch): no scoring, date or author stated.
+- Per-position curves (Jeremy, 2026-11-27): `tests.test_eddf.CurveMode` pins one curve per position,
+  the pooled fallback under `min_position_anchors`, the pooled switch, QBs excluded in both modes, and
+  that per-position removes most of the RB and WR bias on real values. `tools/research/eddf_curve_compare.py`
+  -> `curve_compare.json`; pooled-curve results kept in `docs/research/data/jeg1735/pooled_curve/`.
+  Half PPR leave-one-chart-out 0.811 (was 0.752 pooled; DDF 0.919); tight-end bias among the top 100
+  not fixed (-3.5 Half PPR, from -2.5), a scrambled chart moves per_expert values 2.48 vs 2.12 for DDF.
+  Workflow change 2026-11-30: origin/main merged in (no rebase), `ci/local/pr-overlap.sh` run, GitHub
+  Actions no longer applies; the local gate (`ci/local/pr-gate.sh`) has not been run on this head.
 - Candidate-file study: `tools/research/eddf_candidates.py` -> `candidate_study.json`
   (seven files, all disabled registry rows).
 
