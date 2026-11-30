@@ -136,6 +136,23 @@ and Actions read/write), stored in Keychain as `ddf-runner/RUNNER_GITHUB_TOKEN`
 fails closed: without it, jobs get no token. `DDF_ALLOW_GH_TOKEN=1` falls back
 to the broad gh CLI token for a one-off run.
 
+## Disk space
+
+Jeremy, 2026-11-29: keep computer space clear while these processes run.
+`ci/local/cleanup.sh` runs at the end of every workflow run, while that run
+still holds the run lock:
+
+- deletes act's per-run workspaces in `~/.cache/act` (300-600 MB each; act never
+  removes them) and keeps the small action caches;
+- removes abandoned run worktrees (over 2 h old) and PR-gate worktrees (over 6 h);
+- deletes artifacts after 14 days and logs after 14 days. Under 5 GB free it
+  switches to 2 days and 3 days;
+- trims `poller.log` and `cleanup.log` over 5 MB, and clears runner scratch older than a day.
+
+Before each run, if under 2 GB is free, it cleans aggressively; if still under
+2 GB, the run is refused (logged as an error). Results go to
+`~/Library/Logs/ddf-runner/cleanup.log`. First run: 6.4 GB -> 8.7 GB free.
+
 ## Known local-only traps
 
 - `~/workspace/skills/supabase-football-signal/bin` is hard-coded first on the

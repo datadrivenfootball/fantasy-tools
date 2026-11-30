@@ -54,7 +54,11 @@ HOLD_RUN_LOCK=0
 
 cleanup_lock() {
   rm -f "${LOCK_FILE}"
-  if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then rm -rf "${RUN_LOCK}"; fi
+  if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then
+    # Still holding the run lock, so no act job is using ~/.cache/act: reclaim disk.
+    DDF_RUN_LOCK_PID=$$ DDF_RUN_DIR="${RUN_DIR}" bash "${SCRIPT_DIR}/cleanup.sh" >> "${LOG_FILE}" 2>&1 || true
+    rm -rf "${RUN_LOCK}"
+  fi
   if [ -n "${RUN_DIR}" ] && [ -d "${RUN_DIR}" ]; then
     git -C "${SHARED_REPO}" worktree remove --force "${RUN_DIR}" >/dev/null 2>&1 || rm -rf "${RUN_DIR}"
   fi
@@ -86,6 +90,16 @@ done
 HOLD_RUN_LOCK=1
 echo $$ > "${RUN_LOCK}/pid"
 log "Acquired run lock"
+# Low-disk guard: a run needs room for act's workspace (up to ~1 GB). Clear space
+# first; refuse to run below 2 GB free rather than fill the disk.
+if [ "$(df -m "${HOME}" | awk 'NR==2 {print $4}')" -lt 2048 ]; then
+  DDF_RUN_LOCK_PID=$$ bash "${SCRIPT_DIR}/cleanup.sh" --aggressive >> "${LOG_FILE}" 2>&1 || true
+  free_now="$(df -m "${HOME}" | awk 'NR==2 {print $4}')"
+  if [ "${free_now}" -lt 2048 ]; then
+    log_err "only ${free_now} MB free after cleanup; refusing to run ${WORKFLOW_NAME}"
+    exit 1
+  fi
+fi
 # A GitHub job starts with a clean /tmp; clear the shared paths workflows write to.
 rm -rf /tmp/gh_shim /tmp/dispatches.jsonl /tmp/resyncs.txt
 
