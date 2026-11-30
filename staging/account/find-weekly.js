@@ -311,10 +311,11 @@
   /* The trade line is the live offer card with the highest expected $ (the cards listed below), by the trade deadline. */
   function tradeMove() {
     var dl = state.data.summary.settings && state.data.summary.settings.trade_deadline, b = state.best;
-    if (!b || !dl || !dl.date) return [];
+    if (!b || !W.tradeOpen(dl)) return []; /* nothing to do once the deadline day has passed */
     var r = b.res;
     return [{week: null, kind: "trade", when: "by " + dl.date + " (trade deadline)", when_sort: 0, gain: r.total,
-      text: "Trade window: best Natural fit offer below, " + r.give.join(" and ") + " for " + r.get.join(" and ") + " with " + r.partner + (state.usd && isNum(r.dollars) ? " (" + dollarText(r.dollars) + " expected prize money)" : "")}];
+      text: "Trade window: best Natural fit offer below, " + r.give.join(" and ") + " for " + r.get.join(" and ") + " with " + r.partner,
+      money: state.usd && isNum(r.dollars) ? r.dollars : null}];
   }
   function setBest(best) { /* redraw the panel only when the best offer changes */
     var sig = best ? best.sig : null;
@@ -348,6 +349,7 @@
         el("span", {class: "fw-when", text: dates(m.when)}),
         el("span", {class: "fw-kind", "data-kind": m.kind, text: KINDS[m.kind] || m.kind}),
         el("span", {class: "fw-what"}, el("span", {text: dates(m.text)}),
+          isNum(m.money) ? el("span", {class: "fw-money"}, " (", moneyChip(), " " + dollarText(m.money) + " expected prize money)") : null,
           r.also.length ? el("small", {text: "Also helps week" + (r.also.length > 1 ? "s " : " ") + r.also.join(", ") + "."}) : null),
         el("span", {class: "fw-gain"}, gainText ? el("b", {"data-dir": m.gain > 0 ? "up" : m.gain < 0 ? "down" : "flat", text: gainText}) : na("The planner has no point figure for this move"),
           scope ? el("small", {text: scope}) : null));

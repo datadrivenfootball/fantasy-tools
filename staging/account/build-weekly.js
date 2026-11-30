@@ -109,7 +109,7 @@
     var p = planFor(); if (!p || !delta) return "";
     if (objective() === "money") {
       var d = W.dollarsFor(p, delta); if (!isNum(d)) return "";
-      return el("span", {class: "bw-money"}, el("span", {class: "bw-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}), " " + (d < 0 ? "−$" : "$") + Math.abs(d).toFixed(2) + " expected prize money");
+      return el("span", {class: "bw-money"}, el("span", {class: "bw-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}), " " + (d <= -0.005 ? "−$" : d >= 0.005 ? "+$" : "$") + Math.abs(d).toFixed(2) + " expected prize money");
     }
     var o = W.oddsFor(p, delta);
     if (!o || !isNum(o.season_points)) return "";

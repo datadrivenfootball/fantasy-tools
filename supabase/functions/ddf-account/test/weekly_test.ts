@@ -568,3 +568,12 @@ Deno.test("objective (Jeremy, 2026-11-29): the championship by default, prize mo
   assertEquals(rw.objective, "championship");
   assertEquals(rm.objective, "money");
 });
+
+Deno.test("the trade window closes after the deadline day (local date)", () => {
+  const dl = { week: null, date: "2026-11-28", none: false, source: "yahoo tradeEndDate" };
+  assert(W.tradeOpen(dl, new Date(2026, 10, 27, 12)), "open the day before");
+  assert(W.tradeOpen(dl, new Date(2026, 10, 28, 23, 30)), "open through the deadline day");
+  assert(!W.tradeOpen(dl, new Date(2026, 10, 29, 0, 5)), "closed the day after");
+  assert(!W.tradeOpen({ week: null, date: null, none: true, source: null }, new Date(2026, 10, 1)), "no deadline date: no trade line");
+  assert(!W.tradeOpen(null));
+});

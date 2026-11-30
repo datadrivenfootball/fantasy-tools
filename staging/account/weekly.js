@@ -1002,6 +1002,12 @@
     return Object.assign({}, m, {text: "Start " + ins.map(function (x) { return x.name; }).join(", ") + (outs.length ? " over " + outs.map(function (x) { return x.name; }).join(", ") : ""), gain: gain,
       when: ks.length ? "before the first of those games, " + kickText(Math.min.apply(null, ks)) : "before their games start"});
   }
+  /* Trades are allowed through the deadline day (Yahoo tradeEndDate), in the viewer's local date. */
+  function tradeOpen(dl, now) {
+    if (!dl || dl.none || !dl.date) return false;
+    var d = now ? new Date(now) : new Date(), pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) <= dl.date;
+  }
   function recommendations(summary, weekly, myKey, opts) {
     opts = opts || {};
     var me = teamOf(summary, myKey || summary.my_team_key); if (!me) throw new Error("Pick your team first.");
@@ -1097,7 +1103,7 @@
       });
     });
     var dl = summary.settings && summary.settings.trade_deadline;
-    if (trades.length && dl && dl.date) moves.push({week: null, kind: "trade", text: "Trade window: best idea " + trades[0].give[0].name + " for " + trades[0].get[0].name + " (" + (trades[0].my_total > 0 ? "+" : "") + trades[0].my_total + " over the weeks left)", gain: trades[0].my_total, when: "by " + dl.date + " (trade deadline)", when_sort: 0});
+    if (trades.length && tradeOpen(dl, opts.now)) moves.push({week: null, kind: "trade", text: "Trade window: best idea " + trades[0].give[0].name + " for " + trades[0].get[0].name + " (" + (trades[0].my_total > 0 ? "+" : "") + trades[0].my_total + " over the weeks left)", gain: trades[0].my_total, when: "by " + dl.date + " (trade deadline)", when_sort: 0});
     moves.sort(function (a, b) { return a.when_sort - b.when_sort; });
     if (inDollars) { // the weighted gains are expected dollars
       adds.forEach(function (x) { if (isNum(x.weighted_gain)) x.weighted_gain = Math.round(x.weighted_gain * 100) / 100; });
@@ -1178,5 +1184,5 @@
   }
 
   root.DDFWeekly = {plan: plan, slotsOf: slotsOf, lineup: lineup, teamWeek: teamWeek, playerWeek: playerWeek, winChance: winChance, fitSpread: fitSpread, phi: phi, dropCandidate: dropCandidate, cover: cover, tradeImpact: tradeImpact, waiverAdds: waiverAdds, recommendations: recommendations,
-    addImpact: addImpact, dollarsFor: dollarsFor, oddsFor: oddsFor};
+    addImpact: addImpact, dollarsFor: dollarsFor, oddsFor: oddsFor, tradeOpen: tradeOpen};
 })(typeof globalThis !== "undefined" ? globalThis : this);
