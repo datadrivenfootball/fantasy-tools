@@ -215,7 +215,7 @@ class ViewAsRenderTest(unittest.TestCase):
         self.assertTrue(picker.is_visible())
         self.assertGreaterEqual(picker.bounding_box()["height"], 44)
         links = page.eval_on_selector_all(".ddf-chipmenu a", "as => as.map(a => a.getAttribute('href'))")
-        self.assertEqual(links, ["connect.html?edit=1", "settings.html"])
+        self.assertEqual(links, ["connect.html?edit=1", "teams.html", "settings.html"])   # JEG-1740: Edit teams
         page.click(".ddf-chipmenu label")   # the picker keeps the menu open
         self.assertTrue(page.eval_on_selector(".ddf-chipwrap", "w => w.classList.contains('open')"))
         with page.expect_navigation():
