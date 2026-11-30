@@ -36,6 +36,8 @@ function secretKeys(env: EnvGetter): string[] {
   return keys;
 }
 
+// Reads the role claim WITHOUT checking the signature: safe only because the
+// gateway's verify_jwt checks it first. Never deploy with verify_jwt=false.
 function jwtRole(token: string): string {
   try {
     const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");

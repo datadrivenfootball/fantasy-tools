@@ -34,8 +34,8 @@ ci/local/run-workflow.sh pages.yml
 `run-workflow.sh` sources secrets automatically from Keychain before each run.
 Runs are serialized (one act run at a time). A dispatch identical to one
 already queued or running (same workflow, same inputs) is skipped; the same
-workflow with different inputs waits its turn, as in a GitHub concurrency group
-(JEG-1700: the source probe starts one `trade-chart-ingest` per source in the
+workflow with different inputs waits its turn. Unlike a GitHub concurrency
+group, the runner keeps every waiting run rather than only the newest (JEG-1700: the source probe starts one `trade-chart-ingest` per source in the
 same second, and a lock on the file name alone dropped all but the first).
 
 ## Where the logs are

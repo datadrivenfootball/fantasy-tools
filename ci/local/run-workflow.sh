@@ -3,7 +3,7 @@
 # Run a GitHub Actions workflow locally using act (host mode).
 # Special case: pages.yml delegates to ci/local/deploy-cloudflare.sh.
 #
-# Locks: one concurrent run per workflow file.
+# Locks: one act run at a time; an identical dispatch (same file and inputs) is skipped.
 # Logs:  ~/Library/Logs/ddf-runner/<UTC-ts>-<file>.log
 # Alert: POSTs to ALERT_WEBHOOK_URL on failure (if set).
 # Exit:  act's (or the sub-script's) exit code.
@@ -45,8 +45,8 @@ log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}"
 # ---- lock ------------------------------------------------------------------
 # One lock per workflow AND inputs (JEG-1700). The source probe starts one
 # trade-chart-ingest per source in the same second (source=cbs, source=usatoday,
-# ...). On GitHub those queue in the workflow's concurrency group; a lock on the
-# file name alone made every one but the first exit "already running", so the
+# ...). On GitHub the workflow's concurrency group held them back instead of
+# dropping them; a lock on the file name alone made every one but the first exit "already running", so the
 # USA Today ingest was dropped while the probe counted it as a failed attempt.
 # Runs with different inputs now wait for the run lock below; an identical
 # dispatch (same file, same inputs) still skips.
