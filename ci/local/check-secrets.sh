@@ -32,12 +32,12 @@ for name in "${RUNNER_SECRETS[@]}"; do
   fi
 done
 
-# GITHUB_TOKEN via gh
-if gh auth token >/dev/null 2>&1; then
-  echo "  PRESENT  GITHUB_TOKEN (via gh auth)"
+# Scoped GitHub token for act jobs (fine-grained, fantasy-tools only)
+if security find-generic-password -s "ddf-runner/RUNNER_GITHUB_TOKEN" -w >/dev/null 2>&1; then
+  echo "  PRESENT  RUNNER_GITHUB_TOKEN"
   (( ok++ )) || true
 else
-  echo "  MISSING  GITHUB_TOKEN (gh not authenticated)"
+  echo "  MISSING  RUNNER_GITHUB_TOKEN (jobs get no GitHub token; see docs/local-runner.md)"
   (( fail++ )) || true
 fi
 

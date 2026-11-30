@@ -49,8 +49,20 @@ if [ -n "${_ddf_pem_b64}" ]; then
 fi
 unset _ddf_pem_b64
 
-# GITHUB_TOKEN from gh CLI
-GITHUB_TOKEN="$(gh auth token 2>/dev/null)" && export GITHUB_TOKEN || true
+# GITHUB_TOKEN for act jobs (checkout, gh calls, and main publications through
+# app-token-override). Use the fine-grained token limited to fantasy-tools
+# (Contents/Issues/Actions write), not the broad gh CLI token (JEG-1749, Jeremy
+# 2026-11-29 "Tighten both"). Fails closed: without it, jobs get no token unless
+# DDF_ALLOW_GH_TOKEN=1 is set for a one-off run.
+if GITHUB_TOKEN="$(security find-generic-password -s "ddf-runner/RUNNER_GITHUB_TOKEN" -w 2>/dev/null)" \
+    && [ -n "${GITHUB_TOKEN}" ]; then
+  export GITHUB_TOKEN
+elif [ "${DDF_ALLOW_GH_TOKEN:-0}" = "1" ]; then
+  GITHUB_TOKEN="$(gh auth token 2>/dev/null)" && export GITHUB_TOKEN || true
+else
+  unset GITHUB_TOKEN
+  echo "secrets.sh: ddf-runner/RUNNER_GITHUB_TOKEN missing; act jobs get no GitHub token" >&2
+fi
 
 # Postgres URL for the poller (separate service key to avoid logging the value)
 _DDF_DB_URL="$(security find-generic-password -s "fantasy-tools-supabase-db-url" -w 2>/dev/null)" \
