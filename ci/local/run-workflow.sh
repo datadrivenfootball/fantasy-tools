@@ -43,7 +43,20 @@ log_err() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] ERROR: $*" | tee -a "${LOG_
 log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}"
 
 # ---- lock ------------------------------------------------------------------
-LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.lock"
+# One lock per workflow AND inputs (JEG-1700). The source probe starts one
+# trade-chart-ingest per source in the same second (source=cbs, source=usatoday,
+# ...). On GitHub those queue in the workflow's concurrency group; a lock on the
+# file name alone made every one but the first exit "already running", so the
+# USA Today ingest was dropped while the probe counted it as a failed attempt.
+# Runs with different inputs now wait for the run lock below; an identical
+# dispatch (same file, same inputs) still skips.
+INPUTS_KEY="$(python3 -c 'import hashlib, json, sys
+try:
+    d = json.dumps(json.loads(sys.argv[1] or "{}"), sort_keys=True)
+except ValueError:
+    d = sys.argv[1]
+print(hashlib.sha256(d.encode()).hexdigest()[:12])' "${INPUTS_JSON}")"
+LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.${INPUTS_KEY}.lock"
 
 SHARED_REPO="${RUNNER_REPO}"
 RUN_DIR=""
