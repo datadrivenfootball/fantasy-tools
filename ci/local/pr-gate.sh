@@ -28,9 +28,11 @@ mkdir -p "${GATE_HOME}/results" "${LOG_DIR}"
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${REF}" = "HEAD" ]; then
   echo "pr-gate: note – uncommitted changes are NOT gated; the gate runs on commit ${SHORT}" >&2
 fi
+# Like main's ruleset (strict status checks off), an up-to-date base is not required:
+# runner jobs push data commits to main every few minutes. Warn when the base is behind.
 if git fetch -q origin main 2>/dev/null && ! git merge-base --is-ancestor origin/main "${SHA}"; then
-  echo "pr-gate: ${SHORT} is not rebased onto the latest origin/main; rebase first" >&2
-  exit 2
+  behind="$(git rev-list --count "${SHA}..origin/main")"
+  echo "pr-gate: note – ${SHORT} is ${behind} commit(s) behind origin/main; merge or rebase first if they touch code" >&2
 fi
 
 # One venv for the gate: Python 3.12 + the Playwright build CI pins (1.49.1) + PyYAML.

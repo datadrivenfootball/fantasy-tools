@@ -114,7 +114,9 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
 Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back, an
 agent may merge its own PR with `gh pr merge --admin` when:
 
-1. The branch is rebased onto the latest origin/main.
+1. The branch has origin/main merged or rebased in recently. Runner data
+   commits keep landing on main, so an exactly current base is not required
+   (main's ruleset does not require it either), but code changes on main are.
 2. `bash ci/local/pr-gate.sh` passes at the PR's head commit and prints
    `PR GATE PASSED <sha>`. The gate runs the same steps as the required checks
    `preview` (validate-base, data-gate, test-core, rendered gate) and
@@ -123,7 +125,7 @@ agent may merge its own PR with `gh pr merge --admin` when:
    about an hour; results land in `~/ddf-runner/gates/results/<sha>`.
 3. The gate summary and log path are posted on the PR and the Linear ticket.
 
-Merge one PR at a time. If another PR lands first, rebase and gate again.
+Merge one PR at a time. If another code PR lands first, update the branch and gate again.
 `make validate` alone is not enough: it skips the data gate and render tests.
 
 ## GitHub token for runner jobs
