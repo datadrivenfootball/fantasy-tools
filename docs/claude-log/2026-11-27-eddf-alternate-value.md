@@ -57,6 +57,9 @@ to wire the JS engine only after PR 1332 merges or the hot-file slot is released
   -> `curve_compare.json`; pooled-curve results kept in `docs/research/data/jeg1735/pooled_curve/`.
   Half PPR leave-one-chart-out 0.811 (was 0.752 pooled; DDF 0.919); tight-end bias among the top 100
   not fixed (-3.5 Half PPR, from -2.5), a scrambled chart moves per_expert values 2.48 vs 2.12 for DDF.
+  Correction 2026-11-30 (review of 23beb0377): the tight-end cause is too few high-value anchors (1 of 13
+  top-100 tight ends is a stable anchor), not the experts' ranks as first written; the committed evidence
+  reproduces only on the inputs at 0f62864ba (named in the write-up's Limits).
   Workflow change 2026-11-30: origin/main merged in (no rebase), `ci/local/pr-overlap.sh` run, GitHub
   Actions no longer applies; the local gate (`ci/local/pr-gate.sh`) has not been run on this head.
 - Candidate-file study: `tools/research/eddf_candidates.py` -> `candidate_study.json`

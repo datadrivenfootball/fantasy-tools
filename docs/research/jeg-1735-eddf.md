@@ -94,11 +94,16 @@ also has every player both price):
 | TE | PPR / Half / standard | -2.46 / -2.53 / -6.54 | -3.38 / -3.47 / -3.56 |
 
 Running backs and wide receivers come back close to the charts. **The tight-end bias is not fixed**:
-it gets worse in PPR and Half PPR (-2.5 to -3.4 and -3.5) and better in standard (-6.5 to -3.6). A
-per-position curve already prices each tight end on tight ends' own anchors, so what remains is the
-rankers' own view: the experts rank tight ends lower overall than the charts value them (Brock Bowers,
-DDF rank 17 in Half PPR, EDDF rank 48; value 35.3 to 17.6). The curve shape cannot correct a rank the
-lists give.
+it gets worse in PPR and Half PPR (-2.5 to -3.4 and -3.5) and better in standard (-6.5 to -3.6). The
+cause is too few high-value tight-end anchors, not the experts' ranks (corrected 2026-11-30 after the
+independent review; the first version of this paragraph blamed the ranks and was wrong). In Half PPR
+only 1 of the 13 tight ends in the top 100 by DDF Value is a stable anchor (value 12.6 on the
+committed inputs, 13.2 on the reviewer's current inputs; the next tight-end anchor is 0.3 to 0.7), so
+each ranker's tight-end curve stops at that one high anchor and every tight end ranked above it is
+capped there (the reviewer counted 41 of 143 tight-end rankings capped). Matching tight ends to
+players of equal DDF value by rank still leaves them 3.87 under, so ranks alone do not explain it
+either. Brock Bowers (DDF rank 17 in Half PPR, EDDF rank 48; value 35.3 to 17.6) is the clearest case.
+How to extend the curve above a position's top anchor is open (below).
 
 **Costs of the change** (Half PPR, one vote per expert): a scrambled chart now moves values 2.48
 against 2.12 for DDF (1.83 with the pooled curve), `grouped` 1.96 and `chart_floor` 2.05; dropping one
@@ -118,7 +123,7 @@ unchanged: 11 fresh lists, 1.10 effective views, 79% of the weight.
 **Reading.** Per-position curves recover about half of the agreement lost to the lists (Half PPR
 0.752 to 0.811 against 0.919 for DDF) and remove the running-back and wide-receiver bias, but they
 cost robustness to a scrambled or dropped chart, because each position's curve rests on fewer anchors,
-and they leave the tight-end gap, which comes from the rankers' own ranks. The weights again change
+and they leave the tight-end gap, which comes from the position's few high-value anchors capping its curve. The weights again change
 the error, not the rank agreement.
 
 ## The registry as enabled (2026-11-28), pooled curve: what it costs and what it buys
@@ -379,6 +384,18 @@ points (Brock Bowers, TE). Half PPR top: Gibbs 83.97 to 82.09, Robinson 66.10 to
 
 ## Limits
 
+- **Inputs of the committed evidence (named 2026-11-30).** All numbers in this write-up and in
+  `docs/research/data/jeg1735/` were computed on the fixture and `data/history` as they stood at commit
+  `0f62864ba` (the branch before `origin/main` was merged in on 2026-11-30); they reproduce only on those
+  inputs. On the current inputs the reviewer measured Half PPR leave-one-chart-out 0.831 (DDF) against
+  0.763 (EDDF) with 0.935 on the ranked players, drop-one moving DDF more than EDDF (0.48 against 0.39),
+  and the standard setting without the FantasyCalc chart. The evidence and all pages are to be rerun on
+  current inputs once the curve decision below is made.
+- **Open decision (Jeremy), tight-end and top-band curve range.** The six-anchor minimum per position
+  counts anchors but ignores their range. Options: A, use the pooled curve above each position's top
+  anchor (recommended by the reviewer); B, require anchors in the top value band before a position gets
+  its own curve; C, keep the pooled curve. The curve is unchanged until he picks.
+
 - Supabase `ros_rankings` could not be read: this session's only repo path (`sbclient`) holds the
   anon key and `public.players` and the table refuse it (401), and no auth store was read. The
   lists in this study are the repo's own puller (`pipelines/pull_ros_rankings.py`, public pages)
@@ -402,7 +419,7 @@ off. As enabled with per-position curves, per_expert costs agreement with a held
 rho 0.811 vs 0.919 for DDF; 0.752 with the pooled curve), buys steadier weekly values (0.36 vs 0.51,
 partly built in), and costs robustness to a scrambled or dropped chart (2.48 vs 2.12 and 0.33 vs 0.24).
 The 11 fresh lists are about 1.10 independent views holding 79% of the weight, and tight ends sit 3.4
-to 3.6 below DDF among the top players because the rankers rank them lower. Weights change the error,
+to 3.6 below DDF among the top players because their curves stop at one high anchor. Weights change the error,
 not the rank agreement: grouped and chart_floor give 0.72 and 0.75 against 0.84 at the same rho, and
 restore most of the scramble and drop-one robustness (1.96 and 2.05; 0.24 and 0.26). Options for
 Jeremy, none substituted here: keep per_expert; site_once (no visible effect); grouped; chart_floor.
