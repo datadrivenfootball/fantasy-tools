@@ -38,6 +38,12 @@ inputs_json="$(python3 -c 'import json, sys; print(json.dumps(dict(a.split("=", 
 mkdir -p "${LOG_DIR}"
 # Start from a stable folder: the calling job's worktree is deleted when that job ends.
 cd "${HOME}"
-nohup "${RUNNER_HOME}/ci/local/run-workflow.sh" "${workflow}" "${inputs_json}" \
+# Clean environment: the calling job's ACTIONS_RESULTS_URL, GITHUB_ENV, GITHUB_OUTPUT
+# and similar would otherwise leak into the chained run (its artifact uploads hit the
+# parent's artifact server, which is gone once the parent ends). run-workflow.sh
+# loads its own secrets from Keychain.
+nohup env -i HOME="${HOME}" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+  TMPDIR="${TMPDIR:-/tmp}" PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+  "${RUNNER_HOME}/ci/local/run-workflow.sh" "${workflow}" "${inputs_json}" \
   >> "${LOG_DIR}/$(date -u '+%Y%m%dT%H%M%SZ')-chained-${workflow}.log" 2>&1 &
 echo "local runner: started ${workflow} ${inputs_json} (pid $!)"
