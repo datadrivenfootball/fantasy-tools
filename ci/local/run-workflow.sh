@@ -46,8 +46,9 @@ log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}"
 # One lock per workflow AND inputs (JEG-1700). The source probe starts one
 # trade-chart-ingest per source in the same second (source=cbs, source=usatoday,
 # ...). On GitHub the workflow's concurrency group runs one and keeps the
-# newest waiting (an older waiting run is cancelled); a lock on the file name alone made every one but the first exit "already running", so the
-# USA Today ingest was dropped while the probe counted it as a failed attempt.
+# newest waiting (an older waiting run is cancelled). Here a lock on the file
+# name alone made every one but the first exit "already running", so the USA
+# Today ingest was dropped while the probe counted it as a failed attempt.
 # Runs with different inputs now wait for the run lock below; an identical
 # dispatch (same file, same inputs) still skips.
 INPUTS_KEY="$(python3 -c 'import hashlib, json, sys
