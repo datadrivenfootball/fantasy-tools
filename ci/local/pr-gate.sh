@@ -113,7 +113,7 @@ for i in $(seq 0 $((COUNT - 1))); do
 import json, shlex, sys
 s = json.load(sys.stdin)
 def value(v):  # ${RUNNER_TEMP} from gate_steps.py must expand; everything else is literal
-    return f'"{v}"' if "${RUNNER_TEMP}" in v else shlex.quote(v)
+    return chr(34) + v + chr(34) if "${RUNNER_TEMP}" in v else shlex.quote(v)  # chr(34): no quotes inside this bash string
 lines = ["set -eo pipefail"] + [f"export {k}={value(v)}" for k, v in s["env"].items()] + [s["run"]]
 print("\n".join(lines))' > "${script}"
   start=$(date +%s)

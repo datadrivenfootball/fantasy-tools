@@ -333,16 +333,18 @@ def gate_tick(state):
     baseline = set(state["gate_baseline"])
     prs = [p for p in prs if p["sha"] not in baseline]
     seen = state.setdefault("gate_seen", {})
+    tried = state.setdefault("gate_tried", {})  # one automatic attempt per head; reruns are manual
     now = time.time()
     heads = {p["sha"] for p in prs}
-    for sha in list(seen):
-        if sha not in heads:
-            del seen[sha]
+    for table in (seen, tried):
+        for sha in list(table):
+            if sha not in heads:
+                del table[sha]
     ready = []
     for pr in prs:
         sha = pr["sha"]
         seen.setdefault(sha, now)
-        if (GATES / "results" / sha).exists() or now - seen[sha] < GATE_SETTLE_MIN * 60:
+        if sha in tried or (GATES / "results" / sha).exists() or now - seen[sha] < GATE_SETTLE_MIN * 60:
             continue
         ready.append((seen[sha], pr))
     if not ready or (RUNNER / "auto-gate.off").exists() or pid_alive(GATES / "gate.lock.d" / "pid"):
@@ -359,6 +361,7 @@ def gate_tick(state):
     sha = pr["sha"]
     pid = launch(["bash", str(SCRIPTS / "pr-gate.sh"), "--pr", str(pr["number"]), sha],
                  f"auto-gate-{sha[:9]}.out", {}, cwd=REPO)
+    tried[sha] = now
     log(f"gate: started PR {pr['number']} at {sha[:9]} pid={pid}")
 
 
