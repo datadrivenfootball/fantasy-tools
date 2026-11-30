@@ -2,7 +2,13 @@
    Layout only, from the live build page's own tokens (styles.css :root, build.html's card and table styles).
    Up = the site green, down = --attention-text; nothing new is introduced. */
 .build-page .bw-card{margin:12px 0}
-.build-page .bw-card h2{margin:0 0 12px}
+/* closed by default: one line, marked NEW in the wireframe's violet (a colour the live site does not use) */
+.build-page .bw-card>summary{cursor:pointer;list-style:none;display:flex;gap:8px 10px;align-items:center;font-weight:600}
+.build-page .bw-card>summary::-webkit-details-marker{display:none}
+.build-page .bw-card>summary::after{content:"+";margin-left:auto;font-size:20px;font-weight:400;line-height:1;color:#5c6a76}
+.build-page .bw-card[open]>summary::after{content:"−"}
+.build-page .bw-new{flex:none;font:600 10px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em;border-radius:3px;padding:3px 5px;background:#6b35c9;color:#fff}
+.build-page .bw-body{margin-top:12px}
 .build-page .bw-card[hidden]{display:none!important}
 .build-page .bw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .build-page .bw-fine{font-size:13px;margin:10px 0 0;max-width:75ch}
@@ -50,3 +56,14 @@
  .build-page .bw-table .bw-group th{padding:8px}
 }
 .bw-src{display:block;font:500 10px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted);white-space:nowrap}
+.build-page .bw-rule{margin:0 0 10px;font-size:14px;font-weight:600}
+.build-page .bw-waivers{margin:0 0 14px}
+.build-page .bw-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer}
+.build-page .bw-toggle input{width:18px;height:18px;margin:0}
+.build-page .bw-waivers-note{margin-top:2px}
+.build-page .bw-adds{margin:8px 0 0;padding-left:18px;font-size:14px}
+.build-page .bw-adds small{color:var(--muted)}
+/* shown only because Optimize for is Prize money (Jeremy, 2026-11-29) */
+.build-page .bw-money{background:#fbf1d6;color:#5c4300;border-radius:4px;padding:1px 6px;font-weight:600}
+.build-page .bw-dollar{display:inline-block;font:700 10px/1 "IBM Plex Mono",ui-monospace,monospace;background:#b8860b;color:#fff;border-radius:3px;padding:2px 4px;vertical-align:1px}
+.build-page .bw-fav{white-space:nowrap;font-size:13px}

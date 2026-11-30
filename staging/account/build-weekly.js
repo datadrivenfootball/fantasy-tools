@@ -1,4 +1,6 @@
-/* Build a Trade on staging (JEG-1736, piece 4): two panels below "Starting lineup after this trade".
+/* Build a Trade on staging (JEG-1736, piece 4): two panels below "Starting lineup after this trade", each a <details>
+ * that is closed by default and marked NEW, so the live checks, charts and message below keep their place
+ * (Jeremy, 2026-11-28: "We are enriching, not replacing."). They still follow the live trade while closed.
  *   Week by week, both sides  each team's best lineup per week before and after the trade, and my game that week
  *                             (win chance before and after; a game against the trade partner counts twice).
  *   Player by player          each moving player's projection per week and whether he starts for the team that ends
@@ -88,11 +90,58 @@
     };
     var giveIds = ids(t.give, mine), getIds = ids(t.get, theirs);
     if (lost.length) return {error: joinNames(lost) + (lost.length === 1 ? " is" : " are") + " not on these two rosters in your connected league, so there are no weekly numbers for this trade."};
-    try { return {data: W.tradeImpact(ctx.summary, ctx.weekly, mine.team.team_key, theirs.team.team_key, giveIds, getIds), myKey: mine.team.team_key}; }
+    try { return {data: W.tradeImpact(ctx.summary, ctx.weekly, mine.team.team_key, theirs.team.team_key, giveIds, getIds, {waivers: withWaivers}), myKey: mine.team.team_key}; }
     catch (e) { return {error: "The weekly numbers could not be worked out for this trade (" + (e && e.message ? e.message : "error") + ")."}; }
   }
 
+  // ---------- the objective ("Optimize for", Jeremy 2026-11-29) ----------
+  /* The summary reads against the objective: Championship adds season points (the title-odds change in point units) and
+     the week that matters most; Prize money adds the
+     expected $ (the panel title is plain text, so the $ sign itself is the marker there). One plan per page visit. */
+  var planCache = null;
+  function planFor() {
+    if (planCache !== null) return planCache;
+    try { planCache = W.plan(ST.summary, ST.weekly, {objective: objective()}); } catch (e) { planCache = false; } /* same runs as the other pages */
+    return planCache;
+  }
+  function objective() { return ST && ST.objective ? ST.objective() : "championship"; }
+  function objectiveTail(delta) {
+    var p = planFor(); if (!p || !delta) return "";
+    if (objective() === "money") {
+      var d = W.dollarsFor(p, delta); if (!isNum(d)) return "";
+      return el("span", {class: "bw-money"}, el("span", {class: "bw-dollar", title: "Shown because Optimize for is set to Prize money", text: "$"}), " " + (d <= -0.005 ? "−$" : d >= 0.005 ? "+$" : "$") + Math.abs(d).toFixed(2) + " expected prize money");
+    }
+    var o = W.oddsFor(p, delta);
+    if (!o || !isNum(o.season_points)) return "";
+    return " · " + signed(o.season_points) + " season points (your title odds, in points)" + (isNum(o.peak) ? ", most in week " + o.peak : "");
+  }
+
   // ---------- Week by week, both sides ----------
+  /* "Include waiver adds (both teams)" (Jeremy, 2026-11-29: "This needs explanation, and we also need to include their
+     waiver adds."). Off by default; kept while the page is open. */
+  var withWaivers = false;
+  var WAIVER_ON = "On: each team also makes up to two waiver adds (QB, RB, WR or TE), the free agents that add the most to its best lineups over the weeks left, dropping its least-needed player when the roster is full. Claims go in waiver-priority order, so the two teams never add the same player.";
+  var WAIVER_OFF = "Off: both teams use their rosters as they are today.";
+  function waiverToggle(d) {
+    var box = el("div", {class: "bw-waivers"});
+    var cb = el("input", {type: "checkbox", id: "bw-waivers-cb"}); cb.checked = withWaivers;
+    cb.addEventListener("change", function () { withWaivers = cb.checked; });
+    box.appendChild(el("label", {class: "bw-toggle", for: "bw-waivers-cb"}, cb, " Include waiver adds (both teams)"));
+    box.appendChild(el("p", {class: "muted bw-fine bw-waivers-note", text: withWaivers ? WAIVER_ON : WAIVER_OFF}));
+    if (withWaivers) {
+      var line = function (s, which) {
+        var l = s[which] || [];
+        return l.length ? l.map(function (a) { return a.name + " (" + a.pos + (a.drop ? ", drops " + a.drop.name : "") + ")"; }).join(" and ") : "no add worth 2 or more points";
+      };
+      var ul = el("ul", {class: "bw-adds"});
+      d.sides.forEach(function (sd) {
+        var same = line(sd, "adds_before") === line(sd, "adds_after");
+        ul.appendChild(el("li", null, el("strong", {text: sd.name + ": "}), same ? line(sd, "adds_after") : "before the trade " + line(sd, "adds_before") + "; after it " + line(sd, "adds_after"), sd.claims_first ? el("small", {text: " · claims first"}) : null));
+      });
+      box.appendChild(ul);
+    }
+    return box;
+  }
   function weekHead(weeks, last) {
     var tr = el("tr", null, el("th", {scope: "col", class: "bw-lab"}, el("span", {class: "bw-sr", text: "Row"})));
     weeks.forEach(function (w) { tr.appendChild(el("th", {scope: "col", class: "bw-num"}, el("small", {text: "WK "}), String(w))); });
@@ -121,21 +170,22 @@
       row("Change", "bw-change", function (w) { return deltaCell(s.delta[w]); }, deltaCell(s.total_delta, true));
     });
     var game = {}; d.games.forEach(function (g) { game[g.week] = g; });
-    var NO_OPP = "No opponent set for that week yet", NO_WIN = "No win chance without both lineup totals";
+    var NO_OPP = "No opponent set for that week yet", NO_WIN = "No projected margin without both lineup totals";
     group("Your game that week");
     row("Opponent", "bw-opp", function (w) {
       var g = game[w] || {};
       if (!g.opp_name) return el("td", {class: "bw-num"}, notes.na(NO_OPP));
       return el("td", {class: "bw-num" + (g.is_partner ? " bw-twice" : "")}, el("span", {class: "bw-oppname", text: g.opp_name}), g.is_partner ? el("span", {class: "bw-chip", text: "counts twice"}) : null);
     });
-    var pct = function (v, g) { return isNum(v) ? Math.round(v * 100) + "%" : notes.na(g && g.opp_name ? NO_WIN : NO_OPP); };
-    row("Win chance before", null, function (w) { var g = game[w] || {}; return el("td", {class: "bw-num"}, pct(g.win_before, g)); });
-    row("Win chance after", "bw-change", function (w) {
-      var g = game[w] || {}, both = isNum(g.win_before) && isNum(g.win_after);
-      var diff = both ? Math.round(g.win_after * 100) - Math.round(g.win_before * 100) : null;
-      return el("td", {class: "bw-num", "data-dir": diff === null || diff === 0 ? "flat" : diff > 0 ? "up" : "down"}, pct(g.win_after, g));
+    // no percentages on the trade pages (Jeremy, 2026-11-29): the projected margin in words
+    var fav = function (m, g) { if (!isNum(m)) return notes.na(g && g.opp_name ? NO_WIN : NO_OPP); var r = Math.round(Math.abs(m)); return r < 1 ? "even" : (m > 0 ? "favored by " : "underdog by ") + r; };
+    row("Before", null, function (w) { var g = game[w] || {}; return el("td", {class: "bw-num bw-fav"}, fav(g.margin_before, g)); });
+    row("After", "bw-change", function (w) {
+      var g = game[w] || {}, both = isNum(g.margin_before) && isNum(g.margin_after);
+      var diff = both ? g.margin_after - g.margin_before : null;
+      return el("td", {class: "bw-num bw-fav", "data-dir": diff === null || Math.abs(diff) < 0.5 ? "flat" : diff > 0 ? "up" : "down"}, fav(g.margin_after, g));
     });
-    body.replaceChildren();
+    body.replaceChildren(el("p", {class: "bw-rule", text: "Both teams play their best legal lineup every week in this panel."}), waiverToggle(d));
     var twice = d.games.filter(function (g) { return g.is_partner; });
     if (twice.length) {
       var wk = joinNames(twice.map(function (g) { return "Week " + g.week; }));
@@ -145,7 +195,7 @@
     body.appendChild(el("div", {class: "bw-scroll", role: "region", tabindex: "0", "aria-label": "Week by week, both sides"}, table));
     var n = notes.node(); if (n) body.appendChild(n);
     var sbW = ((window.DDFStaging && window.DDFStaging.weekly) || {}).scoring_basis;
-    body.appendChild(el("p", {class: "muted bw-fine", text: "Each number is the best lineup that team can start that week, on weekly projections." + (sbW && sbW.text ? " " + sbW.text : "")}));
+    body.appendChild(el("p", {class: "muted bw-fine", text: "Each number is that team's best lineup that week, on weekly projections. Other opponents in your game row: their lineup as set, with byes, Outs and empty slots filled from their bench." + (sbW && sbW.text ? " " + sbW.text : "")}));
   }
 
   // ---------- Player by player ----------
@@ -183,27 +233,38 @@
     var anchor = document.getElementById("lineup-card");
     if (!anchor || document.getElementById("bw-weeks")) return;
     var mk = function (id, title) {
-      var body = el("div", {id: id + "-body"});
-      var sec = el("section", {class: "card bw-card", id: id, "aria-labelledby": id + "-title", hidden: true}, el("h2", {id: id + "-title", text: title}), body);
-      return {sec: sec, body: body};
+      var body = el("div", {id: id + "-body", class: "bw-body"}), extra = el("span", {class: "bw-extra"});
+      var sec = el("details", {class: "card bw-card", id: id, hidden: true},
+        el("summary", null, el("span", {class: "bw-new", text: "NEW"}), el("span", {class: "bw-title", id: id + "-title"}, title, extra)), body);
+      return {sec: sec, body: body, extra: extra};
     };
     var weeksP = mk("bw-weeks", "Week by week, both sides"), playersP = mk("bw-players", "Player by player");
     anchor.after(weeksP.sec, playersP.sec);
     var last = null;
     function update() {
-      var t = liveTrade(), sig = t ? t.sig : "";
+      var t = liveTrade(), sig = t ? t.sig + "|" + withWaivers : "";
       if (sig === last) return;
       last = sig;
       weeksP.sec.hidden = playersP.sec.hidden = !t;
+      weeksP.extra.textContent = "";
       if (!t) return;
       var r = impact(ctx, t);
       if (r.error) {
+        weeksP.extra.textContent = " · not available for this trade";
         weeksP.body.replaceChildren(el("p", {class: "muted bw-fine", text: r.error}));
         playersP.sec.hidden = true;
         return;
       }
-      var myName = r.data.sides[0].name;
+      var myName = r.data.sides[0].name, gain = r.data.sides[0].total_delta, wk = r.data.weeks;
+      var span = wk.length ? "weeks " + wk[0] + (wk.length > 1 ? "–" + wk[wk.length - 1] : "") : "the weeks left";
+      if (isNum(gain)) {
+        var tail = objectiveTail(r.data.sides[0].delta);
+        weeksP.extra.textContent = " · " + signed(gain) + " projected points for you, " + span + (typeof tail === "string" ? tail : " · ");
+        if (typeof tail !== "string") weeksP.extra.appendChild(tail);
+      }
+      var hadFocus = document.activeElement && document.activeElement.id === "bw-waivers-cb";
       renderWeeks(weeksP.body, r.data, t);
+      if (hadFocus) { var cb = document.getElementById("bw-waivers-cb"); if (cb) cb.focus(); } /* the redraw replaces the checkbox */
       renderPlayers(playersP.body, r.data, myName);
     }
     // The live page redraws these on every pick, partner change and mode switch (build-trade.js render()).

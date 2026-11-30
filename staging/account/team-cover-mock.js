@@ -32,11 +32,5 @@ window.DDFStagingMockCover = function (summary) {
   starters.forEach(function (a) { delete a._b; });
   var rank = {hole: 0, thin: 1, ok: 2};
   starters.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || (b.total_cost || 0) - (a.total_cost || 0); });
-  var kdef = ["K", "DEF"].map(function (k, i) {
-    var mine = by[k] || [], cost = {}, sw = {}, add = {};
-    weeks.forEach(function (w, j) { var bye = i === 0 && j === 0; sw[w] = {points: bye ? 0 : r1(8.1 - i + j * 0.3), bye: bye}; cost[w] = bye ? null : mine[0] ? sw[w].points : null; add[w] = i === 1 && j === 4 ? null : r1(7.2 - i * 0.4 + j * 0.2); });
-    return {pos: k, starter: mine[0] ? {player_id: mine[0].player_id, name: mine[0].name} : null, backup: mine[1] ? {player_id: mine[1].player_id, name: mine[1].name} : null,
-      best_add: {player_id: "mock-" + k, name: k === "K" ? "Sample Kicker" : "Sample Defense", weeks: add}, cost: cost, starter_weeks: mine[0] ? sw : null};
-  });
-  return {weeks: weeks, starters: starters, kdef: kdef, notes: ["Cost = your best lineup that week minus your best lineup without him, from weekly projections."]};
+  return {weeks: weeks, starters: starters, notes: ["Cost = your best lineup that week minus your best lineup without him, from weekly projections."]};
 };
