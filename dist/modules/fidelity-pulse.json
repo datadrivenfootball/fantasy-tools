@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-11-30T07:34:01.852243Z",
- "run_id": "5cbfbd6b-2b2c-4fb4-b7e6-f77a853da942",
+ "checked_at": "2026-11-30T09:40:38.015949Z",
+ "run_id": "9baf33ae-3d8f-4f17-8ee6-cc0ff6079f6a",
  "overall": "red",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -33,7 +33,7 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "fpwk12_2026-11-25t0401_v1",
    "measured_site": null,
-   "since": "2026-11-30T07:34:01.852243Z",
+   "since": "2026-11-30T09:40:38.015949Z",
    "summary": "438/438 values match exactly across 6 columns; 0 value mismatches, 0 publisher players not stored, 32 stored players not on the page; parse notes: no table found for QB"
   },
   "cbsros": {
@@ -45,7 +45,7 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-11-30@2026-11-30T03:46:28.493114Z",
    "measured_site": null,
-   "since": "2026-11-30T07:34:01.852243Z",
+   "since": "2026-11-30T09:40:38.015949Z",
    "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in th"
   }
  },
@@ -137,7 +137,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -179,154 +179,73 @@
    "status": "amber",
    "stored_week": 12,
    "chart_week": null,
-   "stored_bake": "fcwk12_2026-11-30t0135_v1",
+   "stored_bake": "fcwk12_2026-11-30t0848_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "30/1158 values match exactly across 6 columns; 1128 of 1158 values moved since the save at 2026-11-30T01:35:08.576998Z (largest 63%; 6 outside the max(25%, 50) band: Jacoby Brissett, Michael Penix Jr.); 4 players entered or left the bottom of the list since the save (churn)",
+     "status": "green",
+     "summary": "1170/1170 values match exactly across 6 columns",
      "counts": {
       "publisher_players": 195,
       "stored_players": 195,
-      "compared": 1158,
-      "matched": 30,
-      "mismatched": 1128,
+      "compared": 1170,
+      "matched": 1170,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 4,
+      "list_churn": 0,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
      "page_week": null,
      "page_modified": null,
-     "bake_id": "fcwk12_2026-11-30t0135_v1",
-     "bake_saved_at": "2026-11-30T01:35:08.576998Z",
+     "bake_id": "fcwk12_2026-11-30t0848_v1",
+     "bake_saved_at": "2026-11-30T08:48:25.417968Z",
      "grains": {
       "full|1": {
        "left": 195,
        "right": 195,
-       "mismatched": 190,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "full|2": {
        "left": 195,
        "right": 195,
-       "mismatched": 186,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "half|1": {
        "left": 195,
        "right": 195,
-       "mismatched": 190,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "half|2": {
        "left": 195,
        "right": 195,
-       "mismatched": 186,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "std|1": {
        "left": 195,
        "right": 195,
-       "mismatched": 190,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "std|2": {
        "left": 195,
        "right": 195,
-       "mismatched": 186,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       }
      },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 2279,
-       "name": "Malik Nabers",
-       "pos": "WR",
-       "left": "5373",
-       "right": 5879.0,
-       "delta": 506.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 2279,
-       "name": "Malik Nabers",
-       "pos": "WR",
-       "left": "5336",
-       "right": 5839.0,
-       "delta": 503.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 2279,
-       "name": "Malik Nabers",
-       "pos": "WR",
-       "left": "5279",
-       "right": 5776.0,
-       "delta": 497.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 2279,
-       "name": "Malik Nabers",
-       "pos": "WR",
-       "left": "4873",
-       "right": 5367.0,
-       "delta": 494.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 2279,
-       "name": "Malik Nabers",
-       "pos": "WR",
-       "left": "4839",
-       "right": 5330.0,
-       "delta": 491.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 2279,
-       "name": "Malik Nabers",
-       "pos": "WR",
-       "left": "4787",
-       "right": 5273.0,
-       "delta": 486.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3541,
-       "name": "Kirk Cousins",
-       "pos": "QB",
-       "left": "3183",
-       "right": 3487.0,
-       "delta": 304.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3541,
-       "name": "Kirk Cousins",
-       "pos": "QB",
-       "left": "3185",
-       "right": 3489.0,
-       "delta": 304.0
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
@@ -341,7 +260,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -356,8 +275,8 @@
         "TE": 25
        },
        "stored": {
-        "QB": 35,
-        "RB": 58,
+        "QB": 34,
+        "RB": 59,
         "WR": 77,
         "TE": 25
        },
@@ -373,96 +292,7 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 2279,
-     "name": "Malik Nabers",
-     "pos": "WR",
-     "left": "5373",
-     "right": 5879.0,
-     "delta": 506.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 2279,
-     "name": "Malik Nabers",
-     "pos": "WR",
-     "left": "5336",
-     "right": 5839.0,
-     "delta": 503.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 2279,
-     "name": "Malik Nabers",
-     "pos": "WR",
-     "left": "5279",
-     "right": 5776.0,
-     "delta": 497.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 2279,
-     "name": "Malik Nabers",
-     "pos": "WR",
-     "left": "4873",
-     "right": 5367.0,
-     "delta": 494.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 2279,
-     "name": "Malik Nabers",
-     "pos": "WR",
-     "left": "4839",
-     "right": 5330.0,
-     "delta": 491.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 2279,
-     "name": "Malik Nabers",
-     "pos": "WR",
-     "left": "4787",
-     "right": 5273.0,
-     "delta": 486.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3541,
-     "name": "Kirk Cousins",
-     "pos": "QB",
-     "left": "3183",
-     "right": 3487.0,
-     "delta": 304.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3541,
-     "name": "Kirk Cousins",
-     "pos": "QB",
-     "left": "3185",
-     "right": 3489.0,
-     "delta": 304.0
-    }
-   ],
+   "worst_examples": [],
    "held": null,
    "hold": null
   },
@@ -626,7 +456,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -750,7 +580,7 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "fpwk12_2026-11-25t0401_v1",
     "measured_site": null,
-    "since": "2026-11-30T07:34:01.852243Z",
+    "since": "2026-11-30T09:40:38.015949Z",
     "summary": "438/438 values match exactly across 6 columns; 0 value mismatches, 0 publisher players not stored, 32 stored players not on the page; parse notes: no table found for QB"
    }
   },
@@ -841,7 +671,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -947,7 +777,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1065,7 +895,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1108,7 +938,7 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-11-30@2026-11-30T03:46:28.493114Z",
     "measured_site": null,
-    "since": "2026-11-30T07:34:01.852243Z",
+    "since": "2026-11-30T09:40:38.015949Z",
     "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in th"
    }
   },
@@ -1182,7 +1012,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1128042 values compared in the whole report)",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1377,7 +1207,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1517,7 +1347,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-11-30T07:30:56.329328+00:00"
+     "report_generated_at": "2026-11-30T08:45:50.799180+00:00"
     },
     "scrape_validity": {
      "status": "green",
