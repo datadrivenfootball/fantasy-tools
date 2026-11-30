@@ -112,9 +112,37 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
 ## Code merges while CI is down
 
 Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back, an
-agent may merge its own PR with `gh pr merge --admin` once, on a branch
-rebased onto the latest main, `make validate` passes under Python 3.12. Post the
-gate output on the PR and the Linear ticket first. Merge one PR at a time.
+agent may merge its own PR with `gh pr merge --admin` when:
+
+1. The branch is rebased onto the latest origin/main.
+2. `bash ci/local/pr-gate.sh` passes at the PR's head commit and prints
+   `PR GATE PASSED <sha>`. The gate runs the same steps as the required checks
+   `preview` (validate-base, data-gate, test-core, rendered gate) and
+   `v2-render` (render tests), read from the workflow files by
+   `ci/local/gate_steps.py`, in a clean worktree of that commit. A run takes
+   about an hour; results land in `~/ddf-runner/gates/results/<sha>`.
+3. The gate summary and log path are posted on the PR and the Linear ticket.
+
+Merge one PR at a time. If another PR lands first, rebase and gate again.
+`make validate` alone is not enough: it skips the data gate and render tests.
+
+## GitHub token for runner jobs
+
+act jobs get a fine-grained token limited to `fantasy-tools` (Contents, Issues
+and Actions read/write), stored in Keychain as `ddf-runner/RUNNER_GITHUB_TOKEN`
+(Jeremy, 2026-11-29 "Tighten both"). It expires after 90 days. `secrets.sh`
+fails closed: without it, jobs get no token. `DDF_ALLOW_GH_TOKEN=1` falls back
+to the broad gh CLI token for a one-off run.
+
+## Known local-only traps
+
+- `~/workspace/skills/supabase-football-signal/bin` is hard-coded first on the
+  import path by several pipelines. A stale Python 3.9 `sbclient.pyc` there broke
+  every Supabase read; it was renamed to `sbclient.pyc.stale-3.9` on
+  2026-11-29 with Jeremy's yes. Do not put a compiled `sbclient` back there.
+- Chained runs (`gh workflow run` inside a job) start from `$HOME` with a clean
+  environment, so they do not inherit the parent's artifact server or
+  `GITHUB_*` files.
 
 ## Reverting when the flag lifts
 
