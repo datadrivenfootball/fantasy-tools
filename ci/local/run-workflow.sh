@@ -11,6 +11,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Never depend on the caller's folder (a chained run's caller worktree gets deleted).
+cd "${HOME}"
 
 usage() {
   echo "Usage: $0 <workflow-file.yml> [json-inputs]" >&2

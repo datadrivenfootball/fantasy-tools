@@ -36,6 +36,8 @@ fi
 
 inputs_json="$(python3 -c 'import json, sys; print(json.dumps(dict(a.split("=", 1) for a in sys.argv[1:])))' "${fields[@]+"${fields[@]}"}")"
 mkdir -p "${LOG_DIR}"
+# Start from a stable folder: the calling job's worktree is deleted when that job ends.
+cd "${HOME}"
 nohup "${RUNNER_HOME}/ci/local/run-workflow.sh" "${workflow}" "${inputs_json}" \
   >> "${LOG_DIR}/$(date -u '+%Y%m%dT%H%M%SZ')-chained-${workflow}.log" 2>&1 &
 echo "local runner: started ${workflow} ${inputs_json} (pid $!)"
