@@ -109,6 +109,13 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
   action returns the gh token act gets as `GITHUB_TOKEN`, so main publications
   push as Jeremy. Set `DDF_USE_APP_TOKEN=1` to use the real App instead.
 
+## Code merges while CI is down
+
+Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back, an
+agent may merge its own PR with `gh pr merge --admin` once, on a branch
+rebased onto the latest main, `make validate` passes under Python 3.12. Post the
+gate output on the PR and the Linear ticket first. Merge one PR at a time.
+
 ## Reverting when the flag lifts
 
 1. `ci/local/uninstall.sh` – unloads and removes the launchd plist.
