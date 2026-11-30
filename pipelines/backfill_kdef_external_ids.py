@@ -70,6 +70,39 @@ ESPN_PROTEAMID: dict[str, int] = {
     "BAL": 33, "HOU": 34,  # expansion teams skip 31 and 32
 }
 
+# Yahoo K IDs from USO league via Flaim, 2026-11-30 (Jeremy).
+# Each entry is a unique name match at position K; none were already in DB.
+# A rerun is idempotent: ON CONFLICT DO NOTHING on (source_id, entity_type, external_id).
+YAHOO_K_IDS: dict[str, str] = {
+    "Andy Borregales":  "41980",
+    "Ben Sauls":        "42379",
+    "Blake Grupe":      "40296",
+    "Brandon Aubrey":   "40819",
+    "Cade York":        "34080",
+    "Cam Little":       "41062",
+    "Cameron Dicker":   "34344",
+    "Chad Ryland":      "40159",
+    "Dominic Zvada":    "43171",
+    "Drew Stevens":     "43370",
+    "Jake Bates":       "40835",
+    "Jake Moody":       "40129",
+    "Joshua Karty":     "41081",
+    "Riley Patterson":  "33781",
+    "Ryan Fitzgerald":  "42262",
+    "Trey Smack":       "42838",
+    "Tyler Loop":       "41988",
+    "Will Reichard":    "41093",
+}
+
+# Sleeper IDs for K players whose metadata.team is stale relative to Sleeper.
+# Matched by full_name in Sleeper /v1/players/nfl. These are fallbacks for
+# players whose DB team does not match the Sleeper team field, preventing the
+# normal Sleeper cross-reference lookup.  teams.metadata is updated separately
+# (not in this PR, per JEG-1738).
+SLEEPER_K_NAME_IDS: dict[str, str] = {
+    "Blake Grupe": "11058",  # Sleeper team=LAR, DB team=NO (stale)
+}
+
 
 def _fetch_json(url: str, headers: dict | None = None) -> object:
     req = urllib.request.Request(url, headers=headers or {})
@@ -168,10 +201,13 @@ def run(dry_run: bool = False) -> dict:
 
     # ESPN K: (normalized_name, proTeamId) -> espn_id  (for name+team matching)
     espn_k_by_name_team: dict[tuple[str, int], str] = {}
+    # ESPN K: normalized_name -> [espn_id]  (for name-only fallback)
+    espn_k_by_name: dict[str, list[str]] = {}
     for p in espn_k:
-        key = (_normalize_name(p["fullName"]), p.get("proTeamId", 0))
-        # Keep first occurrence; duplicates would make the match non-unique
+        norm = _normalize_name(p["fullName"])
+        key = (norm, p.get("proTeamId", 0))
         espn_k_by_name_team.setdefault(key, str(p["id"]))
+        espn_k_by_name.setdefault(norm, []).append(str(p["id"]))
 
     # -----------------------------------------------------------------------
     # Build Sleeper K lookup: sleeper_id -> {espn_id, yahoo_id}
@@ -198,15 +234,27 @@ def run(dry_run: bool = False) -> dict:
     entity_to_sleeper: dict[str, str] = {r["entity_id"]: r["external_id"] for r in sleeper_k_map_rows}
 
     new_rows: list[dict] = []
-    espn_name_team_matches: list[dict] = []   # for logging
+    espn_matches_logged: list[str] = []
     skipped_no_source: list[str] = []
-    yahoo_gap_list: list[dict] = []            # K still without Yahoo
 
     for row in k_rows:
         pid = row["id"]
         name = row["full_name"]
         team = (row.get("metadata") or {}).get("team", "")
         sleeper_id = entity_to_sleeper.get(pid)
+
+        # --- Resolve Sleeper ID (name-only fallback for stale-team players) ---
+        if not sleeper_id and name in SLEEPER_K_NAME_IDS:
+            sleeper_id_new = SLEEPER_K_NAME_IDS[name]
+            new_rows.append({
+                "id": str(uuid.uuid4()),
+                "source_id": src["sleeper"],
+                "entity_type": "player",
+                "entity_id": pid,
+                "external_id": sleeper_id_new,
+            })
+            sleeper_id = sleeper_id_new  # use for downstream lookups
+            espn_matches_logged.append(f"  Sleeper name match: {name} -> {sleeper_id_new}")
 
         # --- Resolve ESPN ID ---
         espn_id: str | None = None
@@ -216,17 +264,23 @@ def run(dry_run: bool = False) -> dict:
             espn_id = s.get("espn_id")
 
         if not espn_id:
-            # Try name + team match against ESPN endpoint
+            # Try name + team match first
             ptid = ESPN_PROTEAMID.get(team)
             if ptid is not None:
-                key = (_normalize_name(name), ptid)
-                matched = espn_k_by_name_team.get(key)
+                matched = espn_k_by_name_team.get((_normalize_name(name), ptid))
                 if matched:
                     espn_id = matched
-                    espn_name_team_matches.append({
-                        "player": name, "team": team, "espn_id": matched,
-                        "sleeper_id": sleeper_id,
-                    })
+                    espn_matches_logged.append(
+                        f"  ESPN name+team: {name} ({team}) -> {matched}")
+
+        if not espn_id:
+            # Fallback: name-only match (handles stale DB team).
+            # Accept only when exactly one ESPN K player has that name.
+            candidates = espn_k_by_name.get(_normalize_name(name), [])
+            if len(candidates) == 1:
+                espn_id = candidates[0]
+                espn_matches_logged.append(
+                    f"  ESPN name-only: {name} (DB team={team}) -> {espn_id}")
 
         if espn_id and espn_id not in existing["espn"]:
             new_rows.append({
@@ -238,10 +292,13 @@ def run(dry_run: bool = False) -> dict:
             })
 
         # --- Resolve Yahoo ID ---
+        # First try Sleeper cross-reference, then static YAHOO_K_IDS table.
         yahoo_id: str | None = None
         if sleeper_id:
             s = sleeper_k_ids.get(sleeper_id, {})
             yahoo_id = s.get("yahoo_id")
+        if not yahoo_id:
+            yahoo_id = YAHOO_K_IDS.get(name)
 
         if yahoo_id and yahoo_id not in existing["yahoo"]:
             new_rows.append({
@@ -252,16 +309,9 @@ def run(dry_run: bool = False) -> dict:
                 "external_id": yahoo_id,
             })
 
-        # Track players still missing Yahoo for the gap list
-        if not yahoo_id and yahoo_id not in existing["yahoo"]:
-            # Check if they already have it in DB
-            pass  # resolved below after insert
-
         if not espn_id and not yahoo_id:
-            if not sleeper_id:
-                skipped_no_source.append(f"{name} (no-sleeper)")
-            else:
-                skipped_no_source.append(f"{name} (sleeper={sleeper_id})")
+            label = f"no-sleeper" if not sleeper_id else f"sleeper={sleeper_id}"
+            skipped_no_source.append(f"{name} ({label})")
 
     # -----------------------------------------------------------------------
     # Load all DST players from DB
@@ -329,47 +379,20 @@ def run(dry_run: bool = False) -> dict:
     print(f"\n{mode}Results:", flush=True)
     print(f"  New rows prepared:  {len(new_rows)}", flush=True)
     print(f"  Rows inserted:      {inserted}", flush=True)
-    print(f"  K no-source-skip:   {len(skipped_no_source)}", flush=True)
-    for n in skipped_no_source:
-        print(f"    - {n}", flush=True)
-    if espn_name_team_matches:
-        print(f"\n  ESPN name+team matches (written):", flush=True)
-        for m in espn_name_team_matches:
-            print(f"    {m['player']} ({m['team']}) sleeper={m['sleeper_id']}"
-                  f" -> espn={m['espn_id']}", flush=True)
-
-    # Build Yahoo gap list: K players that have an ESPN ID (or Sleeper) but no Yahoo
-    # Reload existing yahoo map after potential inserts
-    yahoo_entity_map = _existing_entity_map(src["yahoo"])
-    espn_entity_map = _existing_entity_map(src["espn"])
-    for row in k_rows:
-        pid = row["id"]
-        name = row["full_name"]
-        team = (row.get("metadata") or {}).get("team", "")
-        if pid not in yahoo_entity_map:
-            yahoo_gap_list.append({
-                "name": name,
-                "team": team,
-                "sleeper_id": entity_to_sleeper.get(pid),
-                "espn_id": espn_entity_map.get(pid),
-            })
-
-    if yahoo_gap_list:
-        print(f"\n  Yahoo K gap list ({len(yahoo_gap_list)} players — fill manually):",
-              flush=True)
-        print(f"  {'Name':<25} {'Team':<6} {'Sleeper':<10} {'ESPN'}", flush=True)
-        for g in sorted(yahoo_gap_list, key=lambda x: x["name"]):
-            print(f"  {g['name']:<25} {g['team']:<6} "
-                  f"{g['sleeper_id'] or '':<10} {g['espn_id'] or ''}", flush=True)
+    if espn_matches_logged:
+        print("\n  Matches logged:", flush=True)
+        for m in espn_matches_logged:
+            print(m, flush=True)
+    if skipped_no_source:
+        print(f"  K no-source-skip: {len(skipped_no_source)}", flush=True)
+        for n in skipped_no_source:
+            print(f"    - {n}", flush=True)
 
     return {
         "new_rows": len(new_rows),
         "inserted": inserted,
         "skipped_no_source": len(skipped_no_source),
-        "yahoo_gap_list": len(yahoo_gap_list),
-        "espn_name_team_matches": len(espn_name_team_matches),
     }
-
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])

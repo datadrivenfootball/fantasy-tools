@@ -12,12 +12,10 @@ Asserts:
   4. Every active K player that has a Sleeper external ID also has a Yahoo ID,
      unless that player is on the Yahoo allowlist below.
 
-Allowlist justification:
-  ESPN: 3 kickers have Sleeper IDs but could not be matched by name+team
-  against the ESPN 2026 K player endpoint (see JEG-1738 PR).
-  Yahoo: 18 kickers have no Yahoo ID; Sleeper has no yahoo_id cross-reference
-  for them and the Yahoo ID must be filled manually from the USO league via
-  Flaim (see JEG-1738 PR gap list).
+Both allowlists are empty as of JEG-1738 (2026-11-30): all 39 active K
+players have ESPN, Yahoo, and Sleeper IDs. The allowlists remain in the
+test structure so a future gap will produce a named failure, not a silent
+skip.
 
 Requires SUPABASE_URL and SUPABASE_SERVICE_KEY in the environment.
 Skipped when those vars are absent (CI without DB credentials).
@@ -33,42 +31,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 
 # ---------------------------------------------------------------------------
-# K ESPN allowlist: Sleeper IDs present but ESPN name+team match failed.
+# K ESPN allowlist: players with Sleeper IDs but no ESPN ID.
 # ---------------------------------------------------------------------------
-K_NO_ESPN_ALLOWLIST: frozenset[str] = frozenset({
-    # ESPN 2026 K player endpoint returns no entry matching (name, proTeamId)
-    # for these players. Likely explanation: team moved, player on IR, or
-    # slight name mismatch in ESPN. Revisit when ESPN or our DB is updated.
-    "Cade York",         # sleeper=8258, team=CIN
-    "Jake Moody",        # sleeper=10937, team=BAL
-    "Riley Patterson",   # sleeper=7922, team=MIA
-})
+# All active K players now have ESPN IDs (JEG-1738 2026-11-30). Empty.
+K_NO_ESPN_ALLOWLIST: frozenset[str] = frozenset()
 
 # ---------------------------------------------------------------------------
-# K Yahoo allowlist: Sleeper has no yahoo_id; fill manually from Flaim/USO.
+# K Yahoo allowlist: players with Sleeper IDs but no Yahoo ID.
 # ---------------------------------------------------------------------------
-K_NO_YAHOO_ALLOWLIST: frozenset[str] = frozenset({
-    # All 18 require manual back-fill from the USO league via Flaim.
-    # ESPN IDs are stored for 14 of them; gap list in JEG-1738 PR.
-    "Andy Borregales",    # sleeper=12713, espn=4569923
-    "Ben Sauls",          # sleeper=13066, espn=4566158
-    "Blake Grupe",        # no sleeper ID, no espn ID
-    "Brandon Aubrey",     # sleeper=11533, espn=3953687
-    "Cade York",          # sleeper=8258, no espn match
-    "Cam Little",         # sleeper=11786, espn=4686361
-    "Cameron Dicker",     # sleeper=8259, espn=4362081
-    "Chad Ryland",        # sleeper=10955, espn=4363538
-    "Dominic Zvada",      # sleeper=13833, espn=5082424
-    "Drew Stevens",       # sleeper=13968, espn=5081335
-    "Jake Bates",         # sleeper=11539, espn=4689936
-    "Jake Moody",         # sleeper=10937, no espn match
-    "Joshua Karty",       # sleeper=11789, espn=4566192
-    "Riley Patterson",    # sleeper=7922, no espn match
-    "Ryan Fitzgerald",    # sleeper=12961, espn=4568263
-    "Trey Smack",         # sleeper=13545, espn=4869461
-    "Tyler Loop",         # sleeper=12711, espn=4697745
-    "Will Reichard",      # sleeper=11792, espn=4567104
-})
+# All active K players now have Yahoo IDs (JEG-1738 2026-11-30, Jeremy via
+# Flaim/USO). Empty.
+K_NO_YAHOO_ALLOWLIST: frozenset[str] = frozenset()
 
 HAS_CREDENTIALS = bool(
     os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY")
