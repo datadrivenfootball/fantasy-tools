@@ -116,11 +116,14 @@ until mkdir "${CLONE_LOCK}" 2>/dev/null; do
     rm -rf "${CLONE_LOCK}"
   fi
 done
+# act names github.ref after a local branch at the checked-out commit. Keep the
+# clone's local main on origin/main, or act falls back to "master" once main moves.
 RUN_DIR="${HOME}/ddf-runner/runs/${UTC_TS}-${WORKFLOW_NAME}-$$"
 mkdir -p "$(dirname "${RUN_DIR}")"
 log "Preparing run checkout ${RUN_DIR}"
 if ! { git -C "${SHARED_REPO}" fetch origin \
        && git -C "${SHARED_REPO}" worktree prune \
+       && git -C "${SHARED_REPO}" update-ref refs/heads/main refs/remotes/origin/main \
        && git -C "${SHARED_REPO}" worktree add --detach "${RUN_DIR}" origin/main; } >> "${LOG_FILE}" 2>&1; then
   rmdir "${CLONE_LOCK}" 2>/dev/null || true
   log_err "could not prepare run checkout"
