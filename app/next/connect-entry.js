@@ -87,7 +87,9 @@
     var own = ownTeam(info);
     var snap = {pasted: raw("pasted"), league: raw("league"), link: raw("link"), name: info.named ? info.name : null,
       team: own.team, source: info.source, settings: settings};
-    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: own.alt, source: snap.source});
+    /* teamAlt only for paste again (the same league by intent): Edit league may bring a different league with that old name */
+    var again = /[?&]again=1(&|$)/.test(location.search);
+    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: again ? own.alt : null, source: snap.source});
     return snap;
   }
   /* JEG-1740: the reader's own team (Viewing as `own`), not the team in view, and the name the platform used for it when

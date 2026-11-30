@@ -140,3 +140,4 @@ The documentation-store work is tracked under JEG-583 in Linear. The consolidati
 
 - [week-transition-readiness.md](week-transition-readiness.md) — Maintained; JEG-1526; verified 2026-11-05. Offline capture, queue and isolated diagnostic runner; staging remains blocked.
 - [week9-regression-evidence.json](week9-regression-evidence.json) — Record; Week 9 incident case coordinates and evidence limitations.
+- [local-runner.md](local-runner.md) — Maintained; JEG-1749; verified 2026-11-29. Local act-based runner replacing GitHub Actions while the org flag is active; Cloudflare Pages deploy, launchd poller setup and revert steps.
