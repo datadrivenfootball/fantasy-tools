@@ -129,7 +129,15 @@ run_lock_acquire() {
 
 run_lock_release() {
   if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then
-    rm -rf "${RUN_LOCK}"
+    # Remove the lock only while its pid is ours. On 2026-12-01 a second
+    # release deleted a lock another run had just taken, and four act runs then
+    # ran at once (the warehouse lost its CBS import). A lock left without a pid
+    # is cleared by the stale-lock rule above after 2 minutes.
+    if [ "$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")" = "$$" ]; then
+      rm -rf "${RUN_LOCK}"
+    else
+      log "Not removing the run lock: it is no longer ours"
+    fi
     HOLD_RUN_LOCK=0
   fi
 }

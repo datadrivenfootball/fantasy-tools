@@ -212,6 +212,10 @@ lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
 - **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
   when it has had no `pid` for 2 minutes. Only the head does this, so two
   waiters never race to clear and retake it.
+- **Release checks the owner.** A run removes `run.lock.d` only while its
+  `pid` file holds the run's own pid. On 2026-12-01 a second release on the
+  rebuild-chain follow-on path deleted a lock another run had just taken,
+  and four act runs then ran at once (the warehouse run lost its CBS import).
 - Polls every 5 s (`DDF_RUN_LOCK_POLL_S`). `pages.yml` never joins the queue.
 - Tests: `tests/test_local_runner_run_queue.py` (real processes, temp lock
   dir), `tests/test_local_runner_lock.py`, `tests/test_local_runner_triggers_running.py`.

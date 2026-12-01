@@ -147,5 +147,16 @@ class RunQueueOrder(unittest.TestCase):
         self.assertEqual([], self._tickets(), "the EXIT trap removes the ticket")
 
 
+    def test_release_never_removes_a_lock_another_run_holds(self):
+        # 2026-12-01: a stray second release deleted the next holder's lock.
+        other = self._sleeper()
+        waiter = self._waiter("first", poll_s=0.1, hold_s=1.5)
+        wait_for(lambda: "first" in self._order(), what="first to take the lock")
+        (self.run_lock / "pid").write_text(str(other.pid))
+        self.assertEqual(0, waiter.wait(timeout=10), self._log())
+        self.assertTrue(self.run_lock.is_dir(), "another run's lock must survive our release")
+        self.assertEqual(str(other.pid), (self.run_lock / "pid").read_text())
+        self.assertIn("no longer ours", self._log())
+
 if __name__ == "__main__":
     unittest.main()
