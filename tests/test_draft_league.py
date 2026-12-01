@@ -399,6 +399,40 @@ class FromEspn(unittest.TestCase):
         r = self._convert()
         self.assertAlmostEqual(r["scoring"]["fum_lost"], -2.0)
 
+    # The stat and slot IDs must agree with the live ESPN reader (app/next/espn-import.js).
+    # The reconstructed fixture above cannot catch a swapped ID on its own: it was written
+    # with the same swap once (Opus review, 2026-11-30). The live reader's fixture can.
+    def _convert_obj(self, obj):
+        return _run(f"process.stdout.write(JSON.stringify(DL.fromEspn({json.dumps(obj)})))")
+
+    def test_stat_ids_match_live_reader_fixture(self):
+        live = json.loads((ROOT / "tests" / "fixtures" / "espn" / "settings.json").read_text())
+        items = {i["statId"]: i["points"] for i in live["settings"]["scoringSettings"]["scoringItems"]}
+        r = self._convert_obj(live)
+        self.assertAlmostEqual(r["scoring"]["rec"], items[53])       # 53 is a reception
+        self.assertAlmostEqual(r["scoring"]["rec_yds"], items[42])   # 42 is a receiving yard
+        self.assertEqual(r["slots"]["WR"], 3)
+        self.assertEqual(r["slots"]["FLEX"], 1)
+        self.assertEqual(r["slots"]["BN"], 5)
+
+    def test_ppr_reception_is_statid_53(self):
+        f = {"settings": {"scoringSettings": {"scoringItems": [
+            {"statId": 53, "isReversal": False, "points": 1.0},
+            {"statId": 42, "isReversal": False, "points": 0.1}]}}}
+        r = self._convert_obj(f)
+        self.assertAlmostEqual(r["scoring"]["rec"], 1.0)
+        self.assertAlmostEqual(r["scoring"]["rec_yds"], 0.1)
+        self.assertEqual(r["scoringLabel"], "PPR")
+
+    def test_flex_slot_ids(self):
+        # 3 RB/WR, 5 WR/TE and 23 RB/WR/TE are FLEX; 24 (IDP), 25 (Rookie) and 21 (IR) are not counted.
+        f = {"settings": {"rosterSettings": {"lineupSlotCounts":
+             {"0": 1, "2": 2, "3": 1, "4": 2, "5": 1, "6": 1, "21": 1, "23": 1, "24": 2, "25": 1}}}}
+        r = self._convert_obj(f)
+        self.assertEqual(r["slots"]["FLEX"], 3)
+        self.assertEqual(r["slots"]["RB"], 2)
+        self.assertEqual(r["slots"]["WR"], 2)
+
     def test_scoring_label_half_ppr(self):
         r = self._convert()
         self.assertEqual(r["scoringLabel"], "Half PPR")

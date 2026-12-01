@@ -263,9 +263,11 @@
     "16": "DST",
     "17": "K",
     "20": "BN",
-    "23": "FLEX",       // W/R/T flex
-    "24": "FLEX",       // W/T flex (also counts toward FLEX)
-    "25": "FLEX"        // W/R/T variant
+    "3":  "FLEX",       // RB/WR (the engine has one FLEX key; the settings-page reader maps it the same way)
+    "5":  "FLEX",       // WR/TE
+    "23": "FLEX"        // RB/WR/TE
+    // Not counted: 21 IR, 8-15 and 24 defensive players (IDP, not valued), 25 Rookie.
+    // Same IDs as the live reader, app/next/espn-import.js SLOT.
   };
 
   // ESPN stat IDs -> engine scoring keys.
@@ -276,8 +278,8 @@
     20: "ints",       // INTs thrown; isReversal flips sign
     24: "rush_yds",
     25: "rush_tds",
-    42: "rec",
-    53: "rec_yds",
+    42: "rec_yds",
+    53: "rec",        // a reception (app/next/espn-import.js REC_STAT)
     43: "rec_tds",
     72: "fum_lost"    // fumbles lost; isReversal flips sign
   };
