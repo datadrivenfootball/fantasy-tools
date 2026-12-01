@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-01T23:30:22.006537+00:00",
+  "run_at": "2026-12-01T23:46:04.224188+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -12,11 +12,28 @@
   },
   "failed": [],
   "success": true,
-  "outcome": "green",
-  "held": [],
-  "hold_severity": "none",
+  "outcome": "published_with_holds",
+  "held": [
+    "cbsros"
+  ],
+  "hold_severity": "amber",
   "list_changes": {},
-  "held_detail": {},
+  "held_detail": {
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros",
+        "cbsros_adjusted"
+      ],
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R",
+      "hold_severity": "amber",
+      "week": 13
+    }
+  },
   "runner": "github-actions",
   "detail": {
     "usatoday": {
@@ -214,5 +231,8 @@
     "razzball",
     "usatoday"
   ],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
+  "fidelity_holds": {
+    "cbsros": "fidelity: publisher_vs_stored"
+  }
 }
