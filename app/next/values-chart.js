@@ -104,9 +104,10 @@ function render(){
    svg+=`<g class="vovr" aria-hidden="true"><path d="M${px} ${pb}V${py}" stroke="#a83e12" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="${px}" cy="${pb}" r="${r+1}" fill="#fff" stroke="#a83e12" stroke-width="1.5"/><path d="M${px} ${py-s}L${px+s} ${py}L${px} ${py+s}L${px-s} ${py}Z" fill="#a83e12" stroke="#fff" stroke-width="2"/><text x="${px+s+4}" y="${py+(pb<py?fs+6:-s-2)}" font-size="${fs}" font-family="Archivo,sans-serif" font-weight="700" fill="#a83e12" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">Override</text></g>`});
  });
  /* JEG-1760: a star on every point of yours, on every checked series, at every count and zoom. The name labels above
-    are best-effort (DDF series only, dropped when they collide), so they cannot be the only mark. */
+    are best-effort (DDF series only, dropped when they collide), so they cannot be the only mark. On an overridden DDF
+    point the star sits up and left of the Override diamond (its label is to the right), so both read. */
  const SR=narrow?r+8:r+6,starD=(cx,cy)=>{let d='';for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,rr=j%2?SR*.45:SR;d+=(j?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'};
- series.forEach(([k])=>shown.forEach((o,i)=>{if(!o.p.star)return;const v=pv(o.p,k);if(v!==null)svg+=`<path class="vstar" data-k="${k}" data-i="${i}" d="${starD(x(i),y(v))}" fill="#b9470f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" pointer-events="none" aria-hidden="true"/>`}));
+ series.forEach(([k])=>shown.forEach((o,i)=>{if(!o.p.star)return;const v=pv(o.p,k);if(v===null)return;const os=narrow?11:8,ov=k==='ddf'&&o.p.ov;svg+=`<path class="vstar" data-k="${k}" data-i="${i}" d="${starD(ov?x(i)-os-SR+2:x(i),ov?y(v)-os*.6:y(v))}" fill="#b9470f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" pointer-events="none" aria-hidden="true"/>`}));
  if(!few&&!series.some(s=>s[0]==='ddf')){shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<text x="${x(i)+dx(i)}" y="${y(pv(o.p,prim)||0)-16}" text-anchor="${anchor(i)}" paint-order="stroke" stroke="#fff" stroke-width="4" font-size="${fs}" font-weight="700" fill="#142b25">${label(o.p)}</text>`})}
  shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<circle cx="${x(i)}" cy="${y(pv(o.p,prim)||0)}" r="11" fill="none" stroke="#e96528" stroke-width="3"/>`});
  if(focusIdx>=n)focusIdx=Math.max(0,n-1);

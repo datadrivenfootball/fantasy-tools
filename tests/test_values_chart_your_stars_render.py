@@ -120,6 +120,34 @@ class YourStarsTest(unittest.TestCase):
             shown, _ = self._check(page, "phone count 25")
             self.assertEqual(4, len(shown))
 
+    OVR = """() => { const box = e => e.getBBox();
+      const g = document.querySelector('#vchart g.vovr'); if (!g) return null;
+      const dia = box(g.querySelectorAll('path')[1]);
+      const i = [...document.querySelectorAll('#vchart .values-hit')].findIndex(c => c.getAttribute('aria-label').includes('override'));
+      const st = document.querySelector(`#vchart path.vstar[data-k="ddf"][data-i="${i}"]`);
+      if (!st) return {i, dia, star: null};
+      const b = box(st), ix = Math.max(0, Math.min(b.x + b.width, dia.x + dia.width) - Math.max(b.x, dia.x)),
+            iy = Math.max(0, Math.min(b.y + b.height, dia.y + dia.height) - Math.max(b.y, dia.y));
+      const cx = dia.x + dia.width / 2, cy = dia.y + dia.height / 2, sx = b.x + b.width / 2, sy = b.y + b.height / 2;
+      return {i, overlap: ix * iy / (dia.width * dia.height), dist: Math.hypot(sx - cx, sy - cy), r: b.width / 2}; }"""
+
+    def test_star_and_override_diamond_both_read(self):
+        """Review finding on #1622: the star was drawn over the Override diamond on the same spot."""
+        for w, h, mobile in ((1280, 900, False), (375, 812, True)):
+            with self._page(w, h, mobile) as (page, _):
+                self._seed_league(page)
+                key = page.evaluate("DDFValues.D.filter(p => p.star)[1].key")
+                page.evaluate("k => DDF.engine.overrides.set(k, DDF.engine.player(k).ddf + 6)", key)
+                page.wait_for_function("k => DDFValues.D.some(p => p.key === k && p.ov && p.star)", arg=key, timeout=10000)
+                page.wait_for_timeout(300)
+                o = page.evaluate(self.OVR)
+                self.assertIsNotNone(o, f"{w}px: the override diamond is drawn")
+                self.assertGreaterEqual(o["i"], 0)
+                self.assertIn("overlap", o, f"{w}px: the overridden player of yours still has a DDF star ({o})")
+                self.assertLessEqual(o["overlap"], 0.1, f"{w}px: the star leaves the diamond visible ({o})")
+                self.assertLessEqual(o["dist"], 3 * o["r"], f"{w}px: the star stays next to its point ({o})")
+                self._check(page, f"{w}px with override")
+
     ALIGN = """() => { const mid = el => { const r = document.createRange(); r.selectNodeContents(el);
         const b = [...r.getClientRects()].filter(x => x.width > 0).pop(); return (b.top + b.bottom) / 2; };
       const s = document.querySelector('.values-section .vmore-src > summary');

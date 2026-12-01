@@ -27,3 +27,15 @@ legend glyph uses the table's star colour; the summary gets a line-height matchi
 ### Claimed, not confirmed
 - Jeremy's own roster was not available; the cause is shown with a seeded league whose players rank 3, 10, 18, 24.
 - JEG-1744 (normalize drops ownTeamId) can still leave the star set empty for some saved shapes; separate ticket.
+
+## 2026-11-30 - JEG-1760 review follow-up: star vs Override diamond
+
+Review finding on #1622: the star was drawn after the Override diamond, on the same spot and in nearly the same
+colour, hiding it. On an overridden DDF point the star now sits up and left of the diamond (the Override label is to
+the right); other series are unchanged.
+
+### Verified (check named)
+- test_star_and_override_diamond_both_read fails on c486daa69 (star covers 98% of the diamond's box) and passes after
+  (<= 10% overlap, star within 3 radii of its point) at 1280px and 375px; the full file passes (4 tests).
+- tests.test_values_chart_fullscreen_render, tests.test_values_zero_override: OK. Registry shard 3: OK.
+- Screenshot at 1280px with an override on rank 10: diamond, base circle, Override label and star all visible.
