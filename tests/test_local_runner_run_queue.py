@@ -158,5 +158,15 @@ class RunQueueOrder(unittest.TestCase):
         self.assertEqual(str(other.pid), (self.run_lock / "pid").read_text())
         self.assertIn("no longer ours", self._log())
 
+    def test_old_lock_with_empty_pid_file_is_cleared_without_spinning(self):
+        self._hold_run_lock()
+        (self.run_lock / "pid").write_text("")
+        old = time.time() - 300
+        os.utime(self.run_lock, (old, old))
+        waiter = self._waiter("after-empty", poll_s=0.1)
+        self.assertEqual(0, waiter.wait(timeout=10), self._log())
+        self.assertEqual(["after-empty"], self._order())
+        self.assertLessEqual(self._log().count("Removing stale run lock"), 2, self._log())
+
 if __name__ == "__main__":
     unittest.main()

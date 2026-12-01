@@ -110,9 +110,11 @@ run_lock_acquire() {
       holder="$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")"
       if [ -z "${holder}" ] && [ -n "$(find "${RUN_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
         # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
+        # An empty pid file (from an older, non-atomic write) counts as no pid. On
+        # failure fall through to the sleep, so this never spins.
         log "Removing stale run lock (no pid for 2+ minutes)"
-        rmdir "${RUN_LOCK}" 2>/dev/null || true
-        continue
+        rm -f "${RUN_LOCK}/pid"
+        if rmdir "${RUN_LOCK}" 2>/dev/null; then continue; fi
       fi
       if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
         log "Removing stale run lock (pid ${holder} is gone)"
@@ -122,7 +124,9 @@ run_lock_acquire() {
     fi
     sleep "${RUN_LOCK_POLL_S}"
   done
-  echo $$ > "${RUN_LOCK}/pid"
+  # Atomic: the pid file is either missing or complete, never empty.
+  echo $$ > "${RUN_LOCK}.pid.$$"
+  mv -f "${RUN_LOCK}.pid.$$" "${RUN_LOCK}/pid"
   run_queue_leave
   log "Acquired run lock (waited $(( $(date +%s) - started )) s)"
 }
