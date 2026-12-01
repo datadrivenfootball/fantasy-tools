@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-01T23:16:18.662078Z",
- "run_id": "52768223-b60e-4244-abe5-2a0fcee6dcfe",
+ "checked_at": "2026-12-01T23:40:43.868963Z",
+ "run_id": "5933d47a-a99a-4634-b57b-450b72cb4427",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -23,7 +23,20 @@
   "tolerance": "per-source tolerance (JEG-520, measured in docs/fidelity-tolerances.md): FantasyCalc live-feed movement band max(25%, 50 points), red only above 10% of values outside it; article charts exact against the same article version, a later revision is 'update available' for 24 h, then stale; projections exact against the same publisher version (probe fingerprint), a changed version amber for 24 h, then stale; ESPN amber, then re-sync: red only when the mismatch survives a fresh sync",
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
- "holds": {},
+ "holds": {
+  "cbsros": {
+   "stage": "publisher_vs_stored",
+   "stages": [
+    "publisher_vs_stored"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: publisher_vs_stored",
+   "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
+   "measured_site": null,
+   "since": "2026-12-01T23:40:43.868963Z",
+   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
+  }
+ },
  "sources": [
   {
    "source": "usatoday",
@@ -111,8 +124,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -315,8 +328,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -527,8 +540,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -650,8 +663,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -756,8 +769,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -806,130 +819,49 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1065/1095 values match exactly across 3 columns; 30 value mismatches, 0 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint d15d434ea135324a9243b28e at the save, 88357406c31231d9fdeb4d83 now); 1 publisher names do not resolve to a canonical player; 1 players at the page's last listed value swapped in or out (ties at the row cap: Zach Wilson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 366,
-      "stored_players": 365,
+      "stored_players": 366,
       "compared": 1095,
-      "matched": 1065,
-      "mismatched": 30,
+      "matched": 1095,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 1,
+      "list_churn": 2,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
      "stored_snapshot": "2026-12-01",
-     "stored_saved_at": "2026-12-01T19:39:28.327011Z",
+     "stored_saved_at": "2026-12-01T23:26:19.527765Z",
      "grains": {
       "full|1": {
        "left": 366,
-       "right": 365,
-       "mismatched": 11,
+       "right": 366,
+       "mismatched": 0,
        "missing": 1,
-       "extra": 0
+       "extra": 1
       },
       "half|1": {
        "left": 366,
-       "right": 365,
-       "mismatched": 11,
+       "right": 366,
+       "mismatched": 0,
        "missing": 1,
-       "extra": 0
+       "extra": 1
       },
       "std|1": {
        "left": 366,
-       "right": 365,
-       "mismatched": 8,
+       "right": 366,
+       "mismatched": 0,
        "missing": 1,
-       "extra": 0
+       "extra": 1
       }
      },
-     "publisher_version": "changed",
+     "publisher_version": null,
      "resync": null,
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "31.3",
-       "right": 108.6,
-       "delta": 77.3
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "31.3",
-       "right": 108.6,
-       "delta": 77.3
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "31.3",
-       "right": 108.6,
-       "delta": 77.3
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "66.3",
-       "right": 0.3,
-       "delta": -66.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "66.3",
-       "right": 0.3,
-       "delta": -66.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "66.3",
-       "right": 0.3,
-       "delta": -66.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 1214,
-       "name": "Demario Douglas",
-       "pos": "WR",
-       "left": "45.2",
-       "right": 39.2,
-       "delta": -6.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3561,
-       "name": "Darius Cooper",
-       "pos": "WR",
-       "left": "31.6",
-       "right": 25.6,
-       "delta": -6.0
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": [
       {
@@ -955,8 +887,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -971,7 +903,7 @@
         "TE": 99
        },
        "stored": {
-        "QB": 66,
+        "QB": 67,
         "RB": 100,
         "WR": 100,
         "TE": 99
@@ -988,98 +920,20 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "31.3",
-     "right": 108.6,
-     "delta": 77.3
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "31.3",
-     "right": 108.6,
-     "delta": 77.3
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "31.3",
-     "right": 108.6,
-     "delta": 77.3
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "66.3",
-     "right": 0.3,
-     "delta": -66.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "66.3",
-     "right": 0.3,
-     "delta": -66.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "66.3",
-     "right": 0.3,
-     "delta": -66.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 1214,
-     "name": "Demario Douglas",
-     "pos": "WR",
-     "left": "45.2",
-     "right": 39.2,
-     "delta": -6.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3561,
-     "name": "Darius Cooper",
-     "pos": "WR",
-     "left": "31.6",
-     "right": 25.6,
-     "delta": -6.0
-    }
-   ],
+   "worst_examples": [],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "publisher_vs_stored",
+    "stages": [
+     "publisher_vs_stored"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: publisher_vs_stored",
+    "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
+    "measured_site": null,
+    "since": "2026-12-01T23:40:43.868963Z",
+    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
+   }
   },
   {
    "source": "razzball",
@@ -1150,8 +1004,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "summary": "engine and Python reference agree (1125669 values compared in the whole report)",
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1200,15 +1054,15 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "207/2743 values match exactly across 3 columns; 2536 value mismatches, 5 publisher players not stored, 2 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint f2d87f275bf113fa at the save, 15bb5c4b3fecb317 now); 26 publisher names do not resolve to a canonical player",
+     "summary": "158/2742 values match exactly across 3 columns; 2584 value mismatches, 3 publisher players not stored, 3 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint f2d87f275bf113fa at the save, 025ce259cbb7c9a7 now); 26 publisher names do not resolve to a canonical player; 3 publisher players not stored whose printed values are at most one printed unit (absent means 0): Alvin Kamara, Cyrus Allen, Romeo Doubs",
      "counts": {
       "publisher_players": 917,
       "stored_players": 917,
-      "compared": 2743,
-      "matched": 207,
-      "mismatched": 2536,
-      "missing_in_stored": 5,
-      "extra_in_stored": 2,
+      "compared": 2742,
+      "matched": 158,
+      "mismatched": 2584,
+      "missing_in_stored": 3,
+      "extra_in_stored": 3,
       "outside_universe": 0,
       "list_churn": 0,
       "unresolved_names": 26
@@ -1221,23 +1075,23 @@
       "full|1": {
        "left": 916,
        "right": 915,
-       "mismatched": 909,
+       "mismatched": 911,
        "missing": 2,
        "extra": 1
       },
       "half|1": {
        "left": 916,
        "right": 916,
-       "mismatched": 911,
+       "mismatched": 907,
        "missing": 1,
        "extra": 1
       },
       "std|1": {
        "left": 916,
        "right": 914,
-       "mismatched": 716,
-       "missing": 2,
-       "extra": 0
+       "mismatched": 766,
+       "missing": 3,
+       "extra": 1
       }
      },
      "publisher_version": "changed",
@@ -1249,9 +1103,9 @@
        "player_key": 2097,
        "name": "Spencer Rattler",
        "pos": "QB",
-       "left": "-9.4",
+       "left": "-9.5",
        "right": -132.0,
-       "delta": -122.6
+       "delta": -122.5
       },
       {
        "type": "value_mismatch",
@@ -1269,9 +1123,9 @@
        "player_key": 3803,
        "name": "Tyler Shough",
        "pos": "QB",
-       "left": "-87.7",
+       "left": "-87.9",
        "right": 5.0,
-       "delta": 92.7
+       "delta": 92.9
       },
       {
        "type": "value_mismatch",
@@ -1289,9 +1143,9 @@
        "player_key": 3803,
        "name": "Tyler Shough",
        "pos": "QB",
-       "left": "-66.4",
+       "left": "-66.5",
        "right": 8.8,
-       "delta": 75.2
+       "delta": 75.3
       },
       {
        "type": "missing",
@@ -1312,13 +1166,13 @@
        "right": null
       },
       {
-       "type": "missing",
+       "type": "extra",
        "grain": "std|1",
-       "player_key": 3298,
-       "name": "Cyrus Allen",
-       "pos": "WR",
-       "left": "0.2",
-       "right": null
+       "player_key": 1483,
+       "name": "Tyrone Tracy Jr.",
+       "pos": "RB",
+       "left": null,
+       "right": 0.1
       }
      ],
      "outside_universe": [],
@@ -1330,8 +1184,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-86.9",
-        "half|1": "-103.6",
-        "std|1": "-133.5"
+        "half|1": "-103.8",
+        "std|1": "-133.7"
        }
       },
       {
@@ -1341,8 +1195,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-86.9",
-        "half|1": "-103.6",
-        "std|1": "-133.5"
+        "half|1": "-103.8",
+        "std|1": "-133.7"
        }
       },
       {
@@ -1352,8 +1206,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-76.4",
-        "half|1": "-68.6",
-        "std|1": "-62.5"
+        "half|1": "-68.7",
+        "std|1": "-62.6"
        }
       },
       {
@@ -1364,7 +1218,7 @@
        "values": {
         "full|1": "-17",
         "half|1": "-18.2",
-        "std|1": "-23.3"
+        "std|1": "-23.4"
        }
       },
       {
@@ -1374,8 +1228,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-76.4",
-        "half|1": "-68.6",
-        "std|1": "-62.5"
+        "half|1": "-68.7",
+        "std|1": "-62.6"
        }
       },
       {
@@ -1385,8 +1239,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-67.9",
-        "half|1": "-62.5",
-        "std|1": "-59.7"
+        "half|1": "-62.6",
+        "std|1": "-59.8"
        }
       },
       {
@@ -1396,8 +1250,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-67.9",
-        "half|1": "-62.5",
-        "std|1": "-59.7"
+        "half|1": "-62.6",
+        "std|1": "-59.8"
        }
       },
       {
@@ -1407,8 +1261,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-86.9",
-        "half|1": "-103.6",
-        "std|1": "-133.5"
+        "half|1": "-103.8",
+        "std|1": "-133.7"
        }
       }
      ]
@@ -1424,7 +1278,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1435,8 +1289,8 @@
        "publisher": {
         "QB": 139,
         "RB": 229,
-        "WR": 367,
-        "TE": 181
+        "WR": 368,
+        "TE": 180
        },
        "stored": {
         "QB": 139,
@@ -1464,9 +1318,9 @@
      "player_key": 2097,
      "name": "Spencer Rattler",
      "pos": "QB",
-     "left": "-9.4",
+     "left": "-9.5",
      "right": -132.0,
-     "delta": -122.6
+     "delta": -122.5
     },
     {
      "stage": "publisher_vs_stored",
@@ -1486,9 +1340,9 @@
      "player_key": 3803,
      "name": "Tyler Shough",
      "pos": "QB",
-     "left": "-87.7",
+     "left": "-87.9",
      "right": 5.0,
-     "delta": 92.7
+     "delta": 92.9
     },
     {
      "stage": "publisher_vs_stored",
@@ -1508,9 +1362,9 @@
      "player_key": 3803,
      "name": "Tyler Shough",
      "pos": "QB",
-     "left": "-66.4",
+     "left": "-66.5",
      "right": 8.8,
-     "delta": 75.2
+     "delta": 75.3
     },
     {
      "stage": "publisher_vs_stored",
@@ -1534,13 +1388,13 @@
     },
     {
      "stage": "publisher_vs_stored",
-     "type": "missing",
+     "type": "extra",
      "grain": "std|1",
-     "player_key": 3298,
-     "name": "Cyrus Allen",
-     "pos": "WR",
-     "left": "0.2",
-     "right": null
+     "player_key": 1483,
+     "name": "Tyrone Tracy Jr.",
+     "pos": "RB",
+     "left": null,
+     "right": 0.1
     }
    ],
    "held": null,
@@ -1650,7 +1504,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-01T23:12:12.852233+00:00"
+     "report_generated_at": "2026-12-01T23:37:25.930710+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1720,5 +1574,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
