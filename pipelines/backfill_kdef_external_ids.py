@@ -41,13 +41,13 @@ import argparse
 import json
 import os
 import sys
-import unicodedata
 import urllib.request
 import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gh_sbclient as sb  # noqa: E402
+from lib.canonical_players import norm_player_name  # noqa: E402
 
 SLEEPER_URL = "https://api.sleeper.app/v1/players/nfl"
 ESPN_DST_URL = (
@@ -165,12 +165,6 @@ def _upsert_ignore(rows: list[dict], dry_run: bool) -> int:
     return inserted
 
 
-def _normalize_name(name: str) -> str:
-    """Normalize to lowercase ASCII for fuzzy name matching."""
-    nfkd = unicodedata.normalize("NFKD", name)
-    ascii_ = nfkd.encode("ascii", "ignore").decode("ascii")
-    return ascii_.lower().strip()
-
 
 def run(dry_run: bool = False) -> dict:
     print("== JEG-1738 K/DST external ID backfill ==", flush=True)
@@ -204,7 +198,7 @@ def run(dry_run: bool = False) -> dict:
     # ESPN K: normalized_name -> [espn_id]  (for name-only fallback)
     espn_k_by_name: dict[str, list[str]] = {}
     for p in espn_k:
-        norm = _normalize_name(p["fullName"])
+        norm = norm_player_name(p["fullName"])
         key = (norm, p.get("proTeamId", 0))
         espn_k_by_name_team.setdefault(key, str(p["id"]))
         espn_k_by_name.setdefault(norm, []).append(str(p["id"]))
@@ -267,7 +261,7 @@ def run(dry_run: bool = False) -> dict:
             # Try name + team match first
             ptid = ESPN_PROTEAMID.get(team)
             if ptid is not None:
-                matched = espn_k_by_name_team.get((_normalize_name(name), ptid))
+                matched = espn_k_by_name_team.get((norm_player_name(name), ptid))
                 if matched:
                     espn_id = matched
                     espn_matches_logged.append(
@@ -276,7 +270,7 @@ def run(dry_run: bool = False) -> dict:
         if not espn_id:
             # Fallback: name-only match (handles stale DB team).
             # Accept only when exactly one ESPN K player has that name.
-            candidates = espn_k_by_name.get(_normalize_name(name), [])
+            candidates = espn_k_by_name.get(norm_player_name(name), [])
             if len(candidates) == 1:
                 espn_id = candidates[0]
                 espn_matches_logged.append(
