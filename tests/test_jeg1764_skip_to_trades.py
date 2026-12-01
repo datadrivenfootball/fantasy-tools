@@ -71,6 +71,11 @@ class SkipToTradesTest(unittest.TestCase):
                         self.assertIsNotNone(skip, f"{url}: no Skip to trades")
                         self.assertEqual(skip.get_attribute("href"), "find.html", url)
                         self.assertEqual(" ".join(skip.text_content().split()), "Skip to trades", url)
+                        # as drawn: the words "Skip" and "to trades" stand apart (a flex button drops a leading space)
+                        apart = page.evaluate("""() => { const s = document.querySelector('.ddf-actionbar__skip'), r = document.createRange();
+                          r.selectNodeContents(s.firstChild); const a = r.getBoundingClientRect(), b = s.querySelector('.ddf-actionbar__skip-more').getBoundingClientRect();
+                          return b.left - a.right; }""")
+                        self.assertGreater(apart, 2, f"{url}: the Skip label runs together: {apart}px")
                     else:
                         self.assertIsNone(skip, f"{url}: Skip to trades should not be here")
                     if url != "team.html":
