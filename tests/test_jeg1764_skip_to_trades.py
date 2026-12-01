@@ -36,6 +36,7 @@ LEAGUE_FNS_READY = "() => window.DDF && DDF.league && typeof DDF.league.held ===
 OVERFLOW = "() => document.documentElement.scrollWidth > innerWidth + 1"
 
 HELD_KEYS = ["player_key_1", "player_key_2"]
+SKIPPED_TEAMS = ["Team 02", "Team 03"]
 
 
 def _launch(pw):
@@ -55,7 +56,7 @@ class SkipToTradesTest(unittest.TestCase):
         import sys
         import subprocess
         from pathlib import Path
-        ROOT = Path(__file__).resolve().parents[2]
+        ROOT = Path(__file__).resolve().parents[1]
         result = subprocess.run(
             [sys.executable, str(ROOT / "pipelines" / "build_next_preview.py")],
             capture_output=True, text=True, timeout=120, cwd=str(ROOT)
@@ -197,6 +198,29 @@ class SkipToTradesTest(unittest.TestCase):
                 held = page.evaluate("() => DDF.league.held()")
                 self.assertEqual(sorted(held), sorted(HELD_KEYS),
                                  "held players were cleared by skip — must be preserved")
+            finally:
+                browser.close()
+
+    def test_skip_preserves_prior_skipped_partners(self):
+        """Skip from partners.html preserves partner teams the reader already excluded."""
+        from playwright.sync_api import sync_playwright
+        with serve(_SERVE_DIR) as base, sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, errors = self._page(browser, base, "partners.html")
+                page.wait_for_selector(".ddf-actionbar__skip", timeout=10_000)
+                # Pre-set skipped partners in sessionStorage (simulating prior exclusions)
+                page.evaluate(
+                    "teams => sessionStorage.setItem('ddf:skip', JSON.stringify(teams))",
+                    SKIPPED_TEAMS
+                )
+                with page.expect_navigation(timeout=30_000):
+                    page.click(".ddf-actionbar__skip")
+                self.assertIn("find.html", page.url)
+                self._wait_league_fns(page)
+                skipped = page.evaluate("() => DDF.league.skipped()")
+                self.assertEqual(sorted(skipped), sorted(SKIPPED_TEAMS),
+                                 "skipped partners were cleared by skip — must be preserved")
             finally:
                 browser.close()
 
