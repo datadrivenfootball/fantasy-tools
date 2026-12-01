@@ -61,10 +61,19 @@ team, tier cliffs and the last sales sit beside the list.
   position within the larger of $3 and 20% of its best player. A cliff is the
   count left in the best remaining tier and the dollar drop to the next.
 - A sale recomputes and redraws in about 6 ms on 2026 data (1,035 players).
+- Sale refusal: `checkSale` (pure function in `draft-core.js`) blocks a sale
+  when the price exceeds the buyer's max bid or when the buyer has no open slot
+  that fits the player's position (own slot, FLEX for RB/WR/TE, SUPERFLEX for
+  SKILL, or bench). The board shows the reason in plain words. A deliberate
+  override is recorded with `override: true` in the state and shown in the
+  sales list; it survives the link round trip.
 
 Keys: arrows move, `/` searches, digits type the bid, `W` bid walk-away, `P`
 bid push floor, `M` my buy, `S` then the buyer's letter for a sale, `U` undo,
 `B` `V` `R` `L` switch screens, `?` help. On a phone each is one tap.
+
+On refusal: the reason appears below the buyer grid. Press the same team letter
+again (or `O`) to override and record the sale anyway; `Esc` cancels.
 
 ## Link
 

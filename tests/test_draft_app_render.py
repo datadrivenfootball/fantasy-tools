@@ -350,6 +350,78 @@ class DraftPage(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 7
+    def test_keyboard_refusal_shows_reason_and_override_records_it(self):
+        # Build a pre-built state: 3 teams with $30 budget each, 1 QB + 1 BN slot.
+        # Team Alpha (index 0) has already spent $27 (1 pick costing $27), leaving $3.
+        # With 1 open QB slot and $3 left, minBid=1: maxBid = 3 - 1*(2-1) = $2.
+        # We will type $5 and try to sell to Alpha -> refusal; then press 'a' again -> override.
+        # Use bundle player keys; pick a player from the bundle so the board exists.
+        b = bundle()
+        # Grab the first two available player keys from the bundle
+        all_keys = [str(p["key"]) for p in b["players"]]
+        spend_key = all_keys[1]  # player Alpha already bought (goes to bench)
+        scoring = {"rec": 0.5, "pass_yds": 0.04, "pass_tds": 4, "ints": -2,
+                   "rush_yds": 0.1, "rush_tds": 6, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
+        injected_state = {
+            "v": 1,
+            "league": {
+                "platform": "manual", "leagueId": None, "name": "Refusal Test",
+                "teams": [{"name": "Team Alpha", "budget": 30},
+                           {"name": "Team Beta", "budget": 30},
+                           {"name": "Team Gamma", "budget": 30}],
+                "budget": 30, "minBid": 1,
+                "slots": {"QB": 1, "RB": 1, "WR": 1, "TE": 0, "FLEX": 0,
+                          "SUPERFLEX": 0, "K": 0, "DST": 0, "BN": 1},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": []
+            },
+            "me": 0,
+            "picks": [[spend_key, 0, 27]],  # Alpha spent $27; has $3 left, 1 open QB, 1 open RB, 1 open WR, 1 open BN
+            "overrides": {},
+            "ourFactor": "personal"
+        }
+        script = ("window.DRAFT_PREVIEW = { bundle: %s, lineup: %s, now: %s + 2 * 3600000, state: %s };"
+                  % (json.dumps(b), json.dumps(LINEUP), PULL_MS, json.dumps(injected_state)))
+        page = self.open(script=script)
+        page.keyboard.press("b")
+        page.wait_for_function("() => document.querySelector('#app[data-view=board]')")
+
+        # Get the first available player (the target to sell) and Team Alpha's max bid
+        st = page.evaluate("""() => {
+          const a = DraftApp.app;
+          return { avail: a.calc.derived.available.slice(0, 3).map(k => ({k, name: a.model.players[k].name})),
+                   maxA: a.calc.board.maxBids[0] };
+        }""")
+        self.assertLessEqual(st["maxA"], 3, "setup: Team Alpha max bid should be <= $3")
+        target_name = st["avail"][0]["name"]
+
+        # Select target by search
+        page.keyboard.press("/")
+        page.keyboard.type(target_name)
+        page.keyboard.press("Enter")
+        page.keyboard.press("Escape")
+
+        # Type a price above Team Alpha's max bid
+        over_price = st["maxA"] + 2
+        page.keyboard.type(str(over_price))
+        page.keyboard.press("s")  # enter buyer mode
+        page.wait_for_function("() => document.querySelector('#buyers')")
+        page.keyboard.press("a")  # first team = Team Alpha -> should trigger refusal
+
+        # Refusal reason should be visible
+        page.wait_for_function("() => document.querySelector('#refusal-reason')")
+        reason_text = page.inner_text("#refusal-reason")
+        self.assertIn("max bid", reason_text.lower())
+
+        # Press 'a' again to override
+        page.keyboard.press("a")
+        picks = page.evaluate("() => DraftApp.app.state.picks")
+        override_picks = [p for p in picks if p[1] == 0 and p[2] == over_price]
+        self.assertEqual(len(override_picks), 1, "override pick not found")
+        self.assertTrue(override_picks[0][3], "override flag should be True")
+
+        # The refusal-reason element should be gone after the sale
+        self.assertIsNone(page.query_selector("#refusal-reason"))
+
     def test_phone_width_has_no_horizontal_scroll(self):
         page = self.open(width=375)
         for key in ("l", "b", "v", "r"):

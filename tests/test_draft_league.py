@@ -923,5 +923,38 @@ process.stdout.write(JSON.stringify(out));""")
         self.assertFalse(any("Sack" in u or "points allowed" in u for u in r["unread"]))
 
 
+class ScoringLabelThresholds(unittest.TestCase):
+    """draft-league.js scoring label thresholds must match draft-core.js: PPR>=0.75, Half>=0.25."""
+
+    def _label_from_sleeper(self, rec_val: float) -> str:
+        import json as _json
+        lg = {
+            "league_id": "1", "name": "Test", "total_rosters": 2,
+            "settings": {"num_teams": 2, "draft_id": "d1"},
+            "roster_positions": ["QB", "BN"],
+            "scoring_settings": {"pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1,
+                                 "rush_tds": 6, "rec": rec_val, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
+        }
+        users = [{"user_id": "u1", "display_name": "A"}, {"user_id": "u2", "display_name": "B"}]
+        js = (
+            f"const lg={_json.dumps(lg)};"
+            f"const us={_json.dumps(users)};"
+            "process.stdout.write(JSON.stringify(DL.fromSleeper(lg,us,[])))"
+        )
+        return _run(js)["scoringLabel"]
+
+    def test_ppr_at_exactly_0_75(self):
+        self.assertEqual(self._label_from_sleeper(0.75), "PPR")
+
+    def test_half_ppr_just_below_ppr_threshold(self):
+        self.assertEqual(self._label_from_sleeper(0.3), "Half PPR")
+
+    def test_half_ppr_at_exactly_0_25(self):
+        self.assertEqual(self._label_from_sleeper(0.25), "Half PPR")
+
+    def test_standard_just_below_half_threshold(self):
+        self.assertEqual(self._label_from_sleeper(0.0), "Standard")
+
+
 if __name__ == "__main__":
     unittest.main()

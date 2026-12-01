@@ -234,7 +234,7 @@
     }
 
     var recVal = typeof sc.rec === "number" ? sc.rec : 0;
-    var scoringLabel = recVal >= 1 ? "PPR" : recVal >= 0.5 ? "Half PPR" : "Standard";
+    var scoringLabel = recVal >= 0.75 ? "PPR" : recVal >= 0.25 ? "Half PPR" : "Standard";
     if (_isCustomScoring(scoring, recVal)) scoringLabel = "Custom";
 
     return {
@@ -322,7 +322,7 @@
     });
 
     var recVal = scoring.rec;
-    var scoringLabel = recVal >= 1 ? "PPR" : recVal >= 0.5 ? "Half PPR" : "Standard";
+    var scoringLabel = recVal >= 0.75 ? "PPR" : recVal >= 0.25 ? "Half PPR" : "Standard";
     if (_isCustomScoring(scoring, recVal)) scoringLabel = "Custom";
 
     return {
@@ -931,7 +931,7 @@
     for (var i = 0; i < n; i++) teamList.push({ name: "Team " + (i + 1), budget: finalBudget });
 
     var recVal = finalScoring.rec;
-    var scoringLabel = recVal >= 1 ? "PPR" : recVal >= 0.5 ? "Half PPR" : "Standard";
+    var scoringLabel = recVal >= 0.75 ? "PPR" : recVal >= 0.25 ? "Half PPR" : "Standard";
     if (_isCustomScoring(finalScoring, recVal)) scoringLabel = "Custom";
 
     var league = {

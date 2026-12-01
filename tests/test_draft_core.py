@@ -306,5 +306,93 @@ class AssembleBundle(unittest.TestCase):
         self.assertEqual(b["credits"], ["ESPN", "Rankings: FantasyPros"])
 
 
+class CheckSale(unittest.TestCase):
+    """C.checkSale and C.posInSlot, plus override round-trip through the link codec."""
+
+    def setUp(self):
+        # League: 2 teams, 1 QB + 1 RB + 1 BN slot each, $50 budget, minBid $1.
+        # Team Alpha (index 0): spent $47, budgetLeft=$3; QB + BN slots still open.
+        #   maxBid = 3 - 1*(2-1) = $2. Trying to sell at $5 -> refused (over max bid).
+        #   Trying to sell at $2 -> ok.
+        # Team Beta (index 1): spent $3 (on qb2 filling QB slot), budgetLeft=$47.
+        #   Open slots: RB=1, BN=1. QB is full.
+        #   maxBid = 47 - 1*(2-1) = $46. Trying to sell a QB at $1: within budget
+        #   but no slot fits a QB (RB slot != QB, BN does accept any pos, so
+        #   actually BN will fit). We need no-BN to test slot refusal.
+        # Revised: use a league with QB+RB only (no BN). Team Beta fills QB; has RB open.
+        # QB doesn't fit RB slot. This triggers the slot-check path.
+        self.out = run("""
+const league = C.normalizeLeague({
+  teams: [{name:'Team Alpha', budget:50}, {name:'Team Beta', budget:50}],
+  budget: 50, minBid: 1,
+  slots: {QB:1, RB:1, WR:0, TE:0, FLEX:0, SUPERFLEX:0, K:0, DST:0, BN:0},
+  scoring: {rec:0, pass_yds:0.04, pass_tds:4, ints:-2, rush_yds:0.1, rush_tds:6, rec_yds:0.1, rec_tds:6, fum_lost:-2}
+});
+const pos = {qb1:'QB', qb2:'QB', rb1:'RB', rb2:'RB'};
+const model = {
+  league: C.engineLeague(league),
+  players: {qb1:{key:'qb1',name:'QB One',pos:'QB'}, qb2:{key:'qb2',name:'QB Two',pos:'QB'},
+            rb1:{key:'rb1',name:'RB One',pos:'RB'}, rb2:{key:'rb2',name:'RB Two',pos:'RB'}},
+  pos, prices:{ours:{qb1:20,qb2:15,rb1:10,rb2:8}, market:{qb1:20,qb2:15,rb1:10,rb2:8},
+               source:{qb1:'proj',qb2:'proj',rb1:'proj',rb2:'proj'}},
+  values:{}, tiers:{}, order:['qb1','qb2','rb1','rb2']
+};
+// Team Alpha: spent $47 on rb1 (goes to RB slot), QB still open, BN=0.
+//   budgetLeft=$3; open: QB=1, RB=0 -> openSlots=1; maxBid=3-1*(1-1)=$3.
+// Team Beta: qb2 fills QB slot ($3), RB still open.
+//   budgetLeft=$47; open: QB=0, RB=1 -> openSlots=1; maxBid=47-1*(1-1)=$47.
+//   Selling a QB to Beta at $1: price<=$47 (ok on budget) but QB slot=0 and no FLEX/BN -> refused.
+const state = C.newState(league);
+state.picks = [['rb1', 0, 47], ['qb2', 1, 3]];
+const derived = C.derive(state, model);
+const boardOut = C.board(state, model);
+const maxBids = boardOut.board.maxBids;
+// checkSale tests
+const overBid = C.checkSale(derived, maxBids, {teamIndex:0, pos:'QB', price:5}, 1);
+const noSlot  = C.checkSale(derived, maxBids, {teamIndex:1, pos:'QB', price:1}, 1);
+const ok      = C.checkSale(derived, maxBids, {teamIndex:0, pos:'QB', price:2}, 1);
+// Override round-trip
+const st2 = C.newState(league);
+st2.picks = [['qb1', 0, 10, true], ['qb2', 1, 5]];
+const norm = C.normalizeState(st2);
+const token = await C.encodeState(st2);
+const back = await C.decodeLink('#s=' + token);
+// Old 3-element pick decodes without override flag
+const st3 = C.newState(league); st3.picks = [['qb1', 0, 10]];
+const tok3 = await C.encodeState(st3); const back3 = await C.decodeLink('#s=' + tok3);
+return {overBid, noSlot, ok, norm, back, back3, maxBids};
+""", None)
+
+    def test_over_max_bid_refused(self):
+        r = self.out["overBid"]
+        self.assertFalse(r["ok"])
+        self.assertIn("max bid", r["reason"])
+
+    def test_no_fitting_slot_refused(self):
+        # Team Beta's QB slot is full; only RB slot remains, which does not fit QB.
+        # Price is within budget so the slot check fires, not the max-bid check.
+        r = self.out["noSlot"]
+        self.assertFalse(r["ok"])
+        self.assertIn("no open slot", r["reason"])
+
+    def test_valid_sale_passes(self):
+        self.assertTrue(self.out["ok"]["ok"])
+
+    def test_override_recorded_and_roundtrips(self):
+        # 4th element preserved after normalize and encode/decode
+        norm_picks = self.out["norm"]["picks"]
+        self.assertEqual(norm_picks[0][3], True)   # override pick has 4th element True
+        self.assertEqual(len(norm_picks[1]), 3)    # non-override pick is 3 elements
+        back_picks = self.out["back"]["picks"]
+        self.assertEqual(back_picks[0][3], True)
+        self.assertEqual(len(back_picks[1]), 3)
+
+    def test_old_link_without_override_decodes(self):
+        # 3-element pick decodes fine, no crash
+        picks = self.out["back3"]["picks"]
+        self.assertEqual(len(picks), 1)
+        self.assertEqual(len(picks[0]), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

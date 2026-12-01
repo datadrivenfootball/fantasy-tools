@@ -137,6 +137,36 @@
     return out;
   }
 
+  // ------------------------------------------------------------ sale check
+  // Does a player's position fit in a roster slot?
+  function posInSlot(pos, slot) {
+    if (slot === pos) return true;
+    if (slot === "FLEX") return pos === "RB" || pos === "WR" || pos === "TE";
+    if (slot === "SUPERFLEX") return SKILL.indexOf(pos) !== -1;
+    if (slot === "BN") return true;
+    return false;
+  }
+
+  // Can the buyer at sale.teamIndex buy sale.pos for sale.price?
+  // derived: from derive(); maxBids: from board().maxBids; minBid: league.minBid
+  // -> {ok: true} or {ok: false, reason: string}
+  function checkSale(derived, maxBids, sale, minBid) {
+    var team = derived && derived.teams && derived.teams[sale.teamIndex];
+    if (!team) return { ok: false, reason: "Unknown buyer." };
+    var mb = (maxBids && maxBids[sale.teamIndex] != null)
+      ? Math.max(0, maxBids[sale.teamIndex]) : 0;
+    if (sale.price > mb) {
+      return { ok: false, reason: "Over " + team.name + "’s max bid of $" + mb };
+    }
+    var open = team.open;
+    for (var i = 0; i < SLOT_KEYS.length; i += 1) {
+      if ((open[SLOT_KEYS[i]] || 0) > 0 && posInSlot(sale.pos, SLOT_KEYS[i])) {
+        return { ok: true };
+      }
+    }
+    return { ok: false, reason: team.name + " has no open slot for a " + sale.pos };
+  }
+
   // ------------------------------------------------------------------ state
   function newState(league) {
     return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, ourFactor: "personal" };
@@ -149,7 +179,8 @@
       if (!Array.isArray(p) || p.length < 3) return;
       var key = String(p[0]), team = int(p[1], 0, league.teams.length - 1, -1), price = int(p[2], 0, 100000, -1);
       if (team < 0 || price < 0 || seen[key]) return;
-      seen[key] = 1; picks.push([key, team, price]);
+      var override = p[3] === true || p[3] === 1;
+      seen[key] = 1; picks.push(override ? [key, team, price, true] : [key, team, price]);
     });
     var overrides = {};
     Object.keys((s && s.overrides) || {}).sort().forEach(function (k) {
@@ -376,6 +407,7 @@
     defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
     buildModel: buildModel, tiersOf: tiersOf,
+    posInSlot: posInSlot, checkSale: checkSale,
     newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
     engineState: engineState, board: board, tierCliffs: tierCliffs, rosterSummary: rosterSummary,
     encodeState: encodeState, decodeLink: decodeLink, checkChars: checkChars, crc16: crc16,

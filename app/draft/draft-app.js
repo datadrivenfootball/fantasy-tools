@@ -26,7 +26,7 @@
   var app = { bundle: null, lineup: null, model: null, fixedModel: false, state: null, calc: null, sel: null, bid: "",
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
-    token: null, now: null, bound: false, linkError: null };
+    token: null, now: null, bound: false, linkError: null, refusal: null };
 
   // ---------------------------------------------------------------- helpers
   function esc(s) {
@@ -140,7 +140,7 @@
 
   function select(key, scroll) {
     if (!key || key === app.sel) return;
-    app.sel = key; app.bid = ""; app.buyerMode = false; app.toast = null;
+    app.sel = key; app.bid = ""; app.buyerMode = false; app.toast = null; app.refusal = null;
     var rows = doc.querySelectorAll("#rows tr[aria-selected=true]");
     for (var i = 0; i < rows.length; i += 1) rows[i].setAttribute("aria-selected", "false");
     var row = rowEl(key);
@@ -162,7 +162,7 @@
 
   function setBid(text) {
     app.bid = String(text).replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 5);
-    app.toast = null;
+    app.toast = null; app.refusal = null;
     drawBlock();
   }
   function stepBid(delta) {
@@ -183,21 +183,33 @@
   }
 
   // Record a sale of the selected player to a team at the current bid.
+  // On first call: run checkSale; if refused, store reason and re-render.
+  // On second call with the same teamIndex (override): record with override flag.
   function sell(teamIndex) {
     if (!app.sel) return;
     var price = bidPrice();
     if (price === null) return;
-    var team = app.calc.derived.teams[teamIndex];
-    if (!team) return;
-    var open = C.SLOT_KEYS.reduce(function (t, k) { return t + team.open[k]; }, 0);
-    if (open <= 0) { app.toast = team.name + " has no roster spot left."; app.buyerMode = false; drawBlock(); return; }
-    if (price > team.budgetLeft) { app.toast = team.name + " has only $" + team.budgetLeft + " left."; app.buyerMode = false; drawBlock(); return; }
+    var pos = app.model.pos[app.sel];
+    var isOverride = app.refusal && app.refusal.teamIndex === teamIndex;
+    if (!isOverride) {
+      var check = C.checkSale(app.calc.derived, app.calc.board.maxBids,
+        { teamIndex: teamIndex, pos: pos, price: price }, minBid());
+      if (!check.ok) {
+        app.refusal = { teamIndex: teamIndex, reason: check.reason };
+        app.toast = null;
+        drawBlock();
+        return;
+      }
+    }
+    app.refusal = null;
     var name = player(app.sel).name;
-    app.state.picks.push([app.sel, teamIndex, price]);
+    var pick = isOverride ? [app.sel, teamIndex, price, true] : [app.sel, teamIndex, price];
+    app.state.picks.push(pick);
     var next = nextAfter(app.sel);
     app.bid = ""; app.buyerMode = false; app.q = ""; app.sel = next;
     return commit((teamIndex === app.state.me ? "Bought " : "Sold ") + name + " for $" + price +
-      (teamIndex === app.state.me ? "." : " to " + team.name + "."));
+      (teamIndex === app.state.me ? "." : " to " + app.calc.derived.teams[teamIndex].name + ".") +
+      (isOverride ? " (override)" : ""));
   }
   function nextAfter(key) {
     var keys = visibleKeys(), i = keys.indexOf(key);
@@ -206,13 +218,13 @@
   function myBuy() { return sell(app.state.me); }
   function startSold() {
     if (!app.sel || bidPrice() === null) return;
-    app.buyerMode = true; app.toast = null;
+    app.buyerMode = true; app.toast = null; app.refusal = null;
     drawBlock();
   }
   function undo() {
     var last = app.state.picks.pop();
     if (!last) { app.toast = "Nothing to undo."; drawBlock(); return; }
-    app.sel = last[0]; app.bid = String(last[2]); app.buyerMode = false; app.q = "";
+    app.sel = last[0]; app.bid = String(last[2]); app.buyerMode = false; app.q = ""; app.refusal = null;
     return commit("Undid " + player(last[0]).name + " for $" + last[2] + ".");
   }
 
@@ -276,7 +288,7 @@
       '<div><span>Buy limit</span><b id="block-buy">' + bidCell(r.buyLimit) + "</b></div></div>";
     var why = [];
     if (r.walkAway === 0) why.push(r.myMaxBid < minBid() ? "No money left for another player." : "No open slot for a " + esc(r.pos) + ".");
-    else if (r.buyLimit < r.walkAway) why.push("Only the bench fits him: buy limit is half his price.");
+    else if (r.buyLimit < r.walkAway && r.ours > 0) why.push("Only the bench fits him: buy limit is half his price.");
     if (r.pushFloor != null && r.pushFloor < r.buyLimit) why.push("Above $" + r.pushFloor + " no rival can top us: a higher bid is a purchase.");
     if (r.buyLimit >= minBid() && r.pushFloor == null) why.push("No rival can bid against us here.");
     if (why.length) h += '<p class="small muted" id="block-why">' + why.join(" ") + "</p>";
@@ -285,7 +297,7 @@
       '<div><span>Market now</span><b id="block-market">' + money1(r.marketInflated) + "</b></div>" +
       '<div><span>Platform now</span><b id="block-platform">' + money1(r.platformInflated) + "</b></div></div>";
     h += '<p class="small muted" style="margin-top:6px">Pre-draft: ours ' + money1(r.ours) + ", market " + money1(r.market) + ", platform " + money1(r.platform) +
-      ". Ours at the room rate " + money1(r.oursInflatedRoom) + ". My max bid $" + r.myMaxBid + ", best rival max $" + r.rivalCeiling + ".</p>";
+      ". Ours at the room rate " + money1(r.oursInflatedRoom) + ". My max bid $" + Math.max(0, r.myMaxBid) + ", best rival max $" + r.rivalCeiling + ".</p>";
     h += '<div class="bidrow"><button type="button" class="step" data-act="bid-down" aria-label="Bid down">−</button>' +
       '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$" value="' + esc(app.bid) + '">' +
       '<button type="button" class="step" data-act="bid-up" aria-label="Bid up">+</button>' +
@@ -296,6 +308,10 @@
       '<button type="button" class="primary" data-act="mine">My buy<kbd>M</kbd></button>' +
       '<button type="button" data-act="sold"' + (app.buyerMode ? ' aria-pressed="true"' : "") + ">Sold<kbd>S</kbd></button>" +
       '<button type="button" data-act="undo">Undo<kbd>U</kbd></button></div>';
+    if (app.refusal) {
+      h += '<p class="warn small" id="refusal-reason" style="margin-top:8px">' + esc(app.refusal.reason) +
+        ' Press the same team letter (or tap the team) again to override.</p>';
+    }
     if (app.buyerMode) {
       h += '<p class="small" style="margin-top:8px"><b>Who bought him for $' + esc(app.bid) + "?</b> Tap a team or press its letter. <kbd>Esc</kbd> cancels.</p><div class=\"buyers\" id=\"buyers\">";
       app.calc.derived.teams.forEach(function (t, i) {
@@ -375,7 +391,8 @@
     else {
       h += '<div id="sales">';
       s.picks.slice(-8).reverse().forEach(function (p) {
-        h += '<div class="row between small"><span>' + esc(player(p[0]).name) + ' <span class="muted">' + esc(s.league.teams[p[1]].name) + '</span></span><span class="num">$' + p[2] + "</span></div>";
+        h += '<div class="row between small"><span>' + esc(player(p[0]).name) + ' <span class="muted">' + esc(s.league.teams[p[1]].name) + '</span>' +
+          (p[3] ? ' <span class="warn small">override</span>' : '') + '</span><span class="num">$' + p[2] + "</span></div>";
       });
       h += "</div>";
     }
@@ -755,12 +772,22 @@
     var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (k === "?") { e.preventDefault(); return help.showModal(); }
     if (app.view === "board" && app.buyerMode) {
-      if (k === "Escape") { app.buyerMode = false; return drawBlock(); }
+      if (k === "Escape") { app.buyerMode = false; app.refusal = null; return drawBlock(); }
+      if (lower === "o" && app.refusal) { e.preventDefault(); return sell(app.refusal.teamIndex); }
       if (/^[a-z]$/.test(lower)) {
         var idx = lower.charCodeAt(0) - 97;
         if (idx < app.state.league.teams.length) { e.preventDefault(); return sell(idx); }
       }
       return;
+    }
+    // Allow override press outside buyerMode if refusal pending
+    if (app.view === "board" && app.refusal) {
+      if (k === "Escape") { app.refusal = null; return drawBlock(); }
+      if (lower === "o") { e.preventDefault(); return sell(app.refusal.teamIndex); }
+      if (/^[a-z]$/.test(lower)) {
+        var ridx = lower.charCodeAt(0) - 97;
+        if (ridx < app.state.league.teams.length && ridx === app.refusal.teamIndex) { e.preventDefault(); return sell(ridx); }
+      }
     }
     if (lower === "b") return setView("board");
     if (lower === "v") return setView("values");
