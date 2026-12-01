@@ -717,9 +717,14 @@ PHONE_JS = "async (hash) => {" + COMMON + r"""
   }
   if (hash === '#compare-trade') {
     await addTrade();
-    scrollTo(0, document.documentElement.scrollHeight); await sleep(500);
-    const card = $('v2CVerdict').getBoundingClientRect();
-    out.bar = {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight};
+    // JEG-1756: under load the trade can finish rendering after one scroll, so scroll again until the card is off
+    // screen (up to about 5 s) instead of measuring once after a fixed sleep.
+    for (let i = 0; i < 20; i++) {
+      scrollTo(0, document.documentElement.scrollHeight); await sleep(250);
+      const card = $('v2CVerdict').getBoundingClientRect();
+      out.bar = {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight};
+      if (out.bar.cardOff && out.bar.shown) break;
+    }
     scrollTo(0, 0);
   }
   return out;
