@@ -18,9 +18,10 @@ from tests.test_team_engine_parity import seed_script, seeded_league
 
 LINKS = r"""() => {
   const shown = href => [...document.querySelectorAll(`header a[href="${href}"], footer a[href="${href}"], .menu a[href="${href}"]`)]
-    .filter(a => !a.hidden && !a.closest('[hidden]')).length;
+    .filter(a => a.getClientRects().length > 0 && getComputedStyle(a).visibility !== 'hidden').length;   // rendered, not just the attribute
   return {league: document.documentElement.getAttribute('data-league'), waivers: shown('waivers.html'), find: shown('find.html'),
-    menuWaivers: [...document.querySelectorAll('.morewrap .menu a[href="waivers.html"]')].filter(a => !a.hidden).length};
+    menuWaivers: [...document.querySelectorAll('.morewrap .menu a[href="waivers.html"]')].filter(a => !a.hidden && a.style.display !== 'none').length,
+    footer: [...document.querySelectorAll('footer a[href="waivers.html"], footer a[href="find.html"]')].filter(a => a.getClientRects().length > 0).map(a => a.getAttribute('href'))};
 }"""
 
 
@@ -29,6 +30,8 @@ def link_errors(page, loaded: bool) -> list[str]:
     errors = []
     if r["league"] != ("loaded" if loaded else "none"):
         errors.append(f"league state: {r['league']}")
+    if r["footer"] != (["find.html"] if loaded else ["waivers.html"]):
+        errors.append(f"footer links shown: {r['footer']}")
     if loaded and (r["waivers"] or r["menuWaivers"] or not r["find"]):
         errors.append(f"with a league, Waivers must not show and Recommendations must: {r}")
     if not loaded and (not r["menuWaivers"] or r["find"]):
@@ -48,13 +51,13 @@ class WaiversOneScreenTest(unittest.TestCase):
             raise _render_env.unavailable("dist/values.html is not built")
         cls.sync_playwright = staticmethod(sync_playwright)
 
-    def _page(self, browser, base, league):
+    def _page(self, browser, base, league, path="values.html"):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route(lambda u: not u.startswith(base), lambda r: r.abort())
         page.add_init_script(seed_script(league))
-        page.goto(f"{base}/values.html", wait_until="domcontentloaded", timeout=60000)
+        page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=60000)
         page.wait_for_function("() => document.documentElement.hasAttribute('data-league') && document.querySelector('.morewrap .menu a')", timeout=60000)
         return page, errors
 
@@ -62,10 +65,10 @@ class WaiversOneScreenTest(unittest.TestCase):
         with serve(DIST) as base, self.sync_playwright() as pw:
             browser = _launch(pw)
             try:
-                for loaded in (False, True):
-                    page, errors = self._page(browser, base, seeded_league() if loaded else None)
+                for loaded, path in ((False, "values.html"), (True, "values.html"), (True, "team.html"), (True, "find.html")):
+                    page, errors = self._page(browser, base, seeded_league() if loaded else None, path)
                     found = link_errors(page, loaded)
-                    self.assertEqual(found, [], "\n".join(found))
+                    self.assertEqual(found, [], path + ": " + "\n".join(found))
                     self.assertEqual(errors, [])
                     page.close()
             finally:
@@ -73,9 +76,9 @@ class WaiversOneScreenTest(unittest.TestCase):
 
     def test_guard_fails_on_drift(self):
         src = (DIST / "site.js").read_text()
-        hook = "a.hidden = loaded; });"
+        hook = "a.hidden = loaded; a.style.display = loaded ? 'none' : ''; });"
         self.assertIn(hook, src)
-        bad = src.replace(hook, "a.hidden = false; });")
+        bad = src.replace(hook, "a.hidden = loaded; });")   # the attribute alone: the footer link still shows
         with serve(DIST, {"site.js": bad.encode()}) as base, self.sync_playwright() as pw:
             browser = _launch(pw)
             try:

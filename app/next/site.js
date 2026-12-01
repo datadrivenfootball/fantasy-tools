@@ -182,9 +182,10 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var hero = document.querySelector('.hero2 .cta2'), quick = document.querySelector('.hero2 .quickcheck');
     if(hero){ hero.textContent = loaded ? 'Open your team →' : 'Get started →'; hero.setAttribute('href', loaded ? 'team.html' : 'connect.html'); }
     if(quick) quick.hidden = loaded;
-    /* JEG-1765: the page links in headers, menus and footers (static sitemaps too) follow the same rule. */
-    Array.prototype.slice.call(document.querySelectorAll('header a[href="waivers.html"], footer a[href="waivers.html"], .menu a[href="waivers.html"]')).forEach(function(a){ a.hidden = loaded; });
-    Array.prototype.slice.call(document.querySelectorAll('header a[href="find.html"], footer a[href="find.html"], .menu a[href="find.html"]')).forEach(function(a){ a.hidden = !loaded; });
+    /* JEG-1765: the page links in headers, menus and footers (static sitemaps too) follow the same rule. An inline display
+       too: styles.css gives .sitemap a display:block, which beats the hidden attribute. */
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="waivers.html"], footer a[href="waivers.html"], .menu a[href="waivers.html"]')).forEach(function(a){ a.hidden = loaded; a.style.display = loaded ? 'none' : ''; });
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="find.html"], footer a[href="find.html"], .menu a[href="find.html"]')).forEach(function(a){ a.hidden = !loaded; a.style.display = loaded ? '' : 'none'; });
   }
   window.DDF = window.DDF || {};
   window.DDF.refreshNav = apply;
