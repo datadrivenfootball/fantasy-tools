@@ -41,6 +41,9 @@ def box_errors(page) -> list[str]:
     s = page.evaluate(STATE)
     if s["natural"] or s["neutral"] or not s["waivers"] or s["first"] != "sec-waivers":
         errors.append(f"both trade boxes off must leave Waiver pickups first: {s}")
+    cont = page.evaluate("() => document.querySelector('#continue').getAttribute('href')")
+    if "give=" in cont or "get=" in cont:
+        errors.append(f"with both trade boxes off, Continue must not open a hidden offer: {cont}")
     page.check("#show-natural")
     page.check("#show-neutral")
     s = page.evaluate(STATE)

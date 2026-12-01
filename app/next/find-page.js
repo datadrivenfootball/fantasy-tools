@@ -42,7 +42,7 @@
   function constraintsText() {
     var mb = minBench();
     return "Players each side: " + sizes().join(", ") + "; your valuation: " + optText("your-valuation") + "; their valuation: " + optText("their-valuation")
-      + "; partner: " + optText("partner") + "; fit: " + optText("fit") + "; public charts agreeing: " + optText("min-charts") + "; minimum bench QB/RB/WR/TE: " + [mb.QB, mb.RB, mb.WR, mb.TE].join("/") + "; repeat player cap: " + repeatCap() + ".";
+      + "; partner: " + optText("partner") + "; fit: " + (tradesShown() ? optText("fit") : "trades hidden (Natural fit and Partner-neutral boxes off)") + "; public charts agreeing: " + optText("min-charts") + "; minimum bench QB/RB/WR/TE: " + [mb.QB, mb.RB, mb.WR, mb.TE].join("/") + "; repeat player cap: " + repeatCap() + ".";
   }
   var defaults = {};
   function updateChips() {
@@ -97,6 +97,7 @@
   }
   // JEG-1763 (Jeremy, 2026-11-30): "check boxes for natural fit trades, partner neutral trades and waivers, so you can unselect
   // trades to get to waivers". Each box shows or hides its section; the Fit select and the two trade boxes stay in step.
+  function tradesShown() { return $("show-natural").checked || $("show-neutral").checked || $("fit").value === "force"; }
   function blocked() { var st = S.flagState; return st === "noleague" || st === "noteam" || st === "norosters"; }
   function applyShow() {
     var st = S.flagState, off = st === "noleague" || st === "noteam";
@@ -349,7 +350,7 @@
     $("force-note").textContent = v.forceHidden ? v.forceHidden + (v.forceHidden === 1 ? " force fit is" : " force fits are") + " not listed. Pick Fit: Force fits to see " + (v.forceHidden === 1 ? "it" : "them") + "." : "";
     var secOf = function (g) { return g.cls === "unjudged" ? "neutral" : g.cls; };
     footerTargets = v.list.filter(function (g) { return !$("sec-" + secOf(g)).hidden; }).length;
-    var first = v.list[0];
+    var first = v.list.filter(function (g) { return !$("sec-" + secOf(g)).hidden; })[0];   // JEG-1763: an offer that is shown
     $("continue").href = first ? hrefFor(selected(first), first.partner) : BUILD;
     renderPickups();
   }
