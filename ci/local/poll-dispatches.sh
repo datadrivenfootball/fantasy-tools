@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ci/local/poll-dispatches.sh
 # Polls cron.job_run_details for new pg_cron rows that dispatch a GHA workflow,
-# then launches run-workflow.sh in the background for each.
+# then launches run-workflow.sh in the background for each. Every poll ends with
+# ci/local/triggers.py tick: push, schedule and PR-gate triggers (JEG-1754).
 #
 # State: last-seen runid in
 #   ~/Library/Application Support/ddf-runner/last_runid
@@ -29,8 +30,10 @@ for arg in "$@"; do
   esac
 done
 
-log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] poll-dispatches: $*" | tee -a "${LOG_DIR}/poller.log"; }
-log_err() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] poll-dispatches ERROR: $*" | tee -a "${LOG_DIR}/poller.log" >&2; }
+# launchd sends stdout and stderr to poller.log, so print only; also writing the
+# file doubled every line. By hand, output goes to the terminal.
+log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] poll-dispatches: $*"; }
+log_err() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] poll-dispatches ERROR: $*" >&2; }
 
 # ---- DB URL from Keychain (never echoed) -----------------------------------
 _DDF_DB_URL="$(security find-generic-password -s "fantasy-tools-supabase-db-url" -w 2>/dev/null)" || {
@@ -43,6 +46,25 @@ run_psql() {
   PGPASSWORD="" DATABASE_URL="${_DDF_DB_URL}" \
     psql "${_DDF_DB_URL}" --no-password -qAt "$@" 2>/dev/null
 }
+
+# ---- GitHub-style triggers (push, schedule, PR gate; JEG-1754) ---------------
+# Runs on every exit path. Schedules are skipped when the pg_cron list can't be
+# read, so a workflow pg_cron already dispatches is never started twice.
+PGCRON_SQL="SELECT string_agg(DISTINCT (regexp_match(command, 'dispatch_gha_workflow\(\s*.([a-z0-9_.-]+\.ya?ml)'))[1], ',') FROM cron.job WHERE active AND command LIKE '%dispatch_gha_workflow%';"
+run_triggers() {
+  [ "${DRY_RUN}" -eq 1 ] && return 0
+  local py="${HOME}/ddf-runner/gates/venv/bin/python" pgcron=""
+  if [ ! -x "${py}" ]; then
+    log "triggers: ${py} missing (run ci/local/pr-gate.sh once to create it); skipped"
+    return 0
+  fi
+  local args=()
+  pgcron="$(run_psql -c "${PGCRON_SQL}" || true)"
+  # dispatch_vintage_check() dispatches source-vintage-check.yml.
+  [ -n "${pgcron}" ] && args=( --pgcron "${pgcron},source-vintage-check.yml" )
+  "${py}" "${SCRIPT_DIR}/triggers.py" tick ${args[@]+"${args[@]}"} || log_err "triggers.py tick failed"
+}
+trap run_triggers EXIT
 
 # ---- initialise last_runid -------------------------------------------------
 if [ ! -f "${STATE_FILE}" ]; then

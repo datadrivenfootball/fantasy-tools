@@ -11,7 +11,7 @@ Cloudflare Pages replaces GitHub Pages for the static site deploy.
 **Status.** Active while the GitHub org flag is in place.
 Revert with `ci/local/uninstall.sh` once Actions are restored.
 
-**Owner.** JEG-1749. Last updated 2026-11-29.
+**Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-11-30.
 
 ---
 
@@ -115,22 +115,79 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
 
 ## Code merges while CI is down
 
-Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back, an
-agent may merge its own PR with `gh pr merge --admin` when:
+Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
 
-1. The branch has origin/main merged or rebased in recently. Runner data
-   commits keep landing on main, so an exactly current base is not required
-   (main's ruleset does not require it either), but code changes on main are.
-2. `bash ci/local/pr-gate.sh` passes at the PR's head commit and prints
-   `PR GATE PASSED <sha>`. The gate runs the same steps as the required checks
-   `preview` (validate-base, data-gate, test-core, rendered gate) and
-   `v2-render` (render tests), read from the workflow files by
-   `ci/local/gate_steps.py`, in a clean worktree of that commit. A run takes
-   about an hour; results land in `~/ddf-runner/gates/results/<sha>`.
-3. The gate summary and log path are posted on the PR and the Linear ticket.
+1. Push your branch and open a PR (not a draft) against main, as usual.
+2. The poller gates it automatically: `ci/local/triggers.py` starts
+   `ci/local/pr-gate.sh` on the oldest open PR head that has no result and
+   has not moved for 10 minutes, one gate at a time (about 70 minutes each).
+   The PR gets a `local-gate` commit status (pending, then success or failure)
+   and a comment with every step's result. To gate by hand instead:
+   `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It waits for any running gate.
+3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
+   open, not a draft, mergeable, and the gate passed at its current head; then
+   it squash-merges with `--admin`, pinned to that commit, one merge at a time.
+   Do not call `gh pr merge` directly.
+4. Post the gate result on the Linear ticket.
 
-Merge one PR at a time. If another code PR lands first, update the branch and gate again.
-`make validate` alone is not enough: it skips the data gate and render tests.
+What the gate runs, read from the workflow files by `ci/local/gate_steps.py` in
+a clean worktree of the commit: the required checks `preview` (validate-base,
+data-gate, test-core, rendered gate) and `v2-render` (render tests), plus
+`waivers-mutation-offline`, and `main-writer-checks`, `jeg1140-settings-render`
+and `jeg1265-values-fieldnotes` when the PR touches their `paths:`. Results land
+in `~/ddf-runner/gates/results/<sha>`. `make validate` alone is not enough.
+
+Like main's ruleset (strict status checks off), a pass stays valid when main
+moves on. Re-gating happens only when your head changes, for example after you
+merge origin/main to resolve a conflict. The statuses we post cannot satisfy
+the required checks (they are pinned to the GitHub Actions app), so merges keep
+using `--admin`. Touch `~/ddf-runner/auto-gate.off` to pause automatic gates.
+
+## Avoiding merge conflicts
+
+Measured on main, 30 days to 2026-11-30: the Makefile took 77 human commits,
+almost all from PRs appending their new test to the end of `test-core` and of
+`test-core-shard-1`. Any two such PRs conflicted. The runner's data commits
+almost never collide with PRs (one shared file in 14 days). The rules:
+
+- **New tests go in `tests/registry/`** (one file per test, with its shard),
+  never appended to the Makefile lists (JEG-1755; see AGENTS.md).
+- **Check overlap before you start and before you merge:**
+  `bash ci/local/pr-overlap.sh` lists open PRs that touch your files. If one
+  does, sequence the tickets in Linear (blocked-by) instead of racing.
+- **Merge, don't rebase.** Bring origin/main into your branch with
+  `git merge origin/main` (no force push needed), at least daily and whenever
+  `merge-pr.sh` says the PR is not mergeable.
+- **Keep PRs small and merge them soon after the gate passes.** A branch that
+  sits for days collects conflicts and needs another gate.
+- **Leave runner-owned files out of PRs** unless changing them is the point:
+  `dist/modules/`, `output/*.json`, `data/ddf-two-tier/`, `data/history/`,
+  `data/fixtures/current/`, `data/inputs/`. Runner jobs rewrite them many times
+  a day; check `git diff --stat origin/main...` before pushing.
+- **Merge only through `merge-pr.sh`.** It takes merges one at a time, so two
+  agents cannot both merge against the same main.
+
+## GitHub triggers on this Mac
+
+`ci/local/triggers.py` runs at the end of every poll (each minute) and fires the
+triggers GitHub used to (JEG-1754; Jeremy, 2026-11-30: "get more feature parity
+to GitHub"). Log: `~/Library/Logs/ddf-runner/triggers.log`; state:
+`~/Library/Application Support/ddf-runner/triggers.json`.
+
+| GitHub trigger | Local behavior |
+|---|---|
+| `push` (any branch) | When a branch tip moves, every workflow whose `on.push` branch and path filters match runs at that commit (`DDF_EVENT=push`, act gets the branch as `github.ref`). Workflow files are read from the pushed commit. A github-actions[bot] commit on a branch other than main starts nothing, as GitHub ignores GITHUB_TOKEN pushes. |
+| `push` to main | `pages.yml` deploys the site and `v2-render-test.yml` runs on data paths. Coalesced like a concurrency group (one running, one pending, at the newest commit). While only runner commits arrive they wait at least 30 and 120 minutes between runs; a merged PR starts them at once. |
+| `pull_request` | The automatic PR gate (see "Code merges while CI is down"). |
+| `schedule` | Crons of workflows that no active pg_cron job dispatches: `source-lateness` (hourly), `full-suite` and `edge-drift-check` (daily). These keep their own scheduler on purpose, as watchdogs of pg_cron; locally they share the poller, so a dead poller stops both. Skipped in a minute when the pg_cron list cannot be read, so nothing runs twice. |
+| `workflow_dispatch` | pg_cron rows (poll-dispatches.sh) and `gh workflow run` inside jobs (gh shim). |
+| `workflow_run` | See "Follow-on workflow chains". |
+
+Offline checks for the cron and filter matching:
+`~/ddf-runner/gates/venv/bin/python ci/local/test_local_runner.py`.
+
+`pages.yml` deploys do not take the global run lock: they use no shared `/tmp`
+paths or act workspace, so the site can deploy while a job runs.
 
 ## GitHub token for runner jobs
 
@@ -159,6 +216,13 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 
 ## Known local-only traps
 
+- Never edit or `cp` over an installed script while runs are waiting: bash reads
+  a running script as it goes, so a waiting run resumes at a stale offset and
+  dies. On 2026-11-30 this left an empty `run.lock.d` (no `pid`) that stalled
+  13 runs for 90 minutes. `install.sh` now replaces each file with a rename, and
+  the run, gate and merge locks clear a lock directory that has had no `pid`
+  for 2 minutes. Reinstall only with `bash ci/local/install.sh`.
+
 - `~/workspace/skills/supabase-football-signal/bin` is hard-coded first on the
   import path by several pipelines. A stale Python 3.9 `sbclient.pyc` there broke
   every Supabase read; it was renamed to `sbclient.pyc.stale-3.9` on
@@ -169,7 +233,9 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 
 ## Reverting when the flag lifts
 
-1. `ci/local/uninstall.sh` – unloads and removes the launchd plist.
+1. `ci/local/uninstall.sh` – unloads and removes the launchd plist. This also
+   stops the local push, schedule and PR-gate triggers. Merges go back to
+   normal required checks; stop using `merge-pr.sh`.
 2. Remove the admin bypass from main's ruleset, keeping only the App:
    `gh api -X PUT repos/datadrivenfootball/fantasy-tools/rulesets/26296400 --input -`
    with body `{"bypass_actors":[{"actor_id":5555063,"actor_type":"Integration","bypass_mode":"always"}]}`.

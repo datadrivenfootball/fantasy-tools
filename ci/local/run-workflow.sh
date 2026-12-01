@@ -3,6 +3,13 @@
 # Run a GitHub Actions workflow locally using act (host mode).
 # Special case: pages.yml delegates to ci/local/deploy-cloudflare.sh.
 #
+# Event (JEG-1754; set by ci/local/triggers.py, default workflow_dispatch on main):
+#   DDF_EVENT=push|schedule   act event name
+#   DDF_REF=<branch>          branch the run belongs to (github.ref), default main
+#   DDF_SHA=<commit>          commit to run, default the tip of origin/<branch>
+#   DDF_BEFORE=<commit>       push only: the branch's previous tip
+#   DDF_CRON="<cron>"         schedule only: the matching cron line
+#
 # Locks: one act run at a time; an identical dispatch (same file and inputs) is skipped.
 # Logs:  ~/Library/Logs/ddf-runner/<UTC-ts>-<file>.log
 # Alert: POSTs to ALERT_WEBHOOK_URL on failure (if set).
@@ -25,6 +32,13 @@ WORKFLOW_FILE="$1"
 if [ $# -ge 2 ]; then INPUTS_JSON="$2"; else INPUTS_JSON="{}"; fi
 
 WORKFLOW_NAME="$(basename "${WORKFLOW_FILE}")"
+EVENT="${DDF_EVENT:-workflow_dispatch}"
+REF_NAME="${DDF_REF:-main}"
+TARGET="${DDF_SHA:-origin/${REF_NAME}}"
+# pages.yml runs deploy-cloudflare.sh, not act: it uses no shared /tmp paths and no
+# act workspace, so it skips the global run lock and can deploy while a job runs.
+IS_PAGES=0
+[ "${WORKFLOW_NAME}" = "pages.yml" ] && IS_PAGES=1
 
 # ---- directories -----------------------------------------------------------
 RUNNER_REPO="${HOME}/ddf-runner/repo"
@@ -40,7 +54,7 @@ LOG_FILE="${LOG_DIR}/${UTC_TS}-${WORKFLOW_NAME}.log"
 log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*" | tee -a "${LOG_FILE}"; }
 log_err() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] ERROR: $*" | tee -a "${LOG_FILE}" >&2; }
 
-log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}"
+log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}  event=${EVENT} ref=${REF_NAME} target=${TARGET}"
 
 # ---- lock ------------------------------------------------------------------
 # One lock per workflow AND inputs (JEG-1700). The source probe starts one
@@ -73,6 +87,7 @@ cleanup_lock() {
     DDF_RUN_LOCK_PID=$$ DDF_RUN_DIR="${RUN_DIR}" bash "${SCRIPT_DIR}/cleanup.sh" >> "${LOG_FILE}" 2>&1 || true
     rm -rf "${RUN_LOCK}"
   fi
+  [ -n "${RUN_DIR}" ] && rm -f "${RUN_DIR}.event.json"
   if [ -n "${RUN_DIR}" ] && [ -d "${RUN_DIR}" ]; then
     git -C "${SHARED_REPO}" worktree remove --force "${RUN_DIR}" >/dev/null 2>&1 || rm -rf "${RUN_DIR}"
   fi
@@ -92,8 +107,18 @@ fi
 trap cleanup_lock EXIT
 
 # Wait for any other workflow run to finish (one at a time; see RUN_LOCK above).
+if [ "${IS_PAGES}" -eq 1 ]; then
+  if [ "$(df -m "${HOME}" | awk 'NR==2 {print $4}')" -lt 2048 ]; then
+    log_err "under 2 GB free; refusing to deploy"
+    exit 1
+  fi
+else
 until mkdir "${RUN_LOCK}" 2>/dev/null; do
   holder="$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")"
+  if [ -z "${holder}" ] && [ -n "$(find "${RUN_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
+    rmdir "${RUN_LOCK}" 2>/dev/null || true; continue
+  fi
   if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
     log "Removing stale run lock (pid ${holder} is gone)"
     rm -rf "${RUN_LOCK}"
@@ -116,6 +141,7 @@ if [ "$(df -m "${HOME}" | awk 'NR==2 {print $4}')" -lt 2048 ]; then
 fi
 # A GitHub job starts with a clean /tmp; clear the shared paths workflows write to.
 rm -rf /tmp/gh_shim /tmp/dispatches.jsonl /tmp/resyncs.txt
+fi
 
 # ---- source secrets --------------------------------------------------------
 # shellcheck source=ci/local/secrets.sh
@@ -154,7 +180,7 @@ log "Preparing run checkout ${RUN_DIR}"
 if ! { git -C "${SHARED_REPO}" fetch origin \
        && git -C "${SHARED_REPO}" worktree prune \
        && git -C "${SHARED_REPO}" update-ref refs/heads/main refs/remotes/origin/main \
-       && git -C "${SHARED_REPO}" worktree add --detach "${RUN_DIR}" origin/main; } >> "${LOG_FILE}" 2>&1; then
+       && git -C "${SHARED_REPO}" worktree add --detach "${RUN_DIR}" "${TARGET}"; } >> "${LOG_FILE}" 2>&1; then
   rmdir "${CLONE_LOCK}" 2>/dev/null || true
   log_err "could not prepare run checkout"
   exit 1
@@ -228,6 +254,27 @@ PYEOF
   )
 fi
 
+# ---- event payload ---------------------------------------------------------
+# act takes github.ref from the payload's "ref" for push events; schedule runs read
+# github.event.schedule. workflow_dispatch keeps act's own payload (inputs above).
+EVENT_ARGS=()
+if [ "${EVENT}" != "workflow_dispatch" ]; then
+  EVENT_FILE="${RUN_DIR}.event.json"
+  python3 - "${EVENT}" "${REF_NAME}" "$(git -C "${RUN_DIR}" rev-parse HEAD)" "${DDF_BEFORE:-}" "${DDF_CRON:-}" \
+    > "${EVENT_FILE}" <<'PYEOF'
+import json, sys
+event, ref, sha, before, cron = sys.argv[1:6]
+repo = {"full_name": "datadrivenfootball/fantasy-tools", "name": "fantasy-tools", "default_branch": "main"}
+if event == "push":
+    payload = {"ref": f"refs/heads/{ref}", "before": before or "0" * 40, "after": sha,
+               "repository": repo, "head_commit": {"id": sha}}
+else:
+    payload = {"schedule": cron, "repository": repo}
+print(json.dumps(payload))
+PYEOF
+  EVENT_ARGS=( -e "${EVENT_FILE}" )
+fi
+
 # ---- secrets flags for act -------------------------------------------------
 # Pass `-s NAME` so act reads each value from the environment. Values never appear
 # on the command line (visible in `ps`), and multi-line values like PEM keys work.
@@ -279,7 +326,7 @@ set +e
 ( cd "${RUNNER_REPO}" && \
   RUNNER_TOOL_CACHE="${RUNNER_TOOL_CACHE}" \
   RUNNER_TEMP="${RUNNER_TEMP}" \
-  act workflow_dispatch \
+  act "${EVENT}" \
   -W ".github/workflows/${WORKFLOW_NAME}" \
   -P ubuntu-latest=-self-hosted \
   --artifact-server-path "${ARTIFACT_RUN_DIR}" \
@@ -288,6 +335,7 @@ set +e
   --env SUPABASE_FOOTBALL_SIGNAL_BIN=/tmp/gh_shim \
   "${SECRET_ARGS[@]}" \
   ${LOCAL_REPO_ARGS[@]+"${LOCAL_REPO_ARGS[@]}"} \
+  ${EVENT_ARGS[@]+"${EVENT_ARGS[@]}"} \
   ${INPUT_ARGS[@]+"${INPUT_ARGS[@]}"} ) \
   >> "${LOG_FILE}" 2>&1
 RC=$?
