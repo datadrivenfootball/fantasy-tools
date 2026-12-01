@@ -11,6 +11,8 @@
  *     data-summary="Review, then continue"    optional static one-line summary
  *     data-summary-source="#selection-count"  optional; mirrors that element's text live
  *     data-disabled-reason="Pick a player"    optional; shown while the next control is disabled
+ *     data-skip-href="find.html"              optional (JEG-1764); adds a secondary skip link on the right
+ *     data-skip-label="Skip to trades"        optional (JEG-1764); default "Skip to trades"
  * Live API (use when the summary is computed in page script; calls made before the bar builds are queued):
  *   DDF.actionBar.setSummary("3 players picked, next: pick trade partners")
  *   DDF.actionBar.setDisabled(true, "Pick at least one player to continue")
@@ -54,7 +56,9 @@
     next=document.createElement('a');next.className='button primary ddf-actionbar__next';next.setAttribute('aria-describedby','ddf-actionbar-sum');
     next.addEventListener('click',function(e){e.preventDefault();if(next.getAttribute('aria-disabled')==='true')return;orig.click()});
     next.addEventListener('keydown',function(e){if(e.key===' '){e.preventDefault();next.click()}});
-    inner.appendChild(sum);inner.appendChild(next);bar.appendChild(inner);document.body.appendChild(bar);
+    var skipHref=orig.getAttribute('data-skip-href');
+    if(skipHref){var skipEl=document.createElement('a');skipEl.className='button ddf-actionbar__skip';skipEl.href=skipHref;skipEl.textContent=orig.getAttribute('data-skip-label')||'Skip to trades';inner.appendChild(sum);inner.appendChild(next);inner.appendChild(skipEl)}else{inner.appendChild(sum);inner.appendChild(next)}
+    bar.appendChild(inner);document.body.appendChild(bar);
     document.documentElement.classList.add('has-actionbar');document.body.classList.add('has-actionbar');
     var mo=new MutationObserver(render);
     mo.observe(orig,{attributes:true,childList:true,characterData:true,subtree:true});
