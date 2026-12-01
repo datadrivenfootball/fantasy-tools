@@ -6,15 +6,17 @@ hidden page and its 5 deferred scripts, ddf-engine.js, and 5 head preloads of en
 alone 215 KB). On a throttled phone (1.6 Mbps, 150 ms RTT, 4x CPU) that was 620 KB compressed and 1.5 s of long tasks
 before DOMContentLoaded, and the Writing script waited for DOMContentLoaded, so the text appeared at 4.1 s. Now the
 engine waits inert in <template id="learn-engine"> and learn/numbers/learn-engine.js starts it when that tab needs a
-number; Writing starts as soon as its markup and learn/render.js are in.
+number; Writing starts as soon as its markup and learn/render.js are in, and once its text is showing the page
+starts the engine when the browser is idle (Jeremy chose that on 2026-11-30, option B), so the tab opens at once.
 
 What we guard:
 - dist/learn.html: before the engine template there is no engine data preload, no players-data island, no hidden
   engine page and no engine script; the template holds them (so the Numbers tab still has the engine);
 - the Writing script does not wait for DOMContentLoaded, and render.js is not deferred;
-- in a browser, the Writing tab renders its text with no engine file requested and under a byte budget, and opening
-  How we get our numbers still starts the engine and renders the value pie, each engine data file fetched once
-  (by its preload) and no console error or unused-preload warning.
+- in a browser, the Writing tab renders its text with no engine file requested and under a byte budget;
+- then (Jeremy, 2026-11-30, option B) the engine and the numbers load in the background with no tab interaction, and
+  opening How we get our numbers shows the value pie without its "Working out the numbers" status; each engine
+  script and data file is fetched once (data by its preload), with no console error or unused-preload warning.
 """
 from __future__ import annotations
 
@@ -71,7 +73,7 @@ class LearnHtmlTest(unittest.TestCase):
 
 
 class LearnLoadTest(unittest.TestCase):
-    def test_writing_first_numbers_on_demand(self):
+    def test_writing_first_then_engine_in_background(self):
         built_html()
         try:
             from playwright.sync_api import sync_playwright
@@ -87,22 +89,37 @@ class LearnLoadTest(unittest.TestCase):
                 console = []
                 page.on("console", lambda m: console.append(m.text) if m.type == "error" or "preload" in m.text.lower() else None)
                 page.on("pageerror", lambda e: console.append(str(e)))
+                # When the Writing text first shows: whether the engine was in the page and which files had been asked for.
+                page.add_init_script("""new MutationObserver((_, mo) => {
+                    if (!document.querySelector('#learn-featured .feature-card')) return;
+                    mo.disconnect();
+                    window.__atText = {t: performance.now(), island: !!document.getElementById('players-data'),
+                      engine: !!(window.DDF && DDF.engine)};
+                  }).observe(document, {subtree: true, childList: true});""")
                 page.goto(f"{base}/learn.html", wait_until="domcontentloaded")
-                page.wait_for_selector("#learn-featured .feature-card", timeout=30000)
-                first = page.evaluate("""() => ({
-                    island: !!document.getElementById('players-data'), engine: !!(window.DDF && DDF.engine),
-                    res: performance.getEntriesByType('resource').map(e => [new URL(e.name).pathname, e.decodedBodySize])})""")
-                self.assertFalse(first["island"], "the players-data island is in the document on the Writing tab")
-                self.assertFalse(first["engine"], "the engine started on the Writing tab")
-                local = [(p, n) for p, n in first["res"] if not p.startswith("http")]
+                page.wait_for_function("() => window.__atText", timeout=30000)
+                first = page.evaluate("""() => ({at: window.__atText,
+                    res: performance.getEntriesByType('resource').map(e => [new URL(e.name).pathname, e.decodedBodySize, e.startTime])})""")
+                self.assertFalse(first["at"]["island"], "the players-data island was in the document before the Writing text")
+                self.assertFalse(first["at"]["engine"], "the engine started before the Writing text")
+                local = [(p, n) for p, n, t in first["res"] if not p.startswith("http") and t <= first["at"]["t"]]
                 engine_hits = [p for p, _ in local if p.startswith("/assets/") or p.endswith("/ddf-engine.js")]
                 self.assertEqual(engine_hits, [], "engine files requested before the Writing text was shown")
                 total = sum(n for _, n in local)
                 self.assertLessEqual(total, WRITING_BYTES_BUDGET, f"Writing tab requested {total} bytes: {local}")
 
-                page.click("#tab-numbers")
-                page.wait_for_selector("#pie-title:not(:empty)", timeout=90000)
+                # Jeremy, 2026-11-30 (B): with no tab interaction, the engine and the numbers load in the background.
+                page.wait_for_function("() => window.DDFNumbers && DDFNumbers.snapshot()", timeout=60000)
+                self.assertTrue(page.is_visible("#learn-index"), "the background load left the Writing tab")
                 self.assertTrue(page.evaluate("() => !!document.getElementById('players-data') && !document.getElementById('learn-engine')"))
+
+                # Opening the tab then shows numbers at once: the "Working out the numbers" status never appears.
+                page.evaluate("""() => { window.__busy = false; const el = document.getElementById('nx-loading');
+                    new MutationObserver(() => { if (!el.hidden) window.__busy = true; }).observe(el, {attributes: true}); }""")
+                page.click("#tab-numbers")
+                page.wait_for_selector("#pie-title:not(:empty)", timeout=2000)
+                self.assertFalse(page.evaluate("() => window.__busy"), "Numbers showed its loading status after the background load")
+
                 page.wait_for_timeout(3500)   # Chrome reports an unused preload a few seconds after it lands
                 # The engine's inline scripts run after the engine scripts before them, as when the parser ran them:
                 # its dataset health reads TradeValueProductData once DOMContentLoaded would have passed.
@@ -113,6 +130,9 @@ class LearnLoadTest(unittest.TestCase):
                 for href in re.findall(r'<link rel="preload" href="([^"]+)" as="fetch" crossorigin>', engine):
                     hits = [kind for path, kind in entries if path.endswith("/" + href)]
                     self.assertEqual(hits, ["link"], f"{href} was fetched as {hits}")
+                for src in ENGINE_SCRIPTS:
+                    hits = [path for path, _ in entries if path.endswith("/" + src)]
+                    self.assertEqual(len(hits), 1, f"{src} was fetched {len(hits)} times (one load)")
                 self.assertEqual([c for c in console if "Failed to load resource" not in c], [])
             finally:
                 browser.close()

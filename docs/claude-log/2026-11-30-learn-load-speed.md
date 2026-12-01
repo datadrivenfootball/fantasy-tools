@@ -29,3 +29,19 @@ loading after the text or on demand. No content, wording or element changed.
 ### Claimed, not confirmed
 - The live site gains about the same as the local runs (not deployed; Cloudflare serves br, the harness gzip).
 - `tests/rendered_gate/gate.mjs`'s root-page error sweep stays clean (not run locally; the smoke saw no page errors).
+
+## 2026-11-30 - JEG-1762 follow-up: engine loads in the background (Jeremy chose B)
+
+Contract: Jeremy, 2026-11-30, option B: once the Writing text is showing, load the engine in the background on every
+device so How we get our numbers opens at once, keeping the first-text gain.
+
+### Verified (check named)
+- `tools/perf/learn_load.py`, origin/main vs branch, medians of 3: Writing text desktop 724 -> 327 ms, phone
+  4123 -> 1329 ms; engine ready with no tab interaction desktop 1016 -> 1114 ms, phone 5486 -> 5748 ms; opening
+  `#numbers/pie` after that 29 -> 14 ms (desktop), 135 -> 59 ms (phone).
+- `tests.test_learn_load_budget` (rewritten browser test): no engine file requested before the Writing text; the
+  engine and numbers load on their own; the tab then opens without its loading status; each engine script and data
+  file fetched once. With the 10 Learn and builder modules, RENDER_TESTS_REQUIRED=1: OK (1 skip, npm install).
+
+### Claimed, not confirmed
+- A reader who opens the tab before the background load finishes waits for the rest (same as the on-demand path).

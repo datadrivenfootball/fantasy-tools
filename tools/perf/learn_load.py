@@ -6,7 +6,8 @@ A directory is served on a local port with gzip (as the CDN compresses), /learn 
 site) is measured as is. Profiles: desktop (10 Mbps / 40 ms RTT, no CPU throttle, 1350x940) and phone (1.6 Mbps /
 150 ms RTT, 4x CPU, 375x812), the Lighthouse desktop and mobile presets, via CDP. Cache off, a fresh context per run,
 median of the runs. "text-ready" is when the route's text is in the page (the Writing index's pinned card, the
-manifesto's heading, the value pie's title). Needs Playwright for Python and its Chromium.
+manifesto's heading, the value pie's title). On the Writing index, "engine-ready" is when the value engine is ready
+with no tab interaction, and "open-numbers" the time from opening #numbers/pie (a second after that) to the pie's title. Needs Playwright for Python and its Chromium.
 """
 import json
 import statistics
@@ -81,6 +82,8 @@ const __mo = new MutationObserver(() => {
   for (const [k, s] of Object.entries(__sels)) if (!window.__marks[k] && document.querySelector(s)) window.__marks[k] = performance.now();
 });
 __mo.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+const __eng = setInterval(() => { const c = window.TradeValueCurveControls;
+  if (c && c.isReady && c.isReady()) { window.__marks.engine = performance.now(); clearInterval(__eng); } }, 25);
 """ % json.dumps(READY)
 
 
@@ -110,6 +113,16 @@ def one(pw_browser, profile, route):
       return {dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, fcp: fcp ? fcp.startTime : null,
               marks: window.__marks, lt: window.__lt, ltn: window.__ltn, res}; }""")
     metrics = {m["name"]: m["value"] for m in cdp.send("Performance.getMetrics")["metrics"]}
+    engine_ready = open_numbers = None
+    if route == "index":
+        # The engine on its own (no tab interaction), then the Numbers tab opened once it is in.
+        page.wait_for_function("() => window.__marks.engine", timeout=180000)
+        engine_ready = page.evaluate("() => window.__marks.engine")
+        page.wait_for_timeout(1000)
+        open_numbers = page.evaluate("""() => new Promise(done => { const t0 = performance.now();
+          const tick = () => { const el = document.querySelector('#pie-title');
+            if (el && el.textContent.trim()) done(performance.now() - t0); else setTimeout(tick, 10); };
+          location.hash = '#numbers/pie'; tick(); })""")
     ctx.close()
     ready = nav["marks"].get(route)
     t_start = min(r["t0"] for r in reqs.values())
@@ -117,6 +130,7 @@ def one(pw_browser, profile, route):
     before_ready = [r for r in same if ready is not None and (r["t1"] - t_start) * 1000 <= ready]
     return {
         "fcp": nav["fcp"], "ready": ready, "dcl": nav["dcl"], "load": nav["load"],
+        "engine_ready": engine_ready, "open_numbers": open_numbers,
         "longtask_ms": nav["lt"], "longtasks": nav["ltn"],
         "script_ms": metrics.get("ScriptDuration", 0) * 1000, "task_ms": metrics.get("TaskDuration", 0) * 1000,
         "requests": len(same), "bytes": sum(r["bytes"] for r in same),
@@ -136,13 +150,15 @@ def main():
             for route in ROUTES:
                 runs = [one(b, profile, route) for _ in range(RUNS)]
                 med = {k: statistics.median([r[k] for r in runs if r[k] is not None] or [0])
-                       for k in ("fcp", "ready", "dcl", "load", "longtask_ms", "script_ms", "task_ms", "requests", "bytes", "bytes_before_ready")}
+                       for k in ("fcp", "ready", "dcl", "load", "engine_ready", "open_numbers", "longtask_ms", "script_ms", "task_ms", "requests", "bytes", "bytes_before_ready")}
                 med["render_blocking"] = runs[0]["render_blocking"]
                 med["waterfall"] = runs[0]["waterfall"]
                 results[f"{profile}/{route}"] = med
                 print(f"{LABEL:6} {profile:7} {route:9} FCP {med['fcp']:7.0f}  text-ready {med['ready']:7.0f}  DCL {med['dcl']:7.0f}  "
                       f"load {med['load']:7.0f}  longtasks {med['longtask_ms']:6.0f}  script {med['script_ms']:6.0f}  "
-                      f"reqs {med['requests']:3.0f}  KB {med['bytes'] / 1024:7.1f}  KB<ready {med['bytes_before_ready'] / 1024:7.1f}", flush=True)
+                      f"reqs {med['requests']:3.0f}  KB {med['bytes'] / 1024:7.1f}  KB<ready {med['bytes_before_ready'] / 1024:7.1f}"
+                      + (f"  engine-ready {med['engine_ready']:6.0f}  open-numbers {med['open_numbers']:5.0f}" if route == "index" else ""),
+                      flush=True)
         b.close()
     if OUT:
         json.dump(results, open(OUT, "w"), indent=1)

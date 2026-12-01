@@ -461,6 +461,14 @@ const startWriting = () => {
     first = false;
   }
 
+  /* JEG-1762 (Jeremy, 2026-11-30: B): after the first Writing render, once the page has loaded, start the engine and
+     the numbers when the browser is idle (at most about 1.5 s later), so How we get our numbers opens without a wait. */
+  function warmNumbers() {
+    const idle = cb => window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 1);
+    const go = () => idle(() => { if (window.DDFNumbers && window.DDFNumbers.prefetch) window.DDFNumbers.prefetch(); });
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+  }
+
   $('copy-link').addEventListener('click', async () => {
     const url = location.href;
     let ok = false;
@@ -482,6 +490,7 @@ const startWriting = () => {
     await renderIndex();
     window.addEventListener('hashchange', route);
     route();
+    warmNumbers();
   }).catch(err => {
     console.warn('Learn: ', err);
     show('');
