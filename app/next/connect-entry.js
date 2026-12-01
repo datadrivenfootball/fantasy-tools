@@ -60,6 +60,23 @@
      backing out or emptying the box puts it back. A chat league's settings are saved to the engine when it is replaced,
      so settings.html still shows them. */
   var editing = null;
+  /* JEG-1740: "Paste rosters again" (Edit teams, the roster-age banner) opens connect.html?edit=1&again=1: the same league
+     with newer rosters. Its settings stay as they are (every field the new paste would set counts as confirmed at the
+     league's current value, and a Sleeper or ESPN read does not apply its settings), and its name and your team carry
+     over as in any edit. */
+  function againMode() { return !!editing && /[?&]again=1(&|$)/.test(location.search); }
+  function keepSettings(record) {
+    if (!againMode() || !record || !record.pasteSettings || !DDF.engine || !DDF.engine.settings) return record;
+    if (editing.source === "link") keepChatSettings();
+    var now = DDF.engine.settings(), roster = now.roster || {}, confirmed = Object.assign({}, record.confirmed);
+    DDF.leaguePaste.FIELDS.forEach(function (f) {
+      if (DDF.leaguePaste.inferredValue(record.pasteSettings, f) === null || Object.prototype.hasOwnProperty.call(confirmed, f)) return;
+      var v = f === "teams" ? now.teams : roster[f];
+      if (Number.isInteger(v)) confirmed[f] = v;
+    });
+    record.confirmed = confirmed;
+    return record;
+  }
   function startEditing() {
     if (!/[?&]edit=1(&|$)/.test(location.search) || !DDF.leagueMeta) return null;
     var info = DDF.leagueMeta.info();
@@ -67,10 +84,27 @@
     var raw = function (k) { try { return sessionStorage.getItem("ddf:" + k); } catch (e) { return null; } };
     var settings = null;
     try { settings = DDF.link && DDF.link.settings ? DDF.link.settings() : null; } catch (e) { settings = null; }
+    var own = ownTeam(info);
     var snap = {pasted: raw("pasted"), league: raw("league"), link: raw("link"), name: info.named ? info.name : null,
-      team: info.team || null, source: info.source, settings: settings};
-    DDF.state.set("editprev", {name: snap.name, team: snap.team, source: snap.source});
+      team: own.team, source: info.source, settings: settings};
+    /* teamAlt only for paste again (the same league by intent): Edit league may bring a different league with that old name */
+    var again = /[?&]again=1(&|$)/.test(location.search);
+    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: again ? own.alt : null, source: snap.source});
     return snap;
+  }
+  /* JEG-1740: the reader's own team (Viewing as `own`), not the team in view, and the name the platform used for it when
+     Edit teams renamed it (pastedAs), so the next paste of the same league finds it */
+  function ownTeam(info) {
+    var r = null;
+    try { r = DDF.viewAs && DDF.viewAs.read ? DDF.viewAs.read() : null; } catch (e) { r = null; }
+    var i = r && r.own !== null && r.own !== undefined ? r.own : null;
+    if (i === null) return {team: info.team || null, alt: null};
+    var alt = null;
+    try {
+      if (r.source === "pasted") { var p = DDF.state.get("pasted", null); alt = (p && p.teams[i] && p.teams[i].pastedAs) || null; }
+      else if (r.source === "saved") { var s = DDF.leagueMeta.savedLeague(); alt = (s && s.teams[i] && s.teams[i].pastedAs) || null; }
+    } catch (e) { alt = null; }
+    return {team: r.names[i] || info.team || null, alt: alt};
   }
   function restoreEditing() {
     ["pasted", "league", "link"].forEach(function (k) {
@@ -102,18 +136,25 @@
   function withConfirmed(record) {
     var prior = kept() || dropped;
     if (record && record.pasteSettings && prior && prior.confirmed && DDF.leaguePaste.sameLeague(prior, record)) record.confirmed = prior.confirmed;
-    return record;
+    return keepSettings(record);
   }
   function save(record) {
     if (pickable(record) && !Number.isInteger(record.me)) {
       var known = knownTeam(record, kept() || dropped);
       if (known !== null) { record.me = known; record.own = known; }
     }
+    if (needsScoring(record) && !record.scoring) {
+      var before = kept() || dropped;
+      if (before && before.scoring && DDF.leaguePaste.sameLeague(before, record)) record.scoring = before.scoring;
+      else if (editing && editing.source !== "link") { try { record.scoring = DDF.engine.settings().scoring || null; } catch (e) { /* asked on the card */ } }
+      else if (againMode() && editing.settings && editing.settings.scoring) record.scoring = editing.settings.scoring;   /* JEG-1740 */
+    }
     if (editing && editing.source === "link") keepChatSettings();
     try { if (DDF.link && DDF.link.clear) DDF.link.clear(); } catch (e) { /* no chat league to clear */ }
     DDF.state.set("pasted", record);
     /* JEG-1548: the method only (paste, sleeper, manual); analytics.js drops anything not on its list */
     if (DDF.track && record && typeof record.source === "string") DDF.track("league-added/" + record.source);
+    drawScoring(record);   /* before ddf:pasted: connect.html's Next reads the scoring on that event */
     document.dispatchEvent(new CustomEvent("ddf:pasted", {detail: record}));
     drawTeamPick(record);
     if (Number.isInteger(record.me) && pickable(record)) pickTeam(record.me, {quiet: true});
@@ -166,9 +207,10 @@
   }
   function showResult(res, from) {
     var card = $("recognized");
-    /* a Sleeper league is read from Sleeper, not a paste: its team names come from the league, so no rename box */
-    $("recognition-title").textContent = from === "sleeper" ? "Here's what we read from Sleeper" : "Here's what we read from your paste";
-    $("edit-team-names").hidden = from === "sleeper";
+    /* a Sleeper or ESPN league is read from the platform, not a paste: its team names come from the league, so no rename box */
+    var platformName = {sleeper: "Sleeper", espn: "ESPN"}[from];
+    $("recognition-title").textContent = platformName ? "Here's what we read from " + platformName : "Here's what we read from your paste";
+    $("edit-team-names").hidden = !!platformName;
     $("recognition-summary").textContent = summaryText(res);
     var lg = res.league || {}, found = $("recognition-league");
     if (found) {
@@ -199,13 +241,14 @@
      team page (setup.html) stays for switching later and is still where Next goes before a team is picked. Preselected
      when the team is known: editing a league (the team you had, by name) or reading the same league again. */
   var askReplace = false;
-  function pickable(rec) { return !!rec && (rec.source === "paste" || rec.source === "sleeper") && Array.isArray(rec.teams) && rec.teams.length > 1; }
+  function pickable(rec) { return !!rec && (rec.source === "paste" || rec.source === "sleeper" || rec.source === "espn") && Array.isArray(rec.teams) && rec.teams.length > 1; }
   function knownTeam(rec, prior) {
     var names = rec.teams.map(function (t) { return t.name; }), want = null;
     var prev = DDF.state.get("editprev", null);
     if (prev && prev.team) want = prev.team;
     else if (prior && Number.isInteger(prior.me) && prior.teams[prior.me] && DDF.leaguePaste.sameLeague(prior, rec)) want = prior.teams[prior.me].name;
     var at = want === null ? -1 : names.indexOf(want);
+    if (at < 0 && prev && prev.teamAlt) at = names.indexOf(prev.teamAlt);   /* JEG-1740: renamed on Edit teams */
     return at >= 0 ? at : null;
   }
   function teamLine(t) {
@@ -260,6 +303,50 @@
     return pickable(rec) && Number.isInteger(rec.me) && rec.teams[rec.me] ? {me: rec.me, name: rec.teams[rec.me].name, askReplace: askReplace} : null;
   }
 
+  /* ---------- scoring on the read card (pasted leagues) ----------
+     A rosters page never shows scoring, so a paste used to start as PPR with nothing saying it was a guess. The card
+     asks PPR, Half PPR or Standard with nothing preselected, and Next waits for the answer. Preselected only when known:
+     the same league read again, or the league being edited. Sleeper and chat leagues bring their own scoring.
+     The answer is kept on ddf:pasted and reaches the league's settings on Next (applyPickedScoring), so "Keep my
+     league" while editing leaves the league's scoring as it was. */
+  function needsScoring(rec) { return !!rec && rec.source === "paste" && Array.isArray(rec.teams) && rec.teams.length > 1; }
+  function applyScoring(tok) { try { if (DDF.engine && DDF.engine.apply) DDF.engine.apply({scoring: tok}); } catch (e) { /* settings.html asks */ } }
+  function drawScoring(rec) {
+    var box = $("scoring-pick"); if (!box) return;
+    box.hidden = !needsScoring(rec);
+    Array.prototype.forEach.call(box.querySelectorAll("[data-scoring]"), function (b) {
+      b.setAttribute("aria-pressed", String(!box.hidden && rec.scoring === b.getAttribute("data-scoring")));
+    });
+  }
+  function pickScoring(tok) {
+    var rec = kept();
+    if (!needsScoring(rec)) return;
+    rec.scoring = tok; DDF.state.set("pasted", rec);
+    drawScoring(rec);
+    document.dispatchEvent(new CustomEvent("ddf-scoringpick", {detail: {scoring: tok}}));
+  }
+  function applyPickedScoring() {
+    var rec = kept();
+    if (needsScoring(rec) && rec.scoring && scoringChoice() !== "n/a") applyScoring(rec.scoring);
+  }
+  /* Settings read from the league (Sleeper, ESPN: ddf:pasted importSettings) reach the league's settings on Next, as the
+     picked scoring does (#1536): while editing, reading a league changes nothing until Next, so "Keep my league" leaves
+     the settings as they were. Only a league read on this page counts (the read card is showing). */
+  function applyImported() {
+    var rec = kept(), card = $("recognized");
+    if (!rec || !rec.importSettings || !card || card.hidden || !DDF.engine || !DDF.engine.apply) return;
+    if (rec.source !== "sleeper" && rec.source !== "espn") return;
+    if (againMode()) return;   /* JEG-1740: loading the same league again keeps its settings */
+    try { DDF.engine.apply(rec.importSettings); } catch (e) { /* settings.html asks */ }
+  }
+  /* "n/a" when the card does not ask (no read on this page, or not a paste); null until answered; else the token */
+  function scoringChoice() {
+    var box = $("scoring-pick"), card = $("recognized");
+    if (!box || box.hidden || !card || card.hidden) return "n/a";
+    var rec = kept();
+    return needsScoring(rec) ? rec.scoring || null : "n/a";
+  }
+
   /* ---------- edit-names box ---------- */
   function showEditNames(names, why) {
     var box = $("edit-names");
@@ -270,10 +357,62 @@
   }
   function hideEditNames() { var box = $("edit-names"); if (box) box.hidden = true; }
 
+  /* ---------- ESPN's data view, copied (the shorter copy path) ----------
+     "Open my league on ESPN" opens ESPN's own data view of the league (lm-api-reads, every roster, slot and setting as
+     plain text) in a new tab, where the reader's ESPN sign-in applies. They select all, copy, come back and tap Use what
+     I copied (or paste into the box). That text is JSON: read here with espn-import.js, so settings come with it. */
+  var COPIED = {
+    cut: "That copy looks cut off: it starts like ESPN's league data but ends early. On the ESPN tab, select all the text again, copy it, and tap Use what I copied.",
+    "private": "ESPN did not show the league, so you may not be signed in. Sign in on espn.com, open your league again with the button above, then copy.",
+    notfound: "ESPN could not find that league for this season. Check your league ID, then open it again.",
+    notleague: "That is data from ESPN, but not a league with rosters. Open your league with the button above and copy all of it.",
+    empty: "That ESPN league has no rosters yet. Once the draft is done, try again."
+  };
+  function espnCopied(text) {
+    var t = String(text || "").trim();
+    if (t.charAt(0) !== "{") return null;
+    var j = null;
+    try { j = JSON.parse(t); } catch (e) {
+      return /"(teams|members|rosterSettings|scoringPeriodId|seasonId)"\s*:/.test(t) ? {ok: false, code: "cut"} : null;
+    }
+    if (!j || typeof j !== "object") return null;
+    if (!j.teams && Array.isArray(j.messages)) {
+      var types = (j.details || []).map(function (d) { return d && d.type; }).join(" ");
+      return {ok: false, code: /AUTH/.test(types) || /not authorized/i.test(j.messages.join(" ")) ? "private" : /NOT_FOUND/.test(types) ? "notfound" : "notleague"};
+    }
+    if (!j.settings || !Array.isArray(j.teams)) return /"(seasonId|scoringPeriodId)"/.test(t) ? {ok: false, code: "notleague"} : null;
+    return {ok: true, json: j};
+  }
+  /* -> a promise when the text is ESPN's data (read or explained), else null for the paste reader */
+  function readEspnCopied(text, scroll) {
+    var got = espnCopied(text);
+    if (!got || !DDF.espn) return null;
+    $("one-team-error").hidden = true;
+    /* a failed copy replaces nothing: the league read before it is dropped, as a paste we cannot read drops it */
+    if (!got.ok) { hideResult(); hideEditNames(); drop(); status(COPIED[got.code] || COPIED.notleague, "warn"); return Promise.resolve({ok: false, code: got.code}); }
+    status("Reading your league from ESPN's data...", "");
+    return whenRows().then(function (rows) {
+      var j = got.json, out = DDF.espn.fromLeague(j, j, j.id, {rows: rows, table: table(), strategy: "espn-copy"});
+      if (!out.ok) { hideResult(); drop(); status(COPIED[out.code] || COPIED.notleague, "warn"); return out; }
+      var res = out.result;
+      hideEditNames();
+      showResult(res, "espn");
+      var rec = DDF.leaguePaste.record(res, "espn");
+      if (out.settings) rec.importSettings = out.settings;
+      save(rec);
+      askBookmark(res);
+      status("Read from ESPN: check the list below, then pick your team.", "ok");
+      if (scroll) $("recognized").scrollIntoView({block: "start"});
+      return res;
+    }, function () { status("Player values are still loading. Try again in a moment.", "warn"); return null; });
+  }
+
   /* ---------- reading ---------- */
   var busy = false;
   function check(focus, scroll) {
     var text = $("rosters").value;
+    var copied = readEspnCopied(text, scroll);
+    if (copied) return copied;
     var oneTeam = $("one-team-error");
     oneTeam.hidden = true;
     $("rosters").removeAttribute("aria-invalid");
@@ -317,7 +456,7 @@
     });
   }
   function readAgain() {
-    if (kept() && kept().source === "sleeper") { hideEditNames(); return; }
+    if (kept() && (kept().source === "sleeper" || kept().source === "espn")) { hideEditNames(); return; }
     var names = $("edit-names-input").value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (names.length < 2) { $("edit-names-status").textContent = "Add at least two team names, one per line."; return; }
     whenRows().then(function (r) {
@@ -419,17 +558,23 @@
     if (!top) return;
     top.hidden = !info;
     if (!info) return;
-    $("entry-top-text").textContent = editing
+    $("entry-top-text").textContent = againMode()
+      ? "New rosters for " + info.name + ". Your league settings and your team stay as they are. Your current rosters stay in use until you check a new paste."
+      : editing
       ? "Replacing: " + info.name + ". Your current league stays in use until you check a new paste or enter rosters."
       : "You have a league in this browser: " + info.name + ".";
     $("entry-keep").hidden = !editing;
-    if (editing && replaced()) $("entry-top-text").textContent = "Replacing: " + (editing.name || "My league") + ". Your new rosters are read: Next confirms them, or keep your current league.";
+    if (editing) $("entry-keep").textContent = againMode() ? "Keep my current rosters" : "Keep my league";
+    if (editing && replaced()) $("entry-top-text").textContent = againMode()
+      ? "New rosters for " + (editing.name || "My league") + " are read. Next keeps your settings and your team, or keep your current rosters."
+      : "Replacing: " + (editing.name || "My league") + ". Your new rosters are read: Next confirms them, or keep your current league.";
     var line = $("replacing-line");
     if (line) { line.textContent = editing ? "Replacing: " + info.name : ""; line.hidden = !editing; }
   }
   /* ---------- Sleeper (JEG-1570): the league ID loads every roster; no copy and paste ---------- */
-  var SLEEPER = {h3: "Sleeper league link or ID", p: "Paste your league link or ID and we'll load every team's roster. No copying needed.",
-    label: "Sleeper league link or ID", btn: "Load my league", ph: "sleeper.com/leagues/... or a number", title: "Add your Sleeper league",
+  /* Sleeper by username (JEG-1714): the same box takes a username (we find the leagues and your team) or a league link or ID */
+  var SLEEPER = {h3: "Sleeper username or league ID", p: "Type your Sleeper username and we'll find your leagues and your team. A league link or ID works too. No copying needed.",
+    label: "Sleeper username or league ID", btn: "Find my league", ph: "Your Sleeper username, or a league link", title: "Add your Sleeper league",
     intro: "Sleeper rosters are public, so there is nothing to copy."};
   var original = null, sleeperBusy = false, sleeperLast = null;
   function provider() { var b = document.querySelector("[data-provider][aria-pressed='true']"); return b ? b.getAttribute("data-provider") : "espn"; }
@@ -496,32 +641,76 @@
   }
   var sleeperSeq = 0;
   function sleeperDone(el) { sleeperBusy = false; el.btn.disabled = false; el.btn.removeAttribute("aria-busy"); }
-  function sleeperGo() {
-    var el = wayEls(), id = DDF.sleeper && DDF.sleeper.parseId(el.input.value);
-    if (!id) { linkMsg(el.input.value.trim() ? DDF.sleeper.MESSAGES.invalid() : "Paste your Sleeper league link or ID first.", "error"); return Promise.resolve(null); }
+  /* a username: Sleeper's public lookup lists the user's leagues this season; one league loads at once, several are
+     listed to pick from. The user's team is preselected from the roster they own. The username is never stored. */
+  var sleeperUser = null, sleeperFinding = null;   /* the username found (and still in the box); one being looked up */
+  function sleeperFind(name) {
+    var el = wayEls();
+    if (sleeperFinding === name) return Promise.resolve(null);   /* leaving the box, then tapping Find: one lookup */
+    /* the same username again: nothing to do while its list shows or the league it loaded is the one kept */
+    if (sleeperUser && sleeperUser.input === name && (document.querySelector("#link-result [data-sleeper-league]")
+      || (kept() && kept().source === "sleeper" && sleeperUser.loaded && kept().leagueId === sleeperUser.loaded))) return Promise.resolve(null);
+    sleeperFinding = name;
+    var seq = ++sleeperSeq;
+    var current = function () { return seq === sleeperSeq && provider() === "sleeper" && DDF.sleeper.parseUsername(el.input.value) === name; };
+    sleeperBusy = true; el.btn.disabled = true; el.btn.setAttribute("aria-busy", "true");
+    linkMsg("Finding your Sleeper leagues...", "loading");
+    return DDF.sleeper.findLeagues(name).then(function (out) {
+      if (!current()) { if (seq === sleeperSeq) { sleeperDone(el); linkMsg("", ""); } return null; }
+      sleeperDone(el);
+      if (!out || !out.ok) { sleeperUser = null; linkMsg(DDF.sleeper.MESSAGES[(out && out.code) || "network"](out), "error"); return out; }
+      sleeperUser = {id: out.user.id, name: out.user.name, input: name};
+      if (out.leagues.length === 1) return sleeperGo({id: out.leagues[0].id});
+      var list = $("link-result");
+      list.className = "";
+      list.innerHTML = '<span class="sleeper-leagues-head">Found ' + plural(out.leagues.length, "league") + " for " + esc(out.user.name) + " this season. Which one?</span>"
+        + '<span class="sleeper-leagues" role="group" aria-label="Your Sleeper leagues">' + out.leagues.map(function (l) {
+          return '<button type="button" class="sleeper-league" data-sleeper-league="' + esc(l.id) + '"><strong>' + esc(l.name) + "</strong><small>"
+            + esc([l.teams ? plural(l.teams, "team") : "", l.scoring].filter(Boolean).join(" · ")) + "</small></button>";
+        }).join("") + "</span>";
+      return out;
+    }).then(function (out) { if (sleeperFinding === name) sleeperFinding = null; return out; },
+      function () { if (sleeperFinding === name) sleeperFinding = null; sleeperDone(el); linkMsg(DDF.sleeper.MESSAGES.network(), "error"); return null; });
+  }
+  function sleeperGo(opts) {
+    opts = opts || {};
+    var el = wayEls(), id = opts.id || (DDF.sleeper && DDF.sleeper.parseId(el.input.value));
+    if (!id) {
+      var name = DDF.sleeper && DDF.sleeper.parseUsername && DDF.sleeper.parseUsername(el.input.value);
+      if (name) return sleeperFind(name);
+      linkMsg(el.input.value.trim() ? DDF.sleeper.MESSAGES.invalid() : "Type your Sleeper username, or paste your league link or ID.", "error"); return Promise.resolve(null);
+    }
+    var user = opts.id && sleeperUser ? sleeperUser : null, byUser = !!user;   /* this request's user, whatever the box does meanwhile */
     if (sleeperLast === id && kept() && kept().source === "sleeper" && kept().leagueId === id) return Promise.resolve(null);
     /* a newer request (another ID, or switching away from Sleeper) wins; an older answer is dropped */
     var seq = ++sleeperSeq;
-    var current = function () { return seq === sleeperSeq && provider() === "sleeper" && DDF.sleeper.parseId(el.input.value) === id; };
+    var current = function () {
+      return seq === sleeperSeq && provider() === "sleeper" && (byUser ? DDF.sleeper.parseUsername(el.input.value) === user.input : DDF.sleeper.parseId(el.input.value) === id);
+    };
     sleeperBusy = true; el.btn.disabled = true; el.btn.setAttribute("aria-busy", "true");
     linkMsg("Loading your league from Sleeper...", "loading");
     return whenRows().then(function (rows) {
-      return DDF.sleeper.load(id, {rows: rows, table: table()}).then(function (out) {
+      return DDF.sleeper.load(id, {rows: rows, table: table(), userId: byUser ? user.id : null}).then(function (out) {
         if (!current()) { if (seq === sleeperSeq) { sleeperDone(el); linkMsg("", ""); } return null; }   /* the field changed meanwhile */
         sleeperDone(el);
         if (!out || !out.ok) { sleeperLast = null; linkMsg(DDF.sleeper.MESSAGES[(out && out.code) || "network"](out), "error"); return out; }
         sleeperLast = id;
         var res = out.result;
-        if (out.settings && DDF.engine && DDF.engine.apply) { try { DDF.engine.apply(out.settings); } catch (e) { /* settings.html asks */ } }
+        /* the settings reach the league on Next (applyImported): editing, Keep my league leaves them as they were */
         hideEditNames();
         showResult(res, "sleeper");
         /* the settings Sleeper gave (sleeper-import.js settingsOf), so settings.html can show them as read from the league */
         var srec = DDF.leaguePaste.record(res, "sleeper");
         if (out.settings) srec.importSettings = out.settings;
+        var mine = byUser && Number.isInteger(out.mine) && res.teams[out.mine] ? out.mine : null;
+        if (byUser) user.loaded = id;
+        if (mine !== null) { srec.me = mine; srec.own = mine; }
         save(srec);
         askBookmark(res);
         var lg = res.league || {};
-        linkMsg("We found: " + (lg.leagueName || "your league") + ", " + plural(res.teams.length, "team") + ", " + plural(res.matched, "player") + ". Check the list below, then pick your team.", "ok");
+        linkMsg("We found: " + (lg.leagueName || "your league") + ", " + plural(res.teams.length, "team") + ", " + plural(res.matched, "player") + ". "
+          + (mine !== null ? "Your team: " + res.teams[mine].name + ", matched to " + user.name + ". Change it below if that is not yours." : "Check the list below, then pick your team."), "ok");
+        if (byUser) { var card = $("recognized"); if (card && card.scrollIntoView) card.scrollIntoView({block: "start"}); }
         status("", "");
         return out;
       });
@@ -530,17 +719,111 @@
       return null;
     }).catch(function () { if (current()) { sleeperDone(el); linkMsg(DDF.sleeper.MESSAGES.network(), "error"); } return null; });
   }
+  /* ---------- ESPN public leagues: the league ID loads every roster (espn-import.js) ----------
+     connect.html's live() calls espnLookup(id, {button}) when the box holds an ESPN league ID; `button` is the rosters
+     page link it would have shown. While ESPN answers, the box says "Looking up your league..."; a public league fills
+     the read card (the team is picked there: ESPN's public data does not say which team is yours); a private league,
+     an unknown ID, a timeout or no network falls through to that rosters link with the reason. A remembered ID on a
+     return visit loads only when no league is kept in this browser. */
+  var espnSeq = 0, espnLast = null;
+  function espnOut(id, html, kind) {
+    var out = $("link-result"); if (!out) return;
+    out.className = kind ? "is-" + kind : "";
+    out.innerHTML = '<span class="espn-out" data-espn="' + esc(id) + '">' + html + "</span>";
+  }
+  function espnShown(id) { var out = $("link-result"); return !!(out && out.querySelector('.espn-out[data-espn="' + id + '"]')); }
+  function espnProgress(id, steps) {
+    espnOut(id, '<strong class="espn-look-title">Looking up your league...</strong><ul class="espn-prog">' + steps.map(function (s) {
+      return '<li class="' + (s.done ? "done" : "on") + '">' + esc(s.text) + "</li>";
+    }).join("") + '</ul><span class="espn-look-note">Straight from ESPN to your browser. Usually a few seconds.</span>', "loading");
+  }
+  function espnFail(id, out, button) {
+    var code = (out && out.code) || "network", msg = DDF.espn.MESSAGES[code] ? DDF.espn.MESSAGES[code](out) : DDF.espn.MESSAGES.network();
+    var extra = "";
+    if (code === "private") extra = '<span class="espn-why-tip">League manager? Making the league viewable to the public in ESPN\'s league settings lets everyone skip this.</span>';
+    if (code === "notfound") extra = '<span class="espn-why-tip">Is your league on Yahoo? <button type="button" class="link-button" data-switch-provider="yahoo">My league is on Yahoo</button></span>';
+    if (code === "timeout" || code === "network") extra = '<span class="espn-why-tip"><button type="button" class="link-button" data-espn-retry>Try again</button></span>';
+    espnOut(id, '<span class="espn-why">' + esc(msg) + "</span>" + (button || "") + extra, "note");
+  }
+  function espnLookup(id, opts) {
+    opts = opts || {};
+    var el = wayEls();
+    if (!DDF.espn || !el || !/^\d{1,12}$/.test(String(id || ""))) return false;
+    if (espnShown(id)) return true;   /* already looking it up, loaded, or said why not */
+    if (opts.restore && (kept() || (DDF.leagueMeta && DDF.leagueMeta.info()))) return false;   /* a kept league stays as it is */
+    var seq = ++espnSeq, ref = DDF.espn.parseId(el.input.value) || {id: id, season: null};
+    espnLast = {id: id, button: opts.button || ""};
+    var inBox = new RegExp("(^|\\D)" + id + "(\\D|$)");   /* the box still holds this ID (a link, a bare number or text around it) */
+    var current = function () { return seq === espnSeq && provider() === "espn" && inBox.test(el.input.value); };
+    var started = Date.now();
+    /* a lookup the box no longer asks for (emptied, edited, another platform) takes its progress away with it */
+    var stale = function () { if (seq === espnSeq && espnShown(id)) { var o = $("link-result"); o.innerHTML = ""; o.className = ""; } };
+    document.body.classList.remove("espn-loaded");
+    espnProgress(id, [{text: "Asking ESPN for league " + id}]);
+    /* a short pause, so typing an ID digit by digit asks ESPN once */
+    setTimeout(function () {
+      if (!current()) { stale(); return; }
+      whenRows().then(function (rows) {
+        if (!current()) { stale(); return null; }
+        return DDF.espn.load(id, {rows: rows, table: table(), season: ref.season || null, onProgress: function (p) {
+          if (!current()) return;
+          espnProgress(id, [{text: "Found an ESPN league" + (p.name ? ": " + p.name : ""), done: true},
+            {text: p.teams ? "Reading " + plural(p.teams, "roster") : "Reading every roster"}]);
+        }}).then(function (out) {
+          if (!current()) { stale(); return null; }
+          if (!out || !out.ok) { espnFail(id, out, espnLast.button); return out; }
+          var res = out.result;
+          hideEditNames();
+          showResult(res, "espn");
+          var rec = DDF.leaguePaste.record(res, "espn");
+          if (out.settings) rec.importSettings = out.settings;
+          save(rec);
+          askBookmark(res);
+          var lg = res.league || {};
+          espnOut(id, esc("We found: " + (lg.leagueName || "your league") + " on ESPN, " + plural(res.teams.length, "team") + ", " + plural(res.matched, "player")
+            + ". Pick your team below.") + ' <button type="button" class="link-button" data-espn-paste>Paste the rosters page instead</button>', "ok");
+          document.body.classList.add("espn-loaded");
+          status("", "");
+          DDF.espn.lastMs = Date.now() - started;
+          var card = $("recognized"); if (card && card.scrollIntoView) card.scrollIntoView({block: "start"});
+          return out;
+        });
+      }, function () {
+        if (current()) espnOut(id, esc("Player values are still loading. Try again in a moment.") + ' <button type="button" class="link-button" data-espn-retry>Try again</button>', "note");
+        return null;
+      }).catch(function () { if (current()) espnFail(id, {code: "network"}, espnLast.button); });
+    }, opts.delay === undefined ? 350 : opts.delay);
+    return true;
+  }
+  /* the copy steps come back with any other league, another platform, or "Paste the rosters page instead" */
+  document.addEventListener("ddf:pasted", function (e) { var r = e.detail; if (!r || r.source !== "espn") document.body.classList.remove("espn-loaded"); });
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("[data-provider]")) setTimeout(function () { if (provider() !== "espn") document.body.classList.remove("espn-loaded"); }, 0);
+    if (e.target.closest && e.target.closest("[data-espn-paste]")) { document.body.classList.add("show-paste"); $("rosters").focus(); }
+  });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("[data-espn-retry]") || !espnLast) return;
+    var last = espnLast, out = $("link-result");
+    if (out) out.innerHTML = "";
+    espnLookup(last.id, {button: last.button, delay: 0});
+  });
   function initSleeper() {
     var el = wayEls(); if (!el || !DDF.sleeper) return;
     document.addEventListener("click", function (e) {
       if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider();   /* after the toggle's own handler */
     });
     el.btn.addEventListener("click", function () { if (provider() === "sleeper") sleeperGo(); });
+    $("link-result").addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-sleeper-league]");
+      if (!b || provider() !== "sleeper" || !sleeperUser) return;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-sleeper-league]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      sleeperGo({id: b.getAttribute("data-sleeper-league")});
+    });
     el.input.addEventListener("keydown", function (e) { if (e.key === "Enter" && provider() === "sleeper") { e.preventDefault(); sleeperGo(); } });
     /* a pasted link for another platform switches the toggle first (followLink), so Sleeper loads only while Sleeper is on */
     el.input.addEventListener("paste", function () { if (provider() === "sleeper") setTimeout(function () { if (provider() === "sleeper") sleeperGo(); }, 0); });
     el.input.addEventListener("change", function () { if (provider() === "sleeper") sleeperGo(); });
-    el.input.addEventListener("input", function () { sleeperLast = null; followLink(); });
+    el.input.addEventListener("input", function () { sleeperLast = null; if (sleeperUser && DDF.sleeper.parseUsername(el.input.value) !== sleeperUser.input) sleeperUser = null; followLink(); });
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-switch-provider]");
       if (!b) return;
@@ -578,6 +861,11 @@
       if (!/settings\.html$/.test(nextLink.getAttribute("href") || "")) return;
       confirmTeam();
     });
+    var scoringBox = $("scoring-pick");
+    if (scoringBox) scoringBox.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-scoring]"); if (b) pickScoring(b.getAttribute("data-scoring")); });
+    /* Next (to the team page or League settings): the scoring picked on the card becomes the league's */
+    var scoringNext = $("connect-next");
+    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) { applyPickedScoring(); applyImported(); } });
     $("edit-team-names").addEventListener("click", editNamesFromCard);
     $("manual-names").addEventListener("input", manualNames);
     $("manual-team").addEventListener("change", manualRender);
@@ -602,7 +890,8 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  DDF.connectEntry = {check: check, detectDevice: detectDevice, editing: function () { return !!editing; }, sleeperGo: sleeperGo,
-    platformOf: platformOf, followLink: followLink,
-    teamChoice: teamChoice, pickTeam: pickTeam};
+  DDF.connectEntry = {check: check, detectDevice: detectDevice, editing: function () { return !!editing; }, sleeperGo: sleeperGo, espnLookup: espnLookup,
+    platformOf: platformOf, followLink: followLink, readEspnCopied: readEspnCopied, espnCopied: espnCopied,
+    teamChoice: teamChoice, pickTeam: pickTeam,
+    scoringChoice: scoringChoice, pickScoring: pickScoring};
 })();

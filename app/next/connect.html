@@ -54,6 +54,7 @@ body.connect{scrollbar-color:#176c4d #eef1ec;caret-color:#176c4d}.connect ::sele
 .connect[data-entry-provider="sleeper"]:not(.show-paste) #entry{display:none}
 .connect[data-entry-provider="sleeper"] .routes{grid-template-columns:minmax(0,1fr)!important}
 .connect .sleeper-paste{margin:8px 0 0;font-size:14px}.connect .sleeper-example{margin:6px 0 0;font-size:14px;color:#5c6a76;overflow-wrap:anywhere}.connect .sleeper-paste .link-button{min-height:44px}
+.connect #link-result .sleeper-leagues-head{display:block;font-weight:600;color:#12202c;margin-bottom:8px}.connect .sleeper-leagues{display:flex;flex-direction:column;gap:8px}.connect .sleeper-league{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:48px;padding:9px 12px;border:1px solid #dbe0dc;border-radius:10px;background:#fff;color:#12202c;font:inherit;cursor:pointer;width:100%}.connect .sleeper-league strong{overflow-wrap:anywhere}.connect .sleeper-league small{color:#5c6a76;font-size:12.5px}.connect .sleeper-league:hover,.connect .sleeper-league[aria-pressed="true"]{border-color:#176c4d;background:#e8f5ee}
 .connect .link-platform{margin:10px 0 0;color:#176c4d;font-weight:600;font-size:14px}.connect .link-platform .link-button{min-height:44px}.connect #link-result.is-loading{color:#5c6a76}.connect #link-result.is-error{color:#8a3b12;background:#fbeee3;border-radius:8px;padding:10px 14px}.connect #link-result.is-ok{color:#176c4d;font-weight:600}
 .connect .entry-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:#f3f5f2;border:1px solid #dbe0dc;border-radius:10px;padding:12px 14px;margin:0 0 18px}.connect .entry-top p{margin:0;flex:1 1 280px;font-size:15px}.connect .entry-top-actions{display:flex;gap:10px;flex-wrap:wrap}.connect .entry-top .button,.connect .entry-fresh{min-height:44px;display:inline-flex;align-items:center}.connect .entry-fresh{background:#fff;border:1px solid #a83e12;color:#a83e12;border-radius:5px;padding:8px 13px;font-weight:600;cursor:pointer}.connect .replacing-line{margin:4px 0 0;font-size:14px;color:#5c6a76}
 .connect .team-pick{border:0;margin:18px 0 8px;padding:0;min-width:0}.connect .team-pick legend{padding:0;margin:0 0 10px}.connect .team-pick legend h3{margin:0}
@@ -64,6 +65,18 @@ body.connect{scrollbar-color:#176c4d #eef1ec;caret-color:#176c4d}.connect ::sele
 .connect .team-pick-list .team-pick-option{flex-direction:row;flex-wrap:nowrap;margin:0}.connect .team-pick-list .team-pick-text{flex:1 1 0}.connect .team-pick-list .team-pick-option input{display:inline-block;flex:0 0 18px;width:18px;height:18px;min-height:0;margin:0;padding:0;border:0;accent-color:#176c4d}
 .connect .team-pick-text{display:flex;flex-direction:column;min-width:0}.connect .team-pick-text strong{overflow-wrap:anywhere}.connect .team-pick-text small{color:#5c6a76;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
 .connect .team-pick-help{margin:8px 0 0;font-size:14px}
+.connect .scoring-pick{margin:16px 0 8px}.connect .scoring-pick h3{margin:0 0 4px}.connect .scoring-pick p{margin:0 0 10px;font-size:14px}
+.connect .scoring-seg{display:flex;border:1px solid #dbe0dc;border-radius:10px;overflow:hidden;background:#fff;max-width:420px}
+.connect .scoring-seg button{flex:1 1 0;min-width:0;min-height:44px;border:0;border-radius:0;background:#fff;color:#39413b;padding:10px 6px;font:inherit;font-weight:600;cursor:pointer}
+.connect .scoring-seg button+button{border-left:1px solid #dbe0dc}.connect .scoring-seg button[aria-pressed="true"]{background:#e8f5ee;color:#176c4d;box-shadow:inset 0 0 0 1px #176c4d}
+/* ESPN and Yahoo: the rosters link shows as soon as the box holds a league ID, so there is no "Get rosters link" step */
+.connect:not([data-entry-provider="sleeper"]) #get-link{display:none}
+.connect .entry-forget-row{margin:4px 0 0;font-size:14px}.connect #entry-forget,.connect #entry-to-sleeper{min-height:44px}
+.connect .copy-steps{margin:10px 0 6px;padding-left:22px;font-size:14.5px;display:flex;flex-direction:column;gap:4px}.connect .rosters-instead{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:#176c4d}
+/* a public ESPN league read from its ID: the copy steps step aside, as for Sleeper (the paste box stays one tap away) */
+.connect.espn-loaded .way-how,.connect.espn-loaded .way-or,.connect.espn-loaded .jump-paste,.connect.espn-loaded:not(.show-paste) #entry{display:none}.connect.espn-loaded .routes{grid-template-columns:minmax(0,1fr)!important}
+.connect #link-result .espn-out{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.connect #link-result.is-loading,.connect #link-result.is-note{color:#3d4a55}.connect #link-result.is-note .espn-why{font-weight:600;color:#12202c}.connect .espn-why-tip{font-size:14px;color:#5c6a76}.connect .espn-why-tip .link-button{min-height:44px}.connect .espn-look-title{color:#12202c}.connect .espn-prog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14.5px}.connect .espn-prog li{display:flex;align-items:center;gap:8px}.connect .espn-prog li::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;box-sizing:border-box;border:2px solid #176c4d}.connect .espn-prog li.done::before{background:#176c4d}.connect .espn-prog li.on::before{border-right-color:transparent}@media (prefers-reduced-motion:no-preference){.connect .espn-prog li.on::before{animation:espn-spin .8s linear infinite}}@keyframes espn-spin{to{transform:rotate(360deg)}}.connect .espn-look-note{font-size:13px;color:#5c6a76}
+.connect .paste-rosters-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:8px 0 0}.connect #paste-rosters{min-height:44px}.connect .paste-rosters-help{font-size:14px;color:#5c6a76}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 html[data-device="phone"] .dv-desktop{display:none}html[data-device="desktop"] .dv-phone{display:none}
 .dv-toggle{display:none}html[data-device="phone"] .dv-toggle.to-desktop,html[data-device="desktop"] .dv-toggle.to-phone{display:inline-block}
@@ -177,7 +190,7 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
 <section class="step" id="step-1" aria-labelledby="step1-title">
 <h2 id="step1-title"><span class="step-num">Step 1</span>Open your rosters page</h2>
 <div class="routes" id="routes">
-<div class="way way-link"><h3>Have a link or league ID?</h3><p>Paste a link from your league, or your league ID, and we'll give you the link to your rosters page.</p><label for="league-ref">League link or ID</label><div class="cluster"><input type="text" id="league-ref" placeholder="A league link or ID, such as 123456"><button type="button" id="get-link">Get rosters link</button></div><p class="sleeper-example" id="sleeper-example" hidden>For example sleeper.com/leagues/1234567890123456 or just 1234567890123456.</p><p id="link-platform" class="link-platform" role="status" hidden></p><p id="link-result" aria-live="polite"></p><details class="id-help" id="id-help"><summary>Where do I find my league ID?</summary>
+<div class="way way-link"><h3>Have a link or league ID?</h3><p>Paste a link from your league, or your league ID. We read public ESPN leagues straight from ESPN; for any other league we show you what to copy.</p><label for="league-ref">League link or ID</label><div class="cluster"><input type="text" id="league-ref" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="A league link or ID, such as 123456"><button type="button" id="get-link">Get rosters link</button></div><p class="sleeper-example" id="sleeper-example" hidden>Your username is under your profile picture in the Sleeper app; no password. A league link looks like sleeper.com/leagues/1234567890123456.</p><p id="link-platform" class="link-platform" role="status" hidden></p><p id="link-result" aria-live="polite"></p><p class="entry-forget-row"><button type="button" class="link-button" id="entry-forget" hidden>Forget this league</button></p><details class="id-help" id="id-help"><summary>Where do I find my league ID?</summary>
 <div data-idhelp="espn"><p><strong>ESPN Fantasy app</strong></p><ol><li>Open your league in the ESPN Fantasy app.</li><li>Tap the <strong>League</strong> tab.</li><li>Tap <strong>League Info</strong>.</li><li>Check <strong>League ID</strong> under Basic Settings.</li></ol>
 <p>In a web address it is the number after <code>leagueId=</code>:</p><p class="id-example">fantasy.espn.com/football/league?leagueId=<strong>123456</strong></p>
 <div class="id-shots"><figure><a href="img/league-id/espn-app-league.jpg" target="_blank" rel="noopener"><img src="img/league-id/espn-app-league.jpg" alt="ESPN Fantasy app, League tab: League Info is the first icon in the row under the league name" width="600" height="483" loading="lazy" decoding="async"><span class="sr-only"> (opens full size)</span></a><figcaption>League tab: tap League Info.</figcaption></figure><figure><a href="img/league-id/espn-app-league-info.jpg" target="_blank" rel="noopener"><img src="img/league-id/espn-app-league-info.jpg" alt="ESPN Fantasy app, League Info screen: League ID is listed under Basic Settings" width="600" height="1062" loading="lazy" decoding="async"><span class="sr-only"> (opens full size)</span></a><figcaption>League ID under Basic Settings.</figcaption></figure></div></div>
@@ -210,10 +223,11 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
 </details></div>
 </div>
 </section>
-<section id="entry" class="step" aria-labelledby="step2-title"><h2 id="step2-title"><span class="step-num">Step 2</span>Paste every team's roster</h2><p class="step-help">We need every team in your league, not just yours.<span class="dv-desktop"> On the page that lists every team's roster, select everything (Ctrl+A, or Cmd+A on a Mac), copy it (Ctrl+C or Cmd+C), then paste it here (Ctrl+V or Cmd+V).</span></p><p class="phone-tip dv-phone" id="phone-tip">On iPhone: long-press the page, tap Select All, tap Copy, then paste here.</p><p class="dv-switch"><button type="button" class="dv-toggle to-desktop" data-show-device="desktop">On a computer</button><button type="button" class="dv-toggle to-phone" data-show-device="phone">On a phone</button></p><form id="roster-form"><label for="rosters"><strong>Every team's roster</strong></label><p class="replacing-line" id="replacing-line" hidden></p><textarea aria-describedby="entry-help entry-status one-team-error-text" id="rosters" rows="6" placeholder="Paste the rosters for all teams in your league here. Messy is fine, we will clean it up."></textarea><div id="one-team-error" role="alert" hidden><h3>That looks like one team, not the whole league</h3><p id="one-team-error-text">We need every team's roster to value trades. Either copy the full rosters page (League, then Rosters) or add the teams by hand.</p><a class="button" id="error-manual" href="#manual">Enter teams manually</a></div><span id="entry-help" hidden></span><div class="row entry-actions"><a class="button" href="index.html">Back</a><div class="entry-right"><button class="primary" aria-controls="recognized" aria-expanded="false" id="recognize-button">Check my rosters</button><a class="button manual-link" id="manual-toggle" href="#manual" aria-controls="manual" aria-expanded="false">Enter rosters manually</a></div></div><p id="entry-status" role="status" class="notice"></p></form></section>
+<section id="entry" class="step" aria-labelledby="step2-title"><h2 id="step2-title"><span class="step-num">Step 2</span>Paste every team's roster</h2><p class="step-help">We need every team in your league, not just yours.<span class="dv-desktop"> On the page that lists every team's roster, select everything (Ctrl+A, or Cmd+A on a Mac), copy it (Ctrl+C or Cmd+C), then paste it here (Ctrl+V or Cmd+V).</span></p><p class="phone-tip dv-phone" id="phone-tip">On iPhone: long-press the page, tap Select All, tap Copy, then paste here.</p><p class="dv-switch"><button type="button" class="dv-toggle to-desktop" data-show-device="desktop">On a computer</button><button type="button" class="dv-toggle to-phone" data-show-device="phone">On a phone</button></p><form id="roster-form"><label for="rosters"><strong>Every team's roster</strong></label><p class="paste-rosters-row"><button type="button" class="button primary" id="paste-rosters">Use what I copied</button><span class="paste-rosters-help" id="paste-rosters-help" role="status"></span></p><p class="replacing-line" id="replacing-line" hidden></p><textarea aria-describedby="entry-help entry-status one-team-error-text" id="rosters" rows="6" placeholder="Paste the rosters for all teams in your league here. Messy is fine, we will clean it up."></textarea><div id="one-team-error" role="alert" hidden><h3>That looks like one team, not the whole league</h3><p id="one-team-error-text">We need every team's roster to value trades. Either copy the full rosters page (League, then Rosters) or add the teams by hand.</p><a class="button" id="error-manual" href="#manual">Enter teams manually</a></div><span id="entry-help" hidden></span><div class="row entry-actions"><a class="button" href="index.html">Back</a><div class="entry-right"><button class="primary" aria-controls="recognized" aria-expanded="false" id="recognize-button">Check my rosters</button><a class="button manual-link" id="manual-toggle" href="#manual" aria-controls="manual" aria-expanded="false">Enter rosters manually</a></div></div><p id="entry-status" role="status" class="notice"></p></form></section>
 <section class="card connect-recognition" id="recognized" hidden aria-labelledby="recognition-title">
 <div class="row"><h2 id="recognition-title" tabindex="-1">Here's what we read from your paste</h2><button type="button" class="link-button" id="edit-team-names">Edit team names</button></div>
 <p class="muted" id="recognition-summary" role="status"></p>
+<div class="scoring-pick" id="scoring-pick" hidden><h3 id="scoring-pick-title">Scoring</h3><p class="muted" id="scoring-pick-help">A rosters page does not show scoring. Pick your league's.</p><div class="scoring-seg" role="group" aria-labelledby="scoring-pick-title" aria-describedby="scoring-pick-help"><button type="button" data-scoring="ppr" aria-pressed="false">PPR</button><button type="button" data-scoring="half_ppr" aria-pressed="false">Half PPR</button><button type="button" data-scoring="standard" aria-pressed="false">Standard</button></div></div>
 <p id="recognition-league" hidden></p>
 <fieldset class="team-pick" id="team-pick" hidden><legend><h3 id="team-pick-title">Which team is yours?</h3></legend><div class="team-pick-list" id="team-pick-list"></div><p class="muted team-pick-help">Each team's full list is below.</p></fieldset>
 <div id="recognition-teams"></div>
@@ -311,7 +325,7 @@ ALWAYS
 </script>
 </section>
 <div class="row advance-end"><a class="button" href="index.html">Back</a><a class="button primary" id="connect-next" href="setup.html" data-sticky-next data-back-href="index.html" data-back-label="Back" data-next-label="Next: confirm your team" data-summary="Paste your rosters to continue." data-disabled-reason="Paste your rosters to continue.">Next: confirm your team</a><span id="gate-reason" class="gate-reason" role="status"></span></div>
-</main><footer class="cn-foot">Data Driven Football</footer><script src="site.js"></script><!-- ddf-engine --><script src="v2/ddf-value-link.js"></script><script src="ddf-engine.js"></script><script src="v2/kdef-names.js"></script><script src="v2/roster-paste.js"></script><script src="rosterparse.js"></script><script src="league-paste.js"></script><script src="sleeper-import.js"></script><script src="setup-entry.js"></script><script src="connect-entry.js"></script><script src="caveats.js"></script><script>
+</main><footer class="cn-foot">Data Driven Football</footer><script src="site.js"></script><!-- ddf-engine --><script src="v2/ddf-value-link.js"></script><script src="ddf-engine.js"></script><script src="v2/kdef-names.js"></script><script src="v2/roster-paste.js"></script><script src="rosterparse.js"></script><script src="league-paste.js"></script><script src="sleeper-import.js"></script><script src="espn-import.js"></script><script src="setup-entry.js"></script><script src="connect-entry.js"></script><script src="caveats.js"></script><script>
 (() => {
 const page = document.querySelector('main');
 page.querySelector('#manual-toggle').addEventListener('click', event => {
@@ -529,18 +543,136 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
     var has=!!(linked||(kept&&Array.isArray(kept.teams)&&kept.teams.length>1));
     /* JEG-1696: a league kept from an earlier visit (the saved league) moves on too */
     if(!has){try{has=!!(DDF.leagueMeta&&DDF.leagueMeta.info())}catch(e){}}
+    /* a paste asks its scoring on the read card: Next waits for it (connect-entry.js scoringChoice) */
+    var sc=has&&window.DDF&&DDF.connectEntry&&DDF.connectEntry.scoringChoice?DDF.connectEntry.scoringChoice():'n/a';
+    var ok=has&&sc!==null;
     /* a team picked on the read card goes straight to League settings; otherwise Next picks the team on setup.html */
     var nx=document.getElementById('connect-next'),pick=has&&window.DDF&&DDF.connectEntry&&DDF.connectEntry.teamChoice?DDF.connectEntry.teamChoice():null;
     var toSettings=!!(pick&&!pick.askReplace);
     if(nx){nx.setAttribute('data-href',toSettings?'settings.html':'setup.html');nx.setAttribute('data-next-label',toSettings?'Next: league settings':'Next: confirm your team');nx.textContent=nx.getAttribute('data-next-label')}
-    ddfGate([nx],has,'Paste your rosters to continue.','gate-reason');
-    if(window.DDF&&DDF.actionBar&&has)DDF.actionBar.setSummary(toSettings?'Your team: '+pick.name+'. Next: check your league settings.':pick?'Your team: '+pick.name+'. Next: confirm your team':'Rosters added. Pick your team above, or on the next page.');
+    ddfGate([nx],ok,has?'Pick your league\'s scoring to continue.':'Paste your rosters to continue.','gate-reason');
+    if(window.DDF&&DDF.actionBar&&ok)DDF.actionBar.setSummary(toSettings?'Your team: '+pick.name+'. Next: check your league settings.':pick?'Your team: '+pick.name+'. Next: confirm your team':'Rosters added. Pick your team above, or on the next page.');
   }
   if(ta)ta.addEventListener('input',upd);
   document.addEventListener('ddf:link',function(e){var d=e.detail||{};linked=!!(d.state&&!d.error&&d.source!=='none');upd()});
   if(manual)new MutationObserver(upd).observe(manual,{attributes:true,attributeFilter:['hidden']});
   document.addEventListener('ddf:pasted',upd);
   document.addEventListener('ddf-teampick',upd);
+  document.addEventListener('ddf-scoringpick',upd);
   upd();
+})();
+</script><script>
+/* ESPN and Yahoo quick wins (setup audit, 2026-11-20):
+   - the rosters link shows as soon as the box holds a league link or ID (the Get rosters link step is gone);
+   - Paste rosters reads the clipboard in one tap (the browser may ask first; without clipboard access it says how);
+   - the last platform and league ID (the number only, never the rest of a pasted link) are remembered on this device
+     (localStorage ddf.v2.entry-last, cleared by Start fresh or "Forget this league", never sent anywhere) and filled
+     in on the next visit. */
+(function(){
+  var KEY='ddf.v2.entry-last', page=document.querySelector('main');
+  var input=document.getElementById('league-ref'), out=document.getElementById('link-result'), getLink=document.getElementById('get-link');
+  if(!page||!input||!out) return;
+  function platform(){ var b=page.querySelector('[data-provider][aria-pressed="true"]'); return b?b.getAttribute('data-provider'):'espn'; }
+  function idFor(p,value){
+    var m=p==='espn'?(value.match(/leagueId=(\d+)/)||value.match(/\d{5,}/)):p==='yahoo'?(value.match(/\/f1\/(\d+)/)||value.match(/\d{5,}/)):null;
+    return m?(m[1]||m[0]):null;
+  }
+  function rostersUrl(p,id){ return p==='espn'?'https://fantasy.espn.com/football/league/rosters?leagueId='+id:'https://football.fantasysports.yahoo.com/f1/'+id+'/starters'; }
+  /* ESPN: its data view of the league (every roster, slot and setting as plain text), opened with the reader's sign-in */
+  function dataViewUrl(id){ var E=window.DDF&&DDF.espn; return E?E.leagueUrl(E.seasonNow(),id,['mTeam','mRoster','mSettings']):null; }
+  function openHtml(p,id){
+    var view=p==='espn'?dataViewUrl(id):null;
+    if(!view) return '<a class="button primary" id="open-rosters" href="'+rostersUrl(p,id)+'" target="_blank" rel="noopener">Open your '+(p==='espn'?'ESPN':'Yahoo')+' rosters page</a><br>Copy the whole page, then come back and tap Use what I copied in step 2 below.';
+    return '<a class="button primary" id="open-rosters" href="'+view+'" target="_blank" rel="noopener">Open my league on ESPN</a>'
+      +'<ol class="copy-steps"><li>A page of plain text opens: ESPN\'s own data for your league. If it says you are not authorized, sign in on espn.com first.</li>'
+      +'<li>Select all the text and copy it.</li><li>Come back here and tap <strong>Use what I copied</strong>.</li></ol>'
+      +'<a class="rosters-instead" href="'+rostersUrl(p,id)+'" target="_blank" rel="noopener">Or copy the rosters page instead</a>';
+  }
+  function remember(p,id){ if(!/^\d{1,20}$/.test(String(id))) return; try{ localStorage.setItem(KEY, JSON.stringify({v:2, platform:p, id:String(id)})); }catch(e){} forgetShown(true); }
+  function recall(){ try{ var r=JSON.parse(localStorage.getItem(KEY)||'null'); return r&&r.v===2&&/^(espn|yahoo|sleeper)$/.test(r.platform)&&/^\d{1,20}$/.test(r.id)?r:null; }catch(e){ return null; } }
+  var forget=document.getElementById('entry-forget');
+  function forgetShown(on){ if(forget) forget.hidden=!on; }
+  if(forget) forget.addEventListener('click',function(){
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    input.value=''; out.textContent=''; out.className=''; forgetShown(false); input.focus();
+  });
+  /* show the Open button for what is in the box; quiet while typing, a plain message once the box is left */
+  function live(loud){
+    var p=platform(); if(p==='sleeper') return;
+    var value=input.value.trim(), id=idFor(p,value);
+    /* a bare number as long as a Sleeper league ID is no ESPN or Yahoo league: offer Sleeper instead of a dead link
+       (the platform note from connect-entry.js says so where it is on this page) */
+    if(/^\d{15,20}$/.test(value)){
+      if(document.getElementById('link-platform')){ if(out.querySelector('a.button')) out.textContent=''; return; }
+      if(out.querySelector('#entry-to-sleeper')) return;   /* leaving the box (change) must not swap the button out from under a tap */
+      out.className=''; out.innerHTML='That number is as long as a Sleeper league ID. <button type="button" class="link-button" id="entry-to-sleeper">My league is on Sleeper</button>';
+      return;
+    }
+    if(!id){
+      if(loud&&value){ out.className=''; out.textContent='We could not find a league ID in that. Paste a link from your league, or just the number.'; }
+      else if(out.querySelector('a.button')){ out.textContent=''; }
+      return;
+    }
+    var open=openHtml(p,id);   /* ESPN: its data view with the copy steps (the rosters page under it); Yahoo: the rosters page */
+    remember(p,id);
+    /* ESPN: a public league loads from the ID (connect-entry.js espnLookup); the rosters link is the fallback it shows */
+    if(p==='espn'&&window.DDF&&DDF.connectEntry&&DDF.connectEntry.espnLookup&&DDF.connectEntry.espnLookup(id,{button:open,restore:restoring})) return;
+    out.className='';
+    out.innerHTML=open;
+  }
+  var restoring=false;
+  out.addEventListener('click',function(e){
+    if(!e.target.closest||!e.target.closest('#entry-to-sleeper')) return;
+    var b=page.querySelector('[data-provider="sleeper"]'); if(b) b.click();
+    if(window.DDF&&DDF.connectEntry&&DDF.connectEntry.sleeperGo) DDF.connectEntry.sleeperGo();
+  });
+  input.addEventListener('input',function(){ setTimeout(function(){ live(false); },0); });   /* after any platform switch on the same input */
+  input.addEventListener('change',function(){ live(true); });
+  page.querySelectorAll('[data-provider]').forEach(function(b){ b.addEventListener('click',function(){ setTimeout(function(){ live(false); },0); }); });
+  if(getLink) getLink.addEventListener('click',function(){ if(platform()!=='sleeper') setTimeout(function(){ live(true); },0); });
+  /* a Sleeper league that loaded is remembered too */
+  document.addEventListener('ddf:pasted',function(e){ var r=e.detail; if(r&&r.source==='sleeper'&&r.leagueId) remember('sleeper', r.leagueId); });
+  /* the next visit starts where the last one left off */
+  function restore(){   /* after connect-entry.js has set up the toggle (its DOMContentLoaded handler runs first) */
+    var last=recall();
+    if(!last||input.value) return;
+    var btn=page.querySelector('[data-provider="'+last.platform+'"]');
+    if(btn&&platform()!==last.platform) btn.click();
+    input.value=last.id;
+    forgetShown(true);
+    restoring=true; try{ live(false); }finally{ restoring=false; }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',restore); else restore();
+  /* Paste rosters: one tap where the browser allows reading the clipboard */
+  var pb=document.getElementById('paste-rosters'), ta=document.getElementById('rosters'), help=document.getElementById('paste-rosters-help');
+  if(pb&&ta){
+    var phone=document.documentElement.getAttribute('data-device')==='phone';
+    function fallback(){ help.textContent=phone?'Long-press the box below and tap Paste.':'Click the box below and press Ctrl+V (Cmd+V on a Mac).'; ta.focus(); }
+    pb.addEventListener('click',function(){
+      help.textContent='';
+      if(!navigator.clipboard||!navigator.clipboard.readText){ fallback(); return; }
+      navigator.clipboard.readText().then(function(text){
+        if(!text||!text.trim()){ help.textContent='Your clipboard is empty. Copy the page on ESPN or your rosters page first.'; return; }
+        /* ESPN's data view is read as it is, without filling the box with megabytes of text */
+        var CE=window.DDF&&DDF.connectEntry;
+        if(CE&&CE.readEspnCopied&&CE.espnCopied(text)){ CE.readEspnCopied(text,true); return; }
+        ta.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true}));
+        ta.value=text;
+        ta.dispatchEvent(new Event('input',{bubbles:true}));
+      },fallback);
+    });
+    /* back from the ESPN or Yahoo tab: the one button that finishes the copy is right there */
+    var opened=false;
+    out.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('#open-rosters, .rosters-instead')) opened=true; });
+    document.addEventListener('visibilitychange',function(){
+      if(document.visibilityState!=='visible'||!opened) return;
+      opened=false;
+      var kept=null; try{ kept=DDF.state.get('pasted',null); }catch(e){}
+      if(kept&&Array.isArray(kept.teams)&&kept.teams.length>1) return;
+      help.textContent='Welcome back. Copied it? Tap Use what I copied.';
+      pb.scrollIntoView({block:'center'});
+      try{ pb.focus({preventScroll:true}); }catch(e){}
+    });
+  }
 })();
 </script></body></html>

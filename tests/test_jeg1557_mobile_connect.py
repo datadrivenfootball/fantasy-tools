@@ -18,6 +18,7 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
+from tests.test_entry_platform_link_render import espn_data_view
 from tests._dist_server import serve
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,15 +182,16 @@ class MobileConnectTest(_RenderBase):
         self.assertNotIn("Step 1 of 3", text, "how-to slides must not reuse the page's step numbers")
         self.assertIn("Already copied your rosters? Jump to the paste box.", text)
         self.assertEqual(page.get_attribute("#league-ref", "placeholder"), "A league link or ID, such as 123456")
-        page.click("#get-link")
-        self.assertEqual(page.text_content("#link-result"), "Paste a link or league ID first.")
+        # League entry quick wins (2026-11-20): no Get rosters link step on ESPN or Yahoo; the link shows as the box fills
+        self.assertTrue(page.is_hidden("#get-link"))
         page.fill("#league-ref", "no id here")
-        page.click("#get-link")
+        page.locator("#league-ref").blur()
         self.assertIn("could not find a league ID", page.text_content("#link-result"))
         page.click("[data-provider=espn]")
         page.fill("#league-ref", "https://fantasy.espn.com/football/league?leagueId=123456")
-        page.click("#get-link")
-        self.assertEqual(page.get_attribute("#link-result a.button", "href"), "https://fantasy.espn.com/football/league/rosters?leagueId=123456")
+        page.wait_for_selector("#link-result a.button")
+        self.assertEqual(page.get_attribute("#link-result a.button", "href"), espn_data_view("123456"))
+        self.assertEqual(page.get_attribute("#link-result a.rosters-instead", "href"), "https://fantasy.espn.com/football/league/rosters?leagueId=123456")
         page.click("[data-provider=yahoo]")
         page.click("#tutorial > summary")
         toggle = page.locator("[data-walkthrough=yahoo] .dv-toggle:visible").first
