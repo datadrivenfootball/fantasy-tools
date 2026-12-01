@@ -254,3 +254,32 @@ The local runner replicates GitHub `workflow_run` chaining:
 | `rebuild-chain.yml` succeeds | `fidelity-pulse.yml` launched in background |
 | `pages.yml` succeeds or fails | `record_monitor_check.py` called directly with conclusion |
 | `chain-run-feedback.yml` | **Skipped.** Requires real GitHub Actions run IDs (`github.event.workflow_run.id`) which are unavailable without a live GHA run. It only records latency metrics and does not affect correctness. |
+
+## Retired standalone launchd jobs
+
+### com.ddf.fantasysharks-daily (retired 2026-11-30, JEG-1769)
+
+**What it did.** Ran `.worktrees/JEG-621-mac-schedule/ops/mac/run_fantasysharks_daily.sh`
+at 6:15 AM CT daily: scraped Fantasy Sharks then called
+`pipelines/save_fantasysharks_references.py` to write rows to Supabase.
+
+**Why it was retired.** The local runner's `fantasysharks-supabase-sync.yml`
+(dispatched by `source-probe.yml` on new content or max age 20 h) covers the
+same pull, save, and identity-miss recording with full Supabase credentials.
+Running both double-wrote rows and double-scraped the source. The script
+also ran from an old feature worktree and had no SUPABASE_URL in scope, so
+every run logged:
+
+```
+identity queue fantasysharks: WARNING could not record misses (SupabaseError: SUPABASE_URL not set)
+```
+
+**Retirement.** Plist moved to `~/Library/LaunchAgents/disabled/`; job booted
+out with `launchctl bootout gui/$(id -u)/com.ddf.fantasysharks-daily`.
+
+**JEG-621-mac-schedule worktree.** No longer referenced by any active job or
+plist. Remove with:
+```sh
+git -C ~/code/fantasy-tools worktree remove .worktrees/JEG-621-mac-schedule
+```
+once confirmed nothing else depends on it.
