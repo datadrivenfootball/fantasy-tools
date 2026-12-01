@@ -21,7 +21,7 @@
  */
 (function(){
   var DDF=window.DDF=window.DDF||{};
-  var state={summary:null,disabled:null,reason:null},bar,sum,next,orig,srcEl;
+  var state={summary:null,disabled:null,reason:null},bar,sum,next,skip,skipHref,orig,srcEl;
   function isOrigDisabled(){
     return orig.classList.contains('off')||orig.classList.contains('disabled')||orig.getAttribute('aria-disabled')==='true'||orig.hasAttribute('disabled');
   }
@@ -38,6 +38,12 @@
     if(dis){next.removeAttribute('href');next.setAttribute('role','link');next.tabIndex=0}
     else{next.setAttribute('href',orig.getAttribute('href')||'#');next.removeAttribute('role')}
     next.textContent=orig.getAttribute('data-next-label')||orig.textContent.trim();
+    if(skip){
+      skip.classList.toggle('is-disabled',dis);
+      skip.setAttribute('aria-disabled',String(dis));
+      if(dis){skip.removeAttribute('href');skip.setAttribute('role','link');skip.tabIndex=0}
+      else{skip.setAttribute('href',skipHref);skip.removeAttribute('role')}
+    }
     bar.hidden=false;
   }
   function size(){document.documentElement.style.setProperty('--ddf-actionbar-h',bar.offsetHeight+'px')}
@@ -56,8 +62,8 @@
     next=document.createElement('a');next.className='button primary ddf-actionbar__next';next.setAttribute('aria-describedby','ddf-actionbar-sum');
     next.addEventListener('click',function(e){e.preventDefault();if(next.getAttribute('aria-disabled')==='true')return;orig.click()});
     next.addEventListener('keydown',function(e){if(e.key===' '){e.preventDefault();next.click()}});
-    var skipHref=orig.getAttribute('data-skip-href');
-    if(skipHref){var skipEl=document.createElement('a');skipEl.className='button ddf-actionbar__skip';skipEl.href=skipHref;skipEl.textContent=orig.getAttribute('data-skip-label')||'Skip to trades';inner.appendChild(sum);inner.appendChild(next);inner.appendChild(skipEl)}else{inner.appendChild(sum);inner.appendChild(next)}
+    skipHref=orig.getAttribute('data-skip-href');
+    if(skipHref){skip=document.createElement('a');skip.className='button ddf-actionbar__skip';skip.href=skipHref;skip.textContent=orig.getAttribute('data-skip-label')||'Skip to trades';inner.appendChild(sum);inner.appendChild(skip);inner.appendChild(next)}else{inner.appendChild(sum);inner.appendChild(next)}
     bar.appendChild(inner);document.body.appendChild(bar);
     document.documentElement.classList.add('has-actionbar');document.body.classList.add('has-actionbar');
     var mo=new MutationObserver(render);

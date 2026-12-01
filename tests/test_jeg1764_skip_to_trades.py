@@ -228,6 +228,91 @@ class SkipToTradesTest(unittest.TestCase):
     # No sideways scroll
     # ------------------------------------------------------------------
 
+    # ------------------------------------------------------------------
+    # Disabled gate: skip mirrors next's disabled state
+    # ------------------------------------------------------------------
+
+    def test_skip_disabled_when_next_disabled(self):
+        """When Next is disabled (gate), Skip is also disabled and does not navigate."""
+        from playwright.sync_api import sync_playwright
+        with serve(_SERVE_DIR) as base, sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, errors = self._page(browser, base, "explore.html")
+                page.wait_for_selector(".ddf-actionbar__skip", timeout=10_000)
+                # Disable via the live API (mirrors the page-script gate)
+                page.evaluate("() => DDF.actionBar.setDisabled(true, 'No players to trade')")
+                skip = page.query_selector(".ddf-actionbar__skip")
+                self.assertEqual(skip.get_attribute("aria-disabled"), "true",
+                                 "skip: aria-disabled should be true when gate is closed")
+                self.assertIn("is-disabled", skip.get_attribute("class") or "",
+                              "skip: is-disabled class missing when gate is closed")
+                # Dispatching click on disabled skip must NOT navigate
+                url_before = page.url
+                page.dispatch_event(".ddf-actionbar__skip", "click")
+                page.wait_for_timeout(500)
+                self.assertEqual(page.url, url_before, "skip navigated despite being disabled")
+                self.assertEqual(errors, [], f"page errors: {errors}")
+            finally:
+                browser.close()
+
+    # ------------------------------------------------------------------
+    # Bar height on mobile (must stay ≤ 2 tight rows)
+    # ------------------------------------------------------------------
+
+    def test_bar_height_at_375(self):
+        """Skip button must not add a third row: bar stays ≤ 100 px at 375 wide."""
+        from playwright.sync_api import sync_playwright
+        with serve(_SERVE_DIR) as base, sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for url in ("team.html", "explore.html", "partners.html"):
+                    page, errors = self._page(browser, base, url, width=375)
+                    page.wait_for_selector(".ddf-actionbar.is-ready", timeout=10_000)
+                    h = page.eval_on_selector(".ddf-actionbar", "e => e.getBoundingClientRect().height")
+                    self.assertLessEqual(h, 100, f"{url}: bar height {h}px > 100px at 375")
+                    self.assertEqual(errors, [], f"{url}: page errors: {errors}")
+            finally:
+                browser.close()
+
+    # ------------------------------------------------------------------
+    # ws-opt tags on find.html and build.html
+    # ------------------------------------------------------------------
+
+    def test_ws_opt_on_find_html(self):
+        """find.html ws-steps has Optional badges on Pick players and Pick trading partners."""
+        from playwright.sync_api import sync_playwright
+        with serve(_SERVE_DIR) as base, sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, errors = self._page(browser, base, "find.html")
+                page.wait_for_timeout(1000)
+                badges = page.query_selector_all(".ws-steps .ws-opt")
+                self.assertGreaterEqual(len(badges), 2,
+                                        "find.html: expected >=2 .ws-opt badges in ws-steps")
+                self.assertEqual(errors, [], f"find.html: page errors: {errors}")
+            finally:
+                browser.close()
+
+    def test_ws_opt_on_build_html(self):
+        """build.html ws-steps has Optional badges on Pick players and Pick trading partners."""
+        from playwright.sync_api import sync_playwright
+        with serve(_SERVE_DIR) as base, sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, errors = self._page(browser, base, "build.html")
+                page.wait_for_timeout(1000)
+                badges = page.query_selector_all(".ws-steps .ws-opt")
+                self.assertGreaterEqual(len(badges), 2,
+                                        "build.html: expected >=2 .ws-opt badges in ws-steps")
+                self.assertEqual(errors, [], f"build.html: page errors: {errors}")
+            finally:
+                browser.close()
+
+    # ------------------------------------------------------------------
+    # No sideways scroll
+    # ------------------------------------------------------------------
+
     def test_no_sideways_scroll_at_390(self):
         """team, explore, partners fit at 390 wide with skip button visible."""
         from playwright.sync_api import sync_playwright

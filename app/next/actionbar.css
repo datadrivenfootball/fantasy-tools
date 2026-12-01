@@ -21,11 +21,16 @@ body.has-actionbar{padding-bottom:var(--ddf-actionbar-h)}
  .ddf-actionbar .ddf-actionbar__next{flex:1;white-space:normal;line-height:1.2;padding-left:12px;padding-right:12px}
 }
 @media print{.ddf-actionbar{display:none}body.has-actionbar{padding-bottom:0}}
+/* JEG-1764: ws-opt badge for optional step marks */
+.ws-opt{font-size:11px;font-weight:400;padding:1px 5px;border-radius:3px;background:#eef1ec;color:#5c6a76;vertical-align:middle;margin-left:4px;line-height:1.6}
 /* JEG-1764: secondary skip link */
 .ddf-actionbar .ddf-actionbar__skip{color:#4b5a66;border-color:#c7cfca;background:#fff}
-.ddf-actionbar .ddf-actionbar__skip:hover{border-color:#8fa09a;background:#f7f8f5}
+.ddf-actionbar .ddf-actionbar__skip:hover:not(.is-disabled){border-color:#8fa09a;background:#f7f8f5}
+.ddf-actionbar .ddf-actionbar__skip.is-disabled{opacity:.45;pointer-events:none;cursor:not-allowed}
 @media(max-width:600px){
- .ddf-actionbar .ddf-actionbar__skip{flex:1 0 100%;text-align:center;padding-left:12px;padding-right:12px;white-space:normal;line-height:1.2}
+ /* compact text-link on mobile: sits beside Back on the same row (two rows total) */
+ .ddf-actionbar .ddf-actionbar__skip{font-size:12px;padding:4px 8px;min-height:0;border:none;background:transparent;text-decoration:underline;white-space:nowrap}
+ .ddf-actionbar .ddf-actionbar__skip.is-disabled{opacity:.45}
 }
 /* JEG-1557: the blocked-state reason is guidance, not an error; keep the bar to two tight rows on a phone */
 .ddf-actionbar__sum.is-reason{color:#4b5a66;font-weight:500}
