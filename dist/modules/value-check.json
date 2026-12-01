@@ -1,6 +1,6 @@
 {
  "schema": "value-check/2",
- "generated_at": "2026-12-01T11:15:11.965703+00:00",
+ "generated_at": "2026-12-01T11:33:19.404238+00:00",
  "reference_version": "value-reference-002/2",
  "pipeline_version": "value-pipeline/2",
  "tolerance": 0.05,
@@ -967,8 +967,8 @@
   "note": "Clean-room reference written from the methodology text only; it never holds a source. Disagreements are classified in docs/math-review-agenda.md MR-18.",
   "tolerance": 0.05,
   "values_compared": 133416,
-  "mismatches": 106140,
-  "agreement": 0.2044432451879834,
+  "mismatches": 106135,
+  "agreement": 0.20448072195238953,
   "by_series": {
    "indexed:espn": {
     "compared": 7524,
@@ -1000,9 +1000,9 @@
    },
    "indexed:fantasycalc": {
     "compared": 8076,
-    "mismatches": 7949,
+    "mismatches": 7935,
     "no_engine_row": 0,
-    "max_abs_diff": 18.774661246985424,
+    "max_abs_diff": 19.04204479489993,
     "cells_disagreeing": 12
    },
    "indexed:fantasypros": {
@@ -1049,51 +1049,51 @@
    },
    "vorp:fantasycalc": {
     "compared": 8076,
-    "mismatches": 7601,
+    "mismatches": 7605,
     "no_engine_row": 0,
     "max_abs_diff": 44.148587105780635,
     "cells_disagreeing": 12
    },
    "vorp:fantasypros": {
     "compared": 8076,
-    "mismatches": 7606,
+    "mismatches": 7607,
     "no_engine_row": 0,
     "max_abs_diff": 27.768529123862024,
     "cells_disagreeing": 12
    },
    "vorp:cbs": {
     "compared": 8076,
-    "mismatches": 8069,
+    "mismatches": 8063,
     "no_engine_row": 0,
-    "max_abs_diff": 15.10049467179553,
+    "max_abs_diff": 15.131784395441755,
     "cells_disagreeing": 12
    },
    "adj:usatoday": {
     "compared": 8076,
-    "mismatches": 6624,
+    "mismatches": 6625,
     "no_engine_row": 0,
     "max_abs_diff": 45.9210126182112,
     "cells_disagreeing": 12
    },
    "adj:fantasycalc": {
     "compared": 8076,
-    "mismatches": 7569,
+    "mismatches": 7578,
     "no_engine_row": 0,
-    "max_abs_diff": 50.04297240547554,
+    "max_abs_diff": 49.72999157504151,
     "cells_disagreeing": 12
    },
    "adj:fantasypros": {
     "compared": 8076,
-    "mismatches": 7580,
+    "mismatches": 7579,
     "no_engine_row": 0,
-    "max_abs_diff": 40.22096416563089,
+    "max_abs_diff": 40.20532427347778,
     "cells_disagreeing": 12
    },
    "adj:cbs": {
     "compared": 8076,
-    "mismatches": 8059,
+    "mismatches": 8060,
     "no_engine_row": 0,
-    "max_abs_diff": 51.77175707062355,
+    "max_abs_diff": 51.74440859694621,
     "cells_disagreeing": 12
    }
   },
@@ -1281,14 +1281,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 660,
-    "presence": 479,
+    "mismatches": 655,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 7.256143639236491,
+    "max_abs_diff": 8.327462164971719,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.0547220851716606,
       "spec": null,
       "kind": "presence"
      },
@@ -1306,12 +1312,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -1580,13 +1580,19 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 607,
-    "presence": 479,
+    "mismatches": 610,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 13.445796152496117,
+    "max_abs_diff": 14.889502969820642,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -1605,12 +1611,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -1667,7 +1667,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 6.632312787742407,
+    "max_abs_diff": 6.544057101985118,
     "examples": [
      {
       "player_key": 17,
@@ -1748,13 +1748,19 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 595,
-    "presence": 479,
+    "mismatches": 596,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 22.219724822753257,
+    "max_abs_diff": 21.75482042251175,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -1773,12 +1779,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -2052,14 +2052,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 662,
-    "presence": 479,
+    "mismatches": 660,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 10.439290416195112,
+    "max_abs_diff": 11.617955068342065,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.316274760830645,
       "spec": null,
       "kind": "presence"
      },
@@ -2077,12 +2083,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -2351,13 +2351,19 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 623,
-    "presence": 479,
+    "mismatches": 628,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 13.991112398966912,
+    "max_abs_diff": 15.262516083311908,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -2376,12 +2382,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -2438,7 +2438,7 @@
     "mismatches": 672,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 10.663501807860087,
+    "max_abs_diff": 10.729237151016505,
     "examples": [
      {
       "player_key": 17,
@@ -2480,7 +2480,7 @@
     "mismatches": 540,
     "presence": 399,
     "no_engine_row": 0,
-    "max_abs_diff": 25.72410796995285,
+    "max_abs_diff": 25.678222162456127,
     "examples": [
      {
       "player_key": 30,
@@ -2519,13 +2519,19 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 620,
-    "presence": 479,
+    "mismatches": 619,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 31.118583403980765,
+    "max_abs_diff": 31.426903463488273,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -2547,12 +2553,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -2561,10 +2561,10 @@
     "view": "adj",
     "series": "fantasypros",
     "compared": 673,
-    "mismatches": 625,
+    "mismatches": 624,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 29.377295739629655,
+    "max_abs_diff": 29.324953130674476,
     "examples": [
      {
       "player_key": 17,
@@ -2606,7 +2606,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 38.393985193281054,
+    "max_abs_diff": 38.3368031841582,
     "examples": [
      {
       "player_key": 17,
@@ -2823,14 +2823,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 667,
-    "presence": 479,
+    "mismatches": 663,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 12.071382959455018,
+    "max_abs_diff": 13.512631341382438,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.5780953755206295,
       "spec": null,
       "kind": "presence"
      },
@@ -2848,12 +2854,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -3122,14 +3122,20 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 646,
-    "presence": 479,
+    "mismatches": 642,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 13.941286599250759,
+    "max_abs_diff": 15.427851388598796,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.41707778933564676,
       "spec": null,
       "kind": "presence"
      },
@@ -3147,12 +3153,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -3209,7 +3209,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 5.826125644321266,
+    "max_abs_diff": 5.80055963011597,
     "examples": [
      {
       "player_key": 17,
@@ -3291,13 +3291,19 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 645,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 37.56509915264299,
+    "max_abs_diff": 37.95242324417748,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.0494052975103352,
       "spec": null,
       "kind": "presence"
      },
@@ -3315,12 +3321,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -3377,7 +3377,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 36.46683550601556,
+    "max_abs_diff": 36.41545721606199,
     "examples": [
      {
       "player_key": 17,
@@ -3594,14 +3594,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 664,
-    "presence": 479,
+    "mismatches": 668,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 15.657338830607983,
+    "max_abs_diff": 16.826167791147274,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.8357715913483508,
       "spec": null,
       "kind": "presence"
      },
@@ -3619,12 +3625,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -3893,14 +3893,20 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 658,
-    "presence": 479,
+    "mismatches": 656,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 16.85602915830699,
+    "max_abs_diff": 17.866155576187996,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.8496100524653453,
       "spec": null,
       "kind": "presence"
      },
@@ -3921,12 +3927,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -3935,10 +3935,10 @@
     "view": "vorp",
     "series": "fantasypros",
     "compared": 673,
-    "mismatches": 649,
+    "mismatches": 650,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 16.800212102838664,
+    "max_abs_diff": 16.802984408651348,
     "examples": [
      {
       "player_key": 17,
@@ -3980,7 +3980,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 13.246415050293365,
+    "max_abs_diff": 13.238781108214638,
     "examples": [
      {
       "player_key": 17,
@@ -4022,7 +4022,7 @@
     "mismatches": 584,
     "presence": 399,
     "no_engine_row": 0,
-    "max_abs_diff": 38.734275097722865,
+    "max_abs_diff": 38.71721382830451,
     "examples": [
      {
       "player_key": 30,
@@ -4061,14 +4061,20 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 662,
-    "presence": 479,
+    "mismatches": 665,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 50.04297240547554,
+    "max_abs_diff": 49.72999157504151,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.1073574786341585,
       "spec": null,
       "kind": "presence"
      },
@@ -4089,12 +4095,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -4106,7 +4106,7 @@
     "mismatches": 650,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 40.22096416563089,
+    "max_abs_diff": 40.20532427347778,
     "examples": [
      {
       "player_key": 17,
@@ -4148,7 +4148,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 51.77175707062355,
+    "max_abs_diff": 51.74440859694621,
     "examples": [
      {
       "player_key": 17,
@@ -4365,14 +4365,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 660,
-    "presence": 479,
+    "mismatches": 658,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 7.072872378931134,
+    "max_abs_diff": 8.142682609450368,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.0654187623801796,
       "spec": null,
       "kind": "presence"
      },
@@ -4390,12 +4396,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -4665,12 +4665,18 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 603,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 11.532116685467454,
+    "max_abs_diff": 12.97646429928525,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -4689,12 +4695,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -4751,7 +4751,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 5.714297948357739,
+    "max_abs_diff": 5.629608216582739,
     "examples": [
      {
       "player_key": 17,
@@ -4832,13 +4832,19 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 593,
-    "presence": 479,
+    "mismatches": 595,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 17.828151880283293,
+    "max_abs_diff": 18.776208066485637,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -4857,12 +4863,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -4919,7 +4919,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 17.944229282710523,
+    "max_abs_diff": 18.00336288651478,
     "examples": [
      {
       "player_key": 17,
@@ -5136,14 +5136,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 663,
-    "presence": 479,
+    "mismatches": 660,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 10.421245309852708,
+    "max_abs_diff": 11.594011428003954,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.3308046746402198,
       "spec": null,
       "kind": "presence"
      },
@@ -5161,12 +5167,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -5435,13 +5435,19 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 622,
-    "presence": 479,
+    "mismatches": 625,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 12.845896562498808,
+    "max_abs_diff": 14.111294200495465,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -5460,12 +5466,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -5522,7 +5522,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 4.401290534175445,
+    "max_abs_diff": 4.447174015218906,
     "examples": [
      {
       "player_key": 17,
@@ -5564,7 +5564,7 @@
     "mismatches": 539,
     "presence": 399,
     "no_engine_row": 0,
-    "max_abs_diff": 20.629791404253687,
+    "max_abs_diff": 20.61783248386223,
     "examples": [
      {
       "player_key": 30,
@@ -5603,13 +5603,19 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 620,
-    "presence": 479,
+    "mismatches": 621,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 29.373841648815137,
+    "max_abs_diff": 29.83274882923321,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -5631,12 +5637,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -5648,7 +5648,7 @@
     "mismatches": 624,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 24.88069060037318,
+    "max_abs_diff": 24.867160218933215,
     "examples": [
      {
       "player_key": 17,
@@ -5690,7 +5690,7 @@
     "mismatches": 668,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 29.921620597316547,
+    "max_abs_diff": 29.93371806824468,
     "examples": [
      {
       "player_key": 17,
@@ -5908,13 +5908,19 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 661,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 11.212454546946315,
+    "max_abs_diff": 12.69379922447937,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.5948516015815737,
       "spec": null,
       "kind": "presence"
      },
@@ -5932,12 +5938,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -6206,14 +6206,20 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 643,
-    "presence": 479,
+    "mismatches": 646,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 12.190961553838768,
+    "max_abs_diff": 13.718677307483553,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.40605034134498724,
       "spec": null,
       "kind": "presence"
      },
@@ -6231,12 +6237,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -6293,7 +6293,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 2.152581386848567,
+    "max_abs_diff": 2.2186804550176333,
     "examples": [
      {
       "player_key": 17,
@@ -6374,14 +6374,20 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 647,
-    "presence": 479,
+    "mismatches": 648,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 34.68031968883121,
+    "max_abs_diff": 35.13854251763157,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.04749931102400052,
       "spec": null,
       "kind": "presence"
      },
@@ -6399,12 +6405,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -6461,7 +6461,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 30.820937503090967,
+    "max_abs_diff": 30.99745120259714,
     "examples": [
      {
       "player_key": 17,
@@ -6679,13 +6679,19 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 664,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 14.946531745253573,
+    "max_abs_diff": 16.40444083687036,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.8581557527636692,
       "spec": null,
       "kind": "presence"
      },
@@ -6703,12 +6709,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -6977,14 +6977,20 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 663,
-    "presence": 479,
+    "mismatches": 661,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 15.721260768984294,
+    "max_abs_diff": 17.024953183017207,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.8482370043018438,
       "spec": null,
       "kind": "presence"
      },
@@ -7002,12 +7008,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -7064,7 +7064,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 11.138861568481204,
+    "max_abs_diff": 11.218258587209235,
     "examples": [
      {
       "player_key": 17,
@@ -7106,7 +7106,7 @@
     "mismatches": 578,
     "presence": 399,
     "no_engine_row": 0,
-    "max_abs_diff": 34.92937317405823,
+    "max_abs_diff": 34.8919734310436,
     "examples": [
      {
       "player_key": 30,
@@ -7145,14 +7145,20 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 664,
-    "presence": 479,
+    "mismatches": 665,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 47.304529146194284,
+    "max_abs_diff": 47.33731268658884,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.10446204201459329,
       "spec": null,
       "kind": "presence"
      },
@@ -7173,12 +7179,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -7190,7 +7190,7 @@
     "mismatches": 651,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 31.046150688080566,
+    "max_abs_diff": 31.012292915085297,
     "examples": [
      {
       "player_key": 17,
@@ -7232,7 +7232,7 @@
     "mismatches": 673,
     "presence": 566,
     "no_engine_row": 0,
-    "max_abs_diff": 47.20120066064776,
+    "max_abs_diff": 47.14455804230835,
     "examples": [
      {
       "player_key": 17,
@@ -7449,14 +7449,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 656,
-    "presence": 479,
+    "mismatches": 653,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 8.151901982184878,
+    "max_abs_diff": 9.125424523771677,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.059681349950655,
       "spec": null,
       "kind": "presence"
      },
@@ -7474,12 +7480,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -7748,13 +7748,19 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 597,
-    "presence": 479,
+    "mismatches": 600,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 11.20306544747807,
+    "max_abs_diff": 12.520060232778638,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -7773,12 +7779,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -7832,10 +7832,10 @@
     "view": "vorp",
     "series": "cbs",
     "compared": 673,
-    "mismatches": 669,
+    "mismatches": 666,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 6.628313770626384,
+    "max_abs_diff": 6.868649416748511,
     "examples": [
      {
       "player_key": 17,
@@ -7916,13 +7916,19 @@
     "view": "adj",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 592,
-    "presence": 479,
+    "mismatches": 593,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 15.251557828350563,
+    "max_abs_diff": 15.696051611916431,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -7941,12 +7947,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -8000,10 +8000,10 @@
     "view": "adj",
     "series": "cbs",
     "compared": 673,
-    "mismatches": 663,
+    "mismatches": 664,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 16.484051085774958,
+    "max_abs_diff": 16.638784162072433,
     "examples": [
      {
       "player_key": 17,
@@ -8220,14 +8220,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 662,
-    "presence": 479,
+    "mismatches": 659,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 9.191355487798383,
+    "max_abs_diff": 10.457398275523536,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.3244231042929837,
       "spec": null,
       "kind": "presence"
      },
@@ -8245,12 +8251,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -8520,12 +8520,18 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 626,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 10.854818443796326,
+    "max_abs_diff": 12.221837935850573,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -8544,12 +8550,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -8603,10 +8603,10 @@
     "view": "vorp",
     "series": "cbs",
     "compared": 673,
-    "mismatches": 671,
+    "mismatches": 668,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 2.836544961453839,
+    "max_abs_diff": 2.746550291438041,
     "examples": [
      {
       "player_key": 17,
@@ -8645,10 +8645,10 @@
     "view": "adj",
     "series": "usatoday",
     "compared": 673,
-    "mismatches": 539,
+    "mismatches": 540,
     "presence": 399,
     "no_engine_row": 0,
-    "max_abs_diff": 14.447066925543623,
+    "max_abs_diff": 14.345604118520185,
     "examples": [
      {
       "player_key": 30,
@@ -8688,12 +8688,18 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 620,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 21.76191384815452,
+    "max_abs_diff": 21.14273821285343,
     "examples": [
      {
       "player_key": 17,
+      "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -8715,12 +8721,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -8732,7 +8732,7 @@
     "mismatches": 626,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 18.899392705139846,
+    "max_abs_diff": 18.804721424428088,
     "examples": [
      {
       "player_key": 17,
@@ -8774,7 +8774,7 @@
     "mismatches": 673,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 21.111923470800498,
+    "max_abs_diff": 21.167884189196048,
     "examples": [
      {
       "player_key": 17,
@@ -8991,14 +8991,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 667,
-    "presence": 479,
+    "mismatches": 666,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 16.52500632390705,
+    "max_abs_diff": 16.741670222216385,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.5877312471069487,
       "spec": null,
       "kind": "presence"
      },
@@ -9016,12 +9022,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -9377,7 +9377,7 @@
     "mismatches": 673,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 10.807143900190525,
+    "max_abs_diff": 11.195350935130591,
     "examples": [
      {
       "player_key": 17,
@@ -9545,7 +9545,7 @@
     "mismatches": 671,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 27.715462782601897,
+    "max_abs_diff": 27.986193031403438,
     "examples": [
      {
       "player_key": 17,
@@ -9762,14 +9762,20 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 663,
-    "presence": 479,
+    "mismatches": 668,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 18.774661246985424,
+    "max_abs_diff": 19.04204479489993,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 1.8505218724334944,
       "spec": null,
       "kind": "presence"
      },
@@ -9787,12 +9793,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -10061,14 +10061,20 @@
     "view": "vorp",
     "series": "fantasycalc",
     "compared": 673,
-    "mismatches": 665,
-    "presence": 479,
+    "mismatches": 660,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 19.276112211202374,
+    "max_abs_diff": 19.576517737790716,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.8388339888714563,
       "spec": null,
       "kind": "presence"
      },
@@ -10086,12 +10092,6 @@
      },
      {
       "player_key": 53,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
-     },
-     {
-      "player_key": 69,
       "engine": 0,
       "spec": null,
       "kind": "presence"
@@ -10148,7 +10148,7 @@
     "mismatches": 673,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 15.10049467179553,
+    "max_abs_diff": 15.131784395441755,
     "examples": [
      {
       "player_key": 17,
@@ -10190,7 +10190,7 @@
     "mismatches": 580,
     "presence": 399,
     "no_engine_row": 0,
-    "max_abs_diff": 33.77249047104158,
+    "max_abs_diff": 33.74228467576894,
     "examples": [
      {
       "player_key": 30,
@@ -10230,13 +10230,19 @@
     "series": "fantasycalc",
     "compared": 673,
     "mismatches": 664,
-    "presence": 479,
+    "presence": 480,
     "no_engine_row": 0,
-    "max_abs_diff": 46.916085933694156,
+    "max_abs_diff": 46.96160474393253,
     "examples": [
      {
       "player_key": 17,
       "engine": 0,
+      "spec": null,
+      "kind": "presence"
+     },
+     {
+      "player_key": 28,
+      "engine": 0.10189446164883686,
       "spec": null,
       "kind": "presence"
      },
@@ -10257,12 +10263,6 @@
       "engine": 0,
       "spec": null,
       "kind": "presence"
-     },
-     {
-      "player_key": 69,
-      "engine": 0,
-      "spec": null,
-      "kind": "presence"
      }
     ]
    },
@@ -10274,7 +10274,7 @@
     "mismatches": 650,
     "presence": 495,
     "no_engine_row": 0,
-    "max_abs_diff": 28.14342603412781,
+    "max_abs_diff": 28.115919412767887,
     "examples": [
      {
       "player_key": 17,
@@ -10316,7 +10316,7 @@
     "mismatches": 673,
     "presence": 562,
     "no_engine_row": 0,
-    "max_abs_diff": 45.6849027293365,
+    "max_abs_diff": 45.64095717061048,
     "examples": [
      {
       "player_key": 17,
