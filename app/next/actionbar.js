@@ -63,7 +63,7 @@
     next.addEventListener('click',function(e){e.preventDefault();if(next.getAttribute('aria-disabled')==='true')return;orig.click()});
     next.addEventListener('keydown',function(e){if(e.key===' '){e.preventDefault();next.click()}});
     skipHref=orig.getAttribute('data-skip-href');
-    if(skipHref){skip=document.createElement('a');skip.className='button ddf-actionbar__skip';skip.href=skipHref;skip.textContent=orig.getAttribute('data-skip-label')||'Skip to trades';inner.appendChild(sum);inner.appendChild(skip);inner.appendChild(next)}else{inner.appendChild(sum);inner.appendChild(next)}
+    if(skipHref){skip=document.createElement('a');skip.className='button ddf-actionbar__skip';skip.href=skipHref;var skipLabel=orig.getAttribute('data-skip-label')||'Skip to trades',sp=skipLabel.indexOf(' ');skip.title=skipLabel;skip.appendChild(document.createTextNode(sp>0?skipLabel.slice(0,sp):skipLabel));if(sp>0){var more=document.createElement('span');more.className='ddf-actionbar__skip-more';more.textContent=skipLabel.slice(sp);skip.appendChild(more)}inner.appendChild(sum);inner.appendChild(skip);inner.appendChild(next)}else{inner.appendChild(sum);inner.appendChild(next)}
     bar.appendChild(inner);document.body.appendChild(bar);
     document.documentElement.classList.add('has-actionbar');document.body.classList.add('has-actionbar');
     var mo=new MutationObserver(render);

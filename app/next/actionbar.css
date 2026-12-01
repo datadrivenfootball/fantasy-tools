@@ -28,8 +28,12 @@ body.has-actionbar{padding-bottom:var(--ddf-actionbar-h)}
 .ddf-actionbar .ddf-actionbar__skip:hover:not(.is-disabled){border-color:#8fa09a;background:#f7f8f5}
 .ddf-actionbar .ddf-actionbar__skip.is-disabled{opacity:.45;pointer-events:none;cursor:not-allowed}
 @media(max-width:600px){
- /* compact text-link on mobile: sits beside Back on the same row (two rows total) */
- .ddf-actionbar .ddf-actionbar__skip{font-size:12px;padding:4px 8px;min-height:0;border:none;background:transparent;text-decoration:underline;white-space:nowrap}
+ /* compact text link on phones, beside Back and Next on one row (two rows in all). It keeps the 44px tap target; the
+    visible word is "Skip" and the rest of the label is for screen readers, so Next keeps its width. */
+ .ddf-actionbar .ddf-actionbar__skip{font-size:13px;padding:0 6px;min-width:44px;min-height:44px;border:none;background:transparent;text-decoration:underline;white-space:nowrap}
+ .ddf-actionbar .ddf-actionbar__skip-more{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .ddf-actionbar__in:has(.ddf-actionbar__skip){column-gap:6px}
+ .ddf-actionbar .ddf-actionbar__skip+.ddf-actionbar__next{padding-left:8px;padding-right:8px}
  .ddf-actionbar .ddf-actionbar__skip.is-disabled{opacity:.45}
 }
 /* JEG-1557: the blocked-state reason is guidance, not an error; keep the bar to two tight rows on a phone */
