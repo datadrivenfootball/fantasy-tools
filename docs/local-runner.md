@@ -45,7 +45,13 @@ same second, and a lock on the file name alone dropped all but the first).
 | `~/Library/Logs/ddf-runner/poller.log` | launchd poller output |
 | `~/Library/Logs/ddf-runner/<ts>-<workflow>.log` | per-run act output |
 | `~/ddf-runner/repo/` | runner clone (kept up-to-date before each run) |
-| `~/ddf-runner/artifacts/` | act artifact uploads |
+| `~/ddf-runner/artifacts/` | act artifact uploads (`<ts>-<workflow>/<run>/<name>/<name>.zip`) |
+
+GitHub's artifact API (`gh api .../actions/artifacts`, `gh run download`) never
+sees these uploads; it still returns the last GitHub-hosted run's. A workflow
+that reads another run's artifact must look here first
+(`ci/local/latest_artifact.py`). JEG-1780: rebuild-chain's bake decision read
+the 2026-11-28 GitHub-hosted ESPN scrape for days, so ESPN stayed on Week 12.
 | `~/Library/Application Support/ddf-runner/last_runid` | last-seen cron row id |
 
 ## Adding secrets to Keychain
