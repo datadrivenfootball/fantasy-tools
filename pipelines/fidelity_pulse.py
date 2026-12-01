@@ -350,12 +350,16 @@ class _TableParser(HTMLParser):
         self._heading = ""
         self._hbuf: list[str] | None = None
         self._tbuf: list[str] | None = None
+        self._skip = 0  # inside <style>/<script>: their text is not page text
         self._table: Table | None = None
         self._row: list[str] | None = None
         self._cell: list[str] | None = None
         self._depth = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script"):
+            self._skip += 1
+            return
         if tag == "title":
             self._tbuf = []
         elif tag in self.HEADINGS:
@@ -372,15 +376,19 @@ class _TableParser(HTMLParser):
             self._cell.append(" ")
 
     def handle_endtag(self, tag):
+        if tag in ("style", "script"):
+            self._skip = max(0, self._skip - 1)
+            return
         if tag == "title" and self._tbuf is not None:
             # The document title is the first <title>; later ones are SVG icon titles.
             self.title = self.title or " ".join("".join(self._tbuf).split())
             self._tbuf = None
         elif tag in self.HEADINGS and self._hbuf is not None:
-            # JEG-1700: an empty heading keeps the position. Zero-width characters and soft
-            # hyphens are not whitespace to str.split(), so the Week 12 2026 FantasyPros page's
-            # empty <h3> between the QB heading and the QB table replaced "Quarterback ..."
-            # and the QB table was read as no position (red publisher_vs_stored hold).
+            # JEG-1700: a heading with no visible text keeps the position. The Week 12 2026
+            # FantasyPros page has an <h3> between the QB heading and the QB table holding only
+            # a pasted Google Sheets <style> block; its CSS was read as heading text, replaced
+            # "Quarterback ..." and the QB table was read as no position. Style/script text is
+            # skipped (handle_data); invisible characters are dropped here.
             text = " ".join(_INVISIBLE.sub("", "".join(self._hbuf)).split())
             if text:
                 self._heading = text
@@ -401,6 +409,8 @@ class _TableParser(HTMLParser):
             self._depth = max(0, self._depth - 1)
 
     def handle_data(self, data):
+        if self._skip:
+            return
         if self._tbuf is not None:
             self._tbuf.append(data)
         if self._hbuf is not None:

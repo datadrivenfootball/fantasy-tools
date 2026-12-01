@@ -1004,6 +1004,17 @@ class Parsers(unittest.TestCase):
         rows, _ = fp.read_tables("fantasypros", fp.parse_page(html)[1])
         self.assertEqual([], rows)
 
+    def test_style_block_heading_keeps_the_position(self):
+        """JEG-1700: the live Week 12 2026 page's blank <h3> is a pasted Google Sheets fragment holding a
+        <style> block. HTMLParser hands style/script text to handle_data; it must not become the heading."""
+        table = ("<table><tr><th>Name</th><th>Team</th><th>Value</th><th>2QB Value</th></tr>"
+                 "<tr><td>Josh Allen</td><td>BUF</td><td>29.1</td><td>69.5</td></tr></table>")
+        frag = '<h3><google-sheets-html-origin></google-sheets-html-origin></p>\n<style type="text/css"><!--td {border: 1px solid #cccccc;overflow: hidden;padding: 2px 3px 2px 3px;vertical-align: bottom;}br {mso-data-placement:same-cell;}--></style>\n</h3>'
+        for blank in (frag, frag.replace("br {", "td > br {"), "<h3><script>var x = 1 > 0;</script></h3>"):
+            html = "<h3>Quarterback Fantasy Football Trade Value Chart</h3>" + blank + table
+            rows, notes = fp.read_tables("fantasypros", fp.parse_page(html)[1])
+            self.assertEqual(["QB"], [r.pos for r in rows], blank)
+
     def test_first_title_wins(self):
         title, _ = fp.parse_page(cbs_html(CBS))
         self.assertIn("Week 5", title)

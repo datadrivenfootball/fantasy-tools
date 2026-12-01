@@ -51,6 +51,15 @@ PLAYERS = [
     {"player_key": 1, "full_name": "Brock Bowers", "position": "TE"},
 ]
 
+# JEG-1700: the real blank <h3> on the live Week 12 2026 page (between the QB
+# heading and the QB table): a pasted Google Sheets fragment holding a <style> block.
+WEEK12_STYLE_H3 = '<h3><google-sheets-html-origin></google-sheets-html-origin></p>\n<style type="text/css"><!--td {border: 1px solid #cccccc;overflow: hidden;padding: 2px 3px 2px 3px;vertical-align: bottom;}br {mso-data-placement:same-cell;}--></style>\n</h3>'
+STYLE_H3_VARIANTS = (
+    WEEK12_STYLE_H3,
+    WEEK12_STYLE_H3.replace("br {", "td > br {"),  # CSS containing ">"
+    "<h3><script>var x = 1 > 0;</script><!-- note > here --></h3>",
+)
+
 
 class ParseTablesTest(unittest.TestCase):
     def test_positions_from_headings_and_1qb_value(self):
@@ -80,6 +89,17 @@ class ParseTablesTest(unittest.TestCase):
                                 "Quarterback Fantasy Football Trade Value Chart</h2><h3>Sponsored</h3>")
         with self.assertRaises(RuntimeError):
             fp.parse_tables(reset)
+
+    def test_week12_style_block_heading_keeps_the_position(self):
+        """JEG-1700: the live Week 12 page's blank <h3> holds a <style> block.
+        Style, script and comment text is not heading text, even when it
+        contains ">"."""
+        for blank in STYLE_H3_VARIANTS:
+            page = _page().replace("Quarterback Fantasy Football Trade Value Chart</h2>",
+                                   "Quarterback Fantasy Football Trade Value Chart</h2>" + blank)
+            rows = fp.parse_tables(page)
+            self.assertEqual([r[0] for r in rows], ["QB", "RB", "WR", "TE"], blank)
+            self.assertEqual(fp.parse_superflex(page), {("Josh Allen", "BUF"): 69.5}, blank)
 
     def test_custom_table_element_does_not_swallow_the_qb_section(self):
         """Hardening: a tag that starts with "table" (a table of contents, a

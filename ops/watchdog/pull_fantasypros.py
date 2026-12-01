@@ -264,8 +264,14 @@ _SECTION_RE = re.compile(r"<(h[23])(?=[\s>])[^>]*>(.*?)</\1\s*>|<table(?=[\s>])[
 _INVISIBLE_RE = re.compile("[\u00ad\u200b\u200c\u200d\u2060\ufeff]")
 
 
+# Markup whose content is not visible text: style and script blocks, comments.
+# The Week 12 2026 page's blank <h3> holds a pasted Google Sheets <style> block.
+_NON_TEXT_RE = re.compile(r"<(style|script)(?=[\s>])[^>]*>.*?</\1\s*>|<!--.*?-->", re.S | re.I)
+
+
 def _heading_text(raw):
-    return re.sub(r"\s+", " ", _INVISIBLE_RE.sub("", _cell_text(raw))).strip().lower()
+    visible = _cell_text(_NON_TEXT_RE.sub("", raw))
+    return re.sub(r"\s+", " ", _INVISIBLE_RE.sub("", visible)).strip().lower()
 
 
 def _position_tables(html):

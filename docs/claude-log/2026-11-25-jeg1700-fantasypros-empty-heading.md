@@ -47,3 +47,13 @@ test-core shard 1 now runs 22 to 30+ minutes with setup, and its job limit is 30
 before its deploy job got a runner. Run 45630372379 (84be8ac2) hit the same limit at 14:55. The fix that shipped is #1547 on main (rebalanced shard 1, shard limits 40 minutes); this PR's
 own 45-minute change was dropped in the merge of main (17:10 UTC). Deploy 45654391850 (f161254f) passed every
 shard and went live at 17:03 (live tag tv-20261125-1629-f161254, USA Today Week 12, no hold).
+
+## Correction, 2026-11-30 (review of #1538)
+
+The zero-width diagnosis above was wrong for the live page. The blank `<h3>` between the QB heading and the QB
+table holds a pasted Google Sheets fragment: `<google-sheets-html-origin>` plus a `<style>` block. The ingest
+only passed by luck (its tag-strip regex swallowed the CSS because the CSS had no `>`), and the fidelity pulse
+still read the CSS as heading text, so QB stayed "no table found". Both parsers now ignore style, script and
+comment content when reading heading text. Tests use the real fragment and two variants (CSS containing `>`,
+a `<script>`); both fail on the old code. On the saved live Week 12 page, ingest and pulse each read QB 32,
+RB 52, WR 74, TE 20.
