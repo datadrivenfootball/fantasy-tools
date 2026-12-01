@@ -1,0 +1,31 @@
+## 2026-11-30 - JEG-1762 Learn page (/learn) loads too slowly
+
+Contract: measure why /learn is slow on a cold load and make its text render fast, with the engine and its data
+loading after the text or on demand. No content, wording or element changed.
+
+### Verified (check named)
+- Cause, measured with `tools/perf/learn_load.py` (Playwright + CDP, cold, cache off, local gzip server of
+  origin/main's `make sync` dist, median of 3): learn.html carried the whole value engine although only How we get
+  our numbers reads it. HTML 1.24 MB raw / 119 KB gz, of which the players-data island is 1.13 MB; 6 engine scripts
+  and 6 head preloads of engine data (comparison-sources-data.json 215 KB); 620 KB compressed in all; 1.5 s of long
+  tasks on the phone profile. The Writing script waited for DOMContentLoaded (so for every engine script), then
+  fetched posts.json and the post in turn. Writing text: desktop 0.74 s, phone 4.1 s. Live site run: phone 5.1-5.4 s.
+- After (same harness, branch dist): Writing text desktop 0.36 s, phone 1.29 s; 13 requests / 244 KB instead of
+  25 / 620 KB; phone long tasks 1.5 s -> 0.3 s. A direct `#numbers/pie` link: desktop 1.02 -> 1.09 s, phone 5.59 -> 5.65 s.
+- Trade-off measured: opening How we get our numbers after the Writing tab has loaded (hash change, no hover warm-up)
+  takes desktop 0.05 -> 0.79 s, phone 0.14 -> 3.7 s, because the engine now loads then (the tab shows its
+  "Working out the numbers" status meanwhile).
+- `tests/test_learn_load_budget.py` (registry shard 1) passes on the branch and fails 3/3 against origin/main's dist.
+- Existing suites run on the branch: test_build_root_pages, test_engine_data_preload, test_next_preview,
+  test_build_swap_routes, test_jeg1393_r7_wording, test_learn_engine_parity, test_jeg1557_mobile_connect,
+  test_jeg1595_mobile_menu, test_analytics_privacy, test_live_page_synthetic (RENDER_TESTS_REQUIRED=1): 105 OK,
+  1 skipped (test_live_page_synthetic needs tests/rendered_gate's npm install, not present here).
+- Smoke (Playwright): Writing index, manifesto, Numbers tab click (pie and health checks render), glossary deep
+  link; no console errors; each engine data file fetched once, by its preload.
+- Found and fixed while testing: the engine's dataset-health inline script waits for DOMContentLoaded, then reads
+  TradeValueProductData; run before the engine scripts it threw "Source freshness is unavailable"
+  (test_jeg1393_r7_wording caught it). boot() now runs each inline script after the scripts before it; passes 3/3.
+
+### Claimed, not confirmed
+- The live site gains about the same as the local runs (not deployed; Cloudflare serves br, the harness gzip).
+- `tests/rendered_gate/gate.mjs`'s root-page error sweep stays clean (not run locally; the smoke saw no page errors).

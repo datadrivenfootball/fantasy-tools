@@ -960,6 +960,10 @@
     $('tr-copy-link').addEventListener('click', function () { copy(permalink('trace', state.player), this); });
     $('tr-copy-json').addEventListener('click', function () { copy(jsonFor(byKey[state.player]), this); });
     ['set-scoring', 'set-teams', 'set-sf'].forEach(function (id) { $(id).addEventListener('change', changeSettings); });
+    /* JEG-1762: the engine starts on demand; begin loading it when the reader reaches for this tab, so it is
+       usually in by the time the tab opens. */
+    var warm = function () { if (LE() && LE().boot) LE().boot().catch(function () {}); };
+    ['pointerenter', 'focus', 'touchstart'].forEach(function (ev) { $('tab-numbers').addEventListener(ev, warm, { once: true, passive: true }); });
     window.addEventListener('hashchange', route);
     /* The reader's league or overrides changed elsewhere (another tab): read the engine again. */
     if (LE()) LE().onRebuild(function () { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); });

@@ -182,7 +182,7 @@ main a:focus-visible,main button:focus-visible{outline:3px solid #176c4d;outline
 @media(max-width:760px){.learn .nx-area-tabs{margin:-8px 0 24px}.learn .nx-area-tabs a,.learn .nx-tabs a{padding:10px 10px;font-size:14px}.learn .nx-card{padding:18px 16px}.learn .nx-pie-grid{grid-template-columns:1fr;gap:18px}.learn .nx-donut{max-width:220px}.learn .nx-legend{grid-template-columns:1fr}.learn .nx-big{font-size:46px}.learn .nx-steps>li{padding-left:38px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.learn .feature-card:hover{transform:none}}
 @media(max-width:760px){.learn main{padding-top:28px}.learn .feature-card{padding:22px 20px}.learn .post-list a{grid-template-columns:1fr}.learn .post-body{font-size:18px}.learn .post-body h2{font-size:23px}.learn .post-pager{grid-template-columns:1fr}.learn .post-pager .next{grid-column:1}.learn .sitemap .in{grid-template-columns:repeat(2,minmax(0,1fr))}.learn nav a,.learn .morewrap>button{font-size:12px;padding:8px}}
-</style><script src="site.js" defer></script><script src="learn/render.js" defer></script><script src="ddf-engine.js" defer></script><script src="v2/audit-pie.js" defer></script><script src="v2/audit-source.js" defer></script><script src="learn/numbers/learn-engine.js" defer></script><script src="learn/numbers/numbers.js" defer></script></head><body class="learn">
+</style><script src="site.js" defer></script><script src="learn/render.js" async></script><script src="v2/audit-pie.js" defer></script><script src="v2/audit-source.js" defer></script><script src="learn/numbers/learn-engine.js" defer></script><script src="learn/numbers/numbers.js" defer></script></head><body class="learn">
 <header><div class="header-inner"><div class="brand">DDF<small>DATA DRIVEN FOOTBALL</small></div><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="values.html">Values</a><div class="morewrap"><button type="button" aria-expanded="false" aria-controls="learn-more">More ▾</button><div class="menu" id="learn-more"><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="waivers.html">Waivers</a><a href="team.html">Team assessment</a><a href="explore.html">Pick players</a><a href="partners.html">Pick trading partners</a><a href="values.html">Values</a><a href="values.html#buy-sell">Buy / Sell</a><a href="values.html#overrides">Overrides</a><a href="learn.html" aria-current="page">Learn</a><a href="learn.html#numbers/pie">How we get our numbers</a><a href="ai.html">Use DDF with AI</a><a href="connect.html">Paste my league</a><a href="setup.html">Your team</a><a href="settings.html">League settings</a></div></div></nav></div></header>
 <main id="learn-main">
   <div class="nx-area-tabs" role="tablist" aria-label="Learn" id="learn-area-tabs">
@@ -342,7 +342,10 @@ main a:focus-visible,main button:focus-visible{outline:3px solid #176c4d;outline
 <footer class="sitemap"><div class="in"><div><h2>TRADE</h2><a href="index.html">Home</a><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="waivers.html">Waivers</a></div><div><h2>VALUES</h2><a href="values.html">Values</a><a href="values.html#buy-sell">Buy / Sell</a><a href="values.html#overrides">Overrides</a></div><div><h2>YOUR LEAGUE</h2><a href="connect.html">Paste my league</a><a href="setup.html">Your team</a><a href="settings.html">League settings</a><a href="teams.html">Edit teams</a><a href="team.html">Team assessment</a><a href="explore.html">Pick players</a><a href="partners.html">Pick trading partners</a></div><div><h2>LEARN</h2><a href="learn.html">Learn</a><a href="learn.html#numbers/pie">How we get our numbers</a><a href="ai.html">Use DDF with AI</a><a href="freshness.html">Source freshness</a></div></div><div class="footer">Data Driven Football</div></footer>
 <script>(()=>{const wrap=document.querySelector('.morewrap'),button=wrap.querySelector('button');new MutationObserver(()=>button.setAttribute('aria-expanded',String(wrap.classList.contains('open')))).observe(wrap,{attributes:true,attributeFilter:['class']});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wrap.classList.contains('open')){wrap.classList.remove('open');button.focus()}});})();</script>
 <script>
-window.addEventListener('DOMContentLoaded', () => {
+/* Page speed (JEG-1762): Writing starts as soon as its markup and learn/render.js are in, not at DOMContentLoaded,
+   so the text does not wait for the rest of the page. render.js is async; start now if it already ran, else on its load. */
+(() => {
+const startWriting = () => {
   const L = window.DDFLearn;
   const $ = id => document.getElementById(id);
   const KIND = { manifesto: 'Manifesto', methodology: 'Methodology', post: 'Post' };
@@ -435,7 +438,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   let first = true;
   async function route() {
-    if (window.DDFNumbers && window.DDFNumbers.isNumbersHash()) { first = false; return; }
+    if ((window.DDFNumbers && window.DDFNumbers.isNumbersHash()) || /^#numbers(\/|\?|$)/.test(location.hash)) { first = false; return; }
     const slug = decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0]).trim();
     let focusEl;
     if (!slug) {
@@ -484,6 +487,16 @@ window.addEventListener('DOMContentLoaded', () => {
     show('');
     $('learn-error').hidden = false;
   });
-});
-</script><!-- ddf-engine -->
+};
+const renderScript = document.querySelector('script[src*="learn/render.js"]');
+if (window.DDFLearn || !renderScript) startWriting();
+else {
+  renderScript.addEventListener('load', startWriting, { once: true });
+  renderScript.addEventListener('error', () => { $id('learn-error').hidden = false; }, { once: true });
+}
+function $id(id) { return document.getElementById(id); }
+})();
+</script><!-- Page speed (JEG-1762): the value engine (its hidden page, scripts and the players data) is only for How we get our numbers.
+     It waits inert in this template and learn/numbers/learn-engine.js starts it the first time that tab needs a number. -->
+<template id="learn-engine"><!-- ddf-engine --><script src="ddf-engine.js" defer></script></template>
 </body></html>
