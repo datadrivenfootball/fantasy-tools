@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-01T04:20:56.483887+00:00",
-  "nfl_week": 12,
+  "run_at": "2026-12-01T05:05:26.094349+00:00",
+  "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
     "fantasycalc": "promoted 3/3",
@@ -30,7 +30,7 @@
       ],
       "detail": "438/438 values match exactly across 6 columns; 0 value mismatches, 0 publisher players not stored, 32 stored players not on the page; parse notes: no table found for QB",
       "hold_severity": "red",
-      "week": 12
+      "week": 13
     }
   },
   "runner": "github-actions",
@@ -104,20 +104,20 @@
     "usatoday": {
       "content_vintage": "2026-11-25",
       "content_week": 12,
-      "health_status": "ok",
-      "lagging_one_week": false
+      "health_status": "warning",
+      "lagging_one_week": true
     },
     "fantasycalc": {
       "content_vintage": "Week 12",
       "content_week": 12,
-      "health_status": "ok",
-      "lagging_one_week": false
+      "health_status": "warning",
+      "lagging_one_week": true
     },
     "fantasypros": {
       "content_vintage": "2026-11-24",
       "content_week": 12,
-      "health_status": "ok",
-      "lagging_one_week": false
+      "health_status": "warning",
+      "lagging_one_week": true
     },
     "espn": {
       "content_vintage": "2026-11-30",
@@ -128,14 +128,14 @@
     "cbs": {
       "content_vintage": "Week 12",
       "content_week": 12,
-      "health_status": "ok",
-      "lagging_one_week": false
+      "health_status": "warning",
+      "lagging_one_week": true
     },
     "cbsros": {
       "content_vintage": "2026-11-30",
       "content_week": 12,
-      "health_status": "ok",
-      "lagging_one_week": false
+      "health_status": "warning",
+      "lagging_one_week": true
     },
     "razzball": {
       "content_vintage": "2026-11-29",
@@ -150,81 +150,89 @@
       "label_week": 12,
       "published_at": "2026-11-24T18:50:44+00:00",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "cbsros": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-30",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "espn": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-28",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "fantasycalc": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-30T22:24:01+00:00",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "fantasypros": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-24",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "razzball": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-29",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "usatoday": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-25",
       "basis": "section_label",
-      "expected_week": 12,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 13,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-03T12:00:00-06:00"
     }
   },
   "stale_sources": [],
-  "lagging_sources": [],
+  "lagging_sources": [
+    "cbs",
+    "cbsros",
+    "espn",
+    "fantasycalc",
+    "fantasypros",
+    "razzball",
+    "usatoday"
+  ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "fantasypros": "fidelity: publisher_vs_stored"
