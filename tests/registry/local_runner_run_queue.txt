@@ -1,0 +1,5 @@
+# JEG-1771: queued local-runner runs take the global run lock in arrival order;
+# triggers.py running() sees both lock names and no prefix matches
+shard: 1
+run: python3 -m unittest tests.test_local_runner_run_queue
+run: python3 -m unittest tests.test_local_runner_triggers_running
