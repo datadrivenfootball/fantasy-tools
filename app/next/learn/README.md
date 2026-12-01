@@ -86,7 +86,10 @@ which loads the engine and the reader's numbers), when a Numbers view needs a nu
 focuses or touches the "How we get our numbers" tab, whichever comes first: the external scripts are all requested at
 once and run in order, and each inline script runs after the scripts before it (the
 engine's dataset-health script waits for DOMContentLoaded, then reads
-`TradeValueProductData`, so it must not run ahead of `product-data.js`). The Writing script starts as soon as
+`TradeValueProductData`, so it must not run ahead of `product-data.js`). The template's
+data preloads become plain fetches when the fetch-share shim has run, so the engine's
+own fetches reuse them and Chrome reports no unused preload. If `render.js` fails,
+the window load event shows the Writing error box. The Writing script starts as soon as
 `learn/render.js` (async) has run, not at DOMContentLoaded.
 
 Measured cold (`tools/perf/learn_load.py`, local gzip server, 2026-11-30): Writing

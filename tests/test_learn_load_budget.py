@@ -16,7 +16,9 @@ What we guard:
 - in a browser, the Writing tab renders its text with no engine file requested and under a byte budget;
 - then (Jeremy, 2026-11-30, option B) the engine and the numbers load in the background with no tab interaction, and
   opening How we get our numbers shows the value pie without its "Working out the numbers" status; each engine
-  script and data file is fetched once (data by its preload), with no console error or unused-preload warning.
+  script and data file is fetched once (the template's data preloads become shared fetches), the dataset health box
+  fills, and there is no console error or unused-preload warning;
+- if learn/render.js fails to load, the Writing tab shows its error box rather than staying blank.
 """
 from __future__ import annotations
 
@@ -120,20 +122,45 @@ class LearnLoadTest(unittest.TestCase):
                 page.wait_for_selector("#pie-title:not(:empty)", timeout=2000)
                 self.assertFalse(page.evaluate("() => window.__busy"), "Numbers showed its loading status after the background load")
 
-                page.wait_for_timeout(3500)   # Chrome reports an unused preload a few seconds after it lands
                 # The engine's inline scripts run after the engine scripts before them, as when the parser ran them:
-                # its dataset health reads TradeValueProductData once DOMContentLoaded would have passed.
-                self.assertNotIn("Unavailable", page.text_content("#dataHealthCounts") or "")
+                # its dataset health reads TradeValueProductData once DOMContentLoaded would have passed, and fills.
+                page.wait_for_function("() => /curves/.test(document.getElementById('dataHealthCounts').textContent)", timeout=30000)
+                self.assertNotIn("Unavailable", page.text_content("#dataHealthCounts"))
+                page.wait_for_timeout(3500)   # Chrome reports an unused preload a few seconds after it lands
+                # The template's data preloads became shared fetches (no preload left to go unused, JEG-1762 review).
+                self.assertEqual(page.evaluate("() => document.querySelectorAll('link[rel=preload]').length"), 0)
                 entries = page.evaluate("() => performance.getEntriesByType('resource').map(e => [new URL(e.name).pathname, e.initiatorType])")
                 html = built_html()
                 engine = html[html.index(TEMPLATE):]
                 for href in re.findall(r'<link rel="preload" href="([^"]+)" as="fetch" crossorigin>', engine):
                     hits = [kind for path, kind in entries if path.endswith("/" + href)]
-                    self.assertEqual(hits, ["link"], f"{href} was fetched as {hits}")
+                    self.assertEqual(len(hits), 1, f"{href} was fetched {len(hits)} times: {hits}")
                 for src in ENGINE_SCRIPTS:
                     hits = [path for path, _ in entries if path.endswith("/" + src)]
                     self.assertEqual(len(hits), 1, f"{src} was fetched {len(hits)} times (one load)")
                 self.assertEqual([c for c in console if "Failed to load resource" not in c], [])
+            finally:
+                browser.close()
+
+    def test_render_js_failure_shows_the_error(self):
+        """JEG-1762 review: render.js is async, so its error can fire before the Writing script listens. The Writing tab
+        must still show "Writing could not be loaded." (as before), not stay blank."""
+        built_html()
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        with serve() as base, sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable())
+            except Exception as exc:  # noqa: BLE001
+                raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
+            try:
+                page = browser.new_page()
+                page.route("**/learn/render.js*", lambda route: route.abort())
+                page.goto(f"{base}/learn.html", wait_until="load")
+                page.wait_for_selector("#learn-error:not([hidden])", timeout=10000)
+                self.assertTrue(page.is_hidden("#learn-index"))
             finally:
                 browser.close()
 

@@ -26,7 +26,7 @@
      scripts in document order: the external ones are all requested at once and run in order (async = false), and an
      inline script runs once every external script before it has run. That is the order those inline scripts relied
      on when the parser ran them (some wait for DOMContentLoaded, i.e. for the deferred engine scripts, before reading
-     window.TradeValueProductData). Its data preloads come in with it, so the data downloads in parallel too.
+     window.TradeValueProductData). Its data files are fetched up front (see below), so they download in parallel too.
      A page without the template (the engine already in the page) boots at once. */
   var booting = null, pendingRebuild = [];
   function runScript(old) {
@@ -56,6 +56,15 @@
         return !t || t === 'text/javascript' || t === 'application/javascript';
       });
       js.forEach(function (s) { s.setAttribute('type', 'text/x-learn-engine'); });   // inert until run below
+      /* The engine data preloads the builder puts beside the engine become plain fetches, started once the fetch-share
+         shim has run (below): the engine's own fetches of the same URLs reuse them, so the data still downloads in
+         parallel with the scripts, and Chrome does not report a preload the slow engine reads more than a few seconds
+         later (on a throttled phone it did, four times). */
+      var data = Array.prototype.map.call(frag.querySelectorAll('link[rel="preload"][as="fetch"]'), function (l) {
+        var href = l.getAttribute('href');
+        l.remove();
+        return href;
+      });
       tpl.replaceWith(frag);
       var before = [];   // every script so far, in order
       js.forEach(function (s) {
@@ -63,6 +72,7 @@
         else if (!before.length) before.push(runScript(s));   // nothing before it (the fetch-share shim): run it now
         else before.push(Promise.all(before.slice()).then(function () { return runScript(s); }));
       });
+      data.forEach(function (href) { window.fetch(href).catch(function () {}); });
       booting = Promise.all(before);
     }
     booting = booting.then(function () {

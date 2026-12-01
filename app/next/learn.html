@@ -497,11 +497,22 @@ const startWriting = () => {
     $('learn-error').hidden = false;
   });
 };
+/* render.js may have failed before this script ran (its error event already fired), so the window load event, which
+   waits for it either way, is the backstop: no DDFLearn by then shows the same error box as before. */
+let started = false;
+const startOnce = () => { if (!started && window.DDFLearn) { started = true; startWriting(); } };
+const failed = () => {
+  if (started || window.DDFLearn) return;
+  started = true;
+  ['learn-index', 'learn-reader', 'learn-missing'].forEach(id => { $id(id).hidden = true; });
+  $id('learn-error').hidden = false;
+};
 const renderScript = document.querySelector('script[src*="learn/render.js"]');
-if (window.DDFLearn || !renderScript) startWriting();
+if (window.DDFLearn || !renderScript) { started = true; startWriting(); }
 else {
-  renderScript.addEventListener('load', startWriting, { once: true });
-  renderScript.addEventListener('error', () => { $id('learn-error').hidden = false; }, { once: true });
+  renderScript.addEventListener('load', startOnce, { once: true });
+  renderScript.addEventListener('error', failed, { once: true });
+  window.addEventListener('load', () => { startOnce(); failed(); }, { once: true });
 }
 function $id(id) { return document.getElementById(id); }
 })();

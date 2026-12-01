@@ -45,3 +45,15 @@ device so How we get our numbers opens at once, keeping the first-text gain.
 
 ### Claimed, not confirmed
 - A reader who opens the tab before the background load finishes waits for the rest (same as the on-demand path).
+
+## 2026-11-30 - JEG-1762 review fixes (#1632 REQUEST_CHANGES)
+
+Contract: fix the review's two findings on the async render.js failure path and the unused preloads.
+
+### Verified (check named)
+- render.js blocked (Playwright route abort): the Writing error box shows; `test_render_js_failure_shows_the_error`
+  fails on 0bd826086 and passes now (the window load event is the backstop when the error fired before the listener).
+- The template's engine data preloads are now fetched by boot() through the fetch-share shim: throttled phone run
+  (1.6 Mbps, 150 ms, 4x CPU) shows no console warning and each data file fetched once; the dataset health box fills
+  ("9 curves"); the budget test now waits for it to fill and checks no preload link is left.
+- test_learn_load_budget + the 10 Learn and builder modules, RENDER_TESTS_REQUIRED=1, python3.12: OK (1 skip).
