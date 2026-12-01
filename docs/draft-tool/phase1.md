@@ -21,16 +21,22 @@ The page reads, client side and read only: `draft_pulls`,
 `draft_vegas_lines` (latest pasted snapshot; while it is empty,
 `vegas_season_totals`). League math runs in the browser.
 
-- Prices are shaped exactly as `tools/draft_backtest.mjs` `buildPrices` does:
-  ours from `ddfDraftValues`, market = FantasyPros consensus rank on ESPN's
-  dollar curve, platform = ESPN's published values, each rescaled to the
-  league. The FantasyPros format follows the league's reception points (PPR
-  from 0.75, Half from 0.25); ESPN publishes Standard and PPR only.
+- Prices are exactly `tools/draft_backtest.mjs` `buildPrices`'s, player for
+  player (Jeremy, 2026-11-30: "Keep, fix doc + backtest"): ours from
+  `ddfDraftValues`, market = FantasyPros consensus rank on ESPN's dollar
+  curve, platform = ESPN's published values, each rescaled to the league.
+  The player set includes market-only players (an ECR or ESPN row with no
+  projection); their ours is their market price (source fallback). The
+  backtest joins its inputs with this page's `DraftData.assemble` and mirrors
+  `DraftCore.buildModel`; `tests/test_draft_engine.py` `BoardEqualsBacktest`
+  pins the two equal in Half, PPR, Standard + superflex and unequal budgets.
+  The FantasyPros format follows the league's reception points (PPR from
+  0.75, Half from 0.25); ESPN publishes Standard and PPR only.
 - Unequal budgets: the engine prices the league at the room's mean budget, so
   prices add up to the money actually in the room.
 - Two books' lines for the same player and market are averaged (both are
-  Vegas; no source is mixed). The Phase 0 backtest took whichever row came
-  last.
+  Vegas; no source is mixed). The backtest does the same since 2026-11-30
+  (before, it took whichever row came last).
 - Projection names come from `public.draft_projections_latest` (Jeremy,
   2026-11-28: "a public Supabase view with names"; migration
   `supabase/migrations/draft_projections_latest_20261128.sql`): the latest
@@ -93,3 +99,10 @@ draft loses nothing. Nothing the user enters is sent to a server.
   listed and not applied.
 - Pasting draft results into the board, snake mode, nominations and the
   opponent model are later phases.
+- Superflex leagues get one-QB market and platform prices: FantasyPros ECR
+  and ESPN values are published for one-QB leagues only. Ours prices the
+  superflex slot; market and platform do not.
+- A projection row with no name is matched to a player by inference (the one
+  market-only player of the same position and team). Sources join on name
+  and position, so one player can show twice (a projected row and a
+  market-only row) if his name or position differs between sources.

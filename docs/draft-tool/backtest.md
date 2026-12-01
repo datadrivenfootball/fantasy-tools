@@ -33,6 +33,40 @@ market both map FantasyPros ranks onto ESPN's published dollar curve, so
 against ESPN's own average prices they share ESPN's curve shape. Platform is
 left out of auction 2 for the same reason. Auction 1 is a separate room.
 
+## Re-run 2026-11-30: backtest prices equal the board's
+
+Jeremy, 2026-11-30: "Keep, fix doc + backtest". The board prices
+market-only players (an ECR or ESPN row with no projection); `buildPrices`
+now builds the same player set with the board's own join
+(`DraftData.assemble`, fed the rows the daily pull stores, parsed by
+`supabase/functions/draft-pull/parse.js`) and mirrors `DraftCore.buildModel`
+line for line (mirrored, not imported: `buildModel` has no `vegasScale`
+switch). Board and backtest prices are identical to the last bit, player for
+player: 2026 data and a synthetic bundle with three priced market-only
+players, in Half, PPR, Standard + superflex and unequal budgets (3,192
+prices, maximum difference 0; pinned by `tests/test_draft_engine.py`
+`BoardEqualsBacktest`, which fails on the old `buildPrices`).
+
+What moved on 2026 data: nothing from market-only players. The 2026 pool
+has 130 to 138 market-only skill players, but none is priced above $1 (all
+rank below the projected players), so market and platform prices are
+unchanged. Ours moved because the backtest now averages two books' lines for
+the same player and market, as the board does (68 players have two books);
+taking the last row instead reproduces the old prices exactly.
+
+| Test | 2026-11-27 | 2026-11-30 |
+| --- | --- | --- |
+| Keeper room, ours MAE (raw) | $5.55 | $5.57 |
+| Keeper room, market / platform | $4.26 / $3.67 | unchanged |
+| ESPN averages, ours MAE (shape only) | $5.07 | $5.04 |
+| ESPN averages, market | $5.30 | unchanged |
+| Outcome, Standard keeper room (n 188): ours / market / platform | $9.18 / $10.48 / $10.77 | $9.21 / $10.48 / $10.77 |
+| Outcome, Half PPR, USO settings (n 199) | $8.29 / $9.11 / $9.30 | $8.31 / $9.11 / $9.30 |
+| Outcome, ESPN PPR default (n 182) | $7.67 / $8.36 / $8.21 | $7.69 / $8.36 / $8.21 |
+
+The conclusions below hold. The sections below are the 2026-11-27 run, kept
+as history.
+
 ## Results (ours by availability, Vegas scaled to projections)
 
 Re-run 2026-11-27 after Jeremy's decisions: ours picks by availability
@@ -132,7 +166,8 @@ QB/2RB/3WR/TE/FLEX/K/DEF/5 bench); the $200 budget is assumed.
 
 - Look-ahead: projections and props are dated about three weeks after the
   keeper league's auction (2026-08-19), so ours had information that room
-  did not; even so, ours trails the market by $1.3 per player there (MAE $5.55 vs $4.26).
+  did not; even so, ours trails the market by $1.3 per player there (MAE $5.57 vs $4.26,
+  2026-11-30; $5.55 on 2026-11-27).
 - One real room plus one aggregate, and the aggregate shares ESPN's curve.
   A third auction would help: Jeremy's USO Season XVIII (Yahoo, 2026
   auction) has picks but no prices in the league connector; pasting the
