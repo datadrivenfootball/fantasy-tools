@@ -334,6 +334,9 @@ class Table:
     rows: list[list[str]] = field(default_factory=list)
 
 
+_INVISIBLE = re.compile("[\u00ad\u200b\u200c\u200d\u2060\ufeff]")
+
+
 class _TableParser(HTMLParser):
     """Every <table> as rows of cell texts, with the text of the last heading
     (h1-h4) or <caption> before it. Nested markup inside cells is flattened."""
@@ -347,12 +350,16 @@ class _TableParser(HTMLParser):
         self._heading = ""
         self._hbuf: list[str] | None = None
         self._tbuf: list[str] | None = None
+        self._skip = 0  # inside <style>/<script>: their text is not page text
         self._table: Table | None = None
         self._row: list[str] | None = None
         self._cell: list[str] | None = None
         self._depth = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script"):
+            self._skip += 1
+            return
         if tag == "title":
             self._tbuf = []
         elif tag in self.HEADINGS:
@@ -369,12 +376,20 @@ class _TableParser(HTMLParser):
             self._cell.append(" ")
 
     def handle_endtag(self, tag):
+        if tag in ("style", "script"):
+            self._skip = max(0, self._skip - 1)
+            return
         if tag == "title" and self._tbuf is not None:
             # The document title is the first <title>; later ones are SVG icon titles.
             self.title = self.title or " ".join("".join(self._tbuf).split())
             self._tbuf = None
         elif tag in self.HEADINGS and self._hbuf is not None:
-            text = " ".join("".join(self._hbuf).split())
+            # JEG-1700: a heading with no visible text keeps the position. The Week 12 2026
+            # FantasyPros page has an <h3> between the QB heading and the QB table holding only
+            # a pasted Google Sheets <style> block; its CSS was read as heading text, replaced
+            # "Quarterback ..." and the QB table was read as no position. Style/script text is
+            # skipped (handle_data); invisible characters are dropped here.
+            text = " ".join(_INVISIBLE.sub("", "".join(self._hbuf)).split())
             if text:
                 self._heading = text
                 if tag == "caption" and self._table is not None:
@@ -394,6 +409,8 @@ class _TableParser(HTMLParser):
             self._depth = max(0, self._depth - 1)
 
     def handle_data(self, data):
+        if self._skip:
+            return
         if self._tbuf is not None:
             self._tbuf.append(data)
         if self._hbuf is not None:
