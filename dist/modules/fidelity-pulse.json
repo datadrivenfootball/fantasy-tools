@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-01T19:37:07.568220Z",
- "run_id": "d57c289a-a282-4745-b0da-a50fa37701ff",
+ "checked_at": "2026-12-01T20:26:08.508617Z",
+ "run_id": "0fe39091-3905-481f-ad77-3f3b2d5ee686",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -23,7 +23,20 @@
   "tolerance": "per-source tolerance (JEG-520, measured in docs/fidelity-tolerances.md): FantasyCalc live-feed movement band max(25%, 50 points), red only above 10% of values outside it; article charts exact against the same article version, a later revision is 'update available' for 24 h, then stale; projections exact against the same publisher version (probe fingerprint), a changed version amber for 24 h, then stale; ESPN amber, then re-sync: red only when the mismatch survives a fresh sync",
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
- "holds": {},
+ "holds": {
+  "cbsros": {
+   "stage": "publisher_vs_stored",
+   "stages": [
+    "publisher_vs_stored"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: publisher_vs_stored",
+   "identity": "2026-12-01@2026-12-01T19:39:28.327011Z",
+   "measured_site": null,
+   "since": "2026-12-01T20:26:08.508617Z",
+   "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, Emanuel Wilson); parse notes: RB: 3 players listed with another position in the cell (kept as RB"
+  }
+ },
  "sources": [
   {
    "source": "usatoday",
@@ -112,7 +125,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -316,7 +329,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -528,7 +541,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -651,7 +664,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -699,14 +712,14 @@
    "stored_bake": "2026-12-01",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "1713/1890 values match exactly across 3 columns; 177 value mismatches, 0 publisher players not stored, 0 stored players not on the page; update available: the change probe saw new publisher content at 2026-12-01T19:36:00.407599+00:00 that no ingest has saved yet (ingest pending); re-sync requested (espn-supabase-sync.yml): red only if the mismatch survives it; parse notes: rest-of-season weeks 13-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); 343 players without 2026 weekly projection blocks skipped: ['Hendon Hooker', 'Taylen Green', 'Dillon Gabriel', 'Devin Leary', 'Easton Stick']",
+     "status": "green",
+     "summary": "1890/1890 values match exactly across 3 columns; parse notes: rest-of-season weeks 13-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); 343 players without 2026 weekly projection blocks skipped: ['Hendon Hooker', 'Taylen Green', 'Dillon Gabriel', 'Devin Leary', 'Easton Stick']",
      "counts": {
       "publisher_players": 630,
       "stored_players": 630,
       "compared": 1890,
-      "matched": 1713,
-      "mismatched": 177,
+      "matched": 1890,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -716,119 +729,33 @@
      "url": "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leaguedefaults/3?scoringPeriodId=0&view=kona_player_info",
      "publisher_vintage": null,
      "stored_snapshot": "2026-12-01",
-     "stored_saved_at": "2026-12-01T18:17:29.691943Z",
+     "stored_saved_at": "2026-12-01T19:38:52.648395Z",
      "grains": {
       "full|1": {
        "left": 630,
        "right": 630,
-       "mismatched": 59,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "half|1": {
        "left": 630,
        "right": 630,
-       "mismatched": 59,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 630,
        "right": 630,
-       "mismatched": 59,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       }
      },
      "publisher_version": null,
-     "resync": {
-      "workflow": "espn-supabase-sync.yml",
-      "fingerprint": "30e0c10a98a3caa47deb81fa",
-      "saved_at": "2026-12-01T18:17:29.691943Z",
-      "probe_dispatched_at": "2026-12-01T19:36:00.407599Z"
-     },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "65.44",
-       "right": 101.42,
-       "delta": 35.98
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "65.44",
-       "right": 101.42,
-       "delta": 35.98
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "65.44",
-       "right": 101.42,
-       "delta": 35.98
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "31.06",
-       "right": 0.0,
-       "delta": -31.06
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "31.06",
-       "right": 0.0,
-       "delta": -31.06
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "31.06",
-       "right": 0.0,
-       "delta": -31.06
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3993,
-       "name": "Chris Olave",
-       "pos": "WR",
-       "left": "89.47",
-       "right": 91.63,
-       "delta": 2.16
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3993,
-       "name": "Chris Olave",
-       "pos": "WR",
-       "left": "71.12",
-       "right": 73.23,
-       "delta": 2.11
-      }
-     ],
+     "resync": null,
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
@@ -843,7 +770,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -875,96 +802,7 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "65.44",
-     "right": 101.42,
-     "delta": 35.98
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "65.44",
-     "right": 101.42,
-     "delta": 35.98
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "65.44",
-     "right": 101.42,
-     "delta": 35.98
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "31.06",
-     "right": 0.0,
-     "delta": -31.06
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "31.06",
-     "right": 0.0,
-     "delta": -31.06
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "31.06",
-     "right": 0.0,
-     "delta": -31.06
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3993,
-     "name": "Chris Olave",
-     "pos": "WR",
-     "left": "89.47",
-     "right": 91.63,
-     "delta": 2.16
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3993,
-     "name": "Chris Olave",
-     "pos": "WR",
-     "left": "71.12",
-     "right": 73.23,
-     "delta": 2.11
-    }
-   ],
+   "worst_examples": [],
    "held": null,
    "hold": null
   },
@@ -981,13 +819,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1086/1092 values match exactly across 3 columns; 6 value mismatches, 0 publisher players not stored, 0 stored players not on the page; the change probe saw new publisher content at 2026-12-01T19:36:00.407599+00:00 that no ingest has saved yet (ingest pending); 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, Jaydon Blue); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, Emanuel Wilson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 365,
       "stored_players": 365,
       "compared": 1092,
-      "matched": 1086,
-      "mismatched": 6,
+      "matched": 1092,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -997,94 +835,33 @@
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
      "stored_snapshot": "2026-12-01",
-     "stored_saved_at": "2026-12-01T11:36:57.062148Z",
+     "stored_saved_at": "2026-12-01T19:39:28.327011Z",
      "grains": {
       "full|1": {
        "left": 365,
        "right": 365,
-       "mismatched": 2,
+       "mismatched": 0,
        "missing": 1,
        "extra": 1
       },
       "half|1": {
        "left": 365,
        "right": 365,
-       "mismatched": 2,
+       "mismatched": 0,
        "missing": 1,
        "extra": 1
       },
       "std|1": {
        "left": 365,
        "right": 365,
-       "mismatched": 2,
+       "mismatched": 0,
        "missing": 1,
        "extra": 1
       }
      },
      "publisher_version": null,
      "resync": null,
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 1095,
-       "name": "Kenneth Walker III",
-       "pos": "RB",
-       "left": "94.6",
-       "right": 94.0,
-       "delta": -0.6
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3536,
-       "name": "Emmett Johnson",
-       "pos": "RB",
-       "left": "82.6",
-       "right": 83.2,
-       "delta": 0.6
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 1095,
-       "name": "Kenneth Walker III",
-       "pos": "RB",
-       "left": "86.1",
-       "right": 85.5,
-       "delta": -0.6
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3536,
-       "name": "Emmett Johnson",
-       "pos": "RB",
-       "left": "74.1",
-       "right": 74.7,
-       "delta": 0.6
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 1095,
-       "name": "Kenneth Walker III",
-       "pos": "RB",
-       "left": "77.6",
-       "right": 77.0,
-       "delta": -0.6
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3536,
-       "name": "Emmett Johnson",
-       "pos": "RB",
-       "left": "65.6",
-       "right": 66.2,
-       "delta": 0.6
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": [
       {
@@ -1111,7 +888,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1143,76 +920,20 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 1095,
-     "name": "Kenneth Walker III",
-     "pos": "RB",
-     "left": "94.6",
-     "right": 94.0,
-     "delta": -0.6
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3536,
-     "name": "Emmett Johnson",
-     "pos": "RB",
-     "left": "82.6",
-     "right": 83.2,
-     "delta": 0.6
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 1095,
-     "name": "Kenneth Walker III",
-     "pos": "RB",
-     "left": "86.1",
-     "right": 85.5,
-     "delta": -0.6
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3536,
-     "name": "Emmett Johnson",
-     "pos": "RB",
-     "left": "74.1",
-     "right": 74.7,
-     "delta": 0.6
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 1095,
-     "name": "Kenneth Walker III",
-     "pos": "RB",
-     "left": "77.6",
-     "right": 77.0,
-     "delta": -0.6
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3536,
-     "name": "Emmett Johnson",
-     "pos": "RB",
-     "left": "65.6",
-     "right": 66.2,
-     "delta": 0.6
-    }
-   ],
+   "worst_examples": [],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "publisher_vs_stored",
+    "stages": [
+     "publisher_vs_stored"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: publisher_vs_stored",
+    "identity": "2026-12-01@2026-12-01T19:39:28.327011Z",
+    "measured_site": null,
+    "since": "2026-12-01T20:26:08.508617Z",
+    "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, Emanuel Wilson); parse notes: RB: 3 players listed with another position in the cell (kept as RB"
+   }
   },
   {
    "source": "razzball",
@@ -1243,7 +964,7 @@
      "url": "https://football.razzball.com/projections-qb-restofseason/",
      "publisher_vintage": "2026-11-29",
      "stored_snapshot": "2026-11-29",
-     "stored_saved_at": "2026-11-30T19:40:33.735425Z",
+     "stored_saved_at": "2026-12-01T19:39:46.657950Z",
      "grains": {
       "full|1": {
        "left": 560,
@@ -1284,7 +1005,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125517 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1557,7 +1278,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1783,7 +1504,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-01T19:33:09.966729+00:00"
+     "report_generated_at": "2026-12-01T20:22:48.701969+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1852,16 +1573,6 @@
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
- "resyncs": {
-  "espn": {
-   "workflow": "espn-supabase-sync.yml",
-   "fingerprint": "30e0c10a98a3caa47deb81fa",
-   "saved_at": "2026-12-01T18:17:29.691943Z",
-   "probe_dispatched_at": "2026-12-01T19:36:00.407599Z",
-   "dispatch": false,
-   "requested_at": "2026-12-01T19:36:00.407599Z",
-   "note": "the change probe already dispatched this version's ingest"
-  }
- },
- "holds_changed": false
+ "resyncs": {},
+ "holds_changed": true
 }
