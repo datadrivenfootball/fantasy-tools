@@ -342,3 +342,120 @@ class SkipToTradesTest(unittest.TestCase):
                     self.assertEqual(errors, [], f"{url}: page errors: {errors}")
             finally:
                 browser.close()
+
+
+# ---------------------------------------------------------------------------
+# Real-flow test: Hold a player, Skip a partner, click Skip to trades,
+# assert on find.html that the picks were preserved and the held player is
+# absent from every listed offer.
+# ---------------------------------------------------------------------------
+
+# LEAGUE_READY waits for the engine page (embedded in dist/) to boot and
+# populate DDF.league.current().  Also waits for the find page's natural-fit
+# section to appear, so offers are present before we inspect them.
+_LEAGUE_READY = (
+    "() => window.DDF && DDF.league && DDF.league.current"
+    " && DDF.league.current() !== null"
+)
+_FIND_READY = (
+    "() => window.DDF && DDF.league && DDF.league.current"
+    " && DDF.league.current() !== null"
+    " && !document.querySelector('#sec-natural').hidden"
+)
+
+
+class RealFlowTest(unittest.TestCase):
+    """Click-through flow: Hold → Skip partner → Skip to trades → assert."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from playwright.sync_api import sync_playwright  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        # Full build (engine-embedded dist/) is required so DDF.league.current() works.
+        _render_env.ensure_built()
+        for page in ("explore.html", "partners.html", "find.html"):
+            if not (DIST / page).exists():
+                raise _render_env.unavailable(f"dist/{page} is not built")
+        cls.league = seeded_league()
+
+    def _page(self, browser, base, url, width=1280):
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route(lambda u: not u.startswith(base), lambda r: r.abort())
+        page.add_init_script(seed_script(self.league))
+        page.goto(f"{base}/{url}", wait_until="domcontentloaded", timeout=60_000)
+        return page, errors
+
+    def test_real_flow_hold_and_skip(self):
+        """Hold a player, skip a partner, click Skip to trades, assert on find.html."""
+        from playwright.sync_api import sync_playwright
+
+        with serve(DIST) as base, sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                # --- explore.html: Hold one player ---
+                page, errors = self._page(browser, base, "explore.html")
+                # Wait for engine + roster rows to populate
+                page.wait_for_function(_LEAGUE_READY, timeout=120_000)
+                page.wait_for_selector("#roster-rows tr", timeout=30_000)
+
+                # Click first player's toggle (checked = Evaluate → uncheck = Hold).
+                # Use force=True: the .trk span overlaps the input and intercepts clicks.
+                first_input = page.query_selector("#roster-rows .sw input[type=checkbox]")
+                self.assertIsNotNone(first_input, "No player toggle found in #roster-rows")
+                first_input.click(force=True)
+                # Read which key was held
+                held = page.evaluate("() => DDF.league.held()")
+                self.assertGreater(len(held), 0, "No held key after clicking Hold")
+                held_key = held[0]
+
+                # --- partners.html: Skip one team ---
+                # Navigate via the page (keeps sessionStorage for same origin)
+                page.goto(f"{base}/partners.html", wait_until="domcontentloaded",
+                          timeout=60_000)
+                page.wait_for_function(_LEAGUE_READY, timeout=120_000)
+                # Wait for partner rows
+                page.wait_for_selector(".sw[role=switch]", timeout=30_000)
+
+                first_sw = page.query_selector(".sw[role=switch]")
+                self.assertIsNotNone(first_sw, "No Include/Skip toggle on partners.html")
+                first_sw.click()
+                skipped = page.evaluate("() => DDF.league.skipped()")
+                self.assertGreater(len(skipped), 0, "No skipped team after clicking Skip")
+                skipped_team = skipped[0]
+
+                # --- Click "Skip to trades" → find.html ---
+                page.wait_for_selector(".ddf-actionbar__skip", timeout=10_000)
+                with page.expect_navigation(timeout=30_000):
+                    page.click(".ddf-actionbar__skip")
+                self.assertIn("find.html", page.url, "Skip to trades did not land on find.html")
+
+                # --- find.html assertions ---
+                # Wait for engine + offers to appear
+                page.wait_for_function(_FIND_READY, timeout=120_000)
+
+                # 1. Held key still in DDF.league.held() (sessionStorage preserved)
+                find_held = page.evaluate("() => DDF.league.held()")
+                self.assertIn(held_key, find_held,
+                              f"Held key {held_key!r} was cleared by Skip to trades")
+
+                # 2. Skipped team still in DDF.league.skipped()
+                find_skipped = page.evaluate("() => DDF.league.skipped()")
+                self.assertIn(skipped_team, find_skipped,
+                              f"Skipped team {skipped_team!r} was cleared by Skip to trades")
+
+                # 3. Held player key does not appear in any listed offer link
+                offer_links = page.eval_on_selector_all(
+                    "a[href*='build.html']",
+                    "els => els.map(e => e.getAttribute('href'))"
+                )
+                bad = [h for h in offer_links if held_key in h]
+                self.assertEqual(bad, [],
+                                 f"Held player {held_key!r} still appears in offer links: {bad[:3]}")
+
+                self.assertEqual(errors, [], f"page errors: {errors}")
+            finally:
+                browser.close()
