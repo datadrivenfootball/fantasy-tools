@@ -5,9 +5,12 @@ Reads only public.source_projection_runs (the newest as_of per source) and
 public.source_weekly_warehouse_size(); fetches no source.
 
 Stale = a source's newest run row is older than its cadence (RULES), or it has
-none. Each source runs daily (ESPN 12:40 UTC via espn-weekly-store, the rest
-13:30 UTC via weekly-projection-warehouse, plus Sunday copies), so 26 hours
-is one missed day plus the scheduler's grace. (FantasyPros was dropped from
+none. Each source runs daily (ESPN dispatched 12:40 UTC via espn-weekly-store,
+the rest 13:30 UTC via weekly-projection-warehouse, plus Sunday copies), so
+26 hours is the daily cadence plus 2 h grace: a missed day is stale. as_of is
+when the run saved, not when it was dispatched. On the local runner jobs wait
+for one run lock in no fixed order, so the ESPN row may land after this step
+runs in weekly-projection-warehouse.yml (JEG-1768). (FantasyPros was dropped from
 the warehouse, Jeremy 2026-11-14, so it is not checked.)
 Outside the regular season (after SEASON_END) nothing is due.
 

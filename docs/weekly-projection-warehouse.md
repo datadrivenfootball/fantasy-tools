@@ -100,6 +100,19 @@ and a 403 means the site turned the pull away. A source with no run at all
 means the pg_cron job did not dispatch (`select jobname, active from cron.job`).
 Pausing or editing a job is a production change, so ask Jeremy.
 
+Reading the timestamps (JEG-1768, 2026-11-30):
+
+- `as_of` is when the run saved its rows. The stamp in a local-runner log name
+  (`~/Library/Logs/ddf-runner/<stamp>-<workflow>.log`) is the dispatch time.
+  Use the log's `Acquired run lock` line for when it actually ran.
+- The ESPN row is written by espn-weekly-store, not by this workflow, and the
+  local runner's lock does not run jobs in dispatch order. The warehouse step
+  can run before the same day's ESPN save. It then judges yesterday's ESPN
+  row, which passes when that row is under 26 h old. On 2026-11-30 the ESPN
+  job (dispatched 12:40) ran at 14:23:32, after the warehouse step at 14:23:20.
+  No source had run on 2026-11-29 because Actions was off before the runner
+  took over, so ESPN really was 49.7 h old.
+
 Size projection (estimate made 2026-11-14 from measured row counts, not yet a
 measured size): one daily run is about 5,500 ESPN rows, 3,700 Sleeper rows, 700
 CBS rows, 272 schedule rows and about 110 injury rows,
