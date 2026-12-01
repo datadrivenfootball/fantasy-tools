@@ -147,18 +147,6 @@ test-unit-modules:
 	# JEG-1049: the daily/on-demand edge drift workflow stays read-only and keeps the checker's exit code.
 	python3 -m unittest tests.test_edge_drift_workflow
 	python3 -m unittest tests.test_ddf_state
-	# JEG-1667: draft tool Phase 0 engine (worked example to the dollar) and daily-pull parsers (node, no browser).
-	python3 -m unittest tests.test_draft_engine
-	python3 -m unittest tests.test_draft_pull_parse
-	python3 -m unittest tests.test_draft_strategy
-	python3 -m unittest tests.test_draft_vegas_paste
-	python3 -m unittest tests.test_draft_auction_paste
-	python3 -m unittest tests.test_draft_outcome
-	# JEG-1667 Phase 1: draft tool core (worked example through the board state, link round trip, stale rule; node),
-	# league import (JEG-1672; node) and the page (keyboard mock auction, recompute under 200 ms; headless browser).
-	python3 -m unittest tests.test_draft_core
-	python3 -m unittest tests.test_draft_league
-	python3 -m unittest tests.test_draft_app_render
 	# JEG-1543: the answers version shows no source name or source number and the same DDF Value (needs dist/answers).
 	python3 -m unittest tests.test_answers_site
 	# JEG-1334: fractional flex and bench seats helper (option B, JEG-1286).
@@ -588,6 +576,8 @@ test-unit-modules:
 	CHROMIUM_PATH="$(NODE_CHROMIUM)" node tests/rendered_gate/razzball_pill_harness.mjs dist
 	CHROMIUM_PATH="$(NODE_CHROMIUM)" node tests/rendered_gate/source-import-health-table.mjs dist
 	CHROMIUM_PATH="$(NODE_CHROMIUM)" node tests/rendered_gate/trade-qa-open-findings.mjs dist
+	# JEG-1755: registry runner unit tests (parsing, shard filtering, failure propagation, duplicates).
+	python3 -m unittest tests.test_registry_runner
 
 
 # Integration tests: multi-stage pipeline paths (cascade, savers, imports,
@@ -776,6 +766,14 @@ test-core:
 	python3 -m unittest tests.test_chain_commits_legs
 	# League entry (Jeremy, 2026-11-20): ESPN and Yahoo quick wins (live rosters link, Paste rosters, remembered league); 375px and desktop. Light, so in shard 1.
 	python3 -m unittest tests.test_entry_espn_yahoo_quick_render
+	# League entry (Jeremy, 2026-11-24): a public ESPN league loads from its ID (ESPN faked); 375px and desktop. Light (about 50 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_load_render
+	# League entry (Jeremy, 2026-11-24): the shorter ESPN copy path (ESPN's data view, Use what I copied); 375px and desktop. Light (about 40 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_copy_render
+	# ESPN import reader: fixture responses, no live calls (node, under a second).
+	node tests/test_espn_import.js
+	# League entry (Jeremy, 2026-11-24): a Sleeper username finds your leagues and your team (Sleeper faked); 375px and desktop. About 3 min, in shard 1 (the lightest).
+	python3 -m unittest tests.test_entry_sleeper_username_render
 	# JEG-1206: a validated rebuild survives main moving under it (run 40689076971).
 	python3 -m unittest tests.test_rebuild_chain_concurrent_main
 	python3 -m unittest tests.test_razzball_refresh
@@ -972,6 +970,8 @@ test-core:
 	# one-player perturbation tests run in test-unit (reported, not blocking) until
 	# JEG-1511 fixes the ES-parts coupling; band math and end-to-end stay in the gate.
 	python3 -m unittest tests.test_waiver_band_line.BandMathTest tests.test_waiver_band_line.EndToEndTest
+	# JEG-1755: new tests go in tests/registry/ instead of appended here.
+	python3 tests/registry/run.py --all
 
 # JEG-1170: test-core split into parallel shards for preview.yml and pages.yml. Their union
 # is exactly test-core: a line added to test-core must also go into one shard, or
@@ -1009,6 +1009,14 @@ test-core-shard-1:
 	python3 -m unittest tests.test_chain_commits_legs
 	# League entry (Jeremy, 2026-11-20): ESPN and Yahoo quick wins (live rosters link, Paste rosters, remembered league); 375px and desktop. Light, so in shard 1.
 	python3 -m unittest tests.test_entry_espn_yahoo_quick_render
+	# League entry (Jeremy, 2026-11-24): a public ESPN league loads from its ID (ESPN faked); 375px and desktop. Light (about 50 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_load_render
+	# League entry (Jeremy, 2026-11-24): the shorter ESPN copy path (ESPN's data view, Use what I copied); 375px and desktop. Light (about 40 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_copy_render
+	# ESPN import reader: fixture responses, no live calls (node, under a second).
+	node tests/test_espn_import.js
+	# League entry (Jeremy, 2026-11-24): a Sleeper username finds your leagues and your team (Sleeper faked); 375px and desktop. About 3 min, in shard 1 (the lightest).
+	python3 -m unittest tests.test_entry_sleeper_username_render
 	# JEG-1206: a validated rebuild survives main moving under it (run 40689076971).
 	python3 -m unittest tests.test_rebuild_chain_concurrent_main
 	python3 -m unittest tests.test_timestamps
@@ -1032,6 +1040,8 @@ test-core-shard-1:
 	# Injury flags (Jeremy, 2026-11-22): light (unit map plus two render tests, about 35 s), so in shard 1.
 	python3 -m unittest tests.test_injury_flag
 	python3 -m unittest tests.test_injury_flag_render
+	# JEG-1755: new tests for shard 1 go in tests/registry/ with shard: 1.
+	python3 tests/registry/run.py --shard 1
 
 test-core-shard-2:
 	# 2026-11-25 rebalance: moved from shard 1 (about 1.8 min).
@@ -1080,6 +1090,8 @@ test-core-shard-2:
 	python3 -m unittest tests.test_contract_qa_report
 	# Build a Trade lineup card (Jeremy, 2026-11-22): before / after lineups at 375 and 1440 on the USO fixture.
 	python3 -m unittest tests.test_build_lineup_card_render
+	# JEG-1755: new tests for shard 2 go in tests/registry/ with shard: 2.
+	python3 tests/registry/run.py --shard 2
 
 test-core-shard-3:
 	# 2026-11-25 rebalance: moved from shard 1 (about 3.6 min).
@@ -1147,6 +1159,8 @@ test-core-shard-3:
 	# JEG-1559: offer message options by offer shape (table) and rendered at 1440/390.
 	node tests/node/build_offer_check.cjs
 	python3 -m unittest tests.test_build_offer_render
+	# JEG-1755: new tests for shard 3 go in tests/registry/ with shard: 3.
+	python3 tests/registry/run.py --shard 3
 
 test-core-shard-4:
 	# 2026-11-25 rebalance: moved from shard 1 (about 1.8 min).
@@ -1199,6 +1213,8 @@ test-core-shard-4:
 	# one-player perturbation tests run in test-unit (reported, not blocking) until
 	# JEG-1511 fixes the ES-parts coupling; band math and end-to-end stay in the gate.
 	python3 -m unittest tests.test_waiver_band_line.BandMathTest tests.test_waiver_band_line.EndToEndTest
+	# JEG-1755: new tests for shard 4 go in tests/registry/ with shard: 4.
+	python3 tests/registry/run.py --shard 4
 
 # JEG-1335: split from shard 1, which passed its 30-minute job limit once the seat mix
 # made the engine-heavy suites (seeded hold build, desktop menu, view invariants) slower.
@@ -1234,6 +1250,8 @@ test-core-shard-5:
 	python3 -m unittest tests.test_search_players_universe
 	python3 -m unittest tests.test_published_league_settings_engine
 	python3 -m unittest tests.test_player_tags
+	# JEG-1755: new tests for shard 5 go in tests/registry/ with shard: 5.
+	python3 tests/registry/run.py --shard 5
 
 # Daily render sweep (JEG-976): the green headless render modules that are in neither test-core nor
 # test-unit-modules (about 25 min together). Run by .github/workflows/render-sweep.yml, dispatched daily

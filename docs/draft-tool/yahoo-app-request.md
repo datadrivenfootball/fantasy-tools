@@ -11,7 +11,7 @@ submitted, and no account or app has been created. Jeremy submits both.
 | Application name | Data Driven Football Draft Tool |
 | Application type | Web application |
 | Description | Reads a user's own Yahoo fantasy football league (settings, teams, rosters, draft results and player draft analysis) so the Data Driven Football draft tool can set up the user's league and price players for a live auction or snake draft. Read only; nothing is written back to Yahoo. |
-| Homepage URL | https://datadrivenfootball.github.io/fantasy-tools/ |
+| Homepage URL | https://ddf.galleryparkholdings.com |
 | Redirect URI | `https://iskiybsimubiujwuchsl.supabase.co/functions/v1/yahoo-oauth/callback` (a token-exchange function, built only after approval) |
 | API permissions | Fantasy Sports: **Read** (`fspt-r`). No other Yahoo APIs. |
 
@@ -34,7 +34,7 @@ Fantasy Sports API terms page. Draft:
 >
 > [Jeremy: confirm each bracketed line before sending.]
 >
-> I run Data Driven Football (https://datadrivenfootball.github.io/fantasy-tools/),
+> I run Data Driven Football (https://ddf.galleryparkholdings.com),
 > a free fantasy football site that helps managers value players and trades.
 > I am building a live draft assistant for season-long auction and snake
 > drafts and would like to let Yahoo users connect their own league with
