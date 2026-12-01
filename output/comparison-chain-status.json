@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-01T06:05:10.593855+00:00",
+  "run_at": "2026-12-01T13:24:02.230598+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -14,22 +14,23 @@
   "success": true,
   "outcome": "published_with_holds",
   "held": [
-    "fantasypros"
+    "cbsros"
   ],
-  "hold_severity": "red",
+  "hold_severity": "amber",
   "list_changes": {},
   "held_detail": {
-    "fantasypros": {
+    "cbsros": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
-        "fantasypros"
+        "cbsros",
+        "cbsros_vorp"
       ],
       "sections": [
-        "fantasypros",
-        "fantasypros_adjusted"
+        "cbsros",
+        "cbsros_adjusted"
       ],
-      "detail": "438/438 values match exactly across 6 columns; 0 value mismatches, 0 publisher players not stored, 32 stored players not on the page; parse notes: no table found for QB",
-      "hold_severity": "red",
+      "detail": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Hunter Long, Teagan Quitoriano); parse notes: RB: 3 players listed with another position in the cell (kept as RB)",
+      "hold_severity": "amber",
       "week": 13
     }
   },
@@ -83,7 +84,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-11-30 -> 12 DDF legs -> section; review passed (4380 values)",
+      "detail": "snapshot 2026-12-01 -> 12 DDF legs -> section; review passed (4380 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -91,7 +92,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-11-29 -> 12 DDF legs -> section; review passed (6408 values)",
+      "detail": "snapshot 2026-11-29 -> 12 DDF legs -> section; review passed (6396 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -132,10 +133,10 @@
       "lagging_one_week": true
     },
     "cbsros": {
-      "content_vintage": "2026-11-30",
-      "content_week": 12,
-      "health_status": "warning",
-      "lagging_one_week": true
+      "content_vintage": "2026-12-01",
+      "content_week": 13,
+      "health_status": "ok",
+      "lagging_one_week": false
     },
     "razzball": {
       "content_vintage": "2026-11-29",
@@ -157,15 +158,15 @@
       "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "cbsros": {
-      "served_week": 12,
-      "label_week": 12,
-      "published_at": "2026-11-30",
+      "served_week": 13,
+      "label_week": 13,
+      "published_at": "2026-12-01",
       "basis": "section_label",
       "expected_week": 13,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "stale_after": null
     },
     "espn": {
       "served_week": 12,
@@ -181,7 +182,7 @@
     "fantasycalc": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-01T05:18:00+00:00",
+      "published_at": "2026-12-01T11:18:34+00:00",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -226,7 +227,6 @@
   "stale_sources": [],
   "lagging_sources": [
     "cbs",
-    "cbsros",
     "espn",
     "fantasypros",
     "razzball",
@@ -234,6 +234,6 @@
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "fantasypros": "fidelity: publisher_vs_stored"
+    "cbsros": "fidelity: publisher_vs_stored"
   }
 }
