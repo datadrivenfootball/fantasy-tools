@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-01T21:33:04.197605Z",
- "run_id": "272fda6e-98cb-4d89-a831-4ccc106c9e07",
+ "checked_at": "2026-12-01T22:02:48.471254Z",
+ "run_id": "92347ff3-119d-4a12-a8e5-cad2a6a17990",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -112,7 +112,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -158,13 +158,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "30/1140 values match exactly across 6 columns; 1110 of 1140 values moved since the save at 2026-12-01T18:15:11.455844Z (largest 350%; 8 outside the max(25%, 50) band: Aaron Rodgers, Justin Herbert, Pat Freiermuth); 5 players entered or left the bottom of the list since the save (churn)",
+     "summary": "18/1140 values match exactly across 6 columns; 1122 of 1140 values moved since the save at 2026-12-01T18:15:11.455844Z (largest 300%; 12 outside the max(25%, 50) band: Aaron Rodgers, Bo Nix, Pat Freiermuth); 5 players entered or left the bottom of the list since the save (churn)",
      "counts": {
       "publisher_players": 193,
       "stored_players": 192,
       "compared": 1140,
-      "matched": 30,
-      "mismatched": 1110,
+      "matched": 18,
+      "mismatched": 1122,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -178,10 +178,10 @@
      "bake_saved_at": "2026-12-01T18:15:11.455844Z",
      "grains": {
       "full|1": {
-       "left": 192,
+       "left": 193,
        "right": 192,
-       "mismatched": 185,
-       "missing": 2,
+       "mismatched": 188,
+       "missing": 3,
        "extra": 2
       },
       "full|2": {
@@ -192,24 +192,24 @@
        "extra": 2
       },
       "half|1": {
-       "left": 192,
+       "left": 193,
        "right": 192,
-       "mismatched": 185,
-       "missing": 2,
+       "mismatched": 188,
+       "missing": 3,
        "extra": 2
       },
       "half|2": {
-       "left": 192,
+       "left": 193,
        "right": 192,
-       "mismatched": 183,
-       "missing": 2,
+       "mismatched": 186,
+       "missing": 3,
        "extra": 2
       },
       "std|1": {
-       "left": 192,
+       "left": 193,
        "right": 192,
-       "mismatched": 185,
-       "missing": 2,
+       "mismatched": 188,
+       "missing": 3,
        "extra": 2
       },
       "std|2": {
@@ -223,23 +223,53 @@
      "examples": [
       {
        "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1802",
-       "right": 1434.0,
-       "delta": -368.0
+       "grain": "full|1",
+       "player_key": 4573,
+       "name": "Tetairoa McMillan",
+       "pos": "WR",
+       "left": "3156",
+       "right": 3449.0,
+       "delta": 293.0
       },
       {
        "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 327,
-       "name": "Baker Mayfield",
-       "pos": "QB",
-       "left": "1452",
-       "right": 1804.0,
-       "delta": 352.0
+       "grain": "half|1",
+       "player_key": 4573,
+       "name": "Tetairoa McMillan",
+       "pos": "WR",
+       "left": "3134",
+       "right": 3425.0,
+       "delta": 291.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 4573,
+       "name": "Tetairoa McMillan",
+       "pos": "WR",
+       "left": "3100",
+       "right": 3388.0,
+       "delta": 288.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 4589,
+       "name": "Jaylen Warren",
+       "pos": "RB",
+       "left": "3276",
+       "right": 3041.0,
+       "delta": -235.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4589,
+       "name": "Jaylen Warren",
+       "pos": "RB",
+       "left": "3258",
+       "right": 3024.0,
+       "delta": -234.0
       },
       {
        "type": "value_mismatch",
@@ -253,53 +283,23 @@
       },
       {
        "type": "value_mismatch",
-       "grain": "std|2",
+       "grain": "half|1",
+       "player_key": 4589,
+       "name": "Jaylen Warren",
+       "pos": "RB",
+       "left": "3256",
+       "right": 3022.0,
+       "delta": -234.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
        "player_key": 4493,
        "name": "Nico Collins",
        "pos": "WR",
-       "left": "4861",
-       "right": 4631.0,
-       "delta": -230.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 4573,
-       "name": "Tetairoa McMillan",
-       "pos": "WR",
-       "left": "2743",
-       "right": 2961.0,
-       "delta": 218.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 4573,
-       "name": "Tetairoa McMillan",
-       "pos": "WR",
-       "left": "2695",
-       "right": 2909.0,
-       "delta": 214.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 4589,
-       "name": "Jaylen Warren",
-       "pos": "RB",
-       "left": "2414",
-       "right": 2203.0,
-       "delta": -211.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 4589,
-       "name": "Jaylen Warren",
-       "pos": "RB",
-       "left": "2401",
-       "right": 2191.0,
-       "delta": -210.0
+       "left": "4914",
+       "right": 4681.0,
+       "delta": -233.0
       }
      ],
      "outside_universe": [],
@@ -316,7 +316,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -326,7 +326,7 @@
        "week_compared": 12,
        "publisher": {
         "QB": 34,
-        "RB": 59,
+        "RB": 60,
         "WR": 73,
         "TE": 26
        },
@@ -352,24 +352,57 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1802",
-     "right": 1434.0,
-     "delta": -368.0
+     "grain": "full|1",
+     "player_key": 4573,
+     "name": "Tetairoa McMillan",
+     "pos": "WR",
+     "left": "3156",
+     "right": 3449.0,
+     "delta": 293.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 327,
-     "name": "Baker Mayfield",
-     "pos": "QB",
-     "left": "1452",
-     "right": 1804.0,
-     "delta": 352.0
+     "grain": "half|1",
+     "player_key": 4573,
+     "name": "Tetairoa McMillan",
+     "pos": "WR",
+     "left": "3134",
+     "right": 3425.0,
+     "delta": 291.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 4573,
+     "name": "Tetairoa McMillan",
+     "pos": "WR",
+     "left": "3100",
+     "right": 3388.0,
+     "delta": 288.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 4589,
+     "name": "Jaylen Warren",
+     "pos": "RB",
+     "left": "3276",
+     "right": 3041.0,
+     "delta": -235.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4589,
+     "name": "Jaylen Warren",
+     "pos": "RB",
+     "left": "3258",
+     "right": 3024.0,
+     "delta": -234.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -385,57 +418,24 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "std|2",
+     "grain": "half|1",
+     "player_key": 4589,
+     "name": "Jaylen Warren",
+     "pos": "RB",
+     "left": "3256",
+     "right": 3022.0,
+     "delta": -234.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|2",
      "player_key": 4493,
      "name": "Nico Collins",
      "pos": "WR",
-     "left": "4861",
-     "right": 4631.0,
-     "delta": -230.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 4573,
-     "name": "Tetairoa McMillan",
-     "pos": "WR",
-     "left": "2743",
-     "right": 2961.0,
-     "delta": 218.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 4573,
-     "name": "Tetairoa McMillan",
-     "pos": "WR",
-     "left": "2695",
-     "right": 2909.0,
-     "delta": 214.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 4589,
-     "name": "Jaylen Warren",
-     "pos": "RB",
-     "left": "2414",
-     "right": 2203.0,
-     "delta": -211.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 4589,
-     "name": "Jaylen Warren",
-     "pos": "RB",
-     "left": "2401",
-     "right": 2191.0,
-     "delta": -210.0
+     "left": "4914",
+     "right": 4681.0,
+     "delta": -233.0
     }
    ],
    "held": null,
@@ -528,7 +528,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -651,7 +651,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -757,7 +757,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -956,7 +956,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1151,7 +1151,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1125744 values compared in the whole report)",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1200,15 +1200,15 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "651/2743 values match exactly across 3 columns; 2092 value mismatches, 3 publisher players not stored, 2 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint f2d87f275bf113fa at the save, 2c75035b9dca8366 now); 26 publisher names do not resolve to a canonical player",
+     "summary": "217/2742 values match exactly across 3 columns; 2525 value mismatches, 5 publisher players not stored, 3 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint f2d87f275bf113fa at the save, a5fe3e11d71dd788 now); 26 publisher names do not resolve to a canonical player",
      "counts": {
       "publisher_players": 917,
       "stored_players": 917,
-      "compared": 2743,
-      "matched": 651,
-      "mismatched": 2092,
-      "missing_in_stored": 3,
-      "extra_in_stored": 2,
+      "compared": 2742,
+      "matched": 217,
+      "mismatched": 2525,
+      "missing_in_stored": 5,
+      "extra_in_stored": 3,
       "outside_universe": 0,
       "list_churn": 0,
       "unresolved_names": 26
@@ -1221,22 +1221,22 @@
       "full|1": {
        "left": 916,
        "right": 915,
-       "mismatched": 813,
+       "mismatched": 810,
        "missing": 2,
        "extra": 1
       },
       "half|1": {
-       "left": 916,
+       "left": 915,
        "right": 916,
-       "mismatched": 909,
+       "mismatched": 911,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       },
       "std|1": {
-       "left": 914,
+       "left": 916,
        "right": 914,
-       "mismatched": 370,
-       "missing": 0,
+       "mismatched": 804,
+       "missing": 2,
        "extra": 0
       }
      },
@@ -1249,9 +1249,9 @@
        "player_key": 2097,
        "name": "Spencer Rattler",
        "pos": "QB",
-       "left": "-9.5",
+       "left": "-9.3",
        "right": -132.0,
-       "delta": -122.5
+       "delta": -122.7
       },
       {
        "type": "value_mismatch",
@@ -1259,9 +1259,9 @@
        "player_key": 2097,
        "name": "Spencer Rattler",
        "pos": "QB",
-       "left": "-2.8",
+       "left": "-2.5",
        "right": -103.3,
-       "delta": -100.5
+       "delta": -100.8
       },
       {
        "type": "value_mismatch",
@@ -1269,9 +1269,9 @@
        "player_key": 3803,
        "name": "Tyler Shough",
        "pos": "QB",
-       "left": "-88",
+       "left": "-87.7",
        "right": 5.0,
-       "delta": 93.0
+       "delta": 92.7
       },
       {
        "type": "value_mismatch",
@@ -1289,9 +1289,18 @@
        "player_key": 3803,
        "name": "Tyler Shough",
        "pos": "QB",
-       "left": "-66.8",
+       "left": "-66.3",
        "right": 8.8,
-       "delta": 75.6
+       "delta": 75.1
+      },
+      {
+       "type": "missing",
+       "grain": "full|1",
+       "player_key": 1743,
+       "name": "J.J. McCarthy",
+       "pos": "QB",
+       "left": "1.7",
+       "right": null
       },
       {
        "type": "missing",
@@ -1304,20 +1313,11 @@
       },
       {
        "type": "missing",
-       "grain": "full|1",
-       "player_key": 1743,
-       "name": "J.J. McCarthy",
-       "pos": "QB",
-       "left": "-0.6",
-       "right": null
-      },
-      {
-       "type": "missing",
-       "grain": "full|1",
-       "player_key": 2608,
-       "name": "Geno Smith",
-       "pos": "QB",
-       "left": "-0.6",
+       "grain": "std|1",
+       "player_key": 3298,
+       "name": "Cyrus Allen",
+       "pos": "WR",
+       "left": "0.2",
        "right": null
       }
      ],
@@ -1330,8 +1330,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-86.8",
-        "half|1": "-104.2",
-        "std|1": "-133.9"
+        "half|1": "-103.6",
+        "std|1": "-133.5"
        }
       },
       {
@@ -1341,8 +1341,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-86.8",
-        "half|1": "-104.2",
-        "std|1": "-133.9"
+        "half|1": "-103.6",
+        "std|1": "-133.5"
        }
       },
       {
@@ -1351,8 +1351,8 @@
        "team": "MIA",
        "reason": "unmatched",
        "values": {
-        "full|1": "-76",
-        "half|1": "-68.7",
+        "full|1": "-76.2",
+        "half|1": "-68.5",
         "std|1": "-62.4"
        }
       },
@@ -1362,9 +1362,9 @@
        "team": "MIA",
        "reason": "unmatched",
        "values": {
-        "full|1": "-16.8",
-        "half|1": "-18.4",
-        "std|1": "-23.4"
+        "full|1": "-17",
+        "half|1": "-18.2",
+        "std|1": "-23.3"
        }
       },
       {
@@ -1373,8 +1373,8 @@
        "team": "KC",
        "reason": "unmatched",
        "values": {
-        "full|1": "-76",
-        "half|1": "-68.7",
+        "full|1": "-76.2",
+        "half|1": "-68.5",
         "std|1": "-62.4"
        }
       },
@@ -1385,8 +1385,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-67.9",
-        "half|1": "-63.1",
-        "std|1": "-60"
+        "half|1": "-62.5",
+        "std|1": "-59.7"
        }
       },
       {
@@ -1396,8 +1396,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-67.9",
-        "half|1": "-63.1",
-        "std|1": "-60"
+        "half|1": "-62.5",
+        "std|1": "-59.7"
        }
       },
       {
@@ -1407,8 +1407,8 @@
        "reason": "unmatched",
        "values": {
         "full|1": "-86.8",
-        "half|1": "-104.2",
-        "std|1": "-133.9"
+        "half|1": "-103.6",
+        "std|1": "-133.5"
        }
       }
      ]
@@ -1424,7 +1424,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1435,7 +1435,7 @@
        "publisher": {
         "QB": 139,
         "RB": 229,
-        "WR": 368,
+        "WR": 367,
         "TE": 180
        },
        "stored": {
@@ -1464,9 +1464,9 @@
      "player_key": 2097,
      "name": "Spencer Rattler",
      "pos": "QB",
-     "left": "-9.5",
+     "left": "-9.3",
      "right": -132.0,
-     "delta": -122.5
+     "delta": -122.7
     },
     {
      "stage": "publisher_vs_stored",
@@ -1475,9 +1475,9 @@
      "player_key": 2097,
      "name": "Spencer Rattler",
      "pos": "QB",
-     "left": "-2.8",
+     "left": "-2.5",
      "right": -103.3,
-     "delta": -100.5
+     "delta": -100.8
     },
     {
      "stage": "publisher_vs_stored",
@@ -1486,9 +1486,9 @@
      "player_key": 3803,
      "name": "Tyler Shough",
      "pos": "QB",
-     "left": "-88",
+     "left": "-87.7",
      "right": 5.0,
-     "delta": 93.0
+     "delta": 92.7
     },
     {
      "stage": "publisher_vs_stored",
@@ -1508,9 +1508,19 @@
      "player_key": 3803,
      "name": "Tyler Shough",
      "pos": "QB",
-     "left": "-66.8",
+     "left": "-66.3",
      "right": 8.8,
-     "delta": 75.6
+     "delta": 75.1
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "full|1",
+     "player_key": 1743,
+     "name": "J.J. McCarthy",
+     "pos": "QB",
+     "left": "1.7",
+     "right": null
     },
     {
      "stage": "publisher_vs_stored",
@@ -1525,21 +1535,11 @@
     {
      "stage": "publisher_vs_stored",
      "type": "missing",
-     "grain": "full|1",
-     "player_key": 1743,
-     "name": "J.J. McCarthy",
-     "pos": "QB",
-     "left": "-0.6",
-     "right": null
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "missing",
-     "grain": "full|1",
-     "player_key": 2608,
-     "name": "Geno Smith",
-     "pos": "QB",
-     "left": "-0.6",
+     "grain": "std|1",
+     "player_key": 3298,
+     "name": "Cyrus Allen",
+     "pos": "WR",
+     "left": "0.2",
      "right": null
     }
    ],
@@ -1650,7 +1650,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-01T21:11:34.510996+00:00"
+     "report_generated_at": "2026-12-01T21:59:55.439756+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1720,5 +1720,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
