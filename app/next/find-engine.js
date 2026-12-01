@@ -201,15 +201,25 @@
   }
 
   // JEG-1759: open roster spots as the league shows them. A team holds every line entered for it: priced players, unmatched
-  // names, and the kicker and defense lines a paste keeps apart (team.unmatched). The league's roster size is the settings'
-  // spots, but no more than the largest roster any team holds: a paste of full 15-player rosters read against the
-  // 16-spot standard roster has no open spot. null when there is no team or the settings give no size.
-  function heldCount(team) { return team ? team.players.length + (Array.isArray(team.unmatched) ? team.unmatched.length : 0) : 0; }
+  // names, and the kicker and defense lines a paste keeps apart (team.unmatched), less the lines that hold no spot (IR, a
+  // line read twice: team.notHeld, ddf-league.js). The league's roster size is the settings' spots, but no more than the
+  // most common roster the teams hold (ties: the larger), so one rival over the size does not reopen a spot: a paste of
+  // full 15-player rosters read against the 16-spot standard roster has no open spot. null with no team or no size.
+  function heldCount(team) {
+    if (!team) return 0;
+    return Math.max(0, team.players.length + (Array.isArray(team.unmatched) ? team.unmatched.length : 0) - (finite(team.notHeld) ? team.notHeld : 0));
+  }
+  function usualRoster(counts) {
+    var tally = {}, best = null;
+    counts.forEach(function (n) { tally[n] = (tally[n] || 0) + 1; });
+    Object.keys(tally).map(Number).forEach(function (n) { if (best === null || tally[n] > tally[best] || (tally[n] === tally[best] && n > best)) best = n; });
+    return best;
+  }
   function openSpots(cur, me, shape) {
     var size = WV().rosterSizeOf(shape);
     if (!me || !finite(size)) return null;
     var held = ((cur && cur.teams) || []).map(heldCount).filter(function (n) { return n > 0; });
-    if (held.length >= 2) size = Math.min(size, Math.max.apply(null, held));
+    if (held.length >= 2) size = Math.min(size, usualRoster(held));
     return Math.max(0, size - heldCount(me));
   }
 

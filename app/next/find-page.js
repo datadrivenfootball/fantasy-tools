@@ -360,10 +360,10 @@
     var box = $("pickup-cards"), note = $("pickup-note"), combos = $("pickup-combos");
     var on = $("see-waivers").checked && !$("sec-waivers").hidden;
     var askedBasis = $("pickup-basis").value, askedMin = +$("minimum-gain").value;
-    // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) and the selects show what is listed.
+    // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
+    // reader's choice, so a later render (new data, a moved player) is judged on it again, and the note says what is shown.
     var picked = DDF.find.pickupsLoosened(S.pickups ? S.pickups.results : [], askedBasis, askedMin);   // JEG-1648
     var gb = picked.basis, min = picked.min;
-    if (picked.loosened) { $("pickup-basis").value = gb; $("minimum-gain").value = String(min); }
     var pass = picked.list.map(function (e) { return e.r; });
     var below = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
     var res = {length: picked.total};
@@ -382,7 +382,7 @@
     }).join("");
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
       : gb === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.") : "";
-    var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so the filters show " + DDF.find.filterWords(gb, min) + ". " : "";
+    var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
     note.textContent = loosenedText + (below.length && min > 0
       ? below.length + (below.length === 1 ? " more pickup sits" : " more pickups sit") + " below the " + min + "-point bar: " + below.slice(0, 3).map(function (e) { return e.r.name + " (" + shown(e.gain) + ")"; }).join(", ") + (below.length > 3 ? " and more" : "") + ". Lower the minimum gain to see " + (below.length === 1 ? "it" : "them") + "."
       : none);
