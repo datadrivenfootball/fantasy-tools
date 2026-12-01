@@ -156,7 +156,7 @@
     var mb = (maxBids && maxBids[sale.teamIndex] != null)
       ? Math.max(0, maxBids[sale.teamIndex]) : 0;
     if (sale.price > mb) {
-      return { ok: false, reason: "Over " + team.name + "’s max bid of $" + mb };
+      return { ok: false, reason: "Over " + team.name + "’s max bid of $" + mb + "." };
     }
     var open = team.open;
     for (var i = 0; i < SLOT_KEYS.length; i += 1) {
@@ -164,7 +164,7 @@
         return { ok: true };
       }
     }
-    return { ok: false, reason: team.name + " has no open slot for a " + sale.pos };
+    return { ok: false, reason: team.name + " has no open slot for a " + sale.pos + "." };
   }
 
   // ------------------------------------------------------------------ state
