@@ -168,7 +168,14 @@ hours it (and CBS ROS) are the only sources on N+1. What each layer does then:
   as its reference and switches the N charts off, so FantasyCalc is the only
   drawn curve. The widget never lets the last drawn curve be switched off. The
   rendered sweep (`gate_flexibility.mjs`) now checks that guard, switches on a
-  second source, then does the off/on toggle.
+  second source, then does the off/on toggle. `test_view_switch_hidden_defaults`
+  does the same before it hides a default curve.
+- FantasyCalc, ahead of the Week N view, is priced on its saved Week N copy.
+  Saved weeks keep 1-QB natives only (VP-0), so at superflex and 2-QB settings
+  the page, the values endpoint and `value_reference` use FantasyCalc's 1-QB
+  list until the view moves. `test_superflex`, `test_superflex_publisher_values`,
+  `test_jeg1365_two_qb_superflex_values` and `test_jeg1366_two_qb_native_share`
+  fail on that state. This is open on JEG-1777.
 - Hold replays (`tests/_hold_scenarios.source_scenario`) drop saved weeks
   newer than their baseline. Otherwise a lagging-root replay checked
   FantasyCalc's real N+1 save in a world where it serves N-1.
