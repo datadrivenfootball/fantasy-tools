@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-01T06:05:10.593855+00:00",
+  "run_at": "2026-12-01T08:20:15.746353+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -83,7 +83,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-11-30 -> 12 DDF legs -> section; review passed (4380 values)",
+      "detail": "snapshot 2026-12-01 -> 12 DDF legs -> section; review passed (4380 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -132,10 +132,10 @@
       "lagging_one_week": true
     },
     "cbsros": {
-      "content_vintage": "2026-11-30",
-      "content_week": 12,
-      "health_status": "warning",
-      "lagging_one_week": true
+      "content_vintage": "2026-12-01",
+      "content_week": 13,
+      "health_status": "ok",
+      "lagging_one_week": false
     },
     "razzball": {
       "content_vintage": "2026-11-29",
@@ -157,15 +157,15 @@
       "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "cbsros": {
-      "served_week": 12,
-      "label_week": 12,
-      "published_at": "2026-11-30",
+      "served_week": 13,
+      "label_week": 13,
+      "published_at": "2026-12-01",
       "basis": "section_label",
       "expected_week": 13,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "stale_after": null
     },
     "espn": {
       "served_week": 12,
@@ -226,7 +226,6 @@
   "stale_sources": [],
   "lagging_sources": [
     "cbs",
-    "cbsros",
     "espn",
     "fantasypros",
     "razzball",

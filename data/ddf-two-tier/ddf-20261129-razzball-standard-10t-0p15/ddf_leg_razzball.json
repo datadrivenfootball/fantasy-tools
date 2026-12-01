@@ -5,7 +5,7 @@
       "bench_raw": 8.924999999999997,
       "bench_share_used": 0.15,
       "n_bench": 12,
-      "n_pool": 84,
+      "n_pool": 85,
       "n_starters": 10,
       "pb": 0.15831020584538233,
       "pie": 59.5,
@@ -47,7 +47,7 @@
       "bench_raw": 21.599999999999994,
       "bench_share_used": 0.15,
       "n_bench": 29,
-      "n_pool": 182,
+      "n_pool": 181,
       "n_starters": 20,
       "pb": 0.3092075486858266,
       "pie": 143.99999999999994,
@@ -58,7 +58,7 @@
       "tau": 0.8375000000000001
     }
   },
-  "generated_at": "2026-12-01T06:04:56Z",
+  "generated_at": "2026-12-01T08:20:04Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,7 +93,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/07b6969aeafd7c8a/hostexecutor/data/raw/sources/razzball/2026-11-29/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/ccb4ba20a12f608a/hostexecutor/data/raw/sources/razzball/2026-11-29/snapshot.json",
     "razzball_snapshot_date": "2026-11-29",
     "razzball_snapshot_id": "sha256:e36110e4064f58dab32d6e077eb230f94716eaad072a6b86e8903c44fc236c7d",
     "razzball_snapshot_rows": 560,
@@ -174,7 +174,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 0.2 ppg is 6% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 0.2 ppg is 6% of the ESPN/CBS mean 3.6 (< 60%): likely an expected-missed-games discount",
       "player": "Jalen McMillan",
       "player_key": 3782,
       "pos": "WR",
@@ -195,7 +195,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 1.7 ppg is 40% of the ESPN/CBS mean 4.2 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 1.7 ppg is 43% of the ESPN/CBS mean 4.0 (< 60%): likely an expected-missed-games discount",
       "player": "Keenan Allen",
       "player_key": 2807,
       "pos": "WR",
@@ -233,6 +233,13 @@
       "detail": "razzball half_ppr 1.3 ppg is 37% of the ESPN/CBS mean 3.5 (< 60%): likely an expected-missed-games discount",
       "player": "Efton Chism III",
       "player_key": 2057,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball ppr 1.3 ppg is 40% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
+      "player": "Jordan Watkins",
+      "player_key": 1874,
       "pos": "WR",
       "reason": "rz_held"
     },
@@ -276,13 +283,6 @@
       "player": "Josh Downs",
       "player_key": 1342,
       "pos": "WR",
-      "reason": "rz_held"
-    },
-    {
-      "detail": "razzball standard 3.2 ppg is 51% of the ESPN/CBS mean 6.3 (< 60%): likely an expected-missed-games discount",
-      "player": "Drew Lock",
-      "player_key": 1028,
-      "pos": "QB",
       "reason": "rz_held"
     },
     {
@@ -2730,6 +2730,17 @@
       "value": 0.0
     },
     {
+      "player": "Drew Lock",
+      "player_key": 1028,
+      "player_norm": "drew lock",
+      "pos": "QB",
+      "ppg": 3.2,
+      "raw_value": 0.0,
+      "team": "SEA",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
       "player": "Treylon Burks",
       "player_key": 1029,
       "player_norm": "treylon burks",
@@ -3507,17 +3518,6 @@
       "ppg": 0.7,
       "raw_value": 0.0,
       "team": "LAC",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Jordan Watkins",
-      "player_key": 1874,
-      "player_norm": "jordan watkins",
-      "pos": "WR",
-      "ppg": 0.8,
-      "raw_value": 0.0,
-      "team": "SF",
       "tier": "waiver",
       "value": 0.0
     },
