@@ -159,6 +159,24 @@ inheriting live ones (JEG-1626: a live red FantasyCalc fidelity hold made the
 fallen-back replay 1 of 3 charts on the newest week, not 2 of 4; it held the
 chain whenever a run imported the FantasyCalc save the pulse had judged).
 
+**The Tuesday state: FantasyCalc alone on N+1** (JEG-1777, 2026-12-01).
+FantasyCalc saves Week N+1 on Tuesday 13:07 UTC, labelled by our save, so for
+hours it (and CBS ROS) are the only sources on N+1. What each layer does then:
+- The site's week view stays on N (JEG-1177 coverage rule: 2 of 7 sources on
+  N+1), so table values and the bench readout are unchanged.
+- The curve chart's first load (JEG-432 R5, `buildSourceFreshness`) takes N+1
+  as its reference and switches the N charts off, so FantasyCalc is the only
+  drawn curve. The widget never lets the last drawn curve be switched off. The
+  rendered sweep (`gate_flexibility.mjs`) now checks that guard, switches on a
+  second source, then does the off/on toggle.
+- Hold replays (`tests/_hold_scenarios.source_scenario`) drop saved weeks
+  newer than their baseline. Otherwise a lagging-root replay checked
+  FantasyCalc's real N+1 save in a world where it serves N-1.
+- The clean-room spec reference (`spec_reference/pipeline_live.py`) still
+  applies VP-1.1 against the calendar week, not the JEG-1177 week view. It
+  drops the N charts, so DDF weights come from FantasyCalc alone
+  (`LiveDump` bench 0.0198 at PPR/12/SF1). This is open on JEG-1777.
+
 Rules for the list: every `data-gate` test is also in test-core (a class or test line is covered by its module's line), and
 `tests/test_chain_data_gate.py` pins the exact list (change the test, this
 section and the Makefile together). Move a test into
