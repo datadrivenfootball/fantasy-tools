@@ -208,7 +208,12 @@ def transition_reference():
     if not (W.DIST / "assets" / "history" / "index.json").exists():
         raise AssertionError("dist/ has no week history after the build: the transition replay cannot run")
     lagging = ("cbs", "usatoday")
-    overrides = W.transition_overrides(lagging=lagging)
+    # JEG-1791: the replay is the 5-of-7 transition (only CBS and USA Today behind). On
+    # 2026-12-02 FantasyPros and Razzball really served the older week too, so the replay hid
+    # them and the newer view priced 3 sources. Pin every other source to the newest week the
+    # way JEG-1700 does (label moves, values stay), so the replay is the scenario it names.
+    served = json.loads((W.DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))["served"]
+    overrides = W.transition_overrides(lagging=lagging, pin_newest=tuple(k for k in served if k not in lagging))
     with tempfile.TemporaryDirectory() as tmp:
         hist = Path(tmp) / "history"
         shutil.copytree(W.DIST / "assets" / "history", hist)
