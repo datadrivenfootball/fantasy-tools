@@ -1,7 +1,7 @@
 // Player weekly projections for a stored league (JEG-1736): GET /leagues/:id/weekly -> ddf-league-weekly/0.
 // Weekly scoring only, never DDF Value. Missing is never 0: a cell nothing gave is null with a note.
-//  - QB/RB/WR/TE: the weekly projection warehouse (JEG-1641), latest run per source; ESPN first (stored
-//    points_<scoring>), Sleeper where ESPN has no row.
+//  - QB/RB/WR/TE: the weekly projection warehouse (JEG-1641), latest run per source; the league's own
+//    platform first (Sleeper for a Sleeper league, ESPN otherwise), the other where the first has no row.
 //  - K/DEF: not in the warehouse, so ESPN's own weekly projection, read live (one request, every week).
 //  - Identity by ID: Yahoo id -> Sleeper player DB / Dynasty Daddy `yahoo_id` -> sleeper_id, espn_id.
 //    K and DEF have no Yahoo id in either; DEF joins on the NFL team (one D/ST per team), K on team + position
@@ -193,9 +193,13 @@ export async function buildWeekly(summary: J, deps: WeeklyDeps) {
       const e0 = e ? num(e[col]) : null, s0 = s ? num(s[col]) : null;
       const es = e0 !== null ? scored("espn", e!.stats, e0) : null, ss = s0 !== null ? scored("sleeper", s!.stats, s0) : null;
       const ev = es ? es.points : null, sv = ss ? ss.points : null;
-      if (bye) out[w] = { points: 0, source: ev !== null ? "espn" : sv !== null ? "sleeper" : null, bye, note: "BYE", rescored: !!rules };
-      else if (ev !== null) out[w] = { points: ev, source: "espn", bye, note: null, rescored: es!.rescored };
-      else if (sv !== null) out[w] = { points: sv, source: "sleeper", bye, note: null, rescored: ss!.rescored };
+      // The league's own platform first; the other source fills in where it has no row, and the cell names its source.
+      const order = platform === "sleeper"
+        ? [{ v: sv, sc: ss, src: "sleeper" as const }, { v: ev, sc: es, src: "espn" as const }]
+        : [{ v: ev, sc: es, src: "espn" as const }, { v: sv, sc: ss, src: "sleeper" as const }];
+      const pick = order.find((o) => o.v !== null);
+      if (bye) out[w] = { points: 0, source: pick ? pick.src : null, bye, note: "BYE", rescored: !!rules };
+      else if (pick) out[w] = { points: pick.v, source: pick.src, bye, note: null, rescored: pick.sc!.rescored };
       else out[w] = { points: null, source: null, bye, note: !id ? "Not matched by id" : !SKILL.has(p.pos || "") ? `No weekly projection for ${p.pos}` : "No ESPN or Sleeper row this week" };
     }
     players[p.player_id] = { name: p.name, pos: p.pos, nfl_team: p.nfl_team, sleeper_id: id?.sleeper_id ?? null, espn_id: id?.espn_id ?? null, match: id?.match ?? null, weeks: out };

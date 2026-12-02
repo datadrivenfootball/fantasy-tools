@@ -577,3 +577,18 @@ Deno.test("the trade window closes after the deadline day (local date)", () => {
   assert(!W.tradeOpen({ week: null, date: null, none: true, source: null }, new Date(2026, 10, 1)), "no deadline date: no trade line");
   assert(!W.tradeOpen(null));
 });
+
+Deno.test("JEG-1824: a Sleeper league reads Sleeper's weekly projection first, ESPN only where Sleeper has no row", async () => {
+  const lg = league();
+  const d = deps(lg); // rows and ids built from the Yahoo-shaped league, then the same players as Sleeper ids
+  const sl = structuredClone(lg) as ReturnType<typeof league>;
+  sl.platform = "sleeper";
+  for (const t of sl.teams) for (const r of t.roster) r.player_id = "s" + r.player_id.split(".p.")[1];
+  sl.free_agents = [];
+  const wk = await buildWeekly(sl, d);
+  const qb = wk.players["s101"];
+  assertEquals(qb.weeks[14], { points: 7.5, source: "sleeper", bye: false, note: null, rescored: false }); // Sleeper has a row: Sleeper's number
+  assertEquals(qb.weeks[13].source, "espn"); // no Sleeper row that week: ESPN fills in, and says so
+  // the same player in a Yahoo league keeps ESPN first
+  assertEquals((await buildWeekly(lg, deps(lg))).players["470.p.101"].weeks[14].source, "espn");
+});

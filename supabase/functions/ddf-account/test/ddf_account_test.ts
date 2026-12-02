@@ -2,9 +2,9 @@
 // Hermetic tests for ddf-account (JEG-1732): no network, no database.
 //   deno test --allow-read supabase/functions/ddf-account/test/
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { makeApp, validSettings, type Deps } from "../app.ts";
+import { MAX_LEAGUES, makeApp, validSettings, type Deps } from "../app.ts";
 import { importTokenKey, seal, unseal } from "../crypto.ts";
-import { espnDdfSettings, summarizeEspn } from "../espn.ts";
+import { espnDdfSettings, readEspnExtras, summarizeEspn } from "../espn.ts";
 import { pullSleeper, sleeperDdfSettings } from "../sleeper.ts";
 import { MemoryStore } from "../store.ts";
 import { pullYahoo, ymerge, yitems } from "../yahoo.ts";
@@ -265,7 +265,8 @@ Deno.test("signed out is 401, a user not on the allowlist is 403", async () => {
 
 Deno.test("Sleeper end to end: connect, pull, pick team, confirm, refresh, disconnect, delete account", async () => {
   const { fetch } = await sleeperFetch();
-  const { deps, store, deleted, logs } = makeDeps({ fetch });
+  let clock = Date.parse("2026-11-27T12:00:00Z");
+  const { deps, store, deleted, logs } = makeDeps({ fetch, now: () => new Date(clock) });
   const h = makeApp(deps);
   const con = await (await call(h, "POST", "/sleeper/connect", "jwt-me", { username: "manager_1" })).json();
   assertEquals(con.leagues.length, 1);
@@ -279,6 +280,11 @@ Deno.test("Sleeper end to end: connect, pull, pick team, confirm, refresh, disco
   assertEquals((await call(h, "POST", `/leagues/${league.id}/confirm`, "jwt-me", { settings: { scoring: "ppr", superflex: true, teams: 11 } })).status, 400);
   const conf = await (await call(h, "POST", `/leagues/${league.id}/confirm`, "jwt-me", { settings: league.summary.settings.ddf })).json();
   assertEquals(conf.league.confirmed_settings, league.summary.settings.ddf);
+  // a refresh inside a minute of the last pull is refused, not re-pulled (JEG-1824 limits)
+  const soon = await call(h, "POST", `/leagues/${league.id}/refresh`, "jwt-me");
+  assertEquals(soon.status, 429);
+  assertEquals((await soon.json()).error.code, "refresh_too_soon");
+  clock += 61_000;
   // refresh keeps the chosen team
   const ref = await (await call(h, "POST", `/leagues/${league.id}/refresh`, "jwt-me")).json();
   assertEquals(ref.league.my_team_key, "3");
@@ -453,7 +459,8 @@ Deno.test("DDF extension: answers only the staging page, sends ESPN cookies only
   const manifest = JSON.parse(await Deno.readTextFile(new URL("staging/extension/manifest.json", ROOT)));
   assertEquals(manifest.permissions, ["cookies"]);
   // Jeremy, 2026-11-28 ("Free GitHub org"): the app's own origin plus the old staging origin while it redirects.
-  assertEquals(manifest.externally_connectable.matches.filter((m: string) => m.startsWith("https://")), ["https://ddf-app.github.io/*", "https://datadrivenfootball.github.io/*"]);
+  // Jeremy, 2026-12-02 (JEG-1824): staging now lives at /staging/ on the DDF address, and only that path may connect.
+  assertEquals(manifest.externally_connectable.matches.filter((m: string) => m.startsWith("https://")), ["https://ddf.galleryparkholdings.com/staging/*", "https://ddf-app.github.io/*", "https://datadrivenfootball.github.io/*"]);
   let listener: (msg: unknown, sender: { origin: string }, reply: (r: unknown) => void) => unknown = () => {};
   let cookies: Record<string, string> = { espn_s2: "AEB" + "z".repeat(80), SWID: "{1A2B3C4D-1111-2222-3333-444455556666}" };
   const posted: { url: string; auth: string | null; body: string }[] = [];
@@ -470,6 +477,7 @@ Deno.test("DDF extension: answers only the staging page, sends ESPN cookies only
   assertEquals(await ask({ type: "ping" }, "https://evil.example"), { ok: false, code: "bad_origin" });
   assertEquals(((await ask({ type: "ping" }, "https://datadrivenfootball.github.io")) as { ok: boolean }).ok, true);
   assertEquals(((await ask({ type: "ping" }, "https://ddf-app.github.io")) as { ok: boolean }).ok, true);
+  assertEquals(((await ask({ type: "ping" }, "https://ddf.galleryparkholdings.com")) as { ok: boolean }).ok, true);
   const r = await ask({ type: "connect-espn", jwt: "x".repeat(40) }, "https://datadrivenfootball.github.io") as Record<string, unknown>;
   assertEquals(r.ok, true);
   assert(!JSON.stringify(r).includes(cookies.espn_s2)); // the page never gets the cookies
@@ -498,4 +506,120 @@ Deno.test("Flaim stand-in league: reads like any league, refuses a live refresh,
   assertEquals(list.leagues.map((l: { league_key: string }) => l.league_key), ["470.l.848938"]);
   // confirming settings works the same as for a direct league
   assertEquals((await call(h, "POST", "/leagues/00000000-0000-4000-8000-0000000000aa/confirm", "jwt-me", { settings: snap.settings.ddf })).status, 200);
+});
+
+// ---------- JEG-1824: what a launch pull reads ----------
+Deno.test("JEG-1824 Sleeper: injury status, free agents and transactions", async () => {
+  const { live, fetch } = await sleeperFetch();
+  const tx = [
+    { type: "waiver", status: "complete", status_updated: Date.parse("2026-11-20T09:00:00Z"), roster_ids: [3], adds: { "9001": 3 }, drops: { "4984": 3 }, settings: { waiver_bid: 12 } },
+    { type: "trade", status: "complete", status_updated: Date.parse("2026-11-22T09:00:00Z"), roster_ids: [1, 2], adds: { "a": 1, "b": 2 }, drops: { "b": 1, "a": 2 } },
+    { type: "waiver", status: "failed", status_updated: Date.parse("2026-11-21T09:00:00Z"), roster_ids: [4], adds: { "9002": 4 }, drops: null },
+  ];
+  const f = async (u: string | URL) => {
+    const m = /\/transactions\/(\d+)$/.exec(String(u));
+    if (m) return jsonRes(m[1] === "10" ? tx : []);
+    return fetch(u);
+  };
+  const pool = {
+    "4984": { n: "Josh Allen", p: "QB", t: "BUF", s: "Questionable", r: 5 },
+    "9001": { n: "Free Runner", p: "RB", t: "NYJ", s: null, r: 120 },
+    "9002": { n: "Hurt Receiver", p: "WR", t: "MIA", s: "Out", r: 80 },
+    "9003": { n: "No Team", p: "WR", t: null, s: null, r: 1 },
+    "9004": { n: "Lineman", p: "OL", t: "KC", s: null, r: 2 },
+    "KC": { n: "Kansas City Chiefs", p: "DEF", t: "KC", s: null, r: 300 },
+    "11256": { n: "Rostered Hurt", p: "WR", t: "DET", s: "IR", r: 50 },
+  };
+  const names = async (ids: string[]) => Object.fromEntries(ids.filter((i) => i in pool).map((i) => [i, pool[i as keyof typeof pool]]));
+  const { summary } = await pullSleeper(f, live.league.league_id, "u1", names, new Date("2026-11-27T12:00:00Z"), async () => pool);
+  const rostered = new Set(summary.teams.flatMap((t) => t.roster.map((r) => r.player_id)));
+  const fa = summary.free_agents!;
+  assert(fa.every((p) => !rostered.has(p.player_id)), "a rostered player is never a free agent");
+  assertEquals(fa.map((p) => p.player_id), ["4984", "9002", "9001", "KC"].filter((id) => !rostered.has(id))); // by Sleeper rank; no team-less or non-fantasy players
+  // injury designation, not null, on a roster and in the pool alike
+  const allen = summary.teams.flatMap((t) => t.roster).find((r) => r.player_id === "4984") ?? fa.find((p) => p.player_id === "4984");
+  assertEquals(allen?.status, "Questionable");
+  assertEquals(summary.teams.flatMap((t) => t.roster).find((r) => r.player_id === "11256")?.status, "IR");
+  assertEquals(fa.find((p) => p.player_id === "9002")?.status, "Out");
+  // transactions: completed only, newest first, FAAB bid kept
+  assertEquals(summary.transactions!.map((t) => t.type), ["trade", "waiver"]);
+  assertEquals(summary.transactions![1], { at: "2026-11-20T09:00:00.000Z", type: "waiver", team_keys: ["3"], adds: ["9001"], drops: ["4984"], note: "FAAB bid 12" });
+  assert(summary.sources.some((s) => s.startsWith("sleeper:league/transactions/1..")));
+  assert(!summary.missing.some((m) => m.path === "free_agents" || m.path === "transactions"));
+});
+
+Deno.test("JEG-1824 Sleeper: a player list that does not load is a listed gap, never an empty pool passed off as none", async () => {
+  const { live, fetch } = await sleeperFetch();
+  const { summary } = await pullSleeper(fetch, live.league.league_id, "u1", async () => ({}), new Date("2026-11-27T12:00:00Z"), async () => ({}));
+  assertEquals(summary.free_agents, undefined);
+  assert(summary.missing.some((m) => m.path === "free_agents"));
+});
+
+Deno.test("JEG-1824 ESPN: free agents, transactions, waiver order type and my team from the sign-in", async () => {
+  const s = await fixture("tests/fixtures/espn/settings.json");
+  const t = await fixture("tests/fixtures/espn/teams.json");
+  const lg = structuredClone({ ...s, ...t, settings: s.settings });
+  const owner = String(lg.teams[1].owners?.[0] ?? "{AAAAAAAA-0000-0000-0000-000000000001}");
+  lg.teams[1].owners = [owner];
+  lg.settings.acquisitionSettings = { ...(lg.settings.acquisitionSettings || {}), isUsingAcquisitionBudget: false, waiverOrderReset: false };
+  const faBody = { players: [
+    { id: 1, status: "FREEAGENT", player: { id: 1, fullName: "Open Back", defaultPositionId: 2, proTeamId: 20, injuryStatus: "ACTIVE", eligibleSlots: [2, 3, 23, 20, 21], ownership: { percentOwned: 41.5 } } },
+    { id: 2, status: "WAIVERS", player: { id: 2, fullName: "Hurt End", defaultPositionId: 4, proTeamId: 12, injuryStatus: "QUESTIONABLE", eligibleSlots: [6, 5, 23] } },
+    { id: 3, status: "FREEAGENT", player: { id: 3, fullName: "Retired", defaultPositionId: 3, proTeamId: 0 } },
+  ] };
+  const txBody = { transactions: [
+    { id: "x1", type: "WAIVER", status: "EXECUTED", teamId: 4, processDate: Date.parse("2026-11-25T08:00:00Z"), bidAmount: 7, items: [{ playerId: 1, type: "ADD", fromTeamId: 0, toTeamId: 4 }, { playerId: 9, type: "DROP", fromTeamId: 4, toTeamId: 0 }] },
+    { id: "x2", type: "WAIVER", status: "FAILED_INVALIDPLAYERSOURCE", teamId: 5, processDate: Date.parse("2026-11-25T08:00:00Z"), items: [] },
+    { id: "x3", type: "TRADE_ACCEPT", status: "EXECUTED", teamId: 2, processDate: Date.parse("2026-11-26T08:00:00Z"), items: [{ playerId: 5, type: "ADD", fromTeamId: 3, toTeamId: 2 }, { playerId: 6, type: "ADD", fromTeamId: 2, toTeamId: 3 }] },
+  ] };
+  const seen: string[] = [];
+  const f = async (u: string | URL, init?: RequestInit) => {
+    const url = String(u);
+    seen.push(url + " " + (new Headers(init?.headers).get("x-fantasy-filter") ? "filter" : ""));
+    if (url.includes("view=kona_player_info")) return jsonRes(faBody);
+    if (url.includes("view=mTransactions2")) return jsonRes(url.endsWith("scoringPeriodId=13") ? txBody : { transactions: [] });
+    return jsonRes(null, 404);
+  };
+  const extras = await readEspnExtras(f, "123", 2026, { espn_s2: "x".repeat(80), swid: owner.toUpperCase() }, 13);
+  assertEquals(extras.tx_weeks, [10, 11, 12, 13]);
+  assert(seen.some((u) => u.includes("kona_player_info") && u.endsWith("filter")));
+  const sum = summarizeEspn(lg, String(lg.id), 2026, new Date("2026-11-27T12:00:00Z"), { swid: owner.toLowerCase(), extras });
+  assertEquals(sum.my_team_key, String(lg.teams[1].id));
+  assertEquals(sum.settings.waiver_type, "rolling");
+  assertEquals(sum.free_agents!.map((p) => [p.player_id, p.availability, p.status]), [["1", "free_agent", null], ["2", "waivers", "QUESTIONABLE"]]);
+  assertEquals(sum.free_agents![0].eligible_positions, ["RB", "RB/WR", "FLEX"]);
+  assertEquals(sum.free_agents![0].percent_owned, 41.5);
+  assertEquals(sum.transactions!.map((x) => x.type), ["trade", "waiver"]);
+  assertEquals(sum.transactions![0].team_keys.sort(), ["2", "3"]);
+  assertEquals(sum.transactions![1], { at: "2026-11-25T08:00:00.000Z", type: "waiver", team_keys: ["4"], adds: ["1"], drops: ["9"], note: "FAAB bid 7" });
+  assert(!sum.missing.some((m) => ["free_agents", "transactions", "my_team_key", "settings.waiver_type"].includes(m.path)));
+  // without a sign-in, or when the reads fail, the gaps are listed and nothing is guessed
+  const bare = summarizeEspn(lg, String(lg.id), 2026, new Date("2026-11-27T12:00:00Z"), { extras: await readEspnExtras(async () => jsonRes(null, 500), "123", 2026, undefined, 13) });
+  assertEquals(bare.my_team_key, null);
+  assertEquals(bare.free_agents, undefined);
+  for (const path of ["free_agents", "transactions", "my_team_key"]) assert(bare.missing.some((m) => m.path === path), path);
+  lg.settings.acquisitionSettings.waiverOrderReset = true;
+  assertEquals(summarizeEspn(lg, String(lg.id), 2026).settings.waiver_type, "reverse_standings");
+});
+
+Deno.test("JEG-1824 sign-up: invited accounts only unless DDF_OPEN_SIGNUP=1; a confirmed email is required either way", async () => {
+  const closed = makeApp(makeDeps().deps);
+  assertEquals((await call(closed, "GET", "/me", "jwt-other")).status, 403);
+  const { deps } = makeDeps({ env: (k) => (k === "DDF_OPEN_SIGNUP" ? "1" : undefined) });
+  const open = makeApp(deps);
+  assertEquals((await call(open, "GET", "/me", "jwt-other")).status, 200);
+  assertEquals((await call(open, "GET", "/me", "jwt-unconfirmed")).status, 403);
+});
+
+Deno.test("JEG-1824 limits: an account holds at most MAX_LEAGUES leagues", async () => {
+  const { fetch } = await sleeperFetch();
+  const { deps, store } = makeDeps({ fetch });
+  const h = makeApp(deps);
+  const con = await (await call(h, "POST", "/sleeper/connect", "jwt-me", { username: "manager_1" })).json();
+  for (let i = 0; i < MAX_LEAGUES; i++) {
+    store.lgs.push({ id: crypto.randomUUID(), user_id: "11111111-1111-4111-8111-111111111111", connection_id: con.connection.id, platform: "sleeper", league_key: `x${i}`, season: 2026, name: "x", my_team_key: null, summary: {}, raw: null, pulled_at: "2026-11-01T00:00:00Z" } as never);
+  }
+  const res = await call(h, "POST", "/leagues", "jwt-me", { connection_id: con.connection.id, league_key: con.leagues[0].league_key });
+  assertEquals(res.status, 409);
+  assertEquals((await res.json()).error.code, "too_many_leagues");
 });

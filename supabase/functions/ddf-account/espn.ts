@@ -1,7 +1,7 @@
 // ESPN: public leagues by league ID, no cookies (private leagues need the later
 // browser-extension step). Read-only.
 import { AppError, Fetch, getJSON } from "./errors.ts";
-import { closestSize, DdfSettings, int, LeagueSummary, Missing, num, pts, settleWeek, SUMMARY_VERSION, TeamSummary } from "./shape.ts";
+import { closestSize, DdfSettings, FreeAgent, int, LeagueSummary, Missing, num, pts, settleWeek, SUMMARY_VERSION, TeamSummary, Transaction } from "./shape.ts";
 
 const API = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/";
 
@@ -118,7 +118,105 @@ export async function espnFanLeagues(f: Fetch, session: EspnSession, season: num
   return { season, leagues };
 }
 
-export function summarizeEspn(lg: J, id: string, season: number, now = new Date()) {
+// What a pull reads beside the league itself: the free-agent pool and recent transactions.
+// Either part can fail on its own; the league still loads and the gap is listed in missing.
+export type EspnExtras = {
+  free_agents: FreeAgent[] | null;
+  transactions: Transaction[] | null;
+  tx_weeks: number[];
+  tx_partial: boolean;
+  raw: { free_agents: J; transactions: J[] };
+};
+export const ESPN_FREE_AGENT_LIMIT = 300;
+export const ESPN_TX_WEEKS = 4;
+const FA_SLOTS = [0, 2, 4, 6, 16, 17]; // QB RB WR TE D/ST K
+
+function cookieHeaders(session?: EspnSession, filter?: unknown) {
+  const h: Record<string, string> = { accept: "application/json" };
+  if (session) h.cookie = `espn_s2=${session.espn_s2}; SWID=${session.swid}`;
+  if (filter) h["x-fantasy-filter"] = JSON.stringify(filter);
+  return h;
+}
+
+export function espnFreeAgents(body: J): FreeAgent[] {
+  const out: FreeAgent[] = [];
+  for (const e of body?.players || []) {
+    const p = e?.player || {};
+    const team = PRO_TEAM[p.proTeamId] ?? null;
+    if (!e?.id && !p.id) continue;
+    if (!team) continue; // proTeamId 0: not on an NFL team, so no projection to plan with
+    const slots: number[] = Array.isArray(p.eligibleSlots) ? p.eligibleSlots : [];
+    out.push({
+      player_id: String(p.id ?? e.id),
+      name: String(p.fullName || ""),
+      position: POS[p.defaultPositionId] ?? null,
+      nfl_team: team,
+      status: p.injuryStatus && p.injuryStatus !== "ACTIVE" ? String(p.injuryStatus) : null,
+      eligible_positions: [...new Set(slots.map((x) => SLOT_NAME[x]).filter((x): x is string => !!x && x !== "BN" && x !== "IR"))],
+      percent_owned: num(p.ownership?.percentOwned),
+      availability: e.status === "WAIVERS" ? "waivers" : e.status === "FREEAGENT" ? "free_agent" : null,
+    });
+  }
+  return out;
+}
+
+const TX_TYPE: Record<string, string> = { FREEAGENT: "free_agent", WAIVER: "waiver", TRADE_ACCEPT: "trade" };
+export function espnTransactions(rows: J[]): Transaction[] {
+  const seen = new Set<string>();
+  const out: Transaction[] = [];
+  for (const t of rows) {
+    const type = TX_TYPE[t?.type];
+    if (!type || t.status !== "EXECUTED") continue;
+    if (t.id && seen.has(String(t.id))) continue;
+    if (t.id) seen.add(String(t.id));
+    const ms = num(t.processDate) ?? num(t.proposedDate);
+    if (ms === null) continue;
+    const items: J[] = Array.isArray(t.items) ? t.items : [];
+    const teams = new Set<string>();
+    if (int(t.teamId, 1, 999) !== null) teams.add(String(t.teamId));
+    for (const it of items) for (const k of [it.fromTeamId, it.toTeamId]) if (int(k, 1, 999) !== null) teams.add(String(k));
+    const bid = int(t.bidAmount, 0, 100000);
+    out.push({
+      at: new Date(ms).toISOString(),
+      type,
+      team_keys: [...teams],
+      adds: items.filter((i) => i.type === "ADD").map((i) => String(i.playerId)),
+      drops: items.filter((i) => i.type === "DROP").map((i) => String(i.playerId)),
+      note: type === "waiver" && bid !== null ? `FAAB bid ${bid}` : null,
+    });
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export async function readEspnExtras(f: Fetch, id: string, season: number, session: EspnSession | undefined, week: number | null): Promise<EspnExtras> {
+  const base = `${API}${season}/segments/0/leagues/${encodeURIComponent(id)}`;
+  const wk = week !== null && week >= 1 ? Math.min(week, 18) : 1;
+  const filter = { players: { filterStatus: { value: ["FREEAGENT", "WAIVERS"] }, filterSlotIds: { value: FA_SLOTS }, limit: ESPN_FREE_AGENT_LIMIT, sortPercOwned: { sortPriority: 1, sortAsc: false } } };
+  const ok = (g: { status: number; body: unknown }) => (g.status >= 200 && g.status < 300 ? g.body as J : null);
+  const faBody = await getJSON(f, `${base}?view=kona_player_info&scoringPeriodId=${wk}`, { headers: cookieHeaders(session, filter) }, "ESPN").then(ok).catch(() => null);
+  const txWeeks = Array.from({ length: Math.min(ESPN_TX_WEEKS, wk) }, (_, i) => wk - i).reverse();
+  const txBodies = await Promise.all(
+    txWeeks.map((w) => getJSON(f, `${base}?view=mTransactions2&scoringPeriodId=${w}`, { headers: cookieHeaders(session) }, "ESPN").then(ok).catch(() => null)),
+  );
+  const txLoaded = txBodies.filter((b) => b !== null);
+  return {
+    free_agents: faBody ? espnFreeAgents(faBody) : null,
+    transactions: txLoaded.length ? espnTransactions(txLoaded.flatMap((b) => b.transactions || [])) : null,
+    tx_weeks: txWeeks,
+    tx_partial: txLoaded.length > 0 && txLoaded.length < txBodies.length,
+    raw: { free_agents: faBody, transactions: txBodies },
+  };
+}
+
+// ESPN waiver order: waiverOrderReset true resets to reverse standings each week; false is a rolling list.
+export function espnWaiverType(acq: J): string | null {
+  if (acq?.isUsingAcquisitionBudget === true) return "faab";
+  if (acq?.waiverOrderReset === true) return "reverse_standings";
+  if (acq?.waiverOrderReset === false) return "rolling";
+  return null;
+}
+
+export function summarizeEspn(lg: J, id: string, season: number, now = new Date(), opts: { swid?: string | null; extras?: EspnExtras | null } = {}) {
   const s = lg.settings || {};
   const miss = new Missing();
   const members: Record<string, J> = {};
@@ -190,6 +288,27 @@ export function summarizeEspn(lg: J, id: string, season: number, now = new Date(
   for (const w of Object.values(byWeek)) settleWeek(w.week, curWeek, w.matchups);
   if (curWeek === null) miss.add("current_week", "ESPN returned no currentMatchupPeriod; unplayed weeks are told apart only by all-zero scores");
   const pos = s.rosterSettings?.lineupSlotCounts || {};
+  const sources = VIEWS.map((v) => "espn:view=" + v);
+  if (typeof acq.waiverOrderReset === "boolean" && !usesBudget) sources.push("espn:settings.acquisitionSettings.waiverOrderReset (true = reverse standings each week, false = rolling)");
+
+  // My team: ESPN team owners are member SWIDs, so a signed-in session names its own team.
+  const swid = opts.swid ? String(opts.swid).toUpperCase() : null;
+  const owned = swid ? (lg.teams || []).find((t: J) => (t.owners || []).some((o: string) => String(o).toUpperCase() === swid)) : null;
+  const myTeam: string | null = owned && owned.id != null ? String(owned.id) : null;
+  if (!swid) miss.add("my_team_key", "a public ESPN league without your ESPN sign-in does not say which team is yours");
+  else if (myTeam === null) miss.add("my_team_key", "your ESPN account does not own a team in this league");
+
+  const ex = opts.extras ?? null;
+  if (ex) {
+    if (ex.free_agents) sources.push(`espn:view=kona_player_info (free agents and waivers, top ${ESPN_FREE_AGENT_LIMIT} by percent owned)`);
+    else miss.add("free_agents", "ESPN's free-agent list did not load");
+    if (ex.transactions) sources.push(`espn:view=mTransactions2 (weeks ${ex.tx_weeks.join(", ")})`);
+    if (ex.tx_partial) miss.add("transactions", "some ESPN transaction weeks did not load");
+    else if (!ex.transactions) miss.add("transactions", "ESPN's transaction list did not load");
+  } else {
+    miss.add("free_agents", "this ESPN pull did not read the free-agent list");
+    miss.add("transactions", "this ESPN pull did not read transactions");
+  }
   const summary: LeagueSummary = {
     shape: SUMMARY_VERSION,
     platform: "espn",
@@ -208,14 +327,16 @@ export function summarizeEspn(lg: J, id: string, season: number, now = new Date(
       playoff_teams: int(sched.playoffTeamCount, 1, 64),
       last_regular_week: regularWeeks,
       trade_deadline: tradeDeadline,
-      waiver_type: usesBudget ? "faab" : miss.add("settings.waiver_type", "ESPN non-FAAB waiver order type is not read yet; waiverRank per team is"),
+      waiver_type: espnWaiverType(acq) ?? miss.add("settings.waiver_type", "ESPN returned neither a FAAB budget nor waiverOrderReset"),
       faab_budget: budget,
     },
     teams,
-    my_team_key: null,
+    my_team_key: myTeam,
     schedule: Object.values(byWeek).sort((a, b) => a.week - b.week),
+    free_agents: ex?.free_agents ?? undefined,
+    transactions: ex?.transactions ?? undefined,
     missing: miss.rows,
-    sources: VIEWS.map((v) => "espn:view=" + v),
+    sources,
   };
   return summary;
 }

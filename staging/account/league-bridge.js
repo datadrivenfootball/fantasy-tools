@@ -22,7 +22,9 @@
  * and a "ddf-staging:ready" event on document. */
 (function () {
   "use strict";
-  var LIVE = "https://datadrivenfootball.github.io/fantasy-tools/";
+  /* The site this app sits in, one folder up: /staging/ on the staging build (JEG-1824), the site root once
+   * promoted. The local harness has no site around it, so it reads the live one. */
+  var LIVE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? "https://ddf.galleryparkholdings.com/" : new URL("../", location.href).href;
   var SUPABASE_URL = "https://iskiybsimubiujwuchsl.supabase.co";
   var PUBLISHABLE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7"; /* public by design */
   var FN = window.DDF_STAGING_FN || SUPABASE_URL + "/functions/v1/ddf-account"; /* override only in the local test harness */
