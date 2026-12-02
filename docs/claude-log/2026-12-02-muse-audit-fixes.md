@@ -19,3 +19,9 @@ valid ones for staging only. Nothing merged or deployed.
   pass in CI with Chromium.
 - Full `make validate` was not run in this session.
 - The 404 page's "main page" link still points at /fantasy-tools/ (broken on the new host); not changed.
+
+### Addendum: JEG-1810 freshness wording
+- Jeremy chose A on 2026-12-02 (12:47 UTC): the Source freshness lede now reads "DDF Value averages four trade charts.
+  This page shows which of the seven sources have posted this week's data." Verified by
+  `tests.test_muse_audit_fixes.FreshnessSaysFourCharts` (fails on the old lede).
+- Not changed: the page's meta description ("seven sources behind DDF Value"); it was outside the approved wording.

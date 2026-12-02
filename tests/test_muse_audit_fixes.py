@@ -64,5 +64,15 @@ class OneTypedTeamIsNotALeague(unittest.TestCase):
         self.assertRegex(setup, r"pasted\.teams\.length > 1")
 
 
+class FreshnessSaysFourCharts(unittest.TestCase):
+    """JEG-1810 (Jeremy, 2026-12-02: "A"): DDF Value averages the four trade charts, not seven sources."""
+
+    def test_lede_names_four_trade_charts(self):
+        page = (NEXT / "freshness.html").read_text(encoding="utf-8")
+        self.assertIn("DDF Value averages four trade charts. This page shows which of the seven sources have posted "
+                      "this week's data.", page)
+        self.assertNotIn("DDF Value averages seven sources", page)
+
+
 if __name__ == "__main__":
     unittest.main()
