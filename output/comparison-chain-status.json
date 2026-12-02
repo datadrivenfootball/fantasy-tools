@@ -1,40 +1,27 @@
 {
-  "run_at": "2026-12-02T04:26:11.506798+00:00",
+  "run_at": "2026-12-02T05:31:33.306747+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
     "fantasycalc": "promoted 3/3",
     "fantasypros": "promoted 3/3",
-    "espn": "HELD at stage 'leg' (amber, failed at stage 'leg'): kept last promoted section (rest of season); candidate not promoted: DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/5d131c2032f69db6/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
+    "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbsros",
-    "espn",
     "fantasycalc"
   ],
   "hold_severity": "red",
   "list_changes": {},
   "held_detail": {
-    "espn": {
-      "detail": "DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/5d131c2032f69db6/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
-      "reason": "failed at stage 'leg'",
-      "stage": "leg",
-      "kept_section": {
-        "present": true,
-        "week_designated": "rest of season",
-        "content_vintage": null,
-        "content_week": 13
-      },
-      "weeks_behind": 0,
-      "hold_severity": "amber",
-      "rolled_back": 0
-    },
     "fantasycalc": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
@@ -44,7 +31,7 @@
         "fantasycalc",
         "fantasycalc_adjusted"
       ],
-      "detail": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
+      "detail": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
       "hold_severity": "red",
       "week": 13
     },
@@ -58,7 +45,7 @@
         "cbsros",
         "cbsros_adjusted"
       ],
-      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB",
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R",
       "hold_severity": "amber",
       "week": 13
     }
@@ -94,23 +81,11 @@
     },
     "espn": {
       "source": "espn",
-      "status": "held",
-      "stage": "leg",
-      "detail": "DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/5d131c2032f69db6/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
-      "promoted": 0,
-      "sections": 1,
-      "held_reason": "failed at stage 'leg'",
-      "failed_stage": "leg",
-      "rolled_back": 0,
-      "rolled_back_records": [],
-      "kept_section": {
-        "present": true,
-        "week_designated": "rest of season",
-        "content_vintage": null,
-        "content_week": 13
-      },
-      "weeks_behind": 0,
-      "hold_severity": "amber"
+      "status": "ok",
+      "stage": "complete",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7560 values)",
+      "promoted": 1,
+      "sections": 1
     },
     "cbs": {
       "source": "cbs",
@@ -210,15 +185,15 @@
       "stale_after": null
     },
     "espn": {
-      "served_week": 12,
-      "label_week": 12,
-      "published_at": "2026-11-28",
+      "served_week": 13,
+      "label_week": 13,
+      "published_at": "2026-12-01",
       "basis": "section_label",
       "expected_week": 13,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "stale_after": null
     },
     "fantasycalc": {
       "served_week": 13,
@@ -267,7 +242,6 @@
   },
   "stale_sources": [],
   "lagging_sources": [
-    "espn",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -276,5 +250,22 @@
   "fidelity_holds": {
     "fantasycalc": "fidelity: publisher_vs_stored",
     "cbsros": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_ppg_tie_parity.PpgTieParity.test_partition_matches_leg"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: [('ppr', 14, 'bench', ['Chris Brooks'], ['Jam Miller'])] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "FAIL tests.test_ppg_tie_parity.PpgTieParity.test_partition_matches_leg\nAssertionError: Lists differ: [('ppr', 14, 'bench', ['Chris Brooks'], ['Jam Miller'])] != []",
+    "recorded_at": "2026-12-02T05:37:58.175149+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
