@@ -1,8 +1,8 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-02T03:41:59.299927Z",
- "run_id": "6917079a-a302-47f8-9b29-c8d435bd3231",
- "overall": "amber",
+ "checked_at": "2026-12-02T04:02:20.377324Z",
+ "run_id": "97d4a24f-ca46-4db3-8903-4e187e1d2d36",
+ "overall": "red",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
   "built_at": null,
@@ -24,6 +24,18 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
+  "fantasycalc": {
+   "stage": "publisher_vs_stored",
+   "stages": [
+    "publisher_vs_stored"
+   ],
+   "hold_level": "red",
+   "reason": "fidelity: publisher_vs_stored",
+   "identity": "fcwk13_2026-12-02t0018_v1",
+   "measured_site": null,
+   "since": "2026-12-02T04:02:20.377324Z",
+   "summary": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
+  },
   "cbsros": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -33,8 +45,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
    "measured_site": null,
-   "since": "2026-12-02T03:41:59.299927Z",
-   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
+   "since": "2026-12-02T04:02:20.377324Z",
+   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB"
   }
  },
  "sources": [
@@ -125,7 +137,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -164,22 +176,22 @@
   {
    "source": "fantasycalc",
    "label": "FantasyCalc",
-   "status": "amber",
+   "status": "red",
    "stored_week": 13,
    "chart_week": null,
    "stored_bake": "fcwk13_2026-12-02t0018_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "18/1152 values match exactly across 6 columns; 1134 of 1152 values moved since the save at 2026-12-02T00:18:44.487327Z (largest 182%; 9 outside the max(25%, 50) band: Aaron Rodgers, Bo Nix, Jacoby Brissett); 2 players entered or left the bottom of the list since the save (churn)",
+     "status": "red",
+     "summary": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
      "counts": {
       "publisher_players": 193,
       "stored_players": 193,
-      "compared": 1152,
-      "matched": 18,
+      "compared": 1151,
+      "matched": 17,
       "mismatched": 1134,
       "missing_in_stored": 0,
-      "extra_in_stored": 0,
+      "extra_in_stored": 1,
       "outside_universe": 0,
       "list_churn": 2,
       "unresolved_names": 0
@@ -219,11 +231,11 @@
        "extra": 1
       },
       "std|1": {
-       "left": 193,
+       "left": 192,
        "right": 193,
        "mismatched": 188,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       },
       "std|2": {
        "left": 193,
@@ -285,6 +297,15 @@
        "delta": -266.0
       },
       {
+       "type": "extra",
+       "grain": "std|1",
+       "player_key": 3803,
+       "name": "Tyler Shough",
+       "pos": "QB",
+       "left": null,
+       "right": 397.0
+      },
+      {
        "type": "value_mismatch",
        "grain": "std|2",
        "player_key": 2608,
@@ -296,23 +317,13 @@
       },
       {
        "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
+       "grain": "std|1",
+       "player_key": 3541,
+       "name": "Kirk Cousins",
        "pos": "QB",
-       "left": "1282",
-       "right": 1498.0,
-       "delta": 216.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1283",
-       "right": 1499.0,
-       "delta": 216.0
+       "left": "548",
+       "right": 806.0,
+       "delta": 258.0
       }
      ],
      "outside_universe": [],
@@ -329,7 +340,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -419,6 +430,16 @@
     },
     {
      "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "std|1",
+     "player_key": 3803,
+     "name": "Tyler Shough",
+     "pos": "QB",
+     "left": null,
+     "right": 397.0
+    },
+    {
+     "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "std|2",
      "player_key": 2608,
@@ -431,28 +452,28 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
+     "grain": "std|1",
+     "player_key": 3541,
+     "name": "Kirk Cousins",
      "pos": "QB",
-     "left": "1282",
-     "right": 1498.0,
-     "delta": 216.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1283",
-     "right": 1499.0,
-     "delta": 216.0
+     "left": "548",
+     "right": 806.0,
+     "delta": 258.0
     }
    ],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "publisher_vs_stored",
+    "stages": [
+     "publisher_vs_stored"
+    ],
+    "hold_level": "red",
+    "reason": "fidelity: publisher_vs_stored",
+    "identity": "fcwk13_2026-12-02t0018_v1",
+    "measured_site": null,
+    "since": "2026-12-02T04:02:20.377324Z",
+    "summary": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
+   }
   },
   {
    "source": "fantasypros",
@@ -541,7 +562,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -664,7 +685,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -770,7 +791,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -819,7 +840,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 366,
       "stored_players": 366,
@@ -888,7 +909,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -931,8 +952,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
     "measured_site": null,
-    "since": "2026-12-02T03:41:59.299927Z",
-    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
+    "since": "2026-12-02T04:02:20.377324Z",
+    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB"
    }
   },
   {
@@ -964,7 +985,7 @@
      "url": "https://football.razzball.com/projections-qb-restofseason/",
      "publisher_vintage": "2026-11-29",
      "stored_snapshot": "2026-11-29",
-     "stored_saved_at": "2026-12-01T19:39:46.657950Z",
+     "stored_saved_at": "2026-12-02T03:44:29.334326Z",
      "grains": {
       "full|1": {
        "left": 560,
@@ -1005,7 +1026,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1278,7 +1299,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1504,7 +1525,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-02T03:37:58.162256+00:00"
+     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1574,5 +1595,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
