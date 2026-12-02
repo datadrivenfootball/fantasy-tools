@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-02T04:02:20.377324Z",
- "run_id": "97d4a24f-ca46-4db3-8903-4e187e1d2d36",
+ "checked_at": "2026-12-02T04:39:06.776751Z",
+ "run_id": "348fc6a6-6a46-48c6-93bf-c5d71e5df1c4",
  "overall": "red",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -33,8 +33,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "fcwk13_2026-12-02t0018_v1",
    "measured_site": null,
-   "since": "2026-12-02T04:02:20.377324Z",
-   "summary": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
+   "since": "2026-12-02T04:39:06.776751Z",
+   "summary": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
   },
   "cbsros": {
    "stage": "publisher_vs_stored",
@@ -45,8 +45,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
    "measured_site": null,
-   "since": "2026-12-02T04:02:20.377324Z",
-   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB"
+   "since": "2026-12-02T04:39:06.776751Z",
+   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
   }
  },
  "sources": [
@@ -137,7 +137,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -183,13 +183,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "red",
-     "summary": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
+     "summary": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
      "counts": {
-      "publisher_players": 193,
+      "publisher_players": 192,
       "stored_players": 193,
-      "compared": 1151,
-      "matched": 17,
-      "mismatched": 1134,
+      "compared": 1146,
+      "matched": 21,
+      "mismatched": 1125,
       "missing_in_stored": 0,
       "extra_in_stored": 1,
       "outside_universe": 0,
@@ -203,32 +203,32 @@
      "bake_saved_at": "2026-12-02T00:18:44.487327Z",
      "grains": {
       "full|1": {
-       "left": 193,
+       "left": 192,
        "right": 193,
        "mismatched": 188,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       },
       "full|2": {
-       "left": 193,
+       "left": 192,
        "right": 193,
-       "mismatched": 190,
+       "mismatched": 187,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       },
       "half|1": {
-       "left": 193,
+       "left": 192,
        "right": 193,
        "mismatched": 188,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       },
       "half|2": {
-       "left": 193,
+       "left": 192,
        "right": 193,
-       "mismatched": 190,
+       "mismatched": 187,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       },
       "std|1": {
        "left": 192,
@@ -238,11 +238,11 @@
        "extra": 2
       },
       "std|2": {
-       "left": 193,
+       "left": 192,
        "right": 193,
-       "mismatched": 190,
+       "mismatched": 187,
        "missing": 1,
-       "extra": 1
+       "extra": 2
       }
      },
      "examples": [
@@ -252,9 +252,9 @@
        "player_key": 1666,
        "name": "Bo Nix",
        "pos": "QB",
-       "left": "2791",
+       "left": "2805",
        "right": 2415.0,
-       "delta": -376.0
+       "delta": -390.0
       },
       {
        "type": "value_mismatch",
@@ -262,9 +262,9 @@
        "player_key": 1666,
        "name": "Bo Nix",
        "pos": "QB",
-       "left": "2789",
+       "left": "2803",
        "right": 2414.0,
-       "delta": -375.0
+       "delta": -389.0
       },
       {
        "type": "value_mismatch",
@@ -272,58 +272,56 @@
        "player_key": 1666,
        "name": "Bo Nix",
        "pos": "QB",
-       "left": "2758",
+       "left": "2771",
        "right": 2387.0,
-       "delta": -371.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 2608,
-       "name": "Geno Smith",
-       "pos": "QB",
-       "left": "1489",
-       "right": 1223.0,
-       "delta": -266.0
+       "delta": -384.0
       },
       {
        "type": "value_mismatch",
        "grain": "half|2",
-       "player_key": 2608,
-       "name": "Geno Smith",
+       "player_key": 2499,
+       "name": "Fernando Mendoza",
        "pos": "QB",
-       "left": "1490",
-       "right": 1224.0,
-       "delta": -266.0
+       "left": "2305",
+       "right": 2605.0,
+       "delta": 300.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 2499,
+       "name": "Fernando Mendoza",
+       "pos": "QB",
+       "left": "2304",
+       "right": 2603.0,
+       "delta": 299.0
       },
       {
        "type": "extra",
-       "grain": "std|1",
+       "grain": "half|2",
        "player_key": 3803,
        "name": "Tyler Shough",
        "pos": "QB",
        "left": null,
-       "right": 397.0
+       "right": 2291.0
       },
       {
-       "type": "value_mismatch",
+       "type": "extra",
+       "grain": "full|2",
+       "player_key": 3803,
+       "name": "Tyler Shough",
+       "pos": "QB",
+       "left": null,
+       "right": 2290.0
+      },
+      {
+       "type": "extra",
        "grain": "std|2",
-       "player_key": 2608,
-       "name": "Geno Smith",
+       "player_key": 3803,
+       "name": "Tyler Shough",
        "pos": "QB",
-       "left": "1472",
-       "right": 1209.0,
-       "delta": -263.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3541,
-       "name": "Kirk Cousins",
-       "pos": "QB",
-       "left": "548",
-       "right": 806.0,
-       "delta": 258.0
+       "left": null,
+       "right": 2264.0
       }
      ],
      "outside_universe": [],
@@ -340,7 +338,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -349,7 +347,7 @@
       "position_counts": {
        "week_compared": 12,
        "publisher": {
-        "QB": 34,
+        "QB": 33,
         "RB": 59,
         "WR": 74,
         "TE": 26
@@ -380,9 +378,9 @@
      "player_key": 1666,
      "name": "Bo Nix",
      "pos": "QB",
-     "left": "2791",
+     "left": "2805",
      "right": 2415.0,
-     "delta": -376.0
+     "delta": -390.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -391,9 +389,9 @@
      "player_key": 1666,
      "name": "Bo Nix",
      "pos": "QB",
-     "left": "2789",
+     "left": "2803",
      "right": 2414.0,
-     "delta": -375.0
+     "delta": -389.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -402,63 +400,61 @@
      "player_key": 1666,
      "name": "Bo Nix",
      "pos": "QB",
-     "left": "2758",
+     "left": "2771",
      "right": 2387.0,
-     "delta": -371.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 2608,
-     "name": "Geno Smith",
-     "pos": "QB",
-     "left": "1489",
-     "right": 1223.0,
-     "delta": -266.0
+     "delta": -384.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "half|2",
-     "player_key": 2608,
-     "name": "Geno Smith",
+     "player_key": 2499,
+     "name": "Fernando Mendoza",
      "pos": "QB",
-     "left": "1490",
-     "right": 1224.0,
-     "delta": -266.0
+     "left": "2305",
+     "right": 2605.0,
+     "delta": 300.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 2499,
+     "name": "Fernando Mendoza",
+     "pos": "QB",
+     "left": "2304",
+     "right": 2603.0,
+     "delta": 299.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "extra",
-     "grain": "std|1",
+     "grain": "half|2",
      "player_key": 3803,
      "name": "Tyler Shough",
      "pos": "QB",
      "left": null,
-     "right": 397.0
+     "right": 2291.0
     },
     {
      "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
+     "type": "extra",
+     "grain": "full|2",
+     "player_key": 3803,
+     "name": "Tyler Shough",
+     "pos": "QB",
+     "left": null,
+     "right": 2290.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
      "grain": "std|2",
-     "player_key": 2608,
-     "name": "Geno Smith",
+     "player_key": 3803,
+     "name": "Tyler Shough",
      "pos": "QB",
-     "left": "1472",
-     "right": 1209.0,
-     "delta": -263.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3541,
-     "name": "Kirk Cousins",
-     "pos": "QB",
-     "left": "548",
-     "right": 806.0,
-     "delta": 258.0
+     "left": null,
+     "right": 2264.0
     }
    ],
    "held": null,
@@ -471,8 +467,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "fcwk13_2026-12-02t0018_v1",
     "measured_site": null,
-    "since": "2026-12-02T04:02:20.377324Z",
-    "summary": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
+    "since": "2026-12-02T04:39:06.776751Z",
+    "summary": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
    }
   },
   {
@@ -562,7 +558,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -685,7 +681,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -791,7 +787,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -840,7 +836,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 366,
       "stored_players": 366,
@@ -909,7 +905,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -952,8 +948,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
     "measured_site": null,
-    "since": "2026-12-02T04:02:20.377324Z",
-    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB"
+    "since": "2026-12-02T04:39:06.776751Z",
+    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
    }
   },
   {
@@ -1026,7 +1022,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1100769 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1299,7 +1295,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1525,7 +1521,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-02T03:58:42.289177+00:00"
+     "report_generated_at": "2026-12-02T04:35:57.314118+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1595,5 +1591,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
