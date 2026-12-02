@@ -1,6 +1,6 @@
 """JEG-1730: source-name check for the public version (app/public-preview/).
 
-Scans every html, js, css and json file under a folder, minus the review strip, for value-source names,
+Scans every html, js, css and json file under a folder (Markdown is Jeremy's own writing, never edited), for value-source names,
 source counts and comparison wording. The public version must read TOTAL 0.
 Usage: python3 tools/public_preview_denycheck.py app/public-preview [-v]"""
 import re, sys, os, html
@@ -16,7 +16,7 @@ for root, _, files in os.walk(sys.argv[1]):
     for f in sorted(files):
         if not f.endswith((".html", ".js", ".css", ".json")): continue
         p = os.path.join(root, f); s = open(p, errors="ignore").read()
-        s = re.sub(r"(?s)<!--REVIEW-START-->.*?<!--REVIEW-END-->", "", s); s = html.unescape(s)
+        s = html.unescape(s)
         # slide/step counters ("1 of 3:" slide titles, "Step 1 of 3" status) are UI, not blend counts
         STEP_CTX = re.compile(r'(slide-title">|aria-atomic="true">(Step )?|Step )$')
         hits = [(d, s[max(0, m.start()-40):m.end()+40].replace("\n", " ")) for d in DENY for m in re.finditer(d, s, re.I)

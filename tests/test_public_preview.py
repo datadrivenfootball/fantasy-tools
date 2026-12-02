@@ -25,6 +25,9 @@ class PublicPreview(unittest.TestCase):
             for page in pages:
                 self.assertIn(build_next_preview.ROBOTS, page.read_text(encoding="utf-8"), str(page))
             self.assertFalse((Path(tmp) / "next").exists())
+            for path in out.rglob("*"):
+                if path.is_file() and path.suffix in {".html", ".js"}:
+                    self.assertNotIn("REVIEW-START", path.read_text(encoding="utf-8"), str(path))
 
     def test_no_source_names(self):
         result = subprocess.run([sys.executable, str(ROOT / "tools" / "public_preview_denycheck.py"), str(SOURCE)],
