@@ -1,11 +1,11 @@
 {
-  "run_at": "2026-12-02T03:48:24.972930+00:00",
+  "run_at": "2026-12-02T04:07:20.286370+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
     "fantasycalc": "promoted 3/3",
     "fantasypros": "promoted 3/3",
-    "espn": "HELD at stage 'leg' (amber, failed at stage 'leg'): kept last promoted section (rest of season); candidate not promoted: DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/67579c0ebd4c4897/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
+    "espn": "HELD at stage 'leg' (amber, failed at stage 'leg'): kept last promoted section (rest of season); candidate not promoted: DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/81156347eeb79d3f/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
     "cbs": "promoted 3/3",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
@@ -15,13 +15,14 @@
   "outcome": "published_with_holds",
   "held": [
     "cbsros",
-    "espn"
+    "espn",
+    "fantasycalc"
   ],
-  "hold_severity": "amber",
+  "hold_severity": "red",
   "list_changes": {},
   "held_detail": {
     "espn": {
-      "detail": "DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/67579c0ebd4c4897/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
+      "detail": "DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/81156347eeb79d3f/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
       "reason": "failed at stage 'leg'",
       "stage": "leg",
       "kept_section": {
@@ -34,6 +35,19 @@
       "hold_severity": "amber",
       "rolled_back": 0
     },
+    "fantasycalc": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "fantasycalc"
+      ],
+      "sections": [
+        "fantasycalc",
+        "fantasycalc_adjusted"
+      ],
+      "detail": "17/1151 values match exactly across 6 columns; 1134 values differ, 11 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
+      "hold_severity": "red",
+      "week": 13
+    },
     "cbsros": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
@@ -44,7 +58,7 @@
         "cbsros",
         "cbsros_adjusted"
       ],
-      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R",
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB",
       "hold_severity": "amber",
       "week": 13
     }
@@ -82,7 +96,7 @@
       "source": "espn",
       "status": "held",
       "stage": "leg",
-      "detail": "DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/67579c0ebd4c4897/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
+      "detail": "DDF leg build failed (scoring=standard teams=10): te = calibrate_feasible(tier, pie, bench_share)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/botcomp/.cache/act/81156347eeb79d3f/hostexecutor/pipelines/build_ddf_two_tier_leg.py\", line 484, in calibrate_feasible\n    raise ValueError(msg)\nValueError: cannot calibrate ? at bench share 0.15: starter rate -1.0335242939730733 does not exceed bench rate 17.329084521401523 -- the economics break (bench slices would pay more than starter slices)\n",
       "promoted": 0,
       "sections": 1,
       "held_reason": "failed at stage 'leg'",
@@ -260,6 +274,7 @@
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
+    "fantasycalc": "fidelity: publisher_vs_stored",
     "cbsros": "fidelity: publisher_vs_stored"
   }
 }
