@@ -80,7 +80,7 @@ DEFAULT_BENCH_SHARE = _ROSTER_CFG["bench_share"]
 GLIDE_WIDTH_FRAC = 0.25
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 from games_remaining import (  # noqa: E402
-    load_byes, window_from_rows, games_in_window, BYES_PATH,
+    load_byes, window_from_rows, games_in_window, BYES_PATH, PPG_DECIMALS,
 )
 from canonical_players import has_generational_suffix, norm_player_name  # noqa: E402 -- the single normalization rule
 import player_aliases  # noqa: E402 -- the single verified alias list
@@ -589,7 +589,13 @@ def load_espn_lists(csv_path: Path, scoring: str) -> tuple[dict[str, list[dict[s
             "name": name,
             "team": team,
             "games": games,
-            "x": ros / games,
+            # JEG-1792: rank on the rate players.json publishes (bake_players
+            # rounds espn_ppg to PPG_DECIMALS). Equal ROS totals can sum one
+            # float ULP apart (13.59 + 0.5*1.4 vs 11.64 + 0.5*5.3, both 14.29);
+            # unrounded, the leg broke that tie by noise while the browser saw
+            # an exact tie and broke it by id, and the starter/bench split
+            # disagreed (tests/test_ppg_tie_parity.py).
+            "x": round(ros / games, PPG_DECIMALS),
         })
     meta = {"espn_snapshot_date": vintage, "csv_rows": len(raw_rows),
             "ros_weeks": f"{window[0]}-{window[1]}"}
