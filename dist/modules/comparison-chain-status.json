@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-02T06:27:44.729704+00:00",
+  "run_at": "2026-12-02T09:00:30.732140+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,11 +10,9 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [
-    "post_rebuild_validation"
-  ],
-  "success": false,
-  "outcome": "failed",
+  "failed": [],
+  "success": true,
+  "outcome": "published_with_holds",
   "held": [
     "cbsros",
     "fantasycalc"
@@ -31,7 +29,7 @@
         "fantasycalc",
         "fantasycalc_adjusted"
       ],
-      "detail": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
+      "detail": "18/1146 values match exactly across 6 columns; 1128 values differ, 22 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 4 players entered or left the bottom of the list since the save (churn)",
       "hold_severity": "red",
       "week": 13
     },
@@ -45,7 +43,7 @@
         "cbsros",
         "cbsros_adjusted"
       ],
-      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R",
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ",
       "hold_severity": "amber",
       "week": 13
     }
@@ -250,22 +248,5 @@
   "fidelity_holds": {
     "fantasycalc": "fidelity: publisher_vs_stored",
     "cbsros": "fidelity: publisher_vs_stored"
-  },
-  "post_rebuild_validation": {
-    "status": "failed",
-    "command": "make validate-data",
-    "failed_tests": [
-      "FAIL tests.test_static_export.StaticExportTest.test_espn_anchor_matches_committed_inputs"
-    ],
-    "assertions": [
-      "AssertionError: Lists differ: [] != ['espn/full_12: bucky irving native 20.34 [2534 chars]150']"
-    ],
-    "breaches": [],
-    "make_targets": [
-      "data-gate"
-    ],
-    "detail": "FAIL tests.test_static_export.StaticExportTest.test_espn_anchor_matches_committed_inputs\nAssertionError: Lists differ: [] != ['espn/full_12: bucky irving native 20.34 [2534 chars]150']",
-    "recorded_at": "2026-12-02T06:32:57.623820+00:00",
-    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
