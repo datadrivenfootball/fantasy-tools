@@ -386,7 +386,12 @@ def espn_anchor_problems(players_doc, comparison, csv_rows):
                      else window[1] - window[0] + 1)
             expected = (float(row["ros_half_ppr"])
                         + rec_weight * float(row["r_receptions"])) / games
-            if abs(round(expected, 2) - value) > 0.0051:
+            # The native is a 2 dp rounding of the rate: within half a cent.
+            # Not round(expected, 2) == value: at an exact half-cent rate
+            # (122.01 / 6 = 20.335) the raw float sums to 20.33499... and
+            # rounds down, while the leg's PPG_DECIMALS rate (JEG-1792)
+            # rounds up to 20.34. Both are valid roundings of 20.335.
+            if abs(expected - value) > 0.005 + 1e-6:
                 problems.append(f"espn/{combo}: {slug} native {value} != CSV {expected:.4f}")
     return problems
 

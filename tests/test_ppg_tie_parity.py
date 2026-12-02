@@ -3,8 +3,9 @@ the baked ESPN leg does.
 
 The browser's live two-tier pool (curve-widget.js espnProjectionsByPos ->
 TwoTier.buildPositionTiers) ranks players by players.json espn_ppg. The baked
-leg (build_ddf_two_tier_leg.py) ranks the same players by the unrounded
-per-game rate from the ESPN CSV. Until 2026-10-08 the bake rounded espn_ppg to
+leg (build_ddf_two_tier_leg.py) ranks the same players by the per-game rate
+from the ESPN CSV, rounded to PPG_DECIMALS since JEG-1792 (2026-12-02) so
+exact ties match. Until 2026-10-08 the bake rounded espn_ppg to
 2 dp, so players the leg tells apart tied in the browser and its id tiebreak
 could order them the other way. Jordan Mason (8.6469) and Kyle Monangai
 (8.6508) both read 8.65: the leg made Monangai the 10-team standard RB
