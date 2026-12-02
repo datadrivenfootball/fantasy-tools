@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-02T05:38:31.400765Z",
- "run_id": "488aae46-1da4-4948-8846-e2cc980d84d9",
+ "checked_at": "2026-12-02T07:04:17.510618Z",
+ "run_id": "752fbeea-c00c-4641-84fd-68333920c399",
  "overall": "red",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -33,8 +33,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "fcwk13_2026-12-02t0018_v1",
    "measured_site": null,
-   "since": "2026-12-02T05:38:31.400765Z",
-   "summary": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
+   "since": "2026-12-02T07:04:17.510618Z",
+   "summary": "18/1146 values match exactly across 6 columns; 1128 values differ, 22 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 4 players entered or left the bottom of the list since the save (churn)"
   },
   "cbsros": {
    "stage": "publisher_vs_stored",
@@ -45,8 +45,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
    "measured_site": null,
-   "since": "2026-12-02T05:38:31.400765Z",
-   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
+   "since": "2026-12-02T07:04:17.510618Z",
+   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): "
   }
  },
  "sources": [
@@ -183,17 +183,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "red",
-     "summary": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
+     "summary": "18/1146 values match exactly across 6 columns; 1128 values differ, 22 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 4 players entered or left the bottom of the list since the save (churn)",
      "counts": {
-      "publisher_players": 192,
+      "publisher_players": 194,
       "stored_players": 193,
       "compared": 1146,
-      "matched": 21,
-      "mismatched": 1125,
+      "matched": 18,
+      "mismatched": 1128,
       "missing_in_stored": 0,
       "extra_in_stored": 1,
       "outside_universe": 0,
-      "list_churn": 2,
+      "list_churn": 4,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
@@ -217,10 +217,10 @@
        "extra": 2
       },
       "half|1": {
-       "left": 192,
+       "left": 193,
        "right": 193,
        "mismatched": 188,
-       "missing": 1,
+       "missing": 2,
        "extra": 2
       },
       "half|2": {
@@ -231,21 +231,41 @@
        "extra": 2
       },
       "std|1": {
-       "left": 192,
+       "left": 193,
        "right": 193,
        "mismatched": 188,
-       "missing": 1,
+       "missing": 2,
        "extra": 2
       },
       "std|2": {
-       "left": 192,
+       "left": 193,
        "right": 193,
-       "mismatched": 187,
-       "missing": 1,
+       "mismatched": 190,
+       "missing": 2,
        "extra": 2
       }
      },
      "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "std|2",
+       "player_key": 311,
+       "name": "Jacoby Brissett",
+       "pos": "QB",
+       "left": "1096",
+       "right": 642.0,
+       "delta": -454.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|2",
+       "player_key": 1666,
+       "name": "Bo Nix",
+       "pos": "QB",
+       "left": "2824",
+       "right": 2387.0,
+       "delta": -437.0
+      },
       {
        "type": "value_mismatch",
        "grain": "half|2",
@@ -269,32 +289,12 @@
       {
        "type": "value_mismatch",
        "grain": "std|2",
-       "player_key": 1666,
-       "name": "Bo Nix",
+       "player_key": 2608,
+       "name": "Geno Smith",
        "pos": "QB",
-       "left": "2771",
-       "right": 2387.0,
-       "delta": -384.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 2499,
-       "name": "Fernando Mendoza",
-       "pos": "QB",
-       "left": "2305",
-       "right": 2605.0,
-       "delta": 300.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 2499,
-       "name": "Fernando Mendoza",
-       "pos": "QB",
-       "left": "2304",
-       "right": 2603.0,
-       "delta": 299.0
+       "left": "1566",
+       "right": 1209.0,
+       "delta": -357.0
       },
       {
        "type": "extra",
@@ -348,7 +348,7 @@
        "week_compared": 12,
        "publisher": {
         "QB": 33,
-        "RB": 59,
+        "RB": 60,
         "WR": 74,
         "TE": 26
        },
@@ -371,6 +371,28 @@
     }
    },
    "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|2",
+     "player_key": 311,
+     "name": "Jacoby Brissett",
+     "pos": "QB",
+     "left": "1096",
+     "right": 642.0,
+     "delta": -454.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|2",
+     "player_key": 1666,
+     "name": "Bo Nix",
+     "pos": "QB",
+     "left": "2824",
+     "right": 2387.0,
+     "delta": -437.0
+    },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
@@ -397,34 +419,12 @@
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "std|2",
-     "player_key": 1666,
-     "name": "Bo Nix",
+     "player_key": 2608,
+     "name": "Geno Smith",
      "pos": "QB",
-     "left": "2771",
-     "right": 2387.0,
-     "delta": -384.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 2499,
-     "name": "Fernando Mendoza",
-     "pos": "QB",
-     "left": "2305",
-     "right": 2605.0,
-     "delta": 300.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 2499,
-     "name": "Fernando Mendoza",
-     "pos": "QB",
-     "left": "2304",
-     "right": 2603.0,
-     "delta": 299.0
+     "left": "1566",
+     "right": 1209.0,
+     "delta": -357.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -467,8 +467,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "fcwk13_2026-12-02t0018_v1",
     "measured_site": null,
-    "since": "2026-12-02T05:38:31.400765Z",
-    "summary": "21/1146 values match exactly across 6 columns; 1125 values differ, 15 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)"
+    "since": "2026-12-02T07:04:17.510618Z",
+    "summary": "18/1146 values match exactly across 6 columns; 1128 values differ, 22 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 4 players entered or left the bottom of the list since the save (churn)"
    }
   },
   {
@@ -836,7 +836,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 366,
       "stored_players": 366,
@@ -948,8 +948,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
     "measured_site": null,
-    "since": "2026-12-02T05:38:31.400765Z",
-    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as R"
+    "since": "2026-12-02T07:04:17.510618Z",
+    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): "
    }
   },
   {
