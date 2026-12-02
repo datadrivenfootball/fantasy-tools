@@ -3,7 +3,7 @@
 
 JEG-1780. On the local runner (docs/local-runner.md) a workflow's
 actions/upload-artifact goes to act's artifact server, which writes it under
-~/ddf-runner/artifacts/<UTC ts>-<workflow file>/<run>/<name>/<name>.zip.
+~/ddf-runner/artifacts/<UTC ts>[-<pid>]-<workflow file>/<run>/<name>/<name>.zip.
 GitHub's artifact API never sees those files, so rebuild-chain.yml's lookup of
 the latest `espn-projections` artifact kept finding the last GitHub-hosted
 scrape (2026-11-28) and the ESPN leg stayed on that snapshot after Actions
@@ -25,7 +25,10 @@ import re
 import sys
 from pathlib import Path
 
-RUN_DIR = re.compile(r"^(\d{8}T\d{6}Z)-(.+)$")   # run-workflow.sh: ${UTC_TS}-${WORKFLOW_NAME}
+# run-workflow.sh names each run ${UTC_TS}-$$-${WORKFLOW_NAME} since JEG-1771
+# (#1639); older runs are ${UTC_TS}-${WORKFLOW_NAME}. Match both, or every run
+# after the rename is skipped and the chain keeps re-reading an old scrape.
+RUN_DIR = re.compile(r"^(\d{8}T\d{6}Z)(?:-\d+)?-(.+)$")
 DEFAULT_ROOT = Path(os.environ.get("HOME", "~")) / "ddf-runner" / "artifacts"
 
 

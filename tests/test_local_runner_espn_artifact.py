@@ -70,6 +70,14 @@ class ArtifactZipsTest(unittest.TestCase):
         got = latest_artifact.artifact_zips(self.tmp, "espn-supabase-sync.yml", "espn-projections")
         self.assertEqual(got, [newest, older])
 
+    def test_run_folders_with_a_pid_count_and_sort_by_time(self):
+        # JEG-1771 added the runner's pid to run folder names; both forms are runs.
+        old_form = write_artifact(self.tmp, "20261201T181656Z-espn-supabase-sync.yml", "2026-12-01")
+        pid_form = write_artifact(self.tmp, "20261201T193613Z-69973-espn-supabase-sync.yml", "2026-12-01")
+        write_artifact(self.tmp, "20261201T200000Z-70000-espn-weekly-store.yml", "2026-12-01")
+        got = latest_artifact.artifact_zips(self.tmp, "espn-supabase-sync.yml", "espn-projections")
+        self.assertEqual(got, [pid_form, old_form])
+
     def test_missing_root_prints_nothing(self):
         out = subprocess.run([sys.executable, str(ROOT / "ci/local/latest_artifact.py"),
                               "--root", str(self.tmp / "absent"), "--workflow", "w.yml", "--name", "n"],
