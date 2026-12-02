@@ -1,7 +1,6 @@
-"""JEG-1824: the staging app is published at /staging/ and kept out of search.
+"""JEG-1824: the staging branch's build adds the signed-in app at account/, noindex, using the site around it.
 
-Jeremy, 2026-12-02: a staging site at a /staging-style link on the DDF address, not in the
-site's index. pipelines/build_staging_site.py copies staging/account/ to dist/staging/.
+The copy of that build to /staging/ is tested in tests/test_staging_assemble.py (docs/staging-site.md).
 """
 import sys
 import tempfile
@@ -15,38 +14,35 @@ import build_staging_site as bss  # noqa: E402
 import site_noindex as sn  # noqa: E402
 
 
-class StagingBuildTest(unittest.TestCase):
+class AccountBuildTest(unittest.TestCase):
+    """The app as the staging branch's build adds it at account/."""
+
     def setUp(self):
         self.dist = Path(tempfile.mkdtemp())
-        self.out = bss.build(self.dist, "tv-test")
+        self.out = bss.build_account(self.dist, "tv-test")
 
-    def test_every_staging_page_is_published_and_noindex_even_when_the_site_is_indexed(self):
+    def test_every_app_page_is_published_and_noindex_even_when_the_site_is_indexed(self):
         pages = sorted(p.name for p in bss.SOURCE.glob("*.html"))
         self.assertIn("index.html", pages)
+        self.assertEqual(self.out, self.dist / "account")
         self.assertEqual(pages, sorted(p.name for p in self.out.glob("*.html")))
         for name in pages:
-            html = (self.out / name).read_text(encoding="utf-8")
-            self.assertIn(sn.ROBOTS, html, name)  # set by the staging build itself, not by SITE_NOINDEX
+            self.assertIn(sn.ROBOTS, (self.out / name).read_text(encoding="utf-8"), name)
 
-    def test_headers_mark_the_whole_folder_noindex_and_keep_other_rules(self):
-        (self.dist / "_headers").write_text("/assets/*\n  Cache-Control: max-age=60\n", encoding="utf-8")
-        bss.build(self.dist, "tv-test")
-        bss.build(self.dist, "tv-test")  # idempotent: one staging block, never two
-        text = (self.dist / "_headers").read_text(encoding="utf-8")
-        self.assertIn("/assets/*\n  Cache-Control: max-age=60\n", text)
-        self.assertEqual(1, text.count("/staging/*"))
-        self.assertIn("X-Robots-Tag: noindex, nofollow", text)
-
-    def test_not_listed_in_any_robots_txt(self):
-        self.assertFalse((self.out / "robots.txt").exists())
-        self.assertFalse((self.dist / "robots.txt").exists())
-
-    def test_own_scripts_are_version_stamped_and_no_dead_github_origin_remains(self):
-        index = (self.out / "index.html").read_text(encoding="utf-8")
-        self.assertIn('src="app.js?v=tv-test"', index)
+    def test_the_app_uses_the_site_around_it_not_the_live_one(self):
+        # On /staging/account/ it must load /staging/styles.css and /staging/ pages, so the audit sees
+        # the staging site; once promoted to /account/ the same links reach the main site.
         for path in self.out.iterdir():
-            if path.suffix in (".html", ".js"):
-                self.assertNotIn("datadrivenfootball.github.io/fantasy-tools", path.read_text(encoding="utf-8"), path.name)
+            if path.suffix == ".html":
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("https://ddf.galleryparkholdings.com/", text, path.name)
+                self.assertNotIn("datadrivenfootball.github.io/fantasy-tools", text, path.name)
+        self.assertIn('href="../styles.css"', (self.out / "index.html").read_text(encoding="utf-8"))
+        bridge = (self.out / "league-bridge.js").read_text(encoding="utf-8")
+        self.assertIn('new URL("../", location.href).href', bridge)
+
+    def test_own_scripts_are_version_stamped(self):
+        self.assertIn('src="app.js?v=tv-test"', (self.out / "index.html").read_text(encoding="utf-8"))
 
     def test_extension_zip_beside_the_pages(self):
         with zipfile.ZipFile(self.out / "ddf-espn-extension.zip") as zf:

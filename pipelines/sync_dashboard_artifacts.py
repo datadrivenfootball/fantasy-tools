@@ -591,10 +591,13 @@ def main() -> int:
         if os.environ.get("GITHUB_ACTIONS"):
             print(f"::warning title=answers/ not published::{reason.splitlines()[0][:300]}")
 
-    # JEG-1824: the staging site (sign-in, league connections, planner) at /staging/, noindex and linked
-    # from no public page, so it is audited there before it moves to the main site.
-    from build_staging_site import build as build_staging_site
-    build_staging_site(DIST, tag)
+    # JEG-1824: the staging branch's build adds the signed-in app (sign-in, league connections,
+    # planner) at account/. The deploy copies that whole build to /staging/ (noindex, linked from no
+    # public page) so changes are audited there before they move to the main site. See
+    # docs/staging-site.md; main's own build leaves the app out.
+    from build_staging_site import STAGING_BUILD_ENV, build_account
+    if os.environ.get(STAGING_BUILD_ENV) == "1":
+        build_account(DIST, tag)
 
     # JEG-1567: last step, after every page (including value-logic) is written.
     from site_noindex import apply_site_noindex

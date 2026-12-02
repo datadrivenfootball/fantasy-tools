@@ -7,7 +7,7 @@ DDF Yahoo app; Claude sets the Auth URL config.
 
 | Piece | Where |
 | --- | --- |
-| App (staging) | https://ddf.galleryparkholdings.com/staging/ (JEG-1824, Jeremy 2026-12-02: a /staging link on the DDF address, out of the site's index). `make sync` builds it from `staging/account/` (`pipelines/build_staging_site.py`): every page noindex, `dist/_headers` sends `X-Robots-Tag: noindex, nofollow` for `/staging/*`, no robots.txt lists it, nothing public links to it. It ships with the site deploy. Before it works there: add `https://ddf.galleryparkholdings.com/staging/**` to the Auth redirect allowlist and `https://ddf.galleryparkholdings.com` to `DDF_STAGING_ORIGINS` (or redeploy `ddf-account`, whose default is now that origin). Earlier copy: https://ddf-app.github.io/ (`staging/publish.sh`). |
+| App (staging) | https://ddf.galleryparkholdings.com/staging/account/ (JEG-1824): part of the whole-site staging build from the `staging` branch, noindex and out of search ([staging-site.md](staging-site.md)). Before it works there: add `https://ddf.galleryparkholdings.com/staging/**` to the Auth redirect allowlist and `https://ddf.galleryparkholdings.com` to `DDF_STAGING_ORIGINS` (or redeploy `ddf-account`, whose default is now that origin). Earlier copy: https://ddf-app.github.io/ (`staging/publish.sh`). |
 | Edge function | `ddf-account` in project `iskiybsimubiujwuchsl` (`supabase/functions/ddf-account/`) |
 | Schema | `ddf_accounts` (`supabase/migrations/jeg1732_ddf_accounts_20261127.sql`): allowlist, connections, oauth_states, leagues, platform_cache. RLS on, no policies, not exposed to PostgREST |
 | Tests | `deno test --allow-read supabase/functions/ddf-account/test/` (also run by `tests/test_edge_functions_parse.py`) |
