@@ -416,6 +416,18 @@ def calibrate_position(tier: dict[str, Any] | None, pie: float,
 # curve-widget.js TwoTier.calibratePositionFeasible exactly.
 STEP_INSIDE_WINDOW = 0.01
 
+# JEG-1780 (Jeremy 2026-12-02, "Search down to ~0"): the downward search for
+# the highest feasible share reaches FEASIBLE_SEARCH_FLOOR, not just 0.01. A
+# position's window tops out at its bench players' share of the above-waiver
+# surplus; the 2026-12-01 ESPN pull put standard 10-team TE at 0.0090 (five
+# bench TEs within 0.1 ppg of the waiver line), below 0.01, so the leg
+# raised. The first pass still bisects [0.01, requested] so every window
+# that pass finds lands on the same share as before; only when it finds
+# nothing does a second pass bisect [FEASIBLE_SEARCH_FLOOR, 0.01]. Mirrors
+# twotier_reference.calibrate_position_feasible.
+FEASIBLE_SEARCH_START = 0.01
+FEASIBLE_SEARCH_FLOOR = 1e-4
+
 
 def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
                        bench_share: float) -> tuple[float, dict[str, Any], str | None]:
@@ -428,7 +440,9 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
         0.01 at a time to the first feasible share, bisect 15 times toward
         the window's lower edge, then step STEP_INSIDE_WINDOW inside it.
       - economics break (request ABOVE the window): 20 bisections on
-        [0.01, requested] for the highest feasible share.
+        [0.01, requested] for the highest feasible share; if none, 20 more
+        on [FEASIBLE_SEARCH_FLOOR, 0.01] (JEG-1780: windows topping out
+        below 1%).
     Anything else (degenerate exposures, non-positive pie) raises.
     """
     try:
@@ -471,15 +485,18 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
         return share, cal, (f"bench share {bench_share} below the feasible window; "
                             f"using {share:.3f} ({share - hi:.4f} inside its lower edge {hi:.4f})")
     if "economics break" in msg or "does not exceed" in msg:
-        lo, hi = 0.01, bench_share
         best = None
-        for _ in range(20):  # 20 iterations = high precision
-            mid = (lo + hi) / 2
-            try:
-                best = (mid, calibrate_position(tier, pie, mid))
-                lo = mid  # try higher
-            except ValueError:
-                hi = mid  # try lower
+        for lo, hi in ((FEASIBLE_SEARCH_START, bench_share),
+                       (FEASIBLE_SEARCH_FLOOR, FEASIBLE_SEARCH_START)):
+            for _ in range(20):  # 20 iterations = high precision
+                mid = (lo + hi) / 2
+                try:
+                    best = (mid, calibrate_position(tier, pie, mid))
+                    lo = mid  # try higher
+                except ValueError:
+                    hi = mid  # try lower
+            if best is not None:
+                break
         if best is None:
             raise ValueError(msg)
         share, cal = best

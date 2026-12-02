@@ -59,6 +59,11 @@ GLIDE_WIDTH_FRAC = 0.25
 # Mirrors TwoTier.STEP_INSIDE_WINDOW (curve-widget.js) and
 # build_ddf_two_tier_leg.STEP_INSIDE_WINDOW (GAP-STEPUP-EDGE-PB0).
 STEP_INSIDE_WINDOW = 0.01
+# JEG-1780: the downward (economics-break) search bisects [START, requested],
+# then [FLOOR, START] if the first pass finds nothing. Mirrors
+# build_ddf_two_tier_leg.FEASIBLE_SEARCH_START / FEASIBLE_SEARCH_FLOOR.
+FEASIBLE_SEARCH_START = 0.01
+FEASIBLE_SEARCH_FLOOR = 1e-4
 FEAS_TOL = 1e-4
 REF_BENCH_SLOTS = 7
 # Kept only as the regression anchor for the pinned-constant test (pre-JEG-563 values).
@@ -584,20 +589,19 @@ def calibrate_position_feasible(
         return {**best, "bench_share_used": hi}
     if not _ECON_BREAK_RE.search(reason):
         return first
-    lo = 0.01
-    hi = float(requested_share)
-    for _ in range(20):
-        mid = (lo + hi) / 2
-        attempt = calibrate_position(tier, pie, mid)
-        if attempt is not None and not attempt.get("invalid"):
-            lo = mid
-        else:
-            hi = mid
-    best = calibrate_position(tier, pie, lo)
-    if best is None or best.get("invalid"):
-        return first
-    best = {**best, "bench_share_used": lo}
-    return best
+    for lo, hi in ((FEASIBLE_SEARCH_START, float(requested_share)),
+                   (FEASIBLE_SEARCH_FLOOR, FEASIBLE_SEARCH_START)):
+        for _ in range(20):
+            mid = (lo + hi) / 2
+            attempt = calibrate_position(tier, pie, mid)
+            if attempt is not None and not attempt.get("invalid"):
+                lo = mid
+            else:
+                hi = mid
+        best = calibrate_position(tier, pie, lo)
+        if best is not None and not best.get("invalid"):
+            return {**best, "bench_share_used": lo}
+    return first
 
 
 # Imported lazily to avoid regex dep in older runtimes; we use re at top.
