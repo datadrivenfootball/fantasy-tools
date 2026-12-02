@@ -151,6 +151,8 @@ test-unit-modules:
 	python3 -m unittest tests.test_answers_site
 	# JEG-1334: fractional flex and bench seats helper (option B, JEG-1286).
 	python3 -m unittest tests.test_fractional_seats
+	# JEG-1824: the /staging/ assembly (noindex pages, _headers block, dropped files).
+	python3 -m unittest tests.test_staging_assemble
 	# JEG-1335: the engine's copy of the seat functions, and the worked example's
 	# fractional-seat variant in the reference, the spec reference and the engine.
 	python3 -m unittest tests.test_fractional_seats_engine

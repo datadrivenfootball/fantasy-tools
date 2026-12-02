@@ -38,6 +38,12 @@ echo "[deploy-cloudflare] check input lineage (warning only)"
 python3 pipelines/check_input_lineage.py \
   || echo "[deploy-cloudflare] WARNING: input-lineage check failed (non-blocking)"
 
+# ---- staging copy at /staging/ (JEG-1824); never holds main -----------------
+if git fetch -q origin staging && git rev-parse --verify -q origin/staging >/dev/null; then
+  python3 pipelines/build_staging_site.py build --ref origin/staging \
+    || echo "[deploy-cloudflare] WARNING: staging build failed; this deploy has no /staging/" >&2
+fi
+
 # ---- deploy to Cloudflare Pages -------------------------------------------
 if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
   echo "[deploy-cloudflare] Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID – skipping deploy" >&2
