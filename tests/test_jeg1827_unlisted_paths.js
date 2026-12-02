@@ -240,3 +240,88 @@ test("dist: /arc/ and /draft/ do not appear in index.html nav", () => {
   assert.ok(!idx.includes('href="/arc/'), 'index.html nav must not link to /arc/');
   assert.ok(!idx.includes('href="/draft/'), 'index.html nav must not link to /draft/');
 });
+
+// ---- behavioural checks added by lead review --------------------------------
+
+async function loadHandlerWithFetch(funcPath, mockFetch) {
+  const src = fs.readFileSync(path.join(ROOT, funcPath), "utf8");
+  const adapted = src
+    .replace("export async function onRequest(context)", "globalThis.__testHandler = async function(context)")
+    .replace(/^export /gm, "");
+  const { createContext, Script } = require("node:vm");
+  const ctx = createContext({ globalThis, Headers, Response, URL, fetch: mockFetch, console });
+  new Script(adapted).runInContext(ctx);
+  return ctx.globalThis.__testHandler;
+}
+
+for (const [name, origin] of [["draft", "DRAFT_ORIGIN"], ["arc", "ARC_ORIGIN"]]) {
+  test(`${name} function: absolute upstream Location is moved onto the incoming host (behavioural)`, async () => {
+    const upstreamOrigin = "https://example-upstream.pages.dev";
+    let seenUrl = null;
+    const handler = await loadHandlerWithFetch(`functions/${name}/[[path]].js`, async (u) => {
+      seenUrl = u;
+      return new Response(null, { status: 308, headers: { Location: `${upstreamOrigin}/${name}/page` } });
+    });
+    const ctx = makeContext(handler, `https://ddf.galleryparkholdings.com/${name}/page.html?x=1`, {
+      env: { [origin]: upstreamOrigin },
+      headers: { cookie: "secret=1", authorization: "Bearer t" },
+    });
+    const res = await handler(ctx);
+    assert.strictEqual(res.status, 308);
+    assert.strictEqual(res.headers.get("Location"), `https://ddf.galleryparkholdings.com/${name}/page`);
+    assert.strictEqual(seenUrl, `${upstreamOrigin}/${name}/page.html?x=1`);
+    checkSecurityHeaders(res);
+  });
+
+  test(`${name} function: relative upstream Location is left unchanged (behavioural)`, async () => {
+    const handler = await loadHandlerWithFetch(`functions/${name}/[[path]].js`, async () =>
+      new Response(null, { status: 308, headers: { Location: `/${name}/page` } }));
+    const ctx = makeContext(handler, `https://ddf.galleryparkholdings.com/${name}/page.html`, {
+      env: { [origin]: "https://example-upstream.pages.dev" },
+    });
+    const res = await handler(ctx);
+    assert.strictEqual(res.headers.get("Location"), `/${name}/page`);
+  });
+
+  test(`${name} function: cookie and authorization never reach upstream (behavioural)`, async () => {
+    let seen = null;
+    const handler = await loadHandlerWithFetch(`functions/${name}/[[path]].js`, async (_u, init) => {
+      seen = init.headers;
+      return new Response("ok", { status: 200 });
+    });
+    const ctx = makeContext(handler, `https://ddf.galleryparkholdings.com/${name}/`, {
+      env: { [origin]: "https://example-upstream.pages.dev" },
+      headers: { cookie: "secret=1", authorization: "Bearer t", accept: "text/html" },
+    });
+    await handler(ctx);
+    assert.strictEqual(seen.get("cookie"), null);
+    assert.strictEqual(seen.get("authorization"), null);
+    assert.strictEqual(seen.get("accept"), "text/html");
+  });
+}
+
+test("packager: packaged pages reference nothing outside /draft/ and bundled scripts exist", () => {
+  const { execFileSync } = require("node:child_process");
+  const os = require("node:os");
+  let ref = null;
+  for (const candidate of ["origin/claude/draft-phase1", "claude/draft-phase1"]) {
+    try {
+      execFileSync("git", ["rev-parse", "--verify", "--quiet", candidate], { cwd: ROOT, stdio: "ignore" });
+      ref = candidate;
+      break;
+    } catch (_) {}
+  }
+  if (!ref) return; // draft branch not fetched in this checkout; packaging is exercised where it exists
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "draft-pkg-"));
+  try {
+    execFileSync("node", ["tools/package_unlisted_draft.mjs", ref, out], { cwd: ROOT, stdio: "ignore" });
+    const html = fs.readFileSync(path.join(out, "draft", "index.html"), "utf8");
+    assert.deepStrictEqual(html.match(/(?:src|href)="\.\.\/[^"]*"/g), null);
+    for (const m of html.matchAll(/src="([^":]+)"/g)) {
+      assert.ok(fs.existsSync(path.join(out, "draft", m[1])), `missing packaged script ${m[1]}`);
+    }
+    assert.ok(/name="robots"[^>]*noindex/.test(html));
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
