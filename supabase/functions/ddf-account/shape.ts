@@ -54,7 +54,7 @@ export type Matchup = {
 
 // Extra blocks a full snapshot carries (Flaim today, a direct Yahoo pull later).
 export type FreeAgent = { player_id: string; name: string; position: string | null; nfl_team: string | null; status: string | null;
-  eligible_positions?: string[]; percent_owned?: number | null; projected_points?: { week: number; points: number | null }[] };
+  eligible_positions?: string[]; percent_owned?: number | null; availability?: "free_agent" | "waivers" | null; projected_points?: { week: number; points: number | null }[] };
 export type Transaction = { at: string; type: string; team_keys: string[]; adds: string[]; drops: string[]; note?: string | null };
 export type SourceInfo = { kind: "direct" | "flaim"; note?: string | null };
 

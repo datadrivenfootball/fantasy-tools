@@ -1,13 +1,20 @@
 // Sleeper: public API, no credentials (https://docs.sleeper.com). Read-only.
 import { AppError, Fetch, getJSON } from "./errors.ts";
-import { closestSize, DdfSettings, deriveRanks, int, LeagueSummary, Matchup, Missing, num, pts, settleWeek, SUMMARY_VERSION, TeamSummary } from "./shape.ts";
+import { closestSize, DdfSettings, deriveRanks, FreeAgent, int, LeagueSummary, Matchup, Missing, num, pts, settleWeek, SUMMARY_VERSION, TeamSummary, Transaction } from "./shape.ts";
 
 const API = "https://api.sleeper.app/v1/";
 
 // deno-lint-ignore no-explicit-any
 type J = any;
 
-export type PlayerNames = (ids: string[]) => Promise<Record<string, { n: string; p: string | null; t: string | null }>>;
+// One player in the slim copy of Sleeper's player list: name, position, NFL team, injury status, search rank.
+export type SlimPlayer = { n: string; p: string | null; t: string | null; s?: string | null; r?: number | null };
+export type PlayerNames = (ids: string[]) => Promise<Record<string, SlimPlayer>>;
+// The whole slim list, for the free-agent pool (players no team in the league rosters).
+export type PlayerPool = () => Promise<Record<string, SlimPlayer>>;
+
+const FA_POSITIONS = new Set(["QB", "RB", "WR", "TE", "K", "DEF"]);
+export const FREE_AGENT_LIMIT = 300;
 
 export async function sleeperUser(f: Fetch, username: string) {
   const name = String(username || "").trim();
@@ -74,7 +81,7 @@ function sleeperFit(lg: J) {
 
 const WAIVER_TYPE: Record<number, string> = { 0: "rolling", 1: "reverse_standings", 2: "faab" };
 
-export async function pullSleeper(f: Fetch, leagueId: string, sleeperUserId: string | null, names: PlayerNames, now = new Date()) {
+export async function pullSleeper(f: Fetch, leagueId: string, sleeperUserId: string | null, names: PlayerNames, now = new Date(), pool?: PlayerPool) {
   const id = String(leagueId);
   if (!/^\d{6,25}$/.test(id)) throw new AppError(400, "invalid_league", "That is not a Sleeper league ID.");
   const base = API + "league/" + id;
@@ -149,7 +156,8 @@ export async function pullSleeper(f: Fetch, leagueId: string, sleeperUserId: str
         position: nameMap[pid]?.p ?? null,
         nfl_team: nameMap[pid]?.t ?? null,
         slot: slotOf(pid),
-        status: null,
+        // injury designation from Sleeper's player list (Questionable, Out, IR, ...); null when healthy or unknown
+        status: nameMap[pid]?.s ?? null,
       })),
     };
   });
@@ -186,6 +194,42 @@ export async function pullSleeper(f: Fetch, leagueId: string, sleeperUserId: str
   });
   if (matchupRows.some((r) => r === null)) miss.add("schedule", "some Sleeper matchup weeks did not load");
 
+  // Free agents: every rostered-nowhere player on an NFL team at a fantasy position, best Sleeper search rank first.
+  let freeAgents: FreeAgent[] | undefined;
+  if (pool) {
+    const all = await pool().catch(() => null);
+    if (!all || !Object.keys(all).length) {
+      miss.add("free_agents", "Sleeper's player list did not load, so the free-agent pool is empty");
+    } else {
+      const rostered = new Set(allIds);
+      const hasStatus = Object.values(all).some((p) => p && "s" in p);
+      freeAgents = Object.entries(all)
+        .filter(([pid, p]) => !rostered.has(pid) && p && p.t && FA_POSITIONS.has(String(p.p)))
+        .sort(([, a], [, b]) => (a.r ?? 1e9) - (b.r ?? 1e9))
+        .slice(0, FREE_AGENT_LIMIT)
+        .map(([pid, p]) => ({ player_id: pid, name: p.n, position: p.p, nfl_team: p.t, status: p.s ?? null, availability: null }));
+      sources.push(`sleeper:players/nfl (not on a league roster, top ${FREE_AGENT_LIMIT} by Sleeper search rank)`);
+      if (!hasStatus) miss.add("free_agents[].status", "the cached Sleeper player list predates injury status; it refreshes within a day");
+      miss.add("free_agents[].availability", "Sleeper does not say which free agents are on waivers");
+    }
+  } else {
+    miss.add("free_agents", "no Sleeper player list was given to this pull");
+  }
+
+  // Transactions: every completed add, drop and trade this season, newest first.
+  const txWeeks = Math.max(1, Math.min(18, curWeek ?? weeks));
+  const txRows = await Promise.all(
+    Array.from({ length: txWeeks }, (_, i) => getJSON(f, `${base}/transactions/${i + 1}`, {}, "Sleeper").then((g) => g.body as J).catch(() => null)),
+  );
+  sources.push(`sleeper:league/transactions/1..${txWeeks}`);
+  if (txRows.some((r) => r === null)) miss.add("transactions", "some Sleeper transaction weeks did not load");
+  const transactions: Transaction[] = txRows
+    .flatMap((rows) => (Array.isArray(rows) ? rows : []))
+    .filter((t: J) => t && t.status === "complete")
+    .map((t: J) => sleeperTransaction(t))
+    .filter((t): t is Transaction => t !== null)
+    .sort((a, b) => b.at.localeCompare(a.at));
+
   const mine = sleeperUserId ? sorted.find((r: J) => String(r.owner_id) === sleeperUserId || (r.co_owners || []).map(String).includes(sleeperUserId)) : null;
   const summary: LeagueSummary = {
     shape: SUMMARY_VERSION,
@@ -211,21 +255,39 @@ export async function pullSleeper(f: Fetch, leagueId: string, sleeperUserId: str
     teams,
     my_team_key: mine ? String(mine.roster_id) : null,
     schedule,
+    free_agents: freeAgents,
+    transactions,
     missing: miss.rows,
     sources,
   };
-  const raw = { league: lg, users, rosters, state, matchups: matchupRows };
+  const raw = { league: lg, users, rosters, state, matchups: matchupRows, transactions: txRows };
   return { summary, raw };
+}
+
+export function sleeperTransaction(t: J): Transaction | null {
+  const ms = num(t.status_updated) ?? num(t.created);
+  if (ms === null) return null;
+  const adds = Object.keys(t.adds || {}).map(String), drops = Object.keys(t.drops || {}).map(String);
+  const bid = int(t.settings?.waiver_bid, 0, 100000);
+  const type = t.type === "free_agent" ? "free_agent" : t.type === "waiver" ? "waiver" : t.type === "trade" ? "trade" : String(t.type || "other");
+  return {
+    at: new Date(ms).toISOString(),
+    type,
+    team_keys: (t.roster_ids || []).map(String),
+    adds,
+    drops,
+    note: type === "waiver" && bid !== null ? `FAAB bid ${bid}` : null,
+  };
 }
 
 // Sleeper asks clients to fetch /players/nfl at most once a day. Keep a slim copy.
 export async function sleeperPlayerIndex(f: Fetch) {
   const got = await getJSON(f, API + "players/nfl", {}, "Sleeper");
   const all = (got.body || {}) as Record<string, J>;
-  const slim: Record<string, { n: string; p: string | null; t: string | null }> = {};
+  const slim: Record<string, SlimPlayer> = {};
   for (const [id, p] of Object.entries(all)) {
     const n = p?.full_name || [p?.first_name, p?.last_name].filter(Boolean).join(" ");
-    if (n) slim[id] = { n: String(n), p: p.position ?? null, t: p.team ?? null };
+    if (n) slim[id] = { n: String(n), p: p.position ?? null, t: p.team ?? null, s: p.injury_status ?? null, r: int(p.search_rank, 0, 1e7) };
   }
   return slim;
 }

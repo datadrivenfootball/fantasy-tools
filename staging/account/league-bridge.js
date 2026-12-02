@@ -22,7 +22,7 @@
  * and a "ddf-staging:ready" event on document. */
 (function () {
   "use strict";
-  var LIVE = "https://datadrivenfootball.github.io/fantasy-tools/";
+  var LIVE = "https://ddf.galleryparkholdings.com/";
   var SUPABASE_URL = "https://iskiybsimubiujwuchsl.supabase.co";
   var PUBLISHABLE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7"; /* public by design */
   var FN = window.DDF_STAGING_FN || SUPABASE_URL + "/functions/v1/ddf-account"; /* override only in the local test harness */

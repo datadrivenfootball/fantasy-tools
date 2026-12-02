@@ -591,6 +591,11 @@ def main() -> int:
         if os.environ.get("GITHUB_ACTIONS"):
             print(f"::warning title=answers/ not published::{reason.splitlines()[0][:300]}")
 
+    # JEG-1824: the staging site (sign-in, league connections, planner) at /staging/, noindex and linked
+    # from no public page, so it is audited there before it moves to the main site.
+    from build_staging_site import build as build_staging_site
+    build_staging_site(DIST, tag)
+
     # JEG-1567: last step, after every page (including value-logic) is written.
     from site_noindex import apply_site_noindex
     noindexed = apply_site_noindex(DIST)

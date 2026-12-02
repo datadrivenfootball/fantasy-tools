@@ -121,6 +121,8 @@ test-unit:
 
 test-unit-modules:
 	python3 -m unittest tests.test_baseline_reds
+	# JEG-1824: the staging app at /staging/, noindex by page and by header, listed in no robots.txt.
+	python3 -m unittest tests.test_staging_site
 	# Page speed: the hidden comparison table skips redraws until it is shown.
 	python3 -m unittest tests.test_hidden_dashboard_skips_redraw
 	python3 -m unittest tests.test_chromium_resolver

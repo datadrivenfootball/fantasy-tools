@@ -6,8 +6,8 @@
 // only: never a body, a token, a cookie or an email.
 import { randomToken, seal, unseal } from "./crypto.ts";
 import { AppError, Fetch } from "./errors.ts";
-import { type EspnSession, espnFanLeagues, espnSeasonNow, parseEspnLeagueId, readEspnLeague, summarizeEspn, validEspnSession } from "./espn.ts";
-import { pullSleeper, sleeperLeagues, sleeperPlayerIndex, sleeperUser } from "./sleeper.ts";
+import { type EspnSession, espnFanLeagues, espnSeasonNow, parseEspnLeagueId, readEspnExtras, readEspnLeague, summarizeEspn, validEspnSession } from "./espn.ts";
+import { pullSleeper, type SlimPlayer, sleeperLeagues, sleeperPlayerIndex, sleeperUser } from "./sleeper.ts";
 import { SIZES, type DdfSettings } from "./shape.ts";
 import { type Connection, publicConnection, type Store } from "./store.ts";
 import { buildWeekly, fetchEspnKdef, fetchXwalk, type KdefRow, type XwalkRow } from "./weekly.ts";
@@ -28,6 +28,9 @@ export type Deps = {
 };
 
 const SLEEPER_CACHE = "sleeper_players_v1";
+// Abuse limits for real users (JEG-1824): one pull per league a minute, and a cap on leagues per account.
+export const REFRESH_COOLDOWN_MS = 60_000;
+export const MAX_LEAGUES = 20;
 const XWALK_CACHE = "player_id_xwalk_v1"; // Sleeper + Dynasty Daddy ids, daily
 const KDEF_CACHE = "espn_kdef_weekly_v2:"; // v2 keeps the stat lines // + season, every 6 hours
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -124,7 +127,7 @@ export function makeApp(d: Deps) {
     });
   }
 
-  async function sleeperNames(ids: string[]) {
+  async function sleeperIndex(): Promise<Record<string, SlimPlayer>> {
     let cached = await d.store.cacheGet(SLEEPER_CACHE);
     if (!cached || d.now().getTime() - Date.parse(cached.fetched_at) > DAY) {
       const fresh = await sleeperPlayerIndex(d.fetch).catch(() => null);
@@ -133,8 +136,20 @@ export function makeApp(d: Deps) {
         cached = { body: fresh, fetched_at: d.now().toISOString() };
       }
     }
-    const all = (cached?.body || {}) as Record<string, { n: string; p: string | null; t: string | null }>;
+    return (cached?.body || {}) as Record<string, SlimPlayer>;
+  }
+
+  async function sleeperNames(ids: string[]) {
+    const all = await sleeperIndex();
     return Object.fromEntries(ids.filter((id) => all[id]).map((id) => [id, all[id]]));
+  }
+
+  function tooSoon(pulledAt: string | null | undefined) {
+    const ago = pulledAt ? d.now().getTime() - Date.parse(pulledAt) : Infinity;
+    if (ago >= 0 && ago < REFRESH_COOLDOWN_MS) {
+      const wait = Math.ceil((REFRESH_COOLDOWN_MS - ago) / 1000);
+      throw new AppError(429, "refresh_too_soon", `This league was just updated. Try again in ${wait} seconds.`);
+    }
   }
 
   async function pull(user: AuthUser, conn: Connection, leagueKey: string, season?: number) {
@@ -143,15 +158,18 @@ export function makeApp(d: Deps) {
     }
     let summary, raw;
     if (conn.platform === "sleeper") {
-      ({ summary, raw } = await pullSleeper(d.fetch, leagueKey, conn.external_id, sleeperNames, d.now()));
+      ({ summary, raw } = await pullSleeper(d.fetch, leagueKey, conn.external_id, sleeperNames, d.now(), sleeperIndex));
     } else if (conn.platform === "espn") {
       const yr = season ?? espnSeasonNow(d.now());
       // A signed-in ESPN account (external_id "swid:...") pulls any of its leagues; a public-league
       // connection is the league itself.
       const id = conn.external_id.startsWith("swid:") ? leagueKey : conn.external_id;
       if (!/^\d{1,12}$/.test(id)) throw new AppError(400, "invalid_league", "That is not an ESPN league ID.");
-      raw = await readEspnLeague(d.fetch, id, yr, await espnSession(conn));
-      summary = summarizeEspn(raw, id, yr, d.now());
+      const session = await espnSession(conn);
+      const lg = await readEspnLeague(d.fetch, id, yr, session);
+      const extras = await readEspnExtras(d.fetch, id, yr, session, typeof lg?.scoringPeriodId === "number" ? lg.scoringPeriodId : lg?.status?.currentMatchupPeriod ?? null);
+      raw = { ...lg, ddf_transactions: extras.raw.transactions }; // the free-agent pool is too big to keep raw; its summary is kept
+      summary = summarizeEspn(lg, id, yr, d.now(), { swid: session?.swid ?? null, extras });
     } else {
       ({ summary, raw } = await pullYahoo(d.fetch, await yahooToken(conn), leagueKey, d.now()));
     }
@@ -249,6 +267,10 @@ export function makeApp(d: Deps) {
         const { connection_id, league_key, season } = await body<{ connection_id: string; league_key: string; season?: number }>(req);
         const conn = await d.store.connection(user.id, String(connection_id));
         if (!conn) throw new AppError(404, "not_found", "That connection is not on your account.");
+        const mine = await d.store.leagues(user.id);
+        const same = mine.find((l) => l.platform === conn.platform && l.league_key === String(league_key));
+        if (same) tooSoon(same.pulled_at);
+        else if (mine.length >= MAX_LEAGUES) throw new AppError(409, "too_many_leagues", `An account can hold ${MAX_LEAGUES} leagues. Remove one to add another.`);
         return json({ league: await pull(user, conn, String(league_key), season ? Number(season) : undefined) });
       }
       if (b) {
@@ -265,6 +287,7 @@ export function makeApp(d: Deps) {
         if (m === "POST" && c === "refresh") {
           const conn = await d.store.connection(user.id, lg.connection_id);
           if (!conn) throw new AppError(404, "not_found", "That league's connection is gone.");
+          tooSoon(lg.pulled_at);
           return json({ league: await pull(user, conn, lg.league_key, lg.season) });
         }
         if (m === "POST" && c === "team") {
@@ -331,7 +354,9 @@ export function makeApp(d: Deps) {
         const user = jwt ? await d.authUser(jwt) : null;
         if (!user) throw new AppError(401, "signed_out", "Sign in to DDF first.");
         // Review finding 7: an allowlisted address counts only once its owner has confirmed it.
-        if (!user.email || !user.email_confirmed || !(await d.store.isAllowed(user.email))) throw new AppError(403, "not_allowlisted", "This staging build is limited to invited accounts.");
+        // Open sign-up (JEG-1824) is off unless DDF_OPEN_SIGNUP=1; a confirmed email is required either way.
+        const open = d.env("DDF_OPEN_SIGNUP") === "1";
+        if (!user.email || !user.email_confirmed || (!open && !(await d.store.isAllowed(user.email)))) throw new AppError(403, "not_allowlisted", "This staging build is limited to invited accounts.");
         res = await route(req, user, rest);
       }
     } catch (e) {

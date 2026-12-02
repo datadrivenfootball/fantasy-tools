@@ -3,7 +3,7 @@
 //   supabase functions deploy ddf-account --no-verify-jwt --project-ref iskiybsimubiujwuchsl
 // Secrets (supabase secrets set, never in files): DDF_TOKEN_KEY (32 bytes base64),
 // YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET; optional YAHOO_SCOPE, YAHOO_REDIRECT_URI,
-// DDF_STAGING_ORIGINS (comma list, default https://datadrivenfootball.github.io).
+// DDF_STAGING_ORIGINS (comma list, default https://ddf.galleryparkholdings.com, where /staging/ is served; JEG-1824).
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { makeApp } from "./app.ts";
@@ -30,7 +30,7 @@ const handle = makeApp({
   tokenKey: () => (keyP ||= importTokenKey(env("DDF_TOKEN_KEY"))),
   env,
   functionsBase: `${SUPABASE_URL}/functions/v1`,
-  allowedOrigins: (env("DDF_STAGING_ORIGINS") || "https://datadrivenfootball.github.io").split(",").map((s) => s.trim()).filter(Boolean),
+  allowedOrigins: (env("DDF_STAGING_ORIGINS") || "https://ddf.galleryparkholdings.com").split(",").map((s) => s.trim()).filter(Boolean),
   now: () => new Date(),
   log: (f) => console.log(JSON.stringify(f)),
 });
