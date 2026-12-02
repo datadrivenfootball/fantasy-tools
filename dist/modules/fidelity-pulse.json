@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-02T22:19:37.058933Z",
- "run_id": "8d1f5b92-adca-4efc-8c70-46998248febe",
+ "checked_at": "2026-12-02T22:35:35.273684Z",
+ "run_id": "e6180717-b1c0-4029-ba18-70f570c6dab3",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -111,8 +111,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -315,8 +315,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -527,8 +527,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -650,8 +650,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -699,133 +699,50 @@
    "stored_bake": "2026-12-02",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "1581/1890 values match exactly across 3 columns; 309 value mismatches, 1 publisher players not stored, 0 stored players not on the page; update available, ingest pending: the publisher changed since the save (fingerprint 30e0c10a98a3caa47deb81fa at the save, fa6e3b8c35610ddb28906624 now); re-sync requested (espn-supabase-sync.yml): red only if the mismatch survives it; 1 players at the page's last listed value swapped in or out (ties at the row cap: Dillon Bell); parse notes: rest-of-season weeks 13-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); 341 players without 2026 weekly projection blocks skipped: ['Hendon Hooker', 'Taylen Green', 'Dillon Gabriel', 'Devin Leary', 'Easton Stick']",
+     "status": "green",
+     "summary": "1896/1896 values match exactly across 3 columns; parse notes: rest-of-season weeks 13-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); 341 players without 2026 weekly projection blocks skipped: ['Hendon Hooker', 'Taylen Green', 'Dillon Gabriel', 'Devin Leary', 'Easton Stick']",
      "counts": {
       "publisher_players": 632,
-      "stored_players": 630,
-      "compared": 1890,
-      "matched": 1581,
-      "mismatched": 309,
-      "missing_in_stored": 1,
+      "stored_players": 632,
+      "compared": 1896,
+      "matched": 1896,
+      "mismatched": 0,
+      "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 1,
+      "list_churn": 0,
       "unresolved_names": 0
      },
      "url": "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leaguedefaults/3?scoringPeriodId=0&view=kona_player_info",
      "publisher_vintage": null,
      "stored_snapshot": "2026-12-02",
-     "stored_saved_at": "2026-12-02T19:59:56.768166Z",
+     "stored_saved_at": "2026-12-02T22:21:55.196445Z",
      "grains": {
       "full|1": {
        "left": 632,
-       "right": 630,
-       "mismatched": 105,
-       "missing": 2,
+       "right": 632,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       },
       "half|1": {
        "left": 632,
-       "right": 630,
-       "mismatched": 106,
-       "missing": 2,
+       "right": 632,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 632,
-       "right": 630,
-       "mismatched": 98,
-       "missing": 2,
+       "right": 632,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       }
      },
-     "publisher_version": "changed",
-     "resync": {
-      "workflow": "espn-supabase-sync.yml",
-      "fingerprint": "fa6e3b8c35610ddb28906624",
-      "saved_at": "2026-12-02T19:59:56.768166Z",
-      "probe_dispatched_at": null
-     },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "0.00",
-       "right": 65.44,
-       "delta": 65.44
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "0.00",
-       "right": 65.44,
-       "delta": 65.44
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3803,
-       "name": "Tyler Shough",
-       "pos": "QB",
-       "left": "0.00",
-       "right": 65.44,
-       "delta": 65.44
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "94.71",
-       "right": 31.06,
-       "delta": -63.65
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 2097,
-       "name": "Spencer Rattler",
-       "pos": "QB",
-       "left": "94.71",
-       "right": 31.06,
-       "delta": -63.65
-      },
-      {
-       "type": "missing",
-       "grain": "full|1",
-       "player_key": 1585,
-       "name": "Kedon Slovis",
-       "pos": "QB",
-       "left": "15.95",
-       "right": null
-      },
-      {
-       "type": "missing",
-       "grain": "half|1",
-       "player_key": 1585,
-       "name": "Kedon Slovis",
-       "pos": "QB",
-       "left": "15.95",
-       "right": null
-      },
-      {
-       "type": "missing",
-       "grain": "std|1",
-       "player_key": 1585,
-       "name": "Kedon Slovis",
-       "pos": "QB",
-       "left": "15.95",
-       "right": null
-      }
-     ],
+     "publisher_version": null,
+     "resync": null,
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
@@ -839,8 +756,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -855,9 +772,9 @@
         "TE": 135
        },
        "stored": {
-        "QB": 83,
+        "QB": 84,
         "RB": 162,
-        "WR": 250,
+        "WR": 251,
         "TE": 135
        },
        "chart": null,
@@ -872,93 +789,7 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "0.00",
-     "right": 65.44,
-     "delta": 65.44
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "0.00",
-     "right": 65.44,
-     "delta": 65.44
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3803,
-     "name": "Tyler Shough",
-     "pos": "QB",
-     "left": "0.00",
-     "right": 65.44,
-     "delta": 65.44
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "94.71",
-     "right": 31.06,
-     "delta": -63.65
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 2097,
-     "name": "Spencer Rattler",
-     "pos": "QB",
-     "left": "94.71",
-     "right": 31.06,
-     "delta": -63.65
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "missing",
-     "grain": "full|1",
-     "player_key": 1585,
-     "name": "Kedon Slovis",
-     "pos": "QB",
-     "left": "15.95",
-     "right": null
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "missing",
-     "grain": "half|1",
-     "player_key": 1585,
-     "name": "Kedon Slovis",
-     "pos": "QB",
-     "left": "15.95",
-     "right": null
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "missing",
-     "grain": "std|1",
-     "player_key": 1585,
-     "name": "Kedon Slovis",
-     "pos": "QB",
-     "left": "15.95",
-     "right": null
-    }
-   ],
+   "worst_examples": [],
    "held": null,
    "hold": null
   },
@@ -975,17 +806,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1008/1095 values match exactly across 3 columns; 87 value mismatches, 2 publisher players not stored, 1 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 8196be57ea64971a097ca87d at the save, 5e5ab3eba1f6e909f887c563 now); 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Quez Watkins); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1011/1095 values match exactly across 3 columns; 84 value mismatches, 2 publisher players not stored, 2 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 8196be57ea64971a097ca87d at the save, 5e5ab3eba1f6e909f887c563 now); 1 publisher names do not resolve to a canonical player; 1 players at the page's last listed value swapped in or out (ties at the row cap: Blake Whiteheart); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 368,
       "stored_players": 367,
       "compared": 1095,
-      "matched": 1008,
-      "mismatched": 87,
+      "matched": 1011,
+      "mismatched": 84,
       "missing_in_stored": 2,
-      "extra_in_stored": 1,
+      "extra_in_stored": 2,
       "outside_universe": 0,
-      "list_churn": 2,
+      "list_churn": 1,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -996,21 +827,21 @@
       "full|1": {
        "left": 368,
        "right": 367,
-       "mismatched": 30,
+       "mismatched": 29,
        "missing": 3,
        "extra": 2
       },
       "half|1": {
        "left": 368,
        "right": 367,
-       "mismatched": 30,
+       "mismatched": 29,
        "missing": 3,
        "extra": 2
       },
       "std|1": {
        "left": 368,
        "right": 367,
-       "mismatched": 27,
+       "mismatched": 26,
        "missing": 3,
        "extra": 2
       }
@@ -1121,8 +952,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1391,8 +1222,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (945166 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "summary": "engine and Python reference agree (947607 values compared in the whole report)",
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1541,7 +1372,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1676,7 +1507,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-02T22:16:55.868397+00:00"
+     "report_generated_at": "2026-12-02T22:32:30.806943+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1728,7 +1559,7 @@
    "reserve": 0,
    "free_agent": 107
   },
-  "n_universe_only": 233,
+  "n_universe_only": 232,
   "n_not_on_players_table": 0,
   "identity_base_pulled_at": "2026-12-01T09:18:13+00:00",
   "definition": "Every QB/RB/WR/TE Sleeper lists on an NFL team (active roster, practice squad, injured reserve, PUP and other reserve lists), plus free agents Sleeper flags active. A rostered player needs a Sleeper news item in the 365 days before the identity pull, a free agent one in the 90 days (a rostered player may instead carry Sleeper's practice-squad status), which drops retired players Sleeper still lists on a team. Practice squad is Sleeper's status, or inferred for a rostered player with no depth-chart slot.",
@@ -1745,15 +1576,6 @@
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
- "resyncs": {
-  "espn": {
-   "workflow": "espn-supabase-sync.yml",
-   "fingerprint": "fa6e3b8c35610ddb28906624",
-   "saved_at": "2026-12-02T19:59:56.768166Z",
-   "probe_dispatched_at": null,
-   "dispatch": true,
-   "requested_at": "2026-12-02T22:19:37.058933Z"
-  }
- },
+ "resyncs": {},
  "holds_changed": false
 }
