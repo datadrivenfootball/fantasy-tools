@@ -50,7 +50,13 @@ deploy (with or without inputs such as `retry_of`) is skipped while one runs.
 | `~/Library/Logs/ddf-runner/<ts>-trigger-<workflow>.log` | stdout of a run started by `triggers.py` |
 | `~/ddf-runner/locks/run-queue.d/` | runs waiting for the run lock, oldest first |
 | `~/ddf-runner/repo/` | runner clone (kept up-to-date before each run) |
-| `~/ddf-runner/artifacts/` | act artifact uploads |
+| `~/ddf-runner/artifacts/` | act artifact uploads (`<ts>-<workflow>/<run>/<name>/<name>.zip`) |
+
+GitHub's artifact API (`gh api .../actions/artifacts`, `gh run download`) never
+sees these uploads; it still returns the last GitHub-hosted run's. A workflow
+that reads another run's artifact must look here first
+(`ci/local/latest_artifact.py`). JEG-1780: rebuild-chain's bake decision read
+the 2026-11-28 GitHub-hosted ESPN scrape for days, so ESPN stayed on Week 12.
 | `~/Library/Application Support/ddf-runner/last_runid` | last-seen cron row id |
 
 ## Adding secrets to Keychain
