@@ -303,6 +303,8 @@ function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.
  $('risers').innerHTML=up.length?up.slice(0,5).map(li).join(''):none(why);$('fallers').innerHTML=down.length?down.slice(0,5).map(li).join(''):none(why)}
 document.querySelector('.values-risers').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;
  hl=b.dataset.n;$('search').value='';$('position').value='All positions';resetZoom();hideCard(true);render();
+ /* JEG-1807: a player outside the ranks on show widens the chart to All, so Inspect lands on him */
+ if(shown.findIndex(o=>o.p.n===hl)<0){const all=document.querySelector('.segmented [data-count="All"]');if(all)all.click()}
  const i=shown.findIndex(o=>o.p.n===hl),el=hitEl(i);chart.scrollIntoView({block:'center',behavior:'smooth'});
  setTimeout(()=>{const j=shown.findIndex(o=>o.p.n===hl);if(j>=0){pinned=null;showCard(j,hitEl(j),true);focusIdx=j}},450)});
 document.addEventListener('click',e=>{const b=e.target.closest('.vp-act');if(!b)return;const g=window.DDFValues&&window.DDFValues.go;if(g)g(b.dataset.act==='bs'?'buy-sell':'overrides',{player:b.dataset.n})});

@@ -1,0 +1,21 @@
+## 2026-12-02 - Muse site audit fixes (part of JEG-1796: JEG-1802, JEG-1806, JEG-1807)
+
+Contract: review Muse's audit findings on ddf.galleryparkholdings.com (Jeremy, 2026-12-02 voice call: "review those
+tickets as they come in determine if they're valid, and then stage them into the site accordingly") and build the
+valid ones for staging only. Nothing merged or deployed.
+
+### Verified (check named)
+- JEG-1806: one typed team on /connect counted as a kept league in `DDF.leagueMeta.info()`, while setup.html needs
+  two teams. `info()` now needs two teams too. `tests/test_muse_audit_fixes.py` (node harness on site.js): 2 fail
+  before the fix, 4 pass after. Two typed teams reached /setup on the live site (browser, 2026-12-02).
+- JEG-1807: Inspect on Puka Nacua (rank 345) opened nothing on the live site (browser, 2026-12-02). The handler now
+  switches the chart to All when the player is outside the range.
+- JEG-1802: `check.html` and `trade.html` stubs exist in app/next but were never published (live /check.html is 404).
+  They are now in ROOT_FILES; `tests/test_muse_audit_fixes.py` fails before, passes after. A local `make sync` wrote
+  dist/check.html and dist/trade.html.
+
+### Claimed, not confirmed
+- `tests/test_values_inspect_outside_range_render.py` was skipped here (no Playwright in the cloud session); it must
+  pass in CI with Chromium.
+- Full `make validate` was not run in this session.
+- The 404 page's "main page" link still points at /fantasy-tools/ (broken on the new host); not changed.

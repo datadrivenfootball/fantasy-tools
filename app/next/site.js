@@ -1277,7 +1277,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         out = {source: 'link', name: link.name, enteredAt: link.enteredAt, team: link.teams[link.me] && link.teams[link.me].name};
       }
       var pasted = !out && DDF.state && DDF.state.get('pasted', null);
-      if(pasted && Array.isArray(pasted.teams) && pasted.teams.length){
+      /* JEG-1806: a league is two teams or more, as setup.html reads it; one typed team is not yet a league */
+      if(pasted && Array.isArray(pasted.teams) && pasted.teams.length > 1){
         out = {source: 'pasted', name: pasted.name, enteredAt: pasted.enteredAt, leagueId: pasted.leagueId, team: pasted.teams[pasted.me] && pasted.teams[pasted.me].name};
       }
       var ws = !out && savedLeague();

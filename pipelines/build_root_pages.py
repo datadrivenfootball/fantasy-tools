@@ -78,6 +78,9 @@ ROOT_FILES = ("site.js", "styles.css", "players-table-1.json", "ddf-engine.js",
               "espn-import.js",
               # JEG-1548: the visit counter wrapper site.js loads (sends nothing until its site code is set).
               "analytics.js",
+              # JEG-1802: old Check a trade and Trade detail addresses. The stubs forward ?query and #hash to build.html;
+              # copied as files (not ROOT_PAGES), so internal links keep pointing straight at build.html.
+              "check.html", "trade.html",
               # Source freshness page script.
               "freshness-page.js")
 # JEG-1570: Sleeper player id -> [name, pos, team], from the pipeline's Sleeper identity table, written beside the pages.
