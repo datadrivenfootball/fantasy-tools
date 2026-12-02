@@ -148,6 +148,12 @@ data-gate, test-core, rendered gate) and `v2-render` (render tests), plus
 and `jeg1265-values-fieldnotes` when the PR touches their `paths:`. Results land
 in `~/ddf-runner/gates/results/<sha>`. `make validate` alone is not enough.
 
+The test-core step runs `python3 tests/run_suite.py test-core`, not `make
+test-core`: it runs every test-core line and the registry runner keeps going
+too, so the log lists every failure (`run_suite: failed: ...` at the end).
+`make test-core` stops at the first failure, which hid about 40 failing tests
+behind one known red (JEG-1791, 2026-12-02).
+
 Like main's ruleset (strict status checks off), a pass stays valid when main
 moves on. Re-gating happens only when your head changes, for example after you
 merge origin/main to resolve a conflict. The statuses we post cannot satisfy

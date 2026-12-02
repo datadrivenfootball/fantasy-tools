@@ -13,7 +13,9 @@ USAGE (from repo root):
   python3 tests/registry/run.py --shard N   # run shard N's registered commands
   python3 tests/registry/run.py --all        # run all shards in shard then filename order
 
-EXIT: 0 on success, the first non-zero command exit code on failure.
+EXIT: 0 on success. On failure every selected command still runs (JEG-1791:
+stopping at the first failure hid every test after it), the failed commands
+are listed at the end, and the exit code is the first failure's.
 Fails loudly (exit 1) on a malformed entry file, an out-of-range shard, or a
 registered command already listed directly in the Makefile.
 """
@@ -153,22 +155,26 @@ def run_commands(
     entries: list[tuple[str, int, list[str]]],
     shard_filter: int | None,
 ) -> int:
-    """Run the selected commands; stop at first failure.
+    """Run every selected command, keeping going past a failure (JEG-1791).
 
     shard_filter=None means run all shards (--all mode), ordered by shard then filename.
-    Returns the exit code (0 on full success).
+    Returns 0 on full success, else the first failing command's exit code, after
+    listing every failed command.
     """
     if shard_filter is None:
         ordered = sorted(entries, key=lambda e: (e[1], e[0]))
     else:
         ordered = [(f, s, cmds) for f, s, cmds in entries if s == shard_filter]
 
-    for _filename, _shard, cmds in ordered:
+    failed: list[tuple[str, str, int]] = []
+    for filename, _shard, cmds in ordered:
         for cmd in cmds:
             result = subprocess.run(cmd, shell=True)
             if result.returncode != 0:
-                return result.returncode
-    return 0
+                failed.append((filename, cmd, result.returncode))
+    for filename, cmd, code in failed:
+        print(f"registry: FAILED (rc={code}) {filename}: {cmd}", file=sys.stderr, flush=True)
+    return failed[0][2] if failed else 0
 
 
 # ---------------------------------------------------------------------------
