@@ -29,7 +29,15 @@ SWITCH = """async (hide) => {
   const c = window.TradeValueCurveControls;
   const view = v => document.querySelector(`#viewModeTabs [data-view-mode=${v}]`).click();
   const out = {steps: []};
-  if (hide) document.querySelector(`#sourceToggles input[data-source="${hide}"]`).click();
+  // JEG-1777: the widget never hides the last drawn curve. On a mixed-week Tuesday the first load can draw
+  // `hide` alone (FantasyCalc alone on the newest week), so switch on another default chart first.
+  const box = k => document.querySelector(`#sourceToggles input[data-source="${k}"]`);
+  if (hide && c.getActiveSources().length === 1 && c.getActiveSources()[0] === hide) {
+    out.helper = ["usatoday", "fantasypros", "cbs", "fantasycalc"].find(k => k !== hide && box(k)
+      && !box(k).checked && !box(k).disabled) || null;
+    if (out.helper) box(out.helper).click();
+  }
+  if (hide) box(hide).click();
   out.activeBefore = c.getActiveSources();
   const steps = [['vorp', () => view('vorp')], ['teams 10', () => c.setTeams(10)], ['adj', () => view('adj')],
     ['indexed', () => view('indexed')], ['teams 12', () => c.setTeams(12)]];
