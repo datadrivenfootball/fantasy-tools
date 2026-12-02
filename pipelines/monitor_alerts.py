@@ -165,13 +165,13 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
     return [Alert(
         "stale-bake-fallback-espn",
         "ESPN bake has used a stale committed anchor for over 24 h",
-        f"The nightly ESPN scrape has not produced a fresh CSV for **{age}**, so "
-        f"`rebuild-chain.yml` keeps baking `players.json` from the committed anchor "
-        f"`data/inputs/espn_projections.csv` (alert threshold {stale_hours} h).\n\n"
+        f"For **{age}**, `rebuild-chain.yml` has baked `players.json` from an ESPN CSV "
+        f"older than Supabase's latest ESPN snapshot (alert threshold {stale_hours} h).\n\n"
         f"Last ok: {_fmt(last_ok)}.{extra}\n\n"
-        "Check `espn-supabase-sync.yml` for a scrape error.  When the scrape "
-        "recovers the next `bake_players=true` chain run will promote the fresh CSV "
-        "automatically and close this alert.")]
+        "Causes seen: the chain could not find the newest scrape's CSV (JEG-1780: the "
+        "local-runner artifact lookup), the scrape failed (`espn-supabase-sync.yml`), "
+        "or an ESPN hold re-baked on the committed anchor. The next chain run that "
+        "bakes a CSV matching Supabase's latest clears this.")]
 
 
 def monitor_unreadable_alert(summary):

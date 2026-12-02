@@ -88,13 +88,6 @@ class PayloadTest(unittest.TestCase):
         self.assertTrue(p["p_ok"])
         self.assertIsNone(p["p_error_code"])
 
-    def test_guard_catches_missing_ok_check(self):
-        """Mutate: pretend anchor == latest but swap the assertion → must fail."""
-        p = rbsf.build_payload("2026-12-02", "2026-12-02", OWNER)
-        # The inverse: stale state must NOT look ok
-        with self.assertRaises(AssertionError):
-            self.assertFalse(p["p_ok"])
-
     def test_stale_fallback_entry_has_expected_fields(self):
         entry = rbsf.stale_fallback_entry("2026-11-28", "2026-12-02")
         self.assertIsNotNone(entry)
@@ -120,24 +113,13 @@ class PayloadTest(unittest.TestCase):
         self.assertIsNone(rbsf._anchor_date(Path("/nonexistent/espn.csv")))
 
     def test_chain_outcome_skipped_records_nothing(self):
-        # skipped / cancelled outcomes should not record anything
-        with tempfile.TemporaryDirectory() as tmp:
-            csv_path = Path(tmp) / "espn.csv"
-            csv_path.write_text(_make_csv("2026-11-28"))
-            status_path = Path(tmp) / "status.json"
-            status_path.write_text("{}")
-            with mock.patch.object(rbsf, "_supabase_latest", return_value="2026-12-02"):
-                # skipped → main() returns 0 without recording
-                rc = rbsf.main([
-                    "--owner", OWNER,
-                    "--chain-outcome", "skipped",
-                    "--espn-csv", str(csv_path),
-                    "--status", str(status_path),
-                    "--dry-run",
-                ])
-            self.assertEqual(rc, 0)
-            # chain status must be unpatched
-            self.assertEqual(json.loads(status_path.read_text()), {})
+        # skipped / cancelled outcomes read nothing and record nothing
+        with mock.patch.object(rbsf, "_supabase_latest") as latest, \
+                mock.patch.object(rbsf, "_anchor_date") as anchor:
+            rc = rbsf.main(["--owner", OWNER, "--chain-outcome", "skipped"])
+        self.assertEqual(rc, 0)
+        latest.assert_not_called()
+        anchor.assert_not_called()
 
 
 # =====================================================================
@@ -207,27 +189,62 @@ class FreshCsvTest(unittest.TestCase):
         keys = [a.key for a in alerts]
         self.assertNotIn("stale-bake-fallback-espn", keys)
 
-    def test_patch_chain_status_removes_stale_entry(self):
-        """patch_chain_status(None) removes an earlier stale_fallback entry."""
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "comparison-chain-status.json"
-            p.write_text(json.dumps({"run_at": "t", "stale_fallback": {"espn": {"days_stale": 3}}}))
-            with mock.patch.object(rbsf, "STATUS_COPIES", (p,)):
-                rbsf.patch_chain_status(None)
-            data = json.loads(p.read_text())
-            self.assertNotIn("stale_fallback", data)
 
-    def test_patch_chain_status_writes_stale_entry(self):
-        """patch_chain_status(entry) adds stale_fallback to the status JSON."""
-        entry = {"source": "espn", "anchor_date": "2026-11-28",
-                 "latest_date": "2026-12-02", "days_stale": 4}
+
+
+
+class NoFalseAlarmTest(unittest.TestCase):
+    """JEG-1788 review: the check must stay ok when it cannot tell, and never fail the job."""
+
+    def _record(self, csv_text, latest, outcome="success"):
         with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "comparison-chain-status.json"
-            p.write_text(json.dumps({"run_at": "t"}))
-            with mock.patch.object(rbsf, "STATUS_COPIES", (p,)):
-                rbsf.patch_chain_status(entry)
-            data = json.loads(p.read_text())
-            self.assertEqual(data["stale_fallback"]["espn"]["days_stale"], 4)
+            path = Path(tmp) / "espn.csv"
+            path.write_bytes(csv_text if isinstance(csv_text, bytes) else csv_text.encode("utf-8"))
+            sent = []
+            fake = mock.Mock(rpc=lambda name, payload: sent.append(payload))
+            with mock.patch.object(rbsf, "_supabase_latest", return_value=latest), \
+                    mock.patch.dict(sys.modules, {"gh_sbclient": fake}):
+                rc = rbsf.main(["--owner", OWNER, "--chain-outcome", outcome, "--espn-csv", str(path)])
+            return rc, sent
+
+    def test_stale_run_records_not_ok_through_main(self):
+        rc, sent = self._record(_make_csv("2026-11-28"), "2026-12-02")
+        self.assertEqual(rc, 0)
+        self.assertEqual([p["p_ok"] for p in sent], [False])
+        self.assertIn("days=4", sent[0]["p_error_code"])
+
+    def test_fresh_run_records_ok_through_main(self):
+        rc, sent = self._record(_make_csv("2026-12-02"), "2026-12-02")
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_supabase_unreachable_records_ok(self):
+        rc, sent = self._record(_make_csv("2026-11-28"), None)
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_anchor_newer_than_supabase_records_ok(self):
+        rc, sent = self._record(_make_csv("2026-12-03"), "2026-12-02")
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_mixed_dates_record_ok(self):
+        mixed = _make_csv("2026-11-28") + _make_csv("2026-12-02").split("\n", 1)[1]
+        rc, sent = self._record(mixed, "2026-12-02")
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_undecodable_csv_never_fails_the_job(self):
+        rc, sent = self._record(b"\xff\xfe\x00garbage\n\xff", "2026-12-02")
+        self.assertEqual(rc, 0)
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_unexpected_error_is_a_warning_not_a_failure(self):
+        with mock.patch.object(rbsf, "run", side_effect=RuntimeError("boom")):
+            self.assertEqual(rbsf.main(["--owner", OWNER, "--chain-outcome", "success"]), 0)
+
+    def test_comparison_guard_is_load_bearing(self):
+        # build_payload must not report ok when the anchor trails; without the
+        # days comparison every stale run would look fresh.
+        self.assertFalse(rbsf.build_payload("2026-11-28", "2026-12-02", OWNER)["p_ok"])
+        self.assertTrue(rbsf.build_payload(None, "2026-12-02", OWNER)["p_ok"])
+        self.assertTrue(rbsf.build_payload("2026-11-28", None, OWNER)["p_ok"])
 
 
 if __name__ == "__main__":
