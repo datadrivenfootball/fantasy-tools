@@ -11,7 +11,7 @@ Cloudflare Pages replaces GitHub Pages for the static site deploy.
 **Status.** Active while the GitHub org flag is in place.
 Revert with `ci/local/uninstall.sh` once Actions are restored.
 
-**Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-11-30.
+**Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-12-01.
 
 ---
 
@@ -19,7 +19,7 @@ Revert with `ci/local/uninstall.sh` once Actions are restored.
 
 ```sh
 # Source: clone at ~/ddf-runner/repo (created on first run)
-# Logs:   ~/Library/Logs/ddf-runner/<timestamp>-<workflow>.log
+# Logs:   ~/Library/Logs/ddf-runner/<timestamp>-<pid>-<workflow>.log
 
 # Trigger any workflow_dispatch workflow
 ci/local/run-workflow.sh loader-dry-run.yml
@@ -32,18 +32,23 @@ ci/local/run-workflow.sh pages.yml
 ```
 
 `run-workflow.sh` sources secrets automatically from Keychain before each run.
-Runs are serialized (one act run at a time). A dispatch identical to one
+Runs are serialized (one act run at a time) and start in the order they
+arrived (see "Run lock and queue"). A dispatch identical to one
 already queued or running (same workflow, same inputs) is skipped; the same
 workflow with different inputs waits its turn. Unlike a GitHub concurrency
 group, the runner keeps every waiting run rather than only the newest (JEG-1700: the source probe starts one `trade-chart-ingest` per source in the
 same second, and a lock on the file name alone dropped all but the first).
+`pages.yml` is the exception: it locks on the file name alone, so a second
+deploy (with or without inputs such as `retry_of`) is skipped while one runs.
 
 ## Where the logs are
 
 | Path | What |
 |---|---|
 | `~/Library/Logs/ddf-runner/poller.log` | launchd poller output |
-| `~/Library/Logs/ddf-runner/<ts>-<workflow>.log` | per-run act output |
+| `~/Library/Logs/ddf-runner/<ts>-<pid>-<workflow>.log` | per-run output (the pid keeps same-second dispatches apart; `ls *-<workflow>.log` still works) |
+| `~/Library/Logs/ddf-runner/<ts>-trigger-<workflow>.log` | stdout of a run started by `triggers.py` |
+| `~/ddf-runner/locks/run-queue.d/` | runs waiting for the run lock, oldest first |
 | `~/ddf-runner/repo/` | runner clone (kept up-to-date before each run) |
 | `~/ddf-runner/artifacts/` | act artifact uploads (`<ts>-<workflow>/<run>/<name>/<name>.zip`) |
 
@@ -194,6 +199,35 @@ Offline checks for the cron and filter matching:
 
 `pages.yml` deploys do not take the global run lock: they use no shared `/tmp`
 paths or act workspace, so the site can deploy while a job runs.
+
+## Run lock and queue
+
+Workflows hard-code shared `/tmp` paths, so act runs hold
+`~/ddf-runner/locks/run.lock.d` (with a `pid` file) one at a time. The logic
+lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
+
+- **Arrival order (JEG-1771).** Waiters used to loop on `mkdir run.lock.d`, so
+  whichever polled first won: on 2026-11-30 ESPN's 12:40 UTC weekly-store run
+  started at 14:23, behind a warehouse run queued 50 minutes later. Each waiter
+  now writes a ticket `run-queue.d/<arrival-ns>.<pid>` holding its process
+  start time, and only the oldest live ticket may take the lock. See the queue
+  with `ls ~/ddf-runner/locks/run-queue.d`.
+- **Dead waiters are skipped.** A ticket whose pid is gone, or whose pid now
+  belongs to a different process (start time differs, as after a reboot), is
+  deleted by the head waiter. A run's EXIT trap removes its own ticket.
+- **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
+  when it has had no `pid` for 2 minutes. Only the head does this, so two
+  waiters never race to clear and retake it.
+- **Release checks the owner.** A run removes `run.lock.d` only while its
+  `pid` file holds the run's own pid. On 2026-12-01 a second release on the
+  rebuild-chain follow-on path deleted a lock another run had just taken,
+  and four act runs then ran at once (the warehouse run lost its CBS import).
+- Polls every 5 s (`DDF_RUN_LOCK_POLL_S`). `pages.yml` never joins the queue.
+- Tests: `tests/test_local_runner_run_queue.py` (real processes, temp lock
+  dir), `tests/test_local_runner_lock.py`, `tests/test_local_runner_triggers_running.py`.
+- Runs already waiting under the old script keep the old first-to-poll loop
+  until they finish, so for a short while after an install one of them can
+  still start out of order.
 
 ## GitHub token for runner jobs
 

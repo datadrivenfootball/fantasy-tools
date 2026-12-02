@@ -10,8 +10,9 @@
 #   DDF_BEFORE=<commit>       push only: the branch's previous tip
 #   DDF_CRON="<cron>"         schedule only: the matching cron line
 #
-# Locks: one act run at a time; an identical dispatch (same file and inputs) is skipped.
-# Logs:  ~/Library/Logs/ddf-runner/<UTC-ts>-<file>.log
+# Locks: one act run at a time, started in arrival order (ci/local/run-lock.sh); an
+#        identical dispatch (same file and inputs; pages.yml: same file) is skipped.
+# Logs:  ~/Library/Logs/ddf-runner/<UTC-ts>-<pid>-<file>.log
 # Alert: POSTs to ALERT_WEBHOOK_URL on failure (if set).
 # Exit:  act's (or the sub-script's) exit code.
 
@@ -49,7 +50,10 @@ mkdir -p "${LOCK_DIR}" "${LOG_DIR}" "${ARTIFACT_DIR}"
 
 # ---- log file --------------------------------------------------------------
 UTC_TS="$(date -u '+%Y%m%dT%H%M%SZ')"
-LOG_FILE="${LOG_DIR}/${UTC_TS}-${WORKFLOW_NAME}.log"
+# The pid keeps two dispatches started in the same second apart (the source probe
+# does this); the name still ends in -<file>.log, so *-<file>.log globs keep working.
+RUN_ID="${UTC_TS}-$$-${WORKFLOW_NAME}"
+LOG_FILE="${LOG_DIR}/${RUN_ID}.log"
 
 log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*" | tee -a "${LOG_FILE}"; }
 log_err() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] ERROR: $*" | tee -a "${LOG_FILE}" >&2; }
@@ -65,6 +69,8 @@ log "run-workflow.sh starting: ${WORKFLOW_FILE}  inputs=${INPUTS_JSON}  event=${
 # Today ingest was dropped while the probe counted it as a failed attempt.
 # Runs with different inputs now wait for the run lock below; an identical
 # dispatch (same file, same inputs) still skips.
+# pages.yml locks on the file name only (JEG-1771): it skips the run lock below,
+# so a dispatch with inputs (e.g. retry_of) must not deploy beside a {} deploy.
 INPUTS_KEY="$(python3 -c 'import hashlib, json, sys
 try:
     d = json.dumps(json.loads(sys.argv[1] or "{}"), sort_keys=True)
@@ -72,20 +78,22 @@ except ValueError:
     d = sys.argv[1]
 print(hashlib.sha256(d.encode()).hexdigest()[:12])' "${INPUTS_JSON}")"
 LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.${INPUTS_KEY}.lock"
+if [ "${IS_PAGES}" -eq 1 ]; then LOCK_FILE="${LOCK_DIR}/${WORKFLOW_NAME}.lock"; fi
 
 SHARED_REPO="${RUNNER_REPO}"
 RUN_DIR=""
-# Workflows hard-code shared /tmp paths (/tmp/gh_shim, /tmp/dispatches.jsonl, ...).
-# On GitHub each job has its own VM; on this Mac they would collide, so runs are serialized.
-RUN_LOCK="${LOCK_DIR}/run.lock.d"
-HOLD_RUN_LOCK=0
+# The global run lock and its arrival-order queue (run.lock.d, run-queue.d).
+# shellcheck source=ci/local/run-lock.sh
+# shellcheck disable=SC1091
+source "${SCRIPT_DIR}/run-lock.sh"
 
 cleanup_lock() {
   rm -f "${LOCK_FILE}"
+  run_queue_leave
   if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then
     # Still holding the run lock, so no act job is using ~/.cache/act: reclaim disk.
     DDF_RUN_LOCK_PID=$$ DDF_RUN_DIR="${RUN_DIR}" bash "${SCRIPT_DIR}/cleanup.sh" >> "${LOG_FILE}" 2>&1 || true
-    rm -rf "${RUN_LOCK}"
+    run_lock_release
   fi
   [ -n "${RUN_DIR}" ] && rm -f "${RUN_DIR}.event.json"
   if [ -n "${RUN_DIR}" ] && [ -d "${RUN_DIR}" ]; then
@@ -106,29 +114,14 @@ if ! ( set -C; echo $$ > "${LOCK_FILE}" ) 2>/dev/null; then
 fi
 trap cleanup_lock EXIT
 
-# Wait for any other workflow run to finish (one at a time; see RUN_LOCK above).
+# Wait for any other workflow run to finish (one at a time, in arrival order).
 if [ "${IS_PAGES}" -eq 1 ]; then
   if [ "$(df -m "${HOME}" | awk 'NR==2 {print $4}')" -lt 2048 ]; then
     log_err "under 2 GB free; refusing to deploy"
     exit 1
   fi
 else
-until mkdir "${RUN_LOCK}" 2>/dev/null; do
-  holder="$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")"
-  if [ -z "${holder}" ] && [ -n "$(find "${RUN_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
-    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
-    rmdir "${RUN_LOCK}" 2>/dev/null || true; continue
-  fi
-  if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
-    log "Removing stale run lock (pid ${holder} is gone)"
-    rm -rf "${RUN_LOCK}"
-    continue
-  fi
-  sleep 5
-done
-HOLD_RUN_LOCK=1
-echo $$ > "${RUN_LOCK}/pid"
-log "Acquired run lock"
+run_lock_acquire
 # Low-disk guard: a run needs room for act's workspace (up to ~1 GB). Clear space
 # first; refuse to run below 2 GB free rather than fill the disk.
 if [ "$(df -m "${HOME}" | awk 'NR==2 {print $4}')" -lt 2048 ]; then
@@ -301,7 +294,7 @@ _add_secret MAIN_WRITER_APP_PRIVATE_KEY
 _add_secret GITHUB_TOKEN
 unset -f _add_secret
 
-ARTIFACT_RUN_DIR="${ARTIFACT_DIR}/${UTC_TS}-${WORKFLOW_NAME}"
+ARTIFACT_RUN_DIR="${ARTIFACT_DIR}/${RUN_ID}"
 mkdir -p "${ARTIFACT_RUN_DIR}"
 
 log "Running act for ${WORKFLOW_FILE}"
