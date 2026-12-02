@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-02T20:37:47.978326Z",
- "run_id": "3ccd8d60-72ac-4301-ad43-9a48716359ff",
+ "checked_at": "2026-12-02T21:41:10.868540Z",
+ "run_id": "2d3eb2ee-83a4-4b89-9e66-6ad830ca13bc",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -806,7 +806,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1029/1098 values match exactly across 3 columns; 69 value mismatches, 1 publisher players not stored, 1 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 8196be57ea64971a097ca87d at the save, 87b7576bcd1083a4d18d228b now); 1 publisher names do not resolve to a canonical player; 1 players at the page's last listed value swapped in or out (ties at the row cap: Seydou Traore); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1029/1098 values match exactly across 3 columns; 69 value mismatches, 1 publisher players not stored, 1 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 8196be57ea64971a097ca87d at the save, 87b7576bcd1083a4d18d228b now); 1 publisher names do not resolve to a canonical player; 1 players at the page's last listed value swapped in or out (ties at the row cap: Nick Muse); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 368,
       "stored_players": 367,
@@ -1087,18 +1087,18 @@
    "stored_bake": "2026-11-29",
    "stages": {
     "publisher_vs_stored": {
-     "status": "green",
-     "summary": "1680/1680 values match exactly across 3 columns",
+     "status": "amber",
+     "summary": "1056/1671 values match exactly across 3 columns; 615 value mismatches, 0 publisher players not stored, 2 stored players not on the page; publisher updated (2026-11-29) after the stored snapshot 2026-11-29; inside the 24 h grace window; 1 players at the page's last listed value swapped in or out (ties at the row cap: Carter Runyon); parse notes: pages carry different Updated stamps: QB 2026-12-02 16:08, RB 2026-11-29 13:58, WR 2026-12-02 16:08, TE 2026-12-02 16:08",
      "counts": {
-      "publisher_players": 560,
+      "publisher_players": 557,
       "stored_players": 560,
-      "compared": 1680,
-      "matched": 1680,
-      "mismatched": 0,
+      "compared": 1671,
+      "matched": 1056,
+      "mismatched": 615,
       "missing_in_stored": 0,
-      "extra_in_stored": 0,
+      "extra_in_stored": 2,
       "outside_universe": 0,
-      "list_churn": 0,
+      "list_churn": 1,
       "unresolved_names": 0
      },
      "url": "https://football.razzball.com/projections-qb-restofseason/",
@@ -1107,30 +1107,108 @@
      "stored_saved_at": "2026-12-02T20:00:35.258814Z",
      "grains": {
       "full|1": {
-       "left": 560,
+       "left": 557,
        "right": 560,
-       "mismatched": 0,
+       "mismatched": 212,
        "missing": 0,
-       "extra": 0
+       "extra": 3
       },
       "half|1": {
-       "left": 560,
+       "left": 557,
        "right": 560,
-       "mismatched": 0,
+       "mismatched": 213,
        "missing": 0,
-       "extra": 0
+       "extra": 3
       },
       "std|1": {
-       "left": 560,
+       "left": 557,
        "right": 560,
-       "mismatched": 0,
+       "mismatched": 190,
        "missing": 0,
-       "extra": 0
+       "extra": 3
       }
      },
      "publisher_version": null,
      "resync": null,
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 2000,
+       "name": "Brady Cook",
+       "pos": "QB",
+       "left": "0.1",
+       "right": 2.7,
+       "delta": 2.6
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 3602,
+       "name": "Shedeur Sanders",
+       "pos": "QB",
+       "left": "4.8",
+       "right": 2.2,
+       "delta": -2.6
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 2000,
+       "name": "Brady Cook",
+       "pos": "QB",
+       "left": "0.1",
+       "right": 2.7,
+       "delta": 2.6
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 3602,
+       "name": "Shedeur Sanders",
+       "pos": "QB",
+       "left": "4.8",
+       "right": 2.2,
+       "delta": -2.6
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 2000,
+       "name": "Brady Cook",
+       "pos": "QB",
+       "left": "0.1",
+       "right": 2.7,
+       "delta": 2.6
+      },
+      {
+       "type": "extra",
+       "grain": "full|1",
+       "player_key": 293,
+       "name": "Tim Patrick",
+       "pos": "WR",
+       "left": null,
+       "right": 0.2
+      },
+      {
+       "type": "extra",
+       "grain": "full|1",
+       "player_key": 1650,
+       "name": "Jeshaun Jones",
+       "pos": "WR",
+       "left": null,
+       "right": 0.1
+      },
+      {
+       "type": "extra",
+       "grain": "half|1",
+       "player_key": 293,
+       "name": "Tim Patrick",
+       "pos": "WR",
+       "left": null,
+       "right": 0.1
+      }
+     ],
      "outside_universe": [],
      "unresolved": []
     },
@@ -1156,8 +1234,8 @@
        "publisher": {
         "QB": 88,
         "RB": 147,
-        "WR": 196,
-        "TE": 129
+        "WR": 194,
+        "TE": 128
        },
        "stored": {
         "QB": 88,
@@ -1177,7 +1255,93 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 2000,
+     "name": "Brady Cook",
+     "pos": "QB",
+     "left": "0.1",
+     "right": 2.7,
+     "delta": 2.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 3602,
+     "name": "Shedeur Sanders",
+     "pos": "QB",
+     "left": "4.8",
+     "right": 2.2,
+     "delta": -2.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 2000,
+     "name": "Brady Cook",
+     "pos": "QB",
+     "left": "0.1",
+     "right": 2.7,
+     "delta": 2.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 3602,
+     "name": "Shedeur Sanders",
+     "pos": "QB",
+     "left": "4.8",
+     "right": 2.2,
+     "delta": -2.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 2000,
+     "name": "Brady Cook",
+     "pos": "QB",
+     "left": "0.1",
+     "right": 2.7,
+     "delta": 2.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "full|1",
+     "player_key": 293,
+     "name": "Tim Patrick",
+     "pos": "WR",
+     "left": null,
+     "right": 0.2
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "full|1",
+     "player_key": 1650,
+     "name": "Jeshaun Jones",
+     "pos": "WR",
+     "left": null,
+     "right": 0.1
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "half|1",
+     "player_key": 293,
+     "name": "Tim Patrick",
+     "pos": "WR",
+     "left": null,
+     "right": 0.1
+    }
+   ],
    "held": null,
    "hold": null
   },
