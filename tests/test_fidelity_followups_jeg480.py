@@ -168,6 +168,16 @@ class PulseTieTest(unittest.TestCase):
         self.assertEqual(self._cmp(stored, 11.8)["matched"], 1)
         self.assertEqual(self._cmp(stored, 11.81)["matched"], 1)
 
+    def test_tie_below_its_binary_midpoint_matches_both_roundings(self):
+        # JEG-1792: Bucky Irving full PPR (114.16 + 0.5 * 15.7) / 6 = 20.335
+        # sums to 20.334999999999997 in binary, so the old text was 20.33 both
+        # ways; the leg's PPG_DECIMALS rate now prints 20.34 on the chart.
+        stored = (114.16 + 0.5 * 15.7) / 6
+        self.assertEqual(repr(stored), "20.334999999999997")
+        self.assertEqual(self._cmp(stored, 20.34)["matched"], 1)
+        self.assertEqual(self._cmp(stored, 20.33)["matched"], 1)
+        self.assertEqual(self._cmp(stored, 20.35)["matched"], 0)
+
     def test_off_a_tie_the_rule_stays_exact(self):
         self.assertEqual(self._cmp(11.806, 11.8)["matched"], 0)
         self.assertEqual(self._cmp(11.805, 11.79)["matched"], 0)

@@ -1834,7 +1834,13 @@ def dedupe_snapshot(rows: list[dict], mod=None) -> list[dict]:
 
 
 def fmt_dec(value: float, places: int, rounding=ROUND_HALF_UP) -> str:
-    return str(Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-places), rounding=rounding))
+    """`value` printed to `places`. Float storage noise is dropped first (read
+    to 9 decimals, as equal_after_rounding does): (114.16 + 0.5 * 15.7) / 6 is
+    20.335 but its binary form 20.334999999999997 would print 20.33 both ways, while the leg's
+    PPG_DECIMALS rate (JEG-1792) prints 20.34. After the 9 dp read, half-up and
+    half-down give 20.34 and 20.33, both roundings of 20.335."""
+    clean = Decimal(repr(float(value))).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+    return str(clean.quantize(Decimal(1).scaleb(-places), rounding=rounding))
 
 
 def projection_grains(rows: list[dict], fn, places: int | None = None, ident: Identity | None = None) -> dict:
