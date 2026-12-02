@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-02T10:07:09.888986Z",
- "run_id": "43838094-8394-4b45-8bab-251a2873df0c",
+ "checked_at": "2026-12-02T11:18:04.624516Z",
+ "run_id": "8487cce0-e1e5-4f93-ad17-03b32c3ff361",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -23,20 +23,7 @@
   "tolerance": "per-source tolerance (JEG-520, measured in docs/fidelity-tolerances.md): FantasyCalc live-feed movement band max(25%, 50 points), red only above 10% of values outside it; article charts exact against the same article version, a later revision is 'update available' for 24 h, then stale; projections exact against the same publisher version (probe fingerprint), a changed version amber for 24 h, then stale; ESPN amber, then re-sync: red only when the mismatch survives a fresh sync",
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
- "holds": {
-  "cbsros": {
-   "stage": "publisher_vs_stored",
-   "stages": [
-    "publisher_vs_stored"
-   ],
-   "hold_level": "amber",
-   "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
-   "measured_site": null,
-   "since": "2026-12-02T10:07:09.888986Z",
-   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): "
-  }
- },
+ "holds": {},
  "sources": [
   {
    "source": "usatoday",
@@ -125,7 +112,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -329,7 +316,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -541,7 +528,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -664,7 +651,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -770,7 +757,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -819,17 +806,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1021/1092 values match exactly across 3 columns; 71 value mismatches, 2 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 88357406c31231d9fdeb4d83 at the save, 0250d902cdf12553fc10b0af now); 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Jalen Milroe, Jaydon Blue, Kurtis Rourke, Quez Watkins); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
-      "publisher_players": 366,
+      "publisher_players": 368,
       "stored_players": 366,
-      "compared": 1095,
-      "matched": 1095,
-      "mismatched": 0,
-      "missing_in_stored": 0,
+      "compared": 1092,
+      "matched": 1021,
+      "mismatched": 71,
+      "missing_in_stored": 2,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 2,
+      "list_churn": 4,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -838,30 +825,108 @@
      "stored_saved_at": "2026-12-01T23:26:19.527765Z",
      "grains": {
       "full|1": {
-       "left": 366,
+       "left": 368,
        "right": 366,
-       "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 24,
+       "missing": 4,
+       "extra": 2
       },
       "half|1": {
-       "left": 366,
+       "left": 368,
        "right": 366,
-       "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 24,
+       "missing": 4,
+       "extra": 2
       },
       "std|1": {
-       "left": 366,
+       "left": 368,
        "right": 366,
-       "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 23,
+       "missing": 4,
+       "extra": 2
       }
      },
-     "publisher_version": null,
+     "publisher_version": "changed",
      "resync": null,
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4271,
+       "name": "Mac Jones",
+       "pos": "QB",
+       "left": "24.8",
+       "right": 8.8,
+       "delta": -16.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 4271,
+       "name": "Mac Jones",
+       "pos": "QB",
+       "left": "24.8",
+       "right": 8.8,
+       "delta": -16.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 4271,
+       "name": "Mac Jones",
+       "pos": "QB",
+       "left": "24.8",
+       "right": 8.8,
+       "delta": -16.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4614,
+       "name": "Josh Jacobs",
+       "pos": "RB",
+       "left": "72.2",
+       "right": 56.6,
+       "delta": -15.6
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 3536,
+       "name": "Emmett Johnson",
+       "pos": "RB",
+       "left": "67.4",
+       "right": 82.6,
+       "delta": 15.2
+      },
+      {
+       "type": "missing",
+       "grain": "full|1",
+       "player_key": 2270,
+       "name": "Reggie Virgil",
+       "pos": "WR",
+       "left": "37.5",
+       "right": null
+      },
+      {
+       "type": "missing",
+       "grain": "half|1",
+       "player_key": 2270,
+       "name": "Reggie Virgil",
+       "pos": "WR",
+       "left": "29.5",
+       "right": null
+      },
+      {
+       "type": "missing",
+       "grain": "full|1",
+       "player_key": 4103,
+       "name": "Will Shipley",
+       "pos": "RB",
+       "left": "21.5",
+       "right": null
+      }
+     ],
      "outside_universe": [],
      "unresolved": [
       {
@@ -888,7 +953,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -897,7 +962,7 @@
       "position_counts": {
        "week_compared": 12,
        "publisher": {
-        "QB": 67,
+        "QB": 69,
         "RB": 100,
         "WR": 100,
         "TE": 99
@@ -920,20 +985,95 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4271,
+     "name": "Mac Jones",
+     "pos": "QB",
+     "left": "24.8",
+     "right": 8.8,
+     "delta": -16.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 4271,
+     "name": "Mac Jones",
+     "pos": "QB",
+     "left": "24.8",
+     "right": 8.8,
+     "delta": -16.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 4271,
+     "name": "Mac Jones",
+     "pos": "QB",
+     "left": "24.8",
+     "right": 8.8,
+     "delta": -16.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4614,
+     "name": "Josh Jacobs",
+     "pos": "RB",
+     "left": "72.2",
+     "right": 56.6,
+     "delta": -15.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 3536,
+     "name": "Emmett Johnson",
+     "pos": "RB",
+     "left": "67.4",
+     "right": 82.6,
+     "delta": 15.2
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "full|1",
+     "player_key": 2270,
+     "name": "Reggie Virgil",
+     "pos": "WR",
+     "left": "37.5",
+     "right": null
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "half|1",
+     "player_key": 2270,
+     "name": "Reggie Virgil",
+     "pos": "WR",
+     "left": "29.5",
+     "right": null
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "full|1",
+     "player_key": 4103,
+     "name": "Will Shipley",
+     "pos": "RB",
+     "left": "21.5",
+     "right": null
+    }
+   ],
    "held": null,
-   "hold": {
-    "stage": "publisher_vs_stored",
-    "stages": [
-     "publisher_vs_stored"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-01@2026-12-01T23:26:19.527765Z",
-    "measured_site": null,
-    "since": "2026-12-02T10:07:09.888986Z",
-    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Jaydon Blue, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): "
-   }
+   "hold": null
   },
   {
    "source": "razzball",
@@ -1005,7 +1145,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1102550 values compared in the whole report)",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1200,7 +1340,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1418,7 +1558,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-02T09:10:01.430133+00:00"
+     "report_generated_at": "2026-12-02T11:15:12.185819+00:00"
     },
     "scrape_validity": {
      "status": "green",
