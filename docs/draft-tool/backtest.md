@@ -110,32 +110,108 @@ test, which is why the projection sets the split.
 - **Rooms still track the platform:** ESPN's shown values priced the ESPN
   room best ($3.7 per player; QB $2.5).
 
-## Third auction: USO Season XVIII (waiting for the paste)
+## Third auction: USO Season XVIII (Yahoo, 2026)
 
-Jeremy, 2026-11-27: "Paste USO XVIII (Recommended)". The backtest is ready
-to take it:
+Jeremy pasted the league's Yahoo draft results on 2026-12-02. Settings:
 
-1. On Yahoo, open the league's 2026 Draft Results (the view with each
-   player's cost), select all, copy, and paste into a text file.
-2. `node tools/draft_auction_paste.mjs --in paste.txt --players <FantasyPros projection export> --league tools/draft_leagues/uso-season-xviii-2026.json --out uso_2026.json`
-   It reads each sale's player (the live site's roster matcher), cost and
-   keeper mark, drops team and manager names, and saves nothing if any sale
-   is unreadable, listing those lines. It warns when the count is not a full
-   draft (180 sales) or the total is over 12 x $200.
-3. Add `--auction "uso=uso_2026.json:tools/draft_leagues/uso-season-xviii-2026.json"`
-   to the backtest command above and re-run.
+- 12 teams and a $200 budget each (the budget is confirmed by the paste).
+- Half PPR.
+- Roster: QB/2RB/3WR/TE/FLEX/K/DEF/5 bench
+  ([league file](../../tools/draft_leagues/uso-season-xviii-2026.json)).
+- No keepers, so draft-start inflation is 1.00 for every predictor.
 
-League settings come from the Yahoo league connector (12 teams, half PPR,
-QB/2RB/3WR/TE/FLEX/K/DEF/5 bench); the $200 budget is assumed.
+The sales are in
+[`tools/draft_leagues/uso-season-xviii-2026-sales.json`](../../tools/draft_leagues/uso-season-xviii-2026-sales.json)
+(player, price and keeper mark only; team names dropped).
+
+**How the 180 picks were read**
+
+- 159 skill-player sales and 21 K/DEF, which are left out by design.
+- All 180 picks cost $2,365 together.
+- 158 skill players were scored.
+- 1 pick didn't match: Tyreek Hill ($1), who has no FantasyPros projection
+  in the 2026-09-11 snapshot.
+- The paste tool refused the raw paste twice. See the parser gaps below.
+
+**Results, raw dollars, error = predicted - paid**
+
+| Position | n | Ours MAE | Ours bias | Market MAE | Market bias | Platform MAE | Platform bias |
+|---|---|---|---|---|---|---|---|
+| QB | 20 | $2.9 | -0.4 | $3.9 | +3.3 | $1.8 | +1.3 |
+| RB | 54 | $5.8 | +0.9 | $2.9 | -1.7 | $3.8 | -0.2 |
+| WR | 66 | $4.5 | +0.3 | $3.6 | +1.1 | $3.7 | +0.3 |
+| TE | 18 | $3.7 | -1.5 | $2.7 | +0.2 | $2.2 | +0.7 |
+| All | 158 | $4.7 | +0.2 | $3.3 | +0.3 | $3.3 | +0.3 |
+
+Scaled to what was paid (shape only), all-player MAE is ours $4.7, market
+$3.2 and platform $3.2. The room paid $2,327 for the scored players. Before
+scaling, the three predictors priced them at $2,361 (ours), $2,378 (market)
+and $2,376 (platform).
+
+**By price paid** (ours shown; market and platform are within $3 of zero
+bias in every band):
+
+| Paid | n | Ours MAE | Ours bias | Market MAE | Platform MAE |
+|---|---|---|---|---|---|
+| $30+ | 29 | $9.0 | -8.5 | $6.5 | $5.8 |
+| $10-29 | 37 | $5.0 | +1.2 | $4.7 | $5.6 |
+| $2-9 | 63 | $3.8 | +3.0 | $2.3 | $2.2 |
+| $1 | 29 | $1.7 | +1.7 | $0.5 | $0.4 |
+
+**Source of ours** for the scored players:
+
+| Source | n | Ours MAE |
+|---|---|---|
+| Vegas only | 25 | $6.2 |
+| Vegas plus projection | 79 | $4.6 |
+| Projection only | 54 | $4.1 |
+
+**What it says**
+
+- **Ours is flatter than this room.** It priced the $30+ players $8.5 under
+  what they sold for, and the cheap players $2-3 over. Examples:
+  - Bowers: $16 vs $40 paid.
+  - Jefferson: $34 vs $49.
+  - Cook: $43 vs $59.
+  - Warren and Pollard: $18 each vs $4.
+
+  This is the same shape seen in the keeper room and in the curve check
+  (top-12 share 25% for ours vs 32% for the market).
+- **Platform and market predicted the room best again**: $3.3 vs ours $4.7.
+  That makes three rooms where the room's own price tracks the published
+  values.
+- **RB is ours' weakest position here** ($5.8).
+- This test measures price, not outcome. The 2026 outcome test above, at USO
+  settings (half PPR), still has ours closest to realized value ($8.29 vs
+  market $9.11).
+
+**Parser gaps found on the real Yahoo paste** (not fixed here; the backtest
+input was trimmed by hand)
+
+1. The "Nomination Order / Team / Starting Budget" table at the bottom
+   ("1 Hurts Donut $200") is read as 12 costs with no player. The paste was
+   cut at "Nomination Order".
+2. A player missing from the projection list (Tyreek Hill) refuses the whole
+   paste. For the run he was added to the parser's player list only, so the
+   backtest reports him as unmatched.
+
+**Inputs for this run:**
+
+- FantasyPros projections, snapshot 2026-09-11 (399 players at 15 or more
+  half-PPR points), and the Vegas props of 2026-09-12 (372 lines), both from
+  Supabase. These reproduce the source counts above (25 / 88 / 286).
+- FantasyPros ECR, re-read 2026-12-02. Its last update is still 9/10.
+- ESPN values, re-read 2026-12-02. On this read the ESPN-averages report has
+  96 players with an average of $1 or more (99 on 2026-11-27). Its scaled MAE
+  is ours $5.0 and market $5.2, against $5.1 and $5.3 before.
 
 ## Limits
 
 - Look-ahead: projections and props are dated about three weeks after the
   keeper league's auction (2026-08-19), so ours had information that room
   did not; even so, ours trails the market by $1.3 per player there (MAE $5.55 vs $4.26).
-- One real room plus one aggregate, and the aggregate shares ESPN's curve.
-  A third auction would help: Jeremy's USO Season XVIII (Yahoo, 2026
-  auction) has picks but no prices in the league connector; pasting the
-  Yahoo draft results page (with costs) adds it.
+- Two real rooms (the keeper league and USO) plus one aggregate, and the
+  aggregate shares ESPN's curve. USO's auction date isn't in the paste, so
+  how far its look-ahead reaches is unknown.
 - ESPN values were read on 2026-11-27; that they match draft time is
   assumed.
