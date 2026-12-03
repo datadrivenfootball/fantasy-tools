@@ -396,3 +396,14 @@ return {overBid, noSlot, ok, norm, back, back3, maxBids};
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PickKeysAreData(unittest.TestCase):
+    """A pick keyed like an Object.prototype member is still a pick (review of #1569, 2026-12-02)."""
+
+    def test_constructor_and_tostring_keys_kept(self):
+        out = run("""
+const st = C.newState(C.normalizeLeague({}));
+st.picks = [['constructor', 0, 5], ['toString', 1, 6], ['__proto__', 2, 7], ['constructor', 3, 8]];
+return C.normalizeState(st).picks;""")
+        self.assertEqual(out, [["constructor", 0, 5], ["toString", 1, 6], ["__proto__", 2, 7]])

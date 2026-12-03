@@ -105,7 +105,11 @@ draft loses nothing. Nothing the user enters is sent to a server.
 - Platform prices are ESPN's for every league; Yahoo and Sleeper draft-room
   values are not loaded.
 - TE premium, bonuses and other scoring the engine has no key for are read,
-  listed and not applied.
+  listed and not applied, by ID import (Sleeper scoring keys, ESPN position
+  overrides and bonus stats) and by paste alike.
+- A Sleeper league's team count is its roster count (`total_rosters`), not
+  its members; unclaimed rosters import as "Team N". A paste with no team
+  count lists "teams (assumed 12)" as not found.
 - Pasting draft results into the board, snake mode, nominations and the
   opponent model are later phases.
 - Superflex leagues get one-QB market and platform prices: FantasyPros ECR

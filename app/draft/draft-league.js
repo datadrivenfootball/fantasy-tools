@@ -7,7 +7,7 @@
 //   parseRef(text)             -> {platform, id, season?} or null
 //   settingsUrl(ref)           -> string URL for the platform settings page
 //   load(ref, {fetch, season}) -> Promise<{ok, league} | {ok:false, code, settingsUrl, message}>
-//   fromSleeper(lg, users, drafts) -> league (pure converter)
+//   fromSleeper(lg, users, drafts, rosters) -> league (pure converter)
 //   fromEspn(json)             -> league (pure converter)
 //   parsePaste(text)           -> {ok, platform, league, found, missing, unread}
 //
@@ -116,9 +116,10 @@
     var lgP    = _get(fetch, base);
     var usersP = _get(fetch, base + "/users");
     var draftsP = _get(fetch, base + "/drafts");
+    var rostersP = _get(fetch, base + "/rosters");
 
-    return Promise.all([lgP, usersP, draftsP]).then(function (results) {
-      var lgR = results[0], usR = results[1], drR = results[2];
+    return Promise.all([lgP, usersP, draftsP, rostersP]).then(function (results) {
+      var lgR = results[0], usR = results[1], drR = results[2], roR = results[3];
 
       if (lgR.status === 404) return { ok: false, code: "notfound", settingsUrl: su, message: "Sleeper league not found." };
       if (lgR.status !== 200) return { ok: false, code: "network",  settingsUrl: su, message: "Sleeper returned HTTP " + lgR.status };
@@ -128,9 +129,10 @@
 
         var usersP2 = usR.status === 200 ? usR.json() : Promise.resolve([]);
         var draftsP2 = drR.status === 200 ? drR.json() : Promise.resolve([]);
+        var rostersP2 = roR.status === 200 ? roR.json() : Promise.resolve([]);
 
-        return Promise.all([usersP2, draftsP2]).then(function (ud) {
-          var league = fromSleeper(lg, ud[0] || [], ud[1] || []);
+        return Promise.all([usersP2, draftsP2, rostersP2]).then(function (ud) {
+          var league = fromSleeper(lg, ud[0] || [], ud[1] || [], ud[2] || []);
           return { ok: true, league: league };
         });
       });
@@ -173,6 +175,11 @@
     fum_lost: "fum_lost"  // stored as negative in Sleeper
   };
 
+  // Player-offense scoring keys with no engine key (bonus_rec_te, rec_fd,
+  // pass_2pt, bonus_rush_yd_100, ...). Defense, IDP and kicker keys are not
+  // player scoring here.
+  var SLEEPER_OFFENSE_UNREAD = /^(pass|rush|rec|bonus_(pass|rush|rec))_|^rec_|^fum$/;
+
   // Sleeper roster_positions tokens -> slot key.
   // FLEX covers all RB/WR/TE flex types Sleeper uses.
   function _sleeperSlots(positions) {
@@ -196,7 +203,8 @@
   // Convert Sleeper API responses to the league shape.
   // lg: /v1/league/<id>; users: /v1/league/<id>/users;
   // drafts: /v1/league/<id>/drafts
-  function fromSleeper(lg, users, drafts) {
+  // rosters: /v1/league/<id>/rosters (optional; names the teams).
+  function fromSleeper(lg, users, drafts, rosters) {
     if (!lg) lg = {};
     var sc = lg.scoring_settings || {};
     var settings = lg.settings || {};
@@ -220,18 +228,37 @@
       if (isFinite(draftBudget) && draftBudget > 0) budget = draftBudget;
     }
 
-    // Teams from users array; team name: metadata.team_name or display_name
-    var teams = (Array.isArray(users) ? users : []).map(function (u) {
-      var md = u.metadata || {};
-      var name = (typeof md.team_name === "string" && md.team_name.trim()) || u.display_name || "Team";
-      return { name: name.trim(), budget: budget };
-    });
-
-    // If no users, build N empty team slots from total_rosters
-    if (!teams.length) {
-      var n = Number(settings.num_teams || lg.total_rosters) || 0;
-      for (var i = 0; i < n; i++) teams.push({ name: "Team " + (i + 1), budget: budget });
+    // Teams: the count is the league's roster count, not its members.
+    // /users lists only members who joined, plus co-owners, so a 12-team
+    // league with 8 joined reads 8 and a co-owner adds one. Each roster is
+    // named from its owner; an unclaimed roster is "Team N".
+    var userList = Array.isArray(users) ? users : [];
+    var rosterList = (Array.isArray(rosters) ? rosters : []).filter(function (r) { return r && r.roster_id != null; })
+      .sort(function (a, b) { return Number(a.roster_id) - Number(b.roster_id); });
+    var byUser = {};
+    userList.forEach(function (u) { if (u && u.user_id != null) byUser[String(u.user_id)] = u; });
+    function userName(u) {
+      var md = (u && u.metadata) || {};
+      return String((typeof md.team_name === "string" && md.team_name.trim()) || (u && u.display_name) || "").trim();
     }
+    var n = Number(lg.total_rosters || settings.num_teams) || rosterList.length || userList.length;
+    var teams = [];
+    for (var i = 0; i < n; i++) {
+      var roster = rosterList[i];
+      var owner = roster && roster.owner_id != null ? byUser[String(roster.owner_id)] : null;
+      // Without rosters, members name the teams only when they match the count one to one.
+      if (!rosterList.length && userList.length === n) owner = userList[i];
+      teams.push({ name: userName(owner) || "Team " + (i + 1), budget: budget });
+    }
+
+    // Scoring the engine has no key for (TE premium, bonuses, first downs,
+    // 2-point conversions) is read and listed, not applied.
+    var notes = [];
+    Object.keys(sc).sort().forEach(function (k) {
+      if (SLEEPER_SCORING[k] || !SLEEPER_OFFENSE_UNREAD.test(k)) return;
+      var v = sc[k];
+      if (typeof v === "number" && isFinite(v) && v !== 0) notes.push(k + " " + v + " (read, not applied)");
+    });
 
     var recVal = typeof sc.rec === "number" ? sc.rec : 0;
     var scoringLabel = recVal >= 0.75 ? "PPR" : recVal >= 0.25 ? "Half PPR" : "Standard";
@@ -247,7 +274,7 @@
       slots: slots,
       scoring: scoring,
       scoringLabel: scoringLabel,
-      notes: []
+      notes: notes
     };
   }
 
@@ -305,14 +332,28 @@
 
     // Scoring
     var scoring = {};
+    var notes = [];
     Object.keys(DEFAULT_SCORING).forEach(function (k) { scoring[k] = DEFAULT_SCORING[k]; });
     (scoringS.scoringItems || []).forEach(function (item) {
+      if (!item) return;
       var engineKey = ESPN_STAT[item.statId];
-      if (!engineKey) return;
       var pts = Number(item.points);
+      // Offense stats the engine has no key for (bonuses, 2-point, first
+      // downs; IDs below 74) are read and listed, not applied.
+      if (!engineKey) {
+        if (Number(item.statId) < 74 && isFinite(pts) && pts !== 0) notes.push("ESPN stat " + item.statId + " " + pts + " (read, not applied)");
+        return;
+      }
       if (!isFinite(pts)) return;
       // isReversal: true means the event subtracts; negate the value.
       scoring[engineKey] = item.isReversal ? -pts : pts;
+      // Position overrides (TE premium is stat 53 with slot 6) are read, not applied.
+      var ov = item.pointsOverrides || {};
+      Object.keys(ov).sort().forEach(function (slotId) {
+        var v = Number(ov[slotId]);
+        if (!isFinite(v)) return;
+        notes.push(engineKey + " for " + (ESPN_SLOTS[slotId] || "slot " + slotId) + " " + v + " (read, not applied)");
+      });
     });
 
     // Teams
@@ -335,7 +376,7 @@
       slots: slots,
       scoring: scoring,
       scoringLabel: scoringLabel,
-      notes: []
+      notes: notes
     };
   }
 
@@ -927,6 +968,8 @@
 
     var finalMinBid = minBid || 1;
     var n = teams || 0;
+    // No team count: the board assumes 12 teams; say so.
+    if (!n) missing.push("teams (assumed 12)");
     var teamList = [];
     for (var i = 0; i < n; i++) teamList.push({ name: "Team " + (i + 1), budget: finalBudget });
 

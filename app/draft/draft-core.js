@@ -174,7 +174,7 @@
 
   function normalizeState(s) {
     var league = normalizeLeague(s && s.league);
-    var seen = {}, picks = [];
+    var seen = Object.create(null), picks = [];
     ((s && s.picks) || []).forEach(function (p) {
       if (!Array.isArray(p) || p.length < 3) return;
       var key = String(p[0]), team = int(p[1], 0, league.teams.length - 1, -1), price = int(p[2], 0, 100000, -1);

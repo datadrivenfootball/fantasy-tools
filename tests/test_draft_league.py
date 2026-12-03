@@ -958,3 +958,87 @@ class ScoringLabelThresholds(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Review fixes on #1569 (JEG-1672, Opus review 2026-12-02)
+# ---------------------------------------------------------------------------
+
+class SleeperTeamsFromRosters(unittest.TestCase):
+    """The team count is total_rosters, not /users: a 12-team league with 8 members joined, one of them a
+    co-owner, is 12 teams, named from each roster's owner."""
+
+    @classmethod
+    def setUpClass(cls):
+        lg = dict(json.loads((FIX / "sleeper_league.json").read_text()), total_rosters=12)
+        lg["settings"] = dict(lg.get("settings") or {}, num_teams=12)
+        users = [{"user_id": str(i), "display_name": f"member{i}", "metadata": {}} for i in range(1, 9)]
+        users[0]["metadata"] = {"team_name": "Tiny Hands"}
+        users.append({"user_id": "99", "display_name": "coowner", "metadata": {}})  # a co-owner of roster 2
+        rosters = [{"roster_id": r, "owner_id": str(r) if r <= 8 else None, "co_owners": ["99"] if r == 2 else None}
+                   for r in range(12, 0, -1)]  # out of order on purpose
+        cls.out = _run(
+            f"const lg={json.dumps(lg)};const us={json.dumps(users)};const ro={json.dumps(rosters)};"
+            "process.stdout.write(JSON.stringify({withRosters: DL.fromSleeper(lg,us,[],ro),"
+            " noRosters: DL.fromSleeper(lg,us,[])}))")
+
+    def test_count_is_total_rosters(self):
+        self.assertEqual(len(self.out["withRosters"]["teams"]), 12)
+        self.assertEqual(len(self.out["noRosters"]["teams"]), 12)
+
+    def test_names_from_roster_owners(self):
+        names = [t["name"] for t in self.out["withRosters"]["teams"]]
+        self.assertEqual(names[0], "Tiny Hands")
+        self.assertEqual(names[1:8], [f"member{i}" for i in range(2, 9)])
+        self.assertEqual(names[8:], ["Team 9", "Team 10", "Team 11", "Team 12"])
+        self.assertNotIn("coowner", names)
+
+    def test_without_rosters_members_do_not_name_mismatched_teams(self):
+        self.assertEqual([t["name"] for t in self.out["noRosters"]["teams"]], [f"Team {i}" for i in range(1, 13)])
+
+
+class UnappliedScoringIsListed(unittest.TestCase):
+    """TE premium and bonuses are read and listed as not applied, never dropped without a word."""
+
+    @classmethod
+    def setUpClass(cls):
+        lg = json.loads((FIX / "sleeper_league.json").read_text())
+        lg = dict(lg, scoring_settings=dict(lg["scoring_settings"], bonus_rec_te=0.5, bonus_rush_yd_100=3,
+                                            def_td=6, idp_tkl=1, rec_fd=0))
+        espn = json.loads((FIX / "espn_league.json").read_text())
+        items = espn["settings"]["scoringSettings"]["scoringItems"]
+        for item in items:
+            if item["statId"] == 53:
+                item["pointsOverrides"] = {"6": 1.5}
+        items.append({"statId": 17, "points": 2, "isReversal": False, "pointsOverrides": {}})   # an offense bonus
+        items.append({"statId": 99, "points": 1, "isReversal": False, "pointsOverrides": {}})   # defense, not listed
+        cls.out = _run(
+            f"const lg={json.dumps(lg)};const es={json.dumps(espn)};"
+            "process.stdout.write(JSON.stringify({sleeper: DL.fromSleeper(lg,[],[]), espn: DL.fromEspn(es)}))")
+
+    def test_sleeper_te_premium_and_bonus_listed(self):
+        notes = self.out["sleeper"]["notes"]
+        self.assertIn("bonus_rec_te 0.5 (read, not applied)", notes)
+        self.assertIn("bonus_rush_yd_100 3 (read, not applied)", notes)
+        self.assertFalse([n for n in notes if n.startswith(("def_", "idp_", "rec_fd"))], notes)
+        self.assertEqual(self.out["sleeper"]["scoring"]["rec"], 1.0)  # the base rate is unchanged
+
+    def test_espn_te_override_and_bonus_listed(self):
+        notes = self.out["espn"]["notes"]
+        self.assertIn("rec for TE 1.5 (read, not applied)", notes)
+        self.assertIn("ESPN stat 17 2 (read, not applied)", notes)
+        self.assertFalse([n for n in notes if "stat 99" in n], notes)
+        self.assertEqual(self.out["espn"]["scoring"]["rec"], 0.5)
+
+
+class YahooPasteWithoutTeams(unittest.TestCase):
+    """A Yahoo settings paste with no team count says the board assumed 12."""
+
+    def test_missing_teams_is_reported(self):
+        text = (FIX / "yahoo_settings_paste-real.txt").read_text()
+        text = "\n".join(l for l in text.split("\n") if not l.lower().startswith("max teams"))
+        r = _run(f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))")
+        self.assertIn("teams (assumed 12)", r["missing"])
+        full = _run("process.stdout.write(JSON.stringify(DL.parsePaste(require('fs').readFileSync("
+                    "'tests/fixtures/draft_league/yahoo_settings_paste-real.txt','utf8'))))")
+        self.assertNotIn("teams (assumed 12)", full["missing"])
