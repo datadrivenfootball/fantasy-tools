@@ -60,8 +60,8 @@ class EntryBuildTest(unittest.TestCase):
     def test_prompts_point_no_tools_users_at_connect_html(self):
         for page in ("connect.html", "values.html", "index.html", "find.html", "ai.html"):
             text = (ROOT / "app" / "next" / page).read_text(encoding="utf-8")
-            self.assertNotIn("fantasy-tools/connect/", text, page)
-            self.assertIn("fantasy-tools/connect.html", text, page)
+            self.assertNotIn("/connect/", text, page)  # JEG-1748: guard against directory-style path
+            self.assertIn("ddf.galleryparkholdings.com/connect.html", text, page)
 
     def test_connect_has_no_static_sample(self):
         text = (ROOT / "app" / "next" / "connect.html").read_text(encoding="utf-8")
