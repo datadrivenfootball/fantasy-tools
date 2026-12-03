@@ -47,6 +47,18 @@
     const text = String(name == null ? "" : name).replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
     return text || fallback || "";
   };
+  // JEG-1744: the roster input date as a real calendar 'YYYY-MM-DD' (the same rule as app/next/site.js cleanDate), else null.
+  const cleanDate = value => {
+    const m = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return null;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? value : null;
+  };
+  // JEG-1744: a platform league ID (ESPN, Yahoo and Sleeper IDs are digits; letters, '.', '_' and '-' are allowed), else null.
+  const cleanLeagueId = value => {
+    const text = typeof value === "number" && Number.isInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+    return /^[A-Za-z0-9._-]{1,40}$/.test(text) ? text : null;
+  };
 
   let idCounter = 0;
   function newId(prefix) {
@@ -117,6 +129,10 @@
     const ui = isObject(raw.ui) ? raw.ui : {};
     return {...base, id: String(raw.id || base.id), settings: isObject(raw.settings) ? raw.settings : null, teams,
       myTeamId: ids.has(String(raw.myTeamId)) ? String(raw.myTeamId) : null, updatedAt: Number(raw.updatedAt) || base.updatedAt,
+      // JEG-1744: written by app/next/setup-entry.js; absent (not null) when missing or invalid, as older saves had them
+      ...(typeof raw.ownTeamId === "string" && ids.has(raw.ownTeamId) ? {ownTeamId: raw.ownTeamId} : {}),       // JEG-1696 Viewing as
+      ...(cleanDate(raw.enteredAt) ? {enteredAt: raw.enteredAt} : {}),                                          // JEG-1564 roster date
+      ...(cleanLeagueId(raw.leagueId) ? {leagueId: cleanLeagueId(raw.leagueId)} : {}),                          // JEG-1564, this device only
       ui: {...base.ui, ...ui, finderSettings: normalizeFinderSettings(ui.finderSettings), filters: {...base.ui.filters, ...(isObject(ui.filters) ? ui.filters : {})}, sort: {...base.ui.sort, ...(isObject(ui.sort) ? ui.sort : {})}}};
   }
 
