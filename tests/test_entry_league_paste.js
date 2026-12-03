@@ -147,5 +147,36 @@ test("record carries the suggestion, never a saved name", () => {
   assert.ok(!("name" in rec));
 });
 
+// 4. JEG-1844: kickers and defenses the reader identifies count as matched; roster size and the per-team check
+const mk = (n, kdef, extra) => ({name: "T" + n + kdef, players: Array.from({length: n}, (_, i) => ({line: "p" + i})),
+  unmatched: Array.from({length: kdef}, (_, i) => ({reason: "kdef", line: "k" + i})).concat(extra || [])});
+test("teamCount: K and DEF count as matched, once per line; needs-a-look and not-found do not", () => {
+  const t = {players: [{line: "A"}, {line: "B"}], unmatched: [{reason: "kdef", line: "Bills"}, {reason: "kdef", line: "A"}, {reason: "missing", line: "X"}, {reason: "look", line: "Y"}]};
+  assert.deepStrictEqual(LP.teamCount(t), {valued: 2, kdef: 1, all: 3});
+  assert.deepStrictEqual(LP.teamCount({}), {valued: 0, kdef: 0, all: 0});
+});
+test("rosterSize: the lineup the paste shows, else the most common team count", () => {
+  const roster = {QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BENCH: 5};
+  assert.strictEqual(LP.rosterSize({teams: [mk(1, 0), mk(1, 0)], pasteSettings: {roster}}), 15);
+  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2), mk(12, 2), mk(11, 2)], pasteSettings: {roster: Object.assign({}, roster, {BENCH: null})}}), 14);
+  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2), mk(11, 2), mk(12, 2), mk(12, 1)]}), 14, "a tie goes to the larger count");
+  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2), mk(11, 2)]}), null, "no count shared by two teams");
+  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2)]}), null);
+});
+test("rosterCheck: short teams always; over only when the team's IR slots are known", () => {
+  const roster = {QB: 1, RB: 1, WR: 1, TE: 0, FLEX: 0, SUPERFLEX: 0, K: 1, DST: 1, BENCH: 1};   // 6 spots
+  const teams = [mk(4, 2), mk(3, 2), mk(5, 2), mk(6, 2), mk(6, 2)];
+  const perTeam = [{name: teams[0].name, ir: 0}, {name: teams[1].name, ir: 0}, {name: teams[2].name, ir: 1}, {name: teams[3].name, ir: 1}, {name: teams[4].name}];
+  const got = LP.rosterCheck({teams, pasteSettings: {roster, rostered: {perTeam}}});
+  assert.deepStrictEqual(got.map(x => [x.index, x.count, x.size, x.kind]), [[1, 5, 6, "short"], [3, 8, 6, "over"]]);
+});
+test("read: matchedAll = valued players + kickers and defenses (Yahoo league rosters)", () => {
+  const text = fs.readFileSync(path.join(LIVE_DIR, "yahoo-league-rosters.txt"), "utf8");
+  const res = LP.read(text, LIVE_ROWS);
+  assert.ok(res.kdefMatched > 0, "kickers and defenses identified");
+  assert.strictEqual(res.matchedAll, res.matched + res.kdefMatched);
+  assert.strictEqual(res.matchedAll, res.teams.reduce((a, t) => a + LP.teamCount(t).all, 0));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

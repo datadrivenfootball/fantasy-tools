@@ -11,7 +11,10 @@
  *
  * DDF.leaguePaste.read(text, rows, opts)      rows: engine rows [{player_key, name, pos, team}]
  *   -> {ok, reason, site, strategy, names, teams:[{name, players:[{name, key, pos, team, slot, line, id}], unmatched:[{line, reason, pos, key?, team?}]}],
- *       matched, look, missing, notEvaluated}
+ *       matched, look, missing, notEvaluated, kdefMatched, matchedAll}
+ *   matched = valued players; kdefMatched = kickers and defenses identified; matchedAll = both (what the page counts, JEG-1844)
+ * DDF.leaguePaste.teamCount(team) -> {valued, kdef, all}; rosterSize(res) -> players per roster or null;
+ *   rosterCheck(res) -> [{index, name, count, size, kind: 'short'|'over'}], teams whose count does not fit the roster (JEG-1844)
  *   reason (when !ok): 'empty' | 'one-team' | 'unreadable'
  *   unmatched reason: 'look' (more than one player fits) | 'missing' (no player found) | 'kdef' (kicker or defense, not evaluated;
  *   carries the live roster key "x:POS:..." and team). 'look' (and 'missing' for a name only at another position) carries
@@ -20,7 +23,7 @@
  *   (read / readWithNames add superflexSlots 1-2 when the paste prints QB-eligible flex slot labels, JEG-1571)
  * DDF.leaguePaste.qbFlexSlots(text, teamCount) -> 0-2 QB flex slots per team from the paste's slot labels, or null
  * res.pasteSettings (read / readWithNames, JEG-1689): inferSettings(text, res), the league settings the paste shows
- *   -> {v:1, teamsRead, partial, rostered:{perTeam:[{name, count}], total, max}, teams: n|null,
+ *   -> {v:1, teamsRead, partial, rostered:{perTeam:[{name, count, ir?}], total, max}, teams: n|null,
  *       roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BENCH: n|null}, why:{teams|<slot>: 'partial'|'unsupported'|'mixed'|'no-labels'|'bounds'}}
  *   null = not inferred (the reader's current setting stays); record() keeps it on ddf:pasted.
  * opts.table: player table rows ("Name|POS|TEAM|player_key"), for the table id of each player (DDF.link IDs).
@@ -123,12 +126,57 @@
     });
   }
 
+  /* JEG-1844: players matched on one team, kickers and defenses included. A K or DEF line the reader identified is
+     matched (it is still not valued in trades); a line read both as a player and as a K or DEF counts once.
+     -> {valued, kdef, all} */
+  function teamCount(t) {
+    var lines = {}, players = (t && t.players) || [];
+    players.forEach(function (p) { if (p.line) lines[p.line] = 1; });
+    var kdef = ((t && t.unmatched) || []).filter(function (u) { return u.reason === "kdef" && !(u.line && lines[u.line]); }).length;
+    return {valued: players.length, kdef: kdef, all: players.length + kdef};
+  }
+  /* JEG-1844: players per roster, for checking each team's count. The lineup the paste shows (starters + bench, from
+     pasteSettings) when every slot was read; else the most common team count (ties go to the larger); null under 2 teams. */
+  var ROSTER_FIELDS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BENCH"];
+  function rosterSize(res) {
+    var r = res && res.pasteSettings && res.pasteSettings.roster;
+    if (r && ROSTER_FIELDS.every(function (k) { return typeof r[k] === "number"; })) return ROSTER_FIELDS.reduce(function (a, k) { return a + r[k]; }, 0);
+    var teams = (res && res.teams) || [];
+    if (teams.length < 2) return null;
+    var seen = {}, best = null;
+    teams.forEach(function (t) {
+      var n = teamCount(t).all;
+      if (!n) return;
+      seen[n] = (seen[n] || 0) + 1;
+      if (best === null || seen[n] > seen[best] || (seen[n] === seen[best] && n > best)) best = n;
+    });
+    return best !== null && seen[best] >= 2 ? best : null;
+  }
+  /* teams whose players matched do not fit the roster size -> [{index, name, count, size, kind}]
+     kind 'short': fewer than the roster size (a line we missed, or an empty slot);
+     kind 'over': more than the roster size plus the IR slots the team shows (a player read onto the wrong team). Only
+     when the paste's slot labels show each team's IR slots: without them an IR player would look like one too many. */
+  function rosterCheck(res) {
+    var size = rosterSize(res);
+    if (!size) return [];
+    var per = (res && res.pasteSettings && res.pasteSettings.rostered && res.pasteSettings.rostered.perTeam) || [];
+    var out = [];
+    ((res && res.teams) || []).forEach(function (t, i) {
+      var n = teamCount(t).all, ir = per[i] && per[i].name === t.name ? per[i].ir : undefined;
+      if (n < size) out.push({index: i, name: t.name, count: n, size: size, kind: "short"});
+      else if (typeof ir === "number" && n > size + ir) out.push({index: i, name: t.name, count: n, size: size, kind: "over"});
+    });
+    return out;
+  }
   function summarize(out) {
     out.matched = out.look = out.missing = out.notEvaluated = 0;
     out.teams.forEach(function (t) {
       out.matched += t.players.length;
       t.unmatched.forEach(function (u) { if (u.reason === "look") out.look++; else if (u.reason === "kdef") out.notEvaluated++; else out.missing++; });
     });
+    /* JEG-1844: matched counts kickers and defenses too; matched stays the valued players (the strategy pick and links use it) */
+    out.kdefMatched = out.teams.reduce(function (a, t) { return a + teamCount(t).kdef; }, 0);
+    out.matchedAll = out.matched + out.kdefMatched;
     return out;
   }
   function matchedIn(teams) { return teams.reduce(function (a, t) { return a + t.players.length; }, 0); }
@@ -211,6 +259,8 @@
     var byName = {};
     blocks(text, teams.map(function (t) { return t.name; })).forEach(function (b) { byName[b.name] = labelCounts(b.text); });
     var per = teams.map(function (t) { return byName[t.name] || labelCounts(""); });
+    /* JEG-1844: IR slots each team shows, so a roster check does not count an IR player as one too many */
+    per.forEach(function (c, i) { if (c.labels > 0) counts[i].ir = c.IR; });
     /* a whole roster shows a label on every row (empty slots too) and a bench: anything less is not a lineup to read */
     if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels >= counts[i].count; })) {
       none("no-labels");
@@ -411,6 +461,7 @@
   }
 
   var api = {read: read, readWithNames: readWithNames, fromBlocks: fromBlocks, record: record, qbFlexSlots: qbFlexSlots, inferSettings: inferSettings, slotOf: slotOf, _blocks: blocks,
+    teamCount: teamCount, rosterSize: rosterSize, rosterCheck: rosterCheck,
     FIELDS: FIELDS, inferredValue: inferredValue, pendingFields: pendingFields, enginePatch: enginePatch, sameLeague: sameLeague, pasteNotice: pasteNotice};
   root.DDF = root.DDF || {};
   root.DDF.leaguePaste = api;
