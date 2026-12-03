@@ -208,6 +208,32 @@ fixes; both are now fixed in the parser, with tests:
   96 players with an average of $1 or more (99 on 2026-11-27). Its scaled MAE
   is ours $5.0 and market $5.2, against $5.1 and $5.3 before.
 
+**Snapshot check (Opus review of f47cb6739, 2026-12-02).**
+`public.draft_projections_latest` serves the newest FantasyPros snapshot,
+which is mid-season (2026-10-05). That is right for the live tool, but not
+for backtests.
+
+Every backtest, outcome test and USO run here used the preseason exports:
+projections filtered to `snapshot_date = '2026-09-11'` and the Vegas lines of
+2026-09-12. None read the view. `tools/draft_backtest.mjs` and
+`tools/draft_outcome.mjs` now refuse rows dated any other day
+(`PRESEASON`, `checkSnapshot`). The export queries are in the script header.
+
+No reported number moves because of the snapshot. Re-running the outcome
+test on 2026-12-02 gives, for ours / market / platform:
+
+| League shape | n | Ours | Market | Platform |
+| --- | --- | --- | --- | --- |
+| Standard keeper room | 188 | $9.21 | $10.47 | $10.77 |
+| Half PPR | 198 | $8.36 | $9.16 | $9.35 |
+| ESPN PPR | 182 | $7.69 | $8.36 | $8.21 |
+
+Each figure is within $0.07 of the table above, and the ranking is the same.
+The same run with the 2026-11-28 actuals file gives the same figures, so the
+weekly actuals refresh is not the cause. The likely cause is the re-read
+ESPN and ECR pages: they set the common set and the market basis that the
+Vegas factors scale to.
+
 ## Limits
 
 - Look-ahead: projections and props are dated about three weeks after the

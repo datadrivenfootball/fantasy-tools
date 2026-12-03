@@ -57,3 +57,37 @@ costs and garbled rows still fail closed.
   (a sale in the nomination table fails closed).
 - The tool on the raw paste gives the same 159 rows as the first run, as a
   set.
+
+## 2026-12-02 - Preseason snapshot pin and "2026-27" headers (part of JEG-1667)
+
+Contract: two items from the Opus review of f47cb6739. (1) Check which FP
+and Vegas snapshot the backtest, outcome test and USO run used, pin them to
+09-11 / 09-12, and re-run anything that changes. The live tool keeps
+`draft_projections_latest`. (2) Accept "2026-27 Regular Season" headers in
+the Vegas paste.
+
+### Changes
+1. `tools/draft_backtest.mjs`:
+   - New `PRESEASON` dates and `checkSnapshot` / `readPreseason`.
+   - Rows dated any other day are refused. Undated rows get a note on
+     stderr.
+   - The pinned export queries are in the header comment.
+2. `tools/draft_outcome.mjs` reads through `readPreseason`.
+3. `app/draft/vegas-paste.js`: in a season header, "2026-27", "2026/2027"
+   and "2026 – 27" count as years. "2026-29" is still refused.
+
+### Verified (check named)
+- This session's transcript: every FP export filtered
+  `f.snapshot_date='2026-09-11'`, and the view was never queried. The
+  rebuilt inputs reproduce the source counts (25 / 88 / 286).
+- `tests.test_draft_outcome` (4 new) and `tests.test_draft_vegas_paste`
+  (2 new) pass. `test_four_digit_season_span_reads` fails on the previous
+  parser.
+- Re-run with dated inputs: USO MAE is unchanged (4.65 / 3.27 / 3.30).
+  Outcome is 9.21 / 10.47 / 10.77, 8.36 / 9.16 / 9.35 and
+  7.69 / 8.36 / 8.21, within $0.07 of the published figures. The same
+  figures come from the 2026-11-28 actuals file.
+
+### Claimed, not confirmed
+- That the $0.07 outcome shift comes from the 2026-12-02 ESPN and ECR
+  re-read. The 2026-11-27 ESPN file no longer exists to compare against.

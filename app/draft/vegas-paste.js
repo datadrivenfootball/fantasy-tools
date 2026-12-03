@@ -82,8 +82,15 @@
   // Years are "2026", "'26", or "25/26" / "25-26" in a header with season
   // words. Any other number is an extra word (fifth review of 5cc769c:
   // "Regular Season Receiving Yards 16" passed as a year).
+  // "2026-27" and "2026/2027" are years too (Opus review of f47cb6739).
   function extraWords(text) {
-    var s = String(text).toLowerCase().replace(/\b20\d\d\b/g, " ").replace(/['’‘]\d{2}\b/g, " ");
+    var s = String(text).toLowerCase();
+    if (SEASON.test(text)) {
+      s = s.replace(/\b(20\d\d)\s*[\/–-]\s*(20\d\d|\d{2})\b/g, function (m, a, b) {
+        return +b % 100 === (+a + 1) % 100 && (b.length === 2 || +b === +a + 1) ? " " : m;
+      });
+    }
+    s = s.replace(/\b20\d\d\b/g, " ").replace(/['’‘]\d{2}\b/g, " ");
     if (SEASON.test(text)) {
       s = s.replace(/\b(\d{2})\s*[\/–-]\s*(\d{2})\b/g, function (m, a, b) { return +b === (+a + 1) % 100 ? " " : m; });
     }

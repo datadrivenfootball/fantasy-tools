@@ -42,6 +42,42 @@ class RealizedPoints(unittest.TestCase):
         self.assertNotIn("30", out)
 
 
+class PreseasonSnapshot(unittest.TestCase):
+    """Backtests and the outcome test price from the preseason snapshot
+    (Opus review of f47cb6739: the newest FP snapshot is mid-season)."""
+
+    def _check(self, rows, kind):
+        node = shutil.which("node")
+        if node is None:
+            if _render_env.required():
+                raise AssertionError("node is required (RENDER_TESTS_REQUIRED=1) but not installed")
+            raise unittest.SkipTest("node not installed")
+        js = ("import { checkSnapshot, PRESEASON } from './tools/draft_backtest.mjs';"
+              f"let out; try {{ out = {{ok: true, note: checkSnapshot({json.dumps(rows)}, '{kind}')}}; }}"
+              " catch (e) { out = {ok: false, error: e.message}; }"
+              "out.preseason = PRESEASON; process.stdout.write(JSON.stringify(out));")
+        return json.loads(subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True,
+                                         check=True, cwd=ROOT).stdout)
+
+    def test_dates_are_the_preseason_exports(self):
+        self.assertEqual(self._check([], "fp")["preseason"], {"fp": "2026-09-11", "vegas": "2026-09-12"})
+
+    def test_mid_season_projections_refused(self):
+        out = self._check([{"key": 1, "snapshot_date": "2026-09-11"}, {"key": 2, "snapshot_date": "2026-10-05"}], "fp")
+        self.assertFalse(out["ok"])
+        self.assertIn("2026-10-05", out["error"])
+
+    def test_preseason_rows_pass(self):
+        self.assertEqual(self._check([{"key": 1, "snapshot_date": "2026-09-11"}], "fp"), {
+            "ok": True, "note": None, "preseason": {"fp": "2026-09-11", "vegas": "2026-09-12"}})
+        self.assertTrue(self._check([{"name": "x", "snapshot_date": "2026-09-12T00:00:00Z"}], "vegas")["ok"])
+
+    def test_undated_rows_noted_not_refused(self):
+        out = self._check([{"key": 1}], "fp")
+        self.assertTrue(out["ok"])
+        self.assertIn("assumed 2026-09-11", out["note"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -387,6 +387,19 @@ class FifthReviewProbes(unittest.TestCase):
             r = self._read(f"{hdr}\nJa'Marr Chase\nO 1375.5")
             self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], self.CHASE, hdr)
 
+    def test_four_digit_season_span_reads(self):
+        # Opus review of f47cb6739: "2026-27 Regular Season" was refused.
+        for hdr in ("2026-27 Regular Season Receiving Yards", "Receiving Yards 2026/2027 Regular Season",
+                    "2026 – 27 Regular Season Receiving Yards"):
+            r = self._read(f"{hdr}\nJa'Marr Chase\nO 1375.5")
+            self.assertEqual([(x["key"], x["line"]) for x in r["rows"]], self.CHASE, hdr)
+
+    def test_four_digit_span_that_is_not_a_season_refused(self):
+        for hdr in ("2026-29 Regular Season Receiving Yards", "2025-26 Regular Season Receiving Yards"):
+            r = parse_with(f"{hdr}\nJa'Marr Chase\nO 1375.5", PLAYERS)
+            self.assertFalse(r["ok"], hdr)
+            self.assertEqual(r["rows"], [], hdr)
+
     # Item 2: page noise with numbers inside a section is skipped and listed.
     def test_page_noise_skipped_and_listed(self):
         for noise in ("NFL 2026", "Top 25", "Rk 12", "1.91", "Ja'Marr Chase 1375.5"):
