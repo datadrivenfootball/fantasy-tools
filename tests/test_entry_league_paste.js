@@ -155,20 +155,27 @@ test("teamCount: K and DEF count as matched, once per line; needs-a-look and not
   assert.deepStrictEqual(LP.teamCount(t), {valued: 2, kdef: 1, all: 3});
   assert.deepStrictEqual(LP.teamCount({}), {valued: 0, kdef: 0, all: 0});
 });
-test("rosterSize: the lineup the paste shows, else the most common team count", () => {
-  const roster = {QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BENCH: 5};
-  assert.strictEqual(LP.rosterSize({teams: [mk(1, 0), mk(1, 0)], pasteSettings: {roster}}), 15);
-  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2), mk(12, 2), mk(11, 2)], pasteSettings: {roster: Object.assign({}, roster, {BENCH: null})}}), 14);
-  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2), mk(11, 2), mk(12, 2), mk(12, 1)]}), 14, "a tie goes to the larger count");
-  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2), mk(11, 2)]}), null, "no count shared by two teams");
-  assert.strictEqual(LP.rosterSize({teams: [mk(12, 2)]}), null);
+test("rosterCheck: lines read vs the slots each team's rows print; whole-league reader only", () => {
+  const teams = [mk(4, 2), mk(3, 2), mk(6, 2), mk(3, 2, [{reason: "missing", line: "x"}]), mk(5, 2)];
+  const perTeam = [{count: 6, slots: 6}, {count: 5, slots: 6}, {count: 8, slots: 7}, {count: 6, slots: 6}, {count: 7}]
+    .map((r, i) => Object.assign({name: teams[i].name}, r));
+  const res = {strategy: "live", teams, pasteSettings: {rostered: {perTeam}}};
+  assert.deepStrictEqual(LP.rosterCheck(res).map(x => [x.index, x.count, x.size, x.kind]), [[1, 5, 6, "short"], [2, 8, 7, "over"]],
+    "team 3's not-found line counts as read; team 4 prints no slot labels, so no check");
+  assert.deepStrictEqual(LP.rosterCheck(Object.assign({}, res, {strategy: "edited-names"})), [], "edited names: no check");
+  assert.deepStrictEqual(LP.rosterCheck({strategy: "live", teams}), [], "no settings read: no check");
 });
-test("rosterCheck: short teams always; over only when the team's IR slots are known", () => {
-  const roster = {QB: 1, RB: 1, WR: 1, TE: 0, FLEX: 0, SUPERFLEX: 0, K: 1, DST: 1, BENCH: 1};   // 6 spots
-  const teams = [mk(4, 2), mk(3, 2), mk(5, 2), mk(6, 2), mk(6, 2)];
-  const perTeam = [{name: teams[0].name, ir: 0}, {name: teams[1].name, ir: 0}, {name: teams[2].name, ir: 1}, {name: teams[3].name, ir: 1}, {name: teams[4].name}];
-  const got = LP.rosterCheck({teams, pasteSettings: {roster, rostered: {perTeam}}});
-  assert.deepStrictEqual(got.map(x => [x.index, x.count, x.size, x.kind]), [[1, 5, 6, "short"], [3, 8, 6, "over"]]);
+test("rosterCheck: no flags on the whole-league fixtures that print slot labels", () => {
+  ["espn-league-rosters.txt", "yahoo-league-rosters.txt"].forEach(f => {
+    const res = LP.read(fs.readFileSync(path.join(LIVE_DIR, f), "utf8"), TABLE_ROWS, {table: TABLE});
+    assert.ok(res.pasteSettings.rostered.perTeam.every(t => t.slots > 0), `${f}: slot labels read`);
+    assert.deepStrictEqual(LP.rosterCheck(res), [], f);
+  });
+});
+test("rosterCheck: a player line the reader drops shows as a short team (Yahoo league rosters)", () => {
+  const text = fs.readFileSync(path.join(LIVE_DIR, "yahoo-league-rosters.txt"), "utf8").replace("Javonte WilliamsNo new player Notes", "");
+  const res = LP.read(text, TABLE_ROWS, {table: TABLE});
+  assert.deepStrictEqual(LP.rosterCheck(res).map(x => [x.name, x.kind, x.size - x.count]), [["Team Alpha", "short", 1]]);
 });
 test("read: matchedAll = valued players + kickers and defenses (Yahoo league rosters)", () => {
   const text = fs.readFileSync(path.join(LIVE_DIR, "yahoo-league-rosters.txt"), "utf8");

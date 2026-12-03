@@ -208,8 +208,8 @@
     if (res.missing) issues.push(res.missing + " not found");
     var check = DDF.leaguePaste.rosterCheck ? DDF.leaguePaste.rosterCheck(res) : [];
     var short = check.filter(function (x) { return x.kind === "short"; }).length, over = check.length - short;
-    if (short) issues.push(plural(short, "team") + " with fewer than " + check[0].size + " players matched");
-    if (over) issues.push(plural(over, "team") + " with more than " + check[0].size + " players matched");
+    if (short) issues.push(plural(short, "team") + " with fewer players read than roster spots");
+    if (over) issues.push(plural(over, "team") + " with more players read than roster spots");
     return head + (issues.length ? " " + issues.join(", ").replace(/^./, function (c) { return c.toUpperCase(); }) + "." : "");
   }
   function showResult(res, from) {
@@ -229,9 +229,9 @@
     $("recognition-teams").innerHTML = res.teams.map(function (t, i) {
       var issues = t.unmatched.filter(function (u) { return u.reason !== "kdef"; }).length;
       /* JEG-1844: the count includes kickers and defenses; a team short of the roster size is flagged and opened */
-      var n = DDF.leaguePaste.teamCount(t).all, off = checkOf[i];
-      var fit = !off ? "" : off.kind === "short" ? " · " + off.size + " roster spots: check for a missed line or an empty slot"
-        : " · " + off.size + " roster spots: check for a player from another team";
+      var n = DDF.leaguePaste.teamCount ? DDF.leaguePaste.teamCount(t).all : t.players.length, off = checkOf[i];
+      var fit = !off ? "" : off.kind === "short" ? " · " + off.count + " of " + off.size + " roster spots read: check for a missed line or an empty slot"
+        : " · " + off.count + " read for " + off.size + " roster spots: check for a player from another team";
       var label = esc(t.name) + " · " + plural(n, "player") + " matched" + fit + (issues ? " · " + issues + " to check" : "");
       return '<details class="recognition-team"' + (issues || off || res.teams.length <= 2 ? " open" : "") + "><summary>" + label + "</summary>"
         + '<div class="table-wrap"><table><caption class="sr-only">Pasted lines for ' + esc(t.name) + " and what we matched</caption>"
@@ -265,7 +265,7 @@
     return at >= 0 ? at : null;
   }
   function teamLine(t) {
-    var n = DDF.leaguePaste.teamCount(t).all, top = (t.players || []).slice(0, 2).map(function (p) { return p.name; });   /* JEG-1844: K and DEF count */
+    var n = DDF.leaguePaste.teamCount ? DDF.leaguePaste.teamCount(t).all : (t.players || []).length, top = (t.players || []).slice(0, 2).map(function (p) { return p.name; });   /* JEG-1844: K and DEF count */
     return plural(n, "player") + " matched" + (top.length ? " · " + top.join(", ") : "");
   }
   function drawTeamPick(rec) {
