@@ -247,6 +247,15 @@ PYEOF
   )
 fi
 
+# ---- ref ---------------------------------------------------------------------
+# JEG-1793: act names github.ref after a local branch at the checked-out commit.
+# The run is a detached worktree, and pages.yml (which skips the run lock)
+# moves the shared clone's main to origin/main while other runs are going, so
+# a merge mid-run left act with no branch at HEAD: GITHUB_REF fell back to
+# refs/heads/master, rebuild-chain read it as a branch run and skipped publishing (3 green runs
+# lost on 2026-12-02). The act call below passes GITHUB_REF explicitly; act
+# then sets both $GITHUB_REF and ${{ github.ref }} from it for every event.
+
 # ---- event payload ---------------------------------------------------------
 # act takes github.ref from the payload's "ref" for push events; schedule runs read
 # github.event.schedule. workflow_dispatch keeps act's own payload (inputs above).
@@ -326,6 +335,7 @@ set +e
   --artifact-server-addr 127.0.0.1 \
   --artifact-server-port "${ARTIFACT_PORT}" \
   --env SUPABASE_FOOTBALL_SIGNAL_BIN=/tmp/gh_shim \
+  --env "GITHUB_REF=refs/heads/${REF_NAME}" \
   "${SECRET_ARGS[@]}" \
   ${LOCAL_REPO_ARGS[@]+"${LOCAL_REPO_ARGS[@]}"} \
   ${EVENT_ARGS[@]+"${EVENT_ARGS[@]}"} \
