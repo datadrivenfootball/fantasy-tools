@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-03T00:27:24.240186Z",
- "run_id": "a8e57dfd-943a-46e4-864f-5b1575797d1e",
+ "checked_at": "2026-12-03T00:41:11.277251Z",
+ "run_id": "62f64397-36b3-4d8d-9cd5-7ac396f83af6",
  "overall": "amber",
  "site": {
   "url": "https://jb-barrel-droid.github.io/fantasy-tools/assets/comparison-sources-data.json",
@@ -33,8 +33,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-02@2026-12-02T23:41:23.199702Z",
    "measured_site": null,
-   "since": "2026-12-03T00:27:24.240186Z",
-   "summary": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Justin Joly, Nick Muse); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle"
+   "since": "2026-12-03T00:41:11.277251Z",
+   "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Nick Muse, Payne Durham, Quez Watkins); parse notes: RB: 3 players listed with another position in "
   }
  },
  "sources": [
@@ -171,17 +171,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "595/1140 values match exactly across 6 columns; 545 of 1140 values moved since the save at 2026-12-02T22:06:05.194697Z (largest 41%; 0 outside the max(25%, 50) band: none); 5 players entered or left the bottom of the list since the save (churn)",
+     "summary": "218/1137 values match exactly across 6 columns; 919 of 1137 values moved since the save at 2026-12-02T22:06:05.194697Z (largest 141%; 2 outside the max(25%, 50) band: Justin Herbert, Malachi Fields); 6 players entered or left the bottom of the list since the save (churn)",
      "counts": {
       "publisher_players": 191,
       "stored_players": 194,
-      "compared": 1140,
-      "matched": 595,
-      "mismatched": 545,
+      "compared": 1137,
+      "matched": 218,
+      "mismatched": 919,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 5,
+      "list_churn": 6,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
@@ -198,18 +198,18 @@
        "extra": 3
       },
       "full|2": {
-       "left": 191,
+       "left": 190,
        "right": 191,
-       "mismatched": 0,
+       "mismatched": 185,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "half|1": {
-       "left": 191,
+       "left": 190,
        "right": 191,
-       "mismatched": 183,
+       "mismatched": 186,
        "missing": 2,
-       "extra": 2
+       "extra": 3
       },
       "half|2": {
        "left": 191,
@@ -219,11 +219,11 @@
        "extra": 2
       },
       "std|1": {
-       "left": 191,
+       "left": 190,
        "right": 191,
-       "mismatched": 0,
+       "mismatched": 186,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "std|2": {
        "left": 191,
@@ -246,6 +246,26 @@
       },
       {
        "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 3651,
+       "name": "Justin Herbert",
+       "pos": "QB",
+       "left": "1337",
+       "right": 1043.0,
+       "delta": -294.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 2608,
+       "name": "Geno Smith",
+       "pos": "QB",
+       "left": "1510",
+       "right": 1788.0,
+       "delta": 278.0
+      },
+      {
+       "type": "value_mismatch",
        "grain": "half|2",
        "player_key": 3651,
        "name": "Justin Herbert",
@@ -253,6 +273,16 @@
        "left": "1043",
        "right": 1301.0,
        "delta": 258.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 327,
+       "name": "Baker Mayfield",
+       "pos": "QB",
+       "left": "1764",
+       "right": 1513.0,
+       "delta": -251.0
       },
       {
        "type": "value_mismatch",
@@ -266,53 +296,23 @@
       },
       {
        "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 1465,
-       "name": "Joe Milton",
-       "pos": "QB",
-       "left": "862",
-       "right": 718.0,
-       "delta": -144.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 1765,
-       "name": "Michael Penix Jr.",
-       "pos": "QB",
-       "left": "752",
-       "right": 876.0,
-       "delta": 124.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 243,
-       "name": "Parker Washington",
+       "grain": "half|1",
+       "player_key": 2126,
+       "name": "Matthew Golden",
        "pos": "WR",
-       "left": "4084",
-       "right": 4195.0,
-       "delta": 111.0
+       "left": "4834",
+       "right": 4628.0,
+       "delta": -206.0
       },
       {
        "type": "value_mismatch",
        "grain": "half|1",
-       "player_key": 243,
-       "name": "Parker Washington",
+       "player_key": 4493,
+       "name": "Nico Collins",
        "pos": "WR",
-       "left": "4056",
-       "right": 4166.0,
-       "delta": 110.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3862,
-       "name": "Chase Brown",
-       "pos": "RB",
-       "left": "2862",
-       "right": 2754.0,
-       "delta": -108.0
+       "left": "5248",
+       "right": 5449.0,
+       "delta": 201.0
       }
      ],
      "outside_universe": [],
@@ -338,7 +338,7 @@
       "position_counts": {
        "week_compared": 12,
        "publisher": {
-        "QB": 32,
+        "QB": 31,
         "RB": 57,
         "WR": 75,
         "TE": 27
@@ -376,6 +376,28 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 3651,
+     "name": "Justin Herbert",
+     "pos": "QB",
+     "left": "1337",
+     "right": 1043.0,
+     "delta": -294.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 2608,
+     "name": "Geno Smith",
+     "pos": "QB",
+     "left": "1510",
+     "right": 1788.0,
+     "delta": 278.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
      "grain": "half|2",
      "player_key": 3651,
      "name": "Justin Herbert",
@@ -383,6 +405,17 @@
      "left": "1043",
      "right": 1301.0,
      "delta": 258.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 327,
+     "name": "Baker Mayfield",
+     "pos": "QB",
+     "left": "1764",
+     "right": 1513.0,
+     "delta": -251.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -398,57 +431,24 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 1465,
-     "name": "Joe Milton",
-     "pos": "QB",
-     "left": "862",
-     "right": 718.0,
-     "delta": -144.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 1765,
-     "name": "Michael Penix Jr.",
-     "pos": "QB",
-     "left": "752",
-     "right": 876.0,
-     "delta": 124.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 243,
-     "name": "Parker Washington",
+     "grain": "half|1",
+     "player_key": 2126,
+     "name": "Matthew Golden",
      "pos": "WR",
-     "left": "4084",
-     "right": 4195.0,
-     "delta": 111.0
+     "left": "4834",
+     "right": 4628.0,
+     "delta": -206.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "half|1",
-     "player_key": 243,
-     "name": "Parker Washington",
+     "player_key": 4493,
+     "name": "Nico Collins",
      "pos": "WR",
-     "left": "4056",
-     "right": 4166.0,
-     "delta": 110.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3862,
-     "name": "Chase Brown",
-     "pos": "RB",
-     "left": "2862",
-     "right": 2754.0,
-     "delta": -108.0
+     "left": "5248",
+     "right": 5449.0,
+     "delta": 201.0
     }
    ],
    "held": null,
@@ -819,17 +819,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Justin Joly, Nick Muse); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Nick Muse, Payne Durham, Quez Watkins); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 368,
       "stored_players": 368,
-      "compared": 1101,
-      "matched": 1101,
+      "compared": 1098,
+      "matched": 1098,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 2,
+      "list_churn": 4,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -841,22 +841,22 @@
        "left": 368,
        "right": 368,
        "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "missing": 2,
+       "extra": 2
       },
       "half|1": {
        "left": 368,
        "right": 368,
        "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "missing": 2,
+       "extra": 2
       },
       "std|1": {
        "left": 368,
        "right": 368,
        "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "missing": 2,
+       "extra": 2
       }
      },
      "publisher_version": null,
@@ -931,8 +931,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-02@2026-12-02T23:41:23.199702Z",
     "measured_site": null,
-    "since": "2026-12-03T00:27:24.240186Z",
-    "summary": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Justin Joly, Nick Muse); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle"
+    "since": "2026-12-03T00:41:11.277251Z",
+    "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Nick Muse, Payne Durham, Quez Watkins); parse notes: RB: 3 players listed with another position in "
    }
   },
   {
