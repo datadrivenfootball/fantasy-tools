@@ -5,6 +5,10 @@ Player matching is the live roster matcher (app/v2/roster-paste.js). The
 invented sample mixes a one-line-per-sale table (tabs, pick numbers, manager
 names, a keeper mark) and a sale spread over several lines, with a kicker,
 a defense and a nickname.
+
+The USO XVIII fixture is Jeremy's Yahoo draft results copy exactly as
+pasted (2026-12-02): 180 picks, then Yahoo's nomination order table, and one
+player (Tyreek Hill) missing from the projection list.
 """
 from __future__ import annotations
 
@@ -22,6 +26,8 @@ FIX = ROOT / "tests" / "fixtures" / "draft_auction_paste"
 SAMPLE = (FIX / "sample_ok.txt").read_text()
 PLAYERS = json.loads((FIX / "players.json").read_text())
 LEAGUE = ROOT / "tools" / "draft_leagues" / "uso-season-xviii-2026.json"
+USO_RAW = FIX / "uso_xviii_2026_raw.txt"
+USO_PLAYERS = json.loads((FIX / "uso_players.json").read_text())
 
 
 def _node():
@@ -33,9 +39,10 @@ def _node():
     return node
 
 
-def parse(text):
+def parse(text, players=None):
     js = ("const A=require('./app/draft/auction-paste.js');"
-          f"process.stdout.write(JSON.stringify(A.parse({json.dumps(text)},{json.dumps(PLAYERS)},{{budget:200}})))")
+          f"process.stdout.write(JSON.stringify(A.parse({json.dumps(text)},"
+          f"{json.dumps(PLAYERS if players is None else players)},{{budget:200}})))")
     return json.loads(subprocess.run([_node(), "-e", js], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
 
 
@@ -56,9 +63,6 @@ class FailsClosed(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertTrue(any(why in e["reason"] for e in r["errors"]), r["errors"])
 
-    def test_unknown_player(self):
-        self._bad("9\tZed Unknownson Det - WR\tTeam Six\t$12", "unknown player: Zed Unknownson")
-
     def test_cost_with_no_player(self):
         self._bad("Team Six\n$12", "cost with no player")
 
@@ -71,12 +75,71 @@ class FailsClosed(unittest.TestCase):
     def test_cost_over_budget(self):
         self._bad("9\tJosh Allen Buf - QB\tTeam Six\t$250", "outside")
 
+    def test_unknown_player_cost_over_budget(self):
+        self._bad("9\tZed Unknownson Det - WR\tTeam Six\t$250", "outside")
+
+    def test_garbled_nomination_row(self):
+        self._bad("Nomination Order\tTeam\tStarting Budget\n1\tTeam One\t$200\nTeam Two two hundred", "nomination")
+
+    def test_sale_after_the_nomination_table_is_not_a_sale(self):
+        r = parse(SAMPLE + "\nNomination Order\tTeam\tStarting Budget\n1\tTeam One\t$200\n"
+                  "9\tJosh Allen Buf - QB\tTeam Six\t$12")
+        self.assertFalse(r["ok"])
+        self.assertEqual(len(r["sales"]), 6)
+
+
+class UnknownPlayer(unittest.TestCase):
+    """A sale of a player the list doesn't know is unread, never a refusal
+    of the whole paste (2026-12-02, USO XVIII paste)."""
+
+    def test_listed_as_unread_with_its_cost(self):
+        r = parse(SAMPLE + "\n9\tZed Unknownson Det - WR\tTeam Six\t$12")
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["sales"]), 6)
+        self.assertEqual([(u["name"], u["price"], u["keeper"]) for u in r["unread"]], [("Zed Unknownson", 12, False)])
+        self.assertEqual(r["total"], 302)
+
+    def test_unknown_over_several_lines_takes_its_cost(self):
+        r = parse(SAMPLE + "\nZed Unknownson\nDet - WR\nTeam Six\n$12\nTeam Seven\n$3")
+        self.assertEqual([(u["name"], u["price"]) for u in r["unread"]], [("Zed Unknownson", 12)])
+        # The next stray cost still has no player before it.
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("cost with no player" in e["reason"] for e in r["errors"]), r["errors"])
+
+
+class UsoRawPaste(unittest.TestCase):
+    """Jeremy's untouched Yahoo copy reads as pasted."""
+
+    def setUp(self):
+        self.r = parse(USO_RAW.read_text(), USO_PLAYERS)
+
+    def test_reads_every_pick(self):
+        r = self.r
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual((len(r["sales"]), len(r["kdef"]), len(r["unread"])), (158, 21, 1))
+        self.assertEqual(r["total"], 2365)
+        self.assertEqual(r["sales"][0]["name"], "Jahmyr Gibbs")
+        self.assertEqual(r["sales"][0]["price"], 78)
+
+    def test_unknown_player_is_unread(self):
+        u = self.r["unread"]
+        self.assertEqual([(x["name"], x["price"], x["lineNo"]) for x in u], [("Tyreek Hill", 1, 130)])
+
+    def test_nomination_order_is_budgets_not_sales(self):
+        teams = self.r["teams"]
+        self.assertEqual([t["order"] for t in teams], list(range(1, 13)))
+        self.assertTrue(all(t["budget"] == 200 for t in teams))
+        self.assertEqual(teams[6]["team"], "Tiny Hands")
+        last_pick = max(s["lineNo"] for s in self.r["sales"])
+        self.assertTrue(all(t["lineNo"] > last_pick for t in teams))
+
 
 class Tool(unittest.TestCase):
-    def _run(self, text):
+    def _run(self, text, source=None):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "paste.txt").write_text(text)
-        players = [{"key": p["player_key"], "name": p["name"], "pos": p["pos"], "team": p["team"]} for p in PLAYERS]
+        players = [{"key": p["player_key"], "name": p["name"], "pos": p["pos"], "team": p["team"]}
+                   for p in (PLAYERS if source is None else source)]
         (tmp / "players.json").write_text(json.dumps(players))
         out = subprocess.run([_node(), "tools/draft_auction_paste.mjs", "--in", str(tmp / "paste.txt"),
                               "--players", str(tmp / "players.json"), "--league", str(LEAGUE),
@@ -92,6 +155,16 @@ class Tool(unittest.TestCase):
         self.assertNotIn("Team", f.read_text())
         # 12 teams x 15 slots (QB, 2 RB, 3 WR, TE, FLEX, K, DEF, 5 BN).
         self.assertIn("Check: 8 sales read; a full draft is 180", out.stdout)
+
+    def test_uso_raw_paste_saves_with_unread_listed(self):
+        out, f = self._run(USO_RAW.read_text(), USO_PLAYERS)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        rows = json.loads(f.read_text())
+        self.assertEqual(len(rows), 159)
+        self.assertIn({"name": "Tyreek Hill", "price": 1, "keeper": False}, rows)
+        self.assertIn("Unread: line 130", out.stdout)
+        self.assertIn("Nomination order: 12 teams, starting budgets $2400", out.stdout)
+        self.assertNotIn("Check:", out.stdout)
 
     def test_refuses_on_error(self):
         out, f = self._run(SAMPLE + "\nTeam Six\n$12")

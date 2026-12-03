@@ -131,7 +131,8 @@ The sales are in
 - 158 skill players were scored.
 - 1 pick didn't match: Tyreek Hill ($1), who has no FantasyPros projection
   in the 2026-09-11 snapshot.
-- The paste tool refused the raw paste twice. See the parser gaps below.
+- The paste is read as pasted. The test fixture is
+  `tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt`.
 
 **Results, raw dollars, error = predicted - paid**
 
@@ -185,15 +186,17 @@ bias in every band):
   settings (half PPR), still has ours closest to realized value ($8.29 vs
   market $9.11).
 
-**Parser gaps found on the real Yahoo paste** (not fixed here; the backtest
-input was trimmed by hand)
+**Parser fixes for the real Yahoo paste.** The first run needed two hand
+fixes; both are now fixed in the parser, with tests:
 
-1. The "Nomination Order / Team / Starting Budget" table at the bottom
-   ("1 Hurts Donut $200") is read as 12 costs with no player. The paste was
-   cut at "Nomination Order".
-2. A player missing from the projection list (Tyreek Hill) refuses the whole
-   paste. For the run he was added to the parser's player list only, so the
-   backtest reports him as unmatched.
+1. Yahoo's "Nomination Order / Team / Starting Budget" table is read as each
+   team's nomination order and starting budget, never as sales. The paste
+   tool checks the sales total against those budgets. A garbled row, or a
+   sale inside the table, still fails closed.
+2. A player the list doesn't know (Tyreek Hill) is listed as unread with its
+   cost and saved by the pasted name, so the backtest shows it as unmatched.
+   The rest of the paste still reads. A bad cost on such a row still fails
+   closed.
 
 **Inputs for this run:**
 

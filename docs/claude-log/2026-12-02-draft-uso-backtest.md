@@ -27,3 +27,33 @@ engine, parser or value change.
 - USO's auction date isn't in the paste, so how far its look-ahead reaches
   is unknown.
 - ESPN values were re-read on 2026-12-02, not at draft time.
+
+## 2026-12-02 - Auction paste reads the raw Yahoo copy (part of JEG-1667)
+
+Contract (coordinator request on the same branch): Jeremy's untouched Yahoo
+copy must parse as pasted. The nomination-order block is budgets and order,
+never sales. An unknown player is unread and doesn't refuse the paste. Odd
+costs and garbled rows still fail closed.
+
+### Changes
+1. `app/draft/auction-paste.js`:
+   - "Nomination Order" starts the team table. Each row becomes
+     `teams: [{order, team, budget}]`.
+   - A garbled row, or a row with a player position in the table, is an
+     error.
+2. Unknown players go to `unread: [{name, price, keeper}]` with their cost,
+   the next cost line included. `total` counts them.
+3. `tools/draft_auction_paste.mjs`: saves unread sales by their pasted name,
+   prints them, and checks the total against the pasted starting budgets.
+4. Raw paste fixture `tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt`
+   (byte-identical to the Desktop file), and `uso_players.json`: 399
+   name/pos/team rows from the FP snapshot, with no Tyreek Hill.
+5. The `test_unknown_player` assertion moved from "refused" to "unread, paste
+   accepted", because this request changed the rule.
+
+### Verified (check named)
+- `tests.test_draft_auction_paste`: 16 pass. Run against f47cb6739's parser
+  and tool: 8 of the new tests fail there. The one that passes is a guard
+  (a sale in the nomination table fails closed).
+- The tool on the raw paste gives the same 159 rows as the first run, as a
+  set.
