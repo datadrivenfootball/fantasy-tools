@@ -1542,6 +1542,7 @@
     }
     return heads;
   }
+  var TEAM_POS_LINE_RE = /^[A-Za-z]{2,4}\s*[-–]\s*[A-Z][A-Z\/,]{0,7}$/;   // "Ari - K", "Sea - QB", "Nyj - DEF"
   function markerHeaders(lines, index) {
     var heads = [];
     for (var i = 0; i < lines.length; i++) {
@@ -1556,9 +1557,11 @@
       }
       // nameLine: when the team name sits right above its table (only blank lines between), the previous team's block
       // ends above that name, so a name like "Jackson My Purdy Brock" is never read as a player on the team above
-      // (JEG-1843). Kickers / Defense tables keep the old boundary: the line above them is the previous table's player.
+      // (JEG-1843). Kickers / Defense tables keep the old boundary: the line above them is the previous table's player,
+      // and so does any "name" that is a Yahoo team-position line ("Ari - K" above an IDP "Defensive Players" table).
       var head = {line: i, name: name};
-      if (name && !/kicker|defen[cs]e/i.test(lines[i]) && lines.slice(j + 1, i).every(function (l) { return !l.trim(); })) head.nameLine = j;
+      if (name && !/kicker|defen[cs]e/i.test(lines[i]) && !TEAM_POS_LINE_RE.test(lines[j].trim())
+          && lines.slice(j + 1, i).every(function (l) { return !l.trim(); })) head.nameLine = j;
       heads.push(head);
     }
     return heads;
