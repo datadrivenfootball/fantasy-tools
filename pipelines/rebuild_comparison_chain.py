@@ -1296,12 +1296,20 @@ def all_review_gated_held(results):
 
 
 def release_post_validate_hold(repo, source):
-    """Release a previous post-validate hold only after a complete source run.
+    """Release this source's previous chain hold after a complete source run.
 
     The ESPN section builder copies the old section and thus its hold. The
     other builders normally replace their section, but use the same rule so a
-    corrected save is retried consistently for every source. An unrelated
-    review, fidelity, or value-check hold is never released here.
+    corrected save is retried consistently for every source.
+
+    JEG-1794: every chain hold rooted at this source is released, not only the
+    post-validate one. A chain hold ("chain hold: ...", isolate_hold) says this
+    source failed a chain run; a run that just completed it says otherwise
+    (JEG-807 drops holds on generic promotion for the same reason). On
+    2026-12-01 a "chain hold: failed at stage 'leg'" from before #1662 stayed
+    on ESPN through every later promotion, so the page hid ESPN as red and
+    held the week view on Week 12. Fidelity and value-check holds are never
+    released here: their own steps re-check and re-mark them.
     """
     path = Path(repo) / FIXTURE_REL
     if not path.is_file():
@@ -1313,7 +1321,7 @@ def release_post_validate_hold(repo, source):
         if not isinstance(section, dict):
             continue
         hold = section.get("validationHold") or {}
-        if (hold.get("reason") == "chain hold: post-validate source failure"
+        if (str(hold.get("reason") or "").startswith("chain hold: ")
                 and hold.get("root") == source):
             del section["validationHold"]
             changed = True

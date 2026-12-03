@@ -51,7 +51,7 @@ class LaunchSurfaceTests(unittest.TestCase):
 
     def test_project_404_page_is_published(self):
         page = (APP / "404.html").read_text(encoding="utf-8")
-        self.assertIn('href="/fantasy-tools/"', page)
+        self.assertIn('href="/"', page)  # JEG-1748: domain root, not /fantasy-tools/
         sync = (ROOT / "pipelines" / "sync_dashboard_artifacts.py").read_text(encoding="utf-8")
         self.assertRegex(sync, r'for name in \([^)]*"404\.html"')
 

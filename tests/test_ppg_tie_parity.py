@@ -3,8 +3,9 @@ the baked ESPN leg does.
 
 The browser's live two-tier pool (curve-widget.js espnProjectionsByPos ->
 TwoTier.buildPositionTiers) ranks players by players.json espn_ppg. The baked
-leg (build_ddf_two_tier_leg.py) ranks the same players by the unrounded
-per-game rate from the ESPN CSV. Until 2026-10-08 the bake rounded espn_ppg to
+leg (build_ddf_two_tier_leg.py) ranks the same players by the per-game rate
+from the ESPN CSV, rounded to PPG_DECIMALS since JEG-1792 (2026-12-02) so
+exact ties match. Until 2026-10-08 the bake rounded espn_ppg to
 2 dp, so players the leg tells apart tied in the browser and its id tiebreak
 could order them the other way. Jordan Mason (8.6469) and Kyle Monangai
 (8.6508) both read 8.65: the leg made Monangai the 10-team standard RB
@@ -22,6 +23,7 @@ restoring round(..., 2) in bake_players makes test_bake_keeps_precision fail.
 """
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -99,6 +101,40 @@ class PpgTieParity(unittest.TestCase):
                 bad.append((p["name"], x, leg[p["player_key"]]))
         self.assertGreater(checked, 300)
         self.assertEqual(bad[:5], [], f"{len(bad)} players: espn_ppg is not the leg rate")
+
+    def test_leg_keeps_exact_ties(self):
+        """JEG-1792: equal ROS totals give the leg equal rates.
+
+        On 2026-12-01 Jam Miller (13.59 half-PPR + 0.5 * 1.4 rec) and Chris
+        Brooks (11.64 + 0.5 * 5.3) both projected 14.29 PPR points over 6
+        games. The unrounded sums sat one float ULP apart, so the leg ranked
+        them by noise while the browser (espn_ppg at PPG_DECIMALS) saw a tie
+        and broke it by id: the 14-team PPR bench split disagreed and the
+        post-rebuild gate held Week 13. Rows copied from that scrape.
+        """
+        header = DEFAULT_CSV.read_text(encoding="utf-8").splitlines()[0].split(",")
+        values = {
+            "Jam Miller": dict(team="ATL", r_rush_yds="77.4", r_rush_tds="0.6",
+                               r_receptions="1.4", r_rec_yds="9.5", ros_half_ppr="13.59"),
+            "Chris Brooks": dict(team="GB", r_rush_yds="38.0", r_rush_tds="0.2",
+                                 r_receptions="5.3", r_rec_yds="33.9", ros_half_ppr="11.64"),
+        }
+        rows = []
+        for name, v in values.items():
+            row = {col: "0.0" for col in header}
+            row.update(player=name, player_norm=name.lower(), pos="RB",
+                       has_espn_projection="True", eligible="True", r_rec_tds="0.1",
+                       weeks_covered="13-18", espn_projected_games="6",
+                       season_block_half_ppr="0.0", espn_snapshot_date="2026-12-01", **v)
+            rows.append(",".join(row[col] for col in header))
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = Path(tmp) / "espn_projections.csv"
+            csv_path.write_text("\n".join([",".join(header), *rows]) + "\n", encoding="utf-8")
+            lists, _, _ = load_espn_lists(csv_path, "ppr")
+        rates = {d["name"]: d["x"] for d in lists["RB"]}
+        self.assertEqual(set(rates), set(values))
+        self.assertEqual(rates["Jam Miller"], rates["Chris Brooks"])
+        self.assertEqual(rates["Jam Miller"], round(14.29 / 6, PPG_DECIMALS))
 
     def test_bake_keeps_precision(self):
         """Every per-game rate the bake writes rounds to PPG_DECIMALS."""
