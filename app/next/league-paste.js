@@ -215,7 +215,7 @@
     return m ? SLOT_OF[m[1]] : null;
   }
   /* JEG-1844: taxi / reserve / Yahoo NA slot labels: not lineup slots (labels stay as they were), only for the roster check */
-  var RESERVE_LINE = /^\s*\|?\s*(TAXI|RES|RESERVE|NA)\d?\s*(?:[\t|].*)?$/;
+  var RESERVE_LINE = /^\s*\|?\s*(TAXI|TX|RES|RESERVE|NA)\d?\s*(?:[\t|].*)?$/i;
   var EMPTY_LINE = /^\s*[(\-–]*\s*empty(?: slot)?\s*[)\-–]*\s*$/i;   /* an empty slot's row ("Empty", "(Empty)", "--empty--") */
   function labelCounts(text) {
     var c = {labels: 0, IR: 0, RESERVE: 0, EMPTY: 0};

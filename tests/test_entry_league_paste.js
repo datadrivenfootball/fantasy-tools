@@ -177,6 +177,15 @@ test("rosterCheck: a player line the reader drops shows as a short team (Yahoo l
   const res = LP.read(text, TABLE_ROWS, {table: TABLE});
   assert.deepStrictEqual(LP.rosterCheck(res).map(x => [x.name, x.kind, x.size - x.count]), [["Team Alpha", "short", 1]]);
 });
+test("rosterCheck: an Empty row is not a slot; a taxi / reserve / NA row is", () => {
+  const base = fs.readFileSync(path.join(LIVE_DIR, "yahoo-league-rosters.txt"), "utf8");
+  const slots = text => LP.read(text, TABLE_ROWS, {table: TABLE}).pasteSettings.rostered.perTeam[0].slots;
+  const before = slots(base);
+  const at = base.indexOf("Pos\tKickers");
+  const withRow = row => base.slice(0, at) + row + "\n" + base.slice(at);
+  assert.strictEqual(slots(withRow("BN\n(Empty)")), before, "an empty bench slot adds a label and an Empty row: no change");
+  ["Taxi", "TX", "RES", "NA"].forEach(label => assert.strictEqual(slots(withRow(label)), before + 1, label + " counts as a slot"));
+});
 test("read: matchedAll = valued players + kickers and defenses (Yahoo league rosters)", () => {
   const text = fs.readFileSync(path.join(LIVE_DIR, "yahoo-league-rosters.txt"), "utf8");
   const res = LP.read(text, LIVE_ROWS);
