@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-03T16:11:40.580151Z",
- "run_id": "1df7f2b0-eb9d-4803-9186-7d9a914b2adf",
+ "checked_at": "2026-12-03T16:26:50.449174Z",
+ "run_id": "a6abaad7-704b-4499-8290-668a9793d1c0",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -33,8 +33,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-03@2026-12-03T15:26:40.274732Z",
    "measured_site": "2026-12-03",
-   "since": "2026-12-03T16:11:40.580151Z",
-   "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Payne Durham, Quez Watkins, Seydou Traore); parse notes: RB: 3 players listed with another position"
+   "since": "2026-12-03T16:26:50.449174Z",
+   "summary": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Nick Muse, Seydou Traore); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Ky"
   },
   "draftsharks": {
    "stage": "stored_vs_chart",
@@ -45,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-03T16:11:40.580151Z",
+   "since": "2026-12-03T16:26:50.449174Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:47:10.600403Z",
    "measured_site": null,
-   "since": "2026-12-03T16:11:40.580151Z",
+   "since": "2026-12-03T16:26:50.449174Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -215,7 +215,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -276,17 +276,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "39/1131 values match exactly across 6 columns; 1092 of 1131 values moved since the save at 2026-12-03T12:16:55.199451Z (largest 200%; 6 outside the max(25%, 50) band: Geno Smith, Joe Milton); 8 players entered or left the bottom of the list since the save (churn)",
+     "summary": "42/1130 values match exactly across 6 columns; 1088 of 1130 values moved since the save at 2026-12-03T12:16:55.199451Z (largest 200%; 6 outside the max(25%, 50) band: Geno Smith, Joe Milton); 7 players entered or left the bottom of the list since the save (churn)",
      "counts": {
-      "publisher_players": 195,
+      "publisher_players": 193,
       "stored_players": 191,
-      "compared": 1131,
-      "matched": 39,
-      "mismatched": 1092,
+      "compared": 1130,
+      "matched": 42,
+      "mismatched": 1088,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 8,
+      "list_churn": 7,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
@@ -317,11 +317,11 @@
        "extra": 2
       },
       "half|2": {
-       "left": 190,
+       "left": 193,
        "right": 190,
-       "mismatched": 185,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 181,
+       "missing": 5,
+       "extra": 2
       },
       "std|1": {
        "left": 193,
@@ -339,6 +339,16 @@
       }
      },
      "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
+       "player_key": 1465,
+       "name": "Joe Milton",
+       "pos": "QB",
+       "left": "1493",
+       "right": 975.0,
+       "delta": -518.0
+      },
       {
        "type": "value_mismatch",
        "grain": "full|2",
@@ -362,12 +372,12 @@
       {
        "type": "value_mismatch",
        "grain": "half|2",
-       "player_key": 1465,
-       "name": "Joe Milton",
+       "player_key": 2608,
+       "name": "Geno Smith",
        "pos": "QB",
-       "left": "1365",
-       "right": 975.0,
-       "delta": -390.0
+       "left": "996",
+       "right": 1370.0,
+       "delta": 374.0
       },
       {
        "type": "value_mismatch",
@@ -388,16 +398,6 @@
        "left": "984",
        "right": 1353.0,
        "delta": 369.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 2608,
-       "name": "Geno Smith",
-       "pos": "QB",
-       "left": "1003",
-       "right": 1370.0,
-       "delta": 367.0
       },
       {
        "type": "value_mismatch",
@@ -499,7 +499,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -565,6 +565,17 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
+     "grain": "half|2",
+     "player_key": 1465,
+     "name": "Joe Milton",
+     "pos": "QB",
+     "left": "1493",
+     "right": 975.0,
+     "delta": -518.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
      "grain": "full|2",
      "player_key": 1465,
      "name": "Joe Milton",
@@ -588,12 +599,12 @@
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "half|2",
-     "player_key": 1465,
-     "name": "Joe Milton",
+     "player_key": 2608,
+     "name": "Geno Smith",
      "pos": "QB",
-     "left": "1365",
-     "right": 975.0,
-     "delta": -390.0
+     "left": "996",
+     "right": 1370.0,
+     "delta": 374.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -616,17 +627,6 @@
      "left": "984",
      "right": 1353.0,
      "delta": 369.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 2608,
-     "name": "Geno Smith",
-     "pos": "QB",
-     "left": "1003",
-     "right": 1370.0,
-     "delta": 367.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -807,7 +807,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1011,7 +1011,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1189,7 +1189,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1276,17 +1276,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Payne Durham, Quez Watkins, Seydou Traore); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Nick Muse, Seydou Traore); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 368,
       "stored_players": 368,
-      "compared": 1098,
-      "matched": 1098,
+      "compared": 1101,
+      "matched": 1101,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 4,
+      "list_churn": 2,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1298,22 +1298,22 @@
        "left": 368,
        "right": 368,
        "mismatched": 0,
-       "missing": 2,
-       "extra": 2
+       "missing": 1,
+       "extra": 1
       },
       "half|1": {
        "left": 368,
        "right": 368,
        "mismatched": 0,
-       "missing": 2,
-       "extra": 2
+       "missing": 1,
+       "extra": 1
       },
       "std|1": {
        "left": 368,
        "right": 368,
        "mismatched": 0,
-       "missing": 2,
-       "extra": 2
+       "missing": 1,
+       "extra": 1
       }
      },
      "publisher_version": null,
@@ -1387,7 +1387,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1445,8 +1445,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-03@2026-12-03T15:26:40.274732Z",
     "measured_site": "2026-12-03",
-    "since": "2026-12-03T16:11:40.580151Z",
-    "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Ashton Dulin, Payne Durham, Quez Watkins, Seydou Traore); parse notes: RB: 3 players listed with another position"
+    "since": "2026-12-03T16:26:50.449174Z",
+    "summary": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Nick Muse, Seydou Traore); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Ky"
    }
   },
   {
@@ -1632,14 +1632,14 @@
     },
     "freshness": {
      "status": "amber",
-     "summary": "publisher updated 2026-12-03 (0 h ago); chart shows snapshot 2026-12-02",
+     "summary": "publisher updated 2026-12-03 (1 h ago); chart shows snapshot 2026-12-02",
      "chart_snapshot": "2026-12-02",
      "publisher_vintage": "2026-12-03"
     },
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029822 values compared in the whole report)",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1803,7 +1803,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1841,7 +1841,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-03T16:11:40.580151Z",
+    "since": "2026-12-03T16:26:50.449174Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -2027,7 +2027,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-03T16:08:32.259567+00:00"
+     "report_generated_at": "2026-12-03T16:24:00.867524+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -2156,7 +2156,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:47:10.600403Z",
     "measured_site": null,
-    "since": "2026-12-03T16:11:40.580151Z",
+    "since": "2026-12-03T16:26:50.449174Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2194,5 +2194,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
