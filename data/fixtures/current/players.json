@@ -2,16 +2,16 @@
  "meta": {
   "as_of": "2026-12-03",
   "prior_blend_snapshot": "2026-09-23",
-  "espn_snapshot": "2026-12-02",
-  "rz_snapshot": "2026-12-02",
+  "espn_snapshot": "2026-12-03",
+  "rz_snapshot": "2026-12-03",
   "cbsros_snapshot": "2026-12-03",
-  "espn_snapshot_id": "sha256:199057d5de79dcaf902e0302e39fcdadde8f45932819d03d7ac713b192d37146",
-  "cbsros_snapshot_id": "sha256:cb378fc5edef4e47de0821e1fe4161dff74c7df2a66834b889a4ad85794ca9d0",
-  "rz_snapshot_id": "sha256:e2735f6ed8ebc4078af77ed63d455912fc2c9a800710ba54bfe5528599224513",
+  "espn_snapshot_id": "sha256:75552ff00197742f5599d62d562c6a9ca7668287094083d589fe7294152b1916",
+  "cbsros_snapshot_id": "sha256:eb70266d75c5325050403f4fc5aad554cf69a7065504ea34ec1a8100e3117b42",
+  "rz_snapshot_id": "sha256:67d34672aa392dfa048f69253cf2cbe24460e3f16636501d0da43a80e310ec08",
   "n_players": 1164,
   "n_espn_complete": 358,
-  "n_rz_complete": 525,
-  "n_rz_held": 37,
+  "n_rz_complete": 527,
+  "n_rz_held": 35,
   "n_cbsros_complete": 368,
   "universe": {
    "note": "Rows = ESPN's list (priced or listed at 0) + players any current-week published chart or projection source prices. A player not on ESPN's list is espn_status 'absent' (ESPN shown as missing, never 0).",
@@ -54,21 +54,21 @@
      "snapshot": "data/raw/sources/fantasycalc/week-13/snapshot.json",
      "by_combo": {
       "half_ppr-12": {
-       "QB": 31,
-       "RB": 58,
-       "WR": 73,
+       "QB": 33,
+       "RB": 57,
+       "WR": 74,
        "TE": 28
       },
       "ppr-12": {
-       "QB": 31,
-       "RB": 58,
+       "QB": 33,
+       "RB": 57,
        "WR": 74,
        "TE": 28
       },
       "standard-12": {
-       "QB": 31,
-       "RB": 58,
-       "WR": 73,
+       "QB": 33,
+       "RB": 57,
+       "WR": 74,
        "TE": 28
       }
      }
@@ -169,7 +169,7 @@
   "pricing_note": "pricing labels are uniform 'espn_only' across all positions (JEG-ECR-EXIT 2026-10-05): the primary value IS ESPN, with ESPN-purity (every ESPN-labeled field sourced ONLY from ESPN projections) for every charted position. The source-accounting audit rejects any other label.",
   "content_observation_scopes": {},
   "dataset_status": {
-   "built_at": "2026-12-03T15:27:34Z",
+   "built_at": "2026-12-03T19:49:34Z",
    "as_of": "2026-12-03",
    "summary": {
     "live": 0,
@@ -197,7 +197,7 @@
       "note": "Every charted player carries a current value model value."
      },
      "freshness": {
-      "snapshot_date": "2026-12-02",
+      "snapshot_date": "2026-12-03",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -214,7 +214,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.639810Z"
+        "evaluated_at": "2026-12-03T19:49:34.187492Z"
        }
       ]
      },
@@ -244,7 +244,7 @@
       "note": "Pure read over priced components only \u2014 missing components default to 0.0 in the primary leg (fantasy_points treats 0 identically to 'missing'). No expert blend fills the gap."
      },
      "freshness": {
-      "snapshot_date": "2026-12-02",
+      "snapshot_date": "2026-12-03",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -261,7 +261,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.639810Z"
+        "evaluated_at": "2026-12-03T19:49:34.187492Z"
        }
       ]
      },
@@ -307,7 +307,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.639903Z"
+        "evaluated_at": "2026-12-03T19:49:34.187592Z"
        }
       ]
      },
@@ -353,7 +353,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.639985Z"
+        "evaluated_at": "2026-12-03T19:49:34.187675Z"
        }
       ]
      },
@@ -399,7 +399,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.640066Z"
+        "evaluated_at": "2026-12-03T19:49:34.187760Z"
        }
       ]
      },
@@ -423,12 +423,12 @@
      "status": "stale",
      "shown_in_ui": true,
      "completeness": {
-      "priced": 525,
+      "priced": 527,
       "universe": 1164,
       "note": "Razzball where priced; no fill leg. Rank correlation vs ESPN primary 0.78\u20130.91, never 0.99+ \u2014 verified independent 2026-09-17."
      },
      "freshness": {
-      "snapshot_date": "2026-12-02",
+      "snapshot_date": "2026-12-03",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -445,7 +445,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.640150Z"
+        "evaluated_at": "2026-12-03T19:49:34.187847Z"
        }
       ]
      },
@@ -491,7 +491,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-03T15:27:34.640240Z"
+        "evaluated_at": "2026-12-03T19:49:34.187931Z"
        }
       ]
      },
@@ -574,26 +574,26 @@
    },
    "rz_ppg": {
     "standard": 21.4,
-    "half_ppr": 23.2,
-    "ppr": 25.0
+    "half_ppr": 23.1,
+    "ppr": 24.9
    },
    "rz_ros": {
     "standard": 128.4,
-    "half_ppr": 139.2,
-    "ppr": 150.0
+    "half_ppr": 138.6,
+    "ppr": 149.4
    },
    "rz_filled_ppg": {
     "standard": 21.4,
-    "half_ppr": 23.2,
-    "ppr": 25.0
+    "half_ppr": 23.1,
+    "ppr": 24.9
    },
    "rz_filled_ros": {
     "standard": 128.4,
-    "half_ppr": 139.2,
-    "ppr": 150.0
+    "half_ppr": 138.6,
+    "ppr": 149.4
    },
-   "delta_rz_espn": -11.56,
-   "delta_rz_espn_ppg": -1.93,
+   "delta_rz_espn": -12.16,
+   "delta_rz_espn_ppg": -2.03,
    "cbsros_ppg": {
     "standard": 19.2,
     "half_ppr": 21.283,
@@ -609,7 +609,7 @@
     "half_ppr": 304.48,
     "ppr": 337.18
    },
-   "delta_rz_espn_ppg_demeaned": -1.72,
+   "delta_rz_espn_ppg_demeaned": -1.82,
    "preseason_ecr_rank": 1
   },
   {
@@ -672,31 +672,31 @@
     "ppr": 23.143333
    },
    "rz_ppg": {
-    "standard": 17.5,
-    "half_ppr": 17.5,
-    "ppr": 17.5
+    "standard": 17.4,
+    "half_ppr": 17.4,
+    "ppr": 17.4
    },
    "rz_ros": {
-    "standard": 105.0,
-    "half_ppr": 105.0,
-    "ppr": 105.0
+    "standard": 104.4,
+    "half_ppr": 104.4,
+    "ppr": 104.4
    },
    "rz_filled_ppg": {
-    "standard": 17.5,
-    "half_ppr": 17.5,
-    "ppr": 17.5
+    "standard": 17.4,
+    "half_ppr": 17.4,
+    "ppr": 17.4
    },
    "rz_filled_ros": {
-    "standard": 105.0,
-    "half_ppr": 105.0,
-    "ppr": 105.0
+    "standard": 104.4,
+    "half_ppr": 104.4,
+    "ppr": 104.4
    },
-   "delta_rz_espn": -33.86,
-   "delta_rz_espn_ppg": -5.64,
+   "delta_rz_espn": -34.46,
+   "delta_rz_espn_ppg": -5.74,
    "cbsros_ppg": {
-    "standard": 24.683,
-    "half_ppr": 24.683,
-    "ppr": 24.683
+    "standard": 24.65,
+    "half_ppr": 24.65,
+    "ppr": 24.65
    },
    "prior_espn_ros": {
     "standard": 282.91,
@@ -708,7 +708,7 @@
     "half_ppr": 313.02,
     "ppr": 313.02
    },
-   "delta_rz_espn_ppg_demeaned": -2.53,
+   "delta_rz_espn_ppg_demeaned": -2.62,
    "preseason_ecr_rank": 4
   },
   {
@@ -891,9 +891,9 @@
    "delta_rz_espn": -42.36,
    "delta_rz_espn_ppg": -7.06,
    "cbsros_ppg": {
-    "standard": 20.583,
-    "half_ppr": 20.583,
-    "ppr": 20.583
+    "standard": 20.55,
+    "half_ppr": 20.55,
+    "ppr": 20.55
    },
    "prior_espn_ros": {
     "standard": 297.44,
@@ -905,7 +905,7 @@
     "half_ppr": 310.68,
     "ppr": 310.68
    },
-   "delta_rz_espn_ppg_demeaned": -3.95,
+   "delta_rz_espn_ppg_demeaned": -3.94,
    "preseason_ecr_rank": 11
   },
   {
@@ -1003,7 +1003,7 @@
     "half_ppr": 276.87,
     "ppr": 337.12
    },
-   "delta_rz_espn_ppg_demeaned": -4.96,
+   "delta_rz_espn_ppg_demeaned": -4.94,
    "preseason_ecr_rank": 1
   },
   {
@@ -1101,7 +1101,7 @@
     "half_ppr": 249.16,
     "ppr": 300.11
    },
-   "delta_rz_espn_ppg_demeaned": 0.48,
+   "delta_rz_espn_ppg_demeaned": 0.5,
    "preseason_ecr_rank": 3
   },
   {
@@ -1199,7 +1199,7 @@
     "half_ppr": 351.48,
     "ppr": 351.48
    },
-   "delta_rz_espn_ppg_demeaned": -1.79,
+   "delta_rz_espn_ppg_demeaned": -1.78,
    "preseason_ecr_rank": 1
   },
   {
@@ -1261,31 +1261,31 @@
     "ppr": 20.863333
    },
    "rz_ppg": {
-    "standard": 17.4,
-    "half_ppr": 17.4,
-    "ppr": 17.4
+    "standard": 17.3,
+    "half_ppr": 17.3,
+    "ppr": 17.3
    },
    "rz_ros": {
-    "standard": 104.4,
-    "half_ppr": 104.4,
-    "ppr": 104.4
+    "standard": 103.8,
+    "half_ppr": 103.8,
+    "ppr": 103.8
    },
    "rz_filled_ppg": {
-    "standard": 17.4,
-    "half_ppr": 17.4,
-    "ppr": 17.4
+    "standard": 17.3,
+    "half_ppr": 17.3,
+    "ppr": 17.3
    },
    "rz_filled_ros": {
-    "standard": 104.4,
-    "half_ppr": 104.4,
-    "ppr": 104.4
+    "standard": 103.8,
+    "half_ppr": 103.8,
+    "ppr": 103.8
    },
-   "delta_rz_espn": -20.78,
-   "delta_rz_espn_ppg": -3.46,
+   "delta_rz_espn": -21.38,
+   "delta_rz_espn_ppg": -3.56,
    "cbsros_ppg": {
-    "standard": 20.95,
-    "half_ppr": 20.95,
-    "ppr": 20.95
+    "standard": 20.883,
+    "half_ppr": 20.883,
+    "ppr": 20.883
    },
    "prior_espn_ros": {
     "standard": 255.55,
@@ -1297,7 +1297,7 @@
     "half_ppr": 258.68,
     "ppr": 258.68
    },
-   "delta_rz_espn_ppg_demeaned": -0.35,
+   "delta_rz_espn_ppg_demeaned": -0.44,
    "preseason_ecr_rank": 23
   },
   {
@@ -1359,31 +1359,31 @@
     "ppr": 20.698333
    },
    "rz_ppg": {
-    "standard": 14.7,
-    "half_ppr": 14.7,
-    "ppr": 14.7
+    "standard": 14.6,
+    "half_ppr": 14.6,
+    "ppr": 14.6
    },
    "rz_ros": {
-    "standard": 88.2,
-    "half_ppr": 88.2,
-    "ppr": 88.2
+    "standard": 87.6,
+    "half_ppr": 87.6,
+    "ppr": 87.6
    },
    "rz_filled_ppg": {
-    "standard": 14.7,
-    "half_ppr": 14.7,
-    "ppr": 14.7
+    "standard": 14.6,
+    "half_ppr": 14.6,
+    "ppr": 14.6
    },
    "rz_filled_ros": {
-    "standard": 88.2,
-    "half_ppr": 88.2,
-    "ppr": 88.2
+    "standard": 87.6,
+    "half_ppr": 87.6,
+    "ppr": 87.6
    },
-   "delta_rz_espn": -35.99,
-   "delta_rz_espn_ppg": -6.0,
+   "delta_rz_espn": -36.59,
+   "delta_rz_espn_ppg": -6.1,
    "cbsros_ppg": {
-    "standard": 21.917,
-    "half_ppr": 21.917,
-    "ppr": 21.917
+    "standard": 21.85,
+    "half_ppr": 21.85,
+    "ppr": 21.85
    },
    "prior_espn_ros": {
     "standard": 290.04,
@@ -1395,7 +1395,7 @@
     "half_ppr": 305.48,
     "ppr": 305.48
    },
-   "delta_rz_espn_ppg_demeaned": -2.89,
+   "delta_rz_espn_ppg_demeaned": -2.98,
    "preseason_ecr_rank": 9
   },
   {
@@ -1480,8 +1480,8 @@
    "delta_rz_espn_ppg": -1.11,
    "cbsros_ppg": {
     "standard": 16.2,
-    "half_ppr": 17.95,
-    "ppr": 19.7
+    "half_ppr": 18.033,
+    "ppr": 19.867
    },
    "prior_espn_ros": {
     "standard": 241.02,
@@ -1555,31 +1555,31 @@
     "ppr": 20.566667
    },
    "rz_ppg": {
-    "standard": 16.2,
-    "half_ppr": 16.2,
-    "ppr": 16.2
+    "standard": 16.1,
+    "half_ppr": 16.1,
+    "ppr": 16.1
    },
    "rz_ros": {
-    "standard": 97.2,
-    "half_ppr": 97.2,
-    "ppr": 97.2
+    "standard": 96.6,
+    "half_ppr": 96.6,
+    "ppr": 96.6
    },
    "rz_filled_ppg": {
-    "standard": 16.2,
-    "half_ppr": 16.2,
-    "ppr": 16.2
+    "standard": 16.1,
+    "half_ppr": 16.1,
+    "ppr": 16.1
    },
    "rz_filled_ros": {
-    "standard": 97.2,
-    "half_ppr": 97.2,
-    "ppr": 97.2
+    "standard": 96.6,
+    "half_ppr": 96.6,
+    "ppr": 96.6
    },
-   "delta_rz_espn": -26.2,
-   "delta_rz_espn_ppg": -4.37,
+   "delta_rz_espn": -26.8,
+   "delta_rz_espn_ppg": -4.47,
    "cbsros_ppg": {
-    "standard": 21.1,
-    "half_ppr": 21.1,
-    "ppr": 21.1
+    "standard": 21.083,
+    "half_ppr": 21.083,
+    "ppr": 21.083
    },
    "prior_espn_ros": {
     "standard": 247.73,
@@ -1591,7 +1591,7 @@
     "half_ppr": 311.94,
     "ppr": 311.94
    },
-   "delta_rz_espn_ppg_demeaned": -1.26,
+   "delta_rz_espn_ppg_demeaned": -1.35,
    "preseason_ecr_rank": 6
   },
   {
@@ -1653,31 +1653,31 @@
     "ppr": 20.308333
    },
    "rz_ppg": {
-    "standard": 14.5,
+    "standard": 14.4,
     "half_ppr": 15.7,
     "ppr": 17.0
    },
    "rz_ros": {
-    "standard": 87.0,
+    "standard": 86.4,
     "half_ppr": 94.2,
     "ppr": 102.0
    },
    "rz_filled_ppg": {
-    "standard": 14.5,
+    "standard": 14.4,
     "half_ppr": 15.7,
     "ppr": 17.0
    },
    "rz_filled_ros": {
-    "standard": 87.0,
+    "standard": 86.4,
     "half_ppr": 94.2,
     "ppr": 102.0
    },
    "delta_rz_espn": -19.85,
    "delta_rz_espn_ppg": -3.31,
    "cbsros_ppg": {
-    "standard": 13.433,
-    "half_ppr": 14.767,
-    "ppr": 16.1
+    "standard": 13.533,
+    "half_ppr": 14.867,
+    "ppr": 16.2
    },
    "prior_espn_ros": {
     "standard": 167.38,
@@ -1751,31 +1751,31 @@
     "ppr": 19.93
    },
    "rz_ppg": {
-    "standard": 14.6,
-    "half_ppr": 16.0,
-    "ppr": 17.4
+    "standard": 16.2,
+    "half_ppr": 17.9,
+    "ppr": 19.6
    },
    "rz_ros": {
-    "standard": 87.6,
-    "half_ppr": 96.0,
-    "ppr": 104.4
+    "standard": 97.2,
+    "half_ppr": 107.4,
+    "ppr": 117.6
    },
    "rz_filled_ppg": {
-    "standard": 14.6,
-    "half_ppr": 16.0,
-    "ppr": 17.4
+    "standard": 16.2,
+    "half_ppr": 17.9,
+    "ppr": 19.6
    },
    "rz_filled_ros": {
-    "standard": 87.6,
-    "half_ppr": 96.0,
-    "ppr": 104.4
+    "standard": 97.2,
+    "half_ppr": 107.4,
+    "ppr": 117.6
    },
-   "delta_rz_espn": -15.18,
-   "delta_rz_espn_ppg": -2.53,
+   "delta_rz_espn": -1.98,
+   "delta_rz_espn_ppg": -0.33,
    "cbsros_ppg": {
-    "standard": 13.1,
-    "half_ppr": 14.183,
-    "ppr": 15.267
+    "standard": 13.6,
+    "half_ppr": 14.683,
+    "ppr": 15.767
    },
    "prior_espn_ros": {
     "standard": 188.9,
@@ -1787,7 +1787,7 @@
     "half_ppr": 176.85,
     "ppr": 191.95
    },
-   "delta_rz_espn_ppg_demeaned": -2.32,
+   "delta_rz_espn_ppg_demeaned": -0.12,
    "preseason_ecr_rank": 19
   },
   {
@@ -1849,27 +1849,27 @@
     "ppr": 19.626667
    },
    "rz_ppg": {
-    "standard": 16.0,
-    "half_ppr": 16.0,
-    "ppr": 16.0
+    "standard": 16.1,
+    "half_ppr": 16.1,
+    "ppr": 16.1
    },
    "rz_ros": {
-    "standard": 96.0,
-    "half_ppr": 96.0,
-    "ppr": 96.0
+    "standard": 96.6,
+    "half_ppr": 96.6,
+    "ppr": 96.6
    },
    "rz_filled_ppg": {
-    "standard": 16.0,
-    "half_ppr": 16.0,
-    "ppr": 16.0
+    "standard": 16.1,
+    "half_ppr": 16.1,
+    "ppr": 16.1
    },
    "rz_filled_ros": {
-    "standard": 96.0,
-    "half_ppr": 96.0,
-    "ppr": 96.0
+    "standard": 96.6,
+    "half_ppr": 96.6,
+    "ppr": 96.6
    },
-   "delta_rz_espn": -21.76,
-   "delta_rz_espn_ppg": -3.63,
+   "delta_rz_espn": -21.16,
+   "delta_rz_espn_ppg": -3.53,
    "cbsros_ppg": {
     "standard": 21.383,
     "half_ppr": 21.383,
@@ -1885,7 +1885,7 @@
     "half_ppr": 298.02,
     "ppr": 298.02
    },
-   "delta_rz_espn_ppg_demeaned": -0.52,
+   "delta_rz_espn_ppg_demeaned": -0.41,
    "preseason_ecr_rank": 14
   },
   {
@@ -1948,22 +1948,22 @@
    },
    "rz_ppg": {
     "standard": 14.0,
-    "half_ppr": 15.7,
+    "half_ppr": 15.8,
     "ppr": 17.5
    },
    "rz_ros": {
     "standard": 84.0,
-    "half_ppr": 94.2,
+    "half_ppr": 94.8,
     "ppr": 105.0
    },
    "rz_filled_ppg": {
     "standard": 14.0,
-    "half_ppr": 15.7,
+    "half_ppr": 15.8,
     "ppr": 17.5
    },
    "rz_filled_ros": {
     "standard": 84.0,
-    "half_ppr": 94.2,
+    "half_ppr": 94.8,
     "ppr": 105.0
    },
    "delta_rz_espn": -12.1,
@@ -2081,7 +2081,7 @@
     "half_ppr": 294.03,
     "ppr": 294.03
    },
-   "delta_rz_espn_ppg_demeaned": -0.66,
+   "delta_rz_espn_ppg_demeaned": -0.65,
    "preseason_ecr_rank": 15
   },
   {
@@ -2179,7 +2179,7 @@
     "half_ppr": 249.44,
     "ppr": 305.64
    },
-   "delta_rz_espn_ppg_demeaned": -2.04,
+   "delta_rz_espn_ppg_demeaned": -2.02,
    "preseason_ecr_rank": 4
   },
   {
@@ -2277,7 +2277,7 @@
     "half_ppr": 198.65,
     "ppr": 245.2
    },
-   "delta_rz_espn_ppg_demeaned": -2.15,
+   "delta_rz_espn_ppg_demeaned": -2.13,
    "preseason_ecr_rank": null
   },
   {
@@ -2339,31 +2339,31 @@
     "ppr": 18.193333
    },
    "rz_ppg": {
-    "standard": 16.4,
-    "half_ppr": 16.4,
-    "ppr": 16.4
+    "standard": 16.3,
+    "half_ppr": 16.3,
+    "ppr": 16.3
    },
    "rz_ros": {
-    "standard": 98.4,
-    "half_ppr": 98.4,
-    "ppr": 98.4
+    "standard": 97.8,
+    "half_ppr": 97.8,
+    "ppr": 97.8
    },
    "rz_filled_ppg": {
-    "standard": 16.4,
-    "half_ppr": 16.4,
-    "ppr": 16.4
+    "standard": 16.3,
+    "half_ppr": 16.3,
+    "ppr": 16.3
    },
    "rz_filled_ros": {
-    "standard": 98.4,
-    "half_ppr": 98.4,
-    "ppr": 98.4
+    "standard": 97.8,
+    "half_ppr": 97.8,
+    "ppr": 97.8
    },
-   "delta_rz_espn": -10.76,
-   "delta_rz_espn_ppg": -1.79,
+   "delta_rz_espn": -11.36,
+   "delta_rz_espn_ppg": -1.89,
    "cbsros_ppg": {
-    "standard": 20.45,
-    "half_ppr": 20.45,
-    "ppr": 20.45
+    "standard": 20.383,
+    "half_ppr": 20.383,
+    "ppr": 20.383
    },
    "prior_espn_ros": {
     "standard": 225.28,
@@ -2375,7 +2375,7 @@
     "half_ppr": 281.51,
     "ppr": 281.51
    },
-   "delta_rz_espn_ppg_demeaned": 1.32,
+   "delta_rz_espn_ppg_demeaned": 1.23,
    "preseason_ecr_rank": 7
   },
   {
@@ -2459,9 +2459,9 @@
    "delta_rz_espn": -10.67,
    "delta_rz_espn_ppg": -1.78,
    "cbsros_ppg": {
-    "standard": 20.533,
-    "half_ppr": 20.533,
-    "ppr": 20.533
+    "standard": 20.6,
+    "half_ppr": 20.6,
+    "ppr": 20.6
    },
    "prior_espn_ros": {
     "standard": 255.84,
@@ -2473,7 +2473,7 @@
     "half_ppr": 270.29,
     "ppr": 270.29
    },
-   "delta_rz_espn_ppg_demeaned": 1.33,
+   "delta_rz_espn_ppg_demeaned": 1.34,
    "preseason_ecr_rank": 18
   },
   {
@@ -2557,9 +2557,9 @@
    "delta_rz_espn": -32.26,
    "delta_rz_espn_ppg": -5.38,
    "cbsros_ppg": {
-    "standard": 15.733,
-    "half_ppr": 15.733,
-    "ppr": 15.733
+    "standard": 15.717,
+    "half_ppr": 15.717,
+    "ppr": 15.717
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -2567,7 +2567,7 @@
     "half_ppr": 11.32,
     "ppr": 11.32
    },
-   "delta_rz_espn_ppg_demeaned": -2.27,
+   "delta_rz_espn_ppg_demeaned": -2.26,
    "preseason_ecr_rank": 37
   },
   {
@@ -2763,7 +2763,7 @@
     "half_ppr": 222.23,
     "ppr": 270.28
    },
-   "delta_rz_espn_ppg_demeaned": -3.2,
+   "delta_rz_espn_ppg_demeaned": -3.18,
    "preseason_ecr_rank": 5
   },
   {
@@ -2826,22 +2826,22 @@
    },
    "rz_ppg": {
     "standard": 11.7,
-    "half_ppr": 13.0,
+    "half_ppr": 13.1,
     "ppr": 14.4
    },
    "rz_ros": {
     "standard": 70.2,
-    "half_ppr": 78.0,
+    "half_ppr": 78.6,
     "ppr": 86.4
    },
    "rz_filled_ppg": {
     "standard": 11.7,
-    "half_ppr": 13.0,
+    "half_ppr": 13.1,
     "ppr": 14.4
    },
    "rz_filled_ros": {
     "standard": 70.2,
-    "half_ppr": 78.0,
+    "half_ppr": 78.6,
     "ppr": 86.4
    },
    "delta_rz_espn": -17.46,
@@ -2959,7 +2959,7 @@
     "half_ppr": 237.63,
     "ppr": 237.63
    },
-   "delta_rz_espn_ppg_demeaned": -0.39,
+   "delta_rz_espn_ppg_demeaned": -0.38,
    "preseason_ecr_rank": 26
   },
   {
@@ -3057,7 +3057,7 @@
     "half_ppr": 301.32,
     "ppr": 301.32
    },
-   "delta_rz_espn_ppg_demeaned": 0.06,
+   "delta_rz_espn_ppg_demeaned": 0.07,
    "preseason_ecr_rank": 12
   },
   {
@@ -3141,9 +3141,9 @@
    "delta_rz_espn": -6.8,
    "delta_rz_espn_ppg": -1.13,
    "cbsros_ppg": {
-    "standard": 16.3,
-    "half_ppr": 16.3,
-    "ppr": 16.3
+    "standard": 16.283,
+    "half_ppr": 16.283,
+    "ppr": 16.283
    },
    "prior_espn_ros": {
     "standard": 228.63,
@@ -3155,7 +3155,7 @@
     "half_ppr": 240.59,
     "ppr": 240.59
    },
-   "delta_rz_espn_ppg_demeaned": 1.98,
+   "delta_rz_espn_ppg_demeaned": 1.99,
    "preseason_ecr_rank": 25
   },
   {
@@ -3311,9 +3311,9 @@
    "delta_rz_espn": -12.48,
    "delta_rz_espn_ppg": -2.5,
    "cbsros_ppg": {
-    "standard": 22.28,
-    "half_ppr": 22.28,
-    "ppr": 22.28
+    "standard": 22.3,
+    "half_ppr": 22.3,
+    "ppr": 22.3
    },
    "prior_espn_ros": {
     "standard": 280.81,
@@ -3325,7 +3325,7 @@
     "half_ppr": 316.72,
     "ppr": 316.72
    },
-   "delta_rz_espn_ppg_demeaned": 0.61,
+   "delta_rz_espn_ppg_demeaned": 0.62,
    "preseason_ecr_rank": 10
   },
   {
@@ -3387,31 +3387,31 @@
     "ppr": 16.681667
    },
    "rz_ppg": {
-    "standard": 10.6,
-    "half_ppr": 10.6,
-    "ppr": 10.6
+    "standard": 10.5,
+    "half_ppr": 10.5,
+    "ppr": 10.5
    },
    "rz_ros": {
-    "standard": 63.6,
-    "half_ppr": 63.6,
-    "ppr": 63.6
+    "standard": 63.0,
+    "half_ppr": 63.0,
+    "ppr": 63.0
    },
    "rz_filled_ppg": {
-    "standard": 10.6,
-    "half_ppr": 10.6,
-    "ppr": 10.6
+    "standard": 10.5,
+    "half_ppr": 10.5,
+    "ppr": 10.5
    },
    "rz_filled_ros": {
-    "standard": 63.6,
-    "half_ppr": 63.6,
-    "ppr": 63.6
+    "standard": 63.0,
+    "half_ppr": 63.0,
+    "ppr": 63.0
    },
-   "delta_rz_espn": -36.49,
-   "delta_rz_espn_ppg": -6.08,
+   "delta_rz_espn": -37.09,
+   "delta_rz_espn_ppg": -6.18,
    "cbsros_ppg": {
-    "standard": 16.8,
-    "half_ppr": 16.8,
-    "ppr": 16.8
+    "standard": 16.767,
+    "half_ppr": 16.767,
+    "ppr": 16.767
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -3419,7 +3419,7 @@
     "half_ppr": 5.42,
     "ppr": 5.42
    },
-   "delta_rz_espn_ppg_demeaned": -2.97,
+   "delta_rz_espn_ppg_demeaned": -3.06,
    "preseason_ecr_rank": 68
   },
   {
@@ -3518,7 +3518,7 @@
     "half_ppr": 118.97,
     "ppr": 144.12
    },
-   "delta_rz_espn_ppg_demeaned": -0.67,
+   "delta_rz_espn_ppg_demeaned": -0.65,
    "preseason_ecr_rank": 47
   },
   {
@@ -3602,9 +3602,9 @@
    "delta_rz_espn": -14.35,
    "delta_rz_espn_ppg": -2.39,
    "cbsros_ppg": {
-    "standard": 16.5,
-    "half_ppr": 16.5,
-    "ppr": 16.5
+    "standard": 16.65,
+    "half_ppr": 16.65,
+    "ppr": 16.65
    },
    "prior_espn_ros": {
     "standard": 174.99,
@@ -3616,7 +3616,7 @@
     "half_ppr": 288.26,
     "ppr": 288.26
    },
-   "delta_rz_espn_ppg_demeaned": 0.72,
+   "delta_rz_espn_ppg_demeaned": 0.73,
    "preseason_ecr_rank": 19
   },
   {
@@ -3678,27 +3678,27 @@
     "ppr": 16.338333
    },
    "rz_ppg": {
-    "standard": 13.1,
-    "half_ppr": 14.5,
-    "ppr": 15.8
+    "standard": 12.4,
+    "half_ppr": 13.7,
+    "ppr": 14.9
    },
    "rz_ros": {
-    "standard": 78.6,
-    "half_ppr": 87.0,
-    "ppr": 94.8
+    "standard": 74.4,
+    "half_ppr": 82.2,
+    "ppr": 89.4
    },
    "rz_filled_ppg": {
-    "standard": 13.1,
-    "half_ppr": 14.5,
-    "ppr": 15.8
+    "standard": 12.4,
+    "half_ppr": 13.7,
+    "ppr": 14.9
    },
    "rz_filled_ros": {
-    "standard": 78.6,
-    "half_ppr": 87.0,
-    "ppr": 94.8
+    "standard": 74.4,
+    "half_ppr": 82.2,
+    "ppr": 89.4
    },
-   "delta_rz_espn": -3.23,
-   "delta_rz_espn_ppg": -0.54,
+   "delta_rz_espn": -8.63,
+   "delta_rz_espn_ppg": -1.44,
    "cbsros_ppg": {
     "standard": 12.4,
     "half_ppr": 14.15,
@@ -3710,7 +3710,7 @@
     "half_ppr": 44.88,
     "ppr": 49.98
    },
-   "delta_rz_espn_ppg_demeaned": -0.33,
+   "delta_rz_espn_ppg_demeaned": -1.23,
    "preseason_ecr_rank": 45
   },
   {
@@ -3809,7 +3809,7 @@
     "half_ppr": 184.73,
     "ppr": 226.73
    },
-   "delta_rz_espn_ppg_demeaned": 0.36,
+   "delta_rz_espn_ppg_demeaned": 0.38,
    "preseason_ecr_rank": null
   },
   {
@@ -3872,22 +3872,22 @@
     "ppr": 15.993333
    },
    "rz_ppg": {
-    "standard": 8.5,
+    "standard": 8.4,
     "half_ppr": 11.1,
     "ppr": 13.8
    },
    "rz_ros": {
-    "standard": 51.0,
+    "standard": 50.4,
     "half_ppr": 66.6,
     "ppr": 82.8
    },
    "rz_filled_ppg": {
-    "standard": 8.5,
+    "standard": 8.4,
     "half_ppr": 11.1,
     "ppr": 13.8
    },
    "rz_filled_ros": {
-    "standard": 51.0,
+    "standard": 50.4,
     "half_ppr": 66.6,
     "ppr": 82.8
    },
@@ -3908,7 +3908,7 @@
     "half_ppr": 163.76,
     "ppr": 197.06
    },
-   "delta_rz_espn_ppg_demeaned": -1.85,
+   "delta_rz_espn_ppg_demeaned": -1.83,
    "preseason_ecr_rank": 12
   },
   {
@@ -4068,27 +4068,27 @@
     "ppr": 15.945
    },
    "rz_ppg": {
-    "standard": 15.3,
-    "half_ppr": 15.3,
-    "ppr": 15.3
+    "standard": 15.4,
+    "half_ppr": 15.4,
+    "ppr": 15.4
    },
    "rz_ros": {
-    "standard": 91.8,
-    "half_ppr": 91.8,
-    "ppr": 91.8
+    "standard": 92.4,
+    "half_ppr": 92.4,
+    "ppr": 92.4
    },
    "rz_filled_ppg": {
-    "standard": 15.3,
-    "half_ppr": 15.3,
-    "ppr": 15.3
+    "standard": 15.4,
+    "half_ppr": 15.4,
+    "ppr": 15.4
    },
    "rz_filled_ros": {
-    "standard": 91.8,
-    "half_ppr": 91.8,
-    "ppr": 91.8
+    "standard": 92.4,
+    "half_ppr": 92.4,
+    "ppr": 92.4
    },
-   "delta_rz_espn": -3.87,
-   "delta_rz_espn_ppg": -0.64,
+   "delta_rz_espn": -3.27,
+   "delta_rz_espn_ppg": -0.54,
    "cbsros_ppg": {
     "standard": 15.783,
     "half_ppr": 15.783,
@@ -4100,7 +4100,7 @@
     "half_ppr": 6.64,
     "ppr": 6.64
    },
-   "delta_rz_espn_ppg_demeaned": 2.47,
+   "delta_rz_espn_ppg_demeaned": 2.58,
    "preseason_ecr_rank": 50
   },
   {
@@ -4198,7 +4198,7 @@
     "half_ppr": 297.82,
     "ppr": 297.82
    },
-   "delta_rz_espn_ppg_demeaned": -0.98,
+   "delta_rz_espn_ppg_demeaned": -0.97,
    "preseason_ecr_rank": 22
   },
   {
@@ -4282,9 +4282,9 @@
    "delta_rz_espn": -18.49,
    "delta_rz_espn_ppg": -3.08,
    "cbsros_ppg": {
-    "standard": 15.9,
-    "half_ppr": 15.9,
-    "ppr": 15.9
+    "standard": 15.55,
+    "half_ppr": 15.55,
+    "ppr": 15.55
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -4292,7 +4292,7 @@
     "half_ppr": 88.64,
     "ppr": 88.64
    },
-   "delta_rz_espn_ppg_demeaned": 0.03,
+   "delta_rz_espn_ppg_demeaned": 0.04,
    "preseason_ecr_rank": 34
   },
   {
@@ -4386,7 +4386,7 @@
     "half_ppr": 8.77,
     "ppr": 8.77
    },
-   "delta_rz_espn_ppg_demeaned": -1.58,
+   "delta_rz_espn_ppg_demeaned": -1.57,
    "preseason_ecr_rank": 54
   },
   {
@@ -4480,7 +4480,7 @@
     "half_ppr": 9.28,
     "ppr": 9.28
    },
-   "delta_rz_espn_ppg_demeaned": -3.7,
+   "delta_rz_espn_ppg_demeaned": -3.69,
    "preseason_ecr_rank": 64
   },
   {
@@ -4748,7 +4748,7 @@
     "half_ppr": 80.16,
     "ppr": 80.16
    },
-   "delta_rz_espn_ppg_demeaned": 0.65,
+   "delta_rz_espn_ppg_demeaned": 0.66,
    "preseason_ecr_rank": 32
   },
   {
@@ -4811,30 +4811,30 @@
    },
    "rz_ppg": {
     "standard": 11.2,
-    "half_ppr": 12.4,
-    "ppr": 13.6
+    "half_ppr": 12.5,
+    "ppr": 13.7
    },
    "rz_ros": {
     "standard": 67.2,
-    "half_ppr": 74.4,
-    "ppr": 81.6
+    "half_ppr": 75.0,
+    "ppr": 82.2
    },
    "rz_filled_ppg": {
     "standard": 11.2,
-    "half_ppr": 12.4,
-    "ppr": 13.6
+    "half_ppr": 12.5,
+    "ppr": 13.7
    },
    "rz_filled_ros": {
     "standard": 67.2,
-    "half_ppr": 74.4,
-    "ppr": 81.6
+    "half_ppr": 75.0,
+    "ppr": 82.2
    },
-   "delta_rz_espn": -10.55,
-   "delta_rz_espn_ppg": -1.76,
+   "delta_rz_espn": -9.95,
+   "delta_rz_espn_ppg": -1.66,
    "cbsros_ppg": {
-    "standard": 12.2,
-    "half_ppr": 13.7,
-    "ppr": 15.2
+    "standard": 12.1,
+    "half_ppr": 13.6,
+    "ppr": 15.1
    },
    "prior_espn_ros": {
     "standard": 166.29,
@@ -4846,7 +4846,7 @@
     "half_ppr": 176.39,
     "ppr": 194.14
    },
-   "delta_rz_espn_ppg_demeaned": -1.55,
+   "delta_rz_espn_ppg_demeaned": -1.45,
    "preseason_ecr_rank": 18
   },
   {
@@ -5044,7 +5044,7 @@
     "half_ppr": 304.79,
     "ppr": 304.79
    },
-   "delta_rz_espn_ppg_demeaned": 2.3,
+   "delta_rz_espn_ppg_demeaned": 2.31,
    "preseason_ecr_rank": 8
   },
   {
@@ -5142,7 +5142,7 @@
     "half_ppr": 306.6,
     "ppr": 306.6
    },
-   "delta_rz_espn_ppg_demeaned": -0.12,
+   "delta_rz_espn_ppg_demeaned": -0.11,
    "preseason_ecr_rank": 16
   },
   {
@@ -5205,22 +5205,22 @@
    },
    "rz_ppg": {
     "standard": 11.2,
-    "half_ppr": 12.2,
+    "half_ppr": 12.3,
     "ppr": 13.3
    },
    "rz_ros": {
     "standard": 67.2,
-    "half_ppr": 73.2,
+    "half_ppr": 73.8,
     "ppr": 79.8
    },
    "rz_filled_ppg": {
     "standard": 11.2,
-    "half_ppr": 12.2,
+    "half_ppr": 12.3,
     "ppr": 13.3
    },
    "rz_filled_ros": {
     "standard": 67.2,
-    "half_ppr": 73.2,
+    "half_ppr": 73.8,
     "ppr": 79.8
    },
    "delta_rz_espn": -10.09,
@@ -5303,30 +5303,30 @@
    },
    "rz_ppg": {
     "standard": 14.0,
-    "half_ppr": 15.6,
-    "ppr": 17.1
+    "half_ppr": 15.5,
+    "ppr": 17.0
    },
    "rz_ros": {
     "standard": 84.0,
-    "half_ppr": 93.6,
-    "ppr": 102.6
+    "half_ppr": 93.0,
+    "ppr": 102.0
    },
    "rz_filled_ppg": {
     "standard": 14.0,
-    "half_ppr": 15.6,
-    "ppr": 17.1
+    "half_ppr": 15.5,
+    "ppr": 17.0
    },
    "rz_filled_ros": {
     "standard": 84.0,
-    "half_ppr": 93.6,
-    "ppr": 102.6
+    "half_ppr": 93.0,
+    "ppr": 102.0
    },
-   "delta_rz_espn": 13.31,
-   "delta_rz_espn_ppg": 2.22,
+   "delta_rz_espn": 12.71,
+   "delta_rz_espn_ppg": 2.12,
    "cbsros_ppg": {
-    "standard": 10.633,
-    "half_ppr": 12.133,
-    "ppr": 13.633
+    "standard": 10.533,
+    "half_ppr": 12.033,
+    "ppr": 13.533
    },
    "prior_espn_ros": {
     "standard": 153.38,
@@ -5338,7 +5338,7 @@
     "half_ppr": 170.88,
     "ppr": 189.23
    },
-   "delta_rz_espn_ppg_demeaned": 2.43,
+   "delta_rz_espn_ppg_demeaned": 2.33,
    "preseason_ecr_rank": 27
   },
   {
@@ -5402,22 +5402,22 @@
    },
    "rz_ppg": {
     "standard": 8.5,
-    "half_ppr": 10.8,
+    "half_ppr": 10.7,
     "ppr": 13.0
    },
    "rz_ros": {
     "standard": 51.0,
-    "half_ppr": 64.8,
+    "half_ppr": 64.2,
     "ppr": 78.0
    },
    "rz_filled_ppg": {
     "standard": 8.5,
-    "half_ppr": 10.8,
+    "half_ppr": 10.7,
     "ppr": 13.0
    },
    "rz_filled_ros": {
     "standard": 51.0,
-    "half_ppr": 64.8,
+    "half_ppr": 64.2,
     "ppr": 78.0
    },
    "delta_rz_espn": -10.22,
@@ -5437,7 +5437,7 @@
     "half_ppr": 153.27,
     "ppr": 183.42
    },
-   "delta_rz_espn_ppg_demeaned": -1.36,
+   "delta_rz_espn_ppg_demeaned": -1.34,
    "preseason_ecr_rank": 29
   },
   {
@@ -5531,7 +5531,7 @@
     "half_ppr": 8.62,
     "ppr": 8.62
    },
-   "delta_rz_espn_ppg_demeaned": 0.46,
+   "delta_rz_espn_ppg_demeaned": 0.47,
    "preseason_ecr_rank": 41
   },
   {
@@ -5593,27 +5593,27 @@
     "ppr": 14.578333
    },
    "rz_ppg": {
-    "standard": 8.8,
+    "standard": 8.7,
     "half_ppr": 11.6,
-    "ppr": 14.5
+    "ppr": 14.4
    },
    "rz_ros": {
-    "standard": 52.8,
+    "standard": 52.2,
     "half_ppr": 69.6,
-    "ppr": 87.0
+    "ppr": 86.4
    },
    "rz_filled_ppg": {
-    "standard": 8.8,
+    "standard": 8.7,
     "half_ppr": 11.6,
-    "ppr": 14.5
+    "ppr": 14.4
    },
    "rz_filled_ros": {
-    "standard": 52.8,
+    "standard": 52.2,
     "half_ppr": 69.6,
-    "ppr": 87.0
+    "ppr": 86.4
    },
-   "delta_rz_espn": -0.47,
-   "delta_rz_espn_ppg": -0.08,
+   "delta_rz_espn": -1.07,
+   "delta_rz_espn_ppg": -0.18,
    "cbsros_ppg": {
     "standard": 10.067,
     "half_ppr": 13.317,
@@ -5629,7 +5629,7 @@
     "half_ppr": 189.98,
     "ppr": 233.03
    },
-   "delta_rz_espn_ppg_demeaned": 0.26,
+   "delta_rz_espn_ppg_demeaned": 0.18,
    "preseason_ecr_rank": 11
   },
   {
@@ -5727,7 +5727,7 @@
     "half_ppr": 219.89,
     "ppr": 267.74
    },
-   "delta_rz_espn_ppg_demeaned": -0.93,
+   "delta_rz_espn_ppg_demeaned": -0.91,
    "preseason_ecr_rank": 9
   },
   {
@@ -5789,27 +5789,27 @@
     "ppr": 14.566667
    },
    "rz_ppg": {
-    "standard": 8.0,
+    "standard": 7.9,
     "half_ppr": 10.1,
-    "ppr": 12.3
+    "ppr": 12.2
    },
    "rz_ros": {
-    "standard": 48.0,
+    "standard": 47.4,
     "half_ppr": 60.6,
-    "ppr": 73.8
+    "ppr": 73.2
    },
    "rz_filled_ppg": {
-    "standard": 8.0,
+    "standard": 7.9,
     "half_ppr": 10.1,
-    "ppr": 12.3
+    "ppr": 12.2
    },
    "rz_filled_ros": {
-    "standard": 48.0,
+    "standard": 47.4,
     "half_ppr": 60.6,
-    "ppr": 73.8
+    "ppr": 73.2
    },
-   "delta_rz_espn": -13.6,
-   "delta_rz_espn_ppg": -2.27,
+   "delta_rz_espn": -14.2,
+   "delta_rz_espn_ppg": -2.37,
    "cbsros_ppg": {
     "standard": 9.667,
     "half_ppr": 12.25,
@@ -5825,7 +5825,7 @@
     "half_ppr": 191.49,
     "ppr": 230.64
    },
-   "delta_rz_espn_ppg_demeaned": -1.93,
+   "delta_rz_espn_ppg_demeaned": -2.01,
    "preseason_ecr_rank": 8
   },
   {
@@ -6023,7 +6023,7 @@
     "half_ppr": 138.14,
     "ppr": 164.64
    },
-   "delta_rz_espn_ppg_demeaned": -0.75,
+   "delta_rz_espn_ppg_demeaned": -0.73,
    "preseason_ecr_rank": 24
   },
   {
@@ -6087,29 +6087,29 @@
    "rz_ppg": {
     "standard": 8.6,
     "half_ppr": 11.1,
-    "ppr": 13.7
+    "ppr": 13.6
    },
    "rz_ros": {
     "standard": 51.6,
     "half_ppr": 66.6,
-    "ppr": 82.2
+    "ppr": 81.6
    },
    "rz_filled_ppg": {
     "standard": 8.6,
     "half_ppr": 11.1,
-    "ppr": 13.7
+    "ppr": 13.6
    },
    "rz_filled_ros": {
     "standard": 51.6,
     "half_ppr": 66.6,
-    "ppr": 82.2
+    "ppr": 81.6
    },
-   "delta_rz_espn": -1.48,
-   "delta_rz_espn_ppg": -0.25,
+   "delta_rz_espn": -2.08,
+   "delta_rz_espn_ppg": -0.35,
    "cbsros_ppg": {
-    "standard": 7.367,
-    "half_ppr": 9.783,
-    "ppr": 12.2
+    "standard": 7.567,
+    "half_ppr": 9.983,
+    "ppr": 12.4
    },
    "prior_espn_ros": {
     "standard": 129.83,
@@ -6121,7 +6121,7 @@
     "half_ppr": 174.39,
     "ppr": 211.09
    },
-   "delta_rz_espn_ppg_demeaned": 0.09,
+   "delta_rz_espn_ppg_demeaned": 0.01,
    "preseason_ecr_rank": 18
   },
   {
@@ -6317,7 +6317,7 @@
     "half_ppr": 154.56,
     "ppr": 189.61
    },
-   "delta_rz_espn_ppg_demeaned": -1.81,
+   "delta_rz_espn_ppg_demeaned": -1.82,
    "preseason_ecr_rank": 7
   },
   {
@@ -6675,22 +6675,22 @@
    },
    "rz_ppg": {
     "standard": 12.5,
-    "half_ppr": 13.8,
+    "half_ppr": 13.7,
     "ppr": 15.0
    },
    "rz_ros": {
     "standard": 75.0,
-    "half_ppr": 82.8,
+    "half_ppr": 82.2,
     "ppr": 90.0
    },
    "rz_filled_ppg": {
     "standard": 12.5,
-    "half_ppr": 13.8,
+    "half_ppr": 13.7,
     "ppr": 15.0
    },
    "rz_filled_ros": {
     "standard": 75.0,
-    "half_ppr": 82.8,
+    "half_ppr": 82.2,
     "ppr": 90.0
    },
    "delta_rz_espn": 8.65,
@@ -6872,30 +6872,30 @@
    },
    "rz_ppg": {
     "standard": 8.1,
-    "half_ppr": 10.5,
-    "ppr": 12.9
+    "half_ppr": 10.4,
+    "ppr": 12.8
    },
    "rz_ros": {
     "standard": 48.6,
-    "half_ppr": 63.0,
-    "ppr": 77.4
+    "half_ppr": 62.4,
+    "ppr": 76.8
    },
    "rz_filled_ppg": {
     "standard": 8.1,
-    "half_ppr": 10.5,
-    "ppr": 12.9
+    "half_ppr": 10.4,
+    "ppr": 12.8
    },
    "rz_filled_ros": {
     "standard": 48.6,
-    "half_ppr": 63.0,
-    "ppr": 77.4
+    "half_ppr": 62.4,
+    "ppr": 76.8
    },
-   "delta_rz_espn": -3.09,
-   "delta_rz_espn_ppg": -0.51,
+   "delta_rz_espn": -3.69,
+   "delta_rz_espn_ppg": -0.61,
    "cbsros_ppg": {
-    "standard": 7.833,
-    "half_ppr": 10.167,
-    "ppr": 12.5
+    "standard": 7.733,
+    "half_ppr": 10.067,
+    "ppr": 12.4
    },
    "prior_espn_ros": {
     "standard": 107.34,
@@ -6907,7 +6907,7 @@
     "half_ppr": 140.01,
     "ppr": 170.31
    },
-   "delta_rz_espn_ppg_demeaned": -0.17,
+   "delta_rz_espn_ppg_demeaned": -0.25,
    "preseason_ecr_rank": 34
   },
   {
@@ -7005,7 +7005,7 @@
     "half_ppr": 239.83,
     "ppr": 239.83
    },
-   "delta_rz_espn_ppg_demeaned": -1.15,
+   "delta_rz_espn_ppg_demeaned": -1.14,
    "preseason_ecr_rank": 29
   },
   {
@@ -7090,9 +7090,9 @@
    "delta_rz_espn": 0.87,
    "delta_rz_espn_ppg": 0.15,
    "cbsros_ppg": {
-    "standard": 8.967,
-    "half_ppr": 10.883,
-    "ppr": 12.8
+    "standard": 8.867,
+    "half_ppr": 10.783,
+    "ppr": 12.7
    },
    "prior_espn_ros": {
     "standard": 143.14,
@@ -7104,7 +7104,7 @@
     "half_ppr": 147.16,
     "ppr": 178.11
    },
-   "delta_rz_espn_ppg_demeaned": 0.49,
+   "delta_rz_espn_ppg_demeaned": 0.51,
    "preseason_ecr_rank": 30
   },
   {
@@ -7188,9 +7188,9 @@
    "delta_rz_espn": -4.55,
    "delta_rz_espn_ppg": -0.76,
    "cbsros_ppg": {
-    "standard": 9.4,
-    "half_ppr": 10.317,
-    "ppr": 11.233
+    "standard": 9.5,
+    "half_ppr": 10.417,
+    "ppr": 11.333
    },
    "prior_espn_ros": {
     "standard": 155.81,
@@ -7373,7 +7373,7 @@
     "half_ppr": 148.5,
     "ppr": 180.0
    },
-   "delta_rz_espn_ppg_demeaned": -0.78,
+   "delta_rz_espn_ppg_demeaned": -0.76,
    "preseason_ecr_rank": 27
   },
   {
@@ -7471,7 +7471,7 @@
     "half_ppr": 207.34,
     "ppr": 247.64
    },
-   "delta_rz_espn_ppg_demeaned": 0.09,
+   "delta_rz_espn_ppg_demeaned": 0.11,
    "preseason_ecr_rank": 10
   },
   {
@@ -7731,25 +7731,25 @@
    "rz_ppg": {
     "standard": 7.7,
     "half_ppr": 9.5,
-    "ppr": 11.3
+    "ppr": 11.2
    },
    "rz_ros": {
     "standard": 46.2,
     "half_ppr": 57.0,
-    "ppr": 67.8
+    "ppr": 67.2
    },
    "rz_filled_ppg": {
     "standard": 7.7,
     "half_ppr": 9.5,
-    "ppr": 11.3
+    "ppr": 11.2
    },
    "rz_filled_ros": {
     "standard": 46.2,
     "half_ppr": 57.0,
-    "ppr": 67.8
+    "ppr": 67.2
    },
-   "delta_rz_espn": -7.53,
-   "delta_rz_espn_ppg": -1.25,
+   "delta_rz_espn": -8.13,
+   "delta_rz_espn_ppg": -1.36,
    "cbsros_ppg": {
     "standard": 8.467,
     "half_ppr": 10.3,
@@ -7765,7 +7765,7 @@
     "half_ppr": 176.15,
     "ppr": 206.85
    },
-   "delta_rz_espn_ppg_demeaned": -0.91,
+   "delta_rz_espn_ppg_demeaned": -1.0,
    "preseason_ecr_rank": 21
   },
   {
@@ -7864,7 +7864,7 @@
     "half_ppr": 121.53,
     "ppr": 146.93
    },
-   "delta_rz_espn_ppg_demeaned": -3.0,
+   "delta_rz_espn_ppg_demeaned": -2.98,
    "preseason_ecr_rank": 56
   },
   {
@@ -7927,27 +7927,27 @@
     "ppr": 12.526667
    },
    "rz_ppg": {
-    "standard": 8.7,
-    "half_ppr": 9.6,
-    "ppr": 10.5
+    "standard": 8.6,
+    "half_ppr": 9.5,
+    "ppr": 10.3
    },
    "rz_ros": {
-    "standard": 52.2,
-    "half_ppr": 57.6,
-    "ppr": 63.0
+    "standard": 51.6,
+    "half_ppr": 57.0,
+    "ppr": 61.8
    },
    "rz_filled_ppg": {
-    "standard": 8.7,
-    "half_ppr": 9.6,
-    "ppr": 10.5
+    "standard": 8.6,
+    "half_ppr": 9.5,
+    "ppr": 10.3
    },
    "rz_filled_ros": {
-    "standard": 52.2,
-    "half_ppr": 57.6,
-    "ppr": 63.0
+    "standard": 51.6,
+    "half_ppr": 57.0,
+    "ppr": 61.8
    },
-   "delta_rz_espn": -12.16,
-   "delta_rz_espn_ppg": -2.03,
+   "delta_rz_espn": -13.36,
+   "delta_rz_espn_ppg": -2.23,
    "cbsros_ppg": {
     "standard": 9.4,
     "half_ppr": 10.317,
@@ -7963,7 +7963,7 @@
     "half_ppr": 201.02,
     "ppr": 222.97
    },
-   "delta_rz_espn_ppg_demeaned": -1.82,
+   "delta_rz_espn_ppg_demeaned": -2.02,
    "preseason_ecr_rank": 22
   },
   {
@@ -8047,9 +8047,9 @@
    "delta_rz_espn": 11.84,
    "delta_rz_espn_ppg": 1.97,
    "cbsros_ppg": {
-    "standard": 8.733,
-    "half_ppr": 11.233,
-    "ppr": 13.733
+    "standard": 8.633,
+    "half_ppr": 11.05,
+    "ppr": 13.467
    },
    "prior_espn_ros": {
     "standard": 104.31,
@@ -8061,7 +8061,7 @@
     "half_ppr": 159.02,
     "ppr": 191.77
    },
-   "delta_rz_espn_ppg_demeaned": 2.31,
+   "delta_rz_espn_ppg_demeaned": 2.33,
    "preseason_ecr_rank": 26
   },
   {
@@ -8123,31 +8123,31 @@
     "ppr": 12.336667
    },
    "rz_ppg": {
-    "standard": 7.6,
-    "half_ppr": 9.9,
-    "ppr": 12.3
+    "standard": 7.5,
+    "half_ppr": 9.8,
+    "ppr": 12.1
    },
    "rz_ros": {
-    "standard": 45.6,
-    "half_ppr": 59.4,
-    "ppr": 73.8
+    "standard": 45.0,
+    "half_ppr": 58.8,
+    "ppr": 72.6
    },
    "rz_filled_ppg": {
-    "standard": 7.6,
-    "half_ppr": 9.9,
-    "ppr": 12.3
+    "standard": 7.5,
+    "half_ppr": 9.8,
+    "ppr": 12.1
    },
    "rz_filled_ros": {
-    "standard": 45.6,
-    "half_ppr": 59.4,
-    "ppr": 73.8
+    "standard": 45.0,
+    "half_ppr": 58.8,
+    "ppr": 72.6
    },
-   "delta_rz_espn": -0.22,
-   "delta_rz_espn_ppg": -0.04,
+   "delta_rz_espn": -1.42,
+   "delta_rz_espn_ppg": -0.24,
    "cbsros_ppg": {
-    "standard": 7.567,
-    "half_ppr": 9.9,
-    "ppr": 12.233
+    "standard": 7.467,
+    "half_ppr": 9.8,
+    "ppr": 12.133
    },
    "prior_espn_ros": {
     "standard": 90.47,
@@ -8159,7 +8159,7 @@
     "half_ppr": 118.46,
     "ppr": 149.46
    },
-   "delta_rz_espn_ppg_demeaned": 0.3,
+   "delta_rz_espn_ppg_demeaned": 0.12,
    "preseason_ecr_rank": 43
   },
   {
@@ -8258,7 +8258,7 @@
     "half_ppr": 183.93,
     "ppr": 217.43
    },
-   "delta_rz_espn_ppg_demeaned": -1.06,
+   "delta_rz_espn_ppg_demeaned": -1.04,
    "preseason_ecr_rank": 22
   },
   {
@@ -8454,7 +8454,7 @@
     "half_ppr": 96.94,
     "ppr": 126.39
    },
-   "delta_rz_espn_ppg_demeaned": -3.06,
+   "delta_rz_espn_ppg_demeaned": -3.07,
    "preseason_ecr_rank": 22
   },
   {
@@ -8553,7 +8553,7 @@
     "half_ppr": 177.66,
     "ppr": 211.91
    },
-   "delta_rz_espn_ppg_demeaned": 1.52,
+   "delta_rz_espn_ppg_demeaned": 1.54,
    "preseason_ecr_rank": 15
   },
   {
@@ -8812,26 +8812,26 @@
    },
    "rz_ppg": {
     "standard": 7.4,
-    "half_ppr": 9.4,
-    "ppr": 11.3
+    "half_ppr": 9.3,
+    "ppr": 11.2
    },
    "rz_ros": {
     "standard": 44.4,
-    "half_ppr": 56.4,
-    "ppr": 67.8
+    "half_ppr": 55.8,
+    "ppr": 67.2
    },
    "rz_filled_ppg": {
     "standard": 7.4,
-    "half_ppr": 9.4,
-    "ppr": 11.3
+    "half_ppr": 9.3,
+    "ppr": 11.2
    },
    "rz_filled_ros": {
     "standard": 44.4,
-    "half_ppr": 56.4,
-    "ppr": 67.8
+    "half_ppr": 55.8,
+    "ppr": 67.2
    },
-   "delta_rz_espn": -3.28,
-   "delta_rz_espn_ppg": -0.55,
+   "delta_rz_espn": -3.88,
+   "delta_rz_espn_ppg": -0.65,
    "cbsros_ppg": {
     "standard": 7.467,
     "half_ppr": 9.467,
@@ -8847,7 +8847,7 @@
     "half_ppr": 157.18,
     "ppr": 186.33
    },
-   "delta_rz_espn_ppg_demeaned": -0.21,
+   "delta_rz_espn_ppg_demeaned": -0.29,
    "preseason_ecr_rank": 28
   },
   {
@@ -8909,31 +8909,31 @@
     "ppr": 11.843333
    },
    "rz_ppg": {
-    "standard": 6.9,
-    "half_ppr": 8.8,
-    "ppr": 10.7
+    "standard": 6.8,
+    "half_ppr": 8.7,
+    "ppr": 10.6
    },
    "rz_ros": {
-    "standard": 41.4,
-    "half_ppr": 52.8,
-    "ppr": 64.2
+    "standard": 40.8,
+    "half_ppr": 52.2,
+    "ppr": 63.6
    },
    "rz_filled_ppg": {
-    "standard": 6.9,
-    "half_ppr": 8.8,
-    "ppr": 10.7
+    "standard": 6.8,
+    "half_ppr": 8.7,
+    "ppr": 10.6
    },
    "rz_filled_ros": {
-    "standard": 41.4,
-    "half_ppr": 52.8,
-    "ppr": 64.2
+    "standard": 40.8,
+    "half_ppr": 52.2,
+    "ppr": 63.6
    },
-   "delta_rz_espn": -6.86,
-   "delta_rz_espn_ppg": -1.14,
+   "delta_rz_espn": -7.46,
+   "delta_rz_espn_ppg": -1.24,
    "cbsros_ppg": {
-    "standard": 6.267,
-    "half_ppr": 8.1,
-    "ppr": 9.933
+    "standard": 6.033,
+    "half_ppr": 7.867,
+    "ppr": 9.7
    },
    "prior_espn_ros": {
     "standard": 111.94,
@@ -8945,7 +8945,7 @@
     "half_ppr": 88.24,
     "ppr": 112.04
    },
-   "delta_rz_espn_ppg_demeaned": -0.8,
+   "delta_rz_espn_ppg_demeaned": -0.88,
    "preseason_ecr_rank": 53
   },
   {
@@ -9043,7 +9043,7 @@
     "half_ppr": 189.8,
     "ppr": 229.2
    },
-   "delta_rz_espn_ppg_demeaned": 2.66,
+   "delta_rz_espn_ppg_demeaned": 2.68,
    "preseason_ecr_rank": 13
   },
   {
@@ -9106,27 +9106,27 @@
     "ppr": 11.5
    },
    "rz_ppg": {
-    "standard": 8.3,
-    "half_ppr": 10.7,
-    "ppr": 13.1
+    "standard": 8.2,
+    "half_ppr": 10.6,
+    "ppr": 13.0
    },
    "rz_ros": {
-    "standard": 49.8,
-    "half_ppr": 64.2,
-    "ppr": 78.6
+    "standard": 49.2,
+    "half_ppr": 63.6,
+    "ppr": 78.0
    },
    "rz_filled_ppg": {
-    "standard": 8.3,
-    "half_ppr": 10.7,
-    "ppr": 13.1
+    "standard": 8.2,
+    "half_ppr": 10.6,
+    "ppr": 13.0
    },
    "rz_filled_ros": {
-    "standard": 49.8,
-    "half_ppr": 64.2,
-    "ppr": 78.6
+    "standard": 49.2,
+    "half_ppr": 63.6,
+    "ppr": 78.0
    },
-   "delta_rz_espn": 9.6,
-   "delta_rz_espn_ppg": 1.6,
+   "delta_rz_espn": 9.0,
+   "delta_rz_espn_ppg": 1.5,
    "cbsros_ppg": {
     "standard": 6.667,
     "half_ppr": 8.5,
@@ -9142,7 +9142,7 @@
     "half_ppr": 136.09,
     "ppr": 169.74
    },
-   "delta_rz_espn_ppg_demeaned": 1.94,
+   "delta_rz_espn_ppg_demeaned": 1.86,
    "preseason_ecr_rank": 49
   },
   {
@@ -9240,7 +9240,7 @@
     "half_ppr": 215.81,
     "ppr": 264.76
    },
-   "delta_rz_espn_ppg_demeaned": 3.1,
+   "delta_rz_espn_ppg_demeaned": 3.12,
    "preseason_ecr_rank": 16
   },
   {
@@ -9338,7 +9338,7 @@
     "half_ppr": 181.31,
     "ppr": 225.56
    },
-   "delta_rz_espn_ppg_demeaned": -1.98,
+   "delta_rz_espn_ppg_demeaned": -1.96,
    "preseason_ecr_rank": 23
   },
   {
@@ -9400,27 +9400,27 @@
     "ppr": 11.038333
    },
    "rz_ppg": {
-    "standard": 5.4,
+    "standard": 5.3,
     "half_ppr": 7.2,
-    "ppr": 9.1
+    "ppr": 9.0
    },
    "rz_ros": {
-    "standard": 32.4,
+    "standard": 31.8,
     "half_ppr": 43.2,
-    "ppr": 54.6
+    "ppr": 54.0
    },
    "rz_filled_ppg": {
-    "standard": 5.4,
+    "standard": 5.3,
     "half_ppr": 7.2,
-    "ppr": 9.1
+    "ppr": 9.0
    },
    "rz_filled_ros": {
-    "standard": 32.4,
+    "standard": 31.8,
     "half_ppr": 43.2,
-    "ppr": 54.6
+    "ppr": 54.0
    },
-   "delta_rz_espn": -11.63,
-   "delta_rz_espn_ppg": -1.94,
+   "delta_rz_espn": -12.23,
+   "delta_rz_espn_ppg": -2.04,
    "cbsros_ppg": {
     "standard": 6.567,
     "half_ppr": 8.483,
@@ -9436,7 +9436,7 @@
     "half_ppr": 156.31,
     "ppr": 186.86
    },
-   "delta_rz_espn_ppg_demeaned": -1.6,
+   "delta_rz_espn_ppg_demeaned": -1.68,
    "preseason_ecr_rank": 32
   },
   {
@@ -9498,27 +9498,27 @@
     "ppr": 11.025
    },
    "rz_ppg": {
-    "standard": 4.4,
-    "half_ppr": 5.9,
-    "ppr": 7.4
+    "standard": 4.6,
+    "half_ppr": 6.2,
+    "ppr": 7.7
    },
    "rz_ros": {
-    "standard": 26.4,
-    "half_ppr": 35.4,
-    "ppr": 44.4
+    "standard": 27.6,
+    "half_ppr": 37.2,
+    "ppr": 46.2
    },
    "rz_filled_ppg": {
-    "standard": 4.4,
-    "half_ppr": 5.9,
-    "ppr": 7.4
+    "standard": 4.6,
+    "half_ppr": 6.2,
+    "ppr": 7.7
    },
    "rz_filled_ros": {
-    "standard": 26.4,
-    "half_ppr": 35.4,
-    "ppr": 44.4
+    "standard": 27.6,
+    "half_ppr": 37.2,
+    "ppr": 46.2
    },
-   "delta_rz_espn": -21.75,
-   "delta_rz_espn_ppg": -3.62,
+   "delta_rz_espn": -19.95,
+   "delta_rz_espn_ppg": -3.33,
    "cbsros_ppg": {
     "standard": 6.367,
     "half_ppr": 8.117,
@@ -9534,7 +9534,7 @@
     "half_ppr": 175.27,
     "ppr": 208.22
    },
-   "delta_rz_espn_ppg_demeaned": -3.28,
+   "delta_rz_espn_ppg_demeaned": -2.97,
    "preseason_ecr_rank": 17
   },
   {
@@ -9716,9 +9716,9 @@
    "delta_rz_espn": -14.17,
    "delta_rz_espn_ppg": -2.36,
    "cbsros_ppg": {
-    "standard": 7.667,
-    "half_ppr": 9.5,
-    "ppr": 11.333
+    "standard": 7.767,
+    "half_ppr": 9.6,
+    "ppr": 11.433
    },
    "prior_espn_ros": {
     "standard": 94.15,
@@ -9730,7 +9730,7 @@
     "half_ppr": 157.82,
     "ppr": 194.27
    },
-   "delta_rz_espn_ppg_demeaned": -2.02,
+   "delta_rz_espn_ppg_demeaned": -2.0,
    "preseason_ecr_rank": 20
   },
   {
@@ -9891,31 +9891,31 @@
     "ppr": 10.823333
    },
    "rz_ppg": {
-    "standard": 10.3,
-    "half_ppr": 11.1,
-    "ppr": 12.0
+    "standard": 10.1,
+    "half_ppr": 11.0,
+    "ppr": 11.8
    },
    "rz_ros": {
-    "standard": 61.8,
-    "half_ppr": 66.6,
-    "ppr": 72.0
+    "standard": 60.6,
+    "half_ppr": 66.0,
+    "ppr": 70.8
    },
    "rz_filled_ppg": {
-    "standard": 10.3,
-    "half_ppr": 11.1,
-    "ppr": 12.0
+    "standard": 10.1,
+    "half_ppr": 11.0,
+    "ppr": 11.8
    },
    "rz_filled_ros": {
-    "standard": 61.8,
-    "half_ppr": 66.6,
-    "ppr": 72.0
+    "standard": 60.6,
+    "half_ppr": 66.0,
+    "ppr": 70.8
    },
-   "delta_rz_espn": 7.06,
-   "delta_rz_espn_ppg": 1.18,
+   "delta_rz_espn": 5.86,
+   "delta_rz_espn_ppg": 0.98,
    "cbsros_ppg": {
-    "standard": 7.4,
-    "half_ppr": 8.1,
-    "ppr": 8.8
+    "standard": 6.25,
+    "half_ppr": 6.833,
+    "ppr": 7.417
    },
    "prior_espn_ros": {
     "standard": 200.44,
@@ -9927,7 +9927,7 @@
     "half_ppr": 245.07,
     "ppr": 267.07
    },
-   "delta_rz_espn_ppg_demeaned": 1.39,
+   "delta_rz_espn_ppg_demeaned": 1.19,
    "preseason_ecr_rank": 6
   },
   {
@@ -10307,9 +10307,9 @@
    "delta_rz_espn": 1.36,
    "delta_rz_espn_ppg": 0.23,
    "cbsros_ppg": {
-    "standard": 4.45,
-    "half_ppr": 6.283,
-    "ppr": 8.117
+    "standard": 4.35,
+    "half_ppr": 6.183,
+    "ppr": 8.017
    },
    "prior_espn_ros": {
     "standard": 83.33,
@@ -10321,7 +10321,7 @@
     "half_ppr": 116.64,
     "ppr": 144.34
    },
-   "delta_rz_espn_ppg_demeaned": 0.57,
+   "delta_rz_espn_ppg_demeaned": 0.59,
    "preseason_ecr_rank": 50
   },
   {
@@ -10385,25 +10385,25 @@
    "rz_ppg": {
     "standard": 5.8,
     "half_ppr": 7.8,
-    "ppr": 9.8
+    "ppr": 9.7
    },
    "rz_ros": {
     "standard": 34.8,
     "half_ppr": 46.8,
-    "ppr": 58.8
+    "ppr": 58.2
    },
    "rz_filled_ppg": {
     "standard": 5.8,
     "half_ppr": 7.8,
-    "ppr": 9.8
+    "ppr": 9.7
    },
    "rz_filled_ros": {
     "standard": 34.8,
     "half_ppr": 46.8,
-    "ppr": 58.8
+    "ppr": 58.2
    },
-   "delta_rz_espn": -4.63,
-   "delta_rz_espn_ppg": -0.77,
+   "delta_rz_espn": -5.23,
+   "delta_rz_espn_ppg": -0.87,
    "cbsros_ppg": {
     "standard": 6.967,
     "half_ppr": 9.05,
@@ -10419,7 +10419,7 @@
     "half_ppr": 108.47,
     "ppr": 135.52
    },
-   "delta_rz_espn_ppg_demeaned": -0.96,
+   "delta_rz_espn_ppg_demeaned": -1.06,
    "preseason_ecr_rank": 13
   },
   {
@@ -10518,7 +10518,7 @@
     "half_ppr": 146.9,
     "ppr": 185.65
    },
-   "delta_rz_espn_ppg_demeaned": -0.8,
+   "delta_rz_espn_ppg_demeaned": -0.81,
    "preseason_ecr_rank": 9
   },
   {
@@ -10690,7 +10690,7 @@
     "half_ppr": 145.82,
     "ppr": 175.12
    },
-   "delta_rz_espn_ppg_demeaned": -0.29,
+   "delta_rz_espn_ppg_demeaned": -0.27,
    "preseason_ecr_rank": 41
   },
   {
@@ -10886,7 +10886,7 @@
     "half_ppr": 242.17,
     "ppr": 242.17
    },
-   "delta_rz_espn_ppg_demeaned": 5.03,
+   "delta_rz_espn_ppg_demeaned": 5.04,
    "preseason_ecr_rank": 27
   },
   {
@@ -10948,31 +10948,31 @@
     "ppr": 10.233333
    },
    "rz_ppg": {
-    "standard": 7.7,
-    "half_ppr": 10.1,
+    "standard": 7.8,
+    "half_ppr": 10.2,
     "ppr": 12.5
    },
    "rz_ros": {
-    "standard": 46.2,
-    "half_ppr": 60.6,
+    "standard": 46.8,
+    "half_ppr": 61.2,
     "ppr": 75.0
    },
    "rz_filled_ppg": {
-    "standard": 7.7,
-    "half_ppr": 10.1,
+    "standard": 7.8,
+    "half_ppr": 10.2,
     "ppr": 12.5
    },
    "rz_filled_ros": {
-    "standard": 46.2,
-    "half_ppr": 60.6,
+    "standard": 46.8,
+    "half_ppr": 61.2,
     "ppr": 75.0
    },
    "delta_rz_espn": 13.6,
    "delta_rz_espn_ppg": 2.27,
    "cbsros_ppg": {
-    "standard": 6.467,
-    "half_ppr": 8.133,
-    "ppr": 9.8
+    "standard": 6.367,
+    "half_ppr": 8.033,
+    "ppr": 9.7
    },
    "prior_espn_ros": {
     "standard": 75.12,
@@ -10984,7 +10984,7 @@
     "half_ppr": 52.28,
     "ppr": 64.33
    },
-   "delta_rz_espn_ppg_demeaned": 2.61,
+   "delta_rz_espn_ppg_demeaned": 2.63,
    "preseason_ecr_rank": 86
   },
   {
@@ -11079,7 +11079,7 @@
     "half_ppr": 32.46,
     "ppr": 32.46
    },
-   "delta_rz_espn_ppg_demeaned": 0.75,
+   "delta_rz_espn_ppg_demeaned": 0.76,
    "preseason_ecr_rank": 36
   },
   {
@@ -11177,7 +11177,7 @@
     "half_ppr": 128.34,
     "ppr": 161.89
    },
-   "delta_rz_espn_ppg_demeaned": -0.45,
+   "delta_rz_espn_ppg_demeaned": -0.43,
    "preseason_ecr_rank": 55
   },
   {
@@ -11241,25 +11241,25 @@
    "rz_ppg": {
     "standard": 5.0,
     "half_ppr": 6.4,
-    "ppr": 7.8
+    "ppr": 7.7
    },
    "rz_ros": {
     "standard": 30.0,
     "half_ppr": 38.4,
-    "ppr": 46.8
+    "ppr": 46.2
    },
    "rz_filled_ppg": {
     "standard": 5.0,
     "half_ppr": 6.4,
-    "ppr": 7.8
+    "ppr": 7.7
    },
    "rz_filled_ros": {
     "standard": 30.0,
     "half_ppr": 38.4,
-    "ppr": 46.8
+    "ppr": 46.2
    },
-   "delta_rz_espn": -13.63,
-   "delta_rz_espn_ppg": -2.27,
+   "delta_rz_espn": -14.23,
+   "delta_rz_espn_ppg": -2.37,
    "cbsros_ppg": {
     "standard": 5.167,
     "half_ppr": 6.5,
@@ -11275,7 +11275,7 @@
     "half_ppr": 59.68,
     "ppr": 73.63
    },
-   "delta_rz_espn_ppg_demeaned": -1.93,
+   "delta_rz_espn_ppg_demeaned": -2.01,
    "preseason_ecr_rank": 82
   },
   {
@@ -11340,29 +11340,29 @@
    "rz_ppg": {
     "standard": 3.2,
     "half_ppr": 4.1,
-    "ppr": 5.1
+    "ppr": 5.0
    },
    "rz_ros": {
     "standard": 19.2,
     "half_ppr": 24.6,
-    "ppr": 30.6
+    "ppr": 30.0
    },
    "rz_filled_ppg": {
     "standard": 3.2,
     "half_ppr": 4.1,
-    "ppr": 5.1
+    "ppr": 5.0
    },
    "rz_filled_ros": {
     "standard": 19.2,
     "half_ppr": 24.6,
-    "ppr": 30.6
+    "ppr": 30.0
    },
-   "delta_rz_espn": -27.77,
-   "delta_rz_espn_ppg": -4.63,
+   "delta_rz_espn": -28.37,
+   "delta_rz_espn_ppg": -4.73,
    "cbsros_ppg": {
     "standard": 3.333,
-    "half_ppr": 5.0,
-    "ppr": 6.667
+    "half_ppr": 4.917,
+    "ppr": 6.5
    },
    "prior_espn_ros": {
     "standard": 10.07,
@@ -11374,7 +11374,7 @@
     "half_ppr": 64.34,
     "ppr": 78.24
    },
-   "delta_rz_espn_ppg_demeaned": -4.29,
+   "delta_rz_espn_ppg_demeaned": -4.37,
    "preseason_ecr_rank": 98
   },
   {
@@ -11436,27 +11436,27 @@
     "ppr": 9.598333
    },
    "rz_ppg": {
-    "standard": 6.6,
-    "half_ppr": 8.5,
-    "ppr": 10.4
+    "standard": 6.5,
+    "half_ppr": 8.4,
+    "ppr": 10.3
    },
    "rz_ros": {
-    "standard": 39.6,
-    "half_ppr": 51.0,
-    "ppr": 62.4
+    "standard": 39.0,
+    "half_ppr": 50.4,
+    "ppr": 61.8
    },
    "rz_filled_ppg": {
-    "standard": 6.6,
-    "half_ppr": 8.5,
-    "ppr": 10.4
+    "standard": 6.5,
+    "half_ppr": 8.4,
+    "ppr": 10.3
    },
    "rz_filled_ros": {
-    "standard": 39.6,
-    "half_ppr": 51.0,
-    "ppr": 62.4
+    "standard": 39.0,
+    "half_ppr": 50.4,
+    "ppr": 61.8
    },
-   "delta_rz_espn": 4.81,
-   "delta_rz_espn_ppg": 0.8,
+   "delta_rz_espn": 4.21,
+   "delta_rz_espn_ppg": 0.7,
    "cbsros_ppg": {
     "standard": 5.967,
     "half_ppr": 7.8,
@@ -11472,7 +11472,7 @@
     "half_ppr": 171.59,
     "ppr": 208.59
    },
-   "delta_rz_espn_ppg_demeaned": 1.14,
+   "delta_rz_espn_ppg_demeaned": 1.06,
    "preseason_ecr_rank": 19
   },
   {
@@ -11628,22 +11628,22 @@
     "ppr": 9.375
    },
    "rz_ppg": {
-    "standard": 7.9,
+    "standard": 7.8,
     "half_ppr": 8.8,
     "ppr": 9.7
    },
    "rz_ros": {
-    "standard": 47.4,
+    "standard": 46.8,
     "half_ppr": 52.8,
     "ppr": 58.2
    },
    "rz_filled_ppg": {
-    "standard": 7.9,
+    "standard": 7.8,
     "half_ppr": 8.8,
     "ppr": 9.7
    },
    "rz_filled_ros": {
-    "standard": 47.4,
+    "standard": 46.8,
     "half_ppr": 52.8,
     "ppr": 58.2
    },
@@ -11726,27 +11726,27 @@
     "ppr": 9.371667
    },
    "rz_ppg": {
-    "standard": 7.4,
+    "standard": 7.5,
     "half_ppr": 8.1,
-    "ppr": 8.7
+    "ppr": 8.8
    },
    "rz_ros": {
-    "standard": 44.4,
+    "standard": 45.0,
     "half_ppr": 48.6,
-    "ppr": 52.2
+    "ppr": 52.8
    },
    "rz_filled_ppg": {
-    "standard": 7.4,
+    "standard": 7.5,
     "half_ppr": 8.1,
-    "ppr": 8.7
+    "ppr": 8.8
    },
    "rz_filled_ros": {
-    "standard": 44.4,
+    "standard": 45.0,
     "half_ppr": 48.6,
-    "ppr": 52.2
+    "ppr": 52.8
    },
-   "delta_rz_espn": -4.03,
-   "delta_rz_espn_ppg": -0.67,
+   "delta_rz_espn": -3.43,
+   "delta_rz_espn_ppg": -0.57,
    "cbsros_ppg": {
     "standard": 7.133,
     "half_ppr": 7.717,
@@ -11762,7 +11762,7 @@
     "half_ppr": 125.61,
     "ppr": 136.81
    },
-   "delta_rz_espn_ppg_demeaned": -0.46,
+   "delta_rz_espn_ppg_demeaned": -0.36,
    "preseason_ecr_rank": 37
   },
   {
@@ -11959,7 +11959,7 @@
     "half_ppr": 96.97,
     "ppr": 122.82
    },
-   "delta_rz_espn_ppg_demeaned": 1.53,
+   "delta_rz_espn_ppg_demeaned": 1.55,
    "preseason_ecr_rank": 58
   },
   {
@@ -12044,9 +12044,9 @@
    "delta_rz_espn": -18.27,
    "delta_rz_espn_ppg": -3.04,
    "cbsros_ppg": {
-    "standard": 5.167,
-    "half_ppr": 6.583,
-    "ppr": 8.0
+    "standard": 6.067,
+    "half_ppr": 7.9,
+    "ppr": 9.733
    },
    "prior_espn_ros": {
     "standard": 54.04,
@@ -12058,7 +12058,7 @@
     "half_ppr": 44.28,
     "ppr": 53.98
    },
-   "delta_rz_espn_ppg_demeaned": -2.7,
+   "delta_rz_espn_ppg_demeaned": -2.68,
    "preseason_ecr_rank": 106
   },
   {
@@ -12121,27 +12121,27 @@
     "ppr": 9.023333
    },
    "rz_ppg": {
-    "standard": 7.0,
-    "half_ppr": 8.3,
-    "ppr": 9.5
+    "standard": 6.9,
+    "half_ppr": 8.1,
+    "ppr": 9.3
    },
    "rz_ros": {
-    "standard": 42.0,
-    "half_ppr": 49.8,
-    "ppr": 57.0
+    "standard": 41.4,
+    "half_ppr": 48.6,
+    "ppr": 55.8
    },
    "rz_filled_ppg": {
-    "standard": 7.0,
-    "half_ppr": 8.3,
-    "ppr": 9.5
+    "standard": 6.9,
+    "half_ppr": 8.1,
+    "ppr": 9.3
    },
    "rz_filled_ros": {
-    "standard": 42.0,
-    "half_ppr": 49.8,
-    "ppr": 57.0
+    "standard": 41.4,
+    "half_ppr": 48.6,
+    "ppr": 55.8
    },
-   "delta_rz_espn": 2.86,
-   "delta_rz_espn_ppg": 0.48,
+   "delta_rz_espn": 1.66,
+   "delta_rz_espn_ppg": 0.28,
    "cbsros_ppg": {
     "standard": 4.333,
     "half_ppr": 5.833,
@@ -12157,7 +12157,7 @@
     "half_ppr": 135.23,
     "ppr": 155.93
    },
-   "delta_rz_espn_ppg_demeaned": 0.69,
+   "delta_rz_espn_ppg_demeaned": 0.49,
    "preseason_ecr_rank": 38
   },
   {
@@ -12221,25 +12221,25 @@
    "rz_ppg": {
     "standard": 5.9,
     "half_ppr": 8.1,
-    "ppr": 10.4
+    "ppr": 10.3
    },
    "rz_ros": {
     "standard": 35.4,
     "half_ppr": 48.6,
-    "ppr": 62.4
+    "ppr": 61.8
    },
    "rz_filled_ppg": {
     "standard": 5.9,
     "half_ppr": 8.1,
-    "ppr": 10.4
+    "ppr": 10.3
    },
    "rz_filled_ros": {
     "standard": 35.4,
     "half_ppr": 48.6,
-    "ppr": 62.4
+    "ppr": 61.8
    },
-   "delta_rz_espn": 8.62,
-   "delta_rz_espn_ppg": 1.44,
+   "delta_rz_espn": 8.02,
+   "delta_rz_espn_ppg": 1.34,
    "cbsros_ppg": {
     "standard": 5.233,
     "half_ppr": 7.567,
@@ -12255,7 +12255,7 @@
     "half_ppr": 112.33,
     "ppr": 136.58
    },
-   "delta_rz_espn_ppg_demeaned": 1.78,
+   "delta_rz_espn_ppg_demeaned": 1.7,
    "preseason_ecr_rank": 59
   },
   {
@@ -12318,30 +12318,30 @@
    },
    "rz_ppg": {
     "standard": 5.2,
-    "half_ppr": 7.2,
+    "half_ppr": 7.1,
     "ppr": 9.1
    },
    "rz_ros": {
     "standard": 31.2,
-    "half_ppr": 43.2,
+    "half_ppr": 42.6,
     "ppr": 54.6
    },
    "rz_filled_ppg": {
     "standard": 5.2,
-    "half_ppr": 7.2,
+    "half_ppr": 7.1,
     "ppr": 9.1
    },
    "rz_filled_ros": {
     "standard": 31.2,
-    "half_ppr": 43.2,
+    "half_ppr": 42.6,
     "ppr": 54.6
    },
    "delta_rz_espn": 3.05,
    "delta_rz_espn_ppg": 0.51,
    "cbsros_ppg": {
-    "standard": 5.333,
-    "half_ppr": 7.333,
-    "ppr": 9.333
+    "standard": 5.667,
+    "half_ppr": 7.667,
+    "ppr": 9.667
    },
    "prior_espn_ros": {
     "standard": 50.0,
@@ -12353,7 +12353,7 @@
     "half_ppr": 91.9,
     "ppr": 115.95
    },
-   "delta_rz_espn_ppg_demeaned": 0.33,
+   "delta_rz_espn_ppg_demeaned": 0.32,
    "preseason_ecr_rank": 19
   },
   {
@@ -12549,7 +12549,7 @@
     "half_ppr": 65.09,
     "ppr": 80.49
    },
-   "delta_rz_espn_ppg_demeaned": -0.54,
+   "delta_rz_espn_ppg_demeaned": -0.52,
    "preseason_ecr_rank": 84
   },
   {
@@ -12703,30 +12703,30 @@
    },
    "rz_ppg": {
     "standard": 6.4,
-    "half_ppr": 7.5,
+    "half_ppr": 7.4,
     "ppr": 8.5
    },
    "rz_ros": {
     "standard": 38.4,
-    "half_ppr": 45.0,
+    "half_ppr": 44.4,
     "ppr": 51.0
    },
    "rz_filled_ppg": {
     "standard": 6.4,
-    "half_ppr": 7.5,
+    "half_ppr": 7.4,
     "ppr": 8.5
    },
    "rz_filled_ros": {
     "standard": 38.4,
-    "half_ppr": 45.0,
+    "half_ppr": 44.4,
     "ppr": 51.0
    },
    "delta_rz_espn": 1.14,
    "delta_rz_espn_ppg": 0.19,
    "cbsros_ppg": {
-    "standard": 5.6,
-    "half_ppr": 6.683,
-    "ppr": 7.767
+    "standard": 5.5,
+    "half_ppr": 6.583,
+    "ppr": 7.667
    },
    "prior_espn_ros": {
     "standard": 104.11,
@@ -12836,7 +12836,7 @@
     "half_ppr": 71.8,
     "ppr": 87.2
    },
-   "delta_rz_espn_ppg_demeaned": -2.4,
+   "delta_rz_espn_ppg_demeaned": -2.38,
    "preseason_ecr_rank": 61
   },
   {
@@ -12900,25 +12900,25 @@
    "rz_ppg": {
     "standard": 5.5,
     "half_ppr": 6.2,
-    "ppr": 6.8
+    "ppr": 6.9
    },
    "rz_ros": {
     "standard": 33.0,
     "half_ppr": 37.2,
-    "ppr": 40.8
+    "ppr": 41.4
    },
    "rz_filled_ppg": {
     "standard": 5.5,
     "half_ppr": 6.2,
-    "ppr": 6.8
+    "ppr": 6.9
    },
    "rz_filled_ros": {
     "standard": 33.0,
     "half_ppr": 37.2,
-    "ppr": 40.8
+    "ppr": 41.4
    },
-   "delta_rz_espn": -8.81,
-   "delta_rz_espn_ppg": -1.47,
+   "delta_rz_espn": -8.21,
+   "delta_rz_espn_ppg": -1.37,
    "cbsros_ppg": {
     "standard": 6.433,
     "half_ppr": 7.35,
@@ -12934,7 +12934,7 @@
     "half_ppr": 116.3,
     "ppr": 128.0
    },
-   "delta_rz_espn_ppg_demeaned": -1.26,
+   "delta_rz_espn_ppg_demeaned": -1.16,
    "preseason_ecr_rank": 44
   },
   {
@@ -12997,22 +12997,22 @@
    },
    "rz_ppg": {
     "standard": 3.7,
-    "half_ppr": 4.7,
+    "half_ppr": 4.6,
     "ppr": 5.6
    },
    "rz_ros": {
     "standard": 22.2,
-    "half_ppr": 28.2,
+    "half_ppr": 27.6,
     "ppr": 33.6
    },
    "rz_filled_ppg": {
     "standard": 3.7,
-    "half_ppr": 4.7,
+    "half_ppr": 4.6,
     "ppr": 5.6
    },
    "rz_filled_ros": {
     "standard": 22.2,
-    "half_ppr": 28.2,
+    "half_ppr": 27.6,
     "ppr": 33.6
    },
    "delta_rz_espn": -15.77,
@@ -13028,7 +13028,7 @@
     "half_ppr": 44.65,
     "ppr": 54.15
    },
-   "delta_rz_espn_ppg_demeaned": -2.29,
+   "delta_rz_espn_ppg_demeaned": -2.27,
    "preseason_ecr_rank": 95
   },
   {
@@ -13210,9 +13210,9 @@
    "delta_rz_espn": -9.25,
    "delta_rz_espn_ppg": -1.54,
    "cbsros_ppg": {
-    "standard": 3.867,
-    "half_ppr": 5.2,
-    "ppr": 6.533
+    "standard": 3.767,
+    "half_ppr": 5.1,
+    "ppr": 6.433
    },
    "prior_espn_ros": {
     "standard": 58.33,
@@ -13224,7 +13224,7 @@
     "half_ppr": 68.69,
     "ppr": 83.44
    },
-   "delta_rz_espn_ppg_demeaned": -1.2,
+   "delta_rz_espn_ppg_demeaned": -1.18,
    "preseason_ecr_rank": 109
   },
   {
@@ -13406,9 +13406,9 @@
    "delta_rz_espn": 11.69,
    "delta_rz_espn_ppg": 1.95,
    "cbsros_ppg": {
-    "standard": 5.767,
-    "half_ppr": 7.433,
-    "ppr": 9.1
+    "standard": 5.867,
+    "half_ppr": 7.533,
+    "ppr": 9.2
    },
    "prior_espn_ros": {
     "standard": 60.25,
@@ -13603,9 +13603,9 @@
    "delta_rz_espn": -7.67,
    "delta_rz_espn_ppg": -1.28,
    "cbsros_ppg": {
-    "standard": 5.167,
-    "half_ppr": 6.75,
-    "ppr": 8.333
+    "standard": 4.167,
+    "half_ppr": 5.75,
+    "ppr": 7.333
    },
    "prior_espn_ros": {
     "standard": 69.33,
@@ -13679,27 +13679,27 @@
     "ppr": 7.97
    },
    "rz_ppg": {
-    "standard": 5.3,
-    "half_ppr": 6.7,
-    "ppr": 8.0
+    "standard": 5.5,
+    "half_ppr": 6.9,
+    "ppr": 8.4
    },
    "rz_ros": {
-    "standard": 31.8,
-    "half_ppr": 40.2,
-    "ppr": 48.0
+    "standard": 33.0,
+    "half_ppr": 41.4,
+    "ppr": 50.4
    },
    "rz_filled_ppg": {
-    "standard": 5.3,
-    "half_ppr": 6.7,
-    "ppr": 8.0
+    "standard": 5.5,
+    "half_ppr": 6.9,
+    "ppr": 8.4
    },
    "rz_filled_ros": {
-    "standard": 31.8,
-    "half_ppr": 40.2,
-    "ppr": 48.0
+    "standard": 33.0,
+    "half_ppr": 41.4,
+    "ppr": 50.4
    },
-   "delta_rz_espn": 0.18,
-   "delta_rz_espn_ppg": 0.03,
+   "delta_rz_espn": 2.58,
+   "delta_rz_espn_ppg": 0.43,
    "cbsros_ppg": {
     "standard": 2.567,
     "half_ppr": 3.317,
@@ -13715,7 +13715,7 @@
     "half_ppr": 55.93,
     "ppr": 67.48
    },
-   "delta_rz_espn_ppg_demeaned": 0.37,
+   "delta_rz_espn_ppg_demeaned": 0.79,
    "preseason_ecr_rank": 88
   },
   {
@@ -13773,7 +13773,7 @@
     "half_ppr": 6.775,
     "ppr": 7.966667
    },
-   "rz_held": "razzball standard 3.1 ppg is 57% of the ESPN/CBS mean 5.5 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 3.0 ppg is 55% of the ESPN/CBS mean 5.5 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
     "standard": 5.367,
     "half_ppr": 6.617,
@@ -13850,31 +13850,31 @@
     "ppr": 7.91
    },
    "rz_ppg": {
-    "standard": 4.4,
-    "half_ppr": 5.7,
-    "ppr": 6.9
+    "standard": 4.3,
+    "half_ppr": 5.6,
+    "ppr": 6.8
    },
    "rz_ros": {
-    "standard": 26.4,
-    "half_ppr": 34.2,
-    "ppr": 41.4
+    "standard": 25.8,
+    "half_ppr": 33.6,
+    "ppr": 40.8
    },
    "rz_filled_ppg": {
-    "standard": 4.4,
-    "half_ppr": 5.7,
-    "ppr": 6.9
+    "standard": 4.3,
+    "half_ppr": 5.6,
+    "ppr": 6.8
    },
    "rz_filled_ros": {
-    "standard": 26.4,
-    "half_ppr": 34.2,
-    "ppr": 41.4
+    "standard": 25.8,
+    "half_ppr": 33.6,
+    "ppr": 40.8
    },
-   "delta_rz_espn": -6.06,
-   "delta_rz_espn_ppg": -1.01,
+   "delta_rz_espn": -6.66,
+   "delta_rz_espn_ppg": -1.11,
    "cbsros_ppg": {
-    "standard": 5.067,
-    "half_ppr": 6.567,
-    "ppr": 8.067
+    "standard": 4.967,
+    "half_ppr": 6.467,
+    "ppr": 7.967
    },
    "prior_espn_ros": {
     "standard": 98.88,
@@ -13886,7 +13886,7 @@
     "half_ppr": 152.56,
     "ppr": 183.71
    },
-   "delta_rz_espn_ppg_demeaned": -0.67,
+   "delta_rz_espn_ppg_demeaned": -0.75,
    "preseason_ecr_rank": 37
   },
   {
@@ -14041,7 +14041,7 @@
     "half_ppr": 6.46,
     "ppr": 7.868333
    },
-   "rz_held": "razzball standard 1.5 ppg is 26% of the ESPN/CBS mean 5.8 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 1.6 ppg is 28% of the ESPN/CBS mean 5.8 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
     "standard": 6.467,
     "half_ppr": 8.55,
@@ -14154,7 +14154,7 @@
     "half_ppr": 113.32,
     "ppr": 139.37
    },
-   "delta_rz_espn_ppg_demeaned": 0.66,
+   "delta_rz_espn_ppg_demeaned": 0.65,
    "preseason_ecr_rank": 10
   },
   {
@@ -14238,9 +14238,9 @@
    "delta_rz_espn": 4.09,
    "delta_rz_espn_ppg": 0.68,
    "cbsros_ppg": {
-    "standard": 4.067,
-    "half_ppr": 5.733,
-    "ppr": 7.4
+    "standard": 3.967,
+    "half_ppr": 5.55,
+    "ppr": 7.133
    },
    "prior_espn_ros": {
     "standard": 73.93,
@@ -14252,7 +14252,7 @@
     "half_ppr": 125.31,
     "ppr": 152.86
    },
-   "delta_rz_espn_ppg_demeaned": 0.5,
+   "delta_rz_espn_ppg_demeaned": 0.49,
    "preseason_ecr_rank": 17
   },
   {
@@ -14351,7 +14351,7 @@
     "half_ppr": 109.55,
     "ppr": 136.75
    },
-   "delta_rz_espn_ppg_demeaned": 0.1,
+   "delta_rz_espn_ppg_demeaned": 0.09,
    "preseason_ecr_rank": 31
   },
   {
@@ -14413,27 +14413,27 @@
     "ppr": 7.708333
    },
    "rz_ppg": {
-    "standard": 3.3,
-    "half_ppr": 4.6,
-    "ppr": 5.9
+    "standard": 3.5,
+    "half_ppr": 4.8,
+    "ppr": 6.2
    },
    "rz_ros": {
-    "standard": 19.8,
-    "half_ppr": 27.6,
-    "ppr": 35.4
+    "standard": 21.0,
+    "half_ppr": 28.8,
+    "ppr": 37.2
    },
    "rz_filled_ppg": {
-    "standard": 3.3,
-    "half_ppr": 4.6,
-    "ppr": 5.9
+    "standard": 3.5,
+    "half_ppr": 4.8,
+    "ppr": 6.2
    },
    "rz_filled_ros": {
-    "standard": 19.8,
-    "half_ppr": 27.6,
-    "ppr": 35.4
+    "standard": 21.0,
+    "half_ppr": 28.8,
+    "ppr": 37.2
    },
-   "delta_rz_espn": -10.85,
-   "delta_rz_espn_ppg": -1.81,
+   "delta_rz_espn": -9.05,
+   "delta_rz_espn_ppg": -1.51,
    "cbsros_ppg": {
     "standard": 3.267,
     "half_ppr": 4.683,
@@ -14449,7 +14449,7 @@
     "half_ppr": 94.83,
     "ppr": 119.63
    },
-   "delta_rz_espn_ppg_demeaned": -2.0,
+   "delta_rz_espn_ppg_demeaned": -1.7,
    "preseason_ecr_rank": 28
   },
   {
@@ -14534,9 +14534,9 @@
    "delta_rz_espn": -10.63,
    "delta_rz_espn_ppg": -1.77,
    "cbsros_ppg": {
-    "standard": 5.467,
-    "half_ppr": 7.467,
-    "ppr": 9.467
+    "standard": 5.067,
+    "half_ppr": 6.9,
+    "ppr": 8.733
    },
    "prior_espn_ros": {
     "standard": 69.35,
@@ -14548,7 +14548,7 @@
     "half_ppr": 77.28,
     "ppr": 94.98
    },
-   "delta_rz_espn_ppg_demeaned": -1.43,
+   "delta_rz_espn_ppg_demeaned": -1.41,
    "preseason_ecr_rank": 66
   },
   {
@@ -14745,7 +14745,7 @@
     "half_ppr": 105.55,
     "ppr": 135.1
    },
-   "delta_rz_espn_ppg_demeaned": -0.24,
+   "delta_rz_espn_ppg_demeaned": -0.25,
    "preseason_ecr_rank": 20
   },
   {
@@ -14916,7 +14916,7 @@
     "half_ppr": 127.86,
     "ppr": 153.91
    },
-   "delta_rz_espn_ppg_demeaned": 1.2,
+   "delta_rz_espn_ppg_demeaned": 1.22,
    "preseason_ecr_rank": 46
   },
   {
@@ -15098,9 +15098,9 @@
    "delta_rz_espn": -10.0,
    "delta_rz_espn_ppg": -1.67,
    "cbsros_ppg": {
-    "standard": 4.567,
-    "half_ppr": 6.567,
-    "ppr": 8.567
+    "standard": 4.467,
+    "half_ppr": 6.383,
+    "ppr": 8.3
    },
    "prior_espn_ros": {
     "standard": 13.25,
@@ -15112,7 +15112,7 @@
     "half_ppr": 80.85,
     "ppr": 99.6
    },
-   "delta_rz_espn_ppg_demeaned": -1.33,
+   "delta_rz_espn_ppg_demeaned": -1.31,
    "preseason_ecr_rank": 85
   },
   {
@@ -15176,25 +15176,25 @@
    "rz_ppg": {
     "standard": 2.5,
     "half_ppr": 3.3,
-    "ppr": 4.0
+    "ppr": 4.1
    },
    "rz_ros": {
     "standard": 15.0,
     "half_ppr": 19.8,
-    "ppr": 24.0
+    "ppr": 24.6
    },
    "rz_filled_ppg": {
     "standard": 2.5,
     "half_ppr": 3.3,
-    "ppr": 4.0
+    "ppr": 4.1
    },
    "rz_filled_ros": {
     "standard": 15.0,
     "half_ppr": 19.8,
-    "ppr": 24.0
+    "ppr": 24.6
    },
-   "delta_rz_espn": -19.99,
-   "delta_rz_espn_ppg": -3.33,
+   "delta_rz_espn": -19.39,
+   "delta_rz_espn_ppg": -3.23,
    "cbsros_ppg": {
     "standard": 2.767,
     "half_ppr": 3.517,
@@ -15210,7 +15210,7 @@
     "half_ppr": 7.22,
     "ppr": 8.87
    },
-   "delta_rz_espn_ppg_demeaned": -2.99,
+   "delta_rz_espn_ppg_demeaned": -2.87,
    "preseason_ecr_rank": 163
   },
   {
@@ -15272,27 +15272,27 @@
     "ppr": 7.301667
    },
    "rz_ppg": {
-    "standard": 4.8,
-    "half_ppr": 6.5,
-    "ppr": 8.2
+    "standard": 5.0,
+    "half_ppr": 6.7,
+    "ppr": 8.5
    },
    "rz_ros": {
-    "standard": 28.8,
-    "half_ppr": 39.0,
-    "ppr": 49.2
+    "standard": 30.0,
+    "half_ppr": 40.2,
+    "ppr": 51.0
    },
    "rz_filled_ppg": {
-    "standard": 4.8,
-    "half_ppr": 6.5,
-    "ppr": 8.2
+    "standard": 5.0,
+    "half_ppr": 6.7,
+    "ppr": 8.5
    },
    "rz_filled_ros": {
-    "standard": 28.8,
-    "half_ppr": 39.0,
-    "ppr": 49.2
+    "standard": 30.0,
+    "half_ppr": 40.2,
+    "ppr": 51.0
    },
-   "delta_rz_espn": 5.39,
-   "delta_rz_espn_ppg": 0.9,
+   "delta_rz_espn": 7.19,
+   "delta_rz_espn_ppg": 1.2,
    "cbsros_ppg": {
     "standard": 3.867,
     "half_ppr": 5.617,
@@ -15308,7 +15308,7 @@
     "half_ppr": 140.92,
     "ppr": 173.87
    },
-   "delta_rz_espn_ppg_demeaned": 1.24,
+   "delta_rz_espn_ppg_demeaned": 1.56,
    "preseason_ecr_rank": 38
   },
   {
@@ -15504,7 +15504,7 @@
     "half_ppr": 77.73,
     "ppr": 95.93
    },
-   "delta_rz_espn_ppg_demeaned": -0.65,
+   "delta_rz_espn_ppg_demeaned": -0.63,
    "preseason_ecr_rank": 111
   },
   {
@@ -15763,31 +15763,31 @@
     "ppr": 7.065
    },
    "rz_ppg": {
-    "standard": 3.8,
-    "half_ppr": 4.8,
-    "ppr": 5.7
+    "standard": 4.0,
+    "half_ppr": 5.0,
+    "ppr": 5.9
    },
    "rz_ros": {
-    "standard": 22.8,
-    "half_ppr": 28.8,
-    "ppr": 34.2
+    "standard": 24.0,
+    "half_ppr": 30.0,
+    "ppr": 35.4
    },
    "rz_filled_ppg": {
-    "standard": 3.8,
-    "half_ppr": 4.8,
-    "ppr": 5.7
+    "standard": 4.0,
+    "half_ppr": 5.0,
+    "ppr": 5.9
    },
    "rz_filled_ros": {
-    "standard": 22.8,
-    "half_ppr": 28.8,
-    "ppr": 34.2
+    "standard": 24.0,
+    "half_ppr": 30.0,
+    "ppr": 35.4
    },
-   "delta_rz_espn": -8.19,
-   "delta_rz_espn_ppg": -1.37,
+   "delta_rz_espn": -6.99,
+   "delta_rz_espn_ppg": -1.17,
    "cbsros_ppg": {
-    "standard": 4.667,
-    "half_ppr": 5.583,
-    "ppr": 6.5
+    "standard": 4.567,
+    "half_ppr": 5.4,
+    "ppr": 6.233
    },
    "prior_espn_ros": {
     "standard": 38.1,
@@ -15799,7 +15799,7 @@
     "half_ppr": 40.46,
     "ppr": 49.26
    },
-   "delta_rz_espn_ppg_demeaned": -1.03,
+   "delta_rz_espn_ppg_demeaned": -0.81,
    "preseason_ecr_rank": 123
   },
   {
@@ -15862,30 +15862,30 @@
    },
    "rz_ppg": {
     "standard": 4.9,
-    "half_ppr": 6.4,
+    "half_ppr": 6.3,
     "ppr": 7.8
    },
    "rz_ros": {
     "standard": 29.4,
-    "half_ppr": 38.4,
+    "half_ppr": 37.8,
     "ppr": 46.8
    },
    "rz_filled_ppg": {
     "standard": 4.9,
-    "half_ppr": 6.4,
+    "half_ppr": 6.3,
     "ppr": 7.8
    },
    "rz_filled_ros": {
     "standard": 29.4,
-    "half_ppr": 38.4,
+    "half_ppr": 37.8,
     "ppr": 46.8
    },
    "delta_rz_espn": 4.41,
    "delta_rz_espn_ppg": 0.73,
    "cbsros_ppg": {
-    "standard": 4.867,
-    "half_ppr": 5.95,
-    "ppr": 7.033
+    "standard": 4.767,
+    "half_ppr": 5.85,
+    "ppr": 6.933
    },
    "prior_espn_ros": {
     "standard": 58.79,
@@ -15897,7 +15897,7 @@
     "half_ppr": 67.2,
     "ppr": 82.35
    },
-   "delta_rz_espn_ppg_demeaned": 1.07,
+   "delta_rz_espn_ppg_demeaned": 1.09,
    "preseason_ecr_rank": 94
   },
   {
@@ -15981,9 +15981,9 @@
    "delta_rz_espn": -8.02,
    "delta_rz_espn_ppg": -1.6,
    "cbsros_ppg": {
-    "standard": 4.8,
-    "half_ppr": 6.0,
-    "ppr": 7.2
+    "standard": 3.6,
+    "half_ppr": 4.8,
+    "ppr": 6.0
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -15991,7 +15991,7 @@
     "half_ppr": 16.02,
     "ppr": 19.62
    },
-   "delta_rz_espn_ppg_demeaned": -1.26,
+   "delta_rz_espn_ppg_demeaned": -1.24,
    "preseason_ecr_rank": 230
   },
   {
@@ -16116,27 +16116,27 @@
     "ppr": 6.998333
    },
    "rz_ppg": {
-    "standard": 4.0,
-    "half_ppr": 5.1,
-    "ppr": 6.1
+    "standard": 3.9,
+    "half_ppr": 5.0,
+    "ppr": 6.0
    },
    "rz_ros": {
-    "standard": 24.0,
-    "half_ppr": 30.6,
-    "ppr": 36.6
+    "standard": 23.4,
+    "half_ppr": 30.0,
+    "ppr": 36.0
    },
    "rz_filled_ppg": {
-    "standard": 4.0,
-    "half_ppr": 5.1,
-    "ppr": 6.1
+    "standard": 3.9,
+    "half_ppr": 5.0,
+    "ppr": 6.0
    },
    "rz_filled_ros": {
-    "standard": 24.0,
-    "half_ppr": 30.6,
-    "ppr": 36.6
+    "standard": 23.4,
+    "half_ppr": 30.0,
+    "ppr": 36.0
    },
-   "delta_rz_espn": -5.39,
-   "delta_rz_espn_ppg": -0.9,
+   "delta_rz_espn": -5.99,
+   "delta_rz_espn_ppg": -1.0,
    "cbsros_ppg": {
     "standard": 4.767,
     "half_ppr": 6.1,
@@ -16152,7 +16152,7 @@
     "half_ppr": 55.91,
     "ppr": 68.16
    },
-   "delta_rz_espn_ppg_demeaned": -0.56,
+   "delta_rz_espn_ppg_demeaned": -0.64,
    "preseason_ecr_rank": 71
   },
   {
@@ -16250,7 +16250,7 @@
     "half_ppr": 113.34,
     "ppr": 138.84
    },
-   "delta_rz_espn_ppg_demeaned": -2.05,
+   "delta_rz_espn_ppg_demeaned": -2.03,
    "preseason_ecr_rank": 83
   },
   {
@@ -16310,8 +16310,8 @@
    "rz_held": "razzball standard 2.1 ppg is 42% of the ESPN/CBS mean 5.0 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
     "standard": 5.367,
-    "half_ppr": 6.7,
-    "ppr": 8.033
+    "half_ppr": 6.617,
+    "ppr": 7.867
    },
    "prior_espn_ros": {
     "standard": 41.34,
@@ -16346,12 +16346,20 @@
     "rushing_tds",
     "rushing_yards"
    ],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 33.63,
     "half_ppr": 37.68,
@@ -16375,7 +16383,33 @@
     "half_ppr": 6.28,
     "ppr": 6.955
    },
-   "rz_held": "razzball standard 1.9 ppg is 34% of the ESPN/CBS mean 5.6 (< 60%): likely an expected-missed-games discount",
+   "rz_ppg": {
+    "standard": 3.5,
+    "half_ppr": 3.7,
+    "ppr": 3.9
+   },
+   "rz_ros": {
+    "standard": 21.0,
+    "half_ppr": 22.2,
+    "ppr": 23.4
+   },
+   "rz_filled_ppg": {
+    "standard": 3.5,
+    "half_ppr": 3.7,
+    "ppr": 3.9
+   },
+   "rz_filled_ros": {
+    "standard": 21.0,
+    "half_ppr": 22.2,
+    "ppr": 23.4
+   },
+   "delta_rz_espn": -18.33,
+   "delta_rz_espn_ppg": -3.06,
+   "cbsros_ppg": {
+    "standard": 1.767,
+    "half_ppr": 1.85,
+    "ppr": 1.933
+   },
    "prior_espn_ros": {
     "standard": 7.17,
     "half_ppr": 7.17,
@@ -16386,6 +16420,7 @@
     "half_ppr": 37.79,
     "ppr": 38.64
    },
+   "delta_rz_espn_ppg_demeaned": -2.85,
    "preseason_ecr_rank": 60
   },
   {
@@ -16581,7 +16616,7 @@
     "half_ppr": 24.06,
     "ppr": 29.41
    },
-   "delta_rz_espn_ppg_demeaned": 1.04,
+   "delta_rz_espn_ppg_demeaned": 1.06,
    "preseason_ecr_rank": 127
   },
   {
@@ -16638,11 +16673,11 @@
     "half_ppr": 5.508333,
     "ppr": 6.791667
    },
-   "rz_held": "razzball standard 2.3 ppg is 55% of the ESPN/CBS mean 4.2 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 2.3 ppg is 55% of the ESPN/CBS mean 4.1 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 4.167,
-    "half_ppr": 5.833,
-    "ppr": 7.5
+    "standard": 4.067,
+    "half_ppr": 5.733,
+    "ppr": 7.4
    },
    "prior_espn_ros": {
     "standard": 73.38,
@@ -16748,7 +16783,7 @@
     "half_ppr": 84.56,
     "ppr": 104.31
    },
-   "delta_rz_espn_ppg_demeaned": 0.6,
+   "delta_rz_espn_ppg_demeaned": 0.62,
    "preseason_ecr_rank": 70
   },
   {
@@ -16846,7 +16881,7 @@
     "half_ppr": 101.51,
     "ppr": 123.51
    },
-   "delta_rz_espn_ppg_demeaned": 0.54,
+   "delta_rz_espn_ppg_demeaned": 0.56,
    "preseason_ecr_rank": 57
   },
   {
@@ -16910,30 +16945,30 @@
    },
    "rz_ppg": {
     "standard": 4.3,
-    "half_ppr": 5.7,
-    "ppr": 7.1
+    "half_ppr": 5.6,
+    "ppr": 7.0
    },
    "rz_ros": {
     "standard": 25.8,
-    "half_ppr": 34.2,
-    "ppr": 42.6
+    "half_ppr": 33.6,
+    "ppr": 42.0
    },
    "rz_filled_ppg": {
     "standard": 4.3,
-    "half_ppr": 5.7,
-    "ppr": 7.1
+    "half_ppr": 5.6,
+    "ppr": 7.0
    },
    "rz_filled_ros": {
     "standard": 25.8,
-    "half_ppr": 34.2,
-    "ppr": 42.6
+    "half_ppr": 33.6,
+    "ppr": 42.0
    },
-   "delta_rz_espn": 2.13,
-   "delta_rz_espn_ppg": 0.35,
+   "delta_rz_espn": 1.53,
+   "delta_rz_espn_ppg": 0.25,
    "cbsros_ppg": {
-    "standard": 4.267,
-    "half_ppr": 5.517,
-    "ppr": 6.767
+    "standard": 4.367,
+    "half_ppr": 5.617,
+    "ppr": 6.867
    },
    "prior_espn_ros": {
     "standard": 52.34,
@@ -16945,7 +16980,7 @@
     "half_ppr": 90.66,
     "ppr": 111.31
    },
-   "delta_rz_espn_ppg_demeaned": 0.16,
+   "delta_rz_espn_ppg_demeaned": 0.06,
    "preseason_ecr_rank": 37
   },
   {
@@ -17044,7 +17079,7 @@
     "half_ppr": 55.99,
     "ppr": 68.34
    },
-   "delta_rz_espn_ppg_demeaned": 2.04,
+   "delta_rz_espn_ppg_demeaned": 2.06,
    "preseason_ecr_rank": 141
   },
   {
@@ -17142,7 +17177,7 @@
     "half_ppr": 31.33,
     "ppr": 37.73
    },
-   "delta_rz_espn_ppg_demeaned": 0.24,
+   "delta_rz_espn_ppg_demeaned": 0.26,
    "preseason_ecr_rank": 128
   },
   {
@@ -17206,25 +17241,25 @@
    "rz_ppg": {
     "standard": 3.5,
     "half_ppr": 4.5,
-    "ppr": 5.6
+    "ppr": 5.5
    },
    "rz_ros": {
     "standard": 21.0,
     "half_ppr": 27.0,
-    "ppr": 33.6
+    "ppr": 33.0
    },
    "rz_filled_ppg": {
     "standard": 3.5,
     "half_ppr": 4.5,
-    "ppr": 5.6
+    "ppr": 5.5
    },
    "rz_filled_ros": {
     "standard": 21.0,
     "half_ppr": 27.0,
-    "ppr": 33.6
+    "ppr": 33.0
    },
-   "delta_rz_espn": -6.11,
-   "delta_rz_espn_ppg": -1.02,
+   "delta_rz_espn": -6.71,
+   "delta_rz_espn_ppg": -1.12,
    "cbsros_ppg": {
     "standard": 4.967,
     "half_ppr": 6.133,
@@ -17240,7 +17275,7 @@
     "half_ppr": 42.95,
     "ppr": 52.75
    },
-   "delta_rz_espn_ppg_demeaned": -0.68,
+   "delta_rz_espn_ppg_demeaned": -0.76,
    "preseason_ecr_rank": 129
   },
   {
@@ -17264,13 +17299,9 @@
     "rushing_tds",
     "rushing_yards"
    ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "rz_complete": false,
+   "rz_comp_count": 0,
+   "rz_covered": [],
    "cbsros_complete": true,
    "cbsros_comp_count": 3,
    "cbsros_covered": [
@@ -17301,32 +17332,11 @@
     "half_ppr": 5.875,
     "ppr": 6.616667
    },
-   "rz_ppg": {
-    "standard": 2.9,
-    "half_ppr": 3.3,
-    "ppr": 3.7
-   },
-   "rz_ros": {
-    "standard": 17.4,
-    "half_ppr": 19.8,
-    "ppr": 22.2
-   },
-   "rz_filled_ppg": {
-    "standard": 2.9,
-    "half_ppr": 3.3,
-    "ppr": 3.7
-   },
-   "rz_filled_ros": {
-    "standard": 17.4,
-    "half_ppr": 19.8,
-    "ppr": 22.2
-   },
-   "delta_rz_espn": -17.5,
-   "delta_rz_espn_ppg": -2.92,
+   "rz_held": "razzball standard 2.2 ppg is 53% of the ESPN/CBS mean 4.2 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 3.267,
-    "half_ppr": 3.85,
-    "ppr": 4.433
+    "standard": 3.2,
+    "half_ppr": 3.7,
+    "ppr": 4.2
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -17334,7 +17344,6 @@
     "half_ppr": 15.25,
     "ppr": 17.55
    },
-   "delta_rz_espn_ppg_demeaned": -2.71,
    "preseason_ecr_rank": 85
   },
   {
@@ -17432,7 +17441,7 @@
     "half_ppr": 132.96,
     "ppr": 159.41
    },
-   "delta_rz_espn_ppg_demeaned": 0.53,
+   "delta_rz_espn_ppg_demeaned": 0.55,
    "preseason_ecr_rank": 48
   },
   {
@@ -17622,7 +17631,7 @@
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -0.72,
+   "delta_rz_espn_ppg_demeaned": -0.7,
    "preseason_ecr_rank": null
   },
   {
@@ -17686,25 +17695,25 @@
    "rz_ppg": {
     "standard": 3.5,
     "half_ppr": 4.7,
-    "ppr": 6.0
+    "ppr": 5.9
    },
    "rz_ros": {
     "standard": 21.0,
     "half_ppr": 28.2,
-    "ppr": 36.0
+    "ppr": 35.4
    },
    "rz_filled_ppg": {
     "standard": 3.5,
     "half_ppr": 4.7,
-    "ppr": 6.0
+    "ppr": 5.9
    },
    "rz_filled_ros": {
     "standard": 21.0,
     "half_ppr": 28.2,
-    "ppr": 36.0
+    "ppr": 35.4
    },
-   "delta_rz_espn": -2.15,
-   "delta_rz_espn_ppg": -0.36,
+   "delta_rz_espn": -2.75,
+   "delta_rz_espn_ppg": -0.46,
    "cbsros_ppg": {
     "standard": 5.067,
     "half_ppr": 6.317,
@@ -17720,7 +17729,7 @@
     "half_ppr": 91.58,
     "ppr": 114.98
    },
-   "delta_rz_espn_ppg_demeaned": -0.54,
+   "delta_rz_espn_ppg_demeaned": -0.65,
    "preseason_ecr_rank": 25
   },
   {
@@ -17818,7 +17827,7 @@
     "half_ppr": 21.13,
     "ppr": 25.33
    },
-   "delta_rz_espn_ppg_demeaned": 0.78,
+   "delta_rz_espn_ppg_demeaned": 0.8,
    "preseason_ecr_rank": 135
   },
   {
@@ -17979,26 +17988,26 @@
    },
    "rz_ppg": {
     "standard": 3.4,
-    "half_ppr": 4.7,
-    "ppr": 6.0
+    "half_ppr": 4.8,
+    "ppr": 6.1
    },
    "rz_ros": {
     "standard": 20.4,
-    "half_ppr": 28.2,
-    "ppr": 36.0
+    "half_ppr": 28.8,
+    "ppr": 36.6
    },
    "rz_filled_ppg": {
     "standard": 3.4,
-    "half_ppr": 4.7,
-    "ppr": 6.0
+    "half_ppr": 4.8,
+    "ppr": 6.1
    },
    "rz_filled_ros": {
     "standard": 20.4,
-    "half_ppr": 28.2,
-    "ppr": 36.0
+    "half_ppr": 28.8,
+    "ppr": 36.6
    },
-   "delta_rz_espn": -1.62,
-   "delta_rz_espn_ppg": -0.27,
+   "delta_rz_espn": -1.02,
+   "delta_rz_espn_ppg": -0.17,
    "cbsros_ppg": {
     "standard": 2.767,
     "half_ppr": 3.767,
@@ -18014,7 +18023,7 @@
     "half_ppr": 86.25,
     "ppr": 106.05
    },
-   "delta_rz_espn_ppg_demeaned": 0.07,
+   "delta_rz_espn_ppg_demeaned": 0.19,
    "preseason_ecr_rank": 76
   },
   {
@@ -18078,25 +18087,25 @@
    "rz_ppg": {
     "standard": 2.8,
     "half_ppr": 3.9,
-    "ppr": 5.0
+    "ppr": 4.9
    },
    "rz_ros": {
     "standard": 16.8,
     "half_ppr": 23.4,
-    "ppr": 30.0
+    "ppr": 29.4
    },
    "rz_filled_ppg": {
     "standard": 2.8,
     "half_ppr": 3.9,
-    "ppr": 5.0
+    "ppr": 4.9
    },
    "rz_filled_ros": {
     "standard": 16.8,
     "half_ppr": 23.4,
-    "ppr": 30.0
+    "ppr": 29.4
    },
-   "delta_rz_espn": -7.29,
-   "delta_rz_espn_ppg": -1.21,
+   "delta_rz_espn": -7.89,
+   "delta_rz_espn_ppg": -1.31,
    "cbsros_ppg": {
     "standard": 3.567,
     "half_ppr": 5.233,
@@ -18112,7 +18121,7 @@
     "half_ppr": 140.49,
     "ppr": 178.59
    },
-   "delta_rz_espn_ppg_demeaned": -0.87,
+   "delta_rz_espn_ppg_demeaned": -0.95,
    "preseason_ecr_rank": 42
   },
   {
@@ -18470,25 +18479,25 @@
    "rz_ppg": {
     "standard": 3.7,
     "half_ppr": 5.0,
-    "ppr": 6.2
+    "ppr": 6.3
    },
    "rz_ros": {
     "standard": 22.2,
     "half_ppr": 30.0,
-    "ppr": 37.2
+    "ppr": 37.8
    },
    "rz_filled_ppg": {
     "standard": 3.7,
     "half_ppr": 5.0,
-    "ppr": 6.2
+    "ppr": 6.3
    },
    "rz_filled_ros": {
     "standard": 22.2,
     "half_ppr": 30.0,
-    "ppr": 37.2
+    "ppr": 37.8
    },
-   "delta_rz_espn": 1.81,
-   "delta_rz_espn_ppg": 0.3,
+   "delta_rz_espn": 2.41,
+   "delta_rz_espn_ppg": 0.4,
    "cbsros_ppg": {
     "standard": 3.4,
     "half_ppr": 5.0,
@@ -18504,7 +18513,7 @@
     "half_ppr": 50.51,
     "ppr": 61.51
    },
-   "delta_rz_espn_ppg_demeaned": 0.11,
+   "delta_rz_espn_ppg_demeaned": 0.21,
    "preseason_ecr_rank": 46
   },
   {
@@ -18567,31 +18576,31 @@
     "ppr": 5.878333
    },
    "rz_ppg": {
-    "standard": 3.7,
-    "half_ppr": 4.9,
-    "ppr": 6.2
+    "standard": 4.1,
+    "half_ppr": 5.5,
+    "ppr": 6.9
    },
    "rz_ros": {
-    "standard": 22.2,
-    "half_ppr": 29.4,
-    "ppr": 37.2
+    "standard": 24.6,
+    "half_ppr": 33.0,
+    "ppr": 41.4
    },
    "rz_filled_ppg": {
-    "standard": 3.7,
-    "half_ppr": 4.9,
-    "ppr": 6.2
+    "standard": 4.1,
+    "half_ppr": 5.5,
+    "ppr": 6.9
    },
    "rz_filled_ros": {
-    "standard": 22.2,
-    "half_ppr": 29.4,
-    "ppr": 37.2
+    "standard": 24.6,
+    "half_ppr": 33.0,
+    "ppr": 41.4
    },
-   "delta_rz_espn": 1.93,
-   "delta_rz_espn_ppg": 0.32,
+   "delta_rz_espn": 6.13,
+   "delta_rz_espn_ppg": 1.02,
    "cbsros_ppg": {
-    "standard": 5.267,
-    "half_ppr": 7.017,
-    "ppr": 8.767
+    "standard": 5.167,
+    "half_ppr": 6.917,
+    "ppr": 8.667
    },
    "prior_espn_ros": {
     "standard": 86.72,
@@ -18603,7 +18612,7 @@
     "half_ppr": 128.73,
     "ppr": 161.53
    },
-   "delta_rz_espn_ppg_demeaned": 0.14,
+   "delta_rz_espn_ppg_demeaned": 0.83,
    "preseason_ecr_rank": 12
   },
   {
@@ -18801,7 +18810,7 @@
     "half_ppr": 117.8,
     "ppr": 145.9
    },
-   "delta_rz_espn_ppg_demeaned": 0.72,
+   "delta_rz_espn_ppg_demeaned": 0.74,
    "preseason_ecr_rank": 67
   },
   {
@@ -18863,27 +18872,27 @@
     "ppr": 5.688333
    },
    "rz_ppg": {
-    "standard": 3.1,
-    "half_ppr": 4.3,
-    "ppr": 5.4
+    "standard": 3.0,
+    "half_ppr": 4.2,
+    "ppr": 5.3
    },
    "rz_ros": {
-    "standard": 18.6,
-    "half_ppr": 25.8,
-    "ppr": 32.4
+    "standard": 18.0,
+    "half_ppr": 25.2,
+    "ppr": 31.8
    },
    "rz_filled_ppg": {
-    "standard": 3.1,
-    "half_ppr": 4.3,
-    "ppr": 5.4
+    "standard": 3.0,
+    "half_ppr": 4.2,
+    "ppr": 5.3
    },
    "rz_filled_ros": {
-    "standard": 18.6,
-    "half_ppr": 25.8,
-    "ppr": 32.4
+    "standard": 18.0,
+    "half_ppr": 25.2,
+    "ppr": 31.8
    },
-   "delta_rz_espn": -1.73,
-   "delta_rz_espn_ppg": -0.29,
+   "delta_rz_espn": -2.33,
+   "delta_rz_espn_ppg": -0.39,
    "cbsros_ppg": {
     "standard": 2.967,
     "half_ppr": 4.3,
@@ -18899,7 +18908,7 @@
     "half_ppr": 71.18,
     "ppr": 93.93
    },
-   "delta_rz_espn_ppg_demeaned": -0.47,
+   "delta_rz_espn_ppg_demeaned": -0.58,
    "preseason_ecr_rank": 29
   },
   {
@@ -18988,7 +18997,7 @@
     "half_ppr": 129.14,
     "ppr": 153.19
    },
-   "delta_rz_espn_ppg_demeaned": -0.2,
+   "delta_rz_espn_ppg_demeaned": -0.18,
    "preseason_ecr_rank": 54
   },
   {
@@ -19050,22 +19059,22 @@
     "ppr": 6.752
    },
    "rz_ppg": {
-    "standard": 3.6,
+    "standard": 3.7,
     "half_ppr": 4.7,
     "ppr": 5.8
    },
    "rz_ros": {
-    "standard": 18.0,
+    "standard": 18.5,
     "half_ppr": 23.5,
     "ppr": 29.0
    },
    "rz_filled_ppg": {
-    "standard": 3.6,
+    "standard": 3.7,
     "half_ppr": 4.7,
     "ppr": 5.8
    },
    "rz_filled_ros": {
-    "standard": 18.0,
+    "standard": 18.5,
     "half_ppr": 23.5,
     "ppr": 29.0
    },
@@ -19086,7 +19095,7 @@
     "half_ppr": 55.31,
     "ppr": 67.81
    },
-   "delta_rz_espn_ppg_demeaned": -0.61,
+   "delta_rz_espn_ppg_demeaned": -0.59,
    "preseason_ecr_rank": 68
   },
   {
@@ -19184,7 +19193,7 @@
     "half_ppr": 51.88,
     "ppr": 62.03
    },
-   "delta_rz_espn_ppg_demeaned": -0.16,
+   "delta_rz_espn_ppg_demeaned": -0.14,
    "preseason_ecr_rank": 89
   },
   {
@@ -19208,9 +19217,13 @@
     "rushing_tds",
     "rushing_yards"
    ],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "cbsros_complete": true,
    "cbsros_comp_count": 3,
    "cbsros_covered": [
@@ -19241,7 +19254,28 @@
     "half_ppr": 4.64,
     "ppr": 5.49
    },
-   "rz_held": "razzball standard 1.8 ppg is 58% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
+   "rz_ppg": {
+    "standard": 1.9,
+    "half_ppr": 2.3,
+    "ppr": 2.8
+   },
+   "rz_ros": {
+    "standard": 11.4,
+    "half_ppr": 13.8,
+    "ppr": 16.8
+   },
+   "rz_filled_ppg": {
+    "standard": 1.9,
+    "half_ppr": 2.3,
+    "ppr": 2.8
+   },
+   "rz_filled_ros": {
+    "standard": 11.4,
+    "half_ppr": 13.8,
+    "ppr": 16.8
+   },
+   "delta_rz_espn": -16.14,
+   "delta_rz_espn_ppg": -2.69,
    "cbsros_ppg": {
     "standard": 2.467,
     "half_ppr": 2.967,
@@ -19257,6 +19291,7 @@
     "half_ppr": 26.08,
     "ppr": 31.18
    },
+   "delta_rz_espn_ppg_demeaned": -2.33,
    "preseason_ecr_rank": 115
   },
   {
@@ -19354,7 +19389,7 @@
     "half_ppr": 64.56,
     "ppr": 78.16
    },
-   "delta_rz_espn_ppg_demeaned": -1.25,
+   "delta_rz_espn_ppg_demeaned": -1.23,
    "preseason_ecr_rank": 79
   },
   {
@@ -19614,25 +19649,25 @@
    "rz_ppg": {
     "standard": 3.7,
     "half_ppr": 5.1,
-    "ppr": 6.5
+    "ppr": 6.4
    },
    "rz_ros": {
     "standard": 22.2,
     "half_ppr": 30.6,
-    "ppr": 39.0
+    "ppr": 38.4
    },
    "rz_filled_ppg": {
     "standard": 3.7,
     "half_ppr": 5.1,
-    "ppr": 6.5
+    "ppr": 6.4
    },
    "rz_filled_ros": {
     "standard": 22.2,
     "half_ppr": 30.6,
-    "ppr": 39.0
+    "ppr": 38.4
    },
-   "delta_rz_espn": 6.81,
-   "delta_rz_espn_ppg": 1.13,
+   "delta_rz_espn": 6.21,
+   "delta_rz_espn_ppg": 1.04,
    "cbsros_ppg": {
     "standard": 2.667,
     "half_ppr": 3.917,
@@ -19648,7 +19683,7 @@
     "half_ppr": 67.55,
     "ppr": 85.85
    },
-   "delta_rz_espn_ppg_demeaned": 0.94,
+   "delta_rz_espn_ppg_demeaned": 0.85,
    "preseason_ecr_rank": 27
   },
   {
@@ -19778,22 +19813,22 @@
     "ppr": 5.285
    },
    "rz_ppg": {
-    "standard": 3.7,
+    "standard": 3.6,
     "half_ppr": 4.7,
     "ppr": 5.8
    },
    "rz_ros": {
-    "standard": 22.2,
+    "standard": 21.6,
     "half_ppr": 28.2,
     "ppr": 34.8
    },
    "rz_filled_ppg": {
-    "standard": 3.7,
+    "standard": 3.6,
     "half_ppr": 4.7,
     "ppr": 5.8
    },
    "rz_filled_ros": {
-    "standard": 22.2,
+    "standard": 21.6,
     "half_ppr": 28.2,
     "ppr": 34.8
    },
@@ -19809,7 +19844,7 @@
     "half_ppr": 121.07,
     "ppr": 144.52
    },
-   "delta_rz_espn_ppg_demeaned": 0.85,
+   "delta_rz_espn_ppg_demeaned": 0.87,
    "preseason_ecr_rank": 73
   },
   {
@@ -19898,7 +19933,7 @@
     "half_ppr": 139.68,
     "ppr": 166.68
    },
-   "delta_rz_espn_ppg_demeaned": 1.11,
+   "delta_rz_espn_ppg_demeaned": 1.13,
    "preseason_ecr_rank": 33
   },
   {
@@ -19987,7 +20022,7 @@
     "half_ppr": 13.77,
     "ppr": 17.32
    },
-   "delta_rz_espn_ppg_demeaned": -0.67,
+   "delta_rz_espn_ppg_demeaned": -0.65,
    "preseason_ecr_rank": 174
   },
   {
@@ -20343,7 +20378,7 @@
     "half_ppr": 4.378333,
     "ppr": 4.853333
    },
-   "rz_held": "razzball standard 0.1 ppg is 3% of the ESPN/CBS mean 3.9 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 0.2 ppg is 5% of the ESPN/CBS mean 3.9 (< 60%): likely an expected-missed-games discount",
    "prior_espn_ros": null,
    "prior_blend_ros": {
     "standard": 82.11,
@@ -20413,22 +20448,22 @@
    },
    "rz_ppg": {
     "standard": 2.6,
-    "half_ppr": 3.4,
+    "half_ppr": 3.5,
     "ppr": 4.3
    },
    "rz_ros": {
     "standard": 15.6,
-    "half_ppr": 20.4,
+    "half_ppr": 21.0,
     "ppr": 25.8
    },
    "rz_filled_ppg": {
     "standard": 2.6,
-    "half_ppr": 3.4,
+    "half_ppr": 3.5,
     "ppr": 4.3
    },
    "rz_filled_ros": {
     "standard": 15.6,
-    "half_ppr": 20.4,
+    "half_ppr": 21.0,
     "ppr": 25.8
    },
    "delta_rz_espn": -3.24,
@@ -20658,11 +20693,11 @@
     "half_ppr": 4.113333,
     "ppr": 4.796667
    },
-   "rz_held": "razzball standard 2.5 ppg is 58% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 2.5 ppg is 57% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 5.167,
-    "half_ppr": 6.417,
-    "ppr": 7.667
+    "standard": 5.267,
+    "half_ppr": 6.517,
+    "ppr": 7.767
    },
    "prior_espn_ros": {
     "standard": 84.9,
@@ -20757,9 +20792,9 @@
    "delta_rz_espn": 6.07,
    "delta_rz_espn_ppg": 1.01,
    "cbsros_ppg": {
-    "standard": 2.267,
-    "half_ppr": 3.35,
-    "ppr": 4.433
+    "standard": 2.367,
+    "half_ppr": 3.45,
+    "ppr": 4.533
    },
    "prior_espn_ros": {
     "standard": 39.9,
@@ -20856,7 +20891,7 @@
     "half_ppr": 14.36,
     "ppr": 18.06
    },
-   "delta_rz_espn_ppg_demeaned": -0.05,
+   "delta_rz_espn_ppg_demeaned": -0.03,
    "preseason_ecr_rank": 219
   },
   {
@@ -20920,25 +20955,25 @@
    "rz_ppg": {
     "standard": 2.7,
     "half_ppr": 3.8,
-    "ppr": 4.9
+    "ppr": 4.8
    },
    "rz_ros": {
     "standard": 16.2,
     "half_ppr": 22.8,
-    "ppr": 29.4
+    "ppr": 28.8
    },
    "rz_filled_ppg": {
     "standard": 2.7,
     "half_ppr": 3.8,
-    "ppr": 4.9
+    "ppr": 4.8
    },
    "rz_filled_ros": {
     "standard": 16.2,
     "half_ppr": 22.8,
-    "ppr": 29.4
+    "ppr": 28.8
    },
-   "delta_rz_espn": 1.8,
-   "delta_rz_espn_ppg": 0.3,
+   "delta_rz_espn": 1.2,
+   "delta_rz_espn_ppg": 0.2,
    "cbsros_ppg": {
     "standard": 0.467,
     "half_ppr": 0.967,
@@ -20954,7 +20989,7 @@
     "half_ppr": 37.45,
     "ppr": 46.85
    },
-   "delta_rz_espn_ppg_demeaned": 0.11,
+   "delta_rz_espn_ppg_demeaned": 0.01,
    "preseason_ecr_rank": 49
   },
   {
@@ -21141,7 +21176,7 @@
     "half_ppr": 94.01,
     "ppr": 113.26
    },
-   "delta_rz_espn_ppg_demeaned": 0.63,
+   "delta_rz_espn_ppg_demeaned": 0.65,
    "preseason_ecr_rank": 64
   },
   {
@@ -21432,7 +21467,7 @@
     "half_ppr": 110.92,
     "ppr": 133.82
    },
-   "delta_rz_espn_ppg_demeaned": 0.96,
+   "delta_rz_espn_ppg_demeaned": 0.98,
    "preseason_ecr_rank": 60
   },
   {
@@ -21588,22 +21623,22 @@
     "ppr": 4.233333
    },
    "rz_ppg": {
-    "standard": 3.9,
+    "standard": 3.8,
     "half_ppr": 5.1,
     "ppr": 6.3
    },
    "rz_ros": {
-    "standard": 23.4,
+    "standard": 22.8,
     "half_ppr": 30.6,
     "ppr": 37.8
    },
    "rz_filled_ppg": {
-    "standard": 3.9,
+    "standard": 3.8,
     "half_ppr": 5.1,
     "ppr": 6.3
    },
    "rz_filled_ros": {
-    "standard": 23.4,
+    "standard": 22.8,
     "half_ppr": 30.6,
     "ppr": 37.8
    },
@@ -21611,7 +21646,7 @@
    "delta_rz_espn_ppg": 2.07,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 2.41,
+   "delta_rz_espn_ppg_demeaned": 2.43,
    "preseason_ecr_rank": 208
   },
   {
@@ -21701,7 +21736,7 @@
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -0.98,
+   "delta_rz_espn_ppg_demeaned": -0.96,
    "preseason_ecr_rank": 139
   },
   {
@@ -21959,31 +21994,31 @@
     "ppr": 4.16
    },
    "rz_ppg": {
-    "standard": 5.8,
-    "half_ppr": 5.8,
-    "ppr": 5.8
+    "standard": 5.9,
+    "half_ppr": 5.9,
+    "ppr": 5.9
    },
    "rz_ros": {
-    "standard": 34.8,
-    "half_ppr": 34.8,
-    "ppr": 34.8
+    "standard": 35.4,
+    "half_ppr": 35.4,
+    "ppr": 35.4
    },
    "rz_filled_ppg": {
-    "standard": 5.8,
-    "half_ppr": 5.8,
-    "ppr": 5.8
+    "standard": 5.9,
+    "half_ppr": 5.9,
+    "ppr": 5.9
    },
    "rz_filled_ros": {
-    "standard": 34.8,
-    "half_ppr": 34.8,
-    "ppr": 34.8
+    "standard": 35.4,
+    "half_ppr": 35.4,
+    "ppr": 35.4
    },
-   "delta_rz_espn": 9.84,
-   "delta_rz_espn_ppg": 1.64,
+   "delta_rz_espn": 10.44,
+   "delta_rz_espn_ppg": 1.74,
    "cbsros_ppg": {
-    "standard": 1.4,
-    "half_ppr": 1.4,
-    "ppr": 1.4
+    "standard": 1.35,
+    "half_ppr": 1.35,
+    "ppr": 1.35
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -21991,7 +22026,7 @@
     "half_ppr": 8.84,
     "ppr": 8.84
    },
-   "delta_rz_espn_ppg_demeaned": 4.75,
+   "delta_rz_espn_ppg_demeaned": 4.86,
    "preseason_ecr_rank": 70
   },
   {
@@ -22072,7 +22107,7 @@
    "delta_rz_espn_ppg": -1.65,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -1.31,
+   "delta_rz_espn_ppg_demeaned": -1.29,
    "preseason_ecr_rank": 147
   },
   {
@@ -22269,7 +22304,7 @@
     "half_ppr": 105.27,
     "ppr": 123.87
    },
-   "delta_rz_espn_ppg_demeaned": 1.25,
+   "delta_rz_espn_ppg_demeaned": 1.27,
    "preseason_ecr_rank": 75
   },
   {
@@ -22300,13 +22335,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 16.84,
     "half_ppr": 20.59,
@@ -22352,11 +22383,6 @@
    },
    "delta_rz_espn": 12.66,
    "delta_rz_espn_ppg": 2.53,
-   "cbsros_ppg": {
-    "standard": 2.9,
-    "half_ppr": 3.5,
-    "ppr": 4.1
-   },
    "prior_espn_ros": {
     "standard": 10.92,
     "half_ppr": 13.32,
@@ -22367,7 +22393,7 @@
     "half_ppr": 45.76,
     "ppr": 53.41
    },
-   "delta_rz_espn_ppg_demeaned": 2.87,
+   "delta_rz_espn_ppg_demeaned": 2.89,
    "preseason_ecr_rank": 145
   },
   {
@@ -22519,7 +22545,7 @@
     "half_ppr": 58.1,
     "ppr": 73.75
    },
-   "delta_rz_espn_ppg_demeaned": 2.73,
+   "delta_rz_espn_ppg_demeaned": 2.75,
    "preseason_ecr_rank": 92
   },
   {
@@ -22676,9 +22702,9 @@
    "delta_rz_espn": 15.12,
    "delta_rz_espn_ppg": 2.52,
    "cbsros_ppg": {
-    "standard": 3.433,
-    "half_ppr": 3.933,
-    "ppr": 4.433
+    "standard": 3.533,
+    "half_ppr": 4.033,
+    "ppr": 4.533
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -22710,12 +22736,20 @@
     "rushing_tds",
     "rushing_yards"
    ],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 13.43,
     "half_ppr": 18.03,
@@ -22739,7 +22773,33 @@
     "half_ppr": 3.005,
     "ppr": 3.771667
    },
-   "rz_held": "razzball half_ppr 1.0 ppg is 33% of the ESPN/CBS mean 3.0 (< 60%): likely an expected-missed-games discount",
+   "rz_ppg": {
+    "standard": 2.0,
+    "half_ppr": 2.7,
+    "ppr": 3.4
+   },
+   "rz_ros": {
+    "standard": 12.0,
+    "half_ppr": 16.2,
+    "ppr": 20.4
+   },
+   "rz_filled_ppg": {
+    "standard": 2.0,
+    "half_ppr": 2.7,
+    "ppr": 3.4
+   },
+   "rz_filled_ros": {
+    "standard": 12.0,
+    "half_ppr": 16.2,
+    "ppr": 20.4
+   },
+   "delta_rz_espn": -2.23,
+   "delta_rz_espn_ppg": -0.37,
+   "cbsros_ppg": {
+    "standard": 2.467,
+    "half_ppr": 3.467,
+    "ppr": 4.467
+   },
    "prior_espn_ros": {
     "standard": 8.29,
     "half_ppr": 11.09,
@@ -22750,6 +22810,7 @@
     "half_ppr": 69.88,
     "ppr": 87.98
    },
+   "delta_rz_espn_ppg_demeaned": -0.01,
    "preseason_ecr_rank": 141
   },
   {
@@ -22946,7 +23007,7 @@
     "half_ppr": 67.84,
     "ppr": 82.94
    },
-   "delta_rz_espn_ppg_demeaned": 0.15,
+   "delta_rz_espn_ppg_demeaned": 0.14,
    "preseason_ecr_rank": 45
   },
   {
@@ -23035,7 +23096,7 @@
     "half_ppr": 17.76,
     "ppr": 22.16
    },
-   "delta_rz_espn_ppg_demeaned": -0.16,
+   "delta_rz_espn_ppg_demeaned": -0.14,
    "preseason_ecr_rank": 148
   },
   {
@@ -23093,34 +23154,34 @@
     "ppr": 3.588333
    },
    "rz_ppg": {
-    "standard": 3.0,
-    "half_ppr": 3.8,
-    "ppr": 4.6
+    "standard": 3.5,
+    "half_ppr": 4.5,
+    "ppr": 5.4
    },
    "rz_ros": {
-    "standard": 18.0,
-    "half_ppr": 22.8,
-    "ppr": 27.6
+    "standard": 21.0,
+    "half_ppr": 27.0,
+    "ppr": 32.4
    },
    "rz_filled_ppg": {
-    "standard": 3.0,
-    "half_ppr": 3.8,
-    "ppr": 4.6
+    "standard": 3.5,
+    "half_ppr": 4.5,
+    "ppr": 5.4
    },
    "rz_filled_ros": {
-    "standard": 18.0,
-    "half_ppr": 22.8,
-    "ppr": 27.6
+    "standard": 21.0,
+    "half_ppr": 27.0,
+    "ppr": 32.4
    },
-   "delta_rz_espn": 6.07,
-   "delta_rz_espn_ppg": 1.01,
+   "delta_rz_espn": 10.87,
+   "delta_rz_espn_ppg": 1.81,
    "prior_espn_ros": null,
    "prior_blend_ros": {
     "standard": 33.5,
     "half_ppr": 43.2,
     "ppr": 52.9
    },
-   "delta_rz_espn_ppg_demeaned": 1.35,
+   "delta_rz_espn_ppg_demeaned": 2.17,
    "preseason_ecr_rank": 97
   },
   {
@@ -23218,7 +23279,7 @@
     "half_ppr": 32.27,
     "ppr": 41.77
    },
-   "delta_rz_espn_ppg_demeaned": -0.04,
+   "delta_rz_espn_ppg_demeaned": -0.05,
    "preseason_ecr_rank": 60
   },
   {
@@ -23303,7 +23364,7 @@
     "half_ppr": 18.43,
     "ppr": 22.38
    },
-   "delta_rz_espn_ppg_demeaned": -0.7,
+   "delta_rz_espn_ppg_demeaned": -0.68,
    "preseason_ecr_rank": 125
   },
   {
@@ -23598,7 +23659,7 @@
     "half_ppr": 0.0,
     "ppr": 0.0
    },
-   "delta_rz_espn_ppg_demeaned": -0.21,
+   "delta_rz_espn_ppg_demeaned": -0.19,
    "preseason_ecr_rank": 180
   },
   {
@@ -23682,9 +23743,9 @@
    "delta_rz_espn": 4.03,
    "delta_rz_espn_ppg": 0.67,
    "cbsros_ppg": {
-    "standard": 2.267,
-    "half_ppr": 2.933,
-    "ppr": 3.6
+    "standard": 2.167,
+    "half_ppr": 2.833,
+    "ppr": 3.5
    },
    "prior_espn_ros": {
     "standard": 14.32,
@@ -23696,7 +23757,7 @@
     "half_ppr": 29.53,
     "ppr": 36.48
    },
-   "delta_rz_espn_ppg_demeaned": 0.49,
+   "delta_rz_espn_ppg_demeaned": 0.48,
    "preseason_ecr_rank": 66
   },
   {
@@ -24051,7 +24112,7 @@
     "half_ppr": 41.86,
     "ppr": 51.46
    },
-   "delta_rz_espn_ppg_demeaned": 0.89,
+   "delta_rz_espn_ppg_demeaned": 0.88,
    "preseason_ecr_rank": 40
   },
   {
@@ -24239,7 +24300,7 @@
     "half_ppr": 53.92,
     "ppr": 67.67
    },
-   "delta_rz_espn_ppg_demeaned": -0.71,
+   "delta_rz_espn_ppg_demeaned": -0.69,
    "preseason_ecr_rank": 116
   },
   {
@@ -24426,7 +24487,7 @@
     "half_ppr": 70.72,
     "ppr": 87.17
    },
-   "delta_rz_espn_ppg_demeaned": -0.29,
+   "delta_rz_espn_ppg_demeaned": -0.27,
    "preseason_ecr_rank": 99
   },
   {
@@ -24507,7 +24568,7 @@
    "delta_rz_espn_ppg": -1.59,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -1.25,
+   "delta_rz_espn_ppg_demeaned": -1.23,
    "preseason_ecr_rank": 185
   },
   {
@@ -24597,7 +24658,7 @@
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 0.71,
+   "delta_rz_espn_ppg_demeaned": 0.7,
    "preseason_ecr_rank": null
   },
   {
@@ -24893,22 +24954,22 @@
     "ppr": 2.563333
    },
    "rz_ppg": {
-    "standard": 1.0,
+    "standard": 0.9,
     "half_ppr": 1.3,
     "ppr": 1.7
    },
    "rz_ros": {
-    "standard": 6.0,
+    "standard": 5.4,
     "half_ppr": 7.8,
     "ppr": 10.2
    },
    "rz_filled_ppg": {
-    "standard": 1.0,
+    "standard": 0.9,
     "half_ppr": 1.3,
     "ppr": 1.7
    },
    "rz_filled_ros": {
-    "standard": 6.0,
+    "standard": 5.4,
     "half_ppr": 7.8,
     "ppr": 10.2
    },
@@ -24925,7 +24986,7 @@
     "half_ppr": 21.1,
     "ppr": 26.1
    },
-   "delta_rz_espn_ppg_demeaned": -1.04,
+   "delta_rz_espn_ppg_demeaned": -1.05,
    "preseason_ecr_rank": 103
   },
   {
@@ -25019,7 +25080,7 @@
     "half_ppr": 78.56,
     "ppr": 92.36
    },
-   "delta_rz_espn_ppg_demeaned": 1.39,
+   "delta_rz_espn_ppg_demeaned": 1.41,
    "preseason_ecr_rank": 69
   },
   {
@@ -25117,7 +25178,7 @@
     "half_ppr": 25.16,
     "ppr": 31.81
    },
-   "delta_rz_espn_ppg_demeaned": 0.04,
+   "delta_rz_espn_ppg_demeaned": 0.03,
    "preseason_ecr_rank": 82
   },
   {
@@ -25180,27 +25241,27 @@
     "ppr": 2.416667
    },
    "rz_ppg": {
-    "standard": 4.1,
-    "half_ppr": 4.5,
-    "ppr": 4.9
+    "standard": 3.6,
+    "half_ppr": 4.0,
+    "ppr": 4.4
    },
    "rz_ros": {
-    "standard": 24.6,
-    "half_ppr": 27.0,
-    "ppr": 29.4
+    "standard": 21.6,
+    "half_ppr": 24.0,
+    "ppr": 26.4
    },
    "rz_filled_ppg": {
-    "standard": 4.1,
-    "half_ppr": 4.5,
-    "ppr": 4.9
+    "standard": 3.6,
+    "half_ppr": 4.0,
+    "ppr": 4.4
    },
    "rz_filled_ros": {
-    "standard": 24.6,
-    "half_ppr": 27.0,
-    "ppr": 29.4
+    "standard": 21.6,
+    "half_ppr": 24.0,
+    "ppr": 26.4
    },
-   "delta_rz_espn": 14.9,
-   "delta_rz_espn_ppg": 2.48,
+   "delta_rz_espn": 11.9,
+   "delta_rz_espn_ppg": 1.98,
    "cbsros_ppg": {
     "standard": 3.233,
     "half_ppr": 3.4,
@@ -25216,7 +25277,7 @@
     "half_ppr": 77.04,
     "ppr": 80.29
    },
-   "delta_rz_espn_ppg_demeaned": 2.69,
+   "delta_rz_espn_ppg_demeaned": 2.19,
    "preseason_ecr_rank": 49
   },
   {
@@ -25484,7 +25545,7 @@
    "delta_rz_espn_ppg": -0.77,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -0.43,
+   "delta_rz_espn_ppg_demeaned": -0.41,
    "preseason_ecr_rank": 162
   },
   {
@@ -25671,7 +25732,7 @@
     "half_ppr": 63.79,
     "ppr": 75.94
    },
-   "delta_rz_espn_ppg_demeaned": -0.03,
+   "delta_rz_espn_ppg_demeaned": -0.01,
    "preseason_ecr_rank": 93
   },
   {
@@ -25735,26 +25796,26 @@
    },
    "rz_ppg": {
     "standard": 1.7,
-    "half_ppr": 1.9,
-    "ppr": 2.0
+    "half_ppr": 1.8,
+    "ppr": 1.9
    },
    "rz_ros": {
     "standard": 10.2,
-    "half_ppr": 11.4,
-    "ppr": 12.0
+    "half_ppr": 10.8,
+    "ppr": 11.4
    },
    "rz_filled_ppg": {
     "standard": 1.7,
-    "half_ppr": 1.9,
-    "ppr": 2.0
+    "half_ppr": 1.8,
+    "ppr": 1.9
    },
    "rz_filled_ros": {
     "standard": 10.2,
-    "half_ppr": 11.4,
-    "ppr": 12.0
+    "half_ppr": 10.8,
+    "ppr": 11.4
    },
-   "delta_rz_espn": -1.44,
-   "delta_rz_espn_ppg": -0.24,
+   "delta_rz_espn": -2.04,
+   "delta_rz_espn_ppg": -0.34,
    "cbsros_ppg": {
     "standard": 3.017,
     "half_ppr": 3.433,
@@ -25770,7 +25831,7 @@
     "half_ppr": 14.62,
     "ppr": 17.97
    },
-   "delta_rz_espn_ppg_demeaned": -0.03,
+   "delta_rz_espn_ppg_demeaned": -0.13,
    "preseason_ecr_rank": 91
   },
   {
@@ -25828,34 +25889,34 @@
     "ppr": 2.21
    },
    "rz_ppg": {
-    "standard": 0.7,
-    "half_ppr": 1.0,
-    "ppr": 1.2
+    "standard": 0.4,
+    "half_ppr": 0.5,
+    "ppr": 0.6
    },
    "rz_ros": {
-    "standard": 4.2,
-    "half_ppr": 6.0,
-    "ppr": 7.2
+    "standard": 2.4,
+    "half_ppr": 3.0,
+    "ppr": 3.6
    },
    "rz_filled_ppg": {
-    "standard": 0.7,
-    "half_ppr": 1.0,
-    "ppr": 1.2
+    "standard": 0.4,
+    "half_ppr": 0.5,
+    "ppr": 0.6
    },
    "rz_filled_ros": {
-    "standard": 4.2,
-    "half_ppr": 6.0,
-    "ppr": 7.2
+    "standard": 2.4,
+    "half_ppr": 3.0,
+    "ppr": 3.6
    },
-   "delta_rz_espn": -6.06,
-   "delta_rz_espn_ppg": -1.01,
+   "delta_rz_espn": -9.66,
+   "delta_rz_espn_ppg": -1.61,
    "prior_espn_ros": null,
    "prior_blend_ros": {
     "standard": 63.01,
     "half_ppr": 82.46,
     "ppr": 101.91
    },
-   "delta_rz_espn_ppg_demeaned": -0.67,
+   "delta_rz_espn_ppg_demeaned": -1.25,
    "preseason_ecr_rank": 112
   },
   {
@@ -25953,7 +26014,7 @@
     "half_ppr": 26.41,
     "ppr": 34.31
    },
-   "delta_rz_espn_ppg_demeaned": 0.02,
+   "delta_rz_espn_ppg_demeaned": 0.01,
    "preseason_ecr_rank": 96
   },
   {
@@ -26042,7 +26103,7 @@
     "half_ppr": 79.54,
     "ppr": 97.79
    },
-   "delta_rz_espn_ppg_demeaned": -0.16,
+   "delta_rz_espn_ppg_demeaned": -0.14,
    "preseason_ecr_rank": 90
   },
   {
@@ -26131,7 +26192,7 @@
     "half_ppr": 65.24,
     "ppr": 80.94
    },
-   "delta_rz_espn_ppg_demeaned": 2.27,
+   "delta_rz_espn_ppg_demeaned": 2.29,
    "preseason_ecr_rank": 81
   },
   {
@@ -26220,7 +26281,7 @@
     "half_ppr": 5.2,
     "ppr": 6.55
    },
-   "delta_rz_espn_ppg_demeaned": 0.38,
+   "delta_rz_espn_ppg_demeaned": 0.4,
    "preseason_ecr_rank": 154
   },
   {
@@ -26282,27 +26343,27 @@
     "ppr": 2.138333
    },
    "rz_ppg": {
-    "standard": 1.6,
+    "standard": 1.5,
     "half_ppr": 2.1,
-    "ppr": 2.7
+    "ppr": 2.6
    },
    "rz_ros": {
-    "standard": 9.6,
+    "standard": 9.0,
     "half_ppr": 12.6,
-    "ppr": 16.2
+    "ppr": 15.6
    },
    "rz_filled_ppg": {
-    "standard": 1.6,
+    "standard": 1.5,
     "half_ppr": 2.1,
-    "ppr": 2.7
+    "ppr": 2.6
    },
    "rz_filled_ros": {
-    "standard": 9.6,
+    "standard": 9.0,
     "half_ppr": 12.6,
-    "ppr": 16.2
+    "ppr": 15.6
    },
-   "delta_rz_espn": 3.37,
-   "delta_rz_espn_ppg": 0.56,
+   "delta_rz_espn": 2.77,
+   "delta_rz_espn_ppg": 0.46,
    "cbsros_ppg": {
     "standard": 1.133,
     "half_ppr": 1.467,
@@ -26318,7 +26379,7 @@
     "half_ppr": 39.24,
     "ppr": 48.74
    },
-   "delta_rz_espn_ppg_demeaned": 0.38,
+   "delta_rz_espn_ppg_demeaned": 0.27,
    "preseason_ecr_rank": 69
   },
   {
@@ -26510,7 +26571,7 @@
     "half_ppr": 26.06,
     "ppr": 31.56
    },
-   "delta_rz_espn_ppg_demeaned": 0.14,
+   "delta_rz_espn_ppg_demeaned": 0.13,
    "preseason_ecr_rank": 72
   },
   {
@@ -26752,34 +26813,34 @@
     "ppr": 1.975
    },
    "rz_ppg": {
-    "standard": 1.5,
-    "half_ppr": 1.9,
-    "ppr": 2.3
+    "standard": 1.3,
+    "half_ppr": 1.6,
+    "ppr": 2.0
    },
    "rz_ros": {
-    "standard": 9.0,
-    "half_ppr": 11.4,
-    "ppr": 13.8
+    "standard": 7.8,
+    "half_ppr": 9.6,
+    "ppr": 12.0
    },
    "rz_filled_ppg": {
-    "standard": 1.5,
-    "half_ppr": 1.9,
-    "ppr": 2.3
+    "standard": 1.3,
+    "half_ppr": 1.6,
+    "ppr": 2.0
    },
    "rz_filled_ros": {
-    "standard": 9.0,
-    "half_ppr": 11.4,
-    "ppr": 13.8
+    "standard": 7.8,
+    "half_ppr": 9.6,
+    "ppr": 12.0
    },
-   "delta_rz_espn": 1.95,
-   "delta_rz_espn_ppg": 0.32,
+   "delta_rz_espn": 0.15,
+   "delta_rz_espn_ppg": 0.02,
    "prior_espn_ros": null,
    "prior_blend_ros": {
     "standard": 32.16,
     "half_ppr": 39.56,
     "ppr": 46.96
    },
-   "delta_rz_espn_ppg_demeaned": 0.66,
+   "delta_rz_espn_ppg_demeaned": 0.38,
    "preseason_ecr_rank": 119
   },
   {
@@ -26842,26 +26903,26 @@
    },
    "rz_ppg": {
     "standard": 0.8,
-    "half_ppr": 1.0,
-    "ppr": 1.3
+    "half_ppr": 1.1,
+    "ppr": 1.4
    },
    "rz_ros": {
     "standard": 4.8,
-    "half_ppr": 6.0,
-    "ppr": 7.8
+    "half_ppr": 6.6,
+    "ppr": 8.4
    },
    "rz_filled_ppg": {
     "standard": 0.8,
-    "half_ppr": 1.0,
-    "ppr": 1.3
+    "half_ppr": 1.1,
+    "ppr": 1.4
    },
    "rz_filled_ros": {
     "standard": 4.8,
-    "half_ppr": 6.0,
-    "ppr": 7.8
+    "half_ppr": 6.6,
+    "ppr": 8.4
    },
-   "delta_rz_espn": -4.03,
-   "delta_rz_espn_ppg": -0.67,
+   "delta_rz_espn": -3.43,
+   "delta_rz_espn_ppg": -0.57,
    "cbsros_ppg": {
     "standard": 0.133,
     "half_ppr": 0.383,
@@ -26873,7 +26934,7 @@
     "half_ppr": 22.8,
     "ppr": 28.3
    },
-   "delta_rz_espn_ppg_demeaned": -0.85,
+   "delta_rz_espn_ppg_demeaned": -0.76,
    "preseason_ecr_rank": 90
   },
   {
@@ -26971,7 +27032,7 @@
     "half_ppr": 14.88,
     "ppr": 18.18
    },
-   "delta_rz_espn_ppg_demeaned": -0.12,
+   "delta_rz_espn_ppg_demeaned": -0.13,
    "preseason_ecr_rank": 98
   },
   {
@@ -27445,7 +27506,7 @@
    "delta_rz_espn_ppg": -0.88,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -0.54,
+   "delta_rz_espn_ppg_demeaned": -0.52,
    "preseason_ecr_rank": 191
   },
   {
@@ -27601,11 +27662,11 @@
     "half_ppr": 1.501667,
     "ppr": 1.81
    },
-   "rz_held": "razzball half_ppr 1.5 ppg is 49% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball half_ppr 1.5 ppg is 49% of the ESPN/CBS mean 3.0 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 3.767,
-    "half_ppr": 4.683,
-    "ppr": 5.6
+    "standard": 3.667,
+    "half_ppr": 4.583,
+    "ppr": 5.5
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -27693,7 +27754,7 @@
     "half_ppr": 7.24,
     "ppr": 9.14
    },
-   "delta_rz_espn_ppg_demeaned": -0.43,
+   "delta_rz_espn_ppg_demeaned": -0.44,
    "preseason_ecr_rank": 85
   },
   {
@@ -27792,7 +27853,7 @@
     "half_ppr": 11.84,
     "ppr": 11.84
    },
-   "delta_rz_espn_ppg_demeaned": 4.68,
+   "delta_rz_espn_ppg_demeaned": 4.69,
    "preseason_ecr_rank": 43
   },
   {
@@ -27976,7 +28037,7 @@
     "half_ppr": 43.11,
     "ppr": 55.01
    },
-   "delta_rz_espn_ppg_demeaned": 0.21,
+   "delta_rz_espn_ppg_demeaned": 0.2,
    "preseason_ecr_rank": 118
   },
   {
@@ -28074,7 +28135,7 @@
     "half_ppr": 49.79,
     "ppr": 63.04
    },
-   "delta_rz_espn_ppg_demeaned": -0.07,
+   "delta_rz_espn_ppg_demeaned": -0.08,
    "preseason_ecr_rank": 68
   },
   {
@@ -28236,25 +28297,25 @@
    "rz_ppg": {
     "standard": 1.0,
     "half_ppr": 1.5,
-    "ppr": 2.0
+    "ppr": 1.9
    },
    "rz_ros": {
     "standard": 6.0,
     "half_ppr": 9.0,
-    "ppr": 12.0
+    "ppr": 11.4
    },
    "rz_filled_ppg": {
     "standard": 1.0,
     "half_ppr": 1.5,
-    "ppr": 2.0
+    "ppr": 1.9
    },
    "rz_filled_ros": {
     "standard": 6.0,
     "half_ppr": 9.0,
-    "ppr": 12.0
+    "ppr": 11.4
    },
-   "delta_rz_espn": 2.08,
-   "delta_rz_espn_ppg": 0.35,
+   "delta_rz_espn": 1.48,
+   "delta_rz_espn_ppg": 0.25,
    "cbsros_ppg": {
     "standard": 1.867,
     "half_ppr": 2.7,
@@ -28270,7 +28331,7 @@
     "half_ppr": 42.01,
     "ppr": 51.96
    },
-   "delta_rz_espn_ppg_demeaned": 0.16,
+   "delta_rz_espn_ppg_demeaned": 0.06,
    "preseason_ecr_rank": 73
   },
   {
@@ -28422,22 +28483,22 @@
    },
    "rz_ppg": {
     "standard": 1.1,
-    "half_ppr": 1.5,
+    "half_ppr": 1.4,
     "ppr": 1.8
    },
    "rz_ros": {
     "standard": 6.6,
-    "half_ppr": 9.0,
+    "half_ppr": 8.4,
     "ppr": 10.8
    },
    "rz_filled_ppg": {
     "standard": 1.1,
-    "half_ppr": 1.5,
+    "half_ppr": 1.4,
     "ppr": 1.8
    },
    "rz_filled_ros": {
     "standard": 6.6,
-    "half_ppr": 9.0,
+    "half_ppr": 8.4,
     "ppr": 10.8
    },
    "delta_rz_espn": 1.24,
@@ -28644,7 +28705,7 @@
     "half_ppr": 50.51,
     "ppr": 59.56
    },
-   "delta_rz_espn_ppg_demeaned": 1.14,
+   "delta_rz_espn_ppg_demeaned": 1.16,
    "preseason_ecr_rank": 144
   },
   {
@@ -28702,27 +28763,27 @@
     "ppr": 1.52
    },
    "rz_ppg": {
-    "standard": 0.4,
-    "half_ppr": 0.5,
-    "ppr": 0.6
+    "standard": 1.0,
+    "half_ppr": 1.3,
+    "ppr": 1.5
    },
    "rz_ros": {
-    "standard": 2.4,
-    "half_ppr": 3.0,
-    "ppr": 3.6
+    "standard": 6.0,
+    "half_ppr": 7.8,
+    "ppr": 9.0
    },
    "rz_filled_ppg": {
-    "standard": 0.4,
-    "half_ppr": 0.5,
-    "ppr": 0.6
+    "standard": 1.0,
+    "half_ppr": 1.3,
+    "ppr": 1.5
    },
    "rz_filled_ros": {
-    "standard": 2.4,
-    "half_ppr": 3.0,
-    "ppr": 3.6
+    "standard": 6.0,
+    "half_ppr": 7.8,
+    "ppr": 9.0
    },
-   "delta_rz_espn": -5.52,
-   "delta_rz_espn_ppg": -0.92,
+   "delta_rz_espn": -0.12,
+   "delta_rz_espn_ppg": -0.02,
    "prior_espn_ros": {
     "standard": 13.86,
     "half_ppr": 18.16,
@@ -28733,7 +28794,7 @@
     "half_ppr": 9.73,
     "ppr": 12.23
    },
-   "delta_rz_espn_ppg_demeaned": -0.58,
+   "delta_rz_espn_ppg_demeaned": 0.34,
    "preseason_ecr_rank": 184
   },
   {
@@ -28988,7 +29049,7 @@
     "half_ppr": 3.85,
     "ppr": 4.75
    },
-   "delta_rz_espn_ppg_demeaned": -0.68,
+   "delta_rz_espn_ppg_demeaned": -0.66,
    "preseason_ecr_rank": 189
   },
   {
@@ -29077,7 +29138,7 @@
     "half_ppr": 19.69,
     "ppr": 25.64
    },
-   "delta_rz_espn_ppg_demeaned": -0.02,
+   "delta_rz_espn_ppg_demeaned": -0.03,
    "preseason_ecr_rank": 105
   },
   {
@@ -29225,30 +29286,30 @@
     "ppr": 1.26
    },
    "rz_ppg": {
-    "standard": 1.3,
-    "half_ppr": 1.8,
-    "ppr": 2.3
+    "standard": 1.4,
+    "half_ppr": 1.9,
+    "ppr": 2.4
    },
    "rz_ros": {
-    "standard": 7.8,
-    "half_ppr": 10.8,
-    "ppr": 13.8
+    "standard": 8.4,
+    "half_ppr": 11.4,
+    "ppr": 14.4
    },
    "rz_filled_ppg": {
-    "standard": 1.3,
-    "half_ppr": 1.8,
-    "ppr": 2.3
+    "standard": 1.4,
+    "half_ppr": 1.9,
+    "ppr": 2.4
    },
    "rz_filled_ros": {
-    "standard": 7.8,
-    "half_ppr": 10.8,
-    "ppr": 13.8
+    "standard": 8.4,
+    "half_ppr": 11.4,
+    "ppr": 14.4
    },
-   "delta_rz_espn": 6.24,
-   "delta_rz_espn_ppg": 1.04,
+   "delta_rz_espn": 6.84,
+   "delta_rz_espn_ppg": 1.14,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 0.85,
+   "delta_rz_espn_ppg_demeaned": 0.95,
    "preseason_ecr_rank": 75
   },
   {
@@ -29462,27 +29523,27 @@
     "ppr": 1.193333
    },
    "rz_ppg": {
-    "standard": 0.4,
-    "half_ppr": 0.4,
-    "ppr": 0.5
+    "standard": 0.1,
+    "half_ppr": 0.1,
+    "ppr": 0.1
    },
    "rz_ros": {
-    "standard": 2.4,
-    "half_ppr": 2.4,
-    "ppr": 3.0
+    "standard": 0.6,
+    "half_ppr": 0.6,
+    "ppr": 0.6
    },
    "rz_filled_ppg": {
-    "standard": 0.4,
-    "half_ppr": 0.4,
-    "ppr": 0.5
+    "standard": 0.1,
+    "half_ppr": 0.1,
+    "ppr": 0.1
    },
    "rz_filled_ros": {
-    "standard": 2.4,
-    "half_ppr": 2.4,
-    "ppr": 3.0
+    "standard": 0.6,
+    "half_ppr": 0.6,
+    "ppr": 0.6
    },
-   "delta_rz_espn": -4.16,
-   "delta_rz_espn_ppg": -0.69,
+   "delta_rz_espn": -6.56,
+   "delta_rz_espn_ppg": -1.09,
    "cbsros_ppg": {
     "standard": 0.567,
     "half_ppr": 0.9,
@@ -29498,7 +29559,7 @@
     "half_ppr": 7.62,
     "ppr": 9.77
    },
-   "delta_rz_espn_ppg_demeaned": -0.48,
+   "delta_rz_espn_ppg_demeaned": -0.88,
    "preseason_ecr_rank": 117
   },
   {
@@ -29579,7 +29640,7 @@
    "delta_rz_espn_ppg": 0.67,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 0.49,
+   "delta_rz_espn_ppg_demeaned": 0.48,
    "preseason_ecr_rank": 132
   },
   {
@@ -29673,7 +29734,7 @@
     "half_ppr": 14.48,
     "ppr": 17.98
    },
-   "delta_rz_espn_ppg_demeaned": -0.1,
+   "delta_rz_espn_ppg_demeaned": -0.11,
    "preseason_ecr_rank": 71
   },
   {
@@ -29857,7 +29918,7 @@
     "half_ppr": 21.39,
     "ppr": 26.74
    },
-   "delta_rz_espn_ppg_demeaned": 0.97,
+   "delta_rz_espn_ppg_demeaned": 0.99,
    "preseason_ecr_rank": 194
   },
   {
@@ -29946,7 +30007,7 @@
     "half_ppr": 49.93,
     "ppr": 60.68
    },
-   "delta_rz_espn_ppg_demeaned": 0.49,
+   "delta_rz_espn_ppg_demeaned": 0.51,
    "preseason_ecr_rank": 146
   },
   {
@@ -30093,27 +30154,27 @@
     "ppr": 0.955
    },
    "rz_ppg": {
-    "standard": 1.6,
-    "half_ppr": 2.2,
-    "ppr": 2.8
+    "standard": 1.7,
+    "half_ppr": 2.3,
+    "ppr": 3.0
    },
    "rz_ros": {
-    "standard": 9.6,
-    "half_ppr": 13.2,
-    "ppr": 16.8
+    "standard": 10.2,
+    "half_ppr": 13.8,
+    "ppr": 18.0
    },
    "rz_filled_ppg": {
-    "standard": 1.6,
-    "half_ppr": 2.2,
-    "ppr": 2.8
+    "standard": 1.7,
+    "half_ppr": 2.3,
+    "ppr": 3.0
    },
    "rz_filled_ros": {
-    "standard": 9.6,
-    "half_ppr": 13.2,
-    "ppr": 16.8
+    "standard": 10.2,
+    "half_ppr": 13.8,
+    "ppr": 18.0
    },
-   "delta_rz_espn": 11.07,
-   "delta_rz_espn_ppg": 1.84,
+   "delta_rz_espn": 12.27,
+   "delta_rz_espn_ppg": 2.04,
    "cbsros_ppg": {
     "standard": 0.083,
     "half_ppr": 0.25,
@@ -30125,7 +30186,7 @@
     "half_ppr": 40.34,
     "ppr": 50.79
    },
-   "delta_rz_espn_ppg_demeaned": 1.66,
+   "delta_rz_espn_ppg_demeaned": 1.85,
    "preseason_ecr_rank": 35
   },
   {
@@ -30496,7 +30557,7 @@
     "half_ppr": 15.04,
     "ppr": 19.14
    },
-   "delta_rz_espn_ppg_demeaned": -0.15,
+   "delta_rz_espn_ppg_demeaned": -0.16,
    "preseason_ecr_rank": 99
   },
   {
@@ -30590,7 +30651,7 @@
     "half_ppr": 6.22,
     "ppr": 7.92
    },
-   "delta_rz_espn_ppg_demeaned": 4.67,
+   "delta_rz_espn_ppg_demeaned": 4.69,
    "preseason_ecr_rank": 155
   },
   {
@@ -30679,7 +30740,7 @@
     "half_ppr": 19.71,
     "ppr": 24.56
    },
-   "delta_rz_espn_ppg_demeaned": 2.8,
+   "delta_rz_espn_ppg_demeaned": 2.82,
    "preseason_ecr_rank": 187
   },
   {
@@ -30764,7 +30825,7 @@
     "half_ppr": 25.33,
     "ppr": 31.28
    },
-   "delta_rz_espn_ppg_demeaned": 0.62,
+   "delta_rz_espn_ppg_demeaned": 0.64,
    "preseason_ecr_rank": 153
   },
   {
@@ -30925,7 +30986,7 @@
     "half_ppr": 14.14,
     "ppr": 17.39
    },
-   "delta_rz_espn_ppg_demeaned": 0.46,
+   "delta_rz_espn_ppg_demeaned": 0.48,
    "preseason_ecr_rank": 150
   },
   {
@@ -31011,7 +31072,7 @@
     "half_ppr": 17.56,
     "ppr": 20.86
    },
-   "delta_rz_espn_ppg_demeaned": 1.84,
+   "delta_rz_espn_ppg_demeaned": 1.86,
    "preseason_ecr_rank": 169
   },
   {
@@ -31109,7 +31170,7 @@
     "half_ppr": 29.66,
     "ppr": 36.66
    },
-   "delta_rz_espn_ppg_demeaned": 0.65,
+   "delta_rz_espn_ppg_demeaned": 0.64,
    "preseason_ecr_rank": 67
   },
   {
@@ -31245,7 +31306,7 @@
    "delta_rz_espn_ppg": -0.64,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": -0.3,
+   "delta_rz_espn_ppg_demeaned": -0.28,
    "preseason_ecr_rank": null
   },
   {
@@ -31330,7 +31391,7 @@
     "half_ppr": 67.6,
     "ppr": 83.05
    },
-   "delta_rz_espn_ppg_demeaned": 0.74,
+   "delta_rz_espn_ppg_demeaned": 0.76,
    "preseason_ecr_rank": 151
   },
   {
@@ -31361,13 +31422,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 2.72,
     "half_ppr": 3.32,
@@ -31413,11 +31470,6 @@
    },
    "delta_rz_espn": -2.12,
    "delta_rz_espn_ppg": -0.35,
-   "cbsros_ppg": {
-    "standard": 0.2,
-    "half_ppr": 0.367,
-    "ppr": 0.533
-   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "delta_rz_espn_ppg_demeaned": -0.14,
@@ -31748,27 +31800,27 @@
     "ppr": 0.548333
    },
    "rz_ppg": {
-    "standard": 1.2,
-    "half_ppr": 1.7,
-    "ppr": 2.2
+    "standard": 1.1,
+    "half_ppr": 1.6,
+    "ppr": 2.1
    },
    "rz_ros": {
-    "standard": 7.2,
-    "half_ppr": 10.2,
-    "ppr": 13.2
+    "standard": 6.6,
+    "half_ppr": 9.6,
+    "ppr": 12.6
    },
    "rz_filled_ppg": {
-    "standard": 1.2,
-    "half_ppr": 1.7,
-    "ppr": 2.2
+    "standard": 1.1,
+    "half_ppr": 1.6,
+    "ppr": 2.1
    },
    "rz_filled_ros": {
-    "standard": 7.2,
-    "half_ppr": 10.2,
-    "ppr": 13.2
+    "standard": 6.6,
+    "half_ppr": 9.6,
+    "ppr": 12.6
    },
-   "delta_rz_espn": 9.91,
-   "delta_rz_espn_ppg": 1.65,
+   "delta_rz_espn": 9.31,
+   "delta_rz_espn_ppg": 1.55,
    "cbsros_ppg": {
     "standard": 0.133,
     "half_ppr": 0.467,
@@ -31776,7 +31828,7 @@
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 1.46,
+   "delta_rz_espn_ppg_demeaned": 1.36,
    "preseason_ecr_rank": 117
   },
   {
@@ -32044,7 +32096,7 @@
     "half_ppr": 11.89,
     "ppr": 13.94
    },
-   "delta_rz_espn_ppg_demeaned": 3.2,
+   "delta_rz_espn_ppg_demeaned": 3.22,
    "preseason_ecr_rank": 176
   },
   {
@@ -32201,7 +32253,7 @@
     "half_ppr": 12.66,
     "ppr": 15.76
    },
-   "delta_rz_espn_ppg_demeaned": 0.21,
+   "delta_rz_espn_ppg_demeaned": 0.2,
    "preseason_ecr_rank": 110
   },
   {
@@ -32482,7 +32534,7 @@
     "half_ppr": 52.84,
     "ppr": 64.89
    },
-   "delta_rz_espn_ppg_demeaned": 0.46,
+   "delta_rz_espn_ppg_demeaned": 0.48,
    "preseason_ecr_rank": 113
   },
   {
@@ -32625,27 +32677,27 @@
     "ppr": 0.456667
    },
    "rz_ppg": {
-    "standard": 0.9,
-    "half_ppr": 1.2,
-    "ppr": 1.4
+    "standard": 1.0,
+    "half_ppr": 1.4,
+    "ppr": 1.7
    },
    "rz_ros": {
-    "standard": 5.4,
-    "half_ppr": 7.2,
-    "ppr": 8.4
+    "standard": 6.0,
+    "half_ppr": 8.4,
+    "ppr": 10.2
    },
    "rz_filled_ppg": {
-    "standard": 0.9,
-    "half_ppr": 1.2,
-    "ppr": 1.4
+    "standard": 1.0,
+    "half_ppr": 1.4,
+    "ppr": 1.7
    },
    "rz_filled_ros": {
-    "standard": 5.4,
-    "half_ppr": 7.2,
-    "ppr": 8.4
+    "standard": 6.0,
+    "half_ppr": 8.4,
+    "ppr": 10.2
    },
-   "delta_rz_espn": 5.66,
-   "delta_rz_espn_ppg": 0.94,
+   "delta_rz_espn": 7.46,
+   "delta_rz_espn_ppg": 1.24,
    "prior_espn_ros": {
     "standard": 19.41,
     "half_ppr": 24.81,
@@ -32656,7 +32708,7 @@
     "half_ppr": 19.49,
     "ppr": 23.74
    },
-   "delta_rz_espn_ppg_demeaned": 1.28,
+   "delta_rz_espn_ppg_demeaned": 1.6,
    "preseason_ecr_rank": 120
   },
   {
@@ -32928,7 +32980,7 @@
     "half_ppr": 12.58,
     "ppr": 15.83
    },
-   "delta_rz_espn_ppg_demeaned": 1.92,
+   "delta_rz_espn_ppg_demeaned": 1.94,
    "preseason_ecr_rank": 188
   },
   {
@@ -33009,7 +33061,7 @@
    "delta_rz_espn_ppg": 0.38,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 0.72,
+   "delta_rz_espn_ppg_demeaned": 0.74,
    "preseason_ecr_rank": 192
   },
   {
@@ -33071,27 +33123,27 @@
     "ppr": 0.378333
    },
    "rz_ppg": {
-    "standard": 2.6,
-    "half_ppr": 3.0,
-    "ppr": 3.4
+    "standard": 2.9,
+    "half_ppr": 3.4,
+    "ppr": 3.9
    },
    "rz_ros": {
-    "standard": 15.6,
-    "half_ppr": 18.0,
-    "ppr": 20.4
+    "standard": 17.4,
+    "half_ppr": 20.4,
+    "ppr": 23.4
    },
    "rz_filled_ppg": {
-    "standard": 2.6,
-    "half_ppr": 3.0,
-    "ppr": 3.4
+    "standard": 2.9,
+    "half_ppr": 3.4,
+    "ppr": 3.9
    },
    "rz_filled_ros": {
-    "standard": 15.6,
-    "half_ppr": 18.0,
-    "ppr": 20.4
+    "standard": 17.4,
+    "half_ppr": 20.4,
+    "ppr": 23.4
    },
-   "delta_rz_espn": 18.13,
-   "delta_rz_espn_ppg": 3.02,
+   "delta_rz_espn": 21.13,
+   "delta_rz_espn_ppg": 3.52,
    "cbsros_ppg": {
     "standard": 2.65,
     "half_ppr": 2.983,
@@ -33107,7 +33159,7 @@
     "half_ppr": 5.4,
     "ppr": 5.25
    },
-   "delta_rz_espn_ppg_demeaned": 3.23,
+   "delta_rz_espn_ppg_demeaned": 3.73,
    "preseason_ecr_rank": 104
   },
   {
@@ -33196,7 +33248,7 @@
     "half_ppr": 14.83,
     "ppr": 18.43
    },
-   "delta_rz_espn_ppg_demeaned": 0.89,
+   "delta_rz_espn_ppg_demeaned": 0.91,
    "preseason_ecr_rank": 142
   },
   {
@@ -33254,22 +33306,22 @@
     "ppr": 0.265
    },
    "rz_ppg": {
-    "standard": 1.2,
+    "standard": 1.1,
     "half_ppr": 1.3,
     "ppr": 1.4
    },
    "rz_ros": {
-    "standard": 7.2,
+    "standard": 6.6,
     "half_ppr": 7.8,
     "ppr": 8.4
    },
    "rz_filled_ppg": {
-    "standard": 1.2,
+    "standard": 1.1,
     "half_ppr": 1.3,
     "ppr": 1.4
    },
    "rz_filled_ros": {
-    "standard": 7.2,
+    "standard": 6.6,
     "half_ppr": 7.8,
     "ppr": 8.4
    },
@@ -33281,7 +33333,7 @@
     "half_ppr": 6.99,
     "ppr": 8.79
    },
-   "delta_rz_espn_ppg_demeaned": 1.47,
+   "delta_rz_espn_ppg_demeaned": 1.49,
    "preseason_ecr_rank": null
   },
   {
@@ -33341,25 +33393,25 @@
    "rz_ppg": {
     "standard": 0.1,
     "half_ppr": 0.2,
-    "ppr": 0.2
+    "ppr": 0.3
    },
    "rz_ros": {
     "standard": 0.6,
     "half_ppr": 1.2,
-    "ppr": 1.2
+    "ppr": 1.8
    },
    "rz_filled_ppg": {
     "standard": 0.1,
     "half_ppr": 0.2,
-    "ppr": 0.2
+    "ppr": 0.3
    },
    "rz_filled_ros": {
     "standard": 0.6,
     "half_ppr": 1.2,
-    "ppr": 1.2
+    "ppr": 1.8
    },
-   "delta_rz_espn": 0.01,
-   "delta_rz_espn_ppg": 0.0,
+   "delta_rz_espn": 0.61,
+   "delta_rz_espn_ppg": 0.1,
    "prior_espn_ros": {
     "standard": 16.95,
     "half_ppr": 22.9,
@@ -33370,7 +33422,7 @@
     "half_ppr": 6.5,
     "ppr": 8.3
    },
-   "delta_rz_espn_ppg_demeaned": -0.18,
+   "delta_rz_espn_ppg_demeaned": -0.09,
    "preseason_ecr_rank": 101
   },
   {
@@ -33459,7 +33511,7 @@
     "half_ppr": 33.72,
     "ppr": 41.12
    },
-   "delta_rz_espn_ppg_demeaned": 1.64,
+   "delta_rz_espn_ppg_demeaned": 1.66,
    "preseason_ecr_rank": 107
   },
   {
@@ -33549,7 +33601,7 @@
     "half_ppr": 7.31,
     "ppr": 9.06
    },
-   "delta_rz_espn_ppg_demeaned": 1.6,
+   "delta_rz_espn_ppg_demeaned": 1.62,
    "preseason_ecr_rank": 166
   },
   {
@@ -34027,22 +34079,22 @@
    "rz_ppg": {
     "standard": 1.4,
     "half_ppr": 1.8,
-    "ppr": 2.1
+    "ppr": 2.2
    },
    "rz_ros": {
     "standard": 8.4,
     "half_ppr": 10.8,
-    "ppr": 12.6
+    "ppr": 13.2
    },
    "rz_filled_ppg": {
     "standard": 1.4,
     "half_ppr": 1.8,
-    "ppr": 2.1
+    "ppr": 2.2
    },
    "rz_filled_ros": {
     "standard": 8.4,
     "half_ppr": 10.8,
-    "ppr": 12.6
+    "ppr": 13.2
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -34856,9 +34908,13 @@
    "espn_complete": false,
    "espn_comp_count": 0,
    "espn_covered": [],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "cbsros_complete": false,
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
@@ -34870,12 +34926,35 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
+   "universe_sources": [
+    "razzball"
+   ],
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
    "sleeper_id": "4718",
    "roster_status_inferred": true,
    "games_remaining": 5,
    "espn_expected_games": null,
+   "rz_ppg": {
+    "standard": 0.1,
+    "half_ppr": 0.1,
+    "ppr": 0.1
+   },
+   "rz_ros": {
+    "standard": 0.5,
+    "half_ppr": 0.5,
+    "ppr": 0.5
+   },
+   "rz_filled_ppg": {
+    "standard": 0.1,
+    "half_ppr": 0.1,
+    "ppr": 0.1
+   },
+   "rz_filled_ros": {
+    "standard": 0.5,
+    "half_ppr": 0.5,
+    "ppr": 0.5
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": 182
@@ -36989,13 +37068,9 @@
    "espn_complete": false,
    "espn_comp_count": 0,
    "espn_covered": [],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "rz_complete": false,
+   "rz_comp_count": 0,
+   "rz_covered": [],
    "cbsros_complete": true,
    "cbsros_comp_count": 3,
    "cbsros_covered": [
@@ -37013,8 +37088,7 @@
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
    "universe_sources": [
-    "cbsros",
-    "razzball"
+    "cbsros"
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
@@ -37023,26 +37097,6 @@
    "sleeper_id": "6918",
    "games_remaining": 6,
    "espn_expected_games": null,
-   "rz_ppg": {
-    "standard": 0.2,
-    "half_ppr": 0.2,
-    "ppr": 0.2
-   },
-   "rz_ros": {
-    "standard": 1.2,
-    "half_ppr": 1.2,
-    "ppr": 1.2
-   },
-   "rz_filled_ppg": {
-    "standard": 0.2,
-    "half_ppr": 0.2,
-    "ppr": 0.2
-   },
-   "rz_filled_ros": {
-    "standard": 1.2,
-    "half_ppr": 1.2,
-    "ppr": 1.2
-   },
    "cbsros_ppg": {
     "standard": 0.567,
     "half_ppr": 0.567,
@@ -37927,9 +37981,13 @@
    "espn_complete": false,
    "espn_comp_count": 0,
    "espn_covered": [],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "cbsros_complete": false,
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
@@ -37941,12 +37999,35 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
+   "universe_sources": [
+    "razzball"
+   ],
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
    "sleeper_id": "6798",
    "roster_status_inferred": true,
    "games_remaining": 6,
    "espn_expected_games": null,
+   "rz_ppg": {
+    "standard": 0.3,
+    "half_ppr": 0.5,
+    "ppr": 0.6
+   },
+   "rz_ros": {
+    "standard": 1.8,
+    "half_ppr": 3.0,
+    "ppr": 3.6
+   },
+   "rz_filled_ppg": {
+    "standard": 0.3,
+    "half_ppr": 0.5,
+    "ppr": 0.6
+   },
+   "rz_filled_ros": {
+    "standard": 1.8,
+    "half_ppr": 3.0,
+    "ppr": 3.6
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": 204
@@ -38148,22 +38229,22 @@
    "espn_expected_games": null,
    "rz_ppg": {
     "standard": 0.2,
-    "half_ppr": 0.2,
+    "half_ppr": 0.3,
     "ppr": 0.3
    },
    "rz_ros": {
     "standard": 1.0,
-    "half_ppr": 1.0,
+    "half_ppr": 1.5,
     "ppr": 1.5
    },
    "rz_filled_ppg": {
     "standard": 0.2,
-    "half_ppr": 0.2,
+    "half_ppr": 0.3,
     "ppr": 0.3
    },
    "rz_filled_ros": {
     "standard": 1.0,
-    "half_ppr": 1.0,
+    "half_ppr": 1.5,
     "ppr": 1.5
    },
    "prior_espn_ros": null,
@@ -38550,29 +38631,29 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 5.6,
-    "half_ppr": 6.8,
-    "ppr": 8.0
+    "standard": 5.3,
+    "half_ppr": 6.5,
+    "ppr": 7.6
    },
    "rz_ros": {
-    "standard": 33.6,
-    "half_ppr": 40.8,
-    "ppr": 48.0
+    "standard": 31.8,
+    "half_ppr": 39.0,
+    "ppr": 45.6
    },
    "rz_filled_ppg": {
-    "standard": 5.6,
-    "half_ppr": 6.8,
-    "ppr": 8.0
+    "standard": 5.3,
+    "half_ppr": 6.5,
+    "ppr": 7.6
    },
    "rz_filled_ros": {
-    "standard": 33.6,
-    "half_ppr": 40.8,
-    "ppr": 48.0
+    "standard": 31.8,
+    "half_ppr": 39.0,
+    "ppr": 45.6
    },
    "cbsros_ppg": {
-    "standard": 5.533,
-    "half_ppr": 6.617,
-    "ppr": 7.7
+    "standard": 3.0,
+    "half_ppr": 4.0,
+    "ppr": 5.0
    },
    "prior_espn_ros": {
     "standard": 74.52,
@@ -40855,24 +40936,24 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 3.0,
-    "half_ppr": 3.0,
-    "ppr": 3.0
+    "standard": 2.8,
+    "half_ppr": 2.8,
+    "ppr": 2.8
    },
    "rz_ros": {
-    "standard": 18.0,
-    "half_ppr": 18.0,
-    "ppr": 18.0
+    "standard": 16.8,
+    "half_ppr": 16.8,
+    "ppr": 16.8
    },
    "rz_filled_ppg": {
-    "standard": 3.0,
-    "half_ppr": 3.0,
-    "ppr": 3.0
+    "standard": 2.8,
+    "half_ppr": 2.8,
+    "ppr": 2.8
    },
    "rz_filled_ros": {
-    "standard": 18.0,
-    "half_ppr": 18.0,
-    "ppr": 18.0
+    "standard": 16.8,
+    "half_ppr": 16.8,
+    "ppr": 16.8
    },
    "cbsros_ppg": {
     "standard": 0.0,
@@ -41972,9 +42053,9 @@
     "ppr": 3.0
    },
    "cbsros_ppg": {
-    "standard": 1.083,
-    "half_ppr": 1.083,
-    "ppr": 1.083
+    "standard": 1.067,
+    "half_ppr": 1.067,
+    "ppr": 1.067
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -42459,23 +42540,23 @@
    "espn_expected_games": null,
    "rz_ppg": {
     "standard": 0.9,
-    "half_ppr": 1.0,
-    "ppr": 1.1
+    "half_ppr": 0.9,
+    "ppr": 1.0
    },
    "rz_ros": {
     "standard": 5.4,
-    "half_ppr": 6.0,
-    "ppr": 6.6
+    "half_ppr": 5.4,
+    "ppr": 6.0
    },
    "rz_filled_ppg": {
     "standard": 0.9,
-    "half_ppr": 1.0,
-    "ppr": 1.1
+    "half_ppr": 0.9,
+    "ppr": 1.0
    },
    "rz_filled_ros": {
     "standard": 5.4,
-    "half_ppr": 6.0,
-    "ppr": 6.6
+    "half_ppr": 5.4,
+    "ppr": 6.0
    },
    "cbsros_ppg": {
     "standard": 0.2,
@@ -42844,24 +42925,24 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 0.4,
-    "half_ppr": 0.5,
-    "ppr": 0.5
+    "standard": 0.2,
+    "half_ppr": 0.2,
+    "ppr": 0.2
    },
    "rz_ros": {
-    "standard": 2.4,
-    "half_ppr": 3.0,
-    "ppr": 3.0
+    "standard": 1.2,
+    "half_ppr": 1.2,
+    "ppr": 1.2
    },
    "rz_filled_ppg": {
-    "standard": 0.4,
-    "half_ppr": 0.5,
-    "ppr": 0.5
+    "standard": 0.2,
+    "half_ppr": 0.2,
+    "ppr": 0.2
    },
    "rz_filled_ros": {
-    "standard": 2.4,
-    "half_ppr": 3.0,
-    "ppr": 3.0
+    "standard": 1.2,
+    "half_ppr": 1.2,
+    "ppr": 1.2
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -43751,13 +43832,9 @@
    "espn_complete": false,
    "espn_comp_count": 0,
    "espn_covered": [],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "rz_complete": false,
+   "rz_comp_count": 0,
+   "rz_covered": [],
    "cbsros_complete": false,
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
@@ -43769,9 +43846,6 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
-   "universe_sources": [
-    "razzball"
-   ],
    "roster_status": "injured_reserve",
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
@@ -43780,26 +43854,6 @@
    "sleeper_id": "11626",
    "games_remaining": 6,
    "espn_expected_games": null,
-   "rz_ppg": {
-    "standard": 1.6,
-    "half_ppr": 2.1,
-    "ppr": 2.7
-   },
-   "rz_ros": {
-    "standard": 9.6,
-    "half_ppr": 12.6,
-    "ppr": 16.2
-   },
-   "rz_filled_ppg": {
-    "standard": 1.6,
-    "half_ppr": 2.1,
-    "ppr": 2.7
-   },
-   "rz_filled_ros": {
-    "standard": 9.6,
-    "half_ppr": 12.6,
-    "ppr": 16.2
-   },
    "prior_espn_ros": {
     "standard": 54.76,
     "half_ppr": 68.66,
@@ -44046,24 +44100,24 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 3.9,
-    "half_ppr": 4.5,
-    "ppr": 5.0
+    "standard": 4.2,
+    "half_ppr": 4.8,
+    "ppr": 5.4
    },
    "rz_ros": {
-    "standard": 23.4,
-    "half_ppr": 27.0,
-    "ppr": 30.0
+    "standard": 25.2,
+    "half_ppr": 28.8,
+    "ppr": 32.4
    },
    "rz_filled_ppg": {
-    "standard": 3.9,
-    "half_ppr": 4.5,
-    "ppr": 5.0
+    "standard": 4.2,
+    "half_ppr": 4.8,
+    "ppr": 5.4
    },
    "rz_filled_ros": {
-    "standard": 23.4,
-    "half_ppr": 27.0,
-    "ppr": 30.0
+    "standard": 25.2,
+    "half_ppr": 28.8,
+    "ppr": 32.4
    },
    "cbsros_ppg": {
     "standard": 4.0,
@@ -46687,24 +46741,24 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 0.1,
+    "standard": 0.2,
     "half_ppr": 0.2,
-    "ppr": 0.2
+    "ppr": 0.3
    },
    "rz_ros": {
-    "standard": 0.6,
+    "standard": 1.2,
     "half_ppr": 1.2,
-    "ppr": 1.2
+    "ppr": 1.8
    },
    "rz_filled_ppg": {
-    "standard": 0.1,
+    "standard": 0.2,
     "half_ppr": 0.2,
-    "ppr": 0.2
+    "ppr": 0.3
    },
    "rz_filled_ros": {
-    "standard": 0.6,
+    "standard": 1.2,
     "half_ppr": 1.2,
-    "ppr": 1.2
+    "ppr": 1.8
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -48824,22 +48878,22 @@
    "espn_expected_games": null,
    "rz_ppg": {
     "standard": 0.5,
-    "half_ppr": 0.7,
+    "half_ppr": 0.6,
     "ppr": 0.8
    },
    "rz_ros": {
     "standard": 3.0,
-    "half_ppr": 4.2,
+    "half_ppr": 3.6,
     "ppr": 4.8
    },
    "rz_filled_ppg": {
     "standard": 0.5,
-    "half_ppr": 0.7,
+    "half_ppr": 0.6,
     "ppr": 0.8
    },
    "rz_filled_ros": {
     "standard": 3.0,
-    "half_ppr": 4.2,
+    "half_ppr": 3.6,
     "ppr": 4.8
    },
    "prior_espn_ros": null,
@@ -49117,23 +49171,23 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 0.5,
-    "half_ppr": 0.7,
+    "standard": 0.6,
+    "half_ppr": 0.8,
     "ppr": 1.0
    },
    "rz_ros": {
-    "standard": 3.0,
-    "half_ppr": 4.2,
+    "standard": 3.6,
+    "half_ppr": 4.8,
     "ppr": 6.0
    },
    "rz_filled_ppg": {
-    "standard": 0.5,
-    "half_ppr": 0.7,
+    "standard": 0.6,
+    "half_ppr": 0.8,
     "ppr": 1.0
    },
    "rz_filled_ros": {
-    "standard": 3.0,
-    "half_ppr": 4.2,
+    "standard": 3.6,
+    "half_ppr": 4.8,
     "ppr": 6.0
    },
    "prior_espn_ros": {
@@ -52206,8 +52260,8 @@
    },
    "cbsros_ppg": {
     "standard": 0.05,
-    "half_ppr": 0.3,
-    "ppr": 0.55
+    "half_ppr": 0.217,
+    "ppr": 0.383
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -52501,9 +52555,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -52512,6 +52570,9 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
+   "universe_sources": [
+    "cbsros"
+   ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
@@ -52538,6 +52599,11 @@
     "standard": 0.0,
     "half_ppr": 0.0,
     "ppr": 0.0
+   },
+   "cbsros_ppg": {
+    "standard": 0.05,
+    "half_ppr": 0.3,
+    "ppr": 0.55
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -54704,22 +54770,22 @@
    "rz_ppg": {
     "standard": 1.2,
     "half_ppr": 1.6,
-    "ppr": 1.9
+    "ppr": 2.0
    },
    "rz_ros": {
     "standard": 7.2,
     "half_ppr": 9.6,
-    "ppr": 11.4
+    "ppr": 12.0
    },
    "rz_filled_ppg": {
     "standard": 1.2,
     "half_ppr": 1.6,
-    "ppr": 1.9
+    "ppr": 2.0
    },
    "rz_filled_ros": {
     "standard": 7.2,
     "half_ppr": 9.6,
-    "ppr": 11.4
+    "ppr": 12.0
    },
    "cbsros_ppg": {
     "standard": 1.467,
@@ -55025,22 +55091,22 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 0.1,
+    "standard": 0.0,
     "half_ppr": 0.1,
     "ppr": 0.1
    },
    "rz_ros": {
-    "standard": 0.6,
+    "standard": 0.0,
     "half_ppr": 0.6,
     "ppr": 0.6
    },
    "rz_filled_ppg": {
-    "standard": 0.1,
+    "standard": 0.0,
     "half_ppr": 0.1,
     "ppr": 0.1
    },
    "rz_filled_ros": {
-    "standard": 0.6,
+    "standard": 0.0,
     "half_ppr": 0.6,
     "ppr": 0.6
    },
@@ -55171,24 +55237,24 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 0.8,
-    "half_ppr": 0.9,
-    "ppr": 0.9
+    "standard": 0.2,
+    "half_ppr": 0.2,
+    "ppr": 0.2
    },
    "rz_ros": {
-    "standard": 4.8,
-    "half_ppr": 5.4,
-    "ppr": 5.4
+    "standard": 1.2,
+    "half_ppr": 1.2,
+    "ppr": 1.2
    },
    "rz_filled_ppg": {
-    "standard": 0.8,
-    "half_ppr": 0.9,
-    "ppr": 0.9
+    "standard": 0.2,
+    "half_ppr": 0.2,
+    "ppr": 0.2
    },
    "rz_filled_ros": {
-    "standard": 4.8,
-    "half_ppr": 5.4,
-    "ppr": 5.4
+    "standard": 1.2,
+    "half_ppr": 1.2,
+    "ppr": 1.2
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -60456,22 +60522,22 @@
    "rz_ppg": {
     "standard": 0.1,
     "half_ppr": 0.1,
-    "ppr": 0.1
+    "ppr": 0.2
    },
    "rz_ros": {
     "standard": 0.6,
     "half_ppr": 0.6,
-    "ppr": 0.6
+    "ppr": 1.2
    },
    "rz_filled_ppg": {
     "standard": 0.1,
     "half_ppr": 0.1,
-    "ppr": 0.1
+    "ppr": 0.2
    },
    "rz_filled_ros": {
     "standard": 0.6,
     "half_ppr": 0.6,
-    "ppr": 0.6
+    "ppr": 1.2
    },
    "cbsros_ppg": {
     "standard": 0.083,
@@ -60712,23 +60778,23 @@
    "espn_expected_games": null,
    "rz_ppg": {
     "standard": 0.5,
-    "half_ppr": 0.7,
-    "ppr": 0.8
+    "half_ppr": 0.6,
+    "ppr": 0.7
    },
    "rz_ros": {
     "standard": 3.0,
-    "half_ppr": 4.2,
-    "ppr": 4.8
+    "half_ppr": 3.6,
+    "ppr": 4.2
    },
    "rz_filled_ppg": {
     "standard": 0.5,
-    "half_ppr": 0.7,
-    "ppr": 0.8
+    "half_ppr": 0.6,
+    "ppr": 0.7
    },
    "rz_filled_ros": {
     "standard": 3.0,
-    "half_ppr": 4.2,
-    "ppr": 4.8
+    "half_ppr": 3.6,
+    "ppr": 4.2
    },
    "prior_espn_ros": {
     "standard": 19.96,
@@ -64058,22 +64124,22 @@
    "games_remaining": 6,
    "espn_expected_games": null,
    "rz_ppg": {
-    "standard": 0.6,
+    "standard": 0.5,
     "half_ppr": 0.7,
     "ppr": 0.9
    },
    "rz_ros": {
-    "standard": 3.6,
+    "standard": 3.0,
     "half_ppr": 4.2,
     "ppr": 5.4
    },
    "rz_filled_ppg": {
-    "standard": 0.6,
+    "standard": 0.5,
     "half_ppr": 0.7,
     "ppr": 0.9
    },
    "rz_filled_ros": {
-    "standard": 3.6,
+    "standard": 3.0,
     "half_ppr": 4.2,
     "ppr": 5.4
    },
@@ -66363,13 +66429,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -66378,9 +66440,6 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
-   "universe_sources": [
-    "cbsros"
-   ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "injury_status": "PUP",
@@ -66408,11 +66467,6 @@
     "standard": 0.0,
     "half_ppr": 0.0,
     "ppr": 0.0
-   },
-   "cbsros_ppg": {
-    "standard": 0.133,
-    "half_ppr": 0.383,
-    "ppr": 0.633
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -66459,6 +66513,8 @@
    "espn_status": "ineligible",
    "universe_sources": [
     "cbsros",
+    "fantasycalc",
+    "fantasycalc:superflex",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -67872,22 +67928,22 @@
    "espn_expected_games": null,
    "rz_ppg": {
     "standard": 0.2,
-    "half_ppr": 0.2,
+    "half_ppr": 0.3,
     "ppr": 0.3
    },
    "rz_ros": {
     "standard": 1.2,
-    "half_ppr": 1.2,
+    "half_ppr": 1.8,
     "ppr": 1.8
    },
    "rz_filled_ppg": {
     "standard": 0.2,
-    "half_ppr": 0.2,
+    "half_ppr": 0.3,
     "ppr": 0.3
    },
    "rz_filled_ros": {
     "standard": 1.2,
-    "half_ppr": 1.2,
+    "half_ppr": 1.8,
     "ppr": 1.8
    },
    "prior_espn_ros": {
@@ -68144,22 +68200,22 @@
    "rz_ppg": {
     "standard": 0.1,
     "half_ppr": 0.1,
-    "ppr": 0.2
+    "ppr": 0.1
    },
    "rz_ros": {
     "standard": 0.6,
     "half_ppr": 0.6,
-    "ppr": 1.2
+    "ppr": 0.6
    },
    "rz_filled_ppg": {
     "standard": 0.1,
     "half_ppr": 0.1,
-    "ppr": 0.2
+    "ppr": 0.1
    },
    "rz_filled_ros": {
     "standard": 0.6,
     "half_ppr": 0.6,
-    "ppr": 1.2
+    "ppr": 0.6
    },
    "prior_espn_ros": {
     "standard": 20.18,
