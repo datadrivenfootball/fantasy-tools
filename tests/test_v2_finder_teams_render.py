@@ -8,6 +8,9 @@ in the page from getAllRows:
     Trade chart average; the DDF column equals the sum of the listed players' DDF Value and the best DDF lineup;
   * "Show each chart" opens the per-chart columns, each equal to the sum of the listed players' value in that chart;
   * a held chart (the pinned fixture holds CBS) is named "CBS Sports not compared" and is never a column;
+    the fixture also pins every source to the newest served week (tests/_served_weeks.py), so USA Today, FantasyCalc
+    and FantasyPros are all compared whatever week transition the day's data is in (JEG-1842: on 2026-12-02 Razzball's
+    Week 13 made 4 of 6 DDF sources Week 13, the view moved to Week 13 and left only FantasyCalc);
   * on a phone the card stacks (one team block, then the other) and nothing scrolls sideways;
   * changing the league scoring rebuilds the card from the new rows.
 
@@ -428,7 +431,7 @@ def run_checks(overrides=None, viewports=((1366, 768), (390, 844), (375, 667)), 
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     errors = []
-    with _built_dist() as base, sync_playwright() as playwright:
+    with _built_dist(pin_weeks=True) as base, sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium_executable(playwright))
         except PlaywrightError as exc:
