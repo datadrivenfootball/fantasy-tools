@@ -156,7 +156,13 @@ class MarketMissExamplesTest(unittest.TestCase):
         # The compared charts are the ones this week's reference prices, as on the page (v2.js passes the included
         # charts): after a rollover a chart still on last week is left out (2026-11-17: USA Today on Week 10).
         charts = live_charts(rows)
-        self.assertGreaterEqual(len(charts), 3, f"fewer than 3 charts priced this week: {charts}")
+        if len(charts) < 3:
+            # Mid-rollover a week can price only two charts (2026-12-03: FantasyCalc and CBS, with USA Today and
+            # FantasyPros still on the older week). The page then shows no examples and falls back to the JEG-1190
+            # sample, so check that here; the market-miss checks need three charts (JEG-1842).
+            got = run(TRADE_JS, {"live": rows}, charts)
+            self.assertEqual(got["live"]["picks"], [], f"{len(charts)} charts priced this week ({charts}) should give no examples")
+            return
         self.assertEqual(check(TRADE_JS, {"live ppr/12": rows}, charts), [])
 
     def test_checks_fail_on_broken_builds(self):
