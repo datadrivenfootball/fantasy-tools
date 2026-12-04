@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { buildPrices, ecrRanks, espnTable } from "./draft_backtest.mjs";
+import { buildPrices, ecrRanks, espnTable, readPreseason } from "./draft_backtest.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -86,7 +86,7 @@ function main() {
   const a = {}; const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i += 2) a[argv[i].replace(/^--/, "")] = argv[i + 1];
   const rj = f => JSON.parse(fs.readFileSync(f, "utf8"));
-  const fp = rj(a.fp), vegas = rj(a.vegas), espn = espnTable(rj(a.espn));
+  const { fp, vegas } = readPreseason(a), espn = espnTable(rj(a.espn));
   const csv = fs.readFileSync(a.actuals || path.join(ROOT, "data", "inputs", "weekly_actuals_2024_2026.csv"), "utf8");
   const weeks = Number(a.weeks || 11);
   const vegasScale = a["vegas-scale"] === "off" ? false : undefined;

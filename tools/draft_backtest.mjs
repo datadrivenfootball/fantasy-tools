@@ -50,6 +50,35 @@ function args() {
 }
 const readJson = f => JSON.parse(fs.readFileSync(f, "utf8"));
 
+// Backtests and the outcome test price from the preseason snapshot only
+// (Opus review of f47cb6739): the newest FP snapshot is mid-season
+// (2026-10-05), which is what public.draft_projections_latest serves to the
+// live tool. Export rows with their snapshot_date, e.g.
+//   select f.snapshot_date, f.player_key as key, ... from
+//   public.fp_season_projections f where f.snapshot_date = '2026-09-11'
+//   select snapshot_date, player_name as name, team, market, line from
+//   public.vegas_season_totals where snapshot_date = '2026-09-12'
+// A row dated any other day is refused; rows with no date are assumed to be
+// the preseason export and say so on stderr.
+export const PRESEASON = { fp: "2026-09-11", vegas: "2026-09-12" };
+
+export function checkSnapshot(rows, kind, want = PRESEASON[kind]) {
+  const dates = new Set(rows.map(r => r.snapshot_date).filter(Boolean).map(d => String(d).slice(0, 10)));
+  const wrong = [...dates].filter(d => d !== want);
+  if (wrong.length) throw new Error(`${kind} rows are from ${wrong.join(", ")}; backtests use the preseason snapshot ${want}`);
+  if (rows.some(r => !r.snapshot_date)) {
+    return `${kind}: ${rows.filter(r => !r.snapshot_date).length} rows carry no snapshot_date; assumed ${want}`;
+  }
+  return null;
+}
+
+export function readPreseason(a) {
+  const fp = readJson(a.fp), vegas = readJson(a.vegas);
+  [checkSnapshot(fp, "fp"), checkSnapshot(vegas, "vegas")].filter(Boolean)
+    .forEach(note => process.stderr.write(`Check: ${note}\n`));
+  return { fp, vegas };
+}
+
 // Nicknames a source spells differently (checked by hand against FP names).
 const NAME_ALIASES = { "kenny gainwell": "kenneth gainwell" };
 
@@ -175,12 +204,19 @@ function summarize(rows, field, scale = 1) {
   return out;
 }
 
+// A saved sale's player key, or undefined (unmatched). An unread sale
+// (unread: true, from the paste tool) is never looked up by name: the paste
+// already found no single player for it (Opus review of aa52d6dc6).
+export function saleKey(sale, byName) {
+  return sale.unread ? undefined : byName.get(normName(sale.name));
+}
+
 function backtest(name, sales, league, inputs) {
   const prices = buildPrices({ league, ...inputs });
   const sh = E.leagueShape(league);
   const matched = [], unmatched = [], keepers = [];
   sales.forEach(s => {
-    const k = prices.byName.get(normName(s.name));
+    const k = saleKey(s, prices.byName);
     const row = { key: k, name: s.name, price: Number(s.price), keeper: !!s.keeper };
     if (row.keeper) keepers.push(row);
     if (!k) { if (!row.keeper) unmatched.push(s.name); return; }
@@ -221,7 +257,7 @@ function backtest(name, sales, league, inputs) {
 
 function main() {
   const a = args();
-  const fp = readJson(a.fp), vegas = readJson(a.vegas);
+  const { fp, vegas } = readPreseason(a);
   const espn = espnTable(readJson(a.espn));
   const ecrFor = sc => ecrRanks(path.join(a["ecr-dir"], `ecr_${sc}.html`));
   const reports = [];
