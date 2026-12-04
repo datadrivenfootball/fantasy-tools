@@ -1,5 +1,6 @@
 // tests/test_jeg1827_unlisted_paths.js
-// Unit tests for JEG-1827: forwarding functions and draft packager.
+// Unit tests for JEG-1827: the /arc/ forwarding function, and /arc/ and /draft/ kept out of the site nav.
+// /draft/ is served by the site build, not a forwarder (Jeremy, 2026-12-04; JEG-1672).
 // Run: node --test tests/test_jeg1827_unlisted_paths.js
 "use strict";
 
@@ -62,67 +63,6 @@ function checkSecurityHeaders(response) {
 
 // ---- draft function tests ---------------------------------------------------
 
-test("draft function: 503 when DRAFT_ORIGIN not configured", async () => {
-  const handler = await loadHandler("functions/draft/[[path]].js");
-  const ctx = makeContext(handler, "http://localhost/draft/");
-  const resp = await handler(ctx);
-  assert.strictEqual(resp.status, 503);
-  const body = await resp.text();
-  assert.ok(body.includes("not configured"), `Expected 'not configured', got: ${body}`);
-  checkSecurityHeaders(resp);
-});
-
-test("draft function: 405 for POST", async () => {
-  const handler = await loadHandler("functions/draft/[[path]].js");
-  const ctx = makeContext(handler, "http://localhost/draft/", { method: "POST", env: {} });
-  const resp = await handler(ctx);
-  assert.strictEqual(resp.status, 405);
-  checkSecurityHeaders(resp);
-  assert.ok(resp.headers.has("Allow"), "405 response should include Allow header");
-});
-
-test("draft function: 301 redirect /draft to /draft/", async () => {
-  const handler = await loadHandler("functions/draft/[[path]].js");
-  const ctx = makeContext(handler, "http://localhost/draft", { env: { DRAFT_ORIGIN: "http://upstream" } });
-  // Override url pathname check
-  ctx.request.url = "http://localhost/draft";
-  const resp = await handler(ctx);
-  assert.strictEqual(resp.status, 301);
-  const location = resp.headers.get("Location") || "";
-  assert.ok(location.endsWith("/draft/"), `Location should end with /draft/, got: ${location}`);
-  checkSecurityHeaders(resp);
-});
-
-test("draft function: no cookie or authorization forwarded upstream (static check)", () => {
-  // Static assertion: verify the source explicitly strips cookie and authorization headers
-  // before forwarding. The VM context approach has isolation issues with fetch mocking,
-  // so we verify the code pattern directly.
-  const src = readSource("functions/draft/[[path]].js");
-  assert.ok(
-    src.includes('proxyHeaders.delete("cookie")'),
-    'draft function must delete cookie header before proxying'
-  );
-  assert.ok(
-    src.includes('proxyHeaders.delete("authorization")'),
-    'draft function must delete authorization header before proxying'
-  );
-});
-
-test("draft function: security headers on proxied response", async () => {
-  const handler = await loadHandler("functions/draft/[[path]].js");
-  const origFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response("body", { status: 200, headers: { "X-Custom": "val" } });
-  try {
-    const ctx = makeContext(handler, "http://localhost/draft/index.html", {
-      env: { DRAFT_ORIGIN: "http://upstream" },
-    });
-    const resp = await handler(ctx);
-    checkSecurityHeaders(resp);
-  } finally {
-    globalThis.fetch = origFetch;
-  }
-});
-
 // ---- arc function tests -----------------------------------------------------
 
 test("arc function: 503 when ARC_ORIGIN not configured", async () => {
@@ -167,50 +107,9 @@ test("arc function: no cookie or authorization forwarded upstream (static check)
 
 // ---- Location rewrite and redirect:manual tests (static) --------------------
 
-test("draft function: uses redirect manual to avoid double-redirect (static check)", () => {
-  const src = readSource("functions/draft/[[path]].js");
-  assert.ok(src.includes('redirect: "manual"'), 'draft function must use redirect: "manual"');
-});
-
 test("arc function: uses redirect manual to avoid double-redirect (static check)", () => {
   const src = readSource("functions/arc/[[path]].js");
   assert.ok(src.includes('redirect: "manual"'), 'arc function must use redirect: "manual"');
-});
-
-test("draft function: rewrites absolute Location from upstream origin (static check)", () => {
-  // Static: verify the Location-rewrite logic is present in the source.
-  const src = readSource("functions/draft/[[path]].js");
-  assert.ok(src.includes("locUrl.host === originUrl.host"), "draft function must check Location host against origin");
-  assert.ok(src.includes("respHeaders.set(\"Location\""), "draft function must rewrite absolute Location header");
-});
-
-test("draft function: leaves relative Location unchanged (static check)", () => {
-  // Static: verify that only absolute URLs matching the origin are rewritten;
-  // the code wraps in try/catch so invalid (relative) URLs fall through unchanged.
-  const src = readSource("functions/draft/[[path]].js");
-  assert.ok(
-    src.includes("// Not a valid absolute URL; leave Location as-is."),
-    "draft function must leave non-absolute Location unchanged"
-  );
-});
-
-// ---- packager static assertion tests ----------------------------------------
-
-test("packager: draft-app.js contains exactly one lineup-parameters reference to rewrite", () => {
-  const src = readSource("functions/draft/[[path]].js"); // sanity read
-  // The real check: in the draft branch's draft-app.js there is exactly one occurrence.
-  // We test the packager's rewrite logic statically by checking the source it would read.
-  // Since we don't want to run git here, we verify the packager script itself
-  // asserts exactly one occurrence and exits non-zero otherwise.
-  const packagerSrc = readSource("tools/package_unlisted_draft.mjs");
-  assert.ok(
-    packagerSrc.includes("occurrences !== 1"),
-    "packager must assert exactly one occurrence of lineup-parameters path"
-  );
-  assert.ok(
-    packagerSrc.includes("process.exit(1)"),
-    "packager must exit(1) on wrong occurrence count"
-  );
 });
 
 // ---- dist nav isolation tests -----------------------------------------------
@@ -254,7 +153,8 @@ async function loadHandlerWithFetch(funcPath, mockFetch) {
   return ctx.globalThis.__testHandler;
 }
 
-for (const [name, origin] of [["draft", "DRAFT_ORIGIN"], ["arc", "ARC_ORIGIN"]]) {
+// /draft/ is served by the site build (pipelines/build_draft_page.py), not a forwarder (Jeremy, 2026-12-04).
+for (const [name, origin] of [["arc", "ARC_ORIGIN"]]) {
   test(`${name} function: absolute upstream Location is moved onto the incoming host (behavioural)`, async () => {
     const upstreamOrigin = "https://example-upstream.pages.dev";
     let seenUrl = null;
@@ -299,29 +199,3 @@ for (const [name, origin] of [["draft", "DRAFT_ORIGIN"], ["arc", "ARC_ORIGIN"]])
     assert.strictEqual(seen.get("accept"), "text/html");
   });
 }
-
-test("packager: packaged pages reference nothing outside /draft/ and bundled scripts exist", () => {
-  const { execFileSync } = require("node:child_process");
-  const os = require("node:os");
-  let ref = null;
-  for (const candidate of ["origin/claude/draft-phase1", "claude/draft-phase1"]) {
-    try {
-      execFileSync("git", ["rev-parse", "--verify", "--quiet", candidate], { cwd: ROOT, stdio: "ignore" });
-      ref = candidate;
-      break;
-    } catch (_) {}
-  }
-  if (!ref) return; // draft branch not fetched in this checkout; packaging is exercised where it exists
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "draft-pkg-"));
-  try {
-    execFileSync("node", ["tools/package_unlisted_draft.mjs", ref, out], { cwd: ROOT, stdio: "ignore" });
-    const html = fs.readFileSync(path.join(out, "draft", "index.html"), "utf8");
-    assert.deepStrictEqual(html.match(/(?:src|href)="\.\.\/[^"]*"/g), null);
-    for (const m of html.matchAll(/src="([^":]+)"/g)) {
-      assert.ok(fs.existsSync(path.join(out, "draft", m[1])), `missing packaged script ${m[1]}`);
-    }
-    assert.ok(/name="robots"[^>]*noindex/.test(html));
-  } finally {
-    fs.rmSync(out, { recursive: true, force: true });
-  }
-});
