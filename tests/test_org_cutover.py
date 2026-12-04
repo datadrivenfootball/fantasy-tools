@@ -46,7 +46,8 @@ with tempfile.TemporaryDirectory() as td:
         for slug, owner in (("", "jb-barrel-droid"), ("JB-barrel-droid/fantasy-tools", "jb-barrel-droid"),
                             ("datadrivenfootball/fantasy-tools", "datadrivenfootball")):
             with self.subTest(slug=slug):
-                site = f"https://{owner}.github.io/fantasy-tools/"
+                # JEG-1748: published links name the custom domain whatever the slug.
+                site = "https://ddf.galleryparkholdings.com/"
                 outputs = self.run_with_repository(code, slug)
                 for name, content in outputs.items():
                     # The skill delegates site links to make_state tool results;
@@ -69,8 +70,9 @@ print(json.dumps(sync.module_dashboard_html((sync.MODULES / 'dashboard.html').re
             with self.subTest(slug=slug):
                 html = self.run_with_repository(code, slug)
                 repository = slug or 'JB-barrel-droid/fantasy-tools'
-                site = f'https://{repository.split("/")[0].lower()}.github.io/fantasy-tools/'
-                self.assertIn(site, html)
+                # JEG-1748: the site is the custom domain whatever the repository slug.
+                self.assertIn('https://ddf.galleryparkholdings.com/', html)
+                self.assertNotIn('.github.io/fantasy-tools/', html)
                 self.assertIn(f'https://api.github.com/repos/{repository}/', html)
                 self.assertNotIn('{{DDF_', html)
 
@@ -90,7 +92,8 @@ print(json.dumps({'urls': [f.SITE, f.SITE_FIXTURE, f.VALUE_CHECK_URL, f.UA,
             with self.subTest(slug=slug):
                 result = self.run_with_repository(code, slug)
                 for url in result['urls']:
-                    self.assertIn(f'https://{owner}.github.io/fantasy-tools/', url)
+                    # JEG-1748: live probes read the custom domain; repos still follow the slug.
+                    self.assertIn('https://ddf.galleryparkholdings.com/', url)
                 self.assertEqual(result['repos'], [slug or 'JB-barrel-droid/fantasy-tools'] * 4)
 
     def test_build_and_status_workflows_export_shared_repository_variable(self):
@@ -138,7 +141,12 @@ print(json.dumps({'urls': [f.SITE, f.SITE_FIXTURE, f.VALUE_CHECK_URL, f.UA,
         for slug, owner in (("", "jb-barrel-droid"), ("datadrivenfootball/fantasy-tools", "datadrivenfootball")):
             result = subprocess.run([sys.executable, "-m", "pipelines.lib.repository"], cwd=ROOT,
                 env={**os.environ, "DDF_GITHUB_REPOSITORY": slug}, capture_output=True, text=True, check=True)
-            self.assertEqual(result.stdout.strip(), f"https://{owner}.github.io/fantasy-tools/")
+            # JEG-1748: the site URL is the custom domain whatever the slug;
+            # DDF_SITE_URL is the only override.
+            self.assertEqual(result.stdout.strip(), "https://ddf.galleryparkholdings.com/")
+        result = subprocess.run([sys.executable, "-m", "pipelines.lib.repository"], cwd=ROOT,
+            env={**os.environ, "DDF_SITE_URL": "https://staging.example.test"}, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.strip(), "https://staging.example.test/")
 
     def test_merge_group_runs_gate_and_verification_without_pr_read(self):
         with tempfile.TemporaryDirectory() as td:

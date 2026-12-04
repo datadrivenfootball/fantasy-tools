@@ -33,6 +33,7 @@ import build_v2_page  # noqa: E402
 from tests import _render_env  # noqa: E402
 from tests.test_published_league_settings_render import _chromium_executable
 from tests._holds import pin_holds_in_dist
+from tests._served_weeks import pin_served_weeks_in_dist  # noqa: E402
 from tests.test_v2_modules_render import DIST, _serve
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,8 +41,11 @@ FINDER_JS = ROOT / "app" / "v2" / "finder.js"
 
 
 @contextlib.contextmanager
-def _built_dist():
-    """Built dist with the pinned holds (CBS held), so the held-chart check has a held chart to look for (JEG-881)."""
+def _built_dist(pin_weeks=False):
+    """Built dist with the pinned holds (CBS held), so the held-chart check has a held chart to look for (JEG-881).
+
+    pin_weeks: also put every source on the newest served week (after the holds, so the CBS hold stays), for
+    callers whose premise is "no week transition" (JEG-1791)."""
     # build_v2_page reads the gitignored build/engine/index.html; build it here so a module without
     # setUpModule (or a single test run on a clean checkout) does not depend on an earlier module's build (JEG-1182).
     _render_env.ensure_built()
@@ -51,6 +55,8 @@ def _built_dist():
         dist = Path(tmp) / "dist"
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
         pin_holds_in_dist(dist)
+        if pin_weeks:
+            pin_served_weeks_in_dist(dist)
         build_v2_page.build(dist)
 
         class Quiet(http.server.SimpleHTTPRequestHandler):

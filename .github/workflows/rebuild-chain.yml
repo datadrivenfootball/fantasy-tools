@@ -934,6 +934,10 @@ jobs:
         run: |
           python3 pipelines/record_monitor_check.py --check-id rebuild_chain --owner rebuild-chain.yml --outcome "${{ job.status }}"
           python3 pipelines/record_chain_holds.py --owner rebuild-chain.yml --chain-outcome "$CHAIN_OUTCOME"
+          # JEG-1788: record whether ESPN baked from a stale fallback; records
+          # rebuild_chain_bake_stale_fallback (amber warning → alert after 24 h). Never fails the job.
+          python3 pipelines/record_bake_stale_fallback.py --owner rebuild-chain.yml --chain-outcome "$CHAIN_OUTCOME" \
+            || echo "::warning title=bake-stale-fallback::check did not run"
 
       - name: Retain Supabase byte counters (JEG-1458)
         if: always()

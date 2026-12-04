@@ -1,11 +1,18 @@
 """Backend parity reference for the TwoTier module.
 
 JEG-364 (JEG-327 Phase E, part 1 of 3): computation parity. Exact, faithful
-port of the pure TwoTier helpers in
-`app/trade-value-chart/assets/curve-widget.js:195-584`. Every function here
-must match the JS implementation to floating-point tolerance; the parity
-script (`pipelines/check_twotier_parity.py`) loads both sides against the
-same fixed JSON vectors and reports mismatches.
+port of the pure TwoTier helpers that were in
+`app/trade-value-chart/assets/curve-widget.js:195-584`.
+
+The browser TwoTier module (`TradeValueTwoTier`) was retired by JEG-508
+(#491, 2026-10-09): the page prices through the source-neutral engine
+(value-model.js), checked against `pipelines/value_reference.py` and the spec
+reference (tests.test_value_pipeline_engine,
+tests.test_spec_reference_value_pipeline, `value_check compare`). Its JS-side
+parity script, `pipelines/check_twotier_parity.py`, and its vectors were
+deleted by JEG-1791. What remains here mirrors the Python leg builder
+(`build_ddf_two_tier_leg.py`); tests.test_calibrate_feasible_floor checks the
+two calibrate_feasible searches agree.
 
 Conventions
 - POSITIONS / DEFAULT_BENCH_SHARE / GLIDE_WIDTH_FRAC / REF_SLOTS /
@@ -16,10 +23,10 @@ Conventions
   numeric).
 - Math is stdlib only (math.log1p / math.exp); no numpy, no scipy.
 - Stable tiebreak for sorted projections is by (-x, str(id)).
-- The FE export is the global `TradeValueTwoTier`; parity tests reach into
+- The FE export was the global `TradeValueTwoTier` (retired); parity tests reached into
   it the same way the Python module exposes a `TwoTier` namespace.
 
-Functions ported (in source order; each is covered by the parity script):
+Functions ported (in source order; each was covered by the retired parity script):
   - softplus
   - slice_exposures
   - check_share

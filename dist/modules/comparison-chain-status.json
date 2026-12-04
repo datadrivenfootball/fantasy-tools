@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-02T18:46:44.809493+00:00",
+  "run_at": "2026-12-04T12:06:32.353239+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -50,7 +50,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7560 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7584 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -67,7 +67,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-02 -> 12 DDF legs -> section; review passed (4416 values)",
+      "detail": "snapshot 2026-12-04 -> 12 DDF legs -> section; review passed (4404 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -75,7 +75,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-11-29 -> 12 DDF legs -> section; review passed (6336 values)",
+      "detail": "snapshot 2026-12-03 -> 12 DDF legs -> section; review passed (6408 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -104,7 +104,7 @@
       "lagging_one_week": true
     },
     "espn": {
-      "content_vintage": "2026-12-01",
+      "content_vintage": "2026-12-03",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -116,15 +116,15 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-02",
+      "content_vintage": "2026-12-04",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-11-29",
-      "content_week": 12,
-      "health_status": "warn",
+      "content_vintage": "2026-12-03",
+      "content_week": 13,
+      "health_status": "ok",
       "lagging_one_week": false
     }
   },
@@ -143,7 +143,7 @@
     "cbsros": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-02",
+      "published_at": "2026-12-04",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -154,7 +154,7 @@
     "espn": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-01",
+      "published_at": "2026-12-03",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -165,7 +165,7 @@
     "fantasycalc": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-02T15:33:22+00:00",
+      "published_at": "2026-12-04T08:59:44+00:00",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -180,20 +180,20 @@
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 1,
-      "state": "lagging",
-      "stale": false,
+      "state": "stale",
+      "stale": true,
       "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "razzball": {
-      "served_week": 12,
-      "label_week": 12,
-      "published_at": "2026-11-29",
+      "served_week": 13,
+      "label_week": 13,
+      "published_at": "2026-12-03",
       "basis": "section_label",
       "expected_week": 13,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "stale_after": null
     },
     "usatoday": {
       "served_week": 12,
@@ -202,16 +202,15 @@
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 1,
-      "state": "lagging",
-      "stale": false,
+      "state": "stale",
+      "stale": true,
       "stale_after": "2026-12-03T12:00:00-06:00"
     }
   },
-  "stale_sources": [],
-  "lagging_sources": [
+  "stale_sources": [
     "fantasypros",
-    "razzball",
     "usatoday"
   ],
+  "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
 }
