@@ -474,9 +474,7 @@ class ReviewCases(unittest.TestCase):
 
 
 class NotLive(unittest.TestCase):
-    """Hold (Jeremy, 2026-11-16): nothing references the draft engine. Lifted for the draft page alone
-    (Jeremy, 2026-12-04: "Publish, but unlinked"): pipelines/build_draft_page.py publishes /draft/, and no
-    other page or build uses the engine."""
+    """Hold (Jeremy, 2026-11-16): nothing references the draft engine yet."""
 
     def test_no_live_page_or_build_references_the_engine(self):
         hits = []
@@ -488,7 +486,7 @@ class NotLive(unittest.TestCase):
                             hits.append(str(p.relative_to(ROOT)))
                     except OSError:
                         pass
-        self.assertEqual(hits, ["pipelines/build_draft_page.py"])
+        self.assertEqual(hits, [])
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ Gates covered here:
    and an override re-prices.
 7. No horizontal scroll at 375 px.
 
-The page is served from app/ here; the published copy at /draft/ is tested in test_draft_publish.
+The page is served from app/ here. /draft/ on the site forwards to a separate draft site (JEG-1827).
 """
 from __future__ import annotations
 
