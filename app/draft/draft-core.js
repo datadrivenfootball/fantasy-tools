@@ -66,7 +66,12 @@
     return { platform: String(l.platform || d.platform), leagueId: l.leagueId == null ? null : String(l.leagueId),
       name: String(l.name || d.name).slice(0, 60), teams: teams, budget: budget, minBid: int(l.minBid, 1, 100, 1),
       slots: slots, scoring: scoring, scoringLabel: String(l.scoringLabel || scoringLabel(scoring)),
-      notes: (Array.isArray(l.notes) ? l.notes : []).map(String).slice(0, 20) };
+      notes: capNotes((Array.isArray(l.notes) ? l.notes : []).map(String)) };
+  }
+
+  // At most 20 notes; past that, 19 and a count of the rest, so none drop without a word.
+  function capNotes(notes) {
+    return notes.length <= 20 ? notes : notes.slice(0, 19).concat(["and " + (notes.length - 19) + " more not shown"]);
   }
 
   function scoringLabel(scoring) {

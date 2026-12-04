@@ -114,14 +114,29 @@
     return saveLink();
   }
 
+  // Each change starts its own compression, and a later, smaller one can
+  // finish first. Saves are numbered: only the newest writes the link, the
+  // address bar and localStorage, and app.saving is the newest save, so a
+  // copy right after a change waits for it.
+  var saveSeq = 0;
   function saveLink() {
-    return C.encodeState(app.state).then(function (token) {
+    var seq = ++saveSeq;
+    app.saving = C.encodeState(app.state).then(function (token) {
+      if (seq !== saveSeq) return null;
       app.token = token;
       try { root.history.replaceState(null, "", "#s=" + token); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
       return token;
-    }).catch(function () { app.token = null; return null; });
+    }, function () { if (seq === saveSeq) app.token = null; return null; });
+    return latestSave();
   }
+
+  // Resolves to the newest save's token once every save started so far is done.
+  function latestSave() {
+    var p = app.saving || Promise.resolve(app.token);
+    return p.then(function () { return p === app.saving ? app.token : latestSave(); });
+  }
+  app.latestSave = latestSave;
 
   // In the review preview the page has no address of its own to share, so
   // the link is the "#s=" part alone (paste it under Setup to reopen).
@@ -588,7 +603,7 @@
 
   // ----------------------------------------------------------------- events
   function copyLink() {
-    return (app.token ? Promise.resolve(app.token) : saveLink()).then(function (token) {
+    return (app.saving || app.token ? latestSave() : saveLink()).then(function (token) {
       if (!token) { app.setup.linkMsg = "This browser cannot make links (it lacks CompressionStream)."; app.setup.linkOk = false; setView("setup"); return; }
       var url = linkUrl();
       app.setup.linkShown = url;

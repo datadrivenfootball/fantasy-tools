@@ -1042,3 +1042,15 @@ class YahooPasteWithoutTeams(unittest.TestCase):
         full = _run("process.stdout.write(JSON.stringify(DL.parsePaste(require('fs').readFileSync("
                     "'tests/fixtures/draft_league/yahoo_settings_paste-real.txt','utf8'))))")
         self.assertNotIn("teams (assumed 12)", full["missing"])
+
+
+class EspnOverrideOnlyWhenItDiffers(unittest.TestCase):
+    """An ESPN position override equal to the base rate changes nothing and is not listed; 0 is listed."""
+
+    def test_equal_override_skipped_zero_listed(self):
+        espn = json.loads((FIX / "espn_league.json").read_text())
+        for item in espn["settings"]["scoringSettings"]["scoringItems"]:
+            if item["statId"] == 53:
+                item["pointsOverrides"] = {"6": item["points"], "4": 0}
+        notes = _run(f"const es={json.dumps(espn)};process.stdout.write(JSON.stringify(DL.fromEspn(es).notes))")
+        self.assertEqual(notes, ["rec for WR 0 (read, not applied)"])

@@ -35,9 +35,9 @@ class DraftPageBuild(unittest.TestCase):
 
     def test_sync_builds_the_draft_page(self):
         sync = (ROOT / "pipelines" / "sync_dashboard_artifacts.py").read_text(encoding="utf-8")
-        self.assertIn("build_draft_page(DIST)", sync)
-        noindex = sync.index("apply_site_noindex(DIST)")
-        self.assertLess(sync.index("build_draft_page(DIST)"), noindex)
+        self.assertIn("    publish_draft_page(DIST)", sync)
+        self.assertLess(sync.index("    publish_draft_page(DIST)"), sync.index("apply_site_noindex(DIST)"))
+
 
     def test_page_is_noindex(self):
         self.assertRegex((self.out / "index.html").read_text(encoding="utf-8"), r'<meta name="robots" content="noindex')
@@ -61,6 +61,53 @@ class DraftPageBuild(unittest.TestCase):
             if re.search(r'href="[^"]*\bdraft/', page.read_text(encoding="utf-8", errors="ignore")):
                 linked.append(str(page.relative_to(ROOT)))
         self.assertEqual(linked, [])
+
+
+class DraftBuildFailureSkipsOnlyTheDraftPage(unittest.TestCase):
+    """A failing draft build warns and leaves dist/draft out; the rest of the site sync goes on (Opus review of
+    #1569, 2026-12-04)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sync_dashboard_artifacts
+        cls.sync = sync_dashboard_artifacts
+
+    def run_with(self, build):
+        real = build_draft_page.build
+        build_draft_page.build = build
+        self.addCleanup(setattr, build_draft_page, "build", real)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        dist = Path(tmp.name)
+        (dist / "draft" / "lib").mkdir(parents=True)   # a half-written page from the failed build
+        (dist / "draft" / "index.html").write_text("partial", encoding="utf-8")
+        from contextlib import redirect_stdout
+        import io
+        out = io.StringIO()
+        with redirect_stdout(out):
+            reason = self.sync.publish_draft_page(dist)
+        return reason, dist, out.getvalue()
+
+    def test_refused_page_is_skipped_with_a_warning(self):
+        def refuse(dist):
+            raise SystemExit("build_draft_page: ../v2/roster-paste.js is no longer loaded by app/draft/index.html")
+        reason, dist, printed = self.run_with(refuse)
+        self.assertIn("roster-paste.js", reason)
+        self.assertFalse((dist / "draft").exists())
+        self.assertIn("WARNING draft/ not published", printed)
+
+    def test_missing_file_is_skipped_with_a_warning(self):
+        def missing(dist):
+            raise FileNotFoundError("app/v2/roster-paste.js")
+        reason, dist, printed = self.run_with(missing)
+        self.assertIn("roster-paste.js", reason)
+        self.assertFalse((dist / "draft").exists())
+
+    def test_success_returns_none(self):
+        reason, dist, printed = self.run_with(build_draft_page.build)
+        self.assertIsNone(reason)
+        self.assertTrue((dist / "draft" / "index.html").is_file())
+        self.assertNotIn("WARNING", printed)
 
 
 class DraftPageServed(unittest.TestCase):

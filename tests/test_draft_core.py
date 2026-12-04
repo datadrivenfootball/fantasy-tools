@@ -407,3 +407,17 @@ const st = C.newState(C.normalizeLeague({}));
 st.picks = [['constructor', 0, 5], ['toString', 1, 6], ['__proto__', 2, 7], ['constructor', 3, 8]];
 return C.normalizeState(st).picks;""")
         self.assertEqual(out, [["constructor", 0, 5], ["toString", 1, 6], ["__proto__", 2, 7]])
+
+
+class NotesCap(unittest.TestCase):
+    """Past 20 notes, the league keeps 19 and says how many more there were."""
+
+    def test_cap_counts_the_rest(self):
+        out = run("""
+const many = C.normalizeLeague({ notes: Array.from({length: 25}, (_, i) => 'n' + i) }).notes;
+const few = C.normalizeLeague({ notes: ['a', 'b'] }).notes;
+return { many, again: C.normalizeLeague({ notes: many }).notes, few };""")
+        self.assertEqual(len(out["many"]), 20)
+        self.assertEqual(out["many"][-1], "and 6 more not shown")
+        self.assertEqual(out["again"], out["many"])
+        self.assertEqual(out["few"], ["a", "b"])

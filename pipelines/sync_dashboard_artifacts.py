@@ -374,6 +374,22 @@ def publish_week_state(fixture_dest: Path, history_root: Path) -> None:
     fixture_dest.write_text(json.dumps(doc, separators=(",", ":"), sort_keys=True), encoding="utf-8")
 
 
+def publish_draft_page(dist: Path) -> str | None:
+    """Build dist/draft/ (JEG-1672). A failure never stops the site sync: dist/draft is removed, a warning is
+    printed, and the reason returned, as for answers/ below. tests/test_draft_publish.py covers both paths."""
+    try:
+        from build_draft_page import build as build_draft_page
+        build_draft_page(dist)
+        return None
+    except (Exception, SystemExit) as exc:  # SystemExit: build_draft_page refuses a page it no longer matches
+        reason = str(exc) or type(exc).__name__
+        shutil.rmtree(dist / "draft", ignore_errors=True)
+        print(f"sync: WARNING draft/ not published: {reason[:2000]}")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::warning title=draft/ not published::{reason.splitlines()[0][:300]}")
+        return reason
+
+
 def main() -> int:
     players = read_json(FIXTURES / "players.json")
     import_health = import_health_source()
@@ -561,8 +577,7 @@ def main() -> int:
     build_root_pages(DIST, tag)
 
     # JEG-1672: the draft tool at /draft/ (Jeremy, 2026-12-04: "Publish, but unlinked"; noindex, no page links it).
-    from build_draft_page import build as build_draft_page
-    build_draft_page(DIST)
+    publish_draft_page(DIST)
 
     # DDF Value Logic (JEG-1086, JEG-1107): the values explainer, shown inside
     # Writing > How values work (a frame of this page; opened alone it redirects there). It reads the engine headless from the dist/ built above,

@@ -351,7 +351,8 @@
       var ov = item.pointsOverrides || {};
       Object.keys(ov).sort().forEach(function (slotId) {
         var v = Number(ov[slotId]);
-        if (!isFinite(v)) return;
+        // Equal to the base rate changes nothing; 0 is kept (it removes the points for that position).
+        if (!isFinite(v) || v === pts) return;
         notes.push(engineKey + " for " + (ESPN_SLOTS[slotId] || "slot " + slotId) + " " + v + " (read, not applied)");
       });
     });

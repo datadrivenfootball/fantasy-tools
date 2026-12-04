@@ -185,6 +185,7 @@ class DraftPage(unittest.TestCase):
             else:
                 kb.press("s")
                 kb.press(chr(ord("b") + n % 11))
+        page.evaluate("() => DraftApp.app.latestSave()")
         page.wait_for_function("() => /#s=/.test(location.hash) && DraftApp.app.token && location.hash === '#s=' + DraftApp.app.token")
         before = page.evaluate("() => ({ state: DraftApp.app.state, hash: location.hash, walk: [...document.querySelectorAll('#rows td[data-f=walk]')].map(c => c.textContent), count: document.querySelector('#pick-count').textContent })")
         self.assertEqual(len(before["state"]["picks"]), 23)
@@ -198,6 +199,50 @@ class DraftPage(unittest.TestCase):
         page3 = self.open(fragment=before["hash"][:-9] + before["hash"][-8:])
         self.assertTrue(page3.is_visible("#link-error"))
         self.assertEqual(page3.evaluate("DraftApp.app.state.picks.length"), 0)
+
+    # Link saves run in order (Opus review of #1569, 2026-12-04): each change compresses on its own, and a later,
+    # smaller compression can finish first; the link, the address bar and localStorage follow the newest change only.
+    LINK_PICKS_JS = """async () => {
+      const a = DraftApp.app, token = await a.latestSave();
+      const fromLink = s => s ? DraftCore.decodeLink('#s=' + s.split('#s=').pop()).then(r => r && r.picks ? r.picks.length : -1) : -1;
+      return { state: a.state.picks.length, token: await fromLink(token), hash: await fromLink(location.hash),
+               stored: await fromLink(localStorage.getItem('ddf:draft')), shown: await fromLink(a.setup.linkShown) };
+    }"""
+
+    def test_copy_right_after_a_sale_holds_that_sale(self):
+        page = self.open()
+        for n in range(6):
+            page.keyboard.press("b")   # a copy the browser refuses (headless) opens Setup with the link shown
+            page.keyboard.type(str(2 + n))
+            page.keyboard.press("s")
+            page.keyboard.press(chr(ord("b") + n))
+            # copy in the same task as the sale's save, before it can finish
+            page.evaluate("() => { DraftApp.app.setup.linkShown = null; document.getElementById('save-link').click(); }")
+            page.wait_for_function("() => DraftApp.app.setup.linkShown")
+            got = page.evaluate(self.LINK_PICKS_JS)
+            self.assertEqual(got, {"state": n + 1, "token": n + 1, "hash": n + 1, "stored": n + 1, "shown": n + 1})
+        self.assertEqual(self.errors, [])
+
+    def test_undo_right_after_a_sale_leaves_the_link_without_it(self):
+        page = self.open()
+        page.keyboard.press("b")
+        # Make the order the browser can produce certain: every sale's save finishes 250 ms late, so the undo's save,
+        # started after it, finishes first.
+        page.evaluate("""() => { const enc = DraftCore.encodeState; window.__slowNext = false;
+          DraftCore.encodeState = s => { const slow = window.__slowNext; window.__slowNext = false;
+            return enc(s).then(t => slow ? new Promise(r => setTimeout(() => r(t), 250)) : t); }; }""")
+        for n in range(8):
+            page.keyboard.type(str(3 + n))
+            page.evaluate("() => { window.__slowNext = true; }")
+            page.keyboard.press("s")
+            page.keyboard.press(chr(ord("b") + n))
+            if n % 2:
+                page.keyboard.press("u")   # straight after the sale, while its save is still running
+        page.wait_for_timeout(400)          # every slow save has finished
+        got = page.evaluate(self.LINK_PICKS_JS)
+        self.assertEqual(got["state"], 4)
+        self.assertEqual((got["token"], got["hash"], got["stored"]), (4, 4, 4))
+        self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 4
     def worked_script(self, factor):
