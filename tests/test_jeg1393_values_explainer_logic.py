@@ -334,7 +334,10 @@ class Round4Test(unittest.TestCase):
         self.assertIn("One weight set per allocation, shared by all three DDF Value versions.", TEMPLATE)
         self.assertIn("The DDF weights shown are their allocation-weighted average", TEMPLATE)
         self.assertEqual(TEMPLATE.count("${WEIGHT_SETS}${SPLIT_NOTE}"), 2)
-        self.assertIn("A charts-only split (JEG-1569", TEMPLATE)
+        # The note now names the old split, not the flag-off charts split: the flip made
+        # charts-only the default (JEG-1569, #1367) and #1485 took ticket IDs out of copy.
+        self.assertIn("This is the old all-source split (<span class=\"mono\">DDF_VALUE_SPLIT=all</span>); "
+                      "the default averages the included trade charts only.", TEMPLATE)
 
     def test_bench_weight_users_are_the_verified_ones(self):
         self.assertNotIn("Team, Build a Trade and Buy / Sell's natural fit", TEMPLATE)

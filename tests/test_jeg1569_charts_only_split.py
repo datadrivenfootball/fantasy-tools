@@ -108,7 +108,12 @@ class SpecReferenceEqualsReferenceOnTheChartsSplit(unittest.TestCase):
         data = pl.load(pl.default_paths())
         cfg = pl.lineup_config()
         lineup = sp.resolve_lineup(cfg) if cfg else None
-        inp = vr.Inputs.load(today=date(2026, 11, 7))
+        # JEG-1791: the reference reads the same day as the live snapshot the spec reference
+        # loads (the served data's content week). A fixed 2026-11-07 put the reference in
+        # Week 9 while the snapshot moved on, so the two included different charts. Neither
+        # side has a week view here (the spec reference has none), so no hist.
+        from tests.test_week_history import _fixture_today
+        inp = vr.Inputs.load(today=date.fromisoformat(_fixture_today()))
         for split in ("all", "charts"):
             for sc, t, sf in (("ppr", 12, 0), ("half_ppr", 12, 1), ("standard", 10, 0)):
                 with self.subTest(split=split, setting=(sc, t, sf)):
@@ -159,7 +164,9 @@ class EngineEqualsReferenceOnTheChartsSplit(unittest.TestCase):
     def test_weights_and_values(self):
         for league, kw, extra in self.CASES:
             with self.subTest(league=league, extra=extra):
-                st = vr.Setting(self.inp, ddf_split="charts", **kw)
+                # JEG-1791: the reference prices the same week view as the engine (history
+                # served weeks, no carry-forward), as test_jeg1366 does since JEG-1697 (#1487).
+                st = vr.Setting(self.inp, ddf_split="charts", hist=vr.History(vr.HISTORY), **kw)
                 res = st.result()
                 got = self.edge({**league, "split": "charts"}, "--dump-weights", "1", *extra)
                 self.assertEqual(got.get("ddf_split"), "charts")
@@ -180,7 +187,7 @@ class EngineEqualsReferenceOnTheChartsSplit(unittest.TestCase):
         self.assertEqual(default.get("ddf_split"), "charts")
         got = self.edge({"scoring": "ppr", "teams": 12, "split": "all"}, "--dump-weights", "1")
         self.assertNotIn("ddf_split", got)
-        res = vr.Setting(self.inp, "ppr", 12, ddf_split="all").result()
+        res = vr.Setting(self.inp, "ppr", 12, ddf_split="all", hist=vr.History(vr.HISTORY)).result()
         for g, v in res["ddf_weights"].items():
             self.assertAlmostEqual(got["ddf_weights"][g], v, places=9, msg=g)
         bogus = self.edge({"scoring": "ppr", "teams": 12, "split": "projections"}, "--dump-weights", "1")

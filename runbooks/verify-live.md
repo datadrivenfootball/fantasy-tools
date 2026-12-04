@@ -1,6 +1,6 @@
 # Verify the live site
 
-After a PR that changes published output merges, wait for the `Deploy dashboard` run, then prove the live site serves that build. Site: https://jb-barrel-droid.github.io/fantasy-tools/
+After a PR that changes published output merges, wait for the `Deploy dashboard` run, then prove the live site serves that build. Site: https://ddf.galleryparkholdings.com/
 
 ## 1. The deploy ran
 
@@ -13,7 +13,7 @@ Expected: the newest run is `completed success`.
 ## 2. The build tag
 
 ```
-curl -s https://jb-barrel-droid.github.io/fantasy-tools/ | grep -o "tv-2026[0-9-]*[a-f0-9]*" | head -1
+curl -s https://ddf.galleryparkholdings.com/ | grep -o "tv-2026[0-9-]*[a-f0-9]*" | head -1
 ```
 
 Expected: a tag like `tv-20261012-1634-a7bb2bf` (2026-10-12 value). The sha is the merge commit or a newer generated-output commit from the chain, which is normal. `make sync` prints the tag of a local build.
