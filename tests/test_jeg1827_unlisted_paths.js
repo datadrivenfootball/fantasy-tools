@@ -61,8 +61,6 @@ function checkSecurityHeaders(response) {
   assert.strictEqual(ref, "no-referrer", `Referrer-Policy must be no-referrer, got: ${ref}`);
 }
 
-// ---- draft function tests ---------------------------------------------------
-
 // ---- arc function tests -----------------------------------------------------
 
 test("arc function: 503 when ARC_ORIGIN not configured", async () => {
