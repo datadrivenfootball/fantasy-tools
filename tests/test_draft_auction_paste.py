@@ -91,6 +91,25 @@ class FailsClosed(unittest.TestCase):
         self.assertTrue(any(e["reason"].startswith("ambiguous") and e["lineNo"] == SAMPLE.count("\n") + 2
                             for e in r["errors"]), r["errors"])
 
+    def test_multi_line_sale_team_line_picks_between_two_players(self):
+        # Delta review of 90f7d95f2: the bare name line is not ambiguous; the
+        # next line's team decides, as at aa52d6dc6.
+        two = PLAYERS + [{"player_key": 401, "name": "Mike Williams", "pos": "WR", "team": "NYJ"},
+                         {"player_key": 402, "name": "Mike Williams", "pos": "WR", "team": "PIT"}]
+        r = parse(SAMPLE + "\nMike Williams\nPit - WR\nTeam B\n$5", two)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertIn(("402", 5), [(s["key"], s["price"]) for s in r["sales"]])
+        self.assertEqual(r["unread"], [])
+
+    def test_manager_line_named_like_two_players_is_not_a_sale(self):
+        two = PLAYERS + [{"player_key": 401, "name": "Mike Williams", "pos": "WR", "team": "NYJ"},
+                         {"player_key": 402, "name": "Mike Williams", "pos": "WR", "team": "PIT"}]
+        r = parse(SAMPLE + "\nTee Higgins\nCin - WR\nMike Williams\n$9",
+                  two + [{"player_key": 303, "name": "Tee Higgins", "pos": "WR", "team": "CIN"}])
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertIn(("303", 9), [(s["key"], s["price"]) for s in r["sales"]])
+        self.assertNotIn("402", [s["key"] for s in r["sales"]])
+
     def test_unread_player_sold_twice(self):
         r = parse(SAMPLE + "\n9\tZed Foo Det - WR\tTeam Six\t$5\n10\tZed Foo Det - WR\tTeam Two\t$7")
         self.assertFalse(r["ok"])

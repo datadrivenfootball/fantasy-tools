@@ -93,8 +93,10 @@
       if (!namePart || /\d/.test(namePart)) return null;
       var hit = RP.matchCandidate({ name: expandNick(namePart), posHint: pos, teamHint: tp ? RP.normTeam(tp[1]) : null }, index, {});
       if (hit && hit.match) return { key: String(hit.match.player_key), name: hit.match.name, pos: hit.match.pos };
-      // Two players fit: never saved by name alone (Opus review of aa52d6dc6).
-      if (hit && /^ambiguous/.test(hit.reason || "")) return { ambiguous: hit.reason };
+      // Two players fit even with this line's team and position: never saved
+      // by name alone (Opus review of aa52d6dc6). A bare name line is left for
+      // the next line's "Pit - WR" to decide (delta review of 90f7d95f2).
+      if (tp && hit && /^ambiguous/.test(hit.reason || "")) return { ambiguous: hit.reason };
       return tp ? { unknown: namePart } : null;
     }
 

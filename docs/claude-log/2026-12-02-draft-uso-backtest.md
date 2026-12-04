@@ -122,3 +122,22 @@ the Vegas paste.
 
 ### Claimed, not confirmed
 - None.
+
+## 2026-12-04: delta review of 90f7d95f2, must-fix (PR #1819)
+
+### Changes
+- `app/draft/auction-paste.js`: the "ambiguous" error now fires only on a
+  line that carries its own team and position. A bare name line (the
+  multi-line Yahoo layout, or a manager line) is left for the next line's
+  "Pit - WR" to decide, as at aa52d6dc6.
+
+### Verified (check named)
+- New `FailsClosed.test_multi_line_sale_team_line_picks_between_two_players`
+  and `FailsClosed.test_manager_line_named_like_two_players_is_not_a_sale`
+  fail on 90f7d95f2's parser and pass now.
+- All six draft test modules pass.
+- USO sales file regenerated from the raw fixture is byte-identical (`cmp`)
+  to the committed file.
+
+### Claimed, not confirmed
+- None.
