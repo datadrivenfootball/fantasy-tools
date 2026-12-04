@@ -359,6 +359,22 @@
     return x !== null && x === names(b);
   }
 
+  /* JEG-1743 (Jeremy, 2026-11-28): "if 10 of the top ddf 100 players aren't on rosters, that should be a warning flag that
+     the paste didn't work properly". teams: the read's teams ({players:[{key}], unmatched:[{key?}]}); ranked: priced
+     players best DDF Value first ({key, name, pos, team, ddf}). -> {top, missing:[ranked entries on no team], flag} */
+  var COVERAGE_TOP = 100, COVERAGE_FLAG = 10;
+  function coverage(teams, ranked) {
+    var on = Object.create(null);
+    (teams || []).forEach(function (t) {
+      (Array.isArray(t && t.players) ? t.players : []).concat(Array.isArray(t && t.unmatched) ? t.unmatched : []).forEach(function (p) {
+        if (p && p.key !== undefined && p.key !== null && p.key !== "") on[String(p.key)] = true;
+      });
+    });
+    var top = (ranked || []).slice(0, COVERAGE_TOP);
+    var missing = top.filter(function (r) { return !on[String(r.key)]; });
+    return {top: top.length, missing: missing, flag: top.length >= COVERAGE_TOP && missing.length >= COVERAGE_FLAG};
+  }
+
   /* settings.html notice. view: {pending:[field], values:{field: n} (now on the form), standard:{field: n}}.
      -> {show, lines:[sentence], standardText}: show false = the page keeps its "Roster sizes are optional" text only. */
   var NAMES = {QB: "QB", RB: "RB", WR: "WR", TE: "TE", FLEX: "FLEX", SUPERFLEX: "SUPERFLEX", K: "K", DST: "DEF", BENCH: "bench"};
@@ -411,7 +427,8 @@
   }
 
   var api = {read: read, readWithNames: readWithNames, fromBlocks: fromBlocks, record: record, qbFlexSlots: qbFlexSlots, inferSettings: inferSettings, slotOf: slotOf, _blocks: blocks,
-    FIELDS: FIELDS, inferredValue: inferredValue, pendingFields: pendingFields, enginePatch: enginePatch, sameLeague: sameLeague, pasteNotice: pasteNotice};
+    FIELDS: FIELDS, inferredValue: inferredValue, pendingFields: pendingFields, enginePatch: enginePatch, sameLeague: sameLeague, pasteNotice: pasteNotice,
+    coverage: coverage, COVERAGE_TOP: COVERAGE_TOP, COVERAGE_FLAG: COVERAGE_FLAG};
   root.DDF = root.DDF || {};
   root.DDF.leaguePaste = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
