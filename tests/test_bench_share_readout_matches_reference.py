@@ -122,7 +122,7 @@ class BenchShareReadoutMatchesReference(unittest.TestCase):
                 self.assertFalse(got["readout"]["override"])
                 # The share in effect is the computed overall share.
                 self.assertAlmostEqual(got["benchShare"], got["readout"]["overall"], places=12)
-                # No plausibility band: Jeremy, 2026-12-02 (JEG-1791, "1c"): drop the
+                # No plausibility band: Jeremy, 2026-12-03 (JEG-1791, "1c"): drop the
                 # band and keep only the engine-equals-reference check. The 5-18% band
                 # (JEG-1034, 2026-10-24) failed late in the season with the engine
                 # matching the reference (4.97% standard/14, 4.76% half PPR/12).
