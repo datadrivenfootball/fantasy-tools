@@ -18,8 +18,10 @@
 // listed as unread with its cost and the rest of the paste still reads
 // (2026-12-02: a real draft paste must not be refused over one name).
 // Fails closed: a cost with no player before it, a player with no cost
-// before the next player, a player sold twice, a cost outside $0-$budget, or
-// a garbled row in the nomination table is an error and is listed. K and DEF
+// before the next player, a player (known or unread) sold twice, a name that
+// fits two players, a cost outside $0-$budget, or a garbled row in the
+// nomination table is an error and is listed. Nomination rows with a budget
+// over the league budget or a repeated or missing order number are warnings. K and DEF
 // sales are read and kept apart (the engine prices them at $1).
 (function (root) {
   "use strict";
@@ -44,13 +46,13 @@
   // -> {ok, sales: [{key, name, pos, price, keeper, lineNo}], kdef: [{text,
   //    price, keeper}], unread: [{name, price, keeper, lineNo, text}],
   //    teams: [{order, team, budget, lineNo}], errors: [{lineNo, text,
-  //    reason}], total, keepers}. total counts every sale, unread included.
+  //    reason}], warnings: [{lineNo, text, reason}], total, keepers}. total counts every sale, unread included.
   function parse(text, players, options) {
     var opts = options || {};
     var budget = Number(opts.budget) || 200;
     var index = RP.buildIndex(players || []);
     var lines = String(text || "").replace(/\r/g, "").split("\n");
-    var errors = [], sales = [], kdef = [], unread = [], teams = [], seen = {};
+    var errors = [], warnings = [], sales = [], kdef = [], unread = [], teams = [], seen = {}, seenUnread = {};
     var inNomination = false;
     var pending = null; // the player waiting for his cost
 
@@ -60,6 +62,9 @@
       if (!(price >= 0 && price <= budget)) { err(i, t, "cost $" + price + " outside $0-$" + budget); pending = null; return; }
       var isKeeper = keeper || pending.keeper;
       if (pending.unknown) {
+        var u = pending.unknown.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        if (seenUnread[u]) { err(pending.lineNo - 1, pending.text, "sold twice: " + pending.unknown); pending = null; return; }
+        seenUnread[u] = true;
         unread.push({ name: pending.unknown, price: price, keeper: isKeeper, lineNo: pending.lineNo, text: pending.text });
       } else if (pending.kdef) {
         kdef.push({ text: pending.text, price: price, keeper: isKeeper });
@@ -88,6 +93,8 @@
       if (!namePart || /\d/.test(namePart)) return null;
       var hit = RP.matchCandidate({ name: expandNick(namePart), posHint: pos, teamHint: tp ? RP.normTeam(tp[1]) : null }, index, {});
       if (hit && hit.match) return { key: String(hit.match.player_key), name: hit.match.name, pos: hit.match.pos };
+      // Two players fit: never saved by name alone (Opus review of aa52d6dc6).
+      if (hit && /^ambiguous/.test(hit.reason || "")) return { ambiguous: hit.reason };
       return tp ? { unknown: namePart } : null;
     }
 
@@ -122,6 +129,12 @@
         if (costs.length) close(i, costs[costs.length - 1], t, keeper);
         return;
       }
+      if (p && p.ambiguous) {
+        if (pending) err(pending.lineNo - 1, pending.text, "no cost before the next player");
+        pending = null;
+        err(i, t, p.ambiguous);
+        return;
+      }
       if (p && p.unknown) {
         if (pending) err(pending.lineNo - 1, pending.text, "no cost before the next player");
         pending = { unknown: p.unknown, text: t, lineNo: i + 1, keeper: keeper };
@@ -134,11 +147,19 @@
       if (isPlain && !pending) prev = t;
     });
     if (pending) err(pending.lineNo - 1, pending.text, "no cost before the end of the paste");
+    teams.forEach(function (tm, j) {
+      var text = tm.order + " " + tm.team + " $" + tm.budget;
+      if (tm.budget > budget) warnings.push({ lineNo: tm.lineNo, text: text, reason: "budget $" + tm.budget + " over the league budget $" + budget });
+      if (teams.some(function (o, k) { return k < j && o.order === tm.order; })) warnings.push({ lineNo: tm.lineNo, text: text, reason: "order " + tm.order + " repeated" });
+    });
+    for (var n = 1; n <= teams.length; n++) {
+      if (!teams.some(function (tm) { return tm.order === n; })) warnings.push({ lineNo: null, text: "", reason: "nomination order " + n + " missing" });
+    }
 
     var sum = function (s, x) { return s + x.price; };
     var total = sales.reduce(sum, 0) + kdef.reduce(sum, 0) + unread.reduce(sum, 0);
     return { ok: errors.length === 0 && sales.length > 0, sales: sales, kdef: kdef, unread: unread, teams: teams,
-      errors: errors,
+      errors: errors, warnings: warnings,
       total: total, keepers: sales.filter(function (s) { return s.keeper; }).length };
   }
 

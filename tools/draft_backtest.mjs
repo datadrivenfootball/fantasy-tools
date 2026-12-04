@@ -178,12 +178,19 @@ function summarize(rows, field, scale = 1) {
   return out;
 }
 
+// A saved sale's player key, or undefined (unmatched). An unread sale
+// (unread: true, from the paste tool) is never looked up by name: the paste
+// already found no single player for it (Opus review of aa52d6dc6).
+export function saleKey(sale, byName) {
+  return sale.unread ? undefined : byName.get(normName(sale.name));
+}
+
 function backtest(name, sales, league, inputs) {
   const prices = buildPrices({ league, ...inputs });
   const sh = E.leagueShape(league);
   const matched = [], unmatched = [], keepers = [];
   sales.forEach(s => {
-    const k = prices.byName.get(normName(s.name));
+    const k = saleKey(s, prices.byName);
     const row = { key: k, name: s.name, price: Number(s.price), keeper: !!s.keeper };
     if (row.keeper) keepers.push(row);
     if (!k) { if (!row.keeper) unmatched.push(s.name); return; }

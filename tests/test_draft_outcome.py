@@ -78,6 +78,26 @@ class PreseasonSnapshot(unittest.TestCase):
         self.assertIn("assumed 2026-09-11", out["note"])
 
 
+class UnreadSales(unittest.TestCase):
+    """An unread sale is always unmatched, never looked up by name (Opus
+    review of aa52d6dc6: a pasted name that fit two players was scored
+    against whichever row the name map kept last)."""
+
+    def test_unread_flag_skips_the_name_lookup(self):
+        node = shutil.which("node")
+        if node is None:
+            if _render_env.required():
+                raise AssertionError("node is required (RENDER_TESTS_REQUIRED=1) but not installed")
+            raise unittest.SkipTest("node not installed")
+        js = ("import { saleKey, normName } from './tools/draft_backtest.mjs';"
+              "const m = new Map([[normName('Mike Williams'), '402']]);"
+              "process.stdout.write(JSON.stringify([saleKey({name: 'Mike Williams'}, m) ?? null,"
+              " saleKey({name: 'Mike Williams', unread: true}, m) ?? null]));")
+        out = json.loads(subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True,
+                                        check=True, cwd=ROOT).stdout)
+        self.assertEqual(out, ["402", None])
+
+
 if __name__ == "__main__":
     unittest.main()
 

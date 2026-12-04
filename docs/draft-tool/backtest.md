@@ -194,9 +194,12 @@ fixes; both are now fixed in the parser, with tests:
    tool checks the sales total against those budgets. A garbled row, or a
    sale inside the table, still fails closed.
 2. A player the list doesn't know (Tyreek Hill) is listed as unread with its
-   cost and saved by the pasted name, so the backtest shows it as unmatched.
-   The rest of the paste still reads. A bad cost on such a row still fails
-   closed.
+   cost and saved by the pasted name with `unread: true`. The backtest never
+   looks an unread sale up by name and always counts it as unmatched. The
+   rest of the paste still reads. A bad cost on such a row, the same unread
+   name sold twice, or a name that fits two players still fails closed.
+   Nomination rows with a budget over the league's, or a repeated or missing
+   order number, are warnings.
 
 **Inputs for this run:**
 

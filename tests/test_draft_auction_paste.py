@@ -81,11 +81,45 @@ class FailsClosed(unittest.TestCase):
     def test_garbled_nomination_row(self):
         self._bad("Nomination Order\tTeam\tStarting Budget\n1\tTeam One\t$200\nTeam Two two hundred", "nomination")
 
+    def test_name_that_fits_two_players_is_an_error_not_unread(self):
+        # Opus review of aa52d6dc6: two WR Mike Williams, neither on MIA.
+        two = PLAYERS + [{"player_key": 401, "name": "Mike Williams", "pos": "WR", "team": "NYJ"},
+                         {"player_key": 402, "name": "Mike Williams", "pos": "WR", "team": "PIT"}]
+        r = parse(SAMPLE + "\n9\tMike Williams (Mia - WR)\tTeam Six\t$5", two)
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["unread"], [])
+        self.assertTrue(any(e["reason"].startswith("ambiguous") and e["lineNo"] == SAMPLE.count("\n") + 2
+                            for e in r["errors"]), r["errors"])
+
+    def test_unread_player_sold_twice(self):
+        r = parse(SAMPLE + "\n9\tZed Foo Det - WR\tTeam Six\t$5\n10\tZed Foo Det - WR\tTeam Two\t$7")
+        self.assertFalse(r["ok"])
+        self.assertTrue(any(e["reason"] == "sold twice: Zed Foo" for e in r["errors"]), r["errors"])
+        self.assertEqual([(u["name"], u["price"]) for u in r["unread"]], [("Zed Foo", 5)])
+
     def test_sale_after_the_nomination_table_is_not_a_sale(self):
         r = parse(SAMPLE + "\nNomination Order\tTeam\tStarting Budget\n1\tTeam One\t$200\n"
                   "9\tJosh Allen Buf - QB\tTeam Six\t$12")
         self.assertFalse(r["ok"])
         self.assertEqual(len(r["sales"]), 6)
+
+
+class NominationWarnings(unittest.TestCase):
+    """Odd nomination rows are warnings, never a refusal."""
+
+    def test_budget_over_league_and_repeated_or_missing_order(self):
+        r = parse(SAMPLE + "\nNomination Order\tTeam\tStarting Budget\n1\tTeam One\t$9999\n"
+                  "1\tTeam Two\t$200\n4\tTeam Three\t$200")
+        self.assertTrue(r["ok"], r["errors"])
+        reasons = [w["reason"] for w in r["warnings"]]
+        self.assertIn("budget $9999 over the league budget $200", reasons)
+        self.assertIn("order 1 repeated", reasons)
+        self.assertIn("nomination order 2 missing", reasons)
+        self.assertIn("nomination order 3 missing", reasons)
+        self.assertEqual(len(reasons), 4)
+
+    def test_clean_table_has_no_warnings(self):
+        self.assertEqual(parse(USO_RAW.read_text(), USO_PLAYERS)["warnings"], [])
 
 
 class UnknownPlayer(unittest.TestCase):
@@ -161,7 +195,8 @@ class Tool(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         rows = json.loads(f.read_text())
         self.assertEqual(len(rows), 159)
-        self.assertIn({"name": "Tyreek Hill", "price": 1, "keeper": False}, rows)
+        self.assertIn({"name": "Tyreek Hill", "price": 1, "keeper": False, "unread": True}, rows)
+        self.assertEqual(sum(1 for x in rows if x.get("unread")), 1)
         self.assertIn("Unread: line 130", out.stdout)
         self.assertIn("Nomination order: 12 teams, starting budgets $2400", out.stdout)
         self.assertNotIn("Check:", out.stdout)

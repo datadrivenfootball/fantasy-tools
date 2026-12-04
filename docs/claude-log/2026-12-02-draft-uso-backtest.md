@@ -91,3 +91,34 @@ the Vegas paste.
 ### Claimed, not confirmed
 - That the $0.07 outcome shift comes from the 2026-12-02 ESPN and ECR
   re-read. The 2026-11-27 ESPN file no longer exists to compare against.
+
+## 2026-12-04: Opus review of aa52d6dc6, should-fix 1 and 2 (PR #1819)
+
+### Changes
+1. `app/draft/auction-paste.js`:
+   - A name that fits two players (the matcher's "ambiguous" result) is an
+     error again. It is no longer listed as unread.
+   - The same unread name sold twice is "sold twice".
+   - New `warnings`: a nomination budget over the league budget, and a
+     repeated or missing order number.
+2. `tools/draft_auction_paste.mjs` saves unread sales with `unread: true`
+   and prints the parser's warnings as "Check:" lines.
+3. `tools/draft_backtest.mjs`: new `saleKey`. An unread sale is never
+   looked up by name, so it is always unmatched.
+4. `tools/draft_leagues/uso-season-xviii-2026-sales.json`: Tyreek Hill's row
+   gains `"unread": true`. No other row changes.
+
+### Verified (check named)
+- New tests: `FailsClosed.test_name_that_fits_two_players_is_an_error_not_unread`,
+  `FailsClosed.test_unread_player_sold_twice`, two `NominationWarnings`
+  cases, `UnreadSales.test_unread_flag_skips_the_name_lookup`, and the Tool
+  test's `unread` flag. All six fail on aa52d6dc6's sources and pass now.
+- All six draft test modules pass.
+- Regenerated the USO sales file from the raw fixture: 159 rows, identical
+  to the committed file apart from Tyreek Hill's `unread` flag.
+- Re-ran the USO backtest with dated inputs: the report is identical to the
+  previous run. It shows 158 scored, Tyreek Hill unmatched, and an overall
+  MAE of 4.65 / 3.27 / 3.30.
+
+### Claimed, not confirmed
+- None.

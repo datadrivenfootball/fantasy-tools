@@ -8,8 +8,9 @@
 // players: the FantasyPros projection export ([{key, name, pos, team}]).
 // Then: node tools/draft_backtest.mjs ... --auction "uso=uso_2026.json:<league json>"
 // Fails closed: any unreadable sale -> exit 1, the lines listed, no file. A
-// player not in the list is not an error: it is saved by its pasted name and
-// listed as unread.
+// player not in the list is not an error: it is saved by its pasted name with
+// unread: true and listed as unread; the backtest counts it as unmatched.
+// A name that fits two players is an error.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -43,12 +44,14 @@ const roomText = res.teams.length ? `the ${res.teams.length} pasted starting bud
 if (res.teams.length && res.teams.length !== league.teams) warn.push(`${res.teams.length} teams in the nomination order; the league file says ${league.teams}`);
 if (res.total > room) warn.push(`sales total $${res.total} is over ${roomText}`);
 if (sold !== league.teams * slots) warn.push(`${sold} sales read; a full draft is ${league.teams * slots}`);
-// Unread sales keep the pasted name, so the backtest lists them as unmatched.
+// Unread sales keep the pasted name and unread: true; the backtest never
+// looks them up by name and lists them as unmatched.
 const saved = res.sales.map(s => ({ name: s.name, price: s.price, keeper: s.keeper }))
-  .concat(res.unread.map(u => ({ name: u.name, price: u.price, keeper: u.keeper })));
+  .concat(res.unread.map(u => ({ name: u.name, price: u.price, keeper: u.keeper, unread: true })));
 fs.writeFileSync(a.out, JSON.stringify(saved, null, 1));
 process.stdout.write(`Saved ${res.sales.length} skill-player sales (${res.keepers} keepers; ${res.kdef.length} K/DEF read and left out` +
   `${res.unread.length ? `; ${res.unread.length} unread, saved by pasted name` : ""}), total $${res.total}, to ${a.out}\n`);
 if (res.teams.length) process.stdout.write(`Nomination order: ${res.teams.length} teams, starting budgets $${room} in all\n`);
 res.unread.forEach(u => process.stdout.write(`Unread: line ${u.lineNo}: ${u.text}  (player not in the list)\n`));
+res.warnings.forEach(w => process.stdout.write(`Check: ${w.lineNo ? `line ${w.lineNo}: ` : ""}${w.reason}\n`));
 warn.forEach(w => process.stdout.write(`Check: ${w}\n`));
