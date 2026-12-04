@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-04T16:16:02.587711+00:00",
+  "run_at": "2026-12-04T19:31:13.999186+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,9 +10,11 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbsros"
   ],
@@ -28,7 +30,7 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in th",
+      "detail": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Emari Demercado); parse notes: RB: 3 players listed with another position in the cell (kept as RB",
       "hold_severity": "amber",
       "week": 13
     }
@@ -91,7 +93,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-03 -> 12 DDF legs -> section; review passed (6408 values)",
+      "detail": "snapshot 2026-12-04 -> 12 DDF legs -> section; review passed (6372 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -120,7 +122,7 @@
       "lagging_one_week": true
     },
     "espn": {
-      "content_vintage": "2026-12-03",
+      "content_vintage": "2026-12-04",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -138,7 +140,7 @@
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-03",
+      "content_vintage": "2026-12-04",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -170,7 +172,7 @@
     "espn": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-03",
+      "published_at": "2026-12-04",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -203,7 +205,7 @@
     "razzball": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-03",
+      "published_at": "2026-12-04",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -231,5 +233,22 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "cbsros": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_view_invariants.ViewInvariants.test_every_view_holds_its_invariant"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: ['page error: half_ppr/10/bench5pct: chart[55 chars]s\u2026)'] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "FAIL tests.test_view_invariants.ViewInvariants.test_every_view_holds_its_invariant\nAssertionError: Lists differ: ['page error: half_ppr/10/bench5pct: chart[55 chars]s\u2026)'] != []",
+    "recorded_at": "2026-12-04T19:39:03.161507+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
