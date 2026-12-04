@@ -1,10 +1,9 @@
 # Draft tool Phase 1: the page (JEG-1667; tickets JEG-1672, 1673, 1674, 1671)
 
-Auction mode, V1. Unlisted at `/draft/` (Jeremy, 2026-12-04: "Keep
-forwarder"): the site forwards `/draft/` to a separate draft site
-(`functions/draft/[[path]].js`, JEG-1827), packaged from these files by
-`tools/package_unlisted_draft.mjs`. `make sync` does not copy the page to
-`dist/`. Built
+Auction mode, V1. Published at `/draft/`, linked from no page and noindex
+(Jeremy, 2026-12-04: "Publish, but unlinked"; it was held from the site
+since 2026-11-16). `make sync` builds `dist/draft/` with
+`pipelines/build_draft_page.py`. Built
 2026-11-28 on the Phase 0 engine; no engine math is edited. All test data is
 2026 data.
 
