@@ -33,7 +33,7 @@
       "bench_raw": 0.6999997329711916,
       "bench_share_used": 0.049999980926513685,
       "n_bench": 4,
-      "n_pool": 129,
+      "n_pool": 128,
       "n_starters": 8,
       "pb": 0.9999995855098561,
       "pie": 13.999999999999998,
@@ -47,7 +47,7 @@
       "bench_raw": 20.760000000000012,
       "bench_share_used": 0.15,
       "n_bench": 23,
-      "n_pool": 182,
+      "n_pool": 183,
       "n_starters": 16,
       "pb": 0.1272254860887799,
       "pie": 138.40000000000003,
@@ -58,7 +58,7 @@
       "tau": 0.9375000000000004
     }
   },
-  "generated_at": "2026-12-04T15:10:02Z",
+  "generated_at": "2026-12-04T15:42:01Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,7 +93,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/52f3b9bc6e4875e2/hostexecutor/data/raw/sources/razzball/2026-12-03/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/2a8e38c072036061/hostexecutor/data/raw/sources/razzball/2026-12-03/snapshot.json",
     "razzball_snapshot_date": "2026-12-03",
     "razzball_snapshot_id": "sha256:4dfb601253d3c1f13fef17a70e5afbf5d93efd0ff19f114766beb53657cf641e",
     "razzball_snapshot_rows": 561,
@@ -188,13 +188,6 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball half_ppr 1.8 ppg is 58% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
-      "player": "Tutu Atwell",
-      "player_key": 748,
-      "pos": "WR",
-      "reason": "rz_held"
-    },
-    {
       "detail": "razzball standard 0.5 ppg is 13% of the ESPN/CBS mean 3.9 (< 60%): likely an expected-missed-games discount",
       "player": "Audric Estime",
       "player_key": 4642,
@@ -251,6 +244,13 @@
       "reason": "rz_held"
     },
     {
+      "detail": "razzball ppr 0.9 ppg is 29% of the ESPN/CBS mean 3.2 (< 60%): likely an expected-missed-games discount",
+      "player": "Max Klare",
+      "player_key": 2466,
+      "pos": "TE",
+      "reason": "rz_held"
+    },
+    {
       "detail": "razzball standard 0.6 ppg is 18% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
       "player": "Kyle Williams",
       "player_key": 1846,
@@ -258,7 +258,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 2.5 ppg is 57% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.5 ppg is 58% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
       "player": "Quentin Johnston",
       "player_key": 3945,
       "pos": "WR",
@@ -293,7 +293,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 3.2 ppg is 58% of the ESPN/CBS mean 5.5 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 3.2 ppg is 59% of the ESPN/CBS mean 5.4 (< 60%): likely an expected-missed-games discount",
       "player": "Marvin Harrison Jr.",
       "player_key": 1726,
       "pos": "WR",
@@ -307,7 +307,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 1.6 ppg is 28% of the ESPN/CBS mean 5.8 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 1.6 ppg is 26% of the ESPN/CBS mean 6.1 (< 60%): likely an expected-missed-games discount",
       "player": "Josh Downs",
       "player_key": 1342,
       "pos": "WR",
@@ -2231,6 +2231,17 @@
       "value": 0.0
     },
     {
+      "player": "Tutu Atwell",
+      "player_key": 748,
+      "player_norm": "tutu atwell",
+      "pos": "WR",
+      "ppg": 1.8,
+      "raw_value": 0.0,
+      "team": "LAR",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
       "player": "Luke Farrell",
       "player_key": 769,
       "player_norm": "luke farrell",
@@ -4020,17 +4031,6 @@
       "ppg": 4.7,
       "raw_value": 0.0,
       "team": "PIT",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Max Klare",
-      "player_key": 2466,
-      "player_norm": "max klare",
-      "pos": "TE",
-      "ppg": 0.6,
-      "raw_value": 0.0,
-      "team": "LAR",
       "tier": "waiver",
       "value": 0.0
     },
