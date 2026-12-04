@@ -178,6 +178,12 @@ The sales are in
 | TE | 18 | $3.7 | -1.5 | $2.7 | +0.2 | $2.2 | +0.7 |
 | All | 158 | $4.7 | +0.2 | $3.3 | +0.3 | $3.3 | +0.3 |
 
+With the board's player set and prices (Phase 1, #1569; 2026-12-04 re-run
+on the same inputs), ours moves by $0.15 or less: QB $2.7 (bias -0.1), RB
+$5.8 (+0.8), WR $4.5 (+0.3), TE $3.7 (-1.5), all $4.63 (+0.2). Market and
+platform are unchanged. The tables in this section are from the Phase 0 tool
+(#1819), which gives all-player ours $4.65.
+
 Scaled to what was paid (shape only), all-player MAE is ours $4.7, market
 $3.2 and platform $3.2. The room paid $2,327 for the scored players. Before
 scaling, the three predictors priced them at $2,361 (ours), $2,378 (market)
