@@ -30,6 +30,7 @@ from pathlib import Path
 
 from tests._dist_server import DIST, ENGINE_PAGE, ROOT, chromium_executable, serve
 from tests import _render_env  # noqa: E402
+from tests._served_weeks import pinned_documents  # noqa: E402
 
 
 def setUpModule():
@@ -62,11 +63,17 @@ READ = """() => {
 }"""
 
 
-def fixture_without(*keys):
-    data = json.loads((DIST / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
-    for key in keys:
-        data["sources"].pop(key, None)
-    return json.dumps(data).encode("utf-8")
+def overrides_without(*keys):
+    """The source detail without `keys`, with every source on the newest served week.
+
+    JEG-1791: the premise is "no week transition". On 2026-12-02 FantasyPros and USA Today
+    were still on Week 12 and the engine left FantasyPros out of the Week 13 view (no
+    carry-forward), so it priced no one. Served weeks are pinned as in #1487 (tests/_served_weeks.py)."""
+    def drop(detail):
+        for key in keys:
+            detail["sources"].pop(key, None)
+        return detail
+    return {path: text.encode("utf-8") for path, text in pinned_documents(DIST, drop).items()}
 
 
 def load(overrides, path="/classic/"):
@@ -115,7 +122,7 @@ class MissingSectionRenderTest(unittest.TestCase):
             raise _render_env.unavailable("dist/ not built (run make sync)")
 
     def test_missing_source_is_dropped_and_the_rest_renders(self):
-        overrides = {"assets/comparison-sources-data.json": fixture_without(*DROP)}
+        overrides = overrides_without(*DROP)
         state = load(overrides)
         self.assertTrue(renders_with_source_dropped(state), json.dumps(state, indent=1))
         self.assertTrue(state["toggleDisabled"], state)
@@ -127,7 +134,7 @@ class MissingSectionRenderTest(unittest.TestCase):
     def test_missing_espn_is_dropped_too(self):
         # JEG-508 (VP-1.6): ESPN has no special role; a missing ESPN section
         # is dropped like any other and the page renders (it refused before).
-        state = load({"assets/comparison-sources-data.json": fixture_without("espn")})
+        state = load(overrides_without("espn"))
         self.assertEqual(state["guards"], {"fixedPieIndexed": True, "sourceMapCoverage": True}, state)
         self.assertEqual(state["valued"]["espn"], 0, state)
         self.assertGreater(state["valued"]["fantasycalc"], 100, state)
@@ -136,8 +143,7 @@ class MissingSectionRenderTest(unittest.TestCase):
         old = git_show("app/trade-value-chart/assets/product-data.js")
         if old is None:
             self.skipTest(f"{PRE_FIX_COMMIT} not in this clone")
-        state = load({"assets/comparison-sources-data.json": fixture_without(*DROP),
-                      "assets/product-data.js": old})
+        state = load({**overrides_without(*DROP), "assets/product-data.js": old})
         self.assertFalse(renders_with_source_dropped(state), state)
 
 

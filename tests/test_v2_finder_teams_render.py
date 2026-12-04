@@ -8,9 +8,6 @@ in the page from getAllRows:
     Trade chart average; the DDF column equals the sum of the listed players' DDF Value and the best DDF lineup;
   * "Show each chart" opens the per-chart columns, each equal to the sum of the listed players' value in that chart;
   * a held chart (the pinned fixture holds CBS) is named "CBS Sports not compared" and is never a column;
-    the fixture also pins every source to the newest served week (tests/_served_weeks.py), so USA Today, FantasyCalc
-    and FantasyPros are all compared whatever week transition the day's data is in (JEG-1842: on 2026-12-02 Razzball's
-    Week 13 made 4 of 6 DDF sources Week 13, the view moved to Week 13 and left only FantasyCalc);
   * on a phone the card stacks (one team block, then the other) and nothing scrolls sideways;
   * changing the league scoring rebuilds the card from the new rows.
 
@@ -431,6 +428,10 @@ def run_checks(overrides=None, viewports=((1366, 768), (390, 844), (375, 667)), 
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     errors = []
+    # JEG-1791: the premise is "no week transition". Mid-rollover (2026-12-03: USA Today and FantasyPros on Week 12,
+    # the view on Week 13) the engine leaves the lagging charts out (no carry-forward), so the few-charts fixture had
+    # 1 usable chart and FantasyPros had no partial Total. Every source is pinned to the newest served week, after the
+    # CBS hold (tests/_served_weeks.py, as #1487).
     with _built_dist(pin_weeks=True) as base, sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium_executable(playwright))
