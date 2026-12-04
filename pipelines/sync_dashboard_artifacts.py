@@ -560,6 +560,10 @@ def main() -> int:
     from build_root_pages import build as build_root_pages
     build_root_pages(DIST, tag)
 
+    # JEG-1672: the draft tool at /draft/ (Jeremy, 2026-12-04: "Publish, but unlinked"; noindex, no page links it).
+    from build_draft_page import build as build_draft_page
+    build_draft_page(DIST)
+
     # DDF Value Logic (JEG-1086, JEG-1107): the values explainer, shown inside
     # Writing > How values work (a frame of this page; opened alone it redirects there). It reads the engine headless from the dist/ built above,
     # so it needs Playwright; without a browser it is skipped locally and a

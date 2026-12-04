@@ -12,7 +12,7 @@ Gates covered here:
    and an override re-prices.
 7. No horizontal scroll at 375 px.
 
-The page is not live (hold of 2026-11-16): it is served from app/ here and is not copied to dist/.
+The page is served from app/ here; the published copy at /draft/ is tested in test_draft_publish.
 """
 from __future__ import annotations
 
