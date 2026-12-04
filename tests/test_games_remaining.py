@@ -140,8 +140,9 @@ class LegPerGameTest(unittest.TestCase):
                               ("Bye Behind", "CAR", 120.0, 0.0)], "6-18")
         lists, meta, _ = load_espn_lists(csv_path, "half_ppr")
         x = {d["name"]: d["x"] for d in lists["RB"]}
-        self.assertAlmostEqual(x["Bye Ahead"], 120.0 / 12)   # BUF bye 7 inside 6-18
-        self.assertAlmostEqual(x["Bye Behind"], 120.0 / 13)  # CAR bye 5 behind
+        # Rates are published to PPG_DECIMALS (JEG-1792).
+        self.assertAlmostEqual(x["Bye Ahead"], 120.0 / 12, places=gr.PPG_DECIMALS)   # BUF bye 7 inside 6-18
+        self.assertAlmostEqual(x["Bye Behind"], 120.0 / 13, places=gr.PPG_DECIMALS)  # CAR bye 5 behind
         self.assertEqual(meta["ros_weeks"], "6-18")
 
 
