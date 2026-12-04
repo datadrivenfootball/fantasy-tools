@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-04T06:41:13.270246Z",
- "run_id": "01cac418-111c-4a52-805e-3fa1acf6f669",
+ "checked_at": "2026-12-04T09:14:58.957008Z",
+ "run_id": "f91e8972-98e5-4b0b-b599-ba345a152830",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -24,6 +24,18 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
+  "fantasycalc": {
+   "stage": "stored_vs_chart",
+   "stages": [
+    "stored_vs_chart"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: stored_vs_chart",
+   "identity": "fcwk13_2026-12-04t0859_v1",
+   "measured_site": "2026-12-04T02:05:56+00:00",
+   "since": "2026-12-04T09:14:58.957008Z",
+   "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t0205_v1; newer stored bake fcwk13_2026-12-04t0859_v1 (week 13, saved 2026-12-04T08:59:51.409997Z) is not on the chart yet: 1143 values changed, 12 added, 12 dropped"
+  },
   "cbsros": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -45,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-04T06:41:13.270246Z",
+   "since": "2026-12-04T09:14:58.957008Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-03@2026-12-03T16:46:57.973218Z",
    "measured_site": null,
-   "since": "2026-12-04T06:41:13.270246Z",
+   "since": "2026-12-04T09:14:58.957008Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -214,8 +226,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -272,160 +284,79 @@
    "status": "amber",
    "stored_week": 13,
    "chart_week": 13,
-   "stored_bake": "fcwk13_2026-12-04t0205_v1",
+   "stored_bake": "fcwk13_2026-12-04t0859_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "9/1146 values match exactly across 6 columns; 1137 of 1146 values moved since the save at 2026-12-04T02:06:04.490674Z (largest 121%; 6 outside the max(25%, 50) band: Joe Milton, Mason Rudolph); 4 players entered or left the bottom of the list since the save (churn)",
+     "status": "green",
+     "summary": "1158/1158 values match exactly across 6 columns",
      "counts": {
       "publisher_players": 193,
       "stored_players": 193,
-      "compared": 1146,
-      "matched": 9,
-      "mismatched": 1137,
+      "compared": 1158,
+      "matched": 1158,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 4,
+      "list_churn": 0,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
      "page_week": null,
      "page_modified": null,
-     "bake_id": "fcwk13_2026-12-04t0205_v1",
-     "bake_saved_at": "2026-12-04T02:06:04.490674Z",
+     "bake_id": "fcwk13_2026-12-04t0859_v1",
+     "bake_saved_at": "2026-12-04T08:59:51.409997Z",
      "grains": {
       "full|1": {
        "left": 193,
        "right": 193,
-       "mismatched": 190,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "full|2": {
        "left": 193,
        "right": 193,
-       "mismatched": 189,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "half|1": {
        "left": 193,
        "right": 193,
-       "mismatched": 190,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "half|2": {
        "left": 193,
        "right": 193,
-       "mismatched": 189,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "std|1": {
        "left": 193,
        "right": 193,
-       "mismatched": 190,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "std|2": {
        "left": 193,
        "right": 193,
-       "mismatched": 189,
-       "missing": 2,
-       "extra": 2
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       }
      },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 1465,
-       "name": "Joe Milton",
-       "pos": "QB",
-       "left": "1953",
-       "right": 1555.0,
-       "delta": -398.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 1465,
-       "name": "Joe Milton",
-       "pos": "QB",
-       "left": "1954",
-       "right": 1556.0,
-       "delta": -398.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 1465,
-       "name": "Joe Milton",
-       "pos": "QB",
-       "left": "1931",
-       "right": 1537.0,
-       "delta": -394.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 4474,
-       "name": "Tee Higgins",
-       "pos": "WR",
-       "left": "4744",
-       "right": 4466.0,
-       "delta": -278.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 4474,
-       "name": "Tee Higgins",
-       "pos": "WR",
-       "left": "4711",
-       "right": 4435.0,
-       "delta": -276.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 4474,
-       "name": "Tee Higgins",
-       "pos": "WR",
-       "left": "4661",
-       "right": 4388.0,
-       "delta": -273.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 4474,
-       "name": "Tee Higgins",
-       "pos": "WR",
-       "left": "5105",
-       "right": 4835.0,
-       "delta": -270.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 4474,
-       "name": "Tee Higgins",
-       "pos": "WR",
-       "left": "5070",
-       "right": 4802.0,
-       "delta": -268.0
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "green",
-     "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t0205_v1",
+     "status": "amber",
+     "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t0205_v1; newer stored bake fcwk13_2026-12-04t0859_v1 (week 13, saved 2026-12-04T08:59:51.409997Z) is not on the chart yet: 1143 values changed, 12 added, 12 dropped",
      "counts": {
       "chart_players": 193,
       "stored_players": 193,
@@ -441,7 +372,15 @@
      "chart_imported_at": "2026-12-04T06:01:54Z",
      "bake_id": "fcwk13_2026-12-04t0205_v1",
      "bake_saved_at": "2026-12-04T02:06:04.490674Z",
-     "behind": null,
+     "behind": {
+      "bake_id": "fcwk13_2026-12-04t0859_v1",
+      "saved_at": "2026-12-04T08:59:51.409997Z",
+      "pulled_at": "2026-12-04T08:59:44Z",
+      "week": 13,
+      "changed_values": 1143,
+      "added": 12,
+      "dropped": 12
+     },
      "grains": {
       "full|1": {
        "left": 193,
@@ -498,25 +437,25 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "amber",
-     "summary": "player count dropped vs week 12: stored RB 62->58, chart RB 62->58",
+     "summary": "player count dropped vs week 12: stored RB 62->57, chart RB 62->58",
      "signals": {
       "position_counts": {
        "week_compared": 12,
        "publisher": {
-        "QB": 31,
-        "RB": 58,
+        "QB": 32,
+        "RB": 57,
         "WR": 76,
         "TE": 28
        },
        "stored": {
         "QB": 32,
-        "RB": 58,
-        "WR": 75,
+        "RB": 57,
+        "WR": 76,
         "TE": 28
        },
        "chart": {
@@ -542,7 +481,7 @@
        {
         "side": "stored",
         "position": "RB",
-        "now": 58,
+        "now": 57,
         "prior_week": 62,
         "severity": "amber"
        },
@@ -561,98 +500,20 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 1465,
-     "name": "Joe Milton",
-     "pos": "QB",
-     "left": "1953",
-     "right": 1555.0,
-     "delta": -398.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 1465,
-     "name": "Joe Milton",
-     "pos": "QB",
-     "left": "1954",
-     "right": 1556.0,
-     "delta": -398.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 1465,
-     "name": "Joe Milton",
-     "pos": "QB",
-     "left": "1931",
-     "right": 1537.0,
-     "delta": -394.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 4474,
-     "name": "Tee Higgins",
-     "pos": "WR",
-     "left": "4744",
-     "right": 4466.0,
-     "delta": -278.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 4474,
-     "name": "Tee Higgins",
-     "pos": "WR",
-     "left": "4711",
-     "right": 4435.0,
-     "delta": -276.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 4474,
-     "name": "Tee Higgins",
-     "pos": "WR",
-     "left": "4661",
-     "right": 4388.0,
-     "delta": -273.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 4474,
-     "name": "Tee Higgins",
-     "pos": "WR",
-     "left": "5105",
-     "right": 4835.0,
-     "delta": -270.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 4474,
-     "name": "Tee Higgins",
-     "pos": "WR",
-     "left": "5070",
-     "right": 4802.0,
-     "delta": -268.0
-    }
-   ],
+   "worst_examples": [],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "stored_vs_chart",
+    "stages": [
+     "stored_vs_chart"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: stored_vs_chart",
+    "identity": "fcwk13_2026-12-04t0859_v1",
+    "measured_site": "2026-12-04T02:05:56+00:00",
+    "since": "2026-12-04T09:14:58.957008Z",
+    "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t0205_v1; newer stored bake fcwk13_2026-12-04t0859_v1 (week 13, saved 2026-12-04T08:59:51.409997Z) is not on the chart yet: 1143 values changed, 12 added, 12 dropped"
+   }
   },
   {
    "source": "fantasypros",
@@ -806,8 +667,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1010,8 +871,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1188,8 +1049,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1386,8 +1247,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1568,8 +1429,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1028925 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "summary": "engine and Python reference agree (1028938 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1647,7 +1508,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1685,7 +1546,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-04T06:41:13.270246Z",
+    "since": "2026-12-04T09:14:58.957008Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1871,7 +1732,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-04T06:13:11.066498+00:00"
+     "report_generated_at": "2026-12-04T09:11:39.895667+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -2000,7 +1861,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-03@2026-12-03T16:46:57.973218Z",
     "measured_site": null,
-    "since": "2026-12-04T06:41:13.270246Z",
+    "since": "2026-12-04T09:14:58.957008Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2038,5 +1899,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
