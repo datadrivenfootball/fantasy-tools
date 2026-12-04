@@ -188,7 +188,12 @@ write(join(outDir, "_headers"), headersContent);
 manifest.files.push({ path: "_headers", bytes: Buffer.byteLength(headersContent, "utf8") });
 
 // Write start-here.txt
-const draftFileList = draftFiles.map((f) => `  draft/${f}`).join("\n");
+// List what the package actually holds (draft files, bundled data, vendor scripts, _headers),
+// at their served paths, plus the two files written below.
+const draftFileList = manifest.files
+  .map((f) => `  ${f.path}${f.source ? ` (bundled from ${f.source})` : ""}`)
+  .concat(["  draft/start-here.txt", "  draft/unlisted-manifest.json"])
+  .join("\n");
 const startHereContent = `DDF Draft Tool — Unlisted Package
 ===================================
 What it is:
@@ -204,7 +209,7 @@ Data loaded and from where:
     source: app/trade-value-chart/assets/lineup-parameters.json @ ${ref}
     (original path ../trade-value-chart/assets/lineup-parameters.json was rewritten)
 
-  Supabase (read-only via publishable key in draft-app.js):
+  Supabase (read-only via publishable key in draft-data.js):
     - Player trade values, projections, and draft-day data
     - RLS enforces read-only access
 
@@ -213,8 +218,6 @@ Commit sha: ${sha}
 
 Files:
 ${draftFileList}
-  draft/lineup-parameters.json (bundled)
-  _headers (security headers for all routes)
 
 Built: ${new Date().toISOString()}
 `;

@@ -1,5 +1,6 @@
 # JEG-1827: forwarding functions (/arc/, /draft/) and draft packager
 # Tests: function handlers, security headers, 503/405/301 behavior, no-forward of cookies/auth,
-#        packager rewrite assertion, /arc/ and /draft/ absent from dist nav.
+#        packager rewrite assertion, /arc/ and /draft/ absent from dist nav,
+#        start-here.txt lists exactly the packaged files (JEG-1850).
 shard: 1
 run: node --test tests/test_jeg1827_unlisted_paths.js

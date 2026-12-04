@@ -321,6 +321,20 @@ test("packager: packaged pages reference nothing outside /draft/ and bundled scr
       assert.ok(fs.existsSync(path.join(out, "draft", m[1])), `missing packaged script ${m[1]}`);
     }
     assert.ok(/name="robots"[^>]*noindex/.test(html));
+    // JEG-1850: start-here.txt lists exactly the files the package serves.
+    const startHere = fs.readFileSync(path.join(out, "draft", "start-here.txt"), "utf8");
+    const listed = [...startHere.split("Files:\n")[1].matchAll(/^ {2}(\S+)/gm)].map((m) => m[1]).sort();
+    const served = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else served.push(path.relative(out, full).split(path.sep).join("/"));
+      }
+    };
+    walk(out);
+    assert.deepStrictEqual(listed, served.sort());
+    assert.ok(!/key in draft-app\.js/.test(startHere), "Supabase key lives in draft-data.js");
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }
