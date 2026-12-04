@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-04T22:46:31.725245Z",
- "run_id": "14b84982-dd71-42ee-976d-30bb850f89ee",
+ "checked_at": "2026-12-04T23:40:48.919591Z",
+ "run_id": "8f13b35f-6049-4b52-a2a8-5505560cb9d8",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-04T20:31:01.214674+00:00",
+  "built_at": "2026-12-04T22:35:57.679453+00:00",
   "error": null
  },
  "rules": {
@@ -24,17 +24,29 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
-  "fantasycalc": {
+  "cbsros": {
+   "stage": "publisher_vs_stored",
+   "stages": [
+    "publisher_vs_stored"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: publisher_vs_stored",
+   "identity": "2026-12-04@2026-12-04T23:26:43.905518Z",
+   "measured_site": "2026-12-04",
+   "since": "2026-12-04T23:40:48.919591Z",
+   "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Lan Larison, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): "
+  },
+  "razzball": {
    "stage": "stored_vs_chart",
    "stages": [
     "stored_vs_chart"
    ],
-   "hold_level": "amber",
+   "hold_level": "red",
    "reason": "fidelity: stored_vs_chart",
-   "identity": "fcwk13_2026-12-04t2215_v1",
-   "measured_site": "2026-12-04T15:05:44+00:00",
-   "since": "2026-12-04T22:46:31.725245Z",
-   "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t1505_v1; newer stored bake fcwk13_2026-12-04t2215_v1 (week 13, saved 2026-12-04T22:15:51.365697Z) is not on the chart yet: 1109 values changed, 6 added, 6 dropped"
+   "identity": "2026-12-04@2026-12-04T19:26:56.593556Z",
+   "measured_site": "2026-12-04",
+   "since": "2026-12-04T23:40:48.919591Z",
+   "summary": "1590/1590 chart values equal stored snapshot 2026-12-04 (per game, 1 decimals); 29 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Audric Estime, Brian Robinson, Brock Bowers, Colbie Young, Devin Singletary, Dyami Brown, Efton Chism III, Fernando Mendoza, Isaac T"
   },
   "draftsharks": {
    "stage": "stored_vs_chart",
@@ -45,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-04T22:46:31.725245Z",
+   "since": "2026-12-04T23:40:48.919591Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
    "measured_site": null,
-   "since": "2026-12-04T22:46:31.725245Z",
+   "since": "2026-12-04T23:40:48.919591Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -153,7 +165,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-04T20:27:17Z",
+     "chart_imported_at": "2026-12-04T22:32:33Z",
      "bake_id": "usatwk12_2026-11-25t1235_v1",
      "bake_saved_at": "2026-11-25T12:35:51.158495Z",
      "behind": null,
@@ -214,8 +226,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -343,8 +355,8 @@
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "amber",
-     "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t1505_v1; newer stored bake fcwk13_2026-12-04t2215_v1 (week 13, saved 2026-12-04T22:15:51.365697Z) is not on the chart yet: 1109 values changed, 6 added, 6 dropped",
+     "status": "green",
+     "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t2215_v1",
      "counts": {
       "chart_players": 193,
       "stored_players": 193,
@@ -357,18 +369,10 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-04T20:27:16Z",
-     "bake_id": "fcwk13_2026-12-04t1505_v1",
-     "bake_saved_at": "2026-12-04T15:05:53.082844Z",
-     "behind": {
-      "bake_id": "fcwk13_2026-12-04t2215_v1",
-      "saved_at": "2026-12-04T22:15:51.365697Z",
-      "pulled_at": "2026-12-04T22:15:41Z",
-      "week": 13,
-      "changed_values": 1109,
-      "added": 6,
-      "dropped": 6
-     },
+     "chart_imported_at": "2026-12-04T22:32:32Z",
+     "bake_id": "fcwk13_2026-12-04t2215_v1",
+     "bake_saved_at": "2026-12-04T22:15:51.365697Z",
+     "behind": null,
      "grains": {
       "full|1": {
        "left": 193,
@@ -425,12 +429,12 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "amber",
-     "summary": "player count dropped vs week 12: stored RB 62->58, chart RB 62->57",
+     "summary": "player count dropped vs week 12: stored RB 62->58, chart RB 62->58",
      "signals": {
       "position_counts": {
        "week_compared": 12,
@@ -447,8 +451,8 @@
         "TE": 28
        },
        "chart": {
-        "QB": 32,
-        "RB": 57,
+        "QB": 31,
+        "RB": 58,
         "WR": 76,
         "TE": 28
        },
@@ -476,7 +480,7 @@
        {
         "side": "chart",
         "position": "RB",
-        "now": 57,
+        "now": 58,
         "prior_week": 62,
         "severity": "amber"
        }
@@ -490,18 +494,7 @@
    },
    "worst_examples": [],
    "held": null,
-   "hold": {
-    "stage": "stored_vs_chart",
-    "stages": [
-     "stored_vs_chart"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: stored_vs_chart",
-    "identity": "fcwk13_2026-12-04t2215_v1",
-    "measured_site": "2026-12-04T15:05:44+00:00",
-    "since": "2026-12-04T22:46:31.725245Z",
-    "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t1505_v1; newer stored bake fcwk13_2026-12-04t2215_v1 (week 13, saved 2026-12-04T22:15:51.365697Z) is not on the chart yet: 1109 values changed, 6 added, 6 dropped"
-   }
+   "hold": null
   },
   {
    "source": "fantasypros",
@@ -594,7 +587,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-04T20:27:18Z",
+     "chart_imported_at": "2026-12-04T22:32:35Z",
      "bake_id": "fpwk12_2026-11-25t0401_v1",
      "bake_saved_at": "2026-11-25T04:01:06.828987Z",
      "behind": null,
@@ -655,8 +648,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -798,7 +791,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-04T20:27:21Z",
+     "chart_imported_at": "2026-12-04T22:32:37Z",
      "bake_id": "cbswk13_2026-12-01t2028_v1",
      "bake_saved_at": "2026-12-01T20:28:10.284239Z",
      "behind": null,
@@ -859,8 +852,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -929,7 +922,7 @@
   {
    "source": "espn",
    "label": "ESPN",
-   "status": "amber",
+   "status": "green",
    "stored_week": null,
    "chart_week": null,
    "content_week": 13,
@@ -986,14 +979,14 @@
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "amber",
-     "summary": "1741/1896 chart values equal stored snapshot 2026-12-04 (per game, 2 decimals); 155 chart values differ because snapshot 2026-12-04 was re-saved at 2026-12-04T21:42:51.073595Z, after the chart was built from it at 2026-12-04T20:30:58Z; the chart's version is overwritten, so these cannot be checked until the next chain run rebuilds from the stored rows",
+     "status": "green",
+     "summary": "1896/1896 chart values equal stored snapshot 2026-12-04 (per game, 2 decimals)",
      "counts": {
       "chart_players": 632,
       "stored_players": 632,
       "compared": 1896,
-      "matched": 1741,
-      "mismatched": 155,
+      "matched": 1896,
+      "mismatched": 0,
       "missing_on_chart": 0,
       "extra_on_chart": 0,
       "outside_universe": 0,
@@ -1006,107 +999,26 @@
       "full|1": {
        "left": 632,
        "right": 632,
-       "mismatched": 56,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "half|1": {
        "left": 632,
        "right": 632,
-       "mismatched": 53,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 632,
        "right": 632,
-       "mismatched": 46,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       }
      },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3630,
-       "name": "Dyami Brown",
-       "pos": "WR",
-       "left": "4.77",
-       "right": 0.0,
-       "delta": -4.77
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3630,
-       "name": "Dyami Brown",
-       "pos": "WR",
-       "left": "3.99",
-       "right": 0.0,
-       "delta": -3.986667
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3630,
-       "name": "Dyami Brown",
-       "pos": "WR",
-       "left": "3.20",
-       "right": 0.0,
-       "delta": -3.203333
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3782,
-       "name": "Jalen McMillan",
-       "pos": "WR",
-       "left": "2.69",
-       "right": 0.0,
-       "delta": -2.693333
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 4024,
-       "name": "Van Jefferson",
-       "pos": "WR",
-       "left": "1.98",
-       "right": 4.23,
-       "delta": 2.246667
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3782,
-       "name": "Jalen McMillan",
-       "pos": "WR",
-       "left": "2.24",
-       "right": 0.0,
-       "delta": -2.235
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 480,
-       "name": "Deebo Samuel Sr.",
-       "pos": "WR",
-       "left": "10.54",
-       "right": 12.54,
-       "delta": 2.001667
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 1464,
-       "name": "Luke McCaffrey",
-       "pos": "WR",
-       "left": "0.00",
-       "right": 1.97,
-       "delta": 1.97
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
@@ -1118,8 +1030,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1189,96 +1101,7 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3630,
-     "name": "Dyami Brown",
-     "pos": "WR",
-     "left": "4.77",
-     "right": 0.0,
-     "delta": -4.77
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3630,
-     "name": "Dyami Brown",
-     "pos": "WR",
-     "left": "3.99",
-     "right": 0.0,
-     "delta": -3.986667
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3630,
-     "name": "Dyami Brown",
-     "pos": "WR",
-     "left": "3.20",
-     "right": 0.0,
-     "delta": -3.203333
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3782,
-     "name": "Jalen McMillan",
-     "pos": "WR",
-     "left": "2.69",
-     "right": 0.0,
-     "delta": -2.693333
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 4024,
-     "name": "Van Jefferson",
-     "pos": "WR",
-     "left": "1.98",
-     "right": 4.23,
-     "delta": 2.246667
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3782,
-     "name": "Jalen McMillan",
-     "pos": "WR",
-     "left": "2.24",
-     "right": 0.0,
-     "delta": -2.235
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 480,
-     "name": "Deebo Samuel Sr.",
-     "pos": "WR",
-     "left": "10.54",
-     "right": 12.54,
-     "delta": 2.001667
-    },
-    {
-     "stage": "stored_vs_chart",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 1464,
-     "name": "Luke McCaffrey",
-     "pos": "WR",
-     "left": "0.00",
-     "right": 1.97,
-     "delta": 1.97
-    }
-   ],
+   "worst_examples": [],
    "held": null,
    "hold": null
   },
@@ -1295,23 +1118,81 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1001/1092 values match exactly across 3 columns; 91 value mismatches, 1 publisher players not stored, 2 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 7619c5d2c840091ac763bffa at the save, 174fb54bce1e454e4db62aa3 now); 1 publisher names do not resolve to a canonical player; 3 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Rashid Shaheed, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Lan Larison, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 367,
       "stored_players": 367,
-      "compared": 1092,
-      "matched": 1001,
-      "mismatched": 91,
-      "missing_in_stored": 1,
-      "extra_in_stored": 2,
+      "compared": 1098,
+      "matched": 1098,
+      "mismatched": 0,
+      "missing_in_stored": 0,
+      "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 3,
+      "list_churn": 2,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
      "stored_snapshot": "2026-12-04",
-     "stored_saved_at": "2026-12-04T15:37:45.543691Z",
+     "stored_saved_at": "2026-12-04T23:26:43.905518Z",
+     "grains": {
+      "full|1": {
+       "left": 367,
+       "right": 367,
+       "mismatched": 0,
+       "missing": 1,
+       "extra": 1
+      },
+      "half|1": {
+       "left": 367,
+       "right": 367,
+       "mismatched": 0,
+       "missing": 1,
+       "extra": 1
+      },
+      "std|1": {
+       "left": 367,
+       "right": 367,
+       "mismatched": 0,
+       "missing": 1,
+       "extra": 1
+      }
+     },
+     "publisher_version": null,
+     "resync": null,
+     "examples": [],
+     "outside_universe": [],
+     "unresolved": [
+      {
+       "name": "Connor Heyward",
+       "pos": "TE",
+       "team": "LV",
+       "reason": "position_conflict",
+       "values": {
+        "full|1": "4.4",
+        "half|1": "2.4",
+        "std|1": "0.4"
+       }
+      }
+     ]
+    },
+    "stored_vs_chart": {
+     "status": "amber",
+     "summary": "1001/1092 chart values equal stored snapshot 2026-12-04 (per game, 3 decimals); 109 chart values differ because snapshot 2026-12-04 was re-saved at 2026-12-04T23:26:48.074957Z, after the chart was built from it at 2026-12-04T22:36:00Z; the chart's version is overwritten, so these cannot be checked until the next chain run rebuilds from the stored rows",
+     "counts": {
+      "chart_players": 367,
+      "stored_players": 367,
+      "compared": 1092,
+      "matched": 1001,
+      "mismatched": 91,
+      "missing_on_chart": 3,
+      "extra_on_chart": 3,
+      "outside_universe": 0,
+      "unresolved_names": 0,
+      "dropped_by_rule": 0
+     },
+     "chart_snapshot": "2026-12-04",
+     "behind": null,
      "grains": {
       "full|1": {
        "left": 367,
@@ -1335,143 +1216,85 @@
        "extra": 3
       }
      },
-     "publisher_version": "changed",
-     "resync": null,
      "examples": [
       {
        "type": "value_mismatch",
        "grain": "full|1",
-       "player_key": 3664,
-       "name": "Cam Skattebo",
+       "player_key": 319,
+       "name": "Bhayshul Tuten",
        "pos": "RB",
-       "left": "52",
-       "right": 62.2,
-       "delta": 10.2
+       "left": "14.700",
+       "right": 12.467,
+       "delta": -2.233
       },
       {
        "type": "value_mismatch",
        "grain": "half|1",
-       "player_key": 3664,
-       "name": "Cam Skattebo",
+       "player_key": 319,
+       "name": "Bhayshul Tuten",
        "pos": "RB",
-       "left": "47.5",
-       "right": 57.2,
-       "delta": 9.7
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3802,
-       "name": "Brenton Strange",
-       "pos": "TE",
-       "left": "40.5",
-       "right": 50.0,
-       "delta": 9.5
+       "left": "13.600",
+       "right": 11.55,
+       "delta": -2.05
       },
       {
        "type": "value_mismatch",
        "grain": "std|1",
-       "player_key": 3664,
-       "name": "Cam Skattebo",
+       "player_key": 319,
+       "name": "Bhayshul Tuten",
        "pos": "RB",
-       "left": "43",
-       "right": 52.2,
-       "delta": 9.2
+       "left": "12.500",
+       "right": 10.633,
+       "delta": -1.867
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 243,
+       "name": "Parker Washington",
+       "pos": "WR",
+       "left": "14.100",
+       "right": 12.7,
+       "delta": -1.4
       },
       {
        "type": "value_mismatch",
        "grain": "half|1",
-       "player_key": 3802,
-       "name": "Brenton Strange",
-       "pos": "TE",
-       "left": "32.0",
-       "right": 40.5,
-       "delta": 8.5
+       "player_key": 243,
+       "name": "Parker Washington",
+       "pos": "WR",
+       "left": "12.100",
+       "right": 10.783,
+       "delta": -1.317
       },
       {
        "type": "extra",
        "grain": "full|1",
        "player_key": 3258,
-       "name": "Chimere Dike",
-       "pos": "WR",
+       "name": "chimere dike",
+       "pos": null,
        "left": null,
-       "right": 39.0
+       "right": 6.5
       },
       {
        "type": "extra",
        "grain": "half|1",
        "player_key": 3258,
-       "name": "Chimere Dike",
-       "pos": "WR",
+       "name": "chimere dike",
+       "pos": null,
        "left": null,
-       "right": 29.5
+       "right": 4.917
       },
       {
-       "type": "missing",
+       "type": "extra",
        "grain": "full|1",
-       "player_key": 1749,
-       "name": "Brian Thomas Jr.",
-       "pos": "WR",
-       "left": "22.8",
-       "right": null
+       "player_key": 4542,
+       "name": "kavontae turpin",
+       "pos": null,
+       "left": null,
+       "right": 4.42
       }
      ],
-     "outside_universe": [],
-     "unresolved": [
-      {
-       "name": "Connor Heyward",
-       "pos": "TE",
-       "team": "LV",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "4.4",
-        "half|1": "2.4",
-        "std|1": "0.4"
-       }
-      }
-     ]
-    },
-    "stored_vs_chart": {
-     "status": "green",
-     "summary": "1101/1101 chart values equal stored snapshot 2026-12-04 (per game, 3 decimals)",
-     "counts": {
-      "chart_players": 367,
-      "stored_players": 367,
-      "compared": 1101,
-      "matched": 1101,
-      "mismatched": 0,
-      "missing_on_chart": 0,
-      "extra_on_chart": 0,
-      "outside_universe": 0,
-      "unresolved_names": 0,
-      "dropped_by_rule": 0
-     },
-     "chart_snapshot": "2026-12-04",
-     "behind": null,
-     "grains": {
-      "full|1": {
-       "left": 367,
-       "right": 367,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 367,
-       "right": 367,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 367,
-       "right": 367,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      }
-     },
-     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
@@ -1483,8 +1306,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1533,98 +1356,109 @@
    },
    "worst_examples": [
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "full|1",
-     "player_key": 3664,
-     "name": "Cam Skattebo",
+     "player_key": 319,
+     "name": "Bhayshul Tuten",
      "pos": "RB",
-     "left": "52",
-     "right": 62.2,
-     "delta": 10.2
+     "left": "14.700",
+     "right": 12.467,
+     "delta": -2.233
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "half|1",
-     "player_key": 3664,
-     "name": "Cam Skattebo",
+     "player_key": 319,
+     "name": "Bhayshul Tuten",
      "pos": "RB",
-     "left": "47.5",
-     "right": 57.2,
-     "delta": 9.7
+     "left": "13.600",
+     "right": 11.55,
+     "delta": -2.05
     },
     {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3802,
-     "name": "Brenton Strange",
-     "pos": "TE",
-     "left": "40.5",
-     "right": 50.0,
-     "delta": 9.5
-    },
-    {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "std|1",
-     "player_key": 3664,
-     "name": "Cam Skattebo",
+     "player_key": 319,
+     "name": "Bhayshul Tuten",
      "pos": "RB",
-     "left": "43",
-     "right": 52.2,
-     "delta": 9.2
+     "left": "12.500",
+     "right": 10.633,
+     "delta": -1.867
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 243,
+     "name": "Parker Washington",
+     "pos": "WR",
+     "left": "14.100",
+     "right": 12.7,
+     "delta": -1.4
+    },
+    {
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "half|1",
-     "player_key": 3802,
-     "name": "Brenton Strange",
-     "pos": "TE",
-     "left": "32.0",
-     "right": 40.5,
-     "delta": 8.5
+     "player_key": 243,
+     "name": "Parker Washington",
+     "pos": "WR",
+     "left": "12.100",
+     "right": 10.783,
+     "delta": -1.317
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "extra",
      "grain": "full|1",
      "player_key": 3258,
-     "name": "Chimere Dike",
-     "pos": "WR",
+     "name": "chimere dike",
+     "pos": null,
      "left": null,
-     "right": 39.0
+     "right": 6.5
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "extra",
      "grain": "half|1",
      "player_key": 3258,
-     "name": "Chimere Dike",
-     "pos": "WR",
+     "name": "chimere dike",
+     "pos": null,
      "left": null,
-     "right": 29.5
+     "right": 4.917
     },
     {
-     "stage": "publisher_vs_stored",
-     "type": "missing",
+     "stage": "stored_vs_chart",
+     "type": "extra",
      "grain": "full|1",
-     "player_key": 1749,
-     "name": "Brian Thomas Jr.",
-     "pos": "WR",
-     "left": "22.8",
-     "right": null
+     "player_key": 4542,
+     "name": "kavontae turpin",
+     "pos": null,
+     "left": null,
+     "right": 4.42
     }
    ],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "publisher_vs_stored",
+    "stages": [
+     "publisher_vs_stored"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: publisher_vs_stored",
+    "identity": "2026-12-04@2026-12-04T23:26:43.905518Z",
+    "measured_site": "2026-12-04",
+    "since": "2026-12-04T23:40:48.919591Z",
+    "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Lan Larison, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): "
+   }
   },
   {
    "source": "razzball",
    "label": "Razzball",
-   "status": "green",
+   "status": "red",
    "stored_week": null,
    "chart_week": null,
    "content_week": 13,
@@ -1681,15 +1515,15 @@
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "green",
-     "summary": "1593/1593 chart values equal stored snapshot 2026-12-04 (per game, 1 decimals); 29 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Audric Estime, Brian Robinson, Brock Bowers, Colbie Young, Devin Singletary, Efton Chism III, Fernando Mendoza, Isaac TeSlaa, Isiah Pacheco, Jake Ferguson, Jalen McMillan, Jashaun Corbin, Jordan Watki",
+     "status": "red",
+     "summary": "1590/1590 chart values equal stored snapshot 2026-12-04 (per game, 1 decimals); 29 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Audric Estime, Brian Robinson, Brock Bowers, Colbie Young, Devin Singletary, Dyami Brown, Efton Chism III, Fernando Mendoza, Isaac TeSlaa, Isiah Pacheco, Jake Ferguson, Jalen McMillan, Jashaun Corbin,; 0 chart values differ from the stored snapshot, 1 stored players not on the chart, 0 chart players not stored",
      "counts": {
-      "chart_players": 531,
+      "chart_players": 530,
       "stored_players": 560,
-      "compared": 1593,
-      "matched": 1593,
+      "compared": 1590,
+      "matched": 1590,
       "mismatched": 0,
-      "missing_on_chart": 0,
+      "missing_on_chart": 1,
       "extra_on_chart": 0,
       "outside_universe": 0,
       "unresolved_names": 0,
@@ -1700,27 +1534,55 @@
      "grains": {
       "full|1": {
        "left": 560,
-       "right": 531,
+       "right": 530,
        "mismatched": 0,
-       "missing": 29,
+       "missing": 30,
        "extra": 0
       },
       "half|1": {
        "left": 560,
-       "right": 531,
+       "right": 530,
        "mismatched": 0,
-       "missing": 29,
+       "missing": 30,
        "extra": 0
       },
       "std|1": {
        "left": 560,
-       "right": 531,
+       "right": 530,
        "mismatched": 0,
-       "missing": 29,
+       "missing": 30,
        "extra": 0
       }
      },
-     "examples": [],
+     "examples": [
+      {
+       "type": "missing",
+       "grain": "full|1",
+       "player_key": 4542,
+       "name": "KaVontae Turpin",
+       "pos": "WR",
+       "left": "1.9",
+       "right": null
+      },
+      {
+       "type": "missing",
+       "grain": "half|1",
+       "player_key": 4542,
+       "name": "KaVontae Turpin",
+       "pos": "WR",
+       "left": "1.6",
+       "right": null
+      },
+      {
+       "type": "missing",
+       "grain": "std|1",
+       "player_key": 4542,
+       "name": "KaVontae Turpin",
+       "pos": "WR",
+       "left": "1.3",
+       "right": null
+      }
+     ],
      "outside_universe": [],
      "unresolved": []
     },
@@ -1732,8 +1594,8 @@
     },
     "reference_vs_engine": {
      "status": "green",
-     "summary": "engine and Python reference agree (1029616 values compared in the whole report)",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "summary": "engine and Python reference agree (1029618 values compared in the whole report)",
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1756,7 +1618,7 @@
        "chart": {
         "QB": 83,
         "RB": 139,
-        "WR": 181,
+        "WR": 180,
         "TE": 128
        },
        "prior_week": {
@@ -1780,9 +1642,51 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "stored_vs_chart",
+     "type": "missing",
+     "grain": "full|1",
+     "player_key": 4542,
+     "name": "KaVontae Turpin",
+     "pos": "WR",
+     "left": "1.9",
+     "right": null
+    },
+    {
+     "stage": "stored_vs_chart",
+     "type": "missing",
+     "grain": "half|1",
+     "player_key": 4542,
+     "name": "KaVontae Turpin",
+     "pos": "WR",
+     "left": "1.6",
+     "right": null
+    },
+    {
+     "stage": "stored_vs_chart",
+     "type": "missing",
+     "grain": "std|1",
+     "player_key": 4542,
+     "name": "KaVontae Turpin",
+     "pos": "WR",
+     "left": "1.3",
+     "right": null
+    }
+   ],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "stored_vs_chart",
+    "stages": [
+     "stored_vs_chart"
+    ],
+    "hold_level": "red",
+    "reason": "fidelity: stored_vs_chart",
+    "identity": "2026-12-04@2026-12-04T19:26:56.593556Z",
+    "measured_site": "2026-12-04",
+    "since": "2026-12-04T23:40:48.919591Z",
+    "summary": "1590/1590 chart values equal stored snapshot 2026-12-04 (per game, 1 decimals); 29 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Audric Estime, Brian Robinson, Brock Bowers, Colbie Young, Devin Singletary, Dyami Brown, Efton Chism III, Fernando Mendoza, Isaac T"
+   }
   },
   {
    "source": "draftsharks",
@@ -1811,7 +1715,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1849,7 +1753,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-04T22:46:31.725245Z",
+    "since": "2026-12-04T23:40:48.919591Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1957,7 +1861,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-04T22:43:26.522486+00:00"
+     "report_generated_at": "2026-12-04T23:37:52.117292+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -2000,7 +1904,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
     "measured_site": null,
-    "since": "2026-12-04T22:46:31.725245Z",
+    "since": "2026-12-04T23:40:48.919591Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2027,16 +1931,16 @@
   "summary": "1164 players searchable; 882 active NFL players (494 active roster, 189 practice squad, 101 injured reserve, 0 pup, 1 reserve, 97 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-04T20:31:01.214674+00:00",
-  "fantasycalc": "2026-12-04T20:31:01.214674+00:00",
-  "fantasypros": "2026-12-04T20:31:01.214674+00:00",
-  "cbs": "2026-12-04T20:31:01.214674+00:00",
-  "espn": "2026-12-04T20:31:01.214674+00:00",
+  "usatoday": "2026-12-04T22:35:57.679453+00:00",
+  "fantasycalc": "2026-12-04T22:35:57.679453+00:00",
+  "fantasypros": "2026-12-04T22:35:57.679453+00:00",
+  "cbs": "2026-12-04T22:35:57.679453+00:00",
+  "espn": "2026-12-04T22:35:57.679453+00:00",
   "cbsros": "2026-12-04T20:31:01.214674+00:00",
   "razzball": "2026-12-04T20:31:01.214674+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
