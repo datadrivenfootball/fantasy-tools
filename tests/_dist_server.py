@@ -50,13 +50,6 @@ def chromium_executable(playwright):
     return _render_env.chromium_executable(playwright)
 
 
-class Server(socketserver.ThreadingTCPServer):
-    """JEG-1840: a page loads dozens of scripts at once. With the default listen backlog (5), a busy machine (the local
-    gate) resets some of those connections, so a script never loads and a render test fails on whatever that script
-    does. 128 is the macOS cap (kern.ipc.somaxconn)."""
-    request_queue_size = 128
-
-
 @contextlib.contextmanager
 def serve(directory: Path = DIST, overrides: dict[str, bytes] | None = None):
     """Yield the base URL of `directory`. overrides maps a served path
@@ -84,7 +77,7 @@ def serve(directory: Path = DIST, overrides: dict[str, bytes] | None = None):
             super().do_GET()
 
     handler = functools.partial(Handler, directory=str(directory))
-    with Server(("127.0.0.1", 0), handler) as server:
+    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler) as server:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
