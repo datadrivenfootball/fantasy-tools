@@ -272,7 +272,8 @@
   function analystCharts() {
     var C = DDF.engine && DDF.engine.controls ? DDF.engine.controls() : null;
     var info = C && C.getSourceInfo ? C.getSourceInfo() : null;
-    var available = Array.isArray(info) ? info.filter(function (i) { return i && i.available; }).map(function (i) { return i.key; }) : ANALYST;
+    // No source info: no chart is known to run, so held (as find-engine.js context()), never assumed all three.
+    var available = Array.isArray(info) ? info.filter(function (i) { return i && i.available; }).map(function (i) { return i.key; }) : [];
     var on = ANALYST.filter(function (k) { return available.indexOf(k) >= 0; });
     return {use: on.length >= MIN_ANALYST ? on : null, held: ANALYST.filter(function (k) { return on.indexOf(k) < 0; })};
   }

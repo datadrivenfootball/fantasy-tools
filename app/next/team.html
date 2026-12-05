@@ -311,7 +311,7 @@ body.league-pending .team-page{visibility:hidden}
     const items = [
       ['Strengths', strong.length ? `${strong.join(', ')} ${strong.length === 1 ? 'rates' : 'rate'} 110% or more of the league median. Protect these: seek a return that preserves your lineup.` : 'No position is 110% or more of the league median yet.'],
       ['Needs', weak.length ? `${weak.join(', ')} ${weak.length === 1 ? 'is' : 'are'} under 90% of the league median: the place to look for upgrades.` : 'No position is under 90% of the league median.'],
-      ['Analyst premium', gaps.over.length ? `${names(gaps.over.slice(0, 3))} rate higher on the analyst charts than on DDF value. Compare returns.` : 'None of your players rate clearly higher on the analyst charts than on DDF value.'],
+      ['Analyst premium', L.analyst.held ? 'The analyst charts are held this week, so analyst premium can\'t be judged.' : gaps.over.length ? `${names(gaps.over.slice(0, 3))} rate higher on the analyst charts than on DDF value. Compare returns.` : 'None of your players rate clearly higher on the analyst charts than on DDF value.'],
       ['Bench depth', L.bench.length ? `${names(L.bench.slice(0, 2).map(r => ({name: r.n})))} may offer useful depth to another team. Evaluate the full exchange.` : 'You have no bench players outside your best lineup.']
     ];
     $('take-areas').innerHTML = items.map(([h, t]) => `<div><h3>${h}</h3><p>${t}</p></div>`).join('') + '<p>These are areas to explore, not instructions to trade. All players start included on the next screen.</p>';
@@ -460,6 +460,7 @@ body.league-pending .team-page{visibility:hidden}
     $('cmp-intro').textContent = `${plural(n, 'team')} with priced players${c.settings.teams !== c.teams.length ? ' (league size ' + c.settings.teams + ')' : ''}. Select any team to see its overview. Strong is the top third of the league on that column, Average the middle third, Weak the bottom third.`;
     $('cmp-legend').innerHTML = rankThirds(n).map(([k, l]) => `<li><span class="sw ${k}" aria-hidden="true"></span>${l}</li>`).join('');
     heldNote();
+    $('analyst-zero').hidden = table.some(r => r.analystHeld);   // a held column prices no starter, so the zero rule does not apply
     renderTable();
     $('team-overview').hidden = true;
   }

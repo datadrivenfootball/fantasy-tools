@@ -9,13 +9,18 @@ The rule (Jeremy 2026-11-18, option A; find-engine.js and build-trade.js): the a
 charts that run this week when at least two of the three do; below two it is held. What we guard on team.html with the
 seeded league, holding charts the way the page sees a hold (TradeValueCurveControls.getSourceInfo reports them
 unavailable), at 1440x900:
-- 1 of 3 (USA Today and FantasyPros held): every analyst cell reads "Held" with no tier badge and no bar, no analyst
-  cell reads 0.0 or Strong, leagueTable() gives null values, ranks and tiers there, the DDF columns keep their tiers, the
-  note names both held charts and says the columns are held, and the team line does not quote an analyst rank;
+- 1 of 3 (USA Today and FantasyPros held, and their values null on every row as the week view serves them): every
+  analyst cell reads "Held" with no tier badge and no bar, no analyst cell reads 0.0 or Strong, leagueTable() gives null
+  values, ranks and tiers there, the DDF columns keep their tiers, the note names both held charts and says the columns
+  are held, the team line does not quote an analyst rank, the Analyst premium card says the charts are held (not "None of
+  your players..."), and the zero-price notice is hidden;
+- a column with no value (all three charts run but every analyst value is null): every team's analyst value is 0 or
+  null and none is ranked, tiered or badged;
 - 2 of 3 (USA Today held), in a served week where all three charts price players: every team's analyst starter and
   roster value equals a two-chart average (CBS Sports and FantasyPros) computed in this test, each has a tier, and the
   note names USA Today and the two charts used. Skipped when no served week has all three charts.
-Discrimination: on origin/main (all-three rule, 0 ranked) the 1-of-3 case reads "0.0*" and "Strong" (the test fails).
+Discrimination: on origin/main (all-three rule, 0 ranked) the 1-of-3 case reads "0.0*", the no-value column ranks every
+team 1st (Strong), and the 2-of-3 case shows the three-chart average (each test fails).
 """
 from __future__ import annotations
 
@@ -27,11 +32,18 @@ from tests.test_team_engine_parity import READY, _browser, _open, seeded_league
 
 SETTINGS = {"scoring": "ppr", "teams": 12, "superflex": False}
 
-# Report the given charts unavailable (what the page reads for a chart on hold), optionally move to a week, re-render.
-HOLD = r"""([keys, week, settings]) => {
+# Report the given charts unavailable (what the page reads for a chart on hold), give the nulled charts no value on any
+# row (what the engine serves for a chart the week view drops), optionally move to a week, re-render.
+HOLD = r"""([keys, nulled, week, settings]) => {
   const C = window.TradeValueCurveControls;
-  if (!C.__orig) C.__orig = C.getSourceInfo;
+  if (!C.__orig) { C.__orig = C.getSourceInfo; C.__rows = C.getAllRows; }
   C.getSourceInfo = o => C.__orig(o).map(i => keys.includes(i.key) ? Object.assign({}, i, {available: false}) : i);
+  C.getAllRows = o => C.__rows(o).map(r => {
+    if (!nulled.length) return r;
+    const values = Object.assign({}, r.values), estimated = Object.assign({}, r.estimated || {});
+    nulled.forEach(k => { values[k] = null; delete estimated[k]; });
+    return Object.assign({}, r, {values, estimated});
+  });
   DDF.engine.applyVisit(Object.assign({}, settings, week ? {week} : {}));
   return true;
 }"""
@@ -56,8 +68,11 @@ READ = r"""() => {
   const note = document.getElementById('cmp-held');
   const table = DDF.league.leagueTable().map(r => ({name: r.name, analystStarter: r.analystStarter, analystRoster: r.analystRoster,
     ranks: [r.ranks.analystStarter, r.ranks.analystRoster], tiers: [r.tiers.analystStarter, r.tiers.analystRoster]}));
+  const premium = [...document.querySelectorAll('#take-areas > div')].find(d => d.querySelector('h3').textContent.trim() === 'Analyst premium');
+  const zero = document.getElementById('analyst-zero');
   return {rows, table, note: note && !note.hidden ? note.textContent.trim() : '',
-    context: document.getElementById('team-context').textContent.trim()};
+    context: document.getElementById('team-context').textContent.trim(),
+    premium: premium ? premium.querySelector('p').textContent.trim() : null, zeroNotice: !!zero && !zero.hidden};
 }"""
 
 # Independent two-chart oracle: engine rows, this test's own average (not withChartAverage), finder lineupValue.
@@ -114,7 +129,7 @@ def _run(case):
 class TeamAnalystHeldTest(unittest.TestCase):
     def test_one_of_three_is_held_not_zero_strong(self):
         def case(page, league):
-            page.evaluate(HOLD, [["usatoday", "fantasypros"], None, SETTINGS])
+            page.evaluate(HOLD, [["usatoday", "fantasypros"], ["usatoday", "fantasypros"], None, SETTINGS])
             return page.evaluate(READ)
 
         got, errors = _run(case)
@@ -133,13 +148,34 @@ class TeamAnalystHeldTest(unittest.TestCase):
         self.assertIn("USA Today and FantasyPros are on hold this week", got["note"])
         self.assertIn("analyst columns are held", got["note"])
         self.assertNotIn("in starter value on the analyst charts", got["context"])
+        self.assertEqual(got["premium"], "The analyst charts are held this week, so analyst premium can't be judged.")
+        self.assertFalse(got["zeroNotice"], "the zero-price notice shows on a held column")
+
+    def test_column_with_no_value_is_never_ranked(self):
+        # Every analyst chart runs (none held) but prices nobody: each team's analyst lineup is 0 or null. A column with
+        # no value at all is not judged: no rank, no tier, no badge (JEG-1862; it ranked every team 1st, Strong).
+        def case(page, league):
+            page.evaluate(HOLD, [[], ["cbs", "usatoday", "fantasypros"], None, SETTINGS])
+            return page.evaluate(READ)
+
+        got, errors = _run(case)
+        self.assertEqual(errors, [])
+        self.assertGreaterEqual(len(got["table"]), 10, got["table"])
+        for r in got["table"]:
+            for v in (r["analystStarter"], r["analystRoster"]):
+                self.assertTrue(v is None or v == 0, f"{r['name']}: analyst value {v} with every chart value null")
+            self.assertEqual((r["ranks"], r["tiers"]), ([None, None], [None, None]), f"{r['name']}: a column of 0/null was ranked")
+        for name, row in got["rows"].items():
+            for col in ("analystStarter", "analystRoster"):
+                self.assertIsNone(row[col]["tier"], f"{name} {col}: badge on a column with no value")
+            self.assertIn(row["starter"]["tier"], ("Strong", "Average", "Weak"), f"{name}: DDF column lost its tier")
 
     def test_two_of_three_uses_the_two_charts(self):
         def case(page, league):
             week = page.evaluate(FULL_WEEK)
             if week is None:
                 return None
-            page.evaluate(HOLD, [["usatoday"], week, SETTINGS])
+            page.evaluate(HOLD, [["usatoday"], [], week, SETTINGS])
             return {"week": week, "read": page.evaluate(READ), "want": page.evaluate(ORACLE, [league, ["cbs", "fantasypros"]])}
 
         got, errors = _run(case)
