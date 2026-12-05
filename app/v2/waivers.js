@@ -107,7 +107,8 @@
   // Drop candidates, best first: lowest marginal value; then a kicker / defense; then lower DDF Value, lower market value, name.
   // skipKDef (JEG-1867, Jeremy 2026-12-05: "Don't start waiver recommendations with trading out defenses and kickers"): no kicker
   // or defense is a drop candidate, so each add gets its best drop among the evaluated players. find.html and waivers.html pass it
-  // unless the reader opts kickers and defenses back in; the Waivers tab does not.
+  // unless the reader opts kickers and defenses back in, and the opportunity waiver figure (ddf-opportunity.js on Team, Build and
+  // Find) always passes it; the Waivers tab does not.
   function dropRanking(roster, shape, key, weights, skipKDef) {
     const list = roster.filter(r => !isRequiredSpecial(r, roster, shape) && !(skipKDef && isNotEvaluated(r)))
       .map(row => ({row, marginal: marginalValue(roster, row, shape, key, weights)}));
