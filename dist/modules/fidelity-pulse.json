@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-05T12:41:08.580214Z",
- "run_id": "5d218afb-c25a-4084-9526-d8858bf2ac05",
+ "checked_at": "2026-12-05T13:27:04.605082Z",
+ "run_id": "52cdfb94-fc4b-435b-aa5e-eca763bd3e44",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -33,7 +33,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-05T12:41:08.580214Z",
+   "since": "2026-12-05T13:27:04.605082Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -45,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
    "measured_site": null,
-   "since": "2026-12-05T12:41:08.580214Z",
+   "since": "2026-12-05T13:27:04.605082Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -203,7 +203,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -263,18 +263,18 @@
    "stored_bake": "fcwk13_2026-12-05t1105_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "green",
-     "summary": "1162/1162 values match exactly across 6 columns",
+     "status": "amber",
+     "summary": "46/1156 values match exactly across 6 columns; 1110 of 1156 values moved since the save at 2026-12-05T11:05:38.617695Z (largest 38%; 15 outside the max(25%, 50) band: Anthony Richardson Sr., Baker Mayfield, Bo Nix, Cam Ward, Shedeur Sanders); 1 players entered or left the bottom of the list since the save (churn)",
      "counts": {
-      "publisher_players": 194,
+      "publisher_players": 193,
       "stored_players": 194,
-      "compared": 1162,
-      "matched": 1162,
-      "mismatched": 0,
+      "compared": 1156,
+      "matched": 46,
+      "mismatched": 1110,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 0,
+      "list_churn": 1,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
@@ -284,49 +284,130 @@
      "bake_saved_at": "2026-12-05T11:05:38.617695Z",
      "grains": {
       "full|1": {
-       "left": 194,
+       "left": 193,
        "right": 194,
-       "mismatched": 0,
+       "mismatched": 186,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "full|2": {
-       "left": 194,
+       "left": 193,
        "right": 194,
-       "mismatched": 0,
+       "mismatched": 184,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "half|1": {
-       "left": 193,
+       "left": 192,
        "right": 193,
-       "mismatched": 0,
+       "mismatched": 186,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "half|2": {
-       "left": 193,
+       "left": 192,
        "right": 193,
-       "mismatched": 0,
+       "mismatched": 184,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "std|1": {
-       "left": 194,
+       "left": 193,
        "right": 194,
-       "mismatched": 0,
+       "mismatched": 186,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       },
       "std|2": {
-       "left": 194,
+       "left": 193,
        "right": 194,
-       "mismatched": 0,
+       "mismatched": 184,
        "missing": 0,
-       "extra": 0
+       "extra": 1
       }
      },
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 327,
+       "name": "Baker Mayfield",
+       "pos": "QB",
+       "left": "2016",
+       "right": 1571.0,
+       "delta": -445.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
+       "player_key": 327,
+       "name": "Baker Mayfield",
+       "pos": "QB",
+       "left": "2017",
+       "right": 1572.0,
+       "delta": -445.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|2",
+       "player_key": 327,
+       "name": "Baker Mayfield",
+       "pos": "QB",
+       "left": "1993",
+       "right": 1553.0,
+       "delta": -440.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 506,
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "left": "1710",
+       "right": 2048.0,
+       "delta": 338.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
+       "player_key": 506,
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "left": "1711",
+       "right": 2049.0,
+       "delta": 338.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|2",
+       "player_key": 506,
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "left": "1690",
+       "right": 2025.0,
+       "delta": 335.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
+       "player_key": 3651,
+       "name": "Justin Herbert",
+       "pos": "QB",
+       "left": "1333",
+       "right": 1109.0,
+       "delta": -224.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 3651,
+       "name": "Justin Herbert",
+       "pos": "QB",
+       "left": "1332",
+       "right": 1109.0,
+       "delta": -223.0
+      }
+     ],
      "outside_universe": [],
      "unresolved": []
     },
@@ -406,7 +487,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -418,7 +499,7 @@
         "QB": 31,
         "RB": 58,
         "WR": 76,
-        "TE": 28
+        "TE": 27
        },
        "stored": {
         "QB": 31,
@@ -468,7 +549,96 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 327,
+     "name": "Baker Mayfield",
+     "pos": "QB",
+     "left": "2016",
+     "right": 1571.0,
+     "delta": -445.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|2",
+     "player_key": 327,
+     "name": "Baker Mayfield",
+     "pos": "QB",
+     "left": "2017",
+     "right": 1572.0,
+     "delta": -445.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|2",
+     "player_key": 327,
+     "name": "Baker Mayfield",
+     "pos": "QB",
+     "left": "1993",
+     "right": 1553.0,
+     "delta": -440.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 506,
+     "name": "Lamar Jackson",
+     "pos": "QB",
+     "left": "1710",
+     "right": 2048.0,
+     "delta": 338.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|2",
+     "player_key": 506,
+     "name": "Lamar Jackson",
+     "pos": "QB",
+     "left": "1711",
+     "right": 2049.0,
+     "delta": 338.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|2",
+     "player_key": 506,
+     "name": "Lamar Jackson",
+     "pos": "QB",
+     "left": "1690",
+     "right": 2025.0,
+     "delta": 335.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|2",
+     "player_key": 3651,
+     "name": "Justin Herbert",
+     "pos": "QB",
+     "left": "1333",
+     "right": 1109.0,
+     "delta": -224.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 3651,
+     "name": "Justin Herbert",
+     "pos": "QB",
+     "left": "1332",
+     "right": 1109.0,
+     "delta": -223.0
+    }
+   ],
    "held": null,
    "hold": null
   },
@@ -625,7 +795,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -829,7 +999,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1007,7 +1177,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1283,7 +1453,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1540,7 +1710,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1029606 values compared in the whole report)",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1604,7 +1774,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "unknown",
-     "summary": "publisher not read: Draft Sharks page is 263967 bytes (< 1000000): bot wall or truncated",
+     "summary": "publisher not read: Draft Sharks page is 263966 bytes (< 1000000): bot wall or truncated",
      "url": "https://www.draftsharks.com/trade-value-chart"
     },
     "stored_vs_chart": {
@@ -1618,7 +1788,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1656,7 +1826,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-05T12:41:08.580214Z",
+    "since": "2026-12-05T13:27:04.605082Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1842,7 +2012,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-05T12:05:29.948180+00:00"
+     "report_generated_at": "2026-12-05T12:55:38.736788+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1971,7 +2141,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
     "measured_site": null,
-    "since": "2026-12-05T12:41:08.580214Z",
+    "since": "2026-12-05T13:27:04.605082Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2009,5 +2179,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
