@@ -362,6 +362,12 @@
     if (DDF.league && DDF.league.setMoves) DDF.league.setMoves(list);
     else { DDF.state.set("moves", list); if (DDF.league && DDF.league.refresh) DDF.league.refresh(); }
   }
+  // A roster move here cannot drop a kicker or defense (ddf-league.js applyMoves drops priced players only), so a card whose drop
+  // is one (only with "Include kickers and defenses" on) sends the reader to the league site instead. Same rule as waivers.html.
+  function moveControl(r, i) {
+    return DDF.find.isKDefPickup(r) ? '<small class="muted" data-kdef-drop>Make this move on your league site: a kicker or defense drop is not kept here.</small>'
+      : '<button type="button" data-add-move="' + i + '">Add to my team</button>';
+  }
   function askMove(r) {
     pending = {add: String(r.candidate.player_key), drop: r.drop ? String(r.drop.player_key) : null, name: r.name, dropName: r.drop ? r.drop.name : null};
     $("pk-confirm-text").textContent = "Move " + r.name + " from Waivers to My team" + (pending.dropName ? ", and " + pending.dropName + " to Waivers" : "") + "?";
@@ -374,8 +380,10 @@
     var done = pending.name;
     pending = null;
     $("pk-confirm-move").hidden = true;
+    // As waivers.html does: the player leaves the list entered on Waivers (ddf:available), so he is not offered again.
+    var saved = DDF.state ? DDF.state.get("available", null) : null;
+    if (saved && Array.isArray(saved.players)) DDF.state.set("available", Object.assign({}, saved, {players: saved.players.filter(function (p) { return p && p.n !== done; })}));
     setMoves(list);
-    var box = $("pickup-cards");
     var mv = moves();
     $("pk-undo-move").hidden = !mv.length;
     $("pk-moves-line").textContent = mv.length ? mv.length + (mv.length === 1 ? " roster move" : " roster moves") + " kept in this browser." : "";
@@ -425,7 +433,7 @@
         + '<div class="pk-meta"><span class="ptag wv">Waivers</span><span class="fit">' + esc(r.verdict) + '</span><span class="ptag" data-basis-tag>' + DDF.find.BASES[e.basis] + "</span></div></div>"
         + '<div class="pk-gain"><small>' + (bench ? "Depth value (bench, " + esc(B.you) + ")" : "Your starters (" + esc(B.you) + ")") + '</small><b class="gain">' + shown(e.gain) + "</b>"
         + '<small class="pk-total">With bench ' + shown(r.totalDelta) + "</small></div>"
-        + '<div class="pk-act"><button type="button" data-add-move="' + i + '">Add to my team</button><a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
+        + '<div class="pk-act">' + moveControl(r, i) + '<a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
     }).join("");
     box._list = pass;
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
