@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-05T12:08:33.277118Z",
- "run_id": "91e223f7-58f6-466d-9ad1-6c38b69fd9b6",
+ "checked_at": "2026-12-05T12:41:08.580214Z",
+ "run_id": "5d218afb-c25a-4084-9526-d8858bf2ac05",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-05T11:25:23.314243+00:00",
+  "built_at": "2026-12-05T11:57:44.290980+00:00",
   "error": null
  },
  "rules": {
@@ -24,18 +24,6 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
-  "cbsros": {
-   "stage": "publisher_vs_stored",
-   "stages": [
-    "publisher_vs_stored"
-   ],
-   "hold_level": "amber",
-   "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-04@2026-12-04T23:26:43.905518Z",
-   "measured_site": "2026-12-04",
-   "since": "2026-12-04T23:40:48.919591Z",
-   "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ["
-  },
   "draftsharks": {
    "stage": "stored_vs_chart",
    "stages": [
@@ -45,7 +33,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-05T12:08:33.277118Z",
+   "since": "2026-12-05T12:41:08.580214Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
    "measured_site": null,
-   "since": "2026-12-05T12:08:33.277118Z",
+   "since": "2026-12-05T12:41:08.580214Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -153,7 +141,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-05T11:22:08Z",
+     "chart_imported_at": "2026-12-05T11:54:32Z",
      "bake_id": "usatwk12_2026-11-25t1235_v1",
      "bake_saved_at": "2026-11-25T12:35:51.158495Z",
      "behind": null,
@@ -357,7 +345,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-05T11:22:07Z",
+     "chart_imported_at": "2026-12-05T11:54:31Z",
      "bake_id": "fcwk13_2026-12-05t1105_v1",
      "bake_saved_at": "2026-12-05T11:05:38.617695Z",
      "behind": null,
@@ -575,7 +563,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-05T11:22:09Z",
+     "chart_imported_at": "2026-12-05T11:54:34Z",
      "bake_id": "fpwk12_2026-11-25t0401_v1",
      "bake_saved_at": "2026-11-25T04:01:06.828987Z",
      "behind": null,
@@ -779,7 +767,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-05T11:22:12Z",
+     "chart_imported_at": "2026-12-05T11:54:36Z",
      "bake_id": "cbswk13_2026-12-01t2028_v1",
      "bake_saved_at": "2026-12-01T20:28:10.284239Z",
      "behind": null,
@@ -1106,17 +1094,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1063/1095 values match exactly across 3 columns; 32 value mismatches, 1 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 174fb54bce1e454e4db62aa3 at the save, 36e816fc8538eb0f55a6e698 now); 1 publisher names do not resolve to a canonical player; 3 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, Lan Larison, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 367,
       "stored_players": 367,
-      "compared": 1098,
-      "matched": 1098,
-      "mismatched": 0,
-      "missing_in_stored": 0,
+      "compared": 1095,
+      "matched": 1063,
+      "mismatched": 32,
+      "missing_in_stored": 1,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 2,
+      "list_churn": 3,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1127,28 +1115,106 @@
       "full|1": {
        "left": 367,
        "right": 367,
-       "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 11,
+       "missing": 2,
+       "extra": 2
       },
       "half|1": {
        "left": 367,
        "right": 367,
-       "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 11,
+       "missing": 2,
+       "extra": 2
       },
       "std|1": {
        "left": 367,
        "right": 367,
-       "mismatched": 0,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 10,
+       "missing": 2,
+       "extra": 2
       }
      },
-     "publisher_version": null,
+     "publisher_version": "changed",
      "resync": null,
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 2227,
+       "name": "Jahmyr Gibbs",
+       "pos": "RB",
+       "left": "146",
+       "right": 140.2,
+       "delta": -5.8
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 2227,
+       "name": "Jahmyr Gibbs",
+       "pos": "RB",
+       "left": "133.0",
+       "right": 127.7,
+       "delta": -5.3
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 2227,
+       "name": "Jahmyr Gibbs",
+       "pos": "RB",
+       "left": "120",
+       "right": 115.2,
+       "delta": -4.8
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 1221,
+       "name": "Kayshon Boutte",
+       "pos": "WR",
+       "left": "26.5",
+       "right": 30.6,
+       "delta": 4.1
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 1221,
+       "name": "Kayshon Boutte",
+       "pos": "WR",
+       "left": "22.0",
+       "right": 25.1,
+       "delta": 3.1
+      },
+      {
+       "type": "missing",
+       "grain": "full|1",
+       "player_key": 880,
+       "name": "Isiah Pacheco",
+       "pos": "RB",
+       "left": "2.7",
+       "right": null
+      },
+      {
+       "type": "missing",
+       "grain": "half|1",
+       "player_key": 880,
+       "name": "Isiah Pacheco",
+       "pos": "RB",
+       "left": "2.2",
+       "right": null
+      },
+      {
+       "type": "missing",
+       "grain": "std|1",
+       "player_key": 880,
+       "name": "Isiah Pacheco",
+       "pos": "RB",
+       "left": "1.7",
+       "right": null
+      }
+     ],
      "outside_universe": [],
      "unresolved": [
       {
@@ -1264,7 +1330,93 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 2227,
+     "name": "Jahmyr Gibbs",
+     "pos": "RB",
+     "left": "146",
+     "right": 140.2,
+     "delta": -5.8
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 2227,
+     "name": "Jahmyr Gibbs",
+     "pos": "RB",
+     "left": "133.0",
+     "right": 127.7,
+     "delta": -5.3
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 2227,
+     "name": "Jahmyr Gibbs",
+     "pos": "RB",
+     "left": "120",
+     "right": 115.2,
+     "delta": -4.8
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 1221,
+     "name": "Kayshon Boutte",
+     "pos": "WR",
+     "left": "26.5",
+     "right": 30.6,
+     "delta": 4.1
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 1221,
+     "name": "Kayshon Boutte",
+     "pos": "WR",
+     "left": "22.0",
+     "right": 25.1,
+     "delta": 3.1
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "full|1",
+     "player_key": 880,
+     "name": "Isiah Pacheco",
+     "pos": "RB",
+     "left": "2.7",
+     "right": null
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "half|1",
+     "player_key": 880,
+     "name": "Isiah Pacheco",
+     "pos": "RB",
+     "left": "2.2",
+     "right": null
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "missing",
+     "grain": "std|1",
+     "player_key": 880,
+     "name": "Isiah Pacheco",
+     "pos": "RB",
+     "left": "1.7",
+     "right": null
+    }
+   ],
    "held": {
     "hold_level": "amber",
     "identity": "2026-12-04@2026-12-04T23:26:43.905518Z",
@@ -1274,18 +1426,7 @@
     "stage": "publisher_vs_stored",
     "week": 13
    },
-   "hold": {
-    "stage": "publisher_vs_stored",
-    "stages": [
-     "publisher_vs_stored"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-04@2026-12-04T23:26:43.905518Z",
-    "measured_site": "2026-12-04",
-    "since": "2026-12-04T23:40:48.919591Z",
-    "summary": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Emanuel Wilson, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ["
-   }
+   "hold": null
   },
   {
    "source": "razzball",
@@ -1515,7 +1656,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-05T12:08:33.277118Z",
+    "since": "2026-12-05T12:41:08.580214Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1830,7 +1971,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
     "measured_site": null,
-    "since": "2026-12-05T12:08:33.277118Z",
+    "since": "2026-12-05T12:41:08.580214Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1857,16 +1998,16 @@
   "summary": "1164 players searchable; 882 active NFL players (494 active roster, 189 practice squad, 101 injured reserve, 0 pup, 1 reserve, 97 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-05T11:25:23.314243+00:00",
-  "fantasycalc": "2026-12-05T11:25:23.314243+00:00",
-  "fantasypros": "2026-12-05T11:25:23.314243+00:00",
-  "cbs": "2026-12-05T11:25:23.314243+00:00",
-  "espn": "2026-12-05T11:25:23.314243+00:00",
-  "cbsros": "2026-12-04T20:31:01.214674+00:00",
-  "razzball": "2026-12-05T11:25:23.314243+00:00",
+  "usatoday": "2026-12-05T11:57:44.290980+00:00",
+  "fantasycalc": "2026-12-05T11:57:44.290980+00:00",
+  "fantasypros": "2026-12-05T11:57:44.290980+00:00",
+  "cbs": "2026-12-05T11:57:44.290980+00:00",
+  "espn": "2026-12-05T11:57:44.290980+00:00",
+  "cbsros": "2026-12-05T11:57:44.290980+00:00",
+  "razzball": "2026-12-05T11:57:44.290980+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
