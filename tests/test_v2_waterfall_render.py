@@ -62,6 +62,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 sys.path.insert(0, str(ROOT / "pipelines"))
 import build_v2_page  # noqa: E402
+from tests._served_weeks import route_pinned_weeks  # noqa: E402
 
 from tests.test_published_league_settings_render import _chromium_executable  # noqa: E402
 from tests import _render_env  # noqa: E402
@@ -490,6 +491,12 @@ def run_checks(overrides=None, viewports=((1440, 900), (1366, 768), (1100, 900),
                 page_errors = []
                 page.on("pageerror", lambda e: page_errors.append(str(e)))
                 page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+                # JEG-1791: the premise is "no week transition". Mid-rollover (2026-12-02: USA Today and FantasyPros
+                # on Week 12, the view on Week 13) the engine leaves the lagging charts out (no carry-forward), and the
+                # sample trade can lose its dissenting chart, so the dissent copy went unchecked. Pin every source to
+                # the newest served week, as #1487 did for the other render tests (tests/_served_weeks.py).
+                # The page reads these from the site root (/assets/...), not /v2/; routed first so overrides win.
+                route_pinned_weeks(page, DIST)
                 for name, (body, ctype) in (overrides or {}).items():
                     page.route(f"**/v2/{name}*", functools.partial(_serve, body, ctype))
                 page.goto(base + "#compare-trade", wait_until="networkidle")

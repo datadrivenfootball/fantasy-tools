@@ -19,7 +19,8 @@ Checks:
     or old roster date each fail closed (JS and Python agree on every case);
   * the no-league baseline: today's engine gives the pre-JEG-1188 engine's
     allocation and every player's DDF Value (stored in the fixture), under
-    the hard seat rule (seat_sigma 0, JEG-1335), as are the pinned counts;
+    the hard seat rule (seat_sigma 0, JEG-1335) and the "all" position split
+    (JEG-1569 flipped the default to charts-only), as are the pinned counts;
   * JS engine against the spec reference, every leaf, with no league and at
     both levels, on both leagues;
   * the ddf replacement line is the best free agent in the projected-points
@@ -95,6 +96,8 @@ def run_spec(doc: dict, extra: dict) -> dict:
     setting = sp.Setting.from_fixture(s)
     if extra.get("league_reserve") is not None:
         setting = dataclasses.replace(setting, league_reserve=tuple(extra["league_reserve"]))
+    if extra.get("ddf_split") is not None:
+        setting = dataclasses.replace(setting, ddf_split=extra["ddf_split"])
     pos_of = {int(k): v["pos"] for k, v in doc["players"].items()}
     sources = {k: {"family": v["family"], "status": v["status"], "values": v["values"]}
                for k, v in doc["inputs"].items()}
@@ -312,10 +315,14 @@ class TestRealLeagues(unittest.TestCase):
         # JEG-1335: the baseline and the pinned counts were taken under the
         # hard VP-2.2 seat rule, so they are checked at seat_sigma 0; the
         # parity and invariant checks run at the default fractional seats.
+        # JEG-1569: the baseline was taken on the old "all" position split;
+        # the flip to charts-only (#1367, 2026-11-11) moved DDF Value on
+        # purpose, so the baseline is checked on the "all" split. The
+        # parity and invariant checks run on the default (charts) split.
         for name in LEAGUES:
             doc = load(name)
             base = doc["baseline_no_league"]
-            hard = {"seat_sigma": 0}
+            hard = {"seat_sigma": 0, "ddf_split": "all"}
             for engine, res in zip(("spec", "js"), (run_spec(doc, hard), run_js(doc, hard))):
                 with self.subTest(league=name, engine=engine):
                     self.assertEqual(json.loads(json.dumps(res["allocation"])), base["allocation"])

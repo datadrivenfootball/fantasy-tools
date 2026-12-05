@@ -29,6 +29,14 @@ def setUpModule():
     _render_env.ensure_built()
 
 
+class _Server(socketserver.ThreadingTCPServer):
+    # JEG-1852 (see JEG-1840): the v2 page requests ~50 files at once, and a page.route (the guard tests'
+    # mutated builds) turns Chromium's cache off, so every reload sends them all again. With the default
+    # backlog of 5 a busy machine resets some of those connections; a reset script leaves the page without
+    # window.TradeValueV2. 128 is the macOS cap.
+    request_queue_size = 128
+
+
 @contextlib.contextmanager
 def _served():
     # JEG-1539: v2 shell is at /v2-app.html (build/v2/index.html), not /v2/.
@@ -38,7 +46,7 @@ def _served():
             pass
         def translate_path(self, path):
             return _engine_path(path) or super().translate_path(path)
-    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST))) as server:
+    with _Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST))) as server:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
