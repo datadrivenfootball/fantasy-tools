@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-05T05:07:15.126988Z",
- "run_id": "0ce33a39-05d7-47e3-92eb-19e5f5d03c17",
+ "checked_at": "2026-12-05T06:40:54.038858Z",
+ "run_id": "60969fe5-0a1e-47d5-809d-999f7d6e3a52",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-05T04:05:16.001776+00:00",
+  "built_at": "2026-12-05T04:55:34.359797+00:00",
   "error": null
  },
  "rules": {
@@ -24,18 +24,6 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
-  "fantasycalc": {
-   "stage": "stored_vs_chart",
-   "stages": [
-    "stored_vs_chart"
-   ],
-   "hold_level": "amber",
-   "reason": "fidelity: stored_vs_chart",
-   "identity": "fcwk13_2026-12-05t0417_v1",
-   "measured_site": "2026-12-04T22:15:41+00:00",
-   "since": "2026-12-05T05:07:15.126988Z",
-   "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t2215_v1; newer stored bake fcwk13_2026-12-05t0417_v1 (week 13, saved 2026-12-05T04:18:06.187230Z) is not on the chart yet: 1137 values changed, 16 added, 12 dropped"
-  },
   "cbsros": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -57,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-05T05:07:15.126988Z",
+   "since": "2026-12-05T06:40:54.038858Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
    "measured_site": null,
-   "since": "2026-12-05T05:07:15.126988Z",
+   "since": "2026-12-05T06:40:54.038858Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -165,7 +153,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-05T04:01:53Z",
+     "chart_imported_at": "2026-12-05T04:52:12Z",
      "bake_id": "usatwk12_2026-11-25t1235_v1",
      "bake_saved_at": "2026-11-25T12:35:51.158495Z",
      "behind": null,
@@ -355,13 +343,13 @@
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "amber",
-     "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t2215_v1; newer stored bake fcwk13_2026-12-05t0417_v1 (week 13, saved 2026-12-05T04:18:06.187230Z) is not on the chart yet: 1137 values changed, 16 added, 12 dropped",
+     "status": "green",
+     "summary": "1162/1162 chart values equal stored bake fcwk13_2026-12-05t0417_v1",
      "counts": {
-      "chart_players": 193,
-      "stored_players": 193,
-      "compared": 1158,
-      "matched": 1158,
+      "chart_players": 194,
+      "stored_players": 194,
+      "compared": 1162,
+      "matched": 1162,
       "mismatched": 0,
       "missing_on_chart": 0,
       "extra_on_chart": 0,
@@ -369,29 +357,21 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-05T04:01:47Z",
-     "bake_id": "fcwk13_2026-12-04t2215_v1",
-     "bake_saved_at": "2026-12-04T22:15:51.365697Z",
-     "behind": {
-      "bake_id": "fcwk13_2026-12-05t0417_v1",
-      "saved_at": "2026-12-05T04:18:06.187230Z",
-      "pulled_at": "2026-12-05T04:17:57Z",
-      "week": 13,
-      "changed_values": 1137,
-      "added": 16,
-      "dropped": 12
-     },
+     "chart_imported_at": "2026-12-05T04:52:11Z",
+     "bake_id": "fcwk13_2026-12-05t0417_v1",
+     "bake_saved_at": "2026-12-05T04:18:06.187230Z",
+     "behind": null,
      "grains": {
       "full|1": {
-       "left": 193,
-       "right": 193,
+       "left": 194,
+       "right": 194,
        "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "full|2": {
-       "left": 193,
-       "right": 193,
+       "left": 194,
+       "right": 194,
        "mismatched": 0,
        "missing": 0,
        "extra": 0
@@ -411,15 +391,15 @@
        "extra": 0
       },
       "std|1": {
-       "left": 193,
-       "right": 193,
+       "left": 194,
+       "right": 194,
        "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "std|2": {
-       "left": 193,
-       "right": 193,
+       "left": 194,
+       "right": 194,
        "mismatched": 0,
        "missing": 0,
        "extra": 0
@@ -442,7 +422,7 @@
     },
     "scrape_validity": {
      "status": "amber",
-     "summary": "player count dropped vs week 12: stored RB 62->57, chart RB 62->58",
+     "summary": "player count dropped vs week 12: stored RB 62->57, chart RB 62->57",
      "signals": {
       "position_counts": {
        "week_compared": 12,
@@ -460,8 +440,8 @@
        },
        "chart": {
         "QB": 31,
-        "RB": 58,
-        "WR": 76,
+        "RB": 57,
+        "WR": 77,
         "TE": 28
        },
        "prior_week": {
@@ -488,7 +468,7 @@
        {
         "side": "chart",
         "position": "RB",
-        "now": 58,
+        "now": 57,
         "prior_week": 62,
         "severity": "amber"
        }
@@ -502,18 +482,7 @@
    },
    "worst_examples": [],
    "held": null,
-   "hold": {
-    "stage": "stored_vs_chart",
-    "stages": [
-     "stored_vs_chart"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: stored_vs_chart",
-    "identity": "fcwk13_2026-12-05t0417_v1",
-    "measured_site": "2026-12-04T22:15:41+00:00",
-    "since": "2026-12-05T05:07:15.126988Z",
-    "summary": "1158/1158 chart values equal stored bake fcwk13_2026-12-04t2215_v1; newer stored bake fcwk13_2026-12-05t0417_v1 (week 13, saved 2026-12-05T04:18:06.187230Z) is not on the chart yet: 1137 values changed, 16 added, 12 dropped"
-   }
+   "hold": null
   },
   {
    "source": "fantasypros",
@@ -606,7 +575,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-05T04:01:55Z",
+     "chart_imported_at": "2026-12-05T04:52:14Z",
      "bake_id": "fpwk12_2026-11-25t0401_v1",
      "bake_saved_at": "2026-11-25T04:01:06.828987Z",
      "behind": null,
@@ -810,7 +779,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-05T04:01:59Z",
+     "chart_imported_at": "2026-12-05T04:52:16Z",
      "bake_id": "cbswk13_2026-12-01t2028_v1",
      "bake_saved_at": "2026-12-01T20:28:10.284239Z",
      "behind": null,
@@ -1546,7 +1515,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-05T05:07:15.126988Z",
+    "since": "2026-12-05T06:40:54.038858Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1563,49 +1532,127 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1467/1467 values match exactly across 3 columns; 3 publisher names do not resolve to a canonical player",
+     "summary": "1324/1464 values match exactly across 3 columns; 140 value mismatches, 3 publisher players not stored, 1 stored players not on the page; publisher updated (2026-12-05) after the stored snapshot 2026-12-04; inside the 24 h grace window; 3 publisher names do not resolve to a canonical player",
      "counts": {
-      "publisher_players": 489,
+      "publisher_players": 491,
       "stored_players": 489,
-      "compared": 1467,
-      "matched": 1467,
-      "mismatched": 0,
-      "missing_in_stored": 0,
-      "extra_in_stored": 0,
+      "compared": 1464,
+      "matched": 1324,
+      "mismatched": 140,
+      "missing_in_stored": 3,
+      "extra_in_stored": 1,
       "outside_universe": 0,
       "list_churn": 0,
       "unresolved_names": 3
      },
      "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18",
-     "publisher_vintage": "2026-12-04",
+     "publisher_vintage": "2026-12-05",
      "stored_snapshot": "2026-12-04",
      "stored_saved_at": "2026-12-04T16:47:06.136903Z",
      "grains": {
       "full|1": {
-       "left": 489,
+       "left": 491,
        "right": 489,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
+       "mismatched": 47,
+       "missing": 3,
+       "extra": 1
       },
       "half|1": {
-       "left": 489,
+       "left": 491,
        "right": 489,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
+       "mismatched": 48,
+       "missing": 3,
+       "extra": 1
       },
       "std|1": {
-       "left": 489,
+       "left": 491,
        "right": 489,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
+       "mismatched": 45,
+       "missing": 3,
+       "extra": 1
       }
      },
      "publisher_version": null,
      "resync": null,
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 319,
+       "name": "Bhayshul Tuten",
+       "pos": "RB",
+       "left": "46.7",
+       "right": 71.4,
+       "delta": 24.7
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 319,
+       "name": "Bhayshul Tuten",
+       "pos": "RB",
+       "left": "43.9",
+       "right": 67.2,
+       "delta": 23.3
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 243,
+       "name": "Parker Washington",
+       "pos": "WR",
+       "left": "48.2",
+       "right": 71.3,
+       "delta": 23.1
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 319,
+       "name": "Bhayshul Tuten",
+       "pos": "RB",
+       "left": "41.2",
+       "right": 63.0,
+       "delta": 21.8
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 3664,
+       "name": "Cam Skattebo",
+       "pos": "RB",
+       "left": "40.0",
+       "right": 60.2,
+       "delta": 20.2
+      },
+      {
+       "type": "extra",
+       "grain": "full|1",
+       "player_key": 3258,
+       "name": "Chimere Dike",
+       "pos": "WR",
+       "left": null,
+       "right": 38.4
+      },
+      {
+       "type": "extra",
+       "grain": "half|1",
+       "player_key": 3258,
+       "name": "Chimere Dike",
+       "pos": "WR",
+       "left": null,
+       "right": 30.2
+      },
+      {
+       "type": "extra",
+       "grain": "std|1",
+       "player_key": 3258,
+       "name": "Chimere Dike",
+       "pos": "WR",
+       "left": null,
+       "right": 22.0
+      }
+     ],
      "outside_universe": [],
      "unresolved": [
       {
@@ -1663,10 +1710,10 @@
       "position_counts": {
        "week_compared": 12,
        "publisher": {
-        "QB": 72,
+        "QB": 73,
         "RB": 131,
         "WR": 178,
-        "TE": 108
+        "TE": 109
        },
        "stored": {
         "QB": 72,
@@ -1686,7 +1733,93 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 319,
+     "name": "Bhayshul Tuten",
+     "pos": "RB",
+     "left": "46.7",
+     "right": 71.4,
+     "delta": 24.7
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 319,
+     "name": "Bhayshul Tuten",
+     "pos": "RB",
+     "left": "43.9",
+     "right": 67.2,
+     "delta": 23.3
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 243,
+     "name": "Parker Washington",
+     "pos": "WR",
+     "left": "48.2",
+     "right": 71.3,
+     "delta": 23.1
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 319,
+     "name": "Bhayshul Tuten",
+     "pos": "RB",
+     "left": "41.2",
+     "right": 63.0,
+     "delta": 21.8
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 3664,
+     "name": "Cam Skattebo",
+     "pos": "RB",
+     "left": "40.0",
+     "right": 60.2,
+     "delta": 20.2
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "full|1",
+     "player_key": 3258,
+     "name": "Chimere Dike",
+     "pos": "WR",
+     "left": null,
+     "right": 38.4
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "half|1",
+     "player_key": 3258,
+     "name": "Chimere Dike",
+     "pos": "WR",
+     "left": null,
+     "right": 30.2
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "std|1",
+     "player_key": 3258,
+     "name": "Chimere Dike",
+     "pos": "WR",
+     "left": null,
+     "right": 22.0
+    }
+   ],
    "held": null,
    "hold": {
     "stage": "stored_vs_chart",
@@ -1697,7 +1830,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-04@2026-12-04T16:47:06.136903Z",
     "measured_site": null,
-    "since": "2026-12-05T05:07:15.126988Z",
+    "since": "2026-12-05T06:40:54.038858Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1724,16 +1857,16 @@
   "summary": "1164 players searchable; 882 active NFL players (494 active roster, 189 practice squad, 101 injured reserve, 0 pup, 1 reserve, 97 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-05T04:05:16.001776+00:00",
-  "fantasycalc": "2026-12-05T00:46:19.993817+00:00",
-  "fantasypros": "2026-12-05T04:05:16.001776+00:00",
-  "cbs": "2026-12-05T04:05:16.001776+00:00",
-  "espn": "2026-12-05T04:05:16.001776+00:00",
+  "usatoday": "2026-12-05T04:55:34.359797+00:00",
+  "fantasycalc": "2026-12-05T04:55:34.359797+00:00",
+  "fantasypros": "2026-12-05T04:55:34.359797+00:00",
+  "cbs": "2026-12-05T04:55:34.359797+00:00",
+  "espn": "2026-12-05T04:55:34.359797+00:00",
   "cbsros": "2026-12-04T20:31:01.214674+00:00",
-  "razzball": "2026-12-05T04:05:16.001776+00:00",
+  "razzball": "2026-12-05T04:55:34.359797+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
