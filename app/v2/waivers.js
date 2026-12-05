@@ -105,8 +105,11 @@
     return have <= need;
   }
   // Drop candidates, best first: lowest marginal value; then a kicker / defense; then lower DDF Value, lower market value, name.
-  function dropRanking(roster, shape, key, weights) {
-    const list = roster.filter(r => !isRequiredSpecial(r, roster, shape))
+  // skipKDef (JEG-1867, Jeremy 2026-12-05: "Don't start waiver recommendations with trading out defenses and kickers"): no kicker
+  // or defense is a drop candidate, so each add gets its best drop among the evaluated players. find.html and waivers.html pass it
+  // unless the reader opts kickers and defenses back in; the Waivers tab does not.
+  function dropRanking(roster, shape, key, weights, skipKDef) {
+    const list = roster.filter(r => !isRequiredSpecial(r, roster, shape) && !(skipKDef && isNotEvaluated(r)))
       .map(row => ({row, marginal: marginalValue(roster, row, shape, key, weights)}));
     // In a view other than DDF Value, a player that view cannot price (no value there) is not offered as a drop while a priced player is.
     const unpriced = r => key !== OUR_KEY && !isNotEvaluated(r) && viewValueOf(r, key) === null;
@@ -117,11 +120,11 @@
       || String(a.row.name).localeCompare(String(b.row.name)) || keyOf(a.row).localeCompare(keyOf(b.row)));
   }
   // The n best drops one after the other (each marginal is recomputed on what is left).
-  function bestDrops(roster, shape, key, n, weights) {
+  function bestDrops(roster, shape, key, n, weights, skipKDef) {
     const out = [];
     let left = roster;
     for (let i = 0; i < n; i++) {
-      const ranked = dropRanking(left, shape, key, weights);
+      const ranked = dropRanking(left, shape, key, weights, skipKDef);
       if (!ranked.length) break;
       out.push(ranked[0]);
       left = left.filter(r => r !== ranked[0].row);
@@ -156,7 +159,7 @@
     const status = statusOf(hurt, freshness);
     return hurt ? {name: hurt.name, status, text: `Your ${hurt.name} is ${status}, which adds to the need at ${candidate.pos}.`} : null;
   }
-  // ctx: {shape, expected, chartKeys, rosterSize, byes, status (statusFreshness; missing = no status shown)}. roster: rows (engine rows plus unpriced kicker / defense rows),
+  // ctx: {shape, expected, chartKeys, rosterSize, byes, status (statusFreshness; missing = no status shown), skipKDefDrops (JEG-1867: no kicker or defense drops)}. roster: rows (engine rows plus unpriced kicker / defense rows),
   // all carrying chart_avg when charts are available. candidate: an engine row, or an unpriced row.
   // The worth change of a swap in one view (starters in full, bench at its weights): null when the candidate has no value there.
   function worthChange(roster, leaving, candidate, shape, key, weights) {
@@ -195,7 +198,7 @@
     }
     const free = openSlots(roster, ctx.rosterSize);
     const weights = ctx.weights || {};
-    const drop = free > 0 ? null : dropRanking(roster, ctx.shape, key, weights)[0] || null;
+    const drop = free > 0 ? null : dropRanking(roster, ctx.shape, key, weights, ctx.skipKDefDrops)[0] || null;
     const leaving = drop ? [drop.row] : [];
     const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, key);
     const fit = teamFit({roster, leaving, arriving: [candidate]}, {shape: ctx.shape, expected: ctx.expected, weights, chartKeys: charts || undefined, z: FIT_Z}, key);
@@ -260,7 +263,7 @@
     const key = (ctx.view || viewFor(VIEW_DEFAULT)).key;
     const out = [];
     pairsOf(valued).forEach(([a, b]) => {
-      const drops = bestDrops(roster, ctx.shape, key, need, weights);
+      const drops = bestDrops(roster, ctx.shape, key, need, weights, ctx.skipKDefDrops);
       if (drops.length < need) return;
       const leaving = drops.map(d => d.row);
       const arriving = [a.candidate, b.candidate];

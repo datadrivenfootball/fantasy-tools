@@ -360,24 +360,19 @@
     var av = available(cur);
     S.available = av;
     document.querySelector(".flag-waivers").hidden = av.entries.length > 0;
-    S.pickups = av.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), av.entries, basis().yv, DDF.find.openSpots(cur, me, ctx.shape)) : null;   // JEG-1759
+    S.pickups = av.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), av.entries, basis().yv, DDF.find.openSpots(cur, me, ctx.shape), includeKDef()) : null;   // JEG-1759, JEG-1867
   }
+  // JEG-1867: the "Include kickers and defenses" box (off by default); shownPickups() is every pickup the cards and the trade search may use.
+  function includeKDef() { return !!($("include-kdef") && $("include-kdef").checked); }
+  function shownPickups() { return DDF.find.shownPickups(S.pickups ? S.pickups.results : [], includeKDef()); }
   var gainOf = function (r) { return Math.round(r.starterDelta * 10) / 10; };
   // JEG-1572: the pickups that improve your starters (the cards below), handed to the trade search as the waiver alternative.
   function waiverPool() {
     // A list typed on waivers.html is only checked against your roster: a player on any team here is not available.
     var rostered = new Set();
     ((S.cur && S.cur.teams) || []).forEach(function (t) { DDF.find.rowsOf(t).forEach(function (r) { rostered.add(keyOf(r)); }); });
-    return (S.pickups ? S.pickups.results : []).filter(function (r) { return r.starterDelta !== null && gainOf(r) > 0 && !rostered.has(keyOf(r.candidate)); })
+    return shownPickups().filter(function (r) { return r.starterDelta !== null && gainOf(r) > 0 && !rostered.has(keyOf(r.candidate)); })
       .map(function (r) { return {row: r.candidate, starterDelta: r.starterDelta}; });
-  }
-  // JEG-1867: K and DEF are excluded from waiver pickups by default (both the add and the drop side).
-  // The drop side is detected by its player_key prefix: unpriced K/DEF get "x:K:...", "x:DEF:...", "x:DST:..." keys.
-  function isKDefEntry(e) {
-    var r = e.r;
-    if (r.pos === "K" || r.pos === "DEF" || r.pos === "DST") return true;
-    if (r.drop && typeof r.drop.player_key === "string" && /^x:(K|DEF|DST):/.test(r.drop.player_key)) return true;
-    return false;
   }
   function renderPickups() {
     var box = $("pickup-cards"), note = $("pickup-note"), combos = $("pickup-combos");
@@ -385,13 +380,11 @@
     var askedBasis = $("pickup-basis").value, askedMin = +$("minimum-gain").value;
     // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
     // reader's choice, so a later render (new data, a moved player) is judged on it again, and the note says what is shown.
-    var picked = DDF.find.pickupsLoosened(S.pickups ? S.pickups.results : [], askedBasis, askedMin);   // JEG-1648
-    // JEG-1867: strip K and DEF from the list unless the reader has opted them in.
-    var includeKDef = $("include-kdef") && $("include-kdef").checked;
-    if (!includeKDef) { picked = Object.assign({}, picked, {list: picked.list.filter(function (e) { return !isKDefEntry(e); })}); }
+    var results = shownPickups();   // JEG-1867: no kicker or defense add or drop unless included
+    var picked = DDF.find.pickupsLoosened(results, askedBasis, askedMin);   // JEG-1648
     var gb = picked.basis, min = picked.min;
     var pass = picked.list.map(function (e) { return e.r; });
-    var below = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
+    var below = DDF.find.pickupsByBasis(results, gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
     var res = {length: picked.total};
     var B = basis();
     box.innerHTML = picked.list.map(function (e) {
@@ -477,8 +470,9 @@
     $("minimum-gain").addEventListener("change", renderPickups);
     $("see-waivers").addEventListener("change", function () { applyShow(); renderPickups(); });
     $("pickup-basis").addEventListener("change", renderPickups);
-    // JEG-1867: include-kdef toggle and jump-to-waivers button.
-    if ($("include-kdef")) { $("include-kdef").addEventListener("change", renderPickups); }
+    // JEG-1867: include-kdef toggle and jump-to-waivers button. The toggle changes which drops the pickups use, so it re-evaluates
+    // them (run re-searches trades only when the waiver alternative they are compared with changed).
+    if ($("include-kdef")) { $("include-kdef").addEventListener("change", function () { run(false); }); }
     if ($("jump-to-waivers")) {
       $("jump-to-waivers").addEventListener("click", function () {
         var cb = $("see-waivers"); if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }

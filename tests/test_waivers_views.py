@@ -190,7 +190,7 @@ MUTANTS = {
     "no market price read as a price": ("return finite(v) && (key !== MARKET_KEY || v >= USABLE_MIN) ? v : null;", "return finite(v) ? v : null;"),
     "view ignored in the swap": ("const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, key);", "const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, OUR_KEY);"),
     "view ignored in the fit": ("z: FIT_Z}, key);", "z: FIT_Z}, OUR_KEY);"),
-    "view ignored in the drop": ("dropRanking(roster, ctx.shape, key, weights)[0]", "dropRanking(roster, ctx.shape, OUR_KEY, weights)[0]"),
+    "view ignored in the drop": ("dropRanking(roster, ctx.shape, key, weights, ctx.skipKDefDrops)[0]", "dropRanking(roster, ctx.shape, OUR_KEY, weights, ctx.skipKDefDrops)[0]"),
     "no value in the view read as a value": ("if (viewValueOf(candidate, key) === null) {", "if (false) {"),
     "context includes the deciding view": ("v.key !== view.key && (v.key", "(v.key"),
     "context reads the wrong view": ("worthChange(roster, leaving, candidate, ctx.shape, v.key, weights)", "worthChange(roster, leaving, candidate, ctx.shape, OUR_KEY, weights)"),

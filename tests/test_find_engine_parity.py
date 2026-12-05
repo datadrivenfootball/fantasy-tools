@@ -80,7 +80,7 @@ ORACLE = r"""(o) => {
   const all = new Map(C.getAllRows().map(r => [String(r.player_key), r]));
   const view = W.viewFor({'DDF': 'ddf', 'DDF (Projection based)': 'projections', 'Market': 'market', 'FantasyCalc': 'src:fantasycalc'}[o.your], null);
   const wres = W.evaluateAll({shape, weights, expected, chartKeys: analyst, rosterSize: W.rosterSizeOf(shape), byes: window.TradeValueByes ? window.TradeValueByes.byes : null,
-    status: W.statusFreshness(window.TradeValueStatus || null, Date.now()), view}, W.rowsFor(entries, all).rows, W.rowsFor(W.dedupe(cands, entries).kept, all).rows);
+    status: W.statusFreshness(window.TradeValueStatus || null, Date.now()), view, skipKDefDrops: true /* JEG-1867: the pages' default */}, W.rowsFor(entries, all).rows, W.rowsFor(W.dedupe(cands, entries).kept, all).rows);
   const g1 = r => Math.round(r.starterDelta * 10) / 10;
   // JEG-1572 rule, recomputed here: the best available players at the positions received (top one per player received,
   // by the Waivers tab's starter gain), added to my roster; tradeFit again; demote a Natural fit when they get half the
