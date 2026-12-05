@@ -74,11 +74,13 @@
         : !cand.entries.length ? "Add the players available in your league below to see your best adds." : "";
     $("adds-empty").hidden = !$("adds-empty").innerHTML;
     var ctx = DDF.find.context();
-    lastOut = cur && me && ctx && cand.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), cand.entries, "DDF", DDF.find.openSpots(cur, me, ctx.shape)) : null;   // JEG-1759
+    var includeKDef = !!($("include-kdef") && $("include-kdef").checked);   // JEG-1867: off by default
+    lastOut = cur && me && ctx && cand.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), cand.entries, "DDF", DDF.find.openSpots(cur, me, ctx.shape), includeKDef) : null;   // JEG-1759
     var askedBasis = $("adds-basis").value, askedMin = +$("adds-min").value;
     // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
     // reader's choice (entries typed one at a time are judged on it again), and the note says what is shown.
-    var picked = DDF.find.pickupsLoosened(lastOut ? lastOut.results : [], askedBasis, askedMin);
+    // JEG-1867: no kicker or defense add or drop unless included, filtered before the loosening so its counts see only these.
+    var picked = DDF.find.pickupsLoosened(DDF.find.shownPickups(lastOut ? lastOut.results : [], includeKDef), askedBasis, askedMin);
     var basis = picked.basis, min = picked.min;
     var pass = picked.list.map(function (e) { return e.r; }), below = picked.total - pass.length;
     box.innerHTML = picked.list.map(function (e, i) {
@@ -187,6 +189,7 @@
     };
     $("adds-min").addEventListener("change", render);
     $("adds-basis").addEventListener("change", render);
+    if ($("include-kdef")) { $("include-kdef").addEventListener("change", render); }
     $("adds").addEventListener("click", function (e) {
       var b = e.target.closest("[data-add-move]"); if (!b) return;
       var r = $("adds")._list[+b.dataset.addMove]; if (r) askMove(r);

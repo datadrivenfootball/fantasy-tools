@@ -24,7 +24,8 @@
  *                          searchPartner sets trade.waiver and moves a Natural fit a free pickup mostly matches to neutral
  *   group(trades, opts)    TradeValueFinder.groupTrades per class
  *   openSpots(cur, me, shape) JEG-1759: the roster spots my team really has free (league-held rosters cap the settings' size)
- *   pickups(ctx, mineEntries, candEntries, token, open?) -> TradeValueWaivers.evaluateAll output (+ dd, roster entries)
+ *   pickups(ctx, mineEntries, candEntries, token, open?, includeKDef?) -> TradeValueWaivers.evaluateAll output (+ dd, roster entries)
+ *   shownPickups(results, includeKDef) JEG-1867: the pickups a page shows (no kicker or defense add or drop unless included)
  *   pickupsByBasis(results, basis, min) JEG-1648: the pickups listed under Starter gain / Bench gain / Both (see below)
  *   pickupsLoosened(results, basis, min) JEG-1759: pickupsByBasis, loosened step by step when it lists nothing
  *   entriesOf(team)        DDF.league team -> waivers-style entries [{key, name, pos, team}]
@@ -225,7 +226,8 @@
 
   // The live Waivers tab's evaluation for the reader's roster. mineEntries / candEntries: [{key, name, pos, team}].
   // open (optional, from openSpots): the roster spots the team really has free; without it, the settings' size less the evaluated rows.
-  function pickups(ctx, mineEntries, candEntries, token, open) {
+  // includeKDef (JEG-1867): true lets a kicker or defense be the suggested drop; otherwise each add's drop is the best evaluated player.
+  function pickups(ctx, mineEntries, candEntries, token, open, includeKDef) {
     var w = WV(), C = window.TradeValueCurveControls;
     var byKey = new Map(C.getAllRows().map(function (r) { return [keyOf(r), r]; }));
     var mine = w.rowsFor(mineEntries, byKey);
@@ -234,12 +236,20 @@
     var view = w.viewFor(valuation(token).view, null);
     var size = finite(open) ? mine.rows.length + open : w.rosterSizeOf(ctx.shape);
     var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: size,
-      byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view};
+      byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view,
+      skipKDefDrops: !includeKDef};
     if (!mine.rows.length || !cands.rows.length) return {results: [], combos: [], dd: dd, mine: mine, cands: cands, view: view};
     var out = w.evaluateAll(wctx, mine.rows, cands.rows);
     out.dd = dd; out.mine = mine; out.cands = cands;
     return out;
   }
+
+  // JEG-1867 (Jeremy, 2026-12-05: "Don't start waiver recommendations with trading out defenses and kickers, but you can have a
+  // toggle to include them noting we aren't evaluating their value yet"): a pickup that adds or drops a kicker or defense.
+  function isKDefPickup(r) { return F().isNotEvaluated(r.candidate) || (!!r.drop && F().isNotEvaluated(r.drop)); }
+  // The pickups a page may show: every one with the toggle on, else none that adds or drops a kicker or defense. Pages filter here,
+  // before pickupsLoosened, so the loosening, the "below the bar" count and the trade search's waiver alternative count only these.
+  function shownPickups(results, includeKDef) { return (results || []).filter(function (r) { return includeKDef || !isKDefPickup(r); }); }
 
   // JEG-1648 (Max Logan's beta request): choose what a pickup's gain is measured against. No value math: both numbers are
   // the Waivers evaluation's own, computed with the drop it suggests (the bench player he replaces).
@@ -291,6 +301,6 @@
   var shown = function (n) { return Math.abs(n) < 0.05 ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
 
   DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,
-    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
+    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, isKDefPickup: isKDefPickup, shownPickups: shownPickups, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
     chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
 })();
