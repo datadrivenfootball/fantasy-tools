@@ -8,6 +8,7 @@ the setting itself; the A/B above is the evidence that the setting matters."""
 import http.server
 import socketserver
 import unittest
+from unittest import mock
 
 from tests import _dist_server
 
@@ -18,11 +19,19 @@ class RenderServerBacklogTest(unittest.TestCase):
         self.assertEqual(socketserver.ThreadingTCPServer.request_queue_size, 128)
         self.assertEqual(http.server.ThreadingHTTPServer.request_queue_size, 128)
 
-    def test_shared_serve_uses_it(self):
-        with _dist_server.serve() as base:
-            self.assertTrue(base.startswith("http://127.0.0.1:"))
-        self.assertEqual(socketserver.ThreadingTCPServer.request_queue_size, 128)
+    def test_shared_serve_listens_with_it(self):
+        # Record the backlog the server actually passes to listen(), so a subclass that sets its own lower value fails.
+        seen = []
+        original = socketserver.TCPServer.server_activate
 
+        def record(server):
+            seen.append(server.request_queue_size)
+            original(server)
+
+        with mock.patch.object(socketserver.TCPServer, "server_activate", record):
+            with _dist_server.serve() as base:
+                self.assertTrue(base.startswith("http://127.0.0.1:"))
+        self.assertEqual(seen, [128])
 
 if __name__ == "__main__":
     unittest.main()
