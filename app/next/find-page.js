@@ -355,6 +355,34 @@
     renderPickups();
   }
 
+  /* ---------- waiver pickups: "Add to my team" (roster moves) ---------- */
+  var pending = null;
+  function moves() { var m = DDF.state ? DDF.state.get("moves", []) : []; return Array.isArray(m) ? m : []; }
+  function setMoves(list) {
+    if (DDF.league && DDF.league.setMoves) DDF.league.setMoves(list);
+    else { DDF.state.set("moves", list); if (DDF.league && DDF.league.refresh) DDF.league.refresh(); }
+  }
+  function askMove(r) {
+    pending = {add: String(r.candidate.player_key), drop: r.drop ? String(r.drop.player_key) : null, name: r.name, dropName: r.drop ? r.drop.name : null};
+    $("pk-confirm-text").textContent = "Move " + r.name + " from Waivers to My team" + (pending.dropName ? ", and " + pending.dropName + " to Waivers" : "") + "?";
+    $("pk-confirm-move").hidden = false;
+    $("pk-confirm-yes").focus();
+  }
+  function confirmMove() {
+    if (!pending) return;
+    var list = moves().concat([{add: pending.add, drop: pending.drop, at: Date.now()}]);
+    var done = pending.name;
+    pending = null;
+    $("pk-confirm-move").hidden = true;
+    setMoves(list);
+    var box = $("pickup-cards");
+    var mv = moves();
+    $("pk-undo-move").hidden = !mv.length;
+    $("pk-moves-line").textContent = mv.length ? mv.length + (mv.length === 1 ? " roster move" : " roster moves") + " kept in this browser." : "";
+    $("pk-moves-status").textContent = done + " moved to your team.";
+    run(false);
+  }
+
   /* ---------- waiver pickups ---------- */
   function runPickups(cur, me, ctx) {
     var av = available(cur);
@@ -387,7 +415,7 @@
     var below = DDF.find.pickupsByBasis(results, gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
     var res = {length: picked.total};
     var B = basis();
-    box.innerHTML = picked.list.map(function (e) {
+    box.innerHTML = picked.list.map(function (e, i) {
       var r = e.r, bench = e.basis === "bench";
       var drop = r.drop ? r.drop.name : null;
       var href = BUILD + "?mode=league&waivers=1" + (drop ? "&drop=" + encodeURIComponent(drop) : "") + "&add=" + encodeURIComponent(r.name);
@@ -397,8 +425,9 @@
         + '<div class="pk-meta"><span class="ptag wv">Waivers</span><span class="fit">' + esc(r.verdict) + '</span><span class="ptag" data-basis-tag>' + DDF.find.BASES[e.basis] + "</span></div></div>"
         + '<div class="pk-gain"><small>' + (bench ? "Depth value (bench, " + esc(B.you) + ")" : "Your starters (" + esc(B.you) + ")") + '</small><b class="gain">' + shown(e.gain) + "</b>"
         + '<small class="pk-total">With bench ' + shown(r.totalDelta) + "</small></div>"
-        + '<div class="pk-act"><a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
+        + '<div class="pk-act"><button type="button" data-add-move="' + i + '">Add to my team</button><a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
     }).join("");
+    box._list = pass;
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
       : gb === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.") : "";
     var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
@@ -414,6 +443,9 @@
     $("pickup-count").textContent = pass.length + (pass.length === 1 ? " pickup" : " pickups");
     var p = on ? pass.length : 0, t = footerTargets;
     $("result-count").textContent = t + (t === 1 ? " target" : " targets") + (p ? " · " + p + (p === 1 ? " pickup" : " pickups") : "") + " · alternative give players grouped";
+    var mv = moves();
+    $("pk-undo-move").hidden = !mv.length;
+    $("pk-moves-line").textContent = mv.length ? mv.length + (mv.length === 1 ? " roster move" : " roster moves") + " kept in this browser." : "";
   }
 
   /* ---------- page wiring ---------- */
@@ -479,6 +511,16 @@
         var sec = $("sec-waivers"); if (sec) { sec.open = true; sec.scrollIntoView({behavior: "smooth", block: "start"}); }
       });
     }
+    $("pickup-cards").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-add-move]"); if (!b) return;
+      var r = $("pickup-cards")._list && $("pickup-cards")._list[+b.dataset.addMove]; if (r) askMove(r);
+    });
+    $("pk-confirm-no").onclick = function () { pending = null; $("pk-confirm-move").hidden = true; $("pk-moves-status").textContent = "Move cancelled."; };
+    $("pk-confirm-yes").onclick = confirmMove;
+    $("pk-undo-move").onclick = function () {
+      var list = moves(); list.pop(); setMoves(list); run(false);
+      $("pk-moves-status").textContent = "Last move undone.";
+    };
     $("apply").addEventListener("click", function () { document.querySelector(".find-constraints").open = false; $("constraint-note").textContent = ""; run(false); });
     $("reset").addEventListener("click", function () {
       document.querySelectorAll(".size").forEach(function (x) { x.checked = S.defaultSizes.split(",").indexOf(x.value) >= 0; });
