@@ -253,8 +253,10 @@
   var YAHOO_SEARCH_NOISE_RE = /^(?:Yahoo\s*Sports\s*)+(?:Search\s*query\s*S?)?$|^Search\s*query\s*S?$/i;
   // Injury tags glued directly onto a name: "LoveQ", "EgbukaQ", "Samuel Sr.O"
   // Single uppercase letter Q/O/D right after a lowercase letter or period, or
-  // multi-char tags like IR/SSPD/PUP/DTD after a lowercase letter.
-  var INJURY_TAG_GLUED = /([a-z.])(Q|O|D|IR|SSPD|PUP|DTD)$/;
+  // multi-char tags like IR/SSPD/PUP/DTD after a lowercase letter. Yahoo also prints
+  // IR-R, PUP-R/P, NFI-R/A, SUSP and NA ("RJ HarveyIR-R", "Brandon AiyukNA"), and tags after a
+  // roman-numeral suffix ("Ollie Gordon IIQ"), JEG-1843.
+  var INJURY_TAG_GLUED = /([a-z.]|\s(?:II|III|IV))(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A|DTD|NA)$/;
 
   function cleanYahooName(raw) {
     var s = raw;
@@ -480,7 +482,7 @@
         var team = normTeam(teamLine);
         if (!team) continue;
         var j = i - 2;
-        if (/^(Q|O|D|IR|SSPD|PUP|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(lines[j].trim()) && j > 0) j--;
+        if (/^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(lines[j].trim()) && j > 0) j--;
         var single = lines[j].trim();
         if (!single || normTeam(single)) continue;
         take(single, team, ESPN_POS_TOKENS[ln], single);
@@ -685,7 +687,7 @@
         for (var look = 0; look < 5 && scan + look < lines.length; look++) {
           var ln = lines[scan + look].trim();
           if (!ln) continue;
-          if (/^(Q|O|D|IR|SSPD|PUP|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(ln) && !injuryTag) {
+          if (/^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(ln) && !injuryTag) {
             injuryTag = ln;
             continue;
           }
@@ -836,7 +838,7 @@
           found = true;
           break;
         }
-        if (/^(Q|O|D|IR|SSPD|PUP)$/i.test(ln) && !injTag) {
+        if (/^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A)$/i.test(ln) && !injTag) {
           injTag = ln;
           continue;
         }
@@ -914,7 +916,7 @@
           }
           i += 3;
           // Skip injury tag line
-          if (i < end && /^(Q|O|D|IR|SSPD|PUP)$/i.test(lines[i].trim())) i++;
+          if (i < end && /^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A)$/i.test(lines[i].trim())) i++;
           continue;
         }
       }
@@ -1540,6 +1542,7 @@
     }
     return heads;
   }
+  var TEAM_POS_LINE_RE = /^[A-Za-z]{2,4}\s*[-–]\s*[A-Z][A-Z\/,]{0,7}$/;   // "Ari - K", "Sea - QB", "Nyj - DEF"
   function markerHeaders(lines, index) {
     var heads = [];
     for (var i = 0; i < lines.length; i++) {
@@ -1552,7 +1555,14 @@
         if (lineIsPlayer(u, index)) break;          // ran into the previous team's table
         if (plausibleTeamName(u, index)) { name = cleanTeamName(u); break; }
       }
-      heads.push({line: i, name: name});
+      // nameLine: when the team name sits right above its table (only blank lines between), the previous team's block
+      // ends above that name, so a name like "Jackson My Purdy Brock" is never read as a player on the team above
+      // (JEG-1843). Kickers / Defense tables keep the old boundary: the line above them is the previous table's player,
+      // and so does any "name" that is a Yahoo team-position line ("Ari - K" above an IDP "Defensive Players" table).
+      var head = {line: i, name: name};
+      if (name && !/kicker|defen[cs]e/i.test(lines[i]) && !TEAM_POS_LINE_RE.test(lines[j].trim())
+          && lines.slice(j + 1, i).every(function (l) { return !l.trim(); })) head.nameLine = j;
+      heads.push(head);
     }
     return heads;
   }
@@ -1603,7 +1613,8 @@
     var teams = [];
     for (var h = 0; h < heads.length; h++) {
       var from = heads[h].line + 1;
-      var to = h + 1 < heads.length ? heads[h + 1].line : lines.length;
+      var next = heads[h + 1];
+      var to = next ? (next.nameLine !== undefined ? next.nameLine : next.line) : lines.length;
       var blockLines = lines.slice(from, to);
       var ex = extractPlayers(blockLines.join("\n"), playerRows);
       // The extractor also flags slot and position lines ("D/ST", "SEA K") as unmatched kickers and defenses: drop those,
