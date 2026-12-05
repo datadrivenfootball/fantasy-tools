@@ -79,6 +79,16 @@
     // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
     // reader's choice (entries typed one at a time are judged on it again), and the note says what is shown.
     var picked = DDF.find.pickupsLoosened(lastOut ? lastOut.results : [], askedBasis, askedMin);
+    // JEG-1867: strip K and DEF unless the include-kdef toggle is on.
+    var includeKDef = $("include-kdef") && $("include-kdef").checked;
+    if (!includeKDef) {
+      picked = Object.assign({}, picked, {list: picked.list.filter(function (e) {
+        var r = e.r;
+        if (r.pos === "K" || r.pos === "DEF" || r.pos === "DST") return false;
+        if (r.drop && typeof r.drop.player_key === "string" && /^x:(K|DEF|DST):/.test(r.drop.player_key)) return false;
+        return true;
+      })});
+    }
     var basis = picked.basis, min = picked.min;
     var pass = picked.list.map(function (e) { return e.r; }), below = picked.total - pass.length;
     box.innerHTML = picked.list.map(function (e, i) {
@@ -187,6 +197,7 @@
     };
     $("adds-min").addEventListener("change", render);
     $("adds-basis").addEventListener("change", render);
+    if ($("include-kdef")) { $("include-kdef").addEventListener("change", render); }
     $("adds").addEventListener("click", function (e) {
       var b = e.target.closest("[data-add-move]"); if (!b) return;
       var r = $("adds")._list[+b.dataset.addMove]; if (r) askMove(r);

@@ -371,6 +371,14 @@
     return (S.pickups ? S.pickups.results : []).filter(function (r) { return r.starterDelta !== null && gainOf(r) > 0 && !rostered.has(keyOf(r.candidate)); })
       .map(function (r) { return {row: r.candidate, starterDelta: r.starterDelta}; });
   }
+  // JEG-1867: K and DEF are excluded from waiver pickups by default (both the add and the drop side).
+  // The drop side is detected by its player_key prefix: unpriced K/DEF get "x:K:...", "x:DEF:...", "x:DST:..." keys.
+  function isKDefEntry(e) {
+    var r = e.r;
+    if (r.pos === "K" || r.pos === "DEF" || r.pos === "DST") return true;
+    if (r.drop && typeof r.drop.player_key === "string" && /^x:(K|DEF|DST):/.test(r.drop.player_key)) return true;
+    return false;
+  }
   function renderPickups() {
     var box = $("pickup-cards"), note = $("pickup-note"), combos = $("pickup-combos");
     var on = $("see-waivers").checked && !$("sec-waivers").hidden;
@@ -378,6 +386,9 @@
     // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
     // reader's choice, so a later render (new data, a moved player) is judged on it again, and the note says what is shown.
     var picked = DDF.find.pickupsLoosened(S.pickups ? S.pickups.results : [], askedBasis, askedMin);   // JEG-1648
+    // JEG-1867: strip K and DEF from the list unless the reader has opted them in.
+    var includeKDef = $("include-kdef") && $("include-kdef").checked;
+    if (!includeKDef) { picked = Object.assign({}, picked, {list: picked.list.filter(function (e) { return !isKDefEntry(e); })}); }
     var gb = picked.basis, min = picked.min;
     var pass = picked.list.map(function (e) { return e.r; });
     var below = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
@@ -466,6 +477,14 @@
     $("minimum-gain").addEventListener("change", renderPickups);
     $("see-waivers").addEventListener("change", function () { applyShow(); renderPickups(); });
     $("pickup-basis").addEventListener("change", renderPickups);
+    // JEG-1867: include-kdef toggle and jump-to-waivers button.
+    if ($("include-kdef")) { $("include-kdef").addEventListener("change", renderPickups); }
+    if ($("jump-to-waivers")) {
+      $("jump-to-waivers").addEventListener("click", function () {
+        var cb = $("see-waivers"); if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
+        var sec = $("sec-waivers"); if (sec) { sec.open = true; sec.scrollIntoView({behavior: "smooth", block: "start"}); }
+      });
+    }
     $("apply").addEventListener("click", function () { document.querySelector(".find-constraints").open = false; $("constraint-note").textContent = ""; run(false); });
     $("reset").addEventListener("click", function () {
       document.querySelectorAll(".size").forEach(function (x) { x.checked = S.defaultSizes.split(",").indexOf(x.value) >= 0; });
