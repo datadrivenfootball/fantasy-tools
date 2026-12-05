@@ -22,15 +22,21 @@
 //             stat, else FP projection, else FP ECR market), not averaged
 //   market    FP ECR mapped onto ESPN's published dollar curve
 //   platform  ESPN's published auction values
+// The player set and prices are the board's (2026-11-30): the inputs become
+// the rows the board reads, DraftData.assemble joins them (market-only
+// players included, two books averaged), and buildPrices mirrors
+// draft-core buildModel (tests/test_draft_engine.py BoardEqualsBacktest).
 // Keepers are treated as already sold: predictions are inflated by the
 // draft-start inflation of each price map (engine.inflation).
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { parseEspn, parseFpEcr, SEASON } from "../supabase/functions/draft-pull/parse.js";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const E = require(path.join(ROOT, "app", "draft", "draft-engine.js"));
+const DATA = require(path.join(ROOT, "app", "draft", "draft-data.js"));
 const LINEUP = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "lineup_parameters.json"), "utf8"));
 const SKILL = ["QB", "RB", "WR", "TE"];
 
@@ -100,6 +106,7 @@ function balancedObject(text, start) {
   throw new Error("unbalanced JSON object");
 }
 
+// rows: the page as the daily pull stores it (draft_market_values rows).
 export function ecrRanks(file) {
   const t = fs.readFileSync(file, "utf8");
   const m = /ecrData\s*=\s*/.exec(t);
@@ -107,48 +114,67 @@ export function ecrRanks(file) {
   const out = new Map();
   d.players.filter(p => SKILL.includes(p.player_position_id))
     .forEach(p => out.set(normName(p.player_name), Number(p.rank_ecr)));
-  return { ranks: out, lastUpdated: d.last_updated, year: d.year, scoring: d.scoring };
+  return { ranks: out, lastUpdated: d.last_updated, year: d.year, scoring: d.scoring,
+    rows: parseFpEcr(t, d.scoring, Number(d.year)).rows };
 }
 
+// The table (one item per player) feeds the AAV sales; table.rows carries
+// the pull's rows (one per player per format) for buildPrices.
 const ESPN_POS = { 1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "DST" };
 export function espnTable(doc) {
-  return doc.players.map(r => r.player).map(p => ({
+  const table = doc.players.map(r => r.player).map(p => ({
     name: normName(p.fullName), pos: ESPN_POS[p.defaultPositionId],
     std: p.draftRanksByRankType?.STANDARD?.auctionValue ?? null,
     ppr: p.draftRanksByRankType?.PPR?.auctionValue ?? null,
     aav: p.ownership?.auctionValueAverage ?? null,
   }));
+  table.rows = parseEspn(doc, SEASON).rows;
+  return table;
 }
 
+const STAT_COLUMNS = { pass_yds: "passing_yards", pass_tds: "passing_tds", ints: "interceptions",
+  rush_yds: "rushing_yards", rush_tds: "rushing_tds", rec: "receptions", rec_yds: "receiving_yards",
+  rec_tds: "receiving_tds", fum_lost: "fumbles_lost" };
+const ECR_FORMAT = { standard: "STD", half: "HALF", ppr: "PPR" };
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+// The board's player set from the backtest's inputs: the rows the board
+// reads from Supabase, joined by DraftData.assemble (the board's own code).
+// So a market-only player (an ECR or ESPN row with no projection) is a
+// player here too, and two books' lines for one market are averaged.
+export function boardBundle({ fp, vegas, espn, ecr }) {
+  const projections = fp.map(r => Object.assign({ player_key: r.key, player_name: r.name, position: r.pos, team: r.team || "" },
+    Object.fromEntries(Object.entries(STAT_COLUMNS).map(([k, col]) => [col, r[k]]))));
+  // The board's query order: source, scoring, source_player_id.
+  const market = [...((ecr && ecr.rows) || []), ...((espn && espn.rows) || [])]
+    .sort((a, b) => byText(a.source, b.source) || byText(a.scoring, b.scoring) || byText(a.source_player_id, b.source_player_id));
+  const lines = vegas.map(v => ({ player_key: v.player_key ?? null, player_name: v.name, market: v.market, line: v.line }));
+  return DATA.assemble({ projections, market, vegas: lines });
+}
+
+// Prices for one league, shaped line for line as app/draft/draft-core.js
+// buildModel shapes the board's (mirrored, not imported: buildModel has no
+// vegasScale switch). tests/test_draft_engine.py BoardEqualsBacktest pins
+// the two equal.
 export function buildPrices({ league, fp, vegas, espn, ecr, vegasScale }) {
-  // league.ecr names the published format closest to the league's scoring.
-  const scoringKey = league.ecr === "standard" ? "std" : "ppr";
-  const players = {}, fpStats = {}, byName = new Map();
-  fp.forEach(r => {
-    const k = String(r.key);
-    players[k] = { pos: r.pos, name: r.name };
-    fpStats[k] = Object.fromEntries(Object.entries(r).map(([f, v]) => [f, typeof v === "string" && f !== "name" && f !== "pos" && f !== "team" ? Number(v) : v]));
-    byName.set(normName(r.name), k);
+  const bundle = boardBundle({ fp, vegas, espn, ecr });
+  // league.ecr names the published format closest to the league's scoring
+  // (the board: rec 0.75+ PPR, 0.25+ Half); ESPN publishes STD and PPR only.
+  const fmt = ECR_FORMAT[league.ecr] || "PPR", efmt = league.ecr === "standard" ? "STD" : "PPR";
+  const players = {}, byName = new Map(), proj = {}, vegasStats = {}, ecrByKey = {}, platformRaw = {}, curve = [];
+  let marketOnly = 0;
+  bundle.players.forEach(p => {
+    if (!SKILL.includes(p.pos)) return;
+    players[p.key] = { pos: p.pos, name: p.name };
+    if (!byName.has(normName(p.name))) byName.set(normName(p.name), p.key);
+    if (p.proj) proj[p.key] = p.proj; else marketOnly += 1;
+    if (p.vegas) { const s = E.vegasStatLine(p.vegas, p.proj); if (s) vegasStats[p.key] = s; }
+    if (p.ecr[fmt] && p.ecr[fmt].rank != null) ecrByKey[p.key] = p.ecr[fmt].rank;
+    const d = p.espn[efmt];
+    if (d != null) { platformRaw[p.key] = d; if (d > 0) curve.push(d); }
   });
-  const lines = {};
-  vegas.forEach(v => {
-    const k = byName.get(normName(v.name));
-    if (!k) return;
-    // null, "" and non-numeric lines are missing, never 0 (fourth review).
-    const line = typeof v.line === "number" || (typeof v.line === "string" && v.line.trim()) ? Number(v.line) : NaN;
-    if (!Number.isFinite(line)) return;
-    (lines[k] ||= {})[v.market] = line;
-  });
-  const vegasStats = {};
-  Object.entries(lines).forEach(([k, l]) => { const s = E.vegasStatLine(l, fpStats[k]); if (s) vegasStats[k] = s; });
-  const espnSkill = espn.filter(p => SKILL.includes(p.pos));
-  const curve = espnSkill.map(p => p[scoringKey]).filter(v => v != null && v > 0);
-  const ecrByKey = {};
-  for (const [nm, rank] of ecr.ranks) { const k = byName.get(nm); if (k) ecrByKey[k] = rank; }
   const fpMarketRaw = E.rankImpliedDollars(ecrByKey, curve);
-  const platformRaw = {};
-  espnSkill.forEach(p => { const k = byName.get(p.name); if (k && p[scoringKey] != null) platformRaw[k] = p[scoringKey]; });
-  const build = E.ddfDraftValues({ league, players, projections: { fp: fpStats }, vegas: vegasStats,
+  const build = E.ddfDraftValues({ league, players, projections: { fp: proj }, vegas: vegasStats,
     markets: { fp_ecr: fpMarketRaw }, lineupConfig: LINEUP, vegasScale });
   return {
     players, byName, values: build.values,
@@ -158,7 +184,7 @@ export function buildPrices({ league, fp, vegas, espn, ecr, vegasScale }) {
     method: build.pipeline.method, source: build.source, sourceCounts: build.counts,
     vegasFactors: build.vegasFactors, vegasFactorN: build.vegasFactorN,
     vegasFactorBasis: build.vegasFactorBasis, vegasFactorPooledN: build.vegasFactorPooledN,
-    coverage: { fp: Object.keys(fpStats).length, vegas: Object.keys(vegasStats).length,
+    coverage: { fp: Object.keys(proj).length, marketOnly, vegas: Object.keys(vegasStats).length,
       ecr: Object.keys(ecrByKey).length, platform: Object.keys(platformRaw).length },
   };
 }

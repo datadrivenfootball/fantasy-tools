@@ -474,7 +474,9 @@ class ReviewCases(unittest.TestCase):
 
 
 class NotLive(unittest.TestCase):
-    """Hold (Jeremy, 2026-11-16): nothing references the draft engine yet."""
+    """Hold (Jeremy, 2026-11-16): nothing references the draft engine. Lifted for the draft page alone
+    (Jeremy, 2026-12-04: "Publish, but unlinked"): pipelines/build_draft_page.py publishes /draft/, and no
+    other page or build uses the engine."""
 
     def test_no_live_page_or_build_references_the_engine(self):
         hits = []
@@ -486,7 +488,7 @@ class NotLive(unittest.TestCase):
                             hits.append(str(p.relative_to(ROOT)))
                     except OSError:
                         pass
-        self.assertEqual(hits, [])
+        self.assertEqual(hits, ["pipelines/build_draft_page.py"])
 
 
 if __name__ == "__main__":
@@ -650,3 +652,102 @@ class FifthReviewEngine(unittest.TestCase):
             {"season_rec_yds": "1375.5"}, {"season_rec_yds": " 1375.5 "}, {"season_rec_yds": 1375.5})) + "]")
         self.assertEqual(len(set(got)), 1)
         self.assertIsNotNone(got[0])
+
+
+_EQUIV_JS = r"""
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const C = require('./app/draft/draft-core.js');
+const LINEUP = require('./config/lineup_parameters.json');
+const B = await import('./tools/draft_backtest.mjs');
+const bundle = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+const ECR = { STD: 'standard', HALF: 'half', PPR: 'ppr' };
+const ZERO = { pass_yds: 0, pass_tds: 0, ints: 0, rush_yds: 0, rush_tds: 0, rec: 0, rec_yds: 0, rec_tds: 0, fum_lost: 0 };
+// The bundle as the backtest's inputs: projections, Vegas rows, and the
+// pull's market rows (one ECR format, both ESPN formats).
+function inputs(fmt) {
+  const fp = [], vegas = [], ecrRows = [], espnRows = [];
+  bundle.players.forEach(p => {
+    const id = String(p.key).replace(/^(fp|espn):/, '');
+    if (p.proj) fp.push(Object.assign({ key: p.key, name: p.name, pos: p.pos, team: p.team }, ZERO, p.proj));
+    if (p.vegas) Object.entries(p.vegas).forEach(([m, l]) => vegas.push({ name: p.name, market: m, line: l }));
+    const e = p.ecr[fmt];
+    if (e) ecrRows.push({ source: 'fantasypros_ecr', scoring: fmt, source_player_id: 'f' + id, player_name: p.name,
+      pos: p.pos, team: p.team, bye: p.bye, rank_overall: e.rank, tier: e.tier ?? null, rank_sd: e.sd ?? null });
+    ['STD', 'PPR'].forEach(sc => { if (p.espn[sc] != null) espnRows.push({ source: 'espn', scoring: sc,
+      source_player_id: 'e' + id, player_name: p.name, pos: p.pos, team: p.team, dollars: p.espn[sc], aav: p.espn.aav ?? null }); });
+  });
+  return { fp, vegas, espn: Object.assign([], { rows: espnRows }), ecr: { ranks: [], rows: ecrRows } };
+}
+const base = C.defaultLeague();
+const uneq = JSON.parse(JSON.stringify(base)); uneq.teams[0].budget = 0; uneq.teams[1].budget = 260;
+const leagues = {
+  half: base,
+  ppr: Object.assign({}, base, { scoring: Object.assign({}, base.scoring, { rec: 1 }), scoringLabel: null }),
+  std_superflex: Object.assign({}, base, { scoring: Object.assign({}, base.scoring, { rec: 0 }), scoringLabel: null,
+    slots: Object.assign({}, base.slots, { SUPERFLEX: 1 }) }),
+  unequal_budgets: uneq,
+};
+const out = {};
+Object.entries(leagues).forEach(([name, l]) => {
+  const league = C.normalizeLeague(l);
+  const m = C.buildModel(bundle, league, {}, LINEUP);
+  const fmt = C.ecrFormat(league);
+  const p = B.buildPrices(Object.assign({ league: Object.assign({}, C.engineLeague(league), { ecr: ECR[fmt] }) }, inputs(fmt)));
+  const id = (pl, k) => pl[k].name + '|' + pl[k].pos; // market-only keys are minted per side
+  out[name] = {};
+  ['ours', 'market', 'platform'].forEach(f => {
+    const a = {}, b = {};
+    Object.keys(m.prices[f]).forEach(k => { a[id(m.players, k)] = m.prices[f][k]; });
+    Object.keys(p[f]).forEach(k => { b[id(p.players, k)] = p[f][k]; });
+    const marketOnly = Object.keys(m.prices[f]).filter(k => !m.players[k].proj && m.prices[f][k] > league.minBid).length;
+    out[name][f] = { board: a, backtest: b, marketOnly };
+  });
+});
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+class BoardEqualsBacktest(unittest.TestCase):
+    """The board's prices (draft-core buildModel) equal tools/draft_backtest.mjs
+    buildPrices player for player, market-only players included (Jeremy,
+    2026-11-30: "Keep, fix doc + backtest")."""
+
+    @classmethod
+    def setUpClass(cls):
+        from tests.draft_app_fixture import bundle
+        b = bundle()
+        # Market-only players (no projection) that do get prices.
+        b["players"] += [
+            {"key": "fp:9001", "name": "Rookie Orphan", "pos": "WR", "team": "KC", "bye": 7, "proj": None, "vegas": None,
+             "ecr": {"STD": {"rank": 3}, "HALF": {"rank": 3}, "PPR": {"rank": 3}}, "espn": {"STD": 50, "PPR": 50}},
+            {"key": "fp:9002", "name": "Ecr Only Back", "pos": "RB", "team": "NYJ", "bye": 9, "proj": None, "vegas": None,
+             "ecr": {"STD": {"rank": 20}, "HALF": {"rank": 18}, "PPR": {"rank": 22}}, "espn": {}},
+            {"key": "espn:9003", "name": "Espn Only End", "pos": "TE", "team": "SF", "bye": 9, "proj": None, "vegas": None,
+             "ecr": {}, "espn": {"STD": 22, "PPR": 25}},
+        ]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump(b, fh)
+        try:
+            run = subprocess.run([_node(), "--input-type=module", "-e", _EQUIV_JS, fh.name],
+                                 capture_output=True, text=True, check=True, cwd=ROOT)
+        finally:
+            Path(fh.name).unlink()
+        cls.out = json.loads(run.stdout)
+
+    def test_every_price_is_identical_in_four_leagues(self):
+        self.assertEqual(set(self.out), {"half", "ppr", "std_superflex", "unequal_budgets"})
+        for league, maps in self.out.items():
+            for field, m in maps.items():
+                with self.subTest(league=league, field=field):
+                    self.assertTrue(m["board"])
+                    self.assertEqual(m["board"], m["backtest"])  # same players, exactly the same floats
+
+    def test_market_only_players_are_priced_on_both(self):
+        for league, maps in self.out.items():
+            for field in ("ours", "market", "platform"):
+                with self.subTest(league=league, field=field):
+                    self.assertGreater(maps[field]["marketOnly"], 0)
+            self.assertIn("Rookie Orphan|WR", maps["ours"]["backtest"])
+            self.assertIn("Espn Only End|TE", maps["platform"]["backtest"])
