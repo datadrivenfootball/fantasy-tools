@@ -221,6 +221,7 @@ body.league-pending .team-page{visibility:hidden}
 <dl class="league-facts"><div><dt>Format</dt><dd id="fact-format"></dd></div><div><dt>Lineup</dt><dd id="fact-lineup"></dd></div><div><dt>Source</dt><dd id="fact-source"></dd></div></dl><p class="edit-teams-line"><a href="teams.html">Edit teams</a>: fix a roster by hand, or paste your league again when rosters change.</p>
 <section class="team-table" aria-labelledby="cmp-title"><h3 id="cmp-title">How the league compares</h3><p id="cmp-intro">Select any team to see its overview. Bars show each team against the league: Strong is the top third, Average the middle third, Weak the bottom third.</p>
 <ul class="tier-legend" aria-label="Strength key" id="cmp-legend"></ul>
+<p class="cmp-held" id="cmp-held" role="note" hidden></p>
 <div class="table-wrap"><table><caption class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Every team in the league with starter and roster value on DDF and on the analyst charts; select a row to see that team</caption><thead><tr><th scope="col" aria-sort="none"><button data-sort="name" aria-label="Sort by TEAM">TEAM ↕</button> <details class="info"><summary aria-label="About TEAM">ⓘ</summary><span>Team name; Your team is the team you picked as yours.</span></details></th><th scope="col" aria-sort="none"><button data-sort="starter" aria-label="Sort by STARTER DDF">STARTER DDF ↕</button> <details class="info"><summary aria-label="About STARTER DDF">ⓘ</summary><span>Best eligible starting lineup on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystStarter" aria-label="Sort by STARTER ANALYST">STARTER ANALYST ↕</button> <details class="info"><summary aria-label="About STARTER ANALYST">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that does not run this week leaves the player out of this column.</span></details></th><th scope="col" aria-sort="none"><button data-sort="roster" aria-label="Sort by ROSTER DDF">ROSTER DDF ↕</button> <details class="info"><summary aria-label="About ROSTER DDF">ⓘ</summary><span>Full roster on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystRoster" aria-label="Sort by ROSTER ANALYST">ROSTER ANALYST ↕</button> <details class="info"><summary aria-label="About ROSTER ANALYST">ⓘ</summary><span>Full roster on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league.</span></details></th></tr></thead><tbody id="league-rows"></tbody></table></div><p class="notice" id="analyst-zero">A chart that doesn’t price a starter counts him at zero.</p><p class="notice" id="sort-status" role="status"></p>
 <div class="card asset-areas" id="team-overview" aria-live="polite" hidden></div></section>
 </section>
@@ -283,7 +284,7 @@ body.league-pending .team-page{visibility:hidden}
     $('sub-starter').textContent = 'DDF value · ' + plural(L.starters.length, 'offense starter');
     $('sub-roster').textContent = 'DDF value · ' + plural(mine.players.length, 'player') + (L.unpriced.length ? ' (' + L.unpriced.length + ' not priced)' : '');
     $('team-context').innerHTML = row
-      ? `<strong>${esc(mine.name)}</strong> ranks <strong>${ordinal(row.ranks.roster)}</strong> of ${n} in roster value and <strong>${ordinal(row.ranks.starter)}</strong> in starter value on DDF, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts. The bars below show where that value sits by position.`
+      ? `<strong>${esc(mine.name)}</strong> ranks <strong>${ordinal(row.ranks.roster)}</strong> of ${n} in roster value and <strong>${ordinal(row.ranks.starter)}</strong> in starter value on DDF, ${row.ranks.analystStarter ? 'and ' + ordinal(row.ranks.analystStarter) + ' in starter value on the analyst charts' : 'with the analyst charts held this week'}. The bars below show where that value sits by position.`
       : '';
 
     // Positions: dedicated slots, then FLEX / SUPERFLEX, each against the league's real slot medians.
@@ -397,13 +398,28 @@ body.league-pending .team-page{visibility:hidden}
   }
 
   function cell(r, key, complete) {
-    const max = Math.max(...table.map(x => x[key]).filter(v => isFinite(v)), 1);
+    // JEG-1862: a held analyst average has no value, so no bar and no tier (it was 0.0* and Strong for every team).
+    if (r.analystHeld && (key === 'analystStarter' || key === 'analystRoster')) return '<td class="number held"><span class="cell"><span>Held</span></span></td>';
+    const max = Math.max(...table.map(x => x[key]).filter(v => Number.isFinite(v)), 1);
     const t = r.tiers[key];
+    if (!t) return `<td class="number"><span class="cell"><span>${fx(r[key])}</span></span></td>`;   // not ranked: no bar, no tier
     return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${fx(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
+  }
+  // Which analyst charts the columns use this week (DDF.league.analystCharts, the two-of-three rule).
+  function heldNote() {
+    const note = $('cmp-held'), ch = DDF.league.analystCharts ? DDF.league.analystCharts() : null;
+    const names = keys => DDF.find && DDF.find.chartNames ? DDF.find.chartNames(keys) : keys.join(', ');
+    const verb = keys => keys.length === 1 ? 'is' : 'are';
+    note.hidden = !ch || !ch.held.length;
+    if (note.hidden) { note.textContent = ''; return; }
+    note.textContent = ch.use
+      ? `${names(ch.held)} ${verb(ch.held)} on hold this week, so the analyst columns use ${names(ch.use)}.`
+      : `${names(ch.held)} ${verb(ch.held)} on hold this week, so the analyst columns are held: they need at least two of CBS Sports, USA Today and FantasyPros.`;
   }
   function renderTable() {
     const rows = table.slice();
-    if (sortKey) rows.sort((a, b) => (sortKey === 'name' ? a.name.localeCompare(b.name) : a[sortKey] - b[sortKey]) * (sortAsc ? 1 : -1));
+    const num = v => Number.isFinite(v) ? v : -1;   // a held value (null) sorts below every real value
+    if (sortKey) rows.sort((a, b) => (sortKey === 'name' ? a.name.localeCompare(b.name) : num(a[sortKey]) - num(b[sortKey])) * (sortAsc ? 1 : -1));
     else rows.sort((a, b) => b.starter - a.starter || a.index - b.index);
     $('league-rows').innerHTML = rows.map(r => `<tr tabindex="0" data-team="${r.index}"${r.mine ? ' class="mine selected"' : ''}><td${r.mine ? ` data-rank="${ordinal(r.ranks.starter)}"` : ''}>${esc(r.name)}${r.mine ? '<span class="mine-badge">Your team</span>' : ''}</td>${cell(r, 'starter')}${cell(r, 'analystStarter', r.analystComplete)}${cell(r, 'roster')}${cell(r, 'analystRoster', r.analystComplete)}</tr>`).join('')
       || '<tr><td colspan="5" class="empty-rosters">No team in this league has priced players yet.</td></tr>';
@@ -417,7 +433,7 @@ body.league-pending .team-page{visibility:hidden}
     const t = tiers.teams.find(x => x.index === index);
     const by = tier => t ? Object.keys(t.positions).filter(p => t.positions[p].tier === tier) : [];
     const team = cur.teams[index], L = DDF.league.lineup(team);
-    ov.innerHTML = `<h3>${esc(r.name)} overview</h3><p class="team-context">${esc(r.name)} ranks <strong>${ordinal(r.ranks.roster)}</strong> in roster value and <strong>${ordinal(r.ranks.starter)}</strong> in starter value on DDF (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts).</p>
+    ov.innerHTML = `<h3>${esc(r.name)} overview</h3><p class="team-context">${esc(r.name)} ranks <strong>${ordinal(r.ranks.roster)}</strong> in roster value and <strong>${ordinal(r.ranks.starter)}</strong> in starter value on DDF (${r.ranks.analystStarter ? ordinal(r.ranks.analystRoster) + ' and ' + ordinal(r.ranks.analystStarter) + ' on the analyst charts' : 'analyst charts held this week'}).</p>
 <div><h3>Strong at</h3><p>${by('strong').join(', ') || 'No position at 110% or more of the league median'}</p></div>
 <div><h3>Thin at</h3><p>${by('weak').join(', ') || 'No position under 90% of the league median'}</p></div>
 <div><h3>Starters</h3><p>${L.starters.map(p => esc(p.n) + ' ' + fx(p.ddf)).join(' · ') || 'None priced'}</p></div>`;
@@ -443,6 +459,7 @@ body.league-pending .team-page{visibility:hidden}
     const n = table.length;
     $('cmp-intro').textContent = `${plural(n, 'team')} with priced players${c.settings.teams !== c.teams.length ? ' (league size ' + c.settings.teams + ')' : ''}. Select any team to see its overview. Strong is the top third of the league on that column, Average the middle third, Weak the bottom third.`;
     $('cmp-legend').innerHTML = rankThirds(n).map(([k, l]) => `<li><span class="sw ${k}" aria-hidden="true"></span>${l}</li>`).join('');
+    heldNote();
     renderTable();
     $('team-overview').hidden = true;
   }

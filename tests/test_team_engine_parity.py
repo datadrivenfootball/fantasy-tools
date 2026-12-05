@@ -62,6 +62,11 @@ ORACLE = r"""(league) => {
   const listed = got => got.map(r => { const est = r.estimated || {}; if (!CH.some(k => est[k])) return r;
     const v = {...r.values}; CH.forEach(k => { if (est[k]) v[k] = 0; }); return {...r, values: v}; });
   // complete = every DDF starter has a value on that chart (a bench player without one adds nothing)
+  // JEG-1862: the Analyst charts average on team and partners uses the analyst charts this week prices when at least two of
+  // the three do (Jeremy 2026-11-18, option A); below two it is held (null: 'Held' on team, no rank or tier).
+  const info = C.getSourceInfo ? C.getSourceInfo() : [];
+  const on = ['cbs', 'usatoday', 'fantasypros'].filter(k => info.some(i => i.key === k && i.available));
+  const use = on.length >= 2 ? on : null;
   const onChart = (t, rows, key) => t.L.starters.every(r => { const x = rows[t.rows.indexOf(r)]; return typeof x.values[key] === 'number' && isFinite(x.values[key]); });
   const teams = league.teams.map((t, i) => {
     const got = [];
@@ -71,8 +76,8 @@ ORACLE = r"""(league) => {
       if (r && !got.includes(r)) got.push(r);
     });
     const L = F.lineupValue(got, shape, 'ddf_value');
-    const chart = F.withChartAverage(listed(got), ['cbs', 'usatoday', 'fantasypros']);
-    const A = F.lineupValue(chart, shape, F.MARKET_KEY);
+    const chart = F.withChartAverage(listed(got), use || []);
+    const A = use ? F.lineupValue(chart, shape, F.MARKET_KEY) : {starterValue: null, total: null};
     const V = F.lineupValue(chart, shape, 'fantasycalc');
     return {i, name: t.name, rows: got, chart, L, A, V};
   }).filter(t => t.rows.length);
@@ -88,14 +93,16 @@ ORACLE = r"""(league) => {
     medians[p].forEach((m, k) => { if (m === null) return; const r = mine.L.slots[p][k]; const v = r ? r.values.ddf_value : 0; score += Math.min(v, 1.25 * m); ms += m; });
     if (ms > 0) posTiers[p] = tierOf(score / ms);
   });
-  const n = teams.length, a = Math.round(n / 3), b = Math.round(2 * n / 3);
   const cols = {starter: t => t.L.starterValue, analystStarter: t => t.A.starterValue, roster: t => t.L.total, analystRoster: t => t.A.total};
   const table = {};
+  const real = v => typeof v === 'number' && isFinite(v);
   teams.forEach(t => {
     table[t.name] = {};
     Object.keys(cols).forEach(c => {
-      const rank = 1 + teams.filter(o => cols[c](o) > cols[c](t)).length;
-      table[t.name][c] = [fx(cols[c](t)), rank <= a ? 'Strong' : rank <= b ? 'Average' : 'Weak'];
+      if (!real(cols[c](t))) { table[t.name][c] = ['Held', null]; return; }
+      const judged = teams.filter(o => real(cols[c](o))), m = judged.length;
+      const rank = 1 + judged.filter(o => cols[c](o) > cols[c](t)).length;
+      table[t.name][c] = [fx(cols[c](t)), rank <= Math.round(m / 3) ? 'Strong' : rank <= Math.round(2 * m / 3) ? 'Average' : 'Weak'];
     });
   });
   const avg = new Map(F.withChartAverage(mine.rows, ['cbs', 'usatoday', 'fantasypros']).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
@@ -122,7 +129,7 @@ READ_TEAM = r"""() => {
   document.querySelectorAll('#league-rows tr[data-team]').forEach(tr => {
     const td = [...tr.cells];
     const name = td[0].childNodes[0].textContent.trim();
-    const cell = c => [c.querySelector('.cell > span').textContent.replace('*', '').trim(), c.querySelector('.tier').textContent.trim()];
+    const cell = c => [c.querySelector('.cell > span').textContent.replace('*', '').trim(), c.querySelector('.tier') ? c.querySelector('.tier').textContent.trim() : null];
     table[name] = {starter: cell(td[1]), analystStarter: cell(td[2]), roster: cell(td[3]), analystRoster: cell(td[4])};
   });
   return {starter: num(document.getElementById('val-starter')), roster: num(document.getElementById('val-roster')), posTiers, table};
