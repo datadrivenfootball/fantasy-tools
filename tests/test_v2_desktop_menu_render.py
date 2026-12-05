@@ -14,9 +14,11 @@ landing route, Customize, and a menu wider than the screen must each make the ch
 """
 from __future__ import annotations
 
+import socket
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests import _render_env
 from tests.test_v2_phone_weight_render import _served
@@ -208,6 +210,20 @@ def run_checks(css=None, js=None) -> list[str]:
 
 
 class DesktopMenuRenderTest(unittest.TestCase):
+    def test_server_listen_backlog(self):
+        # JEG-1852: with the default backlog of 5, the mutated builds' uncached reloads got connection resets on
+        # a busy machine, a script went missing and the TradeValueV2 wait timed out on a random mutation.
+        backlogs = []
+        listen = socket.socket.listen
+
+        def record(sock, *args):
+            backlogs.extend(args)
+            return listen(sock, *args)
+
+        with mock.patch.object(socket.socket, "listen", record), _served():
+            pass
+        self.assertTrue(backlogs and min(backlogs) >= 128, f"page server listen backlog {backlogs}, want >= 128")
+
     def test_desktop_menu(self):
         self.assertEqual(run_checks(), [])
 
