@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-06T21:16:10.669972+00:00",
+  "run_at": "2026-12-06T21:47:14.542744+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -17,9 +17,10 @@
   "outcome": "failed",
   "held": [
     "cbs",
+    "cbsros",
     "fantasycalc"
   ],
-  "hold_severity": "none",
+  "hold_severity": "red",
   "list_changes": {
     "fantasycalc": [
       "fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
@@ -51,6 +52,19 @@
         "fantasycalc"
       ],
       "hold_severity": "amber",
+      "week": 13
+    },
+    "cbsros": {
+      "reason": "fidelity: stored_vs_chart",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1037/1095 chart values equal stored snapshot 2026-12-06 (per game, 3 decimals); 58 chart values differ from the stored snapshot, 1 stored players not on the chart, 1 chart players not stored",
+      "hold_severity": "red",
       "week": 13
     }
   },
@@ -266,17 +280,24 @@
     "composite_disagreements": [],
     "values_compared": 1036659
   },
+  "fidelity_holds": {
+    "cbsros": "fidelity: stored_vs_chart"
+  },
   "post_rebuild_validation": {
     "status": "failed",
     "command": "make validate-data",
-    "failed_tests": [],
-    "assertions": [],
+    "failed_tests": [
+      "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: ['fantasycalc: prior week unavailable (no [121 chars]ng)'] != []"
+    ],
     "breaches": [],
     "make_targets": [
-      "value-check-compare"
+      "data-gate"
     ],
-    "detail": "make validate-data failed at value-check-compare",
-    "recorded_at": "2026-12-06T21:20:53.231895+00:00",
+    "detail": "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs\nAssertionError: Lists differ: ['fantasycalc: prior week unavailable (no [121 chars]ng)'] != []",
+    "recorded_at": "2026-12-06T21:54:50.293626+00:00",
     "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
