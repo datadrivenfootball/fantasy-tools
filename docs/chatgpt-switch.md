@@ -42,6 +42,27 @@ automatically; the switch below covers each by hand.
   artifacts and the `hearthbot` tools. Codex does not inherit the settings
   denials, so `AGENTS.md` repeats them as rules every harness must follow.
 
+## DDF checks run on the Mac, not GitHub Actions
+
+GitHub flagged the `datadrivenfootball` org on 2026-11-29 and no GitHub Actions
+run has started for this repo since. The site deploys to Cloudflare Pages
+(JEG-1748) and a local runner on the Mac stands in for Actions (JEG-1749,
+JEG-1754; scripts in `ci/local/`). Jeremy, 2026-11-29: "Local gate is enough."
+
+- For this repo, "green CI" in `AGENTS.md` means `ci/local/pr-gate.sh` passed
+  at the PR's exact head: its result is in `~/ddf-runner/gates/results/<sha>`
+  and is posted as the `local-gate` commit status. `gh pr checks` shows no runs,
+  and the required GitHub checks never report.
+- The poller gates open non-draft PRs one at a time (about 70 minutes each). A
+  draft, or a head it hasn't reached, is gated by hand from a checkout of the
+  branch: `bash ci/local/pr-gate.sh --pr <number> <sha>`.
+- Merges go only through `ci/local/merge-pr.sh <number>`, which refuses unless
+  the gate passed at the current head. It does not replace the approvals in
+  `AGENTS.md`: run it only for a merge those rules allow.
+- All of this runs on the Mac, so a ChatGPT agent reaches it only through a
+  Codex session in `/Users/botcomp/code/fantasy-tools`. The other repos above
+  are not in the flagged org.
+
 ## Before it happens (keeps the switch to one step)
 
 - Every In Progress ticket has a heartbeat comment at most 4 hours old with
@@ -97,7 +118,8 @@ Allowed: claim tickets, dispatch Codex build and review jobs on the Mac
 through the bridge (one provider per ticket, model and effort named, owner
 and Linear issue set), comment one milestone per ticket, and merge only what
 AGENTS.md lets the acting coordinator merge: low-risk PRs with an independent
-review on the exact head and green CI, never 10 PM to 6 AM Central.
+review on the exact head and green CI (for DDF, the local gate on the
+Mac), never 10 PM to 6 AM Central.
 
 Forbidden without Jeremy's specific yes: any other merge, any deploy, any
 Supabase migration or function deploy, production data changes or deletes,
@@ -122,8 +144,9 @@ review. Fast mode off.
 Read HANDOFF.md, then AGENTS.md, in this checkout. Work only the Linear ticket
 the coordinator names (team Jegabee). Claim it per AGENTS.md (codex label,
 claim comment, codex/JEG-<id>-<slug> branch), heartbeat at every push, and
-open a draft PR titled with (JEG-<id>). Run make validate before asking for
-review. Do not merge, deploy, run migrations or touch config/ values or
+open a draft PR titled with (JEG-<id>). Run make validate, then
+bash ci/local/pr-gate.sh --pr <number> <head sha> (GitHub Actions does not
+run for this repo), before asking for review. Do not merge, deploy, run migrations or touch config/ values or
 fixtures unless the ticket and Jeremy's quoted yes say so. Value changes pair
 JS, the Python reference and the spec reference on one branch, with
 value_check compare at 0 and zero rank-guard inversions.

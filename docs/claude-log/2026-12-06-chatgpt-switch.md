@@ -17,6 +17,11 @@ covering every active project, and a current-state pointer at the top of
 - Open ticket ids in the HANDOFF state block come from Linear `list_issues`
   (team Jegabee, updated in the last 3 days) on 2026-12-06.
 
+- DDF's checks run locally since GitHub flagged the org on 2026-11-29:
+  `ci/local/pr-gate.sh` and `ci/local/merge-pr.sh` headers say so, quoting
+  Jeremy's "Local gate is enough" (read the files). The switch plan now says
+  this instead of implying GitHub Actions is DDF's CI.
+
 ### Claimed, not confirmed
 - PSpice's current model is GPT-6 Astra, as `docs/cutover-runbook.md` records;
   not re-checked.
