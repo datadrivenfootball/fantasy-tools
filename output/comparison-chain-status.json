@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-04T04:01:18.799828+00:00",
+  "run_at": "2026-12-06T14:15:15.145114+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,29 +10,15 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
-  "held": [
-    "cbsros"
+  "failed": [
+    "post_rebuild_validation"
   ],
-  "hold_severity": "amber",
+  "success": false,
+  "outcome": "failed",
+  "held": [],
+  "hold_severity": "none",
   "list_changes": {},
-  "held_detail": {
-    "cbsros": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "cbsros",
-        "cbsros_vorp"
-      ],
-      "sections": [
-        "cbsros"
-      ],
-      "detail": "1098/1098 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: Lan Larison, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ",
-      "hold_severity": "amber",
-      "week": 13
-    }
-  },
+  "held_detail": {},
   "runner": "github-actions",
   "detail": {
     "usatoday": {
@@ -66,7 +52,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7584 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7608 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -83,7 +69,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-04 -> 12 DDF legs -> section; review passed (4404 values)",
+      "detail": "snapshot 2026-12-06 -> 12 DDF legs -> section; review passed (4392 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -91,7 +77,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-03 -> 12 DDF legs -> section; review passed (6408 values)",
+      "detail": "snapshot 2026-12-05 -> 12 DDF legs -> section; review passed (6432 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -120,7 +106,7 @@
       "lagging_one_week": true
     },
     "espn": {
-      "content_vintage": "2026-12-03",
+      "content_vintage": "2026-12-06",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -132,13 +118,13 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-04",
+      "content_vintage": "2026-12-06",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-03",
+      "content_vintage": "2026-12-05",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -159,7 +145,7 @@
     "cbsros": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-04",
+      "published_at": "2026-12-06",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -170,7 +156,7 @@
     "espn": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-03",
+      "published_at": "2026-12-06",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -181,7 +167,7 @@
     "fantasycalc": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-04T02:05:56+00:00",
+      "published_at": "2026-12-06T08:57:25+00:00",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -203,7 +189,7 @@
     "razzball": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-03",
+      "published_at": "2026-12-05",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -229,7 +215,19 @@
   ],
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
-  "fidelity_holds": {
-    "cbsros": "fidelity: publisher_vs_stored"
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "ERROR tests.test_page_load_no_404.PageLoadNo404Test.test_no_failed_requests"
+    ],
+    "assertions": [],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "ERROR tests.test_page_load_no_404.PageLoadNo404Test.test_no_failed_requests",
+    "recorded_at": "2026-12-06T14:28:18.500832+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
