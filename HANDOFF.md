@@ -11,11 +11,38 @@ Maintained by the Claude lead session at Jeremy's request (2026-10-27 CT):
 project if your usage runs out." Update it before any large or risky change
 and after each milestone; commit and push it with the relevant code.
 
-Since 2026-10-29 19:12 UTC Codex is out and Claude sessions review and merge:
-see "Review and merge protocol" in `AGENTS.md` (JEG-1218). Codex lane notes
-below are history, including any "Codex reviews and merges" line.
+Who reviews and merges is set by `AGENTS.md`, not by this file: independent
+Claude or Codex reviews count at any risk level (Jeremy, 2026-11-01), Claude
+sessions own merges, and while Claude is out the acting successor (PSpice or
+Muse) merges under decision 11. Older lines below that say "Codex is out" or
+"Codex reviews and merges" are history.
+
+**If Claude usage has run out:** follow `docs/chatgpt-switch.md`. It lists every
+active project, what stops with Claude, and the paste-ready prints for PSpice
+and each Codex session.
 
 ---
+
+## State on 2026-12-06 (read before the dated entries)
+
+The dated entries under "Resume here" stop at 2026-11-25 and are history; the
+live state is Linear and GitHub. Read it with:
+
+- Linear, team Jegabee: In Progress first, then Todo. Most claimed tickets
+  still carry the retired `owner:claude` label; treat it as `claude`.
+- Open PRs: `gh pr list --repo datadrivenfootball/fantasy-tools --state open`.
+  The repo moved from `jb-barrel-droid`; git still redirects, `gh api` does not.
+
+Workstreams open on 2026-12-06 (ticket ids only; read each ticket for state):
+
+- Week rollover: Week 13 hold JEG-1779; main data gate JEG-1777; hidden
+  value-model test failures JEG-1791.
+- Bug batch from Jeremy's Mac bug threads: JEG-1759 to JEG-1765, JEG-1862,
+  JEG-1863, JEG-1864, JEG-1867, JEG-1869; flaky render tests JEG-1836,
+  JEG-1840, JEG-1848, JEG-1756; finder rollover JEG-1849.
+- DDF login and signed-in features: JEG-1738, JEG-1736, JEG-1744, JEG-1685.
+- Draft tool: JEG-1850, JEG-1745, JEG-1838, JEG-1667 (waits on Jeremy).
+- Public source-neutral site: JEG-1730. Custom domain: JEG-1748.
 
 ## Resume here
 
