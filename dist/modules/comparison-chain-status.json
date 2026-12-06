@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-06T21:05:56.729240+00:00",
+  "run_at": "2026-12-06T21:16:10.669972+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan | fantasycalc-full-12-qb1-section full_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce | fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan | fantasycalc-half-12-qb1-section half_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce)",
     "fantasypros": "promoted 3/3",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
@@ -16,10 +16,20 @@
   "success": false,
   "outcome": "failed",
   "held": [
-    "cbs"
+    "cbs",
+    "fantasycalc"
   ],
   "hold_severity": "none",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
+      "fantasycalc-full-12-qb1-section full_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce",
+      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
+      "fantasycalc-half-12-qb1-section half_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce"
+    ]
+  },
   "held_detail": {
     "cbs": {
       "reason": "validation hold: engine and Python reference disagree",
@@ -28,6 +38,17 @@
       ],
       "sections": [
         "cbs"
+      ],
+      "hold_severity": "amber",
+      "week": 13
+    },
+    "fantasycalc": {
+      "reason": "validation hold: engine and Python reference disagree",
+      "held_series": [
+        "fantasycalc"
+      ],
+      "sections": [
+        "fantasycalc"
       ],
       "hold_severity": "amber",
       "week": 13
@@ -48,10 +69,17 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan | fantasycalc-full-12-qb1-section full_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce | fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan | fantasycalc-half-12-qb1-section half_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
+        "fantasycalc-full-12-qb1-section full_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce",
+        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
+        "fantasycalc-half-12-qb1-section half_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 58: dropped corey kiner; added seth mcgowan",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 75 -> 75: dropped mack hollins; added alec pierce"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -181,7 +209,7 @@
     "fantasycalc": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-06T15:05:49+00:00",
+      "published_at": "2026-12-06T21:11:09+00:00",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -232,10 +260,11 @@
   "value_check": {
     "verdict": "disagree",
     "disagreeing_sources": [
-      "cbs"
+      "cbs",
+      "fantasycalc"
     ],
     "composite_disagreements": [],
-    "values_compared": 1036643
+    "values_compared": 1036659
   },
   "post_rebuild_validation": {
     "status": "failed",
@@ -247,7 +276,7 @@
       "value-check-compare"
     ],
     "detail": "make validate-data failed at value-check-compare",
-    "recorded_at": "2026-12-06T21:10:35.324500+00:00",
+    "recorded_at": "2026-12-06T21:20:53.231895+00:00",
     "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
