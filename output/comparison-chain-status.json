@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-06T19:52:57.428542+00:00",
+  "run_at": "2026-12-06T20:11:57.613426+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,13 +10,29 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "green",
-  "held": [],
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
+  "held": [
+    "cbs"
+  ],
   "hold_severity": "none",
   "list_changes": {},
-  "held_detail": {},
+  "held_detail": {
+    "cbs": {
+      "reason": "validation hold: engine and Python reference disagree",
+      "held_series": [
+        "cbs"
+      ],
+      "sections": [
+        "cbs"
+      ],
+      "hold_severity": "amber",
+      "week": 13
+    }
+  },
   "runner": "github-actions",
   "detail": {
     "usatoday": {
@@ -75,7 +91,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-05 -> 12 DDF legs -> section; review passed (6456 values)",
+      "detail": "snapshot 2026-12-06 -> 12 DDF legs -> section; review passed (6552 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -122,7 +138,7 @@
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-05",
+      "content_vintage": "2026-12-06",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -187,7 +203,7 @@
     "razzball": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-05",
+      "published_at": "2026-12-06",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -212,5 +228,26 @@
     "usatoday"
   ],
   "lagging_sources": [],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
+  "value_check": {
+    "verdict": "disagree",
+    "disagreeing_sources": [
+      "cbs"
+    ],
+    "composite_disagreements": [],
+    "values_compared": 1036643
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [],
+    "assertions": [],
+    "breaches": [],
+    "make_targets": [
+      "value-check-compare"
+    ],
+    "detail": "make validate-data failed at value-check-compare",
+    "recorded_at": "2026-12-06T20:16:33.360106+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
+  }
 }
