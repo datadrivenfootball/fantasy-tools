@@ -183,7 +183,7 @@ class FieldnotesCompareTests(unittest.TestCase):
     maxDiff = None
 
     def test_every_verdict_branch_and_disclosure(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for width, height in WIDTHS:
                 with self.subTest(width=width):
                     errors: list[str] = []
@@ -266,7 +266,7 @@ class FieldnotesCompareTests(unittest.TestCase):
                     self.assertEqual(errors, [])
 
     def test_default_page_unchanged(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for width, height in WIDTHS:
                 snaps = []
                 for css in (None, without_block()):
@@ -282,7 +282,7 @@ class FieldnotesCompareTests(unittest.TestCase):
                 self.assertEqual(changed, [], f"the JEG-1138 block changed the unflagged page at {width}px")
 
     def test_guard_fails_without_block(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for css, should_pass in ((None, True), (without_block(), False)):
                 page = open_compare(browser, base, 1280, 900, css=css)
                 pick = page.evaluate(PICK, SERIES)

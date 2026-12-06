@@ -24,7 +24,8 @@ from pathlib import Path
 
 from tests import _render_env
 from tests.test_published_league_settings_render import _chromium_executable
-from tests.test_v2_modules_render import _built_dist, _serve
+from tests.test_v2_finder_render import _built_dist
+from tests.test_v2_modules_render import _serve
 
 ROOT = Path(__file__).resolve().parents[1]
 FINDER_JS = ROOT / "app" / "v2" / "finder.js"
@@ -137,7 +138,9 @@ def run_checks(overrides=None, viewports=((1440, 900), (390, 844))) -> list[str]
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     errors = []
-    with _built_dist() as base, sync_playwright() as playwright:
+    # JEG-1882: the pinned holds and every source on the newest served week (test_v2_finder_render._built_dist), so the
+    # day's fidelity holds or a week transition can't change the charts the imported rosters are valued on.
+    with _built_dist(pin_weeks=True) as base, sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium_executable(playwright))
         except PlaywrightError as exc:
