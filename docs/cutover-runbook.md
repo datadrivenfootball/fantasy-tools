@@ -51,7 +51,7 @@ description, a historical handoff or a planned action.
   linked PRs. Preserve another owner's work. Backlog is not the queue;
   `ready-for-claude` is not a general non-Claude pickup authorization.
 - [ ] Read open PRs in both repositories:
-  `gh pr list --repo JB-barrel-droid/fantasy-tools --state open` and
+  `gh pr list --repo datadrivenfootball/fantasy-tools --state open` and
   `gh pr list --repo JB-barrel-droid/agent-bridge --state open`.
   Read exact heads, draft/risk status, CI and receipts; an old handoff is not
   evidence that a PR is still pending or live.
