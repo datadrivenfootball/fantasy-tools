@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-05T12:48:58.232687+00:00",
+  "run_at": "2026-12-06T04:39:12.156521+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -12,11 +12,40 @@
   },
   "failed": [],
   "success": true,
-  "outcome": "green",
-  "held": [],
-  "hold_severity": "none",
+  "outcome": "published_with_holds",
+  "held": [
+    "cbsros",
+    "fantasycalc"
+  ],
+  "hold_severity": "red",
   "list_changes": {},
-  "held_detail": {},
+  "held_detail": {
+    "fantasycalc": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "fantasycalc"
+      ],
+      "sections": [
+        "fantasycalc"
+      ],
+      "detail": "27/1152 values match exactly across 6 columns; 1125 values differ, 12 outside the movement band; 0 live players not stored, 1 stored players not live (above the list's churn line); 2 players entered or left the bottom of the list since the save (churn)",
+      "hold_severity": "red",
+      "week": 13
+    },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1101/1101 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in th",
+      "hold_severity": "amber",
+      "week": 13
+    }
+  },
   "runner": "github-actions",
   "detail": {
     "usatoday": {
@@ -50,7 +79,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7584 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7608 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -67,7 +96,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-04 -> 12 DDF legs -> section; review passed (4404 values)",
+      "detail": "snapshot 2026-12-06 -> 12 DDF legs -> section; review passed (4404 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -75,7 +104,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-04 -> 12 DDF legs -> section; review passed (6372 values)",
+      "detail": "snapshot 2026-12-05 -> 12 DDF legs -> section; review passed (6432 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -104,7 +133,7 @@
       "lagging_one_week": true
     },
     "espn": {
-      "content_vintage": "2026-12-04",
+      "content_vintage": "2026-12-05",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -116,13 +145,13 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-04",
+      "content_vintage": "2026-12-06",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-04",
+      "content_vintage": "2026-12-05",
       "content_week": 13,
       "health_status": "ok",
       "lagging_one_week": false
@@ -143,7 +172,7 @@
     "cbsros": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-04",
+      "published_at": "2026-12-06",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -154,7 +183,7 @@
     "espn": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-04",
+      "published_at": "2026-12-05",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -165,7 +194,7 @@
     "fantasycalc": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-05T11:05:29+00:00",
+      "published_at": "2026-12-06T00:39:45+00:00",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -187,7 +216,7 @@
     "razzball": {
       "served_week": 13,
       "label_week": 13,
-      "published_at": "2026-12-04",
+      "published_at": "2026-12-05",
       "basis": "section_label",
       "expected_week": 13,
       "weeks_behind": 0,
@@ -212,5 +241,9 @@
     "usatoday"
   ],
   "lagging_sources": [],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
+  "fidelity_holds": {
+    "fantasycalc": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored"
+  }
 }
