@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-06T16:10:14.583935+00:00",
+  "run_at": "2026-12-06T16:39:11.282740+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -12,27 +12,11 @@
   },
   "failed": [],
   "success": true,
-  "outcome": "published_with_holds",
-  "held": [
-    "cbsros"
-  ],
-  "hold_severity": "red",
+  "outcome": "green",
+  "held": [],
+  "hold_severity": "none",
   "list_changes": {},
-  "held_detail": {
-    "cbsros": {
-      "reason": "fidelity: stored_vs_chart",
-      "held_series": [
-        "cbsros",
-        "cbsros_vorp"
-      ],
-      "sections": [
-        "cbsros"
-      ],
-      "detail": "1054/1098 chart values equal stored snapshot 2026-12-06 (per game, 3 decimals); 44 chart values differ from the stored snapshot, 0 stored players not on the chart, 0 chart players not stored",
-      "hold_severity": "red",
-      "week": 13
-    }
-  },
+  "held_detail": {},
   "runner": "github-actions",
   "detail": {
     "usatoday": {
@@ -228,8 +212,5 @@
     "usatoday"
   ],
   "lagging_sources": [],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
-  "fidelity_holds": {
-    "cbsros": "fidelity: stored_vs_chart"
-  }
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
 }
