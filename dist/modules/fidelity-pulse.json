@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-06T12:20:34.345526Z",
- "run_id": "815f4c69-35cb-4f85-8cff-642c4c67737b",
+ "checked_at": "2026-12-06T12:52:10.484094Z",
+ "run_id": "b148b1cf-875b-4649-8ca2-768594d147f5",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -45,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-06T12:20:34.345526Z",
+   "since": "2026-12-06T12:52:10.484094Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-05@2026-12-05T17:07:32.335888Z",
    "measured_site": null,
-   "since": "2026-12-06T12:20:34.345526Z",
+   "since": "2026-12-06T12:52:10.484094Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -276,13 +276,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "18/1146 values match exactly across 6 columns; 1128 of 1146 values moved since the save at 2026-12-06T08:57:34.463356Z (largest 100%; 3 outside the max(25%, 50) band: Fernando Mendoza); 4 players entered or left the bottom of the list since the save (churn)",
+     "summary": "20/1146 values match exactly across 6 columns; 1126 of 1146 values moved since the save at 2026-12-06T08:57:34.463356Z (largest 100%; 3 outside the max(25%, 50) band: Fernando Mendoza); 4 players entered or left the bottom of the list since the save (churn)",
      "counts": {
       "publisher_players": 193,
       "stored_players": 193,
       "compared": 1146,
-      "matched": 18,
-      "mismatched": 1128,
+      "matched": 20,
+      "mismatched": 1126,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -305,7 +305,7 @@
       "full|2": {
        "left": 193,
        "right": 193,
-       "mismatched": 188,
+       "mismatched": 186,
        "missing": 2,
        "extra": 2
       },
@@ -342,12 +342,22 @@
       {
        "type": "value_mismatch",
        "grain": "full|2",
+       "player_key": 51,
+       "name": "Brock Bowers",
+       "pos": "TE",
+       "left": "6323",
+       "right": 6077.0,
+       "delta": -246.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
        "player_key": 3289,
        "name": "Amon-Ra St. Brown",
        "pos": "WR",
-       "left": "7860",
+       "left": "7862",
        "right": 8103.0,
-       "delta": 243.0
+       "delta": 241.0
       },
       {
        "type": "value_mismatch",
@@ -402,22 +412,12 @@
       {
        "type": "value_mismatch",
        "grain": "full|2",
-       "player_key": 51,
-       "name": "Brock Bowers",
-       "pos": "TE",
-       "left": "6250",
-       "right": 6077.0,
-       "delta": -173.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 51,
-       "name": "Brock Bowers",
-       "pos": "TE",
-       "left": "6109",
-       "right": 5940.0,
-       "delta": -169.0
+       "player_key": 1761,
+       "name": "Jayden Daniels",
+       "pos": "QB",
+       "left": "5051",
+       "right": 4845.0,
+       "delta": -206.0
       }
      ],
      "outside_universe": [],
@@ -566,12 +566,23 @@
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "full|2",
+     "player_key": 51,
+     "name": "Brock Bowers",
+     "pos": "TE",
+     "left": "6323",
+     "right": 6077.0,
+     "delta": -246.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
      "player_key": 3289,
      "name": "Amon-Ra St. Brown",
      "pos": "WR",
-     "left": "7860",
+     "left": "7862",
      "right": 8103.0,
-     "delta": 243.0
+     "delta": 241.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -632,23 +643,12 @@
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "full|2",
-     "player_key": 51,
-     "name": "Brock Bowers",
-     "pos": "TE",
-     "left": "6250",
-     "right": 6077.0,
-     "delta": -173.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 51,
-     "name": "Brock Bowers",
-     "pos": "TE",
-     "left": "6109",
-     "right": 5940.0,
-     "delta": -169.0
+     "player_key": 1761,
+     "name": "Jayden Daniels",
+     "pos": "QB",
+     "left": "5051",
+     "right": 4845.0,
+     "delta": -206.0
     }
    ],
    "held": null,
@@ -1080,7 +1080,7 @@
   {
    "source": "espn",
    "label": "ESPN",
-   "status": "green",
+   "status": "amber",
    "stored_week": null,
    "chart_week": null,
    "content_week": 13,
@@ -1089,14 +1089,14 @@
    "stored_bake": "2026-12-05",
    "stages": {
     "publisher_vs_stored": {
-     "status": "green",
-     "summary": "1902/1902 values match exactly across 3 columns; parse notes: rest-of-season weeks 13-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]); 339 players without 2026 weekly projection blocks skipped: ['Hendon Hooker', 'Taylen Green', 'Dillon Gabriel', 'Devin Leary', 'Easton Stick']",
+     "status": "amber",
+     "summary": "1776/1902 values match exactly across 3 columns; 126 value mismatches, 0 publisher players not stored, 0 stored players not on the page; update available, ingest pending: the publisher changed since the save (fingerprint 783f43c2bb127736fb52f809 at the save, 5cec488ce45aba82052f76c9 now); re-sync requested (espn-supabase-sync.yml): red only if the mismatch survives it; parse notes: rest-of-season weeks 13-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]); 339 players without 2026 weekly projection blocks skipped: ['Hendon Hooker', 'Taylen Green', 'Dillon Gabriel', 'Devin Leary', 'Easton Stick']",
      "counts": {
       "publisher_players": 634,
       "stored_players": 634,
       "compared": 1902,
-      "matched": 1902,
-      "mismatched": 0,
+      "matched": 1776,
+      "mismatched": 126,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -1111,28 +1111,114 @@
       "full|1": {
        "left": 634,
        "right": 634,
-       "mismatched": 0,
+       "mismatched": 42,
        "missing": 0,
        "extra": 0
       },
       "half|1": {
        "left": 634,
        "right": 634,
-       "mismatched": 0,
+       "mismatched": 42,
        "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 634,
        "right": 634,
-       "mismatched": 0,
+       "mismatched": 42,
        "missing": 0,
        "extra": 0
       }
      },
-     "publisher_version": null,
-     "resync": null,
-     "examples": [],
+     "publisher_version": "changed",
+     "resync": {
+      "workflow": "espn-supabase-sync.yml",
+      "fingerprint": "5cec488ce45aba82052f76c9",
+      "saved_at": "2026-12-06T02:19:04.847198Z",
+      "probe_dispatched_at": null
+     },
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 1765,
+       "name": "Michael Penix Jr.",
+       "pos": "QB",
+       "left": "92.19",
+       "right": 75.9,
+       "delta": -16.29
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 1765,
+       "name": "Michael Penix Jr.",
+       "pos": "QB",
+       "left": "92.19",
+       "right": 75.9,
+       "delta": -16.29
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 1765,
+       "name": "Michael Penix Jr.",
+       "pos": "QB",
+       "left": "92.19",
+       "right": 75.9,
+       "delta": -16.29
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4280,
+       "name": "Andy Dalton",
+       "pos": "QB",
+       "left": "0.00",
+       "right": 15.08,
+       "delta": 15.08
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 4280,
+       "name": "Andy Dalton",
+       "pos": "QB",
+       "left": "0.00",
+       "right": 15.08,
+       "delta": 15.08
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 4280,
+       "name": "Andy Dalton",
+       "pos": "QB",
+       "left": "0.00",
+       "right": 15.08,
+       "delta": 15.08
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 2279,
+       "name": "Malik Nabers",
+       "pos": "WR",
+       "left": "92.51",
+       "right": 79.96,
+       "delta": -12.55
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 2279,
+       "name": "Malik Nabers",
+       "pos": "WR",
+       "left": "75.76",
+       "right": 65.66,
+       "delta": -10.1
+      }
+     ],
      "outside_universe": [],
      "unresolved": []
     },
@@ -1259,7 +1345,96 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 1765,
+     "name": "Michael Penix Jr.",
+     "pos": "QB",
+     "left": "92.19",
+     "right": 75.9,
+     "delta": -16.29
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 1765,
+     "name": "Michael Penix Jr.",
+     "pos": "QB",
+     "left": "92.19",
+     "right": 75.9,
+     "delta": -16.29
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 1765,
+     "name": "Michael Penix Jr.",
+     "pos": "QB",
+     "left": "92.19",
+     "right": 75.9,
+     "delta": -16.29
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4280,
+     "name": "Andy Dalton",
+     "pos": "QB",
+     "left": "0.00",
+     "right": 15.08,
+     "delta": 15.08
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 4280,
+     "name": "Andy Dalton",
+     "pos": "QB",
+     "left": "0.00",
+     "right": 15.08,
+     "delta": 15.08
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 4280,
+     "name": "Andy Dalton",
+     "pos": "QB",
+     "left": "0.00",
+     "right": 15.08,
+     "delta": 15.08
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 2279,
+     "name": "Malik Nabers",
+     "pos": "WR",
+     "left": "92.51",
+     "right": 79.96,
+     "delta": -12.55
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 2279,
+     "name": "Malik Nabers",
+     "pos": "WR",
+     "left": "75.76",
+     "right": 65.66,
+     "delta": -10.1
+    }
+   ],
    "held": null,
    "hold": null
   },
@@ -1685,7 +1860,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-06T12:20:34.345526Z",
+    "since": "2026-12-06T12:52:10.484094Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -2000,7 +2175,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-05@2026-12-05T17:07:32.335888Z",
     "measured_site": null,
-    "since": "2026-12-06T12:20:34.345526Z",
+    "since": "2026-12-06T12:52:10.484094Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2037,6 +2212,15 @@
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
- "resyncs": {},
+ "resyncs": {
+  "espn": {
+   "workflow": "espn-supabase-sync.yml",
+   "fingerprint": "5cec488ce45aba82052f76c9",
+   "saved_at": "2026-12-06T02:19:04.847198Z",
+   "probe_dispatched_at": null,
+   "dispatch": true,
+   "requested_at": "2026-12-06T12:52:10.484094Z"
+  }
+ },
  "holds_changed": false
 }
