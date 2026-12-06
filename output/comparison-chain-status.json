@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-06T15:11:40.800702+00:00",
+  "run_at": "2026-12-06T15:40:04.382706+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,11 +10,9 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [
-    "post_rebuild_validation"
-  ],
-  "success": false,
-  "outcome": "failed",
+  "failed": [],
+  "success": true,
+  "outcome": "green",
   "held": [],
   "hold_severity": "none",
   "list_changes": {
@@ -224,22 +222,5 @@
     "usatoday"
   ],
   "lagging_sources": [],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
-  "post_rebuild_validation": {
-    "status": "failed",
-    "command": "make validate-data",
-    "failed_tests": [
-      "ERROR tests.test_page_load_no_404"
-    ],
-    "assertions": [
-      "RuntimeError: make sync equivalent failed (rc=1): rm64/lib/python3.12/site-packages/playwright/_impl/_frame.py\", line 771, in wait_for_function"
-    ],
-    "breaches": [],
-    "make_targets": [
-      "data-gate"
-    ],
-    "detail": "ERROR tests.test_page_load_no_404\nRuntimeError: make sync equivalent failed (rc=1): rm64/lib/python3.12/site-packages/playwright/_impl/_frame.py\", line 771, in wait_for_function",
-    "recorded_at": "2026-12-06T15:29:44.822333+00:00",
-    "breach_artifact": "output/post-rebuild-validation-breaches.json"
-  }
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
 }
