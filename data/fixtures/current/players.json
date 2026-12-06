@@ -2,16 +2,16 @@
  "meta": {
   "as_of": "2026-12-06",
   "prior_blend_snapshot": "2026-09-23",
-  "espn_snapshot": "2026-12-05",
+  "espn_snapshot": "2026-12-06",
   "rz_snapshot": "2026-12-05",
   "cbsros_snapshot": "2026-12-06",
-  "espn_snapshot_id": "sha256:9270e52b43b1c16b0964ad0ae796ef536ae6bbddea5fd110f530212dd4112c20",
+  "espn_snapshot_id": "sha256:97f3cb25ce35d5d5fbab00161802e7d7eed18d0b7c61847fd83e9a8679e3a0de",
   "cbsros_snapshot_id": "sha256:8a014f9fa36e042030bda9f6897f0ddf6f4fa7576ca5494b37fd139061cd6ebd",
   "rz_snapshot_id": "sha256:d552851652e3383523ac5a2c84e3861805478c221acf31c6a9c52bd349ae0c5f",
   "n_players": 1164,
-  "n_espn_complete": 367,
-  "n_rz_complete": 530,
-  "n_rz_held": 32,
+  "n_espn_complete": 365,
+  "n_rz_complete": 532,
+  "n_rz_held": 30,
   "n_cbsros_complete": 366,
   "universe": {
    "note": "Rows = ESPN's list (priced or listed at 0) + players any current-week published chart or projection source prices. A player not on ESPN's list is espn_status 'absent' (ESPN shown as missing, never 0).",
@@ -169,7 +169,7 @@
   "pricing_note": "pricing labels are uniform 'espn_only' across all positions (JEG-ECR-EXIT 2026-10-05): the primary value IS ESPN, with ESPN-purity (every ESPN-labeled field sourced ONLY from ESPN projections) for every charted position. The source-accounting audit rejects any other label.",
   "content_observation_scopes": {},
   "dataset_status": {
-   "built_at": "2026-12-06T11:49:36Z",
+   "built_at": "2026-12-06T13:29:18Z",
    "as_of": "2026-12-06",
    "summary": {
     "live": 0,
@@ -197,7 +197,7 @@
       "note": "Every charted player carries a current value model value."
      },
      "freshness": {
-      "snapshot_date": "2026-12-05",
+      "snapshot_date": "2026-12-06",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -214,14 +214,14 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.185241Z"
+        "evaluated_at": "2026-12-06T13:29:18.866905Z"
        }
       ]
      },
      "prior": {
       "available": true,
       "prior_date": "2026-09-23",
-      "delta_summary": "Genuine prior bake (players_2026-09-23.json): 521 of 533 players changed value vs the 2026-09-23 bake; median move -37.1, mean absolute move 64.47 full-PPR trade-value points.",
+      "delta_summary": "Genuine prior bake (players_2026-09-23.json): 521 of 533 players changed value vs the 2026-09-23 bake; median move -37.1, mean absolute move 64.48 full-PPR trade-value points.",
       "espn_leg_note": "Separately, prior_blend_ros measures the ESPN-PRIMARY move (blend == ESPN since 2026-10-05): 521 of 533 players moved vs the 2026-09-23 bake."
      },
      "stale": true,
@@ -239,12 +239,12 @@
      "status": "stale",
      "shown_in_ui": true,
      "completeness": {
-      "priced": 367,
+      "priced": 365,
       "universe": 1164,
       "note": "Pure read over priced components only \u2014 missing components default to 0.0 in the primary leg (fantasy_points treats 0 identically to 'missing'). No expert blend fills the gap."
      },
      "freshness": {
-      "snapshot_date": "2026-12-05",
+      "snapshot_date": "2026-12-06",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -261,7 +261,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.185241Z"
+        "evaluated_at": "2026-12-06T13:29:18.866905Z"
        }
       ]
      },
@@ -307,7 +307,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.185500Z"
+        "evaluated_at": "2026-12-06T13:29:18.867126Z"
        }
       ]
      },
@@ -353,7 +353,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.185681Z"
+        "evaluated_at": "2026-12-06T13:29:18.867328Z"
        }
       ]
      },
@@ -399,7 +399,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.185858Z"
+        "evaluated_at": "2026-12-06T13:29:18.867527Z"
        }
       ]
      },
@@ -423,7 +423,7 @@
      "status": "stale",
      "shown_in_ui": true,
      "completeness": {
-      "priced": 530,
+      "priced": 532,
       "universe": 1164,
       "note": "Razzball where priced; no fill leg. Rank correlation vs ESPN primary 0.78\u20130.91, never 0.99+ \u2014 verified independent 2026-09-17."
      },
@@ -445,7 +445,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.186036Z"
+        "evaluated_at": "2026-12-06T13:29:18.867733Z"
        }
       ]
      },
@@ -491,7 +491,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-06T11:49:36.186211Z"
+        "evaluated_at": "2026-12-06T13:29:18.867933Z"
        }
       ]
      },
@@ -708,7 +708,7 @@
     "half_ppr": 313.02,
     "ppr": 313.02
    },
-   "delta_rz_espn_ppg_demeaned": -2.58,
+   "delta_rz_espn_ppg_demeaned": -2.5,
    "preseason_ecr_rank": 4
   },
   {
@@ -905,7 +905,7 @@
     "half_ppr": 310.68,
     "ppr": 310.68
    },
-   "delta_rz_espn_ppg_demeaned": -4.08,
+   "delta_rz_espn_ppg_demeaned": -4.0,
    "preseason_ecr_rank": 11
   },
   {
@@ -1199,7 +1199,7 @@
     "half_ppr": 351.48,
     "ppr": 351.48
    },
-   "delta_rz_espn_ppg_demeaned": -1.82,
+   "delta_rz_espn_ppg_demeaned": -1.74,
    "preseason_ecr_rank": 1
   },
   {
@@ -1208,9 +1208,9 @@
    "pos": "QB",
    "team": "HOU",
    "espn_ros": {
-    "standard": 125.17,
-    "half_ppr": 125.17,
-    "ppr": 125.17
+    "standard": 124.02,
+    "half_ppr": 124.02,
+    "ppr": 124.02
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -1238,9 +1238,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 125.17,
-    "half_ppr": 125.17,
-    "ppr": 125.17
+    "standard": 124.02,
+    "half_ppr": 124.02,
+    "ppr": 124.02
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -1251,14 +1251,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 20.861667,
-    "half_ppr": 20.861667,
-    "ppr": 20.861667
+    "standard": 20.67,
+    "half_ppr": 20.67,
+    "ppr": 20.67
    },
    "espn_ppg": {
-    "standard": 20.861667,
-    "half_ppr": 20.861667,
-    "ppr": 20.861667
+    "standard": 20.67,
+    "half_ppr": 20.67,
+    "ppr": 20.67
    },
    "rz_ppg": {
     "standard": 17.3,
@@ -1280,8 +1280,8 @@
     "half_ppr": 103.8,
     "ppr": 103.8
    },
-   "delta_rz_espn": -21.37,
-   "delta_rz_espn_ppg": -3.56,
+   "delta_rz_espn": -20.22,
+   "delta_rz_espn_ppg": -3.37,
    "cbsros_ppg": {
     "standard": 20.883,
     "half_ppr": 20.883,
@@ -1297,7 +1297,7 @@
     "half_ppr": 258.68,
     "ppr": 258.68
    },
-   "delta_rz_espn_ppg_demeaned": -0.48,
+   "delta_rz_espn_ppg_demeaned": -0.21,
    "preseason_ecr_rank": 23
   },
   {
@@ -1306,9 +1306,9 @@
    "pos": "RB",
    "team": "ATL",
    "espn_ros": {
-    "standard": 105.13,
-    "half_ppr": 114.48,
-    "ppr": 123.83
+    "standard": 105.17,
+    "half_ppr": 114.47,
+    "ppr": 123.77
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -1336,9 +1336,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 105.13,
-    "half_ppr": 114.48,
-    "ppr": 123.83
+    "standard": 105.17,
+    "half_ppr": 114.47,
+    "ppr": 123.77
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -1349,14 +1349,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 17.521667,
-    "half_ppr": 19.08,
-    "ppr": 20.638333
+    "standard": 17.528333,
+    "half_ppr": 19.078333,
+    "ppr": 20.628333
    },
    "espn_ppg": {
-    "standard": 17.521667,
-    "half_ppr": 19.08,
-    "ppr": 20.638333
+    "standard": 17.528333,
+    "half_ppr": 19.078333,
+    "ppr": 20.628333
    },
    "rz_ppg": {
     "standard": 17.0,
@@ -1378,8 +1378,8 @@
     "half_ppr": 111.0,
     "ppr": 120.6
    },
-   "delta_rz_espn": -3.23,
-   "delta_rz_espn_ppg": -0.54,
+   "delta_rz_espn": -3.17,
+   "delta_rz_espn_ppg": -0.53,
    "cbsros_ppg": {
     "standard": 16.2,
     "half_ppr": 18.033,
@@ -1395,7 +1395,7 @@
     "half_ppr": 292.97,
     "ppr": 325.87
    },
-   "delta_rz_espn_ppg_demeaned": -0.58,
+   "delta_rz_espn_ppg_demeaned": -0.57,
    "preseason_ecr_rank": 2
   },
   {
@@ -1493,7 +1493,7 @@
     "half_ppr": 305.48,
     "ppr": 305.48
    },
-   "delta_rz_espn_ppg_demeaned": -3.6,
+   "delta_rz_espn_ppg_demeaned": -3.52,
    "preseason_ecr_rank": 9
   },
   {
@@ -1591,7 +1591,7 @@
     "half_ppr": 311.94,
     "ppr": 311.94
    },
-   "delta_rz_espn_ppg_demeaned": -1.35,
+   "delta_rz_espn_ppg_demeaned": -1.27,
    "preseason_ecr_rank": 6
   },
   {
@@ -1983,7 +1983,7 @@
     "half_ppr": 298.02,
     "ppr": 298.02
    },
-   "delta_rz_espn_ppg_demeaned": -0.65,
+   "delta_rz_espn_ppg_demeaned": -0.57,
    "preseason_ecr_rank": 14
   },
   {
@@ -2081,7 +2081,7 @@
     "half_ppr": 294.03,
     "ppr": 294.03
    },
-   "delta_rz_espn_ppg_demeaned": -0.69,
+   "delta_rz_espn_ppg_demeaned": -0.61,
    "preseason_ecr_rank": 15
   },
   {
@@ -2375,7 +2375,7 @@
     "half_ppr": 270.29,
     "ppr": 270.29
    },
-   "delta_rz_espn_ppg_demeaned": 1.4,
+   "delta_rz_espn_ppg_demeaned": 1.48,
    "preseason_ecr_rank": 18
   },
   {
@@ -2469,7 +2469,7 @@
     "half_ppr": 11.32,
     "ppr": 11.32
    },
-   "delta_rz_espn_ppg_demeaned": -2.4,
+   "delta_rz_espn_ppg_demeaned": -2.32,
    "preseason_ecr_rank": 37
   },
   {
@@ -2567,7 +2567,7 @@
     "half_ppr": 281.51,
     "ppr": 281.51
    },
-   "delta_rz_espn_ppg_demeaned": 1.28,
+   "delta_rz_espn_ppg_demeaned": 1.36,
    "preseason_ecr_rank": 7
   },
   {
@@ -2959,7 +2959,7 @@
     "half_ppr": 240.59,
     "ppr": 240.59
    },
-   "delta_rz_espn_ppg_demeaned": 1.82,
+   "delta_rz_espn_ppg_demeaned": 1.9,
    "preseason_ecr_rank": 25
   },
   {
@@ -3057,7 +3057,7 @@
     "half_ppr": 237.63,
     "ppr": 237.63
    },
-   "delta_rz_espn_ppg_demeaned": -0.32,
+   "delta_rz_espn_ppg_demeaned": -0.24,
    "preseason_ecr_rank": 26
   },
   {
@@ -3155,7 +3155,7 @@
     "half_ppr": 301.32,
     "ppr": 301.32
    },
-   "delta_rz_espn_ppg_demeaned": 0.13,
+   "delta_rz_espn_ppg_demeaned": 0.21,
    "preseason_ecr_rank": 12
   },
   {
@@ -3325,7 +3325,7 @@
     "half_ppr": 316.72,
     "ppr": 316.72
    },
-   "delta_rz_espn_ppg_demeaned": 0.48,
+   "delta_rz_espn_ppg_demeaned": 0.56,
    "preseason_ecr_rank": 10
   },
   {
@@ -3334,9 +3334,9 @@
    "pos": "QB",
    "team": "PIT",
    "espn_ros": {
-    "standard": 100.08,
-    "half_ppr": 100.08,
-    "ppr": 100.08
+    "standard": 99.39,
+    "half_ppr": 99.39,
+    "ppr": 99.39
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -3364,9 +3364,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 100.08,
-    "half_ppr": 100.08,
-    "ppr": 100.08
+    "standard": 99.39,
+    "half_ppr": 99.39,
+    "ppr": 99.39
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -3377,14 +3377,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 16.68,
-    "half_ppr": 16.68,
-    "ppr": 16.68
+    "standard": 16.565,
+    "half_ppr": 16.565,
+    "ppr": 16.565
    },
    "espn_ppg": {
-    "standard": 16.68,
-    "half_ppr": 16.68,
-    "ppr": 16.68
+    "standard": 16.565,
+    "half_ppr": 16.565,
+    "ppr": 16.565
    },
    "rz_ppg": {
     "standard": 10.4,
@@ -3406,8 +3406,8 @@
     "half_ppr": 62.4,
     "ppr": 62.4
    },
-   "delta_rz_espn": -37.68,
-   "delta_rz_espn_ppg": -6.28,
+   "delta_rz_espn": -36.99,
+   "delta_rz_espn_ppg": -6.17,
    "cbsros_ppg": {
     "standard": 16.767,
     "half_ppr": 16.767,
@@ -3419,7 +3419,7 @@
     "half_ppr": 5.42,
     "ppr": 5.42
    },
-   "delta_rz_espn_ppg_demeaned": -3.2,
+   "delta_rz_espn_ppg_demeaned": -3.01,
    "preseason_ecr_rank": 68
   },
   {
@@ -3517,7 +3517,7 @@
     "half_ppr": 288.26,
     "ppr": 288.26
    },
-   "delta_rz_espn_ppg_demeaned": 0.49,
+   "delta_rz_espn_ppg_demeaned": 0.57,
    "preseason_ecr_rank": 19
   },
   {
@@ -3902,7 +3902,7 @@
     "half_ppr": 6.64,
     "ppr": 6.64
    },
-   "delta_rz_espn_ppg_demeaned": 2.44,
+   "delta_rz_espn_ppg_demeaned": 2.52,
    "preseason_ecr_rank": 50
   },
   {
@@ -4099,7 +4099,7 @@
     "half_ppr": 297.82,
     "ppr": 297.82
    },
-   "delta_rz_espn_ppg_demeaned": -1.11,
+   "delta_rz_espn_ppg_demeaned": -1.03,
    "preseason_ecr_rank": 22
   },
   {
@@ -4193,7 +4193,7 @@
     "half_ppr": 8.77,
     "ppr": 8.77
    },
-   "delta_rz_espn_ppg_demeaned": -1.51,
+   "delta_rz_espn_ppg_demeaned": -1.43,
    "preseason_ecr_rank": 54
   },
   {
@@ -4287,7 +4287,7 @@
     "half_ppr": 88.64,
     "ppr": 88.64
    },
-   "delta_rz_espn_ppg_demeaned": 0.01,
+   "delta_rz_espn_ppg_demeaned": 0.09,
    "preseason_ecr_rank": 34
   },
   {
@@ -4381,7 +4381,7 @@
     "half_ppr": 9.28,
     "ppr": 9.28
    },
-   "delta_rz_espn_ppg_demeaned": -3.73,
+   "delta_rz_espn_ppg_demeaned": -3.65,
    "preseason_ecr_rank": 64
   },
   {
@@ -4455,6 +4455,105 @@
     "ppr": 187.03
    },
    "preseason_ecr_rank": 30
+  },
+  {
+   "player_key": 2279,
+   "name": "Malik Nabers",
+   "pos": "WR",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 59.01,
+    "half_ppr": 75.76,
+    "ppr": 92.51
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 59.01,
+    "half_ppr": 75.76,
+    "ppr": 92.51
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
+   "depth_chart_position": "LWR",
+   "depth_chart_order": 1,
+   "sleeper_id": "11632",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 9.835,
+    "half_ppr": 12.626667,
+    "ppr": 15.418333
+   },
+   "espn_ppg": {
+    "standard": 9.835,
+    "half_ppr": 12.626667,
+    "ppr": 15.418333
+   },
+   "rz_ppg": {
+    "standard": 8.4,
+    "half_ppr": 11.1,
+    "ppr": 13.8
+   },
+   "rz_ros": {
+    "standard": 50.4,
+    "half_ppr": 66.6,
+    "ppr": 82.8
+   },
+   "rz_filled_ppg": {
+    "standard": 8.4,
+    "half_ppr": 11.1,
+    "ppr": 13.8
+   },
+   "rz_filled_ros": {
+    "standard": 50.4,
+    "half_ppr": 66.6,
+    "ppr": 82.8
+   },
+   "delta_rz_espn": -9.71,
+   "delta_rz_espn_ppg": -1.62,
+   "cbsros_ppg": {
+    "standard": 8.367,
+    "half_ppr": 11.283,
+    "ppr": 14.2
+   },
+   "prior_espn_ros": {
+    "standard": 117.42,
+    "half_ppr": 149.97,
+    "ppr": 182.52
+   },
+   "prior_blend_ros": {
+    "standard": 130.46,
+    "half_ppr": 163.76,
+    "ppr": 197.06
+   },
+   "delta_rz_espn_ppg_demeaned": -1.31,
+   "preseason_ecr_rank": 12
   },
   {
    "player_key": 4614,
@@ -4554,6 +4653,104 @@
    },
    "delta_rz_espn_ppg_demeaned": -2.33,
    "preseason_ecr_rank": 46
+  },
+  {
+   "player_key": 1765,
+   "name": "Michael Penix Jr.",
+   "pos": "QB",
+   "team": "ATL",
+   "espn_ros": {
+    "standard": 92.19,
+    "half_ppr": 92.19,
+    "ppr": 92.19
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 92.19,
+    "half_ppr": 92.19,
+    "ppr": 92.19
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "QB",
+   "depth_chart_order": 1,
+   "sleeper_id": "11559",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 15.365,
+    "half_ppr": 15.365,
+    "ppr": 15.365
+   },
+   "espn_ppg": {
+    "standard": 15.365,
+    "half_ppr": 15.365,
+    "ppr": 15.365
+   },
+   "rz_ppg": {
+    "standard": 12.8,
+    "half_ppr": 12.8,
+    "ppr": 12.8
+   },
+   "rz_ros": {
+    "standard": 76.8,
+    "half_ppr": 76.8,
+    "ppr": 76.8
+   },
+   "rz_filled_ppg": {
+    "standard": 12.8,
+    "half_ppr": 12.8,
+    "ppr": 12.8
+   },
+   "rz_filled_ros": {
+    "standard": 76.8,
+    "half_ppr": 76.8,
+    "ppr": 76.8
+   },
+   "delta_rz_espn": -15.39,
+   "delta_rz_espn_ppg": -2.56,
+   "cbsros_ppg": {
+    "standard": 15.65,
+    "half_ppr": 15.65,
+    "ppr": 15.65
+   },
+   "prior_espn_ros": {
+    "standard": 238.55,
+    "half_ppr": 238.55,
+    "ppr": 238.55
+   },
+   "prior_blend_ros": {
+    "standard": 80.16,
+    "half_ppr": 80.16,
+    "ppr": 80.16
+   },
+   "delta_rz_espn_ppg_demeaned": 0.6,
+   "preseason_ecr_rank": 32
   },
   {
    "player_key": 2606,
@@ -4847,7 +5044,7 @@
     "half_ppr": 304.79,
     "ppr": 304.79
    },
-   "delta_rz_espn_ppg_demeaned": 2.27,
+   "delta_rz_espn_ppg_demeaned": 2.35,
    "preseason_ecr_rank": 8
   },
   {
@@ -4945,7 +5142,7 @@
     "half_ppr": 306.6,
     "ppr": 306.6
    },
-   "delta_rz_espn_ppg_demeaned": -0.15,
+   "delta_rz_espn_ppg_demeaned": -0.07,
    "preseason_ecr_rank": 16
   },
   {
@@ -5052,9 +5249,9 @@
    "pos": "RB",
    "team": "PIT",
    "espn_ros": {
-    "standard": 72.9,
-    "half_ppr": 81.1,
-    "ppr": 89.3
+    "standard": 73.21,
+    "half_ppr": 81.36,
+    "ppr": 89.51
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -5082,9 +5279,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 72.9,
-    "half_ppr": 81.1,
-    "ppr": 89.3
+    "standard": 73.21,
+    "half_ppr": 81.36,
+    "ppr": 89.51
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -5095,14 +5292,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 12.15,
-    "half_ppr": 13.516667,
-    "ppr": 14.883333
+    "standard": 12.201667,
+    "half_ppr": 13.56,
+    "ppr": 14.918333
    },
    "espn_ppg": {
-    "standard": 12.15,
-    "half_ppr": 13.516667,
-    "ppr": 14.883333
+    "standard": 12.201667,
+    "half_ppr": 13.56,
+    "ppr": 14.918333
    },
    "rz_ppg": {
     "standard": 14.0,
@@ -5124,8 +5321,8 @@
     "half_ppr": 93.6,
     "ppr": 102.6
    },
-   "delta_rz_espn": 13.3,
-   "delta_rz_espn_ppg": 2.22,
+   "delta_rz_espn": 13.09,
+   "delta_rz_espn_ppg": 2.18,
    "cbsros_ppg": {
     "standard": 10.533,
     "half_ppr": 12.033,
@@ -5141,7 +5338,7 @@
     "half_ppr": 170.88,
     "ppr": 189.23
    },
-   "delta_rz_espn_ppg_demeaned": 2.18,
+   "delta_rz_espn_ppg_demeaned": 2.14,
    "preseason_ecr_rank": 27
   },
   {
@@ -5433,8 +5630,106 @@
     "half_ppr": 8.62,
     "ppr": 8.62
    },
-   "delta_rz_espn_ppg_demeaned": 0.43,
+   "delta_rz_espn_ppg_demeaned": 0.51,
    "preseason_ecr_rank": 41
+  },
+  {
+   "player_key": 471,
+   "name": "Drake London",
+   "pos": "WR",
+   "team": "ATL",
+   "espn_ros": {
+    "standard": 56.65,
+    "half_ppr": 72.15,
+    "ppr": 87.65
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 56.65,
+    "half_ppr": 72.15,
+    "ppr": 87.65
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "LWR",
+   "depth_chart_order": 1,
+   "sleeper_id": "8112",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 9.441667,
+    "half_ppr": 12.025,
+    "ppr": 14.608333
+   },
+   "espn_ppg": {
+    "standard": 9.441667,
+    "half_ppr": 12.025,
+    "ppr": 14.608333
+   },
+   "rz_ppg": {
+    "standard": 8.4,
+    "half_ppr": 10.8,
+    "ppr": 13.3
+   },
+   "rz_ros": {
+    "standard": 50.4,
+    "half_ppr": 64.8,
+    "ppr": 79.8
+   },
+   "rz_filled_ppg": {
+    "standard": 8.4,
+    "half_ppr": 10.8,
+    "ppr": 13.3
+   },
+   "rz_filled_ros": {
+    "standard": 50.4,
+    "half_ppr": 64.8,
+    "ppr": 79.8
+   },
+   "delta_rz_espn": -7.85,
+   "delta_rz_espn_ppg": -1.31,
+   "cbsros_ppg": {
+    "standard": 9.567,
+    "half_ppr": 12.233,
+    "ppr": 14.9
+   },
+   "prior_espn_ros": {
+    "standard": 148.31,
+    "half_ppr": 189.46,
+    "ppr": 230.61
+   },
+   "prior_blend_ros": {
+    "standard": 172.04,
+    "half_ppr": 219.89,
+    "ppr": 267.74
+   },
+   "delta_rz_espn_ppg_demeaned": -1.0,
+   "preseason_ecr_rank": 9
   },
   {
    "player_key": 3993,
@@ -5535,112 +5830,14 @@
    "preseason_ecr_rank": 11
   },
   {
-   "player_key": 471,
-   "name": "Drake London",
-   "pos": "WR",
-   "team": "ATL",
-   "espn_ros": {
-    "standard": 56.16,
-    "half_ppr": 71.81,
-    "ppr": 87.46
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 56.16,
-    "half_ppr": 71.81,
-    "ppr": 87.46
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "LWR",
-   "depth_chart_order": 1,
-   "sleeper_id": "8112",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 9.36,
-    "half_ppr": 11.968333,
-    "ppr": 14.576667
-   },
-   "espn_ppg": {
-    "standard": 9.36,
-    "half_ppr": 11.968333,
-    "ppr": 14.576667
-   },
-   "rz_ppg": {
-    "standard": 8.4,
-    "half_ppr": 10.8,
-    "ppr": 13.3
-   },
-   "rz_ros": {
-    "standard": 50.4,
-    "half_ppr": 64.8,
-    "ppr": 79.8
-   },
-   "rz_filled_ppg": {
-    "standard": 8.4,
-    "half_ppr": 10.8,
-    "ppr": 13.3
-   },
-   "rz_filled_ros": {
-    "standard": 50.4,
-    "half_ppr": 64.8,
-    "ppr": 79.8
-   },
-   "delta_rz_espn": -7.66,
-   "delta_rz_espn_ppg": -1.28,
-   "cbsros_ppg": {
-    "standard": 9.567,
-    "half_ppr": 12.233,
-    "ppr": 14.9
-   },
-   "prior_espn_ros": {
-    "standard": 148.31,
-    "half_ppr": 189.46,
-    "ppr": 230.61
-   },
-   "prior_blend_ros": {
-    "standard": 172.04,
-    "half_ppr": 219.89,
-    "ppr": 267.74
-   },
-   "delta_rz_espn_ppg_demeaned": -0.97,
-   "preseason_ecr_rank": 9
-  },
-  {
    "player_key": 4493,
    "name": "Nico Collins",
    "pos": "WR",
    "team": "HOU",
    "espn_ros": {
-    "standard": 57.91,
-    "half_ppr": 72.66,
-    "ppr": 87.41
+    "standard": 57.66,
+    "half_ppr": 72.31,
+    "ppr": 86.96
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -5668,9 +5865,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 57.91,
-    "half_ppr": 72.66,
-    "ppr": 87.41
+    "standard": 57.66,
+    "half_ppr": 72.31,
+    "ppr": 86.96
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -5681,14 +5878,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 9.651667,
-    "half_ppr": 12.11,
-    "ppr": 14.568333
+    "standard": 9.61,
+    "half_ppr": 12.051667,
+    "ppr": 14.493333
    },
    "espn_ppg": {
-    "standard": 9.651667,
-    "half_ppr": 12.11,
-    "ppr": 14.568333
+    "standard": 9.61,
+    "half_ppr": 12.051667,
+    "ppr": 14.493333
    },
    "rz_ppg": {
     "standard": 8.1,
@@ -5710,8 +5907,8 @@
     "half_ppr": 61.8,
     "ppr": 75.0
    },
-   "delta_rz_espn": -12.41,
-   "delta_rz_espn_ppg": -2.07,
+   "delta_rz_espn": -11.96,
+   "delta_rz_espn_ppg": -1.99,
    "cbsros_ppg": {
     "standard": 9.667,
     "half_ppr": 12.25,
@@ -5727,7 +5924,7 @@
     "half_ppr": 191.49,
     "ppr": 230.64
    },
-   "delta_rz_espn_ppg_demeaned": -1.76,
+   "delta_rz_espn_ppg_demeaned": -1.68,
    "preseason_ecr_rank": 8
   },
   {
@@ -6786,105 +6983,6 @@
    "preseason_ecr_rank": 34
   },
   {
-   "player_key": 2279,
-   "name": "Malik Nabers",
-   "pos": "WR",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 51.36,
-    "half_ppr": 65.66,
-    "ppr": 79.96
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 51.36,
-    "half_ppr": 65.66,
-    "ppr": 79.96
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
-   "depth_chart_position": "LWR",
-   "depth_chart_order": 1,
-   "sleeper_id": "11632",
-   "games_remaining": 6,
-   "espn_expected_games": 5,
-   "blend_ppg": {
-    "standard": 8.56,
-    "half_ppr": 10.943333,
-    "ppr": 13.326667
-   },
-   "espn_ppg": {
-    "standard": 8.56,
-    "half_ppr": 10.943333,
-    "ppr": 13.326667
-   },
-   "rz_ppg": {
-    "standard": 8.4,
-    "half_ppr": 11.1,
-    "ppr": 13.8
-   },
-   "rz_ros": {
-    "standard": 50.4,
-    "half_ppr": 66.6,
-    "ppr": 82.8
-   },
-   "rz_filled_ppg": {
-    "standard": 8.4,
-    "half_ppr": 11.1,
-    "ppr": 13.8
-   },
-   "rz_filled_ros": {
-    "standard": 50.4,
-    "half_ppr": 66.6,
-    "ppr": 82.8
-   },
-   "delta_rz_espn": 2.84,
-   "delta_rz_espn_ppg": 0.47,
-   "cbsros_ppg": {
-    "standard": 8.367,
-    "half_ppr": 11.283,
-    "ppr": 14.2
-   },
-   "prior_espn_ros": {
-    "standard": 117.42,
-    "half_ppr": 149.97,
-    "ppr": 182.52
-   },
-   "prior_blend_ros": {
-    "standard": 130.46,
-    "half_ppr": 163.76,
-    "ppr": 197.06
-   },
-   "delta_rz_espn_ppg_demeaned": 0.78,
-   "preseason_ecr_rank": 12
-  },
-  {
    "player_key": 2608,
    "name": "Geno Smith",
    "pos": "QB",
@@ -6979,7 +7077,7 @@
     "half_ppr": 239.83,
     "ppr": 239.83
    },
-   "delta_rz_espn_ppg_demeaned": -1.18,
+   "delta_rz_espn_ppg_demeaned": -1.1,
    "preseason_ecr_rank": 29
   },
   {
@@ -7643,104 +7741,6 @@
    },
    "delta_rz_espn_ppg_demeaned": -1.8,
    "preseason_ecr_rank": 1
-  },
-  {
-   "player_key": 1765,
-   "name": "Michael Penix Jr.",
-   "pos": "QB",
-   "team": "ATL",
-   "espn_ros": {
-    "standard": 75.9,
-    "half_ppr": 75.9,
-    "ppr": 75.9
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 75.9,
-    "half_ppr": 75.9,
-    "ppr": 75.9
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "QB",
-   "depth_chart_order": 1,
-   "sleeper_id": "11559",
-   "games_remaining": 6,
-   "espn_expected_games": 5,
-   "blend_ppg": {
-    "standard": 12.65,
-    "half_ppr": 12.65,
-    "ppr": 12.65
-   },
-   "espn_ppg": {
-    "standard": 12.65,
-    "half_ppr": 12.65,
-    "ppr": 12.65
-   },
-   "rz_ppg": {
-    "standard": 12.8,
-    "half_ppr": 12.8,
-    "ppr": 12.8
-   },
-   "rz_ros": {
-    "standard": 76.8,
-    "half_ppr": 76.8,
-    "ppr": 76.8
-   },
-   "rz_filled_ppg": {
-    "standard": 12.8,
-    "half_ppr": 12.8,
-    "ppr": 12.8
-   },
-   "rz_filled_ros": {
-    "standard": 76.8,
-    "half_ppr": 76.8,
-    "ppr": 76.8
-   },
-   "delta_rz_espn": 0.9,
-   "delta_rz_espn_ppg": 0.15,
-   "cbsros_ppg": {
-    "standard": 15.65,
-    "half_ppr": 15.65,
-    "ppr": 15.65
-   },
-   "prior_espn_ros": {
-    "standard": 238.55,
-    "half_ppr": 238.55,
-    "ppr": 238.55
-   },
-   "prior_blend_ros": {
-    "standard": 80.16,
-    "half_ppr": 80.16,
-    "ppr": 80.16
-   },
-   "delta_rz_espn_ppg_demeaned": 3.23,
-   "preseason_ecr_rank": 32
   },
   {
    "player_key": 2756,
@@ -9019,6 +9019,104 @@
    "preseason_ecr_rank": 16
   },
   {
+   "player_key": 3593,
+   "name": "Isaiah Likely",
+   "pos": "TE",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 40.96,
+    "half_ppr": 53.86,
+    "ppr": 66.76
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 40.96,
+    "half_ppr": 53.86,
+    "ppr": 66.76
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "TE",
+   "depth_chart_order": 1,
+   "sleeper_id": "8131",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 6.826667,
+    "half_ppr": 8.976667,
+    "ppr": 11.126667
+   },
+   "espn_ppg": {
+    "standard": 6.826667,
+    "half_ppr": 8.976667,
+    "ppr": 11.126667
+   },
+   "rz_ppg": {
+    "standard": 5.8,
+    "half_ppr": 7.8,
+    "ppr": 9.8
+   },
+   "rz_ros": {
+    "standard": 34.8,
+    "half_ppr": 46.8,
+    "ppr": 58.8
+   },
+   "rz_filled_ppg": {
+    "standard": 5.8,
+    "half_ppr": 7.8,
+    "ppr": 9.8
+   },
+   "rz_filled_ros": {
+    "standard": 34.8,
+    "half_ppr": 46.8,
+    "ppr": 58.8
+   },
+   "delta_rz_espn": -7.96,
+   "delta_rz_espn_ppg": -1.33,
+   "cbsros_ppg": {
+    "standard": 6.967,
+    "half_ppr": 9.05,
+    "ppr": 11.133
+   },
+   "prior_espn_ros": {
+    "standard": 94.97,
+    "half_ppr": 126.27,
+    "ppr": 157.57
+   },
+   "prior_blend_ros": {
+    "standard": 81.42,
+    "half_ppr": 108.47,
+    "ppr": 135.52
+   },
+   "delta_rz_espn_ppg_demeaned": -1.66,
+   "preseason_ecr_rank": 13
+  },
+  {
    "player_key": 2862,
    "name": "Garrett Wilson",
    "pos": "WR",
@@ -9215,104 +9313,6 @@
    "preseason_ecr_rank": 17
   },
   {
-   "player_key": 4379,
-   "name": "DK Metcalf",
-   "pos": "WR",
-   "team": "PIT",
-   "espn_ros": {
-    "standard": 45.93,
-    "half_ppr": 56.08,
-    "ppr": 66.23
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 45.93,
-    "half_ppr": 56.08,
-    "ppr": 66.23
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "LWR",
-   "depth_chart_order": 1,
-   "sleeper_id": "5846",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 7.655,
-    "half_ppr": 9.346667,
-    "ppr": 11.038333
-   },
-   "espn_ppg": {
-    "standard": 7.655,
-    "half_ppr": 9.346667,
-    "ppr": 11.038333
-   },
-   "rz_ppg": {
-    "standard": 5.3,
-    "half_ppr": 7.1,
-    "ppr": 8.9
-   },
-   "rz_ros": {
-    "standard": 31.8,
-    "half_ppr": 42.6,
-    "ppr": 53.4
-   },
-   "rz_filled_ppg": {
-    "standard": 5.3,
-    "half_ppr": 7.1,
-    "ppr": 8.9
-   },
-   "rz_filled_ros": {
-    "standard": 31.8,
-    "half_ppr": 42.6,
-    "ppr": 53.4
-   },
-   "delta_rz_espn": -12.83,
-   "delta_rz_espn_ppg": -2.14,
-   "cbsros_ppg": {
-    "standard": 6.567,
-    "half_ppr": 8.483,
-    "ppr": 10.4
-   },
-   "prior_espn_ros": {
-    "standard": 100.47,
-    "half_ppr": 123.52,
-    "ppr": 146.57
-   },
-   "prior_blend_ros": {
-    "standard": 125.76,
-    "half_ppr": 156.31,
-    "ppr": 186.86
-   },
-   "delta_rz_espn_ppg_demeaned": -1.83,
-   "preseason_ecr_rank": 32
-  },
-  {
    "player_key": 1921,
    "name": "Jacory Croskey-Merritt",
    "pos": "RB",
@@ -9507,6 +9507,104 @@
    },
    "delta_rz_espn_ppg_demeaned": -1.95,
    "preseason_ecr_rank": 20
+  },
+  {
+   "player_key": 4379,
+   "name": "DK Metcalf",
+   "pos": "WR",
+   "team": "PIT",
+   "espn_ros": {
+    "standard": 45.15,
+    "half_ppr": 55.25,
+    "ppr": 65.35
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 45.15,
+    "half_ppr": 55.25,
+    "ppr": 65.35
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "LWR",
+   "depth_chart_order": 1,
+   "sleeper_id": "5846",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 7.525,
+    "half_ppr": 9.208333,
+    "ppr": 10.891667
+   },
+   "espn_ppg": {
+    "standard": 7.525,
+    "half_ppr": 9.208333,
+    "ppr": 10.891667
+   },
+   "rz_ppg": {
+    "standard": 5.3,
+    "half_ppr": 7.1,
+    "ppr": 8.9
+   },
+   "rz_ros": {
+    "standard": 31.8,
+    "half_ppr": 42.6,
+    "ppr": 53.4
+   },
+   "rz_filled_ppg": {
+    "standard": 5.3,
+    "half_ppr": 7.1,
+    "ppr": 8.9
+   },
+   "rz_filled_ros": {
+    "standard": 31.8,
+    "half_ppr": 42.6,
+    "ppr": 53.4
+   },
+   "delta_rz_espn": -11.95,
+   "delta_rz_espn_ppg": -1.99,
+   "cbsros_ppg": {
+    "standard": 6.567,
+    "half_ppr": 8.483,
+    "ppr": 10.4
+   },
+   "prior_espn_ros": {
+    "standard": 100.47,
+    "half_ppr": 123.52,
+    "ppr": 146.57
+   },
+   "prior_blend_ros": {
+    "standard": 125.76,
+    "half_ppr": 156.31,
+    "ppr": 186.86
+   },
+   "delta_rz_espn_ppg_demeaned": -1.68,
+   "preseason_ecr_rank": 32
   },
   {
    "player_key": 1107,
@@ -9706,112 +9804,14 @@
    "preseason_ecr_rank": 6
   },
   {
-   "player_key": 3593,
-   "name": "Isaiah Likely",
-   "pos": "TE",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 39.73,
-    "half_ppr": 52.23,
-    "ppr": 64.73
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 39.73,
-    "half_ppr": 52.23,
-    "ppr": 64.73
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "TE",
-   "depth_chart_order": 1,
-   "sleeper_id": "8131",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 6.621667,
-    "half_ppr": 8.705,
-    "ppr": 10.788333
-   },
-   "espn_ppg": {
-    "standard": 6.621667,
-    "half_ppr": 8.705,
-    "ppr": 10.788333
-   },
-   "rz_ppg": {
-    "standard": 5.8,
-    "half_ppr": 7.8,
-    "ppr": 9.8
-   },
-   "rz_ros": {
-    "standard": 34.8,
-    "half_ppr": 46.8,
-    "ppr": 58.8
-   },
-   "rz_filled_ppg": {
-    "standard": 5.8,
-    "half_ppr": 7.8,
-    "ppr": 9.8
-   },
-   "rz_filled_ros": {
-    "standard": 34.8,
-    "half_ppr": 46.8,
-    "ppr": 58.8
-   },
-   "delta_rz_espn": -5.93,
-   "delta_rz_espn_ppg": -0.99,
-   "cbsros_ppg": {
-    "standard": 6.967,
-    "half_ppr": 9.05,
-    "ppr": 11.133
-   },
-   "prior_espn_ros": {
-    "standard": 94.97,
-    "half_ppr": 126.27,
-    "ppr": 157.57
-   },
-   "prior_blend_ros": {
-    "standard": 81.42,
-    "half_ppr": 108.47,
-    "ppr": 135.52
-   },
-   "delta_rz_espn_ppg_demeaned": -1.31,
-   "preseason_ecr_rank": 13
-  },
-  {
    "player_key": 482,
    "name": "David Montgomery",
    "pos": "RB",
    "team": "HOU",
    "espn_ros": {
-    "standard": 54.59,
-    "half_ppr": 59.39,
-    "ppr": 64.19
+    "standard": 54.92,
+    "half_ppr": 59.67,
+    "ppr": 64.42
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -9839,9 +9839,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 54.59,
-    "half_ppr": 59.39,
-    "ppr": 64.19
+    "standard": 54.92,
+    "half_ppr": 59.67,
+    "ppr": 64.42
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -9853,14 +9853,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 9.098333,
-    "half_ppr": 9.898333,
-    "ppr": 10.698333
+    "standard": 9.153333,
+    "half_ppr": 9.945,
+    "ppr": 10.736667
    },
    "espn_ppg": {
-    "standard": 9.098333,
-    "half_ppr": 9.898333,
-    "ppr": 10.698333
+    "standard": 9.153333,
+    "half_ppr": 9.945,
+    "ppr": 10.736667
    },
    "rz_ppg": {
     "standard": 10.6,
@@ -9882,8 +9882,8 @@
     "half_ppr": 69.6,
     "ppr": 76.2
    },
-   "delta_rz_espn": 12.01,
-   "delta_rz_espn_ppg": 2.0,
+   "delta_rz_espn": 11.78,
+   "delta_rz_espn_ppg": 1.96,
    "cbsros_ppg": {
     "standard": 5.733,
     "half_ppr": 6.483,
@@ -9899,7 +9899,7 @@
     "half_ppr": 164.1,
     "ppr": 177.5
    },
-   "delta_rz_espn_ppg_demeaned": 1.96,
+   "delta_rz_espn_ppg_demeaned": 1.92,
    "preseason_ecr_rank": 20
   },
   {
@@ -10666,104 +10666,6 @@
    "preseason_ecr_rank": 34
   },
   {
-   "player_key": 3315,
-   "name": "Malachi Fields",
-   "pos": "WR",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 43.38,
-    "half_ppr": 52.78,
-    "ppr": 62.18
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 43.38,
-    "half_ppr": 52.78,
-    "ppr": 62.18
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "RWR",
-   "depth_chart_order": 2,
-   "sleeper_id": "13285",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 7.23,
-    "half_ppr": 8.796667,
-    "ppr": 10.363333
-   },
-   "espn_ppg": {
-    "standard": 7.23,
-    "half_ppr": 8.796667,
-    "ppr": 10.363333
-   },
-   "rz_ppg": {
-    "standard": 5.0,
-    "half_ppr": 6.4,
-    "ppr": 7.7
-   },
-   "rz_ros": {
-    "standard": 30.0,
-    "half_ppr": 38.4,
-    "ppr": 46.2
-   },
-   "rz_filled_ppg": {
-    "standard": 5.0,
-    "half_ppr": 6.4,
-    "ppr": 7.7
-   },
-   "rz_filled_ros": {
-    "standard": 30.0,
-    "half_ppr": 38.4,
-    "ppr": 46.2
-   },
-   "delta_rz_espn": -15.98,
-   "delta_rz_espn_ppg": -2.66,
-   "cbsros_ppg": {
-    "standard": 5.167,
-    "half_ppr": 6.5,
-    "ppr": 7.833
-   },
-   "prior_espn_ros": {
-    "standard": 67.21,
-    "half_ppr": 85.81,
-    "ppr": 104.41
-   },
-   "prior_blend_ros": {
-    "standard": 45.73,
-    "half_ppr": 59.68,
-    "ppr": 73.63
-   },
-   "delta_rz_espn_ppg_demeaned": -2.35,
-   "preseason_ecr_rank": 82
-  },
-  {
    "player_key": 311,
    "name": "Jacoby Brissett",
    "pos": "QB",
@@ -10858,7 +10760,7 @@
     "half_ppr": 242.17,
     "ppr": 242.17
    },
-   "delta_rz_espn_ppg_demeaned": 5.1,
+   "delta_rz_espn_ppg_demeaned": 5.18,
    "preseason_ecr_rank": 27
   },
   {
@@ -11051,7 +10953,7 @@
     "half_ppr": 32.46,
     "ppr": 32.46
    },
-   "delta_rz_espn_ppg_demeaned": 0.32,
+   "delta_rz_espn_ppg_demeaned": 0.4,
    "preseason_ecr_rank": 36
   },
   {
@@ -11151,6 +11053,104 @@
    },
    "delta_rz_espn_ppg_demeaned": -0.29,
    "preseason_ecr_rank": 55
+  },
+  {
+   "player_key": 3315,
+   "name": "Malachi Fields",
+   "pos": "WR",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 42.42,
+    "half_ppr": 51.47,
+    "ppr": 60.52
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 42.42,
+    "half_ppr": 51.47,
+    "ppr": 60.52
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "RWR",
+   "depth_chart_order": 2,
+   "sleeper_id": "13285",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 7.07,
+    "half_ppr": 8.578333,
+    "ppr": 10.086667
+   },
+   "espn_ppg": {
+    "standard": 7.07,
+    "half_ppr": 8.578333,
+    "ppr": 10.086667
+   },
+   "rz_ppg": {
+    "standard": 5.0,
+    "half_ppr": 6.4,
+    "ppr": 7.7
+   },
+   "rz_ros": {
+    "standard": 30.0,
+    "half_ppr": 38.4,
+    "ppr": 46.2
+   },
+   "rz_filled_ppg": {
+    "standard": 5.0,
+    "half_ppr": 6.4,
+    "ppr": 7.7
+   },
+   "rz_filled_ros": {
+    "standard": 30.0,
+    "half_ppr": 38.4,
+    "ppr": 46.2
+   },
+   "delta_rz_espn": -14.32,
+   "delta_rz_espn_ppg": -2.39,
+   "cbsros_ppg": {
+    "standard": 5.167,
+    "half_ppr": 6.5,
+    "ppr": 7.833
+   },
+   "prior_espn_ros": {
+    "standard": 67.21,
+    "half_ppr": 85.81,
+    "ppr": 104.41
+   },
+   "prior_blend_ros": {
+    "standard": 45.73,
+    "half_ppr": 59.68,
+    "ppr": 73.63
+   },
+   "delta_rz_espn_ppg_demeaned": -2.08,
+   "preseason_ecr_rank": 82
   },
   {
    "player_key": 3253,
@@ -11743,9 +11743,9 @@
    "pos": "RB",
    "team": "NYG",
    "espn_ros": {
-    "standard": 47.1,
-    "half_ppr": 51.0,
-    "ppr": 54.9
+    "standard": 47.11,
+    "half_ppr": 51.01,
+    "ppr": 54.91
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -11773,9 +11773,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 47.1,
-    "half_ppr": 51.0,
-    "ppr": 54.9
+    "standard": 47.11,
+    "half_ppr": 51.01,
+    "ppr": 54.91
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -11787,14 +11787,14 @@
    "games_remaining": 6,
    "espn_expected_games": 5,
    "blend_ppg": {
-    "standard": 7.85,
-    "half_ppr": 8.5,
-    "ppr": 9.15
+    "standard": 7.851667,
+    "half_ppr": 8.501667,
+    "ppr": 9.151667
    },
    "espn_ppg": {
-    "standard": 7.85,
-    "half_ppr": 8.5,
-    "ppr": 9.15
+    "standard": 7.851667,
+    "half_ppr": 8.501667,
+    "ppr": 9.151667
    },
    "rz_ppg": {
     "standard": 10.0,
@@ -11816,7 +11816,7 @@
     "half_ppr": 66.6,
     "ppr": 72.6
    },
-   "delta_rz_espn": 17.7,
+   "delta_rz_espn": 17.69,
    "delta_rz_espn_ppg": 2.95,
    "cbsros_ppg": {
     "standard": 8.6,
@@ -12518,108 +12518,14 @@
    "preseason_ecr_rank": 126
   },
   {
-   "player_key": 4181,
-   "name": "Tank Dell",
-   "pos": "WR",
-   "team": "HOU",
-   "espn_ros": {
-    "standard": 33.77,
-    "half_ppr": 41.82,
-    "ppr": 49.87
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 33.77,
-    "half_ppr": 41.82,
-    "ppr": 49.87
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "RWR",
-   "depth_chart_order": 2,
-   "sleeper_id": "9502",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 5.628333,
-    "half_ppr": 6.97,
-    "ppr": 8.311667
-   },
-   "espn_ppg": {
-    "standard": 5.628333,
-    "half_ppr": 6.97,
-    "ppr": 8.311667
-   },
-   "rz_ppg": {
-    "standard": 3.9,
-    "half_ppr": 4.9,
-    "ppr": 5.9
-   },
-   "rz_ros": {
-    "standard": 23.4,
-    "half_ppr": 29.4,
-    "ppr": 35.4
-   },
-   "rz_filled_ppg": {
-    "standard": 3.9,
-    "half_ppr": 4.9,
-    "ppr": 5.9
-   },
-   "rz_filled_ros": {
-    "standard": 23.4,
-    "half_ppr": 29.4,
-    "ppr": 35.4
-   },
-   "delta_rz_espn": -14.47,
-   "delta_rz_espn_ppg": -2.41,
-   "cbsros_ppg": {
-    "standard": 5.667,
-    "half_ppr": 7.417,
-    "ppr": 9.167
-   },
-   "prior_espn_ros": null,
-   "prior_blend_ros": {
-    "standard": 35.15,
-    "half_ppr": 44.65,
-    "ppr": 54.15
-   },
-   "delta_rz_espn_ppg_demeaned": -2.1,
-   "preseason_ecr_rank": 95
-  },
-  {
    "player_key": 536,
    "name": "Rico Dowdle",
    "pos": "RB",
    "team": "PIT",
    "espn_ros": {
-    "standard": 38.26,
-    "half_ppr": 44.06,
-    "ppr": 49.86
+    "standard": 38.44,
+    "half_ppr": 44.19,
+    "ppr": 49.94
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -12647,9 +12553,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 38.26,
-    "half_ppr": 44.06,
-    "ppr": 49.86
+    "standard": 38.44,
+    "half_ppr": 44.19,
+    "ppr": 49.94
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -12660,14 +12566,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 6.376667,
-    "half_ppr": 7.343333,
-    "ppr": 8.31
+    "standard": 6.406667,
+    "half_ppr": 7.365,
+    "ppr": 8.323333
    },
    "espn_ppg": {
-    "standard": 6.376667,
-    "half_ppr": 7.343333,
-    "ppr": 8.31
+    "standard": 6.406667,
+    "half_ppr": 7.365,
+    "ppr": 8.323333
    },
    "rz_ppg": {
     "standard": 6.4,
@@ -12689,8 +12595,8 @@
     "half_ppr": 45.0,
     "ppr": 51.0
    },
-   "delta_rz_espn": 1.14,
-   "delta_rz_espn_ppg": 0.19,
+   "delta_rz_espn": 1.06,
+   "delta_rz_espn_ppg": 0.18,
    "cbsros_ppg": {
     "standard": 5.5,
     "half_ppr": 6.583,
@@ -12706,7 +12612,7 @@
     "half_ppr": 158.2,
     "ppr": 171.25
    },
-   "delta_rz_espn_ppg_demeaned": 0.15,
+   "delta_rz_espn_ppg_demeaned": 0.14,
    "preseason_ecr_rank": 28
   },
   {
@@ -12813,9 +12719,9 @@
    "pos": "RB",
    "team": "HOU",
    "espn_ros": {
-    "standard": 38.41,
-    "half_ppr": 44.01,
-    "ppr": 49.61
+    "standard": 38.59,
+    "half_ppr": 44.14,
+    "ppr": 49.69
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -12843,9 +12749,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 38.41,
-    "half_ppr": 44.01,
-    "ppr": 49.61
+    "standard": 38.59,
+    "half_ppr": 44.14,
+    "ppr": 49.69
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -12856,14 +12762,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 6.401667,
-    "half_ppr": 7.335,
-    "ppr": 8.268333
+    "standard": 6.431667,
+    "half_ppr": 7.356667,
+    "ppr": 8.281667
    },
    "espn_ppg": {
-    "standard": 6.401667,
-    "half_ppr": 7.335,
-    "ppr": 8.268333
+    "standard": 6.431667,
+    "half_ppr": 7.356667,
+    "ppr": 8.281667
    },
    "rz_ppg": {
     "standard": 5.7,
@@ -12885,8 +12791,8 @@
     "half_ppr": 38.4,
     "ppr": 42.6
    },
-   "delta_rz_espn": -7.01,
-   "delta_rz_espn_ppg": -1.17,
+   "delta_rz_espn": -7.09,
+   "delta_rz_espn_ppg": -1.18,
    "cbsros_ppg": {
     "standard": 6.433,
     "half_ppr": 7.35,
@@ -12902,8 +12808,102 @@
     "half_ppr": 116.3,
     "ppr": 128.0
    },
-   "delta_rz_espn_ppg_demeaned": -1.21,
+   "delta_rz_espn_ppg_demeaned": -1.22,
    "preseason_ecr_rank": 44
+  },
+  {
+   "player_key": 4181,
+   "name": "Tank Dell",
+   "pos": "WR",
+   "team": "HOU",
+   "espn_ros": {
+    "standard": 33.64,
+    "half_ppr": 41.59,
+    "ppr": 49.54
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 33.64,
+    "half_ppr": 41.59,
+    "ppr": 49.54
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "RWR",
+   "depth_chart_order": 2,
+   "sleeper_id": "9502",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 5.606667,
+    "half_ppr": 6.931667,
+    "ppr": 8.256667
+   },
+   "espn_ppg": {
+    "standard": 5.606667,
+    "half_ppr": 6.931667,
+    "ppr": 8.256667
+   },
+   "rz_ppg": {
+    "standard": 3.9,
+    "half_ppr": 4.9,
+    "ppr": 5.9
+   },
+   "rz_ros": {
+    "standard": 23.4,
+    "half_ppr": 29.4,
+    "ppr": 35.4
+   },
+   "rz_filled_ppg": {
+    "standard": 3.9,
+    "half_ppr": 4.9,
+    "ppr": 5.9
+   },
+   "rz_filled_ros": {
+    "standard": 23.4,
+    "half_ppr": 29.4,
+    "ppr": 35.4
+   },
+   "delta_rz_espn": -14.14,
+   "delta_rz_espn_ppg": -2.36,
+   "cbsros_ppg": {
+    "standard": 5.667,
+    "half_ppr": 7.417,
+    "ppr": 9.167
+   },
+   "prior_espn_ros": null,
+   "prior_blend_ros": {
+    "standard": 35.15,
+    "half_ppr": 44.65,
+    "ppr": 54.15
+   },
+   "delta_rz_espn_ppg_demeaned": -2.05,
+   "preseason_ecr_rank": 95
   },
   {
    "player_key": 1516,
@@ -13102,6 +13102,104 @@
    "preseason_ecr_rank": 23
   },
   {
+   "player_key": 1970,
+   "name": "Kyle Pitts",
+   "pos": "TE",
+   "team": "ATL",
+   "espn_ros": {
+    "standard": 28.54,
+    "half_ppr": 38.49,
+    "ppr": 48.44
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 28.54,
+    "half_ppr": 38.49,
+    "ppr": 48.44
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "TE",
+   "depth_chart_order": 1,
+   "sleeper_id": "7553",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 4.756667,
+    "half_ppr": 6.415,
+    "ppr": 8.073333
+   },
+   "espn_ppg": {
+    "standard": 4.756667,
+    "half_ppr": 6.415,
+    "ppr": 8.073333
+   },
+   "rz_ppg": {
+    "standard": 5.7,
+    "half_ppr": 7.9,
+    "ppr": 10.0
+   },
+   "rz_ros": {
+    "standard": 34.2,
+    "half_ppr": 47.4,
+    "ppr": 60.0
+   },
+   "rz_filled_ppg": {
+    "standard": 5.7,
+    "half_ppr": 7.9,
+    "ppr": 10.0
+   },
+   "rz_filled_ros": {
+    "standard": 34.2,
+    "half_ppr": 47.4,
+    "ppr": 60.0
+   },
+   "delta_rz_espn": 11.56,
+   "delta_rz_espn_ppg": 1.93,
+   "cbsros_ppg": {
+    "standard": 5.867,
+    "half_ppr": 7.533,
+    "ppr": 9.2
+   },
+   "prior_espn_ros": {
+    "standard": 60.25,
+    "half_ppr": 80.65,
+    "ppr": 101.05
+   },
+   "prior_blend_ros": {
+    "standard": 106.35,
+    "half_ppr": 143.6,
+    "ppr": 180.85
+   },
+   "delta_rz_espn_ppg_demeaned": 1.6,
+   "preseason_ecr_rank": 8
+  },
+  {
    "player_key": 525,
    "name": "Mack Hollins",
    "pos": "WR",
@@ -13199,104 +13297,6 @@
    },
    "delta_rz_espn_ppg_demeaned": -1.56,
    "preseason_ecr_rank": 106
-  },
-  {
-   "player_key": 1970,
-   "name": "Kyle Pitts",
-   "pos": "TE",
-   "team": "ATL",
-   "espn_ros": {
-    "standard": 28.43,
-    "half_ppr": 38.43,
-    "ppr": 48.43
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 28.43,
-    "half_ppr": 38.43,
-    "ppr": 48.43
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "TE",
-   "depth_chart_order": 1,
-   "sleeper_id": "7553",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 4.738333,
-    "half_ppr": 6.405,
-    "ppr": 8.071667
-   },
-   "espn_ppg": {
-    "standard": 4.738333,
-    "half_ppr": 6.405,
-    "ppr": 8.071667
-   },
-   "rz_ppg": {
-    "standard": 5.7,
-    "half_ppr": 7.9,
-    "ppr": 10.0
-   },
-   "rz_ros": {
-    "standard": 34.2,
-    "half_ppr": 47.4,
-    "ppr": 60.0
-   },
-   "rz_filled_ppg": {
-    "standard": 5.7,
-    "half_ppr": 7.9,
-    "ppr": 10.0
-   },
-   "rz_filled_ros": {
-    "standard": 34.2,
-    "half_ppr": 47.4,
-    "ppr": 60.0
-   },
-   "delta_rz_espn": 11.57,
-   "delta_rz_espn_ppg": 1.93,
-   "cbsros_ppg": {
-    "standard": 5.867,
-    "half_ppr": 7.533,
-    "ppr": 9.2
-   },
-   "prior_espn_ros": {
-    "standard": 60.25,
-    "half_ppr": 80.65,
-    "ppr": 101.05
-   },
-   "prior_blend_ros": {
-    "standard": 106.35,
-    "half_ppr": 143.6,
-    "ppr": 180.85
-   },
-   "delta_rz_espn_ppg_demeaned": 1.6,
-   "preseason_ecr_rank": 8
   },
   {
    "player_key": 3536,
@@ -13397,79 +13397,6 @@
    "preseason_ecr_rank": 55
   },
   {
-   "player_key": 1726,
-   "name": "Marvin Harrison Jr.",
-   "pos": "WR",
-   "team": "HOU",
-   "espn_ros": {
-    "standard": 33.5,
-    "half_ppr": 40.65,
-    "ppr": 47.8
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 33.5,
-    "half_ppr": 40.65,
-    "ppr": 47.8
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
-   "depth_chart_position": "LWR",
-   "depth_chart_order": 3,
-   "sleeper_id": "11628",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 5.583333,
-    "half_ppr": 6.775,
-    "ppr": 7.966667
-   },
-   "espn_ppg": {
-    "standard": 5.583333,
-    "half_ppr": 6.775,
-    "ppr": 7.966667
-   },
-   "rz_held": "razzball standard 3.1 ppg is 57% of the ESPN/CBS mean 5.4 (< 60%): likely an expected-missed-games discount",
-   "cbsros_ppg": {
-    "standard": 5.267,
-    "half_ppr": 6.517,
-    "ppr": 7.767
-   },
-   "prior_espn_ros": {
-    "standard": 69.53,
-    "half_ppr": 88.43,
-    "ppr": 107.33
-   },
-   "prior_blend_ros": {
-    "standard": 123.03,
-    "half_ppr": 155.23,
-    "ppr": 187.43
-   },
-   "preseason_ecr_rank": 31
-  },
-  {
    "player_key": 2282,
    "name": "Calvin Ridley",
    "pos": "WR",
@@ -13557,6 +13484,79 @@
    },
    "delta_rz_espn_ppg_demeaned": -0.85,
    "preseason_ecr_rank": 73
+  },
+  {
+   "player_key": 1726,
+   "name": "Marvin Harrison Jr.",
+   "pos": "WR",
+   "team": "HOU",
+   "espn_ros": {
+    "standard": 33.37,
+    "half_ppr": 40.42,
+    "ppr": 47.47
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": false,
+   "rz_comp_count": 0,
+   "rz_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 33.37,
+    "half_ppr": 40.42,
+    "ppr": 47.47
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
+   "depth_chart_position": "LWR",
+   "depth_chart_order": 3,
+   "sleeper_id": "11628",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 5.561667,
+    "half_ppr": 6.736667,
+    "ppr": 7.911667
+   },
+   "espn_ppg": {
+    "standard": 5.561667,
+    "half_ppr": 6.736667,
+    "ppr": 7.911667
+   },
+   "rz_held": "razzball standard 3.1 ppg is 57% of the ESPN/CBS mean 5.4 (< 60%): likely an expected-missed-games discount",
+   "cbsros_ppg": {
+    "standard": 5.267,
+    "half_ppr": 6.517,
+    "ppr": 7.767
+   },
+   "prior_espn_ros": {
+    "standard": 69.53,
+    "half_ppr": 88.43,
+    "ppr": 107.33
+   },
+   "prior_blend_ros": {
+    "standard": 123.03,
+    "half_ppr": 155.23,
+    "ppr": 187.43
+   },
+   "preseason_ecr_rank": 31
   },
   {
    "player_key": 270,
@@ -14325,9 +14325,9 @@
    "pos": "TE",
    "team": "HOU",
    "espn_ros": {
-    "standard": 26.8,
-    "half_ppr": 36.3,
-    "ppr": 45.8
+    "standard": 26.69,
+    "half_ppr": 36.09,
+    "ppr": 45.49
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -14355,9 +14355,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 26.8,
-    "half_ppr": 36.3,
-    "ppr": 45.8
+    "standard": 26.69,
+    "half_ppr": 36.09,
+    "ppr": 45.49
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -14368,14 +14368,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 4.466667,
-    "half_ppr": 6.05,
-    "ppr": 7.633333
+    "standard": 4.448333,
+    "half_ppr": 6.015,
+    "ppr": 7.581667
    },
    "espn_ppg": {
-    "standard": 4.466667,
-    "half_ppr": 6.05,
-    "ppr": 7.633333
+    "standard": 4.448333,
+    "half_ppr": 6.015,
+    "ppr": 7.581667
    },
    "rz_ppg": {
     "standard": 4.2,
@@ -14397,8 +14397,8 @@
     "half_ppr": 34.8,
     "ppr": 44.4
    },
-   "delta_rz_espn": -1.4,
-   "delta_rz_espn_ppg": -0.23,
+   "delta_rz_espn": -1.09,
+   "delta_rz_espn_ppg": -0.18,
    "cbsros_ppg": {
     "standard": 3.267,
     "half_ppr": 4.683,
@@ -14414,7 +14414,7 @@
     "half_ppr": 105.55,
     "ppr": 135.1
    },
-   "delta_rz_espn_ppg_demeaned": -0.56,
+   "delta_rz_espn_ppg_demeaned": -0.51,
    "preseason_ecr_rank": 20
   },
   {
@@ -14619,9 +14619,9 @@
    "pos": "WR",
    "team": "HOU",
    "espn_ros": {
-    "standard": 31.65,
-    "half_ppr": 38.1,
-    "ppr": 44.55
+    "standard": 31.5,
+    "half_ppr": 37.85,
+    "ppr": 44.2
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -14649,9 +14649,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 31.65,
-    "half_ppr": 38.1,
-    "ppr": 44.55
+    "standard": 31.5,
+    "half_ppr": 37.85,
+    "ppr": 44.2
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -14662,14 +14662,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 5.275,
-    "half_ppr": 6.35,
-    "ppr": 7.425
+    "standard": 5.25,
+    "half_ppr": 6.308333,
+    "ppr": 7.366667
    },
    "espn_ppg": {
-    "standard": 5.275,
-    "half_ppr": 6.35,
-    "ppr": 7.425
+    "standard": 5.25,
+    "half_ppr": 6.308333,
+    "ppr": 7.366667
    },
    "rz_ppg": {
     "standard": 3.9,
@@ -14691,8 +14691,8 @@
     "half_ppr": 30.6,
     "ppr": 38.4
    },
-   "delta_rz_espn": -6.15,
-   "delta_rz_espn_ppg": -1.02,
+   "delta_rz_espn": -5.8,
+   "delta_rz_espn_ppg": -0.97,
    "cbsros_ppg": {
     "standard": 3.267,
     "half_ppr": 4.517,
@@ -14708,106 +14708,8 @@
     "half_ppr": 77.73,
     "ppr": 95.93
    },
-   "delta_rz_espn_ppg_demeaned": -0.71,
+   "delta_rz_espn_ppg_demeaned": -0.66,
    "preseason_ecr_rank": 111
-  },
-  {
-   "player_key": 2463,
-   "name": "Germie Bernard",
-   "pos": "WR",
-   "team": "PIT",
-   "espn_ros": {
-    "standard": 26.6,
-    "half_ppr": 35.4,
-    "ppr": 44.2
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 26.6,
-    "half_ppr": 35.4,
-    "ppr": 44.2
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "RWR",
-   "depth_chart_order": 2,
-   "sleeper_id": "13274",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 4.433333,
-    "half_ppr": 5.9,
-    "ppr": 7.366667
-   },
-   "espn_ppg": {
-    "standard": 4.433333,
-    "half_ppr": 5.9,
-    "ppr": 7.366667
-   },
-   "rz_ppg": {
-    "standard": 3.4,
-    "half_ppr": 4.7,
-    "ppr": 5.9
-   },
-   "rz_ros": {
-    "standard": 20.4,
-    "half_ppr": 28.2,
-    "ppr": 35.4
-   },
-   "rz_filled_ppg": {
-    "standard": 3.4,
-    "half_ppr": 4.7,
-    "ppr": 5.9
-   },
-   "rz_filled_ros": {
-    "standard": 20.4,
-    "half_ppr": 28.2,
-    "ppr": 35.4
-   },
-   "delta_rz_espn": -8.8,
-   "delta_rz_espn_ppg": -1.47,
-   "cbsros_ppg": {
-    "standard": 4.467,
-    "half_ppr": 6.383,
-    "ppr": 8.3
-   },
-   "prior_espn_ros": {
-    "standard": 13.25,
-    "half_ppr": 17.45,
-    "ppr": 21.65
-   },
-   "prior_blend_ros": {
-    "standard": 62.1,
-    "half_ppr": 80.85,
-    "ppr": 99.6
-   },
-   "delta_rz_espn_ppg_demeaned": -1.16,
-   "preseason_ecr_rank": 85
   },
   {
    "player_key": 3561,
@@ -14906,6 +14808,104 @@
    },
    "delta_rz_espn_ppg_demeaned": -2.92,
    "preseason_ecr_rank": 163
+  },
+  {
+   "player_key": 2463,
+   "name": "Germie Bernard",
+   "pos": "WR",
+   "team": "PIT",
+   "espn_ros": {
+    "standard": 26.49,
+    "half_ppr": 35.24,
+    "ppr": 43.99
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 26.49,
+    "half_ppr": 35.24,
+    "ppr": 43.99
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "RWR",
+   "depth_chart_order": 2,
+   "sleeper_id": "13274",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 4.415,
+    "half_ppr": 5.873333,
+    "ppr": 7.331667
+   },
+   "espn_ppg": {
+    "standard": 4.415,
+    "half_ppr": 5.873333,
+    "ppr": 7.331667
+   },
+   "rz_ppg": {
+    "standard": 3.4,
+    "half_ppr": 4.7,
+    "ppr": 5.9
+   },
+   "rz_ros": {
+    "standard": 20.4,
+    "half_ppr": 28.2,
+    "ppr": 35.4
+   },
+   "rz_filled_ppg": {
+    "standard": 3.4,
+    "half_ppr": 4.7,
+    "ppr": 5.9
+   },
+   "rz_filled_ros": {
+    "standard": 20.4,
+    "half_ppr": 28.2,
+    "ppr": 35.4
+   },
+   "delta_rz_espn": -8.59,
+   "delta_rz_espn_ppg": -1.43,
+   "cbsros_ppg": {
+    "standard": 4.467,
+    "half_ppr": 6.383,
+    "ppr": 8.3
+   },
+   "prior_espn_ros": {
+    "standard": 13.25,
+    "half_ppr": 17.45,
+    "ppr": 21.65
+   },
+   "prior_blend_ros": {
+    "standard": 62.1,
+    "half_ppr": 80.85,
+    "ppr": 99.6
+   },
+   "delta_rz_espn_ppg_demeaned": -1.12,
+   "preseason_ecr_rank": 85
   },
   {
    "player_key": 2807,
@@ -17045,104 +17045,6 @@
    "preseason_ecr_rank": 128
   },
   {
-   "player_key": 4496,
-   "name": "Roman Wilson",
-   "pos": "WR",
-   "team": "PIT",
-   "espn_ros": {
-    "standard": 26.71,
-    "half_ppr": 33.21,
-    "ppr": 39.71
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 26.71,
-    "half_ppr": 33.21,
-    "ppr": 39.71
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "SWR",
-   "depth_chart_order": 4,
-   "sleeper_id": "11630",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 4.451667,
-    "half_ppr": 5.535,
-    "ppr": 6.618333
-   },
-   "espn_ppg": {
-    "standard": 4.451667,
-    "half_ppr": 5.535,
-    "ppr": 6.618333
-   },
-   "rz_ppg": {
-    "standard": 3.2,
-    "half_ppr": 4.1,
-    "ppr": 5.1
-   },
-   "rz_ros": {
-    "standard": 19.2,
-    "half_ppr": 24.6,
-    "ppr": 30.6
-   },
-   "rz_filled_ppg": {
-    "standard": 3.2,
-    "half_ppr": 4.1,
-    "ppr": 5.1
-   },
-   "rz_filled_ros": {
-    "standard": 19.2,
-    "half_ppr": 24.6,
-    "ppr": 30.6
-   },
-   "delta_rz_espn": -9.11,
-   "delta_rz_espn_ppg": -1.52,
-   "cbsros_ppg": {
-    "standard": 4.967,
-    "half_ppr": 6.133,
-    "ppr": 7.3
-   },
-   "prior_espn_ros": {
-    "standard": 69.92,
-    "half_ppr": 92.02,
-    "ppr": 114.12
-   },
-   "prior_blend_ros": {
-    "standard": 33.15,
-    "half_ppr": 42.95,
-    "ppr": 52.75
-   },
-   "delta_rz_espn_ppg_demeaned": -1.21,
-   "preseason_ecr_rank": 129
-  },
-  {
    "player_key": 1121,
    "name": "Xavier Worthy",
    "pos": "WR",
@@ -17314,6 +17216,104 @@
    "preseason_ecr_rank": 2
   },
   {
+   "player_key": 4496,
+   "name": "Roman Wilson",
+   "pos": "WR",
+   "team": "PIT",
+   "espn_ros": {
+    "standard": 26.61,
+    "half_ppr": 33.06,
+    "ppr": 39.51
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 26.61,
+    "half_ppr": 33.06,
+    "ppr": 39.51
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "SWR",
+   "depth_chart_order": 4,
+   "sleeper_id": "11630",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 4.435,
+    "half_ppr": 5.51,
+    "ppr": 6.585
+   },
+   "espn_ppg": {
+    "standard": 4.435,
+    "half_ppr": 5.51,
+    "ppr": 6.585
+   },
+   "rz_ppg": {
+    "standard": 3.2,
+    "half_ppr": 4.1,
+    "ppr": 5.1
+   },
+   "rz_ros": {
+    "standard": 19.2,
+    "half_ppr": 24.6,
+    "ppr": 30.6
+   },
+   "rz_filled_ppg": {
+    "standard": 3.2,
+    "half_ppr": 4.1,
+    "ppr": 5.1
+   },
+   "rz_filled_ros": {
+    "standard": 19.2,
+    "half_ppr": 24.6,
+    "ppr": 30.6
+   },
+   "delta_rz_espn": -8.91,
+   "delta_rz_espn_ppg": -1.49,
+   "cbsros_ppg": {
+    "standard": 4.967,
+    "half_ppr": 6.133,
+    "ppr": 7.3
+   },
+   "prior_espn_ros": {
+    "standard": 69.92,
+    "half_ppr": 92.02,
+    "ppr": 114.12
+   },
+   "prior_blend_ros": {
+    "standard": 33.15,
+    "half_ppr": 42.95,
+    "ppr": 52.75
+   },
+   "delta_rz_espn_ppg_demeaned": -1.18,
+   "preseason_ecr_rank": 129
+  },
+  {
    "player_key": 2399,
    "name": "Harrison Wallace III",
    "pos": "WR",
@@ -17477,104 +17477,6 @@
    "preseason_ecr_rank": 18
   },
   {
-   "player_key": 786,
-   "name": "Pat Freiermuth",
-   "pos": "TE",
-   "team": "PIT",
-   "espn_ros": {
-    "standard": 22.95,
-    "half_ppr": 30.55,
-    "ppr": 38.15
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 22.95,
-    "half_ppr": 30.55,
-    "ppr": 38.15
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "TE",
-   "depth_chart_order": 1,
-   "sleeper_id": "7600",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 3.825,
-    "half_ppr": 5.091667,
-    "ppr": 6.358333
-   },
-   "espn_ppg": {
-    "standard": 3.825,
-    "half_ppr": 5.091667,
-    "ppr": 6.358333
-   },
-   "rz_ppg": {
-    "standard": 3.5,
-    "half_ppr": 4.7,
-    "ppr": 5.9
-   },
-   "rz_ros": {
-    "standard": 21.0,
-    "half_ppr": 28.2,
-    "ppr": 35.4
-   },
-   "rz_filled_ppg": {
-    "standard": 3.5,
-    "half_ppr": 4.7,
-    "ppr": 5.9
-   },
-   "rz_filled_ros": {
-    "standard": 21.0,
-    "half_ppr": 28.2,
-    "ppr": 35.4
-   },
-   "delta_rz_espn": -2.75,
-   "delta_rz_espn_ppg": -0.46,
-   "cbsros_ppg": {
-    "standard": 5.067,
-    "half_ppr": 6.317,
-    "ppr": 7.567
-   },
-   "prior_espn_ros": {
-    "standard": 66.64,
-    "half_ppr": 90.54,
-    "ppr": 114.44
-   },
-   "prior_blend_ros": {
-    "standard": 68.18,
-    "half_ppr": 91.58,
-    "ppr": 114.98
-   },
-   "delta_rz_espn_ppg_demeaned": -0.79,
-   "preseason_ecr_rank": 25
-  },
-  {
    "player_key": 35,
    "name": "Savion Williams",
    "pos": "WR",
@@ -17671,6 +17573,104 @@
    },
    "delta_rz_espn_ppg_demeaned": 1.25,
    "preseason_ecr_rank": 135
+  },
+  {
+   "player_key": 786,
+   "name": "Pat Freiermuth",
+   "pos": "TE",
+   "team": "PIT",
+   "espn_ros": {
+    "standard": 22.89,
+    "half_ppr": 30.44,
+    "ppr": 37.99
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 22.89,
+    "half_ppr": 30.44,
+    "ppr": 37.99
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "TE",
+   "depth_chart_order": 1,
+   "sleeper_id": "7600",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 3.815,
+    "half_ppr": 5.073333,
+    "ppr": 6.331667
+   },
+   "espn_ppg": {
+    "standard": 3.815,
+    "half_ppr": 5.073333,
+    "ppr": 6.331667
+   },
+   "rz_ppg": {
+    "standard": 3.5,
+    "half_ppr": 4.7,
+    "ppr": 5.9
+   },
+   "rz_ros": {
+    "standard": 21.0,
+    "half_ppr": 28.2,
+    "ppr": 35.4
+   },
+   "rz_filled_ppg": {
+    "standard": 3.5,
+    "half_ppr": 4.7,
+    "ppr": 5.9
+   },
+   "rz_filled_ros": {
+    "standard": 21.0,
+    "half_ppr": 28.2,
+    "ppr": 35.4
+   },
+   "delta_rz_espn": -2.59,
+   "delta_rz_espn_ppg": -0.43,
+   "cbsros_ppg": {
+    "standard": 5.067,
+    "half_ppr": 6.317,
+    "ppr": 7.567
+   },
+   "prior_espn_ros": {
+    "standard": 66.64,
+    "half_ppr": 90.54,
+    "ppr": 114.44
+   },
+   "prior_blend_ros": {
+    "standard": 68.18,
+    "half_ppr": 91.58,
+    "ppr": 114.98
+   },
+   "delta_rz_espn_ppg_demeaned": -0.76,
+   "preseason_ecr_rank": 25
   },
   {
    "player_key": 557,
@@ -17973,9 +17973,9 @@
    "pos": "WR",
    "team": "PIT",
    "espn_ros": {
-    "standard": 21.19,
-    "half_ppr": 29.19,
-    "ppr": 37.19
+    "standard": 21.1,
+    "half_ppr": 29.05,
+    "ppr": 37.0
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -18003,9 +18003,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 21.19,
-    "half_ppr": 29.19,
-    "ppr": 37.19
+    "standard": 21.1,
+    "half_ppr": 29.05,
+    "ppr": 37.0
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -18016,14 +18016,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 3.531667,
-    "half_ppr": 4.865,
-    "ppr": 6.198333
+    "standard": 3.516667,
+    "half_ppr": 4.841667,
+    "ppr": 6.166667
    },
    "espn_ppg": {
-    "standard": 3.531667,
-    "half_ppr": 4.865,
-    "ppr": 6.198333
+    "standard": 3.516667,
+    "half_ppr": 4.841667,
+    "ppr": 6.166667
    },
    "rz_ppg": {
     "standard": 2.8,
@@ -18045,8 +18045,8 @@
     "half_ppr": 23.4,
     "ppr": 29.4
    },
-   "delta_rz_espn": -7.79,
-   "delta_rz_espn_ppg": -1.3,
+   "delta_rz_espn": -7.6,
+   "delta_rz_espn_ppg": -1.27,
    "cbsros_ppg": {
     "standard": 3.567,
     "half_ppr": 5.233,
@@ -18062,7 +18062,7 @@
     "half_ppr": 140.49,
     "ppr": 178.59
    },
-   "delta_rz_espn_ppg_demeaned": -0.99,
+   "delta_rz_espn_ppg_demeaned": -0.96,
    "preseason_ecr_rank": 42
   },
   {
@@ -18162,104 +18162,6 @@
    },
    "delta_rz_espn_ppg_demeaned": 1.02,
    "preseason_ecr_rank": 43
-  },
-  {
-   "player_key": 600,
-   "name": "Darnell Mooney",
-   "pos": "WR",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 25.26,
-    "half_ppr": 30.76,
-    "ppr": 36.26
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 25.26,
-    "half_ppr": 30.76,
-    "ppr": 36.26
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "SWR",
-   "depth_chart_order": 3,
-   "sleeper_id": "7090",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 4.21,
-    "half_ppr": 5.126667,
-    "ppr": 6.043333
-   },
-   "espn_ppg": {
-    "standard": 4.21,
-    "half_ppr": 5.126667,
-    "ppr": 6.043333
-   },
-   "rz_ppg": {
-    "standard": 2.3,
-    "half_ppr": 3.1,
-    "ppr": 3.9
-   },
-   "rz_ros": {
-    "standard": 13.8,
-    "half_ppr": 18.6,
-    "ppr": 23.4
-   },
-   "rz_filled_ppg": {
-    "standard": 2.3,
-    "half_ppr": 3.1,
-    "ppr": 3.9
-   },
-   "rz_filled_ros": {
-    "standard": 13.8,
-    "half_ppr": 18.6,
-    "ppr": 23.4
-   },
-   "delta_rz_espn": -12.86,
-   "delta_rz_espn_ppg": -2.14,
-   "cbsros_ppg": {
-    "standard": 2.867,
-    "half_ppr": 3.783,
-    "ppr": 4.7
-   },
-   "prior_espn_ros": {
-    "standard": 53.66,
-    "half_ppr": 67.31,
-    "ppr": 80.96
-   },
-   "prior_blend_ros": {
-    "standard": 50.96,
-    "half_ppr": 64.56,
-    "ppr": 78.16
-   },
-   "delta_rz_espn_ppg_demeaned": -1.83,
-   "preseason_ecr_rank": 79
   },
   {
    "player_key": 2181,
@@ -19250,9 +19152,9 @@
    "pos": "RB",
    "team": "NYG",
    "espn_ros": {
-    "standard": 24.22,
-    "half_ppr": 28.77,
-    "ppr": 33.32
+    "standard": 24.21,
+    "half_ppr": 28.71,
+    "ppr": 33.21
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -19280,9 +19182,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 24.22,
-    "half_ppr": 28.77,
-    "ppr": 33.32
+    "standard": 24.21,
+    "half_ppr": 28.71,
+    "ppr": 33.21
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -19293,14 +19195,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 4.036667,
-    "half_ppr": 4.795,
-    "ppr": 5.553333
+    "standard": 4.035,
+    "half_ppr": 4.785,
+    "ppr": 5.535
    },
    "espn_ppg": {
-    "standard": 4.036667,
-    "half_ppr": 4.795,
-    "ppr": 5.553333
+    "standard": 4.035,
+    "half_ppr": 4.785,
+    "ppr": 5.535
    },
    "rz_ppg": {
     "standard": 2.9,
@@ -19322,8 +19224,8 @@
     "half_ppr": 19.8,
     "ppr": 22.8
    },
-   "delta_rz_espn": -10.52,
-   "delta_rz_espn_ppg": -1.75,
+   "delta_rz_espn": -10.41,
+   "delta_rz_espn_ppg": -1.74,
    "cbsros_ppg": {
     "standard": 3.567,
     "half_ppr": 4.15,
@@ -19335,7 +19237,7 @@
     "half_ppr": 15.25,
     "ppr": 17.55
    },
-   "delta_rz_espn_ppg_demeaned": -1.79,
+   "delta_rz_espn_ppg_demeaned": -1.78,
    "preseason_ecr_rank": 85
   },
   {
@@ -19435,6 +19337,104 @@
    },
    "delta_rz_espn_ppg_demeaned": -0.09,
    "preseason_ecr_rank": 89
+  },
+  {
+   "player_key": 600,
+   "name": "Darnell Mooney",
+   "pos": "WR",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 22.96,
+    "half_ppr": 27.96,
+    "ppr": 32.96
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 22.96,
+    "half_ppr": 27.96,
+    "ppr": 32.96
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "SWR",
+   "depth_chart_order": 3,
+   "sleeper_id": "7090",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 3.826667,
+    "half_ppr": 4.66,
+    "ppr": 5.493333
+   },
+   "espn_ppg": {
+    "standard": 3.826667,
+    "half_ppr": 4.66,
+    "ppr": 5.493333
+   },
+   "rz_ppg": {
+    "standard": 2.3,
+    "half_ppr": 3.1,
+    "ppr": 3.9
+   },
+   "rz_ros": {
+    "standard": 13.8,
+    "half_ppr": 18.6,
+    "ppr": 23.4
+   },
+   "rz_filled_ppg": {
+    "standard": 2.3,
+    "half_ppr": 3.1,
+    "ppr": 3.9
+   },
+   "rz_filled_ros": {
+    "standard": 13.8,
+    "half_ppr": 18.6,
+    "ppr": 23.4
+   },
+   "delta_rz_espn": -9.56,
+   "delta_rz_espn_ppg": -1.59,
+   "cbsros_ppg": {
+    "standard": 2.867,
+    "half_ppr": 3.783,
+    "ppr": 4.7
+   },
+   "prior_espn_ros": {
+    "standard": 53.66,
+    "half_ppr": 67.31,
+    "ppr": 80.96
+   },
+   "prior_blend_ros": {
+    "standard": 50.96,
+    "half_ppr": 64.56,
+    "ppr": 78.16
+   },
+   "delta_rz_espn_ppg_demeaned": -1.28,
+   "preseason_ecr_rank": 79
   },
   {
    "player_key": 3662,
@@ -19540,9 +19540,9 @@
    "pos": "TE",
    "team": "PIT",
    "espn_ros": {
-    "standard": 20.77,
-    "half_ppr": 26.57,
-    "ppr": 32.37
+    "standard": 20.71,
+    "half_ppr": 26.46,
+    "ppr": 32.21
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -19570,9 +19570,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 20.77,
-    "half_ppr": 26.57,
-    "ppr": 32.37
+    "standard": 20.71,
+    "half_ppr": 26.46,
+    "ppr": 32.21
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -19583,14 +19583,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 3.461667,
-    "half_ppr": 4.428333,
-    "ppr": 5.395
+    "standard": 3.451667,
+    "half_ppr": 4.41,
+    "ppr": 5.368333
    },
    "espn_ppg": {
-    "standard": 3.461667,
-    "half_ppr": 4.428333,
-    "ppr": 5.395
+    "standard": 3.451667,
+    "half_ppr": 4.41,
+    "ppr": 5.368333
    },
    "rz_ppg": {
     "standard": 3.0,
@@ -19612,8 +19612,8 @@
     "half_ppr": 24.0,
     "ppr": 29.4
    },
-   "delta_rz_espn": -2.97,
-   "delta_rz_espn_ppg": -0.49,
+   "delta_rz_espn": -2.81,
+   "delta_rz_espn_ppg": -0.47,
    "cbsros_ppg": {
     "standard": 4.567,
     "half_ppr": 5.817,
@@ -19629,7 +19629,7 @@
     "half_ppr": 60.7,
     "ppr": 76.2
    },
-   "delta_rz_espn_ppg_demeaned": -0.81,
+   "delta_rz_espn_ppg_demeaned": -0.79,
    "preseason_ecr_rank": 41
   },
   {
@@ -21837,7 +21837,7 @@
     "half_ppr": 8.84,
     "ppr": 8.84
    },
-   "delta_rz_espn_ppg_demeaned": 4.82,
+   "delta_rz_espn_ppg_demeaned": 4.9,
    "preseason_ecr_rank": 70
   },
   {
@@ -22991,9 +22991,9 @@
    "pos": "RB",
    "team": "NYG",
    "espn_ros": {
-    "standard": 18.64,
-    "half_ppr": 20.34,
-    "ppr": 22.04
+    "standard": 18.65,
+    "half_ppr": 20.35,
+    "ppr": 22.05
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -23021,9 +23021,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 18.64,
-    "half_ppr": 20.34,
-    "ppr": 22.04
+    "standard": 18.65,
+    "half_ppr": 20.35,
+    "ppr": 22.05
    },
    "pricing": "espn_only",
    "roster_status": "injured_reserve",
@@ -23035,14 +23035,14 @@
    "games_remaining": 6,
    "espn_expected_games": 5,
    "blend_ppg": {
-    "standard": 3.106667,
-    "half_ppr": 3.39,
-    "ppr": 3.673333
+    "standard": 3.108333,
+    "half_ppr": 3.391667,
+    "ppr": 3.675
    },
    "espn_ppg": {
-    "standard": 3.106667,
-    "half_ppr": 3.39,
-    "ppr": 3.673333
+    "standard": 3.108333,
+    "half_ppr": 3.391667,
+    "ppr": 3.675
    },
    "rz_ppg": {
     "standard": 3.6,
@@ -23064,7 +23064,7 @@
     "half_ppr": 25.2,
     "ppr": 28.2
    },
-   "delta_rz_espn": 6.16,
+   "delta_rz_espn": 6.15,
    "delta_rz_espn_ppg": 1.03,
    "cbsros_ppg": {
     "standard": 4.4,
@@ -23805,9 +23805,9 @@
    "pos": "WR",
    "team": "ATL",
    "espn_ros": {
-    "standard": 11.7,
-    "half_ppr": 15.4,
-    "ppr": 19.1
+    "standard": 11.91,
+    "half_ppr": 15.56,
+    "ppr": 19.21
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -23831,9 +23831,9 @@
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
    "blend_ros": {
-    "standard": 11.7,
-    "half_ppr": 15.4,
-    "ppr": 19.1
+    "standard": 11.91,
+    "half_ppr": 15.56,
+    "ppr": 19.21
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -23844,14 +23844,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 1.95,
-    "half_ppr": 2.566667,
-    "ppr": 3.183333
+    "standard": 1.985,
+    "half_ppr": 2.593333,
+    "ppr": 3.201667
    },
    "espn_ppg": {
-    "standard": 1.95,
-    "half_ppr": 2.566667,
-    "ppr": 3.183333
+    "standard": 1.985,
+    "half_ppr": 2.593333,
+    "ppr": 3.201667
    },
    "rz_ppg": {
     "standard": 1.4,
@@ -23873,8 +23873,8 @@
     "half_ppr": 11.4,
     "ppr": 14.4
    },
-   "delta_rz_espn": -4.7,
-   "delta_rz_espn_ppg": -0.78,
+   "delta_rz_espn": -4.81,
+   "delta_rz_espn_ppg": -0.8,
    "prior_espn_ros": {
     "standard": 30.43,
     "half_ppr": 41.38,
@@ -23885,7 +23885,7 @@
     "half_ppr": 53.92,
     "ppr": 67.67
    },
-   "delta_rz_espn_ppg_demeaned": -0.47,
+   "delta_rz_espn_ppg_demeaned": -0.49,
    "preseason_ecr_rank": 116
   },
   {
@@ -24925,100 +24925,6 @@
    "preseason_ecr_rank": 91
   },
   {
-   "player_key": 1902,
-   "name": "Thomas Fidone II",
-   "pos": "TE",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 9.51,
-    "half_ppr": 12.91,
-    "ppr": 16.31
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 9.51,
-    "half_ppr": 12.91,
-    "ppr": 16.31
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "TE",
-   "depth_chart_order": 3,
-   "sleeper_id": "12715",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 1.585,
-    "half_ppr": 2.151667,
-    "ppr": 2.718333
-   },
-   "espn_ppg": {
-    "standard": 1.585,
-    "half_ppr": 2.151667,
-    "ppr": 2.718333
-   },
-   "rz_ppg": {
-    "standard": 0.9,
-    "half_ppr": 1.3,
-    "ppr": 1.7
-   },
-   "rz_ros": {
-    "standard": 5.4,
-    "half_ppr": 7.8,
-    "ppr": 10.2
-   },
-   "rz_filled_ppg": {
-    "standard": 0.9,
-    "half_ppr": 1.3,
-    "ppr": 1.7
-   },
-   "rz_filled_ros": {
-    "standard": 5.4,
-    "half_ppr": 7.8,
-    "ppr": 10.2
-   },
-   "delta_rz_espn": -6.11,
-   "delta_rz_espn_ppg": -1.02,
-   "cbsros_ppg": {
-    "standard": 0.133,
-    "half_ppr": 0.383,
-    "ppr": 0.633
-   },
-   "prior_espn_ros": null,
-   "prior_blend_ros": {
-    "standard": 16.1,
-    "half_ppr": 21.1,
-    "ppr": 26.1
-   },
-   "delta_rz_espn_ppg_demeaned": -1.34,
-   "preseason_ecr_rank": 103
-  },
-  {
    "player_key": 3782,
    "name": "Jalen McMillan",
    "pos": "WR",
@@ -25348,6 +25254,100 @@
    "preseason_ecr_rank": 155
   },
   {
+   "player_key": 1902,
+   "name": "Thomas Fidone II",
+   "pos": "TE",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 9.1,
+    "half_ppr": 12.25,
+    "ppr": 15.4
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 9.1,
+    "half_ppr": 12.25,
+    "ppr": 15.4
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "TE",
+   "depth_chart_order": 3,
+   "sleeper_id": "12715",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 1.516667,
+    "half_ppr": 2.041667,
+    "ppr": 2.566667
+   },
+   "espn_ppg": {
+    "standard": 1.516667,
+    "half_ppr": 2.041667,
+    "ppr": 2.566667
+   },
+   "rz_ppg": {
+    "standard": 0.9,
+    "half_ppr": 1.3,
+    "ppr": 1.7
+   },
+   "rz_ros": {
+    "standard": 5.4,
+    "half_ppr": 7.8,
+    "ppr": 10.2
+   },
+   "rz_filled_ppg": {
+    "standard": 0.9,
+    "half_ppr": 1.3,
+    "ppr": 1.7
+   },
+   "rz_filled_ros": {
+    "standard": 5.4,
+    "half_ppr": 7.8,
+    "ppr": 10.2
+   },
+   "delta_rz_espn": -5.2,
+   "delta_rz_espn_ppg": -0.87,
+   "cbsros_ppg": {
+    "standard": 0.133,
+    "half_ppr": 0.383,
+    "ppr": 0.633
+   },
+   "prior_espn_ros": null,
+   "prior_blend_ros": {
+    "standard": 16.1,
+    "half_ppr": 21.1,
+    "ppr": 26.1
+   },
+   "delta_rz_espn_ppg_demeaned": -1.2,
+   "preseason_ecr_rank": 103
+  },
+  {
    "player_key": 4026,
    "name": "Ja'Kobi Lane",
    "pos": "WR",
@@ -25507,82 +25507,14 @@
    "preseason_ecr_rank": 175
   },
   {
-   "player_key": 4280,
-   "name": "Andy Dalton",
-   "pos": "QB",
-   "team": "ATL",
-   "espn_ros": {
-    "standard": 15.08,
-    "half_ppr": 15.08,
-    "ppr": 15.08
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 15.08,
-    "half_ppr": 15.08,
-    "ppr": 15.08
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "QB",
-   "depth_chart_order": 2,
-   "sleeper_id": "829",
-   "games_remaining": 6,
-   "espn_expected_games": 1,
-   "blend_ppg": {
-    "standard": 2.513333,
-    "half_ppr": 2.513333,
-    "ppr": 2.513333
-   },
-   "espn_ppg": {
-    "standard": 2.513333,
-    "half_ppr": 2.513333,
-    "ppr": 2.513333
-   },
-   "rz_held": "razzball standard 1.6 ppg is 21% of the ESPN/CBS mean 7.6 (< 60%): likely an expected-missed-games discount",
-   "cbsros_ppg": {
-    "standard": 0.05,
-    "half_ppr": 0.05,
-    "ppr": 0.05
-   },
-   "prior_espn_ros": null,
-   "prior_blend_ros": {
-    "standard": 8.32,
-    "half_ppr": 8.32,
-    "ppr": 8.32
-   },
-   "preseason_ecr_rank": 74
-  },
-  {
    "player_key": 4566,
    "name": "Zachariah Branch",
    "pos": "WR",
    "team": "ATL",
    "espn_ros": {
-    "standard": 8.37,
-    "half_ppr": 11.62,
-    "ppr": 14.87
+    "standard": 8.52,
+    "half_ppr": 11.72,
+    "ppr": 14.92
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -25606,9 +25538,9 @@
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
    "blend_ros": {
-    "standard": 8.37,
-    "half_ppr": 11.62,
-    "ppr": 14.87
+    "standard": 8.52,
+    "half_ppr": 11.72,
+    "ppr": 14.92
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -25619,14 +25551,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 1.395,
-    "half_ppr": 1.936667,
-    "ppr": 2.478333
+    "standard": 1.42,
+    "half_ppr": 1.953333,
+    "ppr": 2.486667
    },
    "espn_ppg": {
-    "standard": 1.395,
-    "half_ppr": 1.936667,
-    "ppr": 2.478333
+    "standard": 1.42,
+    "half_ppr": 1.953333,
+    "ppr": 2.486667
    },
    "rz_ppg": {
     "standard": 1.4,
@@ -25648,8 +25580,8 @@
     "half_ppr": 11.4,
     "ppr": 14.4
    },
-   "delta_rz_espn": -0.47,
-   "delta_rz_espn_ppg": -0.08,
+   "delta_rz_espn": -0.52,
+   "delta_rz_espn_ppg": -0.09,
    "prior_espn_ros": {
     "standard": 22.66,
     "half_ppr": 29.21,
@@ -25660,7 +25592,7 @@
     "half_ppr": 65.24,
     "ppr": 80.94
    },
-   "delta_rz_espn_ppg_demeaned": 0.23,
+   "delta_rz_espn_ppg_demeaned": 0.22,
    "preseason_ecr_rank": 81
   },
   {
@@ -26222,9 +26154,9 @@
    "pos": "TE",
    "team": "ATL",
    "espn_ros": {
-    "standard": 8.6,
-    "half_ppr": 10.9,
-    "ppr": 13.2
+    "standard": 8.63,
+    "half_ppr": 10.93,
+    "ppr": 13.23
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -26252,9 +26184,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 8.6,
-    "half_ppr": 10.9,
-    "ppr": 13.2
+    "standard": 8.63,
+    "half_ppr": 10.93,
+    "ppr": 13.23
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -26265,14 +26197,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 1.433333,
-    "half_ppr": 1.816667,
-    "ppr": 2.2
+    "standard": 1.438333,
+    "half_ppr": 1.821667,
+    "ppr": 2.205
    },
    "espn_ppg": {
-    "standard": 1.433333,
-    "half_ppr": 1.816667,
-    "ppr": 2.2
+    "standard": 1.438333,
+    "half_ppr": 1.821667,
+    "ppr": 2.205
    },
    "rz_ppg": {
     "standard": 1.4,
@@ -26294,8 +26226,8 @@
     "half_ppr": 11.4,
     "ppr": 14.4
    },
-   "delta_rz_espn": 1.2,
-   "delta_rz_espn_ppg": 0.2,
+   "delta_rz_espn": 1.17,
+   "delta_rz_espn_ppg": 0.19,
    "cbsros_ppg": {
     "standard": 1.567,
     "half_ppr": 2.233,
@@ -26311,7 +26243,7 @@
     "half_ppr": 26.41,
     "ppr": 34.31
    },
-   "delta_rz_espn_ppg_demeaned": -0.12,
+   "delta_rz_espn_ppg_demeaned": -0.14,
    "preseason_ecr_rank": 96
   },
   {
@@ -26409,9 +26341,9 @@
    "pos": "TE",
    "team": "HOU",
    "espn_ros": {
-    "standard": 8.21,
-    "half_ppr": 10.56,
-    "ppr": 12.91
+    "standard": 8.18,
+    "half_ppr": 10.53,
+    "ppr": 12.88
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -26439,9 +26371,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 8.21,
-    "half_ppr": 10.56,
-    "ppr": 12.91
+    "standard": 8.18,
+    "half_ppr": 10.53,
+    "ppr": 12.88
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -26452,14 +26384,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 1.368333,
-    "half_ppr": 1.76,
-    "ppr": 2.151667
+    "standard": 1.363333,
+    "half_ppr": 1.755,
+    "ppr": 2.146667
    },
    "espn_ppg": {
-    "standard": 1.368333,
-    "half_ppr": 1.76,
-    "ppr": 2.151667
+    "standard": 1.363333,
+    "half_ppr": 1.755,
+    "ppr": 2.146667
    },
    "rz_ppg": {
     "standard": 1.4,
@@ -26481,7 +26413,7 @@
     "half_ppr": 11.4,
     "ppr": 14.4
    },
-   "delta_rz_espn": 1.49,
+   "delta_rz_espn": 1.52,
    "delta_rz_espn_ppg": 0.25,
    "cbsros_ppg": {
     "standard": 1.133,
@@ -26762,9 +26694,9 @@
    "pos": "RB",
    "team": "ATL",
    "espn_ros": {
-    "standard": 7.28,
-    "half_ppr": 9.83,
-    "ppr": 12.38
+    "standard": 7.3,
+    "half_ppr": 9.8,
+    "ppr": 12.3
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -26792,9 +26724,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 7.28,
-    "half_ppr": 9.83,
-    "ppr": 12.38
+    "standard": 7.3,
+    "half_ppr": 9.8,
+    "ppr": 12.3
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -26805,14 +26737,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 1.213333,
-    "half_ppr": 1.638333,
-    "ppr": 2.063333
+    "standard": 1.216667,
+    "half_ppr": 1.633333,
+    "ppr": 2.05
    },
    "espn_ppg": {
-    "standard": 1.213333,
-    "half_ppr": 1.638333,
-    "ppr": 2.063333
+    "standard": 1.216667,
+    "half_ppr": 1.633333,
+    "ppr": 2.05
    },
    "rz_ppg": {
     "standard": 3.2,
@@ -26834,8 +26766,8 @@
     "half_ppr": 22.2,
     "ppr": 25.2
    },
-   "delta_rz_espn": 12.82,
-   "delta_rz_espn_ppg": 2.14,
+   "delta_rz_espn": 12.9,
+   "delta_rz_espn_ppg": 2.15,
    "cbsros_ppg": {
     "standard": 0.283,
     "half_ppr": 0.45,
@@ -26843,7 +26775,7 @@
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 2.1,
+   "delta_rz_espn_ppg_demeaned": 2.11,
    "preseason_ecr_rank": 139
   },
   {
@@ -27620,9 +27552,9 @@
    "pos": "TE",
    "team": "HOU",
    "espn_ros": {
-    "standard": 6.71,
-    "half_ppr": 9.01,
-    "ppr": 11.31
+    "standard": 6.68,
+    "half_ppr": 8.98,
+    "ppr": 11.28
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -27650,9 +27582,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 6.71,
-    "half_ppr": 9.01,
-    "ppr": 11.31
+    "standard": 6.68,
+    "half_ppr": 8.98,
+    "ppr": 11.28
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -27663,14 +27595,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 1.118333,
-    "half_ppr": 1.501667,
-    "ppr": 1.885
+    "standard": 1.113333,
+    "half_ppr": 1.496667,
+    "ppr": 1.88
    },
    "espn_ppg": {
-    "standard": 1.118333,
-    "half_ppr": 1.501667,
-    "ppr": 1.885
+    "standard": 1.113333,
+    "half_ppr": 1.496667,
+    "ppr": 1.88
    },
    "rz_ppg": {
     "standard": 1.4,
@@ -27692,8 +27624,8 @@
     "half_ppr": 12.0,
     "ppr": 15.0
    },
-   "delta_rz_espn": 3.69,
-   "delta_rz_espn_ppg": 0.61,
+   "delta_rz_espn": 3.72,
+   "delta_rz_espn_ppg": 0.62,
    "cbsros_ppg": {
     "standard": 0.2,
     "half_ppr": 0.533,
@@ -27709,7 +27641,7 @@
     "half_ppr": 24.07,
     "ppr": 30.72
    },
-   "delta_rz_espn_ppg_demeaned": 0.28,
+   "delta_rz_espn_ppg_demeaned": 0.29,
    "preseason_ecr_rank": 63
   },
   {
@@ -28072,7 +28004,7 @@
     "half_ppr": 11.84,
     "ppr": 11.84
    },
-   "delta_rz_espn_ppg_demeaned": 4.65,
+   "delta_rz_espn_ppg_demeaned": 4.73,
    "preseason_ecr_rank": 43
   },
   {
@@ -29169,9 +29101,9 @@
    "pos": "WR",
    "team": "ATL",
    "espn_ros": {
-    "standard": 5.98,
-    "half_ppr": 7.28,
-    "ppr": 8.58
+    "standard": 6.09,
+    "half_ppr": 7.39,
+    "ppr": 8.69
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -29195,9 +29127,9 @@
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
    "blend_ros": {
-    "standard": 5.98,
-    "half_ppr": 7.28,
-    "ppr": 8.58
+    "standard": 6.09,
+    "half_ppr": 7.39,
+    "ppr": 8.69
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -29208,14 +29140,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 0.996667,
-    "half_ppr": 1.213333,
-    "ppr": 1.43
+    "standard": 1.015,
+    "half_ppr": 1.231667,
+    "ppr": 1.448333
    },
    "espn_ppg": {
-    "standard": 0.996667,
-    "half_ppr": 1.213333,
-    "ppr": 1.43
+    "standard": 1.015,
+    "half_ppr": 1.231667,
+    "ppr": 1.448333
    },
    "rz_ppg": {
     "standard": 1.0,
@@ -29237,8 +29169,8 @@
     "half_ppr": 8.4,
     "ppr": 10.2
    },
-   "delta_rz_espn": 1.62,
-   "delta_rz_espn_ppg": 0.27,
+   "delta_rz_espn": 1.51,
+   "delta_rz_espn_ppg": 0.25,
    "prior_espn_ros": {
     "standard": 8.11,
     "half_ppr": 10.66,
@@ -29249,7 +29181,7 @@
     "half_ppr": 21.39,
     "ppr": 26.74
    },
-   "delta_rz_espn_ppg_demeaned": 0.58,
+   "delta_rz_espn_ppg_demeaned": 0.56,
    "preseason_ecr_rank": 194
   },
   {
@@ -29258,9 +29190,9 @@
    "pos": "TE",
    "team": "ATL",
    "espn_ros": {
-    "standard": 4.58,
-    "half_ppr": 6.58,
-    "ppr": 8.58
+    "standard": 4.6,
+    "half_ppr": 6.55,
+    "ppr": 8.5
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -29288,9 +29220,9 @@
     "standard"
    ],
    "blend_ros": {
-    "standard": 4.58,
-    "half_ppr": 6.58,
-    "ppr": 8.58
+    "standard": 4.6,
+    "half_ppr": 6.55,
+    "ppr": 8.5
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -29301,14 +29233,14 @@
    "games_remaining": 6,
    "espn_expected_games": 6,
    "blend_ppg": {
-    "standard": 0.763333,
-    "half_ppr": 1.096667,
-    "ppr": 1.43
+    "standard": 0.766667,
+    "half_ppr": 1.091667,
+    "ppr": 1.416667
    },
    "espn_ppg": {
-    "standard": 0.763333,
-    "half_ppr": 1.096667,
-    "ppr": 1.43
+    "standard": 0.766667,
+    "half_ppr": 1.091667,
+    "ppr": 1.416667
    },
    "rz_ppg": {
     "standard": 1.8,
@@ -29330,8 +29262,8 @@
     "half_ppr": 15.0,
     "ppr": 18.6
    },
-   "delta_rz_espn": 10.02,
-   "delta_rz_espn_ppg": 1.67,
+   "delta_rz_espn": 10.1,
+   "delta_rz_espn_ppg": 1.68,
    "cbsros_ppg": {
     "standard": 1.767,
     "half_ppr": 2.433,
@@ -29347,7 +29279,7 @@
     "half_ppr": 43.93,
     "ppr": 55.63
    },
-   "delta_rz_espn_ppg_demeaned": 1.34,
+   "delta_rz_espn_ppg_demeaned": 1.35,
    "preseason_ecr_rank": 59
   },
   {
@@ -31051,91 +30983,6 @@
    "preseason_ecr_rank": 201
   },
   {
-   "player_key": 1151,
-   "name": "Xavier Gipson",
-   "pos": "WR",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 3.79,
-    "half_ppr": 4.49,
-    "ppr": 5.19
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
-   "blend_ros": {
-    "standard": 3.79,
-    "half_ppr": 4.49,
-    "ppr": 5.19
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "SWR",
-   "depth_chart_order": 4,
-   "sleeper_id": "11306",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 0.631667,
-    "half_ppr": 0.748333,
-    "ppr": 0.865
-   },
-   "espn_ppg": {
-    "standard": 0.631667,
-    "half_ppr": 0.748333,
-    "ppr": 0.865
-   },
-   "rz_ppg": {
-    "standard": 1.2,
-    "half_ppr": 1.3,
-    "ppr": 1.4
-   },
-   "rz_ros": {
-    "standard": 7.2,
-    "half_ppr": 7.8,
-    "ppr": 8.4
-   },
-   "rz_filled_ppg": {
-    "standard": 1.2,
-    "half_ppr": 1.3,
-    "ppr": 1.4
-   },
-   "rz_filled_ros": {
-    "standard": 7.2,
-    "half_ppr": 7.8,
-    "ppr": 8.4
-   },
-   "delta_rz_espn": 3.21,
-   "delta_rz_espn_ppg": 0.53,
-   "prior_espn_ros": null,
-   "prior_blend_ros": {
-    "standard": 5.19,
-    "half_ppr": 6.99,
-    "ppr": 8.79
-   },
-   "delta_rz_espn_ppg_demeaned": 0.84,
-   "preseason_ecr_rank": null
-  },
-  {
    "player_key": 1011,
    "name": "Velus Jones Jr.",
    "pos": "RB",
@@ -31633,61 +31480,6 @@
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": null
-  },
-  {
-   "player_key": 4046,
-   "name": "Jalin Hyatt",
-   "pos": "WR",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 2.84,
-    "half_ppr": 3.64,
-    "ppr": 4.44
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
-   "blend_ros": {
-    "standard": 2.84,
-    "half_ppr": 3.64,
-    "ppr": 4.44
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "RWR",
-   "depth_chart_order": 5,
-   "sleeper_id": "9497",
-   "games_remaining": 6,
-   "espn_expected_games": 1,
-   "blend_ppg": {
-    "standard": 0.473333,
-    "half_ppr": 0.606667,
-    "ppr": 0.74
-   },
-   "espn_ppg": {
-    "standard": 0.473333,
-    "half_ppr": 0.606667,
-    "ppr": 0.74
-   },
-   "rz_held": "razzball half_ppr 0.7 ppg is 19% of the ESPN/CBS mean 3.6 (< 60%): likely an expected-missed-games discount",
-   "prior_espn_ros": null,
-   "prior_blend_ros": null,
-   "preseason_ecr_rank": 222
   },
   {
    "player_key": 3098,
@@ -32319,100 +32111,6 @@
    "preseason_ecr_rank": 56
   },
   {
-   "player_key": 3262,
-   "name": "Chris Manhertz",
-   "pos": "TE",
-   "team": "NYG",
-   "espn_ros": {
-    "standard": 1.97,
-    "half_ppr": 2.72,
-    "ppr": 3.47
-   },
-   "espn_complete": true,
-   "espn_comp_count": 7,
-   "espn_covered": [
-    "passing_tds",
-    "passing_yards",
-    "receiving_tds",
-    "receiving_yards",
-    "receptions",
-    "rushing_tds",
-    "rushing_yards"
-   ],
-   "rz_complete": true,
-   "rz_comp_count": 3,
-   "rz_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
-   "blend_ros": {
-    "standard": 1.97,
-    "half_ppr": 2.72,
-    "ppr": 3.47
-   },
-   "pricing": "espn_only",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "TE",
-   "depth_chart_order": 4,
-   "sleeper_id": "3048",
-   "games_remaining": 6,
-   "espn_expected_games": 6,
-   "blend_ppg": {
-    "standard": 0.328333,
-    "half_ppr": 0.453333,
-    "ppr": 0.578333
-   },
-   "espn_ppg": {
-    "standard": 0.328333,
-    "half_ppr": 0.453333,
-    "ppr": 0.578333
-   },
-   "rz_ppg": {
-    "standard": 0.5,
-    "half_ppr": 0.7,
-    "ppr": 0.9
-   },
-   "rz_ros": {
-    "standard": 3.0,
-    "half_ppr": 4.2,
-    "ppr": 5.4
-   },
-   "rz_filled_ppg": {
-    "standard": 0.5,
-    "half_ppr": 0.7,
-    "ppr": 0.9
-   },
-   "rz_filled_ros": {
-    "standard": 3.0,
-    "half_ppr": 4.2,
-    "ppr": 5.4
-   },
-   "delta_rz_espn": 1.93,
-   "delta_rz_espn_ppg": 0.32,
-   "cbsros_ppg": {
-    "standard": 0.2,
-    "half_ppr": 0.45,
-    "ppr": 0.7
-   },
-   "prior_espn_ros": null,
-   "prior_blend_ros": {
-    "standard": 9.56,
-    "half_ppr": 12.66,
-    "ppr": 15.76
-   },
-   "delta_rz_espn_ppg_demeaned": -0.01,
-   "preseason_ecr_rank": 110
-  },
-  {
    "player_key": 1835,
    "name": "Jake Briningstool",
    "pos": "TE",
@@ -32832,6 +32530,100 @@
     "ppr": 25.57
    },
    "preseason_ecr_rank": 157
+  },
+  {
+   "player_key": 3262,
+   "name": "Chris Manhertz",
+   "pos": "TE",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 1.77,
+    "half_ppr": 2.42,
+    "ppr": 3.07
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 1.77,
+    "half_ppr": 2.42,
+    "ppr": 3.07
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "TE",
+   "depth_chart_order": 4,
+   "sleeper_id": "3048",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 0.295,
+    "half_ppr": 0.403333,
+    "ppr": 0.511667
+   },
+   "espn_ppg": {
+    "standard": 0.295,
+    "half_ppr": 0.403333,
+    "ppr": 0.511667
+   },
+   "rz_ppg": {
+    "standard": 0.5,
+    "half_ppr": 0.7,
+    "ppr": 0.9
+   },
+   "rz_ros": {
+    "standard": 3.0,
+    "half_ppr": 4.2,
+    "ppr": 5.4
+   },
+   "rz_filled_ppg": {
+    "standard": 0.5,
+    "half_ppr": 0.7,
+    "ppr": 0.9
+   },
+   "rz_filled_ros": {
+    "standard": 3.0,
+    "half_ppr": 4.2,
+    "ppr": 5.4
+   },
+   "delta_rz_espn": 2.33,
+   "delta_rz_espn_ppg": 0.39,
+   "cbsros_ppg": {
+    "standard": 0.2,
+    "half_ppr": 0.45,
+    "ppr": 0.7
+   },
+   "prior_espn_ros": null,
+   "prior_blend_ros": {
+    "standard": 9.56,
+    "half_ppr": 12.66,
+    "ppr": 15.76
+   },
+   "delta_rz_espn_ppg_demeaned": 0.07,
+   "preseason_ecr_rank": 110
   },
   {
    "player_key": 2048,
@@ -34004,9 +33796,9 @@
    "pos": "WR",
    "team": "ATL",
    "espn_ros": {
-    "standard": 1.21,
-    "half_ppr": 1.46,
-    "ppr": 1.71
+    "standard": 1.27,
+    "half_ppr": 1.52,
+    "ppr": 1.77
    },
    "espn_complete": true,
    "espn_comp_count": 7,
@@ -34030,9 +33822,9 @@
    "cbsros_comp_count": 0,
    "cbsros_covered": [],
    "blend_ros": {
-    "standard": 1.21,
-    "half_ppr": 1.46,
-    "ppr": 1.71
+    "standard": 1.27,
+    "half_ppr": 1.52,
+    "ppr": 1.77
    },
    "pricing": "espn_only",
    "roster_status": "active_roster",
@@ -34043,14 +33835,14 @@
    "games_remaining": 6,
    "espn_expected_games": 1,
    "blend_ppg": {
-    "standard": 0.201667,
-    "half_ppr": 0.243333,
-    "ppr": 0.285
+    "standard": 0.211667,
+    "half_ppr": 0.253333,
+    "ppr": 0.295
    },
    "espn_ppg": {
-    "standard": 0.201667,
-    "half_ppr": 0.243333,
-    "ppr": 0.285
+    "standard": 0.211667,
+    "half_ppr": 0.253333,
+    "ppr": 0.295
    },
    "rz_ppg": {
     "standard": 0.1,
@@ -34072,12 +33864,97 @@
     "half_ppr": 0.6,
     "ppr": 0.6
    },
-   "delta_rz_espn": -1.11,
-   "delta_rz_espn_ppg": -0.18,
+   "delta_rz_espn": -1.17,
+   "delta_rz_espn_ppg": -0.19,
    "prior_espn_ros": null,
    "prior_blend_ros": null,
-   "delta_rz_espn_ppg_demeaned": 0.13,
+   "delta_rz_espn_ppg_demeaned": 0.12,
    "preseason_ecr_rank": 240
+  },
+  {
+   "player_key": 1151,
+   "name": "Xavier Gipson",
+   "pos": "WR",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 1.59,
+    "half_ppr": 1.59,
+    "ppr": 1.59
+   },
+   "espn_complete": true,
+   "espn_comp_count": 7,
+   "espn_covered": [
+    "passing_tds",
+    "passing_yards",
+    "receiving_tds",
+    "receiving_yards",
+    "receptions",
+    "rushing_tds",
+    "rushing_yards"
+   ],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
+   "blend_ros": {
+    "standard": 1.59,
+    "half_ppr": 1.59,
+    "ppr": 1.59
+   },
+   "pricing": "espn_only",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "SWR",
+   "depth_chart_order": 4,
+   "sleeper_id": "11306",
+   "games_remaining": 6,
+   "espn_expected_games": 6,
+   "blend_ppg": {
+    "standard": 0.265,
+    "half_ppr": 0.265,
+    "ppr": 0.265
+   },
+   "espn_ppg": {
+    "standard": 0.265,
+    "half_ppr": 0.265,
+    "ppr": 0.265
+   },
+   "rz_ppg": {
+    "standard": 1.2,
+    "half_ppr": 1.3,
+    "ppr": 1.4
+   },
+   "rz_ros": {
+    "standard": 7.2,
+    "half_ppr": 7.8,
+    "ppr": 8.4
+   },
+   "rz_filled_ppg": {
+    "standard": 1.2,
+    "half_ppr": 1.3,
+    "ppr": 1.4
+   },
+   "rz_filled_ros": {
+    "standard": 7.2,
+    "half_ppr": 7.8,
+    "ppr": 8.4
+   },
+   "delta_rz_espn": 6.81,
+   "delta_rz_espn_ppg": 1.13,
+   "prior_espn_ros": null,
+   "prior_blend_ros": {
+    "standard": 5.19,
+    "half_ppr": 6.99,
+    "ppr": 8.79
+   },
+   "delta_rz_espn_ppg_demeaned": 1.44,
+   "preseason_ecr_rank": null
   },
   {
    "player_key": 155,
@@ -64359,6 +64236,71 @@
    "preseason_ecr_rank": null
   },
   {
+   "player_key": 4046,
+   "name": "Jalin Hyatt",
+   "pos": "WR",
+   "team": "NYG",
+   "espn_ros": {
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
+   },
+   "espn_complete": false,
+   "espn_comp_count": 0,
+   "espn_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
+   "blend_ros": {
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
+   },
+   "pricing": "espn_only",
+   "espn_zeroed": true,
+   "espn_status": "ineligible",
+   "universe_sources": [
+    "razzball"
+   ],
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "RWR",
+   "depth_chart_order": 5,
+   "sleeper_id": "9497",
+   "games_remaining": 6,
+   "espn_expected_games": null,
+   "rz_ppg": {
+    "standard": 0.5,
+    "half_ppr": 0.7,
+    "ppr": 0.8
+   },
+   "rz_ros": {
+    "standard": 3.0,
+    "half_ppr": 4.2,
+    "ppr": 4.8
+   },
+   "rz_filled_ppg": {
+    "standard": 0.5,
+    "half_ppr": 0.7,
+    "ppr": 0.8
+   },
+   "rz_filled_ros": {
+    "standard": 3.0,
+    "half_ppr": 4.2,
+    "ppr": 4.8
+   },
+   "prior_espn_ros": null,
+   "prior_blend_ros": null,
+   "preseason_ecr_rank": 222
+  },
+  {
    "player_key": 4053,
    "name": "Ray-Ray McCloud",
    "pos": "WR",
@@ -66860,6 +66802,85 @@
     "ppr": 11.18
    },
    "preseason_ecr_rank": 55
+  },
+  {
+   "player_key": 4280,
+   "name": "Andy Dalton",
+   "pos": "QB",
+   "team": "ATL",
+   "espn_ros": {
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
+   },
+   "espn_complete": false,
+   "espn_comp_count": 0,
+   "espn_covered": [],
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
+   "blend_ros": {
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
+   },
+   "pricing": "espn_only",
+   "espn_zeroed": true,
+   "espn_status": "ineligible",
+   "universe_sources": [
+    "cbsros",
+    "razzball"
+   ],
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "QB",
+   "depth_chart_order": 2,
+   "sleeper_id": "829",
+   "games_remaining": 6,
+   "espn_expected_games": null,
+   "rz_ppg": {
+    "standard": 1.6,
+    "half_ppr": 1.6,
+    "ppr": 1.6
+   },
+   "rz_ros": {
+    "standard": 9.6,
+    "half_ppr": 9.6,
+    "ppr": 9.6
+   },
+   "rz_filled_ppg": {
+    "standard": 1.6,
+    "half_ppr": 1.6,
+    "ppr": 1.6
+   },
+   "rz_filled_ros": {
+    "standard": 9.6,
+    "half_ppr": 9.6,
+    "ppr": 9.6
+   },
+   "cbsros_ppg": {
+    "standard": 0.05,
+    "half_ppr": 0.05,
+    "ppr": 0.05
+   },
+   "prior_espn_ros": null,
+   "prior_blend_ros": {
+    "standard": 8.32,
+    "half_ppr": 8.32,
+    "ppr": 8.32
+   },
+   "preseason_ecr_rank": 74
   },
   {
    "player_key": 4283,
