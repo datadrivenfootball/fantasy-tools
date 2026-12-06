@@ -47,7 +47,7 @@
       "bench_raw": 42.01500000000001,
       "bench_share_used": 0.15,
       "n_bench": 41,
-      "n_pool": 186,
+      "n_pool": 188,
       "n_starters": 35,
       "pb": 0.7151348514748488,
       "pie": 280.1,
@@ -58,7 +58,7 @@
       "tau": 0.875
     }
   },
-  "generated_at": "2026-12-06T16:38:56Z",
+  "generated_at": "2026-12-06T17:28:41Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,7 +93,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/59fd2a64f29183e6/hostexecutor/data/raw/sources/razzball/2026-12-05/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/61642a54ef157e68/hostexecutor/data/raw/sources/razzball/2026-12-05/snapshot.json",
     "razzball_snapshot_date": "2026-12-05",
     "razzball_snapshot_id": "sha256:d552851652e3383523ac5a2c84e3861805478c221acf31c6a9c52bd349ae0c5f",
     "razzball_snapshot_rows": 562,
@@ -230,13 +230,6 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball ppr 0.8 ppg is 26% of the ESPN/CBS mean 3.0 (< 60%): likely an expected-missed-games discount",
-      "player": "Tylan Wallace",
-      "player_key": 3870,
-      "pos": "WR",
-      "reason": "rz_held"
-    },
-    {
       "detail": "razzball half_ppr 0.1 ppg is 3% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
       "player": "Jalen McMillan",
       "player_key": 3782,
@@ -255,13 +248,6 @@
       "player": "Malik Willis",
       "player_key": 1106,
       "pos": "QB",
-      "reason": "rz_held"
-    },
-    {
-      "detail": "razzball standard 1.6 ppg is 44% of the ESPN/CBS mean 3.7 (< 60%): likely an expected-missed-games discount",
-      "player": "Colbie Young",
-      "player_key": 2251,
-      "pos": "WR",
       "reason": "rz_held"
     },
     {
@@ -315,10 +301,10 @@
       "TE: bench share 0.15 infeasible, using 0.079"
     ],
     "n_bench": 98,
-    "n_review": 26,
+    "n_review": 24,
     "n_starters": 98,
-    "n_values": 536,
-    "n_waiver": 340
+    "n_values": 538,
+    "n_waiver": 342
   },
   "values": [
     {
@@ -4238,6 +4224,17 @@
       "value": 0.0
     },
     {
+      "player": "Colbie Young",
+      "player_key": 2251,
+      "player_norm": "colbie young",
+      "pos": "WR",
+      "ppg": 2.0,
+      "raw_value": 0.0,
+      "team": "CIN",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
       "player": "Reggie Virgil",
       "player_key": 2270,
       "player_norm": "reggie virgil",
@@ -5565,6 +5562,17 @@
       "ppg": 2.6,
       "raw_value": 0.0,
       "team": "GB",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
+      "player": "Tylan Wallace",
+      "player_key": 3870,
+      "player_norm": "tylan wallace",
+      "pos": "WR",
+      "ppg": 0.7,
+      "raw_value": 0.0,
+      "team": "CLE",
       "tier": "waiver",
       "value": 0.0
     },
