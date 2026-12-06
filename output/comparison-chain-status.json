@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-06T13:33:14.744261+00:00",
+  "run_at": "2026-12-06T13:52:37.399258+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,9 +10,11 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbsros"
   ],
@@ -231,5 +233,20 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "cbsros": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "ERROR tests.test_page_load_no_404.PageLoadNo404Test.test_guard_catches_the_probe"
+    ],
+    "assertions": [],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "ERROR tests.test_page_load_no_404.PageLoadNo404Test.test_guard_catches_the_probe",
+    "recorded_at": "2026-12-06T14:03:25.047559+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
