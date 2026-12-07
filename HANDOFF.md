@@ -19,6 +19,12 @@ below are history, including any "Codex reviews and merges" line.
 
 ## Resume here
 
+### Week 13 render gate during source holds (JEG-1882, Codex, 2026-12-06 CT)
+
+- Jeremy transferred the bug lane to Codex. The prior worktree at `ft-wt-1882` has generated changes from earlier runs. Continue from its committed stack in `.worktrees/jeg-1882-codex`, where that stack was merged with main at `10a7312ef`.
+- The draft on `claude/JEG-1882-hold-proof-render-tests` targets #1710's branch and includes its backlog and explainer fixes. The full local gate checks the stacked head. Rank-guard setup and the USO journey are included in the checks.
+- On a pass, confirm the rebuild chain is idle, retarget that same PR head to main, mark it ready and use `ci/local/merge-pr.sh`. Close #1710 with the merge commit and confirm the deploy before closing the five Linear issues. On a failure, stop and report options on JEG-1882.
+
 ### FantasyPros Week 12 ingest failed closed on an empty heading (JEG-1700, Claude, 2026-11-25 UTC): PR #1538
 
 - `trade-chart-ingest` (fantasypros) failed four times on 2026-11-24 (18:10 to 21:10 UTC):
