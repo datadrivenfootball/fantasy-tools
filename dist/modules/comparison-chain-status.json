@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-06T23:48:40.828631+00:00",
+  "run_at": "2026-12-07T00:06:22.857988+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -10,14 +10,16 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbsros",
     "razzball"
   ],
-  "hold_severity": "red",
+  "hold_severity": "amber",
   "list_changes": {},
   "held_detail": {
     "cbsros": {
@@ -29,12 +31,12 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Carter Runyon, John Bates, Luke Farrell, Oscar Delp, Tez Johnson, Tyrell Shavers); parse notes: RB: 3 players lis",
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Hayden Rucci, John Bates, Nick Vannett, Oscar Delp); parse notes: RB: 3 players listed with another position in t",
       "hold_severity": "amber",
       "week": 13
     },
     "razzball": {
-      "reason": "fidelity: stored_vs_chart",
+      "reason": "fidelity: publisher_vs_stored",
       "held_series": [
         "razzball",
         "razzball_vorp"
@@ -42,8 +44,8 @@
       "sections": [
         "razzball"
       ],
-      "detail": "1632/1632 chart values equal stored snapshot 2026-12-06 (per game, 1 decimals); 25 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Andrei Iosivas, Audric Estime, Brian Robinson, Brock Bowers, Colbie Young, Dyami Brown, Emanuel Wilson, Fernando Mendoza, Isaac TeSl",
-      "hold_severity": "red",
+      "detail": "1713/1713 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "hold_severity": "amber",
       "week": 13
     }
   },
@@ -245,6 +247,21 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "cbsros": "fidelity: publisher_vs_stored",
-    "razzball": "fidelity: stored_vs_chart"
+    "razzball": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "ERROR tests.test_rank_guard.TestEngineKeepsOrderEverySetting"
+    ],
+    "assertions": [],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "ERROR tests.test_rank_guard.TestEngineKeepsOrderEverySetting",
+    "recorded_at": "2026-12-07T00:13:22.973985+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
