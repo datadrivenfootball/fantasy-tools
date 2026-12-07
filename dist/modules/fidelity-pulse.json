@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-07T08:40:39.317417Z",
- "run_id": "9e066c72-e013-4dbc-9a55-c6c4d0d1eebc",
+ "checked_at": "2026-12-07T09:46:36.996825Z",
+ "run_id": "da3c305c-8d07-4693-9b27-8474d1a26b80",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -34,7 +34,19 @@
    "identity": "2026-12-07@2026-12-07T03:26:06.548332Z",
    "measured_site": "2026-12-07",
    "since": "2026-12-07T04:19:52.363230Z",
-   "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, John Bates, Lan Larison, Luke Farrell); parse notes: RB: 3 players listed with another position "
+   "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Hayden Rucci, Lan Larison, Luke Farrell, Roschon Johnson); parse notes: RB: 3 players listed with another positio"
+  },
+  "razzball": {
+   "stage": "publisher_vs_stored",
+   "stages": [
+    "publisher_vs_stored"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: publisher_vs_stored",
+   "identity": "2026-12-06@2026-12-07T09:45:35.475030Z",
+   "measured_site": "2026-12-06",
+   "since": "2026-12-07T09:46:36.996825Z",
+   "summary": "1710/1710 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
   },
   "draftsharks": {
    "stage": "stored_vs_chart",
@@ -45,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-07T08:40:39.317417Z",
+   "since": "2026-12-07T09:46:36.996825Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-06@2026-12-06T17:23:26.134603Z",
    "measured_site": null,
-   "since": "2026-12-07T08:40:39.317417Z",
+   "since": "2026-12-07T09:46:36.996825Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -1261,7 +1273,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, John Bates, Lan Larison, Luke Farrell); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Hayden Rucci, Lan Larison, Luke Farrell, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 365,
       "stored_players": 365,
@@ -1439,7 +1451,7 @@
     "identity": "2026-12-07@2026-12-07T03:26:06.548332Z",
     "measured_site": "2026-12-07",
     "since": "2026-12-07T04:19:52.363230Z",
-    "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, John Bates, Lan Larison, Luke Farrell); parse notes: RB: 3 players listed with another position "
+    "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Hayden Rucci, Lan Larison, Luke Farrell, Roschon Johnson); parse notes: RB: 3 players listed with another positio"
    }
   },
   {
@@ -1455,15 +1467,15 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1504/1710 values match exactly across 3 columns; 206 value mismatches, 0 publisher players not stored, 1 stored players not on the page; the change probe saw new publisher content at 2026-12-07T08:40:01.048511+00:00 that no ingest has saved yet (ingest pending); 1 publisher names do not resolve to a canonical player",
+     "summary": "1710/1710 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
      "counts": {
       "publisher_players": 570,
-      "stored_players": 571,
+      "stored_players": 570,
       "compared": 1710,
-      "matched": 1504,
-      "mismatched": 206,
+      "matched": 1710,
+      "mismatched": 0,
       "missing_in_stored": 0,
-      "extra_in_stored": 1,
+      "extra_in_stored": 0,
       "outside_universe": 0,
       "list_churn": 0,
       "unresolved_names": 1
@@ -1471,32 +1483,88 @@
      "url": "https://football.razzball.com/projections-qb-restofseason/",
      "publisher_vintage": "2026-12-06",
      "stored_snapshot": "2026-12-06",
-     "stored_saved_at": "2026-12-06T20:07:04.117452Z",
+     "stored_saved_at": "2026-12-07T09:45:35.475030Z",
      "grains": {
       "full|1": {
        "left": 570,
-       "right": 571,
-       "mismatched": 70,
+       "right": 570,
+       "mismatched": 0,
        "missing": 0,
-       "extra": 1
+       "extra": 0
       },
       "half|1": {
        "left": 570,
-       "right": 571,
-       "mismatched": 72,
+       "right": 570,
+       "mismatched": 0,
        "missing": 0,
-       "extra": 1
+       "extra": 0
       },
       "std|1": {
        "left": 570,
-       "right": 571,
-       "mismatched": 64,
+       "right": 570,
+       "mismatched": 0,
        "missing": 0,
-       "extra": 1
+       "extra": 0
       }
      },
      "publisher_version": null,
      "resync": null,
+     "examples": [],
+     "outside_universe": [],
+     "unresolved": [
+      {
+       "name": "Qadir Ismail",
+       "pos": "TE",
+       "team": "CHI",
+       "reason": "position_conflict",
+       "values": {
+        "full|1": "0.1",
+        "half|1": "0.1",
+        "std|1": "0.0"
+       }
+      }
+     ]
+    },
+    "stored_vs_chart": {
+     "status": "amber",
+     "summary": "1424/1614 chart values equal stored snapshot 2026-12-06 (per game, 1 decimals); 30 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Andrei Iosivas, Audric Estime, Brian Robinson, Brock Bowers, Cody White, Colbie Young, Darius Cooper, Dyami Brown, Emanuel Wilson, Fernando Mendoza, Jake Ferguson, Jalen McMillan, Jalen Tolbert, Jasha; 199 chart values differ because snapshot 2026-12-06 was re-saved at 2026-12-07T09:45:44.911475Z, after the chart was built from it at 2026-12-07T07:27:21Z; the chart's version is overwritten, so these cannot be checked until the next chain run rebuilds from the stored rows",
+     "counts": {
+      "chart_players": 539,
+      "stored_players": 570,
+      "compared": 1614,
+      "matched": 1424,
+      "mismatched": 190,
+      "missing_on_chart": 2,
+      "extra_on_chart": 1,
+      "outside_universe": 0,
+      "unresolved_names": 0,
+      "dropped_by_rule": 30
+     },
+     "chart_snapshot": "2026-12-06",
+     "behind": null,
+     "grains": {
+      "full|1": {
+       "left": 570,
+       "right": 539,
+       "mismatched": 65,
+       "missing": 32,
+       "extra": 1
+      },
+      "half|1": {
+       "left": 570,
+       "right": 539,
+       "mismatched": 65,
+       "missing": 32,
+       "extra": 1
+      },
+      "std|1": {
+       "left": 570,
+       "right": 539,
+       "mismatched": 60,
+       "missing": 32,
+       "extra": 1
+      }
+     },
      "examples": [
       {
        "type": "value_mismatch",
@@ -1549,89 +1617,33 @@
        "delta": -0.5
       },
       {
-       "type": "extra",
+       "type": "missing",
        "grain": "full|1",
-       "player_key": 1484,
-       "name": "Bub Means",
+       "player_key": 3790,
+       "name": "Romeo Doubs",
        "pos": "WR",
-       "left": null,
-       "right": 0.2
+       "left": "5.3",
+       "right": null
       },
       {
-       "type": "extra",
+       "type": "missing",
        "grain": "half|1",
-       "player_key": 1484,
-       "name": "Bub Means",
+       "player_key": 3790,
+       "name": "Romeo Doubs",
        "pos": "WR",
-       "left": null,
-       "right": 0.1
+       "left": "4.4",
+       "right": null
       },
       {
-       "type": "extra",
-       "grain": "std|1",
-       "player_key": 1484,
-       "name": "Bub Means",
+       "type": "missing",
+       "grain": "full|1",
+       "player_key": 2071,
+       "name": "Xavier Restrepo",
        "pos": "WR",
-       "left": null,
-       "right": 0.1
+       "left": "4.2",
+       "right": null
       }
      ],
-     "outside_universe": [],
-     "unresolved": [
-      {
-       "name": "Qadir Ismail",
-       "pos": "TE",
-       "team": "CHI",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "0.1",
-        "half|1": "0.1",
-        "std|1": "0.0"
-       }
-      }
-     ]
-    },
-    "stored_vs_chart": {
-     "status": "green",
-     "summary": "1617/1617 chart values equal stored snapshot 2026-12-06 (per game, 1 decimals); 32 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Andrei Iosivas, Audric Estime, Brian Robinson, Brock Bowers, Cody White, Colbie Young, Darius Cooper, Dyami Brown, Emanuel Wilson, Fernando Mendoza, Jake Ferguson, Jalen McMillan, Jalen Tolbert, Jasha",
-     "counts": {
-      "chart_players": 539,
-      "stored_players": 571,
-      "compared": 1617,
-      "matched": 1617,
-      "mismatched": 0,
-      "missing_on_chart": 0,
-      "extra_on_chart": 0,
-      "outside_universe": 0,
-      "unresolved_names": 0,
-      "dropped_by_rule": 32
-     },
-     "chart_snapshot": "2026-12-06",
-     "behind": null,
-     "grains": {
-      "full|1": {
-       "left": 571,
-       "right": 539,
-       "mismatched": 0,
-       "missing": 32,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 571,
-       "right": 539,
-       "mismatched": 0,
-       "missing": 32,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 571,
-       "right": 539,
-       "mismatched": 0,
-       "missing": 32,
-       "extra": 0
-      }
-     },
-     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
@@ -1661,7 +1673,7 @@
        "stored": {
         "QB": 87,
         "RB": 149,
-        "WR": 203,
+        "WR": 202,
         "TE": 132
        },
        "chart": {
@@ -1693,7 +1705,7 @@
    },
    "worst_examples": [
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "full|1",
      "player_key": 3247,
@@ -1704,7 +1716,7 @@
      "delta": -0.8
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "half|1",
      "player_key": 3247,
@@ -1715,7 +1727,7 @@
      "delta": -0.6
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "full|1",
      "player_key": 2279,
@@ -1726,7 +1738,7 @@
      "delta": -0.5
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "full|1",
      "player_key": 4191,
@@ -1737,7 +1749,7 @@
      "delta": -0.5
     },
     {
-     "stage": "publisher_vs_stored",
+     "stage": "stored_vs_chart",
      "type": "value_mismatch",
      "grain": "full|1",
      "player_key": 4474,
@@ -1748,38 +1760,49 @@
      "delta": -0.5
     },
     {
-     "stage": "publisher_vs_stored",
-     "type": "extra",
+     "stage": "stored_vs_chart",
+     "type": "missing",
      "grain": "full|1",
-     "player_key": 1484,
-     "name": "Bub Means",
+     "player_key": 3790,
+     "name": "Romeo Doubs",
      "pos": "WR",
-     "left": null,
-     "right": 0.2
+     "left": "5.3",
+     "right": null
     },
     {
-     "stage": "publisher_vs_stored",
-     "type": "extra",
+     "stage": "stored_vs_chart",
+     "type": "missing",
      "grain": "half|1",
-     "player_key": 1484,
-     "name": "Bub Means",
+     "player_key": 3790,
+     "name": "Romeo Doubs",
      "pos": "WR",
-     "left": null,
-     "right": 0.1
+     "left": "4.4",
+     "right": null
     },
     {
-     "stage": "publisher_vs_stored",
-     "type": "extra",
-     "grain": "std|1",
-     "player_key": 1484,
-     "name": "Bub Means",
+     "stage": "stored_vs_chart",
+     "type": "missing",
+     "grain": "full|1",
+     "player_key": 2071,
+     "name": "Xavier Restrepo",
      "pos": "WR",
-     "left": null,
-     "right": 0.1
+     "left": "4.2",
+     "right": null
     }
    ],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "publisher_vs_stored",
+    "stages": [
+     "publisher_vs_stored"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: publisher_vs_stored",
+    "identity": "2026-12-06@2026-12-07T09:45:35.475030Z",
+    "measured_site": "2026-12-06",
+    "since": "2026-12-07T09:46:36.996825Z",
+    "summary": "1710/1710 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
+   }
   },
   {
    "source": "draftsharks",
@@ -1846,7 +1869,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-07T08:40:39.317417Z",
+    "since": "2026-12-07T09:46:36.996825Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1997,7 +2020,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-06@2026-12-06T17:23:26.134603Z",
     "measured_site": null,
-    "since": "2026-12-07T08:40:39.317417Z",
+    "since": "2026-12-07T09:46:36.996825Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2035,5 +2058,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
