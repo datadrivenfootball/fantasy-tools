@@ -956,7 +956,14 @@ def _hover_checks(page) -> list[str]:
         errors.append("hover: popover did not open after the delay")
         return errors
     pb = page.locator("#v2Popover").bounding_box()
-    page.mouse.move(pb["x"] + pb["width"] / 2, pb["y"] + pb["height"] / 2, steps=8)
+    px, py = pb["x"] + pb["width"] / 2, pb["y"] + pb["height"] / 2
+    page.mouse.move(px, py)
+    if not page.evaluate(
+        "([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('#v2Popover'))",
+        [px, py],
+    ):
+        errors.append("hover: pointer did not reach the popover")
+        return errors
     page.wait_for_timeout(500)
     if not page.evaluate(is_open):
         errors.append("hover: popover closed while the pointer was inside it")
