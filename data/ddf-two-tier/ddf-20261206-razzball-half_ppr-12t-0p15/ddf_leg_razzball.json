@@ -47,7 +47,7 @@
       "bench_raw": 34.93500000000001,
       "bench_share_used": 0.15,
       "n_bench": 35,
-      "n_pool": 188,
+      "n_pool": 183,
       "n_starters": 27,
       "pb": 0.47224587121993944,
       "pie": 232.9000000000001,
@@ -58,7 +58,7 @@
       "tau": 0.9749999999999999
     }
   },
-  "generated_at": "2026-12-07T03:48:13Z",
+  "generated_at": "2026-12-07T04:06:41Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,7 +93,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/c95cd7283524a591/hostexecutor/data/raw/sources/razzball/2026-12-06/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/a39884919c660ba7/hostexecutor/data/raw/sources/razzball/2026-12-06/snapshot.json",
     "razzball_snapshot_date": "2026-12-06",
     "razzball_snapshot_id": "sha256:442febc3bfd6f196103ebdb7567e323098f69cea0b0e4ecea88ae7d90fe96fcb",
     "razzball_snapshot_rows": 571,
@@ -125,14 +125,21 @@
   },
   "review_rows": [
     {
-      "detail": "razzball standard 2.5 ppg is 55% of the ESPN/CBS mean 4.5 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.5 ppg is 53% of the ESPN/CBS mean 4.7 (< 60%): likely an expected-missed-games discount",
       "player": "Quentin Johnston",
       "player_key": 3945,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 5.1 ppg is 49% of the ESPN/CBS mean 10.4 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.5 ppg is 59% of the ESPN/CBS mean 4.2 (< 60%): likely an expected-missed-games discount",
+      "player": "Darius Cooper",
+      "player_key": 3561,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball standard 5.1 ppg is 49% of the ESPN/CBS mean 10.3 (< 60%): likely an expected-missed-games discount",
       "player": "Brock Bowers",
       "player_key": 51,
       "pos": "TE",
@@ -146,28 +153,28 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 2.4 ppg is 47% of the ESPN/CBS mean 5.1 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.4 ppg is 52% of the ESPN/CBS mean 4.6 (< 60%): likely an expected-missed-games discount",
       "player": "Kevin Coleman Jr.",
       "player_key": 2476,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 2.0 ppg is 42% of the ESPN/CBS mean 4.7 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.0 ppg is 43% of the ESPN/CBS mean 4.6 (< 60%): likely an expected-missed-games discount",
       "player": "Josh Cameron",
       "player_key": 3021,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 7.6 ppg is 46% of the ESPN/CBS mean 16.5 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 7.6 ppg is 45% of the ESPN/CBS mean 16.7 (< 60%): likely an expected-missed-games discount",
       "player": "Kirk Cousins",
       "player_key": 3541,
       "pos": "QB",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball ppr 0.1 ppg is 3% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball half_ppr 0.1 ppg is 3% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
       "player": "Jalen McMillan",
       "player_key": 3782,
       "pos": "WR",
@@ -181,6 +188,13 @@
       "reason": "rz_held"
     },
     {
+      "detail": "razzball ppr 0.6 ppg is 18% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
+      "player": "Cody White",
+      "player_key": 490,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
       "detail": "razzball standard 0.2 ppg is 4% of the ESPN/CBS mean 5.1 (< 60%): likely an expected-missed-games discount",
       "player": "Brian Robinson",
       "player_key": 1032,
@@ -188,21 +202,21 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball ppr 1.0 ppg is 32% of the ESPN/CBS mean 3.2 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball half_ppr 0.8 ppg is 24% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
       "player": "Jalen Tolbert",
       "player_key": 3648,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball ppr 0.4 ppg is 12% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball half_ppr 0.3 ppg is 9% of the ESPN/CBS mean 3.2 (< 60%): likely an expected-missed-games discount",
       "player": "Tyrell Shavers",
       "player_key": 1267,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 1.6 ppg is 26% of the ESPN/CBS mean 6.2 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 1.6 ppg is 22% of the ESPN/CBS mean 7.2 (< 60%): likely an expected-missed-games discount",
       "player": "Josh Downs",
       "player_key": 1342,
       "pos": "WR",
@@ -216,7 +230,21 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 11.1 ppg is 56% of the ESPN/CBS mean 19.7 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball half_ppr 2.1 ppg is 58% of the ESPN/CBS mean 3.6 (< 60%): likely an expected-missed-games discount",
+      "player": "Zavion Thomas",
+      "player_key": 3736,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball standard 0.1 ppg is 3% of the ESPN/CBS mean 3.2 (< 60%): likely an expected-missed-games discount",
+      "player": "Josh Williams",
+      "player_key": 4286,
+      "pos": "RB",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball standard 11.1 ppg is 57% of the ESPN/CBS mean 19.4 (< 60%): likely an expected-missed-games discount",
       "player": "Fernando Mendoza",
       "player_key": 2499,
       "pos": "QB",
@@ -230,14 +258,14 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball half_ppr 0.3 ppg is 9% of the ESPN/CBS mean 3.5 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 0.2 ppg is 6% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
       "player": "Dyami Brown",
       "player_key": 3630,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 5.5 ppg is 42% of the ESPN/CBS mean 13.2 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 5.5 ppg is 42% of the ESPN/CBS mean 13.1 (< 60%): likely an expected-missed-games discount",
       "player": "Malik Willis",
       "player_key": 1106,
       "pos": "QB",
@@ -251,45 +279,52 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 0.8 ppg is 19% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 0.8 ppg is 16% of the ESPN/CBS mean 5.1 (< 60%): likely an expected-missed-games discount",
       "player": "Audric Estime",
       "player_key": 4642,
       "pos": "RB",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball ppr 0.9 ppg is 29% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball ppr 1.7 ppg is 50% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
+      "player": "Troy Franklin",
+      "player_key": 17,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball half_ppr 0.6 ppg is 19% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
       "player": "Max Klare",
       "player_key": 2466,
       "pos": "TE",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 1.9 ppg is 58% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball ppr 4.1 ppg is 59% of the ESPN/CBS mean 7.0 (< 60%): likely an expected-missed-games discount",
+      "player": "Xavier Restrepo",
+      "player_key": 2071,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball standard 1.9 ppg is 52% of the ESPN/CBS mean 3.7 (< 60%): likely an expected-missed-games discount",
       "player": "Andrei Iosivas",
       "player_key": 1613,
       "pos": "WR",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 9.0 ppg is 60% of the ESPN/CBS mean 15.1 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 9.0 ppg is 58% of the ESPN/CBS mean 15.4 (< 60%): likely an expected-missed-games discount",
       "player": "Tommy DeVito",
       "player_key": 1145,
       "pos": "QB",
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 3.4 ppg is 59% of the ESPN/CBS mean 5.7 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 3.4 ppg is 59% of the ESPN/CBS mean 5.8 (< 60%): likely an expected-missed-games discount",
       "player": "Romeo Doubs",
       "player_key": 3790,
       "pos": "WR",
-      "reason": "rz_held"
-    },
-    {
-      "detail": "razzball half_ppr 0.9 ppg is 29% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
-      "player": "Nicholas Singleton",
-      "player_key": 3951,
-      "pos": "RB",
       "reason": "rz_held"
     },
     {
@@ -307,7 +342,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 2.4 ppg is 55% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.4 ppg is 49% of the ESPN/CBS mean 4.9 (< 60%): likely an expected-missed-games discount",
       "player": "Keenan Allen",
       "player_key": 2807,
       "pos": "WR",
@@ -322,10 +357,10 @@
       "TE: bench share 0.15 infeasible, using 0.129"
     ],
     "n_bench": 84,
-    "n_review": 27,
+    "n_review": 32,
     "n_starters": 84,
-    "n_values": 544,
-    "n_waiver": 376
+    "n_values": 539,
+    "n_waiver": 371
   },
   "values": [
     {
@@ -2166,17 +2201,6 @@
       "value": 0.17262443343132458
     },
     {
-      "player": "Troy Franklin",
-      "player_key": 17,
-      "player_norm": "troy franklin",
-      "pos": "WR",
-      "ppg": 1.4,
-      "raw_value": 0.0,
-      "team": "DEN",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
       "player": "Kyle Juszczyk",
       "player_key": 30,
       "player_norm": "kyle juszczyk",
@@ -2547,17 +2571,6 @@
       "ppg": 3.2,
       "raw_value": 0.0,
       "team": "BUF",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Cody White",
-      "player_key": 490,
-      "player_norm": "cody white",
-      "pos": "WR",
-      "ppg": 0.5,
-      "raw_value": 0.0,
-      "team": "MIN",
       "tier": "waiver",
       "value": 0.0
     },
@@ -3992,17 +4005,6 @@
       "value": 0.0
     },
     {
-      "player": "Xavier Restrepo",
-      "player_key": 2071,
-      "player_norm": "xavier restrepo",
-      "pos": "WR",
-      "ppg": 3.3,
-      "raw_value": 0.0,
-      "team": "TEN",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
       "player": "Brennan Presley",
       "player_key": 2078,
       "player_norm": "brennan presley",
@@ -5268,17 +5270,6 @@
       "value": 0.0
     },
     {
-      "player": "Darius Cooper",
-      "player_key": 3561,
-      "player_norm": "darius cooper",
-      "pos": "WR",
-      "ppg": 3.3,
-      "raw_value": 0.0,
-      "team": "PHI",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
       "player": "Zach Ertz",
       "player_key": 3572,
       "player_norm": "zach ertz",
@@ -5418,17 +5409,6 @@
       "ppg": 0.9,
       "raw_value": 0.0,
       "team": "LV",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Zavion Thomas",
-      "player_key": 3736,
-      "player_norm": "zavion thomas",
-      "pos": "WR",
-      "ppg": 2.1,
-      "raw_value": 0.0,
-      "team": "CHI",
       "tier": "waiver",
       "value": 0.0
     },
@@ -5638,6 +5618,17 @@
       "ppg": 0.2,
       "raw_value": 0.0,
       "team": "CAR",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
+      "player": "Nicholas Singleton",
+      "player_key": 3951,
+      "player_norm": "nicholas singleton",
+      "pos": "RB",
+      "ppg": 0.9,
+      "raw_value": 0.0,
+      "team": "TEN",
       "tier": "waiver",
       "value": 0.0
     },
@@ -6045,17 +6036,6 @@
       "ppg": 0.9,
       "raw_value": 0.0,
       "team": "CLE",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Josh Williams",
-      "player_key": 4286,
-      "player_norm": "josh williams",
-      "pos": "RB",
-      "ppg": 0.1,
-      "raw_value": 0.0,
-      "team": "TB",
       "tier": "waiver",
       "value": 0.0
     },
