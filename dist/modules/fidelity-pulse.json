@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-07T11:12:52.811226Z",
- "run_id": "490ecf72-2c21-4ee3-8085-599315c5d288",
+ "checked_at": "2026-12-07T11:32:43.687488Z",
+ "run_id": "65ee318f-b1eb-4d6d-8dd4-0acff161d63a",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-07T10:26:33.844725+00:00",
+  "built_at": "2026-12-07T11:01:00.747894+00:00",
   "error": null
  },
  "rules": {
@@ -34,7 +34,7 @@
    "identity": "2026-12-07@2026-12-07T03:26:06.548332Z",
    "measured_site": "2026-12-07",
    "since": "2026-12-07T04:19:52.363230Z",
-   "summary": "1086/1086 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Dallen Bentley, Lan Larison, Luke Farrell, Phil Mafah, Roschon Johnson); parse notes: RB: 3 players"
+   "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Dallen Bentley, Lan Larison, Luke Farrell, Roschon Johnson); parse notes: RB: 3 players listed with another posit"
   },
   "razzball": {
    "stage": "publisher_vs_stored",
@@ -45,7 +45,7 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-06@2026-12-07T09:45:35.475030Z",
    "measured_site": "2026-12-06",
-   "since": "2026-12-07T10:20:06.783810Z",
+   "since": "2026-12-07T09:46:36.996825Z",
    "summary": "1710/1710 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
   },
   "draftsharks": {
@@ -57,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-07T11:12:52.811226Z",
+   "since": "2026-12-07T11:32:43.687488Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-06@2026-12-06T17:23:26.134603Z",
    "measured_site": null,
-   "since": "2026-12-07T11:12:52.811226Z",
+   "since": "2026-12-07T11:32:43.687488Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -165,7 +165,7 @@
       "unresolved_names": 0
      },
      "chart_week": 12,
-     "chart_imported_at": "2026-12-07T10:23:15Z",
+     "chart_imported_at": "2026-12-07T10:57:45Z",
      "bake_id": "usatwk12_2026-11-25t1235_v1",
      "bake_saved_at": "2026-11-25T12:35:51.158495Z",
      "behind": null,
@@ -227,7 +227,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -369,7 +369,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-07T10:23:14Z",
+     "chart_imported_at": "2026-12-07T10:57:44Z",
      "bake_id": "fcwk13_2026-12-07t1022_v1",
      "bake_saved_at": "2026-12-07T10:22:23.694886Z",
      "behind": null,
@@ -430,7 +430,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -484,145 +484,18 @@
   {
    "source": "fantasypros",
    "label": "FantasyPros",
-   "status": "green",
-   "stored_week": 12,
+   "status": "amber",
+   "stored_week": null,
    "chart_week": 12,
-   "stored_bake": "fpwk12_2026-11-25t0401_v1",
+   "stored_bake": null,
    "stages": {
     "publisher_vs_stored": {
-     "status": "green",
-     "summary": "630/630 values match exactly across 6 columns",
-     "counts": {
-      "publisher_players": 178,
-      "stored_players": 178,
-      "compared": 630,
-      "matched": 630,
-      "mismatched": 0,
-      "missing_in_stored": 0,
-      "extra_in_stored": 0,
-      "outside_universe": 0,
-      "list_churn": 0,
-      "unresolved_names": 0
-     },
-     "url": "https://www.fantasypros.com/2026/09/fantasy-football-trade-value-chart-week-12-2026/",
-     "page_week": 12,
-     "page_modified": "2026-11-24T16:04:09+00:00",
-     "bake_id": "fpwk12_2026-11-25t0401_v1",
-     "bake_saved_at": "2026-11-25T04:01:06.828987Z",
-     "grains": {
-      "full|1": {
-       "left": 178,
-       "right": 178,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "full|2": {
-       "left": 32,
-       "right": 32,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 178,
-       "right": 178,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|2": {
-       "left": 32,
-       "right": 32,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 178,
-       "right": 178,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|2": {
-       "left": 32,
-       "right": 32,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      }
-     },
-     "examples": [],
-     "outside_universe": [],
-     "unresolved": []
+     "status": "unknown",
+     "summary": "stored rows not read: SupabaseError: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"}"
     },
     "stored_vs_chart": {
-     "status": "green",
-     "summary": "630/630 chart values equal stored bake fpwk12_2026-11-25t0401_v1",
-     "counts": {
-      "chart_players": 178,
-      "stored_players": 178,
-      "compared": 630,
-      "matched": 630,
-      "mismatched": 0,
-      "missing_on_chart": 0,
-      "extra_on_chart": 0,
-      "outside_universe": 0,
-      "unresolved_names": 0
-     },
-     "chart_week": 12,
-     "chart_imported_at": "2026-12-07T10:23:16Z",
-     "bake_id": "fpwk12_2026-11-25t0401_v1",
-     "bake_saved_at": "2026-11-25T04:01:06.828987Z",
-     "behind": null,
-     "grains": {
-      "full|1": {
-       "left": 178,
-       "right": 178,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "full|2": {
-       "left": 32,
-       "right": 32,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 178,
-       "right": 178,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|2": {
-       "left": 32,
-       "right": 32,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 178,
-       "right": 178,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|2": {
-       "left": 32,
-       "right": 32,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      }
-     },
-     "examples": [],
-     "outside_universe": [],
-     "unresolved": []
+     "status": "unknown",
+     "summary": "check failed: SupabaseError: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"}"
     },
     "freshness": {
      "status": "green",
@@ -634,7 +507,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -642,24 +515,9 @@
      "signals": {
       "position_counts": {
        "week_compared": 11,
-       "publisher": {
-        "QB": 32,
-        "RB": 52,
-        "WR": 74,
-        "TE": 20
-       },
-       "stored": {
-        "QB": 32,
-        "RB": 52,
-        "WR": 74,
-        "TE": 20
-       },
-       "chart": {
-        "QB": 32,
-        "RB": 52,
-        "WR": 74,
-        "TE": 20
-       },
+       "publisher": null,
+       "stored": null,
+       "chart": null,
        "prior_week": {
         "QB": 32,
         "RB": 52,
@@ -776,7 +634,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-07T10:23:19Z",
+     "chart_imported_at": "2026-12-07T10:57:49Z",
      "bake_id": "cbswk13_2026-12-01t2028_v1",
      "bake_saved_at": "2026-12-01T20:28:10.284239Z",
      "behind": null,
@@ -838,7 +696,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1016,7 +874,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1103,17 +961,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1086/1086 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Dallen Bentley, Lan Larison, Luke Farrell, Phil Mafah, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Dallen Bentley, Lan Larison, Luke Farrell, Roschon Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 365,
       "stored_players": 365,
-      "compared": 1086,
-      "matched": 1086,
+      "compared": 1089,
+      "matched": 1089,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 6,
+      "list_churn": 4,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1125,22 +983,22 @@
        "left": 365,
        "right": 365,
        "mismatched": 0,
-       "missing": 3,
-       "extra": 3
+       "missing": 2,
+       "extra": 2
       },
       "half|1": {
        "left": 365,
        "right": 365,
        "mismatched": 0,
-       "missing": 3,
-       "extra": 3
+       "missing": 2,
+       "extra": 2
       },
       "std|1": {
        "left": 365,
        "right": 365,
        "mismatched": 0,
-       "missing": 3,
-       "extra": 3
+       "missing": 2,
+       "extra": 2
       }
      },
      "publisher_version": null,
@@ -1214,7 +1072,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1281,7 +1139,7 @@
     "identity": "2026-12-07@2026-12-07T03:26:06.548332Z",
     "measured_site": "2026-12-07",
     "since": "2026-12-07T04:19:52.363230Z",
-    "summary": "1086/1086 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Dallen Bentley, Lan Larison, Luke Farrell, Phil Mafah, Roschon Johnson); parse notes: RB: 3 players"
+    "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Dallen Bentley, Lan Larison, Luke Farrell, Roschon Johnson); parse notes: RB: 3 players listed with another posit"
    }
   },
   {
@@ -1408,7 +1266,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1036243 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1461,7 +1319,7 @@
     "identity": "2026-12-06@2026-12-07T09:45:35.475030Z",
     "reason": "fidelity: publisher_vs_stored",
     "root": "razzball",
-    "since": "2026-12-07T10:20:06.783810Z",
+    "since": "2026-12-07T09:46:36.996825Z",
     "stage": "publisher_vs_stored",
     "week": 13
    },
@@ -1474,7 +1332,7 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-06@2026-12-07T09:45:35.475030Z",
     "measured_site": "2026-12-06",
-    "since": "2026-12-07T10:20:06.783810Z",
+    "since": "2026-12-07T09:46:36.996825Z",
     "summary": "1710/1710 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
    }
   },
@@ -1505,7 +1363,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1543,7 +1401,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-07T11:12:52.811226Z",
+    "since": "2026-12-07T11:32:43.687488Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1651,7 +1509,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-07T11:09:12.365687+00:00"
+     "report_generated_at": "2026-12-07T11:29:15.668434+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1694,13 +1552,13 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-06@2026-12-06T17:23:26.134603Z",
     "measured_site": null,
-    "since": "2026-12-07T11:12:52.811226Z",
+    "since": "2026-12-07T11:32:43.687488Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
  ],
  "not_covered": {},
- "requests": 37,
+ "requests": 36,
  "universe": {
   "status": "green",
   "n_rows": 1164,
@@ -1721,16 +1579,16 @@
   "summary": "1164 players searchable; 882 active NFL players (494 active roster, 189 practice squad, 101 injured reserve, 0 pup, 1 reserve, 97 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-07T10:26:33.844725+00:00",
-  "fantasycalc": "2026-12-07T10:26:33.844725+00:00",
-  "fantasypros": "2026-12-07T10:26:33.844725+00:00",
-  "cbs": "2026-12-07T10:26:33.844725+00:00",
-  "espn": "2026-12-07T10:26:33.844725+00:00",
+  "usatoday": "2026-12-07T11:01:00.747894+00:00",
+  "fantasycalc": "2026-12-07T11:01:00.747894+00:00",
+  "fantasypros": "2026-12-07T11:01:00.747894+00:00",
+  "cbs": "2026-12-07T11:01:00.747894+00:00",
+  "espn": "2026-12-07T11:01:00.747894+00:00",
   "cbsros": "2026-12-06T23:48:21.521464+00:00",
   "razzball": "2026-12-07T07:27:03.006235+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
