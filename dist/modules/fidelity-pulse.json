@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-07T22:00:03.297227Z",
- "run_id": "a9efa92b-42a1-4275-8e89-2f5edcb8fcdd",
+ "checked_at": "2026-12-07T22:19:29.042445Z",
+ "run_id": "bce24d97-28a9-42cf-93a0-e5a17040bf46",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -33,7 +33,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-07@2026-12-07T21:43:39.928579Z",
    "measured_site": "2026-12-06",
-   "since": "2026-12-07T22:00:03.297227Z",
+   "since": "2026-12-07T22:19:29.042445Z",
    "summary": "the chart's snapshot 2026-12-06 is no longer stored: the stored set is now 2026-12-07; the chart is behind until the next chain run rebuilds it"
   },
   "cbsros": {
@@ -46,7 +46,7 @@
    "identity": "2026-12-07@2026-12-07T19:49:07.302422Z",
    "measured_site": "2026-12-07",
    "since": "2026-12-07T20:07:24.617859Z",
-   "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Emari Demercado, Isaiah Davis, Kene Nwangwu, Phil Mafah); parse notes: RB: 3 players listed with another position"
+   "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Phil Mafah); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Ma"
   },
   "razzball": {
    "stage": "publisher_vs_stored",
@@ -69,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-07T22:00:03.297227Z",
+   "since": "2026-12-07T22:19:29.042445Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -81,7 +81,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-07@2026-12-07T16:56:57.867470Z",
    "measured_site": null,
-   "since": "2026-12-07T22:00:03.297227Z",
+   "since": "2026-12-07T22:19:29.042445Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -239,7 +239,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -300,13 +300,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "72/1158 values match exactly across 6 columns; 1086 of 1158 values moved since the save at 2026-12-07T17:05:56.037180Z (largest 400%; 3 outside the max(25%, 50) band: J.J. McCarthy); 3 players entered or left the bottom of the list since the save (churn)",
+     "summary": "62/1158 values match exactly across 6 columns; 1096 of 1158 values moved since the save at 2026-12-07T17:05:56.037180Z (largest 500%; 5 outside the max(25%, 50) band: J.J. McCarthy, Lamar Jackson); 3 players entered or left the bottom of the list since the save (churn)",
      "counts": {
       "publisher_players": 195,
       "stored_players": 194,
       "compared": 1158,
-      "matched": 72,
-      "mismatched": 1086,
+      "matched": 62,
+      "mismatched": 1096,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -320,10 +320,10 @@
      "bake_saved_at": "2026-12-07T17:05:56.037180Z",
      "grains": {
       "full|1": {
-       "left": 193,
+       "left": 194,
        "right": 194,
-       "mismatched": 182,
-       "missing": 0,
+       "mismatched": 185,
+       "missing": 1,
        "extra": 1
       },
       "full|2": {
@@ -334,17 +334,17 @@
        "extra": 1
       },
       "half|1": {
-       "left": 193,
+       "left": 194,
        "right": 194,
-       "mismatched": 182,
-       "missing": 0,
+       "mismatched": 185,
+       "missing": 1,
        "extra": 1
       },
       "half|2": {
-       "left": 193,
+       "left": 194,
        "right": 194,
-       "mismatched": 179,
-       "missing": 0,
+       "mismatched": 181,
+       "missing": 1,
        "extra": 1
       },
       "std|1": {
@@ -355,14 +355,34 @@
        "extra": 1
       },
       "std|2": {
-       "left": 193,
+       "left": 194,
        "right": 194,
-       "mismatched": 179,
-       "missing": 0,
+       "mismatched": 181,
+       "missing": 1,
        "extra": 1
       }
      },
      "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
+       "player_key": 506,
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "left": "1490",
+       "right": 2203.0,
+       "delta": 713.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|2",
+       "player_key": 506,
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "left": "1472",
+       "right": 2177.0,
+       "delta": 705.0
+      },
       {
        "type": "value_mismatch",
        "grain": "full|2",
@@ -379,9 +399,9 @@
        "player_key": 1743,
        "name": "J.J. McCarthy",
        "pos": "QB",
-       "left": "2219",
+       "left": "2163",
        "right": 1526.0,
-       "delta": -693.0
+       "delta": -637.0
       },
       {
        "type": "value_mismatch",
@@ -389,9 +409,9 @@
        "player_key": 1743,
        "name": "J.J. McCarthy",
        "pos": "QB",
-       "left": "2193",
+       "left": "2137",
        "right": 1508.0,
-       "delta": -685.0
+       "delta": -629.0
       },
       {
        "type": "value_mismatch",
@@ -405,26 +425,6 @@
       },
       {
        "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 327,
-       "name": "Baker Mayfield",
-       "pos": "QB",
-       "left": "1546",
-       "right": 1942.0,
-       "delta": 396.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 327,
-       "name": "Baker Mayfield",
-       "pos": "QB",
-       "left": "1527",
-       "right": 1919.0,
-       "delta": 392.0
-      },
-      {
-       "type": "value_mismatch",
        "grain": "full|2",
        "player_key": 506,
        "name": "Lamar Jackson",
@@ -435,13 +435,13 @@
       },
       {
        "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 506,
-       "name": "Lamar Jackson",
-       "pos": "QB",
-       "left": "1955",
-       "right": 2203.0,
-       "delta": 248.0
+       "grain": "full|1",
+       "player_key": 2730,
+       "name": "Ja'Marr Chase",
+       "pos": "WR",
+       "left": "9085",
+       "right": 8868.0,
+       "delta": -217.0
       }
      ],
      "outside_universe": [],
@@ -523,7 +523,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -533,9 +533,9 @@
        "week_compared": 12,
        "publisher": {
         "QB": 31,
-        "RB": 62,
-        "WR": 72,
-        "TE": 28
+        "RB": 61,
+        "WR": 73,
+        "TE": 29
        },
        "stored": {
         "QB": 31,
@@ -574,6 +574,28 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
+     "grain": "half|2",
+     "player_key": 506,
+     "name": "Lamar Jackson",
+     "pos": "QB",
+     "left": "1490",
+     "right": 2203.0,
+     "delta": 713.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|2",
+     "player_key": 506,
+     "name": "Lamar Jackson",
+     "pos": "QB",
+     "left": "1472",
+     "right": 2177.0,
+     "delta": 705.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
      "grain": "full|2",
      "player_key": 1743,
      "name": "J.J. McCarthy",
@@ -589,9 +611,9 @@
      "player_key": 1743,
      "name": "J.J. McCarthy",
      "pos": "QB",
-     "left": "2219",
+     "left": "2163",
      "right": 1526.0,
-     "delta": -693.0
+     "delta": -637.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -600,9 +622,9 @@
      "player_key": 1743,
      "name": "J.J. McCarthy",
      "pos": "QB",
-     "left": "2193",
+     "left": "2137",
      "right": 1508.0,
-     "delta": -685.0
+     "delta": -629.0
     },
     {
      "stage": "publisher_vs_stored",
@@ -618,28 +640,6 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 327,
-     "name": "Baker Mayfield",
-     "pos": "QB",
-     "left": "1546",
-     "right": 1942.0,
-     "delta": 396.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 327,
-     "name": "Baker Mayfield",
-     "pos": "QB",
-     "left": "1527",
-     "right": 1919.0,
-     "delta": 392.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
      "grain": "full|2",
      "player_key": 506,
      "name": "Lamar Jackson",
@@ -651,13 +651,13 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 506,
-     "name": "Lamar Jackson",
-     "pos": "QB",
-     "left": "1955",
-     "right": 2203.0,
-     "delta": 248.0
+     "grain": "full|1",
+     "player_key": 2730,
+     "name": "Ja'Marr Chase",
+     "pos": "WR",
+     "left": "9085",
+     "right": 8868.0,
+     "delta": -217.0
     }
    ],
    "held": null,
@@ -816,7 +816,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1020,7 +1020,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1162,7 +1162,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1215,7 +1215,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-07@2026-12-07T21:43:39.928579Z",
     "measured_site": "2026-12-06",
-    "since": "2026-12-07T22:00:03.297227Z",
+    "since": "2026-12-07T22:19:29.042445Z",
     "summary": "the chart's snapshot 2026-12-06 is no longer stored: the stored set is now 2026-12-07; the chart is behind until the next chain run rebuilds it"
    }
   },
@@ -1232,17 +1232,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Emari Demercado, Isaiah Davis, Kene Nwangwu, Phil Mafah); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Phil Mafah); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 365,
       "stored_players": 365,
-      "compared": 1089,
-      "matched": 1089,
+      "compared": 1092,
+      "matched": 1092,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 4,
+      "list_churn": 2,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1254,22 +1254,22 @@
        "left": 365,
        "right": 365,
        "mismatched": 0,
-       "missing": 2,
-       "extra": 2
+       "missing": 1,
+       "extra": 1
       },
       "half|1": {
        "left": 365,
        "right": 365,
        "mismatched": 0,
-       "missing": 2,
-       "extra": 2
+       "missing": 1,
+       "extra": 1
       },
       "std|1": {
        "left": 365,
        "right": 365,
        "mismatched": 0,
-       "missing": 2,
-       "extra": 2
+       "missing": 1,
+       "extra": 1
       }
      },
      "publisher_version": null,
@@ -1343,7 +1343,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1410,7 +1410,7 @@
     "identity": "2026-12-07@2026-12-07T19:49:07.302422Z",
     "measured_site": "2026-12-07",
     "since": "2026-12-07T20:07:24.617859Z",
-    "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Emari Demercado, Isaiah Davis, Kene Nwangwu, Phil Mafah); parse notes: RB: 3 players listed with another position"
+    "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 2 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Phil Mafah); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Ma"
    }
   },
   {
@@ -1537,7 +1537,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (1035985 values compared in the whole report)",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1634,7 +1634,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1672,7 +1672,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-07T22:00:03.297227Z",
+    "since": "2026-12-07T22:19:29.042445Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1780,7 +1780,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-07T21:56:42.033596+00:00"
+     "report_generated_at": "2026-12-07T22:16:07.196011+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1823,7 +1823,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-07@2026-12-07T16:56:57.867470Z",
     "measured_site": null,
-    "since": "2026-12-07T22:00:03.297227Z",
+    "since": "2026-12-07T22:19:29.042445Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1861,5 +1861,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
