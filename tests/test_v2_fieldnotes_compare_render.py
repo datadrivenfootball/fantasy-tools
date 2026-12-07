@@ -49,7 +49,9 @@ PICK = """(series) => {
   for (let i = 1; i < rows.length && !even; i++) {
     if (Math.abs(rows[i].values[series] - rows[i - 1].values[series]) < 0.04) even = [key(rows[i - 1]), key(rows[i])];
   }
-  return {high: key(high), low: key(low), even, missing: key(rows[20])};
+  const verdictKeys = new Set([key(high), key(low), ...(even || [])]);
+  const missing = rows.map(key).find(playerKey => !verdictKeys.has(playerKey));
+  return {high: key(high), low: key(low), even, missing: missing ?? null};
 }"""
 
 HIDE = """([key, series]) => {
@@ -192,6 +194,7 @@ class FieldnotesCompareTests(unittest.TestCase):
                     self.assertEqual(page.evaluate("() => document.documentElement.dataset.design"), "fieldnotes")
                     pick = page.evaluate(PICK, SERIES)
                     self.assertTrue(pick["even"], "the fixture has no two players with the same DDF Value")
+                    self.assertTrue(pick["missing"], "the fixture has no priced player outside the win, lose, and even trades")
                     for p in (page, plain):
                         p.evaluate(HIDE, [pick["missing"], SERIES])
                     for kind, give, get in branches(pick):
