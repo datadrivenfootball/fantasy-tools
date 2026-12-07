@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-06T23:48:21.521464+00:00",
+  "built_at": "2026-12-07T01:25:53.315915+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -3380,7 +3380,7 @@
       "name": "CBS",
       "native_unit": "CBS chart points (their ~5\u201347 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-06T23:48:21Z",
+      "promoted_at": "2026-12-07T01:25:53Z",
       "promoted_from_review": "cbs-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-01T20:28:09+00:00; reindex mapping updated.",
       "provenance_note": "RB/WR/TE values are published per scoring column. QB values are IMPLIED: CBS publishes 1QB-4 / 1QB-6 / 2QB, so the 1QB-4 column is reused for every scoring mode. QBs with '--' in the 1QB columns carry 2QB-only value and are not covered in 1QB.",
@@ -3391,9 +3391,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-01T20:28:09+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/e32fe4e3b624c31a/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/2c3230e079b29c65/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
         "source": "cbs",
-        "source_pulled_at": "2026-12-06T23:45:04Z",
+        "source_pulled_at": "2026-12-07T01:22:28Z",
         "source_url": "https://www.cbssports.com/fantasy/football/news/dave-richards-week-13-trade-chart-rest-of-season-rankings-blake-corum-rises-while-saints-stars-slip/",
         "vintage_kind": "week_designated",
         "week_designated": 13
@@ -12612,7 +12612,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-06T23:48:24Z",
+        "raw_built_at": "2026-12-07T01:25:56Z",
         "raw_content_sha256": "484503ee699f9cfdc4ec15fa29892966646242e2c74c32c2de918eba85945a3f",
         "raw_vintage": "2026-12-06",
         "vintage_source": "legacy_fallback"
@@ -12623,16 +12623,7 @@
       "snapshot_id": "sha256:b73c4c65b836aec78354592f82f4e6f6a68f697108636bfad23caffd76747098",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-06",
-      "week_designated": "rest of season",
-      "validationHold": {
-        "reason": "fidelity: publisher_vs_stored",
-        "week": 13,
-        "root": "cbsros",
-        "stage": "publisher_vs_stored",
-        "identity": "2026-12-06@2026-12-06T23:26:28.835293Z",
-        "since": "2026-12-06T23:42:22.458399Z",
-        "hold_level": "amber"
-      }
+      "week_designated": "rest of season"
     },
     "espn": {
       "claimed_settings": "ESPN season fantasy projections (Mike Clay model) where priced; ECR fills the rest. Valued through our pinned starter model.",
@@ -44186,10 +44177,10 @@
         "stale": false,
         "vintage": "2026-12-06"
       },
-      "fetched_at": "2026-12-06T23:48:19Z",
+      "fetched_at": "2026-12-07T01:25:51Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-06T23:48:18Z",
+        "raw_built_at": "2026-12-07T01:25:50Z",
         "raw_content_sha256": "ffd644dd265a384f0bfc5404df0ec291c877adf2e188e668c41bedaaeb531a9c",
         "raw_vintage": "2026-12-06",
         "vintage_source": "legacy_fallback"
@@ -46129,7 +46120,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-06T23:48:14Z",
+      "promoted_at": "2026-12-07T01:25:45Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-06T21:11:09+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46167,9 +46158,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-06T21:11:09+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/e32fe4e3b624c31a/hostexecutor/data/raw/sources/fantasycalc/week-13/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/2c3230e079b29c65/hostexecutor/data/raw/sources/fantasycalc/week-13/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-06T23:44:59Z",
+        "source_pulled_at": "2026-12-07T01:22:20Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 13
@@ -48130,7 +48121,7 @@
       "name": "FantasyPros",
       "native_unit": "FantasyPros analyst-consensus chart points (~1.0\u201375.1 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-06T23:48:15Z",
+      "promoted_at": "2026-12-07T01:25:46Z",
       "promoted_from_review": "fantasypros-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-11-25T04:01:04.753583+00:00; reindex mapping updated.",
       "provenance_note": "FantasyPros publishes one base Value column. It is treated as scoring-agnostic and reused across the three scoring combos; values are indexed with one factor per combo to the other charts' range, so its own order is kept (JEG-482).",
@@ -48141,9 +48132,9 @@
         "content_vintage_derived_from": "source_content_date (unanimous across 534 rows)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-11-25T04:01:04.753583+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/e32fe4e3b624c31a/hostexecutor/data/raw/sources/fantasypros/2026-11-24/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/2c3230e079b29c65/hostexecutor/data/raw/sources/fantasypros/2026-11-24/snapshot-manifest.json",
         "source": "fantasypros",
-        "source_pulled_at": "2026-12-06T23:45:02Z",
+        "source_pulled_at": "2026-12-07T01:22:25Z",
         "source_url": "https://www.fantasypros.com/2026/09/fantasy-football-trade-value-chart-week-12-2026/",
         "vintage_kind": "week_designated",
         "week_designated": 12
@@ -62179,7 +62170,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-06T23:48:31Z",
+        "raw_built_at": "2026-12-07T01:26:03Z",
         "raw_content_sha256": "d98aea9f7c974ba12e841057920f3afca80f920ae16d98b4d95066e849235ae6",
         "raw_vintage": "2026-12-06",
         "vintage_source": "legacy_fallback"
@@ -62192,13 +62183,13 @@
       "vintage": "2026-12-06",
       "week_designated": "rest of season",
       "validationHold": {
-        "reason": "fidelity: stored_vs_chart",
+        "reason": "fidelity: publisher_vs_stored",
         "week": 13,
         "root": "razzball",
-        "stage": "stored_vs_chart",
+        "stage": "publisher_vs_stored",
         "identity": "2026-12-06@2026-12-06T20:07:04.117452Z",
-        "since": "2026-12-06T23:42:22.458399Z",
-        "hold_level": "red"
+        "since": "2026-12-07T00:51:04.977575Z",
+        "hold_level": "amber"
       }
     },
     "usatoday": {
@@ -64893,7 +64884,7 @@
       "name": "USA Today",
       "native_unit": "USA Today chart points (their ~0\u201370 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-06T23:48:13Z",
+      "promoted_at": "2026-12-07T01:25:44Z",
       "promoted_from_review": "usatoday-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-11-25T00:00:00+00:00; reindex mapping updated.",
       "provenance_note": "RB/WR/TE values are published per scoring column. QB values are IMPLIED: USA Today publishes one QB column set (1QB / 6-pt-TD / Superflex), so the 1QB column is reused for every scoring mode.",
@@ -64904,9 +64895,9 @@
         "content_vintage_derived_from": "source_content_date (unanimous across 822 rows)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-11-25T00:00:00+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/e32fe4e3b624c31a/hostexecutor/data/raw/sources/usatoday/2026-11-25/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/2c3230e079b29c65/hostexecutor/data/raw/sources/usatoday/2026-11-25/snapshot-manifest.json",
         "source": "usatoday",
-        "source_pulled_at": "2026-12-06T23:45:00Z",
+        "source_pulled_at": "2026-12-07T01:22:24Z",
         "source_url": "https://www.usatoday.com/story/sports/fantasy/football/2026/11/25/fantasy-football-trade-charts-week-12-rest-of-season-rankings/92954546007/",
         "vintage_kind": "week_designated",
         "week_designated": 12
