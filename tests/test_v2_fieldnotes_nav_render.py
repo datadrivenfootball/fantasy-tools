@@ -129,7 +129,7 @@ class FieldnotesNavTests(unittest.TestCase):
     maxDiff = None
 
     def test_home_primary_nav_more_and_phone_entry(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for width, height in WIDTHS:
                 phone = width < 768
                 with self.subTest(width=width):
@@ -207,7 +207,7 @@ class FieldnotesNavTests(unittest.TestCase):
 
     def test_phone_verdict_bar_sits_above_the_primary_bar(self):
         # Compare's phone verdict bar (fixed at the foot) must not hide under the primary bar (#1208 review).
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             page = open_page(browser, base, 390, 844, hash_="#compare-trade")
             keys = page.evaluate("""() => { const rows = window.TradeValueCurveControls.getAllRows()
               .filter(r => Number.isFinite(r.values.ddf_value) && r.values.ddf_value > 5 && !r.ddfLowConfidence)
@@ -222,7 +222,7 @@ class FieldnotesNavTests(unittest.TestCase):
             self.assertLessEqual(spot["bar"], spot["nav"] + 1, f"verdict bar ends at {spot['bar']}, under the primary bar at {spot['nav']}")
 
     def test_default_page_unchanged(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for width, height in WIDTHS:
                 with self.subTest(width=width):
                     page = open_page(browser, base, width, height, flag="", hash_="#home")
@@ -246,7 +246,7 @@ class FieldnotesNavTests(unittest.TestCase):
             self.assertEqual(changed, [], "slice 2b changed the unflagged page")
 
     def test_guard_fails_without_slice_2b(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for css, should_pass in ((None, True), (without_slice_2b(), False)):
                 page = open_page(browser, base, 390, 844, css=css)
                 nav = page.evaluate(NAV)

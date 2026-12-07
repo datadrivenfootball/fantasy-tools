@@ -21,6 +21,8 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
+from tests._holds import with_pinned_holds
+from tests._served_weeks import route_pinned_weeks
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -70,6 +72,9 @@ def _overflows(css=None, tabs=TABS, extra_tabs=0, open_menu=False) -> dict:
         browser = p.chromium.launch(executable_path=exe, args=_render_env.HERMETIC_ARGS)
         probe = browser.new_page()
         probe.add_init_script(_render_env.pin_data_week_script())
+        # JEG-1882: the pinned holds and every source on the newest served week (tests/_holds.py, tests/_served_weeks.py),
+        # so the day's fidelity holds or a week transition can't change the charts this page shows.
+        route_pinned_weeks(probe, DIST, with_pinned_holds)
         # Without DejaVu Sans the forced face falls back to the host default and nothing
         # is wide, so both tests would be vacuous (a Mac has no DejaVu: JEG-718).
         has_face = probe.evaluate("""() => { const c = document.createElement('canvas').getContext('2d'); const t = 'Wide fallback face WMwmi 0123';
@@ -81,6 +86,7 @@ def _overflows(css=None, tabs=TABS, extra_tabs=0, open_menu=False) -> dict:
         for tab in tabs:
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.add_init_script(_render_env.pin_data_week_script())
+            route_pinned_weeks(page, DIST, with_pinned_holds)   # JEG-1882
             page.add_init_script(WIDE)
             if css is not None:
                 page.route("**/v2/v2.css*", lambda route: route.fulfill(status=200, content_type="text/css", body=css))
