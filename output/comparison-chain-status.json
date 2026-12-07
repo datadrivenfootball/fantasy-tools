@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-07T04:26:37.482277+00:00",
+  "run_at": "2026-12-07T05:01:19.329093+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
-    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson | fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson)",
+    "fantasycalc": "promoted 3/3",
     "fantasypros": "promoted 3/3",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
@@ -17,14 +17,8 @@
     "cbsros",
     "razzball"
   ],
-  "hold_severity": "red",
-  "list_changes": {
-    "fantasycalc": [
-      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson",
-      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson",
-      "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson"
-    ]
-  },
+  "hold_severity": "amber",
+  "list_changes": {},
   "held_detail": {
     "cbsros": {
       "reason": "fidelity: publisher_vs_stored",
@@ -35,12 +29,12 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, John Bates, Lan Larison, Luke Farrell); parse notes: RB: 3 players listed with another position ",
+      "detail": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Dallen Bentley, Eli Heidenreich, Lan Larison, Luke Farrell); parse notes: RB: 3 players listed with another posit",
       "hold_severity": "amber",
       "week": 13
     },
     "razzball": {
-      "reason": "fidelity: stored_vs_chart",
+      "reason": "fidelity: publisher_vs_stored",
       "held_series": [
         "razzball",
         "razzball_vorp"
@@ -48,8 +42,8 @@
       "sections": [
         "razzball"
       ],
-      "detail": "1632/1632 chart values equal stored snapshot 2026-12-06 (per game, 1 decimals); 26 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Andrei Iosivas, Audric Estime, Brian Robinson, Brock Bowers, Colbie Young, Dyami Brown, Emanuel Wilson, Fernando Mendoza, Jake Fergu",
-      "hold_severity": "red",
+      "detail": "1713/1713 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "hold_severity": "amber",
       "week": 13
     }
   },
@@ -68,14 +62,10 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson | fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson",
+      "detail": "promoted 3/3",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": [
-        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson",
-        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson",
-        "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 58 -> 61: dropped none; added austin ekeler, corey kiner, emanuel wilson"
-      ]
+      "list_change_warnings": []
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -255,6 +245,6 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "cbsros": "fidelity: publisher_vs_stored",
-    "razzball": "fidelity: stored_vs_chart"
+    "razzball": "fidelity: publisher_vs_stored"
   }
 }
