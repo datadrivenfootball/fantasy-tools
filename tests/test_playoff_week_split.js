@@ -22,3 +22,29 @@ delete weekly.players.y.weeks[17];
 const missing = run();
 assert.deepEqual(missing.sides.map(s => s.delta), [{16: 4, 17: null}, {16: -4, 17: null}]);
 assert.equal(missing.sides[0].total_delta, null);
+
+// Check the actual Find presentation as well as the numbers it receives.
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '../staging/account/find-weekly.js'), 'utf8');
+const start = source.indexOf('  function el(');
+const end = source.indexOf('  /* ---------- the league data');
+assert(start >= 0 && end > start);
+const document = {
+  createElement(tag) {
+    return {tag, attrs: {}, children: [], setAttribute(k, v) { this.attrs[k] = v; },
+      appendChild(child) { this.children.push(child); }};
+  },
+  createTextNode(text) { return {textContent: text}; }
+};
+const state = {plan: {games: [16, 17].map(week => ({week, phase: 'playoffs'}))}};
+const render = new Function('document', 'state', source.slice(start, end) + '\nreturn chipsOf;')(document, state);
+const chips = render(full.weeks, full.sides[0].delta, full.games).children;
+assert.deepEqual(chips.map(c => c.children[0].textContent), ['W16', 'W17']);
+assert.deepEqual(chips.map(c => c.children[1].textContent), ['+4.0', '−6.0']);
+assert(chips.every(c => Object.hasOwn(c.attrs, 'data-playoff')));
+const unavailable = render(missing.weeks, missing.sides[0].delta, missing.games).children;
+assert.equal(unavailable[0].children[1].textContent, '+4.0');
+assert.equal(unavailable[1].attrs['data-dir'], 'na');
+assert.match(unavailable[1].attrs['aria-label'], /Week 17 \(playoffs\): not available/);
+assert.equal(unavailable[1].children[1].textContent, '—');
