@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-08T00:00:50.810683+00:00",
+  "run_at": "2026-12-08T00:20:27.455885+00:00",
   "nfl_week": 13,
   "sources": {
     "usatoday": "promoted 3/3",
@@ -14,25 +14,11 @@
   "success": true,
   "outcome": "published_with_holds",
   "held": [
-    "cbsros",
     "razzball"
   ],
   "hold_severity": "amber",
   "list_changes": {},
   "held_detail": {
-    "cbsros": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "cbsros",
-        "cbsros_vorp"
-      ],
-      "sections": [
-        "cbsros"
-      ],
-      "detail": "1086/1086 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Emari Demercado, Kene Nwangwu, Lan Larison, Roschon Johnson); parse notes: RB: 3 p",
-      "hold_severity": "amber",
-      "week": 13
-    },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
@@ -244,7 +230,6 @@
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }
