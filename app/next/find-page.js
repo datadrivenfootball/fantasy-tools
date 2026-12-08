@@ -42,7 +42,7 @@
   function constraintsText() {
     var mb = minBench();
     return "Players each side: " + sizes().join(", ") + "; your valuation: " + optText("your-valuation") + "; their valuation: " + optText("their-valuation")
-      + "; partner: " + optText("partner") + "; fit: " + optText("fit") + "; public charts agreeing: " + optText("min-charts") + "; minimum bench QB/RB/WR/TE: " + [mb.QB, mb.RB, mb.WR, mb.TE].join("/") + "; repeat player cap: " + repeatCap() + ".";
+      + "; partner: " + optText("partner") + "; fit: " + (tradesShown() ? optText("fit") : "trades hidden (Natural fit and Partner-neutral boxes off)") + "; public charts agreeing: " + optText("min-charts") + "; minimum bench QB/RB/WR/TE: " + [mb.QB, mb.RB, mb.WR, mb.TE].join("/") + "; repeat player cap: " + repeatCap() + ".";
   }
   var defaults = {};
   function updateChips() {
@@ -91,10 +91,24 @@
     document.querySelector(".flag-noleague").hidden = state !== "noleague";
     document.querySelector(".flag-noteam").hidden = state !== "noteam";
     document.querySelector(".flag-rosters").hidden = state !== "norosters";
-    var off = state === "noleague" || state === "noteam";
-    ["sec-natural", "sec-neutral"].forEach(function (id) { $(id).hidden = off || state === "norosters"; });
-    $("sec-force").hidden = off || state === "norosters" || $("fit").value !== "force";
-    $("sec-waivers").hidden = off;
+    S.flagState = state;
+    $("sec-force").hidden = blocked() || $("fit").value !== "force";
+    applyShow();
+  }
+  // JEG-1763 (Jeremy, 2026-11-30): "check boxes for natural fit trades, partner neutral trades and waivers, so you can unselect
+  // trades to get to waivers". Each box shows or hides its section; the Fit select and the two trade boxes stay in step.
+  function tradesShown() { return $("show-natural").checked || $("show-neutral").checked || $("fit").value === "force"; }
+  function blocked() { var st = S.flagState; return st === "noleague" || st === "noteam" || st === "norosters"; }
+  function applyShow() {
+    var st = S.flagState, off = st === "noleague" || st === "noteam";
+    $("sec-natural").hidden = blocked() || !$("show-natural").checked;
+    $("sec-neutral").hidden = blocked() || !$("show-neutral").checked;
+    $("sec-waivers").hidden = off || !$("see-waivers").checked;
+  }
+  function showFromFit() { var f = $("fit").value; $("show-natural").checked = f === "all" || f === "natural"; $("show-neutral").checked = f === "all" || f === "neutral"; }
+  function fitFromShow() {
+    var n = $("show-natural").checked, u = $("show-neutral").checked;
+    $("fit").value = n && u ? "all" : n ? "natural" : u ? "neutral" : $("fit").value === "force" ? "force" : "all";
   }
 
   /* ---------- the search ---------- */
@@ -332,10 +346,11 @@
     section("natural-count", v.list.filter(function (g) { return g.cls === "natural"; }), "natural-table", unjudged || empty);
     section("neutral-count", v.list.filter(function (g) { return g.cls === "neutral" || g.cls === "unjudged"; }), "all-table", empty);
     section("force-count", v.list.filter(function (g) { return g.cls === "force"; }), "force-table", unjudged || empty);
-    $("sec-force").hidden = $("fit").value !== "force" || $("sec-natural").hidden;
+    $("sec-force").hidden = $("fit").value !== "force" || blocked();
     $("force-note").textContent = v.forceHidden ? v.forceHidden + (v.forceHidden === 1 ? " force fit is" : " force fits are") + " not listed. Pick Fit: Force fits to see " + (v.forceHidden === 1 ? "it" : "them") + "." : "";
-    footerTargets = $("sec-natural").hidden ? 0 : v.list.length;
-    var first = v.list[0];
+    var secOf = function (g) { return g.cls === "unjudged" ? "neutral" : g.cls; };
+    footerTargets = v.list.filter(function (g) { return !$("sec-" + secOf(g)).hidden; }).length;
+    var first = v.list.filter(function (g) { return !$("sec-" + secOf(g)).hidden; })[0];   // JEG-1763: an offer that is shown
     $("continue").href = first ? hrefFor(selected(first), first.partner) : BUILD;
     renderPickups();
   }
@@ -445,16 +460,18 @@
         rerun();
       });
     });
-    ["fit", "sort", "min-charts"].forEach(function (id) { $(id).addEventListener("change", function () { if (id === "min-charts") { S.pick = {}; saveMinCharts($(id).value); } render(); }); });
+    ["fit", "sort", "min-charts"].forEach(function (id) { $(id).addEventListener("change", function () { if (id === "min-charts") { S.pick = {}; saveMinCharts($(id).value); } if (id === "fit") { showFromFit(); applyShow(); } render(); }); });
+    ["show-natural", "show-neutral"].forEach(function (id) { $(id).addEventListener("change", function () { fitFromShow(); applyShow(); render(); }); });
     $("partner").addEventListener("change", function () { if (sizes().indexOf(4) >= 0) run(false); else render(); });
     $("minimum-gain").addEventListener("change", renderPickups);
-    $("see-waivers").addEventListener("change", renderPickups);
+    $("see-waivers").addEventListener("change", function () { applyShow(); renderPickups(); });
     $("pickup-basis").addEventListener("change", renderPickups);
     $("apply").addEventListener("click", function () { document.querySelector(".find-constraints").open = false; $("constraint-note").textContent = ""; run(false); });
     $("reset").addEventListener("click", function () {
       document.querySelectorAll(".size").forEach(function (x) { x.checked = S.defaultSizes.split(",").indexOf(x.value) >= 0; });
       $("sizes-text").textContent = sizes().join(", ");
       Object.keys(defaults).forEach(function (id) { $(id).value = defaults[id]; });
+      showFromFit(); applyShow();
       benchInputs().forEach(function (x) { x.value = 0; });
       $("repeat").value = 20;
       saveMinCharts("0");
