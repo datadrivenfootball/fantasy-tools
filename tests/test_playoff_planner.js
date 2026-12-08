@@ -44,3 +44,37 @@ assert.deepEqual(rows(moves.children[2]), [['B ', '+2.0'], ['A ', '−6.0'], ['T
 assert.match(moves.children[1].children[0].children[2].children[1].attrs['aria-label'], /Not available/);
 assert.deepEqual(plan.games.map(g => g.week), [17, 15, 16]);
 assert.equal(render({games: [plan.games[1]]}), null);
+
+// Exercise the settings-to-display path, not just hand-labeled game objects.
+require('../staging/account/weekly.js');
+const teamKeys = ['a', 'b', 'c', 'd'];
+const summary = {
+  current_week: 16, my_team_key: 'a',
+  settings: {playoff_start_week: 16, playoff_teams: 4, roster_positions: ['WR']},
+  teams: teamKeys.map(key => ({
+    team_key: key, name: key, roster: [{player_id: key, name: key, position: 'WR', slot: 'WR'}]
+  }))
+};
+const weekly = {
+  weeks: [16, 17],
+  players: Object.fromEntries(teamKeys.map(key => [key, {weeks: {16: {points: key === 'a' ? 0 : 12}}}]))
+};
+const buildPlan = league => globalThis.DDFWeekly.plan(league, weekly, {runs: 4, now: '2026-12-23T00:00:00Z'});
+const generated = buildPlan(summary);
+assert.deepEqual(generated.games.map(g => [g.week, g.phase, g.mine.total]),
+  [[16, 'playoffs', 0], [17, 'playoffs', null]]);
+const beforeRender = JSON.parse(JSON.stringify(generated.games));
+const generatedTable = render(generated).children[2].children[0];
+assert.deepEqual(generatedTable.children[0].children[0].children.map(n => n.textContent),
+  ['Projection or move', 'Week 16', 'Week 17']);
+const generatedTotals = generatedTable.children[1].children[0].children;
+assert.equal(generatedTotals[1].children[0].textContent, '0.0');
+assert.equal(generatedTotals[2].children[0].textContent, '—');
+assert.match(generatedTotals[2].children[0].attrs['aria-label'], /Not available/);
+// The ordinary Game by game renderer receives the same game and move order.
+assert.deepEqual(JSON.parse(JSON.stringify(generated.games)), beforeRender);
+
+const unknown = buildPlan({...summary, settings: {roster_positions: ['WR']}});
+assert.deepEqual(unknown.games.map(g => [g.week, g.phase]), [[16, 'regular'], [17, 'regular']]);
+assert(unknown.missing.some(row => row.what === 'Playoff format'));
+assert.equal(render(unknown), null);
