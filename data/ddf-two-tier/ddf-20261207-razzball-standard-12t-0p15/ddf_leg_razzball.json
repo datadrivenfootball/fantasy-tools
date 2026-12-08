@@ -19,7 +19,7 @@
       "bench_raw": 51.69999448394772,
       "bench_share_used": 0.14037467956542965,
       "n_bench": 28,
-      "n_pool": 140,
+      "n_pool": 141,
       "n_starters": 36,
       "pb": 0.9999998703905064,
       "pie": 368.29999999999984,
@@ -47,7 +47,7 @@
       "bench_raw": 26.744999999999997,
       "bench_share_used": 0.15,
       "n_bench": 35,
-      "n_pool": 183,
+      "n_pool": 184,
       "n_starters": 24,
       "pb": 0.33419374944922725,
       "pie": 178.29999999999995,
@@ -58,7 +58,7 @@
       "tau": 0.8875
     }
   },
-  "generated_at": "2026-12-08T16:05:24Z",
+  "generated_at": "2026-12-08T18:48:11Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,7 +93,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/3a7d056f51136369/hostexecutor/data/raw/sources/razzball/2026-12-07/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/27628d2b38166c3a/hostexecutor/data/raw/sources/razzball/2026-12-07/snapshot.json",
     "razzball_snapshot_date": "2026-12-07",
     "razzball_snapshot_id": "sha256:98d7c0fb18d252d641cf911a2c66bd89952738cc70b735c9959438d221a09735",
     "razzball_snapshot_rows": 564,
@@ -132,13 +132,6 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 0.4 ppg is 13% of the ESPN/CBS mean 3.0 (< 60%): likely an expected-missed-games discount",
-      "player": "Kendre Miller",
-      "player_key": 1200,
-      "pos": "RB",
-      "reason": "rz_held"
-    },
-    {
       "detail": "razzball standard 11.4 ppg is 60% of the ESPN/CBS mean 19.1 (< 60%): likely an expected-missed-games discount",
       "player": "Fernando Mendoza",
       "player_key": 2499,
@@ -160,13 +153,6 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball ppr 1.9 ppg is 60% of the ESPN/CBS mean 3.2 (< 60%): likely an expected-missed-games discount",
-      "player": "KaVontae Turpin",
-      "player_key": 4542,
-      "pos": "WR",
-      "reason": "rz_held"
-    },
-    {
       "detail": "razzball standard 0.8 ppg is 15% of the ESPN/CBS mean 5.5 (< 60%): likely an expected-missed-games discount",
       "player": "Audric Estime",
       "player_key": 4642,
@@ -181,7 +167,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 2.9 ppg is 59% of the ESPN/CBS mean 4.9 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 2.9 ppg is 57% of the ESPN/CBS mean 5.1 (< 60%): likely an expected-missed-games discount",
       "player": "Emanuel Wilson",
       "player_key": 4152,
       "pos": "RB",
@@ -351,10 +337,10 @@
       "TE: bench share 0.15 infeasible, using 0.121"
     ],
     "n_bench": 84,
-    "n_review": 31,
+    "n_review": 29,
     "n_starters": 84,
-    "n_values": 533,
-    "n_waiver": 365
+    "n_values": 535,
+    "n_waiver": 367
   },
   "values": [
     {
@@ -3225,6 +3211,17 @@
       "ppg": 0.3,
       "raw_value": 0.0,
       "team": "GB",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
+      "player": "Kendre Miller",
+      "player_key": 1200,
+      "player_norm": "kendre miller",
+      "pos": "RB",
+      "ppg": 0.4,
+      "raw_value": 0.0,
+      "team": "DAL",
       "tier": "waiver",
       "value": 0.0
     },
@@ -6107,6 +6104,17 @@
       "ppg": 0.1,
       "raw_value": 0.0,
       "team": "GB",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
+      "player": "KaVontae Turpin",
+      "player_key": 4542,
+      "player_norm": "kavontae turpin",
+      "pos": "WR",
+      "ppg": 1.3,
+      "raw_value": 0.0,
+      "team": "DAL",
       "tier": "waiver",
       "value": 0.0
     },

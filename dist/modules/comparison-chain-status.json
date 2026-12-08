@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-08T16:05:37.464564+00:00",
+  "run_at": "2026-12-08T18:48:23.532265+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
@@ -147,7 +147,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-07 -> 12 DDF legs -> section; review passed (6396 values)",
+      "detail": "snapshot 2026-12-07 -> 12 DDF legs -> section; review passed (6420 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -176,8 +176,8 @@
       "lagging_one_week": false
     },
     "espn": {
-      "content_vintage": "2026-12-07",
-      "content_week": 13,
+      "content_vintage": "2026-12-08",
+      "content_week": 14,
       "health_status": "ok",
       "lagging_one_week": false
     },
@@ -224,15 +224,15 @@
       "stale_after": null
     },
     "espn": {
-      "served_week": 13,
-      "label_week": 13,
-      "published_at": "2026-12-07",
+      "served_week": 14,
+      "label_week": 14,
+      "published_at": "2026-12-08",
       "basis": "section_label",
       "expected_week": 14,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-10T12:00:00-06:00"
+      "stale_after": null
     },
     "fantasycalc": {
       "served_week": 14,
@@ -285,7 +285,6 @@
   ],
   "lagging_sources": [
     "cbs",
-    "espn",
     "razzball"
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
