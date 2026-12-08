@@ -790,23 +790,26 @@
       var rpM = line.match(/^roster positions[:\s]+([QRWTKDEFBNa-z,/ ]+)$/i);
       if (rpM) { _parseYahooRosterLine(rpM[1], slots, found); continue; }
 
+      if (_unappliedPasteSetting(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
+
       // Scoring lines
       var scoreKey = _yahooStatLine(line);
       if (scoreKey) {
         // Value on the same line or next line
         var scoreVal = _extractNum(line);
         if (scoreVal === null && i + 1 < lines.length) {
-          scoreVal = _extractNum(norm(lines[i + 1]));
-          if (scoreVal !== null) i++;
+          var nextLine = norm(lines[i + 1]);
+          if (!_unappliedPasteSetting(nextLine)) {
+            scoreVal = _extractNum(nextLine);
+            if (scoreVal !== null) i++;
+          }
         }
         if (scoreVal !== null) {
           scoring[scoreKey] = scoreVal; found.push("scoring." + scoreKey);
         }
         continue;
-      }
-
-      if (/te premium|bonus|2-?point|touchback|return/i.test(line)) {
-        notes.push(line); unread.push(line);
       }
     }
 
@@ -831,6 +834,12 @@
     });
     Object.keys(slotMap).forEach(function (k) { slots[k] = slotMap[k]; });
     found.push("slots");
+  }
+
+  // Explicit modifiers can contain the same phrase as a supported base stat.
+  // Flag them before the substring matcher or a wrapped base value reads them.
+  function _unappliedPasteSetting(line) {
+    return /te premium|tight[ -]+end premium|bonus|2-?point|touchback|return/i.test(line);
   }
 
   function _yahooStatLine(line) {
@@ -908,21 +917,24 @@
         }
       }
 
+      if (_unappliedPasteSetting(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
+
       var scoreKey = _yahooStatLine(line); // Sleeper paste uses similar labels
       if (scoreKey) {
         var scoreVal = _extractNum(line);
         if (scoreVal === null && i + 1 < lines.length) {
-          scoreVal = _extractNum(norm(lines[i + 1]));
-          if (scoreVal !== null) i++;
+          var nextLine = norm(lines[i + 1]);
+          if (!_unappliedPasteSetting(nextLine)) {
+            scoreVal = _extractNum(nextLine);
+            if (scoreVal !== null) i++;
+          }
         }
         if (scoreVal !== null) {
           scoring[scoreKey] = scoreVal; found.push("scoring." + scoreKey);
         }
         continue;
-      }
-
-      if (/te premium|bonus|2-?point|touchback|return/i.test(line)) {
-        notes.push(line); unread.push(line);
       }
     }
 

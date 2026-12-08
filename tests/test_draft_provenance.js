@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const C = require('../app/draft/draft-core.js');
 const L = require('../app/draft/draft-league.js');
+const E = require('../app/draft/draft-engine.js');
 const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league',name+'_settings_paste-real.txt'),'utf8');
 
 (async () => {
@@ -28,6 +29,39 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
   assert(sleeper.ok);
   assert.equal(sleeper.league.provenance.budget, 'imported');
   assert.equal(sleeper.league.provenance['scoring.rec'], 'imported');
+
+  // Explicit unsupported rows must not masquerade as base rates or be consumed
+  // as a prior label's wrapped value. These additions are synthetic parser cases.
+  const bonus = 'Bonus for 100 Rushing Yards\t3';
+  const premium = 'Tight End Premium Receiving Yards\t0.5';
+  const teControl = 'TE Premium Receptions\t0.5';
+  for (const provider of ['yahoo', 'sleeper']) {
+    const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/draft_league',
+      provider + '_settings_paste-reconstructed.txt'), 'utf8');
+    const base = L.parsePaste(fixture);
+    const wrapped = fixture.replace('Rushing Yards\t0.1', 'Rushing Yards\n0.1');
+    assert.notEqual(wrapped, fixture);
+    const wrappedResult = L.parsePaste(wrapped);
+    assert.deepEqual(wrappedResult.league.scoring, base.league.scoring);
+    assert.equal(wrappedResult.league.provenance['scoring.rush_yds'], 'imported');
+    const blocks = [bonus + '\n' + premium + '\n' + teControl,
+      'Rushing Yards\n' + bonus + '\nReceiving Yards\n' + premium];
+    for (const block of blocks) {
+      for (const text of [block + '\n' + fixture, fixture + '\n' + block]) {
+        const pasted = L.parsePaste(text);
+        assert(pasted.ok, provider);
+        assert.equal(pasted.platform, provider);
+        assert.deepEqual(pasted.league.scoring, base.league.scoring, provider);
+        assert.equal(pasted.league.provenance['scoring.rush_yds'], 'imported');
+        assert.equal(E.fantasyPoints({rush_yds: 100}, pasted.league.scoring), 10);
+        for (const label of [bonus, premium, teControl].filter(row => block.includes(row))) {
+          const normalized = label.replace('\t', ' ');
+          assert(pasted.unread.includes(normalized), normalized);
+          assert(pasted.league.notes.includes(normalized), normalized);
+        }
+      }
+    }
+  }
 
   // A roster page supplies inferred slots, not explicit rules. Missing slots
   // use the shipped fallback, rather than an estimate inferred from the paste.
