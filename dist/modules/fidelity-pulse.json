@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-08T20:49:04.244394Z",
- "run_id": "4a0f7a3d-4ed9-45a8-8572-0af6c8def909",
+ "checked_at": "2026-12-08T21:40:44.891764Z",
+ "run_id": "c4e122d1-d537-4e55-8f12-edaf89fbb1df",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-08T19:57:31.539246+00:00",
+  "built_at": "2026-12-08T20:40:22.479519+00:00",
   "error": null
  },
  "rules": {
@@ -24,18 +24,6 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
-  "fantasycalc": {
-   "stage": "stored_vs_chart",
-   "stages": [
-    "stored_vs_chart"
-   ],
-   "hold_level": "amber",
-   "reason": "fidelity: stored_vs_chart",
-   "identity": "fcwk14_2026-12-08t2021_v1",
-   "measured_site": "2026-12-08T13:30:29+00:00",
-   "since": "2026-12-08T20:49:04.244394Z",
-   "summary": "1164/1164 chart values equal stored bake fcwk14_2026-12-08t1330_v1; newer stored bake fcwk14_2026-12-08t2021_v1 (week 14, saved 2026-12-08T20:21:47.238342Z) is not on the chart yet: 1095 values changed, 22 added, 24 dropped"
-  },
   "cbsros": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -45,8 +33,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-08@2026-12-08T19:39:26.579244Z",
    "measured_site": "2026-12-08",
-   "since": "2026-12-08T20:49:04.244394Z",
-   "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Kene Nwangwu, Lan Larison, Phil Mafah, Roschon Johnson, Tez Johnson); parse notes: RB: 3 players li"
+   "since": "2026-12-08T20:22:48.585485Z",
+   "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Eli Heidenreich, Emari Demercado, Phil Mafah, Tez Johnson, Velus Jones Jr.); parse notes: RB: 3 pla"
   },
   "draftsharks": {
    "stage": "stored_vs_chart",
@@ -57,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-08T20:49:04.244394Z",
+   "since": "2026-12-08T21:40:44.891764Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-08@2026-12-08T16:46:49.854428Z",
    "measured_site": null,
-   "since": "2026-12-08T20:49:04.244394Z",
+   "since": "2026-12-08T21:40:44.891764Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -355,13 +343,13 @@
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "amber",
-     "summary": "1164/1164 chart values equal stored bake fcwk14_2026-12-08t1330_v1; newer stored bake fcwk14_2026-12-08t2021_v1 (week 14, saved 2026-12-08T20:21:47.238342Z) is not on the chart yet: 1095 values changed, 22 added, 24 dropped",
+     "status": "green",
+     "summary": "1162/1162 chart values equal stored bake fcwk14_2026-12-08t2021_v1",
      "counts": {
       "chart_players": 194,
       "stored_players": 194,
-      "compared": 1164,
-      "matched": 1164,
+      "compared": 1162,
+      "matched": 1162,
       "mismatched": 0,
       "missing_on_chart": 0,
       "extra_on_chart": 0,
@@ -369,18 +357,10 @@
       "unresolved_names": 0
      },
      "chart_week": 14,
-     "chart_imported_at": "2026-12-08T19:53:46Z",
-     "bake_id": "fcwk14_2026-12-08t1330_v1",
-     "bake_saved_at": "2026-12-08T13:30:37.843788Z",
-     "behind": {
-      "bake_id": "fcwk14_2026-12-08t2021_v1",
-      "saved_at": "2026-12-08T20:21:47.238342Z",
-      "pulled_at": "2026-12-08T20:21:38Z",
-      "week": 14,
-      "changed_values": 1095,
-      "added": 22,
-      "dropped": 24
-     },
+     "chart_imported_at": "2026-12-08T20:36:44Z",
+     "bake_id": "fcwk14_2026-12-08t2021_v1",
+     "bake_saved_at": "2026-12-08T20:21:47.238342Z",
+     "behind": null,
      "grains": {
       "full|1": {
        "left": 194,
@@ -397,15 +377,15 @@
        "extra": 0
       },
       "half|1": {
-       "left": 194,
-       "right": 194,
+       "left": 193,
+       "right": 193,
        "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "half|2": {
-       "left": 194,
-       "right": 194,
+       "left": 193,
+       "right": 193,
        "mismatched": 0,
        "missing": 0,
        "extra": 0
@@ -460,9 +440,9 @@
        },
        "chart": {
         "QB": 31,
-        "RB": 60,
-        "WR": 74,
-        "TE": 29
+        "RB": 59,
+        "WR": 75,
+        "TE": 28
        },
        "prior_week": {
         "QB": 34,
@@ -502,18 +482,7 @@
    },
    "worst_examples": [],
    "held": null,
-   "hold": {
-    "stage": "stored_vs_chart",
-    "stages": [
-     "stored_vs_chart"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: stored_vs_chart",
-    "identity": "fcwk14_2026-12-08t2021_v1",
-    "measured_site": "2026-12-08T13:30:29+00:00",
-    "since": "2026-12-08T20:49:04.244394Z",
-    "summary": "1164/1164 chart values equal stored bake fcwk14_2026-12-08t1330_v1; newer stored bake fcwk14_2026-12-08t2021_v1 (week 14, saved 2026-12-08T20:21:47.238342Z) is not on the chart yet: 1095 values changed, 22 added, 24 dropped"
-   }
+   "hold": null
   },
   {
    "source": "fantasypros",
@@ -810,7 +779,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-08T19:53:51Z",
+     "chart_imported_at": "2026-12-08T20:36:49Z",
      "bake_id": "cbswk13_2026-12-01t2028_v1",
      "bake_saved_at": "2026-12-01T20:28:10.284239Z",
      "behind": null,
@@ -1137,7 +1106,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Kene Nwangwu, Lan Larison, Phil Mafah, Roschon Johnson, Tez Johnson); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Eli Heidenreich, Emari Demercado, Phil Mafah, Tez Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 366,
       "stored_players": 366,
@@ -1296,7 +1265,15 @@
     }
    },
    "worst_examples": [],
-   "held": null,
+   "held": {
+    "hold_level": "amber",
+    "identity": "2026-12-08@2026-12-08T19:39:26.579244Z",
+    "reason": "fidelity: publisher_vs_stored",
+    "root": "cbsros",
+    "since": "2026-12-08T20:22:48.585485Z",
+    "stage": "publisher_vs_stored",
+    "week": 14
+   },
    "hold": {
     "stage": "publisher_vs_stored",
     "stages": [
@@ -1306,8 +1283,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-08@2026-12-08T19:39:26.579244Z",
     "measured_site": "2026-12-08",
-    "since": "2026-12-08T20:49:04.244394Z",
-    "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Kene Nwangwu, Lan Larison, Phil Mafah, Roschon Johnson, Tez Johnson); parse notes: RB: 3 players li"
+    "since": "2026-12-08T20:22:48.585485Z",
+    "summary": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Eli Heidenreich, Emari Demercado, Phil Mafah, Tez Johnson, Velus Jones Jr.); parse notes: RB: 3 pla"
    }
   },
   {
@@ -1505,7 +1482,7 @@
     },
     "freshness": {
      "status": "amber",
-     "summary": "publisher updated 2026-12-08 (1 h ago); chart shows snapshot 2026-12-07",
+     "summary": "publisher updated 2026-12-08 (2 h ago); chart shows snapshot 2026-12-07",
      "chart_snapshot": "2026-12-07",
      "publisher_vintage": "2026-12-08"
     },
@@ -1646,15 +1623,7 @@
      "right": 4.7
     }
    ],
-   "held": {
-    "hold_level": "amber",
-    "identity": "2026-12-07@2026-12-08T15:30:39.411189Z",
-    "reason": "fidelity: publisher_vs_stored",
-    "root": "razzball",
-    "since": "2026-12-08T09:23:28.415337Z",
-    "stage": "publisher_vs_stored",
-    "week": 14
-   },
+   "held": null,
    "hold": null
   },
   {
@@ -1722,7 +1691,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-08T20:49:04.244394Z",
+    "since": "2026-12-08T21:40:44.891764Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1873,7 +1842,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-08@2026-12-08T16:46:49.854428Z",
     "measured_site": null,
-    "since": "2026-12-08T20:49:04.244394Z",
+    "since": "2026-12-08T21:40:44.891764Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1900,16 +1869,16 @@
   "summary": "1164 players searchable; 876 active NFL players (505 active roster, 182 practice squad, 99 injured reserve, 0 pup, 0 reserve, 90 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-08T19:57:31.539246+00:00",
-  "fantasycalc": "2026-12-08T18:48:02.857511+00:00",
-  "fantasypros": "2026-12-08T19:57:31.539246+00:00",
-  "cbs": "2026-12-08T19:57:31.539246+00:00",
-  "espn": "2026-12-08T19:57:31.539246+00:00",
+  "usatoday": "2026-12-08T20:40:22.479519+00:00",
+  "fantasycalc": "2026-12-08T20:40:22.479519+00:00",
+  "fantasypros": "2026-12-08T20:40:22.479519+00:00",
+  "cbs": "2026-12-08T20:40:22.479519+00:00",
+  "espn": "2026-12-08T20:40:22.479519+00:00",
   "cbsros": "2026-12-08T18:48:02.857511+00:00",
-  "razzball": "2026-12-08T19:57:31.539246+00:00",
+  "razzball": "2026-12-08T20:40:22.479519+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
