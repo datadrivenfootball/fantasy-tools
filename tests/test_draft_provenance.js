@@ -21,6 +21,31 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
   const explicit = load('espn').replace('Receiving Yards (REY)0.1', 'Receptions (REC)0\nReceiving Yards (REY)0.1');
   assert.equal(L.parsePaste(explicit).league.provenance['scoring.rec'], 'imported');
 
+  // Reconstructed settings fixture tests the parser, not a live Sleeper connection.
+  const sleeper = L.parsePaste(fs.readFileSync(path.join(__dirname, 'fixtures/draft_league',
+    'sleeper_settings_paste-reconstructed.txt'), 'utf8'));
+  assert.equal(sleeper.platform, 'sleeper');
+  assert(sleeper.ok);
+  assert.equal(sleeper.league.provenance.budget, 'imported');
+  assert.equal(sleeper.league.provenance['scoring.rec'], 'imported');
+
+  // A roster page supplies inferred slots, not explicit rules. Missing slots
+  // use the shipped fallback, rather than an estimate inferred from the paste.
+  const playerRows = JSON.parse(fs.readFileSync(path.join(__dirname, '../app/next/players-table-1.json'),
+    'utf8')).map(row => {
+    const [name, pos, team, player_key] = row.split('|');
+    return {name, pos, team, player_key};
+  });
+  const roster = L.parsePaste(fs.readFileSync(path.join(__dirname, 'fixtures/league_paste',
+    'sleeper-league-rosters.txt'), 'utf8'), {rows: playerRows});
+  assert.equal(roster.source, 'rosters');
+  assert.equal(roster.league.provenance['slot.WR'], 'assumed');
+  assert(roster.missing.includes('slots.DST'));
+  assert.equal(roster.league.slots.DST, C.defaultLeague().slots.DST);
+  assert.equal(roster.league.provenance['slot.DST'], 'default');
+  assert.equal(roster.league.provenance.budget, 'default');
+  assert.equal(roster.league.provenance['scoring.rec'], 'default');
+
   const app = {state:C.newState(yahoo.league)};
   const src = fs.readFileSync(path.join(__dirname,'../app/draft/draft-app.js'),'utf8');
   const start = src.indexOf('  function editLeague(');

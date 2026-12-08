@@ -1002,7 +1002,7 @@
     };
     Object.keys(DEFAULT_SLOTS).forEach(function (k) {
       p["slot." + k] = !slotsMissing && Number.isFinite(slots[k]) && slots[k] >= 0 && slots[k] <= 30
-        ? "imported" : slotsMissing ? "default" : "assumed";
+        ? "imported" : "default";
     });
     Object.keys(DEFAULT_SCORING).forEach(function (k) {
       p["scoring." + k] = Number.isFinite(scoring[k]) ? "imported" : "default";
