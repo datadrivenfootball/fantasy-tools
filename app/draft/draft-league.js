@@ -435,6 +435,7 @@
     out.league.teams = read.teams.map(function (t, i) { return { name: t.name || "Team " + (i + 1), budget: out.league.budget }; });
     out.missing = out.missing.filter(function (m) { return m.indexOf("scoring.") !== 0; }).concat(["scoring"]);
     out.ok = true;
+    Object.keys(slots).forEach(function (k) { out.league.provenance["slot." + k] = "assumed"; });
     out.source = "rosters";
     return out;
   }
@@ -541,15 +542,17 @@
       }
     }
 
+    var inferredZero = [];
     // The page lists only stats that score: one left out is worth 0 here
     // (no reception line = no points per reception).
     if (Object.keys(scoring).length) {
       Object.keys(DEFAULT_SCORING).forEach(function (k) {
-        if (scoring[k] === undefined) { scoring[k] = 0; found.push("scoring." + k); }
+        if (scoring[k] === undefined) { scoring[k] = 0; inferredZero.push(k); found.push("scoring." + k); }
       });
     }
 
     var out = _buildPasteResult("espn", slots, scoring, budget, 1, teams, leagueName, found, missing, unread, notes);
+    inferredZero.forEach(function (k) { out.league.provenance["scoring." + k] = "assumed"; });
     // Team names: the Teams and Divisions list holds division headings too.
     // Every opposing team is a team; of the rest, division headings are
     // dropped, and what remains must be exactly the one team that is ours.
@@ -991,6 +994,19 @@
       notes: notes
     };
 
+    var p = league.provenance = {
+      name: leagueName ? "imported" : "default",
+      teams: n >= 2 && n <= 32 ? "imported" : "assumed",
+      budget: budget !== null && finalBudget >= 1 && finalBudget <= 100000 ? "imported" : "default",
+      minBid: found.indexOf("minBid") >= 0 && finalMinBid >= 1 && finalMinBid <= 100 ? "imported" : "default"
+    };
+    Object.keys(DEFAULT_SLOTS).forEach(function (k) {
+      p["slot." + k] = !slotsMissing && Number.isFinite(slots[k]) && slots[k] >= 0 && slots[k] <= 30
+        ? "imported" : slotsMissing ? "default" : "assumed";
+    });
+    Object.keys(DEFAULT_SCORING).forEach(function (k) {
+      p["scoring." + k] = Number.isFinite(scoring[k]) ? "imported" : "default";
+    });
     var ok = !slotsMissing || Object.keys(scoring).length > 0 || budget !== null;
 
     return { ok: ok, platform: platform, league: league, found: found, missing: missing, unread: unread };

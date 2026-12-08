@@ -63,10 +63,18 @@
       var v = Number(l.scoring && l.scoring[k]);
       scoring[k] = l.scoring && isFinite(v) ? v : d.scoring[k];
     });
-    return { platform: String(l.platform || d.platform), leagueId: l.leagueId == null ? null : String(l.leagueId),
+    var p = {};
+    ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.map(function (k) { return "slot." + k; }),
+      SCORING_KEYS.map(function (k) { return "scoring." + k; })).forEach(function (k) {
+      var source = l.provenance && l.provenance[k];
+      if (["imported", "assumed", "default", "edited"].indexOf(source) >= 0) p[k] = source;
+    });
+    var result = { platform: String(l.platform || d.platform), leagueId: l.leagueId == null ? null : String(l.leagueId),
       name: String(l.name || d.name).slice(0, 60), teams: teams, budget: budget, minBid: int(l.minBid, 1, 100, 1),
       slots: slots, scoring: scoring, scoringLabel: String(l.scoringLabel || scoringLabel(scoring)),
       notes: capNotes((Array.isArray(l.notes) ? l.notes : []).map(String)) };
+    if (Object.keys(p).length) result.provenance = p;
+    return result;
   }
 
   // At most 20 notes; past that, 19 and a count of the rest, so none drop without a word.

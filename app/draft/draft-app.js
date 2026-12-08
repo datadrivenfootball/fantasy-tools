@@ -265,7 +265,16 @@
     return commit(message);
   }
   function editLeague(change) {
-    change(app.state.league);
+    var league = app.state.league, before = C.normalizeLeague(league);
+    change(league);
+    var after = C.normalizeLeague(league);
+    function mark(key, oldValue, newValue) {
+      if (oldValue !== newValue) (league.provenance || (league.provenance = {}))[key] = "edited";
+    }
+    ["name", "budget", "minBid"].forEach(function (k) { mark(k, before[k], after[k]); });
+    mark("teams", before.teams.length, after.teams.length);
+    C.SLOT_KEYS.forEach(function (k) { mark("slot." + k, before.slots[k], after.slots[k]); });
+    C.SCORING_KEYS.forEach(function (k) { mark("scoring." + k, before.scoring[k], after.scoring[k]); });
     app.state = C.normalizeState(app.state);
     rebuild();
     return commit();

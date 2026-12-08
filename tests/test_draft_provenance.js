@@ -1,0 +1,38 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const C = require('../app/draft/draft-core.js');
+const L = require('../app/draft/draft-league.js');
+const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league',name+'_settings_paste-real.txt'),'utf8');
+
+(async () => {
+  const yahoo = L.parsePaste(load('yahoo')), espn = L.parsePaste(load('espn'));
+  for (const result of [yahoo, espn]) {
+    assert(result.ok);
+    assert(result.unread.length);
+    assert.equal(result.league.budget, 200);
+    assert.equal(result.league.provenance.budget, 'imported');
+    assert.equal(result.league.provenance.minBid, 'default');
+  }
+  assert.equal(yahoo.league.slots.SUPERFLEX, 0);
+  assert.equal(yahoo.league.provenance['slot.SUPERFLEX'], 'imported');
+  assert.equal(espn.league.scoring.rec, 0);
+  assert.equal(espn.league.provenance['scoring.rec'], 'assumed');
+  const explicit = load('espn').replace('Receiving Yards (REY)0.1', 'Receptions (REC)0\nReceiving Yards (REY)0.1');
+  assert.equal(L.parsePaste(explicit).league.provenance['scoring.rec'], 'imported');
+
+  const app = {state:C.newState(yahoo.league)};
+  const src = fs.readFileSync(path.join(__dirname,'../app/draft/draft-app.js'),'utf8');
+  const start = src.indexOf('  function editLeague(');
+  const edit = Function('app','C','rebuild','commit',src.slice(start,src.indexOf('\n  }',start)+4)+'\nreturn editLeague;')(app,C,()=>{},()=>{});
+  edit(l => { l.scoring.rec = 0; });
+  assert.equal(app.state.league.provenance['scoring.rec'], 'edited');
+  app.state.league.provenance.invalid = 'imported';
+  app.state.league.provenance.budget = 'invalid';
+  const decoded = await C.decodeLink(await C.encodeState(app.state));
+  assert.equal(decoded.league.provenance['scoring.rec'], 'edited');
+  assert.equal(decoded.league.provenance['slot.SUPERFLEX'], 'imported');
+  assert.equal(decoded.league.provenance.budget, undefined);
+  assert.equal(decoded.league.provenance.invalid, undefined);
+  assert.equal(C.newState(C.defaultLeague()).league.provenance, undefined);
+})().catch(error => { console.error(error); process.exitCode = 1; });
