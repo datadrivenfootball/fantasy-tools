@@ -440,10 +440,21 @@
   }
 
   // ----------------------------------------------------------------- values
+  function valuesFlowHtml(league) {
+    return '<section class="card stack values-flow" aria-labelledby="v-flow-title">' +
+      '<h2 id="v-flow-title">How we build auction prices</h2><ol>' +
+      '<li>Vegas season props + FantasyPros projections</li>' +
+      '<li>Stats to fantasy points (your scoring, including ' + league.scoring.rec + ' points per reception)</li>' +
+      '<li>Roster construction for ' + league.teams.length + ' teams, VORP and adjusted VORP</li>' +
+      '<li>DDF Value (expected starts)</li><li>Our price (share of spendable auction dollars)</li>' +
+      '</ol><p class="small muted">When we have neither a fantasy projection nor enough Vegas props to build one, ' +
+      'we use the market price if available. Those prices do not go through the projection-based calculation.</p></section>';
+  }
+
   function valuesHtml() {
     var m = app.model, s = app.state, st = D.staleness(app.bundle, app.now), asOf = app.bundle.asOf || {};
     var nOver = Object.keys(s.overrides).length;
-    var h = '<div class="status"><span class="tag" id="v-updated">Updated ' + esc(asOf.pullDate || "unknown") + "</span>";
+    var h = valuesFlowHtml(s.league) + '<div class="status"><span class="tag" id="v-updated">Updated ' + esc(asOf.pullDate || "unknown") + "</span>";
     if (st.stale) h += '<span class="tag warn" id="v-stale" role="status">Stale: the daily pull is more than a day old</span>';
     if (asOf.projections) h += '<span class="tag">Projections ' + esc(asOf.projections) + "</span>";
     if (asOf.vegas) h += '<span class="tag">Vegas lines ' + esc(asOf.vegas) + "</span>";
