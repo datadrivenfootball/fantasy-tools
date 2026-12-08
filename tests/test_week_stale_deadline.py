@@ -11,12 +11,12 @@ tests/test_week_selector_render.py.
 from __future__ import annotations
 
 import json
-import runpy
 import shutil
 import subprocess
 import unittest
 from pathlib import Path
-from unittest import mock
+
+from tests.test_week_selector_render import _thursday, _thursday_at
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "tests" / "source_freshness_harness.js"
@@ -68,23 +68,14 @@ def run(mutations=None):
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class StaleDeadlineTest(unittest.TestCase):
     def test_render_clocks_keep_central_hours_across_dst(self):
-        read_text = Path.read_text
-        index = ROOT / "dist" / "assets" / "history" / "index.json"
         for week, thursday, hours in (
             (8, "2026-10-29", (16, 17, 18)),
             (9, "2026-11-05", (17, 18, 19)),
         ):
-            def served_week(path, *args, **kwargs):
-                if path == index:
-                    return json.dumps({"served": {"espn": {"week": week}}})
-                return read_text(path, *args, **kwargs)
-
-            with self.subTest(week=week), mock.patch.object(Path, "read_text", served_week):
-                clocks = runpy.run_path(str(ROOT / "tests" / "test_week_selector_render.py"))
-                self.assertEqual(clocks["NEWER"], week)
-                self.assertEqual(clocks["THURSDAY"], thursday)
+            with self.subTest(week=week):
+                self.assertEqual(_thursday(week).isoformat(), thursday)
                 self.assertEqual(
-                    tuple(clocks[name] for name in ("BEFORE_NOON", "AT_NOON", "AFTER_NOON")),
+                    tuple(_thursday_at(week, hour) for hour in (11, 12, 13)),
                     tuple(f"{thursday}T{hour:02d}:00:00Z" for hour in hours),
                 )
 
