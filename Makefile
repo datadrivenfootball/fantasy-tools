@@ -858,6 +858,7 @@ test-core:
 	python3 -m unittest tests.test_main_table_engine_parity
 	# JEG-1535: values.html engine parity, swap routes, and build_root_pages unit tests.
 	python3 -m unittest tests.test_values_page_engine_parity
+	node tests/test_next_week_selector.cjs
 	# JEG-1539: team.html and find.html engine parity (same pattern as values page).
 	python3 -m unittest tests.test_team_engine_parity
 	# JEG-1560: partners.html ranking, reasons and copy rules on the engine.
@@ -1168,6 +1169,7 @@ test-core-shard-4:
 	# 2026-11-22 rebalance: moved from shards 3 and 5 (shard 5 hit the 30-min job limit on several PRs).
 	# JEG-1535: values.html engine parity, swap routes, and build_root_pages unit tests.
 	python3 -m unittest tests.test_values_page_engine_parity
+	node tests/test_next_week_selector.cjs
 	# JEG-1557: mobile defects, connect rework, caveats note, touch behavior (390 and 360, 1440 for the note).
 	python3 -m unittest tests.test_jeg1557_mobile_connect
 	python3 -m unittest tests.test_static_export
