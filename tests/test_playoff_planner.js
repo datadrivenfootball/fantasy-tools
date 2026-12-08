@@ -27,7 +27,13 @@ const plan = {games: [
 ]};
 const section = render(plan);
 assert.equal(section.children[0].textContent, 'Playoff Planner');
-const table = section.children[2].children[0];
+const scrollRegion = section.children[2];
+assert.equal(scrollRegion.attrs.role, 'region');
+assert.equal(scrollRegion.attrs['aria-label'], 'Playoff projections by week');
+assert.equal(scrollRegion.attrs.tabindex, '0');
+const css = fs.readFileSync(path.join(__dirname, '../staging/account/plan.css'), 'utf8');
+assert.match(css, /\.gl-playoff-wrap\s*\{[^}]*overflow-x:\s*auto\b/);
+const table = scrollRegion.children[0];
 assert.deepEqual(table.children[0].children[0].children.map(n => n.textContent), ['Projection or move', 'Week 16', 'Week 17']);
 const [total, moves] = table.children[1].children;
 assert.equal(total.children[1].children[0].textContent, '—');

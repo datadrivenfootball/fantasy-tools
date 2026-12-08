@@ -811,6 +811,8 @@ test-core:
 	node tests/test_v2_roster_paste.js
 	# Kickers and defenses in a paste are never read as another player (the Jason Sanders case, 2026-11-19).
 	node tests/test_kdef_paste_matching.js
+	# JEG-1666: Season Plan playoff display preserves the existing per-week order.
+	node tests/test_playoff_planner.js
 	# JEG-1341: mutation proof for roster-paste.js (#1134, JEG-1272); ran in no target.
 	python3 -m unittest tests.test_roster_paste_mutation_proof
 	node tests/test_v2_league_paste.js
@@ -1026,6 +1028,8 @@ test-core-shard-1:
 	node tests/test_v2_roster_paste.js
 	# Kickers and defenses in a paste are never read as another player (the Jason Sanders case, 2026-11-19).
 	node tests/test_kdef_paste_matching.js
+	# JEG-1666: Season Plan playoff display preserves the existing per-week order.
+	node tests/test_playoff_planner.js
 	python3 -m unittest tests.test_roster_paste_mutation_proof
 	python3 -m unittest tests.test_v2_movers
 	python3 -m unittest tests.test_v2_phone_layout_render
