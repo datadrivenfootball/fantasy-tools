@@ -478,6 +478,7 @@
     if (!app.vAll && !q) keys = keys.slice(0, 200);
     h += '<div class="tw"><table><thead><tr><th>#</th><th>Player</th><th class="r">Ours</th><th class="r">Market</th><th class="r">Platform</th><th class="r">Spread</th>' +
       '<th>Tier</th><th>Source</th><th>DDF Value (override)</th><th class="wide">Bye</th></tr></thead><tbody id="vrows">';
+    if (q && !keys.length) h += '<tr><td colspan="10" class="muted">No players with values match this search</td></tr>';
     keys.forEach(function (k, i) {
       var p = player(k), ours = m.prices.ours[k], mkt = m.prices.market[k], plat = m.prices.platform[k];
       var spread = ours != null && mkt != null ? ours - mkt : null;
