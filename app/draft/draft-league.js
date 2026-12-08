@@ -733,18 +733,6 @@
         if (label === "max teams" && /^\d+$/.test(value)) { teams = Number(value); found.push("teams"); continue; }
         if (label === "salary cap draft budget" && /^\$?\d+$/.test(value)) { budget = Number(value.replace("$", "")); found.push("budget"); continue; }
       }
-      // "Passing Yards  25 yards per point" = 1/25 of a point per yard.
-      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point$/i);
-      if (perPoint && _yahooStatLine(perPoint[1]) && Number(perPoint[2]) > 0) {
-        var ypp = _yahooStatLine(perPoint[1]);
-        scoring[ypp] = 1 / Number(perPoint[2]); found.push("scoring." + ypp);
-        continue;
-      }
-      // An Offense row the engine has no stat for is read and listed, not applied.
-      if (section === "offense" && !_yahooStatLine(line.replace(/\s+-?[\d.]+$/, "")) && /\s-?[\d.]+$/.test(line)) {
-        notes.push(line); unread.push(line); continue;
-      }
-
       // League name follows a "League Name" header
       if (/^league name$/i.test(line) && i + 1 < lines.length) {
         var val = norm(lines[i + 1]);
@@ -794,17 +782,26 @@
         notes.push(line); unread.push(line); continue;
       }
 
+      // "Passing Yards  25 yards per point" = 1/25 of a point per yard.
+      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point$/i);
+      if (perPoint && _yahooStatLine(perPoint[1]) && Number(perPoint[2]) > 0) {
+        var ypp = _yahooStatLine(perPoint[1]);
+        scoring[ypp] = 1 / Number(perPoint[2]); found.push("scoring." + ypp);
+        continue;
+      }
+      // An Offense row the engine has no stat for is read and listed, not applied.
+      if (section === "offense" && !_yahooStatLine(line.replace(/\s+-?[\d.]+$/, "")) && /\s-?[\d.]+$/.test(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
+
       // Scoring lines
       var scoreKey = _yahooStatLine(line);
       if (scoreKey) {
         // Value on the same line or next line
         var scoreVal = _extractNum(line);
         if (scoreVal === null && i + 1 < lines.length) {
-          var nextLine = norm(lines[i + 1]);
-          if (!_unappliedPasteSetting(nextLine)) {
-            scoreVal = _extractNum(nextLine);
-            if (scoreVal !== null) i++;
-          }
+          scoreVal = _wrappedPastePoints(norm(lines[i + 1]));
+          if (scoreVal !== null) i++;
         }
         if (scoreVal !== null) {
           scoring[scoreKey] = scoreVal; found.push("scoring." + scoreKey);
@@ -839,7 +836,13 @@
   // Explicit modifiers can contain the same phrase as a supported base stat.
   // Flag them before the substring matcher or a wrapped base value reads them.
   function _unappliedPasteSetting(line) {
-    return /te premium|tight[ -]+end premium|bonus|2-?point|touchback|return/i.test(line);
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|\b(?:2|two)[ -]*point|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+  }
+
+  function _wrappedPastePoints(line) {
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(line)) return null;
+    var value = Number(line);
+    return isFinite(value) ? value : null;
   }
 
   function _yahooStatLine(line) {
@@ -925,11 +928,8 @@
       if (scoreKey) {
         var scoreVal = _extractNum(line);
         if (scoreVal === null && i + 1 < lines.length) {
-          var nextLine = norm(lines[i + 1]);
-          if (!_unappliedPasteSetting(nextLine)) {
-            scoreVal = _extractNum(nextLine);
-            if (scoreVal !== null) i++;
-          }
+          scoreVal = _wrappedPastePoints(norm(lines[i + 1]));
+          if (scoreVal !== null) i++;
         }
         if (scoreVal !== null) {
           scoring[scoreKey] = scoreVal; found.push("scoring." + scoreKey);

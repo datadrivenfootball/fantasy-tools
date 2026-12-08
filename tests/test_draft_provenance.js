@@ -39,6 +39,39 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
     const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/draft_league',
       provider + '_settings_paste-reconstructed.txt'), 'utf8');
     const base = L.parsePaste(fixture);
+    const modifiers = ['Passing Yards 2 Point Conversion\t2', 'TE-Premium Receiving Yards\t0.5',
+      '300+ Passing Yards\t3'];
+    if (provider === 'yahoo') modifiers.push('Bonus Passing Yards 50 yards per point');
+    for (const row of modifiers) {
+      const invalid = L.parsePaste(fixture + '\n' + row);
+      assert.deepEqual(invalid.league.scoring, base.league.scoring, provider + ': ' + row);
+      assert(invalid.unread.includes(row.replace('\t', ' ')), row);
+      assert(invalid.league.notes.includes(row.replace('\t', ' ')), row);
+    }
+    const adjacent = fixture.replace('Rushing Yards\t0.1', 'Rushing Yards');
+    assert.notEqual(adjacent, fixture);
+    const adjacentResult = L.parsePaste(adjacent);
+    assert.equal(adjacentResult.league.scoring.rush_tds, 6);
+    assert.equal(adjacentResult.league.provenance['scoring.rush_tds'], 'imported');
+    assert.equal(adjacentResult.league.provenance['scoring.rush_yds'], 'default');
+    assert.equal(adjacentResult.league.scoring.rush_yds, C.defaultLeague().scoring.rush_yds);
+    const signedAndZero = fixture.replace('Rushing Yards\t0.1', 'Rushing Yards\n+0.1')
+      .replace(/Interceptions\t(-[12])/, 'Interceptions\n$1')
+      .replace(/Receptions\t[^\r\n]+/, 'Receptions\n0');
+    const signedResult = L.parsePaste(signedAndZero);
+    assert.equal(signedResult.league.scoring.rush_yds, 0.1);
+    assert.equal(signedResult.league.scoring.rec, 0);
+    assert.equal(signedResult.league.provenance['scoring.rec'], 'imported');
+    assert.equal(signedResult.league.scoring.ints, base.league.scoring.ints);
+    assert.equal(signedResult.league.provenance['scoring.ints'], 'imported');
+    if (provider === 'yahoo') {
+      const ratio = fixture.replace('Passing Yards\t0.04', 'Passing Yards 25 yards per point');
+      assert.notEqual(ratio, fixture);
+      const perPoint = L.parsePaste(ratio);
+      assert.equal(perPoint.league.scoring.pass_yds, 0.04);
+      assert.equal(perPoint.league.provenance['scoring.pass_yds'], 'imported');
+      assert(!perPoint.unread.includes('Passing Yards 25 yards per point'));
+    }
     const wrapped = fixture.replace('Rushing Yards\t0.1', 'Rushing Yards\n0.1');
     assert.notEqual(wrapped, fixture);
     const wrappedResult = L.parsePaste(wrapped);
