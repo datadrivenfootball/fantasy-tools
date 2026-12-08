@@ -48,3 +48,18 @@ assert.equal(unavailable[0].children[1].textContent, '+4.0');
 assert.equal(unavailable[1].attrs['data-dir'], 'na');
 assert.match(unavailable[1].attrs['aria-label'], /Week 17 \(playoffs\): not available/);
 assert.equal(unavailable[1].children[1].textContent, '—');
+
+// Decision fixture: neither move is better across both playoff weeks.
+// Compare the real weekly numbers; do not bake in a preferred week or sort.
+weekly.players.y.weeks = {16: {points: 13}, 17: {points: 17}};
+const alternate = run();
+assert.deepEqual(alternate.sides[0].delta, {16: 1, 17: 2});
+assert(full.sides[0].delta[16] > alternate.sides[0].delta[16]);
+assert(full.sides[0].delta[17] < alternate.sides[0].delta[17]);
+
+weekly.players.y.weeks = {16: {points: 16}, 17: {points: 15}};
+const unchanged = run();
+const zero = render(unchanged.weeks, unchanged.sides[0].delta, unchanged.games).children[1];
+assert.equal(unchanged.sides[0].delta[17], 0);
+assert.equal(zero.children[1].textContent, '0.0');
+assert.equal(zero.attrs['data-dir'], 'flat');
