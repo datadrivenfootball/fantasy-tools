@@ -371,7 +371,7 @@ body.league-pending .team-page{visibility:hidden}
       tier.dataset.tier = o.tier;
       oppCaveat(true);
       tier.textContent = o.headline;
-      const where = o.source === 'trade' ? ' <a href="find.html">See trade ideas</a>' : o.source === 'waiver' ? ' <a href="waivers.html">See waiver pickups</a>' : '';
+      const where = o.source === 'trade' ? ' <a href="find.html">See trade ideas</a>' : o.source === 'waiver' ? ' <a href="find.html#sec-waivers">See waiver pickups</a>' : '';
       line.innerHTML = esc(o.line) + where;
       if (o.hole) {
         look.innerHTML = `<b>Where to look:</b> ${esc(slotText(o.hole.slot))}. On the analyst charts your player there is about ${o.hole.gap.toFixed(1)} value below the typical player in that slot across your league. A gap is a place to look, not a move we found.`;
