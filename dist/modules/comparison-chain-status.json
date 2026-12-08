@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-08T12:05:03.273279+00:00",
+  "run_at": "2026-12-08T13:36:10.773665+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/WR list 73 -> 74: dropped none; added mack hollins | fantasycalc-full-12-qb1-section full_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson | fantasycalc-half-12-qb1-section half_12_qb1/WR list 73 -> 74: dropped none; added mack hollins | fantasycalc-half-12-qb1-section half_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 73 -> 74: dropped none; added mack hollins | fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
@@ -19,7 +19,16 @@
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/WR list 73 -> 74: dropped none; added mack hollins",
+      "fantasycalc-full-12-qb1-section full_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson",
+      "fantasycalc-half-12-qb1-section half_12_qb1/WR list 73 -> 74: dropped none; added mack hollins",
+      "fantasycalc-half-12-qb1-section half_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 73 -> 74: dropped none; added mack hollins",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson"
+    ]
+  },
   "held_detail": {
     "fantasypros": {
       "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -91,10 +100,17 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/WR list 73 -> 74: dropped none; added mack hollins | fantasycalc-full-12-qb1-section full_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson | fantasycalc-half-12-qb1-section half_12_qb1/WR list 73 -> 74: dropped none; added mack hollins | fantasycalc-half-12-qb1-section half_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 73 -> 74: dropped none; added mack hollins | fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/WR list 73 -> 74: dropped none; added mack hollins",
+        "fantasycalc-full-12-qb1-section full_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson",
+        "fantasycalc-half-12-qb1-section half_12_qb1/WR list 73 -> 74: dropped none; added mack hollins",
+        "fantasycalc-half-12-qb1-section half_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 73 -> 74: dropped none; added mack hollins",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 28 -> 29: dropped none; added jake ferguson"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -237,7 +253,7 @@
     "fantasycalc": {
       "served_week": 14,
       "label_week": 14,
-      "published_at": "2026-12-08T06:16:35+00:00",
+      "published_at": "2026-12-08T13:30:29+00:00",
       "basis": "section_label",
       "expected_week": 14,
       "weeks_behind": 0,
