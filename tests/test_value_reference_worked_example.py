@@ -24,7 +24,9 @@ from __future__ import annotations
 import json
 import math
 import sys
+import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -321,6 +323,53 @@ class ExpectedStartsVariant(unittest.TestCase):
         proc = subprocess.run([sys.executable, str(REPO / "tools" / "worked_example_expected_starts.py"), "--check"],
                               capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+
+class PriorWeekShownOnly(unittest.TestCase):
+    def test_unpaired_projection_adds_prior_rows_without_counting_in_the_blend(self):
+        # CBS ROS runs in the current week but has no matching served archive.
+        # Its prior-week rows can be shown, not used as valuation inputs.
+        sources = {
+            "cbs": {"combos": {"standard_12": {"native": {"listed": 10}}}},
+            "cbsros": {},
+            "espn": {},
+        }
+        players = {
+            1: {"pos": "RB", "name": "Chart player", "espn_ppg": {"standard": 10}},
+            2: {"espn_zero": False, "pos": "RB", "name": "Projection-only player", "cbsros_ppg": {"standard": 5}},
+            3: {"espn_zero": False, "pos": "RB", "name": "Unpriced player"},
+        }
+        inp = ref.Inputs({"sources": sources}, players, {"listed": 1}, date(2026, 12, 7))
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "index.json").write_text(json.dumps({
+                "served": {"cbs": {"week": 13}, "espn": {"week": 13}},
+                "weeks": {"12": {"file": "week-12.json"}},
+            }))
+            prior_sources = {
+                "cbs": {"week": 12, "natives": {"standard": {"1": 10}}},
+                "espn": {"week": 12, "ppg": {"1": [10, 10, 10]}},
+            }
+            prior_file = root / "week-12.json"
+
+            def price():
+                prior_file.write_text(json.dumps({"week": 12, "sources": prior_sources}))
+                setting = ref.Setting(inp, "standard", 8, hist=ref.History(root), expected_starts=False)
+                return setting.state(), setting.prior_result()
+
+            _, control = price()
+            prior_sources["cbsros"] = {"week": 12, "ppg": {"2": [5, 5, 5]}}
+            state, shown = price()
+        self.assertIn("cbsros", state["eligible"])
+        self.assertEqual(state["included"], ["cbs", "espn"])
+        self.assertEqual(shown["included"], ["cbs", "espn"])
+        self.assertEqual(shown["rows"][1]["ddf"], control["rows"][1]["ddf"])
+        self.assertNotIn(2, control["rows"])
+        self.assertIn(2, shown["rows"])
+        self.assertEqual(shown["rows"][2]["ddf"]["charts"]["value"], 0)
+        self.assertEqual(shown["rows"][2]["ddf"]["projections"]["count"], 0)
+        self.assertNotIn(3, shown["rows"])
+
 
 if __name__ == "__main__":
     unittest.main()
