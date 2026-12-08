@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-08T21:46:44.581308+00:00",
+  "run_at": "2026-12-08T23:37:54.537656+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
@@ -58,7 +58,7 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Eli Heidenreich, Emari Demercado, Phil Mafah, Tez Johnson, Velus Jones Jr.); parse notes: RB: 3 pla",
+      "detail": "1089/1089 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: Eli Heidenreich, Isaac TeSlaa, Kene Nwangwu, Phil Mafah, Tez Johnson, Velus Jones Jr.); parse notes: RB: 3 player",
       "hold_severity": "amber",
       "week": 14
     }
@@ -147,7 +147,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-07 -> 12 DDF legs -> section; review passed (6408 values)",
+      "detail": "snapshot 2026-12-08 -> 12 DDF legs -> section; review passed (6396 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -194,8 +194,8 @@
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-07",
-      "content_week": 13,
+      "content_vintage": "2026-12-08",
+      "content_week": 14,
       "health_status": "ok",
       "lagging_one_week": false
     }
@@ -257,15 +257,15 @@
       "stale_after": "2026-12-03T12:00:00-06:00"
     },
     "razzball": {
-      "served_week": 13,
-      "label_week": 13,
-      "published_at": "2026-12-07",
+      "served_week": 14,
+      "label_week": 14,
+      "published_at": "2026-12-08",
       "basis": "section_label",
       "expected_week": 14,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-10T12:00:00-06:00"
+      "stale_after": null
     },
     "usatoday": {
       "served_week": 12,
@@ -284,8 +284,7 @@
     "usatoday"
   ],
   "lagging_sources": [
-    "cbs",
-    "razzball"
+    "cbs"
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
