@@ -527,6 +527,12 @@
   }
 
   // ------------------------------------------------------------------ setup
+  function settingSourceTag(league, key) {
+    var source = league.provenance && league.provenance[key];
+    if (["imported", "assumed", "default", "edited"].indexOf(source) < 0) return "";
+    return ' <span class="small muted" data-setting-source="' + source + '">(' + source + ')</span>';
+  }
+
   function setupHtml() {
     var s = app.state, lg = s.league, su = app.setup, teams = app.calc.derived.teams;
     var h = '<div class="grid2 g-wide"><div class="stack">';
@@ -548,15 +554,15 @@
     h += "</div>";
 
     h += '<div class="card stack"><h2>2. Settings</h2><div class="form">' +
-      '<label>League name<input type="text" data-lg="name" value="' + esc(lg.name) + '"></label>' +
-      '<label>Teams<input type="number" min="2" max="32" data-lg="teamCount" value="' + lg.teams.length + '"></label>' +
-      '<label>Budget per team<input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
-      '<label>Minimum bid<input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>' +
+      '<label><span>League name' + settingSourceTag(lg, "name") + '</span><input type="text" data-lg="name" value="' + esc(lg.name) + '"></label>' +
+      '<label><span>Teams' + settingSourceTag(lg, "teams") + '</span><input type="number" min="2" max="32" data-lg="teamCount" value="' + lg.teams.length + '"></label>' +
+      '<label><span>Budget per team' + settingSourceTag(lg, "budget") + '</span><input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
+      '<label><span>Minimum bid' + settingSourceTag(lg, "minBid") + '</span><input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>' +
       '<label>My team<select data-lg="me">' + lg.teams.map(function (t, i) { return '<option value="' + i + '"' + (i === s.me ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></label></div>" +
       '<h3 style="margin-top:6px">Roster slots per team</h3><div class="form">' +
-      C.SLOT_KEYS.map(function (k) { return "<label>" + k + '<input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
+      C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
       '<h3 style="margin-top:6px">Scoring (points) · ' + esc(C.scoringLabel(lg.scoring)) + '</h3><div class="form">' +
-      SCORING_FIELDS.map(function (f) { return "<label>" + f[1] + '<input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") + "</div>" +
+      SCORING_FIELDS.map(function (f) { return "<label><span>" + f[1] + settingSourceTag(lg, "scoring." + f[0]) + '</span><input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") + "</div>" +
       (lg.notes.length ? '<p class="warn" id="league-notes">Not applied to values: ' + esc(lg.notes.join("; ")) + ".</p>" : "") + "</div>";
     h += "</div><div class=\"stack\">";
 
