@@ -193,7 +193,12 @@
       DEFENSE_NAME_TEAM[m] = code;
       DEFENSE_NAME_TEAM[c] = code;   // "miami", or the whole name where the city key carries it ("new york jets")
       if (c.slice(-m.length - 1) !== " " + m) { DEFENSE_NAME_TEAM[c + " " + m] = code; DEFENSE_CITY[c] = true; }
+      // JEG-1718: the short forms platforms print ("NY Giants", "LA Rams", "KC Chiefs", "PIT Steelers")
+      DEFENSE_NAME_TEAM[code.toLowerCase() + " " + m] = code;
     }
+    DEFENSE_NAME_TEAM["ny giants"] = "NYG"; DEFENSE_NAME_TEAM["ny jets"] = "NYJ";
+    DEFENSE_NAME_TEAM["la rams"] = "LAR"; DEFENSE_NAME_TEAM["la chargers"] = "LAC";
+    DEFENSE_NAME_TEAM["jax jaguars"] = "JAC"; DEFENSE_NAME_TEAM["wsh commanders"] = "WAS";
   })();
   // index (optional): a city alone is a defense only when no player's name holds that word ("Washington": Malik and
   // Darnell Washington); then it is left to the caller as a name (cityHolders).
@@ -204,6 +209,7 @@
   }
   function defenseKey(text) {
     return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()
+      .replace(/^(bn|be|bench|ir|res)\s+/, "")   // a bench slot before the name ("BN Steelers", JEG-1718)
       .replace(/\s+(d st|dst|def|defense|defence)$/, "").trim();
   }
   // The players whose names hold a city's words ("washington" -> Malik Washington, Darnell Washington).

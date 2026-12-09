@@ -53,7 +53,9 @@
      name. strong = the line is a heading, sits above a table header or before a ":" list, or opens the paste, so a
      real team called "Lions" is still read there. */
   var DEFENSE_NICK = 'cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|seahawks|buccaneers|titans|commanders';
-  var DEFENSE_CITY = 'arizona|atlanta|baltimore|buffalo|carolina|chicago|cincinnati|cleveland|dallas|denver|detroit|green bay|houston|indianapolis|jacksonville|kansas city|las vegas|los angeles|miami|minnesota|new england|new orleans|new york|philadelphia|pittsburgh|san francisco|seattle|tampa bay|tennessee|washington';
+  var DEFENSE_CITY = 'arizona|atlanta|baltimore|buffalo|carolina|chicago|cincinnati|cleveland|dallas|denver|detroit|green bay|houston|indianapolis|jacksonville|kansas city|las vegas|los angeles|miami|minnesota|new england|new orleans|new york|philadelphia|pittsburgh|san francisco|seattle|tampa bay|tennessee|washington' +
+    /* JEG-1718: short forms ("NY Giants", "LA Rams", "KC Chiefs", "DET Lions") */
+    '|ny|la|ari|atl|bal|buf|car|chi|cin|cle|dal|den|det|gb|hou|ind|jac|jax|kc|lv|lac|lar|mia|min|ne|no|nyg|nyj|phi|pit|sf|sea|tb|ten|was|wsh';
   var DEFENSE_LINE = new RegExp('^(?:(?:' + DEFENSE_CITY + ')\\s+)?(?:' + DEFENSE_NICK + ')(?:\\s+(?:d\\/st|dst|def|defense|defence))?$');
   var DEF_ROW = /(^|[\s\-·|,(])(DEF|D\/ST|DST)([\s\-·|,)]|$)/i;
   /* a bare line that is the full name of a kicker on an NFL team now (v2/kdef-names.js) */

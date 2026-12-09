@@ -62,11 +62,20 @@
         return {name: row.name || p.name, key: String(p.id), pos: row.pos || p.pos || "", team: row.team || "", slot: p.slot || "", line: String(p.sourceLine || "").trim().slice(0, 80),
           id: ids[String(p.id)] === undefined ? null : ids[String(p.id)]};
       }),
-      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own */
-      unmatched: (unmatched || []).filter(function (u) {
-        var line = String(u.line || "").trim(), lib = P();
-        return !((u.pos === "K" || u.pos === "DEF") && (!/[a-z]/.test(line) || (lib && lib.isSlotLabel && lib.isSlotLabel(line))));
-      }).map(function (u) {
+      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own. An all-caps
+         "NYJ D/ST" is ESPN's team-and-position cell under "Jets D/ST" and is dropped then; on its own it is the
+         defense (JEG-1718: "DET D/ST" pasted alone was lost). */
+      unmatched: (function (list) {
+        var lib = P();
+        var named = function (u) { return /[a-z]/.test(String(u.line || "")); };
+        return list.filter(function (u) {
+          var line = String(u.line || "").trim();
+          if (u.pos !== "K" && u.pos !== "DEF") return true;
+          if (lib && lib.isSlotLabel && lib.isSlotLabel(line)) return false;
+          if (named(u)) return true;
+          return !!u.team && !list.some(function (o) { return o !== u && o.pos === u.pos && o.team === u.team && named(o); });
+        });
+      })(unmatched || []).map(function (u) {
         var out = {line: String(u.line || "").trim().slice(0, 80), reason: reasonOf(u), pos: u.pos || ""};
         if (out.reason !== "kdef" && Array.isArray(u.candidates) && u.candidates.length) {
           out.options = u.candidates.slice(0, 5).map(function (c) { return {name: String(c.name || ""), pos: String(c.pos || ""), team: String(c.team || "")}; });
