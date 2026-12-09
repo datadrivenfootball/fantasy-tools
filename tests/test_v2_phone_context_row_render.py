@@ -198,14 +198,16 @@ class PhoneContextRowTest(unittest.TestCase):
                             control = "#v2OvUndo" if state == "reset" else "#v2OvResetAll"
                             self.assertTrue(page.locator(control).is_visible(), state)
                             self.assertEqual(page.evaluate("() => DDFOverrides.count()"), 0 if state == "reset" else 1)
+                        # JEG-1756: overrides.js moves the bar from a matchMedia change listener, which can land after
+                        # a fixed 100 ms under load, so wait for each move (Playwright's default timeout) and then assert.
                         page.set_viewport_size({"width": 1440, "height": 900})
-                        page.wait_for_timeout(100)
+                        page.wait_for_selector("#v2Context #v2OvBar", state="attached")
                         self.assertTrue(page.evaluate("() => Boolean(document.querySelector('#v2Context #v2OvBar'))"))
                         page.set_viewport_size({"width": width, "height": height})
-                        page.wait_for_timeout(100)
+                        page.wait_for_selector("#v2OvPhoneRow #v2OvBar", state="attached")
                         self.assertLessEqual(page.evaluate(MEASURE)["height"], ONE_LINE_MAX)
                         page.evaluate("() => location.hash = '#writing/manifesto'")
-                        page.wait_for_timeout(100)
+                        page.wait_for_selector("#v2OvBar", state="hidden")
                         self.assertFalse(page.locator("#v2OvBar").is_visible())
                         page.close()
             finally:

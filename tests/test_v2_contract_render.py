@@ -717,9 +717,15 @@ PHONE_JS = "async (hash) => {" + COMMON + r"""
   }
   if (hash === '#compare-trade') {
     await addTrade();
-    scrollTo(0, document.documentElement.scrollHeight); await sleep(500);
-    const card = $('v2CVerdict').getBoundingClientRect();
-    out.bar = {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight};
+    // JEG-1756: the verdict bar shows from an IntersectionObserver callback (async), and under load layout can settle
+    // after one scroll, so scroll and re-measure until the card is off screen and the bar shows (up to about 5 s)
+    // instead of measuring once after a fixed sleep. ct06 still fails if either never happens.
+    for (let i = 0; i < 20; i++) {
+      scrollTo(0, document.documentElement.scrollHeight); await sleep(250);
+      const card = $('v2CVerdict').getBoundingClientRect();
+      out.bar = {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight};
+      if (out.bar.cardOff && out.bar.shown) break;
+    }
     scrollTo(0, 0);
   }
   return out;
