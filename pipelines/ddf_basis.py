@@ -49,9 +49,10 @@ def load_config(path: Path | str | None = None) -> dict:
     stopped = cfg.get("stopped_publishers") or []
     if not isinstance(stopped, list) or any(k not in PUBLISHED_CHARTS for k in stopped):
         raise ValueError(f"ddf_basis: stopped_publishers must name charts from {PUBLISHED_CHARTS}")
-    text = cfg.get("announcement")
-    if on and (not stopped or not isinstance(text, str) or not text.strip()):
-        raise ValueError("ddf_basis: a projections cutover names the stopped publishers and the announcement")
+    text, head = cfg.get("announcement"), cfg.get("headline")
+    if on and (not stopped or not isinstance(text, str) or not text.strip()
+               or not isinstance(head, str) or not head.strip()):
+        raise ValueError("ddf_basis: a projections cutover names the stopped publishers, the headline and the announcement")
     return cfg
 
 
@@ -61,6 +62,7 @@ def published_block(cfg: dict | None = None) -> dict:
     on = bool(cfg.get("projections_cutover"))
     return {"basis": "projections" if on else "charts",
             "stopped_publishers": list(cfg.get("stopped_publishers") or []) if on else [],
+            "headline": cfg.get("headline") if on else None,
             "announcement": cfg.get("announcement") if on else None}
 
 
@@ -71,22 +73,26 @@ def basis_of(block) -> str:
     return basis if basis in BASES else "charts"
 
 
-def notice_html(text: str) -> str:
-    return ('<div class="%s" role="status" style="margin:0;padding:10px 16px;background:#fff4d6;'
-            'border-bottom:1px solid #e0c36a;color:#3d2f00;font:14px/1.4 system-ui,sans-serif">%s</div>'
-            % (NOTICE_CLASS, html.escape(text.strip())))
+def notice_html(text: str, headline: str | None = None) -> str:
+    """The callout: a bold headline naming the switch, then the explanation.
+    One <div> with inline children only, so _OLD_NOTICE can remove it."""
+    head = '<strong style="font-weight:700">%s</strong> ' % html.escape(headline.strip()) if headline else ""
+    return ('<div class="%s" role="status" style="position:relative;z-index:1000;margin:0;padding:12px 16px;'
+            'background:#fff4d6;border-bottom:2px solid #c99a1e;color:#2b2100;font:15px/1.45 system-ui,'
+            '-apple-system,Segoe UI,sans-serif;text-align:left;overflow-wrap:anywhere">%s%s</div>'
+            % (NOTICE_CLASS, head, html.escape(text.strip())))
 
 
-def with_notice(page: str, text: str | None) -> str:
-    """The page with the announcement right after <body> (text None = the
-    page without one). A page that does not carry the engine is unchanged."""
+def with_notice(page: str, text: str | None, headline: str | None = None) -> str:
+    """The page with the callout right after <body> (text None = the page
+    without one). A page that does not carry the engine is unchanged."""
     page = _OLD_NOTICE.sub("", page)
     if not text or not _ENGINE_TAG.search(page):
         return page
     body = _BODY.search(page)
     if body is None:
         return page
-    return page[:body.end()] + notice_html(text) + page[body.end():]
+    return page[:body.end()] + notice_html(text, headline) + page[body.end():]
 
 
 def apply_notice(dist: Path, cfg: dict | None = None) -> list[str]:
@@ -96,7 +102,7 @@ def apply_notice(dist: Path, cfg: dict | None = None) -> list[str]:
     changed = []
     for path in sorted(Path(dist).rglob("*.html")):
         text = path.read_text(encoding="utf-8")
-        out = with_notice(text, block["announcement"])
+        out = with_notice(text, block["announcement"], block["headline"])
         if out != text:
             path.write_text(out, encoding="utf-8")
             changed.append(str(path.relative_to(dist)))

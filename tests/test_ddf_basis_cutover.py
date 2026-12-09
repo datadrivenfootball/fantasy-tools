@@ -138,7 +138,7 @@ class CutoverConfig(unittest.TestCase):
         cfg = ddf_basis.load_config()
         self.assertIs(cfg["projections_cutover"], False, "turn on only with Jeremy's yes")
         self.assertEqual(ddf_basis.published_block(cfg),
-                         {"basis": "charts", "stopped_publishers": [], "announcement": None})
+                         {"basis": "charts", "stopped_publishers": [], "headline": None, "announcement": None})
 
     def test_cutover_needs_named_publishers_and_text(self):
         with tempfile.TemporaryDirectory() as d:
@@ -147,6 +147,10 @@ class CutoverConfig(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ddf_basis.load_config(path)
             path.write_text(json.dumps({"projections_cutover": True, "stopped_publishers": ["espn"],
+                                        "headline": "h", "announcement": "x"}))
+            with self.assertRaises(ValueError):
+                ddf_basis.load_config(path)
+            path.write_text(json.dumps({"projections_cutover": True, "stopped_publishers": ["usatoday"],
                                         "announcement": "x"}))
             with self.assertRaises(ValueError):
                 ddf_basis.load_config(path)
@@ -163,7 +167,8 @@ class CutoverNotice(unittest.TestCase):
     OTHER_PAGE = "<html><head></head><body><p>Learn</p></body></html>"
 
     def test_notice_on_engine_pages_only_and_removed_when_off(self):
-        on = {"projections_cutover": True, "stopped_publishers": ["usatoday"], "announcement": "USA Today <stopped>."}
+        on = {"projections_cutover": True, "stopped_publishers": ["usatoday"], "headline": "Switched.",
+              "announcement": "USA Today <stopped>."}
         off = {**on, "projections_cutover": False}
         with tempfile.TemporaryDirectory() as d:
             dist = Path(d)
@@ -172,7 +177,8 @@ class CutoverNotice(unittest.TestCase):
             self.assertEqual(ddf_basis.apply_notice(dist, on), ["values.html"])
             page = (dist / "values.html").read_text()
             self.assertIn('<body class="x"><div class="ddf-basis-notice" role="status"', page)
-            self.assertIn("USA Today &lt;stopped&gt;.", page)
+            self.assertIn("<strong", page)
+            self.assertIn("Switched.</strong> USA Today &lt;stopped&gt;.", page)
             self.assertEqual(ddf_basis.apply_notice(dist, on), [], "applying twice adds one notice")
             self.assertEqual(page.count("ddf-basis-notice"), 1)
             self.assertEqual((dist / "about.html").read_text(), self.OTHER_PAGE)
