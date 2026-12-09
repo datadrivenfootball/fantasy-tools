@@ -39,7 +39,16 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
     const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/draft_league',
       provider + '_settings_paste-reconstructed.txt'), 'utf8');
     const base = L.parsePaste(fixture);
-    const modifiers = ['Passing Yards 2 Point Conversion\t2', 'TE-Premium Receiving Yards\t0.5',
+    for (const row of ['Interceptions -2 points', 'Interceptions\n-2 pts']) {
+      const paste = fixture.replace(/Interceptions\t-[12]/, row)
+        .replace(/Receptions\t[^\r\n]+/, 'Receptions 0.2 points');
+      const {league} = L.parsePaste(paste);
+      assert.equal(league.scoring.ints, -2);
+      assert.equal(league.provenance['scoring.ints'], 'imported');
+      assert.equal(league.scoring.rec, 0.2);
+      assert.equal(league.provenance['scoring.rec'], 'imported');
+    }
+    const modifiers = ['2-point conversion\t2', 'Passing Yards 2 Point Conversion\t2', 'TE-Premium Receiving Yards\t0.5',
       '300+ Passing Yards\t3'];
     if (provider === 'yahoo') modifiers.push('Bonus Passing Yards 50 yards per point');
     for (const row of modifiers) {

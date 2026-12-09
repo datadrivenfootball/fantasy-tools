@@ -836,16 +836,18 @@
   // Explicit modifiers can contain the same phrase as a supported base stat.
   // Flag them before the substring matcher or a wrapped base value reads them.
   function _unappliedPasteSetting(line) {
-    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|\b(?:2|two)[ -]*point|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|\b(?:2|two)[ -]?(?:pt|point)s?\s+conversions?\b|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
   }
 
   function _wrappedPastePoints(line) {
-    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(line)) return null;
-    var value = Number(line);
+    var match = line.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s*(?:pt|point)s?)?$/i);
+    if (!match) return null;
+    var value = Number(match[1]);
     return isFinite(value) ? value : null;
   }
 
   function _yahooStatLine(line) {
+    line = line.replace(/(\d)\s*(?:pt|point)s?$/i, "$1");
     var l = line.toLowerCase().replace(/[^a-z]/g, " ").replace(/  +/g, " ").trim();
     if (/passing yards/.test(l))       return "pass_yds";
     if (/passing touchdowns/.test(l))  return "pass_tds";
