@@ -5,7 +5,7 @@
       "bench_raw": 19.76864172363282,
       "bench_share_used": 0.17713836669921873,
       "n_bench": 15,
-      "n_pool": 82,
+      "n_pool": 81,
       "n_starters": 12,
       "pb": 0.05203491905241231,
       "pie": 111.60000000000004,
@@ -19,7 +19,7 @@
       "bench_raw": 63.420000000000016,
       "bench_share_used": 0.15,
       "n_bench": 28,
-      "n_pool": 139,
+      "n_pool": 138,
       "n_starters": 31,
       "pb": 0.770558105088231,
       "pie": 422.8000000000002,
@@ -47,7 +47,7 @@
       "bench_raw": 43.72500000000003,
       "bench_share_used": 0.15,
       "n_bench": 35,
-      "n_pool": 180,
+      "n_pool": 181,
       "n_starters": 29,
       "pb": 0.5770023760813535,
       "pie": 291.50000000000017,
@@ -58,7 +58,7 @@
       "tau": 1.1874999999999998
     }
   },
-  "generated_at": "2026-12-09T18:46:44Z",
+  "generated_at": "2026-12-09T19:31:28Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -88,7 +88,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/00287ce47e52a766/hostexecutor/data/raw/sources/razzball/2026-12-09/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/4ac154a43e9bdc05/hostexecutor/data/raw/sources/razzball/2026-12-09/snapshot.json",
     "razzball_snapshot_date": "2026-12-09",
     "razzball_snapshot_id": "sha256:7e6aa56bedfb881c420b92533d678fed6b38923eeb4b77a7cd3bbbdabed09add",
     "razzball_snapshot_rows": 559,
@@ -145,6 +145,13 @@
       "player": "Andrei Iosivas",
       "player_key": 1613,
       "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball standard 0.1 ppg is 2% of the ESPN/CBS mean 4.6 (< 60%): likely an expected-missed-games discount",
+      "player": "Jawhar Jordan",
+      "player_key": 1473,
+      "pos": "RB",
       "reason": "rz_held"
     },
     {
@@ -211,14 +218,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball half_ppr 1.8 ppg is 59% of the ESPN/CBS mean 3.0 (< 60%): likely an expected-missed-games discount",
-      "player": "Zachariah Branch",
-      "player_key": 4566,
-      "pos": "WR",
-      "reason": "rz_held"
-    },
-    {
-      "detail": "razzball ppr 1.2 ppg is 39% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball ppr 1.2 ppg is 35% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
       "player": "Quez Watkins",
       "player_key": 3098,
       "pos": "WR",
@@ -274,6 +274,13 @@
       "reason": "rz_held"
     },
     {
+      "detail": "razzball standard 3.9 ppg is 49% of the ESPN/CBS mean 8.0 (< 60%): likely an expected-missed-games discount",
+      "player": "Andy Dalton",
+      "player_key": 4280,
+      "pos": "QB",
+      "reason": "rz_held"
+    },
+    {
       "detail": "razzball half_ppr 0.4 ppg is 13% of the ESPN/CBS mean 3.1 (< 60%): likely an expected-missed-games discount",
       "player": "Tyrell Shavers",
       "player_key": 1267,
@@ -324,10 +331,10 @@
       "TE: bench share 0.15 infeasible, using 0.087"
     ],
     "n_bench": 84,
-    "n_review": 28,
+    "n_review": 29,
     "n_starters": 84,
-    "n_values": 531,
-    "n_waiver": 363
+    "n_values": 530,
+    "n_waiver": 362
   },
   "values": [
     {
@@ -3411,17 +3418,6 @@
       "value": 0.0
     },
     {
-      "player": "Jawhar Jordan",
-      "player_key": 1473,
-      "player_norm": "jawhar jordan",
-      "pos": "RB",
-      "ppg": 0.1,
-      "raw_value": 0.0,
-      "team": "HOU",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
       "player": "Tyrone Tracy Jr.",
       "player_key": 1483,
       "player_norm": "tyrone tracy jr",
@@ -5919,17 +5915,6 @@
       "value": 0.0
     },
     {
-      "player": "Andy Dalton",
-      "player_key": 4280,
-      "player_norm": "andy dalton",
-      "pos": "QB",
-      "ppg": 3.9,
-      "raw_value": 0.0,
-      "team": "ATL",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
       "player": "Michael Burton",
       "player_key": 4283,
       "player_norm": "michael burton",
@@ -6102,6 +6087,17 @@
       "ppg": 0.3,
       "raw_value": 0.0,
       "team": "NE",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
+      "player": "Zachariah Branch",
+      "player_key": 4566,
+      "player_norm": "zachariah branch",
+      "pos": "WR",
+      "ppg": 2.3,
+      "raw_value": 0.0,
+      "team": "ATL",
       "tier": "waiver",
       "value": 0.0
     },
