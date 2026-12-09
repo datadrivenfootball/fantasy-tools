@@ -59,7 +59,19 @@
   /* a bare line that is the full name of a kicker on an NFL team now (v2/kdef-names.js) */
   function isKicker(line){
     var kd = typeof window !== 'undefined' ? window.TradeValueKDef : null, w = words(line);
-    return !!(kd && kd.kickers && kd.kickers.some(function(k){ return k && k.name && words(k.name) === w; }));
+    return !!(kd && kd.kickers && kd.kickers.some(function(k){ return k && k.name && words(k.name) === w; })) || isKickerInitial(line);
+  }
+  /* JEG-1718: "K. Boswell" / "C. Boswell", an initial (or the K slot) and the surname of exactly one kicker on an NFL
+     team now. Read as a team name it renamed the next team and lost the kicker. */
+  function isKickerInitial(line){
+    var kd = typeof window !== 'undefined' ? window.TradeValueKDef : null;
+    var m = /^([a-z])\.?\s+([a-z][a-z' -]+)$/.exec(words(line));
+    if (!m || !kd || !kd.kickers) return false;
+    var fits = kd.kickers.filter(function(k){
+      var parts = k && k.name ? words(k.name).replace(/\./g, '').split(' ') : [];
+      return parts.length > 1 && parts.slice(1).join(' ') === m[2] && (parts[0][0] === m[1] || m[1] === 'k');
+    });
+    return fits.length === 1;
   }
   function isDefenseLine(s){ return DEFENSE_LINE.test(String(s).toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\/ ]/g, '').trim()); }
   function candidate(line, set, strong){
@@ -72,6 +84,7 @@
     if (/^\|/.test(line)) return '';
     if (/\b\d+-\d+(-\d+)?\b/.test(s) && s.length < 14) return '';
     if (set && hasKnownPlayer(s, set)) return '';
+    if (isKickerInitial(s)) return '';
     return s;
   }
   var TABLE_HEAD = /^\|?\s*(pos(ition)?|slot|rk|#)\s*\|?\s*(player|name)\b/i;

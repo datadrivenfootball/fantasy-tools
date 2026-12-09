@@ -221,6 +221,17 @@
     ((data && data.kickers) || []).forEach(function (k) { if (k && k.name) out[normName(k.name)] = normTeam(k.team) || ""; });
     return out;
   }
+  // JEG-1718: "k boswell" / "c boswell" (an initial, or the K slot, and a kicker's surname) -> that kicker's
+  // {name, team} when exactly one kicker fits; else null.
+  function kickerByInitial(normed, kickers) {
+    var m = /^([a-z]) ([a-z].*)$/.exec(String(normed).replace(/^k (?=[a-z] )/, ""));   // "K K. Boswell": the K slot first
+    if (!m) return null;
+    var fits = Object.keys(kickers).filter(function (n) {
+      var sp = n.indexOf(" ");
+      return sp > 0 && n.slice(sp + 1) === m[2] && (n[0] === m[1] || m[1] === "k");
+    });
+    return fits.length === 1 ? {name: fits[0], team: kickers[fits[0]]} : null;
+  }
 
   /** Generate search names for a DEF entry. */
   function dstSearchNames(raw) {
@@ -1441,6 +1452,12 @@
             for (var kc2 = ks2; kc2 < ks2 + kw2; kc2++) consumed[kc2] = true;
             reported = true;
           }
+        }
+        // "K. Boswell": no player has the name, one kicker has the surname and the initial (or K) fits
+        var byInitial = !reported && !foundOnLine.length && !offPosition ? kickerByInitial(normName(cleaned), kickers) : null;
+        if (byInitial) {
+          unmatched.push({line: trimmed, reason: "kicker not matched", pos: "K", team: hints.teamHint || byInitial.team});
+          reported = true;
         }
         var defTeam = !reported && !foundOnLine.length ? defenseLineTeam(cleaned, index) : null;
         if (defTeam) {
