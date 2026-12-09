@@ -362,6 +362,18 @@ def sync_week_history(target: Path) -> None:
                           target / "served.json", load_weeks(HISTORY_DIR))
 
 
+def publish_ddf_basis(fixture_dest: Path) -> dict:
+    """JEG-1886: config/ddf_basis.json's `ddf_basis` block in the published
+    fixture copy (the engine and the Python reference read it there). The
+    canonical fixture in data/fixtures/ is not modified."""
+    from ddf_basis import published_block
+    block = published_block()
+    doc = read_json(fixture_dest)
+    doc["ddf_basis"] = block
+    fixture_dest.write_text(json.dumps(doc, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    return block
+
+
 def publish_week_state(fixture_dest: Path, history_root: Path) -> None:
     """JEG-1177: every served source's served_week and published_at, and per
     league setting the week views (default week, sources, missing_sources),
@@ -430,6 +442,8 @@ def main() -> int:
     else:
         shutil.copy2(FIXTURES / "comparison-sources-data.json", fixture_dest)
     shutil.copy2(REFERENCE_FRESHNESS, APP / "assets" / "reference-freshness.json")
+    ddf_basis_block = publish_ddf_basis(fixture_dest)
+    print(f"ddf_basis: DDF Value averages the {ddf_basis_block['basis']} (config/ddf_basis.json)")
     publish_week_state(fixture_dest, APP / "assets" / "history")
     # JEG-536 (ES-1, ES-14): the expected-starts building blocks the engine
     # resolves the reader's league weeks and advanced settings against.
@@ -609,6 +623,12 @@ def main() -> int:
         print(f"sync: WARNING answers/ not published: {reason[:2000]}")
         if os.environ.get("GITHUB_ACTIONS"):
             print(f"::warning title=answers/ not published::{reason.splitlines()[0][:300]}")
+
+    # JEG-1886: the projections-cutover announcement on every engine page
+    # (removed again when config/ddf_basis.json is switched off).
+    from ddf_basis import apply_notice
+    noticed = apply_notice(DIST)
+    print(f"ddf_basis: announcement on {len(noticed)} html files changed")
 
     # JEG-1567: last step, after every page (including value-logic) is written.
     from site_noindex import apply_site_noindex
