@@ -42,7 +42,7 @@ READ = r"""() => {
     const side = who => { const el = a.querySelector('[data-lineup="' + who + '"]'); if (!el) return null;
       const r = el.getBoundingClientRect();
       return {before: el.dataset.before, after: el.dataset.after, d: el.querySelector('.lm-d').textContent.trim(), n: el.querySelector('.lm-n').textContent.replace(/\s+/g, ' ').trim(),
-        mv: el.querySelector('.lm-mv').textContent.trim(), right: r.right, chips: el.querySelectorAll('.lu-flag').length}; };
+        mv: el.querySelector('.lm-mv').textContent.trim(), right: r.right, chips: el.querySelectorAll('.lu-flag').length, kinds: [...el.querySelectorAll('.lu-flag')].map(x => x.dataset.flag)}; };
     const box = a.getBoundingClientRect();
     return {cls: a.dataset.cls, give: a.dataset.give, receive: a.dataset.receive, partner: a.dataset.partner,
       label: a.querySelector('[data-fit-label]').textContent.replace(/\s+/g, ' ').trim(), tags: [...a.querySelectorAll('[data-fit-tag]')].map(x => x.textContent.trim()),
@@ -177,6 +177,10 @@ class FindNaturalFit2RenderTest(unittest.TestCase):
                 self.assertNotEqual(c["you"]["d"][:1], "\u2212", tag)
                 self.assertNotEqual(c["them"]["d"][:1], "\u2212", tag)
                 self.assertEqual("Thin for them" in c["tags"], f["thin"], tag)
+                # JEG-1718: a lineup chip never repeats a tag the label carries.
+                for s, kind, label in (("them", "thin", "Thin for them"), ("you", "bench", "Bench depth"), ("them", "bench", "Bench depth for them")):
+                    if label in c["tags"]:
+                        self.assertNotIn(kind, c[s]["kinds"], f"{tag}: {s} chip repeats the {label!r} tag")
             else:
                 self.assertNotIn("public charts", c["label"], tag)
                 self.assertEqual(c["tags"], [], tag)
