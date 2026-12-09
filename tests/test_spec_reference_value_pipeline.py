@@ -386,7 +386,9 @@ class LiveDump(unittest.TestCase):
             else:
                 # VP-2.2 f: a degenerate week has no ES-14 readout.
                 self.assertIsNone(s["bench_share_readout"], sid)
-            self.assertTrue(0.02 < bench < 0.15, bench)
+            # Live inputs vary with the eligible charts and lineup window.
+            # The computed share must be a finite fraction, not a fixed band.
+            self.assertTrue(0 <= bench <= 1, (sid, bench))
             for src in s["included"]:
                 tot = sum(v for v in s["values"]["adjusted"][src].values() if v)
                 self.assertAlmostEqual(tot, pie, 6, f"{sid} {src}")
@@ -416,6 +418,39 @@ class ExpectedStartsVariant(unittest.TestCase):
     def test_variants_reproduced(self):
         for name in ("variant_expected_starts", "variant_expected_starts_override"):
             self.assertEqual(self.run_variant(name), [])
+
+    def test_calibrated_bench_share_and_partial_rollover(self):
+        fx = _fx()
+        v = fx["variant_expected_starts"]
+        inp = we.fixture_inputs(fx)
+        setting = vp.Setting.from_fixture({**fx["setting"], **v["setting_change"]})
+
+        def price(included, lineup):
+            return vp.run_week(setting, inp["pos_of"], inp["sources"], included,
+                               names=inp["names"], lineup=lineup)
+
+        calibration = price(inp["included"], v["lineup"])
+        bench = sum(w for k, w in calibration["ddf_weights"].items() if k.endswith("|bench"))
+        self.assertTrue(0.02 < bench < 0.15, bench)
+        self.assertAlmostEqual(bench, calibration["bench_share_applied"], places=12)
+        self.assertAlmostEqual(bench, calibration["bench_share_readout"]["fill_in_share"], places=12)
+        self.assertFalse(calibration["bench_share_readout"]["override"])
+
+        # A short remaining window and one available chart can yield a
+        # genuine share below the example's calibration range.
+        short_window = copy.deepcopy(v["lineup"])
+        short_window["bye"] /= 4
+        for params in short_window["positions"].values():
+            params["m"] /= 4
+        available = ["p1", "p2", "c2"]
+        rollover = price(available, short_window)
+        share = sum(w for k, w in rollover["ddf_weights"].items() if k.endswith("|bench"))
+        self.assertEqual(rollover["included"], available)
+        self.assertAlmostEqual(share, 0.019514273079271914, places=12)
+        self.assertAlmostEqual(share, rollover["bench_share_applied"], places=12)
+        self.assertAlmostEqual(share, rollover["bench_share_readout"]["fill_in_share"], places=12)
+        self.assertFalse(rollover["bench_share_readout"]["override"])
+        self.assertEqual(rollover["pie"], calibration["pie"])
 
     def test_perturbed_variant_is_caught(self):
         fx = _fx()
