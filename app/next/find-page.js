@@ -345,7 +345,7 @@
     var av = available(cur);
     S.available = av;
     document.querySelector(".flag-waivers").hidden = av.entries.length > 0;
-    S.pickups = av.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), av.entries, basis().yv) : null;
+    S.pickups = av.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), av.entries, basis().yv, DDF.find.openSpots(cur, me, ctx.shape)) : null;   // JEG-1759
   }
   var gainOf = function (r) { return Math.round(r.starterDelta * 10) / 10; };
   // JEG-1572: the pickups that improve your starters (the cards below), handed to the trade search as the waiver alternative.
@@ -359,8 +359,11 @@
   function renderPickups() {
     var box = $("pickup-cards"), note = $("pickup-note"), combos = $("pickup-combos");
     var on = $("see-waivers").checked && !$("sec-waivers").hidden;
-    var gb = $("pickup-basis").value, min = +$("minimum-gain").value;
-    var picked = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, min);   // JEG-1648
+    var askedBasis = $("pickup-basis").value, askedMin = +$("minimum-gain").value;
+    // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
+    // reader's choice, so a later render (new data, a moved player) is judged on it again, and the note says what is shown.
+    var picked = DDF.find.pickupsLoosened(S.pickups ? S.pickups.results : [], askedBasis, askedMin);   // JEG-1648
+    var gb = picked.basis, min = picked.min;
     var pass = picked.list.map(function (e) { return e.r; });
     var below = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
     var res = {length: picked.total};
@@ -379,9 +382,11 @@
     }).join("");
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
       : gb === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.") : "";
-    note.textContent = below.length && min > 0
+    var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
+    note.textContent = loosenedText + (below.length && min > 0
       ? below.length + (below.length === 1 ? " more pickup sits" : " more pickups sit") + " below the " + min + "-point bar: " + below.slice(0, 3).map(function (e) { return e.r.name + " (" + shown(e.gain) + ")"; }).join(", ") + (below.length > 3 ? " and more" : "") + ". Lower the minimum gain to see " + (below.length === 1 ? "it" : "them") + "."
-      : none;
+      : none);
+    note.dataset.loosened = picked.loosened ? "1" : "";
     var src = S.available ? S.available.source : null;
     $("pickup-source").textContent = !S.pickups ? "" : src === "entered" ? "From the available players you entered on Waivers." : src === "link" ? "From the available players in your chat link." : "Available players: everyone with a value who is on no roster in your league.";
     var cs = S.pickups ? S.pickups.combos : [];
