@@ -292,10 +292,11 @@ $('ov-copylink')&&$('ov-copylink').addEventListener('click',()=>{
   const basis=vl.formatBasisParam(e.basis());
   const ov=vl.formatOvParam(e.overrides.all());
   const basePart=basis?'&basis='+encodeURIComponent(basis):'';
+  const wk=e.pickedWeek?e.pickedWeek():null, weekPart=wk===null?'':'&wk='+encodeURIComponent(wk);
   const ovPart=ov?'&ov='+encodeURIComponent(ov):'';
-  const full=location.origin+location.pathname+'#overrides?valuecontext=1'+basePart+ovPart;
+  const full=location.origin+location.pathname+'#overrides?valuecontext=1'+weekPart+basePart+ovPart;
   if(full.length>LINK_BUDGET){
-    const short=location.origin+location.pathname+'#overrides?valuecontext=1'+basePart;
+    const short=location.origin+location.pathname+'#overrides?valuecontext=1'+weekPart+basePart;
     if(st)st.textContent='Player overrides are too large for a link; they were left out. Use Export to share them as a file.';
     navigator.clipboard&&navigator.clipboard.writeText(short);return;
   }
