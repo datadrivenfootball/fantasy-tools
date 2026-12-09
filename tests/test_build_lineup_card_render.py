@@ -90,13 +90,16 @@ READ = r"""() => {
       unvalued: [...el.querySelectorAll('[data-unvalued]')].map(r => ({slot: r.dataset.slot, text: r.textContent.replace(/\s+/g, ' ').trim(), visible: r.checkVisibility()}))}; };
   const offer = box(document.querySelector('.offer-boxes')), checks = document.querySelector('.trade-checks');
   const header = document.querySelector('body > header');
+  // JEG-1836: the bookmark tip and pop close themselves on a timer (position: fixed, no effect on the header's size),
+  // so whether they still show depends on how long the page took to load. Compare the header without them.
+  const headerHtml = header ? (() => { const c = header.cloneNode(true); c.querySelectorAll('.ddf-bm-hint, .ddf-bm-pop').forEach(n => n.remove()); return c.outerHTML; })() : null;
   return {hidden: card.hidden, title: document.getElementById('lineup-title').textContent, cardTop: box(card).top, cardBottom: box(card).bottom,
     offerBottom: offer.bottom, checksTop: checks && !checks.hidden ? box(checks).top : null,
     sums: {you: sum('you'), them: sum('them')}, sides: {you: side('you'), them: side('them')},
     foot: (card.querySelector('.lu-foot') || {}).textContent || null,
     whyPanel: !!document.querySelector('#build-why details.why'), whyTables: document.querySelectorAll('#build-why .why-lus, #build-why .why-lt').length,
     noLeague: (() => { const c = document.querySelector('.lock-card[data-only=any-noleague]'); return c && !c.hidden && c.offsetParent !== null ? c.querySelectorAll('.lu-ghost span').length : null; })(),
-    header: header ? header.outerHTML : null, headerBox: header ? [box(header).height, box(header).width] : null,
+    header: headerHtml, headerBox: header ? [box(header).height, box(header).width] : null,
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || document.body.scrollWidth > document.documentElement.clientWidth + 1};
 }"""
 
