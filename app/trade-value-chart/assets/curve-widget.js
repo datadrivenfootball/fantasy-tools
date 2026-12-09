@@ -783,6 +783,8 @@
       setting: {...pipelineSetting(), ...(settingExtra || {})}, players: pipelinePlayers(), sources, included,
       basisConfig: basisConfig ? {...basisConfig, sources: [...basisConfig.sources], weights: {...basisConfig.weights}} : null,
       lineup: resolvedLineup(), ...inputExtra,
+      // JEG-1886: the published projections cutover (make sync's ddf_basis block).
+      ...(data?.ddf_basis?.basis === "projections" ? {ddfBasis: "projections"} : {}),
     });
   }
 
