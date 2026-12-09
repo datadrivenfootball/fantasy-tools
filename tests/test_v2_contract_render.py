@@ -228,6 +228,45 @@ def _served():
                 server.shutdown()
 
 
+# TT-04 and TT-12 need rows that can legitimately be recommended. The
+# rolling fixture may have only one prior-paired DDF chart (Week 13 has no
+# FantasyPros/USA Today archive), so the unmodified TT-08 guard hides them.
+TARGET_REPLAY_WEEK = 13
+TARGET_REPLAY_TODAY = "2026-12-03"
+TARGET_REPLAY_CHARTS = ("fantasycalc", "fantasypros", "usatoday")
+# Intentionally keep WEEK_BEHIND_FIXTURE: the older USA Today comparison
+# remains visible but cannot contribute to this week's DDF blend.
+TARGET_REPLAY_INPUTS = ("fantasycalc", "fantasypros")
+
+
+def _target_replay_documents(dist: Path, *, thin: bool = False) -> dict[str, str]:
+    """Test-only served Week 13 labels and the real complete Week 12 prior."""
+    index_path = "assets/history/index.json"
+    detail_path = "assets/comparison-sources-data.json"
+    index = json.loads((dist / index_path).read_text(encoding="utf-8"))
+    detail = json.loads((dist / detail_path).read_text(encoding="utf-8"))
+    week, prior = TARGET_REPLAY_WEEK, TARGET_REPLAY_WEEK - 1
+    file = index["weeks"][str(prior)]["file"]
+    archive = json.loads((dist / file).read_text(encoding="utf-8"))
+    assert archive["frozen"] and archive["week"] == prior
+    for key in TARGET_REPLAY_CHARTS:
+        entry = archive["sources"][key]
+        assert entry["week"] == prior and entry["complete"] and entry["natives"]["ppr"], key
+    # This is the same synthetic current-value label pin as _served, with a
+    # fixed clock and clean snapshot records, never a relabelled archive.
+    for key in index["served"]:
+        index["served"][key] = {"week": week, "label_week": week, "version": "snapshot"}
+        if key in detail["sources"]:
+            detail["sources"][key]["week_designated"] = f"Week {week}"
+    if thin:
+        # Only these prior inputs change. The current source rows and the
+        # pinned CBS hold stay the same as in the complete control.
+        for key in ("fantasypros", "usatoday"):
+            del archive["sources"][key]
+            del index["weeks"][str(prior)]["sources"][key]
+    return {index_path: json.dumps(index), detail_path: json.dumps(detail), file: json.dumps(archive)}
+
+
 def _fulfill(body, content_type, route, *_):
     route.fulfill(status=200, content_type=content_type, body=body)
 
@@ -312,13 +351,16 @@ class Session:
         self.browser, self.base, self.dist = browser, base, dist
         self.overrides = overrides or {}
 
-    def open(self, hash_="", width=1440, height=900, freshness="mixed", engine_fails=False, wait=True):
+    def open(self, hash_="", width=1440, height=900, freshness="mixed", engine_fails=False, wait=True,
+             target_replay=None):
         page = self.browser.new_page(viewport={"width": width, "height": height})
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
-        page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(_fixture_today())};")
+        today = _fixture_today() if target_replay is None else TARGET_REPLAY_TODAY
+        page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(today)};")
         page.add_init_script(FIXTURE_TRAPS)
-        page.add_init_script(LOW_CONFIDENCE_FIXTURE)
+        if target_replay is None:
+            page.add_init_script(LOW_CONFIDENCE_FIXTURE)
         page.add_init_script(WEEK_BEHIND_FIXTURE)
         page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
         page.freshness = {"kind": freshness}
@@ -326,6 +368,9 @@ class Session:
                    lambda route, *_: route.fulfill(status=200, content_type="application/json",
                                                    body=_freshness(page.freshness["kind"])))
         ov = self.overrides
+        if target_replay is not None:
+            for path, body in _target_replay_documents(self.dist, thin=target_replay == "thin").items():
+                page.route(f"**/{path}*", functools.partial(_fulfill, body, "application/json"))
         if "shell" in ov:
             built = (self.dist / "v2" / "index.html").read_text(encoding="utf-8")
             posts = build_v2_page.load_posts()
@@ -951,7 +996,49 @@ def scenario_shipped(s: Session) -> dict:
     return out
 
 
+TARGET_REPLAY_STATE = """() => {
+  const c = window.TradeValueCurveControls, t = window.TradeValueV2.targets();
+  const ddf = c.getCompositeInputs('ddf_value');
+  return {week: c.getWeekState()?.week, admitted: ddf.series.slice().sort(),
+    notPublished: ddf.notPublished, comparedPrior: t.prior,
+    sell: t.sell.length, buy: t.buy.length};
+}"""
+
+
+def scenario_targets_detail(s: Session) -> dict:
+    captures = {"errors": []}
+    for replay in ("complete", "thin"):
+        page = s.open("#trade-targets", target_replay=replay)
+        try:
+            page.wait_for_function("() => window.TradeValueV2.targets()", timeout=40000)
+            captures[replay] = page.evaluate(TARGET_REPLAY_STATE)
+            if replay == "thin":
+                continue
+            captures["targets"] = page.evaluate(TARGETS_JS)
+            # Prove the actual revealed, visible detail can receive focus and
+            # opens the same tip that the full chart cells describe.
+            toggle = page.locator("#v2TTable .v2-texpand").first
+            if toggle.count():
+                toggle.press("Enter", timeout=2000)
+                span = page.locator("#v2TTable tr.t-detail [data-math-for]:visible").first
+                if span.count():
+                    span.focus(timeout=2000)
+                    tip = page.locator("#v2MathTip")
+                    captures["keyboard_math"] = {
+                        "focused": span.evaluate("(el) => document.activeElement === el"),
+                        "opens": tip.is_visible(),
+                        "describedby": span.get_attribute("aria-describedby"),
+                    }
+                    span.press("Escape", timeout=2000)
+                    captures["keyboard_math"]["closes"] = not tip.is_visible()
+        finally:
+            captures["errors"].extend(page.errors)
+            page.close()
+    return captures
+
+
 SCENARIOS = {"values": scenario_values, "tabs": scenario_tabs, "phone": scenario_phone, "failure": scenario_failure,
+             "targets_detail": scenario_targets_detail,
              "shipped": scenario_shipped}
 
 
@@ -1575,11 +1662,16 @@ def gl27(S):
 
 
 def tt12(S):
-    cells = S["tabs"]["targets"]["mathCells"]
+    replay = S["targets_detail"]
+    cells = replay["targets"]["mathCells"]
     # JEG-899: inside a row or card list the cell is tabindex -1 (one tab stop per row list; ArrowRight from the
     # row, or a pointer, focuses it). Still focusable, so the contract is "0 or -1", never absent.
     bad = [c for c in cells if c[0] not in ("0", "-1") or c[1] != "v2MathTip"]
-    return [f"chart values must be focusable and describedby the math tip: {bad[:3]}"] if bad or not cells else []
+    errors = [f"chart values must be focusable and describedby the math tip: {bad[:3]}"] if bad or not cells else []
+    keyboard = replay.get("keyboard_math")
+    if keyboard != {"focused": True, "opens": True, "describedby": "v2MathTip", "closes": True}:
+        errors.append(f"an expanded chart value must focus, open and dismiss the math tip by keyboard: {keyboard}")
+    return errors
 
 
 def gl26(S):
@@ -1775,9 +1867,19 @@ def rs03(S):
 
 
 def tt04(S):
-    t = S["tabs"]["targets"]
+    replay = S["targets_detail"]
+    t = replay["targets"]
     errors = []
+    complete, thin = replay["complete"], replay["thin"]
+    if complete["week"] != TARGET_REPLAY_WEEK or complete["admitted"] != list(TARGET_REPLAY_INPUTS) or not t["sell"]:
+        errors.append(f"complete prior must admit both current DDF chart inputs and real Sell rows: {complete}")
+    if "usatoday" not in complete["notPublished"] or "usatoday" not in complete["comparedPrior"]:
+        errors.append(f"older USA Today must remain comparable but excluded from the current DDF blend: {complete}")
+    if (thin["week"], thin["admitted"], thin["sell"], thin["buy"]) != (TARGET_REPLAY_WEEK, ["fantasycalc"], 0, 0):
+        errors.append(f"one paired DDF chart must not yield any Buy/Sell calls: {thin}")
     names = {h["chart"]: h["name"] for h in t["heads"]}
+    if set(names) != set(TARGET_REPLAY_CHARTS) or not all(names.values()):
+        errors.append(f"complete prior must expose all three compared chart headings: {names}")
     # Jeremy 2026-10-16 (JEG-677): the row's gap is the market consensus of the indexed charts, with
     # "N of M charts agree" and one dot per chart, instead of naming the single chart with the largest gap.
     for r in t["sell"] + t["buy"]:
@@ -2150,7 +2252,7 @@ NEEDS = {cid: ("values", "tabs") for cid in live_checks(CHECKS)}
 NEEDS.update({"GL-13": ("phone",), "CT-06": ("phone",), "GL-14": ("failure",),
               "GL-05": ("values",), "GL-10": ("values",), "GL-11": ("values",),
               "PV-02": ("values",), "PV-09": ("values",), "MF-01": ("tabs",), "CT-01": ("tabs",), "GL-20": ("tabs",),
-              "GL-04": ("values", "tabs")})
+              "GL-04": ("values", "tabs"), "TT-04": ("targets_detail",), "TT-12": ("targets_detail",)})
 NEEDS.update({cid: ("shipped",) for cid in ("GL-07", "GL-19", "GL-21", "GL-22", "CT-02")})
 
 
