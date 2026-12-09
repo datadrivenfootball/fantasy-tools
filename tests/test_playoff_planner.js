@@ -45,6 +45,12 @@ assert.match(moves.children[1].children[0].children[2].children[1].attrs['aria-l
 assert.deepEqual(plan.games.map(g => g.week), [17, 15, 16]);
 assert.equal(render({games: [plan.games[1]]}), null);
 
+const emptyMovesPlan = {games: [{week: 16, phase: 'playoffs', mine: {total: 12}, moves: []}]};
+const emptyMovesTable = render(emptyMovesPlan).children[2].children[0];
+const emptyMovesCell = emptyMovesTable.children[1].children[1].children[1];
+assert.deepEqual(emptyMovesCell.children.map(node => [node.tag, node.textContent]),
+  [['span', 'No moves listed']]);
+
 // Exercise the settings-to-display path, not just hand-labeled game objects.
 require('../staging/account/weekly.js');
 const teamKeys = ['a', 'b', 'c', 'd'];
