@@ -48,11 +48,16 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
       assert.equal(league.scoring.rec, 0.2);
       assert.equal(league.provenance['scoring.rec'], 'imported');
     }
-    const modifiers = ['2-point conversion\t2', 'Passing Yards 2 Point Conversion\t2', 'TE-Premium Receiving Yards\t0.5',
+    const modifiers = ['Passing Touchdowns (2-Point Passing Conversion) 2',
+      'Rushing Touchdowns (2-Pt Rushing Conversion) 2',
+      'Receiving Touchdowns (Two-Point Receiving Conversion) 2',
+      'Passing Touchdowns (2-Pt) 2', 'Receiving Touchdowns (Two-Point) 2',
+      '2-point conversion\t2', 'Passing Yards 2 Point Conversion\t2', 'TE-Premium Receiving Yards\t0.5',
       '300+ Passing Yards\t3'];
     if (provider === 'yahoo') modifiers.push('Bonus Passing Yards 50 yards per point');
     for (const row of modifiers) {
       const invalid = L.parsePaste(fixture + '\n' + row);
+      assert.equal(invalid.league.scoring.pass_tds, 4, row);
       assert.deepEqual(invalid.league.scoring, base.league.scoring, provider + ': ' + row);
       assert(invalid.unread.includes(row.replace('\t', ' ')), row);
       assert(invalid.league.notes.includes(row.replace('\t', ' ')), row);

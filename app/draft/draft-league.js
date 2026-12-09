@@ -836,7 +836,10 @@
   // Explicit modifiers can contain the same phrase as a supported base stat.
   // Flag them before the substring matcher or a wrapped base value reads them.
   function _unappliedPasteSetting(line) {
-    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|\b(?:2|two)[ -]?(?:pt|point)s?\s+conversions?\b|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+    // A trailing score such as -2 points is a value, even on a wrapped line.
+    var label = line.replace(/(?:^|\s)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|point)s?$/i, "");
+    if (/\b(?:2|two)[ -]?(?:pt|point)s?\b/i.test(label)) return true;
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
   }
 
   function _wrappedPastePoints(line) {
