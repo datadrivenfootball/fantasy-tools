@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-09T15:59:52.099030+00:00",
+  "built_at": "2026-12-09T16:16:16.645031+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -3380,7 +3380,7 @@
       "name": "CBS",
       "native_unit": "CBS chart points (their ~5\u201347 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-09T15:59:52Z",
+      "promoted_at": "2026-12-09T16:16:16Z",
       "promoted_from_review": "cbs-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-01T20:28:09+00:00; reindex mapping updated.",
       "provenance_note": "RB/WR/TE values are published per scoring column. QB values are IMPLIED: CBS publishes 1QB-4 / 1QB-6 / 2QB, so the 1QB-4 column is reused for every scoring mode. QBs with '--' in the 1QB columns carry 2QB-only value and are not covered in 1QB.",
@@ -3391,9 +3391,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-01T20:28:09+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/d2cf1348dc19f72e/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/3908362c0d9de94a/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
         "source": "cbs",
-        "source_pulled_at": "2026-12-09T15:56:12Z",
+        "source_pulled_at": "2026-12-09T16:12:26Z",
         "source_url": "https://www.cbssports.com/fantasy/football/news/dave-richards-week-13-trade-chart-rest-of-season-rankings-blake-corum-rises-while-saints-stars-slip/",
         "vintage_kind": "week_designated",
         "week_designated": 13
@@ -12612,7 +12612,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-09T15:59:54Z",
+        "raw_built_at": "2026-12-09T16:16:19Z",
         "raw_content_sha256": "afb92fe79f9c27cf400dcbfc874ecadad9e0c91dd5bcb05b8421c9f631766557",
         "raw_vintage": "2026-12-09",
         "vintage_source": "legacy_fallback"
@@ -12623,7 +12623,16 @@
       "snapshot_id": "sha256:d0df25fd5283b8e86d9e114c1e2fa6d01927ad8171c9b6f4daef185e9b4f81ea",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-09",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 14,
+        "root": "cbsros",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-09@2026-12-09T15:29:20.924316Z",
+        "since": "2026-12-09T16:09:23.531171Z",
+        "hold_level": "amber"
+      }
     },
     "espn": {
       "claimed_settings": "ESPN season fantasy projections (Mike Clay model) where priced; ECR fills the rest. Valued through our pinned starter model.",
@@ -44177,10 +44186,10 @@
         "stale": false,
         "vintage": "2026-12-09"
       },
-      "fetched_at": "2026-12-09T15:59:50Z",
+      "fetched_at": "2026-12-09T16:16:15Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-09T15:59:49Z",
+        "raw_built_at": "2026-12-09T16:16:13Z",
         "raw_content_sha256": "8d9a459bc3e22cf799feae37bc7d0bbdd601ef2b8eb3c42781c9fb0897688deb",
         "raw_vintage": "2026-12-09",
         "vintage_source": "legacy_fallback"
@@ -46111,7 +46120,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-09T15:59:44Z",
+      "promoted_at": "2026-12-09T16:16:09Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-09T15:11:33+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46149,9 +46158,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-09T15:11:33+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/d2cf1348dc19f72e/hostexecutor/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/3908362c0d9de94a/hostexecutor/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-09T15:56:07Z",
+        "source_pulled_at": "2026-12-09T16:12:22Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 14
@@ -61855,7 +61864,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-09T16:00:02Z",
+        "raw_built_at": "2026-12-09T16:16:27Z",
         "raw_content_sha256": "ef559fddc87cde625d51f8ccf75732351b2a10dedd384da27288b54cb477b12a",
         "raw_vintage": "2026-12-09",
         "vintage_source": "legacy_fallback"
@@ -61866,7 +61875,16 @@
       "snapshot_id": "sha256:7e6aa56bedfb881c420b92533d678fed6b38923eeb4b77a7cd3bbbdabed09add",
       "source_url": "https://football.razzball.com/projections-qb-restofseason/",
       "vintage": "2026-12-09",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 14,
+        "root": "razzball",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-09@2026-12-09T15:29:41.440214Z",
+        "since": "2026-12-09T16:09:23.531171Z",
+        "hold_level": "amber"
+      }
     },
     "usatoday": {
       "claimed_settings": "12-team, 1-QB leagues. STD / Half / Full PPR columns; QB table has 1QB / 6-pt-TD / Superflex columns. QB uses the 1QB column for all scoring (no per-scoring QB column published).",
