@@ -45,6 +45,10 @@ ROOT_PAGES = ("values.html", "learn.html", "build.html",
               "freshness.html")
 # A page gets the engine when its source carries the <!-- ddf-engine --> marker; ENGINE_PAGES must carry it.
 ENGINE_PAGES = frozenset({"values.html", "learn.html", "build.html", "connect.html"})
+# JEG-1762: an engine page that starts its engine on demand (learn.html keeps it in <template id="learn-engine"> for the
+# How we get our numbers tab) carries its engine data preloads beside the engine, not in the head: inert in the template,
+# so the first view downloads none of the engine's data, and fetched in parallel the moment the engine starts.
+LAZY_ENGINE_PAGES = frozenset({"learn.html"})
 # Files the root pages load from beside them (copied from app/next/). v2/*.js are already published by build_v2_page.
 ROOT_FILES = ("site.js", "styles.css", "players-table-1.json", "ddf-engine.js",
               "values-chart.js", "values-buysell.js", "values-overrides.js", "values-search.js",
@@ -197,7 +201,8 @@ def build_tag_of(engine_html: str) -> str | None:
 def root_page_html(html: str, name: str, engine_html: str | None, tag: str | None, root_pages=ROOT_PAGES,
                    preload: tuple[str, ...] = ()) -> str:
     engine = name in ENGINE_PAGES or ENGINE_MARKER in html
-    links = preload_links(preload) if engine and preload else ""
+    engine_links = preload_links(preload) if engine and preload else ""
+    links = "" if name in LAZY_ENGINE_PAGES else engine_links
     html = rewrite_links(html, root_pages)
     html = html.replace(ICON_BLANK, ICON_SITE)
     if tag:
@@ -222,7 +227,7 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
             raise ValueError(f"{name}: needs the engine page, which is not built")
         if html.count(ENGINE_MARKER) != 1:
             raise ValueError(f"{name}: needs exactly one {ENGINE_MARKER} marker before its own scripts")
-        html = html.replace(ENGINE_MARKER, engine_block(engine_html), 1)
+        html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html), 1)
     return html
 
 

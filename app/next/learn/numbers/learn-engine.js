@@ -20,6 +20,70 @@
 
   function engine() { return window.DDF && window.DDF.engine ? window.DDF.engine : null; }
 
+  /* ---- the engine, started on demand (JEG-1762) ----
+     learn.html keeps the engine (its hidden page, scripts and data islands, as build_root_pages.py injects it) in
+     <template id="learn-engine"> so the Writing tab loads without it. boot() puts it into the page once and runs its
+     scripts in document order: the external ones are all requested at once and run in order (async = false), and an
+     inline script runs once every external script before it has run. That is the order those inline scripts relied
+     on when the parser ran them (some wait for DOMContentLoaded, i.e. for the deferred engine scripts, before reading
+     window.TradeValueProductData). Its data files are fetched up front (see below), so they download in parallel too.
+     A page without the template (the engine already in the page) boots at once. */
+  var booting = null, pendingRebuild = [];
+  function runScript(old) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      Array.prototype.forEach.call(old.attributes, function (a) { if (a.name !== 'type') s.setAttribute(a.name, a.value); });
+      if (old.src) {
+        s.async = false;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { reject(new Error('could not load ' + old.getAttribute('src'))); };
+      } else {
+        s.text = old.text;
+      }
+      old.replaceWith(s);
+      if (!old.src) resolve();
+    });
+  }
+  function boot() {
+    if (booting) return booting;
+    var tpl = document.getElementById('learn-engine');
+    if (!tpl || !tpl.content) {
+      booting = Promise.resolve();
+    } else {
+      var frag = document.importNode(tpl.content, true);
+      var js = Array.prototype.filter.call(frag.querySelectorAll('script'), function (s) {
+        var t = (s.getAttribute('type') || '').trim().toLowerCase();
+        return !t || t === 'text/javascript' || t === 'application/javascript';
+      });
+      js.forEach(function (s) { s.setAttribute('type', 'text/x-learn-engine'); });   // inert until run below
+      /* The engine data preloads the builder puts beside the engine become plain fetches, started once the fetch-share
+         shim has run (below): the engine's own fetches of the same URLs reuse them, so the data still downloads in
+         parallel with the scripts, and Chrome does not report a preload the slow engine reads more than a few seconds
+         later (on a throttled phone it did, four times). */
+      var data = Array.prototype.map.call(frag.querySelectorAll('link[rel="preload"][as="fetch"]'), function (l) {
+        var href = l.getAttribute('href');
+        l.remove();
+        return href;
+      });
+      tpl.replaceWith(frag);
+      var before = [];   // every script so far, in order
+      js.forEach(function (s) {
+        if (s.src) before.push(runScript(s));
+        else if (!before.length) before.push(runScript(s));   // nothing before it (the fetch-share shim): run it now
+        else before.push(Promise.all(before.slice()).then(function () { return runScript(s); }));
+      });
+      data.forEach(function (href) { window.fetch(href).catch(function () {}); });
+      booting = Promise.all(before);
+    }
+    booting = booting.then(function () {
+      var E = engine();
+      if (!E) throw new Error('engine missing');
+      pendingRebuild.splice(0).forEach(function (fn) { if (E.on) E.on(fn); });
+      return E;
+    });
+    return booting;
+  }
+
   /* ---- settings ---- */
   function rosterLabel(r) {
     return ['QB', 'RB', 'WR', 'TE', 'FLEX'].map(function (k) { return k + (r[k] || 0); }).join(' ') +
@@ -440,9 +504,8 @@
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
   function load(settings) {
-    var E = engine();
-    if (!E) return Promise.reject(new Error('engine missing'));
-    return E.ready.then(function (C) {
+    return boot().then(function (E) { return E.ready; }).then(function (C) {
+      var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
       if (settings) applyHere(C, settings);
@@ -455,6 +518,7 @@
   window.DDFLearnEngine = {
     CHARTS: CHARTS, LABELS: LABELS, SCORING_LABEL: SCORING_LABEL,
     load: load, snapshot: snapshot, health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,
-    rosterLabel: rosterLabel, onRebuild: function (fn) { var E = engine(); if (E && E.on) E.on(fn); }
+    rosterLabel: rosterLabel, boot: boot,
+    onRebuild: function (fn) { var E = engine(); if (E && E.on) E.on(fn); else pendingRebuild.push(fn); }
   };
 })();
