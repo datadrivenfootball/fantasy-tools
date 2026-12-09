@@ -47,6 +47,18 @@
     const text = String(name == null ? "" : name).replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
     return text || fallback || "";
   };
+  // JEG-1744: the roster input date as a real calendar 'YYYY-MM-DD' (the same rule as app/next/site.js cleanDate), else null.
+  const cleanDate = value => {
+    const m = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return null;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? value : null;
+  };
+  // JEG-1744: a platform league ID (ESPN, Yahoo and Sleeper IDs are digits; letters, '.', '_' and '-' are allowed), else null.
+  const cleanLeagueId = value => {
+    const text = typeof value === "number" && Number.isInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+    return /^[A-Za-z0-9._-]{1,40}$/.test(text) ? text : null;
+  };
 
   let idCounter = 0;
   function newId(prefix) {
@@ -117,11 +129,16 @@
     const ui = isObject(raw.ui) ? raw.ui : {};
     return {...base, id: String(raw.id || base.id), settings: isObject(raw.settings) ? raw.settings : null, teams,
       myTeamId: ids.has(String(raw.myTeamId)) ? String(raw.myTeamId) : null, updatedAt: Number(raw.updatedAt) || base.updatedAt,
+      // JEG-1744: written by app/next/setup-entry.js; absent (not null) when missing or invalid, as older saves had them
+      ...((typeof raw.ownTeamId === "string" || Number.isInteger(raw.ownTeamId)) && ids.has(String(raw.ownTeamId)) ? {ownTeamId: String(raw.ownTeamId)} : {}),   // JEG-1696 Viewing as
+      ...(cleanDate(raw.enteredAt) ? {enteredAt: raw.enteredAt} : {}),                                          // JEG-1564 roster date
+      ...(cleanLeagueId(raw.leagueId) ? {leagueId: cleanLeagueId(raw.leagueId)} : {}),                          // JEG-1564, this device only
       ui: {...base.ui, ...ui, finderSettings: normalizeFinderSettings(ui.finderSettings), filters: {...base.ui.filters, ...(isObject(ui.filters) ? ui.filters : {})}, sort: {...base.ui.sort, ...(isObject(ui.sort) ? ui.sort : {})}}};
   }
 
   // ---------- pure operations: each returns a new workspace ----------
   const touch = (ws, now) => ({...ws, updatedAt: now || Date.now()});
+  const without = (ws, keys) => { const out = {...ws}; keys.forEach(k => delete out[k]); return out; };
   const mapTeam = (ws, id, fn, now) => {
     if (!ws.teams.some(t => t.id === id)) return ws;
     return touch({...ws, teams: ws.teams.map(t => (t.id === id ? {...fn(t), updatedAt: now || Date.now()} : t))}, now);
@@ -134,7 +151,8 @@
     },
     removeTeam(ws, id) {
       if (!ws.teams.some(t => t.id === id)) return ws;
-      return touch({...ws, teams: ws.teams.filter(t => t.id !== id), myTeamId: ws.myTeamId === id ? null : ws.myTeamId});
+      const next = {...ws, teams: ws.teams.filter(t => t.id !== id), myTeamId: ws.myTeamId === id ? null : ws.myTeamId};
+      return touch(ws.ownTeamId === id ? without(next, ["ownTeamId"]) : next);
     },
     renameTeam: (ws, id, name) => mapTeam(ws, id, t => ({...t, name: cleanName(name, t.name)})),
     // extra.provenance: the caller's DDFRosterProvenance transition (a paste, a reconciled item); without it the change
@@ -146,11 +164,14 @@
     }),
     clearTeam: (ws, id) => mapTeam(ws, id, t => ({...t, entries: [], sourceText: "", sourceTeam: null, removed: [],
       provenance: provenanceOf(P.clear(t.provenance, {now: Date.now()}))})),
-    // JEG-1190: every team goes; the league's settings, name and view choices stay.
-    clearLeague: ws => (ws.teams.length ? touch({...ws, teams: [], myTeamId: null}) : ws),
+    // JEG-1190: every team goes; the league's settings, name and view choices stay. JEG-1744: the "Viewing as" team,
+    // roster date and league ID go too, since they described the rosters that were cleared.
+    clearLeague: ws => (ws.teams.length ? touch(without({...ws, teams: [], myTeamId: null}, ["ownTeamId", "enteredAt", "leagueId"])) : ws),
     setSourceText: (ws, id, text) => mapTeam(ws, id, t => ({...t, sourceText: String(text || "")})),
     addRemoved: (ws, id, key) => mapTeam(ws, id, t => ({...t, removed: t.removed.includes(String(key)) ? t.removed : t.removed.concat([String(key)])})),
-    setMyTeam: (ws, id) => (id === null || ws.teams.some(t => t.id === id) ? touch({...ws, myTeamId: id}) : ws),
+    // JEG-1744: marking your team here also makes it the team "Viewing as" goes back to (site.js reads ownTeamId).
+    setMyTeam: (ws, id) => (id === null || ws.teams.some(t => t.id === id)
+      ? touch(id === null ? without({...ws, myTeamId: null}, ["ownTeamId"]) : {...ws, myTeamId: id, ownTeamId: id}) : ws),
     // dir: -1 up, +1 down. Order is display only.
     moveTeam(ws, id, dir) {
       const from = ws.teams.findIndex(t => t.id === id);
@@ -182,7 +203,8 @@
   const serialize = ws => JSON.stringify({v: VERSION, workspaces: [ws], activeId: ws.id});
 
   // Export: one Workspace object (no wrapper). Import validates and returns {workspace} or {error}.
-  const exportJson = ws => JSON.stringify(ws, null, 2);
+  // JEG-1744: leagueId stays on this device (JEG-1564), so a downloaded file leaves it out.
+  const exportJson = ws => JSON.stringify(without(ws, ["leagueId"]), null, 2);
   function importJson(text) {
     let data;
     try { data = JSON.parse(text); } catch (error) { return {error: "That file is not valid JSON."}; }
