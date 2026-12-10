@@ -242,6 +242,17 @@ def validate_week_doc(doc: dict, expected_week: int | None = None) -> None:
                     int(k)
                     if not isinstance(v, (int, float)) or v != v:
                         raise HistoryError(f"{source}: non-numeric native {k}={v!r}")
+            natives_sf = entry.get("natives_sf")
+            if natives_sf is not None:
+                if any(s not in SCORINGS for s in natives_sf):
+                    raise HistoryError(f"{source}: natives_sf must be keyed by {SCORINGS}")
+                for s, cells in natives_sf.items():
+                    if not cells:
+                        raise HistoryError(f"{source}: empty {s} natives_sf")
+                    for k, v in cells.items():
+                        int(k)
+                        if not isinstance(v, (int, float)) or v != v:
+                            raise HistoryError(f"{source}: non-numeric natives_sf {k}={v!r}")
         elif entry.get("kind") == "projection":
             if PROJECTION_FIELDS.get(source) != entry.get("field"):
                 raise HistoryError(f"{source}: field {entry.get('field')!r}")
@@ -278,21 +289,22 @@ def published_entries_from_rows(rows: list[dict]) -> list[dict]:
     is one bake's latest pull (every immutable revision the ingests saved);
     which one is the week's snapshot is merge()'s job (select rule)."""
     groups: dict = {}
-    # 12 teams, 1 QB only: superflex / 2-QB rows share a bake (FantasyCalc
-    # saves both since feat/superflex-publisher-values) and must never mix
-    # into the 1-QB natives the engine derives the chart from.
-    rows = [r for r in rows if r.get("source") in PUBLISHED and r.get("week") is not None
-            and int(r.get("qb_slots") or 1) == 1 and int(r.get("league_teams") or 12) == 12
+    base = [r for r in rows if r.get("source") in PUBLISHED and r.get("week") is not None
+            and int(r.get("league_teams") or 12) == 12
             and (r.get("variant") or "as_published") == "as_published"]
+    # 1-QB rows build the canonical natives the engine prices from.
+    rows_1qb = [r for r in base if int(r.get("qb_slots") or 1) == 1]
+    # 2-QB rows are saved as natives_sf alongside matching 1-QB groups.
+    rows_sf = [r for r in base if int(r.get("qb_slots") or 1) == 2]
     # Validate the original label before any int() grouping can truncate it.
-    for row in rows:
+    for row in rows_1qb:
         if row["source"] == "fantasycalc":
             evidence_week({"source": row["source"], "bake_ids": [row.get("bake_id")],
                            "origin": "supabase:public.source_trade_values",
                            "week_evidence": {"rule": "week_column_pull",
                                              "week_column": row["week"],
                                              "pulled_at": row.get("pulled_at")}})
-    for row in _latest_pull_per_bake(rows):
+    for row in _latest_pull_per_bake(rows_1qb):
         source = row["source"]
         if int(row.get("season") or SEASON) != SEASON:
             continue
@@ -308,6 +320,19 @@ def published_entries_from_rows(rows: list[dict]) -> list[dict]:
             g["content"].add(str(row["source_content_date"])[:10])
         if row.get("bake_id"):
             g["bakes"].add(row["bake_id"])
+    # Attach superflex/2-QB natives to matching 1-QB groups (same source/week/bake).
+    for row in _latest_pull_per_bake(rows_sf):
+        source = row["source"]
+        if int(row.get("season") or SEASON) != SEASON:
+            continue
+        scoring = SB_SCORING.get(row["scoring"])
+        if scoring is None or row.get("player_key") is None or row.get("native_value") is None:
+            continue
+        version = (row.get("bake_id"), str(row.get("pulled_at")))
+        key = (source, int(row["week"]), version)
+        if key in groups:
+            groups[key].setdefault("natives_sf", {}).setdefault(scoring, {})[
+                str(int(row["player_key"]))] = float(row["native_value"])
     out = []
     for (source, week_col, _version), g in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2][1])):
         if len(g["content"]) > 1:
@@ -329,6 +354,8 @@ def published_entries_from_rows(rows: list[dict]) -> list[dict]:
                  "pulled_at": pulled, "bake_ids": sorted(g["bakes"]),
                  "complete": all(s in g["natives"] for s in SCORINGS),
                  "natives": g["natives"], "sort_key": [pulled, ORIGIN_RANK["supabase"]]}
+        if g.get("natives_sf"):
+            entry["natives_sf"] = g["natives_sf"]
         entry["week"] = evidence_week(entry)
         if entry["week"] != week_col:
             raise HistoryError(f"{source}: week column {week_col} but content week {entry['week']}")
@@ -418,7 +445,7 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     # revision as an immutable bake, so reading the base tables (not the
     # latest-pull view) recovers a version replaced between two chain runs.
     cols = "source,season,week,scoring,player_key,native_value,source_content_date,pulled_at,bake_id,qb_slots,league_teams,variant"
-    grain = f"&season=eq.{SEASON}&league_teams=eq.12&qb_slots=eq.1&variant=eq.as_published"
+    grain = f"&season=eq.{SEASON}&league_teams=eq.12&qb_slots=in.(1,2)&variant=eq.as_published"
 
     def published_rows(table, source_filter):
         rows, offset = [], 0
