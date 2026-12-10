@@ -8,8 +8,8 @@
   var HERE = location.origin + location.pathname;
   /* Staying signed in (Jeremy, 2026-11-28: the app moves to its own address, https://ddf-app.github.io).
      On its own origin the session is remembered (localStorage), like FantasyPros. On the shared
-     datadrivenfootball.github.io origin (the public site lives there too) it stays in this tab only. */
-  var REMEMBER = location.hostname !== "datadrivenfootball.github.io";
+     ddf.galleryparkholdings.com origin (the public site lives there too) it stays in this tab only. */
+  var REMEMBER = location.hostname !== "ddf.galleryparkholdings.com";
   var sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: REMEMBER ? window.localStorage : window.sessionStorage}});
   var $ = function (id) { return document.getElementById(id); };
   var NAMES = {espn: "ESPN", yahoo: "Yahoo", sleeper: "Sleeper"};

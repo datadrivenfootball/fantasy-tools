@@ -22,7 +22,7 @@
  * and a "ddf-staging:ready" event on document. */
 (function () {
   "use strict";
-  var LIVE = "https://datadrivenfootball.github.io/fantasy-tools/";
+  var LIVE = "https://ddf.galleryparkholdings.com/";
   var SUPABASE_URL = "https://iskiybsimubiujwuchsl.supabase.co";
   var PUBLISHABLE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7"; /* public by design */
   var FN = window.DDF_STAGING_FN || SUPABASE_URL + "/functions/v1/ddf-account"; /* override only in the local test harness */
@@ -43,7 +43,7 @@
      objective and whether any $ shows. Changing it reloads the page so every panel reads the same objective. */
   function objectiveKey() { return "ddf:optimize:" + (S.userId || "anon"); }
   // remembered on DDF's own origin; on the origin shared with the live site, this tab only (as the sign-in, JEG-1732)
-  function store() { return location.hostname !== "datadrivenfootball.github.io" ? window.localStorage : window.sessionStorage; }
+  function store() { return location.hostname !== "ddf.galleryparkholdings.com" ? window.localStorage : window.sessionStorage; }
   S.objective = function () { try { return store().getItem(objectiveKey()) === "money" ? "money" : "championship"; } catch (e) { return "championship"; } };
   S.objectiveControl = function () {
     var wrap = document.createElement("label"); wrap.className = "ddf-objective";
@@ -238,7 +238,7 @@
 
   async function boot() {
     if (!window.supabase) throw new Error("Sign-in did not load. Check your connection and reload.");
-    sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: location.hostname !== "datadrivenfootball.github.io" ? window.localStorage : window.sessionStorage /* remembered on DDF's own origin (ddf-app.github.io), this tab only on the shared one (JEG-1732) */}});
+    sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: location.hostname !== "ddf.galleryparkholdings.com" ? window.localStorage : window.sessionStorage /* remembered on DDF's own origin (ddf-app.github.io), this tab only on the shared one (JEG-1732) */}});
     var sess = (await sb.auth.getSession()).data.session;
     if (!sess) { say("Sign in to see your league here.", true); return; }
     S.userId = sess.user && sess.user.id || null;

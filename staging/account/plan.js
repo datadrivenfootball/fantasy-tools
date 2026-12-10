@@ -402,7 +402,7 @@
     }
     if (!window.supabase) throw new Error("Sign-in did not load. Check your connection and reload.");
     /* Same session as the Add your league page: this tab's sessionStorage. */
-    sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: location.hostname !== "datadrivenfootball.github.io" ? window.localStorage : window.sessionStorage /* remembered on DDF's own origin (ddf-app.github.io), this tab only on the shared one (JEG-1732) */}});
+    sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: location.hostname !== "ddf.galleryparkholdings.com" ? window.localStorage : window.sessionStorage /* remembered on DDF's own origin (ddf-app.github.io), this tab only on the shared one (JEG-1732) */}});
     var session = (await sb.auth.getSession()).data.session;
     if (!session) { status(addLeagueLine("Sign in to see your Season Plan.")); return; }
     var want = QS.get("league"), id = want;
