@@ -1039,7 +1039,7 @@
     return el("div", {id: "v2LgSell"}, levelSwitch(ctx), basisNote, counts,
       el("p", {class: "v2-find-headline", id: "v2LgSellHead", text: `Sell candidates on ${mine.name}: worth more to your league than to you.`}),
       el("ul", {class: "v2-lg-sell", id: "v2LgSellList"}, ...sells.map(c => el("li", {"data-key": c.key},
-        el("b", {text: `${c.name} (${c.pos})`}), ` ${money(c.ours)} to you, ${money(c.theirs)} at your league's depth`))));
+        el("b", {text: `${c.name} (${c.pos})`}), ` ${money(c.ours)} DD to you, ${money(c.theirs)} DD at your league's depth`))));
   }
   function renderSummaryNow() {
     const card = $("v2LgSummary");
@@ -1078,7 +1078,7 @@
       const main = el("tr", {class: "v2-lg-main", "data-team-id": t.id, "data-mine": String(t.isMine)},
         el("td", {class: "num", "data-cell": "rank"}, rk),
         el("th", {scope: "row"}, mark, t.name, t.partial ? el("span", {class: "v2-meta", text: " (partial)"}) : null, none ? el("span", {class: "v2-meta", text: " No roster entered"}) : null),
-        num(t.fund && t.fund.rosterValue, {"data-cell": "rosterF"}), num(t.fund && t.fund.starterValue, {"data-cell": "starterF"}), num(t.fund && t.fund.benchValue, {"data-cell": "benchF"}),
+        num(t.fund && t.fund.rosterValue, {"data-cell": "rosterF", "data-source": "ddf_value"}), num(t.fund && t.fund.starterValue, {"data-cell": "starterF", "data-source": "ddf_value"}), num(t.fund && t.fund.benchValue, {"data-cell": "benchF", "data-source": "ddf_value"}),
         num(t.market && t.market.rosterValue, {"data-cell": "rosterM"}), num(t.market && t.market.starterValue, {"data-cell": "starterM"}), num(t.market && t.market.benchValue, {"data-cell": "benchM"}),
         el("td", {class: "num", "data-cell": "altRank"}, same ? "=" : altText),
         el("td", {class: "num", "data-cell": "projRank"}, rankText(t.rank.proj, ranked)),
@@ -1092,7 +1092,7 @@
       el("caption", {text: `Team summary: roster, starter and bench value in DDF Value and the Trade chart average, ranked by ${basis === "market" ? "Trade chart average" : "DDF Value"} roster value, with the projections rank beside them`}), thead, ...tbodies);
     const cards = el("ul", {class: "v2-lg-cards", id: "v2LgSummaryCards"}, ...rows.map(t => el("li", {class: "v2-lg-card", "data-team-id": t.id, "data-mine": String(t.isMine)},
       el("h4", {}, `${rankText(t.rank[basis], ranked) === "—" ? "" : `#${t.rank[basis]} `}${t.isMine ? "★ " : ""}${t.name}`, t.partial ? " (partial)" : ""),
-      t.hasRoster ? el("div", {}, el("p", {}, `DDF Value: ${money(t.fund.rosterValue)} (start ${money(t.fund.starterValue)}, bench ${money(t.fund.benchValue)})`),
+      t.hasRoster ? el("div", {}, el("p", {}, `DDF Value: ${money(t.fund.rosterValue)} DD (start ${money(t.fund.starterValue)} DD, bench ${money(t.fund.benchValue)} DD)`),
         t.market ? el("p", {}, `Trade chart average: ${money(t.market.rosterValue)} (start ${money(t.market.starterValue)}, bench ${money(t.market.benchValue)})`) : null,
         t.rank[alt] ? el("p", {}, `${alt === "market" ? "Trade chart average" : "DDF Value"} rank: ${t.rank[alt]}`) : null,
         t.rank.proj ? el("p", {}, `DDF Value (projections) rank: ${t.rank.proj}`) : null,
@@ -1179,7 +1179,7 @@
           const leave = view === "market" ? withAvg(leaving) : leaving;
           const arrive = view === "market" ? withAvg(arriving) : arriving;
           const imp = F.rosterImpact(roster, leave, arrive, ctx.shape, key);
-          return `${view === "ddf" ? "DDF Value" : "Trade chart average"} ${money(imp.before.starterValue)} → ${money(imp.after.starterValue)} (${signed(imp.starterDelta)})`;
+          return `${view === "ddf" ? "DDF Value" : "Trade chart average"} ${money(imp.before.starterValue)}${view === "ddf" ? " DD" : ""} → ${money(imp.after.starterValue)}${view === "ddf" ? " DD" : ""} (${signed(imp.starterDelta)}${view === "ddf" ? " DD" : ""})`;
         });
         return el("p", {class: "v2-meta"}, el("b", {text: `${who} best starting lineup: `}), `${parts.join("; ")}.`);
       };

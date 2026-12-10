@@ -60,8 +60,8 @@
     return '<div class="why-lu"><p class="why-lu-h"><b>' + esc(o.title) + "</b> <small>" + esc(o.basis) + "</small></p>"
       + '<table class="why-lt"><thead><tr><th scope="col"><span class="why-sr">Slot</span></th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody>'
       + t.rows.concat(t.extra || []).map(tr).join("")
-      + '</tbody></table><p class="why-tot" data-starters-before="' + one(t.before) + '" data-starters-after="' + one(t.after) + '"><span>Starters</span> <span class="why-n">' + one(t.before)
-      + '</span> to <span class="why-n">' + one(t.after) + '</span> <span class="why-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + "</span></p></div>";
+      + '</tbody></table><p class="why-tot" data-starters-before="' + one(t.before) + '" data-starters-after="' + one(t.after) + '"><span>Starters</span> <span class="why-n">' + one(t.before) + " DD"
+      + '</span> to <span class="why-n">' + one(t.after) + " DD" + '</span> <span class="why-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + " DD" + "</span></p></div>";
   }
 
   // ---------- "changes": the Build a Trade card ----------
@@ -69,9 +69,9 @@
   function changedRow(r) {
     var a = r.after, b = r.before, d = valueOf(a) - valueOf(b);
     var now = a
-      ? '<b class="lu-nm">' + esc(a.name) + "</b>" + inj(a) + ' <span class="lu-v">' + one(a.value) + "</span>" + (a.tag ? ' <span class="lu-tag" data-tag="' + esc(a.tag) + '">' + esc(a.tag) + "</span>" : "")
+      ? '<b class="lu-nm">' + esc(a.name) + "</b>" + inj(a) + ' <span class="lu-v">' + one(a.value) + " DD</span>" + (a.tag ? ' <span class="lu-tag" data-tag="' + esc(a.tag) + '">' + esc(a.tag) + "</span>" : "")
       : '<b class="lu-nm lu-empty">Empty</b>';
-    var was = b ? 'for <s>' + esc(b.name) + " " + one(b.value) + "</s>" + inj(b) : "an empty slot before";
+    var was = b ? 'for <s>' + esc(b.name) + " " + one(b.value) + " DD</s>" + inj(b) : "an empty slot before";
     return '<div class="lu-row lu-chg" data-slot="' + esc(r.slot) + '" data-changed><span class="lu-slot">' + esc(r.slot) + '</span><span class="lu-now">' + now + "</span>"
       + '<span class="lu-d" data-dir="' + dirOf(d) + '">' + shown(d) + '</span><span class="lu-was">' + was + "</span></div>";
   }

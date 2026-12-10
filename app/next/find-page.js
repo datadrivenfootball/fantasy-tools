@@ -289,7 +289,7 @@
       + (t.unbalanced ? '<p class="muted pk-note">Uneven player counts: the team getting more players has no bench player left to add.</p>' : "")
       + (window.DDFWhy && t.fit ? '<details class="why" data-why data-group="' + esc(g.id) + '"><summary aria-label="Why this offer: ' + esc(names(t.give)) + " for " + esc(names(t.receive)) + '">Why</summary><div class="why-slot"></div></details>' : "")
       + "</div>"
-      + '<div class="pk-gain"><small>Trade value (' + esc(B.you) + ')</small><b class="gain" data-trade-value="' + shown(t.edge) + '">' + shown(t.edge) + "</b>"
+      + '<div class="pk-gain"><small>Trade value (' + esc(B.you) + ')</small><b class="gain" data-trade-value="' + shown(t.edge) + '">' + shown(t.edge) + (B.you === "DDF" ? " DD" : "") + "</b>"
       + lineupMini(t, "you", "Your starters", B.you) + lineupMini(t, "them", "Their starters", B.them) + "</div>"
       + '<div class="pk-act"><a class="button" data-build href="' + esc(hrefFor(t, g.partner)) + '">Build a Trade <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
   }
@@ -373,8 +373,8 @@
         + '<div class="pk-main"><div class="pk-ex"><div class="pk-side"><small>You drop</small><b>' + esc(drop || "Nobody (open roster spot)") + "</b></div>"
         + '<span class="pk-arrow" aria-hidden="true">&rarr;</span><div class="pk-side"><small>You add</small><b>' + esc(r.name) + " · " + esc(r.pos) + "</b></div></div>"
         + '<div class="pk-meta"><span class="ptag wv">Waivers</span><span class="fit">' + esc(r.verdict) + '</span><span class="ptag" data-basis-tag>' + DDF.find.BASES[e.basis] + "</span></div></div>"
-        + '<div class="pk-gain"><small>' + (bench ? "Depth value (bench, " + esc(B.you) + ")" : "Your starters (" + esc(B.you) + ")") + '</small><b class="gain">' + shown(e.gain) + "</b>"
-        + '<small class="pk-total">With bench ' + shown(r.totalDelta) + "</small></div>"
+        + '<div class="pk-gain"><small>' + (bench ? "Depth value (bench, " + esc(B.you) + ")" : "Your starters (" + esc(B.you) + ")") + '</small><b class="gain">' + shown(e.gain) + (B.you === "DDF" ? " DD" : "") + "</b>"
+        + '<small class="pk-total">With bench ' + shown(r.totalDelta) + (B.you === "DDF" ? " DD" : "") + "</small></div>"
         + '<div class="pk-act"><a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
     }).join("");
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."

@@ -530,3 +530,7 @@ nav.ws-steps .ws-viewas.is-other select{border-color:#e96528;box-shadow:inset 0 
 @media(max-width:359px){header .morewrap>button{padding-inline:8px}header .ddf-chipwrap .ddf-chip{padding-inline:8px}header .ddf-chip i{display:none}}
 /* very narrow phones (320): the unnamed-league chip ("League"), Bookmark, the 44px freshness dot and Menu need 6px gaps to fit */
 @media(max-width:340px){body:not(.home2) header .header-inner{gap:6px!important}}
+/* JEG-1912: DD unit label for DDF value cells in next-app tables */
+td[data-col="ddf"].num::after,td[data-col="ddf_value"].num::after,td[data-ddf].num::after{content:"\202FDD";font-size:0.72em;opacity:0.72}
+.ddf-dd-caption{font-size:11px;color:#8a9b8e;padding:2px 16px;background:transparent}
+.ddf-dd-caption abbr{text-decoration:underline dotted;cursor:help;font-style:normal}

@@ -112,7 +112,7 @@
   // Tier wording (Jeremy 2026-11-07). Never a promise: "about", "we found".
   var HEADLINE = {big: "Big opportunity", medium: "A real opportunity", marginal: "A small edge", none: "No meaningful move right now"};
   function lineFor(tier, gain, pct, reason) {
-    var n = "about " + gain.toFixed(1) + " value (" + fmt(pct) + " of your team)";
+    var n = "about " + gain.toFixed(1) + " DD value (" + fmt(pct) + " of your team)";
     if (reason === "unsized") return "We could not size your best move: too few of your players have a value yet.";
     if (reason === "unchecked") return "We had no other team's roster and no available players to check, so no move was sized.";
     if (reason === "small") return "The best move we found adds only " + n + ", too small to be worth chasing.";
