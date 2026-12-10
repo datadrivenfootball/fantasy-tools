@@ -311,6 +311,17 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     say('Select all in the box and copy it.');
     return false;
   };
+  /* JEG-1812: the AI section's main button copies one short line that sends the chatbot to the full guide page
+     (built beside this page). The full prompt stays on #copy-prompt for chatbots that can't open links. */
+  window.DDF.aiGuideLine = function(){
+    var u = new URL('ai-instructions.html', location.href); u.search = ''; u.hash = '';
+    return "Please read Data Driven Football's guide for AI assistants at " + u.href +
+      " and use it to help me with my fantasy football league.";
+  };
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('#copy-ai-line'); if(!b) return;
+    window.DDF.copyText(window.DDF.aiGuideLine(), document.getElementById('copy-status'), 'Prompt copied.');
+  });
 })();
 
 /* ===== Chat link state: window.DDF.link =====

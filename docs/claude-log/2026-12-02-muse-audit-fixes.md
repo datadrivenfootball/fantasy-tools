@@ -35,3 +35,20 @@ valid ones for staging only. Nothing merged or deployed.
   `tests.test_launch_qa_surfaces` still passes.
 - Not changed: the FantasyCalc series tooltip still says "live market activity"; it is outside the panel he approved.
   The new `vlegend-zero` list uses default list styling; not checked in a browser.
+
+### Addendum: JEG-1812 AI prompt points to a guide page (2026-12-10)
+- Jeremy, by voice, 2026-12-10 6:48 AM CT: "Is there a way we can make it so when you tell it to copy that link, it
+  copies something short that's just directing the link to an open page that has everything we want the AI to go
+  read?"; he answered "Yeah" to building it on staging with a full-prompt fallback.
+- New page `ai-instructions.html` beside the site's pages, written by `make sync` (`build_root_pages.write_ai_guide`)
+  from connect.html's prompt, with `{{DEFAULT_ROSTER}}` filled from `config/roster.json` in the engine's wording.
+- The "Copy AI prompt" button on ai, connect, find, index and values now copies one line:
+  "Please read Data Driven Football's guide for AI assistants at <site>/ai-instructions.html and use it to help me with
+  my fantasy football league." The address is built from the page the person is on, so staging points to staging.
+- Fallback under it: "Chatbot can't open links? Copy the full prompt instead." (button keeps id `copy-prompt`, so the
+  existing per-page full/phone prompt logic and the JEG-1649 test are unchanged).
+- Verified: `tests.test_muse_audit_fixes.AiCopyPointsToGuidePage` (5 tests; fail or error without the change);
+  `node --check app/next/site.js`.
+- Claimed, not confirmed: no browser click test (Playwright not installed here); the guide page's look and the
+  fallback link's layout inside each AI band are unchecked in a browser; `make validate` not run.
+  Verified in a local build (triggered by the render-test harness): dist/ai-instructions.html is written with the noindex tag, and dist/values.html carries the new button.
