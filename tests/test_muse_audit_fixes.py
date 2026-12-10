@@ -169,5 +169,22 @@ class ZeroValueCardNamesStatus(unittest.TestCase):
         self.assertIn('class="vfind-rs"', src)
 
 
+class ValuesShowsItsBuild(unittest.TestCase):
+    """JEG-1809: Values names the data build in its chips, as Learn does, so two loads that disagree can be told apart."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_build_chip_reads_the_build_tag(self):
+        src = (NEXT / "values-chart.js").read_text(encoding="utf-8")
+        fn = re.search(r"function buildChip\(tag\)\{.*?\n", src).group(0)
+        js = fn + "process.stdout.write(JSON.stringify([buildChip('tv-20261202-0623-e5176fb3'),buildChip(null),buildChip('dev')]))"
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), [{"text": "BUILD e5176fb3", "title": "Data build tv-20261202-0623-e5176fb3"}, None, None])
+        self.assertIn("buildChip(m.buildTag)", src)
+
+    def test_values_page_has_the_build_chip(self):
+        page = (NEXT / "values.html").read_text(encoding="utf-8")
+        self.assertIn('<span class="vchip" id="vchip-build" hidden></span>', page)
+
+
 if __name__ == "__main__":
     unittest.main()

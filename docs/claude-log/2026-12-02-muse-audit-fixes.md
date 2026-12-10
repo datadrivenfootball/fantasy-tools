@@ -62,3 +62,15 @@ valid ones for staging only. Nothing merged or deployed.
   `node --check` on values-chart.js and values-search.js.
 - Claimed, not confirmed: `tests/test_values_zero_card_render.py` was written but skips here (no Playwright), and skips
   itself if the data holds no 0.0 player off the active roster. The new line's wording is user-visible and goes to Jeremy.
+
+### Addendum: JEG-1809 Values names its data build (2026-12-10)
+- Values' context chips gain one more: "BUILD <sha>", the commit of the build tag that `make sync` stamps
+  (`tv-YYYYMMDD-HHMM-<sha>`), with the full tag as its tooltip. Learn already shows the same tag. The chip stays hidden
+  when the page has no well-formed tag.
+- Why the values moved in Muse's Dec 2 session: main took automated comparison rebuilds and players.json bakes at
+  10:25, 11:03, 11:17 and 12:03 UTC that morning (git log on origin/main), so a rebuild most likely landed between
+  her two loads. Not proven from the browser side.
+- The tag's HHMM is the committer's own clock zone (git `--date=format:`), not a fixed zone, so the chip shows the
+  commit, not a time.
+- Verified: `tests.test_muse_audit_fixes.ValuesShowsItsBuild` (2 tests; fail or error without the change).
+- Claimed, not confirmed: the chip's look in a browser; the wording is user-visible and goes to Jeremy.

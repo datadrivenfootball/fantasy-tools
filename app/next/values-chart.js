@@ -21,9 +21,12 @@ function applyOverrides(){load()}
 const SCORING={standard:'Standard',half_ppr:'Half PPR',ppr:'Full PPR'};
 const SLOTS=[['QB','QB',1,5],['RB','RB',1,5],['WR','WR',1,5],['TE','TE',1,5],['FLEX','FLEX',1,5],['BENCH','Bench',0,14]];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function buildChip(tag){const sha=tag&&/^tv-\d{8}-\d{4}-([0-9a-f]{7,})$/.exec(tag);return sha?{text:'BUILD '+sha[1],title:'Data build '+tag}:null}
 function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
  $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
+ /* JEG-1809: the build this data came from, as Learn shows it, so two loads of Values can be told apart */
+ const bt=buildChip(m.buildTag),bc=$('vchip-build');if(bt){bc.textContent=bt.text;bc.title=bt.title;bc.hidden=false}
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;
