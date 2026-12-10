@@ -1,4 +1,4 @@
-# JEG-1904: public build target, architecture spec (draft, 2026-12-09)
+# JEG-1904: public build target, architecture spec (drafted 2026-12-09, approved 2026-12-10)
 
 Part of JEG-1730. This is a spec only. Nothing has been built, committed or deployed.
 Repo state read: `809a9555c` (main + PR #1684, merged 2026-12-10 as `5aebce02b`). The v9 wireframe baseline is commit
@@ -463,7 +463,10 @@ Overlaps:
 - **Browsers keep separate storage per origin.** Saved leagues on the private site do not carry over to the public one.
 - **Gate time** grows by the public grid build (cached).
 
-**Open questions** (A is the recommendation in each):
+**Questions** (A was the recommendation in each).
+
+**Decided: Jeremy picked A on all of Q1-Q8 (2026-12-10).** Each option A below is the plan of record, and the B and C
+options are kept for the record only.
 
 - **Q1. How the shared JS is neutralized.**
   - **A.** Fences in the live files, plus pinned esbuild (`npx`) to strip comments from the public JS and CSS.
