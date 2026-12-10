@@ -10,10 +10,10 @@ tests/source_freshness_harness.js before it evaluates the file):
 - FRESH-HONEST: with every weekly chart on Week 4 and the content week at 5,
   every source is flagged "older" -- but the first load is not emptied.
   A build that excludes by calendar week alone must fail it.
-- FRESH-MIXED: with FantasyCalc on Week 5 and the rest on Week 4, the Week 4
-  weekly charts are excluded from the first load (still selectable), and the
-  ESPN anchor / rest-of-season curves are not. A build that never excludes,
-  or that excludes rest-of-season curves, must fail it.
+- FRESH-MIXED: with FantasyCalc on Week 5 and the rest on Week 4, the
+  reference week is 4 (the view's week = oldest source week), and no weekly
+  source is excluded from first load (JEG-1783). A build that uses the max
+  source week (which would exclude Week 4 sources) must fail it.
 - FRESH-DEFAULTS: curve-widget's first-load default set and its
   defaultGroupedSources guard both honour the exclusion; a widget that drops
   the exclusion from the guard must fail it.
@@ -50,12 +50,10 @@ ROS_KEYS = ["espn", "cbsros", "razzball", "espn_vorp", "cbsros_vorp", "razzball_
 
 # Simulated broken implementations (text mutations of the shipped JS).
 THURSDAY_FLIP = [("Date.UTC(2026, 8, 8); // Tue 2026-09-08", "Date.UTC(2026, 8, 10); // Thu")]
-EXCLUDE_BY_CALENDAR = [("Math.min(Math.max(...weeklyWeeks), currentWeek)", "currentWeek")]
-NEVER_EXCLUDE = [("row.vintage_week !== null && row.vintage_week < referenceWeek", "false")]
-EXCLUDE_ROS_TOO = [('row.excluded_on_first_load = row.cadence === "weekly" && referenceWeek !== null &&',
-                    "row.excluded_on_first_load = referenceWeek !== null &&"),
-                   ('.filter(row => row.cadence === "weekly" && row.vintage_week !== null)',
-                    ".filter(row => row.vintage_week !== null)")]
+EXCLUDE_BY_CALENDAR = [("Math.min(...weeklyWeeks, currentWeek)", "currentWeek")]
+# USE_MAX_WEEK simulates the old (pre-JEG-1783) behaviour: referenceWeek = newest
+# source week. This would exclude Week 4 sources when FantasyCalc is on Week 5.
+USE_MAX_WEEK = [("Math.min(...weeklyWeeks, currentWeek)", "Math.min(Math.max(...weeklyWeeks), currentWeek)")]
 GUARD_IGNORES_EXCLUSION = [("return defaultIndexedSourceKeys(inputs, excluded).every(",
                             "return defaultIndexedSourceKeys(inputs).every(")]
 HARDCODED_AVAILABLE = [("if (coverage.count === null) {", "if (false) {")]
@@ -86,11 +84,9 @@ def all_week(sources, week):
 def mixed_sources():
     """FantasyCalc (raw + adjusted) on Week 5, every other weekly chart on Week 4.
 
-    The rest-of-season legs are also put on Week 4 (2026-10-08): first-load
-    exclusion must never apply to them even when they are behind the weekly
-    reference. Left at the fixture's own vintage, they were on Week 5 after the
-    week-5 refresh, so the EXCLUDE_ROS_TOO mutation excluded nothing and its
-    negative test went red without the guard having changed."""
+    The rest-of-season legs are also put on Week 4 (2026-10-08) so their weeks
+    are consistent with the scenario. The reference week should be 4 (the view's
+    week = min of all source weeks), and no weekly source should be excluded."""
     out = all_week(fixture_sources(), 4)
     out["fantasycalc"]["week_designated"] = "Week 5"
     out["fantasycalc"]["content_vintage"] = "Week 5"
@@ -127,13 +123,17 @@ def honest_violations(mutations=()):
 
 
 def mixed_violations(mutations=()):
+    """FantasyCalc on Week 5, others on Week 4, contentWeek 5.
+
+    JEG-1783: reference = view's week = 4 (min), no source excluded on first load.
+    """
     f = run({"cmd": "freshness", "sources": mixed_sources(), "today": "2026-10-06",
              "mutations": list(mutations)})
-    expected = {"usatoday", "fantasypros", "cbs", "usatoday_adjusted",
-                "fantasypros_adjusted", "cbs_adjusted"}
     problems = []
-    if set(f["first_load_excluded"]) != expected:
-        problems.append(f"excluded {sorted(f['first_load_excluded'])} != {sorted(expected)}")
+    if f["first_load_reference_week"] != 4:
+        problems.append(f"reference week should be 4 (view's week), got {f['first_load_reference_week']}")
+    if f["first_load_excluded"]:
+        problems.append(f"mixed-week first load excluded sources: {sorted(f['first_load_excluded'])}")
     for key in ROS_KEYS:
         if f["series"][key]["excluded_on_first_load"]:
             problems.append(f"rest-of-season {key} excluded")
@@ -210,14 +210,13 @@ class FreshnessFlagTest(unittest.TestCase):
     def test_negative_calendar_only_exclusion_is_caught(self):
         self.assertTrue(honest_violations(EXCLUDE_BY_CALENDAR))
 
-    def test_mixed_week_excludes_older_weekly_charts(self):
+    def test_mixed_week_uses_view_week_no_exclusion(self):
+        """JEG-1783: mixed week uses min source week as reference, no exclusion."""
         self.assertEqual(mixed_violations(), [])
 
-    def test_negative_never_exclude_is_caught(self):
-        self.assertTrue(mixed_violations(NEVER_EXCLUDE))
-
-    def test_negative_excluding_rest_of_season_is_caught(self):
-        self.assertTrue(mixed_violations(EXCLUDE_ROS_TOO))
+    def test_negative_max_week_reference_is_caught(self):
+        """Old behaviour (max source week as reference) must fail FRESH-MIXED."""
+        self.assertTrue(mixed_violations(USE_MAX_WEEK))
 
     def test_shipped_fixture_vintages_resolve(self):
         """Every source in the shipped fixture gets a week from its own metadata."""
@@ -359,13 +358,15 @@ class PairRegistryTest(unittest.TestCase):
         self.assertEqual(r["reason_code"], "insufficient_overlap")
         self.assertLess(r["shared_players"], 40)
 
-    def test_stale_vintage_row_in_mixed_weeks(self):
+    def test_behind_source_available_on_first_load_in_mixed_weeks(self):
+        """JEG-1783: in a mixed week, all sources show on first load."""
         reg = registry(sources=mixed_sources())
         for method in ("adjusted", "indexed"):
             r = row(reg, "usatoday", method)
             self.assertTrue(r["available"], "older-week sources stay selectable")
-            self.assertTrue(r["excluded_on_first_load"])
-            self.assertEqual(r["reason_code"], "stale_vintage")
+            self.assertFalse(r["excluded_on_first_load"],
+                             "view's-week sources must not be excluded on first load")
+            self.assertIsNone(r["reason_code"])
             self.assertEqual(r["vintage_week"], 4)
         fc = row(reg, "fantasycalc", "adjusted")
         self.assertIsNone(fc["reason_code"])
