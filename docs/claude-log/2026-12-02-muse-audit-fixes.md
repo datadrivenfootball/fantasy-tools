@@ -25,3 +25,13 @@ valid ones for staging only. Nothing merged or deployed.
   This page shows which of the seven sources have posted this week's data." Verified by
   `tests.test_muse_audit_fixes.FreshnessSaysFourCharts` (fails on the old lede).
 - Not changed: the page's meta description ("seven sources behind DDF Value"); it was outside the approved wording.
+
+### Addendum: JEG-1805 Values methodology wording (2026-12-10)
+- Jeremy answered "Whatever you recommend" (Dec 10, 6:45 AM CT); the recommendation was both fixes.
+- Values "Sources & methodology" panel: the FantasyCalc line now reads "the live market: what people actually pay in trades"
+  (was "the live market: live market activity, what people actually pay in trades"), and the 0.0 vs dash rule is a
+  two-item legend instead of the tail of one long sentence.
+- Verified: `tests.test_muse_audit_fixes.ValuesMethodologyWording` (2 tests fail on the old page, pass on the new);
+  `tests.test_launch_qa_surfaces` still passes.
+- Not changed: the FantasyCalc series tooltip still says "live market activity"; it is outside the panel he approved.
+  The new `vlegend-zero` list uses default list styling; not checked in a browser.

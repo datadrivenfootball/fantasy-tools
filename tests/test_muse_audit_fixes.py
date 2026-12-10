@@ -74,5 +74,21 @@ class FreshnessSaysFourCharts(unittest.TestCase):
         self.assertNotIn("DDF Value averages seven sources", page)
 
 
+class ValuesMethodologyWording(unittest.TestCase):
+    """JEG-1805 (Jeremy, 2026-12-10: "Whatever you recommend" = both fixes)."""
+
+    def setUp(self):
+        self.page = (NEXT / "values.html").read_text(encoding="utf-8")
+
+    def test_fantasycalc_line_is_not_circular(self):
+        self.assertIn("live market</a>: what people actually pay in trades.", self.page)
+        self.assertNotIn("live market</a>: live market activity", self.page)
+
+    def test_zero_and_dash_are_a_two_item_legend(self):
+        self.assertIn('<ul class="vlegend-zero"><li><strong>0.0</strong>: he’s past the end of that chart’s list', self.page)
+        self.assertIn("<li><strong>— (dash)</strong>: the engine filled him in from the other charts", self.page)
+        self.assertNotIn("indexed value shows 0.0 if he falls past", self.page)
+
+
 if __name__ == "__main__":
     unittest.main()
