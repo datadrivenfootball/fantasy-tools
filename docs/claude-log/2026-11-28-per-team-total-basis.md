@@ -77,3 +77,48 @@ once it lands (pass `pie_basis="per_team"` to `vr.Setting`):
 - `tests/test_eddf.py` `Rescale.test_sum_holds_on_real_values_for_every_scoring_and_team_count`
 - `tests/test_eddf.py` `EnabledCandidates.test_rescale_holds_with_the_enabled_registry_in_every_scoring_and_variant`
 - Prose only: `docs/research/jeg-1735-eddf.md` lines 163 and 356 ("sums to 2352.0").
+
+## Stage 2 (2026-12-09): $200 per team is the default everywhere
+
+Decision (Jeremy, 2026-12-09): "in a 12 team league, the whole pie is 12 x
+200. In a 14 team league 14 * 200. 8 team, 8 x 200." and "we just want to
+adjust scales". Supersedes "flag off by default; staged per surface".
+
+- Default flipped together in `value-model.js` (`VP_DEFAULT_PIE_BASIS`,
+  `vpPieTotal`, `setting.pie_basis` / `setting.budget_per_team`; `input.pie`
+  still wins), `value_reference.py` (`DEFAULT_PIE_BASIS`), the spec reference
+  and `expected_starts_model._pie()`. `per_slot_28` stays as an option.
+- `setting_id()`: the default adds nothing (live ids unchanged);
+  `per_slot_28` now gets `/pie:per_slot_28`; a non-200 budget `/pie:per_team<b>`.
+- The hand-checked worked example (`value_pipeline_worked_example.json`)
+  now declares `"pie_basis": "per_slot_28"` in its setting, so its numbers
+  and every fixture derived from it (basis_*, expected-starts and
+  fractional-seats variants) stay valid unchanged; the four code paths that
+  build a `League` straight from a fixture setting read the key. The
+  per-team twin (`..._per_team.json`, base x 400/280, no pipeline) is what
+  the default must reproduce, in all three engines (`tests/test_pie_basis.py`).
+- Copy: Learn "Value pie" glossary and numbers page ("2,400 = 200 x 12
+  teams"), the values explainer and the math inspector now say per team.
+- Draft tool: `draft-engine.js` prices from weights (`weight / sum x
+  surplus`), so it is scale-invariant; untouched.
+
+### Absolute value-unit thresholds (not changed; decision pending)
+
+The rescale is x1.0204 on the 7-slot roster and x0.8929 with superflex, so no
+single constant keeps a threshold's meaning on both; the MCP twins live in
+Supabase (off limits here). Left as round numbers in the new units:
+- `app/v2/targets.js` `SELL_FLOOR = 5`, `BUY_RANK_MARGIN = 2`
+- `app/v2/trade.js` / `app/v2/finder.js` `EVEN_FLOOR = 1`
+- `app/v2/movers.js` `MOVE = 2.5`, `QUIET = 1.0` (MCP `tools.ts` reads or
+  repeats them: `move = 2.5`)
+- `supabase/functions/mcp/viability.ts` `depthPlayerCutoff` /
+  `deadWeightCutoff = 0.5`; `tools.ts` copy "a gap under 2 points ... 5 or
+  more is meaningful"
+- `pipelines/build_aggregate_diagnostics.py` `max_v >= 10` (noise floor)
+- `app/v2/v2.js` slider step breakpoints (60 / 20 / 8): cosmetic
+- `app/v2/audit-pie.js` `pieDelta 0.5`, `reconcileDelta 1.0` and
+  `tools/audit_health_thresholds.py` floors: health tolerances on totals that
+  agree to float precision, scale-irrelevant in practice
+- `tests/test_fractional_seats_stability.py` `BOUND = 1.0`: still passes.
+Scale-invariant (checked): display floors of 0.05 (half the shown digit),
+`CURVE_COLLAPSE_FLOOR` (chart scale), two-tier leg's 70 cap, draft dollars.
