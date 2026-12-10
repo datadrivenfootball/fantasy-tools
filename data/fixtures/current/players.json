@@ -2,16 +2,16 @@
  "meta": {
   "as_of": "2026-12-10",
   "prior_blend_snapshot": "2026-09-23",
-  "espn_snapshot": "2026-12-09",
+  "espn_snapshot": "2026-12-10",
   "rz_snapshot": "2026-12-09",
-  "cbsros_snapshot": "2026-12-09",
-  "espn_snapshot_id": "sha256:69ecaf78a7d458c3d74a3aed4a92620608962dc58294b432c12a25edca3c1fdc",
-  "cbsros_snapshot_id": "sha256:35acca9332d19614e74ac57e19f19d820a9a24fdbfa87069e60be97f3ee0d3fe",
+  "cbsros_snapshot": "2026-12-10",
+  "espn_snapshot_id": "sha256:1ffd49bff963884ad7333e5f7a1234319231fe437d33a017614da638e98853ab",
+  "cbsros_snapshot_id": "sha256:f6003b2e301af7812c0687455f148888a549c6e0cb607c939754ce51a864dbb7",
   "rz_snapshot_id": "sha256:dece8989b9147d404dd683b8594e52930bcfe3461f6edba14cc04907bd6c5695",
   "n_players": 1165,
   "n_espn_complete": 353,
-  "n_rz_complete": 529,
-  "n_rz_held": 29,
+  "n_rz_complete": 530,
+  "n_rz_held": 28,
   "n_cbsros_complete": 367,
   "universe": {
    "note": "Rows = ESPN's list (priced or listed at 0) + players any current-week published chart or projection source prices. A player not on ESPN's list is espn_status 'absent' (ESPN shown as missing, never 0).",
@@ -169,7 +169,7 @@
   "pricing_note": "pricing labels are uniform 'espn_only' across all positions (JEG-ECR-EXIT 2026-10-05): the primary value IS ESPN, with ESPN-purity (every ESPN-labeled field sourced ONLY from ESPN projections) for every charted position. The source-accounting audit rejects any other label.",
   "content_observation_scopes": {},
   "dataset_status": {
-   "built_at": "2026-12-10T11:46:56Z",
+   "built_at": "2026-12-10T15:27:59Z",
    "as_of": "2026-12-10",
    "summary": {
     "live": 0,
@@ -197,7 +197,7 @@
       "note": "Every charted player carries a current value model value."
      },
      "freshness": {
-      "snapshot_date": "2026-12-09",
+      "snapshot_date": "2026-12-10",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -214,7 +214,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.189476Z"
+        "evaluated_at": "2026-12-10T15:27:59.290593Z"
        }
       ]
      },
@@ -244,7 +244,7 @@
       "note": "Pure read over priced components only \u2014 missing components default to 0.0 in the primary leg (fantasy_points treats 0 identically to 'missing'). No expert blend fills the gap."
      },
      "freshness": {
-      "snapshot_date": "2026-12-09",
+      "snapshot_date": "2026-12-10",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -261,7 +261,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.189476Z"
+        "evaluated_at": "2026-12-10T15:27:59.290593Z"
        }
       ]
      },
@@ -307,7 +307,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.189593Z"
+        "evaluated_at": "2026-12-10T15:27:59.290696Z"
        }
       ]
      },
@@ -353,7 +353,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.189699Z"
+        "evaluated_at": "2026-12-10T15:27:59.290789Z"
        }
       ]
      },
@@ -399,7 +399,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.189803Z"
+        "evaluated_at": "2026-12-10T15:27:59.290878Z"
        }
       ]
      },
@@ -423,7 +423,7 @@
      "status": "stale",
      "shown_in_ui": true,
      "completeness": {
-      "priced": 529,
+      "priced": 530,
       "universe": 1165,
       "note": "Razzball where priced; no fill leg. Rank correlation vs ESPN primary 0.78\u20130.91, never 0.99+ \u2014 verified independent 2026-09-17."
      },
@@ -445,7 +445,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.189907Z"
+        "evaluated_at": "2026-12-10T15:27:59.290963Z"
        }
       ]
      },
@@ -474,7 +474,7 @@
       "note": "CBS native ROS stat coverage from the bake."
      },
      "freshness": {
-      "snapshot_date": "2026-12-09",
+      "snapshot_date": "2026-12-10",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -491,7 +491,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-10T11:46:56.190009Z"
+        "evaluated_at": "2026-12-10T15:27:59.291049Z"
        }
       ]
      },
@@ -694,9 +694,9 @@
    "delta_rz_espn": -35.97,
    "delta_rz_espn_ppg": -7.19,
    "cbsros_ppg": {
-    "standard": 24.04,
-    "half_ppr": 24.04,
-    "ppr": 24.04
+    "standard": 22.84,
+    "half_ppr": 22.84,
+    "ppr": 22.84
    },
    "prior_espn_ros": {
     "standard": 297.44,
@@ -1773,9 +1773,9 @@
    "delta_rz_espn": 0.78,
    "delta_rz_espn_ppg": 0.16,
    "cbsros_ppg": {
-    "standard": 15.8,
-    "half_ppr": 17.7,
-    "ppr": 19.6
+    "standard": 16.3,
+    "half_ppr": 18.2,
+    "ppr": 20.1
    },
    "prior_espn_ros": {
     "standard": 241.02,
@@ -3895,9 +3895,9 @@
    "delta_rz_espn": -28.18,
    "delta_rz_espn_ppg": -5.64,
    "cbsros_ppg": {
-    "standard": 15.68,
-    "half_ppr": 15.68,
-    "ppr": 15.68
+    "standard": 15.64,
+    "half_ppr": 15.64,
+    "ppr": 15.64
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -5717,9 +5717,9 @@
    "delta_rz_espn": -4.14,
    "delta_rz_espn_ppg": -0.83,
    "cbsros_ppg": {
-    "standard": 9.5,
-    "half_ppr": 12.0,
-    "ppr": 14.5
+    "standard": 9.4,
+    "half_ppr": 11.9,
+    "ppr": 14.4
    },
    "prior_espn_ros": {
     "standard": 107.34,
@@ -6110,9 +6110,9 @@
    "delta_rz_espn": -2.07,
    "delta_rz_espn_ppg": -0.41,
    "cbsros_ppg": {
-    "standard": 10.1,
-    "half_ppr": 12.8,
-    "ppr": 15.5
+    "standard": 10.2,
+    "half_ppr": 12.9,
+    "ppr": 15.6
    },
    "prior_espn_ros": {
     "standard": 148.31,
@@ -6601,9 +6601,9 @@
    "delta_rz_espn": -16.19,
    "delta_rz_espn_ppg": -3.24,
    "cbsros_ppg": {
-    "standard": 11.2,
-    "half_ppr": 11.2,
-    "ppr": 11.2
+    "standard": 11.22,
+    "half_ppr": 11.22,
+    "ppr": 11.22
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -7679,9 +7679,9 @@
    "delta_rz_espn": 4.69,
    "delta_rz_espn_ppg": 0.94,
    "cbsros_ppg": {
-    "standard": 7.1,
-    "half_ppr": 8.2,
-    "ppr": 9.3
+    "standard": 7.0,
+    "half_ppr": 8.1,
+    "ppr": 9.2
    },
    "prior_espn_ros": {
     "standard": 149.06,
@@ -9225,9 +9225,9 @@
    "delta_rz_espn": -3.4,
    "delta_rz_espn_ppg": -0.68,
    "cbsros_ppg": {
-    "standard": 5.1,
-    "half_ppr": 6.9,
-    "ppr": 8.7
+    "standard": 5.0,
+    "half_ppr": 6.8,
+    "ppr": 8.6
    },
    "prior_espn_ros": {
     "standard": 83.33,
@@ -10083,9 +10083,9 @@
    "delta_rz_espn": -6.84,
    "delta_rz_espn_ppg": -1.37,
    "cbsros_ppg": {
-    "standard": 6.367,
-    "half_ppr": 8.367,
-    "ppr": 10.367
+    "standard": 7.125,
+    "half_ppr": 8.875,
+    "ppr": 10.625
    },
    "prior_espn_ros": {
     "standard": 144.62,
@@ -12945,9 +12945,9 @@
    "delta_rz_espn": -9.12,
    "delta_rz_espn_ppg": -1.82,
    "cbsros_ppg": {
-    "standard": 4.2,
-    "half_ppr": 5.5,
-    "ppr": 6.8
+    "standard": 4.1,
+    "half_ppr": 5.4,
+    "ppr": 6.7
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -13626,8 +13626,8 @@
    "delta_rz_espn_ppg": -2.65,
    "cbsros_ppg": {
     "standard": 5.6,
-    "half_ppr": 7.4,
-    "ppr": 9.2
+    "half_ppr": 7.3,
+    "ppr": 9.0
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -16202,9 +16202,9 @@
    "delta_rz_espn": 0.04,
    "delta_rz_espn_ppg": 0.01,
    "cbsros_ppg": {
-    "standard": 5.4,
-    "half_ppr": 7.0,
-    "ppr": 8.6
+    "standard": 5.3,
+    "half_ppr": 6.9,
+    "ppr": 8.5
    },
    "prior_espn_ros": {
     "standard": 20.35,
@@ -18108,8 +18108,8 @@
    "delta_rz_espn_ppg": -2.17,
    "cbsros_ppg": {
     "standard": 1.8,
-    "half_ppr": 2.7,
-    "ppr": 3.6
+    "half_ppr": 2.8,
+    "ppr": 3.8
    },
    "prior_espn_ros": {
     "standard": 44.64,
@@ -23729,9 +23729,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 10.03,
     "half_ppr": 12.58,
@@ -23777,6 +23781,11 @@
    },
    "delta_rz_espn": 2.87,
    "delta_rz_espn_ppg": 0.57,
+   "cbsros_ppg": {
+    "standard": 2.6,
+    "half_ppr": 3.4,
+    "ppr": 4.2
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "delta_rz_espn_ppg_demeaned": 1.05,
@@ -31978,9 +31987,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 1.41,
     "half_ppr": 2.01,
@@ -32026,6 +32039,11 @@
    },
    "delta_rz_espn": -1.61,
    "delta_rz_espn_ppg": -0.32,
+   "cbsros_ppg": {
+    "standard": 0.14,
+    "half_ppr": 0.24,
+    "ppr": 0.34
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": {
     "standard": 31.4,
@@ -40634,11 +40652,11 @@
    "sleeper_id": "8154",
    "games_remaining": 5,
    "espn_expected_games": null,
-   "rz_held": "razzball standard 0.2 ppg is 4% of the ESPN/CBS mean 5.1 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 0.2 ppg is 4% of the ESPN/CBS mean 5.6 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 5.1,
-    "half_ppr": 5.3,
-    "ppr": 5.5
+    "standard": 5.625,
+    "half_ppr": 5.75,
+    "ppr": 5.875
    },
    "prior_espn_ros": {
     "standard": 76.26,
@@ -43659,9 +43677,9 @@
     "ppr": 1.0
    },
    "cbsros_ppg": {
-    "standard": 0.3,
-    "half_ppr": 0.4,
-    "ppr": 0.5
+    "standard": 0.225,
+    "half_ppr": 0.35,
+    "ppr": 0.475
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -45437,13 +45455,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -45453,7 +45467,6 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "practice_squad",
@@ -45481,11 +45494,6 @@
     "standard": 0.5,
     "half_ppr": 0.5,
     "ppr": 0.5
-   },
-   "cbsros_ppg": {
-    "standard": 0.14,
-    "half_ppr": 0.24,
-    "ppr": 0.34
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -49508,16 +49516,16 @@
    "espn_complete": false,
    "espn_comp_count": 0,
    "espn_covered": [],
-   "rz_complete": false,
-   "rz_comp_count": 0,
-   "rz_covered": [],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
+   "rz_complete": true,
+   "rz_comp_count": 3,
+   "rz_covered": [
     "half_ppr",
     "ppr",
     "standard"
    ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -49527,7 +49535,6 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -49537,11 +49544,25 @@
    "sleeper_id": "13477",
    "games_remaining": 5,
    "espn_expected_games": null,
-   "rz_held": "razzball half_ppr 1.6 ppg is 47% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
-   "cbsros_ppg": {
-    "standard": 2.6,
-    "half_ppr": 3.4,
-    "ppr": 4.2
+   "rz_ppg": {
+    "standard": 1.2,
+    "half_ppr": 1.6,
+    "ppr": 2.0
+   },
+   "rz_ros": {
+    "standard": 6.0,
+    "half_ppr": 8.0,
+    "ppr": 10.0
+   },
+   "rz_filled_ppg": {
+    "standard": 1.2,
+    "half_ppr": 1.6,
+    "ppr": 2.0
+   },
+   "rz_filled_ros": {
+    "standard": 6.0,
+    "half_ppr": 8.0,
+    "ppr": 10.0
    },
    "prior_espn_ros": {
     "standard": 7.69,
@@ -57931,7 +57952,7 @@
    "player_key": 3302,
    "name": "Brandin Cooks",
    "pos": "WR",
-   "team": "DAL",
+   "team": "SF",
    "espn_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -57966,7 +57987,7 @@
    "depth_chart_position": "SWR",
    "depth_chart_order": 7,
    "sleeper_id": "2197",
-   "games_remaining": 4,
+   "games_remaining": 5,
    "espn_expected_games": null,
    "rz_ppg": {
     "standard": 0.0,
@@ -57975,8 +57996,8 @@
    },
    "rz_ros": {
     "standard": 0.0,
-    "half_ppr": 0.4,
-    "ppr": 0.4
+    "half_ppr": 0.5,
+    "ppr": 0.5
    },
    "rz_filled_ppg": {
     "standard": 0.0,
@@ -57985,8 +58006,8 @@
    },
    "rz_filled_ros": {
     "standard": 0.0,
-    "half_ppr": 0.4,
-    "ppr": 0.4
+    "half_ppr": 0.5,
+    "ppr": 0.5
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
