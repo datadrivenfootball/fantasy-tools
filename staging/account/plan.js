@@ -223,6 +223,34 @@
   }
 
   /* ---------- games ---------- */
+  function renderPlayoffPlanner(plan) {
+    var games = (plan.games || []).filter(function (g) { return g.phase === "playoffs" && isNum(g.week); });
+    if (!games.length) return null;
+    var columns = games.slice().sort(function (a, b) { return a.week - b.week; });
+    var head = el("tr", {}, el("th", {scope: "col", text: "Projection or move"}));
+    columns.forEach(function (g) { head.appendChild(el("th", {scope: "col", text: "Week " + g.week})); });
+    var totals = el("tr", {}, el("th", {scope: "row", text: "Projected lineup total"}));
+    columns.forEach(function (g) {
+      totals.appendChild(el("td", {class: "mono"}, one(g.mine && g.mine.total, missingFor(plan, g.week) || "No projected lineup total for this week")));
+    });
+    var moves = el("tr", {}, el("th", {scope: "row", text: "Moves for this week"}));
+    columns.forEach(function (g) {
+      var current = g.moves || [], list = el("ol");
+      // Keep each week's own recommendation order, even when another week differs.
+      current.forEach(function (m) {
+        list.appendChild(el("li", {}, (m.text || KINDS[m.kind] || "Move") + " ",
+          isNum(m.gain) ? el("b", {class: "mono", text: signed(m.gain)}) : na("No projected change reported for this move")));
+      });
+      moves.appendChild(el("td", {class: "gl-playoff-moves"}, current.length ? list : el("span", {class: "muted", text: "No moves listed"})));
+    });
+    var body = el("tbody", {}, totals, moves);
+    return el("section", {class: "card gl-playoff", "aria-labelledby": "gl-playoff-t"},
+      el("h2", {id: "gl-playoff-t", text: "Playoff Planner"}),
+      el("p", {class: "fine", text: "Projected points by week. Moves keep their current order; a dash means no change was reported, not zero."}),
+      el("div", {class: "gl-playoff-wrap", role: "region", "aria-label": "Playoff projections by week", tabindex: "0"},
+        el("table", {}, el("thead", {}, head), body)));
+  }
+
   function renderGames(plan) {
     var goalLabel = {};
     (plan.goals || []).forEach(function (g) { goalLabel[g.id] = GOAL_SHORT[g.id] || g.label || g.id; });
@@ -356,6 +384,8 @@
     var BRo = window.DDFStaging; /* "Optimize for" (Jeremy, 2026-11-29): the same per-user setting as the other staging pages */
     if (BRo && BRo.objectiveControl) { var oc = el("p", {class: "gl-objective"}); oc.appendChild(BRo.objectiveControl()); head.insertBefore(oc, head.querySelector(".gl-facts")); }
     root.appendChild(head);
+    var playoff = renderPlayoffPlanner(plan);
+    if (playoff) root.appendChild(playoff);
     root.appendChild(renderGames(plan));
     root.appendChild(renderFooter(plan, flaim));
     if (plan.league && plan.league.name && $("ctx-league")) $("ctx-league").textContent = "My league · " + plan.league.name; /* the live header carries its own league chip through the bridge */
