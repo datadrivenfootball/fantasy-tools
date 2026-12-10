@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-10T12:00:47.786186Z",
- "run_id": "fcb77403-b6f3-4ecc-99d3-4620af0be0c2",
+ "checked_at": "2026-12-10T12:19:09.259298Z",
+ "run_id": "55e7c502-2078-4f0b-863b-5e4bbbda0c9d",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -24,18 +24,6 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
-  "cbsros": {
-   "stage": "publisher_vs_stored",
-   "stages": [
-    "publisher_vs_stored"
-   ],
-   "hold_level": "amber",
-   "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-09@2026-12-09T19:55:12.238842Z",
-   "measured_site": "2026-12-09",
-   "since": "2026-12-09T20:25:30.230139Z",
-   "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Daniels, CJ Donaldson, Eli Heidenreich, Isaac TeSlaa, Kene Nwangwu, Lan Larison); parse notes: RB: 3 players l"
-  },
   "razzball": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -57,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-10T12:00:47.786186Z",
+   "since": "2026-12-10T12:19:09.259298Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-09@2026-12-09T16:46:59.825131Z",
    "measured_site": null,
-   "since": "2026-12-10T12:00:47.786186Z",
+   "since": "2026-12-10T12:19:09.259298Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -227,7 +215,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -430,7 +418,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -649,7 +637,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -853,7 +841,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1031,7 +1019,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1118,17 +1106,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Daniels, CJ Donaldson, Eli Heidenreich, Isaac TeSlaa, Kene Nwangwu, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1052/1095 values match exactly across 3 columns; 43 value mismatches, 0 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 804d3293ac62ed27e2de3965 at the save, 8e2c0aef9935781a49fa27a5 now); 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Kene Nwangwu, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 367,
       "stored_players": 367,
-      "compared": 1092,
-      "matched": 1092,
-      "mismatched": 0,
+      "compared": 1095,
+      "matched": 1052,
+      "mismatched": 43,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 6,
+      "list_churn": 4,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1139,28 +1127,109 @@
       "full|1": {
        "left": 367,
        "right": 367,
-       "mismatched": 0,
-       "missing": 3,
-       "extra": 3
+       "mismatched": 15,
+       "missing": 2,
+       "extra": 2
       },
       "half|1": {
        "left": 367,
        "right": 367,
-       "mismatched": 0,
-       "missing": 3,
-       "extra": 3
+       "mismatched": 15,
+       "missing": 2,
+       "extra": 2
       },
       "std|1": {
        "left": 367,
        "right": 367,
-       "mismatched": 0,
-       "missing": 3,
-       "extra": 3
+       "mismatched": 13,
+       "missing": 2,
+       "extra": 2
       }
      },
-     "publisher_version": null,
+     "publisher_version": "changed",
      "resync": null,
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 66,
+       "name": "Davante Adams",
+       "pos": "WR",
+       "left": "42.5",
+       "right": 31.1,
+       "delta": -11.4
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 66,
+       "name": "Davante Adams",
+       "pos": "WR",
+       "left": "35.5",
+       "right": 25.1,
+       "delta": -10.4
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 66,
+       "name": "Davante Adams",
+       "pos": "WR",
+       "left": "28.5",
+       "right": 19.1,
+       "delta": -9.4
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4561,
+       "name": "Brock Purdy",
+       "pos": "QB",
+       "left": "114.2",
+       "right": 120.2,
+       "delta": 6.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 4561,
+       "name": "Brock Purdy",
+       "pos": "QB",
+       "left": "114.2",
+       "right": 120.2,
+       "delta": 6.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 4561,
+       "name": "Brock Purdy",
+       "pos": "QB",
+       "left": "114.2",
+       "right": 120.2,
+       "delta": 6.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 1032,
+       "name": "Brian Robinson Jr.",
+       "pos": "RB",
+       "left": "23.5",
+       "right": 27.5,
+       "delta": 4.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 1032,
+       "name": "Brian Robinson Jr.",
+       "pos": "RB",
+       "left": "23.0",
+       "right": 26.5,
+       "delta": 3.5
+      }
+     ],
      "outside_universe": [],
      "unresolved": [
       {
@@ -1229,7 +1298,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1276,7 +1345,96 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 66,
+     "name": "Davante Adams",
+     "pos": "WR",
+     "left": "42.5",
+     "right": 31.1,
+     "delta": -11.4
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 66,
+     "name": "Davante Adams",
+     "pos": "WR",
+     "left": "35.5",
+     "right": 25.1,
+     "delta": -10.4
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 66,
+     "name": "Davante Adams",
+     "pos": "WR",
+     "left": "28.5",
+     "right": 19.1,
+     "delta": -9.4
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4561,
+     "name": "Brock Purdy",
+     "pos": "QB",
+     "left": "114.2",
+     "right": 120.2,
+     "delta": 6.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 4561,
+     "name": "Brock Purdy",
+     "pos": "QB",
+     "left": "114.2",
+     "right": 120.2,
+     "delta": 6.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 4561,
+     "name": "Brock Purdy",
+     "pos": "QB",
+     "left": "114.2",
+     "right": 120.2,
+     "delta": 6.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 1032,
+     "name": "Brian Robinson Jr.",
+     "pos": "RB",
+     "left": "23.5",
+     "right": 27.5,
+     "delta": 4.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 1032,
+     "name": "Brian Robinson Jr.",
+     "pos": "RB",
+     "left": "23.0",
+     "right": 26.5,
+     "delta": 3.5
+    }
+   ],
    "held": {
     "hold_level": "amber",
     "identity": "2026-12-09@2026-12-09T19:55:12.238842Z",
@@ -1286,18 +1444,7 @@
     "stage": "publisher_vs_stored",
     "week": 14
    },
-   "hold": {
-    "stage": "publisher_vs_stored",
-    "stages": [
-     "publisher_vs_stored"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-09@2026-12-09T19:55:12.238842Z",
-    "measured_site": "2026-12-09",
-    "since": "2026-12-09T20:25:30.230139Z",
-    "summary": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Daniels, CJ Donaldson, Eli Heidenreich, Isaac TeSlaa, Kene Nwangwu, Lan Larison); parse notes: RB: 3 players l"
-   }
+   "hold": null
   },
   {
    "source": "razzball",
@@ -1423,7 +1570,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (984249 values compared in the whole report)",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1506,7 +1653,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "unknown",
-     "summary": "publisher not read: Draft Sharks page is 265360 bytes (< 1000000): bot wall or truncated",
+     "summary": "publisher not read: Draft Sharks page is 265361 bytes (< 1000000): bot wall or truncated",
      "url": "https://www.draftsharks.com/trade-value-chart"
     },
     "stored_vs_chart": {
@@ -1520,7 +1667,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1558,7 +1705,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-10T12:00:47.786186Z",
+    "since": "2026-12-10T12:19:09.259298Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1744,7 +1891,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-10T11:57:39.003360+00:00"
+     "report_generated_at": "2026-12-10T12:15:27.456309+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1873,7 +2020,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-09@2026-12-09T16:46:59.825131Z",
     "measured_site": null,
-    "since": "2026-12-10T12:00:47.786186Z",
+    "since": "2026-12-10T12:19:09.259298Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1905,7 +2052,7 @@
   "fantasypros": "2026-12-10T11:21:13.929628+00:00",
   "cbs": "2026-12-10T11:21:13.929628+00:00",
   "espn": "2026-12-10T11:21:13.929628+00:00",
-  "cbsros": "2026-12-09T19:31:16.650622+00:00",
+  "cbsros": "2026-12-10T11:21:13.929628+00:00",
   "razzball": "2026-12-09T21:16:38.208581+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
