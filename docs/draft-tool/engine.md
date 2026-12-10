@@ -248,6 +248,44 @@ the market judge B now trails A (A - B = +3.2 +/- 0.6 in the table above), so
 B's edge rests on the truth judge and should be re-checked with the USO
 auction and real-room tendencies.
 
+## Cheap-end fixes and spend-down policy (JEG-1739, 2026-12-10)
+
+Three changes to `tools/draft_sim.mjs`:
+
+1. **Rival nomination** was picking the top-3 market-priced candidates
+   uniformly. Changed to an exponential-decay weighted draw from the full
+   pool (half-life 10 by rank). The #1 player is still most likely to be
+   nominated; a player ranked 11th gets half the weight; cheap tail players
+   get a realistic nonzero shot.
+
+2. **Bid noise rounding** was `Math.floor`, which collapsed bids on $2–5
+   players to a single integer (e.g., a $3 room price always bid $2).
+   Changed to `Math.round`, which spreads cheap bids across a 2-unit range.
+   For expensive players ($10+), the difference is negligible.
+
+3. **Spend-down policy** (`walkaway-spenddown`) added to POLICIES. At each
+   bid it blends room and personal inflation by our roster-fill fraction:
+
+   ```
+   factor = roomFactor + (personalFactor − roomFactor) × (slotsFilledByUs / totalSlots)
+   ```
+
+   At draft start (share = 0) the board uses room inflation (conservative);
+   as slots fill the blended factor rises toward personal. The rule is
+   walkaway so there is no push logic to interact with.
+
+**Re-run needed.** The 300-draft table above predates these fixes. After
+merging this branch, re-run on Jeremy's Mac with the 2026 data files:
+
+```bash
+node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
+  --ecr-dir <dir> --actuals data/inputs/weekly_actuals_2024_2026.csv \
+  --drafts 300 --seed 2 > sim_jeg1739.json
+```
+
+Then update the table with the new policy added. The existing defaults
+(B + personal) are not changed; any default change requires Jeremy's yes.
+
 ## Worked example (hand-checked; the test matches it to the dollar)
 
 **Pricing.** 2 teams, $10 each, slots RB, WR, BN (3), min $1. Weights a 30,

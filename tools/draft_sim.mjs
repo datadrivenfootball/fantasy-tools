@@ -42,6 +42,9 @@ export const POLICIES = [
   { name: "A", rule: "A", factor: "personal" },
   { name: "B", rule: "B", factor: "personal" },
   { name: "C", rule: "C", factor: "personal" },
+  // Spend-down: blend room and personal by roster-fill fraction so the
+  // board starts room-anchored and shifts to personal as we fill up.
+  { name: "walkaway-spenddown", rule: "walkaway", factor: "spenddown" },
 ];
 const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1 };
 const NOISE_SIGMA = 0.2;
@@ -137,6 +140,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const policy = pol.rule;
   const simLeague = { teams, budget: league.budget - (league.slots.K + league.slots.DST) * league.minBid,
     minBid: league.minBid, slots: { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, BN: league.slots.BN } };
+  const totalOurSlots = Object.values(simLeague.slots).reduce((a, b) => a + b, 0);
   const pos = Object.fromEntries(Object.entries(prices.players).map(([k, p]) => [k, p.pos]));
   const me = Math.floor(uniform(seed, draft, "me") * teams);
   const state = {
@@ -167,8 +171,14 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     }
     if (!key) {
       const can = state.available.filter(k => slotFor(nomTeam.open, pos[k]))
-        .sort((a, b) => (prices.market[b] || 0) - (prices.market[a] || 0) || (a < b ? -1 : 1)).slice(0, 3);
-      key = can[Math.floor(uniform(seed, draft, guard, "nom") * can.length)];
+        .sort((a, b) => (prices.market[b] || 0) - (prices.market[a] || 0) || (a < b ? -1 : 1));
+      // Exponential-decay weighted draw: rivals favor expensive players but can
+      // nominate any. Half-life 10 means rank-11 player is 50% as likely as #1.
+      const NOM_HL = 10;
+      const nomW = can.map((_, i) => Math.exp(-i * Math.LN2 / NOM_HL));
+      let nomR = uniform(seed, draft, guard, "nom") * nomW.reduce((a, b) => a + b, 0);
+      key = can[can.length - 1];
+      for (let i = 0; i < can.length; i++) { nomR -= nomW[i]; if (nomR <= 0) { key = can[i]; break; } }
     }
     if (!key) break;
     const cache = { ours: E.inflation(state, state.prices.ours), market: E.inflation(state, state.prices.market),
@@ -184,7 +194,16 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       let limit;
       let mode = "buy";
       if (t.id === me) {
-        const pf = E.pushFloors(state, key, { cache });
+        let myCache = cache;
+        if (pol.factor === "spenddown") {
+          // Blend room and personal inflation by our roster-fill fraction.
+          const openSlots = Object.values(state.teams[me].open).reduce((a, b) => a + b, 0);
+          const share = (totalOurSlots - openSlots) / totalOurSlots;
+          const rfi = cache.ours.factor, pfi = cache.ours.personalFactor;
+          const blended = rfi != null && pfi != null ? rfi + (pfi - rfi) * share : (pfi ?? rfi);
+          myCache = { ...cache, ours: { ...cache.ours, personalFactor: blended } };
+        }
+        const pf = E.pushFloors(state, key, { cache: myCache });
         const row = pf;
         if (policy === "walkaway") limit = row.walkAway;
         else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : row.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
@@ -199,7 +218,9 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         const mk = E.inflatedPrice(prices.market[key], cache.market.factor, simLeague.minBid);
         const pl = E.inflatedPrice(prices.platform[key], cache.platform.factor, simLeague.minBid);
         const room = mk != null && pl != null ? mk * (1 - blend) + pl * blend : (mk ?? pl ?? simLeague.minBid);
-        limit = Math.min(mb, Math.floor(room * noise * need * tend + 1e-9));
+        // Math.round (vs floor) spreads bids on cheap players across a 2-unit
+        // range instead of collapsing them to a single integer.
+        limit = Math.min(mb, Math.round(room * noise * need * tend));
         if (t.id === nominator) limit = Math.max(limit, simLeague.minBid);
         bids.push({ id: t.id, limit: Math.max(0, limit) });
       }
