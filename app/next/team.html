@@ -399,6 +399,7 @@ body.league-pending .team-page{visibility:hidden}
   function cell(r, key, complete) {
     const max = Math.max(...table.map(x => x[key]).filter(v => isFinite(v)), 1);
     const t = r.tiers[key];
+    if (t === null) return `<td class="number"><i class="vbar none" data-grow="x" style="--w:0"></i><span class="cell"><span>—</span><b class="tier none">—</b></span></td>`;
     return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${fx(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
   }
   function renderTable() {
