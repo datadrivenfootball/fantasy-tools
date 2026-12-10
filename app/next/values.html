@@ -203,6 +203,8 @@
 .dual-h{height:18px}.dual-h:before{top:7.5px;height:3px}.dual-h input[type=range]{height:18px}
 .dual input[type=range]::-webkit-slider-thumb{width:14px;height:14px;border-width:2px}
 .rank-controls{margin:8px 0 4px;gap:10px}.rank-controls .range-title{width:auto;font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#5c6a76}
+/* 320px: the rank row cannot fit its label, both boxes and the slider on one line; the label goes above (JEG-1718). */
+@media(max-width:360px){.rank-controls{flex-wrap:wrap;row-gap:4px}.rank-controls .range-title{flex-basis:100%}}
 .count-row{padding-left:0;margin:6px 0 14px;gap:8px 14px}
 .count-row .range-title{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#5c6a76}
 .values-page .segmented button{min-height:34px;min-width:50px;padding:5px 12px;border:0;border-left:1px solid #dbe0dc;border-radius:0;font:600 14px 'Archivo',sans-serif;color:#39413b;background:#fff}
