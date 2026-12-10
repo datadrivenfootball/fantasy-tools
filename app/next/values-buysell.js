@@ -129,7 +129,7 @@ function rowHTML(o,side){
 function renderList(side){
  const items=side==='sell'?sellList():buyList(),ul=$('bs-'+side),btn=$('bs-'+side+'-more'),open=expanded[side],shown=open?items:items.slice(0,SHOW);
  ul.innerHTML=shown.length?shown.map(o=>rowHTML(o,side)).join(''):`<li class="bs-empty">${side==='sell'?'None of your players are priced higher by the charts than by DDF Value.':league?'No players on the other teams are priced higher by DDF Value than by the charts.':'No players are priced higher by DDF Value than by the charts.'}</li>`;
- const extra=items.length-SHOW;btn.hidden=extra<=0;btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'Show fewer ▴':`Show ${extra} more ▾`;
+ const extra=items.length-SHOW;btn.hidden=extra<=0;btn.setAttribute('aria-expanded',String(open));btn.innerHTML=open?'Show fewer <span aria-hidden="true">▴</span>':`Show ${extra} more <span aria-hidden="true">▾</span>`;
 }
 function hlFind(){if(!hlName)return null;let i=sellList().findIndex(o=>o.p.n===hlName);if(i>=0&&league)return['sell',i];i=buyList().findIndex(o=>o.p.n===hlName);return i>=0?['buy',i]:null}
 function hlNote(){const n=$('bs-hlnote');if(!hlName||hlFind()){n.hidden=true;return}
