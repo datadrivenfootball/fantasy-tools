@@ -18,7 +18,11 @@ from lib.repository import REPOSITORY, SITE_URL
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app" / "trade-value-chart"
-FIXTURES = ROOT / "data" / "fixtures" / "current"
+# DDF_FIXTURES_DIR overrides the default data/fixtures/current path.
+# render tests set it to tests/data-snapshot/fixtures/current so a
+# data-only commit never breaks render tests (JEG-1923).
+_fixtures_override = os.environ.get("DDF_FIXTURES_DIR")
+FIXTURES = Path(_fixtures_override) if _fixtures_override else ROOT / "data" / "fixtures" / "current"
 MODULES = ROOT / "modules"
 WEEKLY_VEGAS = ROOT / "weekly_vegas" / "dashboard"
 WAIVER_WIRE = ROOT / "waiver_wire" / "dashboard"

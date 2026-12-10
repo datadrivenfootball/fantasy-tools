@@ -24,6 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNC = ROOT / "pipelines" / "sync_dashboard_artifacts.py"
+# Pinned snapshot so render tests are not affected by daily data commits.
+# Update with: make update-snapshot  (JEG-1923)
+SNAPSHOT_FIXTURES = ROOT / "tests" / "data-snapshot" / "fixtures" / "current"
 
 _built = False
 
@@ -48,15 +51,19 @@ def unavailable(reason: str) -> Exception:
 
 
 def ensure_built() -> None:
-    """Build app/ and dist/ from the committed fixtures (same as `make sync`).
+    """Build app/ and dist/ from the pinned data snapshot (JEG-1923).
 
-    Once per process. The sync is deterministic and takes about a second."""
+    Once per process. Reads from tests/data-snapshot/fixtures/current/ so
+    daily data commits (source holds, week rollovers) do not change render
+    test results. Refresh the snapshot with: make update-snapshot"""
     global _built
     if _built:
         return
+    env = os.environ.copy()
+    env["DDF_FIXTURES_DIR"] = str(SNAPSHOT_FIXTURES)
     proc = subprocess.run(
         [sys.executable, str(SYNC)], cwd=str(ROOT),
-        capture_output=True, text=True, timeout=600,
+        capture_output=True, text=True, timeout=600, env=env,
     )
     if proc.returncode != 0:
         raise RuntimeError(

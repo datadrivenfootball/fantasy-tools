@@ -1,4 +1,4 @@
-.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration
+.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
 
 TODAY ?= $(shell date +%F)
 PORT ?= 8000
@@ -595,6 +595,14 @@ test-integration:
 
 # Full suite (local dev / rebuild workflow).
 test: test-unit test-integration
+
+# JEG-1923: refresh the pinned data snapshot that render tests read.
+# Run after a rebuild that changes data/fixtures/current/, then commit.
+update-snapshot:
+	cp -r data/fixtures/current/. tests/data-snapshot/fixtures/current/
+	echo $$(date +%Y-%m-%d) > tests/data-snapshot/fixtures/current/.snapshot-date
+	git add tests/data-snapshot/
+	@echo "Snapshot updated. Commit with: git commit -m 'chore: refresh data snapshot $$(date +%Y-%m-%d)'"
 
 # Three-view candidate refresh (JEG-242): wires the reviewed imputation /
 # reweight producers into a versioned refresh path with the schema-specific

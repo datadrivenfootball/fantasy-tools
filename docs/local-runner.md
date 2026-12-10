@@ -329,3 +329,10 @@ plist. Remove with:
 git -C ~/code/fantasy-tools worktree remove .worktrees/JEG-621-mac-schedule
 ```
 once confirmed nothing else depends on it.
+
+## Refreshing the data snapshot
+
+Render tests in `make test-core` read from `tests/data-snapshot/fixtures/current/` (a pinned copy of `data/fixtures/current/`). After a rebuild that changes the data:
+1. `make update-snapshot`
+2. `git add tests/data-snapshot/`
+3. `git commit -m "chore: refresh data snapshot YYYY-MM-DD"`
