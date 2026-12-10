@@ -449,12 +449,12 @@
 
   // Per-series freshness against the current content week.
   //   status: "current" | "older" | "unknown" — the honest flag (R5).
-  //   first_load_reference_week: the newest week any weekly published chart
-  //     has reached, capped at the content week. Weekly charts older than it
-  //     are left off the first load (still selectable). When no weekly chart
-  //     has reached the content week yet (e.g. Tuesday, before publishers
-  //     post), the reference is the newest week that exists, so the first
-  //     load is never emptied by the calendar alone.
+  //   first_load_reference_week: the oldest week any weekly published chart
+  //     has reached (the view's week), capped at the content week. This is
+  //     the week the chart defaults to on first load; every current weekly
+  //     source is at or above it and so none are excluded. Only sources from
+  //     a genuinely earlier week (before all current sources) would be hidden,
+  //     so the first load always shows the full current set (JEG-1783).
   //   Rest-of-season projection series (ESPN, CBS ROS, Razzball) carry the
   //   flag but are never excluded: they are the bottom-up curves (ESPN is the
   //   anchor every indexed curve is pinned to).
@@ -495,7 +495,9 @@
     const weeklyWeeks = Object.values(rows)
       .filter(row => row.cadence === "weekly" && row.vintage_week !== null)
       .map(row => row.vintage_week);
-    const referenceWeek = weeklyWeeks.length ? Math.min(Math.max(...weeklyWeeks), currentWeek) : null;
+    // JEG-1783: use the view's week (oldest any source has reached) so all
+    // current sources are included on first load, not just the most advanced.
+    const referenceWeek = weeklyWeeks.length ? Math.min(...weeklyWeeks, currentWeek) : null;
     const excluded = [];
     Object.values(rows).forEach(row => {
       row.excluded_on_first_load = row.cadence === "weekly" && referenceWeek !== null &&
