@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-10T12:19:09.259298Z",
- "run_id": "55e7c502-2078-4f0b-863b-5e4bbbda0c9d",
+ "checked_at": "2026-12-10T12:51:10.654907Z",
+ "run_id": "233058d3-2649-413f-a1c0-790fdda94083",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-10T11:21:13.929628+00:00",
+  "built_at": "2026-12-10T11:50:11.965333+00:00",
   "error": null
  },
  "rules": {
@@ -45,7 +45,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-10T12:19:09.259298Z",
+   "since": "2026-12-10T12:51:10.654907Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-09@2026-12-09T16:46:59.825131Z",
    "measured_site": null,
-   "since": "2026-12-10T12:19:09.259298Z",
+   "since": "2026-12-10T12:51:10.654907Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -275,14 +275,14 @@
    "stored_bake": "fcwk14_2026-12-10t1116_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "green",
-     "summary": "1152/1152 values match exactly across 6 columns",
+     "status": "amber",
+     "summary": "984/1152 values match exactly across 6 columns; 168 of 1152 values moved since the save at 2026-12-10T11:17:00.221488Z (largest 100%; 0 outside the max(25%, 50) band: none)",
      "counts": {
       "publisher_players": 192,
       "stored_players": 192,
       "compared": 1152,
-      "matched": 1152,
-      "mismatched": 0,
+      "matched": 984,
+      "mismatched": 168,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -312,7 +312,7 @@
       "half|1": {
        "left": 192,
        "right": 192,
-       "mismatched": 0,
+       "mismatched": 168,
        "missing": 0,
        "extra": 0
       },
@@ -338,7 +338,88 @@
        "extra": 0
       }
      },
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 171,
+       "name": "Jeremiyah Love",
+       "pos": "RB",
+       "left": "2485",
+       "right": 2323.0,
+       "delta": -162.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 3593,
+       "name": "Isaiah Likely",
+       "pos": "TE",
+       "left": "3545",
+       "right": 3430.0,
+       "delta": -115.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 3189,
+       "name": "Christian McCaffrey",
+       "pos": "RB",
+       "left": "9032",
+       "right": 9117.0,
+       "delta": 85.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 3070,
+       "name": "Tony Pollard",
+       "pos": "RB",
+       "left": "4234",
+       "right": 4150.0,
+       "delta": -84.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 751,
+       "name": "Rhamondre Stevenson",
+       "pos": "RB",
+       "left": "2849",
+       "right": 2772.0,
+       "delta": -77.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 697,
+       "name": "Cam Ward",
+       "pos": "QB",
+       "left": "988",
+       "right": 914.0,
+       "delta": -74.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 885,
+       "name": "George Pickens",
+       "pos": "WR",
+       "left": "4209",
+       "right": 4277.0,
+       "delta": 68.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 66,
+       "name": "Davante Adams",
+       "pos": "WR",
+       "left": "2734",
+       "right": 2672.0,
+       "delta": -62.0
+      }
+     ],
      "outside_universe": [],
      "unresolved": []
     },
@@ -357,7 +438,7 @@
       "unresolved_names": 0
      },
      "chart_week": 14,
-     "chart_imported_at": "2026-12-10T11:17:40Z",
+     "chart_imported_at": "2026-12-10T11:46:45Z",
      "bake_id": "fcwk14_2026-12-10t1116_v1",
      "bake_saved_at": "2026-12-10T11:17:00.221488Z",
      "behind": null,
@@ -480,7 +561,96 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 171,
+     "name": "Jeremiyah Love",
+     "pos": "RB",
+     "left": "2485",
+     "right": 2323.0,
+     "delta": -162.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 3593,
+     "name": "Isaiah Likely",
+     "pos": "TE",
+     "left": "3545",
+     "right": 3430.0,
+     "delta": -115.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 3189,
+     "name": "Christian McCaffrey",
+     "pos": "RB",
+     "left": "9032",
+     "right": 9117.0,
+     "delta": 85.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 3070,
+     "name": "Tony Pollard",
+     "pos": "RB",
+     "left": "4234",
+     "right": 4150.0,
+     "delta": -84.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 751,
+     "name": "Rhamondre Stevenson",
+     "pos": "RB",
+     "left": "2849",
+     "right": 2772.0,
+     "delta": -77.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 697,
+     "name": "Cam Ward",
+     "pos": "QB",
+     "left": "988",
+     "right": 914.0,
+     "delta": -74.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 885,
+     "name": "George Pickens",
+     "pos": "WR",
+     "left": "4209",
+     "right": 4277.0,
+     "delta": 68.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 66,
+     "name": "Davante Adams",
+     "pos": "WR",
+     "left": "2734",
+     "right": 2672.0,
+     "delta": -62.0
+    }
+   ],
    "held": null,
    "hold": null
   },
@@ -779,7 +949,7 @@
       "unresolved_names": 0
      },
      "chart_week": 13,
-     "chart_imported_at": "2026-12-10T11:17:46Z",
+     "chart_imported_at": "2026-12-10T11:46:50Z",
      "bake_id": "cbswk13_2026-12-01t2028_v1",
      "bake_saved_at": "2026-12-01T20:28:10.284239Z",
      "behind": null,
@@ -1106,17 +1276,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1052/1095 values match exactly across 3 columns; 43 value mismatches, 0 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 804d3293ac62ed27e2de3965 at the save, 8e2c0aef9935781a49fa27a5 now); 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Kene Nwangwu, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1049/1092 values match exactly across 3 columns; 43 value mismatches, 0 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint 804d3293ac62ed27e2de3965 at the save, 8e2c0aef9935781a49fa27a5 now); 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Kene Nwangwu, Phil Mafah, Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 367,
       "stored_players": 367,
-      "compared": 1095,
-      "matched": 1052,
+      "compared": 1092,
+      "matched": 1049,
       "mismatched": 43,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 4,
+      "list_churn": 6,
       "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1128,22 +1298,22 @@
        "left": 367,
        "right": 367,
        "mismatched": 15,
-       "missing": 2,
-       "extra": 2
+       "missing": 3,
+       "extra": 3
       },
       "half|1": {
        "left": 367,
        "right": 367,
        "mismatched": 15,
-       "missing": 2,
-       "extra": 2
+       "missing": 3,
+       "extra": 3
       },
       "std|1": {
        "left": 367,
        "right": 367,
        "mismatched": 13,
-       "missing": 2,
-       "extra": 2
+       "missing": 3,
+       "extra": 3
       }
      },
      "publisher_version": "changed",
@@ -1705,7 +1875,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-10T12:19:09.259298Z",
+    "since": "2026-12-10T12:51:10.654907Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -2020,7 +2190,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-09@2026-12-09T16:46:59.825131Z",
     "measured_site": null,
-    "since": "2026-12-10T12:19:09.259298Z",
+    "since": "2026-12-10T12:51:10.654907Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2047,16 +2217,16 @@
   "summary": "1165 players searchable; 877 active NFL players (502 active roster, 188 practice squad, 103 injured reserve, 0 pup, 0 reserve, 84 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-10T11:21:13.929628+00:00",
-  "fantasycalc": "2026-12-10T11:21:13.929628+00:00",
-  "fantasypros": "2026-12-10T11:21:13.929628+00:00",
-  "cbs": "2026-12-10T11:21:13.929628+00:00",
-  "espn": "2026-12-10T11:21:13.929628+00:00",
-  "cbsros": "2026-12-10T11:21:13.929628+00:00",
+  "usatoday": "2026-12-10T11:50:11.965333+00:00",
+  "fantasycalc": "2026-12-10T11:50:11.965333+00:00",
+  "fantasypros": "2026-12-10T11:50:11.965333+00:00",
+  "cbs": "2026-12-10T11:50:11.965333+00:00",
+  "espn": "2026-12-10T11:50:11.965333+00:00",
+  "cbsros": "2026-12-10T11:50:11.965333+00:00",
   "razzball": "2026-12-09T21:16:38.208581+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
