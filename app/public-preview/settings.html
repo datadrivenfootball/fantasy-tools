@@ -1,0 +1,375 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm league settings · Data Driven Football</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><style>
+.team-page{max-width:1040px;padding:44px 28px 56px}
+.team-page h1{max-width:22ch;margin:0 0 10px;text-wrap:balance}
+.team-page p{max-width:74ch}
+.team-page .card{padding:24px;margin:20px 0}
+.team-page .card h2{font-size:22px;margin:0 0 16px}
+.team-page .st-sel{display:grid;grid-template-columns:1.3fr 1.4fr .8fr;gap:24px}
+.team-page .st-field{display:grid;gap:8px;align-content:start}
+.team-page .st-lbl{font-weight:600;font-size:14px;color:#39413b}
+.team-page .st-native{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.team-page .segmented{width:100%}
+.team-page .segmented>button{flex:1;min-height:42px;cursor:pointer;font:inherit;font-weight:600;transition:background .15s,color .15s}
+.team-page .segmented>button:hover{background:#f3f7f4}
+.team-page .segmented>button[aria-pressed=true]{background:#e8f5ee;color:#176c4d}
+.team-page .st-slots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:16px}
+.team-page .st-slots label{display:flex;flex-direction:column;min-width:0;gap:8px;font-weight:600;font-size:14px;color:#39413b}
+.team-page .stepper{display:flex;align-items:stretch;border:1px solid #bec8c1;border-radius:10px;overflow:hidden;background:#fff}
+.team-page .stepper button{width:36px;border:0;background:#fff;color:#176c4d;font-size:18px;font-weight:600;line-height:1;cursor:pointer;padding:0;border-radius:0}
+.team-page .stepper button:hover{background:#e8f5ee}
+.team-page .stepper button:active{background:#d7ecd9}
+.team-page .stepper input{flex:1;min-width:0;width:100%;border:0;border-left:1px solid #dbe0dc;border-right:1px solid #dbe0dc;border-radius:0;text-align:center;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:16px;padding:8px 0;-moz-appearance:textfield}
+.team-page .stepper input::-webkit-outer-spin-button,.team-page .stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.team-page .st-total{display:inline-block;margin-top:16px;padding:6px 14px;border-radius:99px;background:#e8f5ee;color:#176c4d;font-weight:600;font-size:14px}
+.team-page .cluster label{display:grid;gap:8px;font-size:14px;font-weight:600}
+.team-page input[type=number]{padding:8px;width:72px}
+.team-page details>summary{cursor:pointer;font-weight:600}
+.team-page .notice{font-size:13px}
+.team-page .st-actions{margin-top:28px;gap:16px}
+.team-page .st-actions .primary{font-size:17px;min-height:48px;padding:0 28px;display:inline-flex;align-items:center;position:relative}
+.team-page ::selection{background:#d7ecd9;color:#142b25}
+.team-shell .st-foot{max-width:1040px;margin:0 auto;padding:18px 28px 30px;font-weight:700;font-size:15px;color:#142b25;letter-spacing:.01em}.team-shell .st-foot:before{content:"";display:block;border-top:1px solid #dbe0dc;margin-bottom:16px}
+@media(max-width:760px){.team-page{padding:28px 16px 40px}.team-page .st-sel{grid-template-columns:1fr}.team-page .st-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.team-page .st-actions{flex-direction:column-reverse;align-items:stretch}.team-page .st-actions .button{text-align:center;justify-content:center}.team-shell .st-foot{padding:16px}}
+</style><link rel="icon" href="data:,"><style id="qa-pass">
+:focus-visible{outline:3px solid #176c4d;outline-offset:2px}
+header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
+.aiband :focus-visible{outline-color:#176c4d}
+
+.entry-head-inner{max-width:1040px;padding:14px 28px}
+.entry-wordmark{display:inline-flex;align-items:center;min-height:44px}
+.connect main{max-width:1040px;padding:28px 28px 40px}
+.setup main{padding:32px 28px 48px}
+.connect .cn-foot,.setup .su-foot,.team-shell .st-foot{max-width:1040px;padding:18px 28px 30px}
+@media(max-width:760px){
+ .entry-head-inner{padding:14px 20px}
+ .connect main,.setup main{padding-left:20px;padding-right:20px}
+ .team-page{padding-left:20px;padding-right:20px}
+ .connect .cn-foot,.setup .su-foot,.team-shell .st-foot{padding:16px 20px 24px}
+ .connect .provider-toggle button,.connect .slide-nav button,.connect summary,.connect .button{min-height:44px}
+ .team-page .segmented button,.team-page .stepper button,.team-page .stepper input,.team-page summary,.team-page .button{min-height:44px}
+ .team-page .stepper button{min-width:44px}
+}
+
+.team-page .st-total{color:#14563c}
+@media(max-width:760px){.team-page .cluster input{min-height:44px}}
+
+.team-page .info summary{width:17px;height:17px;line-height:15px}
+.team-page .info[open] span{position:fixed;top:auto;left:50%;transform:translateX(-50%);width:min(330px,85vw);white-space:normal;text-align:left;background:white;color:#12202c}
+.team-page .st-lblrow{display:flex;align-items:center;gap:8px}
+.st-optional{font-weight:400;font-size:14px;color:#4c5650}
+.st-help{font-size:14px;color:#4c5650;line-height:1.4;margin:12px 0 0}
+/* JEG-1571 follow-up (Jeremy, 2026-11-08: "Show it as two different positions"): FLEX and SUPERFLEX are boxes in the grid, each with its eligibility */
+.team-page .st-slots label .st-elig{font-weight:400;font-size:12px;color:#4c5650;line-height:1.3;min-height:16px}.team-page .st-slots label .stepper{margin-top:auto;width:100%;box-sizing:border-box}.team-page .st-slots .stepper button,.team-page .st-slots .stepper input{min-height:44px}.team-page .st-slots .stepper button{min-width:44px}.team-page .st-slots .stepper input{padding-left:0;padding-right:0}@media(min-width:761px) and (max-width:1100px){.team-page .st-slots{grid-template-columns:repeat(4,minmax(0,1fr))}}.team-page .sf-info{display:inline-block}
+/* JEG-1632 (Jeremy, 2026-11-13): kicker and defense slots are not valued but take roster spots; their own row under the grid */
+.team-page .st-sub{font-size:15px;margin:24px 0 12px}.team-page .st-kdef{margin-top:0}
+.team-page .info summary:focus-visible{outline:3px solid #7fbf9d;outline-offset:2px}
+/* JEG-1689: settings read from a pasted league, each marked until the reader confirms or changes it */
+.team-page .paste-notice{background:#fff8e6;border:1px solid #e9d39a;border-left:4px solid #a3730f;border-radius:10px;padding:14px 16px;margin:16px 0 0;color:#3b2f12;max-width:74ch}.team-page .paste-notice p{margin:0 0 6px;font-size:15px;line-height:1.45}.team-page .paste-notice p:last-child{margin-bottom:0}
+.team-page .st-sum{display:flex;flex-direction:column;gap:8px;background:#fbfcfa;border:1px solid #dbe0dc;border-radius:12px;padding:14px 16px;margin:16px 0 0;max-width:74ch}.team-page .st-sum[hidden]{display:none}.team-page .st-sum-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.team-page .st-src,.team-page .st-from.is-import{display:inline-block;font-weight:600;font-size:12px;line-height:1.3;padding:2px 8px;border-radius:99px;background:#e8f5ee;color:#176c4d;border:1px solid #176c4d55}.team-page .st-edit{background:none;border:0;padding:0 4px;min-height:44px;min-width:44px;color:#176c4d;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.team-page .st-sum-vals{margin:0;font-weight:600;font-size:16px;line-height:1.45;overflow-wrap:anywhere}.team-page .st-sum-note{margin:0;font-size:14px;color:#5c6a76}.team-page .st-sum-note:empty{display:none}
+.team-page .fit-notice{background:#fff8e6;border:1px solid #e9d39a;border-left:4px solid #a3730f;border-radius:10px;padding:12px 14px;margin:16px 0 0;color:#3b2f12;max-width:74ch}.team-page .fit-notice p{margin:0 0 6px;font-size:15px;line-height:1.45}.team-page .fit-notice p:last-child{margin-bottom:0}.team-page .fit-notice[hidden]{display:none}
+.team-page .st-from{display:inline-block;align-self:flex-start;font-weight:600;font-size:12px;line-height:1.3;padding:2px 8px;border-radius:99px;background:#fff1cc;color:#6b4c00;border:1px solid #e2c676}.team-page .st-from[hidden]{display:none}.team-page .st-lbl .st-from{margin-left:8px;vertical-align:1px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+</style><link rel="stylesheet" href="actionbar.css"><script src="actionbar.js"></script><style id="gating-pass">.team-page a.button.primary[aria-disabled="true"],.team-page a.button.primary[aria-disabled="true"]:hover,.team-page a.button.primary[aria-disabled="true"]:active{background:#e3e7e4;color:#59666f;border-color:#e3e7e4;box-shadow:none;transform:none;filter:none;cursor:not-allowed}.team-page .gate-reason{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style><style id="one-next">/* JEG-1568 (Jeremy, 2026-11-07): the sticky action bar is the one Back/Next on every entry page; the in-page copies stay in the markup (the bar forwards its click to them) but are not shown */.st-actions{display:none}</style></head><body class="team-shell"><header class="entry-head"><div class="entry-head-inner"><a class="entry-wordmark" href="index.html">DDF</a><ol class="entry-steps" aria-label="League entry progress"><li class="is-complete"><a href="connect.html">✓ 1. League rosters</a></li><li class="is-complete"><a href="setup.html">✓ 2. Your team</a></li><li aria-current="step">3. League settings</li></ol></div></header><main class="team-page">
+<section id="settings">
+<h1>League settings</h1>
+<div class="paste-notice" id="paste-notice" role="status" hidden></div>
+<div class="st-sum" id="settings-summary" hidden><div class="st-sum-top"><span class="st-src" id="settings-source"></span><button type="button" class="st-edit" id="settings-edit" aria-controls="editor" aria-expanded="false">Edit</button></div><p class="st-sum-vals" id="settings-values"></p><p class="st-sum-note" id="settings-note"></p></div>
+<p class="muted" id="roster-optional">Roster sizes are optional. Unless you change them, we use a standard roster: <span id="std-roster-text">1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 1 K, 1 DEF, 7 bench</span>. You can change any of it below, or just continue. Leagues you import or paste fill in their own sizes.</p>
+<div class="fit-notice" id="fit-notice" role="status" hidden></div>
+<form id="editor">
+<section class="card"><h2>League format</h2><div class="st-sel"><div class="st-field"><span class="st-lbl" id="lbl-scoring">Scoring</span><select class="st-native" id="scoring" aria-labelledby="lbl-scoring" tabindex="-1"><option>PPR</option><option selected>Half PPR</option><option>Standard</option></select></div><div class="st-field"><span class="st-lbl" id="lbl-teams">Teams</span><select class="st-native" id="teams" aria-labelledby="lbl-teams" tabindex="-1"><option>8</option><option>10</option><option selected>12</option><option>14</option></select></div></div></section>
+<section class="card"><h2>Position counts <span class="st-optional">(optional)</span></h2><div class="st-slots">
+<label>QB <input id="lineup-qb" type="number" min="0" max="20" value="1" required></label><label>RB <input id="lineup-rb" type="number" min="0" max="20" value="2" required></label><label>WR <input id="lineup-wr" type="number" min="0" max="20" value="2" required></label><label>TE <input id="lineup-te" type="number" min="0" max="20" value="1" required></label><label>FLEX <span class="st-elig" id="elig-flex">RB, WR or TE</span><input id="lineup-flex" type="number" min="0" max="20" value="1" required aria-describedby="elig-flex"></label><label>SUPERFLEX <span class="st-elig" id="elig-sf">QB, RB, WR or TE (QWRT, OP)</span><input id="lineup-sf" type="number" min="0" max="2" value="0" required aria-describedby="elig-sf" data-name="SUPERFLEX" data-short="SUPERFLEX"></label><label>Bench <input id="lineup-bench" type="number" min="0" max="20" value="7" required></label>
+</div><div class="st-help st-lblrow" id="sf-help"><span>A league that must start two QBs sets QB to 2 and SUPERFLEX to 0.</span><details class="info sf-info"><summary aria-label="About SUPERFLEX">&#9432;</summary><span role="note">SUPERFLEX is an extra starting spot that can be filled by a QB, RB, WR or TE. Most teams put a second quarterback there because QBs score the most, so quarterbacks become worth more. Sites call it Superflex, SUPER_FLEX, SFLX, OP, Q/W/R/T or QWRT. Most leagues have 0 or 1. It is not the same as a 2-QB league, which requires you to start two quarterbacks.</span></details></div>
+<h3 class="st-sub" id="kdef-head">Kickers and defenses</h3><div class="st-slots st-kdef" role="group" aria-labelledby="kdef-head"><label>K <span class="st-elig" id="elig-k">Not evaluated</span><input id="lineup-k" type="number" min="0" max="3" value="1" required aria-describedby="elig-k kdef-help" data-name="K" data-short="K"></label><label>DEF <span class="st-elig" id="elig-def">Not evaluated</span><input id="lineup-def" type="number" min="0" max="3" value="1" required aria-describedby="elig-def kdef-help" data-name="DEF" data-short="DEF"></label></div><p class="st-help" id="kdef-help">We do not value kickers or defenses, but they fill starting spots on every roster, so we count them in your roster spots, open spots and drops. They do not change player values today.</p><span class="st-total" id="st-total" role="status"></span></section>
+<p id="settings-status" class="notice" role="status"></p>
+<div class="row st-actions"><a class="button" href="setup.html">Back</a><a class="button primary" id="finish-setup" href="team.html" data-sticky-next data-back-href="setup.html" data-back-label="Back" data-next-label="Looks right, continue">Looks right, continue &rarr;</a><span id="gate-reason" class="gate-reason" role="status"></span></div>
+</form></section>
+</main><footer class="st-foot">Data Driven Football</footer><script src="site.js"></script><script>
+const more=document.querySelector('.morewrap'),moreButton=more?.querySelector('button');
+if(moreButton)document.addEventListener('click',()=>moreButton.setAttribute('aria-expanded',String(more.classList.contains('open'))));
+if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.classList.contains('open')){more.classList.remove('open');moreButton.setAttribute('aria-expanded','false');moreButton.focus();}});
+
+/* site.js fills scoring, teams and every count, the QB flex count (lineup-sf) included, from the link state (JEG-1571) */
+
+/* page enhancements: segmented controls, steppers, finish celebration */
+(function(){
+  document.querySelectorAll('.st-field select').forEach(function(sel){
+    var seg=document.createElement('div');seg.className='segmented';seg.setAttribute('role','group');seg.setAttribute('aria-labelledby','lbl-'+sel.id);
+    Array.prototype.forEach.call(sel.options,function(o){
+      var b=document.createElement('button');b.type='button';b.textContent=o.text.trim();b.dataset.value=o.value;
+      b.addEventListener('click',function(){sel.value=o.value;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));});
+      seg.appendChild(b);
+    });
+    sel.parentNode.insertBefore(seg,sel);
+    function sync(){Array.prototype.forEach.call(seg.children,function(b){b.setAttribute('aria-pressed',String(b.dataset.value===sel.value));});}
+    sel.addEventListener('change',sync);sel.addEventListener('input',sync);sync();
+    setTimeout(sync,300);
+  });
+  var keys=['qb','rb','wr','te','flex','bench','sf','k','def'],total=document.getElementById('st-total');
+  function nameOf(k){var inp=document.getElementById('lineup-'+k);return inp.dataset.name||(k==='bench'?'Bench':k.toUpperCase());}
+  function sumUp(){
+    var v={};keys.forEach(function(k){v[k]=Math.max(0,parseInt(document.getElementById('lineup-'+k).value,10)||0);});
+    var starters=v.qb+v.rb+v.wr+v.te+v.flex+v.sf+v.k+v.def;
+    total.textContent=starters+' starters, '+v.bench+' bench, '+(starters+v.bench)+' roster spots';
+  }
+  keys.forEach(function(k){
+    var inp=document.getElementById('lineup-'+k),wrap=document.createElement('div');wrap.className='stepper';
+    var minus=document.createElement('button'),plus=document.createElement('button');
+    var lb=inp.closest('label'),nm=inp.dataset.name||(lb?lb.firstChild.textContent.trim():k.toUpperCase()),sh=inp.dataset.short||k.toUpperCase();inp.setAttribute('aria-label',nm);minus.type=plus.type='button';minus.textContent='\u2212';plus.textContent='+';
+    minus.setAttribute('aria-label','Decrease '+sh);plus.setAttribute('aria-label','Increase '+sh);
+    inp.parentNode.insertBefore(wrap,inp);wrap.append(minus,inp,plus);
+    function bump(d){var n=(parseInt(inp.value,10)||0)+d;n=Math.min(+inp.max,Math.max(+inp.min,n));inp.value=n;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));}
+    minus.addEventListener('click',function(){bump(-1);});plus.addEventListener('click',function(){bump(1);});
+    inp.addEventListener('input',sumUp);inp.addEventListener('change',sumUp);
+  });
+  function barSummary(){
+    if(!window.DDF||!DDF.actionBar)return;
+    var g=function(id){return document.getElementById(id).value};
+    var sf=parseInt(g('lineup-sf'),10)||0;
+    DDF.actionBar.setSummary(g('scoring')+', '+g('teams')+' teams, '+g('lineup-qb')+' QB, '+g('lineup-rb')+' RB, '+g('lineup-wr')+' WR, '+g('lineup-te')+' TE, '+g('lineup-flex')+' FLEX'+(sf>0?', '+sf+' SUPERFLEX':'')+', '+g('lineup-k')+' K, '+g('lineup-def')+' DEF, '+g('lineup-bench')+' bench. Continue as is or change any of it.');
+  }
+  document.getElementById('editor').addEventListener('input',barSummary);document.getElementById('editor').addEventListener('change',barSummary);
+  document.addEventListener('ddf:link',function(){setTimeout(barSummary,0)});
+  setTimeout(barSummary,400);
+  sumUp();barSummary();
+  function ddfGate(btns,ok,reason,rid){
+    var r=document.getElementById(rid);if(r)r.textContent=ok?'':reason;
+    btns.forEach(function(b){
+      if(!b)return;
+      if(!b.hasAttribute('data-href'))b.setAttribute('data-href',b.getAttribute('href')||'');
+      if(ok){b.setAttribute('href',b.getAttribute('data-href'));b.removeAttribute('aria-disabled');b.removeAttribute('aria-describedby');b.removeAttribute('role');b.removeAttribute('tabindex')}
+      else{b.removeAttribute('href');b.setAttribute('aria-disabled','true');b.setAttribute('aria-describedby',rid);b.setAttribute('role','link');b.tabIndex=0}
+    });
+    if(window.DDF&&DDF.actionBar)DDF.actionBar.setDisabled(!ok,ok?null:reason);
+  }
+  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('a[aria-disabled="true"][data-href]');if(b){e.preventDefault();e.stopImmediatePropagation()}},true);
+    function validate(){
+    var why='';
+    if(!document.getElementById('scoring').value)why='Add a scoring format first';
+    else if(!document.getElementById('teams').value)why='Add the number of teams first';
+    else{
+      var starters=0;
+      for(var i=0;i<keys.length&&!why;i++){
+        var inp=document.getElementById('lineup-'+keys[i]),raw=inp.value.trim(),n=Number(raw);
+        if(raw===''||!/^\d+$/.test(raw)||n<+inp.min||n>+inp.max){why='Enter a whole number from '+inp.min+' to '+inp.max+' for '+nameOf(keys[i])+' to continue';}
+        else if(keys[i]!=='bench'&&keys[i]!=='k'&&keys[i]!=='def')starters+=n;   /* K and DEF alone are not a lineup */
+      }
+      if(!why&&starters<1)why='Add at least one QB, RB, WR, TE, FLEX or SUPERFLEX slot to continue';
+    }
+    ddfGate([document.getElementById('finish-setup')],!why,why,'gate-reason');
+  }
+  var edForm=document.getElementById('editor');
+  edForm.addEventListener('input',validate);edForm.addEventListener('change',validate);
+  document.addEventListener('ddf:link',function(){setTimeout(validate,0)});
+  setTimeout(validate,400);validate();
+  var fin=document.getElementById('finish-setup');
+  fin.addEventListener('click',function(e){
+    if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: no-preference)').matches)||!window.DDF||!DDF.celebrate)return;
+    e.preventDefault();DDF.celebrate(fin);
+    setTimeout(function(){location.href=fin.href;},700);
+  });
+})();
+
+document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('details.info[open]').forEach(function(d){d.open=false;d.querySelector('summary').focus();});});
+document.addEventListener('click',function(e){document.querySelectorAll('details.info[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
+</script>
+<!-- engine -->
+<script src="engine/seed-league.js" defer></script>
+<script src="engine/ddf-engine-public.js" defer></script>
+<script src="v2/finder.js" defer></script>
+<script src="v2/team-summary.js" defer></script>
+<script src="ddf-league.js" defer></script>
+<script src="league-paste.js" defer></script>
+<script type="module">
+/* League settings on the live engine (JEG-1539): the form shows the league's settings (a link's own settings, else the
+   engine's saved settings, ddf.v2.league-settings) and confirming writes them through DDF.league.setSettings, which calls
+   DDF.engine.apply and, for a league from a chat link, DDF.link.update. */
+(function () {
+  const $ = id => document.getElementById(id);
+  const LABEL = {ppr: 'PPR', half_ppr: 'Half PPR', standard: 'Standard'};
+  const TOKEN = {'PPR': 'ppr', 'Half PPR': 'half_ppr', 'Standard': 'standard'};
+  const KEYS = ['qb', 'rb', 'wr', 'te', 'flex', 'bench'];
+  const fire = el => { el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); };
+  function fill(s) {
+    const sc = $('scoring'); sc.value = LABEL[s.scoring] || sc.value; fire(sc);
+    const tm = $('teams');
+    if (![...tm.options].some(o => o.value === String(s.teams))) { const o = document.createElement('option'); o.textContent = String(s.teams); tm.appendChild(o); }
+    tm.value = String(s.teams); fire(tm);
+    const sf = $('lineup-sf'); sf.value = String(DDF.link && DDF.link.superflexSlots ? DDF.link.superflexSlots(s) : (s.superflex ? 1 : 0)); fire(sf);
+    KEYS.forEach((k, i) => { const el = $('lineup-' + k); if (Number.isInteger(s.slots[i])) { el.value = s.slots[i]; fire(el); } });
+    // JEG-1632: kicker and defense slots (kdef [k, def]; absent = 1 and 1)
+    const kd = DDF.link && DDF.link.kdefSlots ? DDF.link.kdefSlots(s) : {K: 1, DST: 1};
+    [['k', kd.K], ['def', kd.DST]].forEach(([k, n]) => { const el = $('lineup-' + k); el.value = String(n); fire(el); });
+  }
+  function form() {
+    // JEG-1571: the QB flex count, 0-2; 2 travels as superflexSlots (LINK-FORMAT 2.1), 1 is the superflex flag alone
+    const sfn = Number($('lineup-sf').value);
+    const out = {scoring: TOKEN[$('scoring').value] || $('scoring').value, teams: Number($('teams').value), superflex: sfn > 0,
+      slots: KEYS.map(k => Number($('lineup-' + k).value))};
+    if (sfn === 2) out.superflexSlots = 2;
+    const kd = [Number($('lineup-k').value), Number($('lineup-def').value)];
+    if (kd[0] !== 1 || kd[1] !== 1) out.kdef = kd;   // JEG-1632: 1 and 1 is the default and is not written
+    return out;
+  }
+  function save() {
+    const f = form();
+    if (!f.slots.every(n => Number.isInteger(n) && n >= 0 && n <= 20)) return false;
+    const sfn = Number($('lineup-sf').value);
+    if (!Number.isInteger(sfn) || sfn < 0 || sfn > 2) return false;
+    if (![$('lineup-k').value, $('lineup-def').value].map(Number).every(n => Number.isInteger(n) && n >= 0 && n <= 3)) return false;
+    try { DDF.league.setSettings(f); if (pasteOn) confirmPaste(); return true; } catch (e) { console.error(e); return false; }
+  }
+  /* JEG-1689: values read from a pasted league. Each one the reader has not confirmed carries a "From your paste" marker.
+     Changing a value clears its marker; confirming the page (Looks right / save) saves the settings and records every
+     value in ddf:pasted.confirmed, so a new read of the same paste never resets it. An unsaved change is not kept, like
+     any other change on this page. */
+  const FIELD_INPUT = {teams: 'teams', QB: 'lineup-qb', RB: 'lineup-rb', WR: 'lineup-wr', TE: 'lineup-te', FLEX: 'lineup-flex',
+    SUPERFLEX: 'lineup-sf', K: 'lineup-k', DST: 'lineup-def', BENCH: 'lineup-bench'};
+  const LP = () => DDF.leaguePaste;
+  let pasteOn = false;
+  function pastedRecord() { const p = DDF.state.get('pasted', null); return p && p.pasteSettings && LP() ? p : null; }
+  function formValues() { const v = {}; Object.keys(FIELD_INPUT).forEach(f => { v[f] = Number($(FIELD_INPUT[f]).value); }); return v; }
+  function standardValues() {
+    const r = (DDF.engine.defaultRoster && DDF.engine.defaultRoster()) || {}, v = Object.assign({}, r);
+    v.teams = DDF.engine.defaultTeams ? DDF.engine.defaultTeams() : 12;
+    return v;
+  }
+  function marker(f) {
+    let m = $('from-' + f);
+    if (m) return m;
+    const inp = $(FIELD_INPUT[f]);
+    m = document.createElement('span'); m.className = 'st-from'; m.id = 'from-' + f; m.textContent = 'From your paste'; m.hidden = true;
+    if (f === 'teams') $('lbl-teams').appendChild(m);
+    else { const lb = inp.closest('label'); lb.insertBefore(m, lb.querySelector('.stepper') || inp); }
+    const d = (inp.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+    if (d.indexOf(m.id) < 0) { d.push(m.id); inp.setAttribute('aria-describedby', d.join(' ')); }
+    return m;
+  }
+  function showPaste() {
+    const rec = pastedRecord(), box = $('paste-notice');
+    if (!pasteOn || !rec) { box.hidden = true; $('roster-optional').hidden = false; return; }
+    const values = formValues(), pending = LP().pendingFields(rec.pasteSettings, rec.confirmed)
+      .filter(f => !touched.has(f) && values[f] === LP().inferredValue(rec.pasteSettings, f));
+    Object.keys(FIELD_INPUT).forEach(f => { const on = pending.indexOf(f) >= 0; if (on || $('from-' + f)) marker(f).hidden = !on; });
+    const n = LP().pasteNotice(rec.pasteSettings, {pending, values, standard: standardValues()});
+    box.hidden = !n.show;
+    box.replaceChildren(...n.lines.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
+    $('roster-optional').hidden = !!(n.show && n.rosterInferred);
+  }
+  function confirmPaste() {
+    const rec = pastedRecord();
+    if (!rec) return;
+    const values = formValues(), confirmed = Object.assign({}, rec.confirmed);
+    Object.keys(FIELD_INPUT).forEach(f => { if (LP().inferredValue(rec.pasteSettings, f) !== null) confirmed[f] = values[f]; });
+    rec.confirmed = confirmed;
+    DDF.state.set('pasted', rec);
+    showPaste();
+  }
+  /* Settings read from the league itself (Sleeper today): one line marked "From Sleeper" with Edit, instead of the full
+     form and the "we use a standard roster" intro. Shown only when scoring, team count and the lineup all came from
+     the league; otherwise the form stays open, each value that did come from the league marked. Edit opens the form;
+     a changed value loses its marker. Looks right saves the form as it stands (filled from the league). */
+  const IMPORT_NAME = {sleeper: 'Sleeper', espn: 'ESPN', yahoo: 'Yahoo'};
+  const IMPORT_FIELDS = Object.assign({scoring: 'scoring'}, FIELD_INPUT);
+  let importOn = null;
+  /* the league's value for each field it gave, in the form's terms */
+  function importedValues(st) {
+    const v = {scoring: LABEL[st.scoring] || null, SUPERFLEX: st.superflexSlots === 2 ? 2 : (st.superflex ? 1 : 0)};
+    if (Number.isInteger(st.teams)) v.teams = st.teams;
+    if (st.roster) ['QB', 'RB', 'WR', 'TE', 'FLEX', 'BENCH', 'K', 'DST'].forEach(k => { if (Number.isInteger(st.roster[k])) v[k] = st.roster[k]; });
+    return v;
+  }
+  /* a field counts as the league's only while the form still holds the league's value: one the reader changed and
+     saved (12 teams to 10, say) shows no marker when they come back */
+  function importedFields(st) {
+    const v = importedValues(st);
+    return Object.keys(v).filter(f => v[f] !== null && String($(IMPORT_FIELDS[f]).value) === String(v[f]));
+  }
+  function importMarker(f, name) {
+    let m = $('imp-' + f);
+    if (!m) {
+      const inp = $(IMPORT_FIELDS[f]);
+      m = document.createElement('span'); m.className = 'st-from is-import'; m.id = 'imp-' + f;
+      if (f === 'teams' || f === 'scoring') $('lbl-' + f).appendChild(m);
+      else { const lb = inp.closest('label'); lb.insertBefore(m, lb.querySelector('.stepper') || inp); }
+      const d = (inp.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+      if (d.indexOf(m.id) < 0) { d.push(m.id); inp.setAttribute('aria-describedby', d.join(' ')); }
+    }
+    m.textContent = 'From ' + name;
+    return m;
+  }
+  function summaryText() {
+    const v = id => $(id).value, n = id => Number($(id).value), sf = n('lineup-sf');
+    const parts = [v('scoring'), v('teams') + ' teams'];
+    if (sf > 0) parts.push(sf === 2 ? '2 SUPERFLEX' : 'Superflex');
+    [['lineup-qb', 'QB'], ['lineup-rb', 'RB'], ['lineup-wr', 'WR'], ['lineup-te', 'TE'], ['lineup-flex', 'FLEX']].forEach(([id, l]) => parts.push(n(id) + ' ' + l));
+    parts.push(n('lineup-bench') + ' bench');
+    [['lineup-k', 'K'], ['lineup-def', 'DEF']].forEach(([id, l]) => { if (n(id) > 0) parts.push(n(id) + ' ' + l); });
+    return parts.map(t => t.replace(/ /g, '\u00a0')).join(' \u00b7 ');   // "5 bench" never splits across lines
+  }
+  function showImport(c) {
+    const rec = DDF.state.get('pasted', null), name = rec && IMPORT_NAME[rec.source];
+    if (!(c && c.source === 'pasted' && name && rec.importSettings)) return;
+    const fields = importedFields(rec.importSettings);
+    importOn = {name, fields};
+    fields.forEach(f => { importMarker(f, name).hidden = false; });
+    $('roster-optional').hidden = true;   // the values are the league's own, not a standard roster
+    const given = Object.keys(importedValues(rec.importSettings));
+    /* one line only when every value is the league's: scoring, team count and the whole lineup, none changed since */
+    const whole = given.indexOf('teams') >= 0 && given.indexOf('QB') >= 0 && given.every(f => fields.indexOf(f) >= 0);
+    if (!whole) return;
+    $('settings-source').textContent = 'From ' + name;
+    $('settings-values').textContent = summaryText();
+    $('settings-note').textContent = 'Read from ' + (rec.suggestedName || 'your league') + ' on ' + name + '.';
+    $('settings-summary').hidden = false;
+    $('editor').hidden = true;
+  }
+  $('settings-edit').addEventListener('click', () => {
+    $('editor').hidden = false; $('settings-summary').hidden = true;
+    $('settings-edit').setAttribute('aria-expanded', 'true');
+    const first = $('editor').querySelector('.segmented button[aria-pressed="true"]') || $('editor').querySelector('button');
+    if (first) first.focus();
+  });
+  Object.keys(IMPORT_FIELDS).forEach(f => $(IMPORT_FIELDS[f]).addEventListener('change', () => {
+    if (importOn && !filling) { const m = $('imp-' + f); if (m) m.hidden = true; }
+  }));
+  let filling = false;   // fill() sets the form from the settings: not the reader's own change
+  const touched = new Set();
+  Object.keys(FIELD_INPUT).forEach(f => $(FIELD_INPUT[f]).addEventListener('change', () => { if (pasteOn && !filling) { touched.add(f); showPaste(); } }));
+  DDF.league.ready.then(c => {
+    const s = c ? c.settings : (function () { const e = DDF.engine.settings(), r = e.roster; return {scoring: e.scoring, teams: e.teams, superflex: r.SUPERFLEX > 0, superflexSlots: r.SUPERFLEX, slots: [r.QB, r.RB, r.WR, r.TE, r.FLEX, r.BENCH], kdef: [r.K, r.DST]}; })();
+    filling = true; try { fill(s); } finally { filling = false; }
+    pasteOn = !!(c && c.source === 'pasted');
+    showPaste();
+    showImport(c);
+    const std = DDF.engine.defaultRoster && DDF.engine.defaultRoster();
+    if (std) $('std-roster-text').textContent = DDF.engine.rosterText(std);
+    if (!c) $('settings-status').innerHTML = 'No league added yet: these are the settings every page uses. <a href="connect.html">Add your league</a>';
+  }, e => console.error(e));
+  $('finish-setup').addEventListener('click', e => { if (!e.currentTarget.hasAttribute('aria-disabled')) save(); }, true);
+  $('editor').addEventListener('submit', e => { e.preventDefault(); $('settings-status').textContent = save() ? 'Settings saved.' : 'Check the position counts.'; });
+})();
+</script>
+<script type="module">
+/* Say so when a league does not fit the values: a team count outside 8 to 14 (valued at the closest size we support)
+   and TE premium (extra points per catch for tight ends, not in the values yet). Read from the league (Sleeper today). */
+(function () {
+  const box = document.getElementById('fit-notice');
+  if (!box || !window.DDF || !DDF.league) return;
+  const num = x => (Math.round(x * 100) / 100).toString();
+  DDF.league.ready.then(c => {
+    const rec = c && c.source === 'pasted' ? DDF.state.get('pasted', null) : null, fit = rec && rec.fit;
+    if (!fit) return;
+    const lines = [];
+    if (fit.teams && fit.usedTeams) lines.push('Your league has ' + fit.teams + ' teams. Values are for 8, 10, 12 or 14 teams, so we use ' + fit.usedTeams
+      + (fit.usedTeams >= fit.teams ? ', the closest size at or above yours.' : '.'));
+    if (fit.idp) lines.push('Your league starts ' + fit.idp + ' defensive ' + (fit.idp === 1 ? 'player' : 'players') + ' (IDP). Values do not cover them, so they are left off the rosters here.');
+    if (fit.tePremium) lines.push('Your league gives tight ends ' + num(fit.tePremium) + ' extra ' + (fit.tePremium === 1 ? 'point' : 'points') + ' per catch. Values do not include that yet.');
+    if (!lines.length) return;
+    box.replaceChildren(...lines.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
+    box.hidden = false;
+  }, () => {});
+})();
+</script>
+</body></html>
