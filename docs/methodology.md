@@ -762,7 +762,8 @@ that day). JEG-1393 R4 (OP-01, OP-11).
      is at least 0.25 (`STASH_START_PROBABILITY`), never Hold.
    - *Zero inside the seats.* A player ranked within `N*_p` whose DDF Value
      is exactly 0 is waiver, not bench, so no starter or bench player is
-     ever at 0. This only happens when a position has fewer positive values
+     ever at 0. "0" means within 1e-9 of 0, so float noise in one
+     implementation (1.2e-18 against 0.0) cannot split a tier (JEG-1853). This only happens when a position has fewer positive values
      than roster seats.
 
    The seats are the allocation the page prices with (VP-7.2): with

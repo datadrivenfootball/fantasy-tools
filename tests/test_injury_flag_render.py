@@ -179,11 +179,14 @@ class InjuryFlagRenderTest(unittest.TestCase):
                     n = len(want)
                     self.assertEqual(c["summary"], (f"Injury flag on {n} player" + ("" if n == 1 else "s")) if n else None, f"{width}: {c}")
                 self.assertFalse(page.evaluate(OVERFLOW), f"{width}: horizontal scroll")
-                # The Why panel of the first card: one line per flagged player.
-                first = cards[0]
-                page.click("[data-offer] details[data-why] > summary")
-                page.wait_for_selector("[data-offer] [data-injury-why]", timeout=10000)
-                lines = page.evaluate("() => [...document.querySelector('[data-offer] [data-injury-why]').querySelectorAll('p')].map(p => p.textContent)")
+                # The Why panel of the first card with a flagged player: one line per flagged player. (Which card comes first
+                # follows the day's data, so the first card can be all healthy; the test asserts above that some card is flagged.)
+                at = next(i for i, c in enumerate(cards) if c["summary"])
+                first = cards[at]
+                card = page.locator("[data-offer]").nth(at)
+                card.locator("details[data-why] > summary").click()
+                card.locator("[data-injury-why]").wait_for(timeout=10000)
+                lines = card.locator("[data-injury-why] p").all_text_contents()
                 keys = [k for k in first["give"].split(",") + first["receive"].split(",") if k in by_key]
                 self.assertEqual(lines, [f"Injury flag: {by_key[k][2]} is {phrase(by_key[k][0])}" + (f" ({by_key[k][1].lower()})" if by_key[k][1] else "")
                                          + ". A flag, not a stopper: the trade may not work as planned." for k in keys])

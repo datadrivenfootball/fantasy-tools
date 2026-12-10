@@ -87,7 +87,9 @@
     var own = ownTeam(info);
     var snap = {pasted: raw("pasted"), league: raw("league"), link: raw("link"), name: info.named ? info.name : null,
       team: own.team, source: info.source, settings: settings};
-    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: own.alt, source: snap.source});
+    /* teamAlt only for paste again (the same league by intent): Edit league may bring a different league with that old name */
+    var again = /[?&]again=1(&|$)/.test(location.search);
+    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: again ? own.alt : null, source: snap.source});
     return snap;
   }
   /* JEG-1740: the reader's own team (Viewing as `own`), not the team in view, and the name the platform used for it when
@@ -177,7 +179,8 @@
   var STATUS = {
     look: ['<span class="badge recognition-attention">Needs a look</span>', "More than one player fits. Check the spelling, or leave this line out."],
     missing: ['<span class="badge recognition-attention">Not found</span>', "No player found. Edit or leave this line out."],
-    kdef: ['<span class="badge">Not evaluated</span>', "Kickers and defenses are not evaluated for trades."]
+    /* JEG-1844: a kicker or defense the reader identified is matched; it is still not valued in trades */
+    kdef: ['<span class="badge recognition-ok">Matched</span>', "Kickers and defenses are not evaluated for trades."]
   };
   function teamRows(t) {
     var out = t.players.map(function (p) {
@@ -190,17 +193,23 @@
       var options = (u.options || []).map(function (o) { return esc(o.name) + (o.pos ? " · " + esc(o.pos) : "") + (o.team ? " · " + esc(o.team) : ""); });
       if (options.length) what = u.reason === "look" ? "Could be " + options.join("; ") + ". " + what
         : "Fits only a player at another position: " + options.join("; ") + ". Edit or leave this line out.";
-      if (u.reason === "kdef") what = (u.pos === "K" ? "Kicker" : "Defense") + (u.team ? " · " + esc(u.team) : "") + ". " + what;
+      if (u.reason === "kdef") what = esc(u.line) + " · " + (u.pos === "K" ? "Kicker" : "Defense") + (u.team ? " · " + esc(u.team) : "") + ". " + what;
       out.push("<tr><td>" + esc(u.line) + "</td><td>" + s[0] + "</td><td>" + what + "</td></tr>");
     });
     return out.join("") || '<tr><td colspan="3">No players read for this team yet.</td></tr>';
   }
   function summaryText(res) {
-    var head = "Found " + plural(res.teams.length, "team") + " and " + plural(res.matched, "player") + ".";
+    /* JEG-1844: kickers and defenses count as matched; the count says how many are not evaluated for trades */
+    var all = res.matchedAll === undefined ? res.matched : res.matchedAll;
+    var head = "Found " + plural(res.teams.length, "team") + " and " + plural(all, "player")
+      + (res.kdefMatched ? " (" + res.kdefMatched + " kicker" + (res.kdefMatched === 1 ? " or defense" : "s and defenses") + ", not evaluated for trades)" : "") + ".";
     var issues = [];
     if (res.look) issues.push(res.look + " need" + (res.look === 1 ? "s" : "") + " a look");
     if (res.missing) issues.push(res.missing + " not found");
-    if (res.notEvaluated) issues.push(res.notEvaluated + " kicker or defense line" + (res.notEvaluated === 1 ? "" : "s") + " not evaluated");
+    var check = DDF.leaguePaste.rosterCheck ? DDF.leaguePaste.rosterCheck(res) : [];
+    var short = check.filter(function (x) { return x.kind === "short"; }).length, over = check.length - short;
+    if (short) issues.push(plural(short, "team") + " with fewer players read than roster spots");
+    if (over) issues.push(plural(over, "team") + " with more players read than roster spots");
     return head + (issues.length ? " " + issues.join(", ").replace(/^./, function (c) { return c.toUpperCase(); }) + "." : "");
   }
   function showResult(res, from) {
@@ -215,10 +224,16 @@
       found.textContent = lg.leagueName ? "We found: " + lg.leagueName + (lg.leagueId ? " · ID# " + lg.leagueId : "") + ". You can confirm or change the name on the next step." : "";
       found.hidden = !lg.leagueName;
     }
+    var checkOf = {};
+    (DDF.leaguePaste.rosterCheck ? DDF.leaguePaste.rosterCheck(res) : []).forEach(function (x) { checkOf[x.index] = x; });
     $("recognition-teams").innerHTML = res.teams.map(function (t, i) {
       var issues = t.unmatched.filter(function (u) { return u.reason !== "kdef"; }).length;
-      var label = esc(t.name) + " · " + plural(t.players.length, "player") + " matched" + (issues ? " · " + issues + " to check" : "");
-      return '<details class="recognition-team"' + (issues || res.teams.length <= 2 ? " open" : "") + "><summary>" + label + "</summary>"
+      /* JEG-1844: the count includes kickers and defenses; a team short of the roster size is flagged and opened */
+      var n = DDF.leaguePaste.teamCount ? DDF.leaguePaste.teamCount(t).all : t.players.length, off = checkOf[i];
+      var fit = !off ? "" : off.kind === "short" ? " · " + off.count + " of " + off.size + " roster spots read: check for a missed line or an empty slot"
+        : " · " + off.count + " read for " + off.size + " roster spots: check for a player from another team";
+      var label = esc(t.name) + " · " + plural(n, "player") + " matched" + fit + (issues ? " · " + issues + " to check" : "");
+      return '<details class="recognition-team"' + (issues || off || res.teams.length <= 2 ? " open" : "") + "><summary>" + label + "</summary>"
         + '<div class="table-wrap"><table><caption class="sr-only">Pasted lines for ' + esc(t.name) + " and what we matched</caption>"
         + '<thead><tr><th scope="col">Pasted line</th><th scope="col">Status</th><th scope="col">What we matched</th></tr></thead><tbody>'
         + teamRows(t) + "</tbody></table></div></details>";
@@ -250,7 +265,7 @@
     return at >= 0 ? at : null;
   }
   function teamLine(t) {
-    var n = (t.players || []).length, top = (t.players || []).slice(0, 2).map(function (p) { return p.name; });
+    var n = DDF.leaguePaste.teamCount ? DDF.leaguePaste.teamCount(t).all : (t.players || []).length, top = (t.players || []).slice(0, 2).map(function (p) { return p.name; });   /* JEG-1844: K and DEF count */
     return plural(n, "player") + " matched" + (top.length ? " · " + top.join(", ") : "");
   }
   function drawTeamPick(rec) {
@@ -706,7 +721,7 @@
         save(srec);
         askBookmark(res);
         var lg = res.league || {};
-        linkMsg("We found: " + (lg.leagueName || "your league") + ", " + plural(res.teams.length, "team") + ", " + plural(res.matched, "player") + ". "
+        linkMsg("We found: " + (lg.leagueName || "your league") + ", " + plural(res.teams.length, "team") + ", " + plural(res.matchedAll, "player") + ". "
           + (mine !== null ? "Your team: " + res.teams[mine].name + ", matched to " + user.name + ". Change it below if that is not yours." : "Check the list below, then pick your team."), "ok");
         if (byUser) { var card = $("recognized"); if (card && card.scrollIntoView) card.scrollIntoView({block: "start"}); }
         status("", "");
@@ -778,7 +793,7 @@
           save(rec);
           askBookmark(res);
           var lg = res.league || {};
-          espnOut(id, esc("We found: " + (lg.leagueName || "your league") + " on ESPN, " + plural(res.teams.length, "team") + ", " + plural(res.matched, "player")
+          espnOut(id, esc("We found: " + (lg.leagueName || "your league") + " on ESPN, " + plural(res.teams.length, "team") + ", " + plural(res.matchedAll, "player")
             + ". Pick your team below.") + ' <button type="button" class="link-button" data-espn-paste>Paste the rosters page instead</button>', "ok");
           document.body.classList.add("espn-loaded");
           status("", "");

@@ -18,11 +18,9 @@
 //
 // Deploy: supabase functions deploy get-values --no-verify-jwt
 
-// Published site the function reads from. The datadrivenfootball.com domain
-// does not resolve yet (checked 2026-10-19), so default to the Pages URL and
-// let a DDF_SITE_ORIGIN function secret override it once the domain is live.
+// JEG-1748 (2026-11-29): default is now the custom domain. DDF_SITE_ORIGIN overrides.
 const SITE_ORIGIN = (Deno.env.get("DDF_SITE_ORIGIN") ||
-  "https://jb-barrel-droid.github.io/fantasy-tools").replace(/\/+$/, "");
+  "https://ddf.galleryparkholdings.com").replace(/\/+$/, "");
 const BUNDLE_URL = `${SITE_ORIGIN}/assets/comparison-sources-data.json`;
 const PAGE_URL = `${SITE_ORIGIN}/`;
 const VALUE_MODEL_URL = `${SITE_ORIGIN}/assets/value-model.js`;
@@ -352,6 +350,7 @@ function formatResponse(
 
 // --- Allowed origins for CORS -----------------------------------------------
 const ALLOWED_ORIGINS = new Set([
+  "https://ddf.galleryparkholdings.com",
   "https://datadrivenfootball.com",
   // The live site. Deployed v14 allows it but main did not, so a deploy from main would have dropped it (JEG-1571).
   "https://datadrivenfootball.github.io",

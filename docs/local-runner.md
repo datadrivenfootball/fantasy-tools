@@ -1,0 +1,331 @@
+# Local GitHub Actions Runner (DDF)
+
+**Why it exists.** The datadrivenfootball GitHub org has an active flag that
+disables GitHub Actions and GitHub Pages. While the flag is in place, Supabase
+pg_cron jobs that dispatch workflows via `dispatch_gha_workflow()` would stall.
+This local runner replaces that path: a launchd agent polls the cron dispatch
+table and runs each workflow on this Mac using
+[act](https://github.com/nektos/act) in host mode (no Docker).
+Cloudflare Pages replaces GitHub Pages for the static site deploy.
+
+**Status.** Active while the GitHub org flag is in place.
+Revert with `ci/local/uninstall.sh` once Actions are restored.
+
+**Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-12-01.
+
+---
+
+## Running a workflow by hand
+
+```sh
+# Source: clone at ~/ddf-runner/repo (created on first run)
+# Logs:   ~/Library/Logs/ddf-runner/<timestamp>-<pid>-<workflow>.log
+
+# Trigger any workflow_dispatch workflow
+ci/local/run-workflow.sh loader-dry-run.yml
+
+# With inputs JSON
+ci/local/run-workflow.sh rebuild-chain.yml '{"source":"manual","bake_players":"false"}'
+
+# Deploy the site (calls deploy-cloudflare.sh instead of act)
+ci/local/run-workflow.sh pages.yml
+```
+
+`run-workflow.sh` sources secrets automatically from Keychain before each run.
+Runs are serialized (one act run at a time) and start in the order they
+arrived (see "Run lock and queue"). A dispatch identical to one
+already queued or running (same workflow, same inputs) is skipped; the same
+workflow with different inputs waits its turn. Unlike a GitHub concurrency
+group, the runner keeps every waiting run rather than only the newest (JEG-1700: the source probe starts one `trade-chart-ingest` per source in the
+same second, and a lock on the file name alone dropped all but the first).
+`pages.yml` is the exception: it locks on the file name alone, so a second
+deploy (with or without inputs such as `retry_of`) is skipped while one runs.
+
+## Where the logs are
+
+| Path | What |
+|---|---|
+| `~/Library/Logs/ddf-runner/poller.log` | launchd poller output |
+| `~/Library/Logs/ddf-runner/<ts>-<pid>-<workflow>.log` | per-run output (the pid keeps same-second dispatches apart; `ls *-<workflow>.log` still works) |
+| `~/Library/Logs/ddf-runner/<ts>-trigger-<workflow>.log` | stdout of a run started by `triggers.py` |
+| `~/ddf-runner/locks/run-queue.d/` | runs waiting for the run lock, oldest first |
+| `~/ddf-runner/repo/` | runner clone (kept up-to-date before each run) |
+| `~/ddf-runner/artifacts/` | act artifact uploads (`<ts>-<workflow>/<run>/<name>/<name>.zip`) |
+
+GitHub's artifact API (`gh api .../actions/artifacts`, `gh run download`) never
+sees these uploads; it still returns the last GitHub-hosted run's. A workflow
+that reads another run's artifact must look here first
+(`ci/local/latest_artifact.py`). JEG-1780: rebuild-chain's bake decision read
+the 2026-11-28 GitHub-hosted ESPN scrape for days, so ESPN stayed on Week 12.
+| `~/Library/Application Support/ddf-runner/last_runid` | last-seen cron row id |
+
+## Adding secrets to Keychain
+
+Each secret is stored under the service name `ddf-runner/<NAME>`:
+
+```sh
+security add-generic-password -a "$USER" -s "ddf-runner/SUPABASE_URL" -w
+# (macOS prompts for the value; nothing appears as you type)
+```
+
+Repeat for each name: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+`ANTHROPIC_API_KEY`, `FIRECRAWL_API_KEY`, `LINEAR_API_KEY`,
+`ALERT_WEBHOOK_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+
+The Postgres DB URL uses a different service key:
+```sh
+security add-generic-password -a "$USER" -s "fantasy-tools-supabase-db-url" -w
+```
+
+`GITHUB_TOKEN` comes from `gh auth token`; no Keychain entry needed.
+
+Check presence (never prints values):
+```sh
+ci/local/check-secrets.sh
+```
+
+## Managing the launchd poller
+
+The poller runs every 60 seconds and dispatches any new `dispatch_gha_workflow`
+or `dispatch_vintage_check` rows in `cron.job_run_details`.
+
+One-time prerequisite: `sudo mkdir -p /Users/runner && sudo chown "$USER" /Users/runner`.
+`install.sh` seeds `/Users/runner/hostedtoolcache/Python/<3.12.x>/arm64` with a
+Homebrew Python 3.12 venv. Without it, `actions/setup-python` in host mode runs
+`sudo installer -pkg` and hangs on a password prompt. It also copies the scripts
+to `~/ddf-runner/ci/local`, so the poller doesn't depend on a git worktree.
+Re-run `install.sh` after changing anything in `ci/local/`.
+
+```sh
+# Install (seeds the Python cache, copies scripts, writes plist; does NOT load it)
+ci/local/install.sh
+
+# Load (Jeremy runs this – launchd changes require his explicit yes per AGENTS.md)
+launchctl load ~/Library/LaunchAgents/com.ddf.runner.poll.plist
+
+# Check it is running
+launchctl list com.ddf.runner.poll
+
+# Dry-run the poller once to see what it would dispatch (no side effects)
+ci/local/poll-dispatches.sh --dry-run
+```
+
+## Main writes: temporary bypass
+
+While the org is flagged, GitHub answers every `fantasy-tools-main-writer` App
+token with 403 "The owner of this application has been marked as spammy". The
+token mints but cannot read or push. Jeremy chose a temporary bypass on
+2026-11-29 (JEG-1749):
+
+- Main's ruleset `main-requires-pull-request` (id 26296400) lists the
+  repository admin role (`RepositoryRole` 5) as a bypass actor next to the App.
+- `run-workflow.sh` passes `--local-repository` to act, replacing
+  `actions/create-github-app-token` with `ci/local/app-token-override/`. That
+  action returns the gh token act gets as `GITHUB_TOKEN`, so main publications
+  push as Jeremy. Set `DDF_USE_APP_TOKEN=1` to use the real App instead.
+
+## Code merges while CI is down
+
+Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
+
+1. Push your branch and open a PR (not a draft) against main, as usual.
+2. The poller gates it automatically: `ci/local/triggers.py` starts
+   `ci/local/pr-gate.sh` on the oldest open PR head that has no result and
+   has not moved for 10 minutes, one gate at a time (about 70 minutes each).
+   The PR gets a `local-gate` commit status (pending, then success or failure)
+   and a comment with every step's result. To gate by hand instead:
+   `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It waits for any running gate.
+3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
+   open, not a draft, mergeable, and the gate passed at its current head; then
+   it squash-merges with `--admin`, pinned to that commit, one merge at a time.
+   Do not call `gh pr merge` directly.
+4. Post the gate result on the Linear ticket.
+
+What the gate runs, read from the workflow files by `ci/local/gate_steps.py` in
+a clean worktree of the commit: the required checks `preview` (validate-base,
+data-gate, test-core, rendered gate) and `v2-render` (render tests), plus
+`waivers-mutation-offline`, and `main-writer-checks`, `jeg1140-settings-render`
+and `jeg1265-values-fieldnotes` when the PR touches their `paths:`. Results land
+in `~/ddf-runner/gates/results/<sha>`. `make validate` alone is not enough.
+
+The test-core step runs `python3 tests/run_suite.py test-core`, not `make
+test-core`: it runs every test-core line and the registry runner keeps going
+too, so the log lists every failure (`run_suite: failed: ...` at the end).
+`make test-core` stops at the first failure, which hid about 40 failing tests
+behind one known red (JEG-1791, 2026-12-02).
+
+Like main's ruleset (strict status checks off), a pass stays valid when main
+moves on. Re-gating happens only when your head changes, for example after you
+merge origin/main to resolve a conflict. The statuses we post cannot satisfy
+the required checks (they are pinned to the GitHub Actions app), so merges keep
+using `--admin`. Touch `~/ddf-runner/auto-gate.off` to pause automatic gates.
+
+## Avoiding merge conflicts
+
+Measured on main, 30 days to 2026-11-30: the Makefile took 77 human commits,
+almost all from PRs appending their new test to the end of `test-core` and of
+`test-core-shard-1`. Any two such PRs conflicted. The runner's data commits
+almost never collide with PRs (one shared file in 14 days). The rules:
+
+- **New tests go in `tests/registry/`** (one file per test, with its shard),
+  never appended to the Makefile lists (JEG-1755; see AGENTS.md).
+- **Check overlap before you start and before you merge:**
+  `bash ci/local/pr-overlap.sh` lists open PRs that touch your files. If one
+  does, sequence the tickets in Linear (blocked-by) instead of racing.
+- **Merge, don't rebase.** Bring origin/main into your branch with
+  `git merge origin/main` (no force push needed), at least daily and whenever
+  `merge-pr.sh` says the PR is not mergeable.
+- **Keep PRs small and merge them soon after the gate passes.** A branch that
+  sits for days collects conflicts and needs another gate.
+- **Leave runner-owned files out of PRs** unless changing them is the point:
+  `dist/modules/`, `output/*.json`, `data/ddf-two-tier/`, `data/history/`,
+  `data/fixtures/current/`, `data/inputs/`. Runner jobs rewrite them many times
+  a day; check `git diff --stat origin/main...` before pushing.
+- **Merge only through `merge-pr.sh`.** It takes merges one at a time, so two
+  agents cannot both merge against the same main.
+
+## GitHub triggers on this Mac
+
+`ci/local/triggers.py` runs at the end of every poll (each minute) and fires the
+triggers GitHub used to (JEG-1754; Jeremy, 2026-11-30: "get more feature parity
+to GitHub"). Log: `~/Library/Logs/ddf-runner/triggers.log`; state:
+`~/Library/Application Support/ddf-runner/triggers.json`.
+
+| GitHub trigger | Local behavior |
+|---|---|
+| `push` (any branch) | When a branch tip moves, every workflow whose `on.push` branch and path filters match runs at that commit (`DDF_EVENT=push`, act gets the branch as `github.ref`). Workflow files are read from the pushed commit. A github-actions[bot] commit on a branch other than main starts nothing, as GitHub ignores GITHUB_TOKEN pushes. |
+| `push` to main | `pages.yml` deploys the site and `v2-render-test.yml` runs on data paths. Coalesced like a concurrency group (one running, one pending, at the newest commit). While only runner commits arrive they wait at least 30 and 120 minutes between runs; a merged PR starts them at once. |
+| `pull_request` | The automatic PR gate (see "Code merges while CI is down"). |
+| `schedule` | Crons of workflows that no active pg_cron job dispatches: `source-lateness` (hourly), `full-suite` and `edge-drift-check` (daily). These keep their own scheduler on purpose, as watchdogs of pg_cron; locally they share the poller, so a dead poller stops both. Skipped in a minute when the pg_cron list cannot be read, so nothing runs twice. |
+| `workflow_dispatch` | pg_cron rows (poll-dispatches.sh) and `gh workflow run` inside jobs (gh shim). |
+| `workflow_run` | See "Follow-on workflow chains". |
+
+Offline checks for the cron and filter matching:
+`~/ddf-runner/gates/venv/bin/python ci/local/test_local_runner.py`.
+
+`pages.yml` deploys do not take the global run lock: they use no shared `/tmp`
+paths or act workspace, so the site can deploy while a job runs.
+
+## Run lock and queue
+
+Workflows hard-code shared `/tmp` paths, so act runs hold
+`~/ddf-runner/locks/run.lock.d` (with a `pid` file) one at a time. The logic
+lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
+
+- **Arrival order (JEG-1771).** Waiters used to loop on `mkdir run.lock.d`, so
+  whichever polled first won: on 2026-11-30 ESPN's 12:40 UTC weekly-store run
+  started at 14:23, behind a warehouse run queued 50 minutes later. Each waiter
+  now writes a ticket `run-queue.d/<arrival-ns>.<pid>` holding its process
+  start time, and only the oldest live ticket may take the lock. See the queue
+  with `ls ~/ddf-runner/locks/run-queue.d`.
+- **Dead waiters are skipped.** A ticket whose pid is gone, or whose pid now
+  belongs to a different process (start time differs, as after a reboot), is
+  deleted by the head waiter. A run's EXIT trap removes its own ticket.
+- **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
+  when it has had no `pid` for 2 minutes. Only the head does this, so two
+  waiters never race to clear and retake it.
+- **Release checks the owner.** A run removes `run.lock.d` only while its
+  `pid` file holds the run's own pid. On 2026-12-01 a second release on the
+  rebuild-chain follow-on path deleted a lock another run had just taken,
+  and four act runs then ran at once (the warehouse run lost its CBS import).
+- Polls every 5 s (`DDF_RUN_LOCK_POLL_S`). `pages.yml` never joins the queue.
+- Tests: `tests/test_local_runner_run_queue.py` (real processes, temp lock
+  dir), `tests/test_local_runner_lock.py`, `tests/test_local_runner_triggers_running.py`.
+- Runs already waiting under the old script keep the old first-to-poll loop
+  until they finish, so for a short while after an install one of them can
+  still start out of order.
+
+## GitHub token for runner jobs
+
+act jobs get a fine-grained token limited to `fantasy-tools` (Contents, Issues
+and Actions read/write), stored in Keychain as `ddf-runner/RUNNER_GITHUB_TOKEN`
+(Jeremy, 2026-11-29 "Tighten both"). It expires after 90 days. `secrets.sh`
+fails closed: without it, jobs get no token. `DDF_ALLOW_GH_TOKEN=1` falls back
+to the broad gh CLI token for a one-off run.
+
+## Disk space
+
+Jeremy, 2026-11-29: keep computer space clear while these processes run.
+`ci/local/cleanup.sh` runs at the end of every workflow run, while that run
+still holds the run lock:
+
+- deletes act's per-run workspaces in `~/.cache/act` (300-600 MB each; act never
+  removes them) and keeps the small action caches;
+- removes abandoned run worktrees (over 2 h old) and PR-gate worktrees (over 6 h);
+- deletes artifacts after 14 days and logs after 14 days. Under 5 GB free it
+  switches to 2 days and 3 days;
+- trims `poller.log` and `cleanup.log` over 5 MB, and clears runner scratch older than a day.
+
+Before each run, if under 2 GB is free, it cleans aggressively; if still under
+2 GB, the run is refused (logged as an error). Results go to
+`~/Library/Logs/ddf-runner/cleanup.log`. First run: 6.4 GB -> 8.7 GB free.
+
+## Known local-only traps
+
+- Never edit or `cp` over an installed script while runs are waiting: bash reads
+  a running script as it goes, so a waiting run resumes at a stale offset and
+  dies. On 2026-11-30 this left an empty `run.lock.d` (no `pid`) that stalled
+  13 runs for 90 minutes. `install.sh` now replaces each file with a rename, and
+  the run, gate and merge locks clear a lock directory that has had no `pid`
+  for 2 minutes. Reinstall only with `bash ci/local/install.sh`.
+
+- `~/workspace/skills/supabase-football-signal/bin` is hard-coded first on the
+  import path by several pipelines. A stale Python 3.9 `sbclient.pyc` there broke
+  every Supabase read; it was renamed to `sbclient.pyc.stale-3.9` on
+  2026-11-29 with Jeremy's yes. Do not put a compiled `sbclient` back there.
+- Chained runs (`gh workflow run` inside a job) start from `$HOME` with a clean
+  environment, so they do not inherit the parent's artifact server or
+  `GITHUB_*` files.
+
+## Reverting when the flag lifts
+
+1. `ci/local/uninstall.sh` – unloads and removes the launchd plist. This also
+   stops the local push, schedule and PR-gate triggers. Merges go back to
+   normal required checks; stop using `merge-pr.sh`.
+2. Remove the admin bypass from main's ruleset, keeping only the App:
+   `gh api -X PUT repos/datadrivenfootball/fantasy-tools/rulesets/26296400 --input -`
+   with body `{"bypass_actors":[{"actor_id":5555063,"actor_type":"Integration","bypass_mode":"always"}]}`.
+3. Re-enable GitHub Actions in the org/repo settings (Jeremy).
+4. The Supabase pg_cron jobs continue dispatching to GitHub Actions automatically.
+
+The runner clone (`~/ddf-runner/repo`) and logs can be deleted manually after
+confirming that GitHub Actions are healthy.
+
+## Follow-on workflow chains
+
+The local runner replicates GitHub `workflow_run` chaining:
+
+| Trigger | Follow-on |
+|---|---|
+| `rebuild-chain.yml` succeeds | `fidelity-pulse.yml` launched in background |
+| `pages.yml` succeeds or fails | `record_monitor_check.py` called directly with conclusion |
+| `chain-run-feedback.yml` | **Skipped.** Requires real GitHub Actions run IDs (`github.event.workflow_run.id`) which are unavailable without a live GHA run. It only records latency metrics and does not affect correctness. |
+
+## Retired standalone launchd jobs
+
+### com.ddf.fantasysharks-daily (retired 2026-11-30, JEG-1769)
+
+**What it did.** Ran `.worktrees/JEG-621-mac-schedule/ops/mac/run_fantasysharks_daily.sh`
+at 6:15 AM CT daily: scraped Fantasy Sharks then called
+`pipelines/save_fantasysharks_references.py` to write rows to Supabase.
+
+**Why it was retired.** The local runner's `fantasysharks-supabase-sync.yml`
+(dispatched by `source-probe.yml` on new content or max age 20 h) covers the
+same pull, save, and identity-miss recording with full Supabase credentials.
+Running both double-wrote rows and double-scraped the source. The script
+also ran from an old feature worktree and had no SUPABASE_URL in scope, so
+every run logged:
+
+```
+identity queue fantasysharks: WARNING could not record misses (SupabaseError: SUPABASE_URL not set)
+```
+
+**Retirement.** Plist moved to `~/Library/LaunchAgents/disabled/`; job booted
+out with `launchctl bootout gui/$(id -u)/com.ddf.fantasysharks-daily`.
+
+**JEG-621-mac-schedule worktree.** No longer referenced by any active job or
+plist. Remove with:
+```sh
+git -C ~/code/fantasy-tools worktree remove .worktrees/JEG-621-mac-schedule
+```
+once confirmed nothing else depends on it.

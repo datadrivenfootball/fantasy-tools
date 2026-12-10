@@ -476,7 +476,14 @@
     var tag = document.querySelector('meta[name="trade-chart-build"]');
     var asOf = null;
     try { asOf = JSON.parse(document.getElementById("players-data").textContent).meta.as_of || null; } catch (e) { asOf = null; }
-    var week = C && C.getReferenceWeek ? C.getReferenceWeek() : null;
+    // JEG-1795: the week the engine is pricing (its week view: the default,
+    // or the reader's pick), so labels always match the numbers. The build's
+    // reference week is only the fallback before the week view resolves; on
+    // 2026-12-02 a held ESPN put the engine on Week 12 while this read 13.
+    var view = null;
+    try { view = C && C.getWeekState ? C.getWeekState() : null; } catch (e) { view = null; }
+    var week = view && Number.isInteger(view.week) ? view.week
+      : (C && C.getReferenceWeek ? C.getReferenceWeek() : null);
     return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null};
   }
 

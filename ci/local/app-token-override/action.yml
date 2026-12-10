@@ -1,0 +1,32 @@
+# Local stand-in for actions/create-github-app-token, used only by ci/local/run-workflow.sh.
+# While the org is flagged, GitHub answers every main-writer App token with 403
+# "marked as spammy" (JEG-1749, 2026-11-29). Jeremy chose a temporary bypass the same
+# day: main's ruleset lets the repository admin role skip it, and local runs publish
+# with his gh token (passed to act as the GITHUB_TOKEN secret). Remove after the appeal.
+name: Main writer token (local gh token)
+description: Returns the act GITHUB_TOKEN in place of a GitHub App installation token.
+inputs:
+  app-id: {required: false}
+  private-key: {required: false}
+  owner: {required: false}
+  repositories: {required: false}
+  permission-contents: {required: false}
+outputs:
+  token:
+    value: ${{ steps.token.outputs.token }}
+  installation-id:
+    value: local
+  app-slug:
+    value: local-gh-token
+runs:
+  using: composite
+  steps:
+    - id: token
+      shell: bash
+      env:
+        LOCAL_TOKEN: ${{ github.token }}
+      run: |
+        if [ -z "${LOCAL_TOKEN}" ]; then echo "::error::no local gh token"; exit 1; fi
+        echo "::add-mask::${LOCAL_TOKEN}"
+        echo "token=${LOCAL_TOKEN}" >> "$GITHUB_OUTPUT"
+        echo "Main writer token: local gh token (temporary bypass, JEG-1749)"

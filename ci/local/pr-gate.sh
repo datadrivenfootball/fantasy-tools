@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# ci/local/pr-gate.sh – local stand-in for the required PR checks `preview` and `v2-render`.
+#
+# GitHub Actions is down for the flagged org (JEG-1749). Jeremy, 2026-11-29: "Local
+# gate is enough" – an agent may `gh pr merge --admin` once this gate passes at the
+# PR's head commit. Steps are read from the workflow files by gate_steps.py.
+#
+# Usage (from a checkout of the PR branch, with recent origin/main merged in):
+#   bash ci/local/pr-gate.sh                    # gates HEAD
+#   bash ci/local/pr-gate.sh <commit>           # gates another commit
+#   bash ci/local/pr-gate.sh --pr 123 <commit>  # also comments the result on PR 123
+# Exit 0 only when every blocking step passed. Prints "PR GATE PASSED <sha>" last.
+#
+# JEG-1754: also runs the non-required PR workflows (see gate_steps.py), posts a
+# `local-gate` commit status (pending, then success/failure) so the PR page shows
+# the result, and runs one gate at a time (manual and automatic gates share a lock).
+# The poller starts gates on open PRs by itself (ci/local/triggers.py).
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PR=""
+if [ "${1:-}" = "--pr" ]; then PR="${2:?--pr needs a number}"; shift 2; fi
+REF="${1:-HEAD}"
+SHA="$(git rev-parse --verify "${REF}^{commit}")"
+SHORT="${SHA:0:9}"
+GATE_HOME="${HOME}/ddf-runner/gates"
+VENV="${GATE_HOME}/venv"
+WT="${GATE_HOME}/wt-${SHORT}-$$"
+LOG_DIR="${HOME}/Library/Logs/ddf-runner"
+LOG="${LOG_DIR}/$(date -u '+%Y%m%dT%H%M%SZ')-pr-gate-${SHORT}.log"
+PY="${DDF_PYTHON:-/opt/homebrew/bin/python3.12}"
+
+mkdir -p "${GATE_HOME}/results" "${LOG_DIR}"
+REPO_SLUG="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#^.*github\.com[:/]##')"
+
+# `local-gate` commit status. A posted status cannot satisfy the required checks
+# (they are pinned to the GitHub Actions app), so merges still use --admin.
+post_status() {
+  gh api -X POST "repos/${REPO_SLUG}/statuses/${SHA}" -f state="$1" -f context=local-gate \
+    -f description="$2" >/dev/null 2>&1 || echo "pr-gate: note – could not post the local-gate status" >&2
+}
+
+# One gate at a time: a gate is CPU-heavy for about an hour and the Mac is shared
+# with the runner. A lock whose pid is gone is stale.
+GATE_LOCK="${GATE_HOME}/gate.lock.d"
+until mkdir "${GATE_LOCK}" 2>/dev/null; do
+  holder="$(cat "${GATE_LOCK}/pid" 2>/dev/null || true)"
+  if [ -z "${holder}" ] && [ -n "$(find "${GATE_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
+    rmdir "${GATE_LOCK}" 2>/dev/null || true; continue
+  fi
+  if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then rm -rf "${GATE_LOCK}"; continue; fi
+  [ -z "${waiting:-}" ] && { echo "pr-gate: waiting for the gate running as pid ${holder:-?}" >&2; waiting=1; }
+  sleep 15
+done
+echo $$ > "${GATE_LOCK}/pid"
+FINISHED=0
+
+if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${REF}" = "HEAD" ]; then
+  echo "pr-gate: note – uncommitted changes are NOT gated; the gate runs on commit ${SHORT}" >&2
+fi
+# Like main's ruleset (strict status checks off), an up-to-date base is not required:
+# runner jobs push data commits to main every few minutes. Warn when the base is behind.
+if git fetch -q origin main 2>/dev/null && ! git merge-base --is-ancestor origin/main "${SHA}"; then
+  behind="$(git rev-list --count "${SHA}..origin/main")"
+  echo "pr-gate: note – ${SHORT} is ${behind} commit(s) behind origin/main; merge or rebase first if they touch code" >&2
+fi
+
+# One venv for the gate: Python 3.12 + the Playwright build CI pins (1.49.1) + PyYAML.
+if [ ! -x "${VENV}/bin/python" ]; then
+  "${PY}" -m venv "${VENV}"
+fi
+"${VENV}/bin/python" -m pip install --quiet --disable-pip-version-check playwright==1.49.1 pyyaml
+"${VENV}/bin/python" -m playwright install chromium >/dev/null
+
+cleanup() {
+  [ "${FINISHED}" -eq 1 ] || post_status error "Local gate stopped before it finished"
+  git worktree remove --force "${WT}" >/dev/null 2>&1 || rm -rf "${WT}"
+  rm -rf "${GATE_LOCK}"
+}
+trap cleanup EXIT
+git worktree add -q --detach "${WT}" "${SHA}"
+post_status pending "Local gate running on this Mac"
+
+# Path-filtered PR workflows run only when the PR touches their paths, as on GitHub.
+CHANGED="$(mktemp)"
+if base="$(git merge-base origin/main "${SHA}" 2>/dev/null)"; then
+  git diff --name-only "${base}" "${SHA}" > "${CHANGED}"
+  STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/gate_steps.py" "${WT}" "${CHANGED}")"
+else
+  STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/gate_steps.py" "${WT}")"
+fi
+rm -f "${CHANGED}"
+COUNT="$(printf '%s' "${STEPS_JSON}" | "${VENV}/bin/python" -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+
+export PATH="${VENV}/bin:${PATH}"
+export RENDER_TESTS_REQUIRED=1 CI=true
+GH_FILES="$(mktemp -d)"
+export GITHUB_OUTPUT="${GH_FILES}/output" GITHUB_ENV="${GH_FILES}/env" GITHUB_STEP_SUMMARY="${GH_FILES}/summary"
+export RUNNER_TEMP="${GH_FILES}/runner-temp"
+mkdir -p "${RUNNER_TEMP}"
+SUMMARY="${GATE_HOME}/summary-${SHORT}-$$.txt"
+
+echo "PR gate for ${SHA} (${COUNT} steps). Full log: ${LOG}" | tee -a "${LOG}"
+failed=()
+for i in $(seq 0 $((COUNT - 1))); do
+  step="$(printf '%s' "${STEPS_JSON}" | python -c "import json,sys; print(json.dumps(json.load(sys.stdin)[${i}]))")"
+  name="$(printf '%s' "${step}" | python -c 'import json,sys; s=json.load(sys.stdin); print(s["check"] + ": " + s["name"])')"
+  blocking="$(printf '%s' "${step}" | python -c 'import json,sys; print(json.load(sys.stdin)["blocking"])')"
+  script="${GH_FILES}/step-${i}.sh"
+  printf '%s' "${step}" | python -c '
+import json, shlex, sys
+s = json.load(sys.stdin)
+def value(v):  # ${RUNNER_TEMP} from gate_steps.py must expand; everything else is literal
+    return chr(34) + v + chr(34) if "${RUNNER_TEMP}" in v else shlex.quote(v)  # chr(34): no quotes inside this bash string
+lines = ["set -eo pipefail"] + [f"export {k}={value(v)}" for k, v in s["env"].items()] + [s["run"]]
+print("\n".join(lines))' > "${script}"
+  start=$(date +%s)
+  echo "=== ${name}" >> "${LOG}"
+  if (cd "${WT}" && bash "${script}") >> "${LOG}" 2>&1; then
+    printf 'PASS  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
+  elif [ "${blocking}" = "True" ]; then
+    printf 'FAIL  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}"
+    failed+=("${name}")
+    printf 'FAIL  %s\n' "${name}" >> "${SUMMARY}"
+  else
+    printf 'WARN  %4ss  %s (continue-on-error in CI)\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
+  fi
+done
+rm -rf "${GH_FILES}"
+
+comment_pr() {
+  [ -n "${PR}" ] || return 0
+  { echo "Local gate (Jeremy, 2026-11-29: \"Local gate is enough\") on \`${SHA}\`: **$1**"
+    echo; echo '```'; cat "${SUMMARY}"; echo '```'; echo "Log on the runner Mac: \`${LOG}\`"
+  } | gh pr comment "${PR}" --repo "${REPO_SLUG}" --body-file - >/dev/null 2>&1 \
+    || echo "pr-gate: note – could not comment on PR ${PR}" >&2
+}
+
+FINISHED=1
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "PR GATE FAILED ${SHA}: ${#failed[@]} blocking step(s) failed. See ${LOG}" | tee -a "${LOG}"
+  echo "failed ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
+  post_status failure "${#failed[@]} blocking step(s) failed: ${failed[0]:0:90}"
+  comment_pr "FAILED"
+  rm -f "${SUMMARY}"
+  exit 1
+fi
+echo "passed ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
+post_status success "PR GATE PASSED (${COUNT} steps)"
+comment_pr "PASSED"
+rm -f "${SUMMARY}"
+echo "PR GATE PASSED ${SHA}" | tee -a "${LOG}"

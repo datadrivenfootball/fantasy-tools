@@ -173,13 +173,13 @@ mapping and clamps. Deploy `get-values` before `mcp`; an `mcp` that sends
 
 | Name | Where | Default |
 |---|---|---|
-| `DDF_SITE_ORIGIN` | function secret (optional) | `https://jb-barrel-droid.github.io/fantasy-tools` |
+| `DDF_SITE_ORIGIN` | function secret (optional) | `https://ddf.galleryparkholdings.com` |
 | `DDF_API_URL` | `mcp` function secret (optional) | `$SUPABASE_URL/functions/v1/get-values` |
 
-`datadrivenfootball.com` did not resolve on 2026-10-19, so the Pages URL is the
-default origin. Once the domain is live, set `DDF_SITE_ORIGIN` (no redeploy of
-code needed, only the secret) and add the origin to `ALLOWED_ORIGINS` if it
-differs.
+JEG-1748 (2026-11-29): the site moved to the custom domain `ddf.galleryparkholdings.com`; that
+is now the default origin in both functions. `DDF_SITE_ORIGIN` can still override it; no redeploy
+of function code is needed if you only change the secret. The new domain is already in
+`ALLOWED_ORIGINS` in `get-values`.
 
 ## Deploy
 
@@ -188,8 +188,7 @@ differs.
     supabase login
     supabase link --project-ref <PROJECT_REF>
     supabase functions deploy get-values --project-ref <PROJECT_REF>
-    # optional, only after the custom domain is live:
-    supabase secrets set DDF_SITE_ORIGIN=https://datadrivenfootball.com --project-ref <PROJECT_REF>
+    supabase functions deploy mcp --project-ref <PROJECT_REF>
 
 No other secrets are needed. URL: `https://<PROJECT_REF>.supabase.co/functions/v1/get-values`.
 

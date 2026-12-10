@@ -406,8 +406,44 @@ async function main() {
       const target = inputs.find(i => i.checked && !i.disabled && drawn(i));
       return target ? target.dataset.source : null;
     });
+    // JEG-1777: the widget never lets the reader switch off the LAST drawn curve (curve-widget.js
+    // makeSourceToggles: `activeSourceKeys().length > 1`, else the box is re-checked). On a mixed-week Tuesday
+    // the first load can draw one curve only (JEG-432 R5 leaves weekly charts older than the newest week off;
+    // 2026-12-01: FantasyCalc alone on Week 13), so the off/on toggle below needs a second drawn curve first.
+    // Check the guard on the lone curve, switch on a second available source, toggle, then switch it back off.
+    let helperSource = null;
+    let activeAtBaseline = null;
+    if (firstChecked) {
+      activeAtBaseline = (await legendState(page)).activeSources;
+    }
+    if (firstChecked && Array.isArray(activeAtBaseline) && activeAtBaseline.length === 1) {
+      const checkedAfterLoneOff = await toggleSource(page, firstChecked, false);
+      const loneAfter = await legendState(page);
+      report.steps.push({
+        phase: "source-off-last-guard", source: firstChecked,
+        checkboxChecked: checkedAfterLoneOff, activeSourcesAfterOff: loneAfter.activeSources,
+      });
+      if (checkedAfterLoneOff !== true || !(loneAfter.activeSources || []).includes(firstChecked)) {
+        report.mismatches.push(`source-off-last-guard (${firstChecked}): the only drawn curve was switched off`);
+      }
+      const candidates = await page.evaluate(() => [...document.querySelectorAll(
+        '#sourceToggles input[type=checkbox][data-source]')].filter(i => !i.checked && !i.disabled)
+        .map(i => i.dataset.source));
+      for (const key of candidates) {
+        await toggleSource(page, key, true);
+        const after = await legendState(page);
+        if ((after.activeSources || []).includes(key)) { helperSource = key; break; }
+        await toggleSource(page, key, false);   // held: checked but not drawn; try the next one
+      }
+      report.steps.push({ phase: "source-helper-on", source: helperSource, candidates });
+      if (!helperSource) {
+        report.mismatches.push(`source-toggle: ${firstChecked} is the only drawn curve and no second source can be drawn`);
+      }
+    }
     if (!firstChecked) {
       report.mismatches.push("source-toggle: no available checked source to toggle");
+    } else if (Array.isArray(activeAtBaseline) && activeAtBaseline.length === 1 && !helperSource) {
+      // Reported above; the off/on toggle would only hit the last-curve guard again.
     } else {
       // The toggle drives CURVES, not the comparison table (the table never
       // reads activeSources -- verified in comparison-dashboard.js). So the
@@ -457,6 +493,15 @@ async function main() {
       }
       if (!hashAfterToggleOn || sha256(hashAfterToggleOn) !== report.baseline.tableHash) {
         report.mismatches.push(`source-toggle return: table hash does not match baseline (${firstChecked})`);
+      }
+      if (helperSource) {
+        const helperChecked = await toggleSource(page, helperSource, false);
+        const restored = await legendState(page);
+        report.steps.push({ phase: "source-helper-off", source: helperSource, checkboxChecked: helperChecked,
+          activeSourcesAfterOff: restored.activeSources });
+        if (JSON.stringify(restored.activeSources) !== JSON.stringify(activeAtBaseline)) {
+          report.mismatches.push(`source-helper-off (${helperSource}): active sources ${JSON.stringify(restored.activeSources)}, want baseline ${JSON.stringify(activeAtBaseline)}`);
+        }
       }
     }
 

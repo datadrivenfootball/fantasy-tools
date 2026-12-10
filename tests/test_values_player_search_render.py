@@ -13,7 +13,9 @@ import contextlib
 import unittest
 
 from tests import _render_env
-from tests._dist_server import serve
+from tests._dist_server import DIST, serve
+from tests._holds import with_pinned_holds
+from tests._served_weeks import pinned_documents
 
 LIVE = "() => document.body.classList.contains('values-live') && DDFValues.D.length > 0 && !!DDFValues.find"
 
@@ -69,7 +71,10 @@ class ValuesPlayerSearchTest(unittest.TestCase):
             from playwright.sync_api import Error as PlaywrightError, sync_playwright
         except Exception as exc:
             raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
-        with serve() as base, sync_playwright() as pw:
+        # JEG-1882: the pinned holds and every source on the newest served week (tests/_holds.py,
+        # tests/_served_weeks.py), so the day's fidelity holds or a week transition can't change the values compared.
+        pinned = {path: text.encode("utf-8") for path, text in pinned_documents(DIST, with_pinned_holds).items()}
+        with serve(DIST, pinned) as base, sync_playwright() as pw:
             try:
                 browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable())
             except PlaywrightError as exc:

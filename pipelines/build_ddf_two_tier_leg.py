@@ -80,7 +80,7 @@ DEFAULT_BENCH_SHARE = _ROSTER_CFG["bench_share"]
 GLIDE_WIDTH_FRAC = 0.25
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 from games_remaining import (  # noqa: E402
-    load_byes, window_from_rows, games_in_window, BYES_PATH,
+    load_byes, window_from_rows, games_in_window, BYES_PATH, PPG_DECIMALS,
 )
 from canonical_players import has_generational_suffix, norm_player_name  # noqa: E402 -- the single normalization rule
 import player_aliases  # noqa: E402 -- the single verified alias list
@@ -416,6 +416,18 @@ def calibrate_position(tier: dict[str, Any] | None, pie: float,
 # curve-widget.js TwoTier.calibratePositionFeasible exactly.
 STEP_INSIDE_WINDOW = 0.01
 
+# JEG-1780 (Jeremy 2026-12-02, "Search down to ~0"): the downward search for
+# the highest feasible share reaches FEASIBLE_SEARCH_FLOOR, not just 0.01. A
+# position's window tops out at its bench players' share of the above-waiver
+# surplus; the 2026-12-01 ESPN pull put standard 10-team TE at 0.0090 (five
+# bench TEs within 0.1 ppg of the waiver line), below 0.01, so the leg
+# raised. The first pass still bisects [0.01, requested] so every window
+# that pass finds lands on the same share as before; only when it finds
+# nothing does a second pass bisect [FEASIBLE_SEARCH_FLOOR, 0.01]. Mirrors
+# twotier_reference.calibrate_position_feasible.
+FEASIBLE_SEARCH_START = 0.01
+FEASIBLE_SEARCH_FLOOR = 1e-4
+
 
 def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
                        bench_share: float) -> tuple[float, dict[str, Any], str | None]:
@@ -428,7 +440,9 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
         0.01 at a time to the first feasible share, bisect 15 times toward
         the window's lower edge, then step STEP_INSIDE_WINDOW inside it.
       - economics break (request ABOVE the window): 20 bisections on
-        [0.01, requested] for the highest feasible share.
+        [0.01, requested] for the highest feasible share; if none, 20 more
+        on [FEASIBLE_SEARCH_FLOOR, 0.01] (JEG-1780: windows topping out
+        below 1%).
     Anything else (degenerate exposures, non-positive pie) raises.
     """
     try:
@@ -471,15 +485,18 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
         return share, cal, (f"bench share {bench_share} below the feasible window; "
                             f"using {share:.3f} ({share - hi:.4f} inside its lower edge {hi:.4f})")
     if "economics break" in msg or "does not exceed" in msg:
-        lo, hi = 0.01, bench_share
         best = None
-        for _ in range(20):  # 20 iterations = high precision
-            mid = (lo + hi) / 2
-            try:
-                best = (mid, calibrate_position(tier, pie, mid))
-                lo = mid  # try higher
-            except ValueError:
-                hi = mid  # try lower
+        for lo, hi in ((FEASIBLE_SEARCH_START, bench_share),
+                       (FEASIBLE_SEARCH_FLOOR, FEASIBLE_SEARCH_START)):
+            for _ in range(20):  # 20 iterations = high precision
+                mid = (lo + hi) / 2
+                try:
+                    best = (mid, calibrate_position(tier, pie, mid))
+                    lo = mid  # try higher
+                except ValueError:
+                    hi = mid  # try lower
+            if best is not None:
+                break
         if best is None:
             raise ValueError(msg)
         share, cal = best
@@ -572,7 +589,13 @@ def load_espn_lists(csv_path: Path, scoring: str) -> tuple[dict[str, list[dict[s
             "name": name,
             "team": team,
             "games": games,
-            "x": ros / games,
+            # JEG-1792: rank on the rate players.json publishes (bake_players
+            # rounds espn_ppg to PPG_DECIMALS). Equal ROS totals can sum one
+            # float ULP apart (13.59 + 0.5*1.4 vs 11.64 + 0.5*5.3, both 14.29);
+            # unrounded, the leg broke that tie by noise while the browser saw
+            # an exact tie and broke it by id, and the starter/bench split
+            # disagreed (tests/test_ppg_tie_parity.py).
+            "x": round(ros / games, PPG_DECIMALS),
         })
     meta = {"espn_snapshot_date": vintage, "csv_rows": len(raw_rows),
             "ros_weeks": f"{window[0]}-{window[1]}"}

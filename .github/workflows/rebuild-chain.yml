@@ -183,15 +183,35 @@ jobs:
         run: |
           set -uo pipefail
           espn_csv=data/inputs/espn_projections.csv
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=espn-projections&per_page=20" \
-            --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].workflow_run.id' || true)
-          rm -rf /tmp/espn-artifact
-          if [ -n "$run_id" ] && [ "$run_id" != "null" ] \
-             && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name espn-projections --dir /tmp/espn-artifact \
-             && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
+          local_zip=""
+          # JEG-1780: on the local runner the scrape's artifact lives under
+          # ~/ddf-runner/artifacts, which GitHub's artifact API never sees (it
+          # kept returning the last GitHub-hosted scrape, 2026-11-28). Newest
+          # local artifact that passes the check first; none -> GitHub API.
+          while IFS= read -r zip; do
+            [ -n "$zip" ] || continue
+            rm -rf /tmp/espn-artifact
+            if unzip -q -o "$zip" -d /tmp/espn-artifact \
+               && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
+              local_zip="$zip"
+              break
+            fi
+          done < <(python3 ci/local/latest_artifact.py --root "${DDF_RUNNER_ARTIFACTS:-$HOME/ddf-runner/artifacts}" \
+                     --workflow espn-supabase-sync.yml --name espn-projections --limit 3 || true)
+          if [ -n "$local_zip" ]; then
             espn_csv=/tmp/espn-artifact/espn_projections.csv
+            echo "ESPN scrape CSV from the local runner artifact $local_zip"
           else
-            echo "::warning title=bake-players::no usable ESPN scrape CSV (run ${run_id:-none}); ESPN stays on the committed anchor"
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=espn-projections&per_page=20" \
+              --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].workflow_run.id' || true)
+            rm -rf /tmp/espn-artifact
+            if [ -n "$run_id" ] && [ "$run_id" != "null" ] \
+               && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name espn-projections --dir /tmp/espn-artifact \
+               && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
+              espn_csv=/tmp/espn-artifact/espn_projections.csv
+            else
+              echo "::warning title=bake-players::no usable ESPN scrape CSV (run ${run_id:-none}); ESPN stays on the committed anchor"
+            fi
           fi
           if ! python3 pipelines/projection_identity.py decide --force "${FORCE:-false}" \
                  --espn-csv "$espn_csv" > /tmp/decide.log 2>&1; then
@@ -914,6 +934,10 @@ jobs:
         run: |
           python3 pipelines/record_monitor_check.py --check-id rebuild_chain --owner rebuild-chain.yml --outcome "${{ job.status }}"
           python3 pipelines/record_chain_holds.py --owner rebuild-chain.yml --chain-outcome "$CHAIN_OUTCOME"
+          # JEG-1788: record whether ESPN baked from a stale fallback; records
+          # rebuild_chain_bake_stale_fallback (amber warning → alert after 24 h). Never fails the job.
+          python3 pipelines/record_bake_stale_fallback.py --owner rebuild-chain.yml --chain-outcome "$CHAIN_OUTCOME" \
+            || echo "::warning title=bake-stale-fallback::check did not run"
 
       - name: Retain Supabase byte counters (JEG-1458)
         if: always()

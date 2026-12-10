@@ -1,8 +1,8 @@
 {
- "run_at": "2026-11-28T12:40:48+00:00",
+ "run_at": "2026-12-09T12:42:53+00:00",
  "season": 2026,
  "dry_run": false,
- "pulled_at": "2026-11-28T12:40:28+00:00",
+ "pulled_at": "2026-12-09T12:42:18+00:00",
  "played_weeks": [
   1,
   2,
@@ -14,7 +14,9 @@
   8,
   9,
   10,
-  11
+  11,
+  12,
+  13
  ],
  "actual_weeks": [
   1,
@@ -28,17 +30,18 @@
   9,
   10,
   11,
-  12
+  12,
+  13
  ],
  "actuals": {
-  "rows_in": 4475,
-  "resolved": 4473,
+  "rows_in": 5138,
+  "resolved": 5134,
   "resolved_by": {
-   "espn_id->gsis_id": 660,
-   "espn_id->name": 494,
-   "name": 3319
+   "espn_id->gsis_id": 750,
+   "espn_id->name": 561,
+   "name": 3823
   },
-  "n_unresolved": 2,
+  "n_unresolved": 4,
   "unresolved": [
    {
     "espn_id": "4694237",
@@ -53,12 +56,26 @@
     "pos": "WR",
     "week": 12,
     "why": "name: inactive"
+   },
+   {
+    "espn_id": "4379769",
+    "name": "Qadir Ismail",
+    "pos": "TE",
+    "week": 13,
+    "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 13,
+    "why": "name: inactive"
    }
   ],
   "n_no_game": 0,
   "no_game": [],
-  "to_upsert": 2013,
-  "no_offensive_line_skipped": 1005,
+  "to_upsert": 2494,
+  "no_offensive_line_skipped": 1185,
   "comparison_with_existing": {
    "by_position": {
     "QB": {
@@ -209,47 +226,45 @@
    9,
    10,
    11,
-   12
+   12,
+   13,
+   14
   ],
-  "rows_written": 394,
-  "unchanged_skipped": 17759,
-  "unresolved_rows": 1,
-  "no_game_skipped": 966
+  "rows_written": 253,
+  "unchanged_skipped": 21146,
+  "unresolved_rows": 3,
+  "no_game_skipped": 1153
  },
  "captures": {
   "target_weeks": [
-   12,
-   13,
    14,
    15,
    16,
    17,
    18
   ],
-  "rows": 13167,
-  "unresolved_rows": 7,
-  "source_week": 12,
+  "rows": 9510,
+  "unresolved_rows": 5,
+  "source_week": 14,
   "phase": "midweek",
   "written": 0,
   "note": "capture for this content week and phase already stored; first one wins"
  },
- "resolved_share": 0.9996,
+ "resolved_share": 0.9992,
  "written": {
-  "player_game_stats": 2013,
-  "projection_snapshots": 394
+  "player_game_stats": 2494,
+  "projection_snapshots": 253
  },
  "warehouse": {
-  "unresolved_rows": 7,
-  "rows": 4396,
+  "unresolved_rows": 5,
+  "rows": 3175,
   "rows_by_week": {
-   "12": 628,
-   "13": 628,
-   "14": 628,
-   "15": 628,
-   "16": 628,
-   "17": 628,
-   "18": 628
+   "14": 635,
+   "15": 635,
+   "16": 635,
+   "17": 635,
+   "18": 635
   },
-  "written": 4396
+  "written": 3175
  }
 }

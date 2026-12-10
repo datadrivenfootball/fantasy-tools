@@ -74,9 +74,12 @@
         }));
         var unresolved = (t.unmatched || []).filter(function (u) { return u.reason !== "kdef"; }).length;
         var same = oldTeams[i] && oldTeams[i].name === String(t.name).slice(0, 40) ? oldTeams[i] : null;
-        return {id: same ? same.id : newId("team"), name: String(t.name).slice(0, 40), sourceText: "", sourceTeam: null, removed: [], entries: entries,
+        var out = {id: same ? same.id : newId("team"), name: String(t.name).slice(0, 40), sourceText: "", sourceTeam: null, removed: [], entries: entries,
           createdAt: same ? same.createdAt : now, updatedAt: now,
           provenance: rec.source === "paste" ? {unresolved: unresolved, observedAt: now, editedAt: null} : {unresolved: 0, editedAt: now}};
+        /* JEG-1742: the platform's name for a team renamed on Edit teams, so a returning visitor's next paste finds it */
+        if (t.pastedAs) out.pastedAs = String(t.pastedAs).slice(0, 40);
+        return out;
       });
       var mine = Number.isInteger(rec.me) && teams[rec.me] ? teams[rec.me].id : null;
       var ws = ours ? Object.assign({}, prev) : {id: newId("league"), name: "My league", settings: null, createdAt: now};

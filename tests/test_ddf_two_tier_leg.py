@@ -31,6 +31,7 @@ PIPELINES = REPO / "pipelines"
 sys.path.insert(0, str(PIPELINES))
 
 from build_ddf_two_tier_leg import (  # noqa: E402
+    PPG_DECIMALS,
     DEFAULT_BENCH_SHARE,
     DEFAULT_CSV,
     DEFAULT_FIXTURE,
@@ -183,7 +184,10 @@ class TestLegGuarantees(unittest.TestCase):
             # Per-team divisor (games in ESPN's ROS window); the scoring gap
             # is the same reception arithmetic over the same games.
             expected_gap = 0.5 * float(row["r_receptions"]) / games[norm]
-            self.assertTrue(rel_close(ppr[norm] - half[norm], expected_gap), norm)
+            # Each rate is rounded to PPG_DECIMALS (JEG-1792), so the gap
+            # carries up to one unit of that precision.
+            self.assertLessEqual(abs(ppr[norm] - half[norm] - expected_gap),
+                                 1.01 * 10 ** -PPG_DECIMALS, norm)
             checked += 1
         self.assertGreater(checked, 300)
 

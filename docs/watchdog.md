@@ -64,6 +64,10 @@ CI. The article fetch (`ops/watchdog/pull_usatoday.py: fetch_article`) is:
 2. **Supabase relay** (primary fallback): Edge Function `usatoday-fetch`,
    called with the existing `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` secrets.
    Supabase egress is not walled (Week 5 ingested through it, 2026-10-07).
+   The relay takes the service role only: the legacy `service_role` key or
+   JWT, or one of the project's new `sb_secret_` keys (JEG-1700: the local
+   runner holds one, and usatoday.com walls its Comcast IP too). Who counts
+   is `supabase/functions/usatoday-fetch/auth.ts`.
 3. **Firecrawl** (optional): only when the `FIRECRAWL_API_KEY` repo secret
    exists; the workflow maps it into the Ingest step. Empty secret = skipped.
 4. **SOURCE_BLOCKED.** A fallback counts only if it returns 200 *with the

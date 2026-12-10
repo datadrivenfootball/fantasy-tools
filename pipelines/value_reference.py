@@ -1638,6 +1638,12 @@ def apply_value_overrides(rows: dict, overrides: dict) -> None:
             entry["reason"] = None
 
 
+# VP-7.3 "a DDF Value of 0 is waiver": within this of 0 counts as 0, the
+# twin of VP_TIER_ZERO in value-model.js (JEG-1853: the engine's 1.2e-18 and
+# this file's 0.0 split one player between bench and waiver).
+TIER_ZERO = 1e-9
+
+
 def _tiers(rows: dict, slot_fill: dict, m: dict) -> None:
     """VP-7.3 ddfTier."""
     for p in POSITIONS:
@@ -1646,7 +1652,7 @@ def _tiers(rows: dict, slot_fill: dict, m: dict) -> None:
                                    -(m.get(i) or 0.0), i))
         for rank, i in enumerate(ranked, start=1):
             v = rows[i]["ddf"]["blended"]["value"]
-            if v == 0:
+            if abs(v) <= TIER_ZERO:
                 tier = "waiver"
             elif rank <= slot_fill[p]["starters"]:
                 tier = "starter"

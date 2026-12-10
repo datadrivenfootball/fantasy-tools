@@ -12,7 +12,7 @@ Ask in plain words ("who is worth more, Chase or Bijan, in a 10-team half-PPR su
 - **Claude Code:** `claude mcp add --transport http ddf https://iskiybsimubiujwuchsl.supabase.co/functions/v1/mcp`, and copy `ddf-skill/SKILL.md` into `.claude/skills/data-driven-football/`.
 - **ChatGPT (apps / developer mode):** add an MCP server with the same URL, no authentication. ChatGPT has no skills; the same guidance is in the server's own instructions, which the model reads on connect.
 - **Custom GPT (Actions):** paste `/get-values.openapi.yaml`, authentication None. This route has the values only (no state tools), so the MCP route gives tighter answers.
-- **Pointing an assistant at the site:** the page head links `llms.txt` (`<link rel="alternate" ... title="For AI assistants">`), which names the MCP URL, the skill and how to answer. A card is also at `/mcp-server-card.json` and `/.well-known/mcp/server-card.json`; the card format is a draft convention, so treat it as best effort. The `.well-known` copy sits under the project path, not the domain root, until the custom domain is live.
+- **Pointing an assistant at the site:** the page head links `llms.txt` (`<link rel="alternate" ... title="For AI assistants">`), which names the MCP URL, the skill and how to answer. A card is also at `/mcp-server-card.json` and `/.well-known/mcp/server-card.json`; the card format is a draft convention, so treat it as best effort. Both paths are now at the domain root (`ddf.galleryparkholdings.com`) since JEG-1748 (2026-11-29).
 
 Plan and menu names change; check the vendor's connector docs if a step has moved.
 

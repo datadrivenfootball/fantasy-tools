@@ -315,7 +315,7 @@
   function dismissLine(i) {
     var u = model.teams[current].unmatched[i];
     if (!u) return;
-    change(function () { model.teams[current].unmatched.splice(i, 1); }, "Removed the line " + (u.line || "") + ".", true);
+    if (!change(function () { model.teams[current].unmatched.splice(i, 1); }, "Removed the line " + (u.line || "") + ".", true)) return;
     if (pendingLine === i) pendingLine = null; else if (pendingLine !== null && pendingLine > i) pendingLine -= 1;
     var nextLine = document.querySelector("#tm-unmatched-list [data-find]");
     (nextLine || $("tm-find")).focus();

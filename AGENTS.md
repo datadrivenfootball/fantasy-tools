@@ -435,6 +435,28 @@ numbers and finish end to end.
 Ticket descriptions are working notes, not the record. A finished fact goes in
 `docs/` (indexed in `docs/README.md`) and is linked from the ticket.
 
+## Adding a deploy-gate test (JEG-1755, 2026-11-30)
+
+New tests that belong in `make test-core` go in `tests/registry/`, never
+appended to the Makefile directly.  Parallel PRs that both append to the
+Makefile always conflict; a new file in `tests/registry/` never does.
+
+Create `tests/registry/<descriptive_name>.txt` with:
+```
+shard: N
+run: python3 -m unittest tests.test_my_new_test
+```
+
+Choose the shard with the **shortest current mean job time** (see the per-shard
+timing comments just above each `test-core-shard-N:` target in the Makefile;
+those comments are updated after every rebalance).  Shard 5 is currently the
+longest; default to shard 2, 3, or 4 unless one is clearly shorter.
+
+The runner validates: shard must be 1-5; at least one `run:` line; and the
+command must not already be listed directly in the Makefile.  Run
+`python3 tests/registry/run.py --shard N` locally to confirm it passes before
+opening a PR.  See `tests/registry/README.md` for the full format reference.
+
 ## Hot files and merging
 
 **Hot files** (one In Progress ticket at a time): `app/v2/v2.js`,

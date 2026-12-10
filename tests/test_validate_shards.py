@@ -5,6 +5,11 @@ parallel matrix jobs (the single job took ~26 minutes). pages.yml uses the same 
 A test-core line in two shards runs twice; a line in none is silently dropped from the PR gate.
 Both fail here, as does validate drifting from validate-base + test-core, or the preview matrix
 not listing exactly the shards the Makefile defines.
+
+JEG-1755: test-core ends with `python3 tests/registry/run.py --all` and each shard ends with
+`python3 tests/registry/run.py --shard N`.  These are intentionally asymmetric (--all vs
+--shard N), so they are excluded from the symmetric shard-union check and validated separately
+by registry_problems().
 """
 import re
 import unittest
@@ -13,6 +18,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PREVIEW = ".github/workflows/preview.yml"
 PAGES = ".github/workflows/pages.yml"
+
+# Matches the registry runner lines added by JEG-1755 so they can be treated
+# separately from the symmetric shard-union check.
+_REGISTRY_RUNNER_RE = re.compile(r"^python3 tests/registry/run\.py ")
 
 
 def recipe_lines(makefile_text, target):
@@ -40,10 +49,14 @@ def shard_targets(makefile_text):
 
 
 def shard_problems(makefile_text):
-    full = recipe_lines(makefile_text, "test-core")
+    """Check that the union of all shard commands equals test-core (registry lines excluded)."""
+    full = [cmd for cmd in recipe_lines(makefile_text, "test-core")
+            if not _REGISTRY_RUNNER_RE.match(cmd)]
     found, seen = [], {}
     for target in shard_targets(makefile_text):
         for cmd in recipe_lines(makefile_text, target):
+            if _REGISTRY_RUNNER_RE.match(cmd):
+                continue
             if cmd in seen:
                 found.append(f"{cmd}: in {seen[cmd]} and {target}" if seen[cmd] != target else f"{cmd}: twice in {target}")
             seen.setdefault(cmd, target)
@@ -55,6 +68,33 @@ def shard_problems(makefile_text):
             found.append(f"{cmd}: in a shard but not in test-core")
     if len(full) != len(set(full)):
         found.append("test-core runs a line twice")
+    return found
+
+
+def registry_problems(makefile_text):
+    """Check that registry runner lines are present and correct (JEG-1755).
+
+    test-core must end with exactly one `python3 tests/registry/run.py --all`.
+    Each test-core-shard-N must end with exactly one `python3 tests/registry/run.py --shard N`.
+    """
+    found = []
+    core_registry = [cmd for cmd in recipe_lines(makefile_text, "test-core")
+                     if _REGISTRY_RUNNER_RE.match(cmd)]
+    if core_registry != ["python3 tests/registry/run.py --all"]:
+        found.append(
+            f"test-core must have exactly one registry line "
+            f"'python3 tests/registry/run.py --all'; got {core_registry}"
+        )
+    for target in shard_targets(makefile_text):
+        n = target.rsplit("-", 1)[1]
+        expected = f"python3 tests/registry/run.py --shard {n}"
+        shard_registry = [cmd for cmd in recipe_lines(makefile_text, target)
+                          if _REGISTRY_RUNNER_RE.match(cmd)]
+        if shard_registry != [expected]:
+            found.append(
+                f"{target} must have exactly one registry line '{expected}'; "
+                f"got {shard_registry}"
+            )
     return found
 
 
@@ -176,6 +216,86 @@ class ValidateShardsTest(unittest.TestCase):
         broken = self.preview.replace("make test-core-shard-${{ matrix.shard }}", "make test-core")
         self.assertNotEqual(self.preview, broken)
         self.assertTrue(matrix_problems(self.makefile, broken))
+
+    def test_registry_lines_pass_the_guard(self):
+        # The live Makefile already has the registry lines; this just confirms
+        # the symmetric check is clean (not confused by them).
+        self.assertEqual([], shard_problems(self.makefile))
+
+    def test_registry_lines_are_valid(self):
+        self.assertEqual([], registry_problems(self.makefile))
+
+
+class RegistryGuardTest(unittest.TestCase):
+    """Unit tests for registry_problems() (JEG-1755)."""
+
+    BASE = (
+        "test-core:\n"
+        "\tpython3 -m unittest tests.test_a\n"
+        "\tpython3 -m unittest tests.test_b\n"
+        "\tpython3 tests/registry/run.py --all\n"
+        "\n"
+        "test-core-shard-1:\n"
+        "\tpython3 -m unittest tests.test_a\n"
+        "\tpython3 tests/registry/run.py --shard 1\n"
+        "\n"
+        "test-core-shard-2:\n"
+        "\tpython3 -m unittest tests.test_b\n"
+        "\tpython3 tests/registry/run.py --shard 2\n"
+    )
+
+    def test_correct_registry_lines_pass(self):
+        self.assertEqual([], registry_problems(self.BASE))
+
+    def test_missing_all_line_in_test_core_is_caught(self):
+        broken = self.BASE.replace("\tpython3 tests/registry/run.py --all\n", "")
+        problems = registry_problems(broken)
+        self.assertTrue(problems)
+        self.assertIn("test-core", problems[0])
+
+    def test_wrong_all_line_replaced_with_shard_line_is_caught(self):
+        broken = self.BASE.replace(
+            "\tpython3 tests/registry/run.py --all\n",
+            "\tpython3 tests/registry/run.py --shard 1\n",
+        )
+        problems = registry_problems(broken)
+        self.assertTrue(problems)
+        self.assertIn("test-core", problems[0])
+
+    def test_missing_shard_line_in_a_shard_is_caught(self):
+        broken = self.BASE.replace("\tpython3 tests/registry/run.py --shard 1\n", "")
+        problems = registry_problems(broken)
+        self.assertTrue(problems)
+        self.assertTrue(any("test-core-shard-1" in p for p in problems))
+
+    def test_wrong_shard_number_is_caught(self):
+        broken = self.BASE.replace(
+            "\tpython3 tests/registry/run.py --shard 1\n",
+            "\tpython3 tests/registry/run.py --shard 2\n",
+        )
+        problems = registry_problems(broken)
+        self.assertTrue(problems)
+        self.assertTrue(any("test-core-shard-1" in p for p in problems))
+
+    def test_duplicate_registry_line_in_shard_is_caught(self):
+        broken = self.BASE.replace(
+            "\tpython3 tests/registry/run.py --shard 1\n",
+            "\tpython3 tests/registry/run.py --shard 1\n"
+            "\tpython3 tests/registry/run.py --shard 1\n",
+        )
+        problems = registry_problems(broken)
+        self.assertTrue(problems)
+        self.assertTrue(any("test-core-shard-1" in p for p in problems))
+
+    def test_registry_lines_excluded_from_shard_union_check(self):
+        # shard_problems should not flag the asymmetric registry lines.
+        self.assertEqual([], shard_problems(self.BASE))
+
+    def test_non_registry_line_still_caught_by_shard_problems(self):
+        extra = "python3 -m unittest tests.test_only_in_core"
+        broken = self.BASE.replace("test-core:\n", f"test-core:\n\t{extra}\n", 1)
+        problems = shard_problems(broken)
+        self.assertEqual([f"{extra}: in test-core but in no shard"], problems)
 
 
 if __name__ == "__main__":

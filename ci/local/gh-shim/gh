@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# ci/local/gh-shim/gh – put first on PATH by secrets.sh while the local runner is active.
+# GitHub Actions is down for the flagged org, so `gh workflow run <file> -f k=v ...`
+# (used by source-probe, fidelity-pulse and pages.yml) starts the workflow locally
+# through run-workflow.sh instead. Every other gh command goes to the real gh.
+
+set -euo pipefail
+
+REAL_GH="${DDF_REAL_GH:-/opt/homebrew/bin/gh}"
+RUNNER_HOME="${DDF_RUNNER_HOME:-${HOME}/ddf-runner}"
+LOG_DIR="${HOME}/Library/Logs/ddf-runner"
+
+if [ "${1:-}" != "workflow" ] || [ "${2:-}" != "run" ]; then
+  exec "${REAL_GH}" "$@"
+fi
+
+shift 2
+workflow=""
+fields=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -f|-F|--field|--raw-field) fields+=("$2"); shift 2 ;;
+    -f*|-F*) fields+=("${1:2}"); shift ;;
+    --field=*|--raw-field=*) fields+=("${1#*=}"); shift ;;
+    -R|--repo|-r|--ref) shift 2 ;;
+    --repo=*|--ref=*) shift ;;
+    -*) shift ;;
+    *) if [ -z "${workflow}" ]; then workflow="$1"; fi; shift ;;
+  esac
+done
+
+if [ -z "${workflow}" ]; then
+  echo "gh-shim: no workflow given" >&2
+  exit 1
+fi
+
+inputs_json="$(python3 -c 'import json, sys; print(json.dumps(dict(a.split("=", 1) for a in sys.argv[1:])))' "${fields[@]+"${fields[@]}"}")"
+mkdir -p "${LOG_DIR}"
+# Start from a stable folder: the calling job's worktree is deleted when that job ends.
+cd "${HOME}"
+# Clean environment: the calling job's ACTIONS_RESULTS_URL, GITHUB_ENV, GITHUB_OUTPUT
+# and similar would otherwise leak into the chained run (its artifact uploads hit the
+# parent's artifact server, which is gone once the parent ends). run-workflow.sh
+# loads its own secrets from Keychain.
+nohup env -i HOME="${HOME}" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+  TMPDIR="${TMPDIR:-/tmp}" PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+  "${RUNNER_HOME}/ci/local/run-workflow.sh" "${workflow}" "${inputs_json}" \
+  >> "${LOG_DIR}/$(date -u '+%Y%m%dT%H%M%SZ')-chained-${workflow}.log" 2>&1 &
+echo "local runner: started ${workflow} ${inputs_json} (pid $!)"

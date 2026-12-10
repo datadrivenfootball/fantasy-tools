@@ -84,8 +84,11 @@ from `source_projection_runs`:
 
 - A source is **stale** when its newest run is more than 26 h old, or when it has
   never run. Every source alerts. Nothing is due after 2027-01-05 (offseason).
-- It runs as a step in weekly-projection-warehouse.yml, where a stale source
-  fails the run. It also runs hourly in source-lateness.yml (`--alert`), which
+- It runs as a step in weekly-projection-warehouse.yml (`--warehouse-run`),
+  where a stale Sleeper, CBS, nflverse schedule or nflverse injuries run fails
+  the run. That step does not judge ESPN, which espn-weekly-store writes
+  (JEG-1768; Jeremy 2026-11-30: "Drop ESPN (Recommended)"). All five sources,
+  ESPN included, are checked hourly in source-lateness.yml (`--alert`), which
   has its own schedule. There it opens, updates and closes one GitHub issue,
   "Weekly projection warehouse is stale" (label `warehouse-stale`), the same way
   the source-late issue works.
@@ -99,6 +102,20 @@ an `error` or `problems` entry in the run log failed its pull or its row floor,
 and a 403 means the site turned the pull away. A source with no run at all
 means the pg_cron job did not dispatch (`select jobname, active from cron.job`).
 Pausing or editing a job is a production change, so ask Jeremy.
+
+Reading the timestamps (JEG-1768, 2026-11-30):
+
+- `as_of` is when the run saved its rows. The stamp in a local-runner log name
+  (`~/Library/Logs/ddf-runner/<stamp>-<workflow>.log`) is the dispatch time.
+  Use the log's `Acquired run lock` line for when it actually ran.
+- The ESPN row is written by espn-weekly-store, not by this workflow, and the
+  local runner's lock does not run jobs in dispatch order. On 2026-11-30 the
+  ESPN job (dispatched 12:40) ran at 14:23:32, after the warehouse step at
+  14:23:20. No source had run on 2026-11-29 because Actions was off before
+  the runner took over, so ESPN really was 49.7 h old, and the warehouse run
+  went red for a job it does not run. That is why the warehouse step now skips
+  ESPN and leaves it to the hourly alert, which had already opened its issue
+  at 13:56.
 
 Size projection (estimate made 2026-11-14 from measured row counts, not yet a
 measured size): one daily run is about 5,500 ESPN rows, 3,700 Sleeper rows, 700

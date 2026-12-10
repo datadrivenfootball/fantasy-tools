@@ -437,6 +437,26 @@ class TestIsolation(unittest.TestCase):
         self.assertFalse(chain.release_post_validate_hold(self.repo, "espn"))
         self.assertIn("validationHold", json.loads(self.fixture_path.read_text())["sources"]["espn"])
 
+    def test_completed_run_releases_its_stage_hold(self):
+        # JEG-1794: a "failed at stage 'leg'" chain hold from an earlier run
+        # (2026-12-02, before #1662) stayed on ESPN through every later
+        # promotion because only post-validate holds were released.
+        doc = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        stage_hold = {"reason": "chain hold: failed at stage 'leg'", "week": 13,
+                      "root": "espn", "stage": "leg"}
+        doc["sources"]["espn"]["validationHold"] = dict(stage_hold)
+        doc["sources"]["cbs"]["validationHold"] = {**stage_hold, "root": "cbs"}
+        self.fixture_path.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertTrue(chain.release_post_validate_hold(self.repo, "espn"))
+        doc = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        self.assertNotIn("validationHold", doc["sources"]["espn"])
+        # Another source's chain hold stays.
+        self.assertEqual(doc["sources"]["cbs"]["validationHold"]["root"], "cbs")
+        # A value-check hold on the same source stays.
+        doc["sources"]["espn"]["validationHold"] = {"reason": "value check: drift", "root": "espn"}
+        self.fixture_path.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertFalse(chain.release_post_validate_hold(self.repo, "espn"))
+
 
 class TestRecoveryHoldIsReindexed(unittest.TestCase):
     """JEG-1700 (Jeremy, 2026-11-25, "Re-index after a recovery hold"): a post-validate
