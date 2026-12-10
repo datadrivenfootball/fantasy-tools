@@ -240,14 +240,14 @@ class LiveDump(unittest.TestCase):
         self._check_live(pl.build(only=["ppr/12/sf0", "ppr/12/sf1"]))
 
     def test_ppr12_and_superflex_per_team_basis(self):
-        # JEG-1745 flag-on twin (Jeremy, 2026-11-28, off by default): pie =
-        # 200 x 12 = 2400 on both the 7-slot and the 8-slot (superflex) roster,
-        # every included source's Adjusted values total it, and each value is
-        # the default's times one factor (2400/2352 and 2400/2688).
+        # JEG-1745 (Jeremy, 2026-12-09, the default): pie = 200 x 12 = 2400 on
+        # both the 7-slot and the 8-slot (superflex) roster, every included
+        # source's Adjusted values total it, and each value is the per_slot_28
+        # option's times one factor (2400/2352 and 2400/2688).
         from spec_reference import pipeline_live as pl
         only = ["ppr/12/sf0", "ppr/12/sf1"]
-        base = pl.build(only=only)
-        on = pl.build(only=only, setting_extra={"pie_basis": "per_team", "budget_per_team": 200.0})
+        base = pl.build(only=only, setting_extra={"pie_basis": "per_slot_28"})
+        on = pl.build(only=only)
         for sid, default_pie in (("ppr/12/sf0", 2352.0), ("ppr/12/sf1", 2688.0)):
             s, b = on["settings"][sid], base["settings"][sid]
             self.assertEqual(b["pie"], default_pie)
@@ -395,11 +395,11 @@ class LiveDump(unittest.TestCase):
                     break
 
     def _check_live(self, rep):
-        # JEG-563: pie = 12 teams x 28 x skill starting slots; the default roster is now
-        # QB1 RB2 WR2 TE1 FLEX1 = 7 slots (was 8), so 2352 (sf1: 8 slots, 2688).
+        # JEG-1745 (Jeremy, 2026-12-09): pie = 200 x 12 teams = 2400 on either
+        # roster (was 28 x 12 x starting slots: 2352 on 7 slots, 2688 on 8).
         from spec_reference import pipeline_live as pl
         self.assertEqual(rep["schema"], "spec-reference-pipeline/1")
-        for sid, pie in (("ppr/12/sf0", 2352.0), ("ppr/12/sf1", 2688.0)):
+        for sid, pie in (("ppr/12/sf0", 2400.0), ("ppr/12/sf1", 2400.0)):
             s = rep["settings"][sid]
             self.assertEqual(s["pie"], pie)
             self.assertTrue(s["included"])

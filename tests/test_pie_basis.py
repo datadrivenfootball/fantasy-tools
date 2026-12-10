@@ -1,21 +1,25 @@
-"""Optional per-team total basis for the value pipeline (JEG-1745, stage 1).
+"""The pie's total basis for the value pipeline (JEG-1745).
 
-Jeremy, 2026-11-28: "B: change the engine total; flag off by default; staged
-per surface; draft tool always on; engine fixed at $200 per team, budget
-scaling in draft layer". The pie can be 200 x teams ("per_team") instead of
-28 x teams x starting slots ("per_slot_28", OC-1, the default).
+Jeremy, 2026-11-28: "engine fixed at $200 per team" (stage 1, opt-in); then
+2026-12-09: "in a 12 team league, the whole pie is 12 x 200. In a 14 team
+league 14 * 200. 8 team, 8 x 200." and "we just want to adjust scales". The
+default pie is 200 x teams ("per_team"); 28 x teams x starting slots
+("per_slot_28", the old OC-1 total) stays as an option to reproduce earlier
+results.
 
 What these tests hold:
-- Flag off: the default basis is per_slot_28 everywhere, the pie is the OC-1
-  number, and a setting id without the key is unchanged.
-- Flag on: the clean-room reference, the Python reference and the JS engine
-  (through tests/value_pipeline_driver.js --pie) reproduce
-  tests/fixtures/value_pipeline_worked_example_per_team.json, whose money
-  leaves are the hand-checked base fixture's times 400 / 280. Nothing that is
-  not money (allocation, weights, ranking) moves.
-- Flag on, live data: every included source's Adjusted values and DDF Value
-  sum to 200 x teams at 8/10/12/14 teams in all three scorings, default and
-  superflex rosters, and every value is the default value times one factor.
+- Default: the basis is per_team in the JS engine, the Python reference, the
+  spec reference and the expected-starts model; a setting id without the key
+  is unchanged, and per_slot_28 gets its own id.
+- The clean-room reference, the Python reference and the JS engine reproduce
+  tests/fixtures/value_pipeline_worked_example_per_team.json at the default,
+  whose money leaves are the hand-checked base fixture's times 400 / 280 (the
+  base fixture declares pie_basis "per_slot_28" so its hand-checked numbers
+  stay reproducible). Nothing that is not money (allocation, weights,
+  ranking) moves.
+- Live data: every included source's Adjusted values and DDF Value sum to
+  200 x teams at 8/10/12/14 teams in all three scorings, default and
+  superflex rosters, and every value is the per_slot_28 value times one factor.
 """
 from __future__ import annotations
 
@@ -41,7 +45,10 @@ PER_TEAM = ROOT / "tests" / "fixtures" / "value_pipeline_worked_example_per_team
 DRIVER = ROOT / "tests" / "value_pipeline_driver.js"
 VALUE_MODEL = ROOT / "app" / "trade-value-chart" / "assets" / "value-model.js"
 TOL = 1e-6
-ON = {"pie_basis": "per_team", "budget_per_team": 200.0}
+# Setting changes: OLD = the per_slot_28 option; DEFAULT drops the base
+# fixture's explicit basis so the run takes the default.
+OLD = {"pie_basis": "per_slot_28"}
+DEFAULT = {"pie_basis": None}
 
 
 def _base():
@@ -117,27 +124,30 @@ def assert_one_factor(case, default: dict, flag_on: dict, ratio: float, tol: flo
 
 
 class Defaults(unittest.TestCase):
-    def test_default_basis_is_the_per_slot_pie(self):
-        lg = vr.League(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1)
-        self.assertEqual(lg.pie_basis, "per_slot_28")
+    def test_default_basis_is_200_per_team(self):
+        for teams in (8, 10, 12, 14):
+            for sf in (0, 1):
+                lg = vr.League(teams=teams, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1, superflex=sf)
+                self.assertEqual(lg.pie_basis, "per_team")
+                self.assertEqual(lg.pie, 200.0 * teams)
+                s = vp.Setting(teams=teams, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1, superflex=sf)
+                self.assertEqual(s.pie_basis, "per_team")
+                self.assertEqual(s.pie(), 200.0 * teams)
+            self.assertEqual(esm._pie(teams, 7), 200.0 * teams)
+        self.assertEqual(vr.DEFAULT_PIE_BASIS, "per_team")
+        self.assertEqual(vp.DEFAULT_PIE_BASIS, "per_team")
+        self.assertEqual(esm.DEFAULT_PIE_BASIS, "per_team")
+        self.assertEqual(vr.pie_total(10, 7, budget_per_team=150), 1500.0)
+
+    def test_per_slot_28_option_keeps_the_old_pie(self):
+        lg = vr.League(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1, pie_basis="per_slot_28")
         self.assertEqual(lg.pie, 2352.0)
         self.assertEqual(vr.League(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1,
-                                   superflex=1).pie, 2688.0)
-        s = vp.Setting(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1)
-        self.assertEqual(s.pie_basis, "per_slot_28")
+                                   superflex=1, pie_basis="per_slot_28").pie, 2688.0)
+        s = vp.Setting(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1, pie_basis="per_slot_28")
         self.assertEqual(s.pie(), 2352.0)
-        self.assertEqual(esm._pie(12, 7), 2352.0)
-
-    def test_per_team_pie(self):
-        for sf in (0, 1):
-            lg = vr.League(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1, superflex=sf,
-                           pie_basis="per_team")
-            self.assertEqual(lg.pie, 2400.0)
-            s = vp.Setting(teams=12, slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1}, flex=1, superflex=sf,
-                           pie_basis="per_team")
-            self.assertEqual(s.pie(), 2400.0)
-        self.assertEqual(esm._pie(10, 8, "per_team"), 2000.0)
-        self.assertEqual(vr.pie_total(10, 7, "per_team", 150), 1500.0)
+        self.assertEqual(esm._pie(12, 7, "per_slot_28"), 2352.0)
+        self.assertEqual(esm._pie(10, 8, "per_slot_28"), 2240.0)
 
     def test_unknown_basis_is_refused(self):
         with self.assertRaises(ValueError):
@@ -150,10 +160,12 @@ class Defaults(unittest.TestCase):
     def test_setting_id_unchanged_without_the_key(self):
         spec = {"scoring": "ppr", "teams": 12, "superflex": 0}
         self.assertEqual(vr.setting_id(spec), "ppr/12/sf0")
-        self.assertEqual(vr.setting_id({**spec, "pie_basis": "per_slot_28"}), "ppr/12/sf0")
-        self.assertEqual(vr.setting_id({**spec, "pie_basis": "per_team"}), "ppr/12/sf0/pie:per_team")
+        self.assertEqual(vr.setting_id({**spec, "pie_basis": "per_team"}), "ppr/12/sf0")
+        self.assertEqual(vr.setting_id({**spec, "pie_basis": "per_team", "budget_per_team": 200}), "ppr/12/sf0")
+        self.assertEqual(vr.setting_id({**spec, "pie_basis": "per_slot_28"}), "ppr/12/sf0/pie:per_slot_28")
         self.assertEqual(vr.setting_id({**spec, "pie_basis": "per_team", "budget_per_team": 150}),
                          "ppr/12/sf0/pie:per_team150")
+        self.assertEqual(vr.setting_id({**spec, "budget_per_team": 150}), "ppr/12/sf0/pie:per_team150")
 
 
 class FixtureIsDerivedFromTheBase(unittest.TestCase):
@@ -164,6 +176,10 @@ class FixtureIsDerivedFromTheBase(unittest.TestCase):
         import build_per_team_worked_example as b
         self.assertEqual(json.loads(json.dumps(b.build(_base()))), _per_team())
 
+    def test_base_fixture_declares_the_old_basis(self):
+        self.assertEqual(_base()["setting"]["pie_basis"], "per_slot_28")
+        self.assertEqual(_base()["expected"]["pie"], 280.0)
+
     def test_scale_and_pie(self):
         fx = _per_team()
         self.assertEqual(fx["expected"]["pie"], 400.0)
@@ -171,12 +187,17 @@ class FixtureIsDerivedFromTheBase(unittest.TestCase):
         self.assertEqual(len(fx["expected"]["rows"]), 30)
 
 
-class SpecReferenceFlagOn(unittest.TestCase):
+class SpecReferenceDefault(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base, cls.fx = _base(), _per_team()
-        cls.default = we.run_fixture(cls.base)
-        cls.on = we.run_fixture(cls.base, cls.fx["setting_change"])
+        cls.default = we.run_fixture(cls.base)   # the base fixture's per_slot_28
+        cls.on = we.run_fixture(cls.base, DEFAULT)
+        cls.explicit = we.run_fixture(cls.base, cls.fx["setting_change"])
+
+    def test_default_equals_explicit_per_team(self):
+        self.assertEqual(self.on["pie"], 400.0)
+        self.assertEqual(walk(self.explicit, self.on, "default"), [])
 
     def test_reproduces_the_per_team_fixture(self):
         exp = self.fx["expected"]
@@ -187,7 +208,7 @@ class SpecReferenceFlagOn(unittest.TestCase):
         walk(self.fx["unchanged"], self.on, "on", problems)
         self.assertEqual(problems, [], "\n".join(problems[:40]))
 
-    def test_default_run_does_not_match_the_flag_on_fixture(self):
+    def test_per_slot_28_run_does_not_match_the_per_team_fixture(self):
         problems = walk(self.fx["expected"]["rows"], _spec_rows(self.default), "default.rows")
         self.assertGreater(len(problems), 100)
 
@@ -205,7 +226,7 @@ class SpecReferenceFlagOn(unittest.TestCase):
         for name in ("variant_expected_starts", "variant_expected_starts_override", "variant_fractional_seats"):
             var = self.base[name]
             runs = []
-            for extra in ({}, ON):
+            for extra in (OLD, DEFAULT):
                 s = copy.deepcopy(self.base["setting"])
                 s.update(var.get("setting_change") or {})
                 s.update(extra)
@@ -216,7 +237,7 @@ class SpecReferenceFlagOn(unittest.TestCase):
             assert_one_factor(self, runs[0], runs[1], ratio)
 
 
-class PythonReferenceFlagOn(unittest.TestCase):
+class PythonReferenceDefault(unittest.TestCase):
     def _run(self, fx, **league_kw):
         s = fx["setting"]
         league = vr.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
@@ -230,7 +251,7 @@ class PythonReferenceFlagOn(unittest.TestCase):
 
     def test_reproduces_the_per_team_fixture(self):
         base, fx = _base(), _per_team()
-        on = self._run(base, **fx["setting_change"])
+        on = self._run(base)   # League's default basis
         self.assertEqual(on["pie"], 400.0)
         problems = []
         for key, row in fx["expected"]["rows"].items():
@@ -240,16 +261,17 @@ class PythonReferenceFlagOn(unittest.TestCase):
                 walk(row[f]["value"], r["ddf"][name]["value"], f"rows.{key}.{f}", problems)
         self.assertEqual(problems, [], "\n".join(problems[:40]))
 
-    def test_one_factor_against_the_default(self):
+    def test_one_factor_against_per_slot_28(self):
         base = _base()
-        default, on = self._run(base), self._run(base, **ON)
-        self.assertEqual(default["pie"], 280.0)
-        assert_one_factor(self, default, on, 400.0 / 280.0)
+        old, on = self._run(base, **OLD), self._run(base)
+        self.assertEqual(old["pie"], 280.0)
+        assert_one_factor(self, old, on, 400.0 / 280.0)
 
 
-class EngineFlagOn(unittest.TestCase):
-    """The JS engine takes the per-team total as input.pie (value-model.js is
-    not edited); the driver's --pie passes it."""
+class EngineDefault(unittest.TestCase):
+    """The JS engine's default is the per-team total (setting.pie_basis
+    absent); setting.pie_basis "per_slot_28" and input.pie (the driver's
+    --pie) still work."""
 
     @classmethod
     def setUpClass(cls):
@@ -267,15 +289,19 @@ class EngineFlagOn(unittest.TestCase):
         return json.loads(proc.stdout)
 
     def test_reproduces_the_per_team_fixture(self):
-        on = self.run_engine("--pie", "400")
+        on = self.run_engine("--setting", json.dumps(DEFAULT))
         exp = self.fx["expected"]
         problems = walk({"pie": exp["pie"], "group_budgets": exp["group_budgets"], "indexed": exp["indexed"],
                          "rows": exp["rows"]}, on, "engine")
         walk(self.fx["unchanged"], on, "engine", problems)
         self.assertEqual(problems, [], "\n".join(problems[:40]))
 
-    def test_no_flag_keeps_the_per_slot_pie(self):
-        self.assertEqual(self.run_engine()["pie"], 280.0)
+    def test_explicit_pie_and_basis_options(self):
+        self.assertEqual(self.run_engine()["pie"], 280.0)   # the base fixture's per_slot_28
+        self.assertEqual(self.run_engine("--setting", json.dumps({"pie_basis": "per_team"}))["pie"], 400.0)
+        self.assertEqual(self.run_engine("--setting", json.dumps({"budget_per_team": 150, "pie_basis": None}))
+                         ["pie"], 300.0)
+        self.assertEqual(self.run_engine("--pie", "123")["pie"], 123.0)
 
     def test_matches_the_python_references_on_the_variants(self):
         inp = we.fixture_inputs(self.base)
@@ -283,18 +309,18 @@ class EngineFlagOn(unittest.TestCase):
             var = self.base[name]
             s = copy.deepcopy(self.base["setting"])
             s.update(var.get("setting_change") or {})
-            s.update(ON)
+            s.update(DEFAULT)
             ref = vp.run_week(vp.Setting.from_fixture(s), inp["pos_of"], inp["sources"], inp["included"],
                               names=inp["names"], lineup=var.get("lineup"))
-            eng = self.run_engine("--variant", name, "--pie", repr(ref["pie"]))
+            eng = self.run_engine("--variant", name, "--setting", json.dumps(DEFAULT))
             self.assertEqual(eng["pie"], ref["pie"], name)
             problems = walk(_spec_rows(ref), {k: {f: v for f, v in r.items()} for k, r in eng["rows"].items()},
                             f"{name}.rows")
             self.assertEqual(problems, [], f"{name}\n" + "\n".join(problems[:40]))
 
 
-class LiveFlagOn(unittest.TestCase):
-    """The committed snapshot at every team count and scoring, flag on."""
+class LiveDefault(unittest.TestCase):
+    """The committed snapshot at every team count and scoring, at the default."""
 
     @classmethod
     def setUpClass(cls):
@@ -304,8 +330,8 @@ class LiveFlagOn(unittest.TestCase):
 
     def _pair(self, scoring, teams, sf):
         out = []
-        for basis in ("per_slot_28", "per_team"):
-            s = vr.Setting(self.inp, scoring, teams, sf, hist=self.hist, pie_basis=basis)
+        for kw in (OLD, {}):
+            s = vr.Setting(self.inp, scoring, teams, sf, hist=self.hist, **kw)
             out.append((s, s.result(), s.state()))
         return out
 
@@ -339,7 +365,7 @@ class LiveFlagOn(unittest.TestCase):
                         self.assertEqual(prior["pie"], target, tag)
 
     def test_compute_reads_the_basis_from_the_setting_spec(self):
-        spec = {"scoring": "ppr", "teams": 12, "superflex": 1, "pie_basis": "per_team"}
+        spec = {"scoring": "ppr", "teams": 12, "superflex": 1}
         out = vr.compute(self.inp, spec, views=("indexed",))
         self.assertEqual(out["pipeline"]["pie"], 2400.0)
         self.assertEqual(vr.compute(self.inp, {**spec, "pie_basis": "per_slot_28"}, views=("indexed",))

@@ -56,8 +56,9 @@ const sources = {};
 Object.entries(doc.inputs || doc.sources).forEach(([key, s]) => {
   sources[key] = {family: s.family, status: s.status, values: s.values, label: s.label || key};
 });
-// JEG-1745: --pie X passes an explicit league total (input.pie), e.g. the
-// per-team basis 200 x teams; absent = the engine's 28 x teams x slots.
+// JEG-1745: --pie X passes an explicit league total (input.pie); absent = the
+// engine's pie for setting.pie_basis (default 200 x teams; "per_slot_28" =
+// 28 x teams x starting slots). --setting '{"pie_basis": null}' takes the default.
 const pieFlag = args.indexOf("--pie");
 const pie = pieFlag !== -1 ? Number(args[pieFlag + 1]) : undefined;
 const result = ValueModel.runValuePipeline({

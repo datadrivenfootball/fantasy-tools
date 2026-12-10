@@ -1,8 +1,9 @@
 """Build tests/fixtures/value_pipeline_worked_example_per_team.json (JEG-1745).
 
-The per-team total basis variant of the VP-12 worked example: the same
-inputs and setting with pie_basis "per_team" (pie = 200 x teams = 400 at the
-fixture's 2 teams, against 28 x 2 x 5 = 280). Every money leaf (the pie, the
+The per-team total basis twin of the VP-12 worked example: the same inputs
+and setting at the default pie_basis "per_team" (pie = 200 x teams = 400 at
+the fixture's 2 teams, against the base fixture's declared "per_slot_28",
+28 x 2 x 5 = 280). Every money leaf (the pie, the
 group budgets, each row's Adjusted, VORP, Indexed and DDF values, each Indexed
 factor and total) is the hand-checked base fixture's value times 400 / 280;
 nothing here is computed by a pipeline. Order-only and point leaves (the
@@ -46,7 +47,7 @@ def build(base: dict) -> dict:
     return {
         "schema": "value-pipeline-worked-example-per-team/1",
         "base": BASE.name,
-        "note": ("Per-team total basis (Jeremy, 2026-11-28; flag off by default): pie = 200 x teams. "
+        "note": ("Per-team total basis, the default since Jeremy, 2026-12-09: pie = 200 x teams. "
                  "Money leaves are the base fixture's times pie / base pie; built by "
                  "tests/build_per_team_worked_example.py, never by a pipeline."),
         "setting_change": {"pie_basis": "per_team", "budget_per_team": BUDGET_PER_TEAM},

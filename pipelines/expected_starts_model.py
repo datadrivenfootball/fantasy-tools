@@ -78,9 +78,11 @@ TEAM_COUNTS = (8, 10, 12, 14)
 PROJECTIONS = {"espn": "espn_ppg", "cbsros": "cbsros_ppg", "razzball": "rz_ppg"}
 CHARTS = ("fantasycalc", "usatoday", "fantasypros", "cbs")
 PIE_PER_STARTING_SLOT = 28.0
-# JEG-1745: optional per-team total basis (flag off by default).
+# JEG-1745: the pie's total basis; $200 per team by default (Jeremy,
+# 2026-12-09); "per_slot_28" = the old 28 x teams x starting slots.
 PIE_BASIS_PER_SLOT = "per_slot_28"
 PIE_BASIS_PER_TEAM = "per_team"
+DEFAULT_PIE_BASIS = PIE_BASIS_PER_TEAM
 BUDGET_PER_TEAM = 200.0
 TOP_MOVERS = 30
 # First-pass assumptions (JEG-521 description), kept only for the sensitivity table.
@@ -296,9 +298,9 @@ class SourceLists:
         return [k for k, _ in self.lists[p]]
 
 
-def _pie(teams: int, spt: int, pie_basis: str = PIE_BASIS_PER_SLOT,
+def _pie(teams: int, spt: int, pie_basis: str = DEFAULT_PIE_BASIS,
          budget_per_team: float = BUDGET_PER_TEAM) -> float:
-    """VP-5.1: 28 x teams x starting slots, or budget x teams on the per_team basis."""
+    """VP-5.1: budget x teams (per_team, the default), or 28 x teams x starting slots."""
     if pie_basis == PIE_BASIS_PER_SLOT:
         return PIE_PER_STARTING_SLOT * teams * spt
     if pie_basis == PIE_BASIS_PER_TEAM:
@@ -307,7 +309,7 @@ def _pie(teams: int, spt: int, pie_basis: str = PIE_BASIS_PER_SLOT,
 
 
 def run_setting(sources: list, teams: int, params: dict, chart_sigma: dict, variant: str = "A",
-                form: str = "share", pie_basis: str = PIE_BASIS_PER_SLOT,
+                form: str = "share", pie_basis: str = DEFAULT_PIE_BASIS,
                 budget_per_team: float = BUDGET_PER_TEAM) -> dict:
     """sources: list of SourceLists (included set I). params: {pos: {m, sigma_rel,
     sigma_floor}, bye}. Returns adjusted values per source, DDF, weights, shares."""
@@ -635,7 +637,7 @@ def _projection_mean(sources: list) -> tuple[dict, dict]:
 
 
 def compare_setting(inp, hist, scoring: str, teams: int, params: dict, names: dict,
-                    pie_basis: str = PIE_BASIS_PER_SLOT, budget_per_team: float = BUDGET_PER_TEAM) -> dict:
+                    pie_basis: str = DEFAULT_PIE_BASIS, budget_per_team: float = BUDGET_PER_TEAM) -> dict:
     sources, pos_of = load_sources(inp, scoring, teams)
     chart_sigma = chart_sigma_from(sources, teams)
     mean_ppg, _ = _projection_mean(sources)

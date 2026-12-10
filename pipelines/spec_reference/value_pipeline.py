@@ -55,10 +55,12 @@ IMPUTE_MIN_FIT = 3
 ESTIMATE_FIT_N = 10
 DEFAULT_BENCH_SHARE = 0.15
 PIE_PER_STARTING_SLOT = 28.0
-# Optional total basis (Jeremy, 2026-11-28, flag off by default): "per_slot_28"
-# = 28 x T x starting slots (OC-1); "per_team" = budget_per_team x T.
+# The pie's total basis (JEG-1745): "per_team" = budget_per_team x T, the
+# default since Jeremy, 2026-12-09 ("in a 12 team league, the whole pie is
+# 12 x 200"); "per_slot_28" = the old OC-1 total, 28 x T x starting slots.
 PIE_BASIS_PER_SLOT = "per_slot_28"
 PIE_BASIS_PER_TEAM = "per_team"
+DEFAULT_PIE_BASIS = PIE_BASIS_PER_TEAM
 BUDGET_PER_TEAM = 200.0
 
 PROJECTION = "projection"
@@ -94,8 +96,8 @@ class Setting:
     # "charts" = over the charts in I, no JEG-1366 rule, and the projections
     # priced on their own split over the projections in I.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
-    # JEG-1745: the pie's total basis; the default keeps OC-1.
-    pie_basis: str = PIE_BASIS_PER_SLOT
+    # JEG-1745: the pie's total basis; default $200 per team.
+    pie_basis: str = DEFAULT_PIE_BASIS
     budget_per_team: float = BUDGET_PER_TEAM
 
     @classmethod
@@ -112,14 +114,14 @@ class Setting:
                    bench_level=s.get("bench_level") or "ddf",
                    league_reserve=tuple(s.get("league_reserve") or ()),
                    seat_sigma=s.get("seat_sigma"),
-                   pie_basis=s.get("pie_basis") or PIE_BASIS_PER_SLOT,
+                   pie_basis=s.get("pie_basis") or DEFAULT_PIE_BASIS,
                    budget_per_team=float(s.get("budget_per_team", BUDGET_PER_TEAM)))
 
     def starting_slots_per_team(self) -> int:
         return sum(int(self.slots.get(p, 0)) for p in POSITIONS) + self.flex + self.superflex
 
     def pie(self) -> float:
-        """VP-5.1 (OC-1): 28 per starting slot; per_team basis: budget x T."""
+        """VP-5.1: budget x T (per_team, the default); per_slot_28: 28 per starting slot."""
         if self.pie_basis == PIE_BASIS_PER_SLOT:
             return PIE_PER_STARTING_SLOT * self.teams * self.starting_slots_per_team()
         if self.pie_basis == PIE_BASIS_PER_TEAM:
