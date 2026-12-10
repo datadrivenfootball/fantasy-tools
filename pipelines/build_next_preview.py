@@ -15,6 +15,9 @@ Per HTML page the build adds, without editing app/next/:
   serves a new page with an old site.js or old data from the browser cache.
 Re-running on its own output with the same tag changes nothing. Internal
 README.md notes are not published. Nothing links to /next/ from a public page.
+
+The same build publishes app/public-preview/ (JEG-1730: the source-neutral
+public version, unlisted) at dist/public-preview/.
 """
 from __future__ import annotations
 
@@ -67,8 +70,8 @@ def preview_html(html: str, tag: str | None, name: str = "page") -> str:
     return html
 
 
-def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE) -> Path:
-    out = dist / OUTPUT
+def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, output: str = OUTPUT) -> Path:
+    out = dist / output
     if out.exists():
         shutil.rmtree(out)
     if not source.is_dir():

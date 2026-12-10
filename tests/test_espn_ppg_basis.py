@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import bake_players  # noqa: E402
 from build_ddf_two_tier_leg import load_espn_lists  # noqa: E402
+from games_remaining import PPG_DECIMALS  # noqa: E402
 import test_bake_today_unboundlocal as harness  # noqa: E402
 
 ESPN_COLS = ["player", "pos", "team", "eligible", "espn_snapshot_date",
@@ -171,8 +172,9 @@ class EspnPerTeamGameLeg(unittest.TestCase):
             _write_espn_csv(path, "2026-10-15")
             lists, _, _ = load_espn_lists(path, "half_ppr")
         x = {d["name"]: (d["x"], d["games"]) for pos in lists for d in lists[pos]}
-        self.assertEqual(x["Test Player"], (20.0 / 13, 13))
-        self.assertEqual(x["Other Player"], (167.0 / 13, 13))  # LA bye 11 inside 5-18
+        # Rates are published to PPG_DECIMALS (JEG-1792).
+        self.assertEqual(x["Test Player"], (round(20.0 / 13, PPG_DECIMALS), 13))
+        self.assertEqual(x["Other Player"], (round(167.0 / 13, PPG_DECIMALS), 13))  # LA bye 11 inside 5-18
         # Free agent: no team -> divides by window length (14), not a team's games.
         self.assertEqual(x["Free Agent RB"], (14.0 / 14, 14))
 

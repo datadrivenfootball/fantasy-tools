@@ -159,6 +159,31 @@ inheriting live ones (JEG-1626: a live red FantasyCalc fidelity hold made the
 fallen-back replay 1 of 3 charts on the newest week, not 2 of 4; it held the
 chain whenever a run imported the FantasyCalc save the pulse had judged).
 
+**The Tuesday state: FantasyCalc alone on N+1** (JEG-1777, 2026-12-01).
+FantasyCalc saves Week N+1 on Tuesday 13:07 UTC, labelled by our save, so for
+hours it (and CBS ROS) are the only sources on N+1. What each layer does then:
+- The site's week view stays on N (JEG-1177 coverage rule: 2 of 7 sources on
+  N+1), so table values and the bench readout are unchanged.
+- The curve chart's first load (JEG-432 R5, `buildSourceFreshness`) takes N+1
+  as its reference and switches the N charts off, so FantasyCalc is the only
+  drawn curve. The widget never lets the last drawn curve be switched off. The
+  rendered sweep (`gate_flexibility.mjs`) now checks that guard, switches on a
+  second source, then does the off/on toggle. `test_view_switch_hidden_defaults`
+  does the same before it hides a default curve.
+- FantasyCalc, ahead of the Week N view, is priced on its saved Week N copy.
+  Saved weeks keep 1-QB natives only (VP-0), so at superflex and 2-QB settings
+  the page, the values endpoint and `value_reference` use FantasyCalc's 1-QB
+  list until the view moves. `test_superflex`, `test_superflex_publisher_values`,
+  `test_jeg1365_two_qb_superflex_values` and `test_jeg1366_two_qb_native_share`
+  fail on that state. This is open on JEG-1777.
+- Hold replays (`tests/_hold_scenarios.source_scenario`) drop saved weeks
+  newer than their baseline. Otherwise a lagging-root replay checked
+  FantasyCalc's real N+1 save in a world where it serves N-1.
+- The clean-room spec reference (`spec_reference/pipeline_live.py`) still
+  applies VP-1.1 against the calendar week, not the JEG-1177 week view. It
+  drops the N charts, so DDF weights come from FantasyCalc alone
+  (`LiveDump` bench 0.0198 at PPR/12/SF1). This is open on JEG-1777.
+
 Rules for the list: every `data-gate` test is also in test-core (a class or test line is covered by its module's line), and
 `tests/test_chain_data_gate.py` pins the exact list (change the test, this
 section and the Makefile together). Move a test into

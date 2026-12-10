@@ -42,6 +42,8 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 
 import build_v2_page  # noqa: E402
 from tests import _render_env  # noqa: E402
+from tests._holds import with_pinned_holds  # noqa: E402
+from tests._served_weeks import route_pinned_weeks  # noqa: E402
 
 
 def setUpModule():
@@ -86,16 +88,19 @@ def chart_build_in_footer(html: str) -> bool:
 
 class FrontDoorIdentityTests(unittest.TestCase):
     def test_site_matches_configured_repository_identity(self):
+        # JEG-1748 (2026-11-29): SITE_URL is now the custom domain regardless
+        # of DDF_GITHUB_REPOSITORY. DDF_SITE_URL is the override.
+        base_env = {k: v for k, v in os.environ.items() if k != "DDF_SITE_URL"}
         cases = (
-            ("", "https://jb-barrel-droid.github.io/fantasy-tools/"),
-            ("JB-barrel-droid/fantasy-tools", "https://jb-barrel-droid.github.io/fantasy-tools/"),
-            ("datadrivenfootball/fantasy-tools", "https://datadrivenfootball.github.io/fantasy-tools/"),
+            ("", "https://ddf.galleryparkholdings.com/"),
+            ("JB-barrel-droid/fantasy-tools", "https://ddf.galleryparkholdings.com/"),
+            ("datadrivenfootball/fantasy-tools", "https://ddf.galleryparkholdings.com/"),
         )
         for repository, expected in cases:
             with self.subTest(repository=repository):
                 result = subprocess.run(
                     [sys.executable, "-c", "from tests.test_launch_front_door import SITE; print(SITE)"],
-                    cwd=ROOT, env={**os.environ, "DDF_GITHUB_REPOSITORY": repository},
+                    cwd=ROOT, env={**base_env, "DDF_GITHUB_REPOSITORY": repository},
                     capture_output=True, text=True, check=True,
                 )
                 self.assertEqual(expected, result.stdout.strip())
@@ -314,6 +319,9 @@ class FrontDoorRenderedTests(unittest.TestCase):
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.add_init_script(_render_env.pin_data_week_script())
         page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+        # JEG-1882: the pinned holds and every source on the newest served week (tests/_holds.py,
+        # tests/_served_weeks.py), so the day's holds or a week transition can't cut the 3+ chart columns.
+        route_pinned_weeks(page, DIST, with_pinned_holds)
         if v2_body is not None:
             page.route("**/v2/v2.js*", lambda route: route.fulfill(
                 status=200, content_type="text/javascript", body=v2_body))
@@ -376,6 +384,7 @@ class FrontDoorRenderedTests(unittest.TestCase):
                     errors = []
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+                    route_pinned_weeks(page, DIST, with_pinned_holds)   # JEG-1882: as in _table_vs_engine
                     response = page.goto(url, wait_until="networkidle", timeout=120000)
                     return page, errors, response
 
@@ -438,7 +447,11 @@ class FrontDoorRenderedTests(unittest.TestCase):
                     page, _, response = open_page(url)
                     self.assertEqual(404 if "no-such" in url else 200, response.status, url)
                     targets = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
-                    self.assertIn(base, targets, url)
+                    # JEG-1748: the site is served at the domain root, so the
+                    # 404 page (served at any depth) links home with an
+                    # absolute "/", the server root here.
+                    home = base.split("/fantasy-tools/")[0] + "/" if "no-such" in url else base
+                    self.assertIn(home, targets, url)
                     self.assertEqual([], [t for t in targets if "modules/" in t], url)
                     page.close()
             finally:

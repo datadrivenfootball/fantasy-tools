@@ -25,7 +25,7 @@
   /* ---- The one switch. The GoatCounter site code: the "abc" in https://abc.goatcounter.com. Empty = off. ---- */
   var GOATCOUNTER_CODE = '';
   /* Counting happens only on the live site (not local copies, previews on other hosts, or tests). */
-  var HOSTS = ['datadrivenfootball.github.io'];
+  var HOSTS = ['ddf.galleryparkholdings.com', 'datadrivenfootball.github.io'];  // JEG-1748: custom domain
 
   /* Page file -> the fixed label sent as the page view. A page not listed sends no page view. */
   var PAGES = {

@@ -8,6 +8,10 @@
 // signature; this checks the role claim, so the public anon key is refused.
 // Every URL, including each redirect hop, must match ALLOWED (host + path).
 // Deployed from this file (Supabase MCP deploy_edge_function, verify_jwt true).
+// JEG-1700: who counts as the service role lives in ./auth.ts, which also
+// accepts the project's new sb_secret_ keys (deploy both files together).
+import { callerRole } from "./auth.ts";
+
 const ALLOWED: Record<string, RegExp[]> = {
   "www.usatoday.com": [/^\/story\/sports\/fantasy\//, /^\/web-sitemap-index\.xml$/],
   "usatoday.com": [/^\/story\/sports\/fantasy\//, /^\/web-sitemap-index\.xml$/],
@@ -24,20 +28,8 @@ function allowed(raw: string): URL | null {
   return rules && rules.some((re) => re.test(u.pathname)) ? u : null;
 }
 
-function callerRole(req: Request): string {
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (serviceKey && token === serviceKey) return "service_role";
-  try {
-    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(part + "=".repeat((4 - part.length % 4) % 4))).role ?? "";
-  } catch {
-    return "";
-  }
-}
-
 Deno.serve(async (req: Request) => {
-  if (callerRole(req) !== "service_role") {
+  if (callerRole(req.headers, (name) => Deno.env.get(name)) !== "service_role") {
     return Response.json({ error: "forbidden" }, { status: 403 });
   }
   let url = "";

@@ -45,14 +45,17 @@ def seed(page, name: str, mine="fixture"):
 
 
 @contextlib.contextmanager
-def browser_on_build():
-    """(browser, base): the built page served locally and a hermetic Chromium."""
+def browser_on_build(pin_weeks=False):
+    """(browser, base): the built page served locally and a hermetic Chromium.
+
+    The build has the pinned holds (tests/_holds.py). pin_weeks: also every source on the newest served week
+    (tests/_served_weeks.py), for callers whose premise is "no week transition" (JEG-1882)."""
     try:
         from playwright.sync_api import Error as PlaywrightError
         from playwright.sync_api import sync_playwright
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
-    with _built_dist() as base, sync_playwright() as playwright:
+    with _built_dist(pin_weeks=pin_weeks) as base, sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium_executable(playwright))
         except PlaywrightError as exc:

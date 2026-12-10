@@ -107,7 +107,9 @@ class DirLock:
 
 
 def running(workflow):
-    return pid_alive(LOCKS / f"{workflow}.lock")
+    """Any live run of this workflow. run-workflow.sh locks per workflow and
+    inputs (<file>.<inputs-hash>.lock, JEG-1700); <file>.lock is the old name."""
+    return any(pid_alive(path) for path in [LOCKS / f"{workflow}.lock", *LOCKS.glob(f"{workflow}.*.lock")])
 
 
 def clean_env(extra):

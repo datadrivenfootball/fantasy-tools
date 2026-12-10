@@ -161,6 +161,12 @@ def source_scenario(root, *, held=False, lagging=False, corrupt=False):
     index = _read(DIST / INDEX_ASSET)
     week, snapshots = _baseline_history(index)
     source_week = week - 1 if lagging else week
+    # JEG-1777: the replay's newest week is `week`. When the real build is
+    # mid-transition (a Tuesday: FantasyCalc and CBS ROS already saved Week
+    # N+1, the charts not yet), a save newer than the baseline cannot exist in
+    # the replay. Left in, a lagging root's real N+1 save is checked in a
+    # world where that root serves N-1 and is outside the view's included set.
+    index["weeks"] = {key: rec for key, rec in (index.get("weeks") or {}).items() if int(key) <= week}
     for section in fixture["sources"].values():
         if isinstance(section, dict):
             section.pop("validationHold", None)
