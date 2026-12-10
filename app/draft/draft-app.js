@@ -26,7 +26,10 @@
   var app = { bundle: null, lineup: null, model: null, fixedModel: false, state: null, calc: null, sel: null, bid: "",
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
-    token: null, now: null, bound: false, linkError: null, refusal: null };
+    token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {} };
+
+  // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
+  var ANALYST_THRESHOLD = 20;
 
   // ---------------------------------------------------------------- helpers
   function esc(s) {
@@ -95,10 +98,42 @@
     recompute();
   }
 
+  // Returns {key: "target"|"fade"} from analyst paste + manual overrides.
+  function computeAnalystSignals() {
+    var A = root.AnalystPaste;
+    if (!A || !app.model || !app.state) return {};
+    var ours = app.model.prices.ours || {};
+    var ourKeys = Object.keys(ours).sort(function (a, b) {
+      var d = (ours[b] || 0) - (ours[a] || 0);
+      return d !== 0 ? d : (a < b ? -1 : 1);
+    });
+    var ourRank = {};
+    ourKeys.forEach(function (k, i) { ourRank[k] = i + 1; });
+    var analystRanks = {};
+    var paste = app.state.analystRanksPaste || "";
+    if (paste) {
+      var parsed = A.parsePaste(paste, app.model.players);
+      analystRanks = parsed.ranks;
+    }
+    var signals = {};
+    Object.keys(analystRanks).forEach(function (k) {
+      var our = ourRank[k], analyst = analystRanks[k];
+      if (!our) return;
+      var delta = analyst - our; // positive: analyst ranks lower, we rank higher → target
+      if (delta >= ANALYST_THRESHOLD) signals[k] = "target";
+      else if (delta <= -ANALYST_THRESHOLD) signals[k] = "fade";
+    });
+    // Manual overrides take precedence.
+    Object.keys(app.state.manualTargets || {}).forEach(function (k) { signals[k] = "target"; });
+    Object.keys(app.state.manualFades || {}).forEach(function (k) { signals[k] = "fade"; });
+    return signals;
+  }
+
   function recompute() {
     app.calc = C.board(app.state, app.model);
     var avail = app.calc.derived.available;
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
+    app.analystSignals = computeAnalystSignals();
   }
 
   // After any change to the draft state: recompute, redraw, time it, save.
@@ -350,6 +385,9 @@
     var keys = visibleKeys(), h = "";
     keys.forEach(function (k) {
       var r = app.calc.rows[k], p = player(k), tier = app.model.tiers[k];
+      var sig = app.analystSignals[k];
+      var tfCell = sig === "target" ? '<span class="tf-t" title="Target: we rank them higher">▲T</span>'
+        : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
         '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span></td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.walkAway) + "</td>" +
@@ -358,10 +396,11 @@
         '<td class="r num wide" data-f="ours">' + money(r.oursInflated) + "</td>" +
         '<td class="r num wide" data-f="market">' + money(r.marketInflated) + "</td>" +
         '<td class="r num wide" data-f="platform">' + money(r.platformInflated) + "</td>" +
+        '<td class="wide">' + tfCell + "</td>" +
         '<td class="wide">' + (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</td>" +
         '<td class="wide src" data-f="source">' + esc(r.source) + "</td></tr>";
     });
-    return h || '<tr><td colspan="9" class="muted">No players match.</td></tr>';
+    return h || '<tr><td colspan="10" class="muted">No players match.</td></tr>';
   }
 
   function sideHtml() {
@@ -422,7 +461,7 @@
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
     h += '</div><div class="tw"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
-      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">Tier</th><th class="wide">Source</th></tr></thead>' +
+      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th></tr></thead>' +
       '<tbody id="rows">' + rowsHtml() + "</tbody></table></div>";
     var shown = visibleKeys().length, all = app.calc.derived.available.length;
     if (!app.showAll && !app.q && app.pos === "ALL" && shown < all) h += '<p class="small muted" style="margin-top:8px">Showing the top ' + shown + " of " + all + ' players. <button type="button" data-act="show-all">Show all</button></p>';
@@ -569,6 +608,42 @@
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
       (su.linkMsg ? '<p class="' + (su.linkOk ? "note" : "warn") + '" id="link-msg" role="status">' + esc(su.linkMsg) + "</p>" : "") +
       (su.linkShown ? '<input type="text" readonly id="link-shown" aria-label="Saved link" value="' + esc(su.linkShown) + '">' : "") + "</div>";
+
+    // Section 5: analyst target/fade
+    var A = root.AnalystPaste;
+    var analystStatus = "";
+    if (A && s.analystRanksPaste) {
+      var ap = A.parsePaste(s.analystRanksPaste, app.model.players);
+      var nT = Object.keys(app.analystSignals).filter(function (k) { return app.analystSignals[k] === "target" && !s.manualTargets[k]; }).length;
+      var nF = Object.keys(app.analystSignals).filter(function (k) { return app.analystSignals[k] === "fade" && !s.manualFades[k]; }).length;
+      analystStatus = '<p class="note small" id="analyst-status">' +
+        ap.n + ' line' + (ap.n === 1 ? '' : 's') + ' read · ' + Object.keys(ap.ranks).length + ' matched · ' +
+        (ap.unmatched.length ? ap.unmatched.length + ' unmatched · ' : '') +
+        nT + ' target' + (nT === 1 ? '' : 's') + ', ' + nF + ' fade' + (nF === 1 ? '' : 's') + '</p>';
+    }
+    var tKeys = Object.keys(s.manualTargets || {});
+    var fKeys = Object.keys(s.manualFades || {});
+    h += '<div class="card stack"><h2>5. Analyst target/fade</h2>' +
+      '<p class="small muted">Paste any analyst\'s rankings as a numbered list. Where our rank is ' + ANALYST_THRESHOLD + '+ spots higher, they\'re a target; ' + ANALYST_THRESHOLD + '+ spots lower, a fade. Shown as ▲T / ▼F on the board.</p>' +
+      '<textarea id="analyst-paste" aria-label="Analyst rankings" placeholder="Paste an analyst\'s rankings here (numbered list, one player per line)">' + esc(s.analystRanksPaste || "") + "</textarea>" +
+      analystStatus +
+      (s.analystRanksPaste ? '<div class="row"><button type="button" data-act="analyst-clear">Clear</button></div>' : "") +
+      '<h3 style="margin-top:10px">Manual targets</h3>' +
+      (tKeys.length ? '<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">' + tKeys.map(function (k) {
+        var nm = (app.model.players[k] && app.model.players[k].name) || k;
+        return '<span class="chip on" style="background:var(--selected)">' + esc(nm) +
+          ' <button type="button" data-act="rm-target" data-key="' + esc(k) + '" style="border:0;background:transparent;padding:0 0 0 4px;min-height:0;cursor:pointer;font-size:14px" aria-label="Remove target">×</button></span>';
+      }).join("") + "</div>" : '<p class="small muted">None added.</p>') +
+      '<div class="row"><input type="text" id="add-target-input" placeholder="Player name" aria-label="Player to target" style="flex:1 1 160px"><button type="button" data-act="add-target">Add target</button></div>' +
+      '<h3 style="margin-top:10px">Manual fades</h3>' +
+      (fKeys.length ? '<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">' + fKeys.map(function (k) {
+        var nm = (app.model.players[k] && app.model.players[k].name) || k;
+        return '<span class="chip" style="background:var(--attention);border-color:var(--attention-text)">' + esc(nm) +
+          ' <button type="button" data-act="rm-fade" data-key="' + esc(k) + '" style="border:0;background:transparent;padding:0 0 0 4px;min-height:0;cursor:pointer;font-size:14px" aria-label="Remove fade">×</button></span>';
+      }).join("") + "</div>" : '<p class="small muted">None added.</p>') +
+      '<div class="row"><input type="text" id="add-fade-input" placeholder="Player name" aria-label="Player to fade" style="flex:1 1 160px"><button type="button" data-act="add-fade">Add fade</button></div>' +
+      "</div>";
+
     h += "</div></div>";
     return h;
   }
@@ -713,6 +788,26 @@
       if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + " sales.")) { app.state.picks = []; app.sel = null; app.setup.msg = null; return commit("Sales cleared."); }
       return;
     }
+    if (act === "analyst-clear") { app.state.analystRanksPaste = ""; return commit(); }
+    if (act === "add-target" || act === "add-fade") {
+      var inp = $(act === "add-target" ? "add-target-input" : "add-fade-input");
+      var query = inp ? inp.value.trim().toLowerCase() : "";
+      if (!query) return;
+      var A2 = root.AnalystPaste;
+      var norm = A2 ? A2.normName(query) : query;
+      var found = null;
+      Object.keys(app.model.players).forEach(function (k) {
+        var p = app.model.players[k];
+        if (!found && p && p.name && (A2 ? A2.normName(p.name) : p.name.toLowerCase()) === norm) found = k;
+      });
+      if (!found) { found = Object.keys(app.model.players).filter(function (k) { var p = app.model.players[k]; return p && p.name && p.name.toLowerCase().indexOf(query) !== -1; })[0] || null; }
+      if (!found) return;
+      if (act === "add-target") { app.state.manualTargets[found] = 1; delete app.state.manualFades[found]; }
+      else { app.state.manualFades[found] = 1; delete app.state.manualTargets[found]; }
+      return commit();
+    }
+    if (act === "rm-target") { var rmKey = t.getAttribute("data-key"); if (rmKey) { delete app.state.manualTargets[rmKey]; return commit(); } return; }
+    if (act === "rm-fade") { var rmKey2 = t.getAttribute("data-key"); if (rmKey2) { delete app.state.manualFades[rmKey2]; return commit(); } return; }
     if (t.tagName === "TR" && t.getAttribute("data-key") && app.view === "board") return select(t.getAttribute("data-key"), false);
   }
 
@@ -724,6 +819,7 @@
     else if (t.id === "league-ref") app.setup.ref = t.value;
     else if (t.id === "league-paste") app.setup.paste = t.value;
     else if (t.id === "open-link") app.setup.link = t.value;
+    else if (t.id === "analyst-paste") { app.state.analystRanksPaste = t.value; app.analystSignals = computeAnalystSignals(); render(); }
   }
 
   function onChange(e) {
@@ -834,6 +930,10 @@
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);
     doc.addEventListener("keydown", onKey);
+    // Commit analyst paste to the saved link when the textarea loses focus.
+    doc.addEventListener("focusout", function (e) {
+      if (e.target && e.target.id === "analyst-paste") saveLink();
+    });
     root.addEventListener("hashchange", function () {
       var token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
       if (token && token[1] !== app.token) openLink(root.location.hash);
