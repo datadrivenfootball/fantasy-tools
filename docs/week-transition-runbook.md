@@ -131,6 +131,29 @@ Find filter and 2-QB endpoint tests on main; a second pass found
     (#1535).
   - The `test_find_waiver_alternative` note regex now accepts the
     multi-position wording.
+- Week 13 rollover (2026-12-06, JEG-1882): USA Today and FantasyPros still on
+  Week 12 and the 06:47Z chain run holding FantasyCalc (red, fidelity) left
+  one or two charts, and about a dozen render tests that pinned only the page
+  clock failed, a different one each run as the holds changed. Pinning the
+  week alone does not remove the day's holds, so a test that needs charts pins
+  both:
+  - a page on a served dist: `route_pinned_weeks(page_or_context, DIST,
+    with_pinned_holds)` (the detail is then always served, held-proof);
+  - `serve()` harnesses: `serve(DIST, {path: text.encode() for path, text in
+    pinned_documents(DIST, with_pinned_holds).items()})`;
+  - a copied dist: `pin_holds_in_dist(dist)` then `pin_served_weeks_in_dist(dist)`
+    (holds first, so the week pin keeps them); `test_v2_finder_render._built_dist(pin_weeks=True)`
+    and `_league_render.browser_on_build(pin_weeks=True)` do both;
+  - the edge runner (`tests/_edge_pipeline_runner.cjs`) takes the same
+    documents with `--comparison` and `--history-index`
+    (`test_endpoint_parity.edge_args`, `served_overrides`).
+  `with_pinned_holds` holds CBS; a test that names CBS as a series or may
+  stage CBS as lagging (connector analyses, endpoint parity) uses
+  `without_holds` instead. Tests that read the pipeline's
+  `sourceMaps` (held charts keep their rows) and read a lagging chart in its
+  own week (`tests/_week_view.py`), such as rank guard and superflex, need
+  neither. So does the answers parity test: its tables are built from the
+  same day's data as the page it is compared with.
 
 
 ## Exemption decision records

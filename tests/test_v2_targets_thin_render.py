@@ -44,6 +44,7 @@ from pathlib import Path
 
 from tests import _render_env
 from tests._holds import pin_holds_in_dist
+from tests._served_weeks import pin_served_weeks_in_dist
 from tests.test_v2_targets_render import DIST, TARGETS_JS, V2_JS, _chromium_executable, _serve, build_v2_page, setUpModule  # noqa: F401
 
 ENGINE_PAGE = DIST.resolve().parent / "build" / "engine" / "index.html"
@@ -145,6 +146,7 @@ def _served(spec=None):
         dist = Path(tmp) / "dist"
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
         pin_holds_in_dist(dist)
+        pin_served_weeks_in_dist(dist)   # JEG-1882: every source on the newest served week, after the holds
         engine_page = ENGINE_PAGE
         if spec:
             engine_page = Path(tmp) / "engine.html"
