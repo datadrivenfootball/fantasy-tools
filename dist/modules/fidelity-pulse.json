@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-10T00:40:56.411138Z",
- "run_id": "cea7dfc5-7ae4-45e9-8455-b554426bdd58",
+ "checked_at": "2026-12-10T03:41:11.700193Z",
+ "run_id": "23e3516f-11eb-47d3-ab8f-b4e44d4b4598",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -34,7 +34,7 @@
    "identity": "2026-12-09@2026-12-09T19:55:12.238842Z",
    "measured_site": "2026-12-09",
    "since": "2026-12-09T20:25:30.230139Z",
-   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Daniels, CJ Donaldson, Colbie Young, Lan Larison); parse notes: RB: 3 players listed with another position in "
+   "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Isaiah Davis, Kene Nwangwu); parse notes: RB: 3 players listed with another positi"
   },
   "razzball": {
    "stage": "publisher_vs_stored",
@@ -57,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-10T00:40:56.411138Z",
+   "since": "2026-12-10T03:41:11.700193Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-09@2026-12-09T16:46:59.825131Z",
    "measured_site": null,
-   "since": "2026-12-10T00:40:56.411138Z",
+   "since": "2026-12-10T03:41:11.700193Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -288,13 +288,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "21/1140 values match exactly across 6 columns; 1119 of 1140 values moved since the save at 2026-12-09T21:12:09.465372Z (largest 100%; 0 outside the max(25%, 50) band: none); 4 players entered or left the bottom of the list since the save (churn)",
+     "summary": "18/1140 values match exactly across 6 columns; 1122 of 1140 values moved since the save at 2026-12-09T21:12:09.465372Z (largest 157%; 0 outside the max(25%, 50) band: none); 4 players entered or left the bottom of the list since the save (churn)",
      "counts": {
       "publisher_players": 192,
       "stored_players": 192,
       "compared": 1140,
-      "matched": 21,
-      "mismatched": 1119,
+      "matched": 18,
+      "mismatched": 1122,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -310,7 +310,7 @@
       "full|1": {
        "left": 192,
        "right": 192,
-       "mismatched": 186,
+       "mismatched": 187,
        "missing": 2,
        "extra": 2
       },
@@ -324,7 +324,7 @@
       "half|1": {
        "left": 192,
        "right": 192,
-       "mismatched": 186,
+       "mismatched": 187,
        "missing": 2,
        "extra": 2
       },
@@ -338,7 +338,7 @@
       "std|1": {
        "left": 192,
        "right": 192,
-       "mismatched": 186,
+       "mismatched": 187,
        "missing": 2,
        "extra": 2
       },
@@ -353,83 +353,83 @@
      "examples": [
       {
        "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3602,
-       "name": "Shedeur Sanders",
-       "pos": "QB",
-       "left": "1278",
-       "right": 1494.0,
+       "grain": "std|1",
+       "player_key": 4614,
+       "name": "Josh Jacobs",
+       "pos": "RB",
+       "left": "3158",
+       "right": 3414.0,
+       "delta": 256.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4614,
+       "name": "Josh Jacobs",
+       "pos": "RB",
+       "left": "3140",
+       "right": 3395.0,
+       "delta": 255.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 4614,
+       "name": "Josh Jacobs",
+       "pos": "RB",
+       "left": "3138",
+       "right": 3393.0,
+       "delta": 255.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 547,
+       "name": "Jonathan Taylor",
+       "pos": "RB",
+       "left": "5969",
+       "right": 6195.0,
+       "delta": 226.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 547,
+       "name": "Jonathan Taylor",
+       "pos": "RB",
+       "left": "5935",
+       "right": 6160.0,
+       "delta": 225.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 547,
+       "name": "Jonathan Taylor",
+       "pos": "RB",
+       "left": "5931",
+       "right": 6156.0,
+       "delta": 225.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 4589,
+       "name": "Jaylen Warren",
+       "pos": "RB",
+       "left": "2986",
+       "right": 3203.0,
+       "delta": 217.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 4589,
+       "name": "Jaylen Warren",
+       "pos": "RB",
+       "left": "2969",
+       "right": 3185.0,
        "delta": 216.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3602,
-       "name": "Shedeur Sanders",
-       "pos": "QB",
-       "left": "1279",
-       "right": 1495.0,
-       "delta": 216.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 3602,
-       "name": "Shedeur Sanders",
-       "pos": "QB",
-       "left": "1263",
-       "right": 1477.0,
-       "delta": 214.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1485",
-       "right": 1286.0,
-       "delta": -199.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1486",
-       "right": 1287.0,
-       "delta": -199.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1468",
-       "right": 1271.0,
-       "delta": -197.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 2608,
-       "name": "Geno Smith",
-       "pos": "QB",
-       "left": "611",
-       "right": 795.0,
-       "delta": 184.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 2608,
-       "name": "Geno Smith",
-       "pos": "QB",
-       "left": "611",
-       "right": 795.0,
-       "delta": 184.0
       }
      ],
      "outside_universe": [],
@@ -521,8 +521,8 @@
        "week_compared": 13,
        "publisher": {
         "QB": 31,
-        "RB": 59,
-        "WR": 75,
+        "RB": 60,
+        "WR": 74,
         "TE": 27
        },
        "stored": {
@@ -577,90 +577,90 @@
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3602,
-     "name": "Shedeur Sanders",
-     "pos": "QB",
-     "left": "1278",
-     "right": 1494.0,
+     "grain": "std|1",
+     "player_key": 4614,
+     "name": "Josh Jacobs",
+     "pos": "RB",
+     "left": "3158",
+     "right": 3414.0,
+     "delta": 256.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4614,
+     "name": "Josh Jacobs",
+     "pos": "RB",
+     "left": "3140",
+     "right": 3395.0,
+     "delta": 255.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 4614,
+     "name": "Josh Jacobs",
+     "pos": "RB",
+     "left": "3138",
+     "right": 3393.0,
+     "delta": 255.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 547,
+     "name": "Jonathan Taylor",
+     "pos": "RB",
+     "left": "5969",
+     "right": 6195.0,
+     "delta": 226.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 547,
+     "name": "Jonathan Taylor",
+     "pos": "RB",
+     "left": "5935",
+     "right": 6160.0,
+     "delta": 225.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 547,
+     "name": "Jonathan Taylor",
+     "pos": "RB",
+     "left": "5931",
+     "right": 6156.0,
+     "delta": 225.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 4589,
+     "name": "Jaylen Warren",
+     "pos": "RB",
+     "left": "2986",
+     "right": 3203.0,
+     "delta": 217.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 4589,
+     "name": "Jaylen Warren",
+     "pos": "RB",
+     "left": "2969",
+     "right": 3185.0,
      "delta": 216.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3602,
-     "name": "Shedeur Sanders",
-     "pos": "QB",
-     "left": "1279",
-     "right": 1495.0,
-     "delta": 216.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 3602,
-     "name": "Shedeur Sanders",
-     "pos": "QB",
-     "left": "1263",
-     "right": 1477.0,
-     "delta": 214.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1485",
-     "right": 1286.0,
-     "delta": -199.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1486",
-     "right": 1287.0,
-     "delta": -199.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1468",
-     "right": 1271.0,
-     "delta": -197.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 2608,
-     "name": "Geno Smith",
-     "pos": "QB",
-     "left": "611",
-     "right": 795.0,
-     "delta": 184.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 2608,
-     "name": "Geno Smith",
-     "pos": "QB",
-     "left": "611",
-     "right": 795.0,
-     "delta": 184.0
     }
    ],
    "held": null,
@@ -1288,7 +1288,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Daniels, CJ Donaldson, Colbie Young, Lan Larison); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
+     "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Isaiah Davis, Kene Nwangwu); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 367,
       "stored_players": 367,
@@ -1466,7 +1466,7 @@
     "identity": "2026-12-09@2026-12-09T19:55:12.238842Z",
     "measured_site": "2026-12-09",
     "since": "2026-12-09T20:25:30.230139Z",
-    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Daniels, CJ Donaldson, Colbie Young, Lan Larison); parse notes: RB: 3 players listed with another position in "
+    "summary": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Isaiah Davis, Kene Nwangwu); parse notes: RB: 3 players listed with another positi"
    }
   },
   {
@@ -1676,7 +1676,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "unknown",
-     "summary": "publisher not read: Draft Sharks page is 265361 bytes (< 1000000): bot wall or truncated",
+     "summary": "publisher not read: Draft Sharks page is 265360 bytes (< 1000000): bot wall or truncated",
      "url": "https://www.draftsharks.com/trade-value-chart"
     },
     "stored_vs_chart": {
@@ -1728,7 +1728,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-10T00:40:56.411138Z",
+    "since": "2026-12-10T03:41:11.700193Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1879,7 +1879,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-09@2026-12-09T16:46:59.825131Z",
     "measured_site": null,
-    "since": "2026-12-10T00:40:56.411138Z",
+    "since": "2026-12-10T03:41:11.700193Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
