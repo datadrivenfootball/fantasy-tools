@@ -139,5 +139,35 @@ class AiCopyPointsToGuidePage(unittest.TestCase):
                               "and use it to help me with my fantasy football league.")
 
 
+class ZeroValueCardNamesStatus(unittest.TestCase):
+    """JEG-1814: a player off the active roster with a DDF Value of 0.0 gets his status named on the Find a player card,
+    and the card says why no comparable players are listed instead of showing a list of other 0.0 players."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_roster_note_names_only_non_active_status(self):
+        src = (NEXT / "values-chart.js").read_text(encoding="utf-8")
+        fn = re.search(r"function rosterNote\(row\)\{.*?\n", src).group(0)
+        js = fn + ("process.stdout.write(JSON.stringify(["
+                   "rosterNote({roster_status:'injured_reserve',roster_status_label:'Injured reserve'}),"
+                   "rosterNote({roster_status:'practice_squad',roster_status_label:'Practice squad'}),"
+                   "rosterNote({roster_status:'active_roster',roster_status_label:'Active roster'}),"
+                   "rosterNote({}),rosterNote(null)]))")
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ["Injured reserve", "Practice squad", None, None, None])
+        self.assertIn("rs:rosterNote(r.row),", src)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_zero_value_replaces_comparables_with_a_note(self):
+        src = (NEXT / "values-search.js").read_text(encoding="utf-8")
+        num = re.search(r"(?:const|function) num\b.*?\n", src).group(0)
+        fn = re.search(r"function isZero\(p\)\{.*?\}\n", src).group(0)
+        js = num + fn + "process.stdout.write(JSON.stringify([isZero({ddf:0}),isZero({ddf:0.04}),isZero({ddf:0.05}),isZero({ddf:12}),isZero({ddf:null})]))"
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), [True, True, False, False, False])
+        self.assertIn('id="vfind-zero"', src)
+        self.assertIn("${zero?ZERO_NOTE:", src)
+        self.assertIn('class="vfind-rs"', src)
+
+
 if __name__ == "__main__":
     unittest.main()

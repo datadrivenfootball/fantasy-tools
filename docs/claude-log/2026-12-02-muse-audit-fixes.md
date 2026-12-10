@@ -52,3 +52,13 @@ valid ones for staging only. Nothing merged or deployed.
 - Claimed, not confirmed: no browser click test (Playwright not installed here); the guide page's look and the
   fallback link's layout inside each AI band are unchecked in a browser; `make validate` not run.
   Verified in a local build (triggered by the render-test harness): dist/ai-instructions.html is written with the noindex tag, and dist/values.html carries the new button.
+
+### Addendum: JEG-1814 a 0.0 player off the active roster (2026-12-10)
+- Find a player card: a player whose baked `roster_status` is not `active_roster` gets his status label from the baked
+  row (for example "Injured reserve") named beside his team. A player whose DDF Value rounds to 0.0 gets one line in
+  place of the "Comparably valued" list: "He has a DDF Value of 0.0 at your league settings, so players valued about the
+  same aren't listed." Values themselves are unchanged; `bake_players.py` is not touched.
+- Verified: `tests.test_muse_audit_fixes.ZeroValueCardNamesStatus` (2 tests; error without the change);
+  `node --check` on values-chart.js and values-search.js.
+- Claimed, not confirmed: `tests/test_values_zero_card_render.py` was written but skips here (no Playwright), and skips
+  itself if the data holds no 0.0 player off the active roster. The new line's wording is user-visible and goes to Jeremy.

@@ -5,12 +5,15 @@ const $=id=>document.getElementById(id);
    the pipeline). A source that does not list a player is null: no dot, "—" in the table, never 0. */
 const E=()=>window.DDF&&window.DDF.engine;
 const D=[];
+/* JEG-1814: a player who is not on an active roster (injured reserve, practice squad, free agent) gets that status named
+   on his Find a player card, so a 0.0 reads as his status and not as a missing number. Labels come from the baked rows. */
+function rosterNote(row){return row&&row.roster_status&&row.roster_status!=='active_roster'&&row.roster_status_label?String(row.roster_status_label):null}
 let yours=new Set(),prior=null,priorState='loading';
 const EXTRA=[['avg','Trade chart average · indexed','#5c6a76','14 4'],['usat','USA Today (analyst chart) · indexed','#8a6d1d','6 3'],['fp','FantasyPros (analyst chart) · indexed','#2f8f9d','1 4'],['espn','ESPN projections · adjusted','#9a3d6b','10 4 2 4'],['cbsros','CBS rest of season projections · adjusted','#5b6b2f','12 3'],['razzball','Razzball projections · adjusted','#6b5b95','3 3']];
 function load(){const e=E();if(!e||!e.controls())return;
  const list=e.players().filter(r=>r.ddf!==null).slice().sort((a,b)=>b.ddf-a.ddf);
  const meanOf=(r,ks)=>{const v=ks.map(k=>r[k]).filter(x=>typeof x==='number'&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
- D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,star:yours.has(r.key),chg:null,was:null}));
+ D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,rs:rosterNote(r.row),star:yours.has(r.key),chg:null,was:null}));
  if(prior&&prior.available){const cur=prior.currentValues||{},was=prior.values||{};D.forEach(p=>{const a=cur[p.key],b=was[p.key];if(typeof a==='number'&&isFinite(a)&&typeof b==='number'&&isFinite(b)){p.chg=a-b;p.was=b;p.now=a}})}
 }
 function applyOverrides(){load()}
