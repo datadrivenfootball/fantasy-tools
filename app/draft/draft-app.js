@@ -509,8 +509,8 @@
     h += "</div></div>";
     var share = sum.starterShare;
     h += '<div class="card"><h3>Starter value vs roster value</h3><div class="kpis">' +
-      '<div class="kpi"><span>DDF Value, starters</span><b class="big" id="r-starter-value">' + sum.starterValue.toFixed(1) + "</b></div>" +
-      '<div class="kpi"><span>DDF Value, roster</span><b class="big" id="r-roster-value">' + sum.rosterValue.toFixed(1) + "</b></div>" +
+      '<div class="kpi"><span>DDF Value, starters</span><b class="big" id="r-starter-value">' + sum.starterValue.toFixed(1) + ' DD</b></div>' +
+      '<div class="kpi"><span>DDF Value, roster</span><b class="big" id="r-roster-value">' + sum.rosterValue.toFixed(1) + ' DD</b></div>' +
       '<div class="kpi"><span>Share that starts</span><b class="big" id="r-share">' + (share == null ? "–" : Math.round(share * 100) + "%") + "</b></div></div>" +
       '<p class="small muted" style="margin-top:8px">Dollars: $' + sum.starterDollars + " of $" + sum.rosterDollars + " spent sit in starters. Value on the bench cannot be started every week.</p></div>";
     h += "</div></div>";

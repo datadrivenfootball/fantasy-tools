@@ -2808,3 +2808,14 @@ body.v2-expand-open .v2-tip { z-index: 59; }   /* the hover card shows over the 
 /* JEG-1139 end */
 /* JEG-892 path B: Sleeper injury status chip beside the bye on player rows (same look as the Waivers tag). */
 .v2-inj-chip { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--v2-older); border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--v2-older); }
+/* JEG-1912: DD unit label — shared suffix class and ::after rules for elements that carry data-source="ddf_value*". */
+.v2-dd-suf { font-size: 0.72em; opacity: 0.72; letter-spacing: 0.03em; margin-left: 0.1em; }
+/* Main values table cells, player drawer hero, compare trade cells — all carry data-source already. */
+td[data-source^="ddf_value"].num::after,
+p[data-source^="ddf_value"].v2-dhero-value::after,
+tr[data-source^="ddf_value"] td[data-col="give"]::after,
+tr[data-source^="ddf_value"] td[data-col="receive"]::after,
+tr[data-source^="ddf_value"] td[data-col="net"]::after { content: "\202FDD"; font-size: 0.72em; opacity: 0.72; }
+/* Caption bar: sits once in each page header. */
+.v2-dd-caption { font-size: 11px; color: var(--v2-muted); padding: 2px var(--v2-gap, 16px); background: transparent; }
+.v2-dd-caption abbr { text-decoration: underline dotted; cursor: help; font-style: normal; }

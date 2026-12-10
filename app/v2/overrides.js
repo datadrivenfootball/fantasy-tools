@@ -229,8 +229,8 @@
     if (!row || row.valueOverride === null || row.valueOverride === undefined) return null;
     const base = modelValue(row);
     const text = finite(base)
-      ? `You set this player's value to ${fmt(row.valueOverride)} (was ${fmt(base)} from DDF Value). Reset on the Overrides tab.`
-      : `You set this player's value to ${fmt(row.valueOverride)}. Reset on the Overrides tab.`;
+      ? `You set this player's value to ${fmt(row.valueOverride)} DD (was ${fmt(base)} DD from DDF Value). Reset on the Overrides tab.`
+      : `You set this player's value to ${fmt(row.valueOverride)} DD. Reset on the Overrides tab.`;
     const adjustment = row.valueOverrideSpec && row.valueOverrideSpec.type === "adjustment";
     return el("span", {class: "v2-ov-flag", title: text, tabindex: "0", role: "img", "aria-label": text,
       text: adjustment ? "±" : "✎"});
@@ -779,7 +779,7 @@
         list.append(el("li", {role: "option"}, [el("button", {type: "button", class: "v2-ov-hit",
           onclick: () => { select(row.player_key, row.name); }}, [
           el("span", {class: "v2-ov-hit-name", text: row.name}),
-          el("span", {class: "v2-ov-hit-meta", text: `${row.pos}${row.team ? " · " + row.team : ""} · DDF ${fmt(v)}${S.values[row.player_key] !== undefined ? " (yours)" : ""}`})])]));
+          el("span", {class: "v2-ov-hit-meta", text: `${row.pos}${row.team ? " · " + row.team : ""} · DDF ${fmt(v)} DD${S.values[row.player_key] !== undefined ? " (yours)" : ""}`})])]));
       });
     };
     input.addEventListener("input", fill);
@@ -864,7 +864,7 @@
     const head = el("div", {class: "v2-ov-head"}, [
       el("div", {}, [
         el("h2", {id: "v2OvName", text: row.name}),
-        el("p", {class: "v2-meta", text: `${row.pos}${row.team ? " · " + row.team : ""} · DDF Value ${fmt(model)}${finite(model) ? ` (${row.pos}${rankAt(pool({...row, pos: row.pos}).filter(r => r.pos === row.pos), model)})` : ""}`})]),
+        el("p", {class: "v2-meta", text: `${row.pos}${row.team ? " · " + row.team : ""} · DDF Value ${fmt(model)}${finite(model) ? " DD" : ""}${finite(model) ? ` (${row.pos}${rankAt(pool({...row, pos: row.pos}).filter(r => r.pos === row.pos), model)})` : ""}`})]),
       el("div", {class: "v2-ov-yours"}, [el("label", {class: "v2-ov-yours-label"}, [typeLabel, numberInput]), typeToggle])]);
 
     // Scope toggle (same position by default).
@@ -888,7 +888,7 @@
     )));
     chart.append(dots);
     const modelLine = finite(model) ? svg("line", {x1: L, x2: W - R, class: "v2-ov-model"}) : null;
-    const modelLabel = finite(model) ? svg("text", {x: W - R, class: "v2-ov-model-label", "text-anchor": "end"}, `DDF Value ${fmt(model)}`) : null;
+    const modelLabel = finite(model) ? svg("text", {x: W - R, class: "v2-ov-model-label", "text-anchor": "end"}, `DDF Value ${fmt(model)} DD`) : null;
     if (modelLine) chart.append(modelLine, modelLabel);
     const line = svg("line", {x1: L, x2: W - R, class: "v2-ov-line"});
     const handle = svg("circle", {r: 7, class: "v2-ov-handle"});
@@ -918,7 +918,7 @@
       handle.setAttribute("cx", x(Math.min(rank, n))); handle.setAttribute("cy", y(S.draft));
       const tx = Math.min(Math.max(x(Math.min(rank, n)) + 12, L + 4), W - R - 150);
       tag.setAttribute("x", tx); tag.setAttribute("y", Math.max(y(S.draft) - 10, T + 10));
-      tag.textContent = `${fmt(S.draft)} · ${scopeLabel(row) === "overall" ? "#" : row.pos}${rank}`;
+      tag.textContent = `${fmt(S.draft)} DD · ${scopeLabel(row) === "overall" ? "#" : row.pos}${rank}`;
       if (document.activeElement !== numberInput) numberInput.value = fmt(S.draftType === "adjustment" ? S.draftDelta : S.draft);
       range.max = String(yMax);
       range.value = String(S.draft);
@@ -929,7 +929,7 @@
       const keys = new Set(above.concat(below).map(r => String(r.player_key)));
       dots.querySelectorAll("circle").forEach(c => c.classList.toggle("is-near", keys.has(c.dataset.key)));
       near.replaceChildren(
-        el("h3", {text: `At ${fmt(S.draft)}, ${row.name} ranks ${scopeLabel(row) === "overall" ? "#" : row.pos}${rank}${finite(model) ? ` (DDF Value: ${scopeLabel(row) === "overall" ? "#" : row.pos}${rankAt(list, model)})` : ""}. Comparable players:`}),
+        el("h3", {text: `At ${fmt(S.draft)} DD, ${row.name} ranks ${scopeLabel(row) === "overall" ? "#" : row.pos}${rank}${finite(model) ? ` (DDF Value: ${scopeLabel(row) === "overall" ? "#" : row.pos}${rankAt(list, model)})` : ""}. Comparable players:`}),
         compTable(above, below, row));
     }
     function compTable(above, below, row) {
@@ -942,11 +942,11 @@
           onclick: () => select(r.player_key, r.name)}),
           r.valueOverride !== null && r.valueOverride !== undefined ? el("span", {class: "v2-ov-mark", text: " yours"}) : null]),
         el("td", {text: r.pos}), el("td", {text: r.team || ""}),
-        el("td", {class: "num", text: fmt(r.values.ddf_value)}),
+        el("td", {class: "num", "data-source": "ddf_value", text: fmt(r.values.ddf_value)}),
         el("td", {class: "num", text: signed(r.values.ddf_value - S.draft)})]));
       above.forEach(add);
       body.append(el("tr", {class: "v2-ov-self"}, [el("td", {text: `${row.name} (your value)`}), el("td", {text: row.pos}),
-        el("td", {text: row.team || ""}), el("td", {class: "num", text: fmt(S.draft)}), el("td", {class: "num", text: ""})]));
+        el("td", {text: row.team || ""}), el("td", {class: "num", "data-source": "ddf_value", text: fmt(S.draft)}), el("td", {class: "num", text: ""})]));
       below.forEach(add);
       tbl.append(body);
       return tbl;
@@ -1003,7 +1003,7 @@
 
     const actions = el("div", {class: "v2-ov-actions"}, [
       el("button", {type: "button", class: "v2-btn", "data-ov-reset": true, hidden: saved === undefined || null,
-        text: `Reset to DDF Value (${fmt(model)})`, onclick: () => { setOverride(S.selected, null); S.draft = null; render(); }}),
+        text: `Reset to DDF Value (${fmt(model)}${finite(model) ? " DD" : ""})`, onclick: () => { setOverride(S.selected, null); S.draft = null; render(); }}),
       el("button", {type: "button", class: "v2-btn v2-btn-quiet", text: "Close", onclick: () => { S.selected = null; S.draft = null; render(); }})]);
 
     // JEG-1058: the kind of the override. Switching keeps the value the same (an adjustment starts at the
@@ -1017,7 +1017,7 @@
       numberInput.setAttribute("aria-label", S.draftType === "adjustment"
         ? `Adjustment to ${row.name}'s DDF Value` : `Your value for ${row.name}`);
       helpText.textContent = S.draftType === "adjustment"
-        ? `An adjustment adds to (or takes off) the DDF Value of ${fmt(base)}. The result is capped between 0 and 100.`
+        ? `An adjustment adds to (or takes off) the DDF Value of ${fmt(base)}${finite(base) ? " DD" : ""}. The result is capped between 0 and 100.`
         : "Drag the line on the graph (or the slider) to set this player's value. It applies when you let go, on every tab.";
     }
     function switchType(kind) {
@@ -1067,14 +1067,14 @@
       .sort((a, b) => (b.effective || 0) - (a.effective || 0))
       .forEach(({key, row, effective}) => {
         const model = modelValue(row);
-        const yours = el("td", {class: "num v2-ov-yours-cell"}, [el("span", {text: fmt(effective)})]);
+        const yours = el("td", {class: "num v2-ov-yours-cell", "data-source": "ddf_value"}, [el("span", {text: fmt(effective)})]);
         // JEG-1059: the badge that says the reader set this value.
         const badge = flag(row);
         if (badge) yours.append(badge);
         body.append(el("tr", {class: key === S.selected ? "is-selected" : null}, [
           el("td", {}, [el("button", {type: "button", class: "v2-ov-link", text: row ? row.name : (S.names[key] || `Player ${key}`), onclick: () => select(key, row && row.name)})]),
           el("td", {text: row ? row.pos : ""}),
-          el("td", {class: "num", text: fmt(model)}),
+          el("td", {class: "num", "data-source": "ddf_value", text: fmt(model)}),
           yours,
           el("td", {class: "num", text: finite(model) && finite(effective) ? signed(effective - model) : "—"}),
           el("td", {}, [el("button", {type: "button", class: "v2-ov-link", text: "Remove", "aria-label": `Remove override for ${row ? row.name : key}`,

@@ -5614,7 +5614,7 @@
         line.append(document.createTextNode(`${row.name} `));
         if (Number.isFinite(v)) {
           const b = document.createElement("b");
-          b.textContent = fmt(v);
+          b.textContent = fmt(v) + (result.key === DDF_KEY ? " DD" : "");
           line.appendChild(b);
           appendLowConfidence(line, row, result.key);
           // JEG-1059: the badge next to the value the reader set.
@@ -5626,7 +5626,7 @@
       });
       const t = document.createElement("p");
       t.className = "v2-cbreak-total";
-      t.textContent = total === null ? "Total: incomplete" : `Total ${fmt(total)}`;
+      t.textContent = total === null ? "Total: incomplete" : `Total ${fmt(total)}${result.key === DDF_KEY ? " DD" : ""}`;
       col.appendChild(t);
       grid.appendChild(col);
     });
@@ -5634,7 +5634,7 @@
     sum.className = `v2-cbreak-net ${result.net === null ? "" : netLabel(result.net).cls}`;
     sum.textContent = result.net === null
       ? "Receive − give: incomplete. A missing value is never counted as zero."
-      : `Receive − give = ${fmtGap(result.net)} ${sourceMeta(result.key).method === "vorp" ? "value above waivers points" : "trade-value points"}`;
+      : `Receive − give = ${fmtGap(result.net)}${result.key === DDF_KEY ? " DD" : ""} ${sourceMeta(result.key).method === "vorp" ? "value above waivers points" : "trade-value points"}`;
     td.append(grid, sum);
     tr.appendChild(td);
     return tr;
