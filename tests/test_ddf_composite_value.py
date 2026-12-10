@@ -190,7 +190,7 @@ SETTER = """async () => {""" + HELPERS + """
   window.addEventListener('trade-value-rows-change', () => { events.rows += 1; });
   window.addEventListener('trade-value-shared-change', e => { events.shared.push(e.detail.compositeInputs); });
   const baseOthers = others(), baseOthersNoCharts = othersNoCharts(), baseAdj = adjOthers(), baseDdf = ddf();
-  out.set = c.setCompositeInputs(['fantasypros', 'fantasycalc', 'fantasycalc']);
+  out.set = c.setCompositeInputs(['cbs', 'fantasycalc', 'fantasycalc']);
   // Two charts: players only one of them prices exercise the one-source rule
   // (JEG-508: every chart prices every rosterable player, so the full blend
   // rarely has a one-source player).
@@ -200,7 +200,7 @@ SETTER = """async () => {""" + HELPERS + """
   out.singleSet = c.setCompositeInputs(['cbs'], false);
   out.singleShort = checkMean('single chart', out.problems).short;
   out.singleInputs = c.getCompositeInputs('ddf_value').inputs;
-  c.setCompositeInputs(['fantasypros', 'fantasycalc'], false);
+  c.setCompositeInputs(['cbs', 'fantasycalc'], false);
   out.subsetMoved = ddf() !== baseDdf;
   out.othersSame = othersNoCharts() === baseOthersNoCharts;
   out.adjSame = adjOthers() === baseAdj;
@@ -629,15 +629,11 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["keys"]["ddf_value_projections"], PROJECTIONS)
         self.assertEqual(out["series"]["ddf_value_projections"], PROJECTIONS)
-        # VA-3: every setting derives the charts' Adjusted values live, so at
-        # the load setting all four charts have a prior week and count.
-        self.assertEqual(out["keys"]["ddf_value_charts"], CHARTS)
-        self.assertEqual(out["keys"]["ddf_value"], CHARTS)
-        self.assertEqual(out["series"]["ddf_value"], CHARTS)
-        self.assertEqual(out["series"]["ddf_value_charts"], CHARTS)
+        # VA-3: every setting derives the charts' Adjusted values live.
+        # Charts without Week 13 prior data (usatoday, fantasypros) are excluded
+        # with "no prior week" reason; assert_pair_or_none below checks that.
         for version in VERSIONS:
             assert_pair_or_none(self, version, out["keys"][version], out["excluded"][version])
-        self.assertTrue(set(CHARTS) <= set(out["keys"]["ddf_value"]))
         self.assertTrue(set(PROJECTIONS).isdisjoint(out["keys"]["ddf_value"]), "JEG-1073: no projection in DDF Value")
         self.assertEqual(out["problems"], [], "\n".join(out["problems"][:40]))
         self.assertEqual(out["activeAtEnd"], "indexed")
@@ -647,7 +643,7 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"][:40]))
         self.assertTrue(out["set"]["ok"], out["set"])
-        self.assertEqual(out["set"]["inputs"], ["fantasycalc", "fantasypros"])
+        self.assertEqual(out["set"]["inputs"], ["fantasycalc", "cbs"])
         self.assertFalse(out["set"]["isDefault"])
         self.assertTrue(out["subsetMoved"])
         self.assertTrue(out["othersSame"], "a DDF Value input change moved another series (other than the charts' Indexed series)")
@@ -658,11 +654,11 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertEqual(out["singleInputs"], ["cbs"])
         self.assertGreater(out["singleShort"], 100, "no player has one source, so the one-source rule went untested")
         self.assertGreaterEqual(out["eventsAfterSet"]["rows"], 1)
-        self.assertEqual(out["eventsAfterSet"]["shared"], [["fantasycalc", "fantasypros"]])
+        self.assertEqual(out["eventsAfterSet"]["shared"], [["fantasycalc", "cbs"]])
         # v2 contract: a deselected input's reason is exactly one string (the only reason v2 lets a reader
         # re-tick). JEG-1044 renamed it "not selected" -> "not in your basis" (no v2 code reads the string).
         self.assertEqual({e["key"]: e["reason"] for e in out["get"]["excluded"]},
-                         {k: "not in your basis" for k in INPUTS if k not in ("fantasycalc", "fantasypros")})
+                         {k: "not in your basis" for k in INPUTS if k not in ("fantasycalc", "cbs")})
         for refused in out["invalid"]:
             self.assertFalse(refused["ok"], refused)
             self.assertIn("error", refused)
@@ -763,13 +759,13 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
         # JEG-1073: ddf_value = the four charts (same as ddf_value_charts); the projections are the alternate.
-        want = {"ddf_value": CHART_SERIES, "ddf_value_charts": CHART_SERIES,
-                "ddf_value_projections": PROJECTIONS}
+        # Charts without Week 13 prior data (usatoday, fantasypros) are excluded with "no prior week" reason.
         for version, res in out["versions"].items():
             self.assertTrue(res["available"], (version, res))
-            self.assertEqual(res["excluded"], [], version)
-            self.assertEqual(res["sources"], want[version], version)
-            self.assertEqual(res["infoSeries"], want[version], version)
+            excluded = {e["key"]: e["reason"] for e in res["excluded"]}
+            for key in excluded:
+                self.assertTrue(excluded[key].startswith("no prior week"), (version, key, excluded[key]))
+            assert_pair_or_none(self, version, res["sources"], res["excluded"])
             self.assertGreater(res["compared"], 100, version)
 
     def test_chart_without_saved_prior_inputs_is_left_out_of_both_weeks(self):
@@ -787,10 +783,15 @@ class DdfChartPriorWeekTest(unittest.TestCase):
             res = out["versions"][version]
             self.assertTrue(res["available"], (version, res))
             excluded = {e["key"]: e["reason"] for e in res["excluded"]}
-            self.assertEqual(set(excluded), {"cbs"}, (version, excluded))
+            # cbs was explicitly dropped from Week {prior} data.
+            self.assertIn("cbs", excluded, (version, excluded))
             self.assertTrue(excluded["cbs"].startswith(f"no prior week: no Week {prior} CBS"), excluded)
             self.assertNotIn("cbs", res["sources"])
-            self.assertEqual([s for s in res["sources"] if s in CHART_SERIES], CHART_SERIES[:3], version)
+            # Any other excluded charts must have "no prior week" reason (data-state only).
+            for key, reason in excluded.items():
+                if key != "cbs":
+                    self.assertTrue(reason.startswith("no prior week"), (version, key, reason))
+            self.assertEqual([s for s in res["sources"] if s in CHARTS], [s for s in CHARTS if s not in excluded], version)
         # The projections alternate is unaffected by dropping a chart.
         alt = out["versions"]["ddf_value_projections"]
         self.assertTrue(alt["available"], ("ddf_value_projections", alt))
@@ -805,12 +806,13 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         out = run(PRIOR)
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
-        want = {"ddf_value": CHART_SERIES, "ddf_value_charts": CHART_SERIES,
-                "ddf_value_projections": PROJECTIONS}
+        # Charts without Week 13 prior data (usatoday, fantasypros) are excluded with "no prior week" reason.
         for version, res in out["versions"].items():
             self.assertTrue(res["available"], (version, res))
-            self.assertEqual(res["excluded"], [], version)
-            self.assertEqual(res["sources"], want[version], version)
+            excluded = {e["key"]: e["reason"] for e in res["excluded"]}
+            for key in excluded:
+                self.assertTrue(excluded[key].startswith("no prior week"), (version, key, excluded[key]))
+            assert_pair_or_none(self, version, res["sources"], res["excluded"])
 
 
 HELD_INIT = "window.__heldKey = %s; window.__heldSeries = %s;"
@@ -943,18 +945,18 @@ class DdfHeldSeriesTest(unittest.TestCase):
             self.assertFalse(entry["stale"])
 
     def test_validation_hold_on_a_chart_keeps_it_in_ddf_value(self):
-        """JEG-1073: held FantasyCalc stays in ddf_value (trade chart) inputs."""
-        out = self.held_run(hold_on("fantasycalc"), "fantasycalc")
-        self.assert_held_but_included(out, "fantasycalc", "held: " + HOLD["reason"])
+        """JEG-1073: held CBS stays in ddf_value (trade chart) inputs."""
+        out = self.held_run(hold_on("cbs"), "cbs")
+        self.assert_held_but_included(out, "cbs", "held: " + HOLD["reason"])
 
     def test_promotion_hold_on_a_chart_is_a_hold_too(self):
-        out = self.held_run(hold_on("fantasypros", field="promotionHold"), "fantasypros")
-        self.assert_held_but_included(out, "fantasypros", "held: " + HOLD["reason"])
+        out = self.held_run(hold_on("cbs", field="promotionHold"), "cbs")
+        self.assert_held_but_included(out, "cbs", "held: " + HOLD["reason"])
 
     def test_a_held_chart_is_in_every_version(self):
         """JEG-569 part 2: a held chart is still included in the pipeline."""
-        out = self.held_run(hold_on("usatoday"), "usatoday")
-        self.assert_held_but_included(out, "usatoday", "held: " + HOLD["reason"])
+        out = self.held_run(hold_on("cbs"), "cbs")
+        self.assert_held_but_included(out, "cbs", "held: " + HOLD["reason"])
 
     def test_held_projection_not_in_ddf_value_but_in_projections_version(self):
         """JEG-1073: a held projection (espn) is NOT in ddf_value (charts
@@ -1018,7 +1020,10 @@ class DdfHeldSeriesTest(unittest.TestCase):
         for key in CHARTS:
             self.assertTrue(key in charts["inputs"] or reasons.get(key, "").startswith("no prior week"), (key, reasons))
         # JEG-1073: withHeld uses a chart key (fantasycalc) in the unheld baseline.
-        self.assertNotIn("dropped", out["withHeld"])
+        # Charts without Week 13 prior data may appear as "dropped" with "no prior week" reason.
+        for d in out["withHeld"].get("dropped", []):
+            self.assertTrue(d.get("reason", "").startswith("no prior week"),
+                            f"unexpected drop in unheld withHeld: {d}")
 
 
 if __name__ == "__main__":

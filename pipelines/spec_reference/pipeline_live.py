@@ -19,17 +19,26 @@ Inputs (data files only):
   `.native_superflex` sets every player it lists, adding ones only it lists.
   Names map to player_key through the fixture's `player_keys`.
 - positions: the naming table `players.json` (`player_key` -> `pos`).
-- prior week: `data/history/week-<content_week - 1>.json` (`natives[scoring]`
-  for charts, `ppg[key][scoring index]` for projections); the content week
-  and each source's served week come from `data/history/index.json`.
+- week view (VP-1.1, JEG-1177): per setting, the week every source is judged
+  and priced on. Each source's served week comes from
+  `data/history/index.json` `served[s].week`; the view week is the default
+  week of the week-transition rule (`week_view`) over the setting's DDF Value
+  sources. A source on an earlier week is unpublished; one on a later week is
+  priced on its saved copy of the view week (`week-<view>.json`).
+- prior week: `data/history/week-<view week - 1>.json` (`natives[scoring]`
+  for charts, `ppg[key][scoring index]` for projections). Without served
+  weeks (or with a history index from another build) there is no view and the
+  index's `content_week` stands in for the view week.
 
 Output shape (schema "spec-reference-pipeline/1"):
 
     {schema, version, generated_at,
      inputs: {fixture, fixture_built_at, players, history_index, content_week,
-              prior_week, dropped_unpositioned: {source: n}},
+              prior_week (the settings' prior week when they share one, else
+              null), dropped_unpositioned: {source: n}},
      settings: {"<scoring>/<teams>/sf<SF>": {
         setting: {scoring, teams, slots, flex, superflex, bench_per_team, bench_share},
+        week: {view, week, newest, on_newest, total, prior_week},
         included: [source], excluded: [{key, reason}], has_prior_week: bool,
         pie, bench_share_applied, ddf_weights: {"POS|starter"|"POS|bench": w},
         starter_mix_mean, bench_mix_mean,
@@ -108,16 +117,55 @@ def load(paths: dict) -> dict:
     index_path = hist_dir / "index.json"
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {}
     content_week = index.get("content_week")
-    prior = None
-    if content_week:
-        p = hist_dir / f"week-{int(content_week) - 1}.json"
-        if p.exists():
-            prior = json.loads(p.read_text(encoding="utf-8"))
     pos_of = {int(p["player_key"]): p.get("pos") for p in players
               if p.get("pos") in vp.POS_ORDER}
     names = {int(p["player_key"]): p.get("name") for p in players}
     return {"fixture": fx, "players": players, "pos_of": pos_of, "names": names, "index": index,
-            "content_week": content_week, "prior": prior, "paths": paths}
+            "content_week": content_week, "hist_dir": hist_dir, "weeks": {}, "paths": paths}
+
+
+def week_doc(data: dict, week: int | None) -> dict | None:
+    """`data/history/week-<week>.json`, or None (cached per week)."""
+    if not isinstance(week, int):
+        return None
+    if week not in data["weeks"]:
+        p = Path(data["hist_dir"]) / f"week-{week}.json"
+        doc = json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+        data["weeks"][week] = doc if doc and doc.get("week") == week else None
+    return data["weeks"][week]
+
+
+def served_week(data: dict, s: str) -> int | None:
+    """The week a source serves (history index `served[s].week`), or None."""
+    w = ((data["index"].get("served") or {}).get(s) or {}).get("week")
+    return w if isinstance(w, int) and not isinstance(w, bool) else None
+
+
+def week_view(data: dict, natives: dict) -> dict | None:
+    """VP-1.1 (JEG-1176 / JEG-1177): the week this setting is judged and
+    priced on. Counted sources: those with values at the setting and not
+    hidden (VP-1.3), each with its served week; one with no served week
+    counts in the total and is not on the newest week. newest = the highest
+    served week. The view week is newest when MORE than half the counted
+    sources serve it, else newest - 1 (exactly half stays on newest - 1).
+    Jeremy, 2026-10-27: "Fewer than 50% of sources have published N+1 ->
+    default to week N. More than 50% have published N+1 -> default to week
+    N+1."
+
+    None (no view; the history index's content_week stands in) when no
+    counted source has a served week, or the history index was written for
+    another fixture build."""
+    built = data["index"].get("fixture_built_at")
+    if built and data["fixture"].get("built_at") and built != data["fixture"]["built_at"]:
+        return None
+    rows = [(s, served_week(data, s)) for s in SOURCE_ORDER if natives.get(s) and not source_hidden(data, s)]
+    weeks = [w for _, w in rows if w is not None]
+    if not weeks:
+        return None
+    newest = max(weeks)
+    on_newest = sum(1 for _, w in rows if w == newest)
+    week = newest if 2 * on_newest > len(rows) else newest - 1
+    return {"week": week, "newest": newest, "on_newest": on_newest, "total": len(rows)}
 
 
 def _combo(section: dict, scoring: str, teams: int) -> dict | None:
@@ -182,12 +230,17 @@ def projection_natives(data: dict, s: str, scoring: str) -> dict | None:
     return out or None
 
 
-def prior_natives(data: dict, s: str, scoring: str) -> dict | None:
-    week = data["prior"]
-    if not week:
+def saved_natives(data: dict, s: str, scoring: str, week: int | None) -> dict | None:
+    """A source's natives from its saved `week-<week>.json` entry (complete
+    entries only). Saved weeks keep 1-QB natives only, so a superflex setting
+    reads the 1-QB list (VP-0)."""
+    doc = week_doc(data, week)
+    if not doc:
         return None
-    entry = (week.get("sources") or {}).get(s)
+    entry = (doc.get("sources") or {}).get(s)
     if not entry or not entry.get("complete"):
+        return None
+    if entry.get("week") not in (None, week):
         return None
     pos_of = data["pos_of"]
     if s in CHARTS:
@@ -202,19 +255,26 @@ def prior_natives(data: dict, s: str, scoring: str) -> dict | None:
     return out or None
 
 
-def eligibility(data: dict, s: str, natives: dict | None) -> str | None:
+def eligibility(data: dict, s: str, natives: dict | None, view: dict | None = None) -> str | None:
     """VP-1.1: None when eligible, else the reason.
+
+    Unpublished (JEG-1177 week view): the source serves a week before the
+    view's week. Without a view, a chart serving a week before the history
+    index's content_week.
 
     JEG-569 part 2 / JEG-787: holds (amber or red) do NOT make a source
     ineligible.  A held source is eligible and stays in the pipeline for
     allocation, weights and pie.  Whether it is *hidden* from the DDF
     blend and Indexed basis is a separate question (see source_hidden)."""
-    section = (data["fixture"].get("sources") or {}).get(s) or {}
     # Holds are handled by source_hidden(), not here.
-    served = ((data["index"].get("served") or {}).get(s) or {}).get("week")
-    cw = data["content_week"]
-    if s in CHARTS and served is not None and cw is not None and served < cw:
-        return "unpublished"
+    served = served_week(data, s)
+    if view is not None:
+        if served is not None and served < view["week"]:
+            return "unpublished"
+    else:
+        cw = data["content_week"]
+        if s in CHARTS and served is not None and cw is not None and served < cw:
+            return "unpublished"
     if not natives:
         return "no values at this setting"
     return None
@@ -261,10 +321,25 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
                          **{k: (tuple(v) if isinstance(v, list) else v) for k, v in (setting_extra or {}).items()})
     current, prior, eligible, excluded = {}, {}, [], []
     hidden = []  # JEG-569/JEG-787: in pipeline for weights/pie, hidden from DDF blend
+    natives = {s: current_natives(data, s, scoring, teams, sf, dropped) for s in SOURCE_ORDER}
+    wview = week_view(data, natives)
+    week = wview["week"] if wview else data["content_week"]
+    prior_week = int(week) - 1 if isinstance(week, int) else None
     for s in SOURCE_ORDER:
-        nat = current_natives(data, s, scoring, teams, sf, dropped)
-        reason = eligibility(data, s, nat)
+        nat = natives[s]
+        reason = eligibility(data, s, nat, wview)
+        served = served_week(data, s)
+        if not reason and nat and wview and served is not None and served > wview["week"]:
+            # JEG-1177, no carry-forward: a source ahead of the view is priced
+            # on its saved copy of the view's week.
+            nat = saved_natives(data, s, scoring, wview["week"])
+            if not nat:
+                reason = f"no Week {wview['week']} saved"
         fam = vp.PROJECTION if s in PROJECTIONS else vp.CHART
+        if wview and reason == "unpublished":
+            # JEG-1177, no carry-forward: a source behind the view is left out
+            # of it entirely, not shown (curve-widget.js computePipeline).
+            nat = None
         if nat:
             current[s] = {"family": fam, "values": nat, "status": reason or "eligible"}
         if reason:
@@ -275,7 +350,7 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         if h:
             hidden.append(s)
             current[s]["status"] = "hidden"
-        pn = prior_natives(data, s, scoring)
+        pn = saved_natives(data, s, scoring, prior_week)
         if pn:
             prior[s] = {"family": fam, "values": pn}
     included, has_prior = vp.included_set(eligible, {s: s in prior for s in eligible})
@@ -330,6 +405,9 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         "setting": {"scoring": scoring, "teams": teams, "slots": setting.slots, "flex": setting.flex,
                     "superflex": sf, "bench_per_team": setting.bench_per_team,
                     "bench_share": setting.bench_share},
+        "week": {"view": wview is not None, "week": week, "newest": (wview or {}).get("newest"),
+                 "on_newest": (wview or {}).get("on_newest"), "total": (wview or {}).get("total"),
+                 "prior_week": prior_week if has_prior else None},
         "included": cur["included"], "excluded": excluded, "has_prior_week": has_prior,
         "pie": cur["pie"], "bench_share_applied": cur["bench_share_applied"],
         "bench_share_readout": cur.get("bench_share_readout"),
@@ -353,6 +431,7 @@ def build(paths: dict | None = None, only: list | None = None) -> dict:
         if only and sid not in only:
             continue
         settings[sid] = run_setting(data, sc, t, sf, dropped, lineup)
+    prior_weeks = {s["week"]["prior_week"] for s in settings.values()}
     return {
         "schema": SCHEMA,
         "version": "spec-reference/2",
@@ -361,7 +440,7 @@ def build(paths: dict | None = None, only: list | None = None) -> dict:
                    "fixture_built_at": data["fixture"].get("built_at"),
                    "players": str(paths["players"]), "history_index": str(Path(paths["history"]) / "index.json"),
                    "content_week": data["content_week"],
-                   "prior_week": (data["prior"] or {}).get("week"),
+                   "prior_week": (prior_weeks.pop() if len(prior_weeks) == 1 else None),
                    "dropped_unpositioned": dropped},
         "settings": settings,
     }
