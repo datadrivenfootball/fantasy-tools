@@ -136,9 +136,20 @@ Scale-invariant (checked): display floors of 0.05 (half the shown digit),
 - `value_check compare --rerun-engine --strict` (JS engine at its default vs
   the Python reference at its default): agree, 984,370 values, 0
   mismatches; pie 25/25 equal; DDF Value max diff 5.7e-14. In this snapshot
-  usatoday, fantasypros and cbs have no fixture section, so 0 compared for
-  them (data state, same on main).
-- Pre-existing on origin/main e99807895, not this change:
-  `test_spec_reference_value_pipeline LiveDump.test_ppr12_and_superflex`
-  fails `0.02 < bench < 0.15` at ppr/12/sf1 (bench share 0.019997, a ratio
-  that does not depend on the pie).
+  usatoday, fantasypros and cbs are on an older week than the current one,
+  so the week view leaves them out and 0 are compared for them (data state,
+  same on main).
+- Two pins fixed here: `test_league_levels_real` checks its pre-JEG-1188
+  baseline on `pie_basis: per_slot_28` (like its seat_sigma 0 and "all"
+  split), and `test_waiver_band_line`'s Python League reads the fixture's
+  basis.
+- `make -i test-core`: every other failure also fails, test for test, on
+  origin/main e99807895 synced the same way (data state, not this change):
+  `test_spec_reference_value_pipeline` LiveDump (`0.02 < bench < 0.15` at
+  ppr/12/sf1: bench share 0.019997, a ratio independent of the pie);
+  `test_rank_guard` x4 and `test_week_history` x5 (KeyError 'usatoday' in
+  saved history); `test_ddf_composite_value` x10, `test_jeg1569_charts_only_split`
+  x6, `test_v2_examples`, `test_values_page_engine_parity`, find/ddf-why/
+  injury-flag/lineup-card/team-opportunity renders, `test_learn_engine_parity`
+  x3, `test_bench_budget_cut_render` x2, `test_view_switch_hidden_defaults`
+  (only fantasycalc is on the current week).
