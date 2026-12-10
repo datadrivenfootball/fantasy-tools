@@ -233,6 +233,9 @@
     if (side === 'give') S.extras.give.push(k); else (S.extras.get[S.partner] = S.extras.get[S.partner] || []).push(k);
   }
   const picked = side => S.mode === 'any' ? S.any[side].slice() : rosterKeys(side).filter(k => S.lg[side].has(k));
+  /* JEG-1815 (Jeremy, 2026-12-10: A): a link that fills one side names that side ("you get Jahmyr Gibbs") instead of
+     "No players for Jahmyr Gibbs"; a link with both sides still reads "X for Y". */
+  const prefillText = (g, r) => g.length && !r.length ? 'you give ' + joinKeys(g) : r.length && !g.length ? 'you get ' + joinKeys(r) : joinKeys(g) + ' for ' + joinKeys(r);
   const joinNames = list => list.length < 3 ? (list.join(' and ') || 'No players') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   const joinKeys = keys => joinNames(keys.map(nm));
   /* The injury flag (injury-flag.js, Jeremy 2026-11-22: a flag, not a stopper): a chip beside a player's name and one
@@ -351,7 +354,7 @@
     if (P.give.length || P.get.length) {
       const g = keysOf(P.give), r = keysOf(P.get).filter(k => !g.includes(k));
       S.lg = {give: new Set(g), get: new Set(r)}; S.any = {give: g, get: r};
-      note = (P.partner ? 'Prefilled from Trade & Waiver Recommendations: ' : 'Prefilled: ') + joinKeys(g) + ' for ' + joinKeys(r) + '.';
+      note = (P.partner ? 'Prefilled from Trade & Waiver Recommendations: ' : 'Prefilled: ') + prefillText(g, r) + '.';
       tidyAddress(g, r);
     }
     const unknown = S.any.give.concat(S.any.get).filter(k => rec(k).unknown).map(nm).concat(missing.map(t => 'player ' + t));

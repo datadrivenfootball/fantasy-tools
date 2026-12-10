@@ -78,3 +78,20 @@ valid ones for staging only. Nothing merged or deployed.
 - Verified: `tests.test_muse_audit_fixes.ValuesShowsWhenDataWasUpdated` (2 tests; fail or error without the change,
   including a temp repo whose UTC commit at 12:23 must read 0623).
 - Claimed, not confirmed: the chip's look in a browser; the workflow change runs only in CI.
+
+### Addendum: JEG-1815 items 4 and 5 (2026-12-10)
+- Item 4. Jeremy, 2026-12-10 7:11 AM CT, answered "A": a trade link that fills only one side names it. It now reads
+  "Prefilled: you get Jahmyr Gibbs." where it read "Prefilled: No players for Jahmyr Gibbs."; a link with both sides
+  still reads "X for Y" (`build-trade.js` prefillText).
+- Item 5, second half (a behaviour bug, no new wording): Add your league has one box for a Sleeper username and an
+  ESPN/Yahoo league ID or link. Typing a Sleeper username and then tapping ESPN kept the username in the box and looked it
+  up as an ESPN league. A person's own tap on another platform now clears the box, unless it holds a link to that
+  platform; a programmatic switch (the page moving a Sleeper-length ID across, or restoring the last visit) keeps it.
+- Item 5, first half (the Next button's "Paste your rosters to continue." while Sleeper is chosen): valid, wording, not
+  built yet; goes to Jeremy.
+- Item 2 (Buy / Sell shows Buy only with no league): the page already shows "Add your league to see which of your
+  players to sell." with a button when no league is loaded (`bs-nolg`, present since Dec 1). Not reproduced in code.
+- Item 1 (rounding off by 0.01 in three trade-check rows): not checked yet.
+- Verified: `tests.test_muse_audit_fixes.OneSidedTradeLinkNamesTheSide` and `.SwitchingPlatformClearsTheBox`
+  (each errors without its change).
+- Claimed, not confirmed: no browser check of either page here (no Playwright).

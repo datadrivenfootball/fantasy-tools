@@ -583,9 +583,20 @@
     return way && {h3: way.querySelector("h3"), p: way.querySelector("h3 + p"), label: way.querySelector("label[for='league-ref']"),
       btn: $("get-link"), input: $("league-ref"), title: $("step1-title"), intro: $("connect-intro")};
   }
-  function applyProvider() {
+  /* JEG-1815: the one box holds a Sleeper username or an ESPN/Yahoo league ID or link. When the person taps another
+     platform, what they typed for the old one is cleared, so a Sleeper username isn't looked up as an ESPN league.
+     Only a person's own tap clears it (a programmatic switch carries the value on purpose, e.g. a Sleeper-length ID
+     moved to Sleeper), and a link that names the new platform stays. */
+  var lastProvider = null;
+  function clearOnSwitch(prev, now, byPerson, value) {
+    return !!(byPerson && prev && now !== prev && String(value || "").trim() && platformOf(value) !== now);
+  }
+  function applyProvider(byPerson) {
     var el = wayEls(); if (!el) return;
-    var sl = provider() === "sleeper";
+    var now = provider();
+    if (clearOnSwitch(lastProvider, now, byPerson, el.input.value)) el.input.value = "";
+    lastProvider = now;
+    var sl = now === "sleeper";
     document.body.setAttribute("data-entry-provider", provider());
     var titleText = el.title.lastChild;
     if (!original) original = {h3: el.h3.textContent, p: el.p ? el.p.textContent : "", label: el.label.textContent, btn: el.btn.textContent,
@@ -810,7 +821,7 @@
   function initSleeper() {
     var el = wayEls(); if (!el || !DDF.sleeper) return;
     document.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider();   /* after the toggle's own handler */
+      if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider(e.isTrusted);   /* after the toggle's own handler */
     });
     el.btn.addEventListener("click", function () { if (provider() === "sleeper") sleeperGo(); });
     $("link-result").addEventListener("click", function (e) {

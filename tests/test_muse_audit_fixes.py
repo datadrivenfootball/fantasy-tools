@@ -211,5 +211,41 @@ class ValuesShowsWhenDataWasUpdated(unittest.TestCase):
         wf = (ROOT / ".github" / "workflows" / "live-page-synthetic.yml").read_text(encoding="utf-8")
         self.assertIn('TZ=America/Chicago git show -s --format=%cd-%h "--date=format-local:%Y%m%d-%H%M"', wf)
 
+class SwitchingPlatformClearsTheBox(unittest.TestCase):
+    """JEG-1815 item 5: on Add your league, tapping ESPN after typing a Sleeper username used to keep the username in
+    the shared box and look it up as an ESPN league. A person's own tap now clears it; a link for the new platform and a
+    programmatic switch (which moves an ID across on purpose) keep it."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_clear_rule(self):
+        src = (NEXT / "connect-entry.js").read_text(encoding="utf-8")
+        plat = re.search(r"  function platformOf\(text\) \{.*?\n  \}\n", src, re.S).group(0)
+        rule = re.search(r"  function clearOnSwitch\(prev, now, byPerson, value\) \{.*?\n  \}\n", src, re.S).group(0)
+        cases = [["sleeper", "espn", True, "jeremyb"], ["sleeper", "espn", False, "jeremyb"],
+                 ["espn", "sleeper", True, "https://sleeper.com/leagues/123/team"], ["espn", "espn", True, "12345"],
+                 [None, "espn", True, "jeremyb"], ["sleeper", "espn", True, "  "], ["espn", "yahoo", True, "12345"]]
+        js = plat + rule + "process.stdout.write(JSON.stringify(" + json.dumps(cases) + ".map(c=>clearOnSwitch(...c))))"
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), [True, False, False, False, False, False, True])
+        self.assertIn("applyProvider(e.isTrusted)", src)
+        self.assertIn('if (clearOnSwitch(lastProvider, now, byPerson, el.input.value)) el.input.value = "";', src)
+
+
+class OneSidedTradeLinkNamesTheSide(unittest.TestCase):
+    """JEG-1815 item 4 (Jeremy, 2026-12-10: A): a trade link that fills only one side read "Prefilled: No players for
+    Jahmyr Gibbs."; it now names the side, and a link with both sides still reads "X for Y"."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_prefill_text(self):
+        src = (NEXT / "build-trade.js").read_text(encoding="utf-8")
+        lines = [re.search(r"  const %s = .*?\n" % name, src).group(0) for name in ("joinNames", "joinKeys", "prefillText")]
+        js = ("const nm=k=>k;" + "".join(lines) + "process.stdout.write(JSON.stringify(["
+              "prefillText([],['Jahmyr Gibbs']),prefillText(['Josh Allen'],[]),"
+              "prefillText(['Josh Allen'],['Jahmyr Gibbs','Bijan Robinson'])]))")
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ["you get Jahmyr Gibbs", "you give Josh Allen", "Josh Allen for Jahmyr Gibbs and Bijan Robinson"])
+        self.assertIn("'Prefilled: ') + prefillText(g, r) + '.'", src)
+
+
 if __name__ == "__main__":
     unittest.main()
