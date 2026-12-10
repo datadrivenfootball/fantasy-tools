@@ -98,6 +98,42 @@ class BuildPinSelectedRenderTest(unittest.TestCase):
         self.assertFalse(page.evaluate("() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) > innerWidth + 1"), "horizontal overflow")
         self.assertEqual(errors, [])
 
+    def deselect_far_row(self, width):
+        """JEG-1718: a keyboard deselect of a row far down keeps the focused row in view; a mouse deselect keeps the top."""
+        keys = [p["key"] for p in self.players[:32]]
+        ctx = self.browser.new_context(viewport={"width": width, "height": 900})
+        self.addCleanup(ctx.close)
+        page = ctx.new_page()
+        page.add_init_script(f"({SEED_JS})({keys!r})".replace("'", '"'))
+        page.goto(f"{self.base}/build.html?mode=league", wait_until="load", timeout=60000)
+        page.wait_for_function(LIVE, timeout=60000)
+        page.wait_for_selector("#give-picker tr[data-key]", timeout=20000)
+        base = [r["key"] for r in page.evaluate(ROWS)]
+        self.assertGreaterEqual(len(base), 12, "needs a row well below the fold")
+        far = base[-1]
+        in_view = f"""(k) => {{ const box = document.querySelector('#give-picker').closest('.player-scroll');
+          const head = box.querySelector('thead').getBoundingClientRect().height;
+          const r = {BTN}.closest('tr').getBoundingClientRect(), v = box.getBoundingClientRect();
+          return r.top >= v.top + head - 1 && r.bottom <= v.bottom + 1; }}"""
+        # Keyboard: select, then deselect with Enter on the same (now pinned) control.
+        page.evaluate(f"(k) => {BTN}.click()", far)
+        page.evaluate(f"(k) => {BTN}.focus()", far)
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("() => document.activeElement.closest('tr').dataset.key"), far)
+        self.assertEqual(page.evaluate(f"(k) => {BTN}.getAttribute('aria-pressed')", far), "false")
+        self.assertTrue(page.evaluate(in_view, far), "focused row out of view after a keyboard deselect")
+        # Mouse: a deselect returns the box to the top, as every toggle did (2026-11-22).
+        page.evaluate(f"(k) => {BTN}.click()", far)
+        page.click(f'#give-picker tr[data-key="{far}"] button')
+        self.assertEqual(page.evaluate(f"(k) => {BTN}.getAttribute('aria-pressed')", far), "false")
+        self.assertEqual(page.evaluate("() => document.querySelector('#give-picker').closest('.player-scroll').scrollTop"), 0)
+
+    def test_deselect_keeps_focus_in_view_375(self):
+        self.deselect_far_row(375)
+
+    def test_deselect_keeps_focus_in_view_1440(self):
+        self.deselect_far_row(1440)
+
     def test_phone_375(self):
         self.run_at(375)
 

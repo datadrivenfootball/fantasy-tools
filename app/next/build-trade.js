@@ -939,11 +939,18 @@
       $(side + '-picker').onclick = e => {
         const b = e.target.closest('button[data-index]'); if (!b) return;
         const k = rosterKeys(side)[Number(b.dataset.index)];
-        if (S.lg[side].has(k)) S.lg[side].delete(k); else S.lg[side].add(k);
+        const removed = S.lg[side].has(k);
+        if (removed) S.lg[side].delete(k); else S.lg[side].add(k);
         changed();
         const again = $(side + '-picker').querySelector(`button[data-index="${b.dataset.index}"]`);
         if (again) again.focus({preventScroll: true});
-        $(side + '-picker').closest('.player-scroll').scrollTop = 0;
+        const box = $(side + '-picker').closest('.player-scroll');
+        box.scrollTop = 0;
+        // A keyboard deselect (detail 0) sends the focused row back to its roster place, often below the fold: centre it.
+        if (again && removed && e.detail === 0) {
+          const row = again.closest('tr').getBoundingClientRect(), view = box.getBoundingClientRect();
+          box.scrollTop += row.top - view.top - (box.clientHeight - row.height) / 2;
+        }
       };
       const toggle = document.querySelector(`[aria-controls="${side}-outside"]`);
       toggle.onclick = () => { const panel = $(side + '-outside'), open = panel.hidden; panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); if (open) $(side + '-outside-search').focus(); };
