@@ -885,6 +885,21 @@ def collect(overrides=None):
                     continue
                 if res["priorWeek"] != served - 1 or res["n"] == 0:
                     failures.append(f"{source}: prior week {res['priorWeek']} with {res['n']} values")
+                # Data-fingerprint guard: if changed==0 and the saved fingerprints
+                # for the two adjacent weeks differ, the engine returned identical
+                # values despite different data. Skip only when fingerprints are
+                # equal (the source legitimately did not change between adjacent weeks).
+                if res.get("changed") == 0:
+                    base_key = _base(source)
+                    try:
+                        fp_now = _week(served)["sources"][base_key]["fingerprint"]
+                        fp_prior = _week(served - 1)["sources"][base_key]["fingerprint"]
+                        if fp_now != fp_prior:
+                            failures.append(
+                                f"{source}: prior and current values are identical (changed == 0) "
+                                f"but fingerprints differ (w{served} vs w{served - 1})")
+                    except (KeyError, OSError, ValueError):
+                        pass  # week file or entry missing; skip fingerprint check
 
             failures += saved_week_failures(page, index, held)
 

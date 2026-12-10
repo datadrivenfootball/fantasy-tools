@@ -458,6 +458,7 @@ class LiveDump(unittest.TestCase):
             # Lower bound 0.01: bench ~2% is valid (the data-driven value
             # briefly crosses just below 0.02 when only one chart is in the
             # view; 0.02 was wrong as a sanity bound). Same fix as JEG-1862.
+            # floor 0.01 approved by Jeremy, 2026-12-10 2:27 PM CT
             self.assertTrue(0.01 < bench < 0.15, bench)
             for src in s["included"]:
                 tot = sum(v for v in s["values"]["adjusted"][src].values() if v)
