@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-10T11:36:35.773824+00:00",
+  "built_at": "2026-12-10T11:50:11.965333+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -99,6 +99,7 @@
     "behren morton": "Behren Morton",
     "ben dinucci": "Ben DiNucci",
     "ben patterson": "Ben Patterson",
+    "ben roethlisberger": "Ben Roethlisberger",
     "ben sims": "Ben Sims",
     "ben sinnott": "Ben Sinnott",
     "ben skowronek": "Ben Skowronek",
@@ -1330,6 +1331,7 @@
     "behren morton": 521,
     "ben dinucci": 636,
     "ben patterson": 2339,
+    "ben roethlisberger": 4705,
     "ben sims": 2720,
     "ben sinnott": 529,
     "ben skowronek": 3435,
@@ -3380,7 +3382,7 @@
       "name": "CBS",
       "native_unit": "CBS chart points (their ~5\u201347 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-10T11:36:35Z",
+      "promoted_at": "2026-12-10T11:50:11Z",
       "promoted_from_review": "cbs-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-01T20:28:09+00:00; reindex mapping updated.",
       "provenance_note": "RB/WR/TE values are published per scoring column. QB values are IMPLIED: CBS publishes 1QB-4 / 1QB-6 / 2QB, so the 1QB-4 column is reused for every scoring mode. QBs with '--' in the 1QB columns carry 2QB-only value and are not covered in 1QB.",
@@ -3391,9 +3393,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-01T20:28:09+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/90281a5b9b87404b/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/3b108472e4ff8e08/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
         "source": "cbs",
-        "source_pulled_at": "2026-12-10T11:33:14Z",
+        "source_pulled_at": "2026-12-10T11:46:50Z",
         "source_url": "https://www.cbssports.com/fantasy/football/news/dave-richards-week-13-trade-chart-rest-of-season-rankings-blake-corum-rises-while-saints-stars-slip/",
         "vintage_kind": "week_designated",
         "week_designated": 13
@@ -12612,7 +12614,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-10T11:36:38Z",
+        "raw_built_at": "2026-12-10T11:50:14Z",
         "raw_content_sha256": "ec448872f7afb35e171de24a11fe5e18330cc4edba8128ecec83dededf35c83b",
         "raw_vintage": "2026-12-09",
         "vintage_source": "legacy_fallback"
@@ -44186,10 +44188,10 @@
         "stale": false,
         "vintage": "2026-12-09"
       },
-      "fetched_at": "2026-12-10T11:36:34Z",
+      "fetched_at": "2026-12-10T11:50:10Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-10T11:36:32Z",
+        "raw_built_at": "2026-12-10T11:50:09Z",
         "raw_content_sha256": "46e6b09c3bc6bf657d1af512eb9ad8dfeffaf0be183840a3135c60ee66dba240",
         "raw_vintage": "2026-12-09",
         "vintage_source": "legacy_fallback"
@@ -46120,7 +46122,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-10T11:36:28Z",
+      "promoted_at": "2026-12-10T11:50:04Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-10T11:16:52+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46158,9 +46160,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-10T11:16:52+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/90281a5b9b87404b/hostexecutor/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/3b108472e4ff8e08/hostexecutor/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-10T11:33:09Z",
+        "source_pulled_at": "2026-12-10T11:46:45Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 14
@@ -61816,7 +61818,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-10T11:36:45Z",
+        "raw_built_at": "2026-12-10T11:50:22Z",
         "raw_content_sha256": "71fe49aadb224312cdff76a5841cfde80cd919d7ce7d85930ef3ebfeb35cb71c",
         "raw_vintage": "2026-12-09",
         "vintage_source": "legacy_fallback"
@@ -65374,6 +65376,7 @@
     "bauer sharp": "TB",
     "beaux collins": "NYG",
     "behren morton": "NE",
+    "ben roethlisberger": "PIT",
     "ben sims": "GB",
     "ben sinnott": "WAS",
     "ben skowronek": "PIT",
