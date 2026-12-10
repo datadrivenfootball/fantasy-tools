@@ -49,7 +49,9 @@ PICK = """(series) => {
   for (let i = 1; i < rows.length && !even; i++) {
     if (Math.abs(rows[i].values[series] - rows[i - 1].values[series]) < 0.04) even = [key(rows[i - 1]), key(rows[i])];
   }
-  return {high: key(high), low: key(low), even, missing: key(rows[20])};
+  const verdictKeys = new Set([key(high), key(low), ...(even || [])]);
+  const missing = rows.map(key).find(playerKey => !verdictKeys.has(playerKey));
+  return {high: key(high), low: key(low), even, missing: missing ?? null};
 }"""
 
 HIDE = """([key, series]) => {
@@ -183,7 +185,7 @@ class FieldnotesCompareTests(unittest.TestCase):
     maxDiff = None
 
     def test_every_verdict_branch_and_disclosure(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for width, height in WIDTHS:
                 with self.subTest(width=width):
                     errors: list[str] = []
@@ -192,6 +194,7 @@ class FieldnotesCompareTests(unittest.TestCase):
                     self.assertEqual(page.evaluate("() => document.documentElement.dataset.design"), "fieldnotes")
                     pick = page.evaluate(PICK, SERIES)
                     self.assertTrue(pick["even"], "the fixture has no two players with the same DDF Value")
+                    self.assertTrue(pick["missing"], "the fixture has no priced player outside the win, lose, and even trades")
                     for p in (page, plain):
                         p.evaluate(HIDE, [pick["missing"], SERIES])
                     for kind, give, get in branches(pick):
@@ -266,7 +269,7 @@ class FieldnotesCompareTests(unittest.TestCase):
                     self.assertEqual(errors, [])
 
     def test_default_page_unchanged(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for width, height in WIDTHS:
                 snaps = []
                 for css in (None, without_block()):
@@ -282,7 +285,7 @@ class FieldnotesCompareTests(unittest.TestCase):
                 self.assertEqual(changed, [], f"the JEG-1138 block changed the unflagged page at {width}px")
 
     def test_guard_fails_without_block(self):
-        with browser_on_build() as (browser, base):
+        with browser_on_build(pin_weeks=True) as (browser, base):
             for css, should_pass in ((None, True), (without_block(), False)):
                 page = open_compare(browser, base, 1280, 900, css=css)
                 pick = page.evaluate(PICK, SERIES)

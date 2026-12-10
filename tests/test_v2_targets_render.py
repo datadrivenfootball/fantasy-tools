@@ -98,6 +98,7 @@ from tests.test_published_league_settings_render import _chromium_executable  # 
 from tests import _render_env  # noqa: E402
 from tests._dist_server import engine_path  # noqa: E402
 from tests._holds import pin_holds_in_dist  # noqa: E402
+from tests._served_weeks import pin_served_weeks_in_dist  # noqa: E402
 
 
 def setUpModule():
@@ -123,8 +124,10 @@ H1 = "Trade targets"  # JEG-1119: page titles match the nav labels
 SUBTITLE = ("We check 3 trade charts against our values for your league, two ways: "
             "potential mispricing, player by player, and the positions the market overpays for, position by position. "
             "Sell what they overpay for; buy what they undervalue.")
-INDEXED_TEXT = ("Each publisher's trade values, rescaled to our point scale for your league. "
-                "Their ranking order is unchanged.")
+# JEG-1882: the ⓘ copy since JEG-1212 (2026-10-28, app/v2/v2.js INDEXED_INFO_DEFAULT); this still read the old
+# "Each publisher's trade values" wording, so the popover check failed on every run.
+INDEXED_TEXT = ("Each source's trade-value estimate, rescaled to our point scale for your league. "
+                "Its ranking order is unchanged.")
 FULL = ((1440, 900), (1366, 768), (1024, 768), (390, 844))
 # Where the top 5 of both lists must end at 1440 x 900 and 1366 x 768 (JEG-675). Measured 1058.5 and 1055.5 px with
 # the headless font fallback and the pinned-holds fixture (tests/_holds.py); proposed to Jeremy, awaiting his confirmation.
@@ -846,6 +849,9 @@ def _built_dist(html_sub=None):
         # Held-proof fixture (JEG-675): the simulated-row probes need FantasyCalc or 3+ compared
         # charts, so this test's own copy pins the holds (tests/_holds.py) whatever the fidelity pulse holds today.
         pin_holds_in_dist(dist)
+        # JEG-1882: and every source on the newest served week (tests/_served_weeks.py, after the holds so they stay):
+        # mid-rollover the lagging charts drop out of the week view and the probes saw 1 trade chart.
+        pin_served_weeks_in_dist(dist)
         build_v2_page.build(dist)
         if html_sub is not None:
             page = dist / "v2" / "index.html"
@@ -950,7 +956,14 @@ def _hover_checks(page) -> list[str]:
         errors.append("hover: popover did not open after the delay")
         return errors
     pb = page.locator("#v2Popover").bounding_box()
-    page.mouse.move(pb["x"] + pb["width"] / 2, pb["y"] + pb["height"] / 2, steps=8)
+    px, py = pb["x"] + pb["width"] / 2, pb["y"] + pb["height"] / 2
+    page.mouse.move(px, py)
+    if not page.evaluate(
+        "([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('#v2Popover'))",
+        [px, py],
+    ):
+        errors.append("hover: pointer did not reach the popover")
+        return errors
     page.wait_for_timeout(500)
     if not page.evaluate(is_open):
         errors.append("hover: popover closed while the pointer was inside it")
