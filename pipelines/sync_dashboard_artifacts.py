@@ -221,6 +221,9 @@ def copy_tree(source: Path, target: Path) -> None:
     shutil.copytree(source, target)
 
 
+BUILD_TAG_TZ = "America/Chicago"
+
+
 def build_tag() -> str | None:
     """Identity of the commit this build came from: tv-YYYYMMDD-HHMM-<sha>.
 
@@ -228,11 +231,16 @@ def build_tag() -> str | None:
     the same commit produces the same tag. deploy.sh used to stamp this from
     the wall clock at deploy time; folding it in here keeps `make sync` the
     single publish path without making every sync dirty index.html.
+
+    The time is US Central (JEG-1809, Jeremy 2026-12-10: Values shows "Data
+    updated Dec 2, 6:23 AM" in Central time). `format:` used the committer's
+    own clock zone, so a CI commit and a Mac commit disagreed; `format-local:`
+    with TZ fixed makes every build read in Central.
     """
     try:
         out = subprocess.run(
-            ["git", "-C", str(ROOT), "show", "-s", "--format=%cd-%h", "--date=format:%Y%m%d-%H%M", "HEAD"],
-            capture_output=True, text=True, timeout=15,
+            ["git", "-C", str(ROOT), "show", "-s", "--format=%cd-%h", "--date=format-local:%Y%m%d-%H%M", "HEAD"],
+            capture_output=True, text=True, timeout=15, env={**os.environ, "TZ": BUILD_TAG_TZ},
         )
     except (OSError, subprocess.SubprocessError):
         return None

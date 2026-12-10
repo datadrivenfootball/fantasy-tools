@@ -169,22 +169,47 @@ class ZeroValueCardNamesStatus(unittest.TestCase):
         self.assertIn('class="vfind-rs"', src)
 
 
-class ValuesShowsItsBuild(unittest.TestCase):
-    """JEG-1809: Values names the data build in its chips, as Learn does, so two loads that disagree can be told apart."""
+class ValuesShowsWhenDataWasUpdated(unittest.TestCase):
+    """JEG-1809 (Jeremy, 2026-12-10: A): Values says when its data was built, as "Data updated Dec 2, 6:23 AM" in
+    Central time, so two loads that disagree can be told apart."""
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_build_chip_reads_the_build_tag(self):
+    def test_chip_reads_the_build_tag(self):
         src = (NEXT / "values-chart.js").read_text(encoding="utf-8")
-        fn = re.search(r"function buildChip\(tag\)\{.*?\n", src).group(0)
-        js = fn + "process.stdout.write(JSON.stringify([buildChip('tv-20261202-0623-e5176fb3'),buildChip(null),buildChip('dev')]))"
-        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(out), [{"text": "BUILD e5176fb3", "title": "Data build tv-20261202-0623-e5176fb3"}, None, None])
-        self.assertIn("buildChip(m.buildTag)", src)
-
-    def test_values_page_has_the_build_chip(self):
+        fn = re.search(r"function updatedChip\(tag\)\{.*?\n", src).group(0)
+        js = fn + ("process.stdout.write(JSON.stringify([updatedChip('tv-20261202-0623-e5176fb3'),"
+                   "updatedChip('tv-20261210-1258-97184159'),updatedChip('tv-20261210-0005-97184159'),"
+                   "updatedChip(null),updatedChip('dev')]))")
+        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out[0], {"text": "Data updated Dec 2, 6:23 AM", "title": "Build tv-20261202-0623-e5176fb3 (Central time)"})
+        self.assertEqual(out[1]["text"], "Data updated Dec 10, 12:58 PM")
+        self.assertEqual(out[2]["text"], "Data updated Dec 10, 12:05 AM")
+        self.assertEqual(out[3:], [None, None])
+        self.assertIn("updatedChip(m.buildTag)", src)
         page = (NEXT / "values.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="vchip" id="vchip-build" hidden></span>', page)
+        self.assertIn('<span class="vchip" id="vchip-updated" hidden></span>', page)
 
+    @unittest.skipUnless(shutil.which("git"), "git not installed")
+    def test_build_tag_time_is_central(self):
+        import os
+        import sys
+        import tempfile
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "pipelines"))
+        import sync_dashboard_artifacts as sda
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                   "GIT_AUTHOR_DATE": "2026-12-02T12:23:05+00:00", "GIT_COMMITTER_DATE": "2026-12-02T12:23:05+00:00"}
+            subprocess.run(["git", "init", "-q", tmp], check=True, env=env)
+            subprocess.run(["git", "-C", tmp, "commit", "-q", "--allow-empty", "-m", "x"], check=True, env=env)
+            with mock.patch.object(sda, "ROOT", Path(tmp)):
+                tag = sda.build_tag()
+        # 12:23 UTC on Dec 2 is 6:23 AM Central (CST, UTC-6); the committer's own clock said UTC.
+        self.assertRegex(tag or "", r"^tv-20261202-0623-[0-9a-f]{7,}$")
+        # The live-page check computes the expected tag itself; it must use the same Central clock.
+        wf = (ROOT / ".github" / "workflows" / "live-page-synthetic.yml").read_text(encoding="utf-8")
+        self.assertIn('TZ=America/Chicago git show -s --format=%cd-%h "--date=format-local:%Y%m%d-%H%M"', wf)
 
 if __name__ == "__main__":
     unittest.main()

@@ -63,14 +63,18 @@ valid ones for staging only. Nothing merged or deployed.
 - Claimed, not confirmed: `tests/test_values_zero_card_render.py` was written but skips here (no Playwright), and skips
   itself if the data holds no 0.0 player off the active roster. The new line's wording is user-visible and goes to Jeremy.
 
-### Addendum: JEG-1809 Values names its data build (2026-12-10)
-- Values' context chips gain one more: "BUILD <sha>", the commit of the build tag that `make sync` stamps
-  (`tv-YYYYMMDD-HHMM-<sha>`), with the full tag as its tooltip. Learn already shows the same tag. The chip stays hidden
-  when the page has no well-formed tag.
+### Addendum: JEG-1809 Values says when its data was updated (2026-12-10)
+- Jeremy, 2026-12-10 7:05 AM CT, answered "A": a date like "Data updated Dec 2, 6:23 AM", shown in Central time
+  (not the "BUILD <commit>" chip first built on head eb134c32, which this replaces).
+- Values' context chips gain "Data updated Mon D, h:mm AM/PM", read from the build tag `make sync` stamps
+  (`tv-YYYYMMDD-HHMM-<sha>`), with the full tag as its tooltip. Hidden when the page has no well-formed tag.
+- `pipelines/sync_dashboard_artifacts.build_tag()` now stamps HEAD's commit time in US Central
+  (`--date=format-local:` with `TZ=America/Chicago`). Before, `--date=format:` used the committer's own clock zone, so a
+  CI commit and a Mac commit read differently. Tag format is unchanged; its HHMM for a given commit can change.
+  `.github/workflows/live-page-synthetic.yml` computes the expected tag the same way, so it was changed to match.
 - Why the values moved in Muse's Dec 2 session: main took automated comparison rebuilds and players.json bakes at
   10:25, 11:03, 11:17 and 12:03 UTC that morning (git log on origin/main), so a rebuild most likely landed between
   her two loads. Not proven from the browser side.
-- The tag's HHMM is the committer's own clock zone (git `--date=format:`), not a fixed zone, so the chip shows the
-  commit, not a time.
-- Verified: `tests.test_muse_audit_fixes.ValuesShowsItsBuild` (2 tests; fail or error without the change).
-- Claimed, not confirmed: the chip's look in a browser; the wording is user-visible and goes to Jeremy.
+- Verified: `tests.test_muse_audit_fixes.ValuesShowsWhenDataWasUpdated` (2 tests; fail or error without the change,
+  including a temp repo whose UTC commit at 12:23 must read 0623).
+- Claimed, not confirmed: the chip's look in a browser; the workflow change runs only in CI.

@@ -21,12 +21,13 @@ function applyOverrides(){load()}
 const SCORING={standard:'Standard',half_ppr:'Half PPR',ppr:'Full PPR'};
 const SLOTS=[['QB','QB',1,5],['RB','RB',1,5],['WR','WR',1,5],['TE','TE',1,5],['FLEX','FLEX',1,5],['BENCH','Bench',0,14]];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-function buildChip(tag){const sha=tag&&/^tv-\d{8}-\d{4}-([0-9a-f]{7,})$/.exec(tag);return sha?{text:'BUILD '+sha[1],title:'Data build '+tag}:null}
+function updatedChip(tag){const m=tag&&/^tv-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})-[0-9a-f]{7,}$/.exec(tag);if(!m)return null;const mo=+m[2],da=+m[3],h=+m[4],mi=m[5];if(mo<1||mo>12)return null;const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo-1];return{text:'Data updated '+MO+' '+da+', '+((h%12)||12)+':'+mi+' '+(h<12?'AM':'PM'),title:'Build '+tag+' (Central time)'}}
 function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
  $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
- /* JEG-1809: the build this data came from, as Learn shows it, so two loads of Values can be told apart */
- const bt=buildChip(m.buildTag),bc=$('vchip-build');if(bt){bc.textContent=bt.text;bc.title=bt.title;bc.hidden=false}
+ /* JEG-1809 (Jeremy, Dec 10: A): when this data was built, in Central time, so two loads of Values can be told apart.
+    sync_dashboard_artifacts.build_tag() stamps the commit time in Central. */
+ const ut=updatedChip(m.buildTag),uc=$('vchip-updated');if(ut){uc.textContent=ut.text;uc.title=ut.title;uc.hidden=false}
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;
