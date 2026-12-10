@@ -597,10 +597,14 @@ test-integration:
 test: test-unit test-integration
 
 # JEG-1923: refresh the pinned data snapshot that render tests read.
-# Run after a rebuild that changes data/fixtures/current/, then commit.
+# Run after a rebuild (make sync) that changes data/fixtures/current/, then commit.
+# make sync must have already run so dist/ and app/ are current.
 update-snapshot:
 	cp -r data/fixtures/current/. tests/data-snapshot/fixtures/current/
 	echo $$(date +%Y-%m-%d) > tests/data-snapshot/fixtures/current/.snapshot-date
+	mkdir -p tests/data-snapshot/dist tests/data-snapshot/app
+	git ls-tree -r HEAD dist/ --name-only | xargs -I{} sh -c 'mkdir -p tests/data-snapshot/$$(dirname "{}") && cp -f "{}" "tests/data-snapshot/{}"'
+	cp -r app/trade-value-chart/. tests/data-snapshot/app/trade-value-chart/
 	git add tests/data-snapshot/
 	@echo "Snapshot updated. Commit with: git commit -m 'chore: refresh data snapshot $$(date +%Y-%m-%d)'"
 

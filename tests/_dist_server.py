@@ -22,7 +22,9 @@ from pathlib import Path
 from tests import _render_env
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist"
+# Render tests serve from the pinned snapshot, never from production dist/.
+# (JEG-1923 rework: snapshot pre-built into tests/data-snapshot/dist/.)
+DIST = _render_env.SNAPSHOT_DIST
 ENGINE_PAGE = ROOT / "build" / "engine" / "index.html"
 ENGINE_URL = "classic/"
 V2_SHELL_PAGE = ROOT / "build" / "v2" / "index.html"

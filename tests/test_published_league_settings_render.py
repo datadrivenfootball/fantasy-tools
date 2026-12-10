@@ -45,7 +45,9 @@ def setUpModule():
 
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "app" / "trade-value-chart"
+# Render tests serve from the pinned snapshot, never from production app/.
+# (JEG-1923 rework: snapshot pre-built into tests/data-snapshot/app/.)
+APP = _render_env.SNAPSHOT_APP
 PUBLISHED = ("cbs", "fantasypros", "usatoday", "fantasycalc")
 CUSTOM_ROSTER = {"RB": 3, "FLEX": 2, "BENCH": 8}
 

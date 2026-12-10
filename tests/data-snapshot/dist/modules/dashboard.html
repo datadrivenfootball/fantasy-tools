@@ -1,0 +1,2105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pipeline Monitor — Trade Value Chart</title>
+<style>
+  :root{
+    --bg:#0b0e13; --card:#131924; --card2:#0e141d; --line:#232d3d;
+    --txt:#e8edf3; --dim:#8b98ab; --faint:#5b6b80;
+    --green:#34d17b; --green-bg:rgba(52,209,123,.12);
+    --yellow:#f0b429; --yellow-bg:rgba(240,180,41,.12);
+    --red:#f4585c; --red-bg:rgba(244,88,92,.12);
+    --grey:#7d8ca3; --grey-bg:rgba(125,140,163,.12);
+    --blue:#5aa9ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--txt);padding:24px 20px 60px;max-width:1200px;margin:0 auto;
+    -webkit-font-smoothing:antialiased}
+  header.top{display:flex;align-items:center;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+  header.top h1{font-size:22px;font-weight:700;letter-spacing:-.3px}
+  .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--green);
+    background:var(--green-bg);border:1px solid rgba(52,209,123,.35);padding:4px 12px;border-radius:999px}
+  .live .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:18px}
+  .sub code{color:var(--blue);font-size:12px}
+  #refresh{margin-left:auto;background:#1d6fe0;border:none;color:#fff;font-weight:600;font-size:13px;
+    padding:8px 18px;border-radius:8px;cursor:pointer}
+  #refresh:hover{background:#2f86f5}
+  .summary{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+  .summary h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:10px}
+  .bignum{font-size:34px;font-weight:800;letter-spacing:-1px;margin-bottom:2px}
+  .bignum small{font-size:15px;font-weight:500;color:var(--dim)}
+  .segbar{display:flex;height:14px;border-radius:8px;overflow:hidden;margin:12px 0;background:#1a2230}
+  .segbar div{transition:width .5s}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+  .legend b{font-weight:700}
+  .swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+  .card>h2{font-size:15px;font-weight:700;margin-bottom:2px}
+  .card>.desc{font-size:12.5px;color:var(--dim);margin-bottom:12px}
+  /* 9-checkpoint grid */
+  .cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+  .cp{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--card2)}
+  .cp-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .cp-dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .cp-dot.ok{background:var(--green);box-shadow:0 0 8px rgba(52,209,123,.7)}
+  .cp-dot.warn{background:var(--yellow);box-shadow:0 0 8px rgba(240,180,41,.7)}
+  .cp-dot.bad{background:var(--red);box-shadow:0 0 8px rgba(244,88,92,.7)}
+  .cp-dot.unk{background:var(--grey)}
+  .cp-name{font-size:13px;font-weight:700}
+  .cp-what{font-size:11.5px;color:var(--faint);margin-bottom:8px;line-height:1.4}
+  .cp-time{font-size:12px;color:var(--dim);font-family:ui-monospace,Menlo,monospace;margin-bottom:4px}
+  .cp-reason{font-size:12px;color:#cfd8e3;line-height:1.5}
+  .cp-reason.bad{color:var(--red)}
+  .cp-reason.warn{color:var(--yellow)}
+  .cp-table{font-size:11.5px;color:var(--accent,#7fb3ff);font-family:ui-monospace,Menlo,monospace;margin-top:4px;letter-spacing:.2px}
+  /* source sections */
+  .src{border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden;background:var(--card)}
+  .src-head{display:flex;align-items:center;gap:12px;padding:15px 18px;cursor:pointer;user-select:none}
+  .src-head:hover{background:rgba(255,255,255,.02)}
+  .src-dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .src-dot.ok{background:var(--green);box-shadow:0 0 8px rgba(52,209,123,.7)}
+  .src-dot.warn{background:var(--yellow);box-shadow:0 0 8px rgba(240,180,41,.7)}
+  .src-dot.bad{background:var(--red);box-shadow:0 0 8px rgba(244,88,92,.7)}
+  .src-dot.unk{background:var(--grey)}
+  .src-name{font-size:15px;font-weight:700}
+  .src-sub{font-size:12px;color:var(--dim);margin-top:2px}
+  .src-vintage{font-size:11.5px;color:var(--grey);margin-top:2px;font-family:ui-monospace,Menlo,monospace}
+  .src-vintage.green{color:var(--green)}
+  .src-vintage.amber{color:var(--yellow)}
+  .src-vintage.red{color:var(--red)}
+  .src-vintage.unk{color:var(--grey)}
+  .pill{margin-left:auto;font-size:11px;font-weight:700;padding:4px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.5px;flex:none}
+  .pill.ok{background:var(--green-bg);color:var(--green)}
+  .pill.warn{background:var(--yellow-bg);color:var(--yellow)}
+  .pill.bad{background:var(--red-bg);color:var(--red)}
+  .pill.unk{background:var(--grey-bg);color:var(--grey)}
+  .chev{color:var(--faint);font-size:14px;transition:transform .2s;flex:none}
+  .src.open .chev{transform:rotate(90deg)}
+  .src-body{display:none;padding:4px 18px 18px}
+  .src.open .src-body{display:block}
+  /* flow diagram */
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:12px 0;font-size:11px}
+  .flow-step{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-weight:600}
+  .flow-step.ok{border-color:rgba(52,209,123,.4);color:var(--green)}
+  .flow-step.warn{border-color:rgba(240,180,41,.4);color:var(--yellow)}
+  .flow-step.bad{border-color:rgba(244,88,92,.4);color:var(--red)}
+  .flow-step.unk{border-color:var(--line);color:var(--grey)}
+  .flow-arrow{color:var(--faint);font-weight:800}
+  #err{display:none;background:var(--red-bg);border:1px solid rgba(244,88,92,.4);border-radius:10px;
+    padding:12px 16px;margin-bottom:16px;font-size:13px}
+  footer{margin-top:24px;font-size:12px;color:var(--faint);text-align:center;line-height:1.7}
+  footer code{color:var(--dim)}
+  @media(max-width:760px){.cp-grid{grid-template-columns:1fr}.bignum{font-size:28px}}
+  .scale-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  .scale-table th{text-align:left;padding:8px 10px;color:var(--dim);font-weight:600;font-size:11.5px;
+    text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--line)}
+  .scale-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  .scale-table tr:last-child td{border-bottom:none}
+  /* JEG-264: view tag pill — every top-level section heading carries one */
+  .view-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.5px;
+    padding:3px 8px;border-radius:5px;margin-right:8px;vertical-align:2px}
+  .view-tag-indexed{background:var(--green-bg);color:var(--green);border:1px solid rgba(52,209,123,.4)}
+  .view-tag-vorp{background:rgba(90,171,255,.15);color:var(--blue);border:1px solid rgba(90,171,255,.4)}
+  .view-tag-adj{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(240,180,41,.4)}
+  .view-tag-legacy{background:var(--grey-bg);color:var(--grey);border:1px solid rgba(125,140,163,.4)}
+  /* Is-everything-working banner (fail-closed: only an evaluated green is green) */
+  .sysbanner{font-size:18px;padding:14px 16px;border-radius:10px;border:1px solid var(--line)}
+  .sysbanner b{letter-spacing:.5px}
+  .sys-green{background:var(--green-bg);color:var(--green);border-color:rgba(52,209,123,.4)}
+  .sys-yellow{background:var(--yellow-bg);color:var(--yellow);border-color:rgba(240,180,41,.4)}
+  .sys-red{background:var(--red-bg);color:var(--red);border-color:rgba(244,88,92,.4)}
+  .sys-checking{background:var(--grey-bg);color:var(--grey)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Pipeline Monitor</h1>
+  <span class="live"><span class="dot"></span>LIVE</span>
+  <button id="refresh" onclick="location.reload()">↻ Refresh</button>
+</header>
+<p class="sub">Trade Value Chart · 10 explicit checkpoints per source · all timestamps from real artifacts, never inferred.<br>
+Last check: <code id="checkedAt">…</code> · <span id="dataSrc">resolving data sources…</span><br>
+<span id="monitorFreshness" style="display:inline-block;margin-top:4px">Monitor last refreshed: <span id="monitorFreshnessText" style="color:var(--dim)">…</span></span></p>
+<script>fetch("pipeline-checkpoints.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){var T=document.getElementById("monitorFreshnessText");if(!T||!d)return;var g=d.generated_at;if(!g){T.textContent="never";T.style.color="var(--grey)";return;}var a=(Date.now()-new Date(g).getTime())/60000,m=Math.max(0,Math.floor(a));T.textContent=m<1?"just now":m<60?m+"m ago":Math.floor(m/60)+"h "+(m%60)+"m ago";T.style.color=a>720?"var(--red)":a>360?"var(--yellow)":"var(--dim)"}).catch(function(){var T=document.getElementById("monitorFreshnessText");if(T){T.textContent="unavailable";T.style.color="var(--grey)"}});</script>
+
+<div id="err"></div>
+
+<!-- Is everything working? Driven by Supabase monitoring.check_observations via the
+     evaluator (public.monitoring_summary(), snapshotted by health-artifacts.yml into
+     monitoring-summary.json). Fail-closed: unreadable, malformed or stale is RED,
+     never green. -->
+<section class="summary" id="systemStatus" data-overall="checking">
+  <h2>Is everything working?</h2>
+  <div id="sysBanner" class="sysbanner sys-checking">Checking…</div>
+  <div class="sub" id="sysMeta" style="margin:8px 0 12px"></div>
+  <div id="sysBody" style="overflow-x:auto"></div>
+</section>
+<script>
+// SYS-STATUS-BEGIN
+var SYS_STALE_MIN = 720; // twice the 6-hour producer cadence (health-artifacts.yml); = producer.stale_after_minutes in the summary
+function sysEvaluate(p, nowMs){
+  var bad = function(why){ return {overall:"red", headline:why, readable:false}; };
+  if(!p || typeof p !== "object") return bad("Monitor unreadable: no data. Treat everything as unknown.");
+  if(p.read_error) return bad("Monitor read failed: " + p.read_error + ". Treat everything as unknown.");
+  if(p.schema !== "ddf-monitoring-summary-v1" || !Array.isArray(p.checks) || !p.checks.length ||
+     ["green","yellow","red"].indexOf(p.overall) < 0) return bad("Monitor summary is malformed. Treat everything as unknown.");
+  var t = Date.parse(p.generated_at);
+  if(isNaN(t)) return bad("Monitor summary has no readable timestamp. Treat everything as unknown.");
+  var age = (nowMs - t) / 60000;
+  if(age < -5) return bad("Monitor summary timestamp is in the future. Treat everything as unknown.");
+  if(age > SYS_STALE_MIN) return bad("Monitor snapshot is " + Math.round(age) + " min old (limit " + SYS_STALE_MIN + "). Treat everything as unknown.");
+  return {overall:p.overall, headline:p.headline, readable:true, ageMin:age};
+}
+// SYS-STATUS-END
+(function(){
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+  function rel(ts){
+    var t = Date.parse(ts); if(isNaN(t)) return "never";
+    var m = Math.max(0, Math.round((Date.now()-t)/60000));
+    return m < 60 ? m + " min ago" : m < 2880 ? (m/60).toFixed(1) + " h ago" : (m/1440).toFixed(1) + " days ago";
+  }
+  function setBanner(ev){
+    var host = document.getElementById("systemStatus");
+    host.setAttribute("data-overall", ev.overall);
+    var b = document.getElementById("sysBanner");
+    b.className = "sysbanner sys-" + ev.overall;
+    var word = ev.overall === "green" ? "ALL WORKING" : ev.overall === "yellow" ? "WORKING WITH CAVEATS" : "NOT WORKING";
+    b.innerHTML = "<b>" + word + "</b> — " + esc(ev.headline);
+  }
+  function render(p, ev){
+    var meta = document.getElementById("sysMeta"), body = document.getElementById("sysBody");
+    if(!ev.readable){ meta.textContent = "Source: monitoring-summary.json (Supabase monitoring.check_observations)."; body.innerHTML = ""; return; }
+    meta.innerHTML = "Source: Supabase <code>monitoring.check_observations</code> evaluated every 6 hours · snapshot " +
+      esc(rel(p.generated_at)) + " (<code>" + esc(p.generated_at) + "</code>) · red = a page-severity check failed or missed its run.";
+    var rows = p.checks.map(function(c){
+      var owner = c.pg_cron_job ? "pg_cron <code>" + esc(c.pg_cron_job) + "</code>" + (c.workflow ? " → <code>" + esc(c.workflow) + "</code>" : "")
+                : c.owner_type === "github_actions" ? "GitHub schedule <code>" + esc(c.workflow || c.owner_id) + "</code>" : esc(c.owner_type) + " <code>" + esc(c.owner_id) + "</code>";
+      var last = c.obs_run_at ? (c.obs_ok ? "ok" : "FAILED" + (c.obs_error_code ? " (" + esc(c.obs_error_code) + ")" : "")) + " · " + esc(rel(c.obs_run_at)) : "no run recorded";
+      var colour = c.status === "green" ? "var(--green)" : c.status === "red" ? "var(--red)" : c.status === "off" ? "var(--grey)" : "var(--yellow)";
+      return '<tr data-check="' + esc(c.check_id) + '" data-status="' + esc(c.status) + '"><td style="color:' + colour + ';font-weight:700;white-space:nowrap">' +
+        esc(String(c.status).toUpperCase()) + '</td><td><b>' + esc(c.label) + '</b><br><code>' + esc(c.check_id) + '</code> · ' + esc(c.severity) +
+        '</td><td>' + owner + '</td><td>' + last + '</td><td>' + esc(c.reason) + '</td></tr>';
+    }).join("");
+    var jobs = (p.cron_jobs || []).filter(function(j){ return j.status !== "green"; }).map(function(j){
+      return '<li><b>' + esc(j.jobname) + '</b>: ' + (j.last_status === "failed" ? "last cron run failed" :
+        j.dispatch_outcome === "failed" ? "GitHub rejected the dispatch of " + esc(j.dispatches) + " (HTTP " + esc(j.dispatch_http_status) + (j.dispatch_detail ? ": " + esc(j.dispatch_detail) : "") + ")" : "inactive") + '</li>';
+    }).join("");
+    body.innerHTML = '<table class="scale-table" style="width:100%"><thead><tr><th>Status</th><th>Pipeline</th><th>Scheduler</th><th>Last observation</th><th>Why</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (jobs ? '<p class="sub" style="margin-top:12px"><b>Scheduler problems</b></p><ul style="margin-left:18px;font-size:13px">' + jobs + '</ul>' : "");
+  }
+  fetch("monitoring-summary.json", {cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function(p){
+    var ev = sysEvaluate(p, Date.now()); setBanner(ev); render(p, ev);
+  }).catch(function(e){
+    var ev = sysEvaluate({read_error: String((e && e.message) || e)}, Date.now()); setBanner(ev); render(null, ev);
+  });
+})();
+</script>
+
+<section class="summary">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Fleet health — 10 checkpoints × monitored sources</h2>
+  <div class="bignum"><span id="okCount">–</span><small> / <span id="totalCount">–</span> checkpoints healthy</small></div>
+  <div class="segbar" id="segbar"></div>
+  <div class="legend" id="legend"></div>
+  <div id="chainBanner" style="margin-top:12px;font-size:13px"></div>
+</section>
+
+<section class="card">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Data flow — 10 checkpoints</h2>
+  <div class="desc">
+    <b>C1</b> Publication/discovery → <b>C2</b> Raw collection → <b>C3</b> Supabase landing →
+    <b>C4</b> Snapshot/manifest (Supabase → repo) → <b>C5</b> Health verification →
+    <b>C6</b> Candidate build/review → <b>C7</b> Fixture promotion →
+    <b>C8</b> Sync/validation → <b>C9</b> Deployment/live artifact.<br>
+    Each checkpoint shows <b>what it is</b>, <b>when it last ran</b> (real timestamp from artifacts), and <b>why</b> it has its status.
+    Green requires a fresh timestamp — stale data never shows green.
+    <b>C6/C7</b> are N/A by design for file-scraped sources (e.g. Razzball) — no candidate or promotion artifact is expected for them.
+    For <b>Razzball</b>, the <b>C5</b> health verdict is driven by a fresh <code>vintage_date</code>/<code>age_days</code> entry on the snapshot directory (JEG-307): green when the snapshot is &le;2 days old, yellow 3&ndash;6, red &gt;6. No CI puller refreshes Razzball (GAP-024), so this freshness signal is the only thing that catches a drifting snapshot before the dashboard reads it.
+  </div>
+  <div id="sources"></div>
+</section>
+
+<section class="card" id="deployCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Deployment — live verification</h2>
+  <div class="desc">C9 is checked live in your browser via the GitHub Actions API (no cached status files).</div>
+  <div id="deployInfo">Checking…</div>
+</section>
+
+<section class="card" id="ghActionsCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> GitHub Actions — workflow health</h2>
+  <div class="desc">Recent runs per workflow (last 5 each): when they ran and whether they succeeded. Refreshed with the pipeline chain.</div>
+  <div id="ghActionsInfo">Loading…</div>
+</section>
+
+<section class="card" id="methodologyCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Value above waivers / Adj — legacy methodology consistency</h2>
+  <div class="desc">The current check audits legacy fixture reindex methods and the ESPN anchor. It does not certify the eight-group proportional value above waivers contract or the shared reweight. Those views remain pending their pipeline integration. Indexed trade charts use a simple native rescale; no VORP logic is applied.</div>
+  <div id="methodologyConsistency"></div>
+</section>
+
+<section class="card" id="vorpTranslationCard">
+  <h2><span class="view-tag">[Indexed]</span> Rank guard — published charts keep their own order</h2>
+  <div class="desc">Indexed is each published chart's native values times one factor (JEG-482), so its order must equal the publisher's. Any pair of players the chart ranks apart that Indexed swaps or ties is an inversion; one inversion turns this red. Machine-readable: rank-guard.json.</div>
+  <div id="vorpTranslation"></div>
+</section>
+
+<section class="card" id="scaleAgreementCard">
+  <h2><span class="view-tag view-tag-adj">[Adj]</span> Adj — legacy scale agreement (native vs reindexed vs anchor)</h2>
+  <div class="desc">This legacy derived-scale diagnostic compares fixture reindexed or DDF values with the ESPN anchor. It is not an Indexed rescale check or proof of the approved shared reweight. Natural source disagreement stays visible; legacy artifact flags require review. Band 0.80–1.25x is the existing diagnostic band.</div>
+  <div id="scaleAgreementSummary" style="margin-bottom:16px"></div>
+  <div id="scaleAgreement"></div>
+</section>
+
+<section class="card" id="fidelityCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> Source fidelity — pre-indexed values</h2>
+  <div class="desc">
+    The <b>pre-indexed (native)</b> numbers are the raw per-game projections before DDF indexing.
+    These are compared <b>directly against the source data</b> — they must match <b>exactly</b>.<br>
+    The unindexed curves below show the source's raw curve vs. the pipeline's curve that feeds the dashboard.
+    Any divergence means the pipeline is not using the intended source data.
+  </div>
+  <div id="fidelitySummary" style="margin-bottom:16px"></div>
+  <div id="fidelitySources"></div>
+</section>
+
+<section class="card" id="e2eFidelityCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> Source fidelity — end to end (live vs dashboard)</h2>
+  <div class="desc">
+    End-to-end check: live snapshot vs the rendered dashboard, per source.
+    Two failure classes — <b>freshness</b> (snapshot is older than the threshold,
+    meaning the publisher may have done a midweek update we missed) and <b>fidelity flip</b>
+    (a reindex step swapped the ordering the publisher ranks players in — JEG-73-class bug).
+    Built by <code>pipelines/build_e2e_fidelity.py</code> which imports the checks from
+    <code>pipelines/check_source_fidelity.py</code> — one implementation, no duplication.
+  </div>
+  <div id="e2eFidelitySummary" style="margin-bottom:16px"></div>
+  <div id="e2eFidelitySources"></div>
+</section>
+
+<section class="card" id="indexMathCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> Indexed — native trade-value rescale</h2>
+  <div class="desc">For CBS, FantasyCalc, FantasyPros and USA Today only: indexed = native × 70 / max(native) for the exact source/configuration. No value above waivers, waiver subtraction, positional weighting, DDF or isotonic mapping is applied. This report computes target arithmetic; it does not certify the currently rendered Indexed values.</div>
+  <div id="indexMathSummary" style="margin-bottom:16px"></div>
+  <div id="indexMathSources"></div>
+</section>
+
+<section class="card" id="playerTraceCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Player Trace — end-to-end value path</h2>
+  <div class="desc">
+    Pick a player to see their number at <b>every pipeline stop</b>, across <b>all sources</b>.
+    Each stage shows the value and the logic that produced it.
+    <b>Snapshot</b> = raw from source page (native_value vs value) ·
+    <b>Section</b> = pipeline's working native ·
+    <b>Reindexed</b> = 0–70 scale via ESPN anchor ·
+    <b>Fixture</b> = final chart value.
+    Red flags mark where a value changed unexpectedly or a stage dropped the player.
+  </div>
+  <div style="margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <label for="playerSelect" style="font-size:13px;color:var(--dim)">Player:</label>
+    <select id="playerSelect" style="background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;min-width:240px">
+      <option value="">Loading players…</option>
+    </select>
+    <span id="traceStatus" style="font-size:12px;color:var(--dim)"></span>
+  </div>
+  <div id="traceOutput"></div>
+  <div id="crossSource" style="margin-top:20px"></div>
+</section>
+
+<section class="card" id="diagnosticsCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Aggregate Diagnostics — anomalies & curve health</h2>
+  <div class="desc">
+    Automatic checks for bad logic: players with <b>unusually high cross-source disagreement</b>
+    (possible stale/flattened values), and <b>curve shape spikes</b> (values that jump instead of
+    declining smoothly). Click a player to trace them above.
+  </div>
+  <div id="anomalyList"></div>
+  <div id="curveHealth" style="margin-top:16px"></div>
+</section>
+
+<section class="card" id="espnInputsCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> ESPN input verification — grain-to-grain</h2>
+  <div class="desc">
+    For the <b>25 most valuable ESPN players</b> (12-team Half PPR), compares the major
+    <b>input variables</b> grain-to-grain: what ESPN's <b>live human-readable projections page</b>
+    (<a href="https://fantasy.espn.com/football/players/projections" target="_blank" rel="noopener">fantasy.espn.com/football/players/projections</a>,
+    scraped 2026-09-30 by rendered browser, no API) shows vs what the pipeline ingested
+    from <code>data/inputs/espn_projections.csv</code> (which comes from ESPN's API).
+    The stat grains (yards, TDs, receptions) are scoring-agnostic and must match.
+    FPTS is <b>not</b> compared — the live page shows full PPR, the pipeline uses Half-PPR.
+    A red <b>✗</b> means the pipeline is not using ESPN's visible number for that grain.
+  </div>
+  <div id="espnInputsSummary" style="margin-bottom:16px"></div>
+  <div id="espnInputsTable" style="overflow-x:auto"></div>
+</section>
+
+<section class="card" id="espnRawCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> ESPN raw trade values — unscaled DDF output</h2>
+  <div class="desc">
+    ESPN publishes no trade values of its own, so there is no external number to check against.
+    Instead this section exposes the <b>raw trade values</b> — the DDF two-tier value-above-waivers
+    numbers <b>before</b> the 70-point scaling — and verifies every transformation step recomputes exactly:
+    <br><span id="espnRawFormula" style="font-family:monospace;background:#f5f5f5;padding:2px 6px;border-radius:4px"></span>
+    <br>A red <b>✗</b> means the chart's fixture value does not match what the DDF leg computed.
+  </div>
+  <div id="espnRawSummary" style="margin-bottom:16px"></div>
+  <div id="espnRawTable" style="overflow-x:auto"></div>
+</section>
+
+<section class="card" id="tradeQaCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Trade dashboard QA — rendered output health</h2>
+  <div class="desc">
+    QA findings from rendered production testing of the <b>live trade value dashboard</b>
+    (https://ddf.galleryparkholdings.com/).
+    Each error includes its <b>root cause</b> and the <b>line of reasoning</b> that becomes a monitoring criterion.
+    QA runs repeatedly until zero errors remain.
+  </div>
+  <div id="tradeQaSummary" style="margin-bottom:16px"></div>
+  <div id="tradeQaOpenFindings" style="margin-bottom:16px"></div>
+  <div id="tradeQaErrors"></div>
+  <div id="tradeQaCriteria" style="margin-top:24px"></div>
+</section>
+
+<section class="card" id="espnZeroCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> ESPN-zero staleness signal</h2>
+  <div class="desc">
+    Players ESPN has explicitly zeroed (the badge on the chart) that another source
+    still prices above zero, in any league shape. A source that does this may be stale on
+    that player. This is a signal only: no value is changed. It says "ESPN zeroed", not
+    "IR", because the data does not record why.
+  </div>
+  <div id="espnZeroSummary" style="margin-bottom:16px"></div>
+  <div id="espnZeroTable"></div>
+</section>
+
+<!-- JEG-314: chart inputs coverage (built by pipelines/build_chart_input_coverage.py) -->
+<section class="card" id="chartInputsCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> Chart inputs — coverage of every file the chart reads</h2>
+  <div class="desc">
+    Every input file the trade-values chart consumes, with an honest flag for whether an
+    automated freshness monitor currently reports on it. Rows marked <b>monitored</b> are
+    covered by <code>reference-freshness.json</code>, <code>source-import-health.json</code>,
+    or another pipeline gate; <b>unmonitored</b> rows are a real coverage gap — visible
+    here on purpose so future tickets (JEG-317) can close them. Rebuild with
+    <code>python3 pipelines/build_chart_input_coverage.py</code>.
+  </div>
+  <div id="chartInputsSummary" style="margin-bottom:16px"></div>
+  <div id="chartInputsTable"></div>
+</section>
+
+<section class="card" id="crossSourceCard">
+  <h2><span class="view-tag view-tag-indexed">[Indexed]</span> Cross-source agreement — systematic divergence detection</h2>
+  <div class="desc">
+    Every player present in all five sources, compared pairwise. Divergences &gt; 25%
+    among starters (value ≥ 20) are flagged — these are places the sources genuinely
+    disagree, not artifacts of stale data or scale mismatch.
+  </div>
+  <div id="crossSourceSummary" style="margin-bottom:16px"></div>
+  <div id="crossSourceTable"></div>
+</section>
+
+<section class="card" id="identityCard">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Identity resolution — player_key join verification</h2>
+  <div class="desc">
+    Verifies all sources join via numeric <code>player_key</code> (never name strings),
+    with no ambiguous identities or team/position conflicts. Fail-closed: any ambiguity
+    is an error, not a guess.
+  </div>
+  <div id="identitySummary" style="margin-bottom:16px"></div>
+  <div id="identityIssues"></div>
+</section>
+
+<!-- JEG-316: Chart inputs at risk — reference-freshness panel region (start).
+     This is the only region of modules/dashboard.html touched by JEG-316.
+     Surfaces players.as_of
+     (the input that feeds the trade-value chart directly) with its
+     age-band color from pipelines/check_reference_freshness.py. -->
+<section class="card" id="chartInputsRiskCard" data-jeg-316="chart-inputs-risk">
+  <h2><span class="view-tag view-tag-legacy">[Legacy]</span> Chart inputs at risk — reference freshness</h2>
+  <div class="desc">
+    The trade-value chart is built from <b>players.json</b> (as_of).
+    Each row below carries the age-band
+    color from the reference-freshness pipeline: <span style="color:var(--green)">green</span>
+    within the freshness window, <span style="color:var(--yellow)">yellow</span> in the warning band
+    (2× the window), <span style="color:var(--red)">red</span> past it,
+    <span style="color:var(--grey)">grey</span> when no date is recorded.
+    Surface only — data lane owns the underlying sources.
+  </div>
+  <div id="chartInputsRiskSummary" style="margin-bottom:12px"></div>
+  <div id="chartInputsRisk"></div>
+</section>
+<!-- JEG-316: Chart inputs at risk — reference-freshness panel region (end). -->
+
+<footer>
+  Checkpoints generated by <code>pipelines/build_pipeline_checkpoints.py</code> from real artifacts.<br>
+  <span id="footNote"></span>
+</footer>
+
+<script>
+"use strict";
+const CP_PATHS = [
+  "../output/pipeline-checkpoints.json",
+  "pipeline-checkpoints.json",
+  "output/pipeline-checkpoints.json",
+];
+const CHAIN_PATHS = [
+  "../output/comparison-chain-status.json",
+  "comparison-chain-status.json",
+  "output/comparison-chain-status.json",
+];
+// Path constants must be declared before the framework-section loader calls
+// near the bottom of the script: a const evaluated before its declaration
+// line throws a TDZ ReferenceError, which the loaders' try/catch converts
+// into a permanent "not available" fallback (2026-10-01: Player Trace and
+// Aggregate Diagnostics were broken this way for weeks while their JSONs
+// served correctly).
+const TRACE_PATHS = [
+  "../dist/modules/player-trace.json",
+  "player-trace.json",
+  "dist/modules/player-trace.json",
+];
+const DIAG_PATHS = [
+  "../dist/modules/aggregate-diagnostics.json",
+  "aggregate-diagnostics.json",
+  "dist/modules/aggregate-diagnostics.json",
+];
+const SOURCE_ORDER = ["espn", "cbs", "cbsros", "razzball", "fantasycalc", "fantasypros", "usatoday"];
+
+async function firstOk(paths){
+  for(const p of paths){
+    try{
+      const r = await fetch(p,{cache:"no-store"});
+      if(r.ok){
+        const t = await r.text();
+        if(t && t.trim().length > 10) return {path:p, json:JSON.parse(t)};
+      }
+    }catch(e){}
+  }
+  return null;
+}
+
+function timeAgo(iso){
+  if(!iso) return "never";
+  const then = new Date(iso), now = new Date();
+  if(isNaN(then)) return "unknown";
+  const mins = Math.max(0, Math.floor((now - then) / 60000));
+  if(mins < 1) return "just now";
+  if(mins < 60) return mins + "m ago";
+  const hrs = Math.floor(mins / 60);
+  if(hrs < 48) return hrs + "h " + (mins % 60) + "m ago";
+  return Math.floor(hrs / 24) + "d " + (hrs % 24) + "h ago";
+}
+
+function shortTs(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  if(isNaN(d)) return String(iso).slice(0, 16);
+  return d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+}
+
+// JEG-315, GAP-043: render per-source content_vintage line under each
+// source's row count / per-source card. Color the line:
+//   green: vintage <= today - 4d (fresh)
+//   amber: vintage 4-7d old (aging)
+//   red:   vintage > 7d old (stale)
+// Vintage may be a date string ("2026-10-03") or a "Week N" label. "Week N"
+// is intentionally rendered as grey/unk -- it carries no age information
+// and the dashboard's freshness bands only make sense for dated vintages.
+//
+// Display nit (JEG-315 follow-up): anchor "today" at UTC midnight so a
+// vintage dated exactly 4 or 7 calendar days ago computes as 4.0 / 7.0
+// days old -- not 4.5 / 7.5 -- and the band stays stable within a
+// calendar day. Using Date.now() directly made a 4d vintage flip
+// green<->amber at noon UTC.
+function vintageLine(contentVintage){
+  if(!contentVintage) return `<div class="src-vintage unk">Content vintage: unknown</div>`;
+  const m = String(contentVintage).match(/^(\d{4}-\d{2}-\d{2})$/);
+  if(!m){
+    return `<div class="src-vintage unk">Content vintage: ${contentVintage}</div>`;
+  }
+  // UTC midnight today: floor Date.now() to the nearest day boundary.
+  const todayMs = Math.floor(Date.now() / 86400000) * 86400000;
+  const vt = Date.UTC(
+    parseInt(m[1].slice(0,4), 10),
+    parseInt(m[1].slice(5,7), 10) - 1,
+    parseInt(m[1].slice(8,10), 10)
+  );
+  const ageDays = (todayMs - vt) / 86400000;
+  let band = "red";
+  if(ageDays <= 4) band = "green";
+  else if(ageDays <= 7) band = "amber";
+  const ageStr = `${ageDays.toFixed(1)}d old`;
+  return `<div class="src-vintage ${band}" title="Per-source content vintage from data/fixtures/current/comparison-sources-data.json">Content vintage: ${contentVintage} · ${ageStr}</div>`;
+}
+
+const rank = {bad:0, warn:1, unk:2, ok:3};
+const pillTxt = {ok:"healthy", warn:"degraded", bad:"broken", unk:"unknown"};
+
+function srcStatus(checkpoints){
+  const statuses = Object.values(checkpoints).map(c => c.status);
+  if(statuses.includes("bad")) return "bad";
+  if(statuses.includes("warn")) return "warn";
+  if(statuses.includes("unk") && !statuses.includes("ok")) return "unk";
+  if(statuses.includes("unk")) return "warn";
+  return "ok";
+}
+
+async function main(){
+  const errEl = document.getElementById("err");
+  if(location.protocol === "file:"){
+    errEl.style.display = "block";
+    errEl.innerHTML = "<b>Live checks unavailable:</b> this page was opened as a file. Serve it over HTTP (or open the deployed GitHub Pages URL) so it can fetch the data files.";
+  }
+
+  const [cp, ch] = await Promise.all([firstOk(CP_PATHS), firstOk(CHAIN_PATHS)]);
+  const data = cp ? cp.json : null;
+  const chain = ch ? ch.json : null;
+
+  document.getElementById("dataSrc").textContent =
+    "checkpoints: " + (cp ? cp.path : "NOT FOUND") +
+    " · generated: " + (data ? shortTs(data.generated_at) : "n/a");
+  document.getElementById("checkedAt").textContent =
+    new Date().toLocaleString("en-US", {timeZone:"America/Chicago"}) + " CT";
+
+  if(!data || !data.sources){
+    errEl.style.display = "block";
+    errEl.innerHTML = "<b>No checkpoint data:</b> pipeline-checkpoints.json not found. Run <code>python3 pipelines/build_pipeline_checkpoints.py</code> to generate it.";
+    return;
+  }
+
+  // Chain banner (stale/crash protection)
+  const chainBanner = document.getElementById("chainBanner");
+  if(data.chain){
+    const c = data.chain;
+    const age = timeAgo(c.run_at);
+    if(c.stale){
+      chainBanner.innerHTML = `<span style="color:var(--yellow)">⚠ Chain status is stale (last run ${age}). ` +
+        `A crashed chain cannot show green — timestamps are required, not just status files.</span>`;
+    } else if(!c.success){
+      chainBanner.innerHTML = `<span style="color:var(--red)">✗ Last chain run failed (${age}). Check the automation logs.</span>`;
+    } else {
+      chainBanner.innerHTML = `<span style="color:var(--green)">✓ Chain healthy — last run ${age} via ${c.runner_label}.</span>`;
+    }
+  }
+
+  // Count all checkpoints (per-source cells PLUS top-level sections, so the
+  // headline can never claim "0 broken" while a section is bad)
+  let counts = {ok:0, warn:0, bad:0, unk:0};
+  const tally = (st) => { counts[st] = (counts[st] || 0) + 1; };
+  for(const src of SOURCE_ORDER){
+    const sdata = data.sources[src];
+    if(!sdata) continue;
+    for(const cpData of Object.values(sdata.checkpoints)){
+      tally(cpData.status);
+    }
+  }
+  if(data.methodology_consistency && data.methodology_consistency.status){
+    tally(data.methodology_consistency.status);
+  }
+  if(data.scale_agreement && data.scale_agreement.status){
+    tally(data.scale_agreement.status);
+  }
+  if(data.rank_guard && data.rank_guard.status){
+    tally(data.rank_guard.status);
+  }
+  const total = counts.ok + counts.warn + counts.bad + counts.unk;
+  document.getElementById("okCount").textContent = counts.ok;
+  document.getElementById("totalCount").textContent = total;
+  const cols = {ok:"var(--green)", warn:"var(--yellow)", bad:"var(--red)", unk:"var(--grey)"};
+  document.getElementById("segbar").innerHTML = ["ok","warn","bad","unk"].map(k =>
+    `<div style="width:${(counts[k]/total*100).toFixed(1)}%;background:${cols[k]}" title="${k}: ${counts[k]}"></div>`).join("");
+  document.getElementById("legend").innerHTML = ["ok","warn","bad","unk"].map(k =>
+    `<span><span class="swatch" style="background:${cols[k]}"></span><b>${counts[k]}</b> ${pillTxt[k]}</span>`).join("");
+
+  // Render per-source checkpoint grids
+  const host = document.getElementById("sources");
+  host.innerHTML = SOURCE_ORDER.map(src => {
+    const sdata = data.sources[src];
+    if(!sdata) return "";
+    const st = srcStatus(sdata.checkpoints);
+    const cps = sdata.checkpoints;
+
+    // Flow diagram: C1 → C9 with status colors
+    const flowSteps = data.checkpoints.map(cpDef => {
+      const cp = cps[cpDef.key];
+      const s = cp ? cp.status : "unk";
+      const num = cpDef.label.split(" ")[0]; // "C1", "C2", etc.
+      return `<span class="flow-step ${s}" title="${cpDef.label}: ${cp ? cp.reason : 'no data'}">${num}</span>`;
+    }).join('<span class="flow-arrow">→</span>');
+
+    // Razzball: c6/c7 are by design empty (direct fixture updates). Replace the
+    // two missing cells with a single pill that documents the vintage date
+    // pulled from the razzball entry in pipeline-checkpoints.json (JEG-308).
+    // All other sources render unchanged.
+    const razzballPill = (src === "razzball") ? (() => {
+      const reason = (cps.c4_snapshot && cps.c4_snapshot.reason) || "";
+      const m = reason.match(/vintage (\d{4}-\d{2}-\d{2})/);
+      const vintage = m ? m[1] : ((cps.c1_publication && cps.c1_publication.timestamp) || "n/a");
+      return `<div class="cp razzball-pill"><div class="cp-reason">Direct fixture update · vintage ${vintage}</div></div>`;
+    })() : "";
+
+    // JEG-312: c3 cell renders the supabase_table name as a second line under
+    // the row count, so readers can see which Supabase table each verdict
+    // refers to. Parsed from the reason text the build pipeline embeds
+    // ("<n> rows landed in <table> <d>d ago.") -- when no table is present
+    // (e.g. "N/A by design: file-scraped source." or unknown landing), fall
+    // back to the existing single-line reason.
+    function c3tableFromReason(reason) {
+      const m = (reason || "").match(/rows landed in (\S+)\s+\d/);
+      return m ? m[1] : null;
+    }
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+    }
+
+    // Checkpoint cards (skip c6/c7 for razzball -- documented in the pill above)
+    const cpCards = data.checkpoints.map(cpDef => {
+      const cp = cps[cpDef.key];
+      if(!cp) return "";
+      if(src === "razzball" && (cpDef.key === "c6_candidate" || cpDef.key === "c7_promotion")) return "";
+      const dotCls = cp.status === "ok" ? "ok" : cp.status === "warn" ? "warn" : cp.status === "bad" ? "bad" : "unk";
+      const reasonCls = cp.status === "bad" ? "bad" : cp.status === "warn" ? "warn" : "";
+      // C3 second-line supabase_table (JEG-312). Direct field takes precedence;
+      // otherwise parse from the embedded "<n> rows landed in <table>" token.
+      let reasonHtml = `<div class="cp-reason ${reasonCls}">${escHtml(cp.reason)}</div>`;
+      if(cpDef.key === "c3_supabase") {
+        const tbl = cp.supabase_table != null ? cp.supabase_table : c3tableFromReason(cp.reason);
+        if(tbl) {
+          reasonHtml = `<div class="cp-reason ${reasonCls}">${escHtml(cp.reason)}</div>`
+                    + `<div class="cp-table">${escHtml(tbl)}</div>`;
+        }
+      }
+      return `<div class="cp">
+        <div class="cp-top"><span class="cp-dot ${dotCls}"></span><span class="cp-name">${cpDef.label}</span></div>
+        <div class="cp-what">${cpDef.what}</div>
+        <div class="cp-time">${shortTs(cp.timestamp)} (${timeAgo(cp.timestamp)})</div>
+        ${reasonHtml}
+      </div>`;
+    }).join("");
+
+    const cpCounts = {ok:0, warn:0, bad:0, unk:0};
+    Object.values(cps).forEach(c => cpCounts[c.status]++);
+
+    return `<div class="src" id="src-${src}">
+      <div class="src-head" onclick="document.getElementById('src-${src}').classList.toggle('open')">
+        <span class="src-dot ${st}"></span>
+        <div><div class="src-name">${sdata.label}</div>
+        <div class="src-sub">${cpCounts.ok}✓ ${cpCounts.warn}! ${cpCounts.bad}✗ ${cpCounts.unk}? · 10 checkpoints</div>
+        ${vintageLine(sdata.content_vintage)}</div>
+        <span class="pill ${st}">${pillTxt[st]}</span><span class="chev">▸</span>
+      </div>
+      <div class="src-body">
+        <div class="flow">${flowSteps}</div>
+        <div class="cp-grid">${razzballPill}${cpCards}</div>
+      </div>
+    </div>`;
+  }).join("");
+
+  // Auto-open the worst source
+  const worst = SOURCE_ORDER
+    .map(s => ({s, st: data.sources[s] ? srcStatus(data.sources[s].checkpoints) : "unk"}))
+    .sort((a, b) => rank[a.st] - rank[b.st])[0];
+  if(worst && worst.st !== "ok"){
+    document.getElementById("src-" + worst.s).classList.add("open");
+  }
+
+  // Methodology consistency: rendered (not just counted) so a bad here is visible
+  const methHost = document.getElementById("methodologyConsistency");
+  const mc = data.methodology_consistency;
+  if(mc && mc.status){
+    const dotCls = mc.status === "ok" ? "ok" : mc.status === "warn" ? "warn" : mc.status === "bad" ? "bad" : "unk";
+    const reasonCls = mc.status === "bad" ? "bad" : mc.status === "warn" ? "warn" : "";
+    const issues = (mc.issues || []).map(i => `<div style="margin-top:4px">• ${i}</div>`).join("");
+    methHost.innerHTML = `<div class="cp-grid"><div class="cp">
+      <div class="cp-top"><span class="cp-dot ${dotCls}"></span><span class="cp-name">${mc.label || "Methodology consistency"}</span></div>
+      <div class="cp-what">${mc.what || ""}</div>
+      <div class="cp-time">${shortTs(mc.timestamp)} (${timeAgo(mc.timestamp)})</div>
+      <div class="cp-reason ${reasonCls}">${mc.reason || ""}</div>${issues}
+    </div></div>`;
+  } else {
+    methHost.innerHTML = `<div style="color:var(--grey)">Methodology consistency data not available. Run <code>python3 pipelines/build_pipeline_checkpoints.py</code>.</div>`;
+  }
+
+  // Rank guard (JEG-482; replaced the JEG-70 translation freshness card):
+  // every published chart's Indexed order equals its own native order.
+  const vorpHost = document.getElementById("vorpTranslation");
+  const vt = data.rank_guard;
+  if(vt && vt.status){
+    const dotCls = vt.status === "ok" ? "ok" : vt.status === "warn" ? "warn" : vt.status === "bad" ? "bad" : "unk";
+    const reasonCls = vt.status === "bad" ? "bad" : vt.status === "warn" ? "warn" : "";
+    const counts = (vt.n_checks != null)
+      ? `<div style="margin-top:4px;color:var(--dim)">${vt.n_checks - (vt.n_failed || 0)} / ${vt.n_checks} chart x combo checks keep the native order (${vt.inversions || 0} inversions)</div>` : "";
+    vorpHost.innerHTML = `<div class="cp-grid"><div class="cp">
+      <div class="cp-top"><span class="cp-dot ${dotCls}"></span><span class="cp-name">${vt.label || "Rank guard"}</span></div>
+      <div class="cp-time">${shortTs(vt.timestamp)} (${timeAgo(vt.timestamp)})</div>
+      <div class="cp-reason ${reasonCls}">${vt.reason || ""}</div>${counts}
+    </div></div>`;
+  } else {
+    vorpHost.innerHTML = `<div style="color:var(--grey)">Rank guard data not available. Run <code>python3 pipelines/build_pipeline_checkpoints.py</code>.</div>`;
+  }
+
+  // Scale agreement: native vs reindexed vs anchor, per source x position.
+  // Verdicts separate genuine disagreement from indexation artifacts.
+  const scaleHost = document.getElementById("scaleAgreement");
+  const scaleSummary = document.getElementById("scaleAgreementSummary");
+  try {
+    const scaleResp = await fetch("scale-agreement.json", {cache:"no-store"});
+    if(scaleResp.ok){
+      const sc = await scaleResp.json();
+      const sources = sc.sources || {};
+      const order = ["fantasypros", "usatoday", "fantasycalc", "cbs", "cbsros", "razzball"].filter(s => sources[s]);
+      const verdictColor = v => v === "agreement" ? "var(--green)" : v === "genuine disagreement" ? "var(--yellow)" : v === "indexation artifact" ? "var(--red)" : "var(--grey)";
+      const vc = sc.verdict_counts || {};
+      const sumColor = sc.status === "bad" ? "var(--red)" : sc.status === "warn" ? "var(--yellow)" : "var(--green)";
+      scaleSummary.innerHTML = `<div style="display:flex;gap:24px;align-items:center;padding:12px 16px;background:var(--card2);border-radius:10px;border:1px solid var(--line)">
+        <div><span style="font-size:24px;font-weight:800;color:${sumColor}">${vc["agreement"] || 0}</span><span style="color:var(--dim);font-size:13px"> / ${(vc["agreement"]||0)+(vc["genuine disagreement"]||0)+(vc["indexation artifact"]||0)} agree</span></div>
+        <div style="font-size:12.5px;color:var(--dim)">${vc["genuine disagreement"]||0} genuine disagreement · ${vc["indexation artifact"]||0} indexation artifact<br>Band 0.80–1.25x · Generated: ${shortTs(sc.generated_at)}</div>
+      </div>`;
+      scaleHost.innerHTML = order.map(src => {
+        const cells = sources[src].cells || {};
+        const rows = ["QB","RB","WR","TE"].map(pos => {
+          const c = cells[pos];
+          if(!c) return "";
+          const dot = `<span class="cp-dot" style="background:${verdictColor(c.verdict)}"></span>`;
+          return `<tr><td>${pos}</td><td>${dot} ${c.verdict}</td>`
+            + `<td>${c.anchor_scale}</td><td>${c.native_scale}</td><td>${c.reindexed_scale}</td>`
+            + `<td>${c.native_shape_vs_anchor_shape ?? "—"}x</td><td>${c.reindexed_vs_anchor ?? "—"}x</td>`
+            + `<td style="font-size:12px;color:var(--dim)">${c.verdict_reason || ""}</td></tr>`;
+        }).join("");
+        return `<div style="margin-bottom:16px"><h3 style="margin:8px 0">${src} <span style="color:var(--dim);font-weight:400;font-size:12px">${sources[src].combo || ""}</span></h3>
+          <table class="scale-table"><thead><tr><th>Pos</th><th>Verdict</th><th>Anchor</th><th>Native</th><th>Reindexed</th><th>Shape vs anchor</th><th>Reindexed vs anchor</th><th>Why</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>`;
+      }).join("");
+      // The section's status is tallied in the fleet headline via
+      // data.scale_agreement (pipeline-checkpoints.json), following the
+      // methodology_consistency pattern -- no separate counting here.
+    } else {
+      scaleHost.innerHTML = `<div style="color:var(--grey)">Scale agreement data not available. Run <code>python3 pipelines/build_scale_agreement.py</code>.</div>`;
+    }
+  } catch(e) {
+    scaleHost.innerHTML = `<div style="color:var(--red)">Failed to load scale-agreement.json: ${e.message}</div>`;
+  }
+
+  // Source fidelity: pre-indexed values vs sources (exact match required)
+  const fidelityHost = document.getElementById("fidelitySources");
+  const fidelitySummary = document.getElementById("fidelitySummary");
+  try {
+    const fidResp = await fetch("source-fidelity.json", {cache:"no-store"});
+    if(fidResp.ok){
+      const fid = await fidResp.json();
+      const sources = fid.sources || {};
+      const order = ["espn", "cbs", "cbsros", "razzball", "fantasycalc", "fantasypros", "usatoday"].filter(s => sources[s]);
+      
+      // Summary counts
+      let okCount = 0, badCount = 0, warnCount = 0;
+      order.forEach(s => {
+        const st = sources[s]?.status;
+        if(st === "ok") okCount++;
+        else if(st === "bad") badCount++;
+        else warnCount++;
+      });
+      const sumColor = badCount > 0 ? "var(--red)" : warnCount > 0 ? "var(--yellow)" : "var(--green)";
+      fidelitySummary.innerHTML = `<div style="display:flex;gap:24px;align-items:center;padding:12px 16px;background:var(--card2);border-radius:10px;border:1px solid var(--line)">
+        <div><span style="font-size:24px;font-weight:800;color:${sumColor}">${okCount}</span><span style="color:var(--dim);font-size:13px"> / ${order.length} exact matches</span></div>
+        <div style="font-size:12.5px;color:var(--dim)">Pre-indexed natives must match source data exactly.<br>Generated: ${shortTs(fid.generated_at)}</div>
+      </div>`;
+      
+      // Per-source cards
+      fidelityHost.innerHTML = order.map(srcKey => {
+        const s = sources[srcKey];
+        if(!s) return "";
+        const dotCls = s.status === "ok" ? "ok" : s.status === "bad" ? "bad" : "warn";
+        const statusIcon = s.status === "ok" ? "✓" : s.status === "bad" ? "✗" : "!";
+        const statusColor = s.status === "ok" ? "var(--green)" : s.status === "bad" ? "var(--red)" : "var(--yellow)";
+        
+        // Sample natives table
+        const samples = (s.sample_natives || []).map(sn => 
+          `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px">
+            <span style="color:var(--dim)">${sn.pos}</span>
+            <span>${sn.top.player} <b>${sn.top.native}</b></span>
+          </div>`
+        ).join("");
+        
+        // Mismatches
+        const mism = (s.mismatches || []).map(m =>
+          `<div style="padding:6px 10px;margin:4px 0;background:var(--red-bg);border-radius:6px;font-size:12.5px">
+            <b>${m.player}</b>: fixture ${m.fixture_native} vs source ${m.source_native} (diff ${m.diff})
+          </div>`
+        ).join("");
+        
+        // Unindexed curve sparkline (SVG)
+        const curveSvg = Object.entries(s.unindexed_curve || {}).map(([pos, pts]) => {
+          if(!pts || pts.length === 0) return "";
+          const vals = pts.map(p => p.native);
+          const max = Math.max(...vals), min = Math.min(...vals);
+          const range = max - min || 1;
+          const w = 200, h = 40;
+          const points = vals.map((v, i) => 
+            `${(i / (vals.length - 1) * w).toFixed(1)},${(h - (v - min) / range * (h - 4) - 2).toFixed(1)}`
+          ).join(" ");
+          return `<div style="margin:8px 0">
+            <div style="font-size:11px;color:var(--dim);margin-bottom:2px">${pos} unindexed curve (top ${pts.length})</div>
+            <svg width="${w}" height="${h}" style="background:var(--card2);border-radius:6px">
+              <polyline points="${points}" fill="none" stroke="${statusColor}" stroke-width="2"/>
+            </svg>
+          </div>`;
+        }).join("");
+        
+        return `<div class="src" style="margin-bottom:12px">
+          <div style="padding:14px 16px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="this.parentElement.classList.toggle('open')">
+            <span class="cp-dot ${dotCls}"></span>
+            <b style="font-size:14px">${s.label}</b>
+            <span style="color:${statusColor};font-weight:700">${statusIcon} ${s.status.toUpperCase()}</span>
+            <span style="color:var(--dim);font-size:12px;margin-left:auto">${s.reason}</span>
+          </div>
+          <div class="src-body" style="display:none;padding:0 16px 16px;border-top:1px solid var(--line)">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:8px">PRE-INDEXED NATIVES (top per position)</div>
+                ${samples || '<div style="color:var(--grey);font-size:13px">No data</div>'}
+                <div style="font-size:11px;color:var(--faint);margin-top:8px">Snapshot vintage: ${s.snapshot_vintage || "unknown"} · Combo: ${s.reference_combo || "—"}</div>
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:8px">UNINDEXED CURVES (source vs pipeline)</div>
+                ${curveSvg || '<div style="color:var(--grey);font-size:13px">No curve data</div>'}
+              </div>
+            </div>
+            ${mism ? `<div style="margin-top:12px"><div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px">MISMATCHES (must be zero)</div>${mism}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    } else {
+      fidelityHost.innerHTML = `<div style="color:var(--grey)">Source fidelity data not available. Run <code>python3 pipelines/build_source_fidelity.py</code>.</div>`;
+    }
+  } catch(e) {
+    fidelityHost.innerHTML = `<div style="color:var(--grey)">Failed to load fidelity data: ${String(e).slice(0,80)}</div>`;
+  }
+
+  // Source fidelity — end to end (live vs dashboard): freshness + fidelity flips.
+  // Follows the fidelity card render pattern (fetch e2e-fidelity.json, render
+  // per-source cards, color pills by per-source status, top-line summary).
+  const e2eHost = document.getElementById("e2eFidelitySources");
+  const e2eSummary = document.getElementById("e2eFidelitySummary");
+  try {
+    const e2eResp = await fetch("e2e-fidelity.json", {cache:"no-store"});
+    if(e2eResp.ok){
+      const e2e = await e2eResp.json();
+      const e2eSources = e2e.sources || {};
+      const e2eOrder = ["fantasycalc", "usatoday", "fantasypros", "cbs"].filter(s => e2eSources[s]);
+
+      // Top-line summary counts (failures, not sources).
+      let e2eOkCount = 0, e2eWarnCount = 0, e2eBadCount = 0;
+      e2eOrder.forEach(s => {
+        const st = e2eSources[s]?.status;
+        if(st === "ok") e2eOkCount++;
+        else if(st === "bad") e2eBadCount++;
+        else e2eWarnCount++;
+      });
+      const e2eSumColor = e2eBadCount > 0 ? "var(--red)" : e2eWarnCount > 0 ? "var(--yellow)" : "var(--green)";
+      e2eSummary.innerHTML = `<div style="display:flex;gap:24px;align-items:center;padding:12px 16px;background:var(--card2);border-radius:10px;border:1px solid var(--line)">
+        <div><span style="font-size:24px;font-weight:800;color:${e2eSumColor}">${e2eOkCount}</span><span style="color:var(--dim);font-size:13px"> / ${e2eOrder.length} sources clean</span></div>
+        <div style="font-size:12.5px;color:var(--dim)">${e2eBadCount} fidelity-flip · ${e2eWarnCount} freshness-stale or unknown<br>Max age: ${e2e.max_age_days ?? "?"}d · Generated: ${shortTs(e2e.generated_at)}</div>
+      </div>`;
+
+      // Per-source cards.
+      e2eHost.innerHTML = e2eOrder.map(srcKey => {
+        const s = e2eSources[srcKey];
+        if(!s) return "";
+        const fres = s.freshness || {};
+        const fid = s.fidelity || {};
+        const fresStatus = fres.status || "unk";
+        const fidStatus = fid.status || "unk";
+        // Pill color follows the worst-of-the-two per-source rule.
+        const dotCls = s.status === "ok" ? "ok" : s.status === "bad" ? "bad" : s.status === "warn" ? "warn" : "unk";
+        const statusIcon = s.status === "ok" ? "✓" : s.status === "bad" ? "✗" : s.status === "warn" ? "!" : "?";
+        const statusColor = s.status === "ok" ? "var(--green)" : s.status === "bad" ? "var(--red)" : s.status === "warn" ? "var(--yellow)" : "var(--grey)";
+
+        const freshnessBadge = (status, count) => {
+          const col = status === "ok" ? "var(--green)" : status === "bad" ? "var(--red)" : status === "warn" ? "var(--yellow)" : "var(--grey)";
+          const icon = status === "ok" ? "✓" : status === "bad" ? "✗" : status === "warn" ? "!" : "?";
+          return `<span style="color:${col};font-weight:700">${icon} ${count}</span> ${status}`;
+        };
+        const freshnessFails = (fres.failures || []).map(f =>
+          `<div style="padding:6px 10px;margin:4px 0;background:${f.type === "fidelity_flip" ? "var(--red-bg)" : "var(--yellow-bg)"};border-radius:6px;font-size:12.5px">${f.message}</div>`
+        ).join("");
+        const fidelityFails = (fid.failures || []).map(f =>
+          `<div style="padding:6px 10px;margin:4px 0;background:var(--red-bg);border-radius:6px;font-size:12.5px">
+            <b>FLIP</b> ${f.higher || "?"} (native ${f.native_higher?.toFixed?.(1) ?? "?"}) → reindexed ${f.reindexed_higher?.toFixed?.(1) ?? "?"} vs ${f.lower || "?"} (native ${f.native_lower?.toFixed?.(1) ?? "?"}, reindexed ${f.reindexed_lower?.toFixed?.(1) ?? "?"})
+            <div style="font-size:11px;color:var(--dim);margin-top:2px">${f.message || ""}</div>
+          </div>`
+        ).join("");
+
+        const fetchedAt = s.fetched_at ? shortTs(s.fetched_at) : "—";
+        const vintage = s.content_vintage || "—";
+        const reason = (fres.failures && fres.failures[0]?.message) || (fid.failures && fid.failures[0]?.message) || "fresh, ordering preserved";
+
+        return `<div class="src" style="margin-bottom:12px">
+          <div style="padding:14px 16px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="this.parentElement.classList.toggle('open')">
+            <span class="cp-dot ${dotCls}"></span>
+            <b style="font-size:14px">${s.label}</b>
+            <span style="color:${statusColor};font-weight:700">${statusIcon} ${(s.status || "unk").toUpperCase()}</span>
+            <span style="color:var(--dim);font-size:12px;margin-left:auto">${reason}</span>
+          </div>
+          <div class="src-body" style="display:none;padding:0 16px 16px;border-top:1px solid var(--line)">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:8px">FRESHNESS</div>
+                <div style="font-size:13px">${freshnessBadge(fresStatus, (fres.failures || []).length)}</div>
+                <div style="font-size:11px;color:var(--faint);margin-top:6px">Snapshot: ${fetchedAt} · Vintage: ${vintage}</div>
+                ${freshnessFails || '<div style="color:var(--green);font-size:12.5px;margin-top:6px">✓ within age threshold</div>'}
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:8px">FIDELITY (ordering preservation)</div>
+                <div style="font-size:13px">${freshnessBadge(fidStatus, (fid.failures || []).length)}</div>
+                <div style="font-size:11px;color:var(--faint);margin-top:6px">Native ordering vs reindexed ordering per publisher pair</div>
+                ${fidelityFails || '<div style="color:var(--green);font-size:12.5px;margin-top:6px">✓ no ordering flips detected</div>'}
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+    } else {
+      e2eHost.innerHTML = `<div style="color:var(--grey)">End-to-end fidelity data not available. Run <code>python3 pipelines/build_e2e_fidelity.py</code>.</div>`;
+    }
+  } catch(e) {
+    e2eHost.innerHTML = `<div style="color:var(--grey)">Failed to load e2e fidelity data: ${String(e).slice(0,80)}</div>`;
+  }
+
+  // Index math: raw -> indexed transformation verification
+  const mathHost = document.getElementById("indexMathSources");
+  const mathSummary = document.getElementById("indexMathSummary");
+  try {
+    const mathResp = await fetch("index-math.json", {cache:"no-store"});
+    if(mathResp.ok){
+      const mathData = await mathResp.json();
+      if (mathData.view !== "indexed" || mathData.model !== "simple-native-rescale") {
+        throw new Error("Legacy index-math artifact is not an Indexed rescale report; rebuild required");
+      }
+      const sources = mathData.sources || {};
+      const order = ["espn", "cbs", "cbsros", "razzball", "fantasycalc", "fantasypros", "usatoday"].filter(s => sources[s]);
+      
+      let okCount = 0, badCount = 0;
+      order.forEach(s => {
+        const st = sources[s]?.status;
+        if(st === "ok") okCount++;
+        else if(st === "bad") badCount++;
+      });
+      const sumColor = badCount > 0 ? "var(--red)" : okCount === order.length && order.length > 0 ? "var(--green)" : "var(--yellow)";
+      mathSummary.innerHTML = `<div style="display:flex;gap:24px;align-items:center;padding:12px 16px;background:var(--card2);border-radius:10px;border:1px solid var(--line)">
+        <div><span style="font-size:24px;font-weight:800;color:${sumColor}">${okCount}</span><span style="color:var(--dim);font-size:13px"> / ${order.length} rendered transformations verified</span></div>
+        <div style="font-size:12.5px;color:var(--dim)">${order.length - okCount} source(s) pending rendered verification.<br>Native-only target arithmetic; rendered Indexed wiring remains unverified.<br>Generated: ${shortTs(mathData.generated_at)}</div>
+      </div>`;
+      
+      mathHost.innerHTML = order.map(srcKey => {
+        const s = sources[srcKey];
+        if(!s) return "";
+        const dotCls = s.status === "ok" ? "ok" : s.status === "bad" ? "bad" : "warn";
+        const statusIcon = s.status === "ok" ? "✓" : s.status === "bad" ? "✗" : "!";
+        const statusColor = s.status === "ok" ? "var(--green)" : s.status === "bad" ? "var(--red)" : "var(--yellow)";
+        
+        const steps = (s.steps || []).map((step, i) => 
+          `<div style="padding:6px 12px;margin:4px 0;background:var(--card2);border-radius:6px;font-size:13px;border-left:3px solid var(--blue)">${step}</div>`
+        ).join("");
+        
+        const combos = Object.entries(s.combos || {}).map(([comboName, c]) => {
+          const samples = (c.samples || []).map(sm => {
+            const matchIcon = sm.match === true ? "✓" : sm.match === false ? "✗" : "unverified";
+            const matchColor = sm.match === true ? "var(--green)" : sm.match === false ? "var(--red)" : "var(--yellow)";
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px">
+              <span>${sm.player}</span>
+              <span style="font-family:monospace">${sm.native} → ${sm.leg_value ?? sm.reindexed ?? "N/A"} → <b>${sm.fixture_value ?? "unverified"}</b> <span style="color:${matchColor}">${matchIcon}</span></span>
+            </div>`;
+          }).join("");
+          return `<div style="margin:12px 0;padding:12px;background:var(--card2);border-radius:8px">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px">${comboName}</div>
+            ${samples}
+          </div>`;
+        }).join("");
+        
+        const mism = (s.mismatches || []).slice(0, 5).map(m =>
+          `<div style="padding:6px 10px;margin:4px 0;background:var(--red-bg);border-radius:6px;font-size:12.5px">
+            <b>${m.player}</b> (${m.combo}): fixture ${m.fixture} vs recomputed ${m.leg} (diff ${m.diff})
+          </div>`
+        ).join("");
+        
+        return `<div class="src" style="margin-bottom:12px">
+          <div style="padding:14px 16px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="this.parentElement.classList.toggle('open')">
+            <span class="cp-dot ${dotCls}"></span>
+            <b style="font-size:14px">${s.label}</b>
+            <span style="color:var(--dim);font-size:12px">${s.methodology}</span>
+            <span style="color:${statusColor};font-weight:700;margin-left:auto">${statusIcon} ${s.status.toUpperCase()}</span>
+          </div>
+          <div class="src-body" style="display:none;padding:0 16px 16px;border-top:1px solid var(--line)">
+            <div style="margin-top:12px">
+              <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:8px">TRANSFORMATION: ${s.formula}</div>
+              ${steps}
+            </div>
+            <div style="margin-top:12px">
+              <div style="font-size:12px;font-weight:700;color:var(--dim);margin-bottom:8px">TARGET SAMPLES (native → rescaled → rendered verification)</div>
+              ${combos || '<div style="color:var(--grey)">No data</div>'}
+            </div>
+            ${mism ? `<div style="margin-top:12px"><div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px">MISMATCHES (must be zero)</div>${mism}</div>` : ""}
+            <div style="font-size:11px;color:var(--faint);margin-top:8px">${s.reason}</div>
+          </div>
+        </div>`;
+      }).join("");
+    } else {
+      mathHost.innerHTML = `<div style="color:var(--grey)">Index math data not available. Run <code>python3 pipelines/build_index_math.py</code>.</div>`;
+    }
+  } catch(e) {
+    mathHost.innerHTML = `<div style="color:var(--grey)">Failed to load index math data: ${String(e).slice(0,80)}</div>`;
+  }
+
+  // ESPN input verification — grain-to-grain comparison of projection inputs
+  const espnInputsHost = document.getElementById("espnInputsTable");
+  const espnInputsSummary = document.getElementById("espnInputsSummary");
+  try {
+    const eiResp = await fetch("espn-input-comparison.json", {cache:"no-store"});
+    if(eiResp.ok){
+      const eiData = await eiResp.json();
+      const players = eiData.players || [];
+      const cols = eiData.input_columns || [];
+
+      // Summary
+      const matched = players.filter(p => p.all_grains_match).length;
+      const total = players.length;
+      const uncovered = players.filter(p => p.coverage === "not_in_live_top30").length;
+      const dataMismatch = total - matched - uncovered;
+      const allOk = dataMismatch === 0 && uncovered === 0 && total > 0;
+      const liveSrc = eiData.live_source || {};
+      espnInputsSummary.innerHTML = `
+        <div style="padding:12px 16px;border-radius:8px;background:${allOk ? "var(--green-bg)" : (dataMismatch > 0 ? "var(--red-bg)" : "var(--yellow-bg)")};border:1px solid ${allOk ? "var(--green)" : (dataMismatch > 0 ? "var(--red)" : "var(--yellow)")}">
+          <b>${matched}/${total}</b> players with all input grains matching the live ESPN page ·
+          <span style="color:${allOk ? "var(--green)" : (dataMismatch > 0 ? "var(--red)" : "var(--yellow)")};font-weight:bold">${allOk ? "✓ PASS" : (dataMismatch > 0 ? "✗ FAIL" : "⚠ COVERAGE GAP")}</span>
+          ${uncovered > 0 ? `<span style="color:#666;font-size:12px;margin-left:8px">${uncovered} player${uncovered > 1 ? "s" : ""} outside the live top-30 scrape — not verified</span>` : ""}
+          <div style="color:#666;font-size:12px;margin-top:4px">Live page: <a href="${liveSrc.url || "#"}" target="_blank" rel="noopener">${liveSrc.url || "n/a"}</a> (scraped ${liveSrc.scraped_at || "n/a"}) · Pipeline file: data/inputs/espn_projections.csv (from ESPN API, not a live page)</div>
+        </div>`;
+
+      // Build table
+      let html = `<table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr>
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd;position:sticky;left:0;background:var(--card)">Player</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Pos</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Team</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Chart</th>`;
+      cols.forEach(c => {
+        html += `<th style="padding:6px;border-bottom:2px solid #ddd" colspan="2">${c.label}</th>`;
+      });
+      html += `</tr><tr><th style="position:sticky;left:0;background:var(--card)"></th><th></th><th></th><th></th>`;
+      cols.forEach(() => {
+        html += `<th style="padding:4px;border-bottom:1px solid #eee;font-weight:normal;font-size:11px;color:#666">Live page</th><th style="padding:4px;border-bottom:1px solid #eee;font-weight:normal;font-size:11px;color:#666">Pipeline</th>`;
+      });
+      html += `</tr></thead><tbody>`;
+
+      players.forEach(p => {
+        const rowOk = p.all_grains_match;
+        const covGap = p.coverage === "not_in_live_top30";
+        const rowBg = rowOk ? "var(--green-bg)" : (covGap ? "var(--yellow-bg)" : "var(--red-bg)");
+        const covNote = covGap ? ` <span style="color:var(--yellow);font-size:11px;font-weight:normal">(not in live top-30)</span>` : "";
+        html += `<tr style="background:${rowBg}">
+          <td style="padding:6px;border-bottom:1px solid #eee;font-weight:bold;position:sticky;left:0;background:${rowBg}">${p.name}${covNote}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:center">${p.pos}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:center">${p.team}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${p.chart_value != null ? Number(p.chart_value).toFixed(1) : "—"}</td>`;
+        p.grains.forEach(g => {
+          const fmt = v => v == null ? "—" : (Number.isInteger(v) ? v.toString() : Number(v).toFixed(1));
+          const cellStyle = g.match ? "" : "background:var(--red-bg);font-weight:bold";
+          const mark = g.match ? "" : " ✗";
+          const naNote = g.note === "n/a on page (=0)" ? `<div style="font-size:10px;color:#999">n/a</div>` : "";
+          html += `<td style="padding:6px;border-bottom:1px solid #eee;text-align:right;${cellStyle}">${fmt(g.live_page)}${naNote}</td>
+                   <td style="padding:6px;border-bottom:1px solid #eee;text-align:right;${cellStyle}">${fmt(g.pipeline_input)}${mark}</td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody></table>`;
+      espnInputsHost.innerHTML = html;
+    } else {
+      espnInputsHost.innerHTML = `<div style="color:var(--grey)">Input comparison not available. Run <code>python3 pipelines/build_espn_input_comparison.py</code>.</div>`;
+    }
+  } catch(e) {
+    espnInputsHost.innerHTML = `<div style="color:var(--grey)">Failed to load input comparison: ${String(e).slice(0,80)}</div>`;
+  }
+
+  // ESPN raw trade values — unscaled DDF output with transformation checks
+  const espnRawHost = document.getElementById("espnRawTable");
+  const espnRawSummary = document.getElementById("espnRawSummary");
+  const espnRawFormula = document.getElementById("espnRawFormula");
+  try {
+    const rvResp = await fetch("espn-raw-values.json", {cache:"no-store"});
+    if(rvResp.ok){
+      const rvData = await rvResp.json();
+      const players = rvData.players || [];
+      const leg = rvData.leg || {};
+      espnRawFormula.textContent = leg.formula || "";
+
+      const okCount = players.filter(p => p.all_steps_ok).length;
+      const total = players.length;
+      const inLeg = players.filter(p => p.leg_value != null).length;
+      const stepFails = players.filter(p => p.leg_value != null && !p.all_steps_ok);
+      const missing = players.filter(p => p.leg_value == null);
+      const allOk = stepFails.length === 0 && missing.length === 0;
+
+      espnRawSummary.innerHTML = `
+        <div style="padding:12px 16px;border-radius:8px;background:${allOk ? "var(--green-bg)" : (stepFails.length > 0 ? "var(--red-bg)" : "var(--yellow-bg)")};border:1px solid ${allOk ? "var(--green)" : (stepFails.length > 0 ? "var(--red)" : "var(--yellow)")}">
+          <b>${okCount}/${total}</b> players with all transformation steps verified ·
+          <span style="font-weight:bold;color:${allOk ? "var(--green)" : (stepFails.length > 0 ? "var(--red)" : "var(--yellow)")}">${allOk ? "✓ PASS" : (stepFails.length > 0 ? "✗ FAIL" : "⚠ INCOMPLETE")}</span>
+          ${stepFails.length > 0 ? `<span style="color:var(--red);font-size:12px;margin-left:8px">${stepFails.length} fixture value${stepFails.length > 1 ? "s" : ""} do not match the DDF leg</span>` : ""}
+          ${missing.length > 0 ? `<span style="color:var(--yellow);font-size:12px;margin-left:8px">${missing.length} player${missing.length > 1 ? "s" : ""} not in DDF leg</span>` : ""}
+          <div style="color:#666;font-size:12px;margin-top:4px">DDF leg: <code>${leg.bake_id || "n/a"}</code> (${leg.generated_at || "n/a"}) · scale factor ${leg.scale_70_over_max != null ? Number(leg.scale_70_over_max).toFixed(6) : "n/a"} · max raw ${leg.max_raw_value != null ? Number(leg.max_raw_value).toFixed(3) : "n/a"}</div>
+        </div>`;
+
+      let html = `<table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr>
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd;position:sticky;left:0;background:var(--card)">Player</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Pos</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Tier</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd" title="Per-game native projection">PPG</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd" title="DDF value above waivers, unscaled">Raw value</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd" title="Raw × scale factor, recomputed here">Recomputed</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd" title="What the DDF leg baked">Leg value</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd" title="What the chart fixture shows">Fixture</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Steps</th>
+        </tr></thead><tbody>`;
+
+      players.forEach(p => {
+        const hasLeg = p.leg_value != null;
+        const rowBg = !hasLeg ? "var(--yellow-bg)" : (p.all_steps_ok ? "var(--green-bg)" : "var(--red-bg)");
+        const fmt = (v, dp) => v == null ? "—" : Number(v).toFixed(dp);
+        const stepCell = !hasLeg
+          ? `<span style="color:var(--yellow)">not in leg</span>`
+          : `${p.raw_to_scaled_ok ? "✓" : "<b style='color:var(--red)'>✗</b>"} raw→scaled · ${p.scaled_to_fixture_ok ? "✓" : "<b style='color:var(--red)'>✗</b>"} scaled→fixture`;
+        const fixStyle = hasLeg && !p.scaled_to_fixture_ok ? "background:var(--red-bg);font-weight:bold" : "";
+        html += `<tr style="background:${rowBg}">
+          <td style="padding:6px;border-bottom:1px solid #eee;font-weight:bold;position:sticky;left:0;background:${rowBg}">${p.name}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:center">${p.pos}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:center">${p.tier}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${fmt(p.ppg_native, 2)}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${fmt(p.raw_value, 3)}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${fmt(p.recomputed_scaled, 1)}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${fmt(p.leg_value, 1)}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right;${fixStyle}">${fmt(p.fixture_value, 1)}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;font-size:11px">${stepCell}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+      espnRawHost.innerHTML = html;
+    } else {
+      espnRawHost.innerHTML = `<div style="color:var(--grey)">Raw values not available. Run <code>python3 pipelines/build_espn_raw_values.py</code>.</div>`;
+    }
+  } catch(e) {
+    espnRawHost.innerHTML = `<div style="color:var(--grey)">Failed to load raw values: ${String(e).slice(0,80)}</div>`;
+  }
+
+  // C9: Live deployment check via GitHub Actions API
+  const deployInfo = document.getElementById("deployInfo");
+  try{
+    const wfResp = await fetch("https://api.github.com/repos/JB-barrel-droid/fantasy-tools/actions/workflows/rebuild-chain.yml/runs?per_page=1", {cache:"no-store"});
+    if(wfResp.ok){
+      const wfData = await wfResp.json();
+      const run = wfData.workflow_runs && wfData.workflow_runs[0];
+      if(run){
+        const age = timeAgo(run.created_at);
+        if(run.status === "completed" && run.conclusion === "success"){
+          deployInfo.innerHTML = `<span style="color:var(--green)">✓</span> Last workflow run <b>succeeded</b> ${age} ` +
+            `(<code>${run.head_sha.slice(0,7)}</code>). <a href="${run.html_url}" style="color:var(--blue)">View run</a>`;
+        } else if(run.status === "completed"){
+          deployInfo.innerHTML = `<span style="color:var(--red)">✗</span> Last workflow run <b>${run.conclusion}</b> ${age}. ` +
+            `<a href="${run.html_url}" style="color:var(--blue)">Inspect logs</a>`;
+        } else {
+          deployInfo.innerHTML = `<span style="color:var(--yellow)">…</span> Workflow run in progress (${run.status}), started ${age}.`;
+        }
+      } else {
+        deployInfo.innerHTML = `<span style="color:var(--grey)">?</span> No workflow runs found via API.`;
+      }
+    } else {
+      deployInfo.innerHTML = `<span style="color:var(--grey)">?</span> GitHub API unreachable (${wfResp.status}).`;
+    }
+  }catch(e){
+    deployInfo.innerHTML = `<span style="color:var(--grey)">?</span> API check failed: ${String(e).slice(0,80)}`;
+  }
+
+  // JEG-109: GitHub Actions workflow health (from the baked status file)
+  const ghEl = document.getElementById("ghActionsInfo");
+  try{
+    const ghResp = await fetch("github-actions.json", {cache:"no-store"});
+    if(ghResp.ok){
+      const gh = await ghResp.json();
+      const s = gh.summary || {};
+      const genAge = gh.generated_at ? timeAgo(gh.generated_at) : "unknown age";
+      const dot = h => h==="ok" ? `<span style="color:var(--green)">●</span>`
+        : h==="warn" ? `<span style="color:var(--yellow)">●</span>`
+        : h==="fail" ? `<span style="color:var(--red)">●</span>`
+        : h==="running" ? `<span style="color:var(--blue)">●</span>`
+        : `<span style="color:var(--grey)">●</span>`;
+      let rows = (gh.workflows||[]).map(w => {
+        const runs = (w.recent_runs||[]).slice(0,5).map(r => {
+          const c = r.conclusion || r.status || "?";
+          const col = c==="success" ? "var(--green)" : c==="failure" ? "var(--red)"
+            : c==="cancelled" ? "var(--grey)" : "var(--yellow)";
+          const when = r.created_at ? timeAgo(r.created_at) : "?";
+          return `<span style="color:${col}" title="${r.created_at||""}">${c}</span> <span style="color:var(--faint)">${when}</span>`;
+        }).join(" · ");
+        const lastUrl = w.last_run && w.last_run.html_url
+          ? ` <a href="${w.last_run.html_url}" style="color:var(--blue)">logs</a>` : "";
+        // GAP-035: neutral operational badge when alert_needed is true.
+        // No methodology claim — just the existence of a failing streak.
+        const alertBadge = w.alert_needed
+          ? ` <span style="display:inline-block;padding:1px 6px;margin-left:4px;` +
+              `border:1px solid var(--red);color:var(--red);` +
+              `border-radius:8px;font-size:10.5px;font-weight:600;` +
+              `letter-spacing:0.3px;vertical-align:1px"` +
+              ` title="Workflow has failed ${w.consecutive_failures} consecutive times">` +
+              `alert: failing streak</span>`
+          : "";
+        return `<tr style="border-bottom:1px solid var(--line);font-size:12.5px">` +
+          `<td style="padding:6px 8px">${dot(w.health)} <b>${w.name}</b>${alertBadge}${lastUrl}<br>` +
+          `<span style="color:var(--faint);font-size:11px">${(w.coverage&&w.coverage.key_task)||""}</span></td>` +
+          `<td style="padding:6px 8px;font-family:monospace">${runs||"<span style='color:var(--faint)'>no runs</span>"}</td></tr>`;
+      }).join("");
+      ghEl.innerHTML =
+        `<div style="margin-bottom:8px;color:var(--dim);font-size:12.5px">` +
+        `${s.healthy||0} healthy · ${s.warn||0} warn · ${s.failing||0} failing · ` +
+        `<span style="color:var(--faint)">refreshed ${genAge}</span></div>` +
+        `<table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table>`;
+    } else {
+      ghEl.innerHTML = `<span style="color:var(--grey)">?</span> github-actions.json not found (status ${ghResp.status}).`;
+    }
+  }catch(e){
+    ghEl.innerHTML = `<span style="color:var(--grey)">?</span> Failed to load: ${String(e).slice(0,80)}`;
+  }
+
+  // Trade Dashboard QA: rendered output health with root causes
+  const qaSummary = document.getElementById("tradeQaSummary");
+  const qaOpenFindings = document.getElementById("tradeQaOpenFindings");
+  const qaErrors = document.getElementById("tradeQaErrors");
+  const qaCriteria = document.getElementById("tradeQaCriteria");
+
+  const qaDataLiteral = {
+    round: 1,
+    date: "2026-09-30",
+    target: "https://ddf.galleryparkholdings.com/",
+    errors: [
+      {
+        id: "QA-001",
+        severity: "critical",
+        title: "Chart renders blank on guard failure",
+        symptom: "Chart canvas blank white, red alert 'Curves unavailable: Curve regression guard failed: sourceScaleAgreement'",
+        rootCause: "The sourceScaleAgreement guard was in the blocking guard list in curve-widget.js. When USA Today QB (13.8) vs ESPN anchor (27.2) = 0.51x fell outside the 0.80-1.25x band, the guard threw an Error. The throw in runRegressionGuards() aborted the entire init sequence before draw() was called, leaving a blank canvas.",
+        reasoning: "A data-quality guard should never block rendering. Guards that detect genuine disagreements (not data corruption) must degrade to warnings. The throw was designed for data-integrity failures (NaN values, missing sources), but scale disagreement is a legitimate data state that users need to see.",
+        status: "fixed",
+        fix: "Removed sourceScaleAgreement from blocking guards; now warns via ChartHealth but allows chart to render. VERIFIED on live 2026-09-30: chart renders 5 curves, health shows 1 FAIL but chart visible."
+      },
+      {
+        id: "QA-002",
+        severity: "critical",
+        title: "Player table ignores league settings",
+        symptom: "Switching scoring (Full→Half→Standard) or teams (12→8) updates chart but table values stay byte-identical; caption stays 'Full PPR · 12 teams'",
+        rootCause: "Cross-component sync via 'trade-value-shared-change' custom event proved unreliable in production. The curve widget dispatches the event on setScoring()/setTeams(), but the comparison dashboard's listener either missed the event (timing) or the handler failed silently. The event mechanism has no acknowledgment or retry.",
+        reasoning: "Cross-component sync via custom events is fragile (timing, scope, errors). Critical UI sync needs a fallback mechanism. The polling backup ensures eventual consistency even if events fail.",
+        status: "fixed",
+        fix: "Added 2-second polling backup sync in comparison-dashboard.js. VERIFIED on live 2026-09-30: table syncs in ~200ms across all scoring/team combos."
+      },
+      {
+        id: "QA-003",
+        severity: "major",
+        title: "ESPN adjusted checkbox silently reverts",
+        symptom: "Unchecking 'Show ESPN adjusted curve' appears to work, then reverts with no feedback. Caption says 'locked to ESPN adjusted value'.",
+        rootCause: "When sourceScaleAgreement failed, the code set lockOrder = defaultValueLock() which forced ESPN adjusted to stay checked. This was a programmatic override of user intent with zero user notification.",
+        reasoning: "Any programmatic override of user intent must be visible. Silent reverts erode trust because the user cannot distinguish a bug from intentional behavior.",
+        status: "fixed",
+        fix: "Added notifyLockRevert() that shows a yellow notification explaining the revert reason. Pushed 2026-09-30."
+      },
+      {
+        id: "QA-004",
+        severity: "major",
+        title: "Curves unavailable in some league setups",
+        symptom: "Under Standard scoring or 8-team, most curves show 'not available... in the current artifact'",
+        rootCause: "Data artifact (comparison-sources-data.json) doesn't include all scoring/team combos for all sources. The build pipeline only generates combos for certain configurations.",
+        reasoning: "If the UI offers a setting, the data must support it. Missing combos are a build coverage gap, not a user error.",
+        status: "open",
+        fix: "Needed: Expand build to generate all combos, or disable UI options for missing data."
+      },
+      {
+        id: "QA-005",
+        severity: "major",
+        title: "Contradictory freshness messaging",
+        symptom: "Table caption says 'sources current' while dataset health shows '9 stale refs', news cells say 'Sep 18 · older than values'",
+        rootCause: "Different components use different freshness definitions. renderDataNotes() uses sourceIsStale() for 'stale refs', but the caption logic says 'sources current' when staleKeys.length === 0. News cells and reference pipe use yet other definitions.",
+        reasoning: "Freshness must be defined once and used everywhere. Multiple definitions guarantee contradictions that confuse users about data reliability.",
+        status: "fixed",
+        fix: "Changed caption from 'sources current' to 'source weeks current' to be specific about what it checks. Pushed 2026-09-30."
+      },
+      {
+        id: "QA-006",
+        severity: "minor",
+        title: "Rank slider range mismatch",
+        symptom: "Zoom slider says 'Player rank 1–530' but table holds 371 players",
+        rootCause: "NOT A BUG: The slider uses fullRankMax() = displayRows().length (dynamic, data-driven). The 530 is the chart's row count (all players), 371 is the table's filtered count. Different views, different counts - both correct.",
+        reasoning: "UI ranges must derive from data, not hardcoded values. This one already does - the apparent mismatch is two different views.",
+        status: "fixed",
+        fix: "No fix needed. Verified slider is data-driven via fullRankMax()."
+      },
+      {
+        id: "QA-007",
+        severity: "minor",
+        title: "Coverage baseline confusion",
+        symptom: "Coverage measured against '596-player canonical snapshot' while sources cover 116–610 of 610",
+        rootCause: "'596-player canonical snapshot' vs '610' total - different baselines used in different places. No single source of truth for the denominator.",
+        reasoning: "A single canonical denominator must be used for all coverage calculations. Multiple baselines make coverage numbers incomparable.",
+        status: "open",
+        fix: "Needed: Define one canonical player universe count and use everywhere."
+      },
+      {
+        id: "QA-008",
+        severity: "data",
+        title: "Scrambled player-team assignments",
+        symptom: "Kyler Murray MIN, Tua Tagovailoa ATL, Kenneth Walker III KC, Jaylen Waddle DEN, etc.",
+        rootCause: "NOT A BUG: verified 2026-10-01 against three independent publishers (ESPN 2026-09-30 snapshot, FantasyPros 2026-09-29, CBS Week 4) -- all agree on MIN/ATL/KC/DEN. These are real 2026 roster moves (same class as the verified DJ Moore-to-BUF trade, 2026-09-17), not a mapping scramble. Fixture teams map matches the fresh ESPN snapshot on 492/494 comparable players.",
+        reasoning: "Player-team assignments must be validated against official rosters. Cross-publisher agreement is the check -- a lone dissenter is suspect, three agreeing publishers are reality.",
+        status: "fixed",
+        fix: "No pipeline change. Verified 2026-10-01: headline examples are genuine 2026 trades. One residual stale entry noted (Jimmy Horn Jr: fixture says CAR, Cleveland practice squad since 2026-09-18 per ESPN snapshot + news) -- refreshes with the next roster-source rebuild."
+      }
+    ],
+    frameworks: [
+      {
+        id: "F1",
+        name: "Render Integrity",
+        principle: "The UI must actually render what it promises",
+        rule: "Every visual component must either render correctly or show an explicit, informative fallback — never a blank screen, never a silent absence. Data-quality guards must degrade to warnings, never block rendering.",
+        revealedBy: "QA-001 (chart blank on guard failure), QA-004 (curves unavailable in some league setups)",
+        futureApplication: "Any new chart, table, widget, or visualization: verify it renders under all data conditions (empty, partial, error, disagreement). Any new guard or validation: verify it warns rather than blanks.",
+        checks: [
+          {
+            id: "C1",
+            name: "Chart Render Health",
+            check: "Chart canvas contains visible curve paths (not blank)",
+            fail: "Canvas is blank white with no curves rendered",
+            reasoning: "From QA-001: A blank chart is the worst failure mode — user gets zero value. The guard that caused it was meant to protect data quality but destroyed usability."
+          },
+          {
+            id: "C2",
+            name: "Guard Failure Mode",
+            check: "When sourceScaleAgreement fails, chart still renders with warning",
+            fail: "Guard failure blanks the chart",
+            reasoning: "From QA-001: Guards must distinguish data corruption (block) from genuine disagreement (warn). Scale disagreement is legitimate data."
+          }
+        ]
+      },
+      {
+        id: "F2",
+        name: "State Consistency",
+        principle: "UI state must stay coherent across components and user actions",
+        rule: "When the user changes a setting, every component must reflect that change. When the system overrides user intent, it must notify visibly. No silent desyncs, no silent reverts.",
+        revealedBy: "QA-002 (player table ignores league settings), QA-003 (ESPN checkbox silently reverts)",
+        futureApplication: "Any new setting, toggle, filter, or cross-component interaction: verify all affected components update. Any programmatic state override: verify user gets notified.",
+        checks: [
+          {
+            id: "C3",
+            name: "Table-Chart Settings Sync",
+            check: "After scoring/team change, table caption matches chart caption within 3 seconds",
+            fail: "Captions differ, or table values identical across scorings",
+            reasoning: "From QA-002: The table claims 'using the same league settings as the graph' — this is a contract with the user. Breaking it silently is worse than an error."
+          },
+          {
+            id: "C4",
+            name: "Silent State Reverts",
+            check: "Any programmatic revert of user action triggers visible notification",
+            fail: "Checkbox/toggle reverts without user feedback",
+            reasoning: "From QA-003: Silent reverts are indistinguishable from bugs. Users lose trust when the UI doesn't do what they asked without explanation."
+          }
+        ]
+      },
+      {
+        id: "F3",
+        name: "Information Coherence",
+        principle: "The same information must be presented consistently everywhere",
+        rule: "Define every metric, label, and range once. Use that single definition in every component. If two places show different values for the same concept, one of them is wrong.",
+        revealedBy: "QA-005 (contradictory freshness messaging), QA-006 (rank slider range mismatch), QA-007 (coverage baseline confusion)",
+        futureApplication: "Any new metric, timestamp, count, or range display: verify it uses the canonical definition. Any new UI text describing data: verify it matches what other components say.",
+        checks: [
+          {
+            id: "C5",
+            name: "Freshness Message Consistency",
+            check: "'Sources current' label only appears when zero stale refs",
+            fail: "Caption claims 'current' while health shows stale refs",
+            reasoning: "From QA-005: Contradictory freshness messages make users doubt all data. One definition, used everywhere."
+          },
+          {
+            id: "C6",
+            name: "UI Range Accuracy",
+            check: "Slider max values match actual data counts",
+            fail: "Slider range differs from data by >5%",
+            reasoning: "From QA-006: Hardcoded UI values rot. Data-driven UI stays correct as data changes."
+          }
+        ]
+      },
+      {
+        id: "F4",
+        name: "Data Integrity",
+        principle: "The underlying data must be correct, valid, and traceable to source",
+        rule: "Every value shown must be traceable through the pipeline to its source. Entity relationships (player→team, value→source) must be preserved. Sanity bounds catch corruption before users see absurd values.",
+        revealedBy: "QA-008 (scrambled player-team assignments), plus the source lineage and index-math verification work",
+        futureApplication: "Any new data source: verify values match the source exactly. Any new transformation: verify output matches recomputed expected values. Any new entity relationship: verify against authoritative reference.",
+        checks: [
+          {
+            id: "C7",
+            name: "Player-Team Assignment Validity",
+            check: "Sample of player-team assignments match official rosters",
+            fail: ">2% mismatch rate",
+            reasoning: "From QA-008: Team assignments are user-visible and verifiable. Mismatches indicate pipeline issues that may affect other fields."
+          },
+          {
+            id: "C8",
+            name: "Value Sanity Bounds",
+            check: "Top player values within expected ranges (QB: 20-40, RB: 50-75, WR: 30-45, TE: 15-30 for Full PPR 12-team)",
+            fail: "Values outside 2x expected range",
+            reasoning: "Sanity bounds catch pipeline errors before users see absurd values. A QB valued at 200 or 2 is clearly wrong."
+          }
+        ]
+      }
+    ]
+  };
+
+  // Resolve qaData: prefer the baked JSON at trade-qa-card.json so future
+  // rounds update the card without editing this HTML. On any fetch failure
+  // (network down, 404, malformed JSON) fall back to qaDataLiteral so the
+  // card still renders. Keys the JSON carries (round, date, errors,
+  // frameworks) override the literal; literal-only keys (target) survive.
+  (async () => {
+    let qaData = qaDataLiteral;
+    try {
+      const resp = await fetch("trade-qa-card.json", {cache: "no-store"});
+      if (resp.ok) {
+        const json = await resp.json();
+        qaData = Object.assign({}, qaDataLiteral, json);
+      }
+    } catch (e) {
+      // Network fail / 404 / parse error -- fall back to literal.
+    }
+
+    const fixedCount = qaData.errors.filter(e => e.status === "fixed").length;
+    const openCount = qaData.errors.filter(e => e.status === "open").length;
+    const critOpen = qaData.errors.filter(e => e.status === "open" && e.severity === "critical").length;
+
+    const qaColor = critOpen > 0 ? "var(--red)" : openCount > 0 ? "var(--yellow)" : "var(--green)";
+    qaSummary.innerHTML = `<div style="display:flex;gap:24px;align-items:center;padding:12px 16px;background:var(--card2);border-radius:10px;border:1px solid var(--line)">
+      <div><span style="font-size:24px;font-weight:800;color:${qaColor}">${fixedCount}</span><span style="color:var(--dim);font-size:13px"> / ${qaData.errors.length} errors fixed</span></div>
+      <div style="font-size:12.5px;color:var(--dim)">QA Round ${qaData.round} · ${qaData.date}<br>${openCount} open (${critOpen} critical) · Target: <a href="${qaData.target}" style="color:var(--blue)">live trade dashboard</a></div>
+    </div>`;
+
+    const sevColor = {critical: "var(--red)", major: "var(--yellow)", minor: "var(--grey)", data: "var(--blue)"};
+    const statusBadge = s => s === "fixed"
+      ? `<span style="background:var(--green);color:#fff;padding:2px 8px;border-radius:10px;font-size:11px">FIXED</span>`
+      : `<span style="background:var(--yellow);color:#000;padding:2px 8px;border-radius:10px;font-size:11px">OPEN</span>`;
+
+    // Open QA findings sub-row: each open finding with its OWNER LANE named (JEG-318).
+    // Operational copy only — no methodology decisions, no resolution claims.
+    const qaOwnerLanes = {
+      "QA-004": "chart-build lane",
+      "QA-007": "data-pipeline lane"
+    };
+    const openFindings = qaData.errors.filter(e => e.status === "open");
+    if (openFindings.length > 0) {
+      qaOpenFindings.innerHTML = `<div style="padding:12px 16px;background:var(--card2);border-radius:10px;border:1px solid var(--line)">
+        <div style="font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Open QA findings — owner lane</div>
+        <ul style="margin:0;padding:0;list-style:none;font-size:13px">
+          ${openFindings.map(f => `
+            <li style="margin-bottom:6px;line-height:1.5">
+              <span style="color:${sevColor[f.severity] || "var(--fg)"};font-weight:700">[${(f.severity || "open").toUpperCase()}]</span>
+              <a href="#qaFinding-${f.id}" style="color:var(--blue);font-weight:600">${f.id}: ${f.title}</a>
+              <span style="color:var(--dim)"> — owner: </span>
+              <span style="color:var(--fg);font-weight:600">${qaOwnerLanes[f.id] || "(unassigned)"}</span>
+            </li>`).join("")}
+        </ul>
+      </div>`;
+    } else {
+      qaOpenFindings.innerHTML = "";
+    }
+
+    qaErrors.innerHTML = `<h3 style="margin:16px 0 8px;font-size:14px">Errors with root cause analysis</h3>` +
+      qaData.errors.map(e => `
+      <details id="qaFinding-${e.id}" style="margin-bottom:8px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--card)">
+        <summary style="cursor:pointer;font-size:13px">
+          <span style="color:${sevColor[e.severity]};font-weight:700">[${e.severity.toUpperCase()}]</span>
+          <b>${e.id}: ${e.title}</b> ${statusBadge(e.status)}
+        </summary>
+        <div style="margin-top:8px;font-size:12.5px;color:var(--dim);line-height:1.5">
+          <div style="margin-bottom:6px"><b style="color:var(--fg)">Symptom:</b> ${e.symptom}</div>
+          <div style="margin-bottom:6px"><b style="color:var(--fg)">Root cause:</b> ${e.rootCause}</div>
+          <div style="margin-bottom:6px"><b style="color:var(--fg)">Line of reasoning:</b> <i>${e.reasoning}</i></div>
+          <div><b style="color:var(--fg)">Fix:</b> ${e.fix}</div>
+        </div>
+      </details>`).join("");
+
+    qaCriteria.innerHTML = `<h3 style="margin:16px 0 8px;font-size:14px">Monitoring frameworks (enduring lenses, not one-time checks)</h3>
+    <p style="font-size:12.5px;color:var(--dim);margin:0 0 12px;line-height:1.5">Each QA error revealed a <b style="color:var(--fg)">framework</b> — a class of failure that applies to every future feature, not just the bug that exposed it. New work should be evaluated against all four.</p>` +
+      qaData.frameworks.map(f => `
+      <details style="margin-bottom:10px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--card)" open>
+        <summary style="cursor:pointer;font-size:13.5px"><b>${f.id}: ${f.name}</b> <span style="color:var(--dim);font-weight:400">— ${f.principle}</span></summary>
+        <div style="margin-top:10px;font-size:12.5px;color:var(--dim);line-height:1.6">
+          <div style="margin-bottom:8px;padding:8px 10px;background:var(--card2);border-radius:6px;border-left:3px solid var(--blue)">
+            <b style="color:var(--fg)">The rule:</b> ${f.rule}
+          </div>
+          <div style="margin-bottom:8px"><b style="color:var(--fg)">Revealed by:</b> ${f.revealedBy}</div>
+          <div style="margin-bottom:8px"><b style="color:var(--fg)">Apply to future work:</b> ${f.futureApplication}</div>
+          <div style="margin-top:10px"><b style="color:var(--fg)">Active checks:</b></div>
+          ${f.checks.map(c => `
+            <div style="margin:6px 0 6px 12px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card2)">
+              <div><b style="color:var(--fg)">${c.id}: ${c.name}</b></div>
+              <div style="margin-top:4px"><b>Check:</b> ${c.check}</div>
+              <div><b>Fail:</b> ${c.fail}</div>
+              <div style="margin-top:4px"><i>${c.reasoning}</i></div>
+            </div>`).join("")}
+        </div>
+      </details>`).join("");
+  })();
+
+  document.getElementById("footNote").innerHTML =
+    "checkpoints generated: <code>" + shortTs(data.generated_at) + "</code> · " +
+    "NFL week: <code>" + (data.nfl_week || "?") + "</code> · " +
+    "chain runner: <code>" + (data.chain ? data.chain.runner_label : "?") + "</code>";
+}
+
+async function loadCrossSourceAgreement() {
+  const summaryEl = document.getElementById("crossSourceSummary");
+  const tableEl = document.getElementById("crossSourceTable");
+  try {
+    const resp = await fetch("cross-source-agreement.json", {cache:"no-store"});
+    if (!resp.ok) throw new Error("not available");
+    const data = await resp.json();
+    const divs = data.divergences || [];
+    summaryEl.innerHTML = `
+      <div style="padding:12px 16px;border-radius:8px;background:${divs.length > 0 ? "var(--yellow-bg)" : "var(--green-bg)"};border:1px solid ${divs.length > 0 ? "var(--yellow)" : "var(--green)"}">
+        <b>${data.common_players}</b> players in all ${data.sources_compared.length} sources ·
+        <b>${data.divergent_players}</b> starters with &gt;25% divergence ·
+        <span style="color:${divs.length > 0 ? "var(--yellow)" : "var(--green)"};font-weight:bold">${divs.length > 0 ? "⚠ DIVERGENCES FOUND" : "✓ AGREEMENT"}</span>
+      </div>`;
+    if (divs.length > 0) {
+      let html = `<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:12px"><thead><tr>
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd">Player</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Pos</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Divergence</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Pair</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">ESPN</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">FC</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">USA</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">FP</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">CBS</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">CBS ROS</th>
+      </tr></thead><tbody>`;
+      divs.slice(0, 20).forEach(d => {
+        html += `<tr style="background:var(--yellow-bg)">
+          <td style="padding:6px;border-bottom:1px solid #eee;font-weight:bold">${d.name}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:center">${d.pos}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right;font-weight:bold;color:var(--red)">${(d.max_divergence*100).toFixed(1)}%</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;font-size:11px">${d.max_pair[0]} vs ${d.max_pair[1]}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${d.values.espn}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${d.values.fantasycalc}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${d.values.usatoday}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${d.values.fantasypros}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${d.values.cbs}</td>
+          <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${d.values.cbsros ?? "—"}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+      if (divs.length > 20) html += `<div style="color:#666;font-size:12px;margin-top:8px">Showing 20 of ${divs.length} divergent players</div>`;
+      tableEl.innerHTML = html;
+    } else {
+      tableEl.innerHTML = `<div style="color:#666">All starters within 25% agreement across sources.</div>`;
+    }
+  } catch(e) {
+    summaryEl.innerHTML = `<div style="color:var(--grey)">Cross-source agreement not available. Run <code>python3 pipelines/build_cross_source_agreement.py</code>.</div>`;
+  }
+}
+
+async function loadIdentityVerification() {
+  const summaryEl = document.getElementById("identitySummary");
+  const issuesEl = document.getElementById("identityIssues");
+  try {
+    const resp = await fetch("identity-verification.json", {cache:"no-store"});
+    if (!resp.ok) throw new Error("not available");
+    const data = await resp.json();
+    const issues = data.issues || [];
+    const ok = data.status === "pass";
+    summaryEl.innerHTML = `
+      <div style="padding:12px 16px;border-radius:8px;background:${ok ? "var(--green-bg)" : "var(--red-bg)"};border:1px solid ${ok ? "var(--green)" : "var(--red)"}">
+        <b>${data.stats.total_player_keys}</b> player_keys ·
+        <b>${data.stats.joins_via_player_key}</b> joins via player_key ·
+        <span style="color:${ok ? "var(--green)" : "var(--red)"};font-weight:bold">${ok ? "✓ PASS" : "✗ FAIL"}</span>
+      </div>`;
+    if (issues.length > 0) {
+      issuesEl.innerHTML = issues.map(i => `
+        <div style="margin:8px 0;padding:8px 12px;background:var(--red-bg);border-left:3px solid var(--red);border-radius:4px">
+          <b>${i.type}:</b> ${i.detail}
+        </div>`).join("");
+    } else {
+      issuesEl.innerHTML = `<div style="color:#666;margin-top:8px">No identity issues. All joins use numeric player_key.</div>`;
+    }
+  } catch(e) {
+    summaryEl.innerHTML = `<div style="color:var(--grey)">Identity verification not available. Run <code>python3 pipelines/build_identity_verification.py</code>.</div>`;
+  }
+}
+
+// Load the new framework sections
+loadCrossSourceAgreement();
+
+async function loadEspnZeroSignal() {
+  const summaryEl = document.getElementById("espnZeroSummary");
+  const tableEl = document.getElementById("espnZeroTable");
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  try {
+    const resp = await fetch("data-accuracy.json", {cache:"no-store"});
+    if (!resp.ok) throw new Error("data-accuracy.json not available");
+    const data = await resp.json();
+    const check = (data.checks || []).find(c => c.name === "espn_zeroed_staleness");
+    if (!check) throw new Error("espn_zeroed_staleness check missing from data-accuracy.json");
+    const rows = (data.violations || []).filter(v => v.source && v.espn_value === 0);
+    const status = check.status;
+    const color = status === "ok" ? "var(--green)" : status === "bad" ? "var(--red)" : "var(--yellow)";
+    summaryEl.innerHTML = `<div style="padding:12px 16px;border-radius:8px;border:1px solid ${color}">
+      <b style="color:${color}">${status === "ok" ? "✓ NONE FOUND" : status === "bad" ? "⚠ STALE-SOURCE SIGNALS" : "? UNKNOWN"}</b>
+      · ${esc(check.reason)} · checked ${esc(shortTs(data.generated_at))}</div>`;
+    if (rows.length) {
+      tableEl.innerHTML = `<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:12px"><thead><tr>
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd">Player</th>
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd">Source</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">ESPN</th>
+        <th style="padding:6px;border-bottom:2px solid #ddd">Source (highest)</th>
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd">Combos</th>
+      </tr></thead><tbody>` + rows.map(v => `<tr>
+        <td style="padding:6px;border-bottom:1px solid #eee;font-weight:bold">${esc(v.player)}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee">${esc(v.source)}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${esc(v.espn_value)}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee;text-align:right;color:var(--red);font-weight:bold">${esc(v.source_value)}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee;font-size:11px">${esc((v.combos || []).length)} combo(s): ${esc((v.combos || []).slice(0, 4).join(", "))}${(v.combos || []).length > 4 ? ", …" : ""}</td>
+      </tr>`).join("") + `</tbody></table>`;
+    } else {
+      tableEl.innerHTML = `<div style="color:#666">No source prices an ESPN-zeroed player above zero.</div>`;
+    }
+  } catch (e) {
+    summaryEl.innerHTML = `<div style="color:var(--red)">Failed to load the ESPN-zero signal: ${esc(e.message)}</div>`;
+  }
+}
+loadEspnZeroSignal();
+loadIdentityVerification();
+loadPlayerTrace();
+
+// JEG-314: chart inputs coverage — every file the chart reads, with monitor_check.
+// JEG-317: the actuals_*.json row also carries an `mtime` field; the dashboard
+// paints that row amber when the most recent actuals file is older than 7 days,
+// red when older than 14 days. Exposed as a window-scope helper so the
+// regression test in tests/test_chart_input_coverage.py can call it directly.
+function chartInputAgeBand(mtime) {
+  if (!mtime) return {band: "red", ageDays: null, label: "no file"};
+  const ms = Date.parse(mtime);
+  if (Number.isNaN(ms)) return {band: "red", ageDays: null, label: "bad mtime"};
+  const ageDays = (Date.now() - ms) / 86400000;
+  if (ageDays > 14) return {band: "red", ageDays: ageDays, label: `${Math.round(ageDays)}d old`};
+  if (ageDays > 7) return {band: "amber", ageDays: ageDays, label: `${Math.round(ageDays)}d old`};
+  return {band: "ok", ageDays: ageDays, label: `${Math.round(ageDays)}d old`};
+}
+
+async function loadChartInputs() {
+  const summaryEl = document.getElementById("chartInputsSummary");
+  const tableEl = document.getElementById("chartInputsTable");
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  try {
+    // The coverage JSON is checked into dist/modules/ alongside other dist artifacts,
+    // and the served dashboard copies it to the same dir as the other modules.
+    const resp = await fetch("chart-input-coverage.json", {cache:"no-store"});
+    if (!resp.ok) throw new Error("chart-input-coverage.json not available");
+    const data = await resp.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    const monitored = items.filter(i => i.monitor_check).length;
+    const unmonitored = items.length - monitored;
+    const color = unmonitored === 0 ? "var(--green)" : "var(--yellow)";
+    summaryEl.innerHTML = `<div style="padding:12px 16px;border-radius:8px;border:1px solid ${color}">
+      <b style="color:${color}">${items.length} input${items.length === 1 ? "" : "s"}</b>
+      · <b style="color:var(--green)">${monitored} monitored</b>
+      · <b style="color:${unmonitored === 0 ? "var(--green)" : "var(--yellow)"}">${unmonitored} unmonitored</b>
+      · generated ${esc(data.generated_at || "n/a")}</div>`;
+
+    // Unmonitored rows are visually distinct: yellow background + a "(no monitor)" badge
+    // so the gap is unmistakable; monitored rows stay on the default card background.
+    // Rows carrying an `mtime` field (currently just the actuals_*.json aggregate) are
+    // rendered with age bands: amber when >7 days old, red when >14 days old.
+    let html = `<table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr>
+      <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd">Name</th>
+      <th style="text-align:left;padding:6px;border-bottom:2px solid #ddd">Freshness source</th>
+      <th style="padding:6px;border-bottom:2px solid #ddd">Monitor</th>
+      <th style="padding:6px;border-bottom:2px solid #ddd">Last checked</th>
+    </tr></thead><tbody>`;
+    items.forEach(it => {
+      const monitored = !!it.monitor_check;
+      let rowBg = monitored ? "var(--card)" : "var(--yellow-bg)";
+      let monitorCell = monitored
+        ? `<span style="color:var(--green);font-weight:bold">✓ monitored</span>`
+        : `<span style="color:var(--yellow);font-weight:bold">⚠ no monitor</span>`;
+
+      // JEG-317: age band for inputs that carry an `mtime` field. mtime is null
+      // when the file is missing — that's red, not silently ok. The thresholds
+      // (7 days, 14 days) are the documented contract in the builder.
+      if (Object.prototype.hasOwnProperty.call(it, "mtime")) {
+        const ab = chartInputAgeBand(it.mtime);
+        if (ab.band === "red") {
+          rowBg = "var(--red-bg)";
+          monitorCell = `<span style="color:var(--red);font-weight:bold">✗ ${esc(ab.label)}</span>`;
+        } else if (ab.band === "amber") {
+          rowBg = "var(--yellow-bg)";
+          monitorCell = `<span style="color:var(--yellow);font-weight:bold">⚠ ${esc(ab.label)}</span>`;
+        } else if (ab.band === "ok") {
+          monitorCell = `<span style="color:var(--green);font-weight:bold">✓ ${esc(ab.label)}</span>`;
+        }
+      }
+
+      html += `<tr style="background:${rowBg}">
+        <td style="padding:6px;border-bottom:1px solid #eee;font-family:monospace;font-size:11px">${esc(it.name)}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee">${esc(it.freshness_source || "")}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee;text-align:center">${monitorCell}</td>
+        <td style="padding:6px;border-bottom:1px solid #eee;font-family:monospace;font-size:11px;text-align:right">${esc(it.last_checked || "—")}</td>
+      </tr>`;
+    });
+    html += `</tbody></table>`;
+    tableEl.innerHTML = html;
+  } catch (e) {
+    summaryEl.innerHTML = `<div style="color:var(--red)">Failed to load chart-input coverage: ${esc(e.message)}</div>`;
+    tableEl.innerHTML = `<div style="color:var(--grey)">Run <code>python3 pipelines/build_chart_input_coverage.py</code> to generate <code>dist/modules/chart-input-coverage.json</code>.</div>`;
+  }
+}
+loadChartInputs();
+loadDiagnostics();
+
+main().catch(e => {
+  const el = document.getElementById("err");
+  el.style.display = "block";
+  el.innerHTML = "<b>Dashboard failed to initialize:</b> " + String(e).slice(0, 300);
+});
+
+// ============ PLAYER TRACE ============
+let traceData = null;
+
+async function loadPlayerTrace() {
+  const select = document.getElementById("playerSelect");
+  const status = document.getElementById("traceStatus");
+  const output = document.getElementById("traceOutput");
+  
+  try {
+    const traceRes = await firstOk(TRACE_PATHS);
+    traceData = traceRes ? traceRes.json : null;
+    if (!traceData || !traceData.players) {
+      throw new Error("No trace data");
+    }
+    
+    // Populate dropdown
+    select.innerHTML = traceData.players.map(p => 
+      `<option value="${p.player_key}">${p.name}</option>`
+    ).join("");
+    
+    // Default to Josh Allen if present (good demo of the native_value fix)
+    const josh = traceData.players.find(p => p.name.toLowerCase().includes("josh allen"));
+    if (josh) select.value = josh.player_key;
+    
+    select.onchange = () => renderPlayerTrace(parseInt(select.value));
+    renderPlayerTrace(parseInt(select.value));
+    
+    status.textContent = `${traceData.players.length} players · ${traceData.sources.length} sources`;
+  } catch(e) {
+    status.textContent = "Trace data not available. Run python3 pipelines/build_player_trace.py";
+    output.innerHTML = `<div style="color:var(--dim);font-size:13px">Player trace data not available.</div>`;
+  }
+}
+
+function renderPlayerTrace(playerKey) {
+  const output = document.getElementById("traceOutput");
+  const crossEl = document.getElementById("crossSource");
+  if (!traceData) return;
+  
+  const player = traceData.players.find(p => p.player_key === playerKey);
+  if (!player) {
+    output.innerHTML = `<div style="color:var(--dim)">Player not found</div>`;
+    return;
+  }
+  
+  const stageLogic = traceData.stage_logic || {};
+  
+  // Build per-source trace tables
+  let html = "";
+  const sourceSummaries = [];
+  
+  for (const src of traceData.sources) {
+    const sdata = player.sources[src];
+    if (!sdata) continue;
+    
+    const combos = Object.entries(sdata.combos || {});
+    if (combos.length === 0 && !sdata.snapshot) continue;
+    
+    html += `<div style="margin-bottom:20px;border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--card2)">`;
+    html += `<h3 style="font-size:14px;margin-bottom:12px;text-transform:capitalize">${src}</h3>`;
+    
+    // Snapshot row
+    if (sdata.snapshot) {
+      const snap = sdata.snapshot;
+      const nv = snap.native_value, v = snap.value;
+      const mismatch = (nv != null && v != null && Math.abs(nv - v) > 0.01);
+      html += `<div style="margin-bottom:8px;padding:8px 12px;background:${mismatch ? 'var(--yellow-bg)' : 'transparent'};border-radius:6px">`;
+      html += `<b style="font-size:12px;color:var(--dim)">SNAPSHOT</b> — `;
+      html += `native_value=<b>${nv ?? '—'}</b>, value=<b>${v ?? '—'}</b>`;
+      if (mismatch) {
+        html += ` <span style="color:var(--yellow);font-size:12px">⚠ Fields differ — pipeline uses native_value</span>`;
+      }
+      html += `<div style="font-size:11px;color:var(--faint);margin-top:4px">${stageLogic.snapshot || ''}</div>`;
+      html += `</div>`;
+    }
+    
+    // Per-combo stages
+    for (const [comboKey, cdata] of combos) {
+      html += `<div style="margin:8px 0;padding:10px 12px;border-left:3px solid var(--line);">`;
+      html += `<div style="font-size:12px;color:var(--dim);margin-bottom:6px"><b>${comboKey}</b></div>`;
+      
+      const stages = [
+        ["Section", cdata.section_native, stageLogic.section],
+        ["Reindexed", cdata.reindexed_value, stageLogic.reindexed],
+        ["Fixture", cdata.fixture_reindexed, stageLogic.fixture],
+      ];
+      
+      // Check for drops (player in earlier stage but not later)
+      let prevVal = null;
+      for (const [stageName, val, logic] of stages) {
+        const hasVal = val != null;
+        const dropped = prevVal != null && !hasVal;
+        const isNative = stageName === "Section";
+        const displayVal = isNative ? (cdata.section_native ?? cdata.reindexed_native ?? cdata.fixture_native) : val;
+        
+        if (displayVal != null || stageName === "Section") {
+          html += `<div style="margin:4px 0;font-size:13px">`;
+          html += `<span style="color:var(--dim);font-size:11px;text-transform:uppercase">${stageName}:</span> `;
+          if (dropped) {
+            html += `<span style="color:var(--red);font-weight:bold">✗ DROPPED</span> <span style="font-size:11px;color:var(--dim)">(was ${prevVal})</span>`;
+          } else if (displayVal != null) {
+            html += `<b>${typeof displayVal === 'number' ? displayVal.toFixed(2) : displayVal}</b>`;
+            // Show ratio vs previous
+            if (prevVal != null && typeof prevVal === 'number' && typeof displayVal === 'number' && prevVal !== 0) {
+              const ratio = displayVal / prevVal;
+              if (Math.abs(ratio - 1) > 0.01) {
+                html += ` <span style="font-size:11px;color:var(--dim)">(${ratio.toFixed(2)}x)</span>`;
+              }
+            }
+          } else {
+            html += `<span style="color:var(--faint)">—</span>`;
+          }
+          html += `</div>`;
+        }
+        if (displayVal != null) prevVal = displayVal;
+      }
+      html += `</div>`;
+      
+      // Collect for cross-source comparison (use fixture value)
+      if (cdata.fixture_reindexed != null) {
+        sourceSummaries.push({source: src, combo: comboKey, value: cdata.fixture_reindexed});
+      } else if (cdata.reindexed_value != null) {
+        sourceSummaries.push({source: src, combo: comboKey, value: cdata.reindexed_value});
+      }
+    }
+    html += `</div>`;
+  }
+  
+  if (!html) {
+    html = `<div style="color:var(--dim)">No trace data for ${player.name}</div>`;
+  }
+  
+  output.innerHTML = html;
+  
+  // Cross-source comparison
+  if (sourceSummaries.length > 1) {
+    const vals = sourceSummaries.map(s => s.value);
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const spread = max - min;
+    const mid = (max + min) / 2;
+    const spreadPct = mid > 0 ? (spread / mid * 100) : 0;
+    
+    let crossHtml = `<h3 style="font-size:14px;margin-bottom:10px">Cross-source comparison — ${player.name}</h3>`;
+    crossHtml += `<div style="font-size:12px;color:var(--dim);margin-bottom:8px">`;
+    crossHtml += `Spread: <b>${spread.toFixed(1)}</b> (${spreadPct.toFixed(0)}%) · `;
+    crossHtml += `Range: ${min.toFixed(1)} – ${max.toFixed(1)}`;
+    if (spreadPct > 50) {
+      crossHtml += ` <span style="color:var(--red)">⚠ High disagreement — investigate</span>`;
+    } else if (spreadPct > 25) {
+      crossHtml += ` <span style="color:var(--yellow)">⚠ Moderate disagreement</span>`;
+    } else {
+      crossHtml += ` <span style="color:var(--green)">✓ Sources agree</span>`;
+    }
+    crossHtml += `</div>`;
+    
+    // Bar chart
+    crossHtml += `<div style="display:flex;flex-direction:column;gap:6px">`;
+    const sorted = [...sourceSummaries].sort((a, b) => b.value - a.value);
+    for (const s of sorted) {
+      const pct = max > 0 ? (s.value / max * 100) : 0;
+      const isMax = s.value === max, isMin = s.value === min;
+      crossHtml += `<div style="display:flex;align-items:center;gap:10px;font-size:13px">`;
+      crossHtml += `<span style="width:120px;text-transform:capitalize;color:var(--dim)">${s.source}</span>`;
+      crossHtml += `<div style="flex:1;height:20px;background:#1a2230;border-radius:4px;position:relative">`;
+      crossHtml += `<div style="height:100%;width:${pct}%;background:${isMax ? 'var(--green)' : isMin ? 'var(--red)' : 'var(--blue)'};border-radius:4px"></div>`;
+      crossHtml += `</div>`;
+      crossHtml += `<span style="width:60px;text-align:right"><b>${s.value.toFixed(1)}</b></span>`;
+      crossHtml += `</div>`;
+    }
+    crossHtml += `</div>`;
+    crossHtml += `<div style="font-size:11px;color:var(--faint);margin-top:8px">Green = highest, red = lowest. Large spreads may indicate a source using stale or flattened values.</div>`;
+    
+    crossEl.innerHTML = crossHtml;
+  } else {
+    crossEl.innerHTML = "";
+  }
+}
+
+// ============ AGGREGATE DIAGNOSTICS ============
+async function loadDiagnostics() {
+  const anomalyEl = document.getElementById("anomalyList");
+  const curveEl = document.getElementById("curveHealth");
+  
+  try {
+    const diagRes = await firstOk(DIAG_PATHS);
+    const data = diagRes ? diagRes.json : null;
+    if (!data) throw new Error("No data");
+    
+    // Anomalies
+    const anomalies = data.anomalies || [];
+    if (anomalies.length > 0) {
+      let html = `<h3 style="font-size:14px;margin-bottom:10px">Cross-source anomalies (${anomalies.length})</h3>`;
+      html += `<div style="font-size:12px;color:var(--dim);margin-bottom:10px">Players where sources disagree sharply. Click to trace.</div>`;
+      html += `<div style="display:flex;flex-direction:column;gap:8px">`;
+      for (const a of anomalies.slice(0, 10)) {
+        const sevColor = a.severity === "high" ? "var(--red)" : "var(--yellow)";
+        html += `<div style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card2);cursor:pointer" onclick="document.getElementById('playerSelect').value='${a.player_key}';renderPlayerTrace(${a.player_key});document.getElementById('playerTraceCard').scrollIntoView({behavior:'smooth'})">`;
+        html += `<div style="display:flex;justify-content:space-between;align-items:center">`;
+        html += `<b>${a.player}</b>`;
+        html += `<span style="color:${sevColor};font-size:12px;font-weight:bold">${a.spread_pct}% spread</span>`;
+        html += `</div>`;
+        html += `<div style="font-size:12px;color:var(--dim);margin-top:4px">`;
+        html += Object.entries(a.values).map(([src, v]) => `${src}: ${v}`).join(" · ");
+        html += `</div>`;
+        html += `</div>`;
+      }
+      html += `</div>`;
+      anomalyEl.innerHTML = html;
+    } else {
+      anomalyEl.innerHTML = `<div style="color:var(--green);font-size:13px">✓ No high-disagreement anomalies found.</div>`;
+    }
+    
+    // Curve health
+    const curves = data.curve_checks || {};
+    let curveHtml = `<h3 style="font-size:14px;margin-bottom:10px">Curve shape health</h3>`;
+    curveHtml += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">`;
+    for (const [src, check] of Object.entries(curves)) {
+      const ok = check.smooth;
+      curveHtml += `<div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card2)">`;
+      curveHtml += `<div style="font-size:13px;font-weight:bold;text-transform:capitalize;margin-bottom:6px">${src}</div>`;
+      curveHtml += `<div style="font-size:12px;color:var(--dim)">${check.n_players} players · ${check.max} max</div>`;
+      if (ok) {
+        curveHtml += `<div style="color:var(--green);font-size:12px;margin-top:6px">✓ Smooth decline</div>`;
+      } else {
+        curveHtml += `<div style="color:var(--red);font-size:12px;margin-top:6px">✗ ${check.spikes.length} spike(s)</div>`;
+        for (const s of check.spikes.slice(0, 3)) {
+          curveHtml += `<div style="font-size:11px;color:var(--dim)">Rank ${s.rank}: ${s.prev} → ${s.curr} (${s.ratio}x)</div>`;
+        }
+      }
+      curveHtml += `</div>`;
+    }
+    curveHtml += `</div>`;
+    curveEl.innerHTML = curveHtml;
+    
+  } catch(e) {
+    anomalyEl.innerHTML = `<div style="color:var(--dim);font-size:13px">Diagnostics not available. Run <code>python3 pipelines/build_aggregate_diagnostics.py</code>.</div>`;
+  }
+}
+
+// JEG-316: render the Chart inputs at risk panel. Reads the chart_inputs
+// section emitted by pipelines/check_reference_freshness.py and paints each
+// row with its age-band color (green/yellow/red/unknown). Lives next to the
+// panel it renders (the only region of modules/dashboard.html this ticket
+// touches) and is invoked once on load.
+async function renderChartInputsRisk() {
+  const host = document.getElementById("chartInputsRisk");
+  const summaryEl = document.getElementById("chartInputsRiskSummary");
+  if (!host || !summaryEl) return;
+  const card = document.getElementById("chartInputsRiskCard");
+  if (card) card.hidden = false;
+  const paths = [
+    "../assets/reference-freshness.json",  // the deployed copy (JEG-424)
+    "../output/reference-freshness.json",
+    "reference-freshness.json",
+    "output/reference-freshness.json",
+    "../app/trade-value-chart/assets/reference-freshness.json",
+  ];
+  let payload = null;
+  for (const p of paths) {
+    try {
+      const r = await fetch(p, {cache:"no-store"});
+      if (r.ok) { payload = await r.json(); break; }
+    } catch (_) { /* try next */ }
+  }
+  if (!payload) {
+    summaryEl.innerHTML = `<div style="color:var(--dim);font-size:13px">Reference-freshness artifact not available. Run <code>python3 pipelines/check_reference_freshness.py</code>.</div>`;
+    host.innerHTML = "";
+    return;
+  }
+  const rows = Array.isArray(payload.chart_inputs) ? payload.chart_inputs : [];
+  const summary = payload.summary || {};
+  const colorVar = { green:"var(--green)", yellow:"var(--yellow)", red:"var(--red)", unknown:"var(--grey)" };
+  const colorLabel = { green:"within window", yellow:"warning band", red:"past window", unknown:"no date recorded" };
+  const atRisk = summary.chart_input_at_risk_count ?? rows.filter(r => ["yellow","red"].includes(r.color)).length;
+  const summaryColor = atRisk > 0 ? "var(--red)" : "var(--green)";
+  summaryEl.innerHTML = `
+    <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim);align-items:center">
+      <span><b>${rows.length}</b> tracked</span>
+      <span style="color:${summaryColor};font-weight:700">${atRisk} at risk</span>
+      <span>max-age window: ${summary.max_age_days ?? "?"}d</span>
+      <span>audit: ${payload.today || "unknown"}</span>
+    </div>`;
+  if (rows.length === 0) {
+    host.innerHTML = `<div style="color:var(--dim);font-size:13px">No chart-input rows reported. Check <code>pipelines/check_reference_freshness.py</code> <code>DEFAULT_CHART_INPUT_KEYS</code>.</div>`;
+    return;
+  }
+  host.innerHTML = rows.map(item => {
+    const c = colorVar[item.color] || colorVar.unknown;
+    const age = typeof item.age_days === "number" ? `${item.age_days}d old` : "age unknown";
+    const value = item.value === null || item.value === undefined || item.value === ""
+      ? "<code>missing</code>"
+      : `<code>${String(item.value).replace(/</g, "&lt;")}</code>`;
+    const band = colorLabel[item.color] || item.color || "unknown";
+    return `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card2);margin-bottom:8px">
+        <span style="width:10px;height:10px;border-radius:50%;background:${c};flex:none"></span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700">${item.label || item.key}</div>
+          <div style="font-size:11.5px;color:var(--faint);margin-top:2px"><code>${item.key}</code> · ${band}</div>
+        </div>
+        <div style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--dim);text-align:right">
+          ${value}<br><span style="color:${c}">${age}</span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+if (typeof renderAll === "function") {
+  // existing renderAll framework hook (no-op if absent — renderChartInputsRisk
+  // is also called directly below).
+} else {
+  document.addEventListener("DOMContentLoaded", renderChartInputsRisk);
+}
+// JEG-316: call the chart-inputs renderer directly so the panel renders even
+// if the page never invokes a top-level renderAll (some callers skip it when
+// upstream sections fail to load).
+renderChartInputsRisk();
+</script>
+</body>
+</html>

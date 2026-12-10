@@ -1,0 +1,2178 @@
+{
+  "generated_at": "2026-09-30T05:46:07.872569+00:00",
+  "method": "Grain-to-grain: ESPN's live human-readable projections page vs what the pipeline ingested. Live page scraped by rendered browser, no API. Stat grains must match within rounding tolerance (1.0). FPTS is NOT compared (page is full PPR, pipeline is Half-PPR).",
+  "live_source": {
+    "url": "https://fantasy.espn.com/football/players/projections",
+    "title": "2026 Ranking & Projections - FFL PPR Scoring - ESPN Fantasy Football",
+    "scraped_at": "2026-09-30T10:11:54-05:00",
+    "scoring": "FFL PPR Scoring (full PPR)",
+    "projection_type": "2026 Season projections (ROS - rest of season)"
+  },
+  "pipeline_source": "data/inputs/espn_projections.csv (from ESPN API - NOT a live page)",
+  "tolerance": {
+    "pass_yds": 5.0,
+    "pass_tds": 1.0,
+    "rush_yds": 5.0,
+    "rush_tds": 1.0,
+    "receptions": 1.0,
+    "rec_yds": 5.0,
+    "rec_tds": 1.0
+  },
+  "input_columns": [
+    {
+      "key": "pass_yds",
+      "label": "Pass Yds"
+    },
+    {
+      "key": "pass_tds",
+      "label": "Pass TD"
+    },
+    {
+      "key": "rush_yds",
+      "label": "Rush Yds"
+    },
+    {
+      "key": "rush_tds",
+      "label": "Rush TD"
+    },
+    {
+      "key": "receptions",
+      "label": "Rec"
+    },
+    {
+      "key": "rec_yds",
+      "label": "Rec Yds"
+    },
+    {
+      "key": "rec_tds",
+      "label": "Rec TD"
+    }
+  ],
+  "players": [
+    {
+      "player_key": "jahmyr gibbs",
+      "name": "Jahmyr Gibbs",
+      "pos": "RB",
+      "team": "DET",
+      "chart_value": 70.0,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 365.74,
+      "csv_ros_half_ppr": 333.66,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1391,
+          "pipeline_input": 1391.2,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 15,
+          "pipeline_input": 14.7,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 66,
+          "pipeline_input": 66.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 535,
+          "pipeline_input": 534.9,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 3,
+          "pipeline_input": 3.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "bijan robinson",
+      "name": "Bijan Robinson",
+      "pos": "RB",
+      "team": "ATL",
+      "chart_value": 52.0,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 294.05,
+      "csv_ros_half_ppr": 268.28,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1207,
+          "pipeline_input": 1207.4,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 9,
+          "pipeline_input": 8.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 55,
+          "pipeline_input": 54.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 518,
+          "pipeline_input": 518.4,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 3,
+          "pipeline_input": 2.8,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "kenneth walker iii",
+      "name": "Kenneth Walker III",
+      "pos": "RB",
+      "team": "KC",
+      "chart_value": 50.1,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 283.48,
+      "csv_ros_half_ppr": 261.51,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1197,
+          "pipeline_input": 1196.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 10,
+          "pipeline_input": 10.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 45,
+          "pipeline_input": 45.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 383,
+          "pipeline_input": 382.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 3,
+          "pipeline_input": 3.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "derrick henry",
+      "name": "Derrick Henry",
+      "pos": "RB",
+      "team": "BAL",
+      "chart_value": 48.8,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 265.0,
+      "csv_ros_half_ppr": 256.77,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1380,
+          "pipeline_input": 1380.3,
+          "diff": 0.3,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 14,
+          "pipeline_input": 14.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 20,
+          "pipeline_input": 20.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 180,
+          "pipeline_input": 179.9,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "jonathan taylor",
+      "name": "Jonathan Taylor",
+      "pos": "RB",
+      "team": "IND",
+      "chart_value": 48.7,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 275.56,
+      "csv_ros_half_ppr": 256.54,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1233,
+          "pipeline_input": 1233.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 12,
+          "pipeline_input": 12.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 41,
+          "pipeline_input": 41.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 328,
+          "pipeline_input": 327.9,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.2,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "christian mccaffrey",
+      "name": "Christian McCaffrey",
+      "pos": "RB",
+      "team": "SF",
+      "chart_value": 47.6,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 285.6,
+      "csv_ros_half_ppr": 252.46,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 890,
+          "pipeline_input": 890.1,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 8,
+          "pipeline_input": 8.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 68,
+          "pipeline_input": 67.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 581,
+          "pipeline_input": 581.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 3,
+          "pipeline_input": 3.5,
+          "diff": 0.5,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "ashton jeanty",
+      "name": "Ashton Jeanty",
+      "pos": "RB",
+      "team": "LV",
+      "chart_value": 41.4,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 259.08,
+      "csv_ros_half_ppr": 229.94,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 965,
+          "pipeline_input": 965.4,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 7,
+          "pipeline_input": 7.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 60,
+          "pipeline_input": 59.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 472,
+          "pipeline_input": 472.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 2,
+          "pipeline_input": 2.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "james cook",
+      "name": "James Cook III",
+      "pos": "RB",
+      "team": "BUF",
+      "chart_value": 41.4,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 241.57,
+      "csv_ros_half_ppr": 229.83,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1256,
+          "pipeline_input": 1255.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 10,
+          "pipeline_input": 9.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 28,
+          "pipeline_input": 27.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 225,
+          "pipeline_input": 225.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "puka nacua",
+      "name": "Puka Nacua",
+      "pos": "WR",
+      "team": "LAR",
+      "chart_value": 40.8,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 293.26,
+      "csv_ros_half_ppr": 244.55,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 63,
+          "pipeline_input": 63.4,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 1,
+          "pipeline_input": 0.8,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 99,
+          "pipeline_input": 99.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 1334,
+          "pipeline_input": 1333.6,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 8,
+          "pipeline_input": 8.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "jaxon smithnjigba",
+      "name": "Jaxon Smith-Njigba",
+      "pos": "WR",
+      "team": "SEA",
+      "chart_value": 40.4,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 292.97,
+      "csv_ros_half_ppr": 243.01,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 21,
+          "pipeline_input": 20.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 0,
+          "pipeline_input": 0.2,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 103,
+          "pipeline_input": 103.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 1347,
+          "pipeline_input": 1346.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 9,
+          "pipeline_input": 8.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "jamarr chase",
+      "name": "Ja'Marr Chase",
+      "pos": "WR",
+      "team": "CIN",
+      "chart_value": 38.0,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 286.87,
+      "csv_ros_half_ppr": 234.74,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 17,
+          "pipeline_input": 17.3,
+          "diff": 0.3,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 0,
+          "pipeline_input": 0.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 106,
+          "pipeline_input": 105.5,
+          "diff": 0.5,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 1215,
+          "pipeline_input": 1214.6,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 10,
+          "pipeline_input": 9.7,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "amonra st brown",
+      "name": "Amon-Ra St. Brown",
+      "pos": "WR",
+      "team": "DET",
+      "chart_value": 37.6,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 283.97,
+      "csv_ros_half_ppr": 233.1,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 10,
+          "pipeline_input": 9.9,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 0,
+          "pipeline_input": 0.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 103,
+          "pipeline_input": 102.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 1226,
+          "pipeline_input": 1226.1,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 10,
+          "pipeline_input": 9.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "chase brown",
+      "name": "Chase Brown",
+      "pos": "RB",
+      "team": "CIN",
+      "chart_value": 36.3,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 236.04,
+      "csv_ros_half_ppr": 211.38,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1011,
+          "pipeline_input": 1011.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 7,
+          "pipeline_input": 6.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 52,
+          "pipeline_input": 51.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 317,
+          "pipeline_input": 316.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 2,
+          "pipeline_input": 1.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "bucky irving",
+      "name": "Bucky Irving",
+      "pos": "RB",
+      "team": "TB",
+      "chart_value": 35.3,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 225.63,
+      "csv_ros_half_ppr": 207.81,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1156,
+          "pipeline_input": 1156.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 6,
+          "pipeline_input": 6.2,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 38,
+          "pipeline_input": 38.2,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 275,
+          "pipeline_input": 274.6,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "javonte williams",
+      "name": "Javonte Williams",
+      "pos": "RB",
+      "team": "DAL",
+      "chart_value": 34.1,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 220.3,
+      "csv_ros_half_ppr": 203.45,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 977,
+          "pipeline_input": 977.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 10,
+          "pipeline_input": 9.8,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 36,
+          "pipeline_input": 35.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 217,
+          "pipeline_input": 217.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.2,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "saquon barkley",
+      "name": "Saquon Barkley",
+      "pos": "RB",
+      "team": "PHI",
+      "chart_value": 33.5,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 212.9,
+      "csv_ros_half_ppr": 201.37,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 1171,
+          "pipeline_input": 1170.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 7,
+          "pipeline_input": 6.8,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 26,
+          "pipeline_input": 26.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 215,
+          "pipeline_input": 214.9,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.5,
+          "diff": 0.5,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "breece hall",
+      "name": "Breece Hall",
+      "pos": "RB",
+      "team": "NYJ",
+      "chart_value": 31.4,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 212.01,
+      "csv_ros_half_ppr": 193.61,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 905,
+          "pipeline_input": 905.2,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 7,
+          "pipeline_input": 7.5,
+          "diff": 0.5,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 38,
+          "pipeline_input": 38.5,
+          "diff": 0.5,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 304,
+          "pipeline_input": 304.4,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 1.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "justin jefferson",
+      "name": "Justin Jefferson",
+      "pos": "WR",
+      "team": "MIN",
+      "chart_value": 30.7,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 253.57,
+      "csv_ros_half_ppr": 208.34,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 10,
+          "pipeline_input": 9.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 0,
+          "pipeline_input": 0.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 91,
+          "pipeline_input": 91.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 1119,
+          "pipeline_input": 1119.4,
+          "diff": 0.4,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 8,
+          "pipeline_input": 8.2,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "jeremiyah love",
+      "name": "Jeremiyah Love",
+      "pos": "RB",
+      "team": "ARI",
+      "chart_value": 29.9,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 206.35,
+      "csv_ros_half_ppr": 188.07,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 924,
+          "pipeline_input": 923.7,
+          "diff": 0.3,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 6,
+          "pipeline_input": 6.4,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 39,
+          "pipeline_input": 39.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 280,
+          "pipeline_input": 280.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 2,
+          "pipeline_input": 1.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "chuba hubbard",
+      "name": "Chuba Hubbard",
+      "pos": "RB",
+      "team": "CAR",
+      "chart_value": 29.9,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 207.66,
+      "csv_ros_half_ppr": 188.01,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 950,
+          "pipeline_input": 949.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 6,
+          "pipeline_input": 5.7,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 41,
+          "pipeline_input": 41.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 274,
+          "pipeline_input": 274.1,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 2,
+          "pipeline_input": 1.8,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "josh allen",
+      "name": "Josh Allen",
+      "pos": "QB",
+      "team": "BUF",
+      "chart_value": 29.5,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 316.05,
+      "csv_ros_half_ppr": 338.47,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": 3400,
+          "pipeline_input": 3399.7,
+          "diff": 0.3,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": 22,
+          "pipeline_input": 22.3,
+          "diff": 0.3,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 473,
+          "pipeline_input": 472.8,
+          "diff": 0.2,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 11,
+          "pipeline_input": 11.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        }
+      ]
+    },
+    {
+      "player_key": "cam skattebo",
+      "name": "Cameron Skattebo",
+      "pos": "RB",
+      "team": "NYG",
+      "chart_value": 28.8,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 199.66,
+      "csv_ros_half_ppr": 184.01,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 933,
+          "pipeline_input": 932.5,
+          "diff": 0.5,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 7,
+          "pipeline_input": 6.8,
+          "diff": 0.2,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 34,
+          "pipeline_input": 34.5,
+          "diff": 0.5,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 273,
+          "pipeline_input": 273.1,
+          "diff": 0.1,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 1,
+          "pipeline_input": 0.9,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "dandre swift",
+      "name": "D'Andre Swift",
+      "pos": "RB",
+      "team": "CHI",
+      "chart_value": 28.7,
+      "live_page_found": false,
+      "csv_found": true,
+      "coverage": "not_in_live_top30",
+      "live_fpts_ppr": null,
+      "csv_ros_half_ppr": 183.77,
+      "all_grains_match": false,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": null,
+          "pipeline_input": 894.6,
+          "diff": null,
+          "tolerance": 5.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": null,
+          "pipeline_input": 7.3,
+          "diff": null,
+          "tolerance": 1.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": null,
+          "pipeline_input": 33.9,
+          "diff": null,
+          "tolerance": 1.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": null,
+          "pipeline_input": 281.6,
+          "diff": null,
+          "tolerance": 5.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": null,
+          "pipeline_input": 0.9,
+          "diff": null,
+          "tolerance": 1.0,
+          "match": false,
+          "note": "missing on one side"
+        }
+      ]
+    },
+    {
+      "player_key": "ceedee lamb",
+      "name": "CeeDee Lamb",
+      "pos": "WR",
+      "team": "DAL",
+      "chart_value": 28.2,
+      "live_page_found": true,
+      "csv_found": true,
+      "coverage": "ok",
+      "live_fpts_ppr": 243.85,
+      "csv_ros_half_ppr": 199.33,
+      "all_grains_match": true,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": 10,
+          "pipeline_input": 10.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": 0,
+          "pipeline_input": 0.1,
+          "diff": 0.1,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": 90,
+          "pipeline_input": 89.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": 1073,
+          "pipeline_input": 1073.3,
+          "diff": 0.3,
+          "tolerance": 5.0,
+          "match": true,
+          "note": null
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": 8,
+          "pipeline_input": 7.6,
+          "diff": 0.4,
+          "tolerance": 1.0,
+          "match": true,
+          "note": null
+        }
+      ]
+    },
+    {
+      "player_key": "jaylen warren",
+      "name": "Jaylen Warren",
+      "pos": "RB",
+      "team": "PIT",
+      "chart_value": 27.3,
+      "live_page_found": false,
+      "csv_found": true,
+      "coverage": "not_in_live_top30",
+      "live_fpts_ppr": null,
+      "csv_ros_half_ppr": 178.41,
+      "all_grains_match": false,
+      "grains": [
+        {
+          "key": "pass_yds",
+          "label": "Pass Yds",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 5.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "pass_tds",
+          "label": "Pass TD",
+          "live_page": null,
+          "pipeline_input": 0.0,
+          "diff": 0.0,
+          "tolerance": 1.0,
+          "match": true,
+          "note": "n/a on page (=0)"
+        },
+        {
+          "key": "rush_yds",
+          "label": "Rush Yds",
+          "live_page": null,
+          "pipeline_input": 847.5,
+          "diff": null,
+          "tolerance": 5.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "rush_tds",
+          "label": "Rush TD",
+          "live_page": null,
+          "pipeline_input": 4.1,
+          "diff": null,
+          "tolerance": 1.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "receptions",
+          "label": "Rec",
+          "live_page": null,
+          "pipeline_input": 44.7,
+          "diff": null,
+          "tolerance": 1.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "rec_yds",
+          "label": "Rec Yds",
+          "live_page": null,
+          "pipeline_input": 347.1,
+          "diff": null,
+          "tolerance": 5.0,
+          "match": false,
+          "note": "missing on one side"
+        },
+        {
+          "key": "rec_tds",
+          "label": "Rec TD",
+          "live_page": null,
+          "pipeline_input": 2.0,
+          "diff": null,
+          "tolerance": 1.0,
+          "match": false,
+          "note": "missing on one side"
+        }
+      ]
+    }
+  ]
+}
