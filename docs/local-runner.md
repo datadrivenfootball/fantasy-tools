@@ -160,6 +160,15 @@ merge origin/main to resolve a conflict. The statuses we post cannot satisfy
 the required checks (they are pinned to the GitHub Actions app), so merges keep
 using `--admin`. Touch `~/ddf-runner/auto-gate.off` to pause automatic gates.
 
+**Inherited failures (JEG-1913):** When a blocking step fails, `pr-gate.sh`
+checks whether every failure also appears in `docs/baseline-reds/registry.json`
+(with a `local` context entry) **and** also fails on the current `origin/main`
+head. If both conditions hold the step is marked INHERITED, not FAIL, and the
+gate still passes. The result file starts `passed; N inherited from main …` and
+`merge-pr.sh` accepts it. A failure that passes on main, or that lacks a
+registry ticket, still blocks. Per-test main results are cached in
+`~/ddf-runner/gates/results/main-<sha>-tests.json` to avoid re-running them.
+
 ## Avoiding merge conflicts
 
 Measured on main, 30 days to 2026-11-30: the Makefile took 77 human commits,
