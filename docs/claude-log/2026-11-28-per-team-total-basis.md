@@ -122,3 +122,23 @@ Supabase (off limits here). Left as round numbers in the new units:
 - `tests/test_fractional_seats_stability.py` `BOUND = 1.0`: still passes.
 Scale-invariant (checked): display floors of 0.05 (half the shown digit),
 `CURVE_COLLAPSE_FLOOR` (chart scale), two-tier leg's 70 cap, draft dollars.
+
+### Stage 2 checks (2026-12-09, on the merged branch, live snapshot)
+
+- Python reference, default vs `pie_basis: per_slot_28`, all 25
+  `ref.settings()` (3 scorings x 8/10/12/14 x sf0/sf1 plus the cw9 lineup
+  setting), every numeric leaf of `compute()` (views, prior week, pipeline):
+  166,089 leaves scaled by exactly `pie_new / pie_old` (1.020408 on sf0,
+  0.892857 on sf1), 726,733 unchanged (weights, allocation, counts, PPG),
+  0 neither; worst relative error 1.05e-15 (half_ppr/12/sf1 Indexed). Rank
+  order over 900 view x series orderings: 0 inversions. (The only key
+  difference is the echoed `setting.pie_basis`.)
+- `value_check compare --rerun-engine --strict` (JS engine at its default vs
+  the Python reference at its default): agree, 984,370 values, 0
+  mismatches; pie 25/25 equal; DDF Value max diff 5.7e-14. In this snapshot
+  usatoday, fantasypros and cbs have no fixture section, so 0 compared for
+  them (data state, same on main).
+- Pre-existing on origin/main e99807895, not this change:
+  `test_spec_reference_value_pipeline LiveDump.test_ppr12_and_superflex`
+  fails `0.02 < bench < 0.15` at ppr/12/sf1 (bench share 0.019997, a ratio
+  that does not depend on the pie).
