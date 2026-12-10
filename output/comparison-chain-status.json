@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-10T11:05:13.786113+00:00",
+  "run_at": "2026-12-10T11:21:34.570749+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins | fantasycalc-half-12-qb1-section half_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
@@ -20,7 +20,13 @@
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins",
+      "fantasycalc-half-12-qb1-section half_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins"
+    ]
+  },
   "held_detail": {
     "fantasypros": {
       "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -59,7 +65,7 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Lan Larison, Phil Mafah, Roschon Johnson, Velus Jones Jr.); parse notes: RB: 3 pla",
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Lan Larison, Phil Mafah, Roschon Johnson); parse notes: RB: 3 players listed with another position ",
       "hold_severity": "amber",
       "week": 14
     },
@@ -105,10 +111,14 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins | fantasycalc-half-12-qb1-section half_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins",
+        "fantasycalc-half-12-qb1-section half_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 72 -> 72: dropped tre harris; added mack hollins"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -251,7 +261,7 @@
     "fantasycalc": {
       "served_week": 14,
       "label_week": 14,
-      "published_at": "2026-12-10T04:33:17+00:00",
+      "published_at": "2026-12-10T11:16:52+00:00",
       "basis": "section_label",
       "expected_week": 14,
       "weeks_behind": 0,
