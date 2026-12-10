@@ -633,11 +633,15 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["keys"]["ddf_value_projections"], PROJECTIONS)
         self.assertEqual(out["series"]["ddf_value_projections"], PROJECTIONS)
-        # VA-3: every setting derives the charts' Adjusted values live.
-        # Charts without Week 13 prior data (usatoday, fantasypros) are excluded
-        # with "no prior week" reason; assert_pair_or_none below checks that.
+        # VA-3: every setting derives the charts' Adjusted values live, so at
+        # the load setting all four charts have a prior week and count.
+        self.assertEqual(out["keys"]["ddf_value_charts"], CHARTS)
+        self.assertEqual(out["keys"]["ddf_value"], CHARTS)
+        self.assertEqual(out["series"]["ddf_value"], CHARTS)
+        self.assertEqual(out["series"]["ddf_value_charts"], CHARTS)
         for version in VERSIONS:
             assert_pair_or_none(self, version, out["keys"][version], out["excluded"][version])
+        self.assertTrue(set(CHARTS) <= set(out["keys"]["ddf_value"]))
         self.assertTrue(set(PROJECTIONS).isdisjoint(out["keys"]["ddf_value"]), "JEG-1073: no projection in DDF Value")
         self.assertEqual(out["problems"], [], "\n".join(out["problems"][:40]))
         self.assertEqual(out["activeAtEnd"], "indexed")
@@ -758,12 +762,13 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         if not (DIST / "index.html").exists():
             raise _render_env.unavailable("dist/ not built (run make sync)")
 
-    def test_charts_count_in_both_weeks(self):
-        # Inject usatoday and fantasypros into the prior week so all four
-        # charts have prior-week data. Those sources have data only through
-        # Week 12; we copy Week 12 natives into the prior week file and add
-        # the matching index entry. This exercises the full four-chart case
-        # that JEG-479 "Build prior week" is designed to test.
+    @classmethod
+    def _make_prior_inject_helpers(cls):
+        """Return (history_edit, week_edit) that copy Week 12 usatoday/fantasypros
+        into the prior week so all four charts have prior-week data.
+        Those sources have data only through Week 12; we copy Week 12 natives
+        into the prior week file and add the matching index entry.
+        This exercises the full four-chart case that JEG-479 is designed to test."""
         prior = page_week() - 1
         _src_week = 12  # always has all four charts
 
@@ -788,32 +793,38 @@ class DdfChartPriorWeekTest(unittest.TestCase):
                         entry["week_evidence"] = ev
                     doc["sources"][key] = entry
 
+        return add_missing_to_index, (prior, add_missing_to_week)
+
+    def test_charts_count_in_both_weeks(self):
+        history_edit, week_edit = self._make_prior_inject_helpers()
         out = run(PRIOR, init_script=DERIVED_SETTING,
-                  history_edit=add_missing_to_index,
-                  week_edit=(prior, add_missing_to_week))
+                  history_edit=history_edit,
+                  week_edit=week_edit)
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
         # JEG-1073: ddf_value = the four charts (same as ddf_value_charts); the projections are the alternate.
-        # With all four charts having prior-week data, all four are in both weeks.
+        want = {"ddf_value": CHART_SERIES, "ddf_value_charts": CHART_SERIES,
+                "ddf_value_projections": PROJECTIONS}
         for version, res in out["versions"].items():
             self.assertTrue(res["available"], (version, res))
-            assert_pair_or_none(self, version, res["sources"], res["excluded"])
+            self.assertEqual(res["excluded"], [], version)
+            self.assertEqual(res["sources"], want[version], version)
+            self.assertEqual(res["infoSeries"], want[version], version)
             self.assertGreater(res["compared"], 100, version)
-        # Exact chart count: all four charts participate in both weeks (JEG-479).
-        for version in ("ddf_value", "ddf_value_charts"):
-            res = out["versions"][version]
-            self.assertEqual(sorted(res["sources"]), sorted(CHARTS), (version, res))
-        proj = out["versions"]["ddf_value_projections"]
-        self.assertEqual(sorted(proj["sources"]), sorted(PROJECTIONS), proj)
 
     def test_chart_without_saved_prior_inputs_is_left_out_of_both_weeks(self):
         # JEG-676: use the normalized served week (content_week), not the
         # on-disk history week, since normalize_served_weeks bumps all sources.
         prior = page_week() - 1
+        history_edit, (_, inject_week) = self._make_prior_inject_helpers()
 
-        def drop_cbs(doc):
+        def inject_and_drop_cbs(doc):
+            inject_week(doc)
             doc["sources"].pop("cbs")
-        out = run(PRIOR, init_script=DERIVED_SETTING, week_edit=(prior, drop_cbs))
+
+        out = run(PRIOR, init_script=DERIVED_SETTING,
+                  history_edit=history_edit,
+                  week_edit=(prior, inject_and_drop_cbs))
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
         # JEG-1073: cbs is a DDF Value input, so it is out of both weeks of ddf_value and ddf_value_charts.
@@ -821,15 +832,10 @@ class DdfChartPriorWeekTest(unittest.TestCase):
             res = out["versions"][version]
             self.assertTrue(res["available"], (version, res))
             excluded = {e["key"]: e["reason"] for e in res["excluded"]}
-            # cbs was explicitly dropped from Week {prior} data.
-            self.assertIn("cbs", excluded, (version, excluded))
+            self.assertEqual(set(excluded), {"cbs"}, (version, excluded))
             self.assertTrue(excluded["cbs"].startswith(f"no prior week: no Week {prior} CBS"), excluded)
             self.assertNotIn("cbs", res["sources"])
-            # Any other excluded charts must have "no prior week" reason (data-state only).
-            for key, reason in excluded.items():
-                if key != "cbs":
-                    self.assertTrue(reason.startswith("no prior week"), (version, key, reason))
-            self.assertEqual([s for s in res["sources"] if s in CHARTS], [s for s in CHARTS if s not in excluded], version)
+            self.assertEqual([s for s in res["sources"] if s in CHART_SERIES], CHART_SERIES[:3], version)
         # The projections alternate is unaffected by dropping a chart.
         alt = out["versions"]["ddf_value_projections"]
         self.assertTrue(alt["available"], ("ddf_value_projections", alt))
@@ -841,43 +847,16 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         # vorp_views are retired, so at Full PPR / 12 / standard roster too
         # every chart's Adjusted values are derived live and have a prior
         # week.  JEG-1073: ddf_value = the four charts.
-        # Inject usatoday and fantasypros into the prior week (they have data
-        # only through Week 12) so all four charts can be asserted exactly.
-        prior = page_week() - 1
-        _src_week = 12
-
-        def add_missing_to_index(index):
-            src = index["weeks"][str(_src_week)]["sources"]
-            tgt = index["weeks"].setdefault(str(prior), {}).setdefault("sources", {})
-            for key in ("usatoday", "fantasypros"):
-                if key not in tgt:
-                    tgt[key] = dict(src[key])
-
-        def add_missing_to_week(doc):
-            w12 = json.loads((DIST / f"assets/history/week-{_src_week}.json").read_text(encoding="utf-8"))
-            for key in ("usatoday", "fantasypros"):
-                if key not in doc["sources"]:
-                    entry = dict(w12["sources"][key])
-                    # Relabel to the prior week so the JS accepts it as prior data.
-                    entry["week"] = prior
-                    if isinstance(entry.get("week_evidence"), dict):
-                        ev = dict(entry["week_evidence"])
-                        if "week_column" in ev:
-                            ev["week_column"] = prior
-                        entry["week_evidence"] = ev
-                    doc["sources"][key] = entry
-
-        out = run(PRIOR, history_edit=add_missing_to_index,
-                  week_edit=(prior, add_missing_to_week))
+        history_edit, week_edit = self._make_prior_inject_helpers()
+        out = run(PRIOR, history_edit=history_edit, week_edit=week_edit)
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
-        # Exact chart count: all four charts participate in both weeks.
+        want = {"ddf_value": CHART_SERIES, "ddf_value_charts": CHART_SERIES,
+                "ddf_value_projections": PROJECTIONS}
         for version, res in out["versions"].items():
             self.assertTrue(res["available"], (version, res))
-            assert_pair_or_none(self, version, res["sources"], res["excluded"])
-        for version in ("ddf_value", "ddf_value_charts"):
-            res = out["versions"][version]
-            self.assertEqual(sorted(res["sources"]), sorted(CHARTS), (version, res))
+            self.assertEqual(res["excluded"], [], version)
+            self.assertEqual(res["sources"], want[version], version)
 
 
 HELD_INIT = "window.__heldKey = %s; window.__heldSeries = %s;"
@@ -1085,10 +1064,7 @@ class DdfHeldSeriesTest(unittest.TestCase):
         for key in CHARTS:
             self.assertTrue(key in charts["inputs"] or reasons.get(key, "").startswith("no prior week"), (key, reasons))
         # JEG-1073: withHeld uses a chart key (fantasycalc) in the unheld baseline.
-        # Charts without Week 13 prior data may appear as "dropped" with "no prior week" reason.
-        for d in out["withHeld"].get("dropped", []):
-            self.assertTrue(d.get("reason", "").startswith("no prior week"),
-                            f"unexpected drop in unheld withHeld: {d}")
+        self.assertNotIn("dropped", out["withHeld"])
 
 
 if __name__ == "__main__":

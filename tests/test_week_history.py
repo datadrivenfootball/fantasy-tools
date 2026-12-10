@@ -898,8 +898,8 @@ def collect(overrides=None):
                             failures.append(
                                 f"{source}: prior and current values are identical (changed == 0) "
                                 f"but fingerprints differ (w{served} vs w{served - 1})")
-                    except (KeyError, OSError, ValueError):
-                        pass  # week file or entry missing; skip fingerprint check
+                    except (KeyError, OSError, ValueError) as e:
+                        self.fail(f"fingerprint check skipped due to missing data: {e}")
 
             failures += saved_week_failures(page, index, held)
 
