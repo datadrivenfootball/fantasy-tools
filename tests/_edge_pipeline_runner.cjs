@@ -12,6 +12,7 @@
 //     [--bench 6] [--league '<normalized DDF league JSON>'] [--week 8]
 //     [--bench-share-override 0.1] [--dump-weights 1]
 //     [--history-index <index.json in place of dist's>] [--with-week 1]
+//     [--comparison <comparison-sources-data.json in place of dist's>]   (JEG-1882: the test's pinned holds and weeks)
 //     [--basis <basis= text>] [--ov <ov= text>]
 //   JEG-1225: --basis and --ov are a share link's value context, read by app/v2/ddf-value-link.js and applied by
 //   supabase/functions/get-values/value-context.ts, the modules the deployed function uses. The values are then DDF
@@ -64,7 +65,7 @@ if (!ValueModel || typeof ValueModel.runValuePipeline !== "function") {
 
 // --- Load bundle ------------------------------------------------------------
 const detail = JSON.parse(
-  readFileSync(join(distDir, "assets/comparison-sources-data.json"), "utf8"),
+  readFileSync(args.comparison || join(distDir, "assets/comparison-sources-data.json"), "utf8"),
 );
 
 // Extract players-data from index.html.
