@@ -16,7 +16,9 @@
 //      wrapper and check; format version 2 = a draft-tool state).
 //
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
-//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room"}
+//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room",
+//   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
+//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
 //   scoringLabel, notes}
@@ -207,8 +209,17 @@
       var v = Number(s.overrides[k]);
       if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.round(v * 10) / 10;
     });
-    return { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
+    var out = { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
       overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal" };
+    // Past auctions (JEG-1838): kept only when there are some, so a state
+    // without them is exactly what it was before.
+    if (s && Array.isArray(s.tend) && s.tend.length) {
+      var T = root.DraftTendencies;
+      if (!T && typeof require === "function") T = require("./draft-tendencies.js");
+      var tend = T ? T.normalizeDrafts(s.tend) : [];
+      if (tend.length) out.tend = tend;
+    }
+    return out;
   }
 
   // Fill a team's slots with the players it owns: each position's own slots
