@@ -123,3 +123,20 @@ Verified (check named): `tests.test_muse_audit_fixes` passes; `test_build_page_e
 
 Claimed, not confirmed: no browser check (no Playwright here). `make validate` not run. Display only: player values
 and totals are unchanged; only the shown result can move by up to 0.01.
+
+## Addendum, 2026-12-11: JEG-1802 404 page link, and the Check page decision
+
+Jeremy, 2026-12-11 (answered "A"): Check a trade stays inside Build a Trade, with no separate page. That part of
+JEG-1802 is closed.
+
+The 404 page linked "main page" to `/fantasy-tools/`, the GitHub Pages path. `ci/local/deploy-cloudflare.sh`
+deploys `dist/` to Cloudflare Pages at the domain root, where that path is broken; `pages.yml` still deploys to
+GitHub Pages under `/fantasy-tools/`. The link keeps `/fantasy-tools/` in the HTML (no-script fallback, still pinned by
+`test_launch_qa_surfaces`) and a small inline script switches it to `/` when the page isn't under `/fantasy-tools/`.
+
+- Test: `tests.test_muse_audit_fixes.NotFoundPageLinksHomeOnEitherHost` (errors with the change stashed).
+
+Verified (check named): `tests.test_muse_audit_fixes` and `tests.test_launch_qa_surfaces` pass.
+
+Claimed, not confirmed: which host is live wasn't checked (the domain is blocked from this session). No browser check.
+`make validate` not run.

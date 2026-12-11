@@ -17,6 +17,11 @@
 <body>
   <h1>Page not found</h1>
   <p>There is no page at this address. The trade values are on the
-     <a href="/fantasy-tools/">main page</a>.</p>
+     <a id="home-link" href="/fantasy-tools/">main page</a>.</p>
+  <script>
+    /* JEG-1802: GitHub Pages serves the site under /fantasy-tools/, Cloudflare Pages at the domain root. */
+    (function(){ var a = document.getElementById('home-link');
+      if (a && location.pathname.indexOf('/fantasy-tools/') !== 0) a.setAttribute('href', '/'); })();
+  </script>
 </body>
 </html>

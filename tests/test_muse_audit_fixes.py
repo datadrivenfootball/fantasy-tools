@@ -287,5 +287,21 @@ class TradeCheckResultMatchesShownTotals(unittest.TestCase):
         self.assertEqual([r[2] for r in out], [0, 0.01, 4.45])
 
 
+class NotFoundPageLinksHomeOnEitherHost(unittest.TestCase):
+    """JEG-1802 (seen during the audit): the 404 page's "main page" link went to /fantasy-tools/, the GitHub Pages path,
+    which is broken where Cloudflare Pages serves the site at the domain root. The link now follows the host."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_home_link_follows_path(self):
+        page = (ROOT / "app" / "trade-value-chart" / "404.html").read_text(encoding="utf-8")
+        script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
+        js = ("const out=[];for(const path of ['/fantasy-tools/nope','/nope','/check']){"
+              "const a={href:'/fantasy-tools/',setAttribute(k,v){this.href=v}};"
+              "const document={getElementById:()=>a};const location={pathname:path};"
+              + script + "out.push(a.href)}process.stdout.write(JSON.stringify(out))")
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ["/fantasy-tools/", "/", "/"])
+
+
 if __name__ == "__main__":
     unittest.main()
