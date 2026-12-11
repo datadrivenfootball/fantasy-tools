@@ -452,7 +452,8 @@ Deno.test("DDF extension: answers only the staging page, sends ESPN cookies only
   const src = await Deno.readTextFile(new URL("staging/extension/background.js", ROOT));
   const manifest = JSON.parse(await Deno.readTextFile(new URL("staging/extension/manifest.json", ROOT)));
   assertEquals(manifest.permissions, ["cookies"]);
-  assertEquals(manifest.externally_connectable.matches.filter((m: string) => m.startsWith("https://")), ["https://datadrivenfootball.github.io/*"]);
+  // Jeremy, 2026-11-28 ("Free GitHub org"): the app's own origin plus the old staging origin while it redirects.
+  assertEquals(manifest.externally_connectable.matches.filter((m: string) => m.startsWith("https://")), ["https://ddf-app.github.io/*", "https://datadrivenfootball.github.io/*"]);
   let listener: (msg: unknown, sender: { origin: string }, reply: (r: unknown) => void) => unknown = () => {};
   let cookies: Record<string, string> = { espn_s2: "AEB" + "z".repeat(80), SWID: "{1A2B3C4D-1111-2222-3333-444455556666}" };
   const posted: { url: string; auth: string | null; body: string }[] = [];
@@ -468,6 +469,7 @@ Deno.test("DDF extension: answers only the staging page, sends ESPN cookies only
   const ask = (msg: unknown, origin: string) => new Promise((res) => { const sync = listener(msg, { origin }, res); if (sync !== true) {/* replied */} });
   assertEquals(await ask({ type: "ping" }, "https://evil.example"), { ok: false, code: "bad_origin" });
   assertEquals(((await ask({ type: "ping" }, "https://datadrivenfootball.github.io")) as { ok: boolean }).ok, true);
+  assertEquals(((await ask({ type: "ping" }, "https://ddf-app.github.io")) as { ok: boolean }).ok, true);
   const r = await ask({ type: "connect-espn", jwt: "x".repeat(40) }, "https://datadrivenfootball.github.io") as Record<string, unknown>;
   assertEquals(r.ok, true);
   assert(!JSON.stringify(r).includes(cookies.espn_s2)); // the page never gets the cookies

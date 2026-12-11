@@ -7,7 +7,7 @@ DDF Yahoo app; Claude sets the Auth URL config.
 
 | Piece | Where |
 | --- | --- |
-| Staging page | https://datadrivenfootball.github.io/ddf-staging/ (repo `datadrivenfootball/ddf-staging`, source `staging/account/`, publish with `staging/publish.sh`) |
+| App (staging) | https://ddf-app.github.io/ (repo `ddf-app/ddf-app.github.io`, its own origin since 2026-11-28, so the sign-in is remembered; source `staging/account/`, publish with `staging/publish.sh`). The old `datadrivenfootball.github.io/ddf-staging/` now redirects there. |
 | Edge function | `ddf-account` in project `iskiybsimubiujwuchsl` (`supabase/functions/ddf-account/`) |
 | Schema | `ddf_accounts` (`supabase/migrations/jeg1732_ddf_accounts_20261127.sql`): allowlist, connections, oauth_states, leagues, platform_cache. RLS on, no policies, not exposed to PostgREST |
 | Tests | `deno test --allow-read supabase/functions/ddf-account/test/` (also run by `tests/test_edge_functions_parse.py`) |
@@ -42,7 +42,7 @@ Secrets (Supabase function secrets, never in files): `DDF_TOKEN_KEY` (set
 `DDF_STAGING_ORIGINS`.
 
 Auth config set 2026-11-27 (Management API, Jeremy's go): Site URL and redirect
-allowlist `https://datadrivenfootball.github.io/ddf-staging/**`; magic-link
+allowlist `https://ddf-app.github.io/**` (plus the old staging path and `ddf://signin`); magic-link
 email subject and text say DDF. The built-in mailer sends only to the Supabase
 org's team members and about 2 emails an hour: fine for staging; real users
 need custom SMTP (Resend is already a secret in this project).

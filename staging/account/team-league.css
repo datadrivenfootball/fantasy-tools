@@ -1,0 +1,28 @@
+/* "Season standing and odds" under Team › "How the league compares" (JEG-1736, staging). A separate NEW panel: every
+   rule here is scoped to .tl-season, so the live table above keeps the live site's styles exactly. Colours are
+   styles.css tokens; the violet NEW mark is the wireframe's, a colour the live site does not use. */
+.team-page .tl-season{margin:20px 0}
+.team-page .tl-season>summary{cursor:pointer;list-style:none;display:flex;gap:8px 10px;align-items:center;font-weight:600}
+.team-page .tl-season>summary::-webkit-details-marker{display:none}
+.team-page .tl-season>summary::after{content:"+";margin-left:auto;font-size:20px;font-weight:400;line-height:1;color:var(--muted)}
+.team-page .tl-season[open]>summary::after{content:"−"}
+.team-page .tl-new{flex:none;font:600 10px/1 "IBM Plex Mono",monospace;letter-spacing:.08em;border-radius:3px;padding:3px 5px;background:#6b35c9;color:#fff}
+.team-page .tl-season .table-wrap{overflow:auto;border:1px solid var(--border);border-radius:12px;background:#fff;margin-top:14px}
+.team-page .tl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.team-page .tl-table tbody tr{cursor:default}
+.team-page .tl-table tbody tr:hover{background:transparent}
+.team-page .tl-table th,.team-page .tl-table td{padding:11px 10px;text-align:left;white-space:nowrap}
+.team-page .tl-table thead th{font-size:11px;letter-spacing:.04em}
+.team-page .tl-table tbody th[scope=row]{background:#fff;color:var(--text);font-size:inherit;font-weight:600;white-space:normal;min-width:120px}
+.team-page .tl-table .tl-num{text-align:right;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.team-page .tl-table tbody tr.tl-mine>*{background:#e8f5ee;font-weight:700}
+.team-page .tl-you{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;border:1px solid var(--selected-border);font:600 10px/1.6 "IBM Plex Mono",monospace;vertical-align:1px}
+.team-page .tl-season .tl-na{color:var(--muted);cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.team-page .tl-season .tl-fine{margin:10px 0 0;font-size:13px;color:var(--muted);max-width:none}
+@media(max-width:760px){
+  /* the live phone rule gives every table on this page a 690px floor; this one needs less. It scrolls inside its own
+     box with the team name pinned, as the live table above does. */
+  .team-page .tl-table{min-width:470px}
+  .team-page .tl-table th,.team-page .tl-table td{padding:10px 8px;font-size:13px}
+  .team-page .tl-table tbody th[scope=row]{position:sticky;left:0;z-index:2;min-width:118px;max-width:140px;box-shadow:1px 0 0 var(--border)}
+}
