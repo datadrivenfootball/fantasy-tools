@@ -21,7 +21,9 @@
 //    sales at the position; tier layer on top: h = hp + (ratioTier - hp) x
 //    nT / (nT + 3); clamped to 0.6-1.6. With no sale yet the heat is the
 //    prior; it fades to the room's own evidence.
-// 4. hook: opponentModel's tendency(teamId, pos) for one player.
+// 4. hook: opponentModel's tendency(teamId, pos) for one player. Only the
+//    board card's note uses it today; board numbers do not use heat.
+// Settled (the note goes): 36 sales of any position, or 6 at his position.
 //
 // No past auction loaded = no heat, no hook: the board is exactly as before.
 (function (root) {
@@ -72,6 +74,8 @@
     // this league's.
     var budgets = (r.teams || []).map(function (t) { return t.budget; }).filter(function (b) { return b > 0; });
     var pastBudget = budgets.length ? budgets.reduce(function (s, b) { return s + b; }, 0) / budgets.length : leagueBudget;
+    // A sale is refused only above the richest team's starting budget.
+    var maxBudget = budgets.length ? Math.max.apply(null, budgets) : leagueBudget;
     var errors = (r.errors || []).slice();
     var over = [];
     var draft = { label: String(opts.label || "Past auction").slice(0, 40), budget: pastBudget, QB: [], RB: [], WR: [], TE: [] };
@@ -79,19 +83,19 @@
     (r.sales || []).forEach(function (s) {
       if (s.keeper) { keepers += 1; return; }
       if (SKILL.indexOf(s.pos) === -1) return;
-      if (s.price > pastBudget) over.push(s);
+      if (s.price > maxBudget) over.push(s);
       draft[s.pos].push(s.price);
     });
     (r.unread || []).forEach(function (u) {
       if (u.keeper) { keepers += 1; return; }
       var m = String(u.text || "").match(POS_IN_TEXT);
       if (!m) return;
-      if (u.price > pastBudget) over.push(u);
+      if (u.price > maxBudget) over.push(u);
       draft[m[1]].push(u.price);
       unreadUsed += 1;
     });
     over.forEach(function (s) {
-      errors.push({ lineNo: s.lineNo, text: s.text || s.name, reason: "cost $" + s.price + " over the past budget $" + pastBudget });
+      errors.push({ lineNo: s.lineNo, text: s.text || s.name, reason: "cost $" + s.price + " over the past budget $" + Math.round(maxBudget) });
     });
     var counts = {}, used = 0;
     SKILL.forEach(function (p) {
@@ -209,7 +213,8 @@
       count[st.pos] += 1; total += 1;
       if (st.expected > 0) sales.push(st);
     });
-    return { sales: sales, count: count, total: total };
+    // total: every sale this draft (K/DEF included), for the settled rule.
+    return { sales: sales, count: count, total: state.picks.length, skill: total };
   }
 
   function clamp(h) { return Math.max(HEAT_MIN, Math.min(HEAT_MAX, h)); }

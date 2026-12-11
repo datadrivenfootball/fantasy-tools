@@ -217,6 +217,72 @@ return { heat: a.heat, base: base.rivals.map(x => x.estimate), tend: tend.rivals
             self.assertAlmostEqual(t, min(mb, max(1, b * r["heat"])), delta=1e-6 + b * 1e-9)
 
 
+class TierLayerAndCache(unittest.TestCase):
+    def test_tier_layer_on_top_of_the_position(self):
+        r = run("""
+const st = C.newState(C.defaultLeague()); st.tend = [uso.draft];
+const pr = T.prior([uso.draft], model, st.league);
+const rbs = Object.keys(pr.rank).filter(k => model.pos[k] === 'RB').sort((a, b) => pr.rank[a] - pr.rank[b]);
+const target = rbs[1];
+const same = rbs.filter(k => k !== target && model.tiers[k] === model.tiers[target])[0];
+const other = rbs.filter(k => model.tiers[k] !== model.tiers[target])[0];
+[same, other].forEach((key, i) => {
+  const exp = E.opponentModel(C.engineState(st, model, C.derive(st, model)), key, {}).clearing;
+  st.picks.push([key, i + 1, Math.round(exp * (i ? 0.7 : 1.6))]);
+});
+const h = T.heat(st, model, C), a = h.at(target);
+const lv = h.live.sales.filter(x => x.pos === 'RB'), lt = lv.filter(x => x.tier === model.tiers[target]);
+const ratio = l => l.reduce((t, x) => t + x.paid, 0) / l.reduce((t, x) => t + x.expected, 0);
+return { a, rPos: ratio(lv), rTier: ratio(lt), nTier: lt.length };
+""")
+        a = r["a"]
+        self.assertEqual((a["n"], a["nTier"], r["nTier"]), (2, 1, 1))
+        hp = a["priorFactor"] + (r["rPos"] - a["priorFactor"]) * 2 / 5
+        want = max(0.6, min(1.6, hp + (r["rTier"] - hp) * 1 / 4))
+        self.assertAlmostEqual(a["heat"], want, places=9)
+        self.assertAlmostEqual(a["fromPrior"], 3 / 5 * 3 / 4, places=9)
+
+    def test_cached_replay_equals_a_cold_one(self):
+        r = run("""
+const st = C.newState(C.defaultLeague()); st.tend = [uso.draft];
+for (let i = 0; i < 40; i += 1) { const k = C.derive(st, model).available[0]; st.picks.push([k, i % 12, Math.max(1, Math.round((model.prices.market[k] || 1) * 1.1))]); }
+const cold = s => T.live(s, Object.assign({}, model), C);  // a new model object: no cache
+const warm = s => T.live(s, model, C);
+const out = [];
+warm(st);
+st.picks.splice(35, 5); out.push(JSON.stringify(warm(st)) === JSON.stringify(cold(st)));        // undo
+st.picks[10] = [st.picks[10][0], st.picks[10][1], st.picks[10][2] + 9]; out.push(JSON.stringify(warm(st)) === JSON.stringify(cold(st)));  // price edit
+st.me = 4; out.push(JSON.stringify(warm(st)) === JSON.stringify(cold(st)));                       // my team
+st.league = C.normalizeLeague(Object.assign({}, st.league, { minBid: 2 })); out.push(JSON.stringify(warm(st)) === JSON.stringify(cold(st)));  // league
+return out;
+""")
+        self.assertEqual(r, [True, True, True, True])
+
+    def test_settled_counts_every_sale(self):
+        r = run("""
+const st = C.newState(C.defaultLeague()); st.tend = [uso.draft];
+const kd = Object.keys(model.pos).filter(k => model.pos[k] === 'K' || model.pos[k] === 'DST');
+kd.slice(0, 30).forEach((k, i) => st.picks.push([k, i % 12, 1]));
+const qbs = C.derive(st, model).available.filter(k => model.pos[k] === 'QB');
+qbs.slice(0, 5).forEach((k, i) => st.picks.push([k, i, 10]));
+const h = T.heat(st, model, C);
+const rb = C.derive(st, model).available.find(k => model.pos[k] === 'RB');
+st.picks.push([qbs[5], 6, 10]);
+const h2 = T.heat(st, model, C);
+return [h.live.total, h.settled, h2.live.total, h2.settled, h2.at(rb).settled];
+""")
+        self.assertEqual(r, [35, False, 36, True, True])
+
+    def test_board_numbers_do_not_use_heat(self):
+        r = run("""
+const st = C.newState(C.defaultLeague());
+st.picks = [[C.derive(st, model).available[0], 3, 40]];
+const withT = Object.assign({}, st, { tend: [uso.draft] });
+return JSON.stringify(C.board(C.normalizeState(st), model).board) === JSON.stringify(C.board(C.normalizeState(withT), model).board);
+""")
+        self.assertTrue(r)
+
+
 class NoPasteIsUnchanged(unittest.TestCase):
     def test_state_link_and_board_are_byte_identical(self):
         r = run("""

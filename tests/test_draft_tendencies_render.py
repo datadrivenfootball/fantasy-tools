@@ -6,7 +6,8 @@ Gates covered here:
 2. Setup section 5 reads the real USO XVIII Yahoo paste: the heat table shows every band with past sales, the share
    still from history is 100% before any sale, and the board card shows the league-history note with the room's
    expected price; a sale at the position lowers the share from history; the link reopens with the history; removing
-   it brings the board back to the no-history card.
+   it brings the board back to the no-history card; reading a league's settings keeps the history; 40 sales with
+   history loaded each recompute in under 200 ms.
 3. No horizontal scroll at 375 px with the table drawn.
 """
 from __future__ import annotations
@@ -133,6 +134,22 @@ class TendenciesPage(unittest.TestCase):
         self.assertFalse(again.evaluate("'tend' in DraftApp.app.state"))
         self.assertIsNone(again.evaluate("DraftApp.app.heat"))
         self.assertEqual(again.query_selector("#tend-table"), None)
+
+    def test_league_reload_keeps_history_and_recompute_stays_fast(self):
+        page = self.open()
+        page.keyboard.press("l")
+        page.fill("#tend-paste", USO_RAW)
+        page.click("[data-act=tend-read]")
+        page.wait_for_selector("#tend-table")
+        page.fill("#league-paste", (ROOT / "tests" / "fixtures" / "draft_league" / "yahoo_settings_paste-real.txt").read_text())
+        page.click("[data-act=read-paste]")
+        self.assertEqual(page.evaluate("DraftApp.app.state.tend.length"), 1)
+        page.keyboard.press("b")
+        for i in range(40):
+            pos = ("RB", "WR", "QB", "TE")[i % 4]
+            self.sell_first(page, pos, 3, "BCDEFGHIJKL"[i % 11])
+        self.assertLess(page.evaluate("DraftApp.app.maxMs"), 200)
+        self.assertTrue(page.evaluate("DraftApp.app.heat.settled"))
 
     def test_phone_width_has_no_horizontal_scroll(self):
         page = self.open(width=375)

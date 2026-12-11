@@ -259,9 +259,10 @@
 
   function applyLeague(league, message) {
     if (app.state.picks.length && !confirmed("league", "Loading a league clears the " + app.state.picks.length + " sales recorded so far.")) return;
-    var overrides = app.state.overrides;
+    var overrides = app.state.overrides, tend = app.state.tend;
     app.state = C.newState(league);
     app.state.overrides = overrides;
+    if (tend) app.state.tend = tend; // league history stays with a new league (JEG-1838)
     app.sel = null;
     rebuild();
     return commit(message);

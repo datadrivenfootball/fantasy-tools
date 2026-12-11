@@ -344,11 +344,16 @@ auction loaded nothing changes (state, link and board are byte-identical;
 - **Heat:** this draft's sales against the opponent model's clearing price
   just before each sale, with no tendency in it (no compounding). Position
   layer hp = f + (ratio - f) x n / (n + 3); tier layer on top with the
-  same weight; clamped to 0.6-1.6.
-- **Use:** `opponentModel(..., {tendency: DraftTendencies.hookFor(heat,
-  key)})`. The board card shows the league-history note and the room's
-  expected price with and without history until the draft settles (36
-  sales, or 6 at the position). Walk-away, push floor and buy limit do not
-  use heat.
+  same weight; clamped to 0.6-1.6. The tier layer reuses the position's
+  sales, so one sale in the player's own tier moves his heat a quarter of
+  the way to it (1 - 3/4), on top of the position layer (as in v16).
+- **Use:** the hook is `DraftTendencies.hookFor(heat, key)`, passed as
+  `opponentModel(..., {tendency})`. Today only the board card's
+  league-history note passes it: the room's expected price (clearing) with
+  and without history. Board numbers (walk-away, push floor, buy limit),
+  `pushFloors` and `nominationPlays` do not use heat (pinned by
+  `test_board_numbers_do_not_use_heat`); feeding it into them changes
+  values and is an open decision. The note goes once the draft settles:
+  36 sales of any position (K/DEF included), or 6 at his position.
 - **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
   auction results page yet.
