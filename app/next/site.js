@@ -97,8 +97,10 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var PRE_HOME = [['values.html','Values'],['learn.html','Learn']];
   /* Pick players and Pick trading partners are settings along the way: they live in the step row, not the top nav (Jeremy, 2026-11-06). */
   var POST = [['team.html','Team'],['find.html','Trade &amp; Waiver Recommendations'],['build.html','Build a Trade'],['values.html','Values']];
-  var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
-  var MENU_POST = [['index.html','Home'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['waivers.html','Waivers'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Paste my league'],['setup.html','Your team'],['settings.html','League settings'],['teams.html','Edit teams']];
+  /* JEG-1765 (Jeremy, 2026-11-30): one of Waivers / Trade & Waiver Recommendations at a time. Before a league, Waivers;
+     with one, Trade & Waiver Recommendations covers it, so Waivers leaves the menus (the page still answers its address). */
+  var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['waivers.html','Waivers'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
+  var MENU_POST = [['index.html','Home'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Paste my league'],['setup.html','Your team'],['settings.html','League settings'],['teams.html','Edit teams']];
   var PAGE_ALIAS = {'waivers.html':'find.html','check.html':'build.html','trade.html':'build.html','compare.html':'build.html'};
   function file(){ var f = location.pathname.split('/').pop() || 'index.html'; return PAGE_ALIAS[f] || f; }
   /* Values opens a small menu so Buy / Sell and Overrides have a visible way in (Jeremy, 2026-11-06). */
@@ -180,6 +182,10 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var hero = document.querySelector('.hero2 .cta2'), quick = document.querySelector('.hero2 .quickcheck');
     if(hero){ hero.textContent = loaded ? 'Open your team →' : 'Get started →'; hero.setAttribute('href', loaded ? 'team.html' : 'connect.html'); }
     if(quick) quick.hidden = loaded;
+    /* JEG-1765: the page links in headers, menus and footers (static sitemaps too) follow the same rule. An inline display
+       too: styles.css gives .sitemap a display:block, which beats the hidden attribute. */
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="waivers.html"], footer a[href="waivers.html"], .menu a[href="waivers.html"]')).forEach(function(a){ a.hidden = loaded; a.style.display = loaded ? 'none' : ''; });
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="find.html"], footer a[href="find.html"], .menu a[href="find.html"]')).forEach(function(a){ a.hidden = !loaded; a.style.display = loaded ? '' : 'none'; });
   }
   window.DDF = window.DDF || {};
   window.DDF.refreshNav = apply;

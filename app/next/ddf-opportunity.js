@@ -212,7 +212,8 @@
     if (cache.sig === sig) return cache.value;
     var w = worth(mineRows, ctx, OUR_KEY), waiver = null, trade = null, judged = 0;
     if (cand.length && root.TradeValueWaivers) {
-      var pk = DDF.find.pickups(ctx, DDF.find.entriesOf(mine), cand, "DDF");
+      // JEG-1867: like the default pickup lists, the opportunity waiver figure never drops a kicker or defense (no toggle here).
+      var pk = DDF.find.pickups(ctx, DDF.find.entriesOf(mine), cand, "DDF", undefined, false);
       pk.results.forEach(function (r) { waiver = better(waiver, r.totalDelta, r.tau); });
     }
     for (var i = 0; i < partners.length; i++) {
