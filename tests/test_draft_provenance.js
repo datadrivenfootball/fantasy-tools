@@ -48,6 +48,12 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
       assert.equal(league.scoring.rec, 0.2);
       assert.equal(league.provenance['scoring.rec'], 'imported');
     }
+    // Leading-dot negative with a pts suffix must import as -0.25, not 0.25 or default.
+    for (const row of ['Receptions -.25 pts', 'Receptions\n-.25 pts']) {
+      const neg = L.parsePaste(fixture.replace(/Receptions\t[^\r\n]+/, row));
+      assert.equal(neg.league.scoring.rec, -0.25, provider + ': ' + row);
+      assert.equal(neg.league.provenance['scoring.rec'], 'imported', provider + ': ' + row);
+    }
     const modifiers = ['Passing Touchdowns (2-Point Passing Conversion) 2',
       'Rushing Touchdowns (2-Pt Rushing Conversion) 2',
       'Receiving Touchdowns (Two-Point Receiving Conversion) 2',
