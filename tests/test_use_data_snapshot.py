@@ -138,6 +138,33 @@ class DeployRefusesTheSnapshot(unittest.TestCase):
         self.assertEqual("data/.pr-gate-snapshot", uds.MARKER.as_posix())
 
 
+class MakePinsTheSnapshotClock(unittest.TestCase):
+    """JEG-1923: with the marker present, make exports DDF_NOW = the snapshot's commit
+    time, so the gate's week history and tests use the snapshot's week, not today's."""
+
+    def _make_ddf_now(self, root: Path, env: dict) -> str:
+        mk = root / "Makefile.probe"
+        mk.write_text((ROOT / "Makefile").read_text().split("TODAY ?=")[0]
+                      + "probe:\n\t@echo \"now=$$DDF_NOW\"\n", encoding="utf-8")
+        proc = subprocess.run(["make", "-s", "-f", str(mk), "probe"], cwd=str(root),
+                              capture_output=True, text=True, env=env)
+        self.assertEqual(0, proc.returncode, proc.stderr)
+        return proc.stdout.strip()
+
+    def test_marker_pins_ddf_now(self):
+        import tempfile
+        env = {k: v for k, v in os.environ.items() if k != "DDF_NOW"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual("now=", self._make_ddf_now(root, env))
+            (root / "data").mkdir()
+            (root / uds.MARKER).write_text(json.dumps(
+                {"snapshot": {"source_committed_at": "2026-12-06T17:59:03-06:00"}}))
+            self.assertEqual("now=2026-12-06T17:59:03-06:00", self._make_ddf_now(root, env))
+            env["DDF_NOW"] = "2026-11-01T12:00:00-05:00"
+            self.assertEqual("now=2026-11-01T12:00:00-05:00", self._make_ddf_now(root, env))
+
+
 class CheckedInSnapshot(unittest.TestCase):
     def test_snapshot_is_complete_and_dated(self):
         meta = json.loads((ROOT / uds.META).read_text())

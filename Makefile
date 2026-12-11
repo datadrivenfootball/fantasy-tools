@@ -1,5 +1,16 @@
 .PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
 
+# JEG-1923 (Jeremy 2026-12-11, "pin date in check"): in the PR gate, after
+# tests/use_data_snapshot.py --apply writes data/.pr-gate-snapshot, every make
+# target runs on the snapshot's clock (DDF_NOW = the snapshot's commit time), so
+# build_week_history and the tests agree with the snapshot's content week instead of
+# today's. Production never has the marker (deploy-cloudflare.sh refuses it), so
+# its builds keep the real clock. An explicit DDF_NOW still wins.
+ifneq ($(wildcard data/.pr-gate-snapshot),)
+DDF_NOW ?= $(shell python3 -c "import json; print(json.load(open('data/.pr-gate-snapshot'))['snapshot']['source_committed_at'])")
+export DDF_NOW
+endif
+
 TODAY ?= $(shell date +%F)
 PORT ?= 8000
 SOURCE_FILE ?=
