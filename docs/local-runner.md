@@ -338,13 +338,15 @@ the PR's code on a pinned copy of the data:
 
 - `tests/data-snapshot/fixtures/current/` stands in for `data/fixtures/current/`
 - `tests/data-snapshot/history/` stands in for `data/history/`
+- `tests/data-snapshot/inputs/` stands in for `data/inputs/` (the ESPN anchor CSV and
+  other bake inputs move with the fixtures, so they must stay on one vintage)
 - `tests/data-snapshot/SNAPSHOT.json` names the main commit it came from
 
 The step `python3 tests/use_data_snapshot.py --apply` runs first in
 `preview.yml` (preview-build, before `make sync`, and each preview shard),
 `v2-render-test.yml` and `jeg1140-settings-render.yml`, so the local gate and
 GitHub run the same way. It copies the snapshot over the live data in the gate's
-throwaway checkout. Files the PR itself changes in those two folders keep the
+throwaway checkout. Files the PR itself changes in those folders keep the
 PR's version, so a data PR is still tested on its own data. It writes
 `data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
 that has that file. `pages.yml`, the rebuild chain and the data jobs never apply

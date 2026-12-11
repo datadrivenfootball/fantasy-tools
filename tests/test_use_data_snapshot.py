@@ -20,6 +20,7 @@ import use_data_snapshot as uds  # noqa: E402
 
 FIXTURES = Path("data/fixtures/current")
 HISTORY = Path("data/history")
+INPUTS = Path("data/inputs")
 
 
 def git(repo: Path, *args: str) -> str:
@@ -49,6 +50,7 @@ class SnapshotRepo(unittest.TestCase):
         write(self.repo, f"{FIXTURES}/players.json", {"fantasycalc": "week 13", "players": 3})
         write(self.repo, f"{HISTORY}/index.json", {"weeks": [12, 13]})
         write(self.repo, f"{HISTORY}/week-13.json", {"week": 13})
+        write(self.repo, f"{INPUTS}/espn_anchor.json", {"espn_snapshot": "2026-12-06"})
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "live data")
         uds.refresh(self.repo, "HEAD")
@@ -65,6 +67,7 @@ class SnapshotRepo(unittest.TestCase):
         write(self.repo, f"{FIXTURES}/players.json", {"fantasycalc": "HELD", "players": 2})
         write(self.repo, f"{HISTORY}/week-14.json", {"week": 14})
         write(self.repo, f"{HISTORY}/index.json", {"weeks": [12, 13, 14]})
+        write(self.repo, f"{INPUTS}/espn_anchor.json", {"espn_snapshot": "2026-12-10"})
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "Automated comparison rebuild")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -84,6 +87,9 @@ class SnapshotRepo(unittest.TestCase):
         report = uds.apply(self.repo, uds.pr_changed_paths(self.repo))
         self.assertEqual(self.snapshot_players, read(self.repo, f"{FIXTURES}/players.json"))
         self.assertEqual({"weeks": [12, 13]}, read(self.repo, f"{HISTORY}/index.json"))
+        # The ESPN anchor CSV moves with the fixtures (JEG-1923 gate, 2026-12-11).
+        self.assertEqual({"espn_snapshot": "2026-12-06"},
+                         read(self.repo, f"{INPUTS}/espn_anchor.json"))
         self.assertFalse((self.repo / HISTORY / "week-14.json").exists(),
                          "a live-only week file must not survive the snapshot")
         self.assertEqual([], report["kept_from_pr"])

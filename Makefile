@@ -597,8 +597,8 @@ test-integration:
 test: test-unit test-integration
 
 # JEG-1923: refresh the pinned data snapshot the PR gate tests on
-# (tests/data-snapshot/, docs/local-runner.md). Copies data/fixtures/current and
-# data/history at FROM (default origin/main). Refresh on purpose, in its own PR.
+# (tests/data-snapshot/, docs/local-runner.md). Copies data/fixtures/current,
+# data/history and data/inputs at FROM (default origin/main). Refresh on purpose, in its own PR.
 FROM ?= origin/main
 update-snapshot:
 	python3 tests/use_data_snapshot.py --refresh --from $(FROM)

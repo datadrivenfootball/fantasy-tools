@@ -8,6 +8,7 @@ copy of the data:
 
   tests/data-snapshot/fixtures/current/  stands in for  data/fixtures/current/
   tests/data-snapshot/history/           stands in for  data/history/
+  tests/data-snapshot/inputs/            stands in for  data/inputs/
   tests/data-snapshot/SNAPSHOT.json      which main commit it was copied from
 
 --apply  (a PR-gate step in preview.yml, v2-render-test.yml and
@@ -21,7 +22,7 @@ copy of the data:
          data/.pr-gate-snapshot; ci/local/deploy-cloudflare.sh refuses to deploy
          a checkout that has it.
 
---refresh [--from REF]  copies data/fixtures/current and data/history at REF
+--refresh [--from REF]  copies data/fixtures/current, data/history and data/inputs at REF
          (default origin/main) into the snapshot. Refresh on purpose, in its own
          PR, never from the runner's data commits.
 
@@ -47,6 +48,7 @@ MARKER = Path("data") / ".pr-gate-snapshot"
 PAIRS = (
     (SNAPSHOT_DIR / "fixtures" / "current", Path("data") / "fixtures" / "current"),
     (SNAPSHOT_DIR / "history", Path("data") / "history"),
+    (SNAPSHOT_DIR / "inputs", Path("data") / "inputs"),
 )
 
 
@@ -102,7 +104,7 @@ def apply(root: Path, keep: set[str]) -> dict:
 
 
 def refresh(root: Path, ref: str) -> dict:
-    """Replace the snapshot with data/fixtures/current and data/history at ref."""
+    """Replace the snapshot with data/fixtures/current, data/history and data/inputs at ref."""
     commit = _git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
     for snap_rel, live_rel in PAIRS:
         snap = root / snap_rel
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
               f"({meta['source_committed_at']}); commit tests/data-snapshot/ in its own PR")
         return 0
     if os.environ.get("CI") != "true" and not args.force:
-        print("use_data_snapshot: --apply overwrites data/fixtures/current and data/history; "
+        print("use_data_snapshot: --apply overwrites data/fixtures/current, data/history and data/inputs; "
               "it runs in the PR gate (CI=true). Pass --force to run it here.", file=sys.stderr)
         return 2
     report = apply(root, pr_changed_paths(root))
