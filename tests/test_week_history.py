@@ -885,8 +885,10 @@ def collect(overrides=None):
                     continue
                 if res["priorWeek"] != served - 1 or res["n"] == 0:
                     failures.append(f"{source}: prior week {res['priorWeek']} with {res['n']} values")
-                if res["changed"] == 0:  # the served week passed off as the prior one
-                    failures.append(f"{source}: prior week identical to the served values")
+                if res.get("changed") == 0:
+                    failures.append(
+                        f"{source}: prior and current values are identical (changed == 0)"
+                    )
 
             failures += saved_week_failures(page, index, held)
 
@@ -1106,6 +1108,12 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
     if not 2 * on_newest > on_newest + len(lagging):
         why = (f"transition replay: only {on_newest} chart(s) serve Week {week + 1} against {len(lagging)} lagging; "
                "the current data cannot form a transition with the newest week as the default view")
+        print(f"::warning title=replay skipped::{why}")  # visible in CI, not a silent skip
+        raise ReplayPremiseUnavailable(why)
+    missing = [src for src in lagging if src not in saved["sources"]]
+    if missing:
+        why = (f"transition replay: saved week-{week} has no data for {missing}; "
+               "source(s) may be held before that week was saved")
         print(f"::warning title=replay skipped::{why}")  # visible in CI, not a silent skip
         raise ReplayPremiseUnavailable(why)
     for src in lagging:

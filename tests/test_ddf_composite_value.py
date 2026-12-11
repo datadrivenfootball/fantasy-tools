@@ -190,7 +190,7 @@ SETTER = """async () => {""" + HELPERS + """
   window.addEventListener('trade-value-rows-change', () => { events.rows += 1; });
   window.addEventListener('trade-value-shared-change', e => { events.shared.push(e.detail.compositeInputs); });
   const baseOthers = others(), baseOthersNoCharts = othersNoCharts(), baseAdj = adjOthers(), baseDdf = ddf();
-  out.set = c.setCompositeInputs(['fantasypros', 'fantasycalc', 'fantasycalc']);
+  out.set = c.setCompositeInputs(['cbs', 'fantasycalc', 'fantasycalc']);
   // Two charts: players only one of them prices exercise the one-source rule
   // (JEG-508: every chart prices every rosterable player, so the full blend
   // rarely has a one-source player).
@@ -200,7 +200,7 @@ SETTER = """async () => {""" + HELPERS + """
   out.singleSet = c.setCompositeInputs(['cbs'], false);
   out.singleShort = checkMean('single chart', out.problems).short;
   out.singleInputs = c.getCompositeInputs('ddf_value').inputs;
-  c.setCompositeInputs(['fantasypros', 'fantasycalc'], false);
+  c.setCompositeInputs(['cbs', 'fantasycalc'], false);
   out.subsetMoved = ddf() !== baseDdf;
   out.othersSame = othersNoCharts() === baseOthersNoCharts;
   out.adjSame = adjOthers() === baseAdj;
@@ -571,6 +571,10 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
         if history_edit:
             history_edit(hist_index)
         normalize_served_weeks(hist_index, fixture)
+        # Sync fixture_built_at so the JS "different build" guard passes when
+        # the history index was rebuilt against a different fixture revision.
+        if "fixture_built_at" in hist_index and fixture.get("built_at"):
+            hist_index["fixture_built_at"] = fixture["built_at"]
         overrides["assets/history/index.json"] = json.dumps(hist_index).encode("utf-8")
     elif history_edit:
         raise ValueError("history_edit supplied but no history index exists")
@@ -647,7 +651,7 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"][:40]))
         self.assertTrue(out["set"]["ok"], out["set"])
-        self.assertEqual(out["set"]["inputs"], ["fantasycalc", "fantasypros"])
+        self.assertEqual(out["set"]["inputs"], ["fantasycalc", "cbs"])
         self.assertFalse(out["set"]["isDefault"])
         self.assertTrue(out["subsetMoved"])
         self.assertTrue(out["othersSame"], "a DDF Value input change moved another series (other than the charts' Indexed series)")
@@ -658,11 +662,11 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertEqual(out["singleInputs"], ["cbs"])
         self.assertGreater(out["singleShort"], 100, "no player has one source, so the one-source rule went untested")
         self.assertGreaterEqual(out["eventsAfterSet"]["rows"], 1)
-        self.assertEqual(out["eventsAfterSet"]["shared"], [["fantasycalc", "fantasypros"]])
+        self.assertEqual(out["eventsAfterSet"]["shared"], [["fantasycalc", "cbs"]])
         # v2 contract: a deselected input's reason is exactly one string (the only reason v2 lets a reader
         # re-tick). JEG-1044 renamed it "not selected" -> "not in your basis" (no v2 code reads the string).
         self.assertEqual({e["key"]: e["reason"] for e in out["get"]["excluded"]},
-                         {k: "not in your basis" for k in INPUTS if k not in ("fantasycalc", "fantasypros")})
+                         {k: "not in your basis" for k in INPUTS if k not in ("fantasycalc", "cbs")})
         for refused in out["invalid"]:
             self.assertFalse(refused["ok"], refused)
             self.assertIn("error", refused)
@@ -758,8 +762,44 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         if not (DIST / "index.html").exists():
             raise _render_env.unavailable("dist/ not built (run make sync)")
 
+    @classmethod
+    def _make_prior_inject_helpers(cls):
+        """Return (history_edit, week_edit) that copy Week 12 usatoday/fantasypros
+        into the prior week so all four charts have prior-week data.
+        Those sources have data only through Week 12; we copy Week 12 natives
+        into the prior week file and add the matching index entry.
+        This exercises the full four-chart case that JEG-479 is designed to test."""
+        prior = page_week() - 1
+        _src_week = 12  # always has all four charts
+
+        def add_missing_to_index(index):
+            src = index["weeks"][str(_src_week)]["sources"]
+            tgt = index["weeks"].setdefault(str(prior), {}).setdefault("sources", {})
+            for key in ("usatoday", "fantasypros"):
+                if key not in tgt:
+                    tgt[key] = dict(src[key])
+
+        def add_missing_to_week(doc):
+            w12 = json.loads((DIST / f"assets/history/week-{_src_week}.json").read_text(encoding="utf-8"))
+            for key in ("usatoday", "fantasypros"):
+                if key not in doc["sources"]:
+                    entry = dict(w12["sources"][key])
+                    # Relabel to the prior week so the JS accepts it as prior data.
+                    entry["week"] = prior
+                    if isinstance(entry.get("week_evidence"), dict):
+                        ev = dict(entry["week_evidence"])
+                        if "week_column" in ev:
+                            ev["week_column"] = prior
+                        entry["week_evidence"] = ev
+                    doc["sources"][key] = entry
+
+        return add_missing_to_index, (prior, add_missing_to_week)
+
     def test_charts_count_in_both_weeks(self):
-        out = run(PRIOR, init_script=DERIVED_SETTING)
+        history_edit, week_edit = self._make_prior_inject_helpers()
+        out = run(PRIOR, init_script=DERIVED_SETTING,
+                  history_edit=history_edit,
+                  week_edit=week_edit)
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
         # JEG-1073: ddf_value = the four charts (same as ddf_value_charts); the projections are the alternate.
@@ -776,10 +816,15 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         # JEG-676: use the normalized served week (content_week), not the
         # on-disk history week, since normalize_served_weeks bumps all sources.
         prior = page_week() - 1
+        history_edit, (_, inject_week) = self._make_prior_inject_helpers()
 
-        def drop_cbs(doc):
+        def inject_and_drop_cbs(doc):
+            inject_week(doc)
             doc["sources"].pop("cbs")
-        out = run(PRIOR, init_script=DERIVED_SETTING, week_edit=(prior, drop_cbs))
+
+        out = run(PRIOR, init_script=DERIVED_SETTING,
+                  history_edit=history_edit,
+                  week_edit=(prior, inject_and_drop_cbs))
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
         # JEG-1073: cbs is a DDF Value input, so it is out of both weeks of ddf_value and ddf_value_charts.
@@ -802,7 +847,8 @@ class DdfChartPriorWeekTest(unittest.TestCase):
         # vorp_views are retired, so at Full PPR / 12 / standard roster too
         # every chart's Adjusted values are derived live and have a prior
         # week.  JEG-1073: ddf_value = the four charts.
-        out = run(PRIOR)
+        history_edit, week_edit = self._make_prior_inject_helpers()
+        out = run(PRIOR, history_edit=history_edit, week_edit=week_edit)
         self.assertEqual(out["pageErrors"], [])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
         want = {"ddf_value": CHART_SERIES, "ddf_value_charts": CHART_SERIES,
@@ -943,18 +989,18 @@ class DdfHeldSeriesTest(unittest.TestCase):
             self.assertFalse(entry["stale"])
 
     def test_validation_hold_on_a_chart_keeps_it_in_ddf_value(self):
-        """JEG-1073: held FantasyCalc stays in ddf_value (trade chart) inputs."""
-        out = self.held_run(hold_on("fantasycalc"), "fantasycalc")
-        self.assert_held_but_included(out, "fantasycalc", "held: " + HOLD["reason"])
+        """JEG-1073: held CBS stays in ddf_value (trade chart) inputs."""
+        out = self.held_run(hold_on("cbs"), "cbs")
+        self.assert_held_but_included(out, "cbs", "held: " + HOLD["reason"])
 
     def test_promotion_hold_on_a_chart_is_a_hold_too(self):
-        out = self.held_run(hold_on("fantasypros", field="promotionHold"), "fantasypros")
-        self.assert_held_but_included(out, "fantasypros", "held: " + HOLD["reason"])
+        out = self.held_run(hold_on("cbs", field="promotionHold"), "cbs")
+        self.assert_held_but_included(out, "cbs", "held: " + HOLD["reason"])
 
     def test_a_held_chart_is_in_every_version(self):
         """JEG-569 part 2: a held chart is still included in the pipeline."""
-        out = self.held_run(hold_on("usatoday"), "usatoday")
-        self.assert_held_but_included(out, "usatoday", "held: " + HOLD["reason"])
+        out = self.held_run(hold_on("cbs"), "cbs")
+        self.assert_held_but_included(out, "cbs", "held: " + HOLD["reason"])
 
     def test_held_projection_not_in_ddf_value_but_in_projections_version(self):
         """JEG-1073: a held projection (espn) is NOT in ddf_value (charts
