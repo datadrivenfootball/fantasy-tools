@@ -1,26 +1,44 @@
 {
-  "run_at": "2026-12-11T09:04:40.248870+00:00",
+  "run_at": "2026-12-11T09:19:55.205625+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "HELD at stage 'promote' (amber, failed at stage 'promote'): kept last promoted section (Week 14); candidate not promoted: fantasycalc-full-12-qb1-section: promote refused/failed: promotion refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: <urlopen error [Errno 54] Connection reset by peer>)\n",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbsros",
+    "fantasycalc",
     "fantasypros",
+    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
   "list_changes": {},
   "held_detail": {
+    "fantasycalc": {
+      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: promotion refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: <urlopen error [Errno 54] Connection reset by peer>)\n",
+      "reason": "failed at stage 'promote'",
+      "stage": "promote",
+      "kept_section": {
+        "present": true,
+        "week_designated": "Week 14",
+        "content_vintage": "Week 14",
+        "content_week": 14
+      },
+      "weeks_behind": 0,
+      "hold_severity": "amber",
+      "rolled_back": 0
+    },
     "fantasypros": {
       "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
       "reason": "failed at stage 'promote'",
@@ -58,7 +76,20 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1092/1092 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 6 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Colbie Young, Phil Mafah, Roschon Johnson, Tez Johnson, Velus Jones Jr.); parse notes: RB: 3 player",
+      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Joe Mixon, Kene Nwangwu); parse notes: RB: 3 players listed with another position ",
+      "hold_severity": "amber",
+      "week": 14
+    },
+    "razzball": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "razzball",
+        "razzball_vorp"
+      ],
+      "sections": [
+        "razzball"
+      ],
+      "detail": "1668/1668 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
       "hold_severity": "amber",
       "week": 14
     }
@@ -89,12 +120,25 @@
     },
     "fantasycalc": {
       "source": "fantasycalc",
-      "status": "ok",
-      "stage": "complete",
-      "detail": "promoted 3/3",
-      "promoted": 3,
+      "status": "held",
+      "stage": "promote",
+      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: promotion refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: <urlopen error [Errno 54] Connection reset by peer>)\n",
+      "promoted": 0,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [],
+      "held": false,
+      "held_reason": "failed at stage 'promote'",
+      "failed_stage": "promote",
+      "rolled_back": 0,
+      "rolled_back_records": [],
+      "kept_section": {
+        "present": true,
+        "week_designated": "Week 14",
+        "content_vintage": "Week 14",
+        "content_week": 14
+      },
+      "weeks_behind": 0,
+      "hold_severity": "amber"
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -166,7 +210,7 @@
     "fantasycalc": {
       "content_vintage": "Week 14",
       "content_week": 14,
-      "health_status": "ok",
+      "health_status": "failed",
       "lagging_one_week": false
     },
     "fantasypros": {
@@ -287,6 +331,24 @@
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "cbsros": "fidelity: publisher_vs_stored"
+    "cbsros": "fidelity: publisher_vs_stored",
+    "razzball": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order\nAssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []",
+    "recorded_at": "2026-12-11T09:23:17.203139+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
