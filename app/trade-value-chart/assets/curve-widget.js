@@ -961,15 +961,17 @@
       eligible.push(key);
       natives[key] = values;
     });
-    // VP-1.2: I = the eligible sources with a prior-week snapshot, paired on
-    // the newest served week; if none has one, I = the eligible sources.
+    // VP-1.2 (amended JEG-1928): all eligible sources are included; paired
+    // sources (those with a prior-week snapshot on the newest served week) are
+    // used for week-over-week deltas only. Sources without prior data stay in
+    // the pipeline — they just have no prior-week contribution.
     const priorBySource = {};
     eligible.forEach(key => { priorBySource[key] = priorInputFor(key, weekView?.week); });
     const served = eligible.map(key => priorBySource[key].currentWeek).filter(Number.isInteger);
     const currentWeek = served.length ? Math.max(...served) : null;
     const paired = eligible.filter(key => priorBySource[key].available && priorBySource[key].currentWeek === currentWeek);
     const priorAvailable = paired.length > 0;
-    const included = priorAvailable ? paired : [...eligible];
+    const included = [...eligible];
     if (priorAvailable) {
       eligible.filter(key => !paired.includes(key)).forEach(key => {
         const prior = priorBySource[key];
