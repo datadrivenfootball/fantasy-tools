@@ -150,6 +150,19 @@ test("a paste without slot labels reads the team count only", () => {
   assert.ok(Object.values(ps.roster).every(v => v === null));
   assert.strictEqual(ps.why.QB, "no-labels");
 });
+// JEG-1845: a player in a Yahoo NA or Sleeper taxi slot is a labelled roster row, not a lineup or bench slot. One such
+// player on one team used to set every roster field to 'no-labels'.
+[["yahoo-12team-superflex.txt", "NA\nMason TaylorNo new player Notes\nNyj - TE\nSun 12:00 pm vs Opp\n"],
+ ["sleeper-14team.txt", "TAXI\nMason Taylor\nTE - NYJ\n"]].forEach(([f, block]) => test(`an extra player in an NA / taxi slot keeps the lineup read: ${f}`, () => {
+  const text = fs.readFileSync(path.join(DEF_DIR, f), "utf8"), want = PROVIDERS[f];
+  const second = readDef(f).teams[1].name, at = text.indexOf("\n" + second + "\n");
+  assert.ok(at > 0, "second team found");
+  const res = LP.read(text.slice(0, at).replace(/\n*$/, "\n") + block + "\n" + text.slice(at + 1), DEF_ROWS), ps = res.pasteSettings;
+  assert.strictEqual(res.teams[0].players.length + res.teams[0].unmatched.length, want.perTeam + 1, "the NA / taxi player is read");
+  assert.deepStrictEqual(ps.why, {}, "nothing left unread");
+  assert.deepStrictEqual(ps.roster, want.roster, "same lineup; the NA / taxi player does not add a bench slot");
+  assert.strictEqual(ps.rostered.perTeam[0].slots, want.perTeam + 1, "the roster check counts the NA / taxi slot");
+}));
 
 // 3. confirmations win; no paste, no change
 test("a confirmed or changed field is never set from the paste again", () => {
