@@ -73,8 +73,7 @@
       /*<private>*/if (!pair.dda || !pair.indexed || pair.dda.week !== pair.indexed.week) continue;
       const a = sign(pair.dda.row);
       const b = sign(pair.indexed.row);
-      if (a && b && a !== b) return {kind: "contrast", publisher, dda: pair.dda.row, indexed: pair.indexed.row};/*</private>*/
-      /*<public>if (!pair.dda) continue;</public>*/
+      if (a && b && a !== b) return {kind: "contrast", publisher, dda: pair.dda.row, indexed: pair.indexed.row};/*</private>*//*<public>if (!pair.dda) continue;</public>*/
     }
     // Which series point which way, so the copy can name them (Jeremy, 2026-10-08).
     const keysWhere = want => complete.filter(row => sign(row) === want).map(row => row.key);
@@ -305,8 +304,7 @@
   // trades off the market sees M's loss as their win, so V win with M lose is the arbitrage; V lose with M win
   // is the trap. P is a one-sentence production check against V. Deterministic: no model, no blending.
   /*<private>*/const DEAL_KEYS = {value: "ddf_value", market: "ddf_value_charts", projections: "ddf_value_projections"};
-  const MIN_DEAL_CHARTS = 3;/*</private>*/
-  /*<public>const DEAL_KEYS = {value: "ddf_value", market: "perceived", projections: "ddf_value_projections"};
+  const MIN_DEAL_CHARTS = 3;/*</private>*//*<public>const DEAL_KEYS = {value: "ddf_value", market: "perceived", projections: "ddf_value_projections"};
   const MIN_DEAL_CHARTS = 1;</public>*/
   const DEAL_SIDES = ["win", "even", "lose"];
   /*<private>*/const DEAL_READS = {
@@ -330,8 +328,7 @@
       text: "DDF Value says you lose and the trade charts call it fair."},
     "lose|lose": {title: "A loss on both", action: "Pass",
       text: "DDF Value and the trade charts both say you lose."}
-  };/*</private>*/
-  /*<public>const DEAL_READS = {
+  };/*</private>*//*<public>const DEAL_READS = {
     "win|win": {title: "Win, but a hard sell", action: "Propose, expect pushback",
       text: "DDF Value says you come out ahead and Market Consensus agrees, so the other manager will likely see a loss."},
     "win|even": {title: "Value win at a fair market price", action: "Propose it",
@@ -368,8 +365,7 @@
     win: {title: "Value win, but the trade charts split", action: "Propose it"},
     even: {title: "Even on value, and the trade charts split", action: "Your call"},
     lose: {title: "A loss on value, and the trade charts split", action: "Pass or counter"}
-  };/*</private>*/
-  /*<public>const SPLIT_READS = {
+  };/*</private>*//*<public>const SPLIT_READS = {
     win: {title: "Value win, Market Consensus is mixed", action: "Propose it"},
     even: {title: "Even on value, Market Consensus is mixed", action: "Your call"},
     lose: {title: "A loss on value, Market Consensus is mixed", action: "Pass or counter"}
@@ -381,8 +377,7 @@
       ? `disagree with each other by ${(charts.max - charts.min).toFixed(1)} points (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`
       : `call it close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;
     return {...SPLIT_READS[vSide],
-      /*<private>*/text: `${said}, but the trade charts ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`/*</private>*/
-      /*<public>text: `${said}, but Market Consensus ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`</public>*/};
+      /*<private>*/text: `${said}, but the trade charts ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`/*</private>*//*<public>text: `${said}, but Market Consensus ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`</public>*/};
   }
   // JEG-950 (Jeremy, 2026-10-26): the win|lose sub-line shows the real computed market gap, so the number
   // and the direction word always come from the market net, never hard-coded: "ahead" or "behind", "even"
@@ -392,8 +387,7 @@
   const marketGapWord = net => (net > 0 ? "ahead" : net < 0 ? "behind" : "even");
   /*<private>*/const marketGapText = net => (net === 0 ? "The trade charts call it even."
     : net > 0 ? `The trade charts have you ${Math.abs(net).toFixed(1)} points ahead.`
-      : `The trade charts have you ${Math.abs(net).toFixed(1)} points behind, so the other manager will likely see it as their win.`);/*</private>*/
-  /*<public>const marketGapText = net => (net === 0 ? "Market Consensus calls it even."
+      : `The trade charts have you ${Math.abs(net).toFixed(1)} points behind, so the other manager will likely see it as their win.`);/*</private>*//*<public>const marketGapText = net => (net === 0 ? "Market Consensus calls it even."
     : net > 0 ? `Market Consensus has you ${Math.abs(net).toFixed(1)} points ahead.`
       : `Market Consensus has you ${Math.abs(net).toFixed(1)} points behind, so the other manager will likely see it as their win.`);</public>*/
   // One production sentence: P's side against V's side.
@@ -413,8 +407,7 @@
     const net = row => (row.net === null ? {net: null, give: null, receive: null, side: null, threshold: null, missing: row.missing}
       : {net: row.net, give: row.give, receive: row.receive, ...sideOf(row.net, row.give, row.receive), missing: []});
     // JEG-832: compute M from the mean of the per-chart rescaled nets.
-    /*<private>*/const chartRows = chartKeys && chartKeys.length ? compareTrade(giveRows, receiveRows, chartKeys).rows : [];/*</private>*/
-    /*<public>const chartRows = compareTrade(giveRows, receiveRows, ["perceived"]).rows;</public>*/
+    /*<private>*/const chartRows = chartKeys && chartKeys.length ? compareTrade(giveRows, receiveRows, chartKeys).rows : [];/*</private>*//*<public>const chartRows = compareTrade(giveRows, receiveRows, ["perceived"]).rows;</public>*/
     const completeCharts = chartRows.filter(row => row.net !== null);
     let market;
     if (completeCharts.length < MIN_DEAL_CHARTS) {
@@ -469,8 +462,7 @@
   // ranked. Tiers are added smallest first and the walk stops at the first tier where select fills.
   function rankExamples(rows, chartKeys, slots, select, pool = EXAMPLE_POOL) {
     /*<private>*/const need = [DEAL_KEYS.value, DEAL_KEYS.projections].concat(chartKeys || []);
-    if (!chartKeys || chartKeys.length < MIN_DEAL_CHARTS) return [];/*</private>*/
-    /*<public>const need = [DEAL_KEYS.value, DEAL_KEYS.projections, "perceived"];</public>*/
+    if (!chartKeys || chartKeys.length < MIN_DEAL_CHARTS) return [];/*</private>*//*<public>const need = [DEAL_KEYS.value, DEAL_KEYS.projections, "perceived"];</public>*/
     const top = rows.filter(row => row.values && need.every(k => finite(row.values[k])))
       .sort((a, b) => b.values[DEAL_KEYS.value] - a.values[DEAL_KEYS.value] || String(a.player_key).localeCompare(String(b.player_key)))
       .slice(0, pool);

@@ -14,7 +14,8 @@ Checks on a real build (need a built dist/; skipped without one unless PUBLIC_BU
   link or script resolves to a shipped file or a later lane's page; placeholders rendered; noindex on every page and
   in _headers;
 - the source-name scan (tools/public_preview_denycheck.py) finds nothing outside the files a later lane still owns;
-- the Market Consensus notice (Jeremy, 2026-12-11) from grid.json is on every C1 page that shows Market Consensus.
+- the Market Consensus notice (Jeremy, 2026-12-11) from grid.json is on every page that shows Market Consensus;
+- Find and Build offer DDF and Market Consensus only, with no chart picker, chart counts or per-source column.
 """
 from __future__ import annotations
 
@@ -36,8 +37,9 @@ import build_public_site as bps  # noqa: E402
 DIST = ROOT / "dist"
 REQUIRED = os.environ.get("PUBLIC_BUILD_REQUIRED") == "1"
 CELL = "ppr-12-sf0-q1w2f1-b7"
-# C1 pages that show Market Consensus (Values: Rank by, series, table, card; Learn: the glossary term).
-NOTICE_PAGES = ("values.html", "learn.html")
+# Pages that show Market Consensus (Values: Rank by, series, table, card; Learn: the glossary term; Find and Build:
+# the valuation pickers).
+NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html")
 LATER_LANES = frozenset({"C2", "C3"})
 
 
@@ -209,6 +211,33 @@ class BuildTest(unittest.TestCase):
         import html as html_lib
         for rel in NOTICE_PAGES:
             self.assertIn(html_lib.escape(notice, quote=True), self.pages()[rel], rel)
+
+    def test_valuation_pickers_ddf_and_market_only(self):
+        # spec section 2 row 19 (v5, 2026-11-30): the pickers offer DDF and Market Consensus only.
+        for rel in ("find.html", "build.html"):
+            for side in ("your-valuation", "their-valuation"):
+                with self.subTest(page=rel, picker=side):
+                    m = re.search(r'<select id="%s">(.*?)</select>' % side, self.pages()[rel], re.S)
+                    self.assertIsNotNone(m)
+                    labels = sorted(re.findall(r">([^<>]+)</option>", m.group(1)))
+                    self.assertEqual(labels, ["DDF", "Market Consensus"])
+
+    def test_build_page_has_no_chart_picker_or_market_column(self):
+        # spec section 3 build: no reference-chart picker, no per-source column, no chart claim in the message.
+        page = self.pages()["build.html"]
+        for gone in ('id="ref-chart"', 'id="chart-warn"', 'id="chart-live"', ">ANALYST<", 'data-check="coverage"'):
+            self.assertNotIn(gone, page)
+        js = (self.out / "build-trade.js").read_text(encoding="utf-8")
+        self.assertIn("perceived", js)
+        for gone in ("chartEval", "claimFor(", "inspection()", "chart_avg"):
+            self.assertNotIn(gone, js)
+
+    def test_find_page_uses_agreement_not_chart_counts(self):
+        js = (self.out / "find-page.js").read_text(encoding="utf-8")
+        for gone in ("min-charts", "analyst-note", "chartAgreement", "meetsChartMin", "chartNames"):
+            self.assertNotIn(gone, js)
+        self.assertIn("meetsConsensus", js)
+        self.assertIn('id="consensus"', self.pages()["find.html"])
 
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):

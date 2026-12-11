@@ -1943,6 +1943,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /*<private>*/run();
   document.addEventListener('DOMContentLoaded', function(){ watchHeader(); run(); });
   window.addEventListener('load', run);
-  document.addEventListener('ddf:link', run);/*</private>*/
-  /*<public>document.addEventListener('DOMContentLoaded', watchHeader);</public>*/ /* public build (spec section 3, one-stamp rule): no per-input status file or menu dot */
+  document.addEventListener('ddf:link', run);/*</private>*//*<public>
+  // spec section 3, one-stamp rule: no per-input status file or menu dot in the public build
+  document.addEventListener('DOMContentLoaded', watchHeader);</public>*/
 })();

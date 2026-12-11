@@ -49,8 +49,7 @@
   const projected = rows => rows.some(r => POSITIONS.includes(r.pos)) && rows.filter(r => POSITIONS.includes(r.pos)).every(r => r.values && finite(r.values[PROJ_KEY]));
   // One team's lineup in one view. rows: the team's engine rows; null when the view is not available.
   function viewOf(F, rows, key, ctx) {
-    /*<private>*/const source = key === MARKET_KEY ? (ctx.chartKeys ? F.withChartAverage(rows, ctx.chartKeys) : null) : key === PROJ_KEY && !projected(rows) ? null : rows;/*</private>*/
-    /*<public>const source = key === MARKET_KEY ? rows : key === PROJ_KEY && !projected(rows) ? null : rows;</public>*/
+    /*<private>*/const source = key === MARKET_KEY ? (ctx.chartKeys ? F.withChartAverage(rows, ctx.chartKeys) : null) : key === PROJ_KEY && !projected(rows) ? null : rows;/*</private>*//*<public>const source = key === MARKET_KEY ? rows : key === PROJ_KEY && !projected(rows) ? null : rows;</public>*/
     if (!source) return null;
     const lineup = F.lineupValue(source, ctx.shape, key);
     const balance = ctx.expected ? F.rosterBalance(source, ctx.expected, key, ctx.shape) : null;
@@ -69,8 +68,7 @@
       /*<private>*/const chart = r.values && r.values[MARKET_KEY];
       if (!finite(ddf) || !finite(chart)) return;
       const gap = ddf - chart;
-      const item = {key: String(r.player_key), name: r.name, pos: r.pos, ddf, chart, gap};/*</private>*/
-      /*<public>const mkt = r.values && r.values[MARKET_KEY];
+      const item = {key: String(r.player_key), name: r.name, pos: r.pos, ddf, chart, gap};/*</private>*//*<public>const mkt = r.values && r.values[MARKET_KEY];
       if (!finite(ddf) || !finite(mkt)) return;
       const gap = ddf - mkt;
       const item = {key: String(r.player_key), name: r.name, pos: r.pos, ddf, mkt, gap};</public>*/
@@ -105,8 +103,7 @@
   function summarize(teams, ctx, opts) {
     const F = finder();
     const floor = finite(ctx.noiseFloor) ? ctx.noiseFloor : NOISE_FLOOR;
-    /*<private>*/const basis = opts && opts.basis === "market" && ctx.chartKeys ? "market" : "fund";/*</private>*/
-    /*<public>const basis = opts && opts.basis === "market" ? "market" : "fund";</public>*/
+    /*<private>*/const basis = opts && opts.basis === "market" && ctx.chartKeys ? "market" : "fund";/*</private>*//*<public>const basis = opts && opts.basis === "market" ? "market" : "fund";</public>*/
     const slots = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"].reduce((n, s) => n + ((ctx.shape && ctx.shape[s]) || 0), 0);
     const rows = teams.map(team => {
       const entries = team.entries || [];
@@ -125,8 +122,7 @@
       const market = hasRoster ? viewOf(F, found, MARKET_KEY, ctx) : null;
       const proj = hasRoster ? viewOf(F, found, PROJ_KEY, ctx) : null;
       const disagree = hasRoster ? projectionGaps(found, DISAGREE_FLOOR) : {higher: [], lower: []};
-      /*<private>*/const gaps = hasRoster && market ? marketGaps(F.withChartAverage(found, ctx.chartKeys), floor) : {under: [], over: []};/*</private>*/
-      /*<public>const gaps = hasRoster && market ? marketGaps(found, floor) : {under: [], over: []};</public>*/
+      /*<private>*/const gaps = hasRoster && market ? marketGaps(F.withChartAverage(found, ctx.chartKeys), floor) : {under: [], over: []};/*</private>*//*<public>const gaps = hasRoster && market ? marketGaps(found, floor) : {under: [], over: []};</public>*/
       return {id: team.id, name: team.name, isMine: Boolean(team.isMine), size: entries.length, evaluated: found.length, notEvaluated, missing, hasRoster,
         partial: hasRoster && slots > 0 && depthPlayers < slots, fund, market, proj, under: gaps.under, over: gaps.over, higher: disagree.higher, lower: disagree.lower,
         rank: {fund: null, market: null, proj: null},
