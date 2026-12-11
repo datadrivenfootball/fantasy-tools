@@ -30,6 +30,9 @@
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"];
   var STARTER_SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST"];
   var SCORING_KEYS = ["pass_yds", "pass_tds", "ints", "rush_yds", "rush_tds", "rec", "rec_yds", "rec_tds", "fum_lost"];
+  // TE premium (extra points per TE reception) is kept only when it is not 0,
+  // so a league without one keeps the exact shape (and link) it had before.
+  var TE_PREMIUM_KEY = E.TE_PREMIUM_KEY;
   // A tier is a price band: it holds every player at the position priced
   // within the larger of $3 and 20% of the tier's best player.
   var TIER_GAP_DOLLARS = 3, TIER_GAP_SHARE = 0.2;
@@ -63,9 +66,11 @@
       var v = Number(l.scoring && l.scoring[k]);
       scoring[k] = l.scoring && isFinite(v) ? v : d.scoring[k];
     });
+    var tePremium = Number(l.scoring && l.scoring[TE_PREMIUM_KEY]);
+    if (isFinite(tePremium) && tePremium !== 0 && Math.abs(tePremium) <= 10) scoring[TE_PREMIUM_KEY] = tePremium;
     var p = {};
     ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.map(function (k) { return "slot." + k; }),
-      SCORING_KEYS.map(function (k) { return "scoring." + k; })).forEach(function (k) {
+      SCORING_KEYS.concat([TE_PREMIUM_KEY]).map(function (k) { return "scoring." + k; })).forEach(function (k) {
       var source = l.provenance && l.provenance[k];
       if (["imported", "assumed", "default", "edited"].indexOf(source) >= 0) p[k] = source;
     });
@@ -131,8 +136,10 @@
       var m = (prices.market[b] || 0) - (prices.market[a] || 0);
       return m || (a < b ? -1 : a > b ? 1 : 0);
     });
-    return { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
+    var model = { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
       order: order, counts: build.counts, vegasUsed: build.vegasUsed, formats: { ecr: fmt, espn: efmt } };
+    if (build.tePremiumMissed) model.tePremiumMissed = build.tePremiumMissed;
+    return model;
   }
 
   // Tier per priced player, by position, from our prices.
@@ -415,7 +422,7 @@
   }
 
   var DraftCore = {
-    SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS,
+    SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS, TE_PREMIUM_KEY: TE_PREMIUM_KEY,
     TIER_GAP_DOLLARS: TIER_GAP_DOLLARS, TIER_GAP_SHARE: TIER_GAP_SHARE,
     defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,

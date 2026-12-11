@@ -104,10 +104,16 @@ const load = name => fs.readFileSync(path.join(__dirname,'fixtures/draft_league'
         const pasted = L.parsePaste(text);
         assert(pasted.ok, provider);
         assert.equal(pasted.platform, provider);
-        assert.deepEqual(pasted.league.scoring, base.league.scoring, provider);
+        // JEG-1838 TE premium: the receptions premium row now imports as
+        // bonus_rec_te; the base rates stay as they were.
+        const {bonus_rec_te: tePremium, ...baseRates} = pasted.league.scoring;
+        assert.deepEqual(baseRates, base.league.scoring, provider);
+        assert.equal(tePremium, block.includes(teControl) ? 0.5 : undefined, provider);
+        assert.equal(pasted.league.provenance['scoring.bonus_rec_te'], block.includes(teControl) ? 'imported' : undefined);
+        assert(!pasted.unread.includes(teControl.replace('\t', ' ')));
         assert.equal(pasted.league.provenance['scoring.rush_yds'], 'imported');
         assert.equal(E.fantasyPoints({rush_yds: 100}, pasted.league.scoring), 10);
-        for (const label of [bonus, premium, teControl].filter(row => block.includes(row))) {
+        for (const label of [bonus, premium].filter(row => block.includes(row))) {
           const normalized = label.replace('\t', ' ');
           assert(pasted.unread.includes(normalized), normalized);
           assert(pasted.league.notes.includes(normalized), normalized);
