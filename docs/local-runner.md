@@ -330,9 +330,33 @@ git -C ~/code/fantasy-tools worktree remove .worktrees/JEG-621-mac-schedule
 ```
 once confirmed nothing else depends on it.
 
-## Refreshing the data snapshot
+## The PR gate's data snapshot (JEG-1914, JEG-1923)
 
-Render tests in `make test-core` read from `tests/data-snapshot/fixtures/current/` (a pinned copy of `data/fixtures/current/`). After a rebuild that changes the data:
-1. `make update-snapshot`
-2. `git add tests/data-snapshot/`
-3. `git commit -m "chore: refresh data snapshot YYYY-MM-DD"`
+The runner commits live data to main many times a day. So that a source hold or
+a week rollover does not fail every PR (JEG-1882), the PR checks build and test
+the PR's code on a pinned copy of the data:
+
+- `tests/data-snapshot/fixtures/current/` stands in for `data/fixtures/current/`
+- `tests/data-snapshot/history/` stands in for `data/history/`
+- `tests/data-snapshot/SNAPSHOT.json` names the main commit it came from
+
+The step `python3 tests/use_data_snapshot.py --apply` runs first in
+`preview.yml` (preview-build, before `make sync`, and each preview shard),
+`v2-render-test.yml` and `jeg1140-settings-render.yml`, so the local gate and
+GitHub run the same way. It copies the snapshot over the live data in the gate's
+throwaway checkout. Files the PR itself changes in those two folders keep the
+PR's version, so a data PR is still tested on its own data. It writes
+`data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
+that has that file. `pages.yml`, the rebuild chain and the data jobs never apply
+the snapshot (`tests/test_preview_workflow_matches_pages.py` fails if pages.yml
+does), so production builds and checks live data as before.
+
+To run the same thing by hand in a scratch checkout:
+`python3 tests/use_data_snapshot.py --apply --force` (it overwrites live data).
+
+Refresh the snapshot on purpose, in its own PR, when the gate should move to
+newer data (for example after a data-shape change that code now depends on):
+
+1. `make update-snapshot` (or `make update-snapshot FROM=<commit>`)
+2. Run the local gate on the branch; it must pass on the new data.
+3. Commit `tests/data-snapshot/` alone and open a PR.

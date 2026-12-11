@@ -31,6 +31,9 @@ WORKFLOW_GUARDS = ("python3 -m unittest tests.test_validate_shards "
                    "tests.test_preview_workflow_matches_pages "
                    "tests.test_deploy_gate_unconditional tests.test_ci_speedup_workflows")
 SHARD_COMMANDS = ["make reference", "make sync", "make test-core-shard-${{ matrix.shard }}"]
+# JEG-1923: the one intended difference. PR checks build and test the PR's code on
+# the pinned data snapshot; production (pages.yml) always builds live data.
+SNAPSHOT_COMMAND = "python3 tests/use_data_snapshot.py --apply"
 
 
 def job(text, name):
@@ -88,6 +91,14 @@ def check_preview(preview_text, pages_text):
         return ["pages.yml must have a build job"]
     p_steps = build_steps(pages_build)
     v_steps = build_steps(build)
+    if SNAPSHOT_COMMAND in pages_text:
+        problems.append("pages.yml must never apply the PR-gate data snapshot "
+                        "(production builds and checks live data)")
+    v_cmds = [c for c, _ in v_steps]
+    if SNAPSHOT_COMMAND not in v_cmds or "make sync" not in v_cmds or \
+            v_cmds.index(SNAPSHOT_COMMAND) != v_cmds.index("make sync") - 1:
+        problems.append("preview-build must apply the pinned data snapshot right before make sync")
+    v_steps = [s for s in v_steps if s[0] != SNAPSHOT_COMMAND]
     if any(c == "make validate" for c, _ in build_steps(build)):
         problems.append("preview-build must run make validate-base: the full make validate "
                         "would run test-core again on top of the shards")
@@ -120,7 +131,8 @@ def check_preview(preview_text, pages_text):
         # allowing only the intentional difference in checkout's commit expression.
         normalized = lambda text: [normalize_step(b).replace(
             "${{ github.event.pull_request.head.sha || github.sha }}", "${{ github.sha }}")
-            for b in steps(text) if "name: Recheck PR state before expensive work" not in b]
+            for b in steps(text) if "name: Recheck PR state before expensive work" not in b
+            and SNAPSHOT_COMMAND not in b]
         if normalized(preview_shard) != normalized(pages_shard):
             problems.append("preview and pages shard steps differ")
     if not re.search(r"^  pull_request:\s*$", preview_text, re.M):
@@ -177,8 +189,9 @@ def shard_problems(preview_text, name="preview-shard"):
         problems.append(f"{name} must set fail-fast: false")
     if not re.search(r"^        shard: \[\d", shard, re.M):
         problems.append(f"{name} must have a shard matrix")
-    if [c for c, _ in build_steps(shard)] != SHARD_COMMANDS:
-        problems.append(f"{name} commands must be {SHARD_COMMANDS}, "
+    expected = ([SNAPSHOT_COMMAND] if name == "preview-shard" else []) + SHARD_COMMANDS
+    if [c for c, _ in build_steps(shard)] != expected:
+        problems.append(f"{name} commands must be {expected}, "
                         f"got {[c for c, _ in build_steps(shard)]}")
     if 'echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"' not in shard:
         problems.append(f"{name} must set RENDER_TESTS_REQUIRED=1 (render tests may not skip)")
@@ -289,6 +302,23 @@ class PreviewMatchesPagesTest(unittest.TestCase):
         mutated = PREVIEW.replace("      - run: make sync\n", "")
         self.assertNotEqual(PREVIEW, mutated)
         self.assertCaught(mutated, "build commands differ")
+
+    def test_production_applying_the_snapshot_is_caught(self):
+        pages = PAGES.replace("      - run: make sync\n",
+                              f"      - run: {SNAPSHOT_COMMAND}\n      - run: make sync\n")
+        self.assertNotEqual(PAGES, pages)
+        problems = check_preview(PREVIEW, pages)
+        self.assertTrue(any("pages.yml must never apply" in p for p in problems), problems)
+
+    def test_preview_without_the_snapshot_is_caught(self):
+        block = ("      - name: Pinned data snapshot (PR gate, JEG-1923)\n"
+                 f"        run: {SNAPSHOT_COMMAND}\n")
+        mutated = PREVIEW.replace(block, "", 1)
+        self.assertNotEqual(PREVIEW, mutated)
+        self.assertCaught(mutated, "pinned data snapshot right before make sync")
+        mutated_shard = PREVIEW[::-1].replace(block[::-1], "", 1)[::-1]
+        self.assertNotEqual(PREVIEW, mutated_shard)
+        self.assertCaught(mutated_shard, "preview-shard commands must be")
 
     def test_reordering_build_steps_is_caught(self):
         # JEG-139 inserted a multi-line step (the PR discrimination check)

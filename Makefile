@@ -596,17 +596,12 @@ test-integration:
 # Full suite (local dev / rebuild workflow).
 test: test-unit test-integration
 
-# JEG-1923: refresh the pinned data snapshot that render tests read.
-# Run after a rebuild (make sync) that changes data/fixtures/current/, then commit.
-# make sync must have already run so dist/ and app/ are current.
+# JEG-1923: refresh the pinned data snapshot the PR gate tests on
+# (tests/data-snapshot/, docs/local-runner.md). Copies data/fixtures/current and
+# data/history at FROM (default origin/main). Refresh on purpose, in its own PR.
+FROM ?= origin/main
 update-snapshot:
-	cp -r data/fixtures/current/. tests/data-snapshot/fixtures/current/
-	echo $$(date +%Y-%m-%d) > tests/data-snapshot/fixtures/current/.snapshot-date
-	mkdir -p tests/data-snapshot/dist tests/data-snapshot/app
-	git ls-tree -r HEAD dist/ --name-only | xargs -I{} sh -c 'mkdir -p tests/data-snapshot/$$(dirname "{}") && cp -f "{}" "tests/data-snapshot/{}"'
-	cp -r app/trade-value-chart/. tests/data-snapshot/app/trade-value-chart/
-	git add tests/data-snapshot/
-	@echo "Snapshot updated. Commit with: git commit -m 'chore: refresh data snapshot $$(date +%Y-%m-%d)'"
+	python3 tests/use_data_snapshot.py --refresh --from $(FROM)
 
 # Three-view candidate refresh (JEG-242): wires the reviewed imputation /
 # reweight producers into a versioned refresh path with the schema-specific

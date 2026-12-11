@@ -11,22 +11,19 @@ Two problems this fixes (2026-10-08, tests-hygiene):
 
 2. The committed app/ and dist/ trees lag data/fixtures/current
    (GAP-APP-ASSETS-LAG), so on a fresh checkout the render tests read stale
-   assets and fail until someone runs `make sync`. ensure_built() verifies
-   the pinned snapshot build exists (JEG-1923).
+   assets and fail until someone runs `make sync`. ensure_built() runs the
+   same sync `make sync` runs, once per process, before a test reads dist/.
 """
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Pre-built output from the pinned data snapshot (JEG-1923).
-# Render tests serve from these paths so daily data commits (source holds,
-# week rollovers) never reach the test server.  production dist/ and app/
-# are unaffected.  Refresh with: make update-snapshot
-SNAPSHOT_DIST = ROOT / "tests" / "data-snapshot" / "dist"
-SNAPSHOT_APP = ROOT / "tests" / "data-snapshot" / "app" / "trade-value-chart"
+SYNC = ROOT / "pipelines" / "sync_dashboard_artifacts.py"
 
 _built = False
 
@@ -51,20 +48,19 @@ def unavailable(reason: str) -> Exception:
 
 
 def ensure_built() -> None:
-    """Verify the pinned snapshot build is present (JEG-1923).
+    """Build app/ and dist/ from the committed fixtures (same as `make sync`).
 
-    Once per process. Render tests serve from tests/data-snapshot/dist/ and
-    tests/data-snapshot/app/ so production dist/ and app/ are never touched.
-    Refresh the snapshot with: make update-snapshot"""
+    Once per process. The sync is deterministic and takes about a second."""
     global _built
     if _built:
         return
-    if not (SNAPSHOT_DIST / "index.html").exists():
-        raise unavailable(
-            "tests/data-snapshot/dist/ not built; run: make update-snapshot")
-    if not (SNAPSHOT_APP / "index.html").exists():
-        raise unavailable(
-            "tests/data-snapshot/app/ not built; run: make update-snapshot")
+    proc = subprocess.run(
+        [sys.executable, str(SYNC)], cwd=str(ROOT),
+        capture_output=True, text=True, timeout=600,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"make sync equivalent failed (rc={proc.returncode}): {proc.stderr[-800:]}")
     _built = True
 
 
