@@ -18,6 +18,7 @@
 //   supabase/functions/get-values/value-context.ts, the modules the deployed function uses. The values are then DDF
 //   Value after the overrides, and --with-week 1 adds `value_context` (the basis and the overrides applied).
 //     [--include series,prior,audit]   (JEG-1029: adds get-values' analysis blocks, analysis.ts)
+//     [--with-tiers 1]                 (JEG-1905: adds `tiers`, each priced player's engine tier, as the page's ddfTier)
 //     [--mutate two-weeks-back]        (test only: a deliberately broken prior week)
 //     [--drop-entry 7:fantasycalc]     (test only: that week's saved entry for that source is absent)
 //     [--dump-natives fantasycalc]     (test only: print that source's natives in the input, JEG-1365)
@@ -197,7 +198,11 @@ if (includes.has("audit")) {
   const excluded = excludedSources(pipeline, input);
   analysis.audit = auditBlock(bundle, pipeline, excluded);
 }
-const withWeek = args["with-week"] || includes.size;
+if (args["with-tiers"]) {
+  analysis.tiers = {};
+  for (const pk of Object.keys(output)) analysis.tiers[pk] = pipeline.rows[pk]?.tier ?? null;
+}
+const withWeek = args["with-week"] || includes.size || args["with-tiers"];
 process.stdout.write(JSON.stringify(withWeek
   ? { values: output, week: built.week, ...(args["with-week"] ? { value_context: valueContext } : {}), ...analysis }
   : output));

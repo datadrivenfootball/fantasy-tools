@@ -241,16 +241,17 @@ connector (MCP loads `/v2/finder.js`) behave exactly as now.
 
 | File | Keys (exact, in order) | Row fields (exact) |
 |---|---|---|
-| `data/grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells` | (`held` is a bool: the whole set is last week's; `stamp` is the one freshness line) |
+| `data/grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice` | (`held` is a bool: the whole set is last week's; `stamp` is the one freshness line; `mkt_basis` and `notice` added 2026-12-11, see Market Consensus) |
 | `data/players.json` | `v, build, fields, rows` | `key, name, pos, team` (as answers) |
-| `data/<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low` |
+| `data/<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` (`mkt_sd` is Q7 A's market noise, added in PR B) |
 
 Field notes:
 
 - `ddf`: DDF Value. `prior`: last week's DDF Value at the same cell.
 - `tier`: the engine's tier.
 - `agr`: `h`, `m` or `l`, Agreement.
-- `mkt`: Market Consensus, at 1 dp.
+- `mkt`: Market Consensus, at 1 dp. Null with fewer than 2 current projection inputs (PR B, 2026-12-11).
+- `mkt_sd`: market noise, the standard error of the mean over the same projection inputs, at 1 dp (Q7 A).
 - `vaw`: value above waivers, at 1 dp (Q7).
 - `sd`: DDF noise, as answers defines it (|charts version − projections version| / 2), at 1 dp. The finder's fit z-test needs it.
 - `low`: 0 or 1.
@@ -281,9 +282,14 @@ Field notes:
   DDF Value used, with stale weeks excluded under the same rule as DDF. Take the coefficient of variation: under 0.09 is
   High, under 0.16 is Medium, anything else Low. A player with fewer than 2 inputs is Medium. These are Jeremy's
   cutoffs, 2026-11-27. Only the letter ships.
-- **Market Consensus.** In the grid builder, per cell: the mean of the 4 charts' `indexed` values (get-values
-  `chart_indexed`, the same number as live's "Trade chart average · indexed" according to the v8 note). An unlisted or
-  estimated chart counts 0, as in v9. Only the mean ships.
+- **Market Consensus.** Changed 2026-12-11. Jeremy: "We should use the projection sources instead of the trade value
+  chart avg and make it clear we switched on site". In the grid builder, per cell: the mean of the projection sources'
+  league-adjusted values, the same inputs as the projections version of DDF Value. Only sources on the current week
+  count (DDF's stale rule), listed only, and fewer than 2 inputs gives null (one source's value would ship as it is).
+  No trade chart feeds it. `grid.json` carries `mkt_basis: "projections"` and a source-free `notice` from
+  `config/public_build/market_basis.json`; JEG-1908 shows the notice on the pages. Only the mean ships.
+  (Superseded: the mean of the 4 charts' `indexed` values with an unlisted or estimated chart counted 0, as in v9. In
+  a thin week it equalled one chart's published column; see `docs/public-data.md`.)
 - **Market gain.** Computed in the browser by the shared finder (`teamFit` on `perceived`) from `mkt`. Nothing is
   precomputed.
 - **Trade Agreement.** Server only (JEG-1906). The rule is the live finder's `rivalOkCount` over the 4 charts' indexed
@@ -512,5 +518,6 @@ options are kept for the record only.
 - The runtime of the grid with prior and extra fields.
 - What share of real leagues fall outside the grid.
 - Whether live's "Trade chart average · indexed" counts a held chart as 0 or leaves it out, which Market Consensus must
-  match. Check `value-model.js` in PR-B.
+  match. Check `value-model.js` in PR-B. (Answered in PR B: live leaves it out; Market Consensus then moved to the
+  projection sources, 2026-12-11.)
 - The exact `Buy / Sell` counts per file for entry 1. PR-C generates every count.
