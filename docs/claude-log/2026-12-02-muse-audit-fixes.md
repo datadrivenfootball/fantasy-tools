@@ -109,3 +109,17 @@ Verified (check named): `tests.test_muse_audit_fixes` passes, and the new test e
 
 Claimed, not confirmed: no browser check (Playwright isn't installed here; `test_jeg1557_mobile_connect` skipped).
 `make validate` not run.
+
+## Addendum, 2026-12-11: JEG-1815 trade check rounding
+
+Jeremy, 2026-12-11 (answered "A"): the trade check's result is worked out from the two totals as shown (two
+decimals), so it always matches the screen. Before, it came from the unrounded totals and could differ by 0.01.
+
+- `app/next/tradechart.js`: `summarize()` sets `net` from the shown totals (`shown()` = two-decimal value).
+- Test: `tests.test_muse_audit_fixes.TradeCheckResultMatchesShownTotals` (errors with the change stashed).
+
+Verified (check named): `tests.test_muse_audit_fixes` passes; `test_build_page_engine_parity`,
+`test_entry_scripts_parse`, `test_next_preview` pass (3 skips); `node --check` on tradechart.js.
+
+Claimed, not confirmed: no browser check (no Playwright here). `make validate` not run. Display only: player values
+and totals are unchanged; only the shown result can move by up to 0.01.

@@ -265,5 +265,27 @@ class SleeperNextAsksForTheUsername(unittest.TestCase):
         self.assertIn("b.addEventListener('click',function(){setTimeout(upd,0)})", src)
 
 
+class TradeCheckResultMatchesShownTotals(unittest.TestCase):
+    """JEG-1815 item 1 (Jeremy, 2026-12-11: A): each side's total shows with two decimals but the result came from the
+    unrounded totals, so it could disagree with the screen by 0.01. The result now comes from the totals as shown."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_result_from_shown_totals(self):
+        src = (NEXT / "tradechart.js").read_text(encoding="utf-8")
+        helpers = "".join(re.search(r"  var %s = .*?\n" % name, src).group(0) for name in ("sum", "num", "shown"))
+        fn = re.search(r"  function summarize\(src\)\{.*?\n  \}\n", src, re.S).group(0)
+        cases = [
+            {"name": "a", "give": [{"n": "x", "v": 10.004}, {"n": "y", "v": 10.004}], "receive": [{"n": "z", "v": 20.014}]},
+            {"name": "b", "give": [{"n": "x", "v": 10.004}], "receive": [{"n": "z", "v": 10.008}]},
+            {"name": "c", "give": [{"n": "x", "v": 3.333}], "receive": [{"n": "z", "v": 7.777}]},
+        ]
+        js = (helpers + fn + "process.stdout.write(JSON.stringify(" + json.dumps(cases) +
+              ".map(c=>{const r=summarize(c);return [num(r.give),num(r.receive),r.net];})))")
+        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+        for give, receive, net in out:
+            self.assertAlmostEqual(net, round(float(receive) - float(give), 2), places=9)
+        self.assertEqual([r[2] for r in out], [0, 0.01, 4.45])
+
+
 if __name__ == "__main__":
     unittest.main()
