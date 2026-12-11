@@ -6,7 +6,7 @@ tests/test_public_preview.py keeps working.
 
 Rules checked per file:
 1.  BANNED text (source/publisher names, domains, source-type phrases, source-count phrases).
-2.  3+ decimal numbers, except ddf/prior columns (Q8: those ship at full precision).
+2.  3+ decimal numbers in .html and non-data .json files only (not JS/CSS code literals); Q8 exempts ddf/prior.
 3.  Extra JSON keys / row shapes: wraps public_data_schema.check_data_dir() for data/.
 4.  Fingerprinted columns (delegated to public_data_schema.fingerprint_findings).
 5.  Private URLs (absolute URL to any host not on the allowlist).
@@ -18,9 +18,20 @@ Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (tradechart.js/css, values-chart.js): "chart" anywhere is allowed.
 - The "Chart" tab label in HTML/JS: matched by CHART_TAB_RE.
 - Slide counters ("1 of 3", "Step 2 of 4"): matched by STEP_CTX_RE.
-- League platform names (espn, yahoo, sleeper) only in the entry/import allowlist PLATFORM_FILES.
+- League platform names (espn, yahoo, sleeper): allowed in league-import UI context (PLATFORM_FILES),
+  and anywhere not "next to a value" (not near VALUE_PROXIMITY_RE terms). Always banned in data/* and
+  ddf-engine-public.js regardless. Judgment call 2026-12-11: spec lists entry/import files; coordinator
+  confirmed the rule is context-based for all UI files.
+
+Judgment calls (2026-12-11):
+- `reindex` removed from BANNED for the public build: it is an internal JS function name in build-trade.js
+  and not a source-methodology leak per section 7. It was in answers_privacy.py BANNED for a different reason.
+- 3dp decimal rule applies only to .html files and non-data .json files; not to .js/.css code literals.
+  Coordinator confirmed: "Apply the rule to shipped data (JSON and data files) and rendered text."
+- `abc.goatcounter.com` added to ALLOWED_HOSTS: the live site ships analytics.js with that host.
 
 CLI: python3 -m pipelines.public_privacy <dir>
+     python3 pipelines/public_privacy.py <dir>
 Exits non-zero when there are findings; prints one line per finding, then "TOTAL N".
 """
 from __future__ import annotations
@@ -31,6 +42,13 @@ import re
 import sys
 from pathlib import Path
 
+# Ensure pipelines/ is on sys.path for the `import public_data_schema` call below,
+# whether this module is run as a script (python3 pipelines/public_privacy.py) or as
+# a package (python3 -m pipelines.public_privacy).
+_PIPELINES_DIR = Path(__file__).parent
+if str(_PIPELINES_DIR) not in sys.path:
+    sys.path.insert(0, str(_PIPELINES_DIR))
+
 # ---------------------------------------------------------------------------
 # Allowed exceptions (all in one place, spec section 7 ¶"allowed exceptions")
 # ---------------------------------------------------------------------------
@@ -39,7 +57,6 @@ from pathlib import Path
 CHART_EXEMPT_FILES: frozenset[str] = frozenset({"tradechart.js", "tradechart.css", "values-chart.js"})
 
 # Regex: "chart" hits whose context indicates UI / drawing (not "Chart A/B/C/D" blend labels).
-# Mirror of denycheck's DRAW pattern.
 CHART_DRAW_RE = re.compile(
     r"(tradechart|values-chart|vchart|vfs-chart|chart-[a-z]|panel-chart|tab-chart|vaw-chart"
     r"|\bchart:|\|chart\||landscape chart|verdict, chart|value chart|values chart"
@@ -54,27 +71,58 @@ CHART_TAB_RE = re.compile(r'(tab|data-tab|aria-label|value)\s*=\s*["\']?Chart["\
 # Slide / step counters ("Step 1 of 3", "1 of 3:") are UI, not blend counts.
 STEP_CTX_RE = re.compile(r'(slide-title">|aria-atomic="true">(Step )?|Step )$')
 
-# League platform names (espn / yahoo / sleeper) are banned except in these entry/import files.
+# League platform names (espn / yahoo / sleeper) have context-based rules (see module docstring).
+#
+# PLATFORM_FILES: files where platform names are always allowed (league import and connect UI).
+# This covers the spec's listed entry/import files plus broader UI pages confirmed by coordinator.
 PLATFORM_FILES: frozenset[str] = frozenset({
+    # Spec-listed entry and import files
     "connect.html", "setup.html", "connect-entry.js", "setup-entry.js",
     "league-paste.js", "rosterparse.js", "v2/roster-paste.js",
     "espn-import.js", "sleeper-import.js", "sleeper-players.json",
+    # Additional league-import UI files (coordinator 2026-12-11)
+    "ai.html", "analytics.js", "build.html", "ddf-opportunity.js", "find.html",
+    "index.html", "settings.html", "teams-entry.js", "values.html", "waivers.html",
+    "teams.html",
 })
-# Platform names matched as whole words (avoid "espn-implied" matching the domain part).
+
+# PLATFORM_ALWAYS_BANNED: files where platform names are banned regardless of context.
+PLATFORM_ALWAYS_BANNED: frozenset[str] = frozenset({"ddf-engine-public.js"})
+# (data/* is also always banned; handled by is_data_path check in url_findings / platform check.)
+
+# "Next to a value": platform names within VALUE_PROXIMITY chars of these terms are banned
+# even in files NOT in PLATFORM_ALWAYS_BANNED.
+VALUE_PROXIMITY = 80
+VALUE_PROXIMITY_RE = re.compile(
+    r"(\bprojections?\b|projections?\s+value|rest[\s-]+of[\s-]+season|\bros\b"
+    r"|\rankings?\b|estimates?|indexed|rescaled|per[- ]source|espn-implied)",
+    re.I,
+)
 PLATFORM_RE = re.compile(r"\b(espn|yahoo|sleeper)\b", re.I)
+
+
+def _platform_is_value_adjacent(text: str, m_start: int, m_end: int) -> bool:
+    """True when a platform-name match sits within VALUE_PROXIMITY chars of a value-source term."""
+    window = text[max(0, m_start - VALUE_PROXIMITY): m_end + VALUE_PROXIMITY]
+    return bool(VALUE_PROXIMITY_RE.search(window))
+
 
 # Allowed URL hosts.  Absolute URLs to any other host are banned.
 ALLOWED_HOSTS: frozenset[str] = frozenset({
     "fonts.googleapis.com",
     "fonts.gstatic.com",
-    # Analytics
+    # Analytics (live site ships abc.goatcounter.com; coordinator 2026-12-11)
     "www.google-analytics.com",
     "www.googletagmanager.com",
-    # Platform import hosts (only inside PLATFORM_FILES, but we keep them here for the URL check)
+    "abc.goatcounter.com",
+    # Platform import/league hosts (used in entry/import files)
     "api.sleeper.app",
     "fantasy.espn.com",
-    "fantasysports.yahooapis.com",
+    "lm-api-reads.fantasy.espn.com",
     "pub.fantasy.espn.com",
+    "football.fantasysports.yahoo.com",
+    "fantasysports.yahooapis.com",
+    "sleeper.com",
     "www.footballoutsiders.com",
 })
 ABS_URL_RE = re.compile(r'https?://([A-Za-z0-9.\-]+)', re.I)
@@ -103,6 +151,8 @@ ENGINE_MARKER_RE = re.compile(
 # ---------------------------------------------------------------------------
 # BANNED list — union of denycheck DENY and answers_privacy BANNED, plus
 # additional section 7 phrases.
+#
+# Judgment call 2026-12-11: `reindex` removed (see module docstring).
 # ---------------------------------------------------------------------------
 
 BANNED_PATTERNS = [
@@ -149,8 +199,7 @@ BANNED_PATTERNS = [
     r"supabase",
     r"github\.io",
     r"fantasy-tools",
-    # Other private field names from section 7
-    r"reindex",
+    # Other private methodology terms (from denycheck DENY and answers_privacy BANNED)
     r"player\s+pool",
     r"virtual\s+partner",
     r"illustrative",
@@ -159,7 +208,8 @@ BANNED_PATTERNS = [
 ]
 BANNED_RE = re.compile("|".join(f"(?:{p})" for p in BANNED_PATTERNS), re.I)
 
-# 3+ decimal places (not inside a word boundary like a version string).
+# 3+ decimal places — only applied to .html and non-data .json (not .js/.css code literals).
+# Judgment call 2026-12-11: coordinator confirmed "shipped data and rendered text, not JS code literals."
 LONG_DECIMAL_RE = re.compile(r"(?<![\w.])\d+\.\d{3,}(?![\w.])")
 
 # Fence markers.
@@ -178,8 +228,8 @@ def _relname(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def banned_findings(name: str, text: str, is_platform_file: bool) -> list[str]:
-    """Findings for BANNED patterns.  Platform names are allowed in platform files."""
+def banned_findings(name: str, text: str, is_platform_file: bool, is_data_path: bool) -> list[str]:
+    """Findings for BANNED patterns."""
     out = []
     for m in BANNED_RE.finditer(text):
         # Skip "chart" hits that are drawing-code context.
@@ -197,25 +247,30 @@ def banned_findings(name: str, text: str, is_platform_file: bool) -> list[str]:
             continue
         out.append(f"{name}: banned text {m.group(0)!r} at {m.start()}")
 
-    # Platform names checked separately (allowed in platform files, banned elsewhere).
-    if not is_platform_file:
+    # Platform names: always banned in data/* and ddf-engine-public.js; allowed in PLATFORM_FILES;
+    # banned elsewhere when adjacent to value-source terms.
+    if name in PLATFORM_ALWAYS_BANNED or is_data_path:
         for m in PLATFORM_RE.finditer(text):
             out.append(f"{name}: platform name {m.group(0)!r} at {m.start()}")
+    elif not is_platform_file:
+        for m in PLATFORM_RE.finditer(text):
+            if _platform_is_value_adjacent(text, m.start(), m.end()):
+                out.append(f"{name}: platform name next to value term {m.group(0)!r} at {m.start()}")
     return out
 
 
 def decimal_findings(name: str, text: str) -> list[str]:
-    """3+ decimal place numbers, skipping ddf/prior column values."""
+    """3+ decimal place numbers in .html / non-data .json only."""
     return [
         f"{name}: 3+ decimal number {m.group(0)!r} at {m.start()}"
         for m in LONG_DECIMAL_RE.finditer(text)
     ]
 
 
-def url_findings(name: str, text: str, is_platform_file: bool) -> list[str]:
+def url_findings(name: str, text: str) -> list[str]:
     out = []
     for m in ABS_URL_RE.finditer(text):
-        host = m.group(1).lower()
+        host = m.group(1).lower().rstrip(".")
         if host not in ALLOWED_HOSTS:
             out.append(f"{name}: private URL host {host!r} at {m.start()}")
     return out
@@ -273,7 +328,7 @@ def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) ->
     Pass ``columns`` (the build's per-player source columns at 1 dp, keyed by label) to enable
     fingerprint checking via public_data_schema.
     """
-    import public_data_schema as pds  # local import so the module is optional for callers
+    import public_data_schema as pds  # resolved via _PIPELINES_DIR in sys.path
 
     root = Path(root)
     findings: list[str] = []
@@ -288,21 +343,24 @@ def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) ->
         # HTML-decode so &amp;espn; still triggers.
         text = _html.unescape(raw)
 
-        is_platform = path.name in PLATFORM_FILES or any(
-            name.endswith(f) for f in PLATFORM_FILES
-        )
+        # Is this file inside the data/ subdirectory?
+        is_data_path = name.startswith("data/")
+        is_platform = path.name in PLATFORM_FILES or any(name.endswith(f) for f in PLATFORM_FILES)
         is_chart_exempt = path.name in CHART_EXEMPT_FILES
 
         findings += fence_findings(name, text)
         findings += island_findings(name, text)
         findings += private_fetch_findings(name, text)
         findings += engine_findings(name, text)
-        findings += banned_findings(name, text, is_platform)
-        # 3+ decimal check on non-JSON files; JSON data files are checked by pds below
-        if suffix != ".json":
+        findings += banned_findings(name, text, is_platform, is_data_path)
+
+        # 3dp check: .html always; .json only outside data/ (data/ handled by pds below)
+        if suffix == ".html" or (suffix == ".json" and not is_data_path):
             findings += decimal_findings(name, text)
-        findings += url_findings(name, text, is_platform)
-        # chart blend-label check only for HTML/JS/CSS (JSON never mentions "chart" legitimately in public build)
+
+        findings += url_findings(name, text)
+
+        # chart blend-label check only for HTML/JS/CSS
         if suffix in {".html", ".js", ".css"}:
             findings += chart_findings(name, text, is_chart_exempt)
 
@@ -331,11 +389,12 @@ _LEGACY_DENY = [
 ]
 _LEGACY_DENY_RE = re.compile("|".join(f"(?:{p})" for p in _LEGACY_DENY), re.I)
 
+
 def check_denylist_only(root: Path) -> list[str]:
     """Reproduce the original public_preview_denycheck.py behavior for app/public-preview/.
 
-    Runs only the BANNED text check and non-drawing "chart" check on .html/.js/.css/.json files.
-    Does NOT check platform names, URLs, 3dp numbers, fences, or JSON schema.
+    Runs only the original DENY text check and non-drawing "chart" check on .html/.js/.css/.json files.
+    Does NOT apply the extended public_privacy rules (platform names, URLs, 3dp, fences, schema).
     Used by the thin wrapper so test_public_preview.py keeps passing until PR-F.
     """
     root = Path(root)
@@ -344,10 +403,9 @@ def check_denylist_only(root: Path) -> list[str]:
         if path.suffix.lower() not in {".html", ".js", ".css", ".json"}:
             continue
         name = _relname(path, root)
-        import html as _html_mod
-        text = _html_mod.unescape(path.read_text(encoding="utf-8", errors="ignore"))
+        text = _html.unescape(path.read_text(encoding="utf-8", errors="ignore"))
         is_chart_exempt = path.name in CHART_EXEMPT_FILES
-        # Legacy DENY text only (the original list, not the extended union)
+        # Legacy DENY text only
         for m in _LEGACY_DENY_RE.finditer(text):
             if re.search(r"chart", m.group(0), re.I) and CHART_DRAW_RE.search(
                 text[max(0, m.start() - 40): m.end() + 40]

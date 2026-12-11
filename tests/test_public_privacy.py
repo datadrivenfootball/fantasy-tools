@@ -1,20 +1,27 @@
 """JEG-1907 (part 1): tests for pipelines/public_privacy.py.
 
-Self-contained (no build, no node).  A clean fixture directory passes; each
-seeded bad variant fails with a finding, one test per section 7 rule:
+Self-contained (no build, no node).  A clean fixture directory passes; each seeded bad variant fails,
+one test per section 7 rule:
 
 - source name in a comment (banned text)
-- 3+ decimal number in a JS file
+- 3+ decimal number in an HTML file (rule applies to .html; not to .js code literals)
 - extra JSON key in data/ (wraps public_data_schema)
 - fingerprinted column in data/
 - private URL in HTML
 - players-data island in HTML
 - private data fetch (assets/comparison-sources-data.json)
 - unbalanced <private>/<public> fence
+
+Platform name rules (coordinator 2026-12-11):
+- league-import UI snippet naming ESPN passes
+- "ESPN projections" snippet fails
+
+Also tests: CLI runs as a subprocess and exits 0 on a clean directory.
 """
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -35,7 +42,7 @@ N = 20
 BUILD = "tv-20261210-1430-263c06202"
 MARKET_BASIS = json.loads((ROOT / "config" / "public_build" / "market_basis.json").read_text(encoding="utf-8"))
 
-# A minimal but complete data directory that the full checker should pass.
+
 def _valid_data_docs():
     alloc = {pos: {"direct": 12, "flex": 0.5, "superflex": 0, "bench": 8.3, "lineup": 12.5, "rostered": 20.8}
              for pos in ("QB", "RB", "WR", "TE")}
@@ -64,11 +71,8 @@ def _valid_data_docs():
 def _make_dir(root: Path, extra_html: dict[str, str] | None = None,
               extra_js: dict[str, str] | None = None,
               data_docs: dict | None = None) -> Path:
-    """Write a minimal valid output tree under root."""
-    # Clean HTML page (no sources, no fences, no islands, no private URLs)
     index_html = "<!DOCTYPE html><html><head><title>Values</title></head><body></body></html>"
     (root / "index.html").write_text(index_html, encoding="utf-8")
-    # Minimal JS (no banned content)
     (root / "site.js").write_text("/* public site */\nvar x = 1;\n", encoding="utf-8")
 
     for name, text in (extra_html or {}).items():
@@ -111,6 +115,7 @@ class PublicPrivacySourceNameInComment(unittest.TestCase):
     """A source name in a JS comment is a finding."""
 
     def test_source_name_in_comment(self):
+        # razzball is a banned source name that must never appear
         findings = _check(extra_js={"ddf-engine-public.js": "// uses razzball data\nvar x = 1;\n"})
         self.assertTrue(
             any("razzball" in f for f in findings),
@@ -119,14 +124,21 @@ class PublicPrivacySourceNameInComment(unittest.TestCase):
 
 
 class PublicPrivacyThreeDecimalNumber(unittest.TestCase):
-    """A 3+ decimal number in a JS file (outside ddf/prior) is a finding."""
+    """3+ decimal number in HTML is a finding; same number in a JS file is not."""
 
-    def test_three_decimal_number(self):
-        # 0.123 has 3 decimal places
-        findings = _check(extra_js={"site.js": "var factor = 0.1234;\n"})
+    def test_three_decimal_in_html(self):
+        findings = _check(extra_html={"values.html": "<p>factor 0.1234</p>"})
         self.assertTrue(
             any("3+ decimal" in f for f in findings),
-            f"expected 3+ decimal finding, got {findings}",
+            f"expected 3+ decimal finding in HTML, got {findings}",
+        )
+
+    def test_three_decimal_in_js_allowed(self):
+        # JS code literals are not checked for 3dp (coordinator 2026-12-11)
+        findings = _check(extra_js={"site.js": "var factor = 0.1234;\n"})
+        self.assertFalse(
+            any("3+ decimal" in f for f in findings),
+            f"JS code literal 0.1234 should not be flagged, got {findings}",
         )
 
 
@@ -150,15 +162,11 @@ class PublicPrivacyFingerprintedColumn(unittest.TestCase):
     def test_fingerprinted_column(self):
         import copy
         docs = copy.deepcopy(_valid_data_docs())
-        # Build a "source column" that equals the ddf column for all N rows.
-        # ddf values are 70.1, 69.1, 68.1, ... at 1 dp
         ddf_col = {1000 + i: round(70.1 - i, 1) for i in range(N)}
-        # Set the cell's ddf column equal to the source column (identity = fingerprint).
         columns = {"cbs_indexed": ddf_col}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_dir(root, data_docs=docs)
-            # check_dir does not accept columns kwarg for outer dir, but check_data_dir does.
             findings = pds.check_data_dir(root / "data", columns=columns)
         self.assertTrue(
             any("match" in f or "matches" in f for f in findings),
@@ -209,7 +217,6 @@ class PublicPrivacyUnbalancedFence(unittest.TestCase):
     """An unbalanced <private>/<public> fence pair is a finding."""
 
     def test_unbalanced_fence(self):
-        # One <private> tag with no matching <public>
         findings = _check(
             extra_html={"values.html": "<!-- <private> -->\n<div>hello</div>\n"}
         )
@@ -217,6 +224,78 @@ class PublicPrivacyUnbalancedFence(unittest.TestCase):
             any("unbalanced" in f.lower() or "fence" in f.lower() for f in findings),
             f"expected fence finding, got {findings}",
         )
+
+
+class PublicPrivacyPlatformNames(unittest.TestCase):
+    """Platform name rule: league-import context passes; value-source context fails."""
+
+    def test_league_import_espn_passes(self):
+        # ESPN appearing in a league how-to / import UI snippet is allowed
+        snippet = (
+            "<!DOCTYPE html><html><body>"
+            "<p>Find your roster: ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID</p>"
+            "</body></html>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_dir(root, extra_html={"build.html": snippet})
+            findings = pp.check_dir(root)
+        platform_hits = [f for f in findings if "platform name" in f and "build.html" in f]
+        self.assertEqual(platform_hits, [],
+                         f"league-import ESPN in build.html should pass, got {platform_hits}")
+
+    def test_espn_projections_fails(self):
+        # "ESPN projections" is a value-source reference — must fail
+        snippet = (
+            "<!DOCTYPE html><html><body>"
+            "<p>Using ESPN projections to rank players.</p>"
+            "</body></html>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_dir(root, extra_html={"custom.html": snippet})
+            findings = pp.check_dir(root)
+        platform_hits = [f for f in findings if "platform name" in f and "custom.html" in f]
+        self.assertTrue(len(platform_hits) > 0,
+                        f"'ESPN projections' should fail, got {findings}")
+
+
+class PublicPrivacyCLI(unittest.TestCase):
+    """CLI works as both `python3 -m pipelines.public_privacy` and direct script form."""
+
+    def _run_cli(self, form: str, tmpdir: str) -> subprocess.CompletedProcess:
+        if form == "module":
+            cmd = [sys.executable, "-m", "pipelines.public_privacy", tmpdir]
+        else:
+            cmd = [sys.executable, str(ROOT / "pipelines" / "public_privacy.py"), tmpdir]
+        return subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
+
+    def _make_clean(self) -> tempfile.TemporaryDirectory:
+        tmp = tempfile.TemporaryDirectory()
+        _make_dir(Path(tmp.name))
+        return tmp
+
+    def test_module_form_exit_zero_on_clean(self):
+        with self._make_clean() as d:
+            result = self._run_cli("module", d)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TOTAL 0", result.stdout)
+
+    def test_script_form_exit_zero_on_clean(self):
+        with self._make_clean() as d:
+            result = self._run_cli("script", d)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TOTAL 0", result.stdout)
+
+    def test_exit_nonzero_on_finding(self):
+        with tempfile.TemporaryDirectory() as d:
+            _make_dir(Path(d),
+                      extra_html={"index.html": '<script id="players-data">[]</script>'})
+            result = self._run_cli("module", d)
+        self.assertNotEqual(result.returncode, 0)
+        last_line = result.stdout.strip().splitlines()[-1]
+        self.assertTrue(last_line.startswith("TOTAL ") and last_line != "TOTAL 0",
+                        f"expected non-zero TOTAL, got {last_line!r}")
 
 
 if __name__ == "__main__":
