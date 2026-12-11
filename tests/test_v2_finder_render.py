@@ -5,8 +5,10 @@ Two rosters are typed in with the card's own player search (top players by DDF V
 a trade can clear), then "Find trades" runs. Checks, against the engine's own rows:
 
   * every listed trade has DDF Value edge > 0 (sum of what you receive - sum of what you give, from
-    getAllRows), at least one available trade chart at net <= 0 for you (JEG-1403; 3 of 4 before), and the edge
-    shown is that sum;
+    getAllRows), at least one available trade chart where the rival breaks even or wins (JEG-1403; 3 of 4 before),
+    and the edge shown is that sum. "Even" is trade.js's one even band (JEG-1125 option A, Jeremy 2026-10-29), the
+    rule the finder and Compare use; a fixed 0.05 here failed whenever the finder's edge-maximizing trades sat inside
+    the band, which depends on the day's chart values (JEG-1849);
   * the list is ranked (scores never rise down the list) and has at most 10 rows;
   * "Open in Compare a trade" opens the same players on the two sides of Compare a trade;
   * a player cannot be added to both rosters; Remove empties a roster and clears the result;
@@ -97,9 +99,13 @@ READ = """() => {
     const text = li.querySelector('b').textContent;
     const [give, get] = text.replace('You give ', '').split('; you receive ').map(s => s.split(' + '));
     const sum = (names, key) => names.reduce((a, n) => a + byName.get(n).values[key], 0);
-    const nets = chartKeys.map(k => sum(get, k) - sum(give, k));
+    // JEG-1849: the rival accepts on a chart when its net is even (inside trade.js's even band, JEG-1125) or below.
+    const T = window.TradeValueTrade;
+    const rivalOk = k => { const g = sum(give, k); const r = sum(get, k); return r - g < T.evenBand(g, r); };
     return {give, get, shownEdge: Number(li.dataset.findEdge), edge: sum(get, 'ddf_value') - sum(give, 'ddf_value'),
-      accepting: nets.filter(n => Math.abs(n) < 0.05 || n < 0).length, chartCount: chartKeys.length, minCharts,
+      accepting: chartKeys.filter(rivalOk).length, chartCount: chartKeys.length, minCharts,
+      // JEG-1849: charts the row says it counted ("N of M trade charts"); a held chart must not be among them.
+      countedCharts: Number((li.querySelector('.v2-find-edge').textContent.match(/of (\\d+) trade chart/) || [])[1]),
       href: li.querySelector('a').getAttribute('href')};
   });
   // JEG-819: names of held/unavailable charts, to verify they do not appear in the output text.
@@ -159,6 +165,9 @@ def check(page, tag, width) -> list[str]:
     for item in got["items"]:
         if item["edge"] < 0.05 or abs(item["edge"] - item["shownEdge"]) > 1e-6:
             errors.append(tag + f"edge {item['edge']} vs shown {item['shownEdge']}: {item['give']} -> {item['get']}")
+        counted = item["countedCharts"]
+        if not isinstance(counted, (int, float)) or not counted <= item["chartCount"]:
+            errors.append(tag + f"row counts {counted} trade charts, only {item['chartCount']} available: {item['give']} -> {item['get']}")
         if item["accepting"] < item["minCharts"]:
             errors.append(tag + f"only {item['accepting']} of {item['chartCount']} available charts accept (need {item['minCharts']}): {item['give']} -> {item['get']}")
     # The link opens those players on the two sides.
@@ -224,6 +233,7 @@ class FinderRenderTest(unittest.TestCase):
             "edge read the wrong way round": js.replace("? null : get[0] - give[0];", "? null : give[0] - get[0];", 1),
             "held chart counted (availability filter dropped)": js.replace("const charts = CHART_KEYS.filter(key => availableKeys.has(key));", "const charts = CHART_KEYS.slice();", 1),
             "finder back inside Compare a trade": js.replace('const host = $("v2FindTrade");', 'const host = $("v2Compare");', 1),
+            "rival gate ignored (any chart net accepted)": js.replace("const rivalOk = pointsPastEven(net, g, r) <= 0;", "const rivalOk = true;", 1),
             "link swaps the sides": js.replace("#compare-trade?give=${ids(giveRows)}&get=${ids(recvRows)}", "#compare-trade?give=${ids(recvRows)}&get=${ids(giveRows)}", 1),
         }
         for name, body in broken.items():
