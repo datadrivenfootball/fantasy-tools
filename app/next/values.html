@@ -240,7 +240,9 @@
  .values-section{padding:14px 12px}
  .values-section>.cluster{gap:8px}.values-page input[type=search]{max-width:none;flex:1 1 140px}
  .values-more{margin-left:0}
- .chart-layout{grid-template-columns:50px minmax(0,1fr);gap:4px}
+ /* the value boxes' type is 16px here (styles.css, so iOS does not zoom on tap) and max-width:100% holds them to
+    this column: 58px fits "100.0" (JEG-1718, it was cut off at 50px) */
+ .chart-layout{grid-template-columns:58px minmax(0,1fr);gap:4px}
  .values-page input.numeric-thumb{width:46px;font-size:11px}
  .values-page th.pl,.values-page td.pl{min-width:150px}
  .values-page th.num,.values-page td.num{width:84px}
@@ -276,7 +278,7 @@
  .values-page .values-section .series input[type=checkbox]{min-height:0;width:22px;height:22px}
  .values-page .values-adv input[type=checkbox]{width:22px;height:22px}
  .values-page .segmented button{min-height:44px;min-width:52px}
- .values-page .values-section input.numeric-thumb{min-height:44px;width:54px}
+ .values-page .values-section input.numeric-thumb{min-height:44px;width:58px}
  .hint-i{width:44px;height:44px}
  .dual-v{width:44px}.dual-v:before{left:20px}.dual-v input[type=range]{width:44px}
  .dual-h{height:44px}.dual-h:before{top:20px}.dual-h input[type=range]{height:44px}
