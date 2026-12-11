@@ -1,0 +1,2109 @@
+{
+ "v": 1,
+ "about": "JEG-1908 public string table (docs/public-build-spec.md section 2; how-to docs/public-build.md). Applied after the fences, blocks first, then longest find first. count pins the matches per shipped file; a shipped file the entry does not name pins 0, and a pin on a file the build does not ship fails. decision quotes the dated pick (JEG-1730 v1-v9) or the section 3 removal it implements.",
+ "entries": [
+  {
+   "id": "ai.prompt.long",
+   "kind": "block",
+   "selector": "script#prompt-text",
+   "replace_file": "prompts/ai-prompt.txt",
+   "private_sha256": {
+    "index.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
+    "values.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
+    "find.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
+    "connect.html": "426219e709b8586c384200071bc231389d13b5f20b884589713575cab46fac03",
+    "ai.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c"
+   },
+   "count": {
+    "index.html": 1,
+    "values.html": 1,
+    "find.html": 1,
+    "connect.html": 1,
+    "ai.html": 1
+   },
+   "decision": "v2 2026-11-27 AI edits; v3 Market Consensus; v4 Agreement (2026-11-27); v9 text (2026-12-01) with the address placeholders; connect.html keeps its own private text (JEG-1649 {{DEFAULT_ROSTER}}), so its sha is pinned per file"
+  },
+  {
+   "id": "ai.prompt.short",
+   "kind": "block",
+   "selector": "script#prompt-text-short",
+   "replace_file": "prompts/ai-prompt-short.txt",
+   "private_sha256": {
+    "index.html": "1cce16d802017cfc317a90cfab329f577af86eb2e0e073de77a9058d381ccbb8",
+    "values.html": "1cce16d802017cfc317a90cfab329f577af86eb2e0e073de77a9058d381ccbb8",
+    "find.html": "1cce16d802017cfc317a90cfab329f577af86eb2e0e073de77a9058d381ccbb8",
+    "connect.html": "782b35c120198131fb90a9d21d146ce3196346f0ead015619f7bc753f72f6f25",
+    "ai.html": "1cce16d802017cfc317a90cfab329f577af86eb2e0e073de77a9058d381ccbb8"
+   },
+   "count": {
+    "index.html": 1,
+    "values.html": 1,
+    "find.html": 1,
+    "connect.html": 1,
+    "ai.html": 1
+   },
+   "decision": "v2 2026-11-27 AI edits; v3 Market Consensus; v4 Agreement (2026-11-27); v9 text (2026-12-01) with the address placeholders; connect.html keeps its own private text (JEG-1649 {{DEFAULT_ROSTER}}), so its sha is pinned per file"
+  },
+  {
+   "id": "nav.watchlist",
+   "find": "Buy / Sell",
+   "replace": "Watchlist",
+   "count": {
+    "index.html": 1,
+    "learn.html": 3,
+    "site.js": 5,
+    "v2/finder.js": 1,
+    "values-buysell.js": 1,
+    "values-chart.js": 3,
+    "values-overrides.js": 2,
+    "values.html": 5,
+    "find.html": 2,
+    "build.html": 2,
+    "team.html": 2,
+    "explore.html": 2,
+    "partners.html": 2,
+    "waivers.html": 2,
+    "teams.html": 2,
+    "ai.html": 2,
+    "compare.html": 3
+   },
+   "decision": "Jeremy 2026-11-27 2B 'Keep the Watchlist'; spec section 2 #1"
+  },
+  {
+   "id": "nav.watchlist.sub",
+   "find": "Who to buy and sell on your roster",
+   "replace": "Players whose value is least settled",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "v9 site.js VALUE_VIEWS, with the 2026-11-27 2B Watchlist; spec section 2 #2"
+  },
+  {
+   "id": "nav.learn.trace",
+   "find": "learn.html#numbers/pie",
+   "replace": "learn.html#numbers/trace",
+   "count": {
+    "index.html": 1,
+    "learn.html": 2,
+    "legacy-routes.js": 2,
+    "site.js": 3,
+    "values.html": 2,
+    "find.html": 2,
+    "build.html": 2,
+    "team.html": 2,
+    "explore.html": 2,
+    "partners.html": 2,
+    "waivers.html": 2,
+    "teams.html": 2,
+    "ai.html": 2
+   },
+   "decision": "section 3: the Learn Value pie tab is dropped (per-source numbers); v9 links How we get our numbers to Trace; spec section 2 #3"
+  },
+  {
+   "id": "nav.freshness.footer",
+   "find": "<a href=\"freshness.html\">Source freshness</a>",
+   "replace": "",
+   "count": {
+    "learn.html": 1,
+    "values.html": 1,
+    "find.html": 1,
+    "build.html": 1,
+    "team.html": 1,
+    "explore.html": 1,
+    "partners.html": 1,
+    "waivers.html": 1,
+    "teams.html": 1,
+    "ai.html": 1
+   },
+   "decision": "section 3 one-stamp rule: footer and menu link freshness.html dropped (v1 2026-11-27, kept through v9)"
+  },
+  {
+   "id": "nav.freshness.menu",
+   "find": ",['freshness.html','Source freshness']",
+   "replace": "",
+   "count": {
+    "site.js": 2
+   },
+   "decision": "section 3 one-stamp rule: site.js MENU_PRE/MENU_POST lose Source freshness (v9 site.js)"
+  },
+  {
+   "id": "nav.freshness.group",
+   "find": ",'freshness.html']]",
+   "replace": "]]",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "section 3 one-stamp rule: site.js Learn menu group loses freshness.html (v9 site.js)"
+  },
+  {
+   "id": "site.source-label",
+   "find": "var SOURCE_LABEL = {cbs:'CBS', usatoday:'USA Today', fantasypros:'FantasyPros', fantasycalc:'FantasyCalc', espn:'ESPN'};",
+   "replace": "var SOURCE_LABEL = {};",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "section 3 all pages: site.js SOURCE_LABEL names dropped (v9 site.js)"
+  },
+  {
+   "id": "site.basis-only",
+   "find": "parts.push((SOURCE_LABEL[c.basis.source] || c.basis.source) + ' only');",
+   "replace": "parts.push('custom basis');",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "section 3 all pages: basis 'X only' becomes 'custom basis' (v9 site.js)"
+  },
+  {
+   "id": "site.find-min-key",
+   "find": "'ddf.v2.find-min-charts'",
+   "replace": "'ddf.v2.find-min-perceived'",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "spec section 2 #40: the public finder stores the Agreement filter under its own key (v9 site.js)"
+  },
+  {
+   "id": "analytics.hosts",
+   "find": "var HOSTS = ['ddf.galleryparkholdings.com', 'datadrivenfootball.github.io'];",
+   "replace": "var HOSTS = [];",
+   "count": {
+    "analytics.js": 1
+   },
+   "decision": "v9 analytics.js: the public host is not decided, so counting stays off (private hosts are not named)"
+  },
+  {
+   "id": "home.differ",
+   "find": "See where DDF values differ from the trade charts.",
+   "replace": "See where DDF values differ from what others expect.",
+   "count": {
+    "index.html": 1
+   },
+   "decision": "v9 index (2026-12-01); spec section 2 #5"
+  },
+  {
+   "id": "home.valuesline",
+   "find": "League-adjusted values built from published sources.",
+   "replace": "League-adjusted values.",
+   "count": {
+    "index.html": 1
+   },
+   "decision": "v9 index (2026-12-01); spec section 2 #6"
+  },
+  {
+   "id": "player-status.source",
+   "find": "\"source\":\"Sleeper\",",
+   "replace": "",
+   "count": {
+    "v2/player-status.js": 1
+   },
+   "decision": "section 4: v2/player-status.js ships without the source key"
+  },
+  {
+   "id": "learn.tab-numbers",
+   "find": "id=\"tab-numbers\" href=\"#numbers/pie\"",
+   "replace": "id=\"tab-numbers\" href=\"#numbers/trace\"",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #3 and section 3 learn row: the Value pie tab is dropped, Learn opens on Trace (v9 learn.html)"
+  },
+  {
+   "id": "learn.tab-trace-selected",
+   "find": "aria-controls=\"nx-view-trace\" aria-selected=\"false\" tabindex=\"-1\">",
+   "replace": "aria-controls=\"nx-view-trace\" aria-selected=\"true\">",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "section 3 learn row: Value pie dropped, so Trace is the first and selected tab (v9 learn.html)"
+  },
+  {
+   "id": "learn.view-trace-shown",
+   "find": "aria-labelledby=\"nx-tab-trace\" class=\"nx-view\" hidden>",
+   "replace": "aria-labelledby=\"nx-tab-trace\" class=\"nx-view\">",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "section 3 learn row: Value pie dropped, so the Trace view is the default view (v9 learn.html)"
+  },
+  {
+   "id": "learn.overrides-line",
+   "find": " (the model’s own value, four-chart average)",
+   "replace": " (the model’s own value)",
+   "count": {
+    "learn/numbers/numbers.js": 1
+   },
+   "decision": "source removal (four-chart basis); v9 numbers.js overridesLine"
+  },
+  {
+   "id": "learn.copy-fail",
+   "find": "'Copy did not work here. Select the text below instead.'",
+   "replace": "'Could not copy. Select and copy the URL from the address bar instead.'",
+   "count": {
+    "learn/numbers/numbers.js": 1
+   },
+   "decision": "section 3 learn row: #tr-llm (the text below) is dropped, so the copy fallback points at the address bar; v9 numbers.js copy()"
+  },
+  {
+   "id": "learn.gl.value-pie",
+   "find": "The fixed total that every source’s adjusted values add up to: 28 per starting slot × teams × starting slots, so 2,352 at the default of 12 teams and 7 starting slots. Each position gets its share of the pie, split between its starters and its bench. The Value pie tab shows something smaller: how one player’s DDF Value splits across the four charts.",
+   "replace": "The fixed total that all DDF Values add up to: 28 per starting slot × teams × starting slots, so 2,352 at the default of 12 teams and 7 starting slots. Each position gets its share of the pie, split between its starters and its bench.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source totals and the dropped Value pie tab (section 3)"
+  },
+  {
+   "id": "learn.gl.league-allocation",
+   "find": "One whole-seat split of the league’s seats: how many starters and bench players each position gets. Dedicated slots go to their position; flex, superflex and bench seats are shared out by projected points, so a position’s expected counts are fractional (a position’s dedicated starters plus its share of the flex seats). The engine turns those fractions into a few whole splits, each with a weight (the weights add up to 100%), runs every number at each split and averages them by weight. Source build-up and Trace list the allocations at your settings, with their starter, bench and rostered counts and weights; <a href=\"#numbers/logic\">Full value logic</a> shows them at its own fixed setting.",
+   "replace": "One whole-seat split of the league’s seats: how many starters and bench players each position gets. Dedicated slots go to their position; flex, superflex and bench seats are shared out by projected points, so a position’s expected counts are fractional (a position’s dedicated starters plus its share of the flex seats). The engine turns those fractions into a few whole splits, each with a weight (the weights add up to 100%), runs every number at each split and averages them by weight.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: Source build-up and Full value logic are dropped (section 3)"
+  },
+  {
+   "id": "learn.gl.waiver-line",
+   "find": "For each source and position, about what a free pickup is worth: for a trade chart, the value of the first player past the league’s rostered count; for a projection, the average of the 7 players around that seat (averaged again when the league’s seats split more than one way). A player’s value above waivers is his value minus that line, never below 0, and a player at or below it adjusts to 0.",
+   "replace": "For each position, about what a free pickup is worth: the value of the first player past the league’s rostered count. A player’s value above waivers is his value minus that line, never below 0, and a player at or below it adjusts to 0.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source and per-family (trade chart / projection) rule"
+  },
+  {
+   "id": "learn.gl.starter-line",
+   "find": "For each source and position, the midpoint of the last starter’s and the first non-starter’s values on that source’s list at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets his start-worthy part. Source build-up and Trace work it out at your settings.",
+   "replace": "For each position, the midpoint of the last starter’s and the first non-starter’s values at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets his start-worthy part.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source list; Source build-up dropped"
+  },
+  {
+   "id": "learn.gl.availability",
+   "find": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both his start-worthy part and his fill-in part. Source build-up and Trace work it out at your settings.",
+   "replace": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both his start-worthy part and his fill-in part.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); Source build-up dropped (section 3)"
+  },
+  {
+   "id": "learn.gl.ddf-weights",
+   "find": "Each position × starter/fill-in group’s share of the <a href=\"#numbers/glossary/value-pie\">value pie</a> (QB starters, QB fill-ins, RB starters and so on: eight groups that add up to 100%). Each included source splits its own value into those groups (its start-worthy and fill-in parts at each position, as shares of its total); a DDF weight is the average of the four trade charts’ own splits (the included ones, held charts too), and the projections’ adjusted values use the same average over the included projections. In a league with two or more QB slots and no superflex, the charts’ 2-QB lists set the QB share. A group’s budget is the value pie × its DDF weight, and each source’s rate for the group is that budget ÷ its own total of the group’s parts. Source build-up and Trace work out the average at your settings.",
+   "replace": "Each position × starter/fill-in group’s share of the <a href=\"#numbers/glossary/value-pie\">value pie</a> (QB starters, QB fill-ins, RB starters and so on: eight groups that add up to 100%). Each included source splits its own value into those groups (its start-worthy and fill-in parts at each position, as shares of its total); a DDF weight is the average of the inputs’ own splits. A group’s budget is the value pie × its DDF weight, and each source’s rate for the group is that budget ÷ its own total of the group’s parts.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: trade charts, held charts, projections"
+  },
+  {
+   "id": "learn.gl.ddf-value",
+   "find": "The mean of the four adjusted charts: the three analyst charts (CBS Sports, USA Today, FantasyPros) and the live market (FantasyCalc). A player your league leaves on the waiver wire is worth about 0.",
+   "replace": "The mean of the adjusted inputs. A player your league leaves on the waiver wire is worth about 0.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: chart names"
+  },
+  {
+   "id": "learn.gl.roles",
+   "find": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team he is on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × his value above the waiver line × his chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × his chance of playing from the bench), each paid at its group’s rate. Source build-up’s Role column is each source’s own ranking against those starter and roster counts, so a player’s role can differ from one chart to another.",
+   "replace": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team he is on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × his value above the waiver line × his chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × his chance of playing from the bench), each paid at its group’s rate.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: Source build-up Role column per source"
+  },
+  {
+   "id": "learn.gl.override",
+   "find": "Your own value for a player. It replaces DDF Value on every tab, is applied after DDF’s numbers, and leaves the analyst charts and the live market unchanged. <a href=\"values.html#overrides\">Add one on Values</a>.",
+   "replace": "Your own value for a player. It replaces DDF Value on every tab, is applied after DDF’s numbers. <a href=\"values.html#overrides\">Add one on Values</a>.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: analyst charts and live market"
+  },
+  {
+   "id": "learn.gl.value-above-waivers",
+   "find": "How much better a player is than the best one you could pick up for free at his position, counting all his points: each trade chart’s value minus that chart’s waiver line at the position (never below 0), on the same value-pie scale as DDF Value, averaged over the four charts. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where he ranks in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So top starters have a higher DDF Value than value above waivers, and bench players a lower one<span data-gl=\"vaw\"></span>.",
+   "replace": "How much better a player is than the best one you could pick up for free at his position, counting all his points. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where he ranks in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So top starters have a higher DDF Value than value above waivers, and bench players a lower one<span data-gl=\"vaw\"></span>.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-chart waiver lines averaged over the four charts"
+  },
+  {
+   "id": "learn.gl.missing",
+   "find": "A dash means a source has no value there: it is unavailable, never zero. A chart that is held this week is left out of DDF Value, not counted as zero. A chart that does not list a player can still adjust him to 0 (at or below its waiver line), and that 0 counts. The same holds for indexed values: a player past the end of a chart’s list shows 0 there. A player the engine filled in (from the other charts or, when none is usable, from the chart’s own values against projected points) shows a dash on Values and Buy / Sell, because an estimate is not that chart’s own number; these Learn pages show the estimate, marked est. Team’s and Trading Partners’ Analyst charts and Live market figures never use the estimate either, but count that chart at zero: a chart that doesn’t price a starter counts him at zero. Their Analyst charts and Live market figures show a dash only when a chart has no value this week (it does not run). The checks that read the engine’s rows as they are do count the estimate: the natural-fit check on Build a Trade, Trade &amp; Waiver Recommendations, Waivers and Team’s best move.",
+   "replace": "A dash means a value is unavailable, never zero.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: held charts, indexed values, filled-in estimates, Analyst charts and Live market"
+  },
+  {
+   "id": "learn.gl.zero",
+   "find": "A value of zero is real: the player sits at or below that source’s waiver line for your league.",
+   "replace": "A value of zero is real: the player sits at or below the waiver line for your league.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source waiver line"
+  },
+  {
+   "id": "values.intro",
+   "find": "by player rank, with comparable sources and historical context.",
+   "replace": "by player rank, with historical context.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values intro (2026-12-01); spec section 2 #7"
+  },
+  {
+   "id": "values.series.label",
+   "find": "<strong>Sources (series):</strong>",
+   "replace": "<strong>Series:</strong>",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values series label; spec section 2 #9"
+  },
+  {
+   "id": "values.chart.aria",
+   "find": "DDF Value and CBS indexed by player rank.",
+   "replace": "DDF Value by player rank.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values chart aria-label; spec section 2 #11"
+  },
+  {
+   "id": "values.cta",
+   "find": "See where the trade charts are wrong →",
+   "replace": "See this week's watchlist →",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values CTA with the 2026-11-27 2B Watchlist; spec section 2 #12"
+  },
+  {
+   "id": "values.fs.ctrl",
+   "find": "Sources &amp; range",
+   "replace": "Series &amp; range",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values full-screen drawer button; spec section 2 #9"
+  },
+  {
+   "id": "values.ws.h2",
+   "find": "Where the trade charts are wrong this week",
+   "replace": "This week's watchlist",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist heading (2026-11-27 2B 'Keep the Watchlist'); spec section 2 #13"
+  },
+  {
+   "id": "values.ws.lede",
+   "find": "Gap between DDF Value and the trade charts. Each list is ranked by the gap to the Charts average (the last column); a player is listed in Buy when his DDF Value is above the Charts average, and in Sell when it is below. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
+   "replace": "Players whose DDF Value is least settled this week: Low Agreement. Each list is ranked by DDF Value. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist lede (2026-11-27 2B Watchlist keeps DDF + Agreement only); spec section 2 #14"
+  },
+  {
+   "id": "values.ws.legend",
+   "find": "Charts: average of the charts’ indexed values (3/4 = three of four went in)",
+   "replace": "Agreement: how settled a player’s DDF Value is (High, Medium or Low)",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist legend, v4 Agreement (2026-11-27); spec section 2 #15"
+  },
+  {
+   "id": "values.ws.legend.label",
+   "find": "aria-label=\"About the Charts number\"",
+   "replace": "aria-label=\"About Agreement\"",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist legend tip label, v4 Agreement (2026-11-27); spec section 2 #15"
+  },
+  {
+   "id": "values.ws.legend.tip",
+   "find": "Charts is the average of the indexed values of the Analyst charts (CBS Sports, USA Today, FantasyPros) and the Live market (FantasyCalc): each chart’s published numbers on DDF Value’s common scale, not adjusted to your league. By default, DDF Value is the same four charts adjusted to your league: each counts only the value above your waiver line, and starters are paid at the starter rate.<span class=\"basis-now\"></span> Indexing is a straight rescale, so the best starters usually show DDF Value above Charts even when the charts agree on them. A chart that doesn’t list a player prices him at zero, below the waiver line, so a chart whose list ends before him counts as 0. The exception is a player the engine fills in for that chart (from the other charts or from the chart’s own curve): that estimate is not the chart’s own number, so the chart is left out. The badge counts how many of the four went into the number, so 4/4 means all of them. <a href=\"learn.html#numbers/glossary/charts-buy-sell\">Charts (Buy / Sell)</a> · <a href=\"learn.html#numbers/glossary/analyst-charts\">Analyst charts</a> · <a href=\"learn.html#numbers/glossary/live-market\">Live market</a>",
+   "replace": "Agreement says how closely the inputs behind DDF Value agree on a player this week. Low means they agree least, so his value can move more than most. Only the label is shown.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist legend tip, v4 Agreement (2026-11-27); spec section 2 #15"
+  },
+  {
+   "id": "values.ws.sell.h",
+   "find": "<h3 id=\"bs-sell-h\">Sell</h3>",
+   "replace": "<h3 id=\"bs-sell-h\">Your players</h3>",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list heading (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.sell.note",
+   "find": "Your players the charts like more than DDF · top 5",
+   "replace": "Your Low Agreement players · top 5",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.buy.h",
+   "find": "<h3 id=\"bs-buy-h\">Buy</h3>",
+   "replace": "<h3 id=\"bs-buy-h\">Around the league</h3>",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list heading (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.buy.note",
+   "find": "League-wide players DDF likes more than the charts · top 5",
+   "replace": "Low Agreement players league-wide · top 5",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.head",
+   "find": "<span>Charts</span><span>Gap vs charts</span>",
+   "replace": "<span>Agreement</span>",
+   "count": {
+    "values.html": 2
+   },
+   "decision": "v9 Watchlist column heads, DDF + Agreement only (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.foot",
+   "find": "Charts = the average of the indexed values (each chart’s published numbers on DDF Value’s scale) of the Analyst charts (CBS Sports, USA Today, FantasyPros) and the Live market (FantasyCalc); the badge next to it (n/4) counts the charts that went in, a chart whose list ends before the player counting as 0. Why top starters can look off: by default, DDF Value is those charts adjusted to your league (value above the waiver line, starters paid at the starter rate), while Charts is the same charts indexed (a straight rescale), so the best starters usually show DDF Value above Charts even when the charts agree on them.<span class=\"basis-now\"></span> Values at or below zero, and players no chart lists, are never targets. Natural fit uses the same test as Build a Trade.",
+   "replace": "Agreement comes from how closely the inputs behind DDF Value agree; only the label is shown. Values at or below zero are never targets. Natural fit uses the same test as Build a Trade.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist footnote, v4 Agreement (2026-11-27); spec section 2 #17"
+  },
+  {
+   "id": "values.ov.moves",
+   "find": "the Buy / Sell lists.",
+   "replace": "the Watchlist.",
+   "count": {
+    "values-overrides.js": 1,
+    "values.html": 1
+   },
+   "decision": "v9 values overrides (2026-11-27 2B Watchlist); spec section 2 #4"
+  },
+  {
+   "id": "values.table.watchlist",
+   "find": ">Buy/Sell</button>",
+   "replace": ">Watchlist</button>",
+   "count": {
+    "values-chart.js": 1
+   },
+   "decision": "v9 values-chart.js Override column button (2026-11-27 2B Watchlist)"
+  },
+  {
+   "id": "values.vaw.na.title",
+   "find": "' title=\"No trade chart prices this player\"'",
+   "replace": "' title=\"Not available this week\"'",
+   "count": {
+    "values-chart.js": 1
+   },
+   "decision": "section 3 removal: the cell tip named the trade charts; v9's tip for a player with no value above waivers"
+  },
+  {
+   "id": "values.vaw.note.charts",
+   "find": " The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values.",
+   "replace": "",
+   "count": {
+    "values-chart.js": 1
+   },
+   "decision": "Q7 A (2026-12-10) ships vaw: keep the live note, drop its sentence that names the trade charts (section 3 removal; lead brief 2026-12-11)"
+  },
+  {
+   "id": "values.ws.empty.sell",
+   "find": "'None of your players are priced higher by the charts than by DDF Value.'",
+   "replace": "'None of your players has Low Agreement this week.'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist empty list (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.empty.league",
+   "find": "'No players on the other teams are priced higher by DDF Value than by the charts.'",
+   "replace": "'No players on the other teams have Low Agreement this week.'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist empty list (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.empty.all",
+   "find": "'No players are priced higher by DDF Value than by the charts.'",
+   "replace": "'No players have Low Agreement this week.'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist empty list (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.buy.note.league",
+   "find": "'Players on the other teams DDF likes more than the charts · owner and fit · top 5'",
+   "replace": "'Low Agreement players on the other teams · owner and fit · top 5'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.buy.note.all",
+   "find": "'Players DDF likes more than the charts · top 5'",
+   "replace": "'Low Agreement players league-wide · top 5'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.fit.them",
+   "find": "them:'the charts'",
+   "replace": "them:'Market Consensus'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist roster fit wording, v3 Market Consensus label"
+  },
+  {
+   "id": "values.ov.area.label",
+   "find": "side==='sell'?'Sell':'Buy'",
+   "replace": "side==='sell'?'Your watchlist':'Watchlist'",
+   "count": {
+    "values-overrides.js": 1
+   },
+   "decision": "v9 values overrides 'what changes' areas (2026-11-27 2B Watchlist)"
+  },
+  {
+   "id": "values.ov.area.list",
+   "find": "['Rank by DDF Value','Sell','Buy']",
+   "replace": "['Rank by DDF Value','Your watchlist','Watchlist']",
+   "count": {
+    "values-overrides.js": 1
+   },
+   "decision": "v9 values overrides 'what changes' areas (2026-11-27 2B Watchlist)"
+  },
+  {
+   "id": "values.find.stats",
+   "find": "<div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists him':'indexed, '+me.avgN+'/4 charts'}</small></div>",
+   "replace": "<div><dt>Market Consensus</dt><dd>${f1(me.mkt)}</dd></div><div><dt>Agreement</dt><dd>${({high:'High',medium:'Medium',low:'Low'})[me.cons]||'—'}</dd><small>how settled his value is</small></div>",
+   "count": {
+    "values-search.js": 1
+   },
+   "decision": "v4 Find a player stats (Market Consensus + Agreement, 2026-11-27) as in v9; Market Consensus's v9 caption 'what the trade market values him at' dropped (old basis; Jeremy 2026-12-11 projection basis)"
+  },
+  {
+   "id": "value-link.basis-keys",
+   "find": "const BASIS_KEYS = [\"espn\", \"cbsros\", \"razzball\", \"fantasycalc\", \"usatoday\", \"fantasypros\", \"cbs\"];",
+   "replace": "const BASIS_KEYS = [];",
+   "count": {
+    "v2/ddf-value-link.js": 1
+   },
+   "decision": "section 4: the public state carries no basis other than the default, so a link's basis= names nothing (v9 hid the keys)"
+  },
+  {
+   "id": "site.base64-length",
+   "find": "Math.floor(str.length * 3 / 4)",
+   "replace": "Math.floor(str.length * 0.75)",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "not a copy pick: the base64 byte length in site.js; once whitespace is minified (Q1 A) `3/4` reads as a blend count to the section 7 scan. Same value for every length."
+  },
+  {
+   "id": "finder.view-tips.ddf",
+   "find": "rooted in the trade charts, then adjusted for position weight",
+   "replace": "rooted in projections and market data, then adjusted for position weight",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' dropped from DDF Value tip; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-tips.natural.chart",
+   "find": "theirs is the Trade chart average by default",
+   "replace": "theirs is Market Consensus by default",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' label replaced in fit tip; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-tips.market.chart",
+   "find": "their Trade chart average fit value rises",
+   "replace": "their Market Consensus fit value rises",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' label replaced in fit tip; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-tips.force.chart",
+   "find": "does not clear the bar on the Trade chart average",
+   "replace": "does not clear the bar on Market Consensus",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' label replaced in fit tip; v9 finder.js"
+  },
+  {
+   "id": "finder.natural-rules.charts.text",
+   "find": "`At least ${NATURAL_MIN_CHARTS} public trade charts even or better for them`,",
+   "replace": "`Market Consensus calls it even or better for them`,",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in NATURAL_RULES pass text; v9 finder.js"
+  },
+  {
+   "id": "finder.natural-rules.charts.miss",
+   "find": "`only ${n.charts.agree || 0} of ${n.charts.total || 0} public trade charts call it even or better for them (${n.charts.min} needed)`",
+   "replace": "`Market Consensus does not call it even or better for them`",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in NATURAL_RULES miss text; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-text.market",
+   "find": "Market supported: the trade charts favor them (",
+   "replace": "Market supported: Market Consensus favors them (",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in fitText market label; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-text.force",
+   "find": "Force fit: the trade charts do not favor them (",
+   "replace": "Force fit: Market Consensus does not favor them (",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in fitText force label; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-text.charts-not-proj",
+   "find": "backed by the trade charts but not the projections",
+   "replace": "backed by Market Consensus but not the projections",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in fitText naturalMisses; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-text.proj-not-charts",
+   "find": "backed by the projections but not the trade charts",
+   "replace": "backed by the projections but not Market Consensus",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in fitText naturalMisses; v9 finder.js"
+  },
+  {
+   "id": "finder.fit-text.unjudged",
+   "find": "Fit not judged: not enough trade charts are available this week",
+   "replace": "Fit not judged: not enough data this week",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in fitText unjudged state; v9 finder.js"
+  },
+  {
+   "id": "team.marketgap.note",
+   "find": "} the adjusted trade charts, the biggest gap on ${",
+   "replace": "} the biggest gap on ${",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' dropped from the roster-gap note; v9 team.html"
+  },
+  {
+   "id": "team.altrank.label",
+   "find": "\"Trade chart average rank\"",
+   "replace": "\"Market Consensus rank\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart' column label replaced with Market Consensus; v9 team.html"
+  },
+  {
+   "id": "finder.view-tip.rescaled",
+   "find": " Rescaled to ${basis.mode",
+   "replace": " Adjusted to ${basis.mode",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'rescaled' banned; replace with 'Adjusted' in market view tip; C2 2026-12-11"
+  },
+  {
+   "id": "finder.ts.in-trade-chart",
+   "find": " In Trade chart average: ${",
+   "replace": " In Market Consensus: ${",
+   "count": {
+    "v2/finder.js": 1,
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' label in roster-imbalance note; C2 2026-12-11"
+  },
+  {
+   "id": "finder.ts.not-enough-charts",
+   "find": " Trade chart average: not enough charts this week.",
+   "replace": " Market Consensus: not enough data this week.",
+   "count": {
+    "v2/finder.js": 1,
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' in market-unavailable note; C2 2026-12-11"
+  },
+  {
+   "id": "finder.ts.show-each-chart",
+   "find": "{text: \"Show each chart\"}",
+   "replace": "{text: \"Show Market Consensus\"}",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'chart' standalone in team summary expand label; C2 2026-12-11; no source wording (lead review 2026-12-11)"
+  },
+  {
+   "id": "finder.ts.no-trade-chart-compared",
+   "find": "\"No trade chart is compared this week.\"",
+   "replace": "\"Market Consensus is not available this week.\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade chart' in team summary note; C2 2026-12-11; no source wording (lead review 2026-12-11)"
+  },
+  {
+   "id": "finder.ts.not-enough-charts-needed",
+   "find": "Trade chart average: not enough charts this week (${charts.length} of ${MIN_CHARTS} needed).",
+   "replace": "Market Consensus: not enough data (${charts.length} needed).",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' in market-unavailable note with count; C2 2026-12-11"
+  },
+  {
+   "id": "finder.ts.chart-values",
+   "find": "their chart values are in the No DDF Value row",
+   "replace": "their values are in the No DDF Value row",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'chart values' phrase in unplaced-player note; C2 2026-12-11"
+  },
+  {
+   "id": "finder.no-trade-chart-available",
+   "find": "\"No trade chart is available this week.\"",
+   "replace": "\"Market Consensus is not available this week.\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade chart' in unjudged note; C2 2026-12-11; no source wording (lead review 2026-12-11)"
+  },
+  {
+   "id": "finder.no-ddf-value-or-trade-chart",
+   "find": "no DDF Value or trade chart value",
+   "replace": "no DDF Value",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "section 3 removal: 'trade chart value' phrase in kicker/DEF note; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.source-names",
+   "find": "const SOURCE_NAMES = {fantasycalc: \"FantasyCalc\", usatoday: \"USA Today\", fantasypros: \"FantasyPros\", cbs: \"CBS Sports\", espn: \"ESPN\", cbsros: \"CBS rest of season\", razzball: \"Razzball\"};",
+   "replace": "const SOURCE_NAMES = {};",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: third-party source names from waivers SOURCE_NAMES; C2 2026-12-11; empty as v9 (the public engine has no per-source keys, so no 'X only' view)"
+  },
+  {
+   "id": "waivers.view-market-label",
+   "find": "if (id === \"market\") return {id, key: MARKET_KEY, label: \"Trade chart average\", short: \"market\"};",
+   "replace": "if (id === \"market\") return {id, key: MARKET_KEY, label: \"Market Consensus\", short: \"market\"};",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' label in view descriptor; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.market-text",
+   "find": "` Trade chart average ${base.market.toFixed(1)}.",
+   "replace": "` Market Consensus ${base.market.toFixed(1)}.",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' label in market value text; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.chip-label",
+   "find": "chip(\"Trade chart average\", avg ? api.marketOf(avg) : null)",
+   "replace": "chip(\"Market Consensus\", avg ? api.marketOf(avg) : null)",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' chip label; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.view-label",
+   "find": "[[\"market\", \"Trade chart average\"]]",
+   "replace": "[[\"market\", \"Market Consensus\"]]",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'Trade chart average' in view label array; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.not-enough-trade-charts",
+   "find": "\"Not enough trade charts are available this week for the market view. The DDF Value evaluation is unaffected.\"",
+   "replace": "\"Market Consensus is not available this week. The DDF Value evaluation is unaffected.\"",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in market-unavailable context note; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.chart-names",
+   "find": "const CHART_NAMES = {usatoday: \"USA Today\", fantasycalc: \"FantasyCalc\", fantasypros: \"FantasyPros\", cbs: \"CBS Sports\"};",
+   "replace": "const CHART_NAMES = {};",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: third-party source names from waivers CHART_NAMES; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.chart-keys",
+   "find": "const CHART_KEYS = [\"usatoday\", \"fantasycalc\", \"fantasypros\", \"cbs\"];",
+   "replace": "const CHART_KEYS = [];",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: third-party source keys from waivers CHART_KEYS; C2 2026-12-11"
+  },
+  {
+   "id": "waivers.vorp-keys",
+   "find": "const VORP_KEYS = [\"espn_vorp\", \"cbsros_vorp\", \"razzball_vorp\"];",
+   "replace": "const VORP_KEYS = [];",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "section 3 removal: source-keyed VORP keys from waivers VORP_KEYS; C2 2026-12-11"
+  },
+  {
+   "id": "finder.perceived-keys-alias",
+   "find": ", withChartAverage, needLine,",
+   "replace": ", withChartAverage, withPerceived: withChartAverage, needLine,",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "finder.perceived-keys-export",
+   "find": ", OUR_KEY, CHART_KEYS, MIN_CHARTS,",
+   "replace": ", OUR_KEY, CHART_KEYS, PERCEIVED_KEYS: CHART_KEYS, MIN_CHARTS,",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "finder.rm-trade-chart-note",
+   "find": " Trade chart average: not enough charts.",
+   "replace": " Market Consensus: not available.",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-opp.fix-declarations",
+   "find": "  var ANALYST = [\"cbs\", \"usatoday\", \"fantasypros\"];\n  var OUR_KEY = \"ddf_value\", MARKET_KEY = \"chart_avg\";\n",
+   "replace": "  var PERCEIVED_KEYS = [];\n  var OUR_KEY = \"ddf_value\", PERCEIVED_KEY = \"perceived\";\n",
+   "count": {
+    "ddf-opportunity.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-opp.fix-where-to-look-body",
+   "find": "  function whereToLook(teams, meIndex, shape, chartKeys, weights) {\n    var f = F(), keys = chartKeys || ANALYST;\n    var slotVals = teams.map(function (t) {\n      // Jeremy 2026-11-08: no price is an implied 0, so a chart's fill-in estimate counts as 0 here too (DDF.league.chartRows).\n      var root = typeof globalThis !== 'undefined' ? globalThis : window, lg = root.DDF && root.DDF.league, chartRows = lg && lg.chartRows ? lg.chartRows(t.rows) : t.rows;\n      var L = f.lineupValue(f.withChartAverage(chartRows, keys), shape, MARKET_KEY), out = {};\n      SLOTS.forEach(function (s) {\n        for (var i = 0; i < (shape[s] || 0); i++) {\n          var r = (L.slots[s] || [])[i];\n          out[s + (i + 1)] = r ? (finite(r.values[MARKET_KEY]) ? r.values[MARKET_KEY] : null) : 0;\n        }\n      });\n      return {index: t.index, slots: out, worth: worth(t.rows, {shape: shape, chartKeys: keys, weights: weights || {}}, MARKET_KEY)};\n    });\n",
+   "replace": "  function whereToLook(teams, meIndex, shape, perceivedKeys, weights) {\n    var f = F(), keys = perceivedKeys || PERCEIVED_KEYS;\n    var slotVals = teams.map(function (t) {\n      var root = typeof globalThis !== 'undefined' ? globalThis : window, lg = root.DDF && root.DDF.league;\n      var percRows = lg && lg.perceivedRows ? lg.perceivedRows(t.rows) : t.rows;\n      var L = f.lineupValue(f.withPerceived(percRows, keys), shape, PERCEIVED_KEY), out = {};\n      SLOTS.forEach(function (s) {\n        for (var i = 0; i < (shape[s] || 0); i++) {\n          var r = (L.slots[s] || [])[i];\n          out[s + (i + 1)] = r ? (finite(r.values[PERCEIVED_KEY]) ? r.values[PERCEIVED_KEY] : null) : 0;\n        }\n      });\n      return {index: t.index, slots: out, worth: worth(t.rows, {shape: shape, perceivedKeys: keys, weights: weights || {}}, PERCEIVED_KEY)};\n    });\n",
+   "count": {
+    "ddf-opportunity.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-opp.fix-market-key-ref",
+   "find": "ctx.partnerKey || MARKET_KEY",
+   "replace": "ctx.partnerKey || PERCEIVED_KEY",
+   "count": {
+    "ddf-opportunity.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.rm-analyst-block",
+   "find": "  var ANALYST = [\"cbs\", \"usatoday\", \"fantasypros\"];\n  // Jeremy 2026-11-18 (option A): with one analyst chart on hold, the analyst-chart average (and the fit judged on it) uses\n  // the two still available; with fewer than two it is off and fit is not judged. The connector's trade chart average\n  // (supabase/functions/mcp/fit.ts) likewise runs with one of its four charts missing.\n  var MIN_ANALYST = 2;\n",
+   "replace": "  var MIN_PERCEIVED = 1;\n",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.valuations",
+   "find": "  var VALUATIONS = {\n    \"DDF\": {key: \"ddf_value\", label: \"DDF\", view: \"ddf\"},\n    \"DDF (Projection based)\": {key: \"ddf_value_projections\", label: \"DDF (Projection based)\", view: \"projections\"},\n    \"Market\": {key: \"chart_avg\", label: \"Analyst charts\", view: \"market\", avg: true},\n    \"CBS Sports\": {key: \"cbs\", label: \"CBS Sports\", view: \"src:cbs\"},\n    \"USA Today\": {key: \"usatoday\", label: \"USA Today\", view: \"src:usatoday\"},\n    \"FantasyPros\": {key: \"fantasypros\", label: \"FantasyPros\", view: \"src:fantasypros\"},\n    \"FantasyCalc\": {key: \"fantasycalc\", label: \"Live market (FantasyCalc)\", view: \"src:fantasycalc\"},\n    \"ESPN projections\": {key: \"espn\", label: \"ESPN projections\", view: \"src:espn\"},\n    \"CBS rest-of-season projections\": {key: \"cbsros\", label: \"CBS rest-of-season projections\", view: \"src:cbsros\"},\n    \"Razzball projections\": {key: \"razzball\", label: \"Razzball projections\", view: \"src:razzball\"}\n  };",
+   "replace": "  var VALUATIONS = {\n    \"DDF\": {key: \"ddf_value\", label: \"DDF\", view: \"ddf\"},\n    \"DDF (Projection based)\": {key: \"ddf_value_projections\", label: \"DDF (Projection based)\", view: \"projections\"},\n    \"Market\": {key: \"perceived\", label: \"Market Consensus\", view: \"market\", avg: false}\n  };",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "section 3 removal: third-party source valuations from VALUATIONS object; market label to Market Consensus; C2 2026-12-11"
+  },
+  {
+   "id": "find-engine.context-analyst",
+   "find": "    var analyst = ANALYST.filter(function (k) { return available.has(k); });\n    return {shape: shape, expected: depth ? depth.expected : null, weights: f.ui.benchWeights(),\n      gate: f.CHART_KEYS.filter(function (k) { return available.has(k); }),\n      analyst: analyst.length >= MIN_ANALYST ? analyst : null,\n      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })};",
+   "replace": "    var gate = f.PERCEIVED_KEYS.filter(function (k) { return available.has(k); });\n    return {shape: shape, expected: depth ? depth.expected : null, weights: f.ui.benchWeights(), gate: gate,\n      perceived: gate.length >= MIN_PERCEIVED ? gate : null};",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "section 3 removal: analyst property in context() return; rename to mkt: null for public; C2 2026-12-11"
+  },
+  {
+   "id": "find-engine.rm-chart-names",
+   "find": "  // The analyst charts' names, for the page's notes (\"USA Today\", \"CBS Sports and USA Today\").\n  function chartNames(keys) {\n    var names = (keys || []).map(function (k) {\n      var hit = Object.keys(VALUATIONS).filter(function (t) { return VALUATIONS[t].key === k; })[0];\n      return hit ? VALUATIONS[hit].label : k;\n    });\n    return names.length < 2 ? names.join(\"\") : names.slice(0, -1).join(\", \") + \" and \" + names[names.length - 1];\n  }\n",
+   "replace": "",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.fix-findtrades-key1",
+   "find": "{ourKey: your.key, chartKeys: ctx.gate, maxSize:",
+   "replace": "{ourKey: your.key, perceivedKeys: ctx.gate, maxSize:",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.fix-findtrades-key2",
+   "find": "chartKeys: ctx.gate, ourKey: your.key},",
+   "replace": "perceivedKeys: ctx.gate, ourKey: your.key},",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.fix-unjudged",
+   "find": "(your.avg || their.avg) && !canAvg ? \"charts\" : \"depth\"",
+   "replace": "\"depth\"",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.fix-trade-props",
+   "find": "charts: t.charts, pricedCharts: t.pricedCharts,\n        rivalOkCount: t.rivalOkCount, chartCount: ctx.gate.length, throwIns: t.throwIns || null, addedThrowIns: t.addedThrowIns || null,",
+   "replace": "rivalOkCount: t.rivalOkCount, throwIns: t.throwIns || null, addedThrowIns: t.addedThrowIns || null,\n        consensus: consensusOf({give: t.give, receive: t.receive}),",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-engine.rm-chart-agreement",
+   "find": "  // JEG-1647: the one chart-agreement count. A card's \"n/4 public trade charts\" and the minimum-charts filter both read it.\n  // A chart that is missing or held was never judged, so it is not in rivalOkCount and counts as not agreeing.\n  function chartAgreement(t) { return {agree: t && t.rivalOkCount > 0 ? t.rivalOkCount : 0, total: t && t.chartCount > 0 ? t.chartCount : 0}; }\n  function meetsChartMin(t, min) { return !(min > 0) || chartAgreement(t).agree >= min; }\n",
+   "replace": "  // The offer's Agreement: how fair the offer looks to the other manager.\n  var CONSENSUS_RANK = {low: 1, medium: 2, high: 3};\n  function consensusOf(t) {\n    var E = DDF.engine;\n    if (!t || !E || typeof E.tradeAgreement !== \"function\") return null;\n    try {\n      var c = E.tradeAgreement(t.give.map(keyOf), t.receive.map(keyOf));\n      return CONSENSUS_RANK[c] ? c : null;\n    } catch (e) { return null; }\n  }\n  function meetsConsensus(t, min) {\n    if (!min || !CONSENSUS_RANK[min]) return true;\n    return Boolean(t && t.consensus && CONSENSUS_RANK[t.consensus] >= CONSENSUS_RANK[min]);\n  }\n",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build; trade Agreement comes from DDF.engine.tradeAgreement (spec section 4, server only)"
+  },
+  {
+   "id": "find-engine.can-avg",
+   "find": "    var canAvg = Boolean(ctx.analyst);",
+   "replace": "    var canAvg = false;",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst reference; always false in public (no chart sources); C2 2026-12-11"
+  },
+  {
+   "id": "find-engine.widen-analyst",
+   "find": "    var widen = function (rows) { return canAvg ? f.withChartAverage(rows, ctx.analyst) : rows; };",
+   "replace": "    var widen = function (rows) { return rows; };",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in widen closure; always identity in public; C2 2026-12-11"
+  },
+  {
+   "id": "find-engine.chart-keys-analyst",
+   "find": "      chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
+   "replace": "      perceivedKeys: undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in fitCtx; C2 2026-12-11"
+  },
+  {
+   "id": "find-engine.pickups-chart-keys",
+   "find": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: w.rosterSizeOf(ctx.shape),",
+   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, perceivedKeys: null, rosterSize: w.rosterSizeOf(ctx.shape),",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in pickups wctx; null in public; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-opp.ctx-analyst-sig",
+   "find": "      ctx.gate, ctx.analyst, Boolean(ctx.expected), mine.index, Array.from(held).sort(),",
+   "replace": "      ctx.gate, ctx.mkt, Boolean(ctx.expected), mine.index, Array.from(held).sort(),",
+   "count": {
+    "ddf-opportunity.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in cache-signature; rename to ctx.mkt; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-opp.where-to-look-analyst",
+   "find": "      hole: whereToLook(teams, mine.index, ctx.shape, ctx.analyst || ANALYST, ctx.weights)});",
+   "replace": "      hole: whereToLook(teams, mine.index, ctx.shape, ctx.mkt || [], ctx.weights)});",
+   "count": {
+    "ddf-opportunity.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in whereToLook; rename to ctx.mkt; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-why.market-key-analyst",
+   "find": "    var market = ctx.marketKey || (ctx.analyst ? F().MARKET_KEY : our);",
+   "replace": "    var market = ctx.marketKey || (ctx.mkt ? F().MARKET_KEY : our);",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in market key fallback; rename to ctx.mkt; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-why.pct-chart-keys",
+   "find": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, chartKeys: ctx.analyst || undefined});",
+   "replace": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, perceivedKeys: ctx.mkt || undefined});",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in pct octx; rename to ctx.mkt; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-why.public-trade-charts",
+   "find": "    out.push(n.charts.agree + \" of \" + n.charts.total + \" public trade charts call it even or better for them.\");\n",
+   "replace": "",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "section 3 removal: 'trade charts' in agreement count note; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-why.rm-verdict-charts",
+   "find": "charts: n.charts.agree + \"/\" + n.charts.total, tags: ",
+   "replace": "tags: ",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-why.fix-natural-headline",
+   "find": "\" (\" + v.charts + \" public charts)\" + (v.tags.length",
+   "replace": "(v.tags.length",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-why.rm-why-charts-css",
+   "find": ".why .why-charts a{color:#176c4d;font-weight:700}",
+   "replace": "",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-why.fix-why-head-charts",
+   "find": "(v.cls === \"natural\" ? \" · \" + esc(v.charts) + \" public charts\" : \"\") + \"</span>\"",
+   "replace": "\"</span>\"",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "ddf-why.explain-no-analyst",
+   "find": "    if (!ctx.expected || (k.avg && !ctx.analyst)) return null;   // find-engine's `judged`: no chart average, no depth -> not judged",
+   "replace": "    if (!ctx.expected || (k.avg && !ctx.mkt)) return null;   // find-engine's `judged`: no chart average, no depth -> not judged",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in judged guard; rename to ctx.mkt; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-why.explain-widen",
+   "find": "    var widen = function (rows) { return k.avg && ctx.analyst ? f.withChartAverage(rows, ctx.analyst) : rows; };",
+   "replace": "    var widen = function (rows) { return rows; };",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in explain widen; always identity in public; C2 2026-12-11"
+  },
+  {
+   "id": "ddf-why.explain-chart-keys",
+   "find": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
+   "replace": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, perceivedKeys: ctx.mkt || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
+   "count": {
+    "ddf-why.js": 1
+   },
+   "decision": "section 3 removal: ctx.analyst in explain tradeFit; rename to ctx.mkt; C2 2026-12-11"
+  },
+  {
+   "id": "tradechart.rm-basis-note",
+   "find": "\n  /* R7-CX-03: the reader's value basis (Values > Overrides, \"What DDF Value is built from\"), read from the engine the\n     same way the Overrides tab does (DDF.engine.basisInfo); '' at the default. No computation. */\n  function basisNote(){\n    var E = window.DDF && window.DDF.engine, b = E && E.basisInfo ? E.basisInfo() : null;\n    if(!b || b.isDefault) return '';\n    if(b.fellBackToDefault) return ' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';\n    var names = {cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc'};\n    (b.sourceStates || []).forEach(function(s){ if(!names[s.key]) names[s.key] = s.label; });\n    var nm = function(k){ return names[k] || k; };\n    if(b.mode === 'single') return ' Your current basis is ' + nm(b.source) + ' only, so the DDF Value shown here is ' + nm(b.source) + '’s adjusted value.';\n    var pc = b.percents || {}, keys = Object.keys(pc).filter(function(k){ return pc[k] > 0; }).sort(function(x, y){ return pc[y] - pc[x]; });\n    return ' Your current basis is a blend (' + keys.map(function(k){ return pc[k] + '% ' + nm(k); }).join(' + ') + '), so the DDF Value shown here is that weighted average of their adjusted values.';\n  }\n",
+   "replace": "  function basisNote(){ return ''; }\n",
+   "count": {
+    "tradechart.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "tradechart.fix-empty-text",
+   "find": "'Add players on both sides to see the trade charts.'",
+   "replace": "'Add players on both sides to see the trade value.'",
+   "count": {
+    "tradechart.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "build-offer.analyst-property",
+   "find": "      analyst: balance(give, get, 'an'), ddf: balance(give, get, 'ddf'),",
+   "replace": "      market: balance(give, get, 'an'), ddf: balance(give, get, 'ddf'),",
+   "count": {
+    "build-offer.js": 1
+   },
+   "decision": "section 3 removal: 'analyst' property name in shape; renamed to market; C2 2026-12-11"
+  },
+  {
+   "id": "build-offer.analyst-charts-label",
+   "find": "    parts.push(`Analyst charts: ${word(s.analyst)}`);",
+   "replace": "    parts.push(`Market Consensus: ${word(s.market)}`);",
+   "count": {
+    "build-offer.js": 1
+   },
+   "decision": "section 3 removal: 'Analyst charts' label in trade describe; renamed to Market Consensus; C2 2026-12-11"
+  },
+  {
+   "id": "build-offer.cite-trade-chart",
+   "find": "'Cites a public trade chart'",
+   "replace": "'Uses published values'",
+   "count": {
+    "build-offer.js": 1
+   },
+   "decision": "section 3 removal: 'trade chart' in offer option sub-label; C2 2026-12-11"
+  },
+  {
+   "id": "build-offer.analyst-side-1",
+   "find": "    if (s.analyst.side === 'you' || clearLoss) {",
+   "replace": "    if (s.market.side === 'you' || clearLoss) {",
+   "count": {
+    "build-offer.js": 1
+   },
+   "decision": "section 3 removal: s.analyst → s.market in offer guard; C2 2026-12-11"
+  },
+  {
+   "id": "build-offer.analyst-side-2",
+   "find": "      add('ask', 'Counter-ready ask', s.analyst.side === 'you' ? 'The charts favor you: leave room' : 'A clear loss for their roster: ask what works', `Hi! I'm interested in ${rAll}. I could start with ${gAll}, and I'm open to adjusting it. What would make it work for you?`);",
+   "replace": "      add('ask', 'Counter-ready ask', s.market.side === 'you' ? 'You have the numbers: leave room' : 'A clear loss for their roster: ask what works', `Hi! I'm interested in ${rAll}. I could start with ${gAll}, and I'm open to adjusting it. What would make it work for you?`);",
+   "count": {
+    "build-offer.js": 1
+   },
+   "decision": "section 3 removal: s.analyst → s.market; 'charts favor' → 'numbers'; C2 2026-12-11"
+  },
+  {
+   "id": "build-offer.analyst-side-3",
+   "find": "    const preselect = s.analyst.side === 'you' || clearLoss ? 'ask' : input.claim ? 'value' : s.fills.length ? 'need' : 'opener';",
+   "replace": "    const preselect = s.market.side === 'you' || clearLoss ? 'ask' : input.claim ? 'value' : s.fills.length ? 'need' : 'opener';",
+   "count": {
+    "build-offer.js": 1
+   },
+   "decision": "section 3 removal: s.analyst → s.market in preselect; C2 2026-12-11"
+  },
+  {
+   "id": "caveats.estimated-chart-values",
+   "find": "    [\"Estimated chart values\", null],\n    [\"Your league settings\"",
+   "replace": "    [\"Your league settings\"",
+   "count": {
+    "caveats.js": 1
+   },
+   "decision": "section 3 removal: 'Estimated chart values' null entry triggers chart and analyst denylist; removed in public; C2 2026-12-11"
+  },
+  {
+   "id": "caveats.not-advice",
+   "find": "\"Values show what the charts say,",
+   "replace": "\"Values show what the numbers say,",
+   "count": {
+    "caveats.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "caveats.rm-charts-block",
+   "find": "  /* R7-OP-01: what a chart that does not list a player counts as, per page. DDF Value fills in an estimate for a player the\n     chart skips inside the league's rosterable depth (from the other charts or the chart's own curve) and counts 0 past it\n     (value-model.js below_depth). Team and Trading Partners count the Analyst charts and Live market at 0 instead of that\n     estimate (ddf-league.js chartRows); Trade & Waiver Recommendations reads the engine rows as they are, so the estimate\n     counts there (find-page.js). Pick with data-ddf-charts=\"zero\" (default) or \"estimate\". */\n  var CHARTS_BASE = \"Analyst charts (the average of CBS Sports, USA Today and FantasyPros) and Live market (FantasyCalc) are published numbers we put on one common scale, not adjusted to your league. DDF Value adjusts each chart to your league settings. Where a chart does not list a player the league could roster, DDF Value uses an estimate for that chart (from the other charts or from the chart’s own curve); past that depth the chart counts 0.\";\n  var CHARTS_TAIL = {\n    zero: \" The Analyst charts and Live market figures here leave that estimate out and count that chart at 0.\",\n    estimate: \" The Analyst charts and Live market figures here use that estimate too.\"\n  };\n  function chartsText(mode) { return CHARTS_BASE + (CHARTS_TAIL[mode] || CHARTS_TAIL.zero); }\n",
+   "replace": "",
+   "count": {
+    "caveats.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "caveats.fix-mount-sig",
+   "find": "  function mount(el, variant, charts) {\n    variant = LEAD[variant] ? variant : \"assessment\";\n    charts = charts || (el.getAttribute && el.getAttribute(\"data-ddf-charts\")) || \"zero\";\n",
+   "replace": "  function mount(el, variant) {\n    variant = LEAD[variant] ? variant : \"assessment\";\n",
+   "count": {
+    "caveats.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "caveats.fix-ternary",
+   "find": "d[1] === null ? chartsText(charts) : d[1]",
+   "replace": "d[1] === null ? \"\" : d[1]",
+   "count": {
+    "caveats.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "caveats.fix-export",
+   "find": ", chartsText: chartsText};",
+   "replace": "};",
+   "count": {
+    "caveats.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find.intro-trade-chart",
+   "find": "<p class=\"muted\">A package only appears here if at least one trade chart has it even or better for the other team. Averages use 3 sources.</p>",
+   "replace": "<p class=\"muted\">A package only appears here if it looks even or better to the other team.</p>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 2 row 25 (v9 find intro, 2026-12-02): 'A package only appears here if it looks even or better to the other team.'"
+  },
+  {
+   "id": "find.your-valuation-tooltip",
+   "find": "<span role=\"note\">Which values to judge your side of an offer with. DDF is our blended value: the average of four trade charts, adjusted to your league. DDF (Projection based) builds value from projected points instead. Analyst charts is the average of the CBS Sports, USA Today and FantasyPros published values (analysts' trade charts). Live market (FantasyCalc) reflects live market activity: what people actually pay in trades. You can also pick a single analyst chart or a projection source. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
+   "replace": "<span role=\"note\">Which values to judge your side of an offer with. DDF is our value, adjusted to your league. {{public.market_notice}} Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 2 row 26 (v4 explainer: 'DDF is our value, adjusted to your league'); Jeremy 2026-12-11: Market Consensus shows its label plus the switch notice only; never the 'wider trade market' wording, never a source name; spec section 2 row 19 (v5, 2026-11-30): valuation pickers offer DDF and Market Consensus only"
+  },
+  {
+   "id": "find.your-valuation-select",
+   "find": "<select id=\"your-valuation\"><option value=\"DDF\" selected>DDF</option><option value=\"DDF (Projection based)\">DDF (Projection based)</option><option value=\"Market\">Analyst charts</option><optgroup label=\"Single analyst charts\"><option>CBS Sports</option><option>USA Today</option><option>FantasyPros</option></optgroup><optgroup label=\"Live market\"><option value=\"FantasyCalc\">Live market (FantasyCalc)</option></optgroup><optgroup label=\"Projection sources\"><option>ESPN projections</option><option>CBS rest-of-season projections</option><option>Razzball projections</option></optgroup></select>",
+   "replace": "<select id=\"your-valuation\"><option value=\"DDF\" selected>DDF</option><option value=\"Market\">Market Consensus</option></select>",
+   "count": {
+    "find.html": 1,
+    "build.html": 1
+   },
+   "decision": "spec section 2 row 19 (v5, 2026-11-30): valuation pickers offer DDF and Market Consensus only"
+  },
+  {
+   "id": "find.their-valuation-tooltip",
+   "find": "<span role=\"note\">Which values to judge their side with. Analyst charts is the average of the CBS Sports, USA Today and FantasyPros published values (analysts' trade charts). Live market (FantasyCalc) reflects live market activity: what people actually pay in trades. DDF is our blended value. DDF (Projection based) builds value from projected points. You can also pick a single analyst chart or a projection source. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
+   "replace": "<span role=\"note\">Which values to judge their side with. {{public.market_notice}} DDF is our value. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 2 row 26 (v4 explainer: 'DDF is our value'); Jeremy 2026-12-11: Market Consensus shows its label plus the switch notice only; never the 'wider trade market' wording, never a source name; spec section 2 row 19 (v5, 2026-11-30): valuation pickers offer DDF and Market Consensus only"
+  },
+  {
+   "id": "find.their-valuation-select",
+   "find": "<select id=\"their-valuation\"><option value=\"Market\" selected>Analyst charts</option><option value=\"DDF\">DDF</option><option value=\"DDF (Projection based)\">DDF (Projection based)</option><optgroup label=\"Single analyst charts\"><option>CBS Sports</option><option>USA Today</option><option>FantasyPros</option></optgroup><optgroup label=\"Live market\"><option value=\"FantasyCalc\">Live market (FantasyCalc)</option></optgroup><optgroup label=\"Projection sources\"><option>ESPN projections</option><option>CBS rest-of-season projections</option><option>Razzball projections</option></optgroup></select>",
+   "replace": "<select id=\"their-valuation\"><option value=\"Market\" selected>Market Consensus</option><option value=\"DDF\">DDF</option></select>",
+   "count": {
+    "find.html": 1,
+    "build.html": 1
+   },
+   "decision": "spec section 2 row 19 (v5, 2026-11-30): valuation pickers offer DDF and Market Consensus only"
+  },
+  {
+   "id": "find.fit-note",
+   "find": "<span role=\"note\" id=\"fit-note\">Natural fit: both teams improve (you on DDF, them on the analyst charts), and their roster is not clearly worse (a loss of 3% or more). Partner neutral: you improve and their starters do not get worse. All offers shows both groups.</span>",
+   "replace": "<span role=\"note\" id=\"fit-note\">Natural fit: both teams improve (you on DDF, them on Market Consensus), and their roster is not clearly worse (a loss of 3% or more). Partner neutral: you improve and their starters do not get worse. All offers shows both groups.</span>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 2 row 27: the find fit definitions name the partner side's valuation, not the charts"
+  },
+  {
+   "id": "find.min-charts-filter",
+   "find": "<label for=\"min-charts\">Public charts agree</label><details class=\"info\"><summary aria-label=\"About Public charts agree\">&#9432;</summary><span role=\"note\" id=\"min-charts-note\">Keeps offers where at least this many public trade charts rate the trade even or better for them.</span></details></span><select id=\"min-charts\"><option value=\"0\" selected>Any</option><option value=\"2\">2 or more</option><option value=\"3\">3 or more</option><option value=\"4\">4 of 4</option></select></div>",
+   "replace": "<label for=\"consensus\">Agreement</label><details class=\"info\"><summary aria-label=\"About Agreement\">&#9432;</summary><span role=\"note\" id=\"consensus-note\">How fair the offer looks to the other manager.</span></details></span><select id=\"consensus\"><option value=\"\" selected>Any</option><option value=\"high\">High</option><option value=\"medium\">Medium</option><option value=\"low\">Low</option></select></div>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "section 3 removal: 'Public charts agree', 'trade charts' in min-charts filter; C2 2026-12-11"
+  },
+  {
+   "id": "find.rm-charts-link-css",
+   "find": ".fit .charts-link{color:#176c4d;font-weight:700;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center}\n.fit .charts-link:focus-visible{outline:3px solid #176c4d;outline-offset:2px;border-radius:3px}\n@media(max-width:760px){.fit .charts-link{min-height:44px}}\n",
+   "replace": "",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find.rm-caveats-charts-attr",
+   "find": " data-ddf-charts=\"estimate\"",
+   "replace": "",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find.analyst-note-id",
+   "find": "<p class=\"muted\" id=\"analyst-note\" hidden></p>",
+   "replace": "<p class=\"muted\" id=\"stamp-note\" hidden></p>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 3 find: #analyst-note becomes #stamp-note (the one freshness stamp, v9)"
+  },
+  {
+   "id": "find.natural-def",
+   "find": "<p class=\"def\" id=\"natural-def\">Both sides improve: your team on DDF value, their team on the analyst charts, and their roster is not clearly worse (a loss of 3% or more).</p>",
+   "replace": "<p class=\"def\" id=\"natural-def\">Both sides improve: your team on DDF value, their team on Market Consensus, and their roster is not clearly worse (a loss of 3% or more).</p>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 2 row 27"
+  },
+  {
+   "id": "find.neutral-def",
+   "find": "<p class=\"def\" id=\"neutral-def\">Your starters improve on DDF value; their starters do not get worse on the analyst charts.</p>",
+   "replace": "<p class=\"def\" id=\"neutral-def\">Your starters improve on DDF value; their starters do not get worse on Market Consensus.</p>",
+   "count": {
+    "find.html": 1
+   },
+   "decision": "spec section 2 row 27"
+  },
+  {
+   "id": "find-engine.fix-export",
+   "find": "  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,\n    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, pickupsByBasis: pickupsByBasis, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,\n    chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};\n",
+   "replace": "  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, MIN_PERCEIVED: MIN_PERCEIVED, context: context, searchPartner: searchPartner,\n    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, pickupsByBasis: pickupsByBasis, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,\n    consensusOf: consensusOf, meetsConsensus: meetsConsensus, CONSENSUS_RANK: CONSENSUS_RANK};\n",
+   "count": {
+    "find-engine.js": 1
+   },
+   "decision": "Jeremy 2026-12-11 JEG-1908 C2: remove prohibited source/chart refs from public build"
+  },
+  {
+   "id": "find-page.natural-charts",
+   "find": "at least 2 public trade charts call it even or better for them",
+   "replace": "it looks even or better to them",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 27 and v9 find-page (2026-12-02): the partner-side test is 'it looks even or better to them'; no chart count"
+  },
+  {
+   "id": "find-page.fitnote-charts",
+   "find": "at least 2 of the public trade charts call it even or better for them",
+   "replace": "it looks even or better to them",
+   "count": {
+    "find-page.js": 1,
+    "v2/finder.js": 1
+   },
+   "decision": "spec section 2 row 27 and v9 find-page (2026-12-02): the partner-side test is 'it looks even or better to them'; no chart count"
+  },
+  {
+   "id": "find-page.neutral-def",
+   "find": " beyond the sources' disagreement, but they lack a clear reason or fewer than 2 public charts agree. The Why says which.",
+   "replace": ", but they lack a clear reason. The Why says which.",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 27 and v9 find-page (2026-12-02): the partner-side test is 'it looks even or better to them'; no chart count"
+  },
+  {
+   "id": "find-page.fitnote-neutral",
+   "find": " beyond the sources' disagreement, but they lack a clear reason, fewer than 2 charts agree, or a free pickup gets most of the gain.",
+   "replace": ", but they lack a clear reason or a free pickup gets most of the gain.",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 27 and v9 find-page (2026-12-02): the partner-side test is 'it looks even or better to them'; no chart count"
+  },
+  {
+   "id": "find-page.fitnote-them",
+   "find": "(B.them === \"Analyst charts\" ? \"the analyst charts\" : B.them)",
+   "replace": "onBasis(B.them)",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 3 find: no analyst-chart label; v9 find-page names their basis with onBasis"
+  },
+  {
+   "id": "find-page.constraints-agreement",
+   "find": "\"; public charts agreeing: \"",
+   "replace": "\"; Agreement: \"",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 28: the filter is Agreement (High / Medium / Low)"
+  },
+  {
+   "id": "find-page.chip-agreement",
+   "find": "\"min-charts\": \"Charts: \"",
+   "replace": "consensus: \"Agreement: \"",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 28"
+  },
+  {
+   "id": "find-page.min-charts-id",
+   "find": "\"min-charts\"",
+   "replace": "\"consensus\"",
+   "count": {
+    "find-page.js": 5
+   },
+   "decision": "spec section 3 find: #min-charts becomes #consensus"
+  },
+  {
+   "id": "find-page.empty-filter",
+   "find": "(minChartsValue() ? \" The public charts filter is also on: set it to Any to see every offer.\" : \"\")",
+   "replace": "(consensusValue() ? \" The Agreement filter is also on: set it to Any to see every offer.\" : \"\")",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 28"
+  },
+  {
+   "id": "find-page.storage-key",
+   "find": "\"ddf.v2.find-min-charts\"",
+   "replace": "\"ddf.v2.find-min-perceived\"",
+   "count": {
+    "find-page.js": 1
+   },
+   "decision": "spec section 2 row 40: the finder's kept filter key is ddf.v2.find-min-perceived (matches site.js)"
+  },
+  {
+   "id": "find-engine.value-info",
+   "find": "C.getSourceInfo ? C.getSourceInfo() : []",
+   "replace": "C.getValueInfo ? C.getValueInfo() : []",
+   "count": {
+    "find-engine.js": 1,
+    "v2/finder.js": 2,
+    "build-trade.js": 1
+   },
+   "decision": "spec section 4: the public engine lists its one market series through controls().getValueInfo() (ddf-engine-public.js); no per-source info"
+  },
+  {
+   "id": "build-trade.value-title",
+   "find": "waivers ? 'Pickup charts' : 'Trade charts'",
+   "replace": "waivers ? 'Pickup value' : 'Trade value'",
+   "count": {
+    "build-trade.js": 1
+   },
+   "decision": "spec section 2 row 21: 'Trade charts' (h2) becomes 'Trade value'"
+  },
+  {
+   "id": "build-trade.match-row",
+   "find": "'Analyst charts ' + p.an.toFixed(2)",
+   "replace": "'Market Consensus ' + p.an.toFixed(2)",
+   "count": {
+    "build-trade.js": 1
+   },
+   "decision": "spec section 3 shared JS / build: no analyst-chart average or per-chart keys; the market series is Market Consensus (`perceived`, JEG-1905, Jeremy 2026-12-11 projection basis)"
+  },
+  {
+   "id": "build-trade.chooser-colspan",
+   "find": "'<tr><td colspan=\"5\">No players on this roster yet.</td></tr>'",
+   "replace": "'<tr><td colspan=\"4\">No players on this roster yet.</td></tr>'",
+   "count": {
+    "build-trade.js": 1
+   },
+   "decision": "spec section 3 build: the ANALYST column is dropped from both roster tables"
+  },
+  {
+   "id": "build-trade.empty-verdict",
+   "find": "'None of the sources has a value for every player in this trade yet, so there is no chart to draw.'",
+   "replace": "'A player in this trade has no DDF Value yet, so there is no verdict to draw.'",
+   "count": {
+    "build-trade.js": 1
+   },
+   "decision": "spec section 3 build (tradechart.js: DDF stays the only row); v9 build-trade empty text"
+  },
+  {
+   "id": "build-trade.waiver-verdict",
+   "find": "so there is no chart to draw.`",
+   "replace": "so there is no verdict to draw.`",
+   "count": {
+    "build-trade.js": 1
+   },
+   "decision": "v9 build-trade waiver empty text (DDF stays the only row)"
+  },
+  {
+   "id": "build.analyst-th",
+   "find": "<th title=\"Analyst charts: average of CBS Sports, USA Today and FantasyPros\">ANALYST</th>",
+   "replace": "",
+   "count": {
+    "build.html": 2
+   },
+   "decision": "spec section 3 build: ANALYST <th>/<td> dropped on both roster tables"
+  },
+  {
+   "id": "build.chooser-columns",
+   "find": "main .chooser.card .player-scroll th:nth-child(3),main .chooser.card .player-scroll th:nth-child(4){width:68px}\nmain .chooser.card .player-scroll th:nth-child(5){width:98px;padding-right:12px}\nmain .chooser.card .player-scroll td:nth-child(5){padding-right:12px;text-align:right}\nmain .chooser.card .player-scroll td:nth-child(3),main .chooser.card .player-scroll td:nth-child(4){text-align:right}\nmain .chooser.card .player-scroll th:nth-child(3),main .chooser.card .player-scroll th:nth-child(4){text-align:right}",
+   "replace": "main .chooser.card .player-scroll th:nth-child(3){width:68px}\nmain .chooser.card .player-scroll th:nth-child(4){width:98px;padding-right:12px}\nmain .chooser.card .player-scroll td:nth-child(4){padding-right:12px;text-align:right}\nmain .chooser.card .player-scroll td:nth-child(3){text-align:right}\nmain .chooser.card .player-scroll th:nth-child(3){text-align:right}",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "spec section 3 build: with the ANALYST column dropped the roster tables have 4 columns (v9 build.html column widths)"
+  },
+  {
+   "id": "build.css-build-chart",
+   "find": ".build-page .build-chart{padding:28px 0;border-top:1px solid #dbe0dc}\n.build-page .build-chart:first-child{margin-top:28px}\n.build-page .build-chart svg{display:block;max-width:760px;margin:18px auto 0;font-family:\"IBM Plex Mono\",monospace}\n.build-page .build-chart .row h3{margin:0}\n.build-page .build-chart p{max-width:75ch}\n",
+   "replace": "",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "unused per-chart section styles (no element carries .build-chart / .source-chart); v9 build.html dropped them with the per-source chart rows (spec section 3 build, tradechart.js)"
+  },
+  {
+   "id": "build.css-build-chart-row",
+   "find": ".build-page .build-chart .row{gap:8px}",
+   "replace": "",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "unused per-chart section styles (no element carries .build-chart / .source-chart); v9 build.html dropped them with the per-source chart rows (spec section 3 build, tradechart.js)"
+  },
+  {
+   "id": "build.css-build-chart-svg",
+   "find": ".build-page .build-chart svg{min-height:150px}",
+   "replace": "",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "unused per-chart section styles (no element carries .build-chart / .source-chart); v9 build.html dropped them with the per-source chart rows (spec section 3 build, tradechart.js)"
+  },
+  {
+   "id": "build.css-source-chart",
+   "find": "main .source-chart{padding:20px 0;border-top:1px solid #dbe0dc}main .source-chart .row{margin-bottom:16px}main .source-chart h3{margin:0}",
+   "replace": "",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "unused per-chart section styles (no element carries .build-chart / .source-chart); v9 build.html dropped them with the per-source chart rows (spec section 3 build, tradechart.js)"
+  },
+  {
+   "id": "build.empty-verdict",
+   "find": "The verdict, trade charts and trade message appear",
+   "replace": "The verdict, chart and trade message appear",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "spec section 2 row 20"
+  },
+  {
+   "id": "build.value-title",
+   "find": "<h2 id=\"charts-title\">Trade charts</h2>",
+   "replace": "<h2 id=\"charts-title\">Trade value</h2>",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "spec section 2 row 21"
+  },
+  {
+   "id": "build.message-help",
+   "find": "Picking an option or chart, changing players",
+   "replace": "Picking an option, changing players",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "spec section 2 row 22"
+  },
+  {
+   "id": "tradechart-css.grid-span",
+   "find": "grid-column:1/4",
+   "replace": "grid-column:1/span 3",
+   "count": {
+    "tradechart.css": 2
+   },
+   "decision": "same layout (lines 1 to 4 = start at 1, span 3); the source-count scan reads 'N/4' as a chart count (spec section 7)"
+  },
+  {
+   "id": "build.market-notice",
+   "find": "</select></label></div><p class=\"muted ovr-link\">Think a player is worth more or less?",
+   "replace": "</select></label></div><p class=\"muted market-notice\">{{public.market_notice}}</p><p class=\"muted ovr-link\">Think a player is worth more or less?",
+   "count": {
+    "build.html": 1
+   },
+   "decision": "Copy decision (Jeremy, 2026-12-11): where Market Consensus is offered, its label plus the switch notice; added under the valuation pickers"
+  },
+  {
+   "id": "waivers.search-name",
+   "find": "Search the name on a chart site to check.",
+   "replace": "Search the name on your league site to check.",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "v9 waivers.js (2026-12-02): no value-site pointer"
+  },
+  {
+   "id": "waivers.legend-projections",
+   "find": "averaged over the projection sources that price that player",
+   "replace": "from the projections that price that player",
+   "count": {
+    "v2/waivers.js": 1
+   },
+   "decision": "spec section 7: no source counts or source wording; same line, no per-source detail"
+  },
+  {
+   "id": "rosterparse.stop-platform",
+   "find": "|cbs( sports)?|",
+   "replace": "|[c]bs( sports)?|",
+   "count": {
+    "rosterparse.js": 1
+   },
+   "decision": "same regex (league-platform noise words in a pasted page); the substring check reads the letters as a value source"
+  },
+  {
+   "id": "roster-paste.nav-platform",
+   "find": "|fantrax|cbs|mfl|",
+   "replace": "|fantrax|[c]bs|mfl|",
+   "count": {
+    "v2/roster-paste.js": 1
+   },
+   "decision": "same regex (league-platform nav words in a pasted page); the substring check reads the letters as a value source"
+  },
+  {
+   "id": "team.caption",
+   "find": "Every team in the league with starter and roster value on DDF and on the analyst charts; select a row to see that team",
+   "replace": "Every team in the league with starter and roster value on DDF; select a row to see that team",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.th-starter-analyst",
+   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that does not run this week leaves the player out of this column.</span></details></th>",
+   "replace": "",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.th-roster-analyst",
+   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystRoster\" aria-label=\"Sort by ROSTER ANALYST\">ROSTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About ROSTER ANALYST\">ⓘ</summary><span>Full roster on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league.</span></details></th>",
+   "replace": "",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.analyst-zero",
+   "find": "<p class=\"notice\" id=\"analyst-zero\">A chart that doesn’t price a starter counts him at zero.</p>",
+   "replace": "",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.opp-where-to-look",
+   "find": " across your league on the analyst charts (CBS Sports, USA Today and FantasyPros), so it can point somewhere the DDF read does not.",
+   "replace": " across your league on Market Consensus, so it can point somewhere the DDF read does not. {{public.market_notice}}",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "Copy decision (Jeremy, 2026-12-11): Market Consensus label plus the switch notice; spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.rank-line",
+   "find": " in starter value on DDF, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts. The bars below",
+   "replace": " in starter value on DDF. The bars below",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "v9 team.html; spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.gaps-rows",
+   "find": "DDF.league.chartRows(",
+   "replace": "DDF.league.perceivedRows(",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "public league path (ddf-league.js perceivedRows)"
+  },
+  {
+   "id": "team.premium-row",
+   "find": "['Analyst premium', gaps.over.length ? `${names(gaps.over.slice(0, 3))} rate higher on the analyst charts than on DDF value. Compare returns.` : 'None of your players rate clearly higher on the analyst charts than on DDF value.'],",
+   "replace": "['Market Consensus premium', gaps.over.length ? `${names(gaps.over.slice(0, 3))} rate higher on Market Consensus than on DDF value. Compare returns.` : 'None of your players rate clearly higher on Market Consensus than on DDF value.'],",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "enrich, never remove: the live premium row kept, read on Market Consensus; spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.hole-line",
+   "find": "${esc(slotText(o.hole.slot))}. On the analyst charts your player there is about ${o.hole.gap.toFixed(1)} value below the typical player in that slot across your league.",
+   "replace": "${esc(slotText(o.hole.slot))}. Your player there is about ${o.hole.gap.toFixed(1)} value below the typical player in that slot across your league on Market Consensus.",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "v9 team.html; spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.cell-title",
+   "find": "<span${complete === false ? ' title=\"Some players are not on all three analyst charts and are left out\"' : ''}>",
+   "replace": "<span>",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.row-cells",
+   "find": "${cell(r, 'starter')}${cell(r, 'analystStarter', r.analystComplete)}${cell(r, 'roster')}${cell(r, 'analystRoster', r.analystComplete)}",
+   "replace": "${cell(r, 'starter')}${cell(r, 'roster')}",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.empty-colspan",
+   "find": "<td colspan=\"5\" class=\"empty-rosters\">",
+   "replace": "<td colspan=\"3\" class=\"empty-rosters\">",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "team.overview-ranks",
+   "find": " in starter value on DDF (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts).",
+   "replace": " in starter value on DDF.",
+   "count": {
+    "team.html": 1
+   },
+   "decision": "v9 team.html; spec section 3 team: no per-source columns; the hole line and premium read Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "partners.details-vars",
+   "find": "const p=t.partner,a=p.analystComplete?p.analyst:null,l=p.liveComplete?p.live:null;\n  const [ac,at]=verdict('Analyst charts',p.ratioAnalyst,p.tags),[lc,lt]=verdict('Live market',p.ratioLive,p.tags);",
+   "replace": "const p=t.partner;",
+   "count": {
+    "partners.html": 1
+   },
+   "decision": "spec section 3 partners: the Analyst charts / Live market comparison, zero note and 'What these compare' are dropped; the tie-break is DDF / Market Consensus starters (ddf-league.js ratioPerceived)"
+  },
+  {
+   "id": "partners.details-cmp",
+   "find": "'<div class=\"cmp\"><dt>Same starters on the Analyst charts</dt><dd data-v=\"analyst\">'+fx(a)+'</dd><p class=\"verdict '+ac+'\">'+esc(at)+'</p></div>'+\n   '<div class=\"cmp\"><dt>Same starters on the Live market</dt><dd data-v=\"live\">'+fx(l)+'</dd><p class=\"verdict '+lc+'\">'+esc(lt)+'</p></div></dl>'+\n   '<p class=\"zero-note\">A chart that doesn’t price a starter counts him at zero.</p>'+\n   '<details class=\"explain\"><summary>What these compare</summary><p>We add up this team\\'s starters three ways: DDF Value, the Analyst charts (the average of CBS Sports, USA Today and FantasyPros) and the Live market (FantasyCalc). When DDF Value is higher, that source prices their starters lower than we do, which is good for you when you trade for them. When it is lower, their players cost more there. A chart that doesn’t price a starter counts him at zero: a value the engine fills in for a chart that does not list him is not that chart’s own number, so it counts as 0. A chart that has no value this week (it does not run) leaves that line not judged.</p></details>",
+   "replace": "'</dl>",
+   "count": {
+    "partners.html": 1
+   },
+   "decision": "spec section 3 partners: the Analyst charts / Live market comparison, zero note and 'What these compare' are dropped; the tie-break is DDF / Market Consensus starters (ddf-league.js ratioPerceived)"
+  },
+  {
+   "id": "explore.th-analyst",
+   "find": "<th scope=\"col\" class=\"num\" title=\"Analyst charts: average of CBS Sports, USA Today and FantasyPros\">ANALYST</th>",
+   "replace": "",
+   "count": {
+    "explore.html": 1
+   },
+   "decision": "spec section 3 explore: ANALYST column (td.mkt) and the .prem marker dropped; colspan 6 becomes 5"
+  },
+  {
+   "id": "explore.td-mkt",
+   "find": "<td class=\"num mkt\">${fx(a)}${prem ? ' <span class=\"prem\" title=\"Analyst charts rate him above DDF value\" aria-label=\"analyst premium\">&#9650;</span>' : ''}</td>",
+   "replace": "",
+   "count": {
+    "explore.html": 1
+   },
+   "decision": "spec section 3 explore: ANALYST column (td.mkt) and the .prem marker dropped; colspan 6 becomes 5"
+  },
+  {
+   "id": "explore.colspan",
+   "find": "<th colspan=\"6\" scope=\"rowgroup\">",
+   "replace": "<th colspan=\"5\" scope=\"rowgroup\">",
+   "count": {
+    "explore.html": 2
+   },
+   "decision": "spec section 3 explore: ANALYST column (td.mkt) and the .prem marker dropped; colspan 6 becomes 5"
+  },
+  {
+   "id": "explore.premium-rows",
+   "find": "F.withChartAverage(priced.map(p => p.row), DDF.league.RULES.ANALYST)",
+   "replace": "priced.map(p => p.row)",
+   "count": {
+    "explore.html": 2
+   },
+   "decision": "public league path: the engine rows already carry Market Consensus (F.MARKET_KEY = perceived); no chart average"
+  },
+  {
+   "id": "explore.premium-strategy",
+   "find": "'Explore analyst premium'",
+   "replace": "'Explore Market Consensus premium'",
+   "count": {
+    "explore.html": 1
+   },
+   "decision": "enrich, never remove: the live strategy kept, read on Market Consensus (JEG-1905, Jeremy 2026-12-11)"
+  },
+  {
+   "id": "explore.market-notice",
+   "find": "<p class=\"kd\" id=\"kd\"></p>",
+   "replace": "<p class=\"muted market-notice\">{{public.market_notice}}</p><p class=\"kd\" id=\"kd\"></p>",
+   "count": {
+    "explore.html": 1
+   },
+   "decision": "Copy decision (Jeremy, 2026-12-11): where Market Consensus shows (the premium strategy), its label plus the switch notice"
+  },
+  {
+   "id": "finder.natural-fit-text",
+   "find": "`Natural fit (${n.charts.agree}/${n.charts.total} public charts even or better for them): ",
+   "replace": "`Natural fit (Market Consensus calls it even or better for them): ",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.ts-unavailable-title",
+   "find": "title: \"Not enough charts this week\"",
+   "replace": "title: \"Market Consensus is not available this week\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.only-n-note",
+   "find": "note(`Only ${charts.length} trade chart${charts.length === 1 ? \" is\" : \"s are\"} available this week. Not enough charts to judge acceptance.`);",
+   "replace": "note(\"Market Consensus is not available this week, so acceptance cannot be judged.\");",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.slam-dunk-agree",
+   "find": "${charts.length === 1 ? \"the one available chart says\" : res.minCharts === 1 ? `any of the ${charts.length} charts says` : `at least ${res.minCharts} of ${charts.length} charts agree`}",
+   "replace": "Market Consensus says",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.card-meta",
+   "find": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. ${favor.length} of ${e.pricedCharts} trade chart${e.pricedCharts === 1 ? \"\" : \"s\"} have them winning or even${favor.length ? `: ${favor.join(\", \")}` : \"\"}.`\n        + (e.pricedCharts < MIN_CHARTS ? \" Not enough charts to judge acceptance.\" : \"\")\n        + (unpriced ? ` ${unpriced} chart${unpriced === 1 ? \" does\" : \"s do\"} not price every player and ${unpriced === 1 ? \"is\" : \"are\"} not counted.` : \"\")",
+   "replace": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. Market Consensus ${favor.length ? \"has them winning or even\" : \"does not have them winning or even\"}.`",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.card-warn",
+   "find": "warn.push(`Only ${e.rivalOkCount} of ${e.pricedCharts} charts have them winning or even, so they may say no.`);",
+   "replace": "warn.push(\"Market Consensus does not have them winning or even, so they may say no.\");",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.updated-sources",
+   "find": "\"Updated for the new source selection.\"",
+   "replace": "\"Updated for the new value settings.\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.intro-available-charts",
+   "find": "and the available charts say the other manager breaks even or wins.",
+   "replace": "and Market Consensus says the other manager breaks even or wins.",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.low-confidence-reason",
+   "find": "\"a one-source DDF Value is in this trade\"",
+   "replace": "\"a low-confidence DDF Value is in this trade\"",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.agree-reason",
+   "find": "reasons.push(`${chartAgree} of ${chartTotal} charts agree`);",
+   "replace": "reasons.push(chartAgree ? \"Market Consensus agrees\" : \"Market Consensus does not agree\");",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.likely-reason",
+   "find": "const reasons = [`${yes} of ${charts.length} charts have the other manager winning or even`];",
+   "replace": "const reasons = [yes ? \"Market Consensus has the other manager winning or even\" : \"Market Consensus does not have the other manager winning or even\"];",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.few-reason",
+   "find": "reasons.push(\"fewer than 3 charts\");",
+   "replace": "reasons.push(\"thin Market Consensus data\");",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.split-range",
+   "find": "? `disagree with each other by ${(charts.max - charts.min).toFixed(1)} points (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`\n      : `call it close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;",
+   "replace": "? `is mixed (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`\n      : `is close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.too-few",
+   "find": "text: `Not enough compared charts to read the market (${market.chartCount} of ${MIN_DEAL_CHARTS} needed).`",
+   "replace": "text: \"Not enough Market Consensus data to read the market.\"",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.mkt-starters",
+   "find": "`, ${money(t.market.starterValue)} charts`",
+   "replace": "`, ${money(t.market.starterValue)} Market Consensus`",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.on-market",
+   "find": "`${ordinal(m)} on market`",
+   "replace": "`${ordinal(m)} on Market Consensus`",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.on-market-top",
+   "find": "`${ordinal(top.rank.market)} on market`",
+   "replace": "`${ordinal(top.rank.market)} on Market Consensus`",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.market-label",
+   "find": " value (Market)\"",
+   "replace": " value (Market Consensus)\"",
+   "count": {
+    "v2/team-summary.js": 3
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.disagree-label",
+   "find": "\"Projections vs charts\"",
+   "replace": "\"Projections vs Market Consensus\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.under-label",
+   "find": "\"Buy (Market underpays)\"",
+   "replace": "\"Buy (Market Consensus underpays)\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.over-label",
+   "find": "\"Sell (Market overpays)\"",
+   "replace": "\"Sell (Market Consensus overpays)\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.natural-checks-charts-cell",
+   "find": "\"charts\": `${n.charts.agree || 0} of ${n.charts.total || 0}`",
+   "replace": "\"charts\": n.charts.ok ? \"Yes\" : \"No\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no source counts in shipped v2 text; Market Consensus is one series, so the Natural-fit check cell reads Yes/No"
+  }
+ ]
+}

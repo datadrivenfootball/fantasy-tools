@@ -82,7 +82,7 @@
     return {lead: 'By ' + main.name + ', you ' + (s > 0 ? 'get more than you give:' : 'give more than you get:'), tone: s > 0 ? 'pos' : 'neg'};
   }
 
-  function agreement(rows){
+/*<private>*/  function agreement(rows){
     var up = 0, down = 0, even = 0;
     rows.forEach(function(r){ var s = sign(r.net); if(s > 0) up++; else if(s < 0) down++; else even++; });
     if(rows.length === 1) return 'One source shown.';
@@ -95,7 +95,7 @@
     if(even) parts.push(even + (even === 1 ? ' calls' : ' call') + ' it even');
     return 'Sources split: ' + parts.join(', ') + '.';
   }
-
+/*</private>*/
   function countUp(el, to){
     var start = null, dur = 700;
     function frame(t){
@@ -139,11 +139,11 @@
     var verdict = '<section class="tc-verdict tc-' + v.tone + '" aria-labelledby="' + id + '-v">' +
       '<p class="tc-eyebrow">Verdict · by ' + esc(main.name) + '</p>' +
       '<h3 class="tc-headline" id="' + id + '-v">' + (v.lead ? esc(v.lead) + ' ' : '') + '<span class="tc-big" data-tc-count="' + main.net.toFixed(4) + '">' + signed(main.net) + '</span>' + (v.tail ? ' ' + esc(v.tail) : '') + '</h3>' +
-      '<p class="tc-agree">' + esc(agreement(rows)) + '</p>' +
-      '<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result — same scale as the table below.</p>' +
+/*<private>*/      '<p class="tc-agree">' + esc(agreement(rows)) + '</p>' +
+/*</private>*/      '<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, /*<private>*/then the result — same scale as the table below.</p>'/*</private>*//*<public>then the result.</p>'</public>*/ +
       '<div class="tc-cell-wf">' + waterfall(main, scale, true, ariaFor(main)) + '</div></div></section>';
 
-    var head = '<div class="tc-grid tc-head" role="row"><span role="columnheader">Source</span><span role="columnheader" class="tc-num">Give</span><span role="columnheader" class="tc-num">Receive</span><span role="columnheader">From 0: give ← · receive → · result</span><span role="columnheader" class="tc-num">Receive − give</span></div>';
+/*<private>*/    var head = '<div class="tc-grid tc-head" role="row"><span role="columnheader">Source</span><span role="columnheader" class="tc-num">Give</span><span role="columnheader" class="tc-num">Receive</span><span role="columnheader">From 0: give ← · receive → · result</span><span role="columnheader" class="tc-num">Receive − give</span></div>';
     var body = rows.map(function(r, i){
       var s = sign(r.net), pid = id + '-p' + i, hasPlayers = r.giveList.length > 1 || r.receiveList.length > 1;
       var players = hasPlayers ? '<button type="button" class="tc-show" aria-expanded="false" aria-controls="' + pid + '">Show players</button>' : '';
@@ -159,13 +159,14 @@
       }
       return row;
     }).join('');
-
+/*</private>*/
     var lo = scale.lo, hi = scale.hi;
-    var table = '<section class="tc-table" aria-labelledby="' + id + '-t"><h3 id="' + id + '-t">Difference by source</h3>' +
+/*<private>*/    var table = '<section class="tc-table" aria-labelledby="' + id + '-t"><h3 id="' + id + '-t">Difference by source</h3>' +
       '<p class="tc-sub">Receive − give, by source. By default, DDF Value is the average of the four charts’ adjusted values (fitted to your league settings).' + esc(basisNote()) + ' It is not the average of the chart rows here: each chart row, and Analyst charts, uses indexed values, the chart’s published numbers on DDF Value’s scale, not adjusted to your league.' + (rows.some(function(r){ return /projections/.test(r.name); }) ? ' Projection rows are adjusted values.' : '') + ' Every row shares one scale, ' + signed(lo).replace('+', '') + ' to ' + signed(hi).replace('+', '') + '; the line marks 0.' + (multi ? ' Open “Show players” to see each player.' : '') + '</p>' +
       '<div class="tc-rows" role="table" aria-label="Difference by source">' + head + body + '</div>' +
       (data.note ? '<p class="tc-note">' + esc(data.note) + '</p>' : '') + '</section>';
-
+/*</private>*//*<public>    var table = data.note ? '<p class="tc-note">' + esc(data.note) + '</p>' : '';
+</public>*/
     container.classList.add('tc-root');
     /* one persistent polite live region so screen readers hear each new verdict (container content is replaced on every render) */
     if(!container._tcLive){
@@ -173,7 +174,7 @@
       container.parentNode.insertBefore(live, container); container._tcLive = live;
     }
     container._tcLive.textContent = '';
-    var liveText = (v.lead ? v.lead + ' ' : '') + signed(main.net) + (v.tail ? ' ' + v.tail : '') + '. ' + agreement(rows);
+    var liveText = (v.lead ? v.lead + ' ' : '') + signed(main.net) + /*<private>*/(v.tail ? ' ' + v.tail : '') + '. ' + agreement(rows);/*</private>*//*<public>(v.tail ? ' ' + v.tail : '') + '.';</public>*/
     setTimeout(function(){ container._tcLive.textContent = liveText; }, 60);
     container.innerHTML = verdict + table;
     container.querySelectorAll('.tc-show').forEach(function(b){

@@ -9,12 +9,12 @@
 (function () {
   'use strict';
 
-  var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
+  /*<private>*/var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
   var LABELS = {
     cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc',
     espn: 'ESPN', cbsros: 'CBS rest of season', razzball: 'Razzball'
   };
-  var SCORING_LABEL = { standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR' };
+  /*</private>*/var SCORING_LABEL = { standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR' };
   var SLOT_KEYS = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX', 'BENCH'];
   var finite = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
 
@@ -36,7 +36,7 @@
     };
   }
 
-  function fillPathOf(vp, source, pos, pk) {
+  /*<private>*/function fillPathOf(vp, source, pos, pk) {
     var o = vp.sources && vp.sources[source], e = o && o.positions && o.positions[pos] && o.positions[pos].estimates;
     return e && e[pk] ? e[pk].path || null : null;
   }
@@ -419,21 +419,71 @@
     return url;
   }
 
-  /* Settings checked on this page apply to this page only: the engine's own setters with publish off, never
+  /*</private>*//*<public>function snapshot() {
+    var E = engine();
+    var C = E.controls();
+    var settings = currentSettings(C);
+    var meta = (E.meta && E.meta()) || {};
+    var players = [];
+    C.getAllRows().forEach(function (row) {
+      var overridden = row.valueOverride !== undefined && row.valueOverride !== null;
+      var ddf = finite(row.ddfPipelineValue);
+      if (ddf === null) return;
+      players.push({
+        player_key: row.player_key, name: row.name, pos: row.pos, team: row.team || '',
+        ddf: ddf, tier: row.ddfTier || null, vaw: finite(row.vaw),
+        override: overridden ? finite(row.values && row.values.ddf_value) : null,
+        overrideSet: overridden
+      });
+    });
+    players.sort(function (a, b) { return b.ddf - a.ddf || a.player_key - b.player_key; });
+    players.forEach(function (p, i) { p.rank = i + 1; });
+    return {
+      settings: settings,
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null },
+      players: players,
+      overrides: players.filter(function (p) { return p.overrideSet; }).length
+    };
+  }
+
+  </public>*//* Settings checked on this page apply to this page only: the engine's own setters with publish off, never
      DDF.engine.apply (which saves them as the reader's league). With no settings the engine keeps the reader's
      saved league, which ddf-engine.js applied before `ready` resolved. */
-  function applyHere(C, s) {
-    if (s.scoring) C.setScoring(s.scoring, false);
+  /*<public>var appliedKey = null, pending = 0;
+  function whenReady(E) {
+    return new Promise(function (resolve, reject) {
+      var off = null;
+      var check = function () {
+        var st = E.status ? E.status().state : 'ready';
+        if (st === 'working') return false;
+        if (off) off();
+        if (st === 'ready') resolve(); else reject(new Error('no values for these settings'));
+        return true;
+      };
+      if (!check()) off = E.on(check);
+    });
+  }
+  </public>*/function applyHere(C, s) {
+    /*<private>*/if (s.scoring) C.setScoring(s.scoring, false);
     if (s.teams) C.setTeams(Number(s.teams), false);
-    if (s.roster) Object.keys(s.roster).forEach(function (k) { C.setRosterSpot(k, s.roster[k], false); });
+    if (s.roster) Object.keys(s.roster).forEach(function (k) { C.setRosterSpot(k, s.roster[k], false); });/*</private>*//*<public>var st = C.getState(), r = C.getRosterShape(), want = {}, roster = {};
+    if (s.scoring && s.scoring !== st.scoring) want.scoring = s.scoring;
+    if (s.teams && Number(s.teams) !== Number(st.teams)) want.teams = Number(s.teams);
+    if (s.roster) Object.keys(s.roster).forEach(function (k) { if (Number(s.roster[k]) !== Number(r[k])) roster[k] = Number(s.roster[k]); });
+    if (Object.keys(roster).length) want.roster = roster;
+    var key = JSON.stringify(want);
+    if (key === '{}') { appliedKey = null; return; }
+    if (key === appliedKey) return;
+    appliedKey = key;
+    C.setLeague(want);</public>*/
   }
   /* Learn explains the default DDF Value (the four-chart mean), so a reader's own value basis is set aside on this
      page only (publish off; ddf-engine.js keeps it saved) and named in the page's notes. */
   function readerBasisLabel(E) {
     var rec = E.basis ? E.basis() : null;
-    if (!rec || !rec.mode || rec.mode === 'default') return null;
+    if (!rec || !rec.mode || rec.mode === 'default') return null;/*<private>*/
     if (rec.mode === 'single') return (LABELS[rec.source] || rec.source) + ' only';
-    return 'a blend of ' + (rec.sources || []).map(function (s) { return LABELS[s] || s; }).join(', ');
+    return 'a blend of ' + (rec.sources || []).map(function (s) { return LABELS[s] || s; }).join(', ');/*</private>*/
   }
   function pinDefaultBasis(C) {
     var b = C.getBasis ? C.getBasis() : null;
@@ -442,19 +492,28 @@
   function load(settings) {
     var E = engine();
     if (!E) return Promise.reject(new Error('engine missing'));
-    return E.ready.then(function (C) {
+    /*<public>pending += 1;
+    var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
+    </public>*/return E.ready.then(function (C) {
       C = E.controls() || C;
       pinDefaultBasis(C);
       if (settings) applyHere(C, settings);
-      var snap = snapshot();
+      /*<private>*/var snap = snapshot();
       snap.readerBasis = readerBasisLabel(E);
-      return snap;
-    });
+      return snap;/*</private>*//*<public>return whenReady(E).then(function () {
+        var snap = snapshot();
+        snap.readerBasis = readerBasisLabel(E);
+        return snap;
+      });</public>*/
+    })/*<public>.then(done, fail)</public>*/;
   }
 
   window.DDFLearnEngine = {
-    CHARTS: CHARTS, LABELS: LABELS, SCORING_LABEL: SCORING_LABEL,
-    load: load, snapshot: snapshot, health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,
-    rosterLabel: rosterLabel, onRebuild: function (fn) { var E = engine(); if (E && E.on) E.on(fn); }
+    /*<private>*/CHARTS: CHARTS, LABELS: LABELS, /*</private>*/SCORING_LABEL: SCORING_LABEL,
+    load: load, snapshot: snapshot, /*<private>*/health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,/*</private>*/
+    rosterLabel: rosterLabel, onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); }/*</private>*//*<public>function (fn) {
+      var E = engine();
+      if (E && E.on) E.on(function () { if (!pending && !(E.status && E.status().state === 'working')) fn(); });
+    }</public>*/
   };
 })();
