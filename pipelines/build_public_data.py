@@ -31,7 +31,7 @@ from public_data_schema import check_data_dir  # noqa: E402
 
 PROFILE = "public"
 CODE_INPUTS = ("pipelines/build_public_data.py", "pipelines/public_data_schema.py",
-               "supabase/functions/get-values/analysis.ts")
+               "supabase/functions/get-values/analysis.ts", "config/public_build/market_basis.json")
 
 
 class PublicDataError(RuntimeError):

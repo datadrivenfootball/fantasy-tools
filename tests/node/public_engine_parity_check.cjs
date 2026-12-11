@@ -9,7 +9,9 @@
 // DDF Value and prior are compared exactly (full precision, Q8 A).
 //
 // Also: settings outside the grid go to the server hook (Q2 A) and show the working state; trade Agreement comes from the
-// hook only. Discrimination: a mis-mapped cell id and a 1-dp DDF Value in the adapter must each fail the parity check.
+// hook only. Market Consensus follows Jeremy's 2026-12-11 basis (projection inputs, null under 2), including a real cell
+// with only 1 current projection source. Discrimination: a mis-mapped cell id and a 1-dp DDF Value in the adapter must
+// each fail the parity check.
 //
 // Usage: node --experimental-strip-types --no-warnings tests/node/public_engine_parity_check.cjs --dist dist
 // Prints a JSON report; exits 1 on any failure.
@@ -158,7 +160,38 @@ async function main() {
     if (info.length !== 1 || info[0].key !== "perceived") fail(`getValueInfo ${JSON.stringify(info)}`);
     const rec = E.players()[0];
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
-    if (JSON.stringify(Object.keys(E.meta())) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held"])) fail("meta keys");
+    const m = E.meta();
+    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice"])) fail("meta keys");
+    const basis = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "public_build", "market_basis.json"), "utf8"));
+    if (m.mktBasis !== "projections" || m.notice !== basis.notice) fail(`meta basis/notice ${m.mktBasis} ${m.notice}`);
+
+    // 3b. Market Consensus (Jeremy, 2026-12-11): projection inputs in this week's run only; fewer than 2 is null.
+    const T = require(TABLES);
+    const row = { ddfByVersion: { projections: { sources: ["espn", "cbsros", "razzball"] } }, estimated: {},
+      adjusted: { espn: 40, cbsros: 44, razzball: 39, fantasycalc: 90 }, indexed: { fantasycalc: 88 } };
+    const all3 = ["espn", "cbsros", "razzball", "fantasycalc"];
+    if (T.marketConsensus(row, all3) !== 41) fail(`mkt over 3 projections ${T.marketConsensus(row, all3)}`);
+    if (T.marketConsensus(row, ["espn", "fantasycalc"]) !== null) fail("mkt with 1 current projection source is not null");
+    if (T.marketNoise(row, ["espn", "fantasycalc"]) !== null) fail("mkt_sd with 1 current projection source is not null");
+    if (T.marketConsensus(row, ["espn", "razzball"]) !== 39.5) fail("a stale projection source still counts");
+    if (T.marketConsensus({ ...row, estimated: { cbsros: "x", razzball: "y" } }, all3) !== null) fail("estimated inputs count");
+
+    // 3c. A real cell where only 1 projection source is current ships mkt (and mkt_sd) null for every player: the other
+    // two have no served week, so the week rule leaves them out of the run.
+    const { todayIso } = require(path.join(ROOT, "supabase", "functions", "get-values", "pipeline.ts"));
+    const today = process.env.TRADE_VALUE_TODAY || todayIso();
+    const loaded = T.loadBundle(dist);
+    const served = loaded.bundle.history.index.served;
+    for (const k of ["cbsros", "razzball"]) served[k] = { ...served[k], week: null };
+    const thin = T.parseCell(CELLS[0]);
+    const included = T.runCell(loaded, thin, today).pipeline.included;
+    const projIn = ["espn", "cbsros", "razzball"].filter((k) => included.includes(k));
+    const thinTable = T.publicTable(loaded, thin, today, false);
+    report.one_projection_source = { included: projIn, rows: thinTable.rows.length,
+      mkt_non_null: thinTable.rows.filter((r) => r[5] !== null || r[9] !== null).length };
+    if (projIn.length !== 1 || !thinTable.rows.length || report.one_projection_source.mkt_non_null) {
+      fail(`one current projection source: ${JSON.stringify(report.one_projection_source)}`);
+    }
 
     // 4. Off the grid (Q2 A): working, then the stub's answer (none) leaves no values; a hook's table is served.
     E.apply({ teams: 11 });

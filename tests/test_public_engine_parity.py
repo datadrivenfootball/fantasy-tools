@@ -77,6 +77,11 @@ class PublicDataTest(unittest.TestCase):
             self.assertEqual([], check_data_dir(Path(tmp), source_columns(bundle)))
             cell = json.loads((Path(tmp) / f"{SAMPLE_CELLS[0]}.json").read_text())
             self.assertTrue(any(r[3] is not None for r in cell["rows"]), "the --prior pass priced no prior week")
+            grid = json.loads((Path(tmp) / "grid.json").read_text())
+            basis = json.loads((ROOT / "config" / "public_build" / "market_basis.json").read_text())
+            self.assertEqual((basis["basis"], basis["notice"]), (grid["mkt_basis"], grid["notice"]))
+            mkt = cell["fields"].index("mkt")
+            self.assertTrue(any(r[mkt] is not None for r in cell["rows"]), "no Market Consensus at all")
 
     def test_answers_profile_unchanged(self):
         answers = DIST / "answers" / "data" / f"{SAMPLE_CELLS[0]}.json"

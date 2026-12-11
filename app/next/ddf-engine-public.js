@@ -7,7 +7,7 @@
  * No value math here. docs/public-data.md describes the files.
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
- *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id]}
+ *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice}
  *   data/players.json  {v, build, fields:[key, name, pos, team], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
@@ -33,7 +33,8 @@
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
- *   meta()                {buildTag, asOf, week, priorWeek, stamp, held}
+ *   meta()                {buildTag, asOf, week, priorWeek, stamp, held, mktBasis, notice}  (mktBasis 'projections' and the
+ *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it)
  *   status()              {state:'ready'|'working'|'unavailable', cell, message}
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
  *   overrides.*           all, get, set, remove, clear, count, replaceAll, session
@@ -46,7 +47,8 @@
  *
  * Record: {key, n, pos, team, ddf, base, ov, ovSpec, tier, prior, chg, consensus, perceived, vaw, lowConfidence, est:{}, row}.
  *   ddf = the value every page uses (your override when set); base = DDF Value before your override; prior = last
- *   week's DDF Value; consensus = player Agreement ('high'|'medium'|'low'); perceived = Market Consensus.
+ *   week's DDF Value; consensus = player Agreement ('high'|'medium'|'low'); perceived = Market Consensus (null with
+ *   fewer than 2 projection inputs).
  * Row (controls().getAllRows()): {player_key, name, pos, team, values:{ddf_value, perceived}, estimated:{}, missingReasons:{},
  *   ddfTier, ddfPrior, ddfPipelineValue, valueOverride, valueOverrideSpec, ddfLowConfidence, consensus, vaw, ddfNoise,
  *   perceivedNoise}. ddfNoise and perceivedNoise are the finder's DDF-side and market-side noise (Q7 A).
@@ -488,7 +490,8 @@
   function meta() {
     var g = GRID || {};
     return {buildTag: g.build || null, asOf: g.as_of || null, week: Number.isInteger(g.week) ? g.week : null,
-      priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true};
+      priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true,
+      mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null};
   }
 
   /* ---- value controls (the subset of the engine's controls the pages and v2 scripts call) ---- */
@@ -526,7 +529,7 @@
     setScoring: function (s) { setScoring(s); loadTable(); },
     setTeams: function (t) { setTeams(t); loadTable(); },
     setRosterSpot: function (k, n) { setRosterSpot(k, n); loadTable(); },
-    getValueInfo: function () { return [{key: "perceived", label: "Market Consensus", week: weekNow(), available: true, active: true, included: true, stale: false}]; },
+    getValueInfo: function () { return [{key: "perceived", label: "Market Consensus", week: weekNow(), available: true, active: true, included: true, stale: false, basis: GRID && GRID.mkt_basis || null}]; },
     getAdjustmentWeights: function () { return {allocation: allocation()}; },
     getBenchShare: function () { return benchShare("overall"); },
     getBenchShareReadout: function () {

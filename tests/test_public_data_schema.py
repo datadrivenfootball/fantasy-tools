@@ -18,6 +18,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+MARKET_BASIS = json.loads((ROOT / "config" / "public_build" / "market_basis.json").read_text(encoding="utf-8"))
 sys.path.insert(0, str(ROOT / "pipelines"))
 import public_data_schema as ps  # noqa: E402
 
@@ -33,7 +34,8 @@ def valid_docs() -> dict[str, dict]:
     rows.append([2000, -0.004321, "waiver", None, "m", 0, None, None, 0, 0])
     return {
         "grid": {"v": 1, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00", "week": 14,
-                 "prior_week": 13, "held": False, "stamp": None, "cells": [CELL]},
+                 "prior_week": 13, "held": False, "stamp": None, "cells": [CELL],
+                 "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"]},
         "players": {"v": 1, "build": "tv-20261210-1430-263c06202", "fields": ["key", "name", "pos", "team"],
                     "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)] + [[2000, "Late Pick", "TE", ""]]},
         CELL: {"v": 1, "cell": CELL, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00",
@@ -62,7 +64,9 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual([], self.check(valid_docs()))
 
     def test_section4_lists_are_exact(self):
-        self.assertEqual(ps.GRID_KEYS, ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells"])
+        # Section 4's grid keys, then the Market Consensus basis and its site notice (Jeremy, 2026-12-11).
+        self.assertEqual(ps.GRID_KEYS, ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells",
+                                        "mkt_basis", "notice"])
         self.assertEqual(ps.PLAYERS_KEYS, ["v", "build", "fields", "rows"])
         self.assertEqual(ps.TABLE_KEYS, ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"])
         # Section 4's row fields in order, then Q7 A's market noise column.
@@ -82,6 +86,7 @@ class SchemaTest(unittest.TestCase):
             "key order": lambda d: d.__setitem__("grid", dict(reversed(list(d["grid"].items())))),
             "player field": lambda d: d["players"].update(fields=["key", "name", "pos", "team", "source"]),
             "agreement value": lambda d: d[CELL]["rows"][0].__setitem__(4, "high"),
+            "market basis": lambda d: d["grid"].update(mkt_basis="charts"),
         }
         for name, fn in cases.items():
             with self.subTest(name):
@@ -94,6 +99,14 @@ class SchemaTest(unittest.TestCase):
                 found = self.mutated(lambda d: d["players"]["rows"][0].__setitem__(1, f"Player ({bad})"))
                 self.assertTrue(any("source text" in f for f in found), found)
         self.assertTrue(self.mutated(lambda d: d["grid"].update(stamp="Charts updated Tuesday; espn Wednesday")))
+        for notice in ("Market Consensus now averages ESPN and Razzball.", "The trade charts stopped publishing."):
+            with self.subTest(notice):
+                self.assertTrue(self.mutated(lambda d: d["grid"].update(notice=notice)), notice)
+
+    def test_the_configured_notice_names_no_source(self):
+        self.assertEqual("projections", MARKET_BASIS["basis"])
+        self.assertTrue(MARKET_BASIS["notice"])
+        self.assertEqual([], ps.text_findings("notice", MARKET_BASIS["notice"]))
 
     def test_three_dp_outside_the_exempt_columns_fails(self):
         for col in ("mkt", "vaw", "sd", "mkt_sd"):

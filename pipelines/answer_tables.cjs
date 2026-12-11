@@ -52,12 +52,17 @@ const POSITIONS = new Set(["QB", "RB", "WR", "TE"]);
 // after the section 4 fields; the reconciliation is in docs/public-data.md.
 const PUBLIC_TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"];
 const PUBLIC_ROW_FIELDS = ["key", "ddf", "tier", "prior", "agr", "mkt", "vaw", "sd", "low", "mkt_sd"];
-const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells"];
+// mkt_basis and notice: Jeremy 2026-12-11 (Market Consensus from projections, the switch said on the site), after the
+// section 4 keys.
+const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice"];
 const ALLOC_FIELDS = ["direct", "flex", "superflex", "bench", "lineup", "rostered"];
 const BENCH_SHARE_KEYS = ["QB", "RB", "WR", "TE", "overall"];
 const TIERS = new Set(["starter", "bench", "waiver", null]);
-// The trade charts Market Consensus averages (get-values CHART_KEYS, finder.js CHART_KEYS).
+// The trade charts value above waivers averages (ddf-engine.js CHARTS; get-values CHART_KEYS).
 const CHART_KEYS = ["usatoday", "fantasycalc", "fantasypros", "cbs"];
+// Market Consensus basis and the site notice (config/public_build/market_basis.json; Jeremy, 2026-12-11).
+const MARKET_BASIS = JSON.parse(readFileSync(join(ROOT, "config/public_build/market_basis.json"), "utf8"));
+if (MARKET_BASIS.basis !== "projections") throw new Error(`unknown Market Consensus basis ${MARKET_BASIS.basis}`);
 // Player Agreement cutoffs on the coefficient of variation (Jeremy, 2026-11-27): under 0.09 High, under 0.16 Medium.
 const AGREEMENT_HIGH = 0.09, AGREEMENT_MEDIUM = 0.16;
 
@@ -158,20 +163,25 @@ function agreement(r) {
   return cv < AGREEMENT_HIGH ? "h" : cv < AGREEMENT_MEDIUM ? "m" : "l";
 }
 
-// Market Consensus: the mean of the 4 trade charts' Indexed values (get-values chart_indexed), always over 4. A chart
-// that does not list the player, only has an estimate for him, or is not in this week's run (on an older week or held)
-// counts 0, as in v9 (spec section 4; docs/public-data.md has why a left-out chart is not dropped from the mean).
-function marketConsensus(r) {
-  const est = r.estimated || {}, indexed = r.indexed || {};
-  return mean(CHART_KEYS.map((k) => (!est[k] && finite(indexed[k]) ? indexed[k] : 0)));
+// Market Consensus (Jeremy, 2026-12-11: "use the projection sources instead of the trade value chart avg"): the mean of
+// the projection sources' league-adjusted values at the cell, the same inputs as the projections version of DDF Value
+// (ddfByVersion.projections.sources). Only sources in this week's run count (the week rule DDF uses leaves out a source
+// on an older week); listed only. Fewer than 2 inputs: null, because one source's value would ship as it is.
+function projectionInputs(r, included) {
+  const proj = (r.ddfByVersion && r.ddfByVersion.projections) || {};
+  const est = r.estimated || {}, adjusted = r.adjusted || {};
+  return (proj.sources || []).filter((k) => included.includes(k) && !est[k] && finite(adjusted[k])).map((k) => adjusted[k]);
+}
+function marketConsensus(r, included) {
+  const vals = projectionInputs(r, included);
+  return vals.length < 2 ? null : mean(vals);
 }
 
-// Market noise (Q7 A): the finder's market-side noise, the standard error of the mean of the charts' values it reads
-// (finder.js valueNoise on MARKET_KEY): the charts with an Indexed value for him in this week's run.
-function marketNoise(r) {
-  const indexed = r.indexed || {};
-  const vals = CHART_KEYS.map((k) => indexed[k]).filter(finite);
-  if (vals.length < 2) return 0;
+// Market noise (Q7 A): the standard error of the mean over the same projection inputs (the finder's valueNoise rule).
+// null where Market Consensus is null.
+function marketNoise(r, included) {
+  const vals = projectionInputs(r, included);
+  if (vals.length < 2) return null;
   const m = mean(vals);
   return Math.sqrt(vals.reduce((a, v) => a + (v - m) * (v - m), 0) / (vals.length - 1) / vals.length);
 }
@@ -208,6 +218,7 @@ function publicTable(loaded, c, today, withPrior) {
     const series = block.series && block.series.ddf_value;
     if (block.available && series && series.available) prior = series.values || {};
   }
+  const included = pipeline.included || [];
   const rows = [];
   for (const [pk, r] of Object.entries(pipeline.rows || {})) {
     const blend = r.ddfByVersion && r.ddfByVersion.blended;
@@ -216,8 +227,8 @@ function publicTable(loaded, c, today, withPrior) {
     const chartsV = round1(v.charts && v.charts.value), projs = round1(v.projections && v.projections.value);
     const sd = chartsV !== null && projs !== null ? round1(Math.abs(chartsV - projs) / 2) : null;
     rows.push([Number(pk), blend.value, r.tier === undefined ? null : r.tier, finite(prior[pk]) ? prior[pk] : null,
-      agreement(r), round1(marketConsensus(r)), round1(valueAboveWaivers(r)), sd, blend.count === 1 ? 1 : 0,
-      round1(marketNoise(r))]);
+      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r)), sd, blend.count === 1 ? 1 : 0,
+      round1(marketNoise(r, included))]);
   }
   rows.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   return { v: SCHEMA, cell: cellId(c), build: loaded.build, as_of: loaded.asOf, week: weekOf(plan), fields: PUBLIC_ROW_FIELDS,
@@ -249,7 +260,8 @@ function publicGrid(loaded, cells, today) {
   const calendar = contentWeekForDay(today.slice(0, 10));
   const week = def.week;
   return { v: SCHEMA, build: loaded.build, as_of: loaded.asOf, week, prior_week: Number.isInteger(week) ? week - 1 : null,
-    held: Number.isInteger(week) && Number.isInteger(calendar) && week < calendar, stamp: null, cells };
+    held: Number.isInteger(week) && Number.isInteger(calendar) && week < calendar, stamp: null, cells,
+    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice };
 }
 const DEFAULT_CELL = "ppr-12-sf0-q1w2f1-b7";
 
@@ -351,7 +363,8 @@ async function main() {
 }
 
 module.exports = { GRID, ROW_FIELDS, TABLE_KEYS, PLAYER_FIELDS, PUBLIC_TABLE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_GRID_KEYS,
-  ALLOC_FIELDS, BENCH_SHARE_KEYS, DEFAULT_CELL, cellId, parseCell, allCells, agreement, marketConsensus, marketNoise };
+  ALLOC_FIELDS, BENCH_SHARE_KEYS, DEFAULT_CELL, cellId, parseCell, allCells, agreement, marketConsensus, marketNoise, MARKET_BASIS,
+  loadBundle, publicTable, runCell };
 if (!isMainThread) {
   parentPort.postMessage(runCells(workerData.distDir, workerData.outDir, workerData.cells, workerData.today,
     workerData.profile, workerData.withPrior));

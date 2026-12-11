@@ -11,7 +11,7 @@ written.
 
 | File | Keys, in order | Rows |
 |---|---|---|
-| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells` | `cells` is the list of the 1,728 cell ids |
+| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json` |
 | `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers) |
 | `<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` |
 
@@ -46,22 +46,27 @@ left out every source on an older week, as for DDF Value), listed only (not esti
 values. CV = population SD / |mean|. Under 0.09 High, under 0.16 Medium, else Low (Jeremy, 2026-11-27). Fewer than 2
 inputs is Medium. A zero mean is Low.
 
-**Market Consensus.** The mean of the 4 charts' Indexed values, always over 4. A chart that does not list the player,
-only has an estimate, or is not in this week's run counts 0 (spec section 4, "as in v9").
+**Market Consensus (Jeremy, 2026-12-11).** "We should use the projection sources instead of the trade value chart avg
+and make it clear we switched on site". The mean of the projection sources' league-adjusted values at the cell: the
+inputs of the projections version of DDF Value (`ddfByVersion.projections.sources`, `adjusted`). Only sources in this
+week's run count (DDF's week rule leaves out a source on an older week), listed only. Fewer than 2 inputs: null,
+because one source's value would ship as it is (about 150 of 680 players per cell on 2026-12-10). No trade chart
+feeds it. `grid.json` says so: `mkt_basis: "projections"` and `notice`, a source-free sentence from
+`config/public_build/market_basis.json` that the pages show (JEG-1908); the adapter serves both in `meta()`.
 
-**Market noise (`mkt_sd`).** The standard error of the mean of the charts' Indexed values in this week's run, as the
-live finder's `valueNoise` on the market side. 0 with fewer than 2 charts.
+**Market noise (`mkt_sd`).** The standard error of the mean over the same projection inputs, the live finder's
+`valueNoise` rule. Null where Market Consensus is null.
 
 ## Calls made in PR B (recorded on JEG-1905)
 
 1. **Q7 A vs section 4.** Section 4's row list has no market-noise field; Q7 A ships one. The column is added as
    `mkt_sd`, after the section 4 fields, so section 4's list stays an exact prefix.
-2. **A chart left out this week counts 0 in Market Consensus.** The spec asked PR B to check what live does. Live's
-   "Trade chart average · indexed" (`values-chart.js` meanOf) averages only the charts with a value, so a chart on an
-   older week drops out of the mean. Matching that fails the fingerprint check in a thin week: on 2026-12-10 only one
-   chart was current, so the mean was that chart's Indexed value, equal to its published reindexed column on 138 of
-   192 rows. The v9 rule (always over 4) passes and is the spec's text, so it ships. It understates Market Consensus
-   by the share of charts left out (this week every value is a quarter of the one current chart). Open for Jeremy.
+2. **Market Consensus basis (decided).** Live's "Trade chart average · indexed" (`values-chart.js` meanOf) averages
+   only the charts with a value. Matching it failed the fingerprint check in a thin week (on 2026-12-10 only one chart
+   was current, so the mean equalled its published reindexed column on 138 of 192 rows), and the v9 rule (always over
+   4) read at a quarter of that chart. Jeremy moved it to the projection sources on 2026-12-11 (above). Under 2 inputs
+   is null (judgment call, same leak reason). The notice says "trade value lists", not "trade charts", because the
+   section 7 denylist bans "trade chart(s)" in public output.
 3. **Bench share as a percent at 1 dp.** Q8 A puts every number but `ddf` and `prior` at 1 dp; a share at 1 dp is 0.1
    or 0.0. A percent at 1 dp keeps 3 decimals of the share (error at most 0.0005) and passes the 3-dp rule. The adapter
    divides by 100.

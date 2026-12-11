@@ -17,7 +17,9 @@ import json
 import re
 from pathlib import Path
 
-GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells"]
+# Section 4, then mkt_basis and notice (Jeremy, 2026-12-11: Market Consensus from projections, the switch said on the site).
+GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice"]
+MARKET_BASES = frozenset({"projections"})
 PLAYERS_KEYS = ["v", "build", "fields", "rows"]
 PLAYER_FIELDS = ["key", "name", "pos", "team"]
 TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"]
@@ -37,7 +39,7 @@ CELL_ID = re.compile(r"^(standard|half_ppr|ppr)-\d+-sf\d-q\dw\df\d-b\d+$")
 SOURCE_TERMS = [
     r"cbs", r"usa\s*today", r"usatoday", r"fantasy\s*pros", r"fantasypros", r"fantasy\s*calc", r"fantasycalc",
     r"razzball", r"keep\s*trade\s*cut", r"ktc", r"mike\s+clay", r"dave\s+richard", r"espn", r"yahoo", r"sleeper",
-    r"chart_values", r"chart_indexed", r"sources?_", r"_sources?\b", r"vawN", r"\bcount\b", r"\best\b", r"basis",
+    r"chart_values", r"chart_indexed", r"sources?_", r"_sources?\b", r'"vawN"', r'"count"', r'"est"', r'"basis"',
     r"analyst", r"live\s+market", r"trade\s+charts?", r"indexed", r"rescaled", r"published",
 ]
 SOURCE_RE = re.compile("|".join(f"(?:{p})" for p in SOURCE_TERMS), re.I)
@@ -77,8 +79,11 @@ def grid_findings(name: str, doc) -> list[str]:
     for k in ("week", "prior_week"):
         if not (doc[k] is None or isinstance(doc[k], int)):
             out.append(f"{name}: {k} is not a week")
-    if not (doc["stamp"] is None or isinstance(doc["stamp"], str)):
-        out.append(f"{name}: stamp is not text")
+    for k in ("stamp", "notice"):
+        if not (doc[k] is None or isinstance(doc[k], str)):
+            out.append(f"{name}: {k} is not text")
+    if doc["mkt_basis"] not in MARKET_BASES:
+        out.append(f"{name}: mkt_basis {doc['mkt_basis']!r} not in {sorted(MARKET_BASES)}")
     cells = doc["cells"]
     if not (isinstance(cells, list) and cells and all(isinstance(c, str) and CELL_ID.match(c) for c in cells)):
         out.append(f"{name}: cells must be a list of cell ids")
