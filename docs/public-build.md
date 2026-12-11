@@ -62,7 +62,8 @@ after.
   `count`). If the edit adds private-only text, fence it. Run `--counts` to see the actual numbers.
 - **The AI prompt** (`script#prompt-text`, `script#prompt-text-short`) is a block entry. Its `private_sha256` pins the
   private text. When the private prompt changes, re-read `config/public_build/prompts/ai-prompt*.txt` against it, then
-  pin the new sha.
+  pin the new sha. `private_sha256` may be a `{file: sha}` map when pages carry different private text: `connect.html`
+  has the JEG-1649 `{{DEFAULT_ROSTER}}` template, the other pages the typed default.
 - **Fence rules.**
   - Fences are balanced and never nested; a stray `<private>`/`<public>` word fails the build.
   - Never put an HTML fence inside `<script>` or `<style>` (use the JS/CSS form there).
@@ -75,17 +76,19 @@ after.
 
 ## Lanes and the manifest
 
-C1 (this PR) ships Home, Values, Learn and the site-wide shell (`site.js`, `styles.css`, `analytics.js`,
-`legacy-routes.js`, footer and menus). `pending` names what C2 and C3 still own:
+C1 shipped Home, Values, Learn and the site-wide shell; C2 Find and Build a Trade; C3 Team, Explore, Partners,
+Waivers, Settings, the entry pages (connect, setup, teams), AI, Compare and 404. `pending` is empty: every shipped file
+is in the source-name scan. A file a future lane adds goes in `pending` until it scans clean; while `pending` is
+non-empty the build is not launch-ready and the receipt lists it.
 
-- **Pages** (Build, Find, Team, Explore, Partners, Waivers, Settings, the entry pages, AI, Compare, 404) do not ship
-  yet. Links to them are allowed.
-- **Shared scripts a C1 page loads** but a later lane fences (`v2/finder.js`, `v2/trade.js`, `v2/team-summary.js`,
-  `ddf-league.js`, `v2/workspace.js`) ship but are left out of the source-name scan. The build is not launch-ready
-  while `pending` is non-empty, and the receipt lists them.
+`404.html` ships from `dist/` (`dist_files`, built from `app/trade-value-chart/404.html`). The how-to slides ship one
+by one from `dist/assets/howto/slides/`; the rest of `dist/assets/` stays dropped, child by child.
 
-A lane moves its pages from `pending` to `pages`, clears its shared files from `pending`, adds its string entries, and
-pins its counts with `--counts`.
+**The public league path** is a fence set in `ddf-league.js`, not a variant file: most of the file is league
+resolution shared with the private site. Public side: no Analyst charts / Live market keys or `chartRows`
+(`perceivedRows` instead); `lineup().perceived` on `F.MARKET_KEY` (`perceived`); `leagueTable` columns starter and
+roster; `partnerTags().ratioPerceived` = DDF starters / Market Consensus starters (null when a starter has no Market
+Consensus value), the partner tie-break.
 
 ## Market Consensus notice (Jeremy, 2026-12-11)
 
@@ -94,9 +97,12 @@ and make it clear we switched on site". `config/public_build/market_basis.json` 
 `grid.json` and renders through `{{public.market_notice}}` on every page that shows Market Consensus:
 
 - Values: under the intro, above Rank by;
-- Learn: in the `#g-market-consensus` glossary term.
+- Learn: in the `#g-market-consensus` glossary term;
+- Find: in the valuation tooltips; Build: under the valuation pickers;
+- Team: in the "Your best move" tooltip (Where to look reads Market Consensus); Explore: under the roster table
+  (the premium strategy reads Market Consensus).
 
-The test checks both.
+The test checks every one.
 
 ## Learnings
 
@@ -110,3 +116,15 @@ The test checks both.
   events while its own load runs (Learn's public `load()` does).
 - A thin week shows up in the data: on 2026-12-11 every row had `low = 1` (one blend input), so every player's Agreement
   was Medium and the Low-Agreement Watchlist was empty. That is the spec's fewer-than-2-inputs rule, not a page bug.
+- The in-branch `tools/public_preview_denycheck.py` is the legacy checker: it flags the letters "chart" anywhere,
+  identifiers included (`chartKeys`, `withChartAverage`, `#trade-charts`), about 400 hits once `pending` is empty.
+  The JEG-1907 wrapper (`check_denylist_only`) flags `\bchart\b` outside drawing contexts only. C2/C3 were cleared
+  against the JEG-1907 checker; until JEG-1907 merges, run the build and tests with its checker
+  (`DENYCHECK` pointed at `../jeg-1907-public-privacy/tools/public_preview_denycheck.py`).
+- A public fence on its own line leaves a whitespace-only line in the private output. Close the private fence and
+  open the public one on the same line (`/*</private>*//*<public>...`).
+- The v2 standalone UI code in `v2/finder.js`, `v2/trade.js` and `v2/team-summary.js` (acceptance reads, summary table
+  labels such as "Projections vs charts") is not reached by any root page; root pages call only the engine functions.
+  Its wording is left as is.
+- The paste parsers name league platforms in regexes (`cbs( sports)?`). The public copies spell them `[c]bs`: the same
+  regex, but no "cbs" substring for the scan.

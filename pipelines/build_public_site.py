@@ -147,9 +147,12 @@ def load_strings(path: Path | list[Path] = STRINGS) -> list[dict]:
             if not e.get("find") or "replace" not in e:
                 raise PublicBuildError(f"{path.name}: {eid} needs find and replace")
         elif kind == "block":
+            shas = e.get("private_sha256", "")
+            shas = list(shas.values()) if isinstance(shas, dict) and shas else [shas]
             if not re.fullmatch(r"[a-z]+#[\w-]+", e.get("selector", "")) or not e.get("replace_file") \
-                    or not re.fullmatch(r"[0-9a-f]{64}", e.get("private_sha256", "")):
-                raise PublicBuildError(f"{path.name}: {eid} needs selector tag#id, replace_file and private_sha256")
+                    or not all(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{64}", x) for x in shas):
+                raise PublicBuildError(f"{path.name}: {eid} needs selector tag#id, replace_file and private_sha256 "
+                                       "(one sha, or {file: sha} where pages carry different private text)")
         else:
             raise PublicBuildError(f"{path.name}: {eid} has unknown kind {kind!r}")
     # longest find first (spec section 1 step 3); blocks first of all, they replace whole elements
@@ -174,7 +177,8 @@ def apply_strings(text: str, rel: str, entries: list[dict], config: Path = CONFI
                 continue
             for m in matches:
                 sha = hashlib.sha256(m.group(2).encode("utf-8")).hexdigest()
-                if sha != e["private_sha256"]:
+                pin = e["private_sha256"]
+                if sha != (pin.get(rel) if isinstance(pin, dict) else pin):
                     findings.append(f"{e['id']}: {rel} {e['selector']} changed (sha {sha[:12]}), re-check "
                                     f"{e['replace_file']} against it and pin the new sha")
             if findings and findings[-1].startswith(f"{e['id']}: {rel}"):

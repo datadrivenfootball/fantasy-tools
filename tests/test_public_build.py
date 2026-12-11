@@ -39,9 +39,8 @@ DIST = ROOT / "dist"
 REQUIRED = os.environ.get("PUBLIC_BUILD_REQUIRED") == "1"
 CELL = "ppr-12-sf0-q1w2f1-b7"
 # Pages that show Market Consensus (Values: Rank by, series, table, card; Learn: the glossary term; Find and Build:
-# the valuation pickers).
-NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html")
-LATER_LANES = frozenset({"C2", "C3"})
+# the valuation pickers; Team: Where to look; Explore: the premium strategy).
+NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html", "team.html", "explore.html")
 
 
 # The public league path (ddf-league.js public fences) on stub engine rows: 4 teams, Team 1 Market Consensus at 0.8 x DDF,
@@ -155,10 +154,21 @@ class StringTableTest(unittest.TestCase):
         self.assertTrue(findings)
 
 
+    def test_block_sha_per_file(self):
+        body = "private prompt text"
+        page = '<html><script type="text/plain" id="prompt-text">{}</script></html>'
+        sha = hashlib.sha256(body.encode()).hexdigest()
+        other = hashlib.sha256(b"another page's text").hexdigest()
+        e = {"id": "t", "kind": "block", "selector": "script#prompt-text", "replace_file": "prompts/ai-prompt.txt",
+             "private_sha256": {"a.html": sha, "b.html": other}, "count": {"a.html": 1, "b.html": 1}, "decision": "test"}
+        self.assertEqual(bps.apply_strings(page.format(body), "a.html", [e])[1], [])
+        self.assertTrue(bps.apply_strings(page.format(body), "b.html", [e])[1])
+
+
 class ManifestTest(unittest.TestCase):
     def test_manifest_rules(self):
         m = bps.load_manifest()
-        self.assertEqual(set(m["pending"]) - LATER_LANES, set(), "pending lanes are C2 and C3 only")
+        self.assertEqual(bps.pending_files(m), [], "every lane has shipped (JEG-1908 C3)")
         for page in m["pages"]:
             self.assertTrue(page.endswith(".html"))
         self.assertTrue(m["noindex"])
@@ -217,6 +227,8 @@ class BuildTest(unittest.TestCase):
             for m in re.finditer(r'(?:href|src)="([^"]*)"', text):
                 url = m.group(1)
                 if not url or url.startswith(("#", "data:", "mailto:", "javascript:")) or "//" in url:
+                    continue
+                if re.search(r"['`+]|\$\{", url):   # an address built in an inline script (connect.html), not a static link
                     continue
                 path = re.split(r"[?#]", url, 1)[0]
                 if path in ("", "./"):
@@ -293,6 +305,36 @@ class BuildTest(unittest.TestCase):
         self.assertIsNone(tags["Team 3"]["ratioPerceived"])
         self.assertFalse(tags["Team 3"]["complete"])
         self.assertEqual({name: ratio for name, ratio in got["rank"]}, {"Team 1": 1.25, "Team 2": 0.8, "Team 3": None})
+
+    def test_c3_pages_drop_per_source_parts(self):
+        # spec section 3: Team, Explore, Partners and AI drop the per-source parts; the rest of each page stays.
+        pages = self.pages()
+        drops = {
+            "team.html": ('data-sort="analystStarter"', 'data-sort="analystRoster"', 'id="analyst-zero"'),
+            "explore.html": ('class="num mkt"', 'class="prem"', 'colspan="6"'),
+            "partners.html": ('class="zero-note"', 'class="explain"', 'data-v="analyst"', 'data-v="live"'),
+            "ai.html": ('id="connect"', 'class="tools"', "The link holds your league"),
+        }
+        keeps = {
+            "team.html": ('id="league-rows"', "Where to look"),
+            "explore.html": ('id="roster-rows"', 'colspan="5"'),
+            "partners.html": ('data-v="ddf"',),
+            "ai.html": ('id="copy-prompt"', 'id="tools"', 'id="handoff"', 'id="paste-mode"', "Link got mangled? Paste it"),
+        }
+        for rel, gone in drops.items():
+            for g in gone:
+                with self.subTest(page=rel, gone=g):
+                    self.assertNotIn(g, pages[rel])
+        for rel, kept in keeps.items():
+            for k in kept:
+                with self.subTest(page=rel, kept=k):
+                    self.assertIn(k, pages[rel])
+
+    def test_trade_chart_is_verdict_only(self):
+        # spec section 3 build (tradechart.js): no "Difference by source" table or agreement line; DDF is the only row.
+        js = (self.out / "tradechart.js").read_text(encoding="utf-8")
+        for gone in ("Difference by source", "Every source agrees", "Sources split", "One source shown"):
+            self.assertNotIn(gone, js)
 
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):

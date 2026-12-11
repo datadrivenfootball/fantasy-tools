@@ -219,8 +219,9 @@
     ((opts && opts.teams) || []).forEach(function(t){ teamNames[String(t.name || t).toLowerCase()] = 1; });
     var plat = /\(\s*ID#\s*\d/.test(raw) || /^\s*\**\s*Yahoo Sports/im.test(raw) || /fantasysports\.yahoo\.com/i.test(raw) ? 'yahoo'
       : /^\s*ESPN( Fantasy)?\s*$/im.test(raw) || /espn\.com/i.test(raw) ? 'espn'
-      : /^\s*Sleeper\s*$/im.test(raw) || /sleeper\.(com|app)/i.test(raw) ? 'sleeper'
-      : /CBS Sports/i.test(raw) ? 'cbs' : null;
+      : /^\s*Sleeper\s*$/im.test(raw) || /sleeper\.(com|app)/i.test(raw) ? 'sleeper'/*<private>*/
+      : /CBS Sports/i.test(raw) ? 'cbs' : null;/*</private>*//*<public>
+      : null;</public>*/
     var out = {leagueName: null, leagueId: null, platform: plat, confidence: 0};
     var okName = function(n){
       n = clean(n || '');
