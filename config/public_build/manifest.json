@@ -1,32 +1,129 @@
 {
  "v": 1,
- "lane": "C1",
+ "lane": "C2",
  "about": "JEG-1908 public page build: what dist-public ships (docs/public-build-spec.md sections 1, 3 and 5; how-to docs/public-build.md). pages and files come from app/next/, v2_files from app/v2/, generated and dist_files from the built dist/. pending names what a later lane (C2, C3) still has to fence: a pending page does not ship yet; a pending file may ship (a shipped page loads it) but is left out of the source-name scan until its lane clears it, so the build is not launch-ready while pending is non-empty.",
  "noindex": true,
- "addresses": {"site_url": null, "tool_url": null, "skill_url": null},
- "placeholders": {"site_url": "[public site address]", "tool_url": "[public DDF tool address]", "skill_url": "[public DDF skill address]"},
- "pages": ["index.html", "values.html", "learn.html"],
- "files": [
-  "site.js", "styles.css", "legacy-routes.js", "analytics.js", "players-table-1.json", "ddf-engine-public.js",
-  "values-chart.js", "values-buysell.js", "values-overrides.js", "values-search.js",
-  "learn/render.js", "learn/posts.json", "learn/posts/manifesto.md", "learn/numbers/numbers.js", "learn/numbers/learn-engine.js",
-  "ddf-league.js", "injury-flag.js"
+ "addresses": {
+  "site_url": null,
+  "tool_url": null,
+  "skill_url": null
+ },
+ "placeholders": {
+  "site_url": "[public site address]",
+  "tool_url": "[public DDF tool address]",
+  "skill_url": "[public DDF skill address]"
+ },
+ "pages": [
+  "index.html",
+  "values.html",
+  "learn.html",
+  "find.html"
  ],
- "v2_files": ["ddf-value-link.js", "finder.js", "namesearch.js", "player-status-rule.js", "team-summary.js", "trade.js",
-              "ddf-state.js", "workspace.js"],
- "generated": ["v2/player-status.js"],
- "dist_files": ["icon.jpg"],
- "pinned": {"learn/posts/manifesto.md": "766b741eb3a29bd10d0432a8c93d5ec304e76cd8660a883f5714e588ec6308e8"},
+ "files": [
+  "site.js",
+  "styles.css",
+  "legacy-routes.js",
+  "analytics.js",
+  "players-table-1.json",
+  "ddf-engine-public.js",
+  "values-chart.js",
+  "values-buysell.js",
+  "values-overrides.js",
+  "values-search.js",
+  "learn/render.js",
+  "learn/posts.json",
+  "learn/posts/manifesto.md",
+  "learn/numbers/numbers.js",
+  "learn/numbers/learn-engine.js",
+  "ddf-league.js",
+  "injury-flag.js",
+  "caveats.js",
+  "ddf-why.js",
+  "tradechart.js",
+  "ddf-lineup.js",
+  "ddf-opportunity.js",
+  "build-offer.js",
+  "actionbar.js",
+  "find-engine.js",
+  "actionbar.css",
+  "find-page.js"
+ ],
+ "v2_files": [
+  "ddf-value-link.js",
+  "finder.js",
+  "namesearch.js",
+  "player-status-rule.js",
+  "team-summary.js",
+  "trade.js",
+  "ddf-state.js",
+  "workspace.js",
+  "waivers.js"
+ ],
+ "generated": [
+  "v2/player-status.js",
+  "v2/nfl-byes.js"
+ ],
+ "dist_files": [
+  "icon.jpg"
+ ],
+ "pinned": {
+  "learn/posts/manifesto.md": "766b741eb3a29bd10d0432a8c93d5ec304e76cd8660a883f5714e588ec6308e8"
+ },
  "pending": {
-  "C2": ["build.html", "find.html", "v2/finder.js", "v2/trade.js", "v2/team-summary.js"],
-  "C3": ["team.html", "explore.html", "partners.html", "waivers.html", "settings.html", "connect.html", "setup.html",
-         "teams.html", "ai.html", "compare.html", "404.html", "ddf-league.js", "v2/workspace.js"]
+  "C2": [
+   "build.html"
+  ],
+  "C3": [
+   "team.html",
+   "explore.html",
+   "partners.html",
+   "waivers.html",
+   "settings.html",
+   "connect.html",
+   "setup.html",
+   "teams.html",
+   "ai.html",
+   "compare.html",
+   "404.html",
+   "ddf-league.js",
+   "v2/workspace.js",
+   "v2/finder.js",
+   "v2/trade.js",
+   "v2/team-summary.js",
+   "v2/waivers.js",
+   "find-page.js"
+  ]
  },
  "dropped": [
-  "freshness.html", "freshness-page.js", "value-logic", "research", "ddf-engine.js", "v2/audit-pie.js",
-  "v2/audit-source.js", "assets", "modules", "classic", "next", "public-preview", "answers", "draft",
-  "weekly-signals", "waiver-dashboard", "connect", "consolidated-values.json", "llms.txt", "ddf-skill",
-  "ddf-skill.zip", "mcp-server-card.json", ".well-known", "get-values.openapi.yaml", "engine/seed-league.js",
-  "tradecharts-published.json", "league-state.js"
- ]
+  "freshness.html",
+  "freshness-page.js",
+  "value-logic",
+  "research",
+  "ddf-engine.js",
+  "v2/audit-pie.js",
+  "v2/audit-source.js",
+  "assets",
+  "modules",
+  "classic",
+  "next",
+  "public-preview",
+  "answers",
+  "draft",
+  "weekly-signals",
+  "waiver-dashboard",
+  "connect",
+  "consolidated-values.json",
+  "llms.txt",
+  "ddf-skill",
+  "ddf-skill.zip",
+  "mcp-server-card.json",
+  ".well-known",
+  "get-values.openapi.yaml",
+  "engine/seed-league.js",
+  "tradecharts-published.json",
+  "league-state.js"
+ ],
+ "pending_notes": {
+  "C2": "build-trade.js (51 hits) is required; fencing it out removes the trade-building feature; use app/public-preview/build-trade.js as reference for C3"
+ }
 }

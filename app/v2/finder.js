@@ -21,8 +21,8 @@
   "use strict";
 
   const OUR_KEY = "ddf_value";
-  const CHART_KEYS = ["usatoday", "fantasycalc", "fantasypros", "cbs"];
-  const MIN_CHARTS = 3;
+  /*<private>*/const CHART_KEYS = ["usatoday", "fantasycalc", "fantasypros", "cbs"];/*</private>*//*<public>const CHART_KEYS = [];</public>*/
+  /*<private>*/const MIN_CHARTS = 3;/*</private>*//*<public>const MIN_CHARTS = 1;</public>*/
   const SEARCH_MIN_CHARTS = 1;       // the search's default gate: charts that must price the package with the rival even or up
   const MAX_SIZE_CHOICES = [1, 2, 3, 4];
   const MAX_SUBSETS = 6000;          // per side; larger rosters search the top players by DDF Value
@@ -311,7 +311,8 @@
     // The team that receives more must add a player from its roster (the other side gets it).
     const moreOnMySide = recvCount > giveCount;   // I receive more, so I must add from my roster
     const roster = moreOnMySide ? mineRoster : theirRoster;
-    const key = moreOnMySide || !roster.some(r => r.values && finite(r.values.chart_avg)) ? ourKey : "chart_avg";
+    /*<private>*/const key = moreOnMySide || !roster.some(r => r.values && finite(r.values.chart_avg)) ? ourKey : "chart_avg";/*</private>*/
+    /*<public>const key = moreOnMySide || !roster.some(r => r.values && finite(r.values[MARKET_KEY])) ? ourKey : MARKET_KEY;</public>*/
     // Already-involved players cannot be the throw-in.
     const involved = new Set(trade.give.concat(trade.receive).map(r => String(r.player_key)));
     // The search passes requireKeys (DDF Value and every compared chart): a throw-in must be priced everywhere, or the
@@ -405,7 +406,7 @@
   const FLEX_POS = ["RB", "WR", "TE"];
   const SUPERFLEX_POS = ["QB", "RB", "WR", "TE"];
   const SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
-  const MARKET_KEY = "chart_avg";
+  /*<private>*/const MARKET_KEY = "chart_avg";/*</private>*//*<public>const MARKET_KEY = "perceived";</public>*/
   // The best starting lineup for the league's slots: QB, RB, WR, TE take the highest valueKey at their position, then
   // FLEX from what is left of RB/WR/TE, then SUPERFLEX from what is left of QB/RB/WR/TE. Ties by lower player_key. A
   // player with no value is never a starter (listed in unvalued, not counted as 0); a slot nobody can fill stays
@@ -445,13 +446,14 @@
   }
   // Rows with the mean of the compared charts as one more series (the Trade chart average, as Compare's market read).
   // A player any compared chart does not price has no average (never read as 0).
-  function withChartAverage(rows, chartKeys) {
+  /*<private>*/function withChartAverage(rows, chartKeys) {
     return rows.map(r => {
       const vals = chartKeys.map(k => (r.values ? r.values[k] : undefined));
       const complete = chartKeys.length > 0 && vals.every(finite);
       return {...r, values: {...r.values, [MARKET_KEY]: complete ? vals.reduce((a, b) => a + b, 0) / vals.length : null}};
     });
-  }
+  }/*</private>*/
+  /*<public>function withChartAverage(rows) { return rows; }</public>*/
   // A team's roster before and after a trade, in one point of view (valueKey).
   function rosterImpact(roster, leaving, arriving, shape, valueKey) {
     const gone = new Set(leaving.map(r => String(r.player_key)));
@@ -703,7 +705,7 @@
   // projection-based versions (two readings of one value); DDF Value (projections), the standard error of the mean of
   // the projection sources (ESPN, CBS rest of season, Razzball); the Trade chart average, the standard error of the
   // mean of the compared charts. 0 when the sources cannot say (fewer than two readings). JEG-1081.
-  const PROJECTION_KEYS = ["espn", "cbsros", "razzball"];
+  /*<private>*/const PROJECTION_KEYS = ["espn", "cbsros", "razzball"];/*</private>*//*<public>const PROJECTION_KEYS = ["espn"];</public>*/
   const PROJECTIONS_KEY = "ddf_value_projections";
   function standardErrorOfMean(vals) {
     if (vals.length < 2) return 0;
@@ -837,7 +839,7 @@
   //   better pct >= 1 | unchanged -1 < pct < 1 | slightly_worse -3 < pct <= -1 | clearly_worse pct <= -3
   const PCT_MIN_BASE = 20;
   const PCT_BANDS = {better: 1, unchanged: -1, slightly_worse: -3};
-  const PCT_ANALYST_KEYS = ["cbs", "usatoday", "fantasypros"];
+  /*<private>*/const PCT_ANALYST_KEYS = ["cbs", "usatoday", "fantasypros"];/*</private>*//*<public>const PCT_MARKET_KEYS = [];</public>*/
   function shownPct(pct) {
     if (!finite(pct)) return null;
     const t = Math.floor(Math.abs(pct) * 10 + 1e-9) / 10;
@@ -853,7 +855,7 @@
   }
   function rosterWorth(rows, ctx, key) {
     const k = key || OUR_KEY;
-    const list = k === MARKET_KEY ? withChartAverage(rows, (ctx && ctx.chartKeys) || PCT_ANALYST_KEYS) : rows;
+    /*<private>*/const list = k === MARKET_KEY ? withChartAverage(rows, (ctx && ctx.chartKeys) || PCT_ANALYST_KEYS) : rows;/*</private>*//*<public>const list = rows;</public>*/
     const L = lineupValue(list, ctx.shape, k);
     return L.starterValue + L.bench.reduce((t, r) => {
       const v = r.values ? r.values[k] : null;
@@ -890,7 +892,7 @@
   // Dropped as never deciding on the 3,068 USO offers: their -3% roster test (implied by 4); the separate empty-slot rule is
   // folded into 1 and 5. ("Your total rises" was dropped too and is back as 1b: it is not implied by 1 and 2.) A gain under 1% of their starters is tagged thin.
   // parts: {us, them (teamFit sides), usProjNet, themProjNet, themProjStarters (null when not judged), theirPct, charts}.
-  const NATURAL_MIN_CHARTS = 2;
+  /*<private>*/const NATURAL_MIN_CHARTS = 2;/*</private>*//*<public>const NATURAL_MIN_CHARTS = 1;</public>*/
   const THIN_SHARE = 0.01;
   // Jeremy, 2026-11-21: a bench-depth-only reason needs a real gain: that side's bench-weighted gain (the fit's own
   // benchDelta, after bench weighting) is at least BENCH_MIN_SHARE of that side's starters total. And their projection-based value falling by more than PROJ_BLOCK_SHARE of their
@@ -1005,7 +1007,8 @@
       constructionOk, myConstruction, theirConstruction, yourValueOk, marketSupported, natural, theirPct, charts};
   }
   const fitFmt = n => (Math.abs(n) < 0.05 ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1));
-  const VIEW_NAME = {ddf_value: "DDF Value", chart_avg: "the trade chart average", ddf_value_projections: "DDF Value (projections)"};
+  /*<private>*/const VIEW_NAME = {ddf_value: "DDF Value", chart_avg: "the trade chart average", ddf_value_projections: "DDF Value (projections)"};/*</private>*/
+  /*<public>const VIEW_NAME = {ddf_value: "DDF Value", perceived: "Market Consensus", ddf_value_projections: "DDF Value (projections)"};</public>*/
   function stateText(t) {
     const short = DEPTH_POS.filter(pos => t.depth[pos] && t.depth[pos].statusBefore === "under");
     const deep = DEPTH_POS.filter(pos => t.depth[pos] && t.depth[pos].statusBefore === "over");
@@ -1256,7 +1259,7 @@
   root.TradeValueFinder = api;
 
   // ---------- page (browser only) ----------
-  const CHART_NAMES = {usatoday: "USA Today", fantasycalc: "FantasyCalc", fantasypros: "FantasyPros", cbs: "CBS Sports"};
+  /*<private>*/const CHART_NAMES = {usatoday: "USA Today", fantasycalc: "FantasyCalc", fantasypros: "FantasyPros", cbs: "CBS Sports"};/*</private>*//*<public>const CHART_NAMES = {};</public>*/
   const $ = id => document.getElementById(id);
   const engine = () => root.TradeValueCurveControls;
   // mine / theirs: [{key, name, pos}]; sel: keys ticked for "Move selected"; undo: the rosters before the last swap or move (JEG-854).
@@ -1753,13 +1756,14 @@ const S = {mine: [], theirs: [], maxSize: 2, keepMine: true, keepTheirs: true,
     if (input.scrollIntoView) input.scrollIntoView({block: "center"});
   }
   // JEG-988: the trade charts the engine says are available, and only with enough of them is there a Trade chart average.
-  function marketKeys() {
+  /*<private>*/function marketKeys() {
     const C = engine();
     const info = C && C.getSourceInfo ? C.getSourceInfo() : [];
     const available = new Set(info.filter(item => item.available).map(item => item.key));
     const keys = CHART_KEYS.filter(key => available.has(key));
     return keys.length >= MIN_CHARTS ? keys : null;
-  }
+  }/*</private>*/
+  /*<public>function marketKeys() { return ["perceived"]; }</public>*/
   // The two scores the search uses, shown on each roster row: DDF Value (fundamental, what you win by) and the Trade
   // chart average (market, what the other manager sees). A missing score reads "no value", never 0. Chips are the only
   // text that changes with the engine; they are read from the rows, no math of their own.
@@ -1774,7 +1778,8 @@ const S = {mine: [], theirs: [], maxSize: 2, keepMine: true, keepTheirs: true,
       el("span", {class: "v2-find-chip-value", text: finite(value) ? value.toFixed(1) : "no value"}), el("span", {class: "v2-find-chip-label", text: ` ${label}`}));
     // JEG-1059: the badge that marks a value the reader set, right after the DDF Value chip.
     const badge = window.DDFOverrides && window.DDFOverrides.flag ? window.DDFOverrides.flag(row) : null;
-    return el("span", {class: "v2-find-chips"}, chip("ddf", "DDF Value", ddf), badge, chip("market", charts ? "Trade chart average" : "Trade chart average (too few charts)", avg));
+    /*<private>*/return el("span", {class: "v2-find-chips"}, chip("ddf", "DDF Value", ddf), badge, chip("market", charts ? "Trade chart average" : "Trade chart average (too few charts)", avg));/*</private>*/
+    /*<public>return el("span", {class: "v2-find-chips"}, chip("ddf", "DDF Value", ddf), badge, chip("market", "Market Consensus", avg));</public>*/
   }
   // JEG-988: roster balance and the generated evaluation for one side, in both views: fundamentals (DDF Value) and market
   // pricing (Trade chart average, only with enough charts). Expected depth is the engine's own seats per team.
@@ -1824,7 +1829,7 @@ const S = {mine: [], theirs: [], maxSize: 2, keepMine: true, keepTheirs: true,
     // JEG-1081: DDF Value, Trade chart average, then DDF Value (projections) in a subdued, collapsible third group (hidden under 1024px until "Show projections").
     const basis = engine() && engine().getBasis ? engine().getBasis() : null;
     const custom = Boolean(basis && !basis.isDefault);
-    const views = [{id: "ddf", label: custom ? `DDF Value (${basis.label})` : "DDF Value", key: OUR_KEY}, {id: "market", label: "Trade chart average", key: MARKET_KEY},
+    const views = [{id: "ddf", label: custom ? `DDF Value (${basis.label})` : "DDF Value", key: OUR_KEY}, /*<private>*/{id: "market", label: "Trade chart average", key: MARKET_KEY},/*</private>*//*<public>{id: "market", label: "Market Consensus", key: MARKET_KEY},</public>*/
       {id: "projections", label: "DDF Value (projections)", key: PROJECTIONS_KEY, cls: "v2-find-proj-col"}];
     const cell = (text, props) => el("td", props || {}, text);
     const withCls = (v, props) => (v.cls ? {...props, class: `${(props && props.class) || ""} ${v.cls}`.trim()} : props);
@@ -1908,7 +1913,7 @@ const S = {mine: [], theirs: [], maxSize: 2, keepMine: true, keepTheirs: true,
   }
   // ---------- JEG-890: the team value card (display only; reads the rows, no math of its own) ----------
   const TS_LABEL = {starters: "Starters", bench: "Bench", unplaced: "No DDF Value", total: "Total", QB: "QB", RB: "RB", WR: "WR", TE: "TE"};
-  const tsSeriesName = (key, id) => (id === "ddf" ? "DDF Value" : id === "market" ? "Trade chart average" : (CHART_NAMES[key] || key));
+  /*<private>*/const tsSeriesName = (key, id) => (id === "ddf" ? "DDF Value" : id === "market" ? "Trade chart average" : (CHART_NAMES[key] || key));/*</private>*//*<public>const tsSeriesName = (key, id) => (id === "ddf" ? "DDF Value" : id === "market" ? "Market Consensus" : (CHART_NAMES[key] || key));</public>*/
   // A cell: the number, or "—" when the row has players and none is priced (never 0), plus "incomplete" when a series
   // does not price every player in the row. The word is on the Total row; other rows carry a "*" with the names as a tip.
   // JEG-1246: a series with no cells (the Trade chart average with fewer than MIN_CHARTS charts) is "n/a" before any
@@ -2409,7 +2414,7 @@ const S = {mine: [], theirs: [], maxSize: 2, keepMine: true, keepTheirs: true,
     (mineAvg || []).concat(theirAvg || []).forEach(r => byKey.set(String(r.player_key), r));
     return {shape, market, projections: hasProjections(mineRows.concat(theirRows)), mine: {ddf: mineRows, market: mineAvg}, theirs: {ddf: theirRows, market: theirAvg}, byKey};
   }
-  const VIEW_LABEL = {ddf: "DDF Value", market: "Trade chart average"};
+  /*<private>*/const VIEW_LABEL = {ddf: "DDF Value", market: "Trade chart average"};/*</private>*//*<public>const VIEW_LABEL = {ddf: "DDF Value", market: "Market Consensus"};</public>*/
   const viewKey = (view, ourKey) => (view === "ddf" ? ourKey : MARKET_KEY);
   const views = lineup => ["ddf"].concat(lineup.market ? ["market"] : []);
   // The team's rows leaving and arriving, in one view's rows.
