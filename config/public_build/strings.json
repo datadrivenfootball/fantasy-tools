@@ -1,0 +1,592 @@
+{
+ "v": 1,
+ "about": "JEG-1908 public string table (docs/public-build-spec.md section 2; how-to docs/public-build.md). Applied after the fences, blocks first, then longest find first. count pins the matches per shipped file; a shipped file the entry does not name pins 0, and a pin on a file the build does not ship fails. decision quotes the dated pick (JEG-1730 v1-v9) or the section 3 removal it implements.",
+ "entries": [
+  {
+   "id": "ai.prompt.long",
+   "kind": "block",
+   "selector": "script#prompt-text",
+   "replace_file": "prompts/ai-prompt.txt",
+   "private_sha256": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
+   "count": {
+    "index.html": 1,
+    "values.html": 1
+   },
+   "decision": "v2 2026-11-27 AI edits; v3 Market Consensus; v4 Agreement (2026-11-27); v9 text (2026-12-01) with the address placeholders"
+  },
+  {
+   "id": "ai.prompt.short",
+   "kind": "block",
+   "selector": "script#prompt-text-short",
+   "replace_file": "prompts/ai-prompt-short.txt",
+   "private_sha256": "1cce16d802017cfc317a90cfab329f577af86eb2e0e073de77a9058d381ccbb8",
+   "count": {
+    "index.html": 1,
+    "values.html": 1
+   },
+   "decision": "v2 2026-11-27 AI edits; v3 Market Consensus; v4 Agreement (2026-11-27); v9 text (2026-12-01) with the address placeholders"
+  },
+  {
+   "id": "nav.watchlist",
+   "find": "Buy / Sell",
+   "replace": "Watchlist",
+   "count": {
+    "index.html": 1,
+    "learn.html": 3,
+    "site.js": 5,
+    "v2/finder.js": 1,
+    "values-buysell.js": 1,
+    "values-chart.js": 3,
+    "values-overrides.js": 2,
+    "values.html": 5
+   },
+   "decision": "Jeremy 2026-11-27 2B 'Keep the Watchlist'; spec section 2 #1"
+  },
+  {
+   "id": "nav.watchlist.sub",
+   "find": "Who to buy and sell on your roster",
+   "replace": "Players whose value is least settled",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "v9 site.js VALUE_VIEWS, with the 2026-11-27 2B Watchlist; spec section 2 #2"
+  },
+  {
+   "id": "nav.learn.trace",
+   "find": "learn.html#numbers/pie",
+   "replace": "learn.html#numbers/trace",
+   "count": {
+    "index.html": 1,
+    "learn.html": 2,
+    "legacy-routes.js": 2,
+    "site.js": 3,
+    "values.html": 2
+   },
+   "decision": "section 3: the Learn Value pie tab is dropped (per-source numbers); v9 links How we get our numbers to Trace; spec section 2 #3"
+  },
+  {
+   "id": "nav.freshness.footer",
+   "find": "<a href=\"freshness.html\">Source freshness</a>",
+   "replace": "",
+   "count": {
+    "learn.html": 1,
+    "values.html": 1
+   },
+   "decision": "section 3 one-stamp rule: footer and menu link freshness.html dropped (v1 2026-11-27, kept through v9)"
+  },
+  {
+   "id": "nav.freshness.menu",
+   "find": ",['freshness.html','Source freshness']",
+   "replace": "",
+   "count": {
+    "site.js": 2
+   },
+   "decision": "section 3 one-stamp rule: site.js MENU_PRE/MENU_POST lose Source freshness (v9 site.js)"
+  },
+  {
+   "id": "nav.freshness.group",
+   "find": ",'freshness.html']]",
+   "replace": "]]",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "section 3 one-stamp rule: site.js Learn menu group loses freshness.html (v9 site.js)"
+  },
+  {
+   "id": "site.source-label",
+   "find": "var SOURCE_LABEL = {cbs:'CBS', usatoday:'USA Today', fantasypros:'FantasyPros', fantasycalc:'FantasyCalc', espn:'ESPN'};",
+   "replace": "var SOURCE_LABEL = {};",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "section 3 all pages: site.js SOURCE_LABEL names dropped (v9 site.js)"
+  },
+  {
+   "id": "site.basis-only",
+   "find": "parts.push((SOURCE_LABEL[c.basis.source] || c.basis.source) + ' only');",
+   "replace": "parts.push('custom basis');",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "section 3 all pages: basis 'X only' becomes 'custom basis' (v9 site.js)"
+  },
+  {
+   "id": "site.find-min-key",
+   "find": "'ddf.v2.find-min-charts'",
+   "replace": "'ddf.v2.find-min-perceived'",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "spec section 2 #40: the public finder stores the Agreement filter under its own key (v9 site.js)"
+  },
+  {
+   "id": "analytics.hosts",
+   "find": "var HOSTS = ['ddf.galleryparkholdings.com', 'datadrivenfootball.github.io'];",
+   "replace": "var HOSTS = [];",
+   "count": {
+    "analytics.js": 1
+   },
+   "decision": "v9 analytics.js: the public host is not decided, so counting stays off (private hosts are not named)"
+  },
+  {
+   "id": "home.differ",
+   "find": "See where DDF values differ from the trade charts.",
+   "replace": "See where DDF values differ from what others expect.",
+   "count": {
+    "index.html": 1
+   },
+   "decision": "v9 index (2026-12-01); spec section 2 #5"
+  },
+  {
+   "id": "home.valuesline",
+   "find": "League-adjusted values built from published sources.",
+   "replace": "League-adjusted values.",
+   "count": {
+    "index.html": 1
+   },
+   "decision": "v9 index (2026-12-01); spec section 2 #6"
+  },
+  {
+   "id": "player-status.source",
+   "find": "\"source\":\"Sleeper\",",
+   "replace": "",
+   "count": {
+    "v2/player-status.js": 1
+   },
+   "decision": "section 4: v2/player-status.js ships without the source key"
+  },
+  {
+   "id": "learn.tab-numbers",
+   "find": "id=\"tab-numbers\" href=\"#numbers/pie\"",
+   "replace": "id=\"tab-numbers\" href=\"#numbers/trace\"",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #3 and section 3 learn row: the Value pie tab is dropped, Learn opens on Trace (v9 learn.html)"
+  },
+  {
+   "id": "learn.tab-trace-selected",
+   "find": "aria-controls=\"nx-view-trace\" aria-selected=\"false\" tabindex=\"-1\">",
+   "replace": "aria-controls=\"nx-view-trace\" aria-selected=\"true\">",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "section 3 learn row: Value pie dropped, so Trace is the first and selected tab (v9 learn.html)"
+  },
+  {
+   "id": "learn.view-trace-shown",
+   "find": "aria-labelledby=\"nx-tab-trace\" class=\"nx-view\" hidden>",
+   "replace": "aria-labelledby=\"nx-tab-trace\" class=\"nx-view\">",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "section 3 learn row: Value pie dropped, so the Trace view is the default view (v9 learn.html)"
+  },
+  {
+   "id": "learn.overrides-line",
+   "find": " (the model’s own value, four-chart average)",
+   "replace": " (the model’s own value)",
+   "count": {
+    "learn/numbers/numbers.js": 1
+   },
+   "decision": "source removal (four-chart basis); v9 numbers.js overridesLine"
+  },
+  {
+   "id": "learn.copy-fail",
+   "find": "'Copy did not work here. Select the text below instead.'",
+   "replace": "'Could not copy. Select and copy the URL from the address bar instead.'",
+   "count": {
+    "learn/numbers/numbers.js": 1
+   },
+   "decision": "section 3 learn row: #tr-llm (the text below) is dropped, so the copy fallback points at the address bar; v9 numbers.js copy()"
+  },
+  {
+   "id": "learn.gl.value-pie",
+   "find": "The fixed total that every source’s adjusted values add up to: 28 per starting slot × teams × starting slots, so 2,352 at the default of 12 teams and 7 starting slots. Each position gets its share of the pie, split between its starters and its bench. The Value pie tab shows something smaller: how one player’s DDF Value splits across the four charts.",
+   "replace": "The fixed total that all DDF Values add up to: 28 per starting slot × teams × starting slots, so 2,352 at the default of 12 teams and 7 starting slots. Each position gets its share of the pie, split between its starters and its bench.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source totals and the dropped Value pie tab (section 3)"
+  },
+  {
+   "id": "learn.gl.league-allocation",
+   "find": "One whole-seat split of the league’s seats: how many starters and bench players each position gets. Dedicated slots go to their position; flex, superflex and bench seats are shared out by projected points, so a position’s expected counts are fractional (a position’s dedicated starters plus its share of the flex seats). The engine turns those fractions into a few whole splits, each with a weight (the weights add up to 100%), runs every number at each split and averages them by weight. Source build-up and Trace list the allocations at your settings, with their starter, bench and rostered counts and weights; <a href=\"#numbers/logic\">Full value logic</a> shows them at its own fixed setting.",
+   "replace": "One whole-seat split of the league’s seats: how many starters and bench players each position gets. Dedicated slots go to their position; flex, superflex and bench seats are shared out by projected points, so a position’s expected counts are fractional (a position’s dedicated starters plus its share of the flex seats). The engine turns those fractions into a few whole splits, each with a weight (the weights add up to 100%), runs every number at each split and averages them by weight.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: Source build-up and Full value logic are dropped (section 3)"
+  },
+  {
+   "id": "learn.gl.waiver-line",
+   "find": "For each source and position, about what a free pickup is worth: for a trade chart, the value of the first player past the league’s rostered count; for a projection, the average of the 7 players around that seat (averaged again when the league’s seats split more than one way). A player’s value above waivers is his value minus that line, never below 0, and a player at or below it adjusts to 0.",
+   "replace": "For each position, about what a free pickup is worth: the value of the first player past the league’s rostered count. A player’s value above waivers is his value minus that line, never below 0, and a player at or below it adjusts to 0.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source and per-family (trade chart / projection) rule"
+  },
+  {
+   "id": "learn.gl.starter-line",
+   "find": "For each source and position, the midpoint of the last starter’s and the first non-starter’s values on that source’s list at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets his start-worthy part. Source build-up and Trace work it out at your settings.",
+   "replace": "For each position, the midpoint of the last starter’s and the first non-starter’s values at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets his start-worthy part.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source list; Source build-up dropped"
+  },
+  {
+   "id": "learn.gl.availability",
+   "find": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both his start-worthy part and his fill-in part. Source build-up and Trace work it out at your settings.",
+   "replace": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both his start-worthy part and his fill-in part.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); Source build-up dropped (section 3)"
+  },
+  {
+   "id": "learn.gl.ddf-weights",
+   "find": "Each position × starter/fill-in group’s share of the <a href=\"#numbers/glossary/value-pie\">value pie</a> (QB starters, QB fill-ins, RB starters and so on: eight groups that add up to 100%). Each included source splits its own value into those groups (its start-worthy and fill-in parts at each position, as shares of its total); a DDF weight is the average of the four trade charts’ own splits (the included ones, held charts too), and the projections’ adjusted values use the same average over the included projections. In a league with two or more QB slots and no superflex, the charts’ 2-QB lists set the QB share. A group’s budget is the value pie × its DDF weight, and each source’s rate for the group is that budget ÷ its own total of the group’s parts. Source build-up and Trace work out the average at your settings.",
+   "replace": "Each position × starter/fill-in group’s share of the <a href=\"#numbers/glossary/value-pie\">value pie</a> (QB starters, QB fill-ins, RB starters and so on: eight groups that add up to 100%). Each included source splits its own value into those groups (its start-worthy and fill-in parts at each position, as shares of its total); a DDF weight is the average of the inputs’ own splits. A group’s budget is the value pie × its DDF weight, and each source’s rate for the group is that budget ÷ its own total of the group’s parts.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: trade charts, held charts, projections"
+  },
+  {
+   "id": "learn.gl.ddf-value",
+   "find": "The mean of the four adjusted charts: the three analyst charts (CBS Sports, USA Today, FantasyPros) and the live market (FantasyCalc). A player your league leaves on the waiver wire is worth about 0.",
+   "replace": "The mean of the adjusted inputs. A player your league leaves on the waiver wire is worth about 0.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: chart names"
+  },
+  {
+   "id": "learn.gl.roles",
+   "find": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team he is on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × his value above the waiver line × his chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × his chance of playing from the bench), each paid at its group’s rate. Source build-up’s Role column is each source’s own ranking against those starter and roster counts, so a player’s role can differ from one chart to another.",
+   "replace": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team he is on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × his value above the waiver line × his chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × his chance of playing from the bench), each paid at its group’s rate.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: Source build-up Role column per source"
+  },
+  {
+   "id": "learn.gl.override",
+   "find": "Your own value for a player. It replaces DDF Value on every tab, is applied after DDF’s numbers, and leaves the analyst charts and the live market unchanged. <a href=\"values.html#overrides\">Add one on Values</a>.",
+   "replace": "Your own value for a player. It replaces DDF Value on every tab, is applied after DDF’s numbers. <a href=\"values.html#overrides\">Add one on Values</a>.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: analyst charts and live market"
+  },
+  {
+   "id": "learn.gl.value-above-waivers",
+   "find": "How much better a player is than the best one you could pick up for free at his position, counting all his points: each trade chart’s value minus that chart’s waiver line at the position (never below 0), on the same value-pie scale as DDF Value, averaged over the four charts. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where he ranks in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So top starters have a higher DDF Value than value above waivers, and bench players a lower one<span data-gl=\"vaw\"></span>.",
+   "replace": "How much better a player is than the best one you could pick up for free at his position, counting all his points. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where he ranks in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So top starters have a higher DDF Value than value above waivers, and bench players a lower one<span data-gl=\"vaw\"></span>.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-chart waiver lines averaged over the four charts"
+  },
+  {
+   "id": "learn.gl.missing",
+   "find": "A dash means a source has no value there: it is unavailable, never zero. A chart that is held this week is left out of DDF Value, not counted as zero. A chart that does not list a player can still adjust him to 0 (at or below its waiver line), and that 0 counts. The same holds for indexed values: a player past the end of a chart’s list shows 0 there. A player the engine filled in (from the other charts or, when none is usable, from the chart’s own values against projected points) shows a dash on Values and Buy / Sell, because an estimate is not that chart’s own number; these Learn pages show the estimate, marked est. Team’s and Trading Partners’ Analyst charts and Live market figures never use the estimate either, but count that chart at zero: a chart that doesn’t price a starter counts him at zero. Their Analyst charts and Live market figures show a dash only when a chart has no value this week (it does not run). The checks that read the engine’s rows as they are do count the estimate: the natural-fit check on Build a Trade, Trade &amp; Waiver Recommendations, Waivers and Team’s best move.",
+   "replace": "A dash means a value is unavailable, never zero.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: held charts, indexed values, filled-in estimates, Analyst charts and Live market"
+  },
+  {
+   "id": "learn.gl.zero",
+   "find": "A value of zero is real: the player sits at or below that source’s waiver line for your league.",
+   "replace": "A value of zero is real: the player sits at or below the waiver line for your league.",
+   "count": {
+    "learn.html": 1
+   },
+   "decision": "spec section 2 #33 (glossary clause cuts, as in v9 learn.html, JEG-1730 v9 2026-12-01); source removal: per-source waiver line"
+  },
+  {
+   "id": "values.intro",
+   "find": "by player rank, with comparable sources and historical context.",
+   "replace": "by player rank, with historical context.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values intro (2026-12-01); spec section 2 #7"
+  },
+  {
+   "id": "values.series.label",
+   "find": "<strong>Sources (series):</strong>",
+   "replace": "<strong>Series:</strong>",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values series label; spec section 2 #9"
+  },
+  {
+   "id": "values.chart.aria",
+   "find": "DDF Value and CBS indexed by player rank.",
+   "replace": "DDF Value by player rank.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values chart aria-label; spec section 2 #11"
+  },
+  {
+   "id": "values.cta",
+   "find": "See where the trade charts are wrong →",
+   "replace": "See this week's watchlist →",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values CTA with the 2026-11-27 2B Watchlist; spec section 2 #12"
+  },
+  {
+   "id": "values.fs.ctrl",
+   "find": "Sources &amp; range",
+   "replace": "Series &amp; range",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 values full-screen drawer button; spec section 2 #9"
+  },
+  {
+   "id": "values.ws.h2",
+   "find": "Where the trade charts are wrong this week",
+   "replace": "This week's watchlist",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist heading (2026-11-27 2B 'Keep the Watchlist'); spec section 2 #13"
+  },
+  {
+   "id": "values.ws.lede",
+   "find": "Gap between DDF Value and the trade charts. Each list is ranked by the gap to the Charts average (the last column); a player is listed in Buy when his DDF Value is above the Charts average, and in Sell when it is below. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
+   "replace": "Players whose DDF Value is least settled this week: Low Agreement. Each list is ranked by DDF Value. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist lede (2026-11-27 2B Watchlist keeps DDF + Agreement only); spec section 2 #14"
+  },
+  {
+   "id": "values.ws.legend",
+   "find": "Charts: average of the charts’ indexed values (3/4 = three of four went in)",
+   "replace": "Agreement: how settled a player’s DDF Value is (High, Medium or Low)",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist legend, v4 Agreement (2026-11-27); spec section 2 #15"
+  },
+  {
+   "id": "values.ws.legend.label",
+   "find": "aria-label=\"About the Charts number\"",
+   "replace": "aria-label=\"About Agreement\"",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist legend tip label, v4 Agreement (2026-11-27); spec section 2 #15"
+  },
+  {
+   "id": "values.ws.legend.tip",
+   "find": "Charts is the average of the indexed values of the Analyst charts (CBS Sports, USA Today, FantasyPros) and the Live market (FantasyCalc): each chart’s published numbers on DDF Value’s common scale, not adjusted to your league. By default, DDF Value is the same four charts adjusted to your league: each counts only the value above your waiver line, and starters are paid at the starter rate.<span class=\"basis-now\"></span> Indexing is a straight rescale, so the best starters usually show DDF Value above Charts even when the charts agree on them. A chart that doesn’t list a player prices him at zero, below the waiver line, so a chart whose list ends before him counts as 0. The exception is a player the engine fills in for that chart (from the other charts or from the chart’s own curve): that estimate is not the chart’s own number, so the chart is left out. The badge counts how many of the four went into the number, so 4/4 means all of them. <a href=\"learn.html#numbers/glossary/charts-buy-sell\">Charts (Buy / Sell)</a> · <a href=\"learn.html#numbers/glossary/analyst-charts\">Analyst charts</a> · <a href=\"learn.html#numbers/glossary/live-market\">Live market</a>",
+   "replace": "Agreement says how closely the inputs behind DDF Value agree on a player this week. Low means they agree least, so his value can move more than most. Only the label is shown.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist legend tip, v4 Agreement (2026-11-27); spec section 2 #15"
+  },
+  {
+   "id": "values.ws.sell.h",
+   "find": "<h3 id=\"bs-sell-h\">Sell</h3>",
+   "replace": "<h3 id=\"bs-sell-h\">Your players</h3>",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list heading (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.sell.note",
+   "find": "Your players the charts like more than DDF · top 5",
+   "replace": "Your Low Agreement players · top 5",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.buy.h",
+   "find": "<h3 id=\"bs-buy-h\">Buy</h3>",
+   "replace": "<h3 id=\"bs-buy-h\">Around the league</h3>",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list heading (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.buy.note",
+   "find": "League-wide players DDF likes more than the charts · top 5",
+   "replace": "Low Agreement players league-wide · top 5",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.head",
+   "find": "<span>Charts</span><span>Gap vs charts</span>",
+   "replace": "<span>Agreement</span>",
+   "count": {
+    "values.html": 2
+   },
+   "decision": "v9 Watchlist column heads, DDF + Agreement only (2026-11-27 2B); spec section 2 #16"
+  },
+  {
+   "id": "values.ws.foot",
+   "find": "Charts = the average of the indexed values (each chart’s published numbers on DDF Value’s scale) of the Analyst charts (CBS Sports, USA Today, FantasyPros) and the Live market (FantasyCalc); the badge next to it (n/4) counts the charts that went in, a chart whose list ends before the player counting as 0. Why top starters can look off: by default, DDF Value is those charts adjusted to your league (value above the waiver line, starters paid at the starter rate), while Charts is the same charts indexed (a straight rescale), so the best starters usually show DDF Value above Charts even when the charts agree on them.<span class=\"basis-now\"></span> Values at or below zero, and players no chart lists, are never targets. Natural fit uses the same test as Build a Trade.",
+   "replace": "Agreement comes from how closely the inputs behind DDF Value agree; only the label is shown. Values at or below zero are never targets. Natural fit uses the same test as Build a Trade.",
+   "count": {
+    "values.html": 1
+   },
+   "decision": "v9 Watchlist footnote, v4 Agreement (2026-11-27); spec section 2 #17"
+  },
+  {
+   "id": "values.ov.moves",
+   "find": "the Buy / Sell lists.",
+   "replace": "the Watchlist.",
+   "count": {
+    "values-overrides.js": 1,
+    "values.html": 1
+   },
+   "decision": "v9 values overrides (2026-11-27 2B Watchlist); spec section 2 #4"
+  },
+  {
+   "id": "values.table.watchlist",
+   "find": ">Buy/Sell</button>",
+   "replace": ">Watchlist</button>",
+   "count": {
+    "values-chart.js": 1
+   },
+   "decision": "v9 values-chart.js Override column button (2026-11-27 2B Watchlist)"
+  },
+  {
+   "id": "values.vaw.na.title",
+   "find": "' title=\"No trade chart prices this player\"'",
+   "replace": "' title=\"Not available this week\"'",
+   "count": {
+    "values-chart.js": 1
+   },
+   "decision": "section 3 removal: the cell tip named the trade charts; v9's tip for a player with no value above waivers"
+  },
+  {
+   "id": "values.vaw.note.charts",
+   "find": " The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values.",
+   "replace": "",
+   "count": {
+    "values-chart.js": 1
+   },
+   "decision": "Q7 A (2026-12-10) ships vaw: keep the live note, drop its sentence that names the trade charts (section 3 removal; lead brief 2026-12-11)"
+  },
+  {
+   "id": "values.ws.empty.sell",
+   "find": "'None of your players are priced higher by the charts than by DDF Value.'",
+   "replace": "'None of your players has Low Agreement this week.'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist empty list (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.empty.league",
+   "find": "'No players on the other teams are priced higher by DDF Value than by the charts.'",
+   "replace": "'No players on the other teams have Low Agreement this week.'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist empty list (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.empty.all",
+   "find": "'No players are priced higher by DDF Value than by the charts.'",
+   "replace": "'No players have Low Agreement this week.'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist empty list (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.buy.note.league",
+   "find": "'Players on the other teams DDF likes more than the charts · owner and fit · top 5'",
+   "replace": "'Low Agreement players on the other teams · owner and fit · top 5'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.buy.note.all",
+   "find": "'Players DDF likes more than the charts · top 5'",
+   "replace": "'Low Agreement players league-wide · top 5'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist list note (2026-11-27 2B)"
+  },
+  {
+   "id": "values.ws.fit.them",
+   "find": "them:'the charts'",
+   "replace": "them:'Market Consensus'",
+   "count": {
+    "values-buysell.js": 1
+   },
+   "decision": "v9 Watchlist roster fit wording, v3 Market Consensus label"
+  },
+  {
+   "id": "values.ov.area.label",
+   "find": "side==='sell'?'Sell':'Buy'",
+   "replace": "side==='sell'?'Your watchlist':'Watchlist'",
+   "count": {
+    "values-overrides.js": 1
+   },
+   "decision": "v9 values overrides 'what changes' areas (2026-11-27 2B Watchlist)"
+  },
+  {
+   "id": "values.ov.area.list",
+   "find": "['Rank by DDF Value','Sell','Buy']",
+   "replace": "['Rank by DDF Value','Your watchlist','Watchlist']",
+   "count": {
+    "values-overrides.js": 1
+   },
+   "decision": "v9 values overrides 'what changes' areas (2026-11-27 2B Watchlist)"
+  },
+  {
+   "id": "values.find.stats",
+   "find": "<div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists him':'indexed, '+me.avgN+'/4 charts'}</small></div>",
+   "replace": "<div><dt>Market Consensus</dt><dd>${f1(me.mkt)}</dd></div><div><dt>Agreement</dt><dd>${({high:'High',medium:'Medium',low:'Low'})[me.cons]||'—'}</dd><small>how settled his value is</small></div>",
+   "count": {
+    "values-search.js": 1
+   },
+   "decision": "v4 Find a player stats (Market Consensus + Agreement, 2026-11-27) as in v9; Market Consensus's v9 caption 'what the trade market values him at' dropped (old basis; Jeremy 2026-12-11 projection basis)"
+  },
+  {
+   "id": "value-link.basis-keys",
+   "find": "const BASIS_KEYS = [\"espn\", \"cbsros\", \"razzball\", \"fantasycalc\", \"usatoday\", \"fantasypros\", \"cbs\"];",
+   "replace": "const BASIS_KEYS = [];",
+   "count": {
+    "v2/ddf-value-link.js": 1
+   },
+   "decision": "section 4: the public state carries no basis other than the default, so a link's basis= names nothing (v9 hid the keys)"
+  },
+  {
+   "id": "site.base64-length",
+   "find": "Math.floor(str.length * 3 / 4)",
+   "replace": "Math.floor(str.length * 0.75)",
+   "count": {
+    "site.js": 1
+   },
+   "decision": "not a copy pick: the base64 byte length in site.js; once whitespace is minified (Q1 A) `3/4` reads as a blend count to the section 7 scan. Same value for every length."
+  }
+ ]
+}

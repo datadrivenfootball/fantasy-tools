@@ -1860,7 +1860,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
    no dot is drawn. Fresh = the source's data is on the newest expected week. */
 (function(){
   window.DDF = window.DDF || {};
-  var base = (document.currentScript && document.currentScript.src) || location.href;
+  /*<private>*/var base = (document.currentScript && document.currentScript.src) || location.href;
   var STATUS_URL = new URL('modules/comparison-chain-status.json', base).href;
   var ORDER = ['cbs','usatoday','fantasypros','fantasycalc','espn','cbsros','razzball'];
   var LABELS = {cbs:'CBS Sports', usatoday:'USA Today', fantasypros:'FantasyPros', fantasycalc:'FantasyCalc', espn:'ESPN', cbsros:'CBS rest-of-season', razzball:'Razzball'};
@@ -1931,7 +1931,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     });
   }
   window.DDF.freshness = {summarize:summarize, load:load, paint:paint, dotLabel:dotLabel, url:STATUS_URL};
-  function run(){ load().then(paint); }
+  function run(){ load().then(paint); }/*</private>*/
   /* Bookmark shows or hides after the league chip was sized: let the chip fit the header again (hidden changes only, so no loop) */
   function watchHeader(){
     var h = document.querySelector('header .header-inner'), t;
@@ -1940,8 +1940,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     new MutationObserver(function(){ clearTimeout(t); t = setTimeout(function(){ try{ window.DDF.leagueMeta.refresh(); }catch(e){} }, 60); })
       .observe(h, {attributes:true, attributeFilter:['hidden'], subtree:true});
   }
-  run();
+  /*<private>*/run();
   document.addEventListener('DOMContentLoaded', function(){ watchHeader(); run(); });
   window.addEventListener('load', run);
-  document.addEventListener('ddf:link', run);
+  document.addEventListener('ddf:link', run);/*</private>*/
+  /*<public>document.addEventListener('DOMContentLoaded', watchHeader);</public>*/ /* public build (spec section 3, one-stamp rule): no per-input status file or menu dot */
 })();
