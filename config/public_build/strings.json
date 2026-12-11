@@ -780,20 +780,20 @@
   {
    "id": "finder.ts.show-each-chart",
    "find": "{text: \"Show each chart\"}",
-   "replace": "{text: \"Show each source\"}",
+   "replace": "{text: \"Show Market Consensus\"}",
    "count": {
     "v2/finder.js": 1
    },
-   "decision": "section 3 removal: 'chart' standalone in team summary expand label; C2 2026-12-11"
+   "decision": "section 3 removal: 'chart' standalone in team summary expand label; C2 2026-12-11; no source wording (lead review 2026-12-11)"
   },
   {
    "id": "finder.ts.no-trade-chart-compared",
    "find": "\"No trade chart is compared this week.\"",
-   "replace": "\"Not enough sources this week.\"",
+   "replace": "\"Market Consensus is not available this week.\"",
    "count": {
     "v2/finder.js": 1
    },
-   "decision": "section 3 removal: 'trade chart' in team summary note; C2 2026-12-11"
+   "decision": "section 3 removal: 'trade chart' in team summary note; C2 2026-12-11; no source wording (lead review 2026-12-11)"
   },
   {
    "id": "finder.ts.not-enough-charts-needed",
@@ -816,20 +816,11 @@
   {
    "id": "finder.no-trade-chart-available",
    "find": "\"No trade chart is available this week.\"",
-   "replace": "\"Not enough sources this week.\"",
+   "replace": "\"Market Consensus is not available this week.\"",
    "count": {
     "v2/finder.js": 1
    },
-   "decision": "section 3 removal: 'trade chart' in unjudged note; C2 2026-12-11"
-  },
-  {
-   "id": "finder.only-n-trade-chart",
-   "find": " trade chart${charts.length === 1 ? \" is\" : \"s are\"} available this week. Not enough charts to judge acceptance.",
-   "replace": " source${charts.length === 1 ? \" is\" : \"s are\"} available this week. Not enough sources to judge acceptance.",
-   "count": {
-    "v2/finder.js": 1
-   },
-   "decision": "section 3 removal: 'trade chart' in min-charts note; C2 2026-12-11"
+   "decision": "section 3 removal: 'trade chart' in unjudged note; C2 2026-12-11; no source wording (lead review 2026-12-11)"
   },
   {
    "id": "finder.no-ddf-value-or-trade-chart",
@@ -839,33 +830,6 @@
     "v2/finder.js": 1
    },
    "decision": "section 3 removal: 'trade chart value' phrase in kicker/DEF note; C2 2026-12-11"
-  },
-  {
-   "id": "finder.one-available-chart-says",
-   "find": "\"the one available chart says\"",
-   "replace": "\"the one available source agrees\"",
-   "count": {
-    "v2/finder.js": 1
-   },
-   "decision": "section 3 removal: 'chart' standalone in no-slam-dunks note; C2 2026-12-11"
-  },
-  {
-   "id": "finder.n-trade-charts-winning",
-   "find": "} trade chart${e.pricedCharts === 1 ? \"\" : \"s\"} have them winning or even",
-   "replace": "} source${e.pricedCharts === 1 ? \"\" : \"s\"} agreeing",
-   "count": {
-    "v2/finder.js": 1
-   },
-   "decision": "section 3 removal: 'trade chart' in trade detail meta line; C2 2026-12-11"
-  },
-  {
-   "id": "finder.chart-does-not-price",
-   "find": " chart${unpriced === 1 ? \" does\" : \"s do\"} not price every player",
-   "replace": " source${unpriced === 1 ? \" does\" : \"s do\"} not price every player",
-   "count": {
-    "v2/finder.js": 1
-   },
-   "decision": "section 3 removal: 'chart' standalone in trade detail unpriced note; C2 2026-12-11"
   },
   {
    "id": "waivers.source-names",
@@ -1942,6 +1906,204 @@
     "explore.html": 1
    },
    "decision": "Copy decision (Jeremy, 2026-12-11): where Market Consensus shows (the premium strategy), its label plus the switch notice"
+  },
+  {
+   "id": "finder.natural-fit-text",
+   "find": "`Natural fit (${n.charts.agree}/${n.charts.total} public charts even or better for them): ",
+   "replace": "`Natural fit (Market Consensus calls it even or better for them): ",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.ts-unavailable-title",
+   "find": "title: \"Not enough charts this week\"",
+   "replace": "title: \"Market Consensus is not available this week\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.only-n-note",
+   "find": "note(`Only ${charts.length} trade chart${charts.length === 1 ? \" is\" : \"s are\"} available this week. Not enough charts to judge acceptance.`);",
+   "replace": "note(\"Market Consensus is not available this week, so acceptance cannot be judged.\");",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.slam-dunk-agree",
+   "find": "${charts.length === 1 ? \"the one available chart says\" : res.minCharts === 1 ? `any of the ${charts.length} charts says` : `at least ${res.minCharts} of ${charts.length} charts agree`}",
+   "replace": "Market Consensus says",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.card-meta",
+   "find": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. ${favor.length} of ${e.pricedCharts} trade chart${e.pricedCharts === 1 ? \"\" : \"s\"} have them winning or even${favor.length ? `: ${favor.join(\", \")}` : \"\"}.`\n        + (e.pricedCharts < MIN_CHARTS ? \" Not enough charts to judge acceptance.\" : \"\")\n        + (unpriced ? ` ${unpriced} chart${unpriced === 1 ? \" does\" : \"s do\"} not price every player and ${unpriced === 1 ? \"is\" : \"are\"} not counted.` : \"\")",
+   "replace": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. Market Consensus ${favor.length ? \"has them winning or even\" : \"does not have them winning or even\"}.`",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.card-warn",
+   "find": "warn.push(`Only ${e.rivalOkCount} of ${e.pricedCharts} charts have them winning or even, so they may say no.`);",
+   "replace": "warn.push(\"Market Consensus does not have them winning or even, so they may say no.\");",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.updated-sources",
+   "find": "\"Updated for the new source selection.\"",
+   "replace": "\"Updated for the new value settings.\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.intro-available-charts",
+   "find": "and the available charts say the other manager breaks even or wins.",
+   "replace": "and Market Consensus says the other manager breaks even or wins.",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.low-confidence-reason",
+   "find": "\"a one-source DDF Value is in this trade\"",
+   "replace": "\"a low-confidence DDF Value is in this trade\"",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.agree-reason",
+   "find": "reasons.push(`${chartAgree} of ${chartTotal} charts agree`);",
+   "replace": "reasons.push(chartAgree ? \"Market Consensus agrees\" : \"Market Consensus does not agree\");",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.likely-reason",
+   "find": "const reasons = [`${yes} of ${charts.length} charts have the other manager winning or even`];",
+   "replace": "const reasons = [yes ? \"Market Consensus has the other manager winning or even\" : \"Market Consensus does not have the other manager winning or even\"];",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.few-reason",
+   "find": "reasons.push(\"fewer than 3 charts\");",
+   "replace": "reasons.push(\"thin Market Consensus data\");",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.split-range",
+   "find": "? `disagree with each other by ${(charts.max - charts.min).toFixed(1)} points (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`\n      : `call it close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;",
+   "replace": "? `is mixed (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`\n      : `is close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "trade.too-few",
+   "find": "text: `Not enough compared charts to read the market (${market.chartCount} of ${MIN_DEAL_CHARTS} needed).`",
+   "replace": "text: \"Not enough Market Consensus data to read the market.\"",
+   "count": {
+    "v2/trade.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.mkt-starters",
+   "find": "`, ${money(t.market.starterValue)} charts`",
+   "replace": "`, ${money(t.market.starterValue)} Market Consensus`",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.on-market",
+   "find": "`${ordinal(m)} on market`",
+   "replace": "`${ordinal(m)} on Market Consensus`",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.on-market-top",
+   "find": "`${ordinal(top.rank.market)} on market`",
+   "replace": "`${ordinal(top.rank.market)} on Market Consensus`",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.market-label",
+   "find": " value (Market)\"",
+   "replace": " value (Market Consensus)\"",
+   "count": {
+    "v2/team-summary.js": 3
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.disagree-label",
+   "find": "\"Projections vs charts\"",
+   "replace": "\"Projections vs Market Consensus\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.under-label",
+   "find": "\"Buy (Market underpays)\"",
+   "replace": "\"Buy (Market Consensus underpays)\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "team-summary.over-label",
+   "find": "\"Sell (Market overpays)\"",
+   "replace": "\"Sell (Market Consensus overpays)\"",
+   "count": {
+    "v2/team-summary.js": 1
+   },
+   "decision": "lead review 2026-12-11: no chart, analyst or source-count wording in shipped v2 text (spec section 7); Market Consensus is one series"
+  },
+  {
+   "id": "finder.natural-checks-charts-cell",
+   "find": "\"charts\": `${n.charts.agree || 0} of ${n.charts.total || 0}`",
+   "replace": "\"charts\": n.charts.ok ? \"Yes\" : \"No\"",
+   "count": {
+    "v2/finder.js": 1
+   },
+   "decision": "lead review 2026-12-11: no source counts in shipped v2 text; Market Consensus is one series, so the Natural-fit check cell reads Yes/No"
   }
  ]
 }

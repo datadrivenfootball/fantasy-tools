@@ -377,7 +377,7 @@
       ? `disagree with each other by ${(charts.max - charts.min).toFixed(1)} points (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`
       : `call it close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;
     return {...SPLIT_READS[vSide],
-      /*<private>*/text: `${said}, but the trade charts ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`/*</private>*//*<public>text: `${said}, but Market Consensus ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`</public>*/};
+      /*<private>*/text: `${said}, but the trade charts ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`/*</private>*//*<public>text: `${said}, but Market Consensus ${range}, so acceptance is uncertain.`</public>*/};
   }
   // JEG-950 (Jeremy, 2026-10-26): the win|lose sub-line shows the real computed market gap, so the number
   // and the direction word always come from the market net, never hard-coded: "ahead" or "behind", "even"
