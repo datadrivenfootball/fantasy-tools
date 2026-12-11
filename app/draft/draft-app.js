@@ -651,13 +651,14 @@
     return commit("Removed " + label + " from league history.");
   }
   function tendHtml() {
+    var td = app.tend || { paste: "", label: "", read: null };
     var h = '<div class="card stack" id="tend-card"><h2>5. League tendencies</h2><p class="small muted">Paste a past auction\'s results page from this league (Yahoo, ESPN or Sleeper: select all, copy, paste). ' +
       "Each past price is compared with this season's market at the same position rank, so a past year needs no market of its own. Keepers and K/DEF are left out. " +
       "The result is the room's starting heat by position and rank band. It fades as this draft's own sales come in (weight n / (n + 3) for n sales at the position). Optional: with none loaded the board is unchanged.</p>" +
-      '<div class="row"><input type="text" id="tend-label" placeholder="Label, e.g. 2025 auction" aria-label="Past auction label" maxlength="40" style="flex:1 1 200px" value="' + esc(app.tend.label) + '"></div>' +
-      '<textarea id="tend-paste" aria-label="Past auction results page text" placeholder="Paste a past auction results page here">' + esc(app.tend.paste) + "</textarea>" +
+      '<div class="row"><input type="text" id="tend-label" placeholder="Label, e.g. 2025 auction" aria-label="Past auction label" maxlength="40" style="flex:1 1 200px" value="' + esc(td.label) + '"></div>' +
+      '<textarea id="tend-paste" aria-label="Past auction results page text" placeholder="Paste a past auction results page here">' + esc(td.paste) + "</textarea>" +
       '<div class="row"><button type="button" data-act="tend-read">Read past auction</button></div>';
-    var rd = app.tend.read;
+    var rd = td.read;
     if (rd) {
       h += '<p class="' + (rd.ok ? "note" : "warn") + '" id="tend-msg" role="status">' + esc(rd.msg) + "</p>";
       if (rd.errors && rd.errors.length) h += '<ul class="small warn" id="tend-errors">' + rd.errors.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul>";
