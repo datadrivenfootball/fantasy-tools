@@ -538,6 +538,11 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
   }
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('a[aria-disabled="true"][data-href]');if(b){e.preventDefault();e.stopImmediatePropagation()}},true);
   
+  /* JEG-1815 (Jeremy's A, Dec 11): Sleeper needs only a username, so its Next asks for that; ESPN and Yahoo keep the paste line */
+  function noLeagueReason(){
+    var b=document.querySelector('[data-provider][aria-pressed="true"]');
+    return b&&b.getAttribute('data-provider')==='sleeper'?'Enter your Sleeper username to continue.':'Paste your rosters to continue.';
+  }
   function upd(){
     var kept=null;try{kept=DDF.state.get('pasted',null)}catch(e){}
     try{linked=!!DDF.state.get('league',null)}catch(e){}
@@ -551,7 +556,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
     var nx=document.getElementById('connect-next'),pick=has&&window.DDF&&DDF.connectEntry&&DDF.connectEntry.teamChoice?DDF.connectEntry.teamChoice():null;
     var toSettings=!!(pick&&!pick.askReplace);
     if(nx){nx.setAttribute('data-href',toSettings?'settings.html':'setup.html');nx.setAttribute('data-next-label',toSettings?'Next: league settings':'Next: confirm your team');nx.textContent=nx.getAttribute('data-next-label')}
-    ddfGate([nx],ok,has?'Pick your league\'s scoring to continue.':'Paste your rosters to continue.','gate-reason');
+    ddfGate([nx],ok,has?'Pick your league\'s scoring to continue.':noLeagueReason(),'gate-reason');
     if(window.DDF&&DDF.actionBar&&ok)DDF.actionBar.setSummary(toSettings?'Your team: '+pick.name+'. Next: check your league settings.':pick?'Your team: '+pick.name+'. Next: confirm your team':'Rosters added. Pick your team above, or on the next page.');
   }
   if(ta)ta.addEventListener('input',upd);
@@ -560,6 +565,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
   document.addEventListener('ddf:pasted',upd);
   document.addEventListener('ddf-teampick',upd);
   document.addEventListener('ddf-scoringpick',upd);
+  document.querySelectorAll('[data-provider]').forEach(function(b){b.addEventListener('click',function(){setTimeout(upd,0)})});
   upd();
 })();
 </script><script>

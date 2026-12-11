@@ -95,3 +95,17 @@ valid ones for staging only. Nothing merged or deployed.
 - Verified: `tests.test_muse_audit_fixes.OneSidedTradeLinkNamesTheSide` and `.SwitchingPlatformClearsTheBox`
   (each errors without its change).
 - Claimed, not confirmed: no browser check of either page here (no Playwright).
+
+## Addendum, 2026-12-11: JEG-1815 Sleeper Next button
+
+Jeremy, 2026-12-11 (answered "A" to the coordinator's question): with Sleeper picked, Add your league's Next says
+"Enter your Sleeper username to continue."; ESPN and Yahoo keep "Paste your rosters to continue."
+
+- `app/next/connect.html`: `noLeagueReason()` picks the line from the pressed platform button; a platform tap reruns `upd()`.
+- Test: `tests.test_muse_audit_fixes.SleeperNextAsksForTheUsername`.
+
+Verified (check named): `tests.test_muse_audit_fixes` passes, and the new test errors with the page change stashed;
+`test_entry_pages`, `test_entry_scripts_parse`, `test_launch_qa_surfaces`, `test_next_preview` pass (1 skip).
+
+Claimed, not confirmed: no browser check (Playwright isn't installed here; `test_jeg1557_mobile_connect` skipped).
+`make validate` not run.

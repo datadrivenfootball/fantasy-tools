@@ -247,5 +247,23 @@ class OneSidedTradeLinkNamesTheSide(unittest.TestCase):
         self.assertIn("'Prefilled: ') + prefillText(g, r) + '.'", src)
 
 
+class SleeperNextAsksForTheUsername(unittest.TestCase):
+    """JEG-1815 item 5 (Jeremy, 2026-12-11: A): with Sleeper picked, Add your league's Next read "Paste your rosters to
+    continue." right under "Sleeper rosters are public, so there is nothing to copy." It now asks for the username;
+    ESPN and Yahoo keep the paste line, and the line follows a platform tap."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_reason_follows_platform(self):
+        src = (NEXT / "connect.html").read_text(encoding="utf-8")
+        fn = re.search(r"  function noLeagueReason\(\)\{.*?\n  \}\n", src, re.S).group(0)
+        js = ("let picked;const document={querySelector:()=>({getAttribute:()=>picked})};" + fn +
+              "process.stdout.write(JSON.stringify(['sleeper','espn','yahoo'].map(p=>(picked=p,noLeagueReason()))))")
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ["Enter your Sleeper username to continue.",
+                                           "Paste your rosters to continue.", "Paste your rosters to continue."])
+        self.assertIn(":noLeagueReason(),'gate-reason');", src)
+        self.assertIn("b.addEventListener('click',function(){setTimeout(upd,0)})", src)
+
+
 if __name__ == "__main__":
     unittest.main()
