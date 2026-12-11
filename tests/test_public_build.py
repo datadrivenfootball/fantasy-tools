@@ -15,7 +15,8 @@ Checks on a real build (need a built dist/; skipped without one unless PUBLIC_BU
   in _headers;
 - the source-name scan (tools/public_preview_denycheck.py) finds nothing outside the files a later lane still owns;
 - the Market Consensus notice (Jeremy, 2026-12-11) from grid.json is on every page that shows Market Consensus;
-- Find and Build offer DDF and Market Consensus only, with no chart picker, chart counts or per-source column.
+- Find and Build offer DDF and Market Consensus only, with no chart picker, chart counts or per-source column;
+- the public league path (ddf-league.js) ranks partners on Market Consensus, with no per-chart sides (node, stub rows).
 """
 from __future__ import annotations
 
@@ -41,6 +42,39 @@ CELL = "ppr-12-sf0-q1w2f1-b7"
 # the valuation pickers).
 NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html")
 LATER_LANES = frozenset({"C2", "C3"})
+
+
+# The public league path (ddf-league.js public fences) on stub engine rows: 4 teams, Team 1 Market Consensus at 0.8 x DDF,
+# Team 2 at 1.25 x DDF, Team 3 missing one starter's Market Consensus value. Prints one JSON line.
+LEAGUE_HARNESS = r"""const fs = require("fs"), vm = require("vm"), path = require("path");
+const out = process.argv[process.argv.length - 1];
+const store = () => { const m = new Map(); return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k)}; };
+const ctx = {console, Map, Set, Promise, JSON, Math, Object, Array, Number, String, Boolean, isFinite, setTimeout, clearTimeout};
+ctx.window = ctx; ctx.globalThis = ctx; ctx.localStorage = store(); ctx.sessionStorage = store();
+ctx.addEventListener = () => {}; ctx.document = {addEventListener: () => {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], readyState: "loading"}; ctx.location = {href: "http://x/", hash: "", search: ""};
+vm.createContext(ctx);
+const POS = ["QB", "RB", "RB", "WR", "WR", "TE", "RB", "WR"];
+const recs = [];
+for (let t = 0; t < 4; t++) POS.forEach((pos, i) => {
+  const key = `p${t}_${i}`, ddf = 40 - 3 * i + 4 * t, perceived = t === 3 && i === 0 ? null : ddf * (t === 1 ? 0.8 : t === 2 ? 1.25 : 1);
+  recs.push({key, name: `Player ${t} ${i}`, pos, ddf, perceived, row: {player_key: key, name: `Player ${t} ${i}`, pos, values: {ddf_value: ddf, perceived}}});
+});
+const byKey = new Map(recs.map(r => [r.key, r]));
+const shape = {QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, BENCH: 5, K: 0, DST: 0};
+ctx.DDF = {engine: {ready: Promise.resolve(), players: () => recs, player: k => byKey.get(String(k)) || null, settings: () => ({scoring: "ppr", teams: 4, roster: shape}),
+  on: () => () => {}, apply: () => {}, applyVisit: () => {}}, state: {get: (k, d) => d, set: () => {}}};
+ctx.localStorage.setItem("ddf.v2.workspaces", JSON.stringify({v: 1, activeId: "w", workspaces: [{id: "w", name: "L", myTeamId: "t0",
+  teams: [0, 1, 2, 3].map(t => ({id: "t" + t, name: "Team " + t, entries: POS.map((_, i) => ({key: `p${t}_${i}`}))}))}]}));
+for (const f of ["v2/finder.js", "v2/team-summary.js", "ddf-league.js"]) { try { vm.runInContext(fs.readFileSync(path.join(out, f), "utf8"), ctx, {filename: f}); } catch (e) { console.error("LOAD " + f + ": " + e.message); process.exit(1); } }
+ctx.DDF.league.ready.then(() => {
+  const lg = ctx.DDF.league;
+  const tags = lg.opponents().map(t => ({name: t.name, ...pick(lg.partnerTags(t))}));
+  function pick(p) { return {ddf: p.ddf, perceived: p.perceived, ratioPerceived: p.ratioPerceived, complete: p.perceivedComplete, keys: Object.keys(p).sort()}; }
+  console.log(JSON.stringify({table: lg.leagueTable().map(r => Object.keys(r).sort()), tags,
+    rank: lg.partnerRank().map(p => [p.name, p.ratioPerceived]), rules: Object.keys(lg.RULES).sort(),
+    api: {perceivedRows: typeof lg.perceivedRows, chartRows: typeof lg.chartRows}}));
+}).catch(e => { console.error(e); process.exit(1); });
+"""
 
 
 def tree_hash(root: Path) -> dict[str, str]:
@@ -238,6 +272,27 @@ class BuildTest(unittest.TestCase):
             self.assertNotIn(gone, js)
         self.assertIn("meetsConsensus", js)
         self.assertIn('id="consensus"', self.pages()["find.html"])
+
+    def test_public_league_path(self):
+        # The public league path: no Analyst charts / Live market sides; the partner tie-break is DDF starters / Market
+        # Consensus starters (ratioPerceived), null when a starter has no Market Consensus value.
+        js = (self.out / "ddf-league.js").read_text(encoding="utf-8")
+        for gone in ("chartRows", "ratioAnalyst", "ratioLive", "analystStarter", "fantasycalc", "ANALYST", "LIVE:"):
+            self.assertNotIn(gone, js)
+        proc = subprocess.run(["node", "-", str(self.out)], input=LEAGUE_HARNESS, capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
+        got = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["api"], {"perceivedRows": "function", "chartRows": "undefined"})
+        self.assertEqual(got["rules"], ["AVERAGE", "CAP", "EDGE", "STRONG", "VALUE_KEY"])
+        for cols in got["table"]:
+            self.assertEqual(cols, ["index", "mine", "name", "ranks", "roster", "starter", "tiers"])
+        tags = {t["name"]: t for t in got["tags"]}
+        self.assertEqual(tags["Team 1"]["keys"], ["ddf", "lineup", "perceived", "perceivedComplete", "ratioPerceived", "tags"])
+        self.assertAlmostEqual(tags["Team 1"]["ratioPerceived"], 1.25)
+        self.assertAlmostEqual(tags["Team 2"]["ratioPerceived"], 0.8)
+        self.assertIsNone(tags["Team 3"]["ratioPerceived"])
+        self.assertFalse(tags["Team 3"]["complete"])
+        self.assertEqual({name: ratio for name, ratio in got["rank"]}, {"Team 1": 1.25, "Team 2": 0.8, "Team 3": None})
 
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):
