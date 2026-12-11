@@ -260,6 +260,26 @@ class PublicPrivacyPlatformNames(unittest.TestCase):
                         f"'ESPN projections' should fail, got {findings}")
 
 
+    def test_espn_rankings_and_values_fail(self):
+        # Platform names next to rankings or values are value-source references (lead review 2026-12-11).
+        for text in ("ESPN rankings put him 12th.", "Sleeper value: 45.2", "Yahoo points for the week"):
+            snippet = f"<!DOCTYPE html><html><body><p>{text}</p></body></html>"
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                _make_dir(root, extra_html={"custom.html": snippet})
+                findings = pp.check_dir(root)
+            hits = [f for f in findings if "platform name" in f and "custom.html" in f]
+            self.assertTrue(hits, f"{text!r} should fail, got {findings}")
+
+    def test_third_party_data_host_fails(self):
+        snippet = ('<!DOCTYPE html><html><body>'
+                   '<a href="https://www.footballoutsiders.com/stats">stats</a></body></html>')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_dir(root, extra_html={"custom.html": snippet})
+            findings = pp.check_dir(root)
+        self.assertTrue([f for f in findings if "footballoutsiders" in f], f"got {findings}")
+
 class PublicPrivacyCLI(unittest.TestCase):
     """CLI works as both `python3 -m pipelines.public_privacy` and direct script form."""
 

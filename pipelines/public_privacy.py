@@ -95,7 +95,7 @@ PLATFORM_ALWAYS_BANNED: frozenset[str] = frozenset({"ddf-engine-public.js"})
 VALUE_PROXIMITY = 80
 VALUE_PROXIMITY_RE = re.compile(
     r"(\bprojections?\b|projections?\s+value|rest[\s-]+of[\s-]+season|\bros\b"
-    r"|\rankings?\b|estimates?|indexed|rescaled|per[- ]source|espn-implied)",
+    r"|\brank(?:ings?|s)?\b|\bvalues?\b|\bpoints\b|\bpts\b|estimates?|indexed|rescaled|per[- ]source|espn-implied)",
     re.I,
 )
 PLATFORM_RE = re.compile(r"\b(espn|yahoo|sleeper)\b", re.I)
@@ -111,7 +111,7 @@ def _platform_is_value_adjacent(text: str, m_start: int, m_end: int) -> bool:
 ALLOWED_HOSTS: frozenset[str] = frozenset({
     "fonts.googleapis.com",
     "fonts.gstatic.com",
-    # Analytics (live site ships abc.goatcounter.com; coordinator 2026-12-11)
+    # Analytics (live site ships abc.goatcounter.com; lead review 2026-12-11)
     "www.google-analytics.com",
     "www.googletagmanager.com",
     "abc.goatcounter.com",
@@ -123,7 +123,6 @@ ALLOWED_HOSTS: frozenset[str] = frozenset({
     "football.fantasysports.yahoo.com",
     "fantasysports.yahooapis.com",
     "sleeper.com",
-    "www.footballoutsiders.com",
 })
 ABS_URL_RE = re.compile(r'https?://([A-Za-z0-9.\-]+)', re.I)
 
