@@ -15,7 +15,7 @@
 (function (root) {
   "use strict";
 
-  var C = root.DraftCore, D = root.DraftData;
+  var C = root.DraftCore, D = root.DraftData, T = root.DraftTendencies;
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -26,7 +26,8 @@
   var app = { bundle: null, lineup: null, model: null, fixedModel: false, state: null, calc: null, sel: null, bid: "",
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
-    token: null, now: null, bound: false, linkError: null, refusal: null };
+    token: null, now: null, bound: false, linkError: null, refusal: null,
+    tend: { paste: "", label: "", read: null }, heat: null };
 
   // ---------------------------------------------------------------- helpers
   function esc(s) {
@@ -97,6 +98,7 @@
 
   function recompute() {
     app.calc = C.board(app.state, app.model);
+    app.heat = tendHeat();
     var avail = app.calc.derived.available;
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
   }
@@ -322,6 +324,7 @@
       '<div><span>Platform now</span><b id="block-platform">' + money1(r.platformInflated) + "</b></div></div>";
     h += '<p class="small muted" style="margin-top:6px">Pre-draft: ours ' + money1(r.ours) + ", market " + money1(r.market) + ", platform " + money1(r.platform) +
       ". Ours at the room rate " + money1(r.oursInflatedRoom) + ". My max bid $" + Math.max(0, r.myMaxBid) + ", best rival max $" + r.rivalCeiling + ".</p>";
+    h += tendLineHtml(app.sel);
     h += '<div class="bidrow"><button type="button" class="step" data-act="bid-down" aria-label="Bid down">−</button>' +
       '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$" value="' + esc(app.bid) + '">' +
       '<button type="button" class="step" data-act="bid-up" aria-label="Bid up">+</button>' +
@@ -596,9 +599,112 @@
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
       (su.linkMsg ? '<p class="' + (su.linkOk ? "note" : "warn") + '" id="link-msg" role="status">' + esc(su.linkMsg) + "</p>" : "") +
       (su.linkShown ? '<input type="text" readonly id="link-shown" aria-label="Saved link" value="' + esc(su.linkShown) + '">' : "") + "</div>";
+    h += tendHtml();
     h += "</div></div>";
     return h;
   }
+
+  // ------------------------------------------------- tendencies (JEG-1838)
+  // Setup section 5: past auctions pasted here set the room's starting heat
+  // (draft-tendencies.js), which fades as this draft's sales come in. With
+  // none loaded nothing here draws and the board is unchanged.
+  function signedPct(f) { return f == null ? "–" : (f >= 1 ? "+" : "−") + Math.round(Math.abs(f - 1) * 100) + "%"; }
+  function tendHeat() {
+    if (!T || !app.state.tend || !app.state.tend.length) return null;
+    return T.heat(app.state, app.model, C);
+  }
+  // The board's players in the shape the auction paste matches against.
+  function tendPlayers() {
+    var src = app.bundle && app.bundle.players && app.bundle.players.length ? app.bundle.players
+      : Object.keys(app.model.players).map(function (k) { return app.model.players[k]; });
+    return src.filter(function (p) { return p && p.key != null; })
+      .map(function (p) { return { player_key: p.key, name: p.name, pos: p.pos === "DST" ? "DEF" : p.pos, team: p.team || "" }; });
+  }
+  function tendRead() {
+    var text = app.tend.paste;
+    if (!String(text || "").trim()) { app.tend.read = { ok: false, msg: "Paste a past auction's results page first." }; return render(); }
+    if ((app.state.tend || []).length >= T.MAX_DRAFTS) { app.tend.read = { ok: false, msg: "Up to " + T.MAX_DRAFTS + " past auctions. Remove one first." }; return render(); }
+    var label = app.tend.label.trim() || "Past auction " + ((app.state.tend || []).length + 1);
+    var r = T.readPast(text, tendPlayers(), { budget: app.state.league.budget, label: label });
+    var c = r.counts;
+    var summary = "Read " + r.used + " sales (QB " + c.QB + ", RB " + c.RB + ", WR " + c.WR + ", TE " + c.TE + ")" +
+      ". Left out: " + r.kdef + " K/DEF, " + r.keepers + " keeper" + (r.keepers === 1 ? "" : "s") + "." +
+      (r.unreadUsed ? " " + r.unreadUsed + " not on our player list counted by the position on the line." : "") +
+      (r.draft.budget !== app.state.league.budget ? " Past budget $" + Math.round(r.draft.budget) + ", put on this league's $" + app.state.league.budget + "." : "");
+    if (!r.ok) {
+      app.tend.read = { ok: false, msg: (r.used ? summary + " " : "") + "Not loaded: " + (r.errors.length ? r.errors.length + " line" + (r.errors.length === 1 ? "" : "s") + " could not be read." : "no sales found."),
+        errors: r.errors.slice(0, 6).map(function (e) { return (e.lineNo ? "line " + e.lineNo + ": " : "") + e.reason + (e.text ? " (" + e.text + ")" : ""); }) };
+      return render();
+    }
+    app.state.tend = (app.state.tend || []).concat([r.draft]);
+    app.tend.paste = ""; app.tend.label = "";
+    app.tend.read = { ok: true, msg: label + ": " + summary };
+    return commit("League history loaded: " + label + ".");
+  }
+  function tendDrop(i) {
+    var list = (app.state.tend || []).slice();
+    if (!list[i]) return;
+    var label = list[i].label;
+    list.splice(i, 1);
+    if (list.length) app.state.tend = list; else delete app.state.tend;
+    app.tend.read = null;
+    return commit("Removed " + label + " from league history.");
+  }
+  function tendHtml() {
+    var h = '<div class="card stack" id="tend-card"><h2>5. League tendencies</h2><p class="small muted">Paste a past auction\'s results page from this league (Yahoo, ESPN or Sleeper: select all, copy, paste). ' +
+      "Each past price is compared with this season's market at the same position rank, so a past year needs no market of its own. Keepers and K/DEF are left out. " +
+      "The result is the room's starting heat by position and rank band. It fades as this draft's own sales come in (weight n / (n + 3) for n sales at the position). Optional: with none loaded the board is unchanged.</p>" +
+      '<div class="row"><input type="text" id="tend-label" placeholder="Label, e.g. 2025 auction" aria-label="Past auction label" maxlength="40" style="flex:1 1 200px" value="' + esc(app.tend.label) + '"></div>' +
+      '<textarea id="tend-paste" aria-label="Past auction results page text" placeholder="Paste a past auction results page here">' + esc(app.tend.paste) + "</textarea>" +
+      '<div class="row"><button type="button" data-act="tend-read">Read past auction</button></div>';
+    var rd = app.tend.read;
+    if (rd) {
+      h += '<p class="' + (rd.ok ? "note" : "warn") + '" id="tend-msg" role="status">' + esc(rd.msg) + "</p>";
+      if (rd.errors && rd.errors.length) h += '<ul class="small warn" id="tend-errors">' + rd.errors.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul>";
+    }
+    var hx = app.heat;
+    if (!hx) {
+      if (app.state.tend && app.state.tend.length) h += '<p class="small muted" id="tend-nomarket">No market prices in this season\'s data, so league history cannot be compared yet.</p>';
+      return h + "</div>";
+    }
+    h += '<div class="row" id="tend-drafts">' + hx.drafts.map(function (d, i) {
+      var n = T.SKILL.reduce(function (t, p) { return t + d[p].length; }, 0);
+      return '<span class="chip on">' + esc(d.label) + " · " + n + ' sales <button type="button" data-tend-drop="' + i + '" aria-label="Remove ' + esc(d.label) + '">×</button></span>';
+    }).join("") + "</div>";
+    h += '<div class="tw"><table id="tend-table"><thead><tr><th>Position and rank</th><th class="r">Paid vs market</th><th class="r">Past sales</th>' +
+      '<th class="r">Prior</th><th class="r">This draft</th><th class="r">Heat now</th><th class="r">From history</th></tr></thead><tbody>';
+    T.SKILL.forEach(function (pos) {
+      var bp = hx.byPos(pos);
+      bp.bands.forEach(function (b) {
+        if (!b.n) return;
+        var per = hx.drafts.length > 1 ? ' <span class="small muted">' + b.per.map(function (e) { return esc(e.label) + " " + signedPct(e.raw); }).join(" · ") + "</span>" : "";
+        h += '<tr data-tend="' + pos + " " + b.label + '"><td>' + pos + " " + b.label + per + '</td><td class="r num ' + (b.raw > 1 + T.LINE_MIN_GAP ? "dn" : b.raw < 1 - T.LINE_MIN_GAP ? "up" : "") + '">' + signedPct(b.raw) +
+          '</td><td class="r num">' + b.n + '</td><td class="r num">' + signedPct(b.factor) + '</td><td class="r num">' +
+          (bp.n ? signedPct(bp.liveRatio) + " (" + bp.n + ")" : "–") + '</td><td class="r num"><b>×' + b.heat.toFixed(2) + '</b></td><td class="r num">' + Math.round((1 - bp.weight) * 100) + "%</td></tr>";
+      });
+    });
+    h += "</tbody></table></div>" +
+      '<p class="small muted">Paid vs market: what this league paid against this season\'s market at the same position rank. Prior: the same, shrunk toward market while past sales are few (n / (n + 4)). ' +
+      "This draft: what this room has paid against the opponent model's expected price so far, and how many sales. Heat now: the multiplier on the room's expected price for that band (within a band, a player's tier can move it further). " +
+      "From history: the share of the heat still coming from past auctions. The board card's league-history note disappears once the draft settles (" + T.SETTLED_TOTAL + " sales, or " + T.SETTLED_AT_POS + " at a position). " +
+      "Heat changes only the room's expected price; walk-away, push floor and buy limit do not use it.</p>";
+    return h + "</div>";
+  }
+  // The board card's league-history note for one player, until the draft settles.
+  function tendLineHtml(key) {
+    if (!app.heat || !key) return "";
+    var a = app.heat.at(key);
+    if (!a || !a.line) return "";
+    var es = C.engineState(app.state, app.model, app.calc.derived);
+    var withH = E().opponentModel(es, key, { tendency: T.hookFor(app.heat, key) }).clearing;
+    var without = E().opponentModel(es, key, {}).clearing;
+    var nd = app.heat.drafts.length;
+    return '<p class="small note" id="tend-line">League history (' + nd + " draft" + (nd > 1 ? "s" : "") + "): " + esc(a.label) + " went <b>" +
+      Math.round(Math.abs(a.priorRaw - 1) * 100) + "% " + (a.priorRaw > 1 ? "over" : "under") + "</b> market. Room heat ×" + a.heat.toFixed(2) + ", " +
+      Math.round(a.fromPrior * 100) + "% from league history" + (withH != null && without != null ? "; the room is expected to pay about " + money(withH) + " (" + money(without) + " without history)" : "") +
+      ". Shown until this draft sets its own pattern.</p>";
+  }
+  function E() { return root.DraftEngine; }
 
   // ----------------------------------------------------------------- render
   function render() {
@@ -736,6 +842,8 @@
     if (act === "read-paste") return readPaste();
     if (act === "copy-link") return copyLink();
     if (act === "open-link") return openLink($("open-link").value);
+    if (act === "tend-read") return tendRead();
+    if (t.hasAttribute("data-tend-drop")) return tendDrop(Number(t.getAttribute("data-tend-drop")));
     if (act === "reset-draft") {
       if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + " sales.")) { app.state.picks = []; app.sel = null; app.setup.msg = null; return commit("Sales cleared."); }
       return;
@@ -751,6 +859,8 @@
     else if (t.id === "league-ref") app.setup.ref = t.value;
     else if (t.id === "league-paste") app.setup.paste = t.value;
     else if (t.id === "open-link") app.setup.link = t.value;
+    else if (t.id === "tend-paste") app.tend.paste = t.value;
+    else if (t.id === "tend-label") app.tend.label = t.value;
   }
 
   function onChange(e) {

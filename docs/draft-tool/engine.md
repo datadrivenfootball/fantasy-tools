@@ -325,3 +325,30 @@ pool is one player too large.
 The test also proves it can fail: three mutations (max bid without the $1
 reserve, push floor without the rival cap, inflation over the whole board)
 each break the worked example.
+
+## League tendencies (JEG-1838, prototype v16)
+
+`app/draft/draft-tendencies.js`, Setup section 5. Optional: with no past
+auction loaded nothing changes (state, link and board are byte-identical;
+`tests/test_draft_tendencies.py`, `tests/test_draft_tendencies_render.py`).
+
+- **Read:** a past results page (Yahoo, ESPN, Sleeper) through
+  `auction-paste.js`. Keepers and K/DEF are left out; a player the list does
+  not know counts by the position on his line. Saved in the link as each
+  position's prices (`state.tend`), at most 5 drafts.
+- **Prior:** each past price against this season's market price at the same
+  position rank, grouped in bands (QB/TE 1-3, 4-6, 7-12, 13+; RB/WR 1-6,
+  7-12, 13-24, 25+). raw = paid / market; f = 1 + (raw - 1) x n / (n + 4).
+  Prices beyond the end of the market list are left out. Past prices are put
+  on this league's budget (x budget / past budget).
+- **Heat:** this draft's sales against the opponent model's clearing price
+  just before each sale, with no tendency in it (no compounding). Position
+  layer hp = f + (ratio - f) x n / (n + 3); tier layer on top with the
+  same weight; clamped to 0.6-1.6.
+- **Use:** `opponentModel(..., {tendency: DraftTendencies.hookFor(heat,
+  key)})`. The board card shows the league-history note and the room's
+  expected price with and without history until the draft settles (36
+  sales, or 6 at the position). Walk-away, push floor and buy limit do not
+  use heat.
+- **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
+  auction results page yet.
