@@ -111,5 +111,36 @@ test("bare names, every team named like a defense: all teams read, edit box not 
   assert.strictEqual(read(text).ok, true);
 });
 
+// JEG-1718: short defense forms. On main before the fix "LA Rams" / "NY Giants" as Team 11's defense renamed Team 12
+// to the defense and lost it; "PIT D/ST" (all caps) and "BN Steelers" were dropped without a word.
+const USO = fixture("uso-bare-names.txt");
+const defenseOf = (res, teamName) => res.teams.find(t => t.name === teamName).unmatched.filter(u => u.pos === "DEF");
+test("short defense forms are rows, not team names, and each team keeps its defense", () => {
+  [["Rams", "LA Rams", "LAR"], ["Rams", "NY Giants", "NYG"], ["Steelers", "PIT D/ST", "PIT"], ["Steelers", "BN Steelers", "PIT"],
+   ["Steelers", "PIT Steelers", "PIT"]].forEach(([was, now, code]) => {
+    const text = USO.replace(new RegExp(`^${was}$`, "m"), now);
+    assert.deepStrictEqual(names(text), Array.from({length: 12}, (_, i) => `Team ${i + 1}`), now);
+    const res = read(text);
+    assert.strictEqual(res.ok, true, `${now}: ${res.reason}`);
+    assert.strictEqual(kdefCount(res), 24, `${now}: 12 kickers and 12 defenses kept`);
+    const owner = res.teams.find(t => t.unmatched.some(u => u.line === now));
+    assert.ok(owner, `${now}: kept on a team`);
+    assert.deepStrictEqual(defenseOf(res, owner.name).map(u => u.team), [code], `${now}: one defense, ${code}`);
+  });
+});
+test("ESPN's all-caps team cell under a named defense is not a second defense", () => {
+  const res = read("Team 1\nQB Josh Allen\nRB Bijan Robinson\nJets D/STJets D/ST\nNYJ D/ST\nTeam 2\nQB Jordan Love\nRB Saquon Barkley\nLions D/ST\nDET D/ST\n");
+  assert.strictEqual(res.ok, true, res.reason);
+  assert.deepStrictEqual(res.teams.map(t => defenseOf(res, t.name).map(u => u.team)), [["NYJ"], ["DET"]]);
+});
+test("the one-line reader names the team for each short form", () => {
+  [["NY Giants", "NYG"], ["NY Jets", "NYJ"], ["LA Rams", "LAR"], ["LA Chargers", "LAC"], ["KC Chiefs", "KC"], ["SF 49ers", "SF"],
+   ["DET D/ST", "DET"], ["BN Steelers", "PIT"], ["IR Lions", "DET"]].forEach(([line, code]) => {
+    const res = globalThis.DDFRosterPaste.extractPlayers(line, ROWS);
+    assert.deepStrictEqual(res.players, [], line);
+    assert.deepStrictEqual(res.unmatched.map(u => [u.pos, u.team]), [["DEF", code]], line);
+  });
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
