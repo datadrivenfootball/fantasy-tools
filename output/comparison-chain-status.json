@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-11T00:00:19.513356+00:00",
+  "run_at": "2026-12-11T00:16:31.054925+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco | fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
@@ -14,13 +14,18 @@
   "success": true,
   "outcome": "published_with_holds",
   "held": [
-    "cbsros",
     "fantasypros",
     "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco",
+      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco"
+    ]
+  },
   "held_detail": {
     "fantasypros": {
       "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -49,19 +54,6 @@
       "weeks_behind": 2,
       "hold_severity": "red",
       "rolled_back": 0
-    },
-    "cbsros": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "cbsros",
-        "cbsros_vorp"
-      ],
-      "sections": [
-        "cbsros"
-      ],
-      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: CJ Donaldson, Eli Heidenreich, Joe Mixon, Kene Nwangwu); parse notes: RB: 3 players listed with another position ",
-      "hold_severity": "amber",
-      "week": 14
     },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
@@ -105,10 +97,14 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco | fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco",
+        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 61 -> 62: dropped none; added isiah pacheco"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -251,7 +247,7 @@
     "fantasycalc": {
       "served_week": 14,
       "label_week": 14,
-      "published_at": "2026-12-10T18:05:50+00:00",
+      "published_at": "2026-12-11T00:11:49+00:00",
       "basis": "section_label",
       "expected_week": 14,
       "weeks_behind": 0,
@@ -301,7 +297,6 @@
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }
