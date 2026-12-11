@@ -239,6 +239,75 @@ class LiveDump(unittest.TestCase):
         from spec_reference import pipeline_live as pl
         self._check_live(pl.build(only=["ppr/12/sf0", "ppr/12/sf1"]))
 
+    def test_mixed_week_uses_the_week_view(self):
+        # JEG-1782 (Jeremy, 2026-12-01: "Port week-view rule"): on Tuesday
+        # 2026-12-01 only FantasyCalc (and one projection) served Week 13, yet
+        # VP-1.1 judged sources against the content week, so CBS, FantasyPros
+        # and USA Today were "unpublished" and the PPR/12 SF bench share came
+        # from FantasyCalc alone (0.0179 here, 0.0198 on the day). The JEG-1177
+        # week view stays on Week N while at most half the DDF Value sources
+        # serve N+1, prices a source ahead of it on its saved Week N copy, and
+        # takes the prior week as N-1. Seeded from the committed history: a
+        # patched index puts FantasyCalc alone on N+1 and FantasyPros and USA
+        # Today one week behind, so the guard does not depend on today's weeks.
+        import value_reference as vr
+        from spec_reference import pipeline_live as pl
+        paths = pl.default_paths()
+        real_hist = Path(paths["history"])
+        index = json.loads((real_hist / "index.json").read_text(encoding="utf-8"))
+
+        def saved(w, *sources):
+            p = real_hist / f"week-{w}.json"
+            if not p.exists():
+                return False
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            return all((doc.get("sources") or {}).get(s, {}).get("complete") for s in sources)
+
+        weeks = sorted(int(p.stem.split("-")[1]) for p in real_hist.glob("week-*.json"))
+        n = next((w for w in reversed(weeks)
+                  if saved(w, "cbs", "fantasycalc", *pl.PROJECTIONS)
+                  and saved(w - 1, "cbs", "fantasycalc", *pl.PROJECTIONS)), None)
+        if n is None:
+            self.skipTest("no two consecutive saved weeks with CBS, FantasyCalc and the projections")
+        fixture = json.loads(Path(paths["fixture"]).read_text(encoding="utf-8"))
+        served = {s: {**(index.get("served") or {}).get(s, {}), "week": n} for s in pl.SOURCE_ORDER}
+        served["fantasycalc"]["week"] = n + 1
+        served["fantasypros"]["week"] = served["usatoday"]["week"] = n - 1
+        for rec in served.values():
+            rec.pop("version", None)  # no superseded copies in this replay
+        index = {**index, "content_week": n + 1, "served": served,
+                 "fixture_built_at": fixture.get("built_at")}
+        only = ["ppr/12/sf0", "ppr/12/sf1"]
+        with tempfile.TemporaryDirectory() as tmp:
+            hist_dir = Path(tmp) / "history"
+            hist_dir.mkdir()
+            (hist_dir / "index.json").write_text(json.dumps(index), encoding="utf-8")
+            for p in real_hist.glob("week-*.json"):
+                (hist_dir / p.name).write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
+            rep = pl.build({"history": hist_dir}, only=only)
+            inp = vr.Inputs.load(Path(paths["fixture"]), Path(paths["players"]))
+            hist = vr.History(hist_dir)
+            ref = {sid: vr.Setting(inp, "ppr", 12, sf, hist=hist) for sid, sf in zip(only, (0, 1))}
+            ref = {sid: (st.week_view(), st.result()) for sid, st in ref.items()}
+        self._check_live(rep)
+        for sid in only:
+            s = rep["settings"][sid]
+            excluded = {e["key"]: e["reason"] for e in s["excluded"]}
+            self.assertEqual((s["week"]["week"], s["week"]["newest"]), (n, n + 1), sid)
+            self.assertEqual(s["week"]["prior_week"], n - 1, sid)
+            self.assertNotIn("cbs", excluded, sid)
+            self.assertNotIn("fantasycalc", excluded, sid)
+            self.assertEqual(excluded.get("fantasypros"), "unpublished", sid)
+            self.assertEqual(excluded.get("usatoday"), "unpublished", sid)
+            # Behind the view: left out entirely, not shown (no carry-forward).
+            self.assertNotIn("fantasypros", s["sources"], sid)
+            # The Python reference (curve-widget.js's twin) reads the same view.
+            view, res = ref[sid]
+            self.assertEqual(view["week"], n, sid)
+            self.assertEqual(sorted(s["included"]), sorted(res["included"]), sid)
+            for g, w in res["ddf_weights"].items():
+                self.assertAlmostEqual(s["ddf_weights"][g], w, places=12, msg=f"{sid} {g}")
+
     def test_every_projection_held_is_a_degenerate_week(self):
         # Chain run 573 (2026-10-17, JEG-chain573): the fidelity pulse held
         # espn, cbsros and razzball, so no projection was in I. VP-2.2 f (no
