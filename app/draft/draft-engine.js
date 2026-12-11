@@ -336,6 +336,8 @@
         var m = mergeStatLine(vegas[k], row);
         pts = fantasyPoints(m.line, league.scoring);
         if (tePremium) pts += tePremiumPoints(m.line, league.scoring, skill[k].pos);
+        // No projected receptions and no receptions prop: the premium has nothing to multiply.
+        if (tePremium && skill[k].pos === "TE" && !hasNum(row.rec) && !(vegas[k] && hasNum(vegas[k].rec))) tePremiumMissed[k] = "no-rec";
         source[k] = m.source;
       }
       if (isFinite(pts)) ppg[k] = pts / SEASON_GAMES;

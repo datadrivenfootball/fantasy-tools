@@ -36,8 +36,13 @@
   // key as Sleeper and the engine; kept only when it is not 0.
   var TE_PREMIUM_KEY = "bonus_rec_te";
   function _tePremiumValue(v) {
-    v = Number(v);
-    return isFinite(v) && v !== 0 && Math.abs(v) <= 10 ? Math.round(v * 1e6) / 1e6 : null;
+    v = Math.round(Number(v) * 1e6) / 1e6;
+    return isFinite(v) && v !== 0 && Math.abs(v) <= 10 ? v : null;
+  }
+  // A nonzero premium outside -10..10 is read and listed, never dropped without a word.
+  function _tePremiumOutOfRange(v) {
+    v = Math.round(Number(v) * 1e6) / 1e6;
+    return isFinite(v) && Math.abs(v) > 10;
   }
 
   // ---- parseRef -------------------------------------------------------
@@ -228,6 +233,7 @@
     var provenance = {};
     var tePremium = _tePremiumValue(sc[TE_PREMIUM_KEY]);
     if (tePremium !== null) { scoring[TE_PREMIUM_KEY] = tePremium; provenance["scoring." + TE_PREMIUM_KEY] = "imported"; }
+    var tePremiumNote = _tePremiumOutOfRange(sc[TE_PREMIUM_KEY]) ? TE_PREMIUM_KEY + " " + sc[TE_PREMIUM_KEY] + " (read, not applied: outside -10 to 10)" : null;
 
     // Slots
     var slots = _sleeperSlots(lg.roster_positions);
@@ -271,6 +277,7 @@
       var v = sc[k];
       if (typeof v === "number" && isFinite(v) && v !== 0) notes.push(k + " " + v + " (read, not applied)");
     });
+    if (tePremiumNote) notes.push(tePremiumNote);
 
     var recVal = typeof sc.rec === "number" ? sc.rec : 0;
     var scoringLabel = recVal >= 0.75 ? "PPR" : recVal >= 0.25 ? "Half PPR" : "Standard";
@@ -370,6 +377,7 @@
         if (engineKey === "rec" && slotId === "6" && !item.isReversal) {
           var premium = _tePremiumValue(v - pts);
           if (premium !== null) { scoring[TE_PREMIUM_KEY] = premium; provenance["scoring." + TE_PREMIUM_KEY] = "imported"; return; }
+          if (Math.round((v - pts) * 1e6) === 0) return; // rounds to no premium
         }
         notes.push(engineKey + " for " + (ESPN_SLOTS[slotId] || "slot " + slotId) + " " + v + " (read, not applied)");
       });
@@ -798,6 +806,7 @@
       if (rpM) { _parseYahooRosterLine(rpM[1], slots, found); continue; }
 
       var teRow = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
+      if (teRow && _tePremiumOutOfRange(teRow.value)) { notes.push(line + " (outside -10 to 10)"); unread.push(line); if (teRow.wrapped) i++; continue; }
       if (teRow) { scoring[TE_PREMIUM_KEY] = teRow.value; if (teRow.wrapped) i++; continue; }
       if (_unappliedPasteSetting(line)) {
         notes.push(line); unread.push(line); continue;
@@ -857,7 +866,7 @@
   // A TE premium row: "TE Premium 0.5", "Tight End Premium Receptions 0.5 pts",
   // "Reception Bonus - TE 0.5", value on the line or the next. A premium on
   // yards or touchdowns is another stat and stays unread. -> {value, wrapped} or null.
-  var TE_PREMIUM_LABEL = /^(?:(?:te|tight[ -]+end)[ -]+premium(?:[ -]+(?:\(?ppr\)?|(?:per[ -]+)?receptions?))?|(?:reception[ -]+bonus|bonus[ -]+rec(?:eption)?)[ -]+(?:-[ -]+)?te)\s*:?$/i;
+  var TE_PREMIUM_LABEL = /^(?:(?:te|tight[ -]+end)[ -]+premium(?:[ -]+(?:per[ -]+)?receptions?)?|(?:reception[ -]+bonus|bonus[ -]+rec(?:eption)?)[ -]+(?:-[ -]+)?te)\s*:?$/i;
   function _tePremiumRow(line, nextLine) {
     var m = line.match(/^(.*?)\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(?:pts?|points?)?$/i);
     if (m && TE_PREMIUM_LABEL.test(m[1].trim())) return { value: Number(m[2]), wrapped: false };
@@ -961,6 +970,7 @@
       }
 
       var teRowS = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
+      if (teRowS && _tePremiumOutOfRange(teRowS.value)) { notes.push(line + " (outside -10 to 10)"); unread.push(line); if (teRowS.wrapped) i++; continue; }
       if (teRowS) { scoring[TE_PREMIUM_KEY] = teRowS.value; if (teRowS.wrapped) i++; continue; }
       if (_unappliedPasteSetting(line)) {
         notes.push(line); unread.push(line); continue;

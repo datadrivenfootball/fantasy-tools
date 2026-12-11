@@ -235,5 +235,94 @@ return { applied: draw(lg, applied), stale: draw(lg, { }), fixed: draw(lg, appli
         self.assertNotIn("bonus_rec_te", self.out["cleared"]["scoring"])
 
 
+class TePremiumEnginePaths(unittest.TestCase):
+    """Vegas-only, points-only, no-receptions and override paths of ddfDraftValues (review of 43a4e2bfa)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = run("""
+const b = input;
+const skill = b.players.filter(p => ['QB', 'RB', 'WR', 'TE'].includes(p.pos));
+const tes = skill.filter(p => p.pos === 'TE');
+const vegasTe = tes[20], pointsTe = tes[21], noRecTe = tes[22], overTe = tes[23];
+const players = Object.fromEntries(skill.map(p => [p.key, { pos: p.pos, name: p.name }]));
+const proj = Object.fromEntries(skill.filter(p => p.proj).map(p => [p.key, p.proj]));
+delete proj[vegasTe.key];
+proj[pointsTe.key] = 150;
+const { rec, ...noRec } = proj[noRecTe.key]; proj[noRecTe.key] = noRec;
+const v = vegasTe.proj;
+const vegas = { [vegasTe.key]: { rec: 50, rec_yds: 600, rec_tds: 4, covered: ['rec', 'rec_yds', 'rec_tds'] } };
+const base = { teams: 12, budget: 200, scoring: Object.assign({}, E.SCORING_PRESETS.half), slots: C.defaultLeague().slots };
+const VM = require('./app/trade-value-chart/assets/value-model.js');
+const seen = [];
+const orig = VM.runValuePipeline;
+VM.runValuePipeline = function (args) { seen.push(args.sources.draft.values); return orig.apply(this, arguments); };
+const build = (bonus, overrides) => E.ddfDraftValues({ league: Object.assign({}, base, { scoring: Object.assign({}, base.scoring, bonus == null ? {} : { bonus_rec_te: bonus }) }),
+  players, projections: { fp: proj }, vegas, vegasScale: false, lineupConfig: LINEUP, overrides: overrides || {} });
+const off = build(null), on = build(0.5), over = build(0.5, { [pointsTe.key]: 3 });
+VM.runValuePipeline = orig;
+return { vegasDelta: seen[1][vegasTe.key] - seen[0][vegasTe.key], vegasSource: on.source[vegasTe.key],
+  pointsSame: seen[1][pointsTe.key] === seen[0][pointsTe.key], noRecSame: seen[1][noRecTe.key] === seen[0][noRecTe.key],
+  missed: on.tePremiumMissed, overMissed: over.tePremiumMissed, keys: { pointsTe: pointsTe.key, noRecTe: noRecTe.key } };
+""", bundle())
+
+    def test_vegas_only_te_gets_premium_on_prop_receptions(self):
+        self.assertEqual(self.out["vegasSource"], "vegas")
+        self.assertAlmostEqual(self.out["vegasDelta"], 50 * 0.5 / 17, places=9)
+
+    def test_points_only_and_no_receptions_are_flagged_not_guessed(self):
+        k = self.out["keys"]
+        self.assertTrue(self.out["pointsSame"])
+        self.assertTrue(self.out["noRecSame"])
+        self.assertEqual(self.out["missed"], {k["pointsTe"]: "points-only", k["noRecTe"]: "no-rec"})
+
+    def test_override_clears_flag(self):
+        self.assertEqual(self.out["overMissed"], {self.out["keys"]["noRecTe"]: "no-rec"})
+
+
+class TePremiumImportEdges(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lg = json.loads((FIX / "sleeper_league.json").read_text())
+        espn = json.loads((FIX / "espn_league.json").read_text())
+        yahoo = (FIX / "yahoo_settings_paste-reconstructed.txt").read_text()
+        cls.out = run("""
+const L = require('./app/draft/draft-league.js');
+const espnWith = (ov, extra) => { const j = JSON.parse(JSON.stringify(input.espn));
+  j.settings.scoringSettings.scoringItems.forEach(it => { if (it.statId === 53) Object.assign(it, { pointsOverrides: ov }, extra || {}); });
+  return L.fromEspn(j); };
+const base53 = input.espn.settings.scoringSettings.scoringItems.find(it => it.statId === 53).points;
+const paste = row => { const r = L.parsePaste(input.yahoo + '\\n' + row); return { te: r.league.scoring.bonus_rec_te, src: r.league.provenance['scoring.bonus_rec_te'],
+  unread: r.unread, notes: r.league.notes }; };
+const sl = L.fromSleeper(Object.assign({}, input.lg, { scoring_settings: Object.assign({}, input.lg.scoring_settings, { bonus_rec_te: 15 }) }), [], []);
+return { big: paste('TE Premium\\t15'), tiny: paste('TE Premium Receptions\\t0.0000001'), ppr: paste('TE Premium (PPR) 1.5'),
+  sleeperBig: { te: sl.scoring.bonus_rec_te, notes: sl.notes },
+  espnTiny: espnWith({ 6: base53 + 1e-10 }), espnBig: espnWith({ 6: base53 + 12 }), espnZero: espnWith({ 6: 0 }), base53 };
+""", {"lg": lg, "espn": espn, "yahoo": yahoo})
+
+    def test_out_of_range_is_listed_not_dropped(self):
+        big = self.out["big"]
+        self.assertIsNone(big.get("te"))
+        self.assertIn("TE Premium 15", big["unread"])
+        self.assertIn("TE Premium 15 (outside -10 to 10)", big["notes"])
+        self.assertIsNone(self.out["sleeperBig"].get("te"))
+        self.assertIn("bonus_rec_te 15 (read, not applied: outside -10 to 10)", self.out["sleeperBig"]["notes"])
+        self.assertNotIn("bonus_rec_te", self.out["espnBig"]["scoring"])
+        self.assertTrue([n for n in self.out["espnBig"]["notes"] if "for TE" in n])
+
+    def test_tiny_value_is_no_premium(self):
+        self.assertIsNone(self.out["tiny"].get("te"))
+        self.assertIsNone(self.out["tiny"].get("src"))
+        self.assertNotIn("bonus_rec_te", self.out["espnTiny"]["scoring"])
+        self.assertEqual(self.out["espnTiny"]["provenance"], {})
+        self.assertFalse([n for n in self.out["espnTiny"]["notes"] if "for TE" in n])
+
+    def test_ambiguous_ppr_row_stays_unread(self):
+        self.assertIsNone(self.out["ppr"].get("te"))
+
+    def test_espn_override_zero_is_minus_base(self):
+        self.assertEqual(self.out["espnZero"]["scoring"]["bonus_rec_te"], -self.out["base53"])
+
+
 if __name__ == "__main__":
     unittest.main()

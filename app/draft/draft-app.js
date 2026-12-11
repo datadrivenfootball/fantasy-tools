@@ -490,7 +490,7 @@
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
         "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") +
-          (m.tePremiumMissed && m.tePremiumMissed[k] ? ' <span class="small" data-te-premium="missed" title="Priced without the TE premium: no projected receptions">· no TE premium</span>' : "") + "</td>" +
+          (m.tePremiumMissed && m.tePremiumMissed[k] ? ' <span class="small" data-te-premium="missed" title="No projected receptions, so this price is the market price without the TE premium">· TE premium not in this price</span>' : "") + "</td>" +
         '<td><span class="stepper' + (ovr ? " ovr" : "") + '"><button type="button" data-ovr="-1" aria-label="Lower DDF Value">−</button>' +
         '<input data-ovr-input inputmode="decimal" aria-label="DDF Value for ' + esc(p.name) + '" value="' + (val == null ? "" : (Math.round(val * 10) / 10).toFixed(1)) + '">' +
         '<button type="button" data-ovr="1" aria-label="Raise DDF Value">+</button></span>' +
@@ -781,7 +781,13 @@
       return editLeague(function (lg) { if (v.trim()) lg.teams[tn].name = v.trim(); });
     }
     if (t.hasAttribute("data-slot")) return editLeague(function (lg) { lg.slots[t.getAttribute("data-slot")] = Number(v); });
-    if (t.hasAttribute("data-score")) return editLeague(function (lg) { if (isFinite(Number(v)) && v !== "") { lg.scoring[t.getAttribute("data-score")] = Number(v); lg.scoringLabel = C.scoringLabel(lg.scoring); } });
+    if (t.hasAttribute("data-score")) return editLeague(function (lg) {
+      if (!isFinite(Number(v)) || v === "") return;
+      var key = t.getAttribute("data-score");
+      // TE premium is held to -10..10 here, as normalizeLeague would otherwise drop it.
+      lg.scoring[key] = key === C.TE_PREMIUM_KEY ? Math.max(-10, Math.min(10, Number(v))) : Number(v);
+      lg.scoringLabel = C.scoringLabel(lg.scoring);
+    });
     var f = t.getAttribute("data-lg");
     if (f === "name") return editLeague(function (lg) { lg.name = v; });
     if (f === "minBid") return editLeague(function (lg) { lg.minBid = Number(v); });
