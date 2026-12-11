@@ -32,6 +32,14 @@
 
   var DEFAULT_SLOTS = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BN: 6 };
 
+  // TE premium: extra points per reception for tight ends (JEG-1838). Same
+  // key as Sleeper and the engine; kept only when it is not 0.
+  var TE_PREMIUM_KEY = "bonus_rec_te";
+  function _tePremiumValue(v) {
+    v = Number(v);
+    return isFinite(v) && v !== 0 && Math.abs(v) <= 10 ? Math.round(v * 1e6) / 1e6 : null;
+  }
+
   // ---- parseRef -------------------------------------------------------
 
   // Accepts league URLs from each platform and bare IDs.
@@ -217,6 +225,10 @@
       scoring[engineKey] = (typeof v === "number" && isFinite(v)) ? v : DEFAULT_SCORING[engineKey];
     });
 
+    var provenance = {};
+    var tePremium = _tePremiumValue(sc[TE_PREMIUM_KEY]);
+    if (tePremium !== null) { scoring[TE_PREMIUM_KEY] = tePremium; provenance["scoring." + TE_PREMIUM_KEY] = "imported"; }
+
     // Slots
     var slots = _sleeperSlots(lg.roster_positions);
 
@@ -251,11 +263,11 @@
       teams.push({ name: userName(owner) || "Team " + (i + 1), budget: budget });
     }
 
-    // Scoring the engine has no key for (TE premium, bonuses, first downs,
-    // 2-point conversions) is read and listed, not applied.
+    // Scoring the engine has no key for (bonuses, first downs, 2-point
+    // conversions) is read and listed, not applied. TE premium is applied.
     var notes = [];
     Object.keys(sc).sort().forEach(function (k) {
-      if (SLEEPER_SCORING[k] || !SLEEPER_OFFENSE_UNREAD.test(k)) return;
+      if (SLEEPER_SCORING[k] || k === TE_PREMIUM_KEY || !SLEEPER_OFFENSE_UNREAD.test(k)) return;
       var v = sc[k];
       if (typeof v === "number" && isFinite(v) && v !== 0) notes.push(k + " " + v + " (read, not applied)");
     });
@@ -274,7 +286,8 @@
       slots: slots,
       scoring: scoring,
       scoringLabel: scoringLabel,
-      notes: notes
+      notes: notes,
+      provenance: provenance
     };
   }
 
@@ -332,7 +345,7 @@
 
     // Scoring
     var scoring = {};
-    var notes = [];
+    var notes = [], provenance = {};
     Object.keys(DEFAULT_SCORING).forEach(function (k) { scoring[k] = DEFAULT_SCORING[k]; });
     (scoringS.scoringItems || []).forEach(function (item) {
       if (!item) return;
@@ -347,12 +360,17 @@
       if (!isFinite(pts)) return;
       // isReversal: true means the event subtracts; negate the value.
       scoring[engineKey] = item.isReversal ? -pts : pts;
-      // Position overrides (TE premium is stat 53 with slot 6) are read, not applied.
+      // Position overrides: TE premium is stat 53 with slot 6, applied as the
+      // TE rate less the base rate. Any other override is read, not applied.
       var ov = item.pointsOverrides || {};
       Object.keys(ov).sort().forEach(function (slotId) {
         var v = Number(ov[slotId]);
         // Equal to the base rate changes nothing; 0 is kept (it removes the points for that position).
         if (!isFinite(v) || v === pts) return;
+        if (engineKey === "rec" && slotId === "6" && !item.isReversal) {
+          var premium = _tePremiumValue(v - pts);
+          if (premium !== null) { scoring[TE_PREMIUM_KEY] = premium; provenance["scoring." + TE_PREMIUM_KEY] = "imported"; return; }
+        }
         notes.push(engineKey + " for " + (ESPN_SLOTS[slotId] || "slot " + slotId) + " " + v + " (read, not applied)");
       });
     });
@@ -377,7 +395,8 @@
       slots: slots,
       scoring: scoring,
       scoringLabel: scoringLabel,
-      notes: notes
+      notes: notes,
+      provenance: provenance
     };
   }
 
@@ -778,6 +797,8 @@
       var rpM = line.match(/^roster positions[:\s]+([QRWTKDEFBNa-z,/ ]+)$/i);
       if (rpM) { _parseYahooRosterLine(rpM[1], slots, found); continue; }
 
+      var teRow = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
+      if (teRow) { scoring[TE_PREMIUM_KEY] = teRow.value; if (teRow.wrapped) i++; continue; }
       if (_unappliedPasteSetting(line)) {
         notes.push(line); unread.push(line); continue;
       }
@@ -831,6 +852,20 @@
     });
     Object.keys(slotMap).forEach(function (k) { slots[k] = slotMap[k]; });
     found.push("slots");
+  }
+
+  // A TE premium row: "TE Premium 0.5", "Tight End Premium Receptions 0.5 pts",
+  // "Reception Bonus - TE 0.5", value on the line or the next. A premium on
+  // yards or touchdowns is another stat and stays unread. -> {value, wrapped} or null.
+  var TE_PREMIUM_LABEL = /^(?:(?:te|tight[ -]+end)[ -]+premium(?:[ -]+(?:\(?ppr\)?|(?:per[ -]+)?receptions?))?|(?:reception[ -]+bonus|bonus[ -]+rec(?:eption)?)[ -]+(?:-[ -]+)?te)\s*:?$/i;
+  function _tePremiumRow(line, nextLine) {
+    var m = line.match(/^(.*?)\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(?:pts?|points?)?$/i);
+    if (m && TE_PREMIUM_LABEL.test(m[1].trim())) return { value: Number(m[2]), wrapped: false };
+    if (TE_PREMIUM_LABEL.test(line.trim())) {
+      var v = _wrappedPastePoints(nextLine || "");
+      if (v !== null) return { value: v, wrapped: true };
+    }
+    return null;
   }
 
   // Explicit modifiers can contain the same phrase as a supported base stat.
@@ -925,6 +960,8 @@
         }
       }
 
+      var teRowS = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
+      if (teRowS) { scoring[TE_PREMIUM_KEY] = teRowS.value; if (teRowS.wrapped) i++; continue; }
       if (_unappliedPasteSetting(line)) {
         notes.push(line); unread.push(line); continue;
       }
@@ -984,6 +1021,9 @@
       }
     });
 
+    var tePremium = _tePremiumValue(scoring[TE_PREMIUM_KEY]);
+    if (tePremium !== null) { finalScoring[TE_PREMIUM_KEY] = tePremium; found.push("scoring." + TE_PREMIUM_KEY); }
+
     var finalBudget = budget !== null ? budget : 200;
     if (budget === null) missing.push("budget");
 
@@ -1024,6 +1064,7 @@
     Object.keys(DEFAULT_SCORING).forEach(function (k) {
       p["scoring." + k] = Number.isFinite(scoring[k]) ? "imported" : "default";
     });
+    if (tePremium !== null) p["scoring." + TE_PREMIUM_KEY] = "imported";
     var ok = !slotsMissing || Object.keys(scoring).length > 0 || budget !== null;
 
     return { ok: ok, platform: platform, league: league, found: found, missing: missing, unread: unread };

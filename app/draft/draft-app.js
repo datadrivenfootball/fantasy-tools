@@ -275,6 +275,7 @@
     mark("teams", before.teams.length, after.teams.length);
     C.SLOT_KEYS.forEach(function (k) { mark("slot." + k, before.slots[k], after.slots[k]); });
     C.SCORING_KEYS.forEach(function (k) { mark("scoring." + k, before.scoring[k], after.scoring[k]); });
+    mark("scoring." + C.TE_PREMIUM_KEY, before.scoring[C.TE_PREMIUM_KEY] || 0, after.scoring[C.TE_PREMIUM_KEY] || 0);
     app.state = C.normalizeState(app.state);
     rebuild();
     return commit();
@@ -488,7 +489,8 @@
         (sold ? " · sold $" + sold[1] : "") + "</span></td>" +
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
-        "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") + "</td>" +
+        "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") +
+          (m.tePremiumMissed && m.tePremiumMissed[k] ? ' <span class="small" data-te-premium="missed" title="Priced without the TE premium: no projected receptions">· no TE premium</span>' : "") + "</td>" +
         '<td><span class="stepper' + (ovr ? " ovr" : "") + '"><button type="button" data-ovr="-1" aria-label="Lower DDF Value">−</button>' +
         '<input data-ovr-input inputmode="decimal" aria-label="DDF Value for ' + esc(p.name) + '" value="' + (val == null ? "" : (Math.round(val * 10) / 10).toFixed(1)) + '">' +
         '<button type="button" data-ovr="1" aria-label="Raise DDF Value">+</button></span>' +
@@ -541,8 +543,18 @@
   // ------------------------------------------------------------------ setup
   function settingSourceTag(league, key) {
     var source = league.provenance && league.provenance[key];
-    if (["imported", "assumed", "default", "edited"].indexOf(source) < 0) return "";
-    return ' <span class="small muted" data-setting-source="' + source + '">(' + source + ')</span>';
+    var tag = ["imported", "assumed", "default", "edited"].indexOf(source) < 0 ? ""
+      : ' <span class="small muted" data-setting-source="' + source + '">(' + source + ')</span>';
+    return tag + notInValuesTag(league, key);
+  }
+
+  // A setting that is set but that the values on screen were built without
+  // (a fixed model, or a build from before the setting existed). Only TE
+  // premium can be in that state: the build marks it applied with tePremiumMissed.
+  function notInValuesTag(league, key) {
+    if (key !== "scoring." + C.TE_PREMIUM_KEY || !league.scoring[C.TE_PREMIUM_KEY]) return "";
+    if (app.model && !app.fixedModel && app.model.tePremiumMissed) return "";
+    return ' <span class="small" style="color:var(--attention-text);font-weight:600" data-setting-source="not-in-values">(not in values yet)</span>';
   }
 
   function setupHtml() {
@@ -574,7 +586,8 @@
       '<h3 style="margin-top:6px">Roster slots per team</h3><div class="form">' +
       C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
       '<h3 style="margin-top:6px">Scoring (points) · ' + esc(C.scoringLabel(lg.scoring)) + '</h3><div class="form">' +
-      SCORING_FIELDS.map(function (f) { return "<label><span>" + f[1] + settingSourceTag(lg, "scoring." + f[0]) + '</span><input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") + "</div>" +
+      SCORING_FIELDS.map(function (f) { return "<label><span>" + f[1] + settingSourceTag(lg, "scoring." + f[0]) + '</span><input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") +
+      '<label><span>TE premium (extra per TE catch)' + settingSourceTag(lg, "scoring." + C.TE_PREMIUM_KEY) + '</span><input type="number" step="any" min="-10" max="10" data-score="' + C.TE_PREMIUM_KEY + '" value="' + (lg.scoring[C.TE_PREMIUM_KEY] || 0) + '"></label>' + "</div>" +
       (lg.notes.length ? '<p class="warn" id="league-notes">Not applied to values: ' + esc(lg.notes.join("; ")) + ".</p>" : "") + "</div>";
     h += "</div><div class=\"stack\">";
 
