@@ -200,7 +200,12 @@ def main():
         return 0
     if args.check_inherited:
         log = sys.stdin.read()
-        all_known, failing, entry_map = pr_gate_inherited(log, entries, args.context)
+        try:
+            known_entries = load_registry(args.registry)
+        except (OSError, ValueError, TypeError) as exc:
+            print(f"Malformed registry: {exc}", file=sys.stderr)
+            return 1
+        all_known, failing, entry_map = pr_gate_inherited(log, known_entries, args.context)
         print(json.dumps({'all_known': all_known, 'failing_tests': failing, 'entries': entry_map}))
         if not failing:
             return 2  # no failures found in log

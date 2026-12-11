@@ -105,23 +105,41 @@ SUMMARY="${GATE_HOME}/summary-${SHORT}-$$.txt"
 
 MAIN_SHA="$(git rev-parse origin/main)"
 MAIN_WT=""
-MAIN_TESTS_CACHE="${GATE_HOME}/results/main-${MAIN_SHA:0:12}-tests.json"
+MAIN_READY=0
+# The main comparison uses the PR's pinned data snapshot (JEG-1923), so "fails on
+# main" means main's code fails on the same data. The cache key holds both.
+SNAP_TREE="$(git rev-parse -q --verify "${SHA}:tests/data-snapshot" 2>/dev/null || echo live)"
+MAIN_TESTS_CACHE="${GATE_HOME}/results/main-${MAIN_SHA:0:12}-${SNAP_TREE:0:12}-tests.json"
 
-# Lazily create a main worktree and cache per-test results for inheritance checks.
+# A main worktree. The registry and baseline_reds.py are read from it, never from
+# the PR, so a PR cannot excuse its own failures by adding a registry entry.
 ensure_main_wt() {
   [ -z "${MAIN_WT}" ] || return 0
   MAIN_WT="${GATE_HOME}/wt-main-${MAIN_SHA:0:9}-$$"
   git worktree add -q --detach "${MAIN_WT}" "${MAIN_SHA}" 2>>"${LOG}" || { MAIN_WT=""; return 1; }
 }
 
+# Build main the way the PR's steps were built: the PR's data snapshot, then make sync.
+prepare_main_build() {
+  [ "${MAIN_READY}" -eq 0 ] || return 0
+  ensure_main_wt || return 1
+  echo "=== main comparison: building ${MAIN_SHA:0:9} on the PR's data snapshot" >> "${LOG}"
+  if [ -f "${WT}/tests/use_data_snapshot.py" ]; then
+    rm -rf "${MAIN_WT}/tests/data-snapshot"
+    cp -R "${WT}/tests/data-snapshot" "${MAIN_WT}/tests/data-snapshot" || return 1
+    "${VENV}/bin/python" "${WT}/tests/use_data_snapshot.py" --apply --force --root "${MAIN_WT}" >> "${LOG}" 2>&1 || return 1
+  fi
+  (cd "${MAIN_WT}" && make sync) >> "${LOG}" 2>&1 || return 1
+  MAIN_READY=1
+}
+
 # verify_on_main test1 test2 ...
-# Returns 0 only if every test also fails on origin/main (cached or run live).
+# Returns 0 only if every test also fails on origin/main (cached or run now).
 verify_on_main() {
   local tests=("$@")
   local cached="{}"
   [ -f "${MAIN_TESTS_CACHE}" ] && cached="$(cat "${MAIN_TESTS_CACHE}")"
 
-  # Find tests not yet cached.
   local uncached
   uncached="$("${VENV}/bin/python" -c "
 import json, sys
@@ -130,20 +148,18 @@ print('\n'.join(t for t in sys.argv[2:] if t not in d))
 " "${cached}" "${tests[@]}")"
 
   if [ -n "${uncached}" ]; then
-    ensure_main_wt || return 1
+    prepare_main_build || return 1
     local run_log
     run_log="$(mktemp)"
     (cd "${MAIN_WT}" && "${VENV}/bin/python" -m unittest -v ${uncached} 2>&1) > "${run_log}" || true
+    cat "${run_log}" >> "${LOG}"
     local new_results
-    new_results="$("${VENV}/bin/python" -c "
+    new_results="$(cd "${MAIN_WT}" && "${VENV}/bin/python" -c "
 import json, sys
-sys.path.insert(0, sys.argv[1])
-from baseline_reds import results
-with open(sys.argv[2]) as f:
-    log = f.read()
-r = results(log)
+from pipelines.baseline_reds import results
+r = results(open(sys.argv[1]).read())
 print(json.dumps({t: ('fail' if o == 'red' else 'pass') for t, o in r.items()}))
-" "${SCRIPT_DIR}/../pipelines" "${run_log}")" || { rm -f "${run_log}"; return 1; }
+" "${run_log}")" || { rm -f "${run_log}"; return 1; }
     rm -f "${run_log}"
     cached="$("${VENV}/bin/python" -c "
 import json, sys
@@ -163,14 +179,16 @@ sys.exit(0 if tests and all(d.get(t) == 'fail' for t in tests) else 1)
 }
 
 # check_step_inherited <step_log_content>
-# Returns 0 and sets INHERIT_TICKETS if every failure in the step log is registry-known
-# AND also fails on current origin/main.
+# Returns 0 and sets INHERIT_TICKETS if every failure in the step log has an entry
+# in main's registry AND also fails on current origin/main.
 INHERIT_TICKETS=""
 check_step_inherited() {
   local step_log="$1"
+  ensure_main_wt || return 1
   local check_json
-  check_json="$(printf '%s' "${step_log}" | \
-    "${VENV}/bin/python" -m pipelines.baseline_reds --check-inherited --context local 2>>"${LOG}")" \
+  check_json="$(printf '%s' "${step_log}" | (cd "${MAIN_WT}" && \
+    "${VENV}/bin/python" -m pipelines.baseline_reds --check-inherited --context local \
+      --registry "${MAIN_WT}/docs/baseline-reds/registry.json") 2>>"${LOG}")" \
     || return 1
 
   local all_known failing_tests

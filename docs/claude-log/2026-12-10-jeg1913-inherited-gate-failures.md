@@ -31,3 +31,18 @@ the step is now marked INHERITED rather than FAIL and the gate still passes.
 
 - Real gate run on a main-red PR: requires the Mac runner during a main-red period.
   `merge-pr.sh` accepts `passed; N inherited …` format (glob `passed*` unchanged).
+
+## 2026-12-11 - rework after review (JEG-1913)
+
+- Rebased on main without the unrelated JEG-1783 commit (`1cbc12978`).
+- `--check-inherited` used `entries` before the registry was loaded (NameError), so no step
+  could ever be marked INHERITED. It now loads `--registry` itself. New CLI tests run the
+  exact command the gate runs.
+- The registry and checker now come from the `origin/main` checkout, not the gate's cwd
+  or the PR. The old `SCRIPT_DIR/../pipelines` path did not exist in the installed runner.
+- The main comparison applies the PR's data snapshot and runs `make sync` before the failing
+  tests, the same way the PR's steps ran. Before, it ran main's tests on live data with no build,
+  which could call a failure "inherited" for the wrong reason. The cache key now includes the snapshot tree.
+- Not done: checking that the registry ticket is still open in Linear. That needs a Linear call
+  from the gate. Entry `expires` dates cover staleness for now.
+- Checks: `python3 -m unittest tests.test_gate_inherited` (14 OK); `bash -n ci/local/pr-gate.sh`.
