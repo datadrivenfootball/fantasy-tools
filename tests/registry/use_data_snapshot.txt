@@ -1,0 +1,5 @@
+# JEG-1923: the PR gate tests the PR's code on the pinned data snapshot. A
+# data-only commit on main does not reach the tests; a PR's own data changes
+# still do; deploy-cloudflare.sh refuses a checkout holding the snapshot.
+shard: 2
+run: python3 -m unittest tests.test_use_data_snapshot
