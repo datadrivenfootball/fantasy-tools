@@ -467,6 +467,26 @@ class DraftPage(unittest.TestCase):
         # The refusal-reason element should be gone after the sale
         self.assertIsNone(page.query_selector("#refusal-reason"))
 
+    def test_stale_banner_fits_390_and_guard_fails_on_old_css(self):
+        """JEG-1838: .warn's 13px font overrode .tag's 11px and pushed the stale banner 14px past 390px."""
+        probe = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        stale = preview_script(hours_after_pull=50)
+        page = self.open(script=stale, width=390)
+        for key, banner in (("b", "#stale"), ("v", "#v-stale")):
+            page.keyboard.press(key)
+            self.assertTrue(page.is_visible(banner), banner)
+            self.assertLessEqual(page.evaluate(probe), 0, banner)
+        css = (ROOT / "app" / "draft" / "draft.css").read_text(encoding="utf-8")
+        fixed = ".tag.warn{font-size:11px}"
+        self.assertIn(fixed, css, "stale mutation anchor")
+        old = self.open(script=stale, width=390, routes={
+            "**/draft.css*": lambda route: route.fulfill(status=200, content_type="text/css", body=css.replace(fixed, ""))})
+        over = []
+        for key in ("b", "v"):
+            old.keyboard.press(key)
+            over.append(old.evaluate(probe))
+        self.assertTrue(any(o > 0 for o in over), f"old CSS was not caught: {over}")
+
     def test_phone_width_has_no_horizontal_scroll(self):
         page = self.open(width=375)
         for key in ("l", "b", "v", "r"):

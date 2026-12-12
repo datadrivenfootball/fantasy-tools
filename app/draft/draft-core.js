@@ -16,7 +16,9 @@
 //      wrapper and check; format version 2 = a draft-tool state).
 //
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
-//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room"}
+//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room",
+//   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
+//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
 //   scoringLabel, notes}
@@ -30,6 +32,9 @@
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"];
   var STARTER_SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST"];
   var SCORING_KEYS = ["pass_yds", "pass_tds", "ints", "rush_yds", "rush_tds", "rec", "rec_yds", "rec_tds", "fum_lost"];
+  // TE premium (extra points per TE reception) is kept only when it is not 0,
+  // so a league without one keeps the exact shape (and link) it had before.
+  var TE_PREMIUM_KEY = E.TE_PREMIUM_KEY;
   // A tier is a price band: it holds every player at the position priced
   // within the larger of $3 and 20% of the tier's best player.
   var TIER_GAP_DOLLARS = 3, TIER_GAP_SHARE = 0.2;
@@ -63,10 +68,20 @@
       var v = Number(l.scoring && l.scoring[k]);
       scoring[k] = l.scoring && isFinite(v) ? v : d.scoring[k];
     });
-    return { platform: String(l.platform || d.platform), leagueId: l.leagueId == null ? null : String(l.leagueId),
+    var tePremium = Number(l.scoring && l.scoring[TE_PREMIUM_KEY]);
+    if (isFinite(tePremium) && tePremium !== 0 && Math.abs(tePremium) <= 10) scoring[TE_PREMIUM_KEY] = tePremium;
+    var p = {};
+    ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.map(function (k) { return "slot." + k; }),
+      SCORING_KEYS.concat([TE_PREMIUM_KEY]).map(function (k) { return "scoring." + k; })).forEach(function (k) {
+      var source = l.provenance && l.provenance[k];
+      if (["imported", "assumed", "default", "edited"].indexOf(source) >= 0) p[k] = source;
+    });
+    var result = { platform: String(l.platform || d.platform), leagueId: l.leagueId == null ? null : String(l.leagueId),
       name: String(l.name || d.name).slice(0, 60), teams: teams, budget: budget, minBid: int(l.minBid, 1, 100, 1),
       slots: slots, scoring: scoring, scoringLabel: String(l.scoringLabel || scoringLabel(scoring)),
       notes: capNotes((Array.isArray(l.notes) ? l.notes : []).map(String)) };
+    if (Object.keys(p).length) result.provenance = p;
+    return result;
   }
 
   // At most 20 notes; past that, 19 and a count of the rest, so none drop without a word.
@@ -123,8 +138,10 @@
       var m = (prices.market[b] || 0) - (prices.market[a] || 0);
       return m || (a < b ? -1 : a > b ? 1 : 0);
     });
-    return { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
+    var model = { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
       order: order, counts: build.counts, vegasUsed: build.vegasUsed, formats: { ecr: fmt, espn: efmt } };
+    if (build.tePremiumMissed) model.tePremiumMissed = build.tePremiumMissed;
+    return model;
   }
 
   // Tier per priced player, by position, from our prices.
@@ -192,8 +209,17 @@
       var v = Number(s.overrides[k]);
       if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.round(v * 10) / 10;
     });
-    return { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
+    var out = { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
       overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal" };
+    // Past auctions (JEG-1838): kept only when there are some, so a state
+    // without them is exactly what it was before.
+    if (s && Array.isArray(s.tend) && s.tend.length) {
+      var T = root.DraftTendencies;
+      if (!T && typeof require === "function") T = require("./draft-tendencies.js");
+      var tend = T ? T.normalizeDrafts(s.tend) : [];
+      if (tend.length) out.tend = tend;
+    }
+    return out;
   }
 
   // Fill a team's slots with the players it owns: each position's own slots
@@ -407,7 +433,7 @@
   }
 
   var DraftCore = {
-    SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS,
+    SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS, TE_PREMIUM_KEY: TE_PREMIUM_KEY,
     TIER_GAP_DOLLARS: TIER_GAP_DOLLARS, TIER_GAP_SHARE: TIER_GAP_SHARE,
     defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
