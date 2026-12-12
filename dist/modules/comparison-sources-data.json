@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-11T23:29:27.754193+00:00",
+  "built_at": "2026-12-12T00:44:58.168048+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -3382,7 +3382,7 @@
       "name": "CBS",
       "native_unit": "CBS chart points (their ~5\u201347 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-11T23:29:27Z",
+      "promoted_at": "2026-12-12T00:44:58Z",
       "promoted_from_review": "cbs-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-01T20:28:09+00:00; reindex mapping updated.",
       "provenance_note": "RB/WR/TE values are published per scoring column. QB values are IMPLIED: CBS publishes 1QB-4 / 1QB-6 / 2QB, so the 1QB-4 column is reused for every scoring mode. QBs with '--' in the 1QB columns carry 2QB-only value and are not covered in 1QB.",
@@ -3395,7 +3395,7 @@
         "snapshot_fetched_at": "2026-12-01T20:28:09+00:00",
         "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/cbs/week-13/snapshot-manifest.json",
         "source": "cbs",
-        "source_pulled_at": "2026-12-11T23:27:35Z",
+        "source_pulled_at": "2026-12-12T00:42:24Z",
         "source_url": "https://www.cbssports.com/fantasy/football/news/dave-richards-week-13-trade-chart-rest-of-season-rankings-blake-corum-rises-while-saints-stars-slip/",
         "vintage_kind": "week_designated",
         "week_designated": 13
@@ -44179,7 +44179,7 @@
         "stale": false,
         "vintage": "2026-12-11"
       },
-      "fetched_at": "2026-12-11T23:29:26Z",
+      "fetched_at": "2026-12-12T00:44:56Z",
       "kind": "model projections, valued by our model",
       "lineage": {
         "raw_built_at": "2026-12-11T19:46:25Z",
@@ -46098,7 +46098,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-11T23:29:21Z",
+      "promoted_at": "2026-12-12T00:44:51Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-11T22:05:39+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46138,7 +46138,7 @@
         "snapshot_fetched_at": "2026-12-11T22:05:39+00:00",
         "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-11T23:27:32Z",
+        "source_pulled_at": "2026-12-12T00:42:21Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 14
@@ -61805,7 +61805,16 @@
       "snapshot_id": "sha256:8f623df7f1c1ab137e3b14ef366ca749151faefea74a314da2ded4f61df49a63",
       "source_url": "https://football.razzball.com/projections-qb-restofseason/",
       "vintage": "2026-12-11",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 14,
+        "root": "razzball",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-11@2026-12-11T23:26:03.117878Z",
+        "since": "2026-12-12T00:40:22.603543Z",
+        "hold_level": "amber"
+      }
     },
     "usatoday": {
       "claimed_settings": "12-team, 1-QB leagues. STD / Half / Full PPR columns; QB table has 1QB / 6-pt-TD / Superflex columns. QB uses the 1QB column for all scoring (no per-scoring QB column published).",
