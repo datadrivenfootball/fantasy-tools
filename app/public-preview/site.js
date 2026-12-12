@@ -215,7 +215,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
 
     /* Menu label: "More" on desktop, "Menu" on mobile (CSS switches them). */
     if(!button.querySelector('.lbl-menu')){
-      button.innerHTML = '<span class="ddf-lbl-more">More ▾</span><span class="ddf-lbl-menu">Menu ☰</span>';
+      button.innerHTML = '<span class="ddf-lbl-more">More <span aria-hidden="true">▾</span></span><span class="ddf-lbl-menu">Menu <span aria-hidden="true">☰</span></span>';
     }
 
     /* Group links per the product map (F1-B). Pages without a link just skip that item. */

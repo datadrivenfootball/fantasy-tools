@@ -79,8 +79,8 @@
 .values-fieldnotes .vf-table .vf-numcol .vf-notes { justify-content: flex-end; }
 .values-fieldnotes .vf-table .is-rank { background: var(--ddf-neutral-tint); font-weight: 600; }
 .values-fieldnotes .vf-sort { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; min-height: var(--ddf-hit, 44px); text-align: inherit; cursor: pointer; display: inline-flex; flex-direction: column; justify-content: center; }
-.values-fieldnotes [aria-sort] .vf-th1::after { content: " ▾"; }
-.values-fieldnotes [aria-sort="ascending"] .vf-th1::after { content: " ▴"; }
+.values-fieldnotes [aria-sort] .vf-th1::after { content: " ▾"; content: " ▾" / ""; }
+.values-fieldnotes [aria-sort="ascending"] .vf-th1::after { content: " ▴"; content: " ▴" / ""; }
 .values-fieldnotes .vf-player { min-width: 12em; font-weight: 400; }
 .values-fieldnotes .vf-name { font-weight: 600; display: block; }
 .values-fieldnotes .vf-sub { display: block; }
