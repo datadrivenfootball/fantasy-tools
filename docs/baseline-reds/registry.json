@@ -168,5 +168,15 @@
     "first_seen_main_sha": "a0ee0afa1a5baf6b00be6537c0c91712cae38b36",
     "ticket": "JEG-1584",
     "reason": "v2 League tab render red on main, exposed when the sweep stopped hiding reds behind the first red module (JEG-1546); classification open on JEG-1584."
+  },
+  {
+    "test_id": "tests.test_jeg1569_charts_only_split.SpecReferenceEqualsReferenceOnTheChartsSplit.test_spec_equals_reference",
+    "where": [
+      "local"
+    ],
+    "first_seen_main_sha": "d7ad616f904f6de430f49e0b29da151ad47d1c43",
+    "ticket": "JEG-1882",
+    "reason": "Spec reference included-sources list differs from the engine reference on the 'all' charts split (spec omits cbs and fantasycalc) for ppr/12/0, half_ppr/12/1 and standard/10/0. Fails on main d7ad616f9 and on PR 2199; found by the PR 2199 gate 2026-12-12 and tracked as main-red on JEG-1882.",
+    "signature": "Lists differ"
   }
 ]
