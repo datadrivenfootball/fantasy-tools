@@ -1,26 +1,88 @@
-# Claude Code notes for this repo
+# Data Driven Football (fantasy-tools)
+
+DDF publishes fantasy football trade and draft values at
+ddf.galleryparkholdings.com. The goal is honest values, set before the games
+and adjusted for risk, built from every source we trust. A value is never
+shown as missing or stale without a label. Market = third-party average,
+Fundamental = DDF, Portfolio = roster adjustments.
 
 @AGENTS.md
 
-`AGENTS.md` (imported above) holds every repo rule. This file adds only what
-is specific to Claude Code; put shared rules in `AGENTS.md`.
+`AGENTS.md` holds the shared repo rules. This file covers how Claude Code
+works here.
 
-- **User-level rules.** Follow the user-level Linear rules and "Usage
-  Discipline" section; the repo rules in `AGENTS.md` override them where they
-  differ.
-- **Implementation subagents:** `deep-worker` (Opus) for T1 tickets;
-  `worker` (Sonnet) for everything else (implementation tiers in `AGENTS.md`).
-- **Review subagents:** use the capability tiers and current model mapping in
-  `AGENTS.md`: high-risk review, value math and design need deep reasoning;
-  light, standard and small delta reviews use the mapped standard capability.
-  Apply its coordinator risk label, deterministic high-risk floor, pushed-head
-  green-CI prerequisite, escalation handoff and current-head receipt rules.
-  Implementation tiers remain separate from review risk tiers.
-- **Rotate the lead thread at about 200k context** (or at each milestone).
-  First write the handoff as a comment on the active Linear ticket (state, open
-  PRs, next step, decisions pending), then tell Jeremy to start a new thread.
-- **Direction questions** may use AskUserQuestion, one decision at a time; the
-  multiple-choice rule in `AGENTS.md` still applies.
-- **Permissions** are in `.claude/settings.json`: force-push, `reset --hard`,
-  `clean -fdx` and `supabase db reset` are denied; migrations, function
-  deploys and `gh pr close` ask first.
+## Where to look
+- Start: `SYSTEM_MAP.md` (doc owners, runtime shape), then `docs/README.md`
+  (every durable doc). Read `HANDOFF.md` before taking over lead work.
+- Front end: `app/v2/` holds the current site pages, components and styles
+  (one .js and one .css per component). The older renderer is in
+  `app/trade-value-chart/assets/`. Design notes: `docs/v2-design-notes.md` and
+  `docs/design/`.
+- Back end and pipeline:
+  - `docs/modular-pipeline.md` (stages)
+  - `docs/pipeline-rules.md` (standing rules)
+  - `docs/architecture-current.md` (runtime inventory)
+  - Code is in `pipelines/`, finished artifacts in `data/fixtures/current/`.
+    `make sync` builds `dist/`.
+- Value math: `docs/methodology.md`, then `pipelines/value_reference.py`. Read
+  both by line range, never whole.
+- Supabase: `supabase/functions/` and `supabase/migrations/`. Tables are in
+  `docs/supabase-tables.md`, naming in `docs/supabase-naming-conventions.md`.
+- Data sources:
+  - `docs/supabase-source-mapping.md` (source to table)
+  - `docs/source-lateness.md` (expected timing)
+  - `docs/public-data.md`
+  - There is no single doc listing every source yet.
+- Unit tests:
+  - Tests live in `tests/`. `tests/run_suite.py` runs make test targets
+    outside make.
+  - The shard layout is checked by `tests/test_validate_shards.py`. Targets
+    are in the `Makefile`.
+  - There is no testing guide yet.
+- Gate: `ci/local/pr-gate.sh` and `ci/local/gate_steps.py`, which reads its
+  step list from `.github/workflows/`. Known reds:
+  `docs/baseline-reds/registry.json`.
+- Runbooks: `runbooks/README.md`. Merging: `runbooks/merging-prs.md`.
+- Agents and rule history: `docs/agent-identities.md`, `docs/rules-history.md`.
+- Agent briefs: `docs/agent-brief-template.md`, `docs/delegation-workflow.md`.
+- Risks and open questions: `docs/risk-register.md`.
+
+## How work gets done
+- Linear is the queue and the record (team Jegabee). Claim the ticket, then
+  comment at start, at merge and at done. Done means merged and checked on the
+  live site.
+- GitHub holds the code and the PRs only. Actions are off, and checks run on
+  the Mac mini:
+  - Gate a PR: `bash ~/ddf-runner/ci/local/pr-gate.sh --pr N <sha>`
+  - Merge: `bash ~/ddf-runner/ci/local/merge-pr.sh N`
+  - The gate log is the receipt and names the exact head.
+- Every merge needs Jeremy's yes for that PR, given after the gate is green on
+  that exact head. A merge publishes the site.
+- PR gates run on a pinned data copy, with the date pinned to match. A PR fails
+  only for its own changes. Known reds on main show as INHERITED.
+
+## Where work runs
+- Cloud sessions: work that needs no local data and no push, such as reading,
+  reviews, write-ups and drafts.
+- Mac mini: anything that builds data, runs the gate, pushes, merges or
+  touches launchd.
+- Changes to the runner's launchd setup (running `install.sh`, editing plists)
+  need Jeremy's yes.
+
+## Clean up after yourself
+- When a job finishes, it removes what it created: worktrees
+  (`git worktree remove`), temp folders, caches and any logs it started. Keep
+  branches and anything still under review.
+- Never use `git stash`. The stash is shared across worktrees.
+
+## Session habits
+- Python: use `.venv` for pytest and `python3.12` for sync. Bare `python3` is
+  3.9 and fails the build.
+- Subagents: `deep-worker` (Opus) for value math, methodology and unknown root
+  causes, `worker` (Sonnet) for everything else.
+- Ask Jeremy one multiple-choice question at a time with AskUserQuestion,
+  putting the recommendation first.
+- At about 200k context, write the handoff on the Linear ticket, then rotate.
+- Permissions are in `.claude/settings.json`. Force-push, `reset --hard`,
+  `clean -fdx` and `supabase db reset` are denied. Migrations, function deploys
+  and `gh pr close` ask first.
