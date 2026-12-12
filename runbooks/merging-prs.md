@@ -59,7 +59,8 @@ first version (JEG-874) is in git history.
 ## After merging
 
 - The poller deploys the site within about a minute. Confirm
-  `recorded site_deploy ok=True` in `~/Library/Logs/ddf-runner/*-trigger-pages.yml.log`,
+  `deploy-cloudflare.sh succeeded` and `run-workflow.sh done: pages.yml rc=0` in the newest
+  `~/Library/Logs/ddf-runner/*-trigger-pages.yml.log`,
   then check the live site (`runbooks/verify-live.md`) when published output
   changed.
 - Comment on the ticket: PR number, merged sha, the gate receipt and what is

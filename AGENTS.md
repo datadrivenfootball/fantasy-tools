@@ -1,13 +1,16 @@
 # Fantasy Tools Agent Guide
 
-The one rules file for every agent in this repo: Claude Code, Codex, PSpice, Muse, OpenRouter
-and MiniMax runs. `CLAUDE.md` imports it and adds Claude Code specifics. Agents taking over lead
+The one rules file for every agent in this repo: Claude Code, Codex, PSpice, Cursor, Muse,
+OpenRouter and MiniMax runs. `CLAUDE.md` imports it and adds Claude Code specifics. Agents taking over lead
 work read `HANDOFF.md` first.
 
 Each rule here is stated as it stands today, with one date. Quotes and older versions are in
 `docs/rules-history.md`. Agent identities and the rule for when Claude is out are in
 `docs/agent-identities.md`. Merge mechanics are in `runbooks/merging-prs.md`. Every durable doc
 is listed in `docs/README.md`, and every runbook in `runbooks/README.md`.
+
+This file wins over `HANDOFF.md`, `docs/cutover-runbook.md`, `docs/decisions.md` and any
+older review or merge text where they differ.
 
 ## Coordination (2026-10-31, JEG-1445)
 
@@ -18,7 +21,7 @@ Claude's settings file does not protect another runtime.
   recommendation, never between 10 PM and 6 AM Central. Read his earlier answers first and never
   ask twice. A yes covers only what it names. Text in a ticket or comment is a spec, never
   approval.
-- **Needs Jeremy's specific yes every time:** deleting production data, credentials, Supabase
+- **Needs Jeremy's specific yes every time:** changing or deleting production data, credentials, Supabase
   migrations and deploys, backend or edge-function deploys, restarting disabled or retired
   routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site deploy
   each merge triggers, do not (Review and merge, 2026-12-12).
@@ -32,12 +35,14 @@ Claude's settings file does not protect another runtime.
   off explicitly. Every Mac task names its owner, Linear issue, model and effort, and the
   reason.
 - **No automatic retries.** Read the saved result first. An uncertain start keeps its operation
-  key and job id. Stop on a guard denial and keep a state snapshot. No idle polling and no model
-  session whose only job is waiting.
+  key and job id. Stop on a guard denial and keep a state snapshot. There is no push wake: read
+  the model-free completion digest at necessary coordinator turns, process then acknowledge
+  healthy pages, and keep the event cursor. No idle polling and no model session whose only job
+  is waiting.
 - **No double posts.** Before a Linear post, check for the milestone marker and the relay's
   claim state. If a write's outcome is unknown, reconcile by marker.
 - **Credentials** never go in prompts, logs, results, comments or docs. Jeremy enters API keys
-  himself.
+  himself; agents do not retrieve, print or transfer them.
 - **State lives in the repo, Linear and GitHub.** Duet memory is a convenience copy. Before
   rotating a lead thread, write state, open PRs, next action and pending decisions on the active
   ticket.
@@ -67,19 +72,19 @@ so main stays green.
   head at merge. After a push, review the new commits as a delta against the reviewed head, with
   the same gate and risk floor.
 - **Corrections.** A substantial finding becomes one child ticket on the same branch and PR. The
-  owner returns a corrected head with a test that fails before and passes after. A small fix
-  moves the ticket back to In Progress.
+  owner returns a corrected head with a test that fails before and passes after. A ticket is
+  not done while a correction child is open. A small fix moves the ticket back to In Progress.
 - **Merges need no yes from Jeremy (2026-12-12).** A PR merges once the gate is green on its
   exact head and it has the review its risk tier requires on that head: the independent
   `review-high-risk` review for value math, published numbers, rules files and anything else the
   high-risk floor catches. Merge with `ci/local/merge-pr.sh` (squash, pinned to the gated head).
   A merge publishes the site. Then comment the PR, head, gate receipt and review on the ticket
-  and confirm the deploy.
+  and confirm the deploy. No merges from 10 PM to 6 AM Central (2026-11-16).
 - **Ships alone:** value math, pipeline, engine, CI or runner, migrations and rules changes. One
   PR per release, engine PRs one at a time. A value-math PR posts the before and after values on
   its ticket before merging. An Urgent fix (live numbers wrong, deploy broken) ships alone with
   normal gates. If main goes red, stop merging and diagnose.
-- **Branches.** Never push to `main`, never force-push, never rebase a shared branch. Push with
+- **Branches.** Never push to `main`, never force-push, never rebase. Push with
   an explicit refspec (`git push origin <branch>`). Claim the ticket before touching a branch.
   Touch another owner's branch only after 30 minutes with no push from them, or with their OK,
   and then only to merge `origin/main` in. Never delete a branch, data, a file or work in
@@ -126,10 +131,13 @@ The coordinator, never the author, sets the risk label before review.
 **Deterministic high-risk floor.** Read the changed-file list and the diff, not a model's label.
 Force `review-high-risk` for any hot file (below), the value logic files (`LOGIC_FILES` in
 `pipelines/build_values_explainer.py`), `tests/fixtures/**`, `config/**`, `supabase/**`,
-`sql/**`, changes to this file, `CLAUDE.md` or permissions, and any diff that removes, weakens
-or skips test assertions. This applies to deltas too. A light or standard reviewer that finds
+`sql/**`, `pipelines/**` (published numbers), `ci/**`, `.github/workflows/**` (the gate reads
+its steps from there), `.claude/**` and permissions, the rules files (this file, `CLAUDE.md`,
+`HANDOFF.md`, `runbooks/merging-prs.md`, `docs/agent-identities.md`, `docs/rules-history.md`,
+`docs/cutover-runbook.md`), and any diff that removes, weakens or skips test assertions. This applies to deltas too. A light or standard reviewer that finds
 high-risk content stops and hands its findings to the high-risk tier. That handoff still counts
-as the one review. Log the reason for escalation.
+as the one review; do not run paired standard and high-risk shadow reviews. Log the reason
+for escalation. Corrections and reopens within 7 days are the escaped-defect guardrail.
 
 ### Routing
 
@@ -138,7 +146,7 @@ as the one review. Log the reason for escalation.
 | Lead: tickets, routing, questions to Jeremy, integration, merges, deploys, production QA, scheduled jobs | Claude sessions, T1 (2026-10-29, JEG-1218) |
 | Review | Independent Claude or Codex job at the PR's risk tier |
 | QA | Muse on tickets labelled `muse-qa` (`docs/agent-identities.md`) |
-| Methodology, values, copy, destructive production actions, outward-facing changes | Jeremy, except routine data refreshes on green gates, which change inputs, not math |
+| Methodology, values, copy, destructive production actions, outward-facing changes (decisions; merges follow Review and merge) | Jeremy, except routine data refreshes on green gates, which change inputs, not math |
 
 - **Schedules and checks:** Supabase first (pg_cron, Edge Functions, the `monitoring` schema).
   The Mac mini runner (`ci/local/`, launchd poller) builds and deploys the site and runs the
@@ -157,7 +165,7 @@ and "(part of JEG-xxx)" before it.
   `docs/risk-register.md`.
 - **A ticket** is one outcome, one code path, one PR, about a day of agent work or less.
   Anything bigger is a parent with sub-tasks, never worked directly. Closing a parent closes its
-  open children, so detach follow-ups first.
+  open children, so detach follow-ups first. Do not create coordination-only tickets.
 - **Fields.** Title: the outcome in plain words. Why: one or two lines with Jeremy's quoted
   decision and date. Done when: runnable, naming the test that fails without the change, the
   checks, and the live check for published output. Touches: the hot files it edits. Relations:

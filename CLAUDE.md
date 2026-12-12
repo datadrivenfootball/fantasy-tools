@@ -9,7 +9,7 @@ Fundamental = DDF, Portfolio = roster adjustments.
 @AGENTS.md
 
 `AGENTS.md` holds the shared repo rules. This file covers how Claude Code
-works here.
+works here. Where user-level rules differ, the repo rules in `AGENTS.md` win.
 
 ## Where to look
 - Start: `SYSTEM_MAP.md` (doc owners, runtime shape), then `docs/README.md`

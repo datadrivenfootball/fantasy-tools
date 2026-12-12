@@ -16,8 +16,8 @@ each topic.
   green on its exact head and it has the review its risk tier requires, with
   no yes from Jeremy. This replaces the 2026-12-05 rule below.
 - 2026-12-11: a merge is a deploy. Any push to `main` makes the local runner
-  publish `dist/` to Cloudflare (ddf.galleryparkholdings.com). Say so when
-  asking for a merge yes.
+  publish `dist/` to Cloudflare (ddf.galleryparkholdings.com). This still holds; the
+  merge-yes part was replaced on 2026-12-12.
 - 2026-12-05: "Merges and deploys still need Jeremy's explicit yes" (Jeremy to
   the bug-lane session, adopted for #1684, JEG-1730). Replaced on
   2026-12-12. It had ended the low-risk auto-merge below.

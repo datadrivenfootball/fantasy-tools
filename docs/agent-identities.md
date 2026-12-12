@@ -61,4 +61,5 @@ not the gates.
 - A Muse merge comment carries the Muse attribution above.
 - When Claude returns, record the handback and the pending heads and receipts
   so nobody reviews the same head twice. The takeover checklist is
-  `docs/cutover-runbook.md`.
+  `docs/cutover-runbook.md`; its merge steps predate 2026-12-12, and `AGENTS.md` wins where
+  they differ. This cutover rule does not activate a deployment, patch, routine or watcher.
