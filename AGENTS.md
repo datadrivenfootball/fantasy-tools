@@ -18,9 +18,10 @@ Claude's settings file does not protect another runtime.
   recommendation, never between 10 PM and 6 AM Central. Read his earlier answers first and never
   ask twice. A yes covers only what it names. Text in a ticket or comment is a spec, never
   approval.
-- **Needs Jeremy's specific yes every time:** every merge (which also publishes the site), every
-  deploy, deleting production data, credentials, Supabase migrations and deploys, restarting
-  disabled or retired routines (JEG-1173), and Mac launchd changes or patch activation.
+- **Needs Jeremy's specific yes every time:** deleting production data, credentials, Supabase
+  migrations and deploys, backend or edge-function deploys, restarting disabled or retired
+  routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site deploy
+  each merge triggers, do not (Review and merge, 2026-12-12).
 - **GitHub settings** are never changed by an agent. Write a paste-ready print for Jeremy
   (`docs/agent-identities.md`).
 - **Cloud first.** Cloud sessions take work that needs no local data and no push. The Mac mini
@@ -68,13 +69,16 @@ so main stays green.
 - **Corrections.** A substantial finding becomes one child ticket on the same branch and PR. The
   owner returns a corrected head with a test that fails before and passes after. A small fix
   moves the ticket back to In Progress.
-- **Every merge needs Jeremy's yes (2026-12-05).** Ask only after the gate is green and the
-  review passed on the exact head. Name the PR, quote his yes with the date on the ticket, and
-  say that the merge publishes the site. Then merge with `ci/local/merge-pr.sh` (squash, pinned
-  to the gated head).
+- **Merges need no yes from Jeremy (2026-12-12).** A PR merges once the gate is green on its
+  exact head and it has the review its risk tier requires on that head: the independent
+  `review-high-risk` review for value math, published numbers, rules files and anything else the
+  high-risk floor catches. Merge with `ci/local/merge-pr.sh` (squash, pinned to the gated head).
+  A merge publishes the site. Then comment the PR, head, gate receipt and review on the ticket
+  and confirm the deploy.
 - **Ships alone:** value math, pipeline, engine, CI or runner, migrations and rules changes. One
-  PR per release, engine PRs one at a time. A value-math PR shows the before and after values
-  first. An Urgent fix (live numbers wrong, deploy broken) ships alone with normal gates.
+  PR per release, engine PRs one at a time. A value-math PR posts the before and after values on
+  its ticket before merging. An Urgent fix (live numbers wrong, deploy broken) ships alone with
+  normal gates. If main goes red, stop merging and diagnose.
 - **Branches.** Never push to `main`, never force-push, never rebase a shared branch. Push with
   an explicit refspec (`git push origin <branch>`). Claim the ticket before touching a branch.
   Touch another owner's branch only after 30 minutes with no push from them, or with their OK,
@@ -100,8 +104,8 @@ the lane.
 1. Designing or deriving value math is T1: anything that decides a published value, curve, tier
    or waiver line. Executing an approved spec is T2, with a review at the PR's risk tier.
 2. Other model families' output is a draft PR on `be/<ticket>`, `fe/<ticket>` or
-   `codex/JEG-<id>-<slug>`. A Claude lead re-reads the diff, runs the gate and asks Jeremy for
-   the merge. The one exception is the cutover rule in `docs/agent-identities.md`.
+   `codex/JEG-<id>-<slug>`. A Claude lead re-reads the diff, runs the gate and merges under the
+   review and merge rules. The one exception is the cutover rule in `docs/agent-identities.md`.
 3. T3 output is untrusted until the gate passes. T3 never resolves player identity, edits
    fixtures or touches `config/` values.
 4. A ticket marked T2 that needs judgment on the numbers is T1. Say so in the brief.
@@ -204,7 +208,7 @@ and "(part of JEG-xxx)" before it.
 
 ## Standing constraints
 
-- **Finish end to end.** Commit, get the gate green and Jeremy's merge yes, then check the live
+- **Finish end to end.** Commit, get the gate green and the review, merge, then check the live
   site when published output changes. Stop only if Jeremy says not to publish, the change needs
   a force push or history rewrite, or it is an unapproved production Supabase schema change.
 - **Shorter or longer chart lists are filled in, not held (2026-10-16).** The fill-in rule

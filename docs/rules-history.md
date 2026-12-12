@@ -11,12 +11,16 @@ each topic.
 
 ## Merging
 
+- 2026-12-12: "I don't want to approve any merges" (Jeremy, Claude Duet chat,
+  JEG-1949). **This is the current rule.** A PR merges once the local gate is
+  green on its exact head and it has the review its risk tier requires, with
+  no yes from Jeremy. This replaces the 2026-12-05 rule below.
 - 2026-12-11: a merge is a deploy. Any push to `main` makes the local runner
   publish `dist/` to Cloudflare (ddf.galleryparkholdings.com). Say so when
   asking for a merge yes.
 - 2026-12-05: "Merges and deploys still need Jeremy's explicit yes" (Jeremy to
-  the bug-lane session, adopted for #1684, JEG-1730). **This is the current
-  rule.** It ends the low-risk auto-merge below.
+  the bug-lane session, adopted for #1684, JEG-1730). Replaced on
+  2026-12-12. It had ended the low-risk auto-merge below.
 - 2026-11-29: "Local gate is enough" (JEG-1749). GitHub Actions is down for the
   org, so `ci/local/pr-gate.sh` stands in for the required checks, and
   `ci/local/merge-pr.sh` merges with `--admin` once the gate passed at the

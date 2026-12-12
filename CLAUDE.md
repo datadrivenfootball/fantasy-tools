@@ -56,8 +56,10 @@ works here.
   - Gate a PR: `bash ~/ddf-runner/ci/local/pr-gate.sh --pr N <sha>`
   - Merge: `bash ~/ddf-runner/ci/local/merge-pr.sh N`
   - The gate log is the receipt and names the exact head.
-- Every merge needs Jeremy's yes for that PR, given after the gate is green on
-  that exact head. A merge publishes the site.
+- Merges need no yes from Jeremy. A PR merges once the gate is green on its
+  exact head and it has the review its risk tier requires; value math,
+  published numbers and rules files need the independent high-risk review.
+  A merge publishes the site.
 - PR gates run on a pinned data copy, with the date pinned to match. A PR fails
   only for its own changes. Known reds on main show as INHERITED.
 

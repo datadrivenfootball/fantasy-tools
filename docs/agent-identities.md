@@ -6,8 +6,8 @@ merges, review) still applies to all of them.
 
 ## Who is who
 
-- **Claude** (Claude Code sessions): judgment, lead and merge work, with
-  Jeremy's yes for every merge (`AGENTS.md`, Merging).
+- **Claude** (Claude Code sessions): judgment, lead and merge work, under the
+  review and merge rules in `AGENTS.md`.
 - **Codex** (ChatGPT subscription): builds and reviews. Its PRs are drafts on
   `codex/JEG-<id>-<slug>`. An independent Codex review counts for merge at any
   risk level (Jeremy, 2026-11-01, JEG-1444).
@@ -57,7 +57,7 @@ not the gates.
   receipts, delta reviews, risk floors and a green local gate still apply.
 - The acting successor (PSpice, then Muse) merges through
   `ci/local/merge-pr.sh` after that review passes and the gate is green on that
-  exact head, and only with Jeremy's yes for that PR.
+  exact head, under the same merge rules as Claude.
 - A Muse merge comment carries the Muse attribution above.
 - When Claude returns, record the handback and the pending heads and receipts
   so nobody reviews the same head twice. The takeover checklist is

@@ -42,8 +42,8 @@ first version (JEG-874) is in git history.
    nav-width guards, `V2_TABS` in `tests/rendered_gate/live.mjs` and
    `test_live_page_synthetic.py`. The phone nav must still fit one row at
    390 px (GL-13).
-9. **Jeremy's yes for this PR**, quoted with the date. Say that the merge
-   publishes the site.
+9. **No yes from Jeremy is needed** (2026-12-12). A value-math PR posts its
+   before and after values on the ticket first. The merge publishes the site.
 
 ## Merge
 

@@ -19,8 +19,12 @@ Contract: replace CLAUDE.md with the version Jeremy chose (A, Claude Duet chat,
   high-risk review should check this against `git show 2e0834fd3:AGENTS.md`.
 
 ### Changes in substance (not just moved)
-- Merging: every merge needs Jeremy's yes (2026-12-05). The low-risk
-  auto-merge class of 2026-11-15/16 is retired.
+- Merging (2026-12-12, Jeremy: "I don't want to approve any merges"): a PR
+  merges once the gate is green on its exact head and it has the review its
+  risk tier requires, with no yes from Jeremy. The 2026-12-05 every-merge-yes
+  rule and the 2026-11-15/16 low-risk class move to docs/rules-history.md.
+  Other specific-yes items (production data, credentials, Supabase and
+  backend deploys, migrations, launchd) are unchanged.
 - The green-CI prerequisite is now a green local gate on the exact head
   (2026-11-29). Lines about GitHub Actions, `gh pr checks --watch`, preview CI
   and the github.io robots.txt are dropped.
