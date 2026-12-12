@@ -160,6 +160,22 @@ merge origin/main to resolve a conflict. The statuses we post cannot satisfy
 the required checks (they are pinned to the GitHub Actions app), so merges keep
 using `--admin`. Touch `~/ddf-runner/auto-gate.off` to pause automatic gates.
 
+**Inherited failures (JEG-1913):** When a blocking step fails, `pr-gate.sh`
+checks whether every failure also appears in `docs/baseline-reds/registry.json`
+(with a `local` context entry) **and** also fails on the current `origin/main`
+head. If both conditions hold the step is marked INHERITED, not FAIL, and the
+gate still passes. The result file starts `passed; N inherited from main …` and
+`merge-pr.sh` accepts it. A failure that passes on main, or that lacks a
+registry ticket, still blocks. The registry and `pipelines/baseline_reds.py`
+are read from a checkout of `origin/main`, never from the PR, so a PR cannot
+excuse its own failure by adding a registry entry. The main checkout is built
+the way the PR was: the PR's pinned data snapshot (`tests/use_data_snapshot.py
+--apply`, JEG-1923), then `make sync`, then the failing tests. So "fails on
+main" means main's code fails on the same data. Per-test main results are cached
+in `~/ddf-runner/gates/results/main-<main sha>-<snapshot tree>-tests.json`.
+The rule takes effect for PR gates once this change is merged and installed in
+`~/ddf-runner/ci/local/`.
+
 ## Avoiding merge conflicts
 
 Measured on main, 30 days to 2026-11-30: the Makefile took 77 human commits,
@@ -329,3 +345,36 @@ plist. Remove with:
 git -C ~/code/fantasy-tools worktree remove .worktrees/JEG-621-mac-schedule
 ```
 once confirmed nothing else depends on it.
+
+## The PR gate's data snapshot (JEG-1914, JEG-1923)
+
+The runner commits live data to main many times a day. So that a source hold or
+a week rollover does not fail every PR (JEG-1882), the PR checks build and test
+the PR's code on a pinned copy of the data:
+
+- `tests/data-snapshot/fixtures/current/` stands in for `data/fixtures/current/`
+- `tests/data-snapshot/history/` stands in for `data/history/`
+- `tests/data-snapshot/inputs/` stands in for `data/inputs/` (the ESPN anchor CSV and
+  other bake inputs move with the fixtures, so they must stay on one vintage)
+- `tests/data-snapshot/SNAPSHOT.json` names the main commit it came from
+
+The step `python3 tests/use_data_snapshot.py --apply` runs first in
+`preview.yml` (preview-build, before `make sync`, and each preview shard),
+`v2-render-test.yml` and `jeg1140-settings-render.yml`, so the local gate and
+GitHub run the same way. It copies the snapshot over the live data in the gate's
+throwaway checkout. Files the PR itself changes in those folders keep the
+PR's version, so a data PR is still tested on its own data. It writes
+`data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
+that has that file. `pages.yml`, the rebuild chain and the data jobs never apply
+the snapshot (`tests/test_preview_workflow_matches_pages.py` fails if pages.yml
+does), so production builds and checks live data as before.
+
+To run the same thing by hand in a scratch checkout:
+`python3 tests/use_data_snapshot.py --apply --force` (it overwrites live data).
+
+Refresh the snapshot on purpose, in its own PR, when the gate should move to
+newer data (for example after a data-shape change that code now depends on):
+
+1. `make update-snapshot` (or `make update-snapshot FROM=<commit>`)
+2. Run the local gate on the branch; it must pass on the new data.
+3. Commit `tests/data-snapshot/` alone and open a PR.

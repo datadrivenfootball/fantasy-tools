@@ -158,6 +158,17 @@ for (const [name, args] of calls) {
   assert.ok(lines.every((l) => /\. A flag, not a stopper: the trade may not work as planned\.$/.test(l)), `${name}: ${lines[0]}`);
   tagged += tags.length;
 }
+// JEG-1718: trade_targets names at most 3 flagged players in its line and counts the rest; every one keeps its tag.
+{
+  const out = textOf(await tool(H.flags, "trade_targets", calls[3][1]));
+  const line = out.split("\n").find((l) => /^\s*Injury flag: /.test(l));
+  const flaggedNames = new Set((out.match(/^.+? \[(Out|IR|PUP|Suspended|Doubtful|Questionable)(, [^\]]+)?\]/gm) || [])
+    .map((s) => s.replace(/^Trade targets for /, "").replace(TAG, "")));
+  const spelled = (line.match(/ is /g) || []).length;
+  assert.ok(flaggedNames.size > 3, `trade_targets: want more than 3 flagged to test the cap, got ${flaggedNames.size}`);
+  assert.equal(spelled, 3, `trade_targets: ${line}`);
+  assert.match(line, new RegExp(`; ${flaggedNames.size - 3} more tagged above\\. A flag, not a stopper`), line);
+}
 // A flagged player's line names the status and body part the copy gave (Out, hamstring -> "is Out (hamstring)").
 const cmc = keyed.find((p) => p.name === "Christian McCaffrey");
 if (cmc && wantFlag.has(cmc.player_key)) {

@@ -1,4 +1,15 @@
-.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration
+.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
+
+# JEG-1923 (Jeremy 2026-12-11, "pin date in check"): in the PR gate, after
+# tests/use_data_snapshot.py --apply writes data/.pr-gate-snapshot, every make
+# target runs on the snapshot's clock (DDF_NOW = the snapshot's commit time), so
+# build_week_history and the tests agree with the snapshot's content week instead of
+# today's. Production never has the marker (deploy-cloudflare.sh refuses it), so
+# its builds keep the real clock. An explicit DDF_NOW still wins.
+ifneq ($(wildcard data/.pr-gate-snapshot),)
+DDF_NOW ?= $(shell python3 -c "import json; print(json.load(open('data/.pr-gate-snapshot'))['snapshot']['source_committed_at'])")
+export DDF_NOW
+endif
 
 TODAY ?= $(shell date +%F)
 PORT ?= 8000
@@ -596,6 +607,13 @@ test-integration:
 # Full suite (local dev / rebuild workflow).
 test: test-unit test-integration
 
+# JEG-1923: refresh the pinned data snapshot the PR gate tests on
+# (tests/data-snapshot/, docs/local-runner.md). Copies data/fixtures/current,
+# data/history and data/inputs at FROM (default origin/main). Refresh on purpose, in its own PR.
+FROM ?= origin/main
+update-snapshot:
+	python3 tests/use_data_snapshot.py --refresh --from $(FROM)
+
 # Three-view candidate refresh (JEG-242): wires the reviewed imputation /
 # reweight producers into a versioned refresh path with the schema-specific
 # review as a fail-closed gate. Candidate-only: writes to VORP_VIEWS_OUT_DIR,
@@ -942,7 +960,6 @@ test-core:
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_position_weights_setter
 	python3 -m unittest tests.test_value_overrides
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_search_players_universe
@@ -1196,7 +1213,6 @@ test-core-shard-4:
 	python3 -m unittest tests.test_bench_share_readout_matches_reference
 	python3 -m unittest tests.test_bench_budget_cut_render
 	python3 -m unittest tests.test_position_weights_setter
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_week_calendar
@@ -1360,6 +1376,8 @@ test-render-sweep-3:
 # JEG-1546 (2026-11-08): shard 3 hit its 60-minute timeout on the first full run (run 42536442898; 59.8 min at its
 # 25th of 31 modules, test_v2_league_tables_render alone 16.9 min while red, JEG-1584). Its tail moved here.
 test-render-sweep-4:
+	# JEG-1923: non-blocking until JEG-1930 (see test-render-extra).
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_v2_league_tables_render
 	python3 -m unittest tests.test_jeg1213_acceptance_render
 	python3 -m unittest tests.test_v2_overrides_basis_render
@@ -1376,6 +1394,9 @@ test-render-sweep-4:
 	python3 -m unittest tests.test_v2_finder_teams_render
 
 test-render-extra:
+	# JEG-1923 (Jeremy 2026-12-11, "non-blocking for now"): out of test-core until JEG-1930
+	# sets what DDF Value expects with USA Today/FantasyPros final at Week 12 on the pinned snapshot.
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_uso_site_journey_render
 	python3 -m unittest tests.test_jeg1389_link_settings_reload_render
 	python3 -m unittest tests.test_jeg1389_switch_redraw_render
