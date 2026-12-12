@@ -341,7 +341,10 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
     }
 
 
-def build(paths: dict | None = None, only: list | None = None) -> dict:
+def build(paths: dict | None = None, only: list | None = None,
+          setting_extra: dict | None = None) -> dict:
+    """setting_extra: Setting fields for every setting (JEG-1745: pie_basis,
+    budget_per_team); None = the defaults."""
     paths = {**default_paths(), **(paths or {})}
     data = load(paths)
     dropped: dict = {}
@@ -352,7 +355,7 @@ def build(paths: dict | None = None, only: list | None = None) -> dict:
         sid = setting_id(sc, t, sf)
         if only and sid not in only:
             continue
-        settings[sid] = run_setting(data, sc, t, sf, dropped, lineup)
+        settings[sid] = run_setting(data, sc, t, sf, dropped, lineup, setting_extra)
     return {
         "schema": SCHEMA,
         "version": "spec-reference/2",
