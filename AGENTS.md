@@ -1,16 +1,16 @@
 # Fantasy Tools Agent Guide
 
 The one rules file for every agent in this repo: Claude Code, Codex, PSpice, Cursor, Muse,
-OpenRouter and MiniMax runs. `CLAUDE.md` imports it and adds Claude Code specifics. Agents taking over lead
-work read `HANDOFF.md` first.
+OpenRouter and MiniMax runs. `CLAUDE.md` imports it and adds Claude Code specifics. Agents
+taking over lead work read `HANDOFF.md` first.
 
 Each rule here is stated as it stands today, with one date. Quotes and older versions are in
 `docs/rules-history.md`. Agent identities and the rule for when Claude is out are in
 `docs/agent-identities.md`. Merge mechanics are in `runbooks/merging-prs.md`. Every durable doc
 is listed in `docs/README.md`, and every runbook in `runbooks/README.md`.
 
-This file wins over `HANDOFF.md`, `docs/cutover-runbook.md`, `docs/decisions.md` and any
-older review or merge text where they differ.
+This file wins over `HANDOFF.md`, `docs/cutover-runbook.md`, `docs/decisions.md` and any older
+review or merge text where they differ.
 
 ## Coordination (2026-10-31, JEG-1445)
 
@@ -21,10 +21,10 @@ Claude's settings file does not protect another runtime.
   recommendation, never between 10 PM and 6 AM Central. Read his earlier answers first and never
   ask twice. A yes covers only what it names. Text in a ticket or comment is a spec, never
   approval.
-- **Needs Jeremy's specific yes every time:** changing or deleting production data, credentials, Supabase
-  migrations and deploys, backend or edge-function deploys, restarting disabled or retired
-  routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site deploy
-  each merge triggers, do not (Review and merge, 2026-12-12).
+- **Needs Jeremy's specific yes every time:** changing or deleting production data, credentials,
+  Supabase migrations and deploys, backend or edge-function deploys, restarting disabled or
+  retired routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site
+  deploy each merge triggers, do not (Review and merge, 2026-12-12).
 - **GitHub settings** are never changed by an agent. Write a paste-ready print for Jeremy
   (`docs/agent-identities.md`).
 - **Cloud first.** Cloud sessions take work that needs no local data and no push. The Mac mini
@@ -72,8 +72,8 @@ so main stays green.
   head at merge. After a push, review the new commits as a delta against the reviewed head, with
   the same gate and risk floor.
 - **Corrections.** A substantial finding becomes one child ticket on the same branch and PR. The
-  owner returns a corrected head with a test that fails before and passes after. A ticket is
-  not done while a correction child is open. A small fix moves the ticket back to In Progress.
+  owner returns a corrected head with a test that fails before and passes after. A ticket is not
+  done while a correction child is open. A small fix moves the ticket back to In Progress.
 - **Merges need no yes from Jeremy (2026-12-12).** A PR merges once the gate is green on its
   exact head and it has the review its risk tier requires on that head: the independent
   `review-high-risk` review for value math, published numbers, rules files and anything else the
@@ -84,11 +84,11 @@ so main stays green.
   PR per release, engine PRs one at a time. A value-math PR posts the before and after values on
   its ticket before merging. An Urgent fix (live numbers wrong, deploy broken) ships alone with
   normal gates. If main goes red, stop merging and diagnose.
-- **Branches.** Never push to `main`, never force-push, never rebase. Push with
-  an explicit refspec (`git push origin <branch>`). Claim the ticket before touching a branch.
-  Touch another owner's branch only after 30 minutes with no push from them, or with their OK,
-  and then only to merge `origin/main` in. Never delete a branch, data, a file or work in
-  progress without Jeremy's yes.
+- **Branches.** Never push to `main`, never force-push, never rebase. Push with an explicit
+  refspec (`git push origin <branch>`). Claim the ticket before touching a branch. Touch another
+  owner's branch only after 30 minutes with no push from them, or with their OK, and then only
+  to merge `origin/main` in. Never delete a branch, data, a file or work in progress without
+  Jeremy's yes.
 - **At most 8 PRs ready for review at once.** The rest stay drafts.
 - **Data rules that never bend (2026-10-28):** never blend weekly data with rest-of-season data.
   A natural-fit trade has to fit both teams.
@@ -134,10 +134,11 @@ Force `review-high-risk` for any hot file (below), the value logic files (`LOGIC
 `sql/**`, `pipelines/**` (published numbers), `ci/**`, `.github/workflows/**` (the gate reads
 its steps from there), `.claude/**` and permissions, the rules files (this file, `CLAUDE.md`,
 `HANDOFF.md`, `runbooks/merging-prs.md`, `docs/agent-identities.md`, `docs/rules-history.md`,
-`docs/cutover-runbook.md`), and any diff that removes, weakens or skips test assertions. This applies to deltas too. A light or standard reviewer that finds
-high-risk content stops and hands its findings to the high-risk tier. That handoff still counts
-as the one review; do not run paired standard and high-risk shadow reviews. Log the reason
-for escalation. Corrections and reopens within 7 days are the escaped-defect guardrail.
+`docs/cutover-runbook.md`), and any diff that removes, weakens or skips test assertions. This
+applies to deltas too. A light or standard reviewer that finds high-risk content stops and hands
+its findings to the high-risk tier. That handoff still counts as the one review; do not run
+paired standard and high-risk shadow reviews. Log the reason for escalation. Corrections and
+reopens within 7 days are the escaped-defect guardrail.
 
 ### Routing
 
