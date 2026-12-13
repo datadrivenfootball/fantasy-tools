@@ -47,7 +47,7 @@
       "bench_raw": 31.904999999999987,
       "bench_share_used": 0.15,
       "n_bench": 29,
-      "n_pool": 190,
+      "n_pool": 189,
       "n_starters": 23,
       "pb": 0.47130191431512064,
       "pie": 212.69999999999993,
@@ -58,7 +58,7 @@
       "tau": 1.1
     }
   },
-  "generated_at": "2026-12-13T02:09:52Z",
+  "generated_at": "2026-12-13T03:57:12Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,11 +93,11 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/Users/botcomp/.cache/act/23f7cb1905052b80/hostexecutor/data/raw/sources/razzball/2026-12-12/snapshot.json",
+    "razzball_snapshot": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/razzball/2026-12-12/snapshot.json",
     "razzball_snapshot_date": "2026-12-12",
-    "razzball_snapshot_id": "sha256:1ce3645f94c594926eb066ef942c4385f41294f9ee1a9364da3a209a6436064f",
+    "razzball_snapshot_id": "sha256:c91129f17741f729a97654d55619e8e72d0573114f23ba67f86db9a7816990f8",
     "razzball_snapshot_rows": 565,
-    "razzball_snapshot_sha256": "71e479cb6963ffbd43b685383e9c2df6214601db936ba556b392fac3f1d8fa59",
+    "razzball_snapshot_sha256": "d5031e6f2c173a87b7a486585f79ef3102f2e93073a76cdc9bc860f237162c70",
     "scoring": "ppr",
     "source_tag": "razzball",
     "teams": 10
@@ -195,7 +195,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 1.0 ppg is 20% of the ESPN/CBS mean 5.0 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 1.0 ppg is 24% of the ESPN/CBS mean 4.1 (< 60%): likely an expected-missed-games discount",
       "player": "Jawhar Jordan",
       "player_key": 1473,
       "pos": "RB",
@@ -237,7 +237,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 6.3 ppg is 46% of the ESPN/CBS mean 13.6 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 6.3 ppg is 45% of the ESPN/CBS mean 13.9 (< 60%): likely an expected-missed-games discount",
       "player": "Malik Willis",
       "player_key": 1106,
       "pos": "QB",
@@ -275,6 +275,13 @@
       "detail": "razzball ppr 0.2 ppg is 6% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
       "player": "Quez Watkins",
       "player_key": 3098,
+      "pos": "WR",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball half_ppr 1.6 ppg is 47% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
+      "player": "Colbie Young",
+      "player_key": 2251,
       "pos": "WR",
       "reason": "rz_held"
     },
@@ -322,10 +329,10 @@
       "TE: bench share 0.15 infeasible, using 0.102"
     ],
     "n_bench": 70,
-    "n_review": 27,
+    "n_review": 28,
     "n_starters": 70,
-    "n_values": 538,
-    "n_waiver": 398
+    "n_values": 537,
+    "n_waiver": 397
   },
   "values": [
     {
@@ -3999,17 +4006,6 @@
       "ppg": 5.3,
       "raw_value": 0.0,
       "team": "NYJ",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Colbie Young",
-      "player_key": 2251,
-      "player_norm": "colbie young",
-      "pos": "WR",
-      "ppg": 2.0,
-      "raw_value": 0.0,
-      "team": "CIN",
       "tier": "waiver",
       "value": 0.0
     },
