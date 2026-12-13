@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-13T04:20:04.916723+00:00",
+  "run_at": "2026-12-13T06:46:53.069159+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
@@ -10,10 +10,13 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
+    "fantasycalc",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -48,6 +51,18 @@
       "weeks_behind": 2,
       "hold_severity": "red",
       "rolled_back": 0
+    },
+    "fantasycalc": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "fantasycalc"
+      ],
+      "sections": [
+        "fantasycalc"
+      ],
+      "detail": "22/1128 values match exactly across 6 columns; 1106 values differ, 9 outside the movement band; 1 live players not stored, 0 stored players not live (above the list's churn line); 4 players entered or left the bottom of the list since the save (churn)",
+      "hold_severity": "red",
+      "week": 14
     },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
@@ -287,6 +302,24 @@
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
+    "fantasycalc": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "Makefile:717: data-gate"
+    ],
+    "detail": "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order\nAssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []",
+    "recorded_at": "2026-12-13T06:57:35.039156+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
