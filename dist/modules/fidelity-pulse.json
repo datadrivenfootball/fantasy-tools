@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-13T00:36:00.099814Z",
- "run_id": "e227f547-0e17-44d0-97cf-9232868116c1",
+ "checked_at": "2026-12-13T00:40:30.127477Z",
+ "run_id": "782b9ca2-4d23-4075-b425-9d66d8c6a5b8",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -24,6 +24,18 @@
   "resave": "stage 2: a same-day re-save after the chart was built (the snapshot's last row write, or the probe fingerprint acknowledged with that save, is after the chart's raw_built_at) is amber until the next chain run for every changed, added or dropped player stage 1 shows equal to the publisher"
  },
  "holds": {
+  "fantasycalc": {
+   "stage": "stored_vs_chart",
+   "stages": [
+    "stored_vs_chart"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: stored_vs_chart",
+   "identity": "fcwk14_2026-12-13t0037_v1",
+   "measured_site": "2026-12-12T18:05:44+00:00",
+   "since": "2026-12-13T00:40:30.127477Z",
+   "summary": "1136/1136 chart values equal stored bake fcwk14_2026-12-12t1805_v1; newer stored bake fcwk14_2026-12-13t0037_v1 (week 14, saved 2026-12-13T00:37:59.898501Z) is not on the chart yet: 1070 values changed, 6 added, 2 dropped"
+  },
   "razzball": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -45,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-13T00:36:00.099814Z",
+   "since": "2026-12-13T00:40:30.127477Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -57,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-12@2026-12-12T16:52:23.670712Z",
    "measured_site": null,
-   "since": "2026-12-13T00:36:00.099814Z",
+   "since": "2026-12-13T00:40:30.127477Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -272,160 +284,79 @@
    "status": "amber",
    "stored_week": 14,
    "chart_week": 14,
-   "stored_bake": "fcwk14_2026-12-12t1805_v1",
+   "stored_bake": "fcwk14_2026-12-13t0037_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "64/1134 values match exactly across 6 columns; 1070 of 1134 values moved since the save at 2026-12-12T18:05:51.565958Z (largest 53%; 3 outside the max(25%, 50) band: Shedeur Sanders); 2 players entered or left the bottom of the list since the save (churn)",
+     "status": "green",
+     "summary": "1140/1140 values match exactly across 6 columns",
      "counts": {
       "publisher_players": 190,
       "stored_players": 190,
-      "compared": 1134,
-      "matched": 64,
-      "mismatched": 1070,
+      "compared": 1140,
+      "matched": 1140,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 2,
+      "list_churn": 0,
       "unresolved_names": 0
      },
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
      "page_week": null,
      "page_modified": null,
-     "bake_id": "fcwk14_2026-12-12t1805_v1",
-     "bake_saved_at": "2026-12-12T18:05:51.565958Z",
+     "bake_id": "fcwk14_2026-12-13t0037_v1",
+     "bake_saved_at": "2026-12-13T00:37:59.898501Z",
      "grains": {
       "full|1": {
        "left": 190,
        "right": 190,
-       "mismatched": 183,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "full|2": {
        "left": 190,
        "right": 190,
-       "mismatched": 174,
-       "missing": 1,
-       "extra": 1
+       "mismatched": 0,
+       "missing": 0,
+       "extra": 0
       },
       "half|1": {
        "left": 190,
-       "right": 189,
-       "mismatched": 183,
-       "missing": 1,
+       "right": 190,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       },
       "half|2": {
        "left": 190,
-       "right": 189,
-       "mismatched": 174,
-       "missing": 1,
+       "right": 190,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 190,
-       "right": 189,
-       "mismatched": 183,
-       "missing": 1,
+       "right": 190,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       },
       "std|2": {
        "left": 190,
-       "right": 189,
-       "mismatched": 173,
-       "missing": 1,
+       "right": 190,
+       "mismatched": 0,
+       "missing": 0,
        "extra": 0
       }
      },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3602,
-       "name": "Shedeur Sanders",
-       "pos": "QB",
-       "left": "1623",
-       "right": 1061.0,
-       "delta": -562.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3602,
-       "name": "Shedeur Sanders",
-       "pos": "QB",
-       "left": "1622",
-       "right": 1061.0,
-       "delta": -561.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 3602,
-       "name": "Shedeur Sanders",
-       "pos": "QB",
-       "left": "1603",
-       "right": 1049.0,
-       "delta": -554.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1304",
-       "right": 1592.0,
-       "delta": 288.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1305",
-       "right": 1593.0,
-       "delta": 288.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 3651,
-       "name": "Justin Herbert",
-       "pos": "QB",
-       "left": "1289",
-       "right": 1574.0,
-       "delta": 285.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 1743,
-       "name": "J.J. McCarthy",
-       "pos": "QB",
-       "left": "1116",
-       "right": 1282.0,
-       "delta": 166.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 1743,
-       "name": "J.J. McCarthy",
-       "pos": "QB",
-       "left": "1116",
-       "right": 1281.0,
-       "delta": 165.0
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
     "stored_vs_chart": {
-     "status": "green",
-     "summary": "1136/1136 chart values equal stored bake fcwk14_2026-12-12t1805_v1",
+     "status": "amber",
+     "summary": "1136/1136 chart values equal stored bake fcwk14_2026-12-12t1805_v1; newer stored bake fcwk14_2026-12-13t0037_v1 (week 14, saved 2026-12-13T00:37:59.898501Z) is not on the chart yet: 1070 values changed, 6 added, 2 dropped",
      "counts": {
       "chart_players": 190,
       "stored_players": 190,
@@ -441,7 +372,15 @@
      "chart_imported_at": "2026-12-12T23:50:00Z",
      "bake_id": "fcwk14_2026-12-12t1805_v1",
      "bake_saved_at": "2026-12-12T18:05:51.565958Z",
-     "behind": null,
+     "behind": {
+      "bake_id": "fcwk14_2026-12-13t0037_v1",
+      "saved_at": "2026-12-13T00:37:59.898501Z",
+      "pulled_at": "2026-12-13T00:37:53Z",
+      "week": 14,
+      "changed_values": 1070,
+      "added": 6,
+      "dropped": 2
+     },
      "grains": {
       "full|1": {
        "left": 190,
@@ -503,7 +442,7 @@
     },
     "scrape_validity": {
      "status": "amber",
-     "summary": "player count dropped vs week 13: stored QB 34->31, stored WR 75->71, chart QB 34->31, chart WR 75->71",
+     "summary": "player count dropped vs week 13: stored QB 34->31, chart QB 34->31, chart WR 75->71",
      "signals": {
       "position_counts": {
        "week_compared": 13,
@@ -516,7 +455,7 @@
        "stored": {
         "QB": 31,
         "RB": 60,
-        "WR": 71,
+        "WR": 72,
         "TE": 27
        },
        "chart": {
@@ -547,13 +486,6 @@
         "severity": "amber"
        },
        {
-        "side": "stored",
-        "position": "WR",
-        "now": 71,
-        "prior_week": 75,
-        "severity": "amber"
-       },
-       {
         "side": "chart",
         "position": "QB",
         "now": 31,
@@ -575,98 +507,20 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3602,
-     "name": "Shedeur Sanders",
-     "pos": "QB",
-     "left": "1623",
-     "right": 1061.0,
-     "delta": -562.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3602,
-     "name": "Shedeur Sanders",
-     "pos": "QB",
-     "left": "1622",
-     "right": 1061.0,
-     "delta": -561.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 3602,
-     "name": "Shedeur Sanders",
-     "pos": "QB",
-     "left": "1603",
-     "right": 1049.0,
-     "delta": -554.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1304",
-     "right": 1592.0,
-     "delta": 288.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1305",
-     "right": 1593.0,
-     "delta": 288.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 3651,
-     "name": "Justin Herbert",
-     "pos": "QB",
-     "left": "1289",
-     "right": 1574.0,
-     "delta": 285.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 1743,
-     "name": "J.J. McCarthy",
-     "pos": "QB",
-     "left": "1116",
-     "right": 1282.0,
-     "delta": 166.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 1743,
-     "name": "J.J. McCarthy",
-     "pos": "QB",
-     "left": "1116",
-     "right": 1281.0,
-     "delta": 165.0
-    }
-   ],
+   "worst_examples": [],
    "held": null,
-   "hold": null
+   "hold": {
+    "stage": "stored_vs_chart",
+    "stages": [
+     "stored_vs_chart"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: stored_vs_chart",
+    "identity": "fcwk14_2026-12-13t0037_v1",
+    "measured_site": "2026-12-12T18:05:44+00:00",
+    "since": "2026-12-13T00:40:30.127477Z",
+    "summary": "1136/1136 chart values equal stored bake fcwk14_2026-12-12t1805_v1; newer stored bake fcwk14_2026-12-13t0037_v1 (week 14, saved 2026-12-13T00:37:59.898501Z) is not on the chart yet: 1070 values changed, 6 added, 2 dropped"
+   }
   },
   {
    "source": "fantasypros",
@@ -1883,7 +1737,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-13T00:36:00.099814Z",
+    "since": "2026-12-13T00:40:30.127477Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1899,86 +1753,9 @@
    "stored_bake": "2026-12-12",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "1466/1466 values match exactly across 3 columns; 3 publisher names do not resolve to a canonical player",
-     "counts": {
-      "publisher_players": 489,
-      "stored_players": 489,
-      "compared": 1466,
-      "matched": 1466,
-      "mismatched": 0,
-      "missing_in_stored": 0,
-      "extra_in_stored": 0,
-      "outside_universe": 0,
-      "list_churn": 0,
-      "unresolved_names": 3
-     },
-     "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18",
-     "publisher_vintage": "2026-12-12",
-     "stored_snapshot": "2026-12-12",
-     "stored_saved_at": "2026-12-12T16:52:23.670712Z",
-     "grains": {
-      "full|1": {
-       "left": 489,
-       "right": 489,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 489,
-       "right": 489,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 488,
-       "right": 488,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      }
-     },
-     "publisher_version": null,
-     "resync": null,
-     "examples": [],
-     "outside_universe": [],
-     "unresolved": [
-      {
-       "name": "Max Bredeson",
-       "pos": "TE",
-       "team": "MIN",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "8.8",
-        "half|1": "6.8",
-        "std|1": "4.7"
-       }
-      },
-      {
-       "name": "Connor Heyward",
-       "pos": "TE",
-       "team": "LVR",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "6.4",
-        "half|1": "5.4",
-        "std|1": "4.3"
-       }
-      },
-      {
-       "name": "Riley Nowakowski",
-       "pos": "TE",
-       "team": "PIT",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "5.1",
-        "half|1": "4.1",
-        "std|1": "3.1"
-       }
-      }
-     ]
+     "status": "unknown",
+     "summary": "publisher not read: Fantasy Sharks page HTTP 403",
+     "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18"
     },
     "stored_vs_chart": {
      "status": "red",
@@ -1999,12 +1776,7 @@
      "signals": {
       "position_counts": {
        "week_compared": 13,
-       "publisher": {
-        "QB": 72,
-        "RB": 128,
-        "WR": 179,
-        "TE": 110
-       },
+       "publisher": null,
        "stored": {
         "QB": 72,
         "RB": 128,
@@ -2034,13 +1806,13 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-12@2026-12-12T16:52:23.670712Z",
     "measured_site": null,
-    "since": "2026-12-13T00:36:00.099814Z",
+    "since": "2026-12-13T00:40:30.127477Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
  ],
  "not_covered": {},
- "requests": 38,
+ "requests": 35,
  "universe": {
   "status": "green",
   "n_rows": 1165,
