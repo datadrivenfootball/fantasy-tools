@@ -162,7 +162,7 @@
 .values-page .values-more .menu-panel{min-width:320px}
 .values-page details.values-adv{padding:0}.values-page .values-more details.values-adv>summary{border:0;cursor:pointer;justify-content:space-between;font-weight:700;font-size:13px;min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:10px}.values-page details.values-adv>summary:focus-visible{outline:3px solid #176c4d;outline-offset:2px}.values-page .vaw-body{padding:0 14px 12px}
 .values-page .vaw-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}.values-page .vaw-row>label{margin:6px 0}.values-page .values-adv label.vaw-sub{padding-left:26px}.values-page .values-adv label.vaw-sub:has(input:disabled){color:#7a8690}
-.values-page .vinfo{display:contents}.values-page .values-more details.values-adv>summary::after{content:'▸';font-size:12px;color:#5c6a76}.values-page .values-more details.values-adv[open]>summary::after{content:'▾'}
+.values-page .vinfo{display:contents}.values-page .values-more details.values-adv>summary::after{content:'▸';content:'▸'/'';font-size:12px;color:#5c6a76}.values-page .values-more details.values-adv[open]>summary::after{content:'▾';content:'▾'/''}
 .values-page .values-more .vinfo>summary{padding:0;min-height:0;min-width:0;list-style:none;cursor:pointer;display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #bec8c1;border-radius:50%;font-size:12px;color:#5c6a76;background:#fff}.values-page .vinfo>summary::-webkit-details-marker{display:none}.values-page .vinfo>summary:focus-visible{outline:3px solid #176c4d;outline-offset:2px}.values-page .vinfo>span{flex-basis:100%;display:block;font-size:13px;line-height:1.45;background:#f7f8f5;border:1px solid #e6e9e6;border-radius:8px;padding:8px 10px;margin:2px 0 6px}.values-page .vinfo a{color:#176c4d;font-weight:600}
 .values-page .vaw-legend{display:inline-flex;align-items:center;gap:6px}.values-page .vaw-narrow{display:none}.values-page td.vaw-na{color:#59666f}@media(max-width:760px){.values-page button.sort:has(.vaw-wide){position:relative}.values-page .vaw-wide{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.values-page .vaw-narrow{display:inline}}.values-page .vaw-legend[hidden]{display:none}
 @media(pointer:coarse),(max-width:760px){.values-page .values-more .vinfo>summary{width:44px;height:44px}.values-page details.values-adv>summary{min-height:44px}}
@@ -203,6 +203,8 @@
 .dual-h{height:18px}.dual-h:before{top:7.5px;height:3px}.dual-h input[type=range]{height:18px}
 .dual input[type=range]::-webkit-slider-thumb{width:14px;height:14px;border-width:2px}
 .rank-controls{margin:8px 0 4px;gap:10px}.rank-controls .range-title{width:auto;font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#5c6a76}
+/* 320px: the rank row cannot fit its label, both boxes and the slider on one line; the label goes above (JEG-1718). */
+@media(max-width:360px){.rank-controls{flex-wrap:wrap;row-gap:4px}.rank-controls .range-title{flex-basis:100%}}
 .count-row{padding-left:0;margin:6px 0 14px;gap:8px 14px}
 .count-row .range-title{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#5c6a76}
 .values-page .segmented button{min-height:34px;min-width:50px;padding:5px 12px;border:0;border-left:1px solid #dbe0dc;border-radius:0;font:600 14px 'Archivo',sans-serif;color:#39413b;background:#fff}

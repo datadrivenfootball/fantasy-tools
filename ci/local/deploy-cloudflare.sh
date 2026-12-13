@@ -16,6 +16,13 @@ cd "${RUNNER_REPO}"
 
 echo "[deploy-cloudflare] Starting in $(pwd)"
 
+# JEG-1923: a checkout where the PR gate put the pinned test snapshot over the
+# live data must never publish it.
+if [ -e data/.pr-gate-snapshot ]; then
+  echo "[deploy-cloudflare] data/.pr-gate-snapshot present: this checkout holds the PR-gate data snapshot, not live data - aborting deploy" >&2
+  exit 1
+fi
+
 # ---- sync reference artifacts ----------------------------------------------
 echo "[deploy-cloudflare] make sync"
 make sync

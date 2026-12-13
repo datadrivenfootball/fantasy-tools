@@ -82,6 +82,37 @@ def failure_details(log):
     return details
 
 
+def pr_gate_inherited(log, entries, context='local', today=None):
+    """Return (all_known, failing_tests, entry_map) for a pr-gate step log.
+
+    all_known: True iff every red test has a valid registry entry for context.
+    failing_tests: list of test_id strings that are red.
+    entry_map: {test_id: ticket} for each matched entry.
+    """
+    today = today or date.today()
+    res = results(log)
+    failing = [t for t, outcome in res.items() if outcome == 'red']
+    details = failure_details(log)
+    entry_map = {}
+    all_known = bool(failing)
+    for test in failing:
+        entry = next((e for e in entries if e['test_id'] == test), None)
+        matched = entry is not None
+        if entry and context not in entry.get('where', []):
+            matched = False
+        if entry and entry.get('expires') and date.fromisoformat(entry['expires']) < today:
+            matched = False
+        if entry and entry.get('signature') and (
+                not details.get(test) or
+                not all(entry['signature'] in block for block in details[test])):
+            matched = False
+        if matched:
+            entry_map[test] = entry['ticket']
+        else:
+            all_known = False
+    return all_known, failing, entry_map
+
+
 def explained_command(command, log, known):
     """Only a plain unittest invocation with complete failure accounting is proof."""
     try:
@@ -157,6 +188,9 @@ def main():
     parser.add_argument('--context', choices=['local', 'CI', 'nightly', 'daily sweep'], default='local')
     parser.add_argument('--history', type=Path)
     parser.add_argument('--list-observe-targets', action='store_true')
+    parser.add_argument('--check-inherited', action='store_true',
+                        help='Read a step log from stdin; print JSON and exit 0 if all '
+                             'failures are registry-known for --context, else exit 1')
     parser.add_argument('--night', help='UTC YYYY-MM-DD; nightly main runs only')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -164,6 +198,18 @@ def main():
     if args.list_observe_targets:
         print('\n'.join(observe_targets(load_registry(args.registry))))
         return 0
+    if args.check_inherited:
+        log = sys.stdin.read()
+        try:
+            known_entries = load_registry(args.registry)
+        except (OSError, ValueError, TypeError) as exc:
+            print(f"Malformed registry: {exc}", file=sys.stderr)
+            return 1
+        all_known, failing, entry_map = pr_gate_inherited(log, known_entries, args.context)
+        print(json.dumps({'all_known': all_known, 'failing_tests': failing, 'entries': entry_map}))
+        if not failing:
+            return 2  # no failures found in log
+        return 0 if all_known else 1
     if not command:
         parser.error('provide a gate command after --')
     registry_error = None
