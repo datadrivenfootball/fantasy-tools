@@ -454,7 +454,7 @@
     if (ready || shop) { renderChartPick(); if (ready) renderCharts(); if (!S.dirty) writeMessage(); else renderOffer(); }
   }
   function matchRow(p, label) {
-    const v = finite(p.ddf) ? 'DDF ' + p.ddf.toFixed(2) : finite(p.an) ? 'Analyst charts ' + p.an.toFixed(2) : '';
+    const v = finite(p.ddf) ? p.ddf.toFixed(2) + ' DD' : finite(p.an) ? 'Analyst charts ' + p.an.toFixed(2) : '';
     return `<li><button type="button" data-add="${esc(p.key)}" aria-label="${esc(label + ' ' + p.n)}"><span>${esc(p.n)}<small>${esc(p.pos)}</small></span><span><span class="pick-num">${v}</span><span class="pick-add" aria-hidden="true">Add</span></span></button></li>`;
   }
   const byValue = (a, b) => ((b.ddf ?? b.an ?? -1) - (a.ddf ?? a.an ?? -1)) || a.n.localeCompare(b.n);
@@ -470,7 +470,7 @@
     const fr = injNow();
     $('any-' + side + '-chosen').innerHTML = S.any[side].length ? S.any[side].map(k => {
       const p = rec(k);
-      return `<li><span>${esc(p.n)}${injChip(k, fr)}<small>${esc(p.pos)}</small> <span class="pick-num">${finite(p.ddf) ? 'DDF ' + p.ddf.toFixed(2) : 'No value this week'}</span></span><button type="button" data-remove="${esc(k)}" aria-label="Remove ${esc(p.n)}">Remove</button></li>`;
+      return `<li><span>${esc(p.n)}${injChip(k, fr)}<small>${esc(p.pos)}</small> <span class="pick-num">${finite(p.ddf) ? p.ddf.toFixed(2) + ' DD' : 'No value this week'}</span></span><button type="button" data-remove="${esc(k)}" aria-label="Remove ${esc(p.n)}">Remove</button></li>`;
     }).join('') : '<li class="pick-none">No player added yet</li>';
   }
   function renderChooser(side) {
@@ -486,7 +486,7 @@
     const fr = injNow();
     $(side + '-picker').innerHTML = order.map((k, n) => {
       const i = indexOf.get(k), p = rec(k), chosen = S.lg[side].has(k);
-      return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td class="number">${fmt(p.an)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;
+      return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${finite(p.ddf)?fmt(p.ddf)+' DD':fmt(p.ddf)}</td><td class="number">${fmt(p.an)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;
     }).join('') || '<tr><td colspan="5">No players on this roster yet.</td></tr>';
   }
   function renderOutside(side) {
@@ -639,7 +639,7 @@
     if (S.wv.add && !availableNow().includes(S.wv.add)) S.wv.add = null;
     const drop = S.wv.drop;
     $('wv-suggest').textContent = sug ? 'Suggested: ' + sug.label : '';
-    const opt = k => { const v = rec(k); return `<label class="wv-opt"><input type="radio" name="wv-drop" value="${esc(k)}"${k === drop ? ' checked' : ''}><span>${esc(v.n)}<small>${esc(v.pos)}</small></span>${sug && k === sug.k ? '<small class="wv-sugg-tag">Suggested</small>' : ''}<span class="wv-opt-val">${fmt(v.ddf)}<span class="sr-action"> DDF</span></span></label>`; };
+    const opt = k => { const v = rec(k); return `<label class="wv-opt"><input type="radio" name="wv-drop" value="${esc(k)}"${k === drop ? ' checked' : ''}><span>${esc(v.n)}<small>${esc(v.pos)}</small></span>${sug && k === sug.k ? '<small class="wv-sugg-tag">Suggested</small>' : ''}<span class="wv-opt-val">${fmt(v.ddf)}${finite(v.ddf)?' DD':''}<span class="sr-action"> DDF</span></span></label>`; };
     const byLow = (a, b) => (rec(a).ddf ?? -1) - (rec(b).ddf ?? -1) || nm(a).localeCompare(nm(b));
     const benchKeys = roster.filter(k => bench.has(k)).sort(byLow), starters = roster.filter(k => !bench.has(k)).sort(byLow);
     $('wv-roster').innerHTML = !roster.length ? '' : benchKeys.length ? `<p class="wv-group" aria-hidden="true">Bench · DDF</p>${benchKeys.map(opt).join('')}<p class="wv-group" aria-hidden="true">Starters · DDF</p>${starters.map(opt).join('')}` : `<p class="wv-group" aria-hidden="true">Your roster · DDF</p>${starters.map(opt).join('')}`;
@@ -661,7 +661,7 @@
         hero = '<span class="wv-gain" aria-hidden="true">—</span><span class="wv-gain-lab">Not evaluated</span>';
       } else {
         meta = (r.pass ? '' : `<strong>${r.gain > 0.05 ? 'Below your ' + minText() + ' filter' : 'No gain over ' + esc(dropShort)}</strong> · `) +
-          `Value vs ${esc(dropShort)} (DDF ${fmt(dv.ddf)}): ${r.gain >= 0 ? '+' : '−'}${Math.abs(r.gain).toFixed(1)} DDF Value to your roster (starters in full, bench weighted)` + (reason && !isBest ? ' · ' + esc(reason) : '');
+          `Value vs ${esc(dropShort)} (DDF ${fmt(dv.ddf)} DD): ${r.gain >= 0 ? '+' : '−'}${Math.abs(r.gain).toFixed(1)} DD DDF Value to your roster (starters in full, bench weighted)` + (reason && !isBest ? ' · ' + esc(reason) : '');
         hero = `<span class="wv-gain">${r.gain >= 0 ? '+' : '−'}<span data-gain="${Math.abs(r.gain).toFixed(1)}">${Math.abs(r.gain).toFixed(1)}</span></span><span class="wv-gain-lab">gain vs ${esc(dropShort)}</span>`;
         act = `<div class="wv-act"><button type="button" class="${r.pass && !isPicked ? 'primary' : ''}" data-pick="${esc(r.key)}" aria-pressed="${isPicked}" aria-label="${isPicked ? 'Picked' : r.pass ? 'Pick this add' : 'Check anyway'}: ${esc(r.n)}">${isPicked ? '✓ Picked' : r.pass ? 'Pick this add' : 'Check anyway'}</button></div>`;
       }

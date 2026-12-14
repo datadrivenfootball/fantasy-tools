@@ -216,7 +216,7 @@
       const bench = t.thinBench && !weak ? `${lead ? " " : ""}Thin bench.` : "";
       const gaps = t.higher.concat(t.lower).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap) || a.name.localeCompare(b.name));
       const gap = gaps.length ? gaps[0] : null;
-      const note = gap ? ` DDF Value (projections) prices ${gap.name} ${money(Math.abs(gap.gap))} ${gap.gap > 0 ? "above" : "below"} the adjusted trade charts, the biggest gap on ${subject ? "your" : "its"} roster.` : "";
+      const note = gap ? ` DDF Value (projections) prices ${gap.name} ${money(Math.abs(gap.gap))} DD ${gap.gap > 0 ? "above" : "below"} the adjusted trade charts, the biggest gap on ${subject ? "your" : "its"} roster.` : "";
       return `${lead}${bench}${note}`.trim();
     };
     if (ranked.length === 1) {
@@ -226,7 +226,7 @@
       const under = depth ? depth.under : [];
       const shape = [over.length ? `over at ${listJoin(over)}` : "", under.length ? `under at ${listJoin(under)}` : ""].filter(Boolean).join(", ");
       const mkt = t.market ? `, ${money(t.market.starterValue)} charts` : "";
-      return `${subject ? "Your team" : t.name}: starters ${money(t.fund.starterValue)} DDF${mkt}.${shape ? ` ${shape[0].toUpperCase()}${shape.slice(1)}.` : ""}`;
+      return `${subject ? "Your team" : t.name}: starters ${money(t.fund.starterValue)} DD${mkt}.${shape ? ` ${shape[0].toUpperCase()}${shape.slice(1)}.` : ""}`;
     }
     if (mine) {
       const f = mine.rank.fund;

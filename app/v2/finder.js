@@ -2561,7 +2561,7 @@ const S = {mine: [], theirs: [], maxSize: 2, keepMine: true, keepTheirs: true,
         .map(([who, l]) => `Leaves ${who} thin: ${l.map(issueText).join("; ")}.`) : [];
       const ids = rows => rows.map(r => encodeURIComponent(r.player_key)).join(",");
       tradeLabel.textContent = `You give ${names(giveRows)}; you receive ${names(recvRows)}`;
-      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. ${favor.length} of ${e.pricedCharts} trade chart${e.pricedCharts === 1 ? "" : "s"} have them winning or even${favor.length ? `: ${favor.join(", ")}` : ""}.`
+      meta.textContent = `DDF Value edge ${fmt(e.edge)} DD for you. ${favor.length} of ${e.pricedCharts} trade chart${e.pricedCharts === 1 ? "" : "s"} have them winning or even${favor.length ? `: ${favor.join(", ")}` : ""}.`
         + (e.pricedCharts < MIN_CHARTS ? " Not enough charts to judge acceptance." : "")
         + (unpriced ? ` ${unpriced} chart${unpriced === 1 ? " does" : "s do"} not price every player and ${unpriced === 1 ? "is" : "are"} not counted.` : "")
         + (thin.length ? ` ${thin.join(" ")}` : "");

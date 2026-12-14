@@ -193,10 +193,12 @@
       body = [el("b", {class: "cev-row-value"}, [tx(copy.missingValue)]), el("span", {class: "cev-row-detail"}, who)];
     } else {
       const d = direction(row.net, copy);
+      const isDdf = row.key.startsWith("ddf_value");
+      const sfx = isDdf ? " DD" : "";
       body = [
-        el("b", {class: "cev-row-value", "data-dir": d.cls}, [tx(fmtGap(row.net))]),
+        el("b", {class: "cev-row-value", "data-dir": d.cls}, [tx(fmtGap(row.net) + sfx)]),
         el("span", {class: "cev-row-direction"}, [tx(d.label)]),
-        el("span", {class: "cev-row-detail"}, [tx(copy.give), tx(" "), tx(fmt(row.give)), tx(" · "), tx(copy.receive), tx(" "), tx(fmt(row.receive))]),
+        el("span", {class: "cev-row-detail"}, [tx(copy.give), tx(" "), tx(fmt(row.give) + sfx), tx(" · "), tx(copy.receive), tx(" "), tx(fmt(row.receive) + sfx)]),
         row.conflicting ? el("span", {class: "cev-row-flag"}, [tx(copy.conflicting)]) : null
       ];
     }
