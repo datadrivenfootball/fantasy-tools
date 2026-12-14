@@ -40,7 +40,7 @@ fixes and backtests.
 - **One lead session** grooms Linear, starts builders, reviews, merges, checks
   pull health and writes the digest. A scheduled task on the Mac wakes the
   lead every 4 hours. The lead rotates at about 200k context: first it writes
-  a handoff on the current milestone's tracking ticket (state, open PRs, next
+  a handoff on JEG-1667, the draft parent ticket (state, open PRs, next
   step, pending decisions), then it ends.
 - **Up to three builders** run at once, each in its own worktree under
   `~/code/wt/`, each owning one lane's files:
@@ -144,7 +144,9 @@ forward.
 
 - Team Jegabee, project **Draft Tool**. Every ticket gets a priority and a
   milestone. The lead may move Backlog tickets in the current milestone to
-  Todo. Jeremy can reorder or veto at any time.
+  Todo. When a lane has nothing left in the current milestone, the lead may
+  also move the next milestone's tickets for that lane. Jeremy can reorder or
+  veto at any time.
 - Labels follow `AGENTS.md`: one type label, the `claude` label on claim, a
   review-risk label once a PR is up, and `needs-jeremy` for his decisions.
   `needs-review` and `owner:*` are retired.
@@ -156,8 +158,36 @@ forward.
   decisions), and a closing comment with the PR, the checks run and what's
   left. Follow-ups get their own tickets.
 
+## Lead run checklist
+
+The scheduled task `draft-lead` starts a fresh lead every 4 hours. Each run:
+
+1. **Exit if another lead is running.** List sessions; if one titled
+   `Draft Lead …` is working, end. Otherwise title this session
+   `Draft Lead <date> <time>` and put it in the sidebar group "Draft".
+2. **Read the handoff.** Read this page, then the latest handoff comment on
+   JEG-1667, the draft parent ticket. Read the comments on every In
+   Progress and In Review Draft Tool ticket.
+3. **Check pull health.** File a Bug if a pull is stale or failed.
+4. **Merge what's ready.** For each open draft PR: if the right gate is
+   green at its head and the tier's review approved that head, merge it with
+   `merge-pr.sh`, check `/draft/` live, and close the ticket per Done. If a
+   PR needs review, start the review: Codex for high-risk, a separate Claude
+   session for the rest.
+5. **Fill the lanes.** For each lane with no In Progress ticket, take the
+   highest-priority Todo ticket for it (grooming first if Todo is empty).
+   Claim it and start a builder session in a new worktree with the right
+   model. The brief names the ticket, the lane's files, the gate and Done.
+   Never start a ticket whose owner has heartbeated in the last 4 hours.
+6. **Hand off.** Comment on JEG-1667: what merged,
+   what's running, what's blocked, and what's next. On Sundays, publish the
+   digest first.
+
+Builders never merge. They push, comment on the ticket, and stop when their
+PR is ready for review.
+
 ## Sunday digest
 
 Every Sunday the lead publishes one private page: what shipped, what's next,
 milestone status, and the decisions waiting as multiple choice. The link goes
-on the current milestone's tracking ticket.
+on JEG-1667, the draft parent ticket.
