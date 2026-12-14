@@ -62,11 +62,20 @@
         return {name: row.name || p.name, key: String(p.id), pos: row.pos || p.pos || "", team: row.team || "", slot: p.slot || "", line: String(p.sourceLine || "").trim().slice(0, 80),
           id: ids[String(p.id)] === undefined ? null : ids[String(p.id)]};
       }),
-      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own */
-      unmatched: (unmatched || []).filter(function (u) {
-        var line = String(u.line || "").trim(), lib = P();
-        return !((u.pos === "K" || u.pos === "DEF") && (!/[a-z]/.test(line) || (lib && lib.isSlotLabel && lib.isSlotLabel(line))));
-      }).map(function (u) {
+      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own. An all-caps
+         "NYJ D/ST" is ESPN's team-and-position cell under "Jets D/ST" and is dropped then; on its own it is the
+         defense (JEG-1718: "DET D/ST" pasted alone was lost). */
+      unmatched: (function (list) {
+        var lib = P();
+        var named = function (u) { return /[a-z]/.test(String(u.line || "")); };
+        return list.filter(function (u) {
+          var line = String(u.line || "").trim();
+          if (u.pos !== "K" && u.pos !== "DEF") return true;
+          if (lib && lib.isSlotLabel && lib.isSlotLabel(line)) return false;
+          if (named(u)) return true;
+          return !!u.team && !list.some(function (o) { return o !== u && o.pos === u.pos && o.team === u.team && named(o); });
+        });
+      })(unmatched || []).map(function (u) {
         var out = {line: String(u.line || "").trim().slice(0, 80), reason: reasonOf(u), pos: u.pos || ""};
         if (out.reason !== "kdef" && Array.isArray(u.candidates) && u.candidates.length) {
           out.options = u.candidates.slice(0, 5).map(function (c) { return {name: String(c.name || ""), pos: String(c.pos || ""), team: String(c.team || "")}; });
@@ -190,10 +199,10 @@
          else is null with why 'mixed' (teams disagree) or 'no-labels' (the paste shows no slot labels). A count the
          engine does not run (curve-widget.js ROSTER_BOUNDS, 1-5 for QB..FLEX) is null with why 'bounds'.
        - the lineup is read only from whole rosters: every team shows a bench label and at least one slot label per
-         player read; else every slot is null with why 'no-labels'. No K or DEF label anywhere: K and DEF stay null
+         player read (a taxi / reserve / NA label counts, JEG-1845); else every slot is null with why 'no-labels'. No K or DEF label anywhere: K and DEF stay null
          (a copy can leave out a separate kickers and defenses table).
        - bench: the largest bench shown (a site may hide an empty bench slot), raised to the biggest roster's players
-         (not on IR) minus the starting slots.
+         (not on IR, taxi, reserve or NA) minus the starting slots.
        - SUPERFLEX with no lineup labels falls back to qbFlexSlots (JEG-1571).
        - a partial paste infers no roster (its labels are cut off too).
      rostered: players read per team (matched, needs-a-look, not found, kickers and defenses), known data for the
@@ -251,8 +260,9 @@
     var per = teams.map(function (t) { return byName[t.name] || labelCounts(""); });
     /* JEG-1844: roster slots each team's rows print (lineup, bench, IR, taxi / reserve / NA), for the roster check */
     per.forEach(function (c, i) { if (c.labels > 0) counts[i].slots = c.labels + c.RESERVE - c.EMPTY; });
-    /* a whole roster shows a label on every row (empty slots too) and a bench: anything less is not a lineup to read */
-    if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels >= counts[i].count; })) {
+    /* a whole roster shows a label on every row (empty slots too) and a bench: anything less is not a lineup to read.
+       A taxi / reserve / NA row is a labelled row too, though not a lineup slot (JEG-1845). */
+    if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels + c.RESERVE >= counts[i].count; })) {
       none("no-labels");
       if (fallbackSf !== null) { out.roster.SUPERFLEX = fallbackSf; delete out.why.SUPERFLEX; }
       return out;
@@ -271,7 +281,7 @@
       var bench = per.reduce(function (a, c) { return Math.max(a, c.BENCH); }, 0);
       if (STARTERS.every(function (k) { return out.roster[k] !== null; })) {
         var starting = STARTERS.reduce(function (a, k) { return a + out.roster[k]; }, 0);
-        teams.forEach(function (t, i) { bench = Math.max(bench, counts[i].count - per[i].IR - starting); });
+        teams.forEach(function (t, i) { bench = Math.max(bench, counts[i].count - per[i].IR - per[i].RESERVE - starting); });
       }
       if (within("BENCH", bench)) out.roster.BENCH = bench; else out.why.BENCH = "bounds";
     }
