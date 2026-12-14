@@ -19,7 +19,7 @@
       "bench_raw": 47.89500000000001,
       "bench_share_used": 0.15,
       "n_bench": 24,
-      "n_pool": 137,
+      "n_pool": 136,
       "n_starters": 30,
       "pb": 0.8345811869010411,
       "pie": 319.3,
@@ -58,7 +58,7 @@
       "tau": 0.7625
     }
   },
-  "generated_at": "2026-12-13T23:30:38Z",
+  "generated_at": "2026-12-14T02:14:42Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -93,7 +93,7 @@
     "bench_share": 0.15,
     "per_game_note": "per-game = Razzball's published PPG columns (rz_std_ppg / rz_half_ppr_ppg / rz_ppr_ppg). Doubling-quirk safe: the Games column and counting totals are 2x; the PPG columns are canonical. Arithmetic on Razzball components only; no expert blending.",
     "pies_note": "Positional pies measured from the current Razzball data (tier surplus). No pies file: a static file goes stale when the player pool changes.",
-    "razzball_snapshot": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/razzball/2026-12-13/snapshot.json",
+    "razzball_snapshot": "/Users/botcomp/.cache/act/0a04c8d6b3468897/hostexecutor/data/raw/sources/razzball/2026-12-13/snapshot.json",
     "razzball_snapshot_date": "2026-12-13",
     "razzball_snapshot_id": "sha256:5a2a53354b3a7baf8085e1b1e6714db34f0c77fad5d285a4978be414afdd18c8",
     "razzball_snapshot_rows": 549,
@@ -258,6 +258,13 @@
       "reason": "rz_held"
     },
     {
+      "detail": "razzball standard 0.2 ppg is 6% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
+      "player": "J.K. Dobbins",
+      "player_key": 535,
+      "pos": "RB",
+      "reason": "rz_held"
+    },
+    {
       "detail": "razzball standard 2.9 ppg is 51% of the ESPN/CBS mean 5.6 (< 60%): likely an expected-missed-games discount",
       "player": "Romeo Doubs",
       "player_key": 3790,
@@ -315,10 +322,10 @@
       "TE: bench share 0.15 infeasible, using 0.111"
     ],
     "n_bench": 70,
-    "n_review": 26,
+    "n_review": 27,
     "n_starters": 70,
-    "n_values": 523,
-    "n_waiver": 383
+    "n_values": 522,
+    "n_waiver": 382
   },
   "values": [
     {
@@ -954,10 +961,10 @@
       "player_norm": "dak prescott",
       "pos": "QB",
       "ppg": 16.1,
-      "raw_value": 3.6247610169941016,
+      "raw_value": 3.6247610169941002,
       "team": "DAL",
       "tier": "starter",
-      "value": 17.090145418171648
+      "value": 17.090145418171645
     },
     {
       "player": "Samaje Perine",
@@ -1658,10 +1665,10 @@
       "player_norm": "emeka egbuka",
       "pos": "WR",
       "ppg": 5.9,
-      "raw_value": 0.3751567478344435,
+      "raw_value": 0.37515674783444347,
       "team": "TB",
       "tier": "bench",
-      "value": 1.768801679625166
+      "value": 1.7688016796251658
     },
     {
       "player": "Keaton Mitchell",
@@ -2287,17 +2294,6 @@
       "ppg": 1.9,
       "raw_value": 0.0,
       "team": "WAS",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "J.K. Dobbins",
-      "player_key": 535,
-      "player_norm": "jk dobbins",
-      "pos": "RB",
-      "ppg": 0.2,
-      "raw_value": 0.0,
-      "team": "JAC",
       "tier": "waiver",
       "value": 0.0
     },
