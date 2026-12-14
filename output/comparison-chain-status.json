@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-14T19:48:44.073417+00:00",
+  "run_at": "2026-12-14T20:33:13.704768+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
@@ -59,12 +59,12 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1080/1080 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 12 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Cameron Latu, Carter Runyon, Feleipe Franks, Jack Stoll, Josiah Deguara, Mo Alie-Cox, Nick Muse",
+      "detail": "1071/1071 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 17 players at the page's last listed value swapped in or out (ties at the row cap: Carter Runyon, Colson Yankoff, E.J. Jenkins, Feleipe Franks, Isaiah Davis, Jake Briningstool, Jerome Ford, Kelek",
       "hold_severity": "amber",
       "week": 14
     },
     "razzball": {
-      "reason": "fidelity: publisher_vs_stored",
+      "reason": "fidelity: stored_vs_chart",
       "held_series": [
         "razzball",
         "razzball_vorp"
@@ -72,8 +72,8 @@
       "sections": [
         "razzball"
       ],
-      "detail": "1659/1659 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
-      "hold_severity": "amber",
+      "detail": "1578/1578 chart values equal stored snapshot 2026-12-13 (per game, 1 decimals); 26 stored players are left off the chart by its own rule (missed-games guard, JEG-555): Andy Dalton, Audric Estime, Brian Robinson, Cody White, Darius Cooper, Emanuel Wilson, J.K. Dobbins, Jake Ferguson, Jalen Tolbert, J",
+      "hold_severity": "red",
       "week": 14
     }
   },
@@ -302,6 +302,6 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "cbsros": "fidelity: publisher_vs_stored",
-    "razzball": "fidelity: publisher_vs_stored"
+    "razzball": "fidelity: stored_vs_chart"
   }
 }
