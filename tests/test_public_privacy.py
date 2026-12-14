@@ -549,6 +549,63 @@ class PublicPrivacyPlatformScope(unittest.TestCase):
         self.assertTrue([f for f in findings if f.startswith("data/players.json") and "platform" in f], findings)
 
 
+class PublicPrivacyImportCopy(unittest.TestCase):
+    """Lead decision 2026-12-14: IMPORT_COPY_ALLOWLIST (exact path + exact phrase) and regex literals in the
+    exempt import scripts.  Each allowed case fails on b6d984bbe; each guard shows the match is not a pattern."""
+
+    def _platform_hits(self, name, text, suffix_is_js):
+        files = {name: text}
+        findings = _check(extra_js=files) if suffix_is_js else _check(extra_html=files)
+        return _hits(findings, name, "platform name")
+
+    def test_settings_import_names_pass(self):
+        js = '<script>const IMPORT_NAME={sleeper:"Sleeper",espn:"ESPN",yahoo:"Yahoo"};</script>'
+        self.assertEqual(self._platform_hits("settings.html", js, False), [])
+
+    def test_waivers_site_name_map_passes(self):
+        js = 'const siteName=site=>({espn:"ESPN",yahoo:"Yahoo",sleeper:"Sleeper"})[site]||"";\n'
+        self.assertEqual(self._platform_hits("v2/waivers.js", js, True), [])
+
+    def test_finder_site_words_pass(self):
+        js = 'const siteWord=site=>site==="espn"?" on the ESPN page":site==="yahoo"?" on the Yahoo page":"";\n'
+        self.assertEqual(self._platform_hits("v2/finder.js", js, True), [])
+
+    def test_waivers_paste_label_passes(self):
+        html = '<label for="pool">Paste the whole Free Agents (ESPN) or Players (Yahoo) page, or type</label>'
+        self.assertEqual(self._platform_hits("waivers.html", html, False), [])
+
+    def test_phrase_in_another_file_fails(self):
+        js = 'const siteWord=s=>s==="espn"?" on the ESPN page":"";\n'
+        self.assertTrue(self._platform_hits("v2/trade.js", js, True))
+
+    def test_changed_phrase_fails(self):
+        html = "<p>Paste the whole Free Agents (ESPN) page for ESPN rankings</p>"
+        self.assertTrue(self._platform_hits("waivers.html", html, False))
+        js = 'const siteName=site=>({espn:"ESPN",cbs:"CBS"})[site];\n'
+        self.assertTrue(self._platform_hits("v2/waivers.js", js, True))
+
+    def test_not_exempt_copy_still_fails(self):
+        # #2615 rewords these (lead 2026-12-14): Sleeper as a data source, a platform next to points.
+        js = 'const label=`Sleeper status as of ${day}`;\n'
+        self.assertTrue(self._platform_hits("v2/player-status-rule.js", js, True))
+        html = "<p>Sort by projected fantasy points. On Yahoo, check the Research tab.</p>"
+        self.assertTrue(self._platform_hits("waivers.html", html, False))
+
+    def test_regex_literal_in_import_script_passes(self):
+        js = 'var SKIP=/^(espn|yahoo|fantrax|fanduel|draftkings|underdogs?|network)$/i;\n'
+        findings = _check(extra_js={"v2/roster-paste.js": js})
+        self.assertEqual(_hits(findings, "v2/roster-paste.js", "banned text"), [], findings)
+
+    def test_regex_literal_outside_import_scripts_fails(self):
+        js = 'var SKIP=/^(fanduel|underdogs?)$/i;\n'
+        findings = _check(extra_js={"v2/trade.js": js})
+        self.assertEqual(len(_hits(findings, "v2/trade.js", "banned text")), 2, findings)
+
+    def test_string_in_import_script_still_fails(self):
+        findings = _check(extra_js={"v2/roster-paste.js": 'note("Imported from FanDuel");\n'})
+        self.assertTrue(_hits(findings, "v2/roster-paste.js", "banned text"), findings)
+
+
 class PublicPrivacyNonBlockingFixes(unittest.TestCase):
     """Review non-blocking items: protocol-relative URLs, more file types, www.w3.org scope, wrapper exits."""
 

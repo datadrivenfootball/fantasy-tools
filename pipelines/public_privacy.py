@@ -20,6 +20,9 @@ Rules checked per file (.html .js .mjs .css .json .md .txt .svg):
 Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (CHART_EXEMPT_FILES, exact relative paths): "chart" anywhere is allowed.
 - Hidden string literals (storage keys, event names, ids): HIDDEN_STRING_ALLOWLIST, exact contents.
+- League-connection / paste copy naming a platform outside the import files: IMPORT_COPY_ALLOWLIST, exact
+  path plus exact phrase.
+- Regex literals in the exempt import scripts are code: banned source names there pass (paste-header skips).
 - Paste walkthrough / provider toggle blocks (data-provider, data-wv-provider, data-walkthrough,
   data-wv-walkthrough elements): platform names allowed, except next to a value term.
 - Slide counters ("1 of 3", "Step 2 of 4"): matched by STEP_CTX_RE.
@@ -97,7 +100,8 @@ _REGEX_PREFIX_WORDS = frozenset({"return", "typeof", "case", "do", "else", "in",
 
 
 def _js_segments(src: str, base: int = 0) -> list[tuple[int, int, str]]:
-    """String/template-text spans ("string") and comment spans ("visible") of JS or JSON source."""
+    """String/template-text spans ("string"), comment spans ("visible") and regex literals ("regex", which
+    are code) of JS or JSON source."""
     out: list[tuple[int, int, str]] = []
     n = len(src)
     i = 0
@@ -163,7 +167,8 @@ def _js_segments(src: str, base: int = 0) -> list[tuple[int, int, str]]:
                 elif ch == "/" and not in_class:
                     break
                 j += 1
-            i, prev, prev_word = j + 1, "a", ""  # regex literal: code
+            out.append((base + i, base + min(j + 1, n), "regex"))  # code; recorded for import scripts
+            i, prev, prev_word = j + 1, "a", ""
             continue
         if c == "{" and stack:
             stack[-1] += 1
@@ -328,6 +333,27 @@ PLATFORM_ALWAYS_BANNED: frozenset[str] = frozenset({"ddf-engine-public.js"})
 # Paste walkthrough and provider toggle blocks on value pages (waivers.html, build.html): lead decision
 # 2026-12-14 (question 1, option B).  The element carrying one of these attributes, and everything inside it.
 PLATFORM_IMPORT_BLOCK_RE = re.compile(r"""\bdata-(?:wv-)?(?:provider|walkthrough)\s*=""", re.I)
+
+# JEG-1907, lead decision 2026-12-14: league-connection and paste-instruction copy outside the import files
+# that may name a platform.  Exact relative path plus exact phrase (as shipped); never a pattern.  A platform
+# name passes only inside one of these phrases, and never next to a value term.
+IMPORT_COPY_ALLOWLIST: dict[str, tuple[str, ...]] = {
+    "settings.html": ('IMPORT_NAME={sleeper:"Sleeper",espn:"ESPN",yahoo:"Yahoo"}',),
+    "v2/waivers.js": ('{espn:"ESPN",yahoo:"Yahoo",sleeper:"Sleeper"}',),
+    "v2/finder.js": (" on the ESPN page", " on the Yahoo page"),
+    "waivers.html": ("Paste the whole Free Agents (ESPN) or Players (Yahoo) page",),
+}
+
+
+def _import_copy_spans(name: str, raw: str) -> list[tuple[int, int]]:
+    spans = []
+    for phrase in IMPORT_COPY_ALLOWLIST.get(name, ()):
+        start = raw.find(phrase)
+        while start != -1:
+            spans.append((start, start + len(phrase)))
+            start = raw.find(phrase, start + 1)
+    return spans
+
 
 # The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names may appear
 # on its lines that are about pasting or connecting a league.
@@ -532,10 +558,16 @@ def _chart_phrase_ok(text: str, start: int, end: int) -> bool:
     return _covered(text, start, end, VISIBLE_CHART_OK_RE)
 
 
-def banned_findings(name: str, text: str) -> list[str]:
-    """Findings for BANNED patterns."""
+def banned_findings(name: str, text: str, suffix: str = "") -> list[str]:
+    """Findings for BANNED patterns.  In the exempt import scripts only, regex literals are code (the paste
+    parsers skip header words such as fanduel or underdogs?), lead decision 2026-12-14."""
+    regex_spans = []
+    if name in PLATFORM_IMPORT_FILES and suffix in SCRIPT_SUFFIXES:
+        regex_spans = [(a, b) for a, b, kind in _js_segments(text) if kind == "regex"]
     out = []
     for m in BANNED_RE.finditer(text):
+        if _in_spans(m.start(), regex_spans):
+            continue
         # Skip a chart phrase inside an allowed drawing-UI phrase ("the chart a ...").
         if _CHART_RE.search(m.group(0)) and _chart_phrase_ok(text, m.start(), m.end()):
             continue
@@ -578,14 +610,17 @@ def platform_findings(name: str, raw: str, suffix: str, is_data_path: bool) -> l
     prompt_spans = [(m.start(1), m.end(1)) for m in AI_PROMPT_RE.finditer(raw)] if is_html else []
     block_spans = _element_spans(raw, PLATFORM_IMPORT_BLOCK_RE) if is_html else []
     out = []
+    copy_spans = _import_copy_spans(name, raw)
     for start, end, kind in text_segments(raw, suffix):
+        if kind == "regex":
+            continue
         seg = _segment_text(raw, start, end, suffix)
         for m in PLATFORM_RE.finditer(seg):
             pos = start + m.start()
             if _platform_is_value_adjacent(seg, m.start(), m.end()):
                 out.append(f"{name}: platform name next to value term {m.group(0)!r} at {pos}")
                 continue
-            if import_file or _in_spans(pos, block_spans):
+            if import_file or _in_spans(pos, block_spans) or _in_spans(pos, copy_spans):
                 continue
             if kind == "string" and seg in HIDDEN_STRING_ALLOWLIST:
                 continue
@@ -657,6 +692,8 @@ def chart_findings(name: str, raw: str, suffix: str) -> list[str]:
         return []
     out = []
     for start, end, kind in text_segments(raw, suffix):
+        if kind == "regex":
+            continue
         seg = _segment_text(raw, start, end, suffix)
         if not _CHART_RE.search(seg):
             continue
@@ -702,7 +739,7 @@ def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) ->
         findings += island_findings(name, text)
         findings += private_fetch_findings(name, text)
         findings += engine_findings(name, text)
-        findings += banned_findings(name, text)
+        findings += banned_findings(name, text, suffix)
         findings += platform_findings(name, raw, suffix, is_data_path)
 
         # 3dp check: rendered text and non-data JSON (data/ is handled by pds below)
