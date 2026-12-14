@@ -176,7 +176,8 @@
     ],
     "first_seen_main_sha": "d7ad616f904f6de430f49e0b29da151ad47d1c43",
     "ticket": "JEG-1882",
-    "reason": "Spec reference included-sources list differs from the engine reference on the 'all' charts split (spec omits cbs and fantasycalc) for ppr/12/0, half_ppr/12/1 and standard/10/0. Fails on main d7ad616f9 and on PR 2199; found by the PR 2199 gate 2026-12-12 and tracked as main-red on JEG-1882.",
-    "signature": "Lists differ"
+    "reason": "Spec reference included-sources list is shorter than the engine reference (spec omits some sources, e.g. cbs and fantasycalc; the set varies with the data snapshot) in both charts splits for ppr/12/0, half_ppr/12/1 and standard/10/0 (6 subtests). Fails on main d7ad616f9 and on PR 2199; found by the PR 2199 gate 2026-12-12, tracked as main-red on JEG-1882. Signature is scoped to the included-sources assert so a per-player value-parity failure (First list contains) is not excused. Expires so it is rechecked.",
+    "signature": "Second list contains",
+    "expires": "2027-01-15"
   }
 ]
