@@ -1230,11 +1230,11 @@
   {
    "id": "build-offer.cite-trade-chart",
    "find": "'Cites a public trade chart'",
-   "replace": "'Uses published values'",
+   "replace": "'Cites DDF Value and Market Consensus'",
    "count": {
     "build-offer.js": 1
    },
-   "decision": "section 3 removal: 'trade chart' in offer option sub-label; C2 2026-12-11"
+   "decision": "section 3 removal: 'trade chart' in offer option sub-label; C2 2026-12-11; then 'Cites DDF Value and Market Consensus' instead of 'Uses published values' (Lead review 2026-12-14 (JEG-1907 checker, PR #2615): no 'published values')"
   },
   {
    "id": "build-offer.analyst-side-1",
@@ -1640,11 +1640,11 @@
   {
    "id": "build.empty-verdict",
    "find": "The verdict, trade charts and trade message appear",
-   "replace": "The verdict, graph and trade message appear",
+   "replace": "The verdict, chart and trade message appear",
    "count": {
     "build.html": 1
    },
-   "decision": "spec section 2 row 20 (v9 'chart'), then 'graph': JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph."
+   "decision": "spec section 2 row 20"
   },
   {
    "id": "build.value-title",
@@ -2106,78 +2106,49 @@
    "decision": "lead review 2026-12-11: no source counts in shipped v2 text; Market Consensus is one series, so the Natural-fit check cell reads Yes/No"
   },
   {
-   "id": "values.tab-graph-label",
-   "find": "aria-selected=\"true\">Chart</button>",
-   "replace": "aria-selected=\"true\">Graph</button>",
+   "id": "player-status-rule.no-date",
+   "find": "the Sleeper status copy has no date",
+   "replace": "the status copy has no date",
    "count": {
-    "values.html": 1
+    "v2/player-status-rule.js": 1
    },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. Values tab label"
+   "decision": "Lead review 2026-12-14 (JEG-1907 checker, PR #2615): status wording names no source"
   },
   {
-   "id": "values.fullscreen-label",
-   "find": "aria-label=\"Values chart, full screen\"",
-   "replace": "aria-label=\"Values graph, full screen\"",
+   "id": "player-status-rule.stale",
+   "find": "the latest Sleeper status is from",
+   "replace": "the latest status is from",
    "count": {
-    "values.html": 1
+    "v2/player-status-rule.js": 1
    },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. full-screen dialog name"
+   "decision": "Lead review 2026-12-14 (JEG-1907 checker, PR #2615): status wording names no source"
   },
   {
-   "id": "values.fullscreen-title",
-   "find": "<span class=\"vfs-title\">Values chart</span>",
-   "replace": "<span class=\"vfs-title\">Values graph</span>",
+   "id": "player-status-rule.label",
+   "find": "`Sleeper status as of ${dated}`",
+   "replace": "`Status as of ${dated}`",
    "count": {
-    "values.html": 1
+    "v2/player-status-rule.js": 1
    },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. full-screen title"
+   "decision": "Lead review 2026-12-14 (JEG-1907 checker, PR #2615): status wording names no source"
   },
   {
-   "id": "values.zoom-tip",
-   "find": "Drag the chart to zoom",
-   "replace": "Drag the graph to zoom",
+   "id": "player-status-rule.text",
+   "find": "`Injury status: Sleeper, as of ${dated}.`",
+   "replace": "`Injury status as of ${dated}.`",
    "count": {
-    "values.html": 2
+    "v2/player-status-rule.js": 1
    },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. zoom tip (aria-label and data-tip)"
+   "decision": "Lead review 2026-12-14 (JEG-1907 checker, PR #2615): status wording names no source"
   },
   {
-   "id": "values.on-the-graph",
-   "find": "on the chart",
-   "replace": "on the graph",
+   "id": "waivers.yahoo-research-caption",
+   "find": "projected fantasy points. On Yahoo, check the Research tab too. Then select everything: Ctrl+A (on a Mac, Cmd+A). The whole page highlights, like this. Then copy it: Ctrl+C (Mac: Cmd+C).",
+   "replace": "projected fantasy points. Then select everything: Ctrl+A (on a Mac, Cmd+A). The whole page highlights, like this. Then copy it: Ctrl+C (Mac: Cmd+C). On Yahoo, check the Research tab too.",
    "count": {
-    "values.html": 2,
-    "values-chart.js": 4,
-    "v2/finder.js": 1
+    "waivers.html": 1
    },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. Inspect / Plot it / Tap or drag / Inspect NAME; v2/finder.js's 1 is a code comment (\"on the charts\"), stripped anyway"
-  },
-  {
-   "id": "values-chart.summary",
-   "find": "'Chart data, '",
-   "replace": "'Graph data, '",
-   "count": {
-    "values-chart.js": 1
-   },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. screen-reader summary"
-  },
-  {
-   "id": "site.values-view-label",
-   "find": "['values.html','Chart','Every player ranked by trade value']",
-   "replace": "['values.html','Graph','Every player ranked by trade value']",
-   "count": {
-    "site.js": 1
-   },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. Values menu entry"
-  },
-  {
-   "id": "build-trade.waiver-graph-note",
-   "find": "`The chart compares the two players' own values.",
-   "replace": "`The graph compares the two players' own values.",
-   "count": {
-    "build-trade.js": 1
-   },
-   "decision": "JEG-1908 review (lead brief 2026-12-14): visible text may not say chart or charts once the JEG-1907 checker is tightened; this is the drawing sense, so it reads graph. waiver verdict note"
+   "decision": "Lead review 2026-12-14 (JEG-1907 checker, PR #2615): the Yahoo Research tip moves to the end of the caption so the platform name is not next to a value term; same meaning"
   }
  ]
 }

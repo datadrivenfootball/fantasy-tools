@@ -503,18 +503,6 @@ class BuildTest(unittest.TestCase):
         for gone in ("Difference by source", "Every source agrees", "Sources split", "One source shown"):
             self.assertNotIn(gone, js)
 
-    def test_no_chart_wording_left(self):
-        # The drawing-sense "chart" in visible text reads "graph" (JEG-1908 review, 2026-12-14; the JEG-1907 checker).
-        files = ("values.html", "values-chart.js", "site.js", "build-trade.js", "build.html", "ai.html", "index.html")
-        for rel in files:
-            text = (self.out / rel).read_text(encoding="utf-8")
-            for gone in ("Values chart", ">Chart<", "on the chart", "the chart to zoom", '"Chart"', "Chart data",
-                         "The chart compares", "verdict, chart", "value chart"):
-                with self.subTest(rel=rel, gone=gone):
-                    self.assertNotIn(gone, text)
-        self.assertIn(">Graph<", self.pages()["values.html"])
-        self.assertIn("The verdict, graph and trade message appear", self.pages()["build.html"])
-
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):
             bps.build(DIST, DIST / "public", cells=[CELL], cache=None, receipt=None)

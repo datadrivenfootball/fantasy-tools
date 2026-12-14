@@ -136,6 +136,7 @@ The test checks every one.
   Its wording is left as is.
 - The paste parsers name league platforms in regexes (`cbs( sports)?`). The public copies spell them `[c]bs`: the same
   regex, but no "cbs" substring for the scan.
-- The tightened JEG-1907 checker flags "chart" in visible text even in the drawing sense. The public Values graph,
-  its tips, the Build a Trade empty-verdict line and the AI prompt say "graph" (strings.json `values.*`,
-  `site.values-view-label`, `build.empty-verdict`; 2026-12-14). Identifiers (`#tab-chart`, `data-tab="chart"`) stay.
+- The JEG-1907 checker reads only what a visitor can read (lead, 2026-12-14): code tokens, regexes, id/class/data-*
+  values and CSS selectors pass, and the singular drawing word "chart" passes (the Chart tab, "on the chart",
+  "verdict, chart"). Plural "charts", counts and analyst/trade/published charts are hits. Keep the live copy; reword
+  only those.
