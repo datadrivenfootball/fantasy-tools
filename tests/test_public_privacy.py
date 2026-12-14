@@ -295,49 +295,71 @@ def _hits(findings, name, kind):
 
 
 class PublicPrivacyChartWords(unittest.TestCase):
-    """Blocking 1: "chart" in the old substring sense; JS identifiers pass only from the allowlist."""
+    """Blocking 1, lead refinement 2026-12-14: only what a visitor can read counts.  Visible text allows the
+    singular drawing-UI "chart" in explicit phrases; code, ids, classes, data-* values, CSS selectors and
+    regex literals are never checked; hidden string literals pass only from HIDDEN_STRING_ALLOWLIST."""
+
+    def _chart_hits(self, name, findings):
+        return [f for f in findings if f.startswith(f"{name}:") and "chart" in f.lower()]
 
     def test_plural_charts_in_visible_text_fails(self):
-        # Old: \\bchart\\b never matched "charts", so "5 of 6 charts" passed.
+        # Old (8bf79323f): \bchart\b never matched "charts", so "5 of 6 charts" passed.
         findings = _check(extra_html={"values.html": "<p>5 of 6 charts agree.</p>"})
+        self.assertTrue(_hits(findings, "values.html", "chart word 'charts' in visible text"), findings)
+
+    def test_analyst_charts_fails(self):
+        findings = _check(extra_html={"values.html": "<p>Built from the analyst charts.</p>"})
         self.assertTrue(_hits(findings, "values.html", "chart word 'charts'"), findings)
+        self.assertTrue(_hits(findings, "values.html", "banned text 'analyst'"), findings)
 
-    def test_unlisted_chart_identifier_in_js_fails(self):
-        # Old: chartValues has no word boundary after "chart", so it passed.
-        findings = _check(extra_js={"site.js": "var chartValues = {};\n"})
-        self.assertTrue(_hits(findings, "site.js", "chart word 'chartValues'"), findings)
+    def test_allowed_drawing_phrases_pass(self):
+        html = ("<p>Open the Chart tab.</p><p>Each dot on the chart is a player.</p>"
+                "<p>The verdict, chart and trade message appear here.</p><button>Chart</button>"
+                '<div role="tab" aria-label="Chart"></div><span>Values chart</span>'
+                "<p>the value chart to inspect any player</p>")
+        findings = _check(extra_html={"values.html": html})
+        self.assertEqual(self._chart_hits("values.html", findings), [], findings)
 
-    def test_allowlisted_identifier_outside_js_fails(self):
-        # Old: passed (no word boundary).  The allowlist applies only inside JS.
-        findings = _check(extra_html={"values.html": "<p>chartKeys</p>"})
-        self.assertTrue(_hits(findings, "values.html", "chart word 'chartKeys'"), findings)
+    def test_value_and_trade_charts_fail(self):
+        for text in ("the trade charts", "two value charts", "a published chart", "Chart A says 40",
+                     "a trade value chart", "the analyst chart"):
+            findings = _check(extra_html={"values.html": f"<p>See {text}.</p>"})
+            self.assertTrue(self._chart_hits("values.html", findings), f"{text!r}: {findings}")
 
     def test_chart_label_near_drawing_phrase_fails(self):
         # Old: "value chart" within 40 chars exempted the "Chart A" blend label next to it.
-        findings = _check(extra_html={"values.html": "<p>See the value chart. Chart A says 40.</p>"})
+        findings = _check(extra_html={"values.html": "<p>See the chart. Chart A says 40.</p>"})
         self.assertTrue(_hits(findings, "values.html", "banned text 'Chart A'"), findings)
-        self.assertTrue(_hits(findings, "values.html", "chart word 'Chart'"), findings)
+        self.assertTrue(_hits(findings, "values.html", "chart word 'Chart' in visible text"), findings)
+
+    def test_code_ids_classes_and_regex_pass(self):
+        js = ('const charts=rows.filter(r=>r.charts);function renderCharts(){return chartValues}\n'
+              'const ANCHOR=/^#trade-charts(\\?|$)/;$("trade-charts").hidden=!charts.length;\n')
+        html = ('<section class="trade-charts" id="trade-charts" aria-labelledby="charts-title" data-chart="x">'
+                '<h2 id="charts-title">Trade value</h2></section><style>.trade-charts svg{width:100%}</style>'
+                '<script>var minCharts=2;</script>')
+        findings = _check(extra_js={"v2/trade.js": js}, extra_html={"build.html": html})
+        self.assertEqual([f for f in findings if "chart" in f.lower()], [], findings)
+
+    def test_visible_strings_and_attributes_fail(self):
+        js = 'el.textContent = `Backed by ${n} charts`;\nlocalStorage.setItem("my-charts-key", 1);\n'
+        findings = _check(extra_js={"site.js": js},
+                          extra_html={"values.html": '<img alt="Four charts" src="x.jpg">'})
+        self.assertEqual(len(_hits(findings, "site.js", "'charts' in string text")), 2, findings)
+        self.assertTrue(_hits(findings, "values.html", "chart word 'charts' in visible text"), findings)
 
     def test_legacy_wrapper_flags_plural_charts(self):
-        # Old: check_denylist_only used \\bchart\\b too.
+        # Old: check_denylist_only used \bchart\b too.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "values.html").write_text("<p>Backed by 3 charts.</p>", encoding="utf-8")
             findings = pp.check_denylist_only(root)
         self.assertTrue([f for f in findings if "chart word 'charts'" in f], findings)
 
-    def test_allowlisted_identifier_and_drawing_code_pass(self):
-        js = "const CHART_KEYS=[];function renderCharts(){return chartKeys}\n"
-        html = ('<html><body><script>var minCharts=2;</script><svg id="vchart"></svg>'
-                '<p>The chart shows value over time.</p></body></html>')
-        findings = _check(extra_js={"v2/trade.js": js}, extra_html={"values.html": html})
-        self.assertEqual([f for f in findings if "chart" in f], [], findings)
-
-    def test_allowlist_holds_identifiers_only(self):
-        for ident in pp.CHART_IDENTIFIER_ALLOWLIST:
-            self.assertRegex(ident, r"^[A-Za-z_$][A-Za-z0-9_$]*$")
-            self.assertRegex(ident.lower(), "chart")
-            self.assertNotIn(ident.lower(), {"chart", "charts"}, "plain words must stay hits")
+    def test_hidden_allowlist_holds_keys_only(self):
+        for literal in pp.HIDDEN_STRING_ALLOWLIST:
+            self.assertNotRegex(literal, r"\s", "hidden literals are keys, never prose")
+            self.assertNotIn(literal, {"Chart", "Charts", "ESPN", "Yahoo", "Sleeper", "CBS"})
 
 
 class PublicPrivacySourceNames(unittest.TestCase):
@@ -431,10 +453,45 @@ class PublicPrivacyPlatformScope(unittest.TestCase):
         findings = _check(extra_html={"values.html": "<p>ESPN projections: 12 pts</p>"})
         self.assertTrue(_hits(findings, "values.html", "platform name next to value term"), findings)
 
-    def test_platform_button_in_value_page_fails(self):
+    def test_platform_text_in_value_page_fails(self):
         # Old: waivers.html was exempt; a platform name with no value term passed anywhere else too.
-        findings = _check(extra_html={"waivers.html": '<button data-provider="espn">ESPN</button>'})
+        findings = _check(extra_html={"waivers.html": "<label>Paste the Free Agents (ESPN) page</label>"})
         self.assertTrue(_hits(findings, "waivers.html", "platform name outside league import"), findings)
+
+    def test_walkthrough_and_provider_blocks_pass(self):
+        # Lead decision 2026-12-14 (question 1, option B): exempt the paste walkthrough / provider toggle blocks.
+        html = ('<div role="group"><button data-provider="espn">ESPN</button>'
+                '<button data-wv-provider="yahoo">Yahoo</button></div>'
+                '<div data-walkthrough="espn"><div class="slide"><img src="espn-1.jpg" '
+                'alt="ESPN Free Agents page with the Players menu circled"><p>Open Players on ESPN.</p></div></div>'
+                '<p>Paste the whole page here.</p>')
+        findings = _check(extra_html={"waivers.html": html})
+        self.assertEqual(_hits(findings, "waivers.html", "platform"), [], findings)
+
+    def test_value_term_inside_walkthrough_fails(self):
+        html = '<div data-wv-walkthrough="yahoo"><p>Sort by Yahoo projections first.</p></div>'
+        findings = _check(extra_html={"build.html": html})
+        self.assertTrue(_hits(findings, "build.html", "next to value term 'Yahoo'"), findings)
+
+    def test_platform_text_after_walkthrough_fails(self):
+        html = '<div data-walkthrough="sleeper"><p>On Sleeper, open Players.</p></div><p>Sleeper status</p>'
+        findings = _check(extra_html={"waivers.html": html})
+        self.assertEqual(len(_hits(findings, "waivers.html", "platform")), 1, findings)
+
+    def test_platform_code_passes_but_display_text_fails(self):
+        # Lead refinement 2026-12-14: code tokens (bySleeperId, row.sleeper_id, {espn: ...}) are not leaks;
+        # visible strings naming a platform as a source are.
+        js = ('function f(row,fr){return fr.bySleeperId[String(row.sleeper_id)]}\n'
+              'const KEYS={espn:1,yahoo:2};if(site==="espn")go();\n'
+              'const label=`Sleeper status as of ${day}`;\n')
+        findings = _check(extra_js={"v2/player-status-rule.js": js})
+        hits = _hits(findings, "v2/player-status-rule.js", "platform")
+        self.assertEqual(len(hits), 1, findings)
+        self.assertIn("'Sleeper'", hits[0])
+
+    def test_engine_file_code_still_fails(self):
+        findings = _check(extra_js={"ddf-engine-public.js": "var espnId = 1;\n"})
+        self.assertTrue(_hits(findings, "ddf-engine-public.js", "platform name"), findings)
 
     def test_nested_index_html_not_exempt(self):
         # Old: name.endswith("index.html") exempted every */index.html.
@@ -443,7 +500,7 @@ class PublicPrivacyPlatformScope(unittest.TestCase):
 
     def test_import_basename_in_other_folder_not_exempt(self):
         # Old: matched on basename, so old/espn-import.js was exempt.
-        findings = _check(extra_js={"old/espn-import.js": 'var site = "espn";\n'})
+        findings = _check(extra_js={"old/espn-import.js": 'msg("Connect your ESPN league");\n'})
         self.assertTrue(_hits(findings, "old/espn-import.js", "platform name"), findings)
 
     def test_value_term_in_import_file_fails(self):

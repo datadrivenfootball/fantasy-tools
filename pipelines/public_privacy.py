@@ -8,8 +8,9 @@ Rules checked per file (.html .js .mjs .css .json .md .txt .svg):
 1.  BANNED text: every source and publisher the repo pulls (its pull_/save_ scripts, source registries and
     hosts; tests/test_public_privacy.py fails when one is missing), the old denycheck DENY list, the answers
     BANNED list, source-type phrases and source-count phrases.
-2.  "chart" words: every token containing "chart" is a hit unless it is drawing code (CHART_DRAW_RE covers
-    that exact occurrence), the "Chart" tab label, or a JS identifier on CHART_IDENTIFIER_ALLOWLIST.
+2.  "chart" words in what a visitor can read (HTML text, visible attributes, string and template literals):
+    singular drawing-UI "chart" only in VISIBLE_CHART_OK_RE phrases; code tokens, regex literals, ids, classes,
+    data-* values and CSS selectors are never checked; hidden literals pass only from HIDDEN_STRING_ALLOWLIST.
 3.  League platform names (ESPN, Sleeper, Yahoo, CBS, NFL.com, Fleaflicker, MFL): see PLATFORM_* below.
 4.  3+ decimal numbers in .html, .txt and non-data .json files (not JS/CSS code literals); Q8 exempts ddf/prior.
 5.  Extra JSON keys / row shapes and fingerprinted columns: wraps public_data_schema.check_data_dir() for data/.
@@ -18,6 +19,9 @@ Rules checked per file (.html .js .mjs .css .json .md .txt .svg):
 
 Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (CHART_EXEMPT_FILES, exact relative paths): "chart" anywhere is allowed.
+- Hidden string literals (storage keys, event names, ids): HIDDEN_STRING_ALLOWLIST, exact contents.
+- Paste walkthrough / provider toggle blocks (data-provider, data-wv-provider, data-walkthrough,
+  data-wv-walkthrough elements): platform names allowed, except next to a value term.
 - Slide counters ("1 of 3", "Step 2 of 4"): matched by STEP_CTX_RE.
 - www.w3.org: allowed only as an xmlns attribute value (SVG/XML namespace).
 
@@ -28,12 +32,13 @@ Judgment calls (2026-12-11):
 - `abc.goatcounter.com` added to ALLOWED_HOSTS: the live site ships analytics.js with that host.
 
 Review fixes (2026-12-14, JEG-1907 review):
-- "chart" matching is back to the old substring sense; lead decision option A: visible chart words are hits,
-  JS identifiers pass only from the dated allowlist.
+- Chart words (lead refinement 2026-12-14, replacing the identifier-allowlist approach): only text a
+  visitor can read counts; see text_segments() and VISIBLE_CHART_OK_RE.
 - BANNED now carries the repo's own source names (DraftSharks, Footballguys, numberFire, ...) and
   "published values".
-- Platform names pass only in the exact import/entry files and the AI prompt's import lines, and never next
-  to a value term.
+- Platform names pass only in the exact import/entry files, the AI prompt's import lines and the paste
+  walkthrough / provider toggle blocks, and never next to a value term; as with chart words, code is not
+  checked except in data/* and ddf-engine-public.js.
 
 CLI: python3 -m pipelines.public_privacy <dir>
      python3 pipelines/public_privacy.py <dir>
@@ -59,48 +64,244 @@ SCRIPT_SUFFIXES: frozenset[str] = frozenset({".js", ".mjs"})
 CHART_SCAN_SUFFIXES: frozenset[str] = SCANNED_SUFFIXES - {".md"}
 
 # ---------------------------------------------------------------------------
-# "chart" words (lead decision 2026-12-14, option A)
+# Where a visitor can read the text (lead refinement 2026-12-14)
+#
+# Leaks come from what a visitor can read, not from variable names.  Each file is split into segments:
+# - code: JS tokens outside string/template text, regex literals, CSS selectors and properties, and HTML
+#   attribute values other than VISIBLE_ATTRS (id, class, data-*, for, href, src, ...).  Never checked for
+#   chart words or platform names.
+# - string: JS/JSON string literals, template-literal text and CSS strings.  Treated as visible text unless
+#   the whole literal is on HIDDEN_STRING_ALLOWLIST (storage keys, event names, ids).
+# - visible: HTML text nodes, VISIBLE_ATTRS values, <script type="text/plain"> bodies (the AI prompt),
+#   comments, and whole .txt/.md files.
+# ---------------------------------------------------------------------------
+
+VISIBLE_ATTRS: frozenset[str] = frozenset({
+    "alt", "title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext",
+    "value", "content", "label", "summary",
+})
+JS_SCRIPT_TYPES = frozenset({"text/javascript", "application/javascript", "module"})
+JSON_SCRIPT_TYPES = frozenset({"application/json", "application/ld+json", "importmap"})
+
+_HTML_TOKEN_RE = re.compile(
+    r"<!--.*?-->"
+    r"|<(script|style)\b((?:\"[^\"]*\"|'[^']*'|[^'\">])*)>(.*?)</\1\s*>"
+    r"|<[!?/]?[A-Za-z][^>]*>",
+    re.I | re.S,
+)
+_ATTR_RE = re.compile(r"""([^\s=/>"']+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?""")
+_TAG_NAME_RE = re.compile(r"<\s*([A-Za-z][A-Za-z0-9:-]*)")
+_REGEX_PREFIX_CHARS = frozenset("(,=:[!&|?{};+-*%<>~^")
+_REGEX_PREFIX_WORDS = frozenset({"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void",
+                                 "throw", "instanceof", "yield", "await"})
+
+
+def _js_segments(src: str, base: int = 0) -> list[tuple[int, int, str]]:
+    """String/template-text spans ("string") and comment spans ("visible") of JS or JSON source."""
+    out: list[tuple[int, int, str]] = []
+    n = len(src)
+    i = 0
+    stack: list[int] = []  # open-brace depth inside each ${...} of an enclosing template literal
+    prev, prev_word = "", ""
+
+    def template_text(j: int) -> int:
+        """Scan template text from j; return the index after the closing ` or after ${ (pushing a level)."""
+        start = j
+        while j < n:
+            if src[j] == "\\":
+                j += 2
+                continue
+            if src[j] == "`":
+                out.append((base + start, base + j, "string"))
+                return j + 1
+            if src.startswith("${", j):
+                out.append((base + start, base + j, "string"))
+                stack.append(0)
+                return j + 2
+            j += 1
+        out.append((base + start, base + n, "string"))
+        return n
+
+    while i < n:
+        c = src[i]
+        if c.isspace():
+            i += 1
+            continue
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            out.append((base + i, base + j, "visible"))
+            i = j
+            continue
+        if src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append((base + i, base + j, "visible"))
+            i = j
+            continue
+        if c in "\"'":
+            j = i + 1
+            while j < n and src[j] != c and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            out.append((base + i + 1, base + min(j, n), "string"))
+            i, prev, prev_word = j + 1, "a", ""
+            continue
+        if c == "`":
+            i, prev, prev_word = template_text(i + 1), "a", ""
+            continue
+        if c == "/" and (prev in _REGEX_PREFIX_CHARS or prev == "" or prev_word in _REGEX_PREFIX_WORDS):
+            j, in_class = i + 1, False
+            while j < n and src[j] != "\n":
+                ch = src[j]
+                if ch == "\\":
+                    j += 2
+                    continue
+                if ch == "[":
+                    in_class = True
+                elif ch == "]":
+                    in_class = False
+                elif ch == "/" and not in_class:
+                    break
+                j += 1
+            i, prev, prev_word = j + 1, "a", ""  # regex literal: code
+            continue
+        if c == "{" and stack:
+            stack[-1] += 1
+        elif c == "}" and stack:
+            if stack[-1] == 0:
+                stack.pop()
+                i, prev, prev_word = template_text(i + 1), "a", ""
+                continue
+            stack[-1] -= 1
+        if c.isalnum() or c in "_$":
+            j = i
+            while j < n and (src[j].isalnum() or src[j] in "_$"):
+                j += 1
+            prev, prev_word, i = "a", src[i:j], j
+            continue
+        prev, prev_word = c, ""
+        i += 1
+    return out
+
+
+_CSS_STRING_RE = re.compile(r"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|/\*.*?\*/", re.S)
+
+
+def _css_segments(src: str, base: int = 0) -> list[tuple[int, int, str]]:
+    """CSS strings ("string") and comments ("visible"); selectors and properties are code."""
+    return [(base + m.start() + (0 if m.group(0).startswith("/*") else 1),
+             base + m.end() - (0 if m.group(0).startswith("/*") else 1),
+             "visible" if m.group(0).startswith("/*") else "string")
+            for m in _CSS_STRING_RE.finditer(src)]
+
+
+def _attr_segments(attrs: str, base: int) -> list[tuple[int, int, str]]:
+    out = []
+    for m in _ATTR_RE.finditer(attrs):
+        if m.group(2) is None:
+            continue
+        name, raw = m.group(1).lower(), m.group(2)
+        quoted = raw[:1] in "\"'"
+        start = base + m.start(2) + (1 if quoted else 0)
+        end = base + m.end(2) - (1 if quoted else 0)
+        value = raw[1:-1] if quoted else raw
+        if name in VISIBLE_ATTRS:
+            out.append((start, end, "visible"))
+        elif name == "style":
+            out += _css_segments(value, start)
+        elif name.startswith("on"):
+            out += _js_segments(value, start)
+    return out
+
+
+def _html_segments(src: str) -> list[tuple[int, int, str]]:
+    out: list[tuple[int, int, str]] = []
+    pos = 0
+    for m in _HTML_TOKEN_RE.finditer(src):
+        if m.start() > pos:
+            out.append((pos, m.start(), "visible"))
+        pos = m.end()
+        token = m.group(0)
+        if token.startswith("<!--"):
+            out.append((m.start(), m.end(), "visible"))
+            continue
+        if m.group(1):  # <script> or <style> with a body
+            attrs, body_start = m.group(2), m.start(3)
+            out += _attr_segments(attrs, m.start(2))
+            if m.group(1).lower() == "style":
+                out += _css_segments(m.group(3), body_start)
+                continue
+            declared = SCRIPT_TYPE_RE.search(attrs)
+            kind = declared.group(1).lower() if declared else "text/javascript"
+            if kind in JS_SCRIPT_TYPES or kind in JSON_SCRIPT_TYPES:
+                out += _js_segments(m.group(3), body_start)
+            else:
+                out.append((body_start, m.end(3), "visible"))
+            continue
+        tag = _TAG_NAME_RE.match(token)
+        if tag and not token.startswith(("</", "<!", "<?")):
+            out += _attr_segments(token[tag.end():-1], m.start() + tag.end())
+    if pos < len(src):
+        out.append((pos, len(src), "visible"))
+    return out
+
+
+def text_segments(raw: str, suffix: str) -> list[tuple[int, int, str]]:
+    """(start, end, kind) for every span of `raw` a visitor can read ("visible") or that is a literal
+    ("string").  Everything not covered is code."""
+    if suffix in {".html", ".svg"}:
+        return _html_segments(raw)
+    if suffix in {".js", ".mjs", ".json"}:
+        return _js_segments(raw)
+    if suffix == ".css":
+        return _css_segments(raw)
+    return [(0, len(raw), "visible")]
+
+
+def _segment_text(raw: str, start: int, end: int, suffix: str) -> str:
+    seg = raw[start:end]
+    return _html.unescape(seg) if suffix in {".html", ".svg"} else seg
+
+
+# JEG-1907, lead refinement 2026-12-14: string literals a visitor never reads (storage keys, event names,
+# element ids and route keys) that name a chart or a league platform.  Exact, case-sensitive literal
+# contents; anything else in a string literal is checked as visible text.  Built from the strings the
+# public build ships (jeg-1908-public-pages dist-public and its app/next sources, 2026-12-14).
+HIDDEN_STRING_ALLOWLIST: frozenset[str] = frozenset({
+    # storage / data keys (ddf_value_charts: lead decision 2026-12-14, question 2 option B)
+    "ddf_value_charts", "by_sleeper_id", "charts", "natural-charts",
+    # element ids and classes looked up from JS
+    "charts-title", "trade-charts", "panel-chart", "v2-find-ts-charts",
+    # league-site keys compared in JS (the display names "ESPN", "Yahoo", "Sleeper" are not here)
+    "espn", "yahoo", "sleeper",
+    # analytics event names
+    "league-added/espn", "league-added/sleeper",
+})
+
+SCRIPT_TYPE_RE = re.compile(r"""\btype\s*=\s*["']?([^"'\s>]+)""", re.I)
+
+# ---------------------------------------------------------------------------
+# "chart" words (lead refinement 2026-12-14)
 # ---------------------------------------------------------------------------
 
 # Files that are drawing code end to end (exact paths relative to the scanned root).
 CHART_EXEMPT_FILES: frozenset[str] = frozenset({"tradechart.js", "tradechart.css", "values-chart.js"})
 
-# Drawing / UI phrases.  A chart occurrence passes only when one of these matches covers that occurrence
-# itself (not merely somewhere within 40 characters, which let "5 of 6 charts" next to "the chart" pass).
-CHART_DRAW_RE = re.compile(
-    r"(tradechart|values-chart|vchart|vfs-chart|chart-[a-z]|panel-chart|tab-chart|vaw-chart"
-    r"|\bchart:|\|chart\||landscape chart|verdict, chart|value chart|values chart"
-    r"|on the chart|depth chart|>chart<|'chart'|\"chart\"|#chart"
-    r"|chart and value curve|the chart\b)",
+# In visible text, the singular drawing-UI "chart" passes only inside these phrases: the lead's list (the
+# Chart tab, "on the chart", "the chart", "verdict, chart") plus the old CHART_DRAW_RE phrases that the live
+# Values drawing still uses ("Values chart", "the value chart to inspect any player", "landscape chart",
+# "chart and value curve", "depth chart").  Plural "charts", counts, and analyst/trade/published charts are
+# hits ("trade value chart" too).  A literal or text node that is exactly "Chart" is the tab label.
+VISIBLE_CHART_OK_RE = re.compile(
+    r"\bchart\s+tab\b|\bthe\s+chart\b(?!s)|\bverdict,\s+chart\b(?!s)"
+    r"|(?<!trade )(?<!analyst )(?<!published )\bvalues?\s+chart\b(?!s)"
+    r"|\blandscape\s+chart\b(?!s)|\bchart\s+and\s+value\s+curve\b|\bdepth[\s-]chart\b(?!s)",
     re.I,
 )
-
-# "Chart" as a tab label in the UI (<tab value="Chart"> etc.) — allowed.
-CHART_TAB_RE = re.compile(r'(tab|data-tab|aria-label|value)\s*=\s*["\']?Chart["\']?\b', re.I)
-
-# JEG-1907, lead decision 2026-12-14 (option A): JS identifiers containing "chart" that ship in the public
-# build.  Built from `grep -oE '[A-Za-z_]*[Cc]hart[A-Za-z_]*' -r dist-public` on the jeg-1908-public-pages
-# worktree (2026-12-14).  Exact names only, and only inside JS (.js/.mjs files and HTML <script> blocks).
-# Never add a plain word (chart, charts, Chart): visible text must not say chart.  Left off on purpose:
-# `ddf_value_charts` (a data key that names the chart blend, the same family as chart_values) and the
-# drawing names (vchart, tradechart), which CHART_DRAW_RE already covers.
-CHART_IDENTIFIER_ALLOWLIST: frozenset[str] = frozenset({
-    "CHARTS_ANCHOR", "CHARTS_KEY", "CHART_KEYS", "CHART_NAMES",
-    "MIN_CHARTS", "MIN_CHARTS_FOR_HIGH", "MIN_CHARTS_KEY", "MIN_DEAL_CHARTS", "NATURAL_MIN_CHARTS",
-    "SEARCH_MIN_CHARTS",
-    "chartAgree", "chartCount", "chartKeys", "chartRows", "chartSet", "chartTotal", "chartUser", "chartsOnly",
-    "completeCharts", "minCharts", "pricedCharts", "renderChartPick", "renderCharts", "renderWaiverCharts",
-    "restoreMinCharts", "saveMinCharts", "scrollToChartsIfLinked", "scrolledToCharts", "unjudgedCharts",
-    "userChart", "withChartAverage",
-})
+CHART_TAB_LABEL_RE = re.compile(r"^\s*chart\s*$", re.I)
 
 CHART_TOKEN_RE = re.compile(r"[A-Za-z0-9_$]*chart[A-Za-z0-9_$]*", re.I)
 _CHART_RE = re.compile(r"chart", re.I)
-
-# HTML <script> blocks that hold JS (not type="text/plain" prompts or JSON islands).
-SCRIPT_BLOCK_RE = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.I | re.S)
-SCRIPT_TYPE_RE = re.compile(r"""\btype\s*=\s*["']?([^"'\s>]+)""", re.I)
-JS_SCRIPT_TYPES = frozenset({"text/javascript", "application/javascript", "module"})
 
 # Slide / step counters ("Step 1 of 3", "1 of 3:") are UI, not blend counts.
 STEP_CTX_RE = re.compile(r'(slide-title">|aria-atomic="true">(Step )?|Step )$')
@@ -120,6 +321,13 @@ PLATFORM_IMPORT_FILES: frozenset[str] = frozenset({
     "league-paste.js", "rosterparse.js", "v2/roster-paste.js",
     "espn-import.js", "sleeper-import.js", "sleeper-players.json",
 })
+
+# Platform names are hits anywhere in these files, code included (spec section 7), as in data/*.
+PLATFORM_ALWAYS_BANNED: frozenset[str] = frozenset({"ddf-engine-public.js"})
+
+# Paste walkthrough and provider toggle blocks on value pages (waivers.html, build.html): lead decision
+# 2026-12-14 (question 1, option B).  The element carrying one of these attributes, and everything inside it.
+PLATFORM_IMPORT_BLOCK_RE = re.compile(r"""\bdata-(?:wv-)?(?:provider|walkthrough)\s*=""", re.I)
 
 # The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names may appear
 # on its lines that are about pasting or connecting a league.
@@ -319,31 +527,17 @@ def _in_spans(pos: int, spans: list[tuple[int, int]]) -> bool:
     return any(lo <= pos < hi for lo, hi in spans)
 
 
-def _script_spans(text: str, suffix: str) -> list[tuple[int, int]]:
-    """Spans of JS code: the whole file for .js/.mjs, the JS <script> blocks for .html, none otherwise."""
-    if suffix in SCRIPT_SUFFIXES:
-        return [(0, len(text))]
-    if suffix != ".html":
-        return []
-    spans = []
-    for m in SCRIPT_BLOCK_RE.finditer(text):
-        declared = SCRIPT_TYPE_RE.search(m.group(1))
-        if declared and declared.group(1).lower() not in JS_SCRIPT_TYPES:
-            continue
-        spans.append((m.start(2), m.end(2)))
-    return spans
-
-
-def _chart_is_drawing(text: str, start: int, end: int) -> bool:
-    return _covered(text, start, end, CHART_DRAW_RE) or _covered(text, start, end, CHART_TAB_RE)
+def _chart_phrase_ok(text: str, start: int, end: int) -> bool:
+    """True when an allowed drawing-UI phrase ("the chart", "Chart tab", "verdict, chart") covers text[start:end]."""
+    return _covered(text, start, end, VISIBLE_CHART_OK_RE)
 
 
 def banned_findings(name: str, text: str) -> list[str]:
     """Findings for BANNED patterns."""
     out = []
     for m in BANNED_RE.finditer(text):
-        # Skip a chart phrase that is itself part of drawing code.
-        if _CHART_RE.search(m.group(0)) and _chart_is_drawing(text, m.start(), m.end()):
+        # Skip a chart phrase inside an allowed drawing-UI phrase ("the chart a ...").
+        if _CHART_RE.search(m.group(0)) and _chart_phrase_ok(text, m.start(), m.end()):
             continue
         # Skip slide counters before "X of Y".
         if " of " in m.group(0).lower() and STEP_CTX_RE.search(text[max(0, m.start() - 30): m.start()]):
@@ -352,23 +546,54 @@ def banned_findings(name: str, text: str) -> list[str]:
     return out
 
 
-def platform_findings(name: str, text: str, suffix: str, is_data_path: bool) -> list[str]:
-    """Platform names: allowed only in PLATFORM_IMPORT_FILES and the AI prompt's import lines; never next to
-    a value term; always banned in data/*."""
-    import_file = name in PLATFORM_IMPORT_FILES and not is_data_path
-    prompt_spans = [(m.start(1), m.end(1)) for m in AI_PROMPT_RE.finditer(text)] if suffix == ".html" else []
+def _element_spans(raw: str, attr_re: re.Pattern) -> list[tuple[int, int]]:
+    """Spans of the HTML elements whose start tag matches attr_re (start tag through its matching end tag)."""
+    spans = []
+    for m in attr_re.finditer(raw):
+        tag_start = raw.rfind("<", 0, m.start())
+        name = _TAG_NAME_RE.match(raw, tag_start)
+        if not name:
+            continue
+        tag = name.group(1).lower()
+        opener = re.compile(rf"<(/?){re.escape(tag)}\b[^>]*>", re.I)
+        depth, end = 0, len(raw)
+        for t in opener.finditer(raw, tag_start):
+            depth += -1 if t.group(1) else 1
+            if depth == 0:
+                end = t.end()
+                break
+        spans.append((tag_start, end))
+    return spans
+
+
+def platform_findings(name: str, raw: str, suffix: str, is_data_path: bool) -> list[str]:
+    """Platform names.  Always hits in data/* and ddf-engine-public.js.  Elsewhere only visible text and
+    string literals count (code is fine); there a name is a hit next to a value term in any file, and
+    otherwise passes only in PLATFORM_IMPORT_FILES, the AI prompt's import lines, the paste-walkthrough /
+    provider-toggle blocks, or as a hidden literal on HIDDEN_STRING_ALLOWLIST."""
+    if is_data_path or name in PLATFORM_ALWAYS_BANNED:
+        return [f"{name}: platform name {m.group(0)!r} at {m.start()}" for m in PLATFORM_RE.finditer(raw)]
+    import_file = name in PLATFORM_IMPORT_FILES
+    is_html = suffix in {".html", ".svg"}
+    prompt_spans = [(m.start(1), m.end(1)) for m in AI_PROMPT_RE.finditer(raw)] if is_html else []
+    block_spans = _element_spans(raw, PLATFORM_IMPORT_BLOCK_RE) if is_html else []
     out = []
-    for m in PLATFORM_RE.finditer(text):
-        if _platform_is_value_adjacent(text, m.start(), m.end()):
-            out.append(f"{name}: platform name next to value term {m.group(0)!r} at {m.start()}")
-            continue
-        if import_file:
-            continue
-        if _in_spans(m.start(), prompt_spans):
-            line_start, line_end = _line_bounds(text, m.start(), m.end())
-            if IMPORT_CONTEXT_RE.search(text, line_start, line_end):
+    for start, end, kind in text_segments(raw, suffix):
+        seg = _segment_text(raw, start, end, suffix)
+        for m in PLATFORM_RE.finditer(seg):
+            pos = start + m.start()
+            if _platform_is_value_adjacent(seg, m.start(), m.end()):
+                out.append(f"{name}: platform name next to value term {m.group(0)!r} at {pos}")
                 continue
-        out.append(f"{name}: platform name outside league import {m.group(0)!r} at {m.start()}")
+            if import_file or _in_spans(pos, block_spans):
+                continue
+            if kind == "string" and seg in HIDDEN_STRING_ALLOWLIST:
+                continue
+            if _in_spans(pos, prompt_spans):
+                line_start, line_end = _line_bounds(seg, m.start(), m.end())
+                if IMPORT_CONTEXT_RE.search(seg, line_start, line_end):
+                    continue
+            out.append(f"{name}: platform name outside league import {m.group(0)!r} at {pos}")
     return out
 
 
@@ -425,21 +650,23 @@ def fence_findings(name: str, text: str) -> list[str]:
     return []
 
 
-def chart_findings(name: str, text: str, suffix: str) -> list[str]:
-    """Every token containing "chart" (old substring sense) unless drawing code, the tab label, or an
-    allowlisted JS identifier inside JS.  One finding per token."""
+def chart_findings(name: str, raw: str, suffix: str) -> list[str]:
+    """Chart words in visible text and string literals (code is fine).  A token passes when its literal is on
+    HIDDEN_STRING_ALLOWLIST, the text is exactly the "Chart" tab label, or an allowed phrase covers it."""
     if name in CHART_EXEMPT_FILES or suffix not in CHART_SCAN_SUFFIXES:
         return []
-    script_spans = _script_spans(text, suffix)
     out = []
-    for m in CHART_TOKEN_RE.finditer(text):
-        token = m.group(0)
-        if token in CHART_IDENTIFIER_ALLOWLIST and _in_spans(m.start(), script_spans):
+    for start, end, kind in text_segments(raw, suffix):
+        seg = _segment_text(raw, start, end, suffix)
+        if not _CHART_RE.search(seg):
             continue
-        occurrences = [m.start() + c.start() for c in _CHART_RE.finditer(token)]
-        if all(_chart_is_drawing(text, o, o + 5) for o in occurrences):
+        if (kind == "string" and seg in HIDDEN_STRING_ALLOWLIST) or CHART_TAB_LABEL_RE.match(seg):
             continue
-        out.append(f"{name}: non-drawing chart word {token!r} at {m.start()}")
+        for m in CHART_TOKEN_RE.finditer(seg):
+            occurrences = [m.start() + c.start() for c in _CHART_RE.finditer(m.group(0))]
+            if all(_chart_phrase_ok(seg, o, o + 5) for o in occurrences):
+                continue
+            out.append(f"{name}: chart word {m.group(0)!r} in {kind} text at {start + m.start()}")
     return out
 
 
@@ -451,9 +678,10 @@ def _scanned_files(root: Path):
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
         suffix = path.suffix.lower()
         if suffix in SCANNED_SUFFIXES:
-            # HTML-decode so &amp;espn; still triggers.
-            text = _html.unescape(path.read_text(encoding="utf-8", errors="ignore"))
-            yield _relname(path, root), suffix, text
+            raw = path.read_text(encoding="utf-8", errors="ignore")
+            # HTML-decode so &amp;espn; still triggers the whole-text checks; the chart and platform checks
+            # split the raw file into code / string / visible segments and decode visible HTML text themselves.
+            yield _relname(path, root), suffix, raw, _html.unescape(raw)
 
 
 def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) -> list[str]:
@@ -467,7 +695,7 @@ def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) ->
     root = Path(root)
     findings: list[str] = []
 
-    for name, suffix, text in _scanned_files(root):
+    for name, suffix, raw, text in _scanned_files(root):
         is_data_path = name.startswith("data/")
 
         findings += fence_findings(name, text)
@@ -475,14 +703,14 @@ def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) ->
         findings += private_fetch_findings(name, text)
         findings += engine_findings(name, text)
         findings += banned_findings(name, text)
-        findings += platform_findings(name, text, suffix, is_data_path)
+        findings += platform_findings(name, raw, suffix, is_data_path)
 
         # 3dp check: rendered text and non-data JSON (data/ is handled by pds below)
         if suffix in {".html", ".txt"} or (suffix == ".json" and not is_data_path):
             findings += decimal_findings(name, text)
 
         findings += url_findings(name, text)
-        findings += chart_findings(name, text, suffix)
+        findings += chart_findings(name, raw, suffix)
 
     # Schema + precision + fingerprint for data/
     data_dir = root / "data"
@@ -519,16 +747,16 @@ def check_denylist_only(root: Path) -> list[str]:
     """
     root = Path(root)
     findings: list[str] = []
-    for name, suffix, text in _scanned_files(root):
+    for name, suffix, raw, text in _scanned_files(root):
         if suffix == ".md":
             continue
         for m in _LEGACY_DENY_RE.finditer(text):
-            if _CHART_RE.search(m.group(0)) and _chart_is_drawing(text, m.start(), m.end()):
+            if _CHART_RE.search(m.group(0)) and _chart_phrase_ok(text, m.start(), m.end()):
                 continue
             if " of " in m.group(0).lower() and STEP_CTX_RE.search(text[max(0, m.start() - 30): m.start()]):
                 continue
             findings.append(f"{name}: banned text {m.group(0)!r} at {m.start()}")
-        findings += chart_findings(name, text, suffix)
+        findings += chart_findings(name, raw, suffix)
     return findings
 
 
