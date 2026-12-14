@@ -1,41 +1,39 @@
 {
-  "run_at": "2026-12-14T15:44:29.653368+00:00",
+  "run_at": "2026-12-14T15:57:03.877605+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'review' (red, review hold): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/WR:fail -- candidate priced 109 < fixture 110 (dropped: brandon aiyuk; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (brandon aiyuk); 1 dropped player(s) still listed by the source but unpriced (brandon aiyuk) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
-    "fantasycalc": "HELD at stage 'review' (amber, review hold): kept last promoted section (Week 14); candidate not promoted: fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12_qb1/WR:fail -- candidate priced 72 < fixture 73 (dropped: brandon aiyuk; added: none) -- live tail: 1 dropped player(s) listed live only in the tail of the candidate's WR depth 72 (brandon aiyuk (live WR55/73, val 275.0)) -- indistinguishable from publisher tail churn between bake and review; tail rule applies; fill-in not applied: 1 dropped player(s) are a pipeline loss (brandon aiyuk); 1 dropped player(s) still listed by the source but unpriced (brandon aiyuk) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+    "fantasycalc": "HELD at stage 'review' (amber, review hold): kept last promoted section (Week 14); candidate not promoted: fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12_qb1/WR:fail -- candidate priced 72 < fixture 73 (dropped: brandon aiyuk; added: none) -- live tail: 1 dropped player(s) listed live only in the tail of the candidate's WR depth 72 (brandon aiyuk (live WR55/73, val 282.0)) -- indistinguishable from publisher tail churn between bake and review; tail rule applies; fill-in not applied: 1 dropped player(s) are a pipeline loss (brandon aiyuk); 1 dropped player(s) still listed by the source but unpriced (brandon aiyuk) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "promoted 3/3",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [
-    "post_rebuild_validation"
-  ],
-  "success": false,
-  "outcome": "failed",
+  "failed": [],
+  "success": true,
+  "outcome": "published_with_holds",
   "held": [
+    "cbsros",
     "fantasycalc",
     "fantasypros",
+    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
   "list_changes": {},
   "held_detail": {
     "fantasycalc": {
-      "detail": "fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12_qb1/WR:fail -- candidate priced 72 < fixture 73 (dropped: brandon aiyuk; added: none) -- live tail: 1 dropped player(s) listed live only in the tail of the candidate's WR depth 72 (brandon aiyuk (live WR55/73, val 275.0)) -- indistinguishable from publisher tail churn between bake and review; tail rule applies; fill-in not applied: 1 dropped player(s) are a pipeline loss (brandon aiyuk); 1 dropped player(s) still listed by the source but unpriced (brandon aiyuk) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
-      "reason": "review hold",
-      "stage": "review",
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 14",
-        "content_vintage": "Week 14",
-        "content_week": 14
-      },
-      "weeks_behind": 0,
+      "reason": "fidelity: stored_vs_chart",
+      "held_series": [
+        "fantasycalc"
+      ],
+      "sections": [
+        "fantasycalc"
+      ],
+      "detail": "1158/1158 chart values equal stored bake fcwk14_2026-12-14t0905_v1; newer stored bake fcwk14_2026-12-14t1514_v1 (week 14, saved 2026-12-14T15:14:23.427053Z) is not on the chart yet: 1080 values changed, 0 added, 0 dropped",
       "hold_severity": "amber",
-      "rolled_back": 0
+      "week": 14
     },
     "fantasypros": {
       "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -64,6 +62,32 @@
       "weeks_behind": 2,
       "hold_severity": "red",
       "rolled_back": 0
+    },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1080/1080 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 12 players at the page's last listed value swapped in or out (ties at the row cap: Blake Whiteheart, Colson Yankoff, Emari Demercado, Feleipe Franks, Isaiah Davis, Jack Stoll, Josiah Deguara, Ken",
+      "hold_severity": "amber",
+      "week": 14
+    },
+    "razzball": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "razzball",
+        "razzball_vorp"
+      ],
+      "sections": [
+        "razzball"
+      ],
+      "detail": "1659/1659 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "hold_severity": "amber",
+      "week": 14
     }
   },
   "runner": "github-actions",
@@ -94,7 +118,7 @@
       "source": "fantasycalc",
       "status": "held",
       "stage": "review",
-      "detail": "fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12_qb1/WR:fail -- candidate priced 72 < fixture 73 (dropped: brandon aiyuk; added: none) -- live tail: 1 dropped player(s) listed live only in the tail of the candidate's WR depth 72 (brandon aiyuk (live WR55/73, val 275.0)) -- indistinguishable from publisher tail churn between bake and review; tail rule applies; fill-in not applied: 1 dropped player(s) are a pipeline loss (brandon aiyuk); 1 dropped player(s) still listed by the source but unpriced (brandon aiyuk) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+      "detail": "fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12_qb1/WR:fail -- candidate priced 72 < fixture 73 (dropped: brandon aiyuk; added: none) -- live tail: 1 dropped player(s) listed live only in the tail of the candidate's WR depth 72 (brandon aiyuk (live WR55/73, val 282.0)) -- indistinguishable from publisher tail churn between bake and review; tail rule applies; fill-in not applied: 1 dropped player(s) are a pipeline loss (brandon aiyuk); 1 dropped player(s) still listed by the source but unpriced (brandon aiyuk) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
@@ -302,21 +326,9 @@
   ],
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
-  "post_rebuild_validation": {
-    "status": "failed",
-    "command": "make validate-data",
-    "failed_tests": [
-      "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order"
-    ],
-    "assertions": [
-      "AssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []"
-    ],
-    "breaches": [],
-    "make_targets": [
-      "Makefile:717: data-gate"
-    ],
-    "detail": "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order\nAssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []",
-    "recorded_at": "2026-12-14T15:50:47.807302+00:00",
-    "breach_artifact": "output/post-rebuild-validation-breaches.json"
+  "fidelity_holds": {
+    "fantasycalc": "fidelity: stored_vs_chart",
+    "cbsros": "fidelity: publisher_vs_stored",
+    "razzball": "fidelity: publisher_vs_stored"
   }
 }
