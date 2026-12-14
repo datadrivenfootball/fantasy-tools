@@ -8,7 +8,7 @@ how-to for anyone changing a live page or adding a public lane.
 
 ```
 make sync                        # the private site, dist/ (the public build reads it, never writes it)
-make sync-public                 # = python3 pipelines/build_public_site.py, writes dist-public/
+make sync-public                 # = $(PUBLIC_PYTHON) pipelines/build_public_site.py (DDF_PYTHON, else python3.12), writes dist-public/
 python3.12 pipelines/build_public_site.py --counts          # string-table counts that differ from their pins
 python3.12 pipelines/build_public_site.py --check values.html values-chart.js   # one lane's files, no output
 python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tmp/pub   # one grid cell, quick
@@ -70,6 +70,14 @@ after.
   - A public JS/CSS body cannot contain `*/`.
   - A fence is a comment, so the private output changes only in comment text. Check it with
     `apply_fences(text, public=False) == <the file before>`.
+  - **A fence never goes inside a string, template literal or HTML tag.** The private site serves the source as it is,
+    so a marker there is page text: the review of PR #2615 found "/*<private>*/" in the tradechart caption and between
+    every Build a Trade row's `<td>`s. Put the whole literal on each side instead
+    (`/*<private>*/'...long text.'/*</private>*//*<public>'...short text.'</public>*/`), which keeps the private tokens
+    identical. `PrivateOutputTest` checks every tracked fenced file: minified (comments stripped by the build's esbuild
+    pass, HTML whitespace collapsed) it must equal its `apply_fences(public=False)` text, no fence word may survive
+    minification, and no HTML marker may sit inside a tag. `PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD)`
+    adds the per-PR check that each fenced file equals the base's file once minified.
 - **Fences wrap only what names or computes from a source.** Do not prune dead code to look like the v9 reference
   (`app/public-preview/`). v9 is only the record of Jeremy's dated copy picks.
 - **Every string entry needs a `decision`**: the dated pick or the section 3 removal it implements.
@@ -128,3 +136,6 @@ The test checks every one.
   Its wording is left as is.
 - The paste parsers name league platforms in regexes (`cbs( sports)?`). The public copies spell them `[c]bs`: the same
   regex, but no "cbs" substring for the scan.
+- The tightened JEG-1907 checker flags "chart" in visible text even in the drawing sense. The public Values graph,
+  its tips, the Build a Trade empty-verdict line and the AI prompt say "graph" (strings.json `values.*`,
+  `site.values-view-label`, `build.empty-verdict`; 2026-12-14). Identifiers (`#tab-chart`, `data-tab="chart"`) stay.

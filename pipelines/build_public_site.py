@@ -414,17 +414,20 @@ def denylist_findings(out: Path, m: dict) -> list[str]:
             shutil.copy2(src, Path(tmp) / rel)
             n += 1
         proc = subprocess.run([sys.executable, str(DENYCHECK), tmp], capture_output=True, text=True, timeout=600)
+    # Exit 0 = clean, 1 = findings (the JEG-1907 wrapper; the legacy checker exits 0 either way), else it did not run.
     total = re.search(r"^TOTAL (\d+)", proc.stdout, re.M)
-    if proc.returncode != 0 or not total:
-        return [f"denycheck did not run: {proc.stderr[-500:]}"]
+    if proc.returncode not in (0, 1) or not total:
+        return [f"denycheck did not run (rc={proc.returncode}): {(proc.stderr or proc.stdout)[-500:]}"]
     if int(total.group(1)) == 0:
         return []
     findings, current = [], None
     for line in proc.stdout.splitlines():
-        if line.startswith("== "):
+        if line.startswith("== "):                        # legacy: "== file:line" then "  HIT ..."
             current = line[3:].rsplit(":", 1)[0]
         elif line.strip().startswith("HIT"):
             findings.append(f"denylist: {current}: {line.strip()[4:][:200]}")
+        elif re.match(r"[^\s:][^:]*: ", line) and not line.startswith(("TOTAL", "public_privacy:")):
+            findings.append(f"denylist: {line[:200]}")     # JEG-1907: "file: finding"
     return findings or [f"denylist: TOTAL {total.group(1)}"]
 
 

@@ -140,7 +140,7 @@
       '<p class="tc-eyebrow">Verdict · by ' + esc(main.name) + '</p>' +
       '<h3 class="tc-headline" id="' + id + '-v">' + (v.lead ? esc(v.lead) + ' ' : '') + '<span class="tc-big" data-tc-count="' + main.net.toFixed(4) + '">' + signed(main.net) + '</span>' + (v.tail ? ' ' + esc(v.tail) : '') + '</h3>' +
 /*<private>*/      '<p class="tc-agree">' + esc(agreement(rows)) + '</p>' +
-/*</private>*/      '<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, /*<private>*/then the result — same scale as the table below.</p>'/*</private>*//*<public>then the result.</p>'</public>*/ +
+      '<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result — same scale as the table below.</p>'/*</private>*//*<public>'<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result.</p>'</public>*/ +
       '<div class="tc-cell-wf">' + waterfall(main, scale, true, ariaFor(main)) + '</div></div></section>';
 
 /*<private>*/    var head = '<div class="tc-grid tc-head" role="row"><span role="columnheader">Source</span><span role="columnheader" class="tc-num">Give</span><span role="columnheader" class="tc-num">Receive</span><span role="columnheader">From 0: give ← · receive → · result</span><span role="columnheader" class="tc-num">Receive − give</span></div>';

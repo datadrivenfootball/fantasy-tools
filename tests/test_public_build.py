@@ -20,6 +20,7 @@ Checks on a real build (need a built dist/; skipped without one unless PUBLIC_BU
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import os
@@ -44,9 +45,10 @@ NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html", "team.ht
 
 
 # The public league path (ddf-league.js public fences) on stub engine rows: 4 teams, Team 1 Market Consensus at 0.8 x DDF,
-# Team 2 at 1.25 x DDF, Team 3 missing one starter's Market Consensus value. Prints one JSON line.
+# Team 2 at 1.25 x DDF, Team 3 missing one starter's Market Consensus value. Prints one JSON line. With --flat every team
+# has the same DDF values, so no team has a positional fit score and partnerRank orders on the tie-break alone.
 LEAGUE_HARNESS = r"""const fs = require("fs"), vm = require("vm"), path = require("path");
-const out = process.argv[process.argv.length - 1];
+const out = process.argv[process.argv.length - 1], flat = process.argv.includes("--flat");
 const store = () => { const m = new Map(); return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k)}; };
 const ctx = {console, Map, Set, Promise, JSON, Math, Object, Array, Number, String, Boolean, isFinite, setTimeout, clearTimeout};
 ctx.window = ctx; ctx.globalThis = ctx; ctx.localStorage = store(); ctx.sessionStorage = store();
@@ -55,7 +57,7 @@ vm.createContext(ctx);
 const POS = ["QB", "RB", "RB", "WR", "WR", "TE", "RB", "WR"];
 const recs = [];
 for (let t = 0; t < 4; t++) POS.forEach((pos, i) => {
-  const key = `p${t}_${i}`, ddf = 40 - 3 * i + 4 * t, perceived = t === 3 && i === 0 ? null : ddf * (t === 1 ? 0.8 : t === 2 ? 1.25 : 1);
+  const key = `p${t}_${i}`, ddf = 40 - 3 * i + (flat ? 0 : 4 * t), perceived = t === 3 && i === 0 ? null : ddf * (t === 1 ? 0.8 : t === 2 ? 1.25 : 1);
   recs.push({key, name: `Player ${t} ${i}`, pos, ddf, perceived, row: {player_key: key, name: `Player ${t} ${i}`, pos, values: {ddf_value: ddf, perceived}}});
 });
 const byKey = new Map(recs.map(r => [r.key, r]));
@@ -70,7 +72,7 @@ ctx.DDF.league.ready.then(() => {
   const tags = lg.opponents().map(t => ({name: t.name, ...pick(lg.partnerTags(t))}));
   function pick(p) { return {ddf: p.ddf, perceived: p.perceived, ratioPerceived: p.ratioPerceived, complete: p.perceivedComplete, keys: Object.keys(p).sort()}; }
   console.log(JSON.stringify({table: lg.leagueTable().map(r => Object.keys(r).sort()), tags,
-    rank: lg.partnerRank().map(p => [p.name, p.ratioPerceived]), rules: Object.keys(lg.RULES).sort(),
+    rank: lg.partnerRank().map(p => [p.name, p.ratioPerceived, p.score, p.rank]), rules: Object.keys(lg.RULES).sort(),
     api: {perceivedRows: typeof lg.perceivedRows, chartRows: typeof lg.chartRows}}));
 }).catch(e => { console.error(e); process.exit(1); });
 """
@@ -121,6 +123,161 @@ class FenceTest(unittest.TestCase):
         for label, text in bad.items():
             with self.subTest(label), self.assertRaises(bps.PublicBuildError):
                 bps.apply_fences(text, label)
+
+
+# ---------- the private site serves the fenced sources as they are ----------
+# A fence is a comment, so it must sit where a comment is a comment. Inside a JS string or template literal, or inside an
+# HTML tag, it is text: the private page shows "/*<private>*/" (JEG-1908 review: tradechart caption, Build a Trade rows).
+WEB_EXT = (".js", ".mjs", ".cjs", ".css", ".html", ".htm")
+FENCE_TEXT = re.compile(r"<\\?/?(?:private|public)>")   # esbuild may print "</" in a string as "<\/"
+JS_FENCE = re.compile(r"/\*</?(?:private|public)>|</(?:private|public)>\*/")
+HTML_FENCE = re.compile(r"<!--</?(?:private|public)>|</(?:private|public)>-->")
+RAW_TEXT = re.compile(r"<(script|style)\b[^>]*>(.*?)</\1\s*>", re.S | re.I)
+TAG_START = re.compile(r"</?[A-Za-z]")
+NEXT_MARK = re.compile(r"[</]")
+
+
+def fenced_web_files() -> list[str]:
+    """Every tracked JS/CSS/HTML file (build outputs aside) that carries a fence word, relative to ROOT."""
+    proc = subprocess.run(["git", "grep", "-lE", r"</?(private|public)>", "--", *(f"*{e}" for e in WEB_EXT),
+                           ":!dist/**", ":!dist-public/**"], cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode not in (0, 1):
+        raise AssertionError(f"git grep failed: {proc.stderr[-300:]}")
+    return sorted(proc.stdout.split())
+
+
+def minified(files: dict[str, str]) -> dict[str, str]:
+    """What a minifier leaves: every comment gone (the build's own esbuild pass, inline scripts and styles included) and,
+    in HTML, whitespace runs collapsed, since a fence on its own line leaves one behind."""
+    out = bps.strip_comments(files)
+    return {rel: re.sub(r"\s+", " ", text) if rel.endswith((".html", ".htm")) else text for rel, text in out.items()}
+
+
+def html_fence_misplacements(text: str) -> list[str]:
+    """Fence markers an HTML file shows as text or breaks a tag with: any marker inside a tag or attribute, a JS/CSS
+    marker outside <script>/<style>, an HTML marker inside one, and an HTML comment that a fence body closes early.
+    (JS markers inside <script>/<style> are judged by the minifier check.)"""
+    found = []
+    line = lambda i: text.count("\n", 0, i) + 1  # noqa: E731
+    raw = []   # (start, end) of each <script>/<style> body, in order
+    for m in RAW_TEXT.finditer(text):
+        raw.append((m.start(2), m.end(2)))
+        for f in HTML_FENCE.finditer(text, m.start(2), m.end(2)):
+            found.append(f"line {line(f.start())}: HTML fence {f.group(0)!r} inside <{m.group(1)}>")
+    at = 0
+    while True:
+        nxt = NEXT_MARK.search(text, at)
+        if not nxt:
+            break
+        at = nxt.start()
+        k = bisect.bisect_right(raw, (at, len(text) + 1)) - 1
+        if k >= 0 and raw[k][0] <= at < raw[k][1]:
+            at = raw[k][1]
+            continue
+        if text.startswith("<!--", at):
+            end = text.find("-->", at + 4)
+            end = len(text) if end < 0 else end + 3
+            if text.startswith("<!--<public>", at):
+                close = text.find("</public>-->", at)
+                if close < 0 or close + len("</public>-->") != end:
+                    found.append(f"line {line(at)}: a public fence body closes its comment early (it holds -->)")
+            at = end
+        elif TAG_START.match(text, at):
+            i, quote = at + 1, None
+            while i < len(text) and (quote or text[i] != ">"):
+                if quote and text[i] == quote:
+                    quote = None
+                elif not quote and text[i] in "\"'":
+                    quote = text[i]
+                i += 1
+            for f in FENCE_TEXT.finditer(text, at, i + 1):
+                found.append(f"line {line(f.start())}: fence word {f.group(0)!r} inside the tag at line {line(at)}")
+            at = i + 1   # a <script>/<style> body after this tag is skipped next round
+        else:
+            js = JS_FENCE.match(text, at)
+            if js:
+                found.append(f"line {line(at)}: JS/CSS fence {js.group(0)!r} in HTML text (shown on the page)")
+            at += 1
+    return found
+
+
+@unittest.skipUnless(REQUIRED or shutil.which("npx"), "npx not installed (esbuild)")
+class PrivateOutputTest(unittest.TestCase):
+    """The private site serves app/next and app/v2 as they are, fences included. Fences must change nothing it runs or
+    shows: with comments stripped the way a minifier strips them, every fenced file equals its unfenced private text."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.files = fenced_web_files()
+        cls.raw = {rel: (ROOT / rel).read_text(encoding="utf-8") for rel in cls.files}
+        jobs = {f"raw/{rel}": text for rel, text in cls.raw.items()}
+        jobs.update({f"private/{rel}": bps.apply_fences(text, rel, public=False) for rel, text in cls.raw.items()})
+        cls.min = minified(jobs)
+
+    def test_fenced_files_found(self):
+        self.assertIn("app/next/tradechart.js", self.files)
+        self.assertIn("app/next/build-trade.js", self.files)
+        self.assertGreater(len(self.files), 10)
+
+    def test_fences_are_comments_in_the_private_output(self):
+        for rel in self.files:
+            with self.subTest(rel):
+                self.assertEqual(self.min[f"raw/{rel}"], self.min[f"private/{rel}"],
+                                 f"{rel}: a fence changes the private output once comments are stripped")
+
+    def test_no_fence_marker_inside_a_literal_or_tag(self):
+        # Every tracked web file with a fence word, whole tree: after the minifier no fence word may be left (it sat in a
+        # JS string, template literal or regex, a CSS string, or HTML text), and in HTML none may sit inside a tag.
+        findings = []
+        for rel in self.files:
+            text = self.min[f"raw/{rel}"]
+            for m in FENCE_TEXT.finditer(text):
+                findings.append(f"{rel}: {m.group(0)!r} survives minification: {text[max(0, m.start() - 60):m.end() + 20]!r}")
+            if rel.endswith((".html", ".htm")):
+                findings += [f"{rel}: {f}" for f in html_fence_misplacements(self.raw[rel])]
+        self.assertEqual(findings, [])
+
+    def test_checks_catch_the_review_cases(self):
+        # Seeded copies of the two JEG-1908 review findings, plus the HTML forms.
+        bad = {
+            "a.js": "var c = '<p>From 0, /*<private>*/then the result.</p>'/*</private>*//*<public>x</public>*/;",
+            "b.js": "var r = `<td>${a}</td>/*<private>*/<td>${b}</td>/*</private>*/<td>${c}</td>`;",
+            "c.html": "<p>Text /*<private>*/hidden/*</private>*/</p>",
+        }
+        mins = minified(bad)
+        privs = minified({rel: bps.apply_fences(text, rel, public=False) for rel, text in bad.items()})
+        for rel in bad:
+            with self.subTest(rel):
+                self.assertNotEqual(mins[rel], privs[rel])
+                self.assertTrue(FENCE_TEXT.search(mins[rel]))
+        good = {"d.js": "var c = 'a' + /*<private>*/'b'/*</private>*//*<public>'c'</public>*/;"}
+        self.assertEqual(minified(good)["d.js"], minified({"d.js": "var c = 'a' + 'b';"})["d.js"])
+        for page in ('<td <!--<private>-->class="an"<!--</private>-->>1</td>',
+                     '<a title="x <!--<private>-->y<!--</private>-->">z</a>',
+                     "<script>var a = 1;<!--<private>-->var b;<!--</private>--></script>",
+                     "<!--<public><!-- note -->x</public>-->",
+                     "<p>Text /*<private>*/hidden/*</private>*/</p>"):
+            with self.subTest(page):
+                self.assertTrue(html_fence_misplacements(page))
+        good_page = ('<div class="a"><!--<private>--><p>P</p><!--</private>--><!--<public><p>Q</p></public>-->'
+                     "<script>var a = 1/*<private>*/ + 2/*</private>*/;</script></div>")
+        self.assertEqual(html_fence_misplacements(good_page), [])
+
+    @unittest.skipUnless(os.environ.get("PUBLIC_PRIVATE_BASE"), "set PUBLIC_PRIVATE_BASE=<git ref> to compare with it")
+    def test_private_output_unchanged_since_base(self):
+        # For a PR that only fences (JEG-1908): PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every fenced file,
+        # minified, equals the same file at the base. Not a default check: a later PR may change private code on purpose.
+        base = os.environ["PUBLIC_PRIVATE_BASE"]
+        old = {}
+        for rel in self.files:
+            proc = subprocess.run(["git", "show", f"{base}:{rel}"], cwd=ROOT, capture_output=True, text=True)
+            if proc.returncode == 0:
+                old[f"base/{rel}"] = proc.stdout
+        self.assertTrue(old, f"no fenced file exists at {base}")
+        for key, text in minified(old).items():
+            rel = key[len("base/"):]
+            with self.subTest(rel):
+                self.assertEqual(self.min[f"raw/{rel}"], text, f"{rel}: private output differs from {base}")
 
 
 class StringTableTest(unittest.TestCase):
@@ -304,7 +461,17 @@ class BuildTest(unittest.TestCase):
         self.assertAlmostEqual(tags["Team 2"]["ratioPerceived"], 0.8)
         self.assertIsNone(tags["Team 3"]["ratioPerceived"])
         self.assertFalse(tags["Team 3"]["complete"])
-        self.assertEqual({name: ratio for name, ratio in got["rank"]}, {"Team 1": 1.25, "Team 2": 0.8, "Team 3": None})
+        # partnerRank order: fit score high to low, then ratioPerceived high to low with null last, then team index.
+        self.assertEqual([[n, r, k] for n, r, _, k in got["rank"]], [["Team 3", None, 1], ["Team 1", 1.25, 2], ["Team 2", 0.8, 3]])
+        self.assertGreater(got["rank"][0][2], got["rank"][1][2])           # Team 3 leads on fit score, not the tie-break
+        self.assertEqual(got["rank"][1][2], got["rank"][2][2])             # Teams 1 and 2 tie on score: 1.25 before 0.8
+        # Flat rows: every score is 0, so the tie-break alone orders them, and Team 3's null ratio sorts last.
+        proc = subprocess.run(["node", "-", "--flat", str(self.out)], input=LEAGUE_HARNESS, capture_output=True, text=True,
+                              timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
+        flat = json.loads(proc.stdout.strip().splitlines()[-1])["rank"]
+        self.assertEqual({score for _, _, score, _ in flat}, {0})
+        self.assertEqual([[n, r, k] for n, r, _, k in flat], [["Team 1", 1.25, 1], ["Team 2", 0.8, 2], ["Team 3", None, 3]])
 
     def test_c3_pages_drop_per_source_parts(self):
         # spec section 3: Team, Explore, Partners and AI drop the per-source parts; the rest of each page stays.
@@ -335,6 +502,18 @@ class BuildTest(unittest.TestCase):
         js = (self.out / "tradechart.js").read_text(encoding="utf-8")
         for gone in ("Difference by source", "Every source agrees", "Sources split", "One source shown"):
             self.assertNotIn(gone, js)
+
+    def test_no_chart_wording_left(self):
+        # The drawing-sense "chart" in visible text reads "graph" (JEG-1908 review, 2026-12-14; the JEG-1907 checker).
+        files = ("values.html", "values-chart.js", "site.js", "build-trade.js", "build.html", "ai.html", "index.html")
+        for rel in files:
+            text = (self.out / rel).read_text(encoding="utf-8")
+            for gone in ("Values chart", ">Chart<", "on the chart", "the chart to zoom", '"Chart"', "Chart data",
+                         "The chart compares", "verdict, chart", "value chart"):
+                with self.subTest(rel=rel, gone=gone):
+                    self.assertNotIn(gone, text)
+        self.assertIn(">Graph<", self.pages()["values.html"])
+        self.assertIn("The verdict, graph and trade message appear", self.pages()["build.html"])
 
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):
