@@ -92,7 +92,9 @@
         + "<span><small>You drop</small><b>" + esc(drop || "Nobody (open roster spot)") + "</b></span></p>"
         + '<p class="wa-meta">' + esc(r.verdict) + " · with bench " + DDF.find.shown(r.totalDelta) + '</p><p class="wa-basis">' + DDF.find.BASES[e.basis] + "</p></div>"
         + '<div class="wa-gain"><small>' + (bench ? "Depth value (bench, DDF)" : "Your starters (DDF)") + "</small><b>" + DDF.find.shown(e.gain) + "</b></div>"
-        + '<div class="wa-act"><button type="button" data-add-move="' + i + '">Add to my team</button><a class="button" href="' + esc(href) + '">Evaluate pickup</a></div></li>';
+        + '<div class="wa-act">' + (DDF.find.isKDefPickup(r)   // JEG-1867: a kicker or defense drop cannot be kept as a roster move here
+          ? '<small class="muted" data-kdef-drop>Make this move on your league site: a kicker or defense drop is not kept here.</small>'
+          : '<button type="button" data-add-move="' + i + '">Add to my team</button>') + '<a class="button" href="' + esc(href) + '">Evaluate pickup</a></div></li>';
     }).join("");
     box.hidden = !pass.length;
     box._list = pass;
