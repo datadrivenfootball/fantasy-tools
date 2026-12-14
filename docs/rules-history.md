@@ -15,6 +15,10 @@ each topic.
   JEG-1949). **This is the current rule.** A PR merges once the local gate is
   green on its exact head and it has the review its risk tier requires, with
   no yes from Jeremy. This replaces the 2026-12-05 rule below.
+- 2026-12-12: the overnight merge ban (no merges from 10 PM to 6 AM Central) was
+  kept when merge approval was dropped. `AGENTS.md` still states it, dated
+  2026-11-16. The 2026-12-05 retirement further down covers the daily windows,
+  the batch cap and the deploy yes, not this ban.
 - 2026-12-11: a merge is a deploy. Any push to `main` makes the local runner
   publish `dist/` to Cloudflare (ddf.galleryparkholdings.com). This still holds; the
   merge-yes part was replaced on 2026-12-12.
