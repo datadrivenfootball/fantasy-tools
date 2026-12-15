@@ -30,7 +30,7 @@ Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (CHART_EXEMPT_FILES, exact relative paths): "chart" anywhere is allowed.
 - Hidden string literals (storage keys, event names, ids): HIDDEN_STRING_ALLOWLIST, exact contents.
 - League-connection / paste copy naming a platform outside the import files: IMPORT_COPY_ALLOWLIST, exact
-  path plus exact phrase; the AI prompt's exact import phrases: AI_PROMPT_IMPORT_PHRASES.
+  path plus exact phrase; the user's own league data named with its platform: OWN_LEAGUE_DATA_ALLOWLIST; the AI prompt's exact import phrases: AI_PROMPT_IMPORT_PHRASES.
 - Paste walkthrough / provider toggle blocks: container elements carrying data-provider, data-wv-provider,
   data-walkthrough or data-wv-walkthrough, up to their matching end tag.  Never next to a value term.
 - Regex literals in the exempt import scripts are code: banned source names there pass (paste-header skips).
@@ -476,6 +476,18 @@ IMPORT_COPY_ALLOWLIST: dict[str, tuple[str, ...]] = {
     "waivers.html": ("Paste the whole Free Agents (ESPN) or Players (Yahoo) page",),
 }
 
+# JEG-1907, lead decision 2026-12-14: the user's own league data read by the import scripts (season points
+# for/against and playoff settings from their Sleeper league), named with the platform as provenance.  Not
+# third-party valuations or projections.  Exact path plus the whole string literal; these pass even next to
+# a value term.
+OWN_LEAGUE_DATA_ALLOWLIST: dict[str, tuple[str, ...]] = {
+    "sleeper-import.js": (
+        "sleeper:rosters.settings.fpts+fpts_decimal",
+        "Sleeper roster has no fpts",
+        "derived:sleeper:league.settings.playoff_week_start-1",
+    ),
+}
+
 # The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names pass only in
 # these exact import phrases (review 2026-12-14: a line merely containing "league" or "paste" no longer counts).
 AI_PROMPT_RE = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']?prompt-text\b[^>]*>(.*?)</script\s*>""", re.I | re.S)
@@ -488,11 +500,13 @@ AI_PROMPT_IMPORT_PHRASES: tuple[str, ...] = (
 # "Next to a value": a platform name within VALUE_PROXIMITY chars (same text run, across tags and table
 # cells) of these terms is always a hit, in any file, including the import files, blocks and the prompt.
 # A number, a ${...} placeholder (VALUE_TOKEN) or .toFixed( counts as a value.  `.value` is a DOM property.
+# Not values (lead decision 2026-12-14, option A): digits inside URL paths or after "=", league and roster
+# IDs (6+ digits), and "step N".
 VALUE_PROXIMITY = 80
 VALUE_PROXIMITY_RE = re.compile(
     r"(\bprojections?\b|\bprojected\b|\bproj\b|rest[\s-]+of[\s-]+season|\bros\b|\badp\b|\becr\b|\bfpts\b"
     r"|\brank(?:ings?|s)?\b|(?<!\.)\bvalues?\b|\bpoints\b|\bpts\b|estimates?|indexed|rescaled|per[- ]source"
-    r"|espn-implied|#VALUE#|\.toFixed\(|(?<![\w.#])\d+(?:\.\d+)?(?![\w#]))",
+    r"|espn-implied|#VALUE#|\.toFixed\(|(?<![\w.#/=])(?<!step )\d{1,5}(?:\.\d+)?(?![\w#/]))",
     re.I,
 )
 
@@ -765,6 +779,7 @@ def platform_findings(name: str, raw: str, suffix: str, is_data_path: bool, piec
     prompt_phrase_spans = _phrase_spans(raw, pieces, AI_PROMPT_IMPORT_PHRASES) if prompt_spans else []
     block_spans = _element_spans(raw, PLATFORM_IMPORT_BLOCK_RE) if is_html else []
     copy_spans = _phrase_spans(raw, pieces, IMPORT_COPY_ALLOWLIST.get(name, ()))
+    own_data = OWN_LEAGUE_DATA_ALLOWLIST.get(name, ())
     view, _, view_starts = _joined_view(raw, pieces, tag_sep=" ", blank_tags=True)
     out = []
     for (start, end, kind, text, offsets), view_start in zip(pieces, view_starts):
@@ -773,6 +788,8 @@ def platform_findings(name: str, raw: str, suffix: str, is_data_path: bool, piec
         for m in PLATFORM_RE.finditer(text):
             pos = offsets[m.start()]
             vi = view_start + m.start()
+            if kind == "string" and text in own_data:
+                continue
             if _platform_is_value_adjacent(view, vi, vi + len(m.group(0))):
                 out.append(f"{name}: platform name next to value term {m.group(0)!r} at {pos}")
                 continue

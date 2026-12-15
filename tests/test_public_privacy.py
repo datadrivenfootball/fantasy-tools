@@ -777,6 +777,45 @@ class PublicPrivacyReview2(unittest.TestCase):
         self._fails({"ai.html": html}, "outside league import 'ESPN'")
 
 
+class PublicPrivacyLeagueIdsAndOwnData(unittest.TestCase):
+    """Lead decisions 2026-12-14: URL-path digits, league/roster IDs and "step N" are not values; the user's
+    own Sleeper league data strings in sleeper-import.js pass by exact phrase.  Each pass case failed on
+    dfdfc4119."""
+
+    def _platform_hits(self, files):
+        findings = _check(extra_html=files)
+        name = next(iter(files))
+        return [f for f in findings if f.startswith(f"{name}:") and "platform" in f]
+
+    def test_connect_example_ids_pass(self):
+        html = ('<p>No password. A league link looks like sleeper.com/leagues/1234567890123456.</p>'
+                '<p>In a web address it is the number after <code>/f1/</code>:</p><p class="id-example">'
+                'football.fantasysports.yahoo.com/f1/<strong>123456</strong></p>'
+                '<p>It is the long number (about 18 digits) after <code>/leagues/</code>:</p><p class="id-example">'
+                'sleeper.com/leagues/<strong>123456789012345678</strong></p>'
+                "<p>paste it into the Every team's roster box in step 2. Sleeper also takes a league ID.</p>")
+        self.assertEqual(self._platform_hits({"connect.html": html}), [])
+
+    def test_real_values_still_fail_in_connect(self):
+        for text in ("Sleeper: 142.1", "ESPN rank 12", "Yahoo 98"):
+            hits = self._platform_hits({"connect.html": f"<p>{text}</p>"})
+            self.assertTrue([h for h in hits if "next to value term" in h], f"{text!r}: {hits}")
+
+    def test_own_league_data_strings_pass(self):
+        js = ('var pf=ok?lsKnown(Math.round((s.fpts+(s.fpts_decimal/100))*100)/100,'
+              '"sleeper:rosters.settings.fpts+fpts_decimal",asOf):lsMissing("Sleeper roster has no fpts");\n'
+              'var lw=w?lsKnown(w,"derived:sleeper:league.settings.playoff_week_start-1",asOf):null;\n')
+        self.assertEqual(self._platform_hits({"sleeper-import.js": js}), [])
+
+    def test_own_league_data_phrase_is_exact(self):
+        for js in ('x("Sleeper roster has no fpts or projections 12");',
+                   'x("Sleeper projected fpts");',
+                   'x("sleeper:rosters.settings.fpts");'):
+            self.assertTrue(self._platform_hits({"sleeper-import.js": js}), js)
+        js = 'x("Sleeper roster has no fpts");'
+        self.assertTrue(self._platform_hits({"espn-import.js": js.replace("Sleeper", "ESPN")}), "other file")
+
+
 class PublicPrivacyCLI(unittest.TestCase):
     """CLI works as both `python3 -m pipelines.public_privacy` and direct script form."""
 
