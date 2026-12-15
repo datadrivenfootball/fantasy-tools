@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-15T19:52:52.040752+00:00",
+  "run_at": "2026-12-15T21:45:48.423042+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
@@ -10,12 +10,16 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbs",
+    "cbsros",
     "espn",
+    "fantasycalc",
     "fantasypros",
     "usatoday"
   ],
@@ -64,6 +68,18 @@
       "hold_severity": "red",
       "rolled_back": 0
     },
+    "fantasycalc": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "fantasycalc"
+      ],
+      "sections": [
+        "fantasycalc"
+      ],
+      "detail": "775/1135 values match exactly across 6 columns; 360 values differ, 2 outside the movement band; 0 live players not stored, 2 stored players not live (above the list's churn line); 3 players entered or left the bottom of the list since the save (churn)",
+      "hold_severity": "red",
+      "week": 15
+    },
     "espn": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
@@ -74,6 +90,19 @@
         "espn"
       ],
       "detail": "1911/1911 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 15-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]); 340 players without 2026 weekly projection blocks skipp",
+      "hold_severity": "amber",
+      "week": 15
+    },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1080/1080 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 11 players at the page's last listed value swapped in or out (ties at the row cap: E.J. Jenkins, Eli Heidenreich, Grant Calcaterra, Jerome Ford, John Bates, Keleki Latu, Kene Nwangwu, Roschon Joh",
       "hold_severity": "amber",
       "week": 15
     }
@@ -315,6 +344,25 @@
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "espn": "fidelity: publisher_vs_stored"
+    "fantasycalc": "fidelity: publisher_vs_stored",
+    "espn": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "Makefile:717: data-gate"
+    ],
+    "detail": "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order\nAssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []",
+    "recorded_at": "2026-12-15T21:52:29.571525+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
