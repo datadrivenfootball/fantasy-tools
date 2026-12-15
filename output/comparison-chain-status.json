@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-15T18:46:09.351989+00:00",
+  "run_at": "2026-12-15T19:09:49.160739+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 59 -> 60: dropped none; added seth mcgowan | fantasycalc-half-12-qb1-section half_12_qb1/RB list 59 -> 59: dropped david montgomery; added keaton mitchell | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 59 -> 60: dropped david montgomery; added keaton mitchell, raheim sanders)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -20,7 +20,13 @@
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 59 -> 60: dropped none; added seth mcgowan",
+      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 59 -> 59: dropped david montgomery; added keaton mitchell",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 59 -> 60: dropped david montgomery; added keaton mitchell, raheim sanders"
+    ]
+  },
   "held_detail": {
     "cbs": {
       "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -106,10 +112,14 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 59 -> 60: dropped none; added seth mcgowan | fantasycalc-half-12-qb1-section half_12_qb1/RB list 59 -> 59: dropped david montgomery; added keaton mitchell | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 59 -> 60: dropped david montgomery; added keaton mitchell, raheim sanders",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 59 -> 60: dropped none; added seth mcgowan",
+        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 59 -> 59: dropped david montgomery; added keaton mitchell",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 59 -> 60: dropped david montgomery; added keaton mitchell, raheim sanders"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -265,7 +275,7 @@
     "fantasycalc": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-15T13:07:59+00:00",
+      "published_at": "2026-12-15T19:05:36+00:00",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
