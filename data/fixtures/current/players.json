@@ -2,17 +2,17 @@
  "meta": {
   "as_of": "2026-12-15",
   "prior_blend_snapshot": "2026-09-23",
-  "espn_snapshot": "2026-12-14",
+  "espn_snapshot": "2026-12-15",
   "rz_snapshot": "2026-12-13",
   "cbsros_snapshot": "2026-12-15",
-  "espn_snapshot_id": "sha256:38e8c9360d23354b30eee27205254fe64df98f212f75a78d44cd58323d360a71",
-  "cbsros_snapshot_id": "sha256:60ad139101d02752d3d4e09ff92d38bbcee0beb5a91c162241dd1117bde72ffd",
+  "espn_snapshot_id": "sha256:2ef500264169b7860a6c6b117f54161c4a18d883e3e6c9b829796b15195ff9f6",
+  "cbsros_snapshot_id": "sha256:c5a496e5d69e0926e84dd1ea1ade320269a7111f8d5d54123c7421197de0582a",
   "rz_snapshot_id": "sha256:f8235f14a12d4e82c77e499485ed549fdd6daea931272b43a38c0ed9ee0a413c",
   "n_players": 1165,
   "n_espn_complete": 351,
   "n_rz_complete": 525,
   "n_rz_held": 28,
-  "n_cbsros_complete": 366,
+  "n_cbsros_complete": 365,
   "universe": {
    "note": "Rows = ESPN's list (priced or listed at 0) + players any current-week published chart or projection source prices. A player not on ESPN's list is espn_status 'absent' (ESPN shown as missing, never 0).",
    "n_espn_listed": 637,
@@ -125,20 +125,20 @@
    },
    "nfl_active": {
     "definition": "Every QB/RB/WR/TE Sleeper lists on an NFL team (active roster, practice squad, injured reserve, PUP and other reserve lists), plus free agents Sleeper flags active. A rostered player needs a Sleeper news item in the 365 days before the identity pull, a free agent one in the 90 days (a rostered player may instead carry Sleeper's practice-squad status), which drops retired players Sleeper still lists on a team. Practice squad is Sleeper's status, or inferred for a rostered player with no depth-chart slot.",
-    "identity_base_pulled_at": "2026-12-10T09:26:35+00:00",
+    "identity_base_pulled_at": "2026-12-15T09:17:18+00:00",
     "n_rows": 1165,
     "n_nfl_active": 877,
     "by_roster_status": {
-     "active_roster": 502,
-     "practice_squad": 188,
-     "injured_reserve": 103,
+     "active_roster": 505,
+     "practice_squad": 187,
+     "injured_reserve": 102,
      "pup": 0,
      "reserve": 0,
-     "free_agent": 84
+     "free_agent": 83
     },
     "n_not_in_nfl_active": 288,
-    "n_practice_squad_inferred": 187,
-    "n_universe_only": 217,
+    "n_practice_squad_inferred": 186,
+    "n_universe_only": 215,
     "n_not_on_players_table": 0,
     "not_on_players_table": []
    }
@@ -168,7 +168,7 @@
   "pricing_note": "pricing labels are uniform 'espn_only' across all positions (JEG-ECR-EXIT 2026-10-05): the primary value IS ESPN, with ESPN-purity (every ESPN-labeled field sourced ONLY from ESPN projections) for every charted position. The source-accounting audit rejects any other label.",
   "content_observation_scopes": {},
   "dataset_status": {
-   "built_at": "2026-12-15T07:44:11Z",
+   "built_at": "2026-12-15T11:39:22Z",
    "as_of": "2026-12-15",
    "summary": {
     "live": 0,
@@ -196,7 +196,7 @@
       "note": "Every charted player carries a current value model value."
      },
      "freshness": {
-      "snapshot_date": "2026-12-14",
+      "snapshot_date": "2026-12-15",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -213,7 +213,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.686290Z"
+        "evaluated_at": "2026-12-15T11:39:22.894626Z"
        }
       ]
      },
@@ -243,7 +243,7 @@
       "note": "Pure read over priced components only \u2014 missing components default to 0.0 in the primary leg (fantasy_points treats 0 identically to 'missing'). No expert blend fills the gap."
      },
      "freshness": {
-      "snapshot_date": "2026-12-14",
+      "snapshot_date": "2026-12-15",
       "content_date": null,
       "note": "Fetch and numeric-change clocks are independent; unknown vintage is non-green.",
       "observations": [
@@ -260,7 +260,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.686290Z"
+        "evaluated_at": "2026-12-15T11:39:22.894626Z"
        }
       ]
      },
@@ -306,7 +306,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.686459Z"
+        "evaluated_at": "2026-12-15T11:39:22.894724Z"
        }
       ]
      },
@@ -352,7 +352,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.686603Z"
+        "evaluated_at": "2026-12-15T11:39:22.894814Z"
        }
       ]
      },
@@ -398,7 +398,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.686744Z"
+        "evaluated_at": "2026-12-15T11:39:22.894909Z"
        }
       ]
      },
@@ -444,7 +444,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.686883Z"
+        "evaluated_at": "2026-12-15T11:39:22.895004Z"
        }
       ]
      },
@@ -468,7 +468,7 @@
      "status": "stale",
      "shown_in_ui": true,
      "completeness": {
-      "priced": 366,
+      "priced": 365,
       "universe": 1165,
       "note": "CBS native ROS stat coverage from the bake."
      },
@@ -490,7 +490,7 @@
         "last_observed_change_at": null,
         "normalized_content_hash": null,
         "coverage": null,
-        "evaluated_at": "2026-12-15T07:44:11.687023Z"
+        "evaluated_at": "2026-12-15T11:39:22.895096Z"
        }
       ]
      },
@@ -556,9 +556,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 1,
+   "depth_chart_order": 3,
    "sleeper_id": "9221",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -693,9 +693,9 @@
    "delta_rz_espn": -29.35,
    "delta_rz_espn_ppg": -7.34,
    "cbsros_ppg": {
-    "standard": 24.125,
-    "half_ppr": 24.125,
-    "ppr": 24.125
+    "standard": 22.575,
+    "half_ppr": 22.575,
+    "ppr": 22.575
    },
    "prior_espn_ros": {
     "standard": 297.44,
@@ -791,9 +791,9 @@
    "delta_rz_espn": -19.81,
    "delta_rz_espn_ppg": -4.95,
    "cbsros_ppg": {
-    "standard": 15.85,
-    "half_ppr": 17.475,
-    "ppr": 19.1
+    "standard": 15.65,
+    "half_ppr": 17.275,
+    "ppr": 18.9
    },
    "prior_espn_ros": {
     "standard": 238.97,
@@ -949,7 +949,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "QB",
    "depth_chart_order": 1,
    "sleeper_id": "6770",
@@ -1343,6 +1342,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "QB",
    "depth_chart_order": 1,
    "sleeper_id": "7523",
@@ -1381,9 +1381,9 @@
    "delta_rz_espn": -24.65,
    "delta_rz_espn_ppg": -6.16,
    "cbsros_ppg": {
-    "standard": 21.84,
-    "half_ppr": 21.84,
-    "ppr": 21.84
+    "standard": 23.725,
+    "half_ppr": 23.725,
+    "ppr": 23.725
    },
    "prior_espn_ros": {
     "standard": 290.04,
@@ -1675,9 +1675,9 @@
    "delta_rz_espn": -5.43,
    "delta_rz_espn_ppg": -1.36,
    "cbsros_ppg": {
-    "standard": 14.55,
-    "half_ppr": 15.925,
-    "ppr": 17.3
+    "standard": 14.65,
+    "half_ppr": 16.025,
+    "ppr": 17.4
    },
    "prior_espn_ros": {
     "standard": 167.38,
@@ -1833,6 +1833,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "QB",
    "depth_chart_order": 1,
    "sleeper_id": "4046",
@@ -2067,9 +2068,9 @@
    "delta_rz_espn": -15.94,
    "delta_rz_espn_ppg": -3.98,
    "cbsros_ppg": {
-    "standard": 20.2,
-    "half_ppr": 20.2,
-    "ppr": 20.2
+    "standard": 20.15,
+    "half_ppr": 20.15,
+    "ppr": 20.15
    },
    "prior_espn_ros": {
     "standard": 255.84,
@@ -2361,9 +2362,9 @@
    "delta_rz_espn": -12.76,
    "delta_rz_espn_ppg": -3.19,
    "cbsros_ppg": {
-    "standard": 18.425,
-    "half_ppr": 18.425,
-    "ppr": 18.425
+    "standard": 18.325,
+    "half_ppr": 18.325,
+    "ppr": 18.325
    },
    "prior_espn_ros": {
     "standard": 228.63,
@@ -2459,9 +2460,9 @@
    "delta_rz_espn": -11.48,
    "delta_rz_espn_ppg": -2.87,
    "cbsros_ppg": {
-    "standard": 12.05,
-    "half_ppr": 13.425,
-    "ppr": 14.8
+    "standard": 11.95,
+    "half_ppr": 13.325,
+    "ppr": 14.7
    },
    "prior_espn_ros": {
     "standard": 148.42,
@@ -2519,7 +2520,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "QB",
    "depth_chart_order": 1,
    "sleeper_id": "11566",
@@ -3142,9 +3142,9 @@
    "delta_rz_espn": -10.62,
    "delta_rz_espn_ppg": -2.65,
    "cbsros_ppg": {
-    "standard": 20.225,
-    "half_ppr": 20.225,
-    "ppr": 20.225
+    "standard": 20.375,
+    "half_ppr": 20.375,
+    "ppr": 20.375
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -3432,9 +3432,9 @@
    "delta_rz_espn": -14.15,
    "delta_rz_espn_ppg": -3.54,
    "cbsros_ppg": {
-    "standard": 18.275,
-    "half_ppr": 18.275,
-    "ppr": 18.275
+    "standard": 18.325,
+    "half_ppr": 18.325,
+    "ppr": 18.325
    },
    "prior_espn_ros": {
     "standard": 174.99,
@@ -3628,9 +3628,9 @@
    "delta_rz_espn": -23.13,
    "delta_rz_espn_ppg": -5.78,
    "cbsros_ppg": {
-    "standard": 17.875,
-    "half_ppr": 17.875,
-    "ppr": 17.875
+    "standard": 17.375,
+    "half_ppr": 17.375,
+    "ppr": 17.375
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -3783,9 +3783,8 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "12501",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -3823,8 +3822,8 @@
    "delta_rz_espn_ppg": -2.6,
    "cbsros_ppg": {
     "standard": 11.225,
-    "half_ppr": 13.85,
-    "ppr": 16.475
+    "half_ppr": 13.725,
+    "ppr": 16.225
    },
    "prior_espn_ros": {
     "standard": 125.78,
@@ -3976,6 +3975,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "QB",
    "depth_chart_order": 1,
    "sleeper_id": "11292",
@@ -4059,11 +4059,11 @@
     "half_ppr": 16.9925,
     "ppr": 16.9925
    },
-   "rz_held": "razzball standard 10.2 ppg is 58% of the ESPN/CBS mean 17.6 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 10.2 ppg is 58% of the ESPN/CBS mean 17.4 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 18.2,
-    "half_ppr": 18.2,
-    "ppr": 18.2
+    "standard": 17.9,
+    "half_ppr": 17.9,
+    "ppr": 17.9
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -4154,9 +4154,9 @@
    "delta_rz_espn": -8.19,
    "delta_rz_espn_ppg": -2.05,
    "cbsros_ppg": {
-    "standard": 14.75,
-    "half_ppr": 16.25,
-    "ppr": 17.75
+    "standard": 14.85,
+    "half_ppr": 16.35,
+    "ppr": 17.85
    },
    "prior_espn_ros": {
     "standard": 235.96,
@@ -4252,9 +4252,9 @@
    "delta_rz_espn": -10.4,
    "delta_rz_espn_ppg": -2.6,
    "cbsros_ppg": {
-    "standard": 16.525,
-    "half_ppr": 16.525,
-    "ppr": 16.525
+    "standard": 16.575,
+    "half_ppr": 16.575,
+    "ppr": 16.575
    },
    "prior_espn_ros": {
     "standard": 227.22,
@@ -4312,7 +4312,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RB",
    "depth_chart_order": 1,
    "sleeper_id": "5850",
@@ -4351,9 +4350,9 @@
    "delta_rz_espn": -5.96,
    "delta_rz_espn_ppg": -1.49,
    "cbsros_ppg": {
-    "standard": 12.25,
-    "half_ppr": 13.875,
-    "ppr": 15.5
+    "standard": 12.05,
+    "half_ppr": 13.675,
+    "ppr": 15.3
    },
    "prior_espn_ros": {
     "standard": 107.3,
@@ -4581,7 +4580,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RB",
    "depth_chart_order": 1,
    "sleeper_id": "12490",
@@ -4620,9 +4618,9 @@
    "delta_rz_espn": -17.83,
    "delta_rz_espn_ppg": -4.46,
    "cbsros_ppg": {
-    "standard": 12.4,
-    "half_ppr": 13.5,
-    "ppr": 14.6
+    "standard": 11.05,
+    "half_ppr": 12.05,
+    "ppr": 13.05
    },
    "prior_espn_ros": {
     "standard": 158.13,
@@ -4872,9 +4870,8 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 1,
+   "depth_chart_order": 2,
    "sleeper_id": "8167",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -4971,9 +4968,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 1,
+   "depth_chart_order": 6,
    "sleeper_id": "9487",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -5010,9 +5007,9 @@
    "delta_rz_espn": 1.3,
    "delta_rz_espn_ppg": 0.32,
    "cbsros_ppg": {
-    "standard": 9.525,
-    "half_ppr": 11.65,
-    "ppr": 13.775
+    "standard": 9.425,
+    "half_ppr": 11.55,
+    "ppr": 13.675
    },
    "prior_espn_ros": {
     "standard": 143.14,
@@ -5248,11 +5245,11 @@
     "half_ppr": 15.7825,
     "ppr": 15.7825
    },
-   "rz_held": "razzball standard 5.6 ppg is 36% of the ESPN/CBS mean 15.7 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 5.6 ppg is 37% of the ESPN/CBS mean 15.0 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 15.667,
-    "half_ppr": 15.667,
-    "ppr": 15.667
+    "standard": 14.125,
+    "half_ppr": 14.125,
+    "ppr": 14.125
    },
    "prior_espn_ros": {
     "standard": 223.85,
@@ -5833,9 +5830,9 @@
    "delta_rz_espn": 9.29,
    "delta_rz_espn_ppg": 2.32,
    "cbsros_ppg": {
-    "standard": 10.1,
-    "half_ppr": 11.6,
-    "ppr": 13.1
+    "standard": 8.85,
+    "half_ppr": 10.35,
+    "ppr": 11.85
    },
    "prior_espn_ros": {
     "standard": 153.38,
@@ -5991,7 +5988,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "LWR",
    "depth_chart_order": 1,
    "sleeper_id": "11632",
@@ -6090,7 +6086,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "LWR",
    "depth_chart_order": 1,
    "sleeper_id": "7525",
@@ -6326,8 +6321,8 @@
    "delta_rz_espn_ppg": -2.13,
    "cbsros_ppg": {
     "standard": 11.925,
-    "half_ppr": 16.3,
-    "ppr": 20.675
+    "half_ppr": 16.175,
+    "ppr": 20.425
    },
    "prior_espn_ros": {
     "standard": 138.14,
@@ -6483,9 +6478,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 1,
+   "depth_chart_order": 4,
    "sleeper_id": "6790",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -6582,7 +6577,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
    "depth_chart_order": 2,
    "sleeper_id": "6801",
@@ -6719,9 +6713,9 @@
    "delta_rz_espn": 10.55,
    "delta_rz_espn_ppg": 2.64,
    "cbsros_ppg": {
-    "standard": 10.675,
-    "half_ppr": 11.3,
-    "ppr": 11.925
+    "standard": 10.775,
+    "half_ppr": 11.4,
+    "ppr": 12.025
    },
    "prior_espn_ros": {
     "standard": 246.62,
@@ -7074,7 +7068,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "TE",
    "depth_chart_order": 1,
    "sleeper_id": "11604",
@@ -7566,9 +7559,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 1,
+   "depth_chart_order": 6,
    "sleeper_id": "12495",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -7605,9 +7598,9 @@
    "delta_rz_espn": 1.58,
    "delta_rz_espn_ppg": 0.39,
    "cbsros_ppg": {
-    "standard": 5.325,
-    "half_ppr": 5.825,
-    "ppr": 6.325
+    "standard": 5.425,
+    "half_ppr": 5.925,
+    "ppr": 6.425
    },
    "prior_espn_ros": {
     "standard": 130.02,
@@ -7763,9 +7756,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 1,
+   "depth_chart_order": 5,
    "sleeper_id": "12512",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -7802,9 +7795,9 @@
    "delta_rz_espn": -0.01,
    "delta_rz_espn_ppg": -0.0,
    "cbsros_ppg": {
-    "standard": 5.55,
-    "half_ppr": 6.675,
-    "ppr": 7.8
+    "standard": 5.65,
+    "half_ppr": 6.775,
+    "ppr": 7.9
    },
    "prior_espn_ros": {
     "standard": 149.06,
@@ -8292,9 +8285,9 @@
    "delta_rz_espn": -12.46,
    "delta_rz_espn_ppg": -3.11,
    "cbsros_ppg": {
-    "standard": 8.025,
-    "half_ppr": 10.15,
-    "ppr": 12.275
+    "standard": 8.125,
+    "half_ppr": 10.25,
+    "ppr": 12.375
    },
    "prior_espn_ros": {
     "standard": 94.15,
@@ -8390,9 +8383,9 @@
    "delta_rz_espn": 5.99,
    "delta_rz_espn_ppg": 1.5,
    "cbsros_ppg": {
-    "standard": 15.725,
-    "half_ppr": 15.725,
-    "ppr": 15.725
+    "standard": 15.775,
+    "half_ppr": 15.775,
+    "ppr": 15.775
    },
    "prior_espn_ros": {
     "standard": 234.94,
@@ -8941,7 +8934,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
    "depth_chart_order": 1,
    "sleeper_id": "13298",
@@ -9078,9 +9070,9 @@
    "delta_rz_espn": -0.5,
    "delta_rz_espn_ppg": -0.12,
    "cbsros_ppg": {
-    "standard": 8.325,
-    "half_ppr": 10.7,
-    "ppr": 13.075
+    "standard": 8.225,
+    "half_ppr": 10.6,
+    "ppr": 12.975
    },
    "prior_espn_ros": {
     "standard": 102.49,
@@ -9275,9 +9267,9 @@
    "delta_rz_espn": -3.8,
    "delta_rz_espn_ppg": -0.95,
    "cbsros_ppg": {
-    "standard": 17.225,
-    "half_ppr": 17.225,
-    "ppr": 17.225
+    "standard": 17.175,
+    "half_ppr": 17.175,
+    "ppr": 17.175
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -9331,7 +9323,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "TE",
    "depth_chart_order": 1,
    "sleeper_id": "12506",
@@ -9566,9 +9557,9 @@
    "delta_rz_espn": -8.56,
    "delta_rz_espn_ppg": -2.14,
    "cbsros_ppg": {
-    "standard": 7.1,
-    "half_ppr": 9.0,
-    "ppr": 10.9
+    "standard": 6.425,
+    "half_ppr": 8.3,
+    "ppr": 10.175
    },
    "prior_espn_ros": {
     "standard": 100.47,
@@ -9958,9 +9949,9 @@
    "delta_rz_espn": 7.78,
    "delta_rz_espn_ppg": 1.95,
    "cbsros_ppg": {
-    "standard": 9.05,
-    "half_ppr": 9.925,
-    "ppr": 10.8
+    "standard": 9.25,
+    "half_ppr": 10.125,
+    "ppr": 11.0
    },
    "prior_espn_ros": {
     "standard": 155.81,
@@ -10018,7 +10009,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RB",
    "depth_chart_order": 2,
    "sleeper_id": "8150",
@@ -10117,7 +10107,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RB",
    "depth_chart_order": 1,
    "sleeper_id": "12481",
@@ -10314,6 +10303,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
    "depth_chart_order": 1,
    "sleeper_id": "13296",
@@ -10412,7 +10402,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "LWR",
    "depth_chart_order": 2,
    "sleeper_id": "13346",
@@ -10780,7 +10770,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "5947",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -10817,9 +10807,9 @@
    "delta_rz_espn": 15.11,
    "delta_rz_espn_ppg": 3.78,
    "cbsros_ppg": {
-    "standard": 7.8,
-    "half_ppr": 10.0,
-    "ppr": 12.2
+    "standard": 7.125,
+    "half_ppr": 9.375,
+    "ppr": 11.625
    },
    "prior_espn_ros": {
     "standard": 97.69,
@@ -11512,7 +11502,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "12534",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -11999,7 +11989,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "2133",
    "games_remaining": 4,
    "espn_expected_games": 3,
@@ -12134,9 +12124,9 @@
    "delta_rz_espn": 11.03,
    "delta_rz_espn_ppg": 2.76,
    "cbsros_ppg": {
-    "standard": 5.025,
-    "half_ppr": 7.525,
-    "ppr": 10.025
+    "standard": 5.125,
+    "half_ppr": 7.625,
+    "ppr": 10.125
    },
    "prior_espn_ros": {
     "standard": 96.89,
@@ -12847,7 +12837,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "12469",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -13531,9 +13521,9 @@
    "delta_rz_espn": -1.77,
    "delta_rz_espn_ppg": -0.44,
    "cbsros_ppg": {
-    "standard": 6.825,
-    "half_ppr": 8.45,
-    "ppr": 10.075
+    "standard": 5.325,
+    "half_ppr": 6.95,
+    "ppr": 8.575
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -13587,7 +13577,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RB",
    "depth_chart_order": 2,
    "sleeper_id": "7021",
@@ -13626,8 +13615,8 @@
    "delta_rz_espn": -4.88,
    "delta_rz_espn_ppg": -1.22,
    "cbsros_ppg": {
-    "standard": 4.7,
-    "half_ppr": 5.8,
+    "standard": 4.65,
+    "half_ppr": 5.775,
     "ppr": 6.9
    },
    "prior_espn_ros": {
@@ -13878,9 +13867,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 2,
+   "depth_chart_order": 6,
    "sleeper_id": "4037",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -13954,7 +13943,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "TE",
    "depth_chart_order": 1,
    "sleeper_id": "7553",
@@ -14126,7 +14114,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "13317",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -14510,7 +14498,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 2,
+   "depth_chart_order": 3,
    "sleeper_id": "13150",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -14683,7 +14671,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "TE",
    "depth_chart_order": 1,
    "sleeper_id": "9480",
@@ -14722,9 +14709,9 @@
    "delta_rz_espn": -6.54,
    "delta_rz_espn_ppg": -1.63,
    "cbsros_ppg": {
-    "standard": 4.7,
-    "half_ppr": 6.5,
-    "ppr": 8.3
+    "standard": 4.825,
+    "half_ppr": 6.45,
+    "ppr": 8.075
    },
    "prior_espn_ros": {
     "standard": 69.33,
@@ -14881,7 +14868,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "13294",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -15302,9 +15289,9 @@
    "delta_rz_espn": -3.31,
    "delta_rz_espn_ppg": -0.83,
    "cbsros_ppg": {
-    "standard": 5.6,
-    "half_ppr": 6.9,
-    "ppr": 8.2
+    "standard": 5.025,
+    "half_ppr": 6.4,
+    "ppr": 7.775
    },
    "prior_espn_ros": {
     "standard": 66.64,
@@ -15523,9 +15510,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
-   "depth_chart_order": 1,
+   "depth_chart_order": 5,
    "sleeper_id": "5022",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -15720,7 +15707,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
    "depth_chart_order": 2,
    "sleeper_id": "8119",
@@ -15911,11 +15897,10 @@
     "ppr": 29.28
    },
    "pricing": "espn_only",
-   "roster_status": "injured_reserve",
-   "roster_status_label": "Injured reserve",
-   "injury_status": "IR",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "11655",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -16216,9 +16201,9 @@
    "delta_rz_espn": -3.62,
    "delta_rz_espn_ppg": -0.91,
    "cbsros_ppg": {
-    "standard": 3.425,
-    "half_ppr": 4.3,
-    "ppr": 5.175
+    "standard": 3.525,
+    "half_ppr": 4.4,
+    "ppr": 5.275
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -16274,7 +16259,7 @@
    "roster_status_label": "Active roster",
    "injury_status": "Out",
    "depth_chart_position": "TE",
-   "depth_chart_order": 3,
+   "depth_chart_order": 6,
    "sleeper_id": "12517",
    "games_remaining": 4,
    "espn_expected_games": 3,
@@ -16311,9 +16296,9 @@
    "delta_rz_espn": -0.8,
    "delta_rz_espn_ppg": -0.2,
    "cbsros_ppg": {
-    "standard": 4.025,
-    "half_ppr": 5.65,
-    "ppr": 7.275
+    "standard": 4.125,
+    "half_ppr": 5.75,
+    "ppr": 7.375
    },
    "prior_espn_ros": {
     "standard": 88.01,
@@ -16371,9 +16356,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 3,
+   "depth_chart_order": 6,
    "sleeper_id": "12509",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -16564,7 +16549,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RB",
    "depth_chart_order": 2,
    "sleeper_id": "11435",
@@ -16777,9 +16761,9 @@
    "delta_rz_espn": -8.71,
    "delta_rz_espn_ppg": -2.18,
    "cbsros_ppg": {
-    "standard": 4.4,
-    "half_ppr": 6.3,
-    "ppr": 8.2
+    "standard": 4.525,
+    "half_ppr": 6.4,
+    "ppr": 8.275
    },
    "prior_espn_ros": {
     "standard": 13.25,
@@ -16875,9 +16859,9 @@
    "delta_rz_espn": 0.15,
    "delta_rz_espn_ppg": 0.04,
    "cbsros_ppg": {
-    "standard": 4.125,
-    "half_ppr": 5.875,
-    "ppr": 7.625
+    "standard": 4.225,
+    "half_ppr": 5.975,
+    "ppr": 7.725
    },
    "prior_espn_ros": {
     "standard": 54.56,
@@ -16973,9 +16957,9 @@
    "delta_rz_espn": -7.51,
    "delta_rz_espn_ppg": -1.88,
    "cbsros_ppg": {
-    "standard": 3.225,
-    "half_ppr": 4.225,
-    "ppr": 5.225
+    "standard": 3.325,
+    "half_ppr": 4.325,
+    "ppr": 5.325
    },
    "prior_espn_ros": {
     "standard": 16.92,
@@ -17033,9 +17017,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
-   "depth_chart_order": 1,
+   "depth_chart_order": 5,
    "sleeper_id": "2505",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -17231,7 +17215,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
    "depth_chart_order": 4,
    "sleeper_id": "9502",
@@ -17435,11 +17418,11 @@
     "half_ppr": 5.3725,
     "ppr": 6.7725
    },
-   "rz_held": "razzball half_ppr 1.1 ppg is 29% of the ESPN/CBS mean 3.7 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball half_ppr 1.1 ppg is 30% of the ESPN/CBS mean 3.7 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
     "standard": 1.225,
-    "half_ppr": 2.1,
-    "ppr": 2.975
+    "half_ppr": 1.975,
+    "ppr": 2.725
    },
    "prior_espn_ros": {
     "standard": 24.75,
@@ -18080,6 +18063,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
    "depth_chart_order": 3,
    "sleeper_id": "7090",
@@ -18174,7 +18158,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "7694",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -18361,7 +18345,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
    "depth_chart_order": 3,
    "sleeper_id": "13320",
@@ -18796,7 +18779,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "13394",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -18810,11 +18793,11 @@
     "half_ppr": 5.0325,
     "ppr": 6.0075
    },
-   "rz_held": "razzball standard 2.1 ppg is 45% of the ESPN/CBS mean 4.7 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 2.1 ppg is 49% of the ESPN/CBS mean 4.3 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 5.3,
-    "half_ppr": 6.5,
-    "ppr": 7.7
+    "standard": 4.525,
+    "half_ppr": 5.775,
+    "ppr": 7.025
    },
    "prior_espn_ros": {
     "standard": 41.34,
@@ -18909,9 +18892,9 @@
    "delta_rz_espn": 0.43,
    "delta_rz_espn_ppg": 0.11,
    "cbsros_ppg": {
-    "standard": 3.825,
-    "half_ppr": 4.075,
-    "ppr": 4.325
+    "standard": 3.725,
+    "half_ppr": 3.975,
+    "ppr": 4.225
    },
    "prior_espn_ros": {
     "standard": 68.91,
@@ -19778,7 +19761,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
    "depth_chart_order": 3,
    "sleeper_id": "6783",
@@ -19915,9 +19897,9 @@
    "delta_rz_espn": -3.66,
    "delta_rz_espn_ppg": -0.92,
    "cbsros_ppg": {
-    "standard": 3.7,
-    "half_ppr": 5.3,
-    "ppr": 6.9
+    "standard": 3.725,
+    "half_ppr": 5.225,
+    "ppr": 6.725
    },
    "prior_espn_ros": {
     "standard": 93.33,
@@ -20073,9 +20055,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 2,
+   "depth_chart_order": 8,
    "sleeper_id": "7571",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -20210,9 +20192,9 @@
    "delta_rz_espn": -0.29,
    "delta_rz_espn_ppg": -0.07,
    "cbsros_ppg": {
-    "standard": 3.9,
-    "half_ppr": 5.1,
-    "ppr": 6.3
+    "standard": 4.025,
+    "half_ppr": 5.275,
+    "ppr": 6.525
    },
    "prior_espn_ros": {
     "standard": 35.45,
@@ -20429,7 +20411,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "6806",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -20443,11 +20425,11 @@
     "half_ppr": 4.5575,
     "ppr": 4.795
    },
-   "rz_held": "razzball standard 0.2 ppg is 6% of the ESPN/CBS mean 3.4 (< 60%): likely an expected-missed-games discount",
+   "rz_held": "razzball standard 0.2 ppg is 5% of the ESPN/CBS mean 4.2 (< 60%): likely an expected-missed-games discount",
    "cbsros_ppg": {
-    "standard": 2.4,
-    "half_ppr": 2.7,
-    "ppr": 3.0
+    "standard": 4.125,
+    "half_ppr": 4.5,
+    "ppr": 4.875
    },
    "prior_espn_ros": {
     "standard": 150.84,
@@ -20848,7 +20830,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Doubtful",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
    "depth_chart_order": 6,
    "sleeper_id": "11647",
@@ -21429,6 +21411,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
    "depth_chart_order": 3,
    "sleeper_id": "6427",
@@ -21467,9 +21450,9 @@
    "delta_rz_espn": 12.03,
    "delta_rz_espn_ppg": 3.01,
    "cbsros_ppg": {
-    "standard": 3.025,
-    "half_ppr": 3.65,
-    "ppr": 4.275
+    "standard": 3.125,
+    "half_ppr": 3.75,
+    "ppr": 4.375
    },
    "prior_espn_ros": {
     "standard": 10.92,
@@ -21690,7 +21673,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "11643",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -21727,9 +21710,9 @@
    "delta_rz_espn": 8.23,
    "delta_rz_espn_ppg": 2.06,
    "cbsros_ppg": {
-    "standard": 2.525,
-    "half_ppr": 2.9,
-    "ppr": 3.275
+    "standard": 2.65,
+    "half_ppr": 3.025,
+    "ppr": 3.4
    },
    "prior_espn_ros": {
     "standard": 92.8,
@@ -21772,13 +21755,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 11.23,
     "half_ppr": 13.58,
@@ -21788,7 +21767,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "11631",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -21824,11 +21803,6 @@
    },
    "delta_rz_espn": 4.47,
    "delta_rz_espn_ppg": 1.12,
-   "cbsros_ppg": {
-    "standard": 2.4,
-    "half_ppr": 3.0,
-    "ppr": 3.6
-   },
    "prior_espn_ros": {
     "standard": 109.48,
     "half_ppr": 135.98,
@@ -21975,6 +21949,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "TE",
    "depth_chart_order": 2,
    "sleeper_id": "13307",
@@ -22158,6 +22133,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
    "depth_chart_order": 2,
    "sleeper_id": "12483",
@@ -22729,9 +22705,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 2,
+   "depth_chart_order": 4,
    "sleeper_id": "13424",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -22809,13 +22785,9 @@
    "rz_complete": false,
    "rz_comp_count": 0,
    "rz_covered": [],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 9.86,
     "half_ppr": 11.91,
@@ -22833,11 +22805,6 @@
     "standard": 2.465,
     "half_ppr": 2.9775,
     "ppr": 3.49
-   },
-   "cbsros_ppg": {
-    "standard": 2.2,
-    "half_ppr": 2.9,
-    "ppr": 3.6
    },
    "prior_espn_ros": {
     "standard": 7.7,
@@ -22879,9 +22846,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 8.83,
     "half_ppr": 11.33,
@@ -22891,7 +22862,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "11618",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -22927,6 +22898,11 @@
    },
    "delta_rz_espn": 1.37,
    "delta_rz_espn_ppg": 0.34,
+   "cbsros_ppg": {
+    "standard": 2.625,
+    "half_ppr": 3.375,
+    "ppr": 4.125
+   },
    "prior_espn_ros": {
     "standard": 31.02,
     "half_ppr": 40.07,
@@ -23307,7 +23283,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "12473",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -23502,9 +23478,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 6,
    "sleeper_id": "9504",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -23790,7 +23766,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "13293",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -23921,9 +23897,9 @@
    "delta_rz_espn": -0.76,
    "delta_rz_espn_ppg": -0.19,
    "cbsros_ppg": {
-    "standard": 2.2,
-    "half_ppr": 2.8,
-    "ppr": 3.4
+    "standard": 2.425,
+    "half_ppr": 3.05,
+    "ppr": 3.675
    },
    "prior_espn_ros": {
     "standard": 14.32,
@@ -24569,9 +24545,9 @@
    "delta_rz_espn": 6.31,
    "delta_rz_espn_ppg": 1.58,
    "cbsros_ppg": {
-    "standard": 4.1,
-    "half_ppr": 5.2,
-    "ppr": 6.3
+    "standard": 4.225,
+    "half_ppr": 5.35,
+    "ppr": 6.475
    },
    "prior_espn_ros": {
     "standard": 69.92,
@@ -25474,8 +25450,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "11729",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -25751,7 +25728,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "12485",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -25848,6 +25825,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "TE",
    "depth_chart_order": 2,
    "sleeper_id": "13434",
@@ -25886,9 +25864,9 @@
    "delta_rz_espn": -1.11,
    "delta_rz_espn_ppg": -0.28,
    "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.375,
-    "ppr": 0.75
+    "standard": 0.025,
+    "half_ppr": 0.4,
+    "ppr": 0.775
    },
    "prior_espn_ros": {
     "standard": 10.33,
@@ -26032,7 +26010,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
    "depth_chart_order": 3,
    "sleeper_id": "7562",
@@ -26207,6 +26184,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
    "depth_chart_order": 4,
    "sleeper_id": "7587",
@@ -26436,9 +26414,9 @@
    "delta_rz_espn": 4.2,
    "delta_rz_espn_ppg": 1.05,
    "cbsros_ppg": {
-    "standard": 3.125,
-    "half_ppr": 4.25,
-    "ppr": 5.375
+    "standard": 3.225,
+    "half_ppr": 4.35,
+    "ppr": 5.475
    },
    "prior_espn_ros": {
     "standard": 53.98,
@@ -26760,8 +26738,9 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Questionable",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "11629",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -27043,9 +27022,8 @@
     "ppr": 7.62
    },
    "pricing": "espn_only",
-   "roster_status": "injured_reserve",
-   "roster_status_label": "Injured reserve",
-   "injury_status": "IR",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
    "depth_chart_order": 4,
    "sleeper_id": "8205",
@@ -27690,7 +27668,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "12542",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -27767,13 +27745,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 4.51,
     "half_ppr": 5.81,
@@ -27819,11 +27793,6 @@
    },
    "delta_rz_espn": 0.49,
    "delta_rz_espn_ppg": 0.12,
-   "cbsros_ppg": {
-    "standard": 0.025,
-    "half_ppr": 0.4,
-    "ppr": 0.775
-   },
    "prior_espn_ros": {
     "standard": 13.53,
     "half_ppr": 18.18,
@@ -28520,9 +28489,8 @@
     "ppr": 6.29
    },
    "pricing": "espn_only",
-   "roster_status": "injured_reserve",
-   "roster_status_label": "Injured reserve",
-   "injury_status": "IR",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
    "depth_chart_order": 4,
    "sleeper_id": "9225",
@@ -28617,7 +28585,6 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "LWR",
    "depth_chart_order": 4,
    "sleeper_id": "7596",
@@ -28704,7 +28671,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "12715",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -29066,7 +29033,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "12544",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -29257,7 +29224,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "13349",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -29517,7 +29484,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "12670",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -29597,6 +29564,7 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
    "depth_chart_order": 2,
    "sleeper_id": "6451",
@@ -29742,7 +29710,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "12472",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -29883,13 +29851,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 2.69,
     "half_ppr": 3.54,
@@ -29935,11 +29899,6 @@
    },
    "delta_rz_espn": 3.21,
    "delta_rz_espn_ppg": 0.8,
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.25,
-    "ppr": 0.5
-   },
    "prior_espn_ros": {
     "standard": 13.04,
     "half_ppr": 17.34,
@@ -30034,9 +29993,9 @@
    "delta_rz_espn": 2.47,
    "delta_rz_espn_ppg": 0.62,
    "cbsros_ppg": {
-    "standard": 0.08,
-    "half_ppr": 0.38,
-    "ppr": 0.68
+    "standard": 0.025,
+    "half_ppr": 0.275,
+    "ppr": 0.525
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -30350,9 +30309,8 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "11617",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -30514,9 +30472,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 2.81,
     "half_ppr": 3.26,
@@ -30562,6 +30524,11 @@
    },
    "delta_rz_espn": -1.71,
    "delta_rz_espn_ppg": -0.43,
+   "cbsros_ppg": {
+    "standard": 0.075,
+    "half_ppr": 0.325,
+    "ppr": 0.575
+   },
    "prior_espn_ros": {
     "standard": 16.75,
     "half_ppr": 21.85,
@@ -30615,7 +30582,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "8527",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -30704,7 +30671,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 2,
+   "depth_chart_order": 1,
    "sleeper_id": "1339",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -30789,7 +30756,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "13405",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -31812,7 +31779,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "3048",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -32060,9 +32027,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 1.47,
     "half_ppr": 1.82,
@@ -32108,6 +32079,11 @@
    },
    "delta_rz_espn": -0.57,
    "delta_rz_espn_ppg": -0.14,
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.125,
+    "ppr": 0.25
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": {
     "standard": 11.96,
@@ -32338,9 +32314,8 @@
    "pricing": "espn_only",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "10234",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -32502,9 +32477,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 1.82,
     "half_ppr": 1.82,
@@ -32550,6 +32529,11 @@
    },
    "delta_rz_espn": 2.18,
    "delta_rz_espn_ppg": 0.54,
+   "cbsros_ppg": {
+    "standard": 2.625,
+    "half_ppr": 3.5,
+    "ppr": 4.375
+   },
    "prior_espn_ros": {
     "standard": 38.95,
     "half_ppr": 53.2,
@@ -32692,7 +32676,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "2359",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -32729,9 +32713,9 @@
    "delta_rz_espn": 5.94,
    "delta_rz_espn_ppg": 1.48,
    "cbsros_ppg": {
-    "standard": 0.72,
-    "half_ppr": 1.02,
-    "ppr": 1.32
+    "standard": 0.15,
+    "half_ppr": 0.275,
+    "ppr": 0.4
    },
    "prior_espn_ros": {
     "standard": 13.01,
@@ -32888,7 +32872,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "14026",
    "games_remaining": 4,
    "espn_expected_games": 4,
@@ -33720,7 +33704,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "4314",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -33985,7 +33969,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "4443",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -34260,7 +34244,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "RB",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "4219",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -34546,6 +34530,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 2,
    "sleeper_id": "8002",
@@ -34727,8 +34712,9 @@
    "espn_status": "ineligible",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 6,
    "sleeper_id": "4351",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -34946,7 +34932,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 8,
+   "depth_chart_order": 7,
    "sleeper_id": "4950",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -35323,8 +35309,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 9,
    "sleeper_id": "11616",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -35390,6 +35377,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 2,
    "sleeper_id": "6185",
@@ -35891,8 +35879,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "6012",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -35961,7 +35950,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "5970",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -36120,7 +36109,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "5859",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -36191,7 +36180,7 @@
    "roster_status": "injured_reserve",
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "5927",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -36427,7 +36416,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "6918",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -36544,8 +36533,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 4,
+   "depth_chart_order": 5,
    "sleeper_id": "13302",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -36890,7 +36880,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "TE",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "6826",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -37121,7 +37111,7 @@
    "player_key": 612,
    "name": "Josiah Deguara",
    "pos": "TE",
-   "team": "SF",
+   "team": "JAX",
    "espn_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -37133,9 +37123,13 @@
    "rz_complete": false,
    "rz_comp_count": 0,
    "rz_covered": [],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -37145,14 +37139,20 @@
    "espn_zeroed": true,
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
+   "universe_sources": [
+    "cbsros"
+   ],
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
    "sleeper_id": "7050",
    "roster_status_inferred": true,
-   "universe_only": true,
-   "unpriced_reason": "Practice squad (SF). No chart or projection prices this player.",
    "games_remaining": 4,
    "espn_expected_games": null,
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.25,
+    "ppr": 0.5
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": 174
@@ -37309,7 +37309,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "6798",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -37381,7 +37381,7 @@
    "player_key": 667,
    "name": "Shane Zylstra",
    "pos": "TE",
-   "team": "",
+   "team": "DET",
    "espn_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -37405,12 +37405,6 @@
    "espn_zeroed": true,
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
-   "roster_status": "free_agent",
-   "roster_status_label": "Free agent",
-   "injury_status": "Questionable",
-   "sleeper_id": "8041",
-   "universe_only": true,
-   "unpriced_reason": "Free agent. No chart or projection prices this player.",
    "games_remaining": 4,
    "espn_expected_games": null,
    "prior_espn_ros": null,
@@ -37563,7 +37557,7 @@
    "player_key": 699,
    "name": "Ihmir Smith-Marsette",
    "pos": "WR",
-   "team": "BAL",
+   "team": "ARI",
    "espn_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -37788,10 +37782,11 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
-   "roster_status": "practice_squad",
-   "roster_status_label": "Practice squad",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "SWR",
+   "depth_chart_order": 5,
    "sleeper_id": "7746",
-   "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
    "prior_espn_ros": null,
@@ -38166,7 +38161,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 8,
+   "depth_chart_order": 7,
    "sleeper_id": "7670",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -38345,7 +38340,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "TE",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "8107",
    "universe_only": true,
    "unpriced_reason": "Injured reserve (CHI). No chart or projection prices this player.",
@@ -39020,7 +39015,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "RB",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "8230",
    "universe_only": true,
    "unpriced_reason": "Injured reserve (NO). No chart or projection prices this player.",
@@ -39197,13 +39192,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -39213,7 +39204,6 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -39242,11 +39232,6 @@
     "standard": 6.8,
     "half_ppr": 9.6,
     "ppr": 12.4
-   },
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.25,
-    "ppr": 0.5
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -39314,13 +39299,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -39331,7 +39312,6 @@
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -39360,11 +39340,6 @@
     "standard": 0.4,
     "half_ppr": 0.8,
     "ppr": 0.8
-   },
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.25,
-    "ppr": 0.5
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -39933,7 +39908,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "TE",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "4054",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -40311,13 +40286,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -40327,11 +40298,11 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
    "depth_chart_order": 4,
    "sleeper_id": "8219",
@@ -40356,11 +40327,6 @@
     "standard": 0.4,
     "half_ppr": 0.4,
     "ppr": 0.4
-   },
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.125,
-    "ppr": 0.25
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -40727,9 +40693,9 @@
     "ppr": 0.8
    },
    "cbsros_ppg": {
-    "standard": 0.22,
-    "half_ppr": 0.32,
-    "ppr": 0.42
+    "standard": 0.15,
+    "half_ppr": 0.275,
+    "ppr": 0.4
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -41010,9 +40976,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
-   "depth_chart_order": 3,
+   "depth_chart_order": 7,
    "sleeper_id": "10220",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -41144,9 +41110,8 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "11320",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -41614,8 +41579,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 2,
+   "depth_chart_order": 5,
    "sleeper_id": "10219",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -41640,9 +41606,9 @@
     "ppr": 30.4
    },
    "cbsros_ppg": {
-    "standard": 5.125,
-    "half_ppr": 5.25,
-    "ppr": 5.375
+    "standard": 1.65,
+    "half_ppr": 1.65,
+    "ppr": 1.65
    },
    "prior_espn_ros": {
     "standard": 61.6,
@@ -42009,6 +41975,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
+   "injury_status": "Out",
    "sleeper_id": "11506",
    "roster_status_inferred": true,
    "games_remaining": 4,
@@ -42079,8 +42046,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 5,
    "sleeper_id": "11439",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -42257,7 +42225,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "11237",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -42365,6 +42333,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
    "depth_chart_order": 1,
    "sleeper_id": "9484",
@@ -42557,7 +42526,7 @@
    "roster_status": "injured_reserve",
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
-   "depth_chart_order": 8,
+   "depth_chart_order": 7,
    "sleeper_id": "9493",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -42928,9 +42897,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -42946,7 +42919,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "7531",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -42969,6 +42942,11 @@
     "standard": 2.4,
     "half_ppr": 3.6,
     "ppr": 4.4
+   },
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -43350,11 +43328,11 @@
    "universe_sources": [
     "razzball"
    ],
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
-   "depth_chart_position": "SWR",
-   "depth_chart_order": 5,
+   "roster_status": "injured_reserve",
+   "roster_status_label": "Injured reserve",
+   "injury_status": "IR",
+   "depth_chart_position": "PR",
+   "depth_chart_order": 7,
    "sleeper_id": "11650",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -43818,9 +43796,13 @@
    "rz_complete": false,
    "rz_comp_count": 0,
    "rz_covered": [],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -43829,12 +43811,20 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
+   "universe_sources": [
+    "cbsros"
+   ],
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
    "sleeper_id": "12389",
    "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.25,
+    "ppr": 0.5
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": 144
@@ -44023,7 +44013,7 @@
    "roster_status_label": "Active roster",
    "injury_status": "PUP",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 8,
+   "depth_chart_order": 7,
    "sleeper_id": "11895",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -44322,13 +44312,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -44338,7 +44324,6 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -44368,11 +44353,6 @@
     "standard": 0.4,
     "half_ppr": 0.8,
     "ppr": 0.8
-   },
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.375,
-    "ppr": 0.75
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -44519,7 +44499,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "KR",
-   "depth_chart_order": 10,
+   "depth_chart_order": 9,
    "sleeper_id": "11623",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -44670,12 +44650,13 @@
    "espn_zeroed": true,
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
-   "roster_status": "practice_squad",
-   "roster_status_label": "Practice squad",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "TE",
+   "depth_chart_order": 5,
    "sleeper_id": "12267",
-   "roster_status_inferred": true,
    "universe_only": true,
-   "unpriced_reason": "Practice squad (CHI). No chart or projection prices this player.",
+   "unpriced_reason": "Active roster (CHI). No chart or projection prices this player.",
    "games_remaining": 4,
    "espn_expected_games": null,
    "prior_espn_ros": null,
@@ -45137,9 +45118,9 @@
     "ppr": 24.8
    },
    "cbsros_ppg": {
-    "standard": 2.05,
-    "half_ppr": 2.05,
-    "ppr": 2.05
+    "standard": 2.15,
+    "half_ppr": 2.15,
+    "ppr": 2.15
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -45440,6 +45421,10 @@
    "universe_sources": [
     "razzball"
    ],
+   "roster_status": "practice_squad",
+   "roster_status_label": "Practice squad",
+   "sleeper_id": "12928",
+   "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
    "rz_ppg": {
@@ -45725,8 +45710,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 7,
    "sleeper_id": "12547",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -46141,6 +46127,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
    "depth_chart_order": 2,
    "sleeper_id": "12700",
@@ -46545,11 +46532,9 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
+   "roster_status": "free_agent",
+   "roster_status_label": "Free agent",
    "injury_status": "Questionable",
-   "depth_chart_position": "RWR",
-   "depth_chart_order": 6,
    "sleeper_id": "12860",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -47074,9 +47059,9 @@
    "espn_status": "ineligible",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 8,
    "sleeper_id": "12889",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -47366,6 +47351,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
    "depth_chart_order": 4,
    "sleeper_id": "13122",
@@ -47661,9 +47647,9 @@
    "games_remaining": 4,
    "espn_expected_games": null,
    "cbsros_ppg": {
-    "standard": 0.225,
-    "half_ppr": 0.225,
-    "ppr": 0.225
+    "standard": 0.15,
+    "half_ppr": 0.15,
+    "ppr": 0.15
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -47739,8 +47725,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 6,
    "sleeper_id": "12541",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -47808,8 +47795,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 10,
    "sleeper_id": "13011",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -48035,9 +48023,9 @@
    "games_remaining": 4,
    "espn_expected_games": null,
    "cbsros_ppg": {
-    "standard": 3.4,
-    "half_ppr": 4.6,
-    "ppr": 5.8
+    "standard": 2.425,
+    "half_ppr": 3.175,
+    "ppr": 3.925
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -48163,10 +48151,11 @@
    "universe_sources": [
     "razzball"
    ],
-   "roster_status": "practice_squad",
-   "roster_status_label": "Practice squad",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "injury_status": "Out",
+   "depth_chart_order": 9,
    "sleeper_id": "10228",
-   "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
    "rz_ppg": {
@@ -48447,13 +48436,9 @@
    "rz_complete": false,
    "rz_comp_count": 0,
    "rz_covered": [],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -48462,20 +48447,12 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
-   "universe_sources": [
-    "cbsros"
-   ],
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
    "sleeper_id": "11304",
    "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.25,
-    "ppr": 0.5
-   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": 158
@@ -48516,6 +48493,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
    "depth_chart_order": 5,
    "sleeper_id": "7568",
@@ -48678,8 +48656,9 @@
    "espn_status": "ineligible",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 7,
    "sleeper_id": "12503",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -48835,9 +48814,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -48847,6 +48830,7 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
+    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -48875,6 +48859,11 @@
     "standard": 2.0,
     "half_ppr": 2.8,
     "ppr": 3.6
+   },
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.25,
+    "ppr": 0.5
    },
    "prior_espn_ros": {
     "standard": 3.86,
@@ -48918,6 +48907,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 3,
    "sleeper_id": "13404",
@@ -49381,6 +49371,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 4,
    "sleeper_id": "13306",
@@ -49571,6 +49562,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 4,
    "sleeper_id": "13557",
@@ -49652,6 +49644,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 3,
    "sleeper_id": "13415",
@@ -49738,8 +49731,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 4,
+   "depth_chart_order": 6,
    "sleeper_id": "13418",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -50301,11 +50295,11 @@
    "universe_sources": [
     "razzball"
    ],
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "roster_status": "injured_reserve",
+   "roster_status_label": "Injured reserve",
+   "injury_status": "IR",
    "depth_chart_position": "RB",
-   "depth_chart_order": 4,
+   "depth_chart_order": 6,
    "sleeper_id": "13277",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -50537,8 +50531,9 @@
    "espn_status": "ineligible",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 7,
+   "depth_chart_order": 9,
    "sleeper_id": "13621",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -50566,13 +50561,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -50582,7 +50573,6 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -50611,11 +50601,6 @@
     "standard": 0.8,
     "half_ppr": 1.2,
     "ppr": 1.2
-   },
-   "cbsros_ppg": {
-    "standard": 0.0,
-    "half_ppr": 0.125,
-    "ppr": 0.25
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -50661,8 +50646,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 11,
    "sleeper_id": "13491",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -51076,8 +51062,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 9,
    "sleeper_id": "13402",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -51295,8 +51282,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
-   "depth_chart_order": 5,
+   "depth_chart_order": 6,
    "sleeper_id": "13423",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -51564,6 +51552,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 3,
    "sleeper_id": "13275",
@@ -51639,7 +51628,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "11994",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -51809,7 +51798,6 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -51840,9 +51828,9 @@
     "ppr": 0.4
    },
    "cbsros_ppg": {
-    "standard": 0.04,
-    "half_ppr": 0.04,
-    "ppr": 0.04
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -52091,7 +52079,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 9,
+   "depth_chart_order": 8,
    "sleeper_id": "13380",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -52555,7 +52543,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "LWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "13268",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -52928,6 +52916,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 2,
    "sleeper_id": "6111",
@@ -53021,6 +53010,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 3,
    "sleeper_id": "7583",
@@ -53700,10 +53690,11 @@
    "universe_sources": [
     "razzball"
    ],
-   "roster_status": "practice_squad",
-   "roster_status_label": "Practice squad",
+   "roster_status": "active_roster",
+   "roster_status_label": "Active roster",
+   "depth_chart_position": "LWR",
+   "depth_chart_order": 6,
    "sleeper_id": "10444",
-   "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
    "rz_ppg": {
@@ -54097,9 +54088,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -54138,6 +54133,11 @@
     "half_ppr": 0.8,
     "ppr": 1.2
    },
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.0,
+    "ppr": 0.0
+   },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
    "preseason_ecr_rank": 138
@@ -54162,9 +54162,13 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": false,
-   "cbsros_comp_count": 0,
-   "cbsros_covered": [],
+   "cbsros_complete": true,
+   "cbsros_comp_count": 3,
+   "cbsros_covered": [
+    "half_ppr",
+    "ppr",
+    "standard"
+   ],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -54175,6 +54179,7 @@
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
    "universe_sources": [
+    "cbsros",
     "razzball"
    ],
    "roster_status": "active_roster",
@@ -54203,6 +54208,11 @@
     "standard": 2.0,
     "half_ppr": 2.4,
     "ppr": 3.2
+   },
+   "cbsros_ppg": {
+    "standard": 0.0,
+    "half_ppr": 0.25,
+    "ppr": 0.5
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -54325,14 +54335,14 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 9,
    "sleeper_id": "13603",
    "games_remaining": 4,
    "espn_expected_games": null,
    "cbsros_ppg": {
-    "standard": 0.225,
-    "half_ppr": 0.35,
-    "ppr": 0.475
+    "standard": 0.325,
+    "half_ppr": 0.45,
+    "ppr": 0.575
    },
    "prior_espn_ros": null,
    "prior_blend_ros": null,
@@ -54487,8 +54497,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
-   "depth_chart_order": 2,
+   "depth_chart_order": 4,
    "sleeper_id": "11597",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -54801,11 +54812,10 @@
    "pricing": "espn_only",
    "espn_zeroed": true,
    "espn_status": "ineligible",
-   "roster_status": "active_roster",
-   "roster_status_label": "Active roster",
-   "depth_chart_position": "LWR",
-   "depth_chart_order": 6,
+   "roster_status": "practice_squad",
+   "roster_status_label": "Practice squad",
    "sleeper_id": "5938",
+   "roster_status_inferred": true,
    "games_remaining": 4,
    "espn_expected_games": null,
    "prior_espn_ros": null,
@@ -55360,6 +55370,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
    "depth_chart_order": 5,
    "sleeper_id": "2750",
@@ -55533,6 +55544,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 2,
    "sleeper_id": "1737",
@@ -55599,6 +55611,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 3,
    "sleeper_id": "12477",
@@ -56542,7 +56555,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "13101",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -56646,8 +56659,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 5,
+   "depth_chart_order": 8,
    "sleeper_id": "13554",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -56849,8 +56863,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 4,
+   "depth_chart_order": 10,
    "sleeper_id": "13420",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -57799,8 +57814,9 @@
    "espn_status": "ineligible",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 7,
+   "depth_chart_order": 6,
    "sleeper_id": "2197",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -58541,6 +58557,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RB",
    "depth_chart_order": 4,
    "sleeper_id": "11581",
@@ -59097,7 +59114,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 8,
+   "depth_chart_order": 7,
    "sleeper_id": "7757",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -59674,6 +59691,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
+   "injury_status": "Out",
    "sleeper_id": "12848",
    "roster_status_inferred": true,
    "universe_only": true,
@@ -60062,9 +60080,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Doubtful",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
-   "depth_chart_order": 9,
+   "depth_chart_order": 8,
    "sleeper_id": "13533",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -60604,7 +60622,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "8177",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -60741,8 +60759,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "TE",
-   "depth_chart_order": 4,
+   "depth_chart_order": 6,
    "sleeper_id": "13577",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -61138,6 +61157,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 4,
    "sleeper_id": "12775",
@@ -61866,6 +61886,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 2,
    "sleeper_id": "3161",
@@ -62866,7 +62887,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "TE",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "11600",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -63247,7 +63268,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "TE",
-   "depth_chart_order": 6,
+   "depth_chart_order": 5,
    "sleeper_id": "12735",
    "universe_only": true,
    "unpriced_reason": "Injured reserve (DEN). No chart or projection prices this player.",
@@ -63608,7 +63629,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "TE",
-   "depth_chart_order": 7,
+   "depth_chart_order": 8,
    "sleeper_id": "13712",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -64582,13 +64603,9 @@
     "ppr",
     "standard"
    ],
-   "cbsros_complete": true,
-   "cbsros_comp_count": 3,
-   "cbsros_covered": [
-    "half_ppr",
-    "ppr",
-    "standard"
-   ],
+   "cbsros_complete": false,
+   "cbsros_comp_count": 0,
+   "cbsros_covered": [],
    "blend_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -64598,14 +64615,13 @@
    "espn_zeroed": true,
    "espn_status": "ineligible",
    "universe_sources": [
-    "cbsros",
     "razzball",
     "usatoday"
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 4,
+   "depth_chart_order": 3,
    "sleeper_id": "10235",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -64628,11 +64644,6 @@
     "standard": 2.0,
     "half_ppr": 2.0,
     "ppr": 2.4
-   },
-   "cbsros_ppg": {
-    "standard": 0.075,
-    "half_ppr": 0.2,
-    "ppr": 0.325
    },
    "prior_espn_ros": null,
    "prior_blend_ros": {
@@ -65178,7 +65189,7 @@
    ],
    "roster_status": "practice_squad",
    "roster_status_label": "Practice squad",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "sleeper_id": "11056",
    "roster_status_inferred": true,
    "games_remaining": 4,
@@ -65451,6 +65462,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 2,
    "sleeper_id": "4464",
@@ -65554,8 +65566,9 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "RWR",
-   "depth_chart_order": 6,
+   "depth_chart_order": 7,
    "sleeper_id": "13329",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -65995,7 +66008,7 @@
    "roster_status_label": "Injured reserve",
    "injury_status": "IR",
    "depth_chart_position": "RB",
-   "depth_chart_order": 5,
+   "depth_chart_order": 4,
    "sleeper_id": "9226",
    "games_remaining": 4,
    "espn_expected_games": null,
@@ -66119,7 +66132,7 @@
    "player_key": 4256,
    "name": "Rivaldo Fairweather",
    "pos": "TE",
-   "team": "",
+   "team": "CHI",
    "espn_ros": {
     "standard": 0.0,
     "half_ppr": 0.0,
@@ -66143,11 +66156,12 @@
    "espn_zeroed": true,
    "espn_status": "absent",
    "espn_missing_reason": "not on ESPN's list",
-   "roster_status": "free_agent",
-   "roster_status_label": "Free agent",
+   "roster_status": "practice_squad",
+   "roster_status_label": "Practice squad",
    "sleeper_id": "12851",
+   "roster_status_inferred": true,
    "universe_only": true,
-   "unpriced_reason": "Free agent. No chart or projection prices this player.",
+   "unpriced_reason": "Practice squad (CHI). No chart or projection prices this player.",
    "games_remaining": 4,
    "espn_expected_games": null,
    "prior_espn_ros": null,
@@ -66418,6 +66432,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 3,
    "sleeper_id": "13289",
@@ -66694,6 +66709,7 @@
    "espn_missing_reason": "not on ESPN's list",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "QB",
    "depth_chart_order": 4,
    "sleeper_id": "13602",
@@ -67032,6 +67048,7 @@
    "espn_status": "ineligible",
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
    "depth_chart_order": 6,
    "sleeper_id": "11068",
@@ -67844,7 +67861,7 @@
    ],
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
-   "injury_status": "Questionable",
+   "injury_status": "Out",
    "depth_chart_position": "SWR",
    "depth_chart_order": 6,
    "sleeper_id": "8168",
@@ -68382,7 +68399,7 @@
    "roster_status": "active_roster",
    "roster_status_label": "Active roster",
    "depth_chart_position": "RB",
-   "depth_chart_order": 3,
+   "depth_chart_order": 2,
    "sleeper_id": "12471",
    "games_remaining": 4,
    "espn_expected_games": null,
