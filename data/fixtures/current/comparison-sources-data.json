@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-14T23:30:17.389790+00:00",
+  "built_at": "2026-12-14T23:52:31.595045+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -3382,7 +3382,7 @@
       "name": "CBS",
       "native_unit": "CBS chart points (their ~5\u201347 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-14T23:30:17Z",
+      "promoted_at": "2026-12-14T23:52:31Z",
       "promoted_from_review": "cbs-standard-12-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-01T20:28:09+00:00; reindex mapping updated.",
       "provenance_note": "RB/WR/TE values are published per scoring column. QB values are IMPLIED: CBS publishes 1QB-4 / 1QB-6 / 2QB, so the 1QB-4 column is reused for every scoring mode. QBs with '--' in the 1QB columns carry 2QB-only value and are not covered in 1QB.",
@@ -3393,9 +3393,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-01T20:28:09+00:00",
-        "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/cbs/week-13/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/abece647dea7711f/hostexecutor/data/raw/sources/cbs/week-13/snapshot-manifest.json",
         "source": "cbs",
-        "source_pulled_at": "2026-12-14T23:27:19Z",
+        "source_pulled_at": "2026-12-14T23:48:24Z",
         "source_url": "https://www.cbssports.com/fantasy/football/news/dave-richards-week-13-trade-chart-rest-of-season-rankings-blake-corum-rises-while-saints-stars-slip/",
         "vintage_kind": "week_designated",
         "week_designated": 13
@@ -12566,15 +12566,15 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-14T23:30:19Z",
-        "raw_content_sha256": "9e95329391339911fdcdb316954e7a5b44fa8c5751d21d70040a6be3cef0826d",
+        "raw_built_at": "2026-12-14T23:52:36Z",
+        "raw_content_sha256": "7bea8f349b11135c4e0ac337568b1681b3852dc60e27d1180bbaf03700782c93",
         "raw_vintage": "2026-12-14",
         "vintage_source": "legacy_fallback"
       },
       "method": "CBS rest-of-season projections (nonppr page; half/full PPR computed as CBS fpts + 0.5/1.0 per reception, per-game = ROS/gp), translated to the 0-70 scale with the DDF two-tier value-above-waivers method. CBS projections only; no expert blend.",
       "method_group": "ddf-methodology",
       "provenance": "published",
-      "snapshot_id": "sha256:3ed33262c1a9105a2c8e7a324723cb66f66f931f5db5a07aa4261c741def293a",
+      "snapshot_id": "sha256:46bf89f9fc9f540d13f1d3bff8ee4b77059d40e9e32d43751535ebe87d22df14",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-14",
       "week_designated": "rest of season",
@@ -44287,11 +44287,11 @@
         "stale": false,
         "vintage": "2026-12-14"
       },
-      "fetched_at": "2026-12-14T23:30:15Z",
+      "fetched_at": "2026-12-14T23:52:28Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-14T23:30:13Z",
-        "raw_content_sha256": "a14b87ba5ef05dc308bcf7ffc9a089b04714fe8c4c06ef5fc2c4c5e37205e467",
+        "raw_built_at": "2026-12-14T23:52:26Z",
+        "raw_content_sha256": "b65fe3846bfdaa73b3ef8db1b2abbead7eaea1dd2dc6f7a2259a46f47e74ca76",
         "raw_vintage": "2026-12-14",
         "vintage_source": "legacy_fallback"
       },
@@ -46221,7 +46221,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-14T23:30:10Z",
+      "promoted_at": "2026-12-14T23:52:20Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-14T22:41:28+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46259,9 +46259,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-14T22:41:28+00:00",
-        "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/abece647dea7711f/hostexecutor/data/raw/sources/fantasycalc/week-14/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-14T23:27:15Z",
+        "source_pulled_at": "2026-12-14T23:48:18Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 14
@@ -61845,8 +61845,8 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-14T23:30:26Z",
-        "raw_content_sha256": "1873362ae9371494aa5af10c2165705e74b762cfca462f97b672230e67ea259c",
+        "raw_built_at": "2026-12-14T23:52:49Z",
+        "raw_content_sha256": "33c6c013ad0c2bde4a547b0371d1cc92edd340a68e06fcb8b00f016f089f4bd7",
         "raw_vintage": "2026-12-13",
         "vintage_source": "legacy_fallback"
       },
