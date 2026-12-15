@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-15T14:04:33.140248+00:00",
+  "run_at": "2026-12-15T15:50:04.508544+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
@@ -16,6 +16,7 @@
   "held": [
     "cbs",
     "cbsros",
+    "espn",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -65,6 +66,19 @@
       "hold_severity": "red",
       "rolled_back": 0
     },
+    "espn": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "espn",
+        "espn_vorp"
+      ],
+      "sections": [
+        "espn"
+      ],
+      "detail": "1911/1911 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 15-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]); 340 players without 2026 weekly projection blocks skipp",
+      "hold_severity": "amber",
+      "week": 15
+    },
     "cbsros": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
@@ -74,7 +88,7 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1071/1071 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 16 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Brian Thomas Jr., Colson Yankoff, Eli Heidenreich, Feleipe Franks, Gavin Bartholomew, Hayden Ru",
+      "detail": "1071/1071 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 17 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Blake Whiteheart, Brian Thomas Jr., Colbie Young, E.J. Jenkins, Eli Heidenreich, Isaac TeSlaa, ",
       "hold_severity": "amber",
       "week": 15
     },
@@ -331,6 +345,7 @@
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
+    "espn": "fidelity: publisher_vs_stored",
     "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
