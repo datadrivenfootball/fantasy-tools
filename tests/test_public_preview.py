@@ -31,8 +31,11 @@ class PublicPreview(unittest.TestCase):
 
     def test_no_source_names(self):
         result = subprocess.run([sys.executable, str(ROOT / "tools" / "public_preview_denycheck.py"), str(SOURCE)],
-                                capture_output=True, text=True, check=True)
+                                capture_output=True, text=True)
+        # Exit 1 = findings (printed in stdout, shown below); 2 = the check did not run (JEG-1907).
+        self.assertNotEqual(result.returncode, 2, result.stderr)
         self.assertEqual(result.stdout.strip().splitlines()[-1], "TOTAL 0", result.stdout[-3000:])
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_not_linked_from_other_pages(self):
         for base in ("app", "modules"):
