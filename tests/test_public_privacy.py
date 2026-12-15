@@ -526,16 +526,18 @@ class PublicPrivacyPlatformScope(unittest.TestCase):
             self.assertTrue(_hits(findings, "values.html", "platform name"), f"{text!r}: {findings}")
 
     def test_ai_prompt_lines(self):
-        # Old: values.html was exempt, so the value line passed.  Now only the prompt's import lines pass.
-        prompt = ('<script type="text/plain" id="prompt-text">Paste my league\'s Rosters page: '
-                  'ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID\n'
+        # Old: values.html was exempt, so the value line passed.  Now only the prompt's exact import phrases
+        # pass (review 2, 2026-12-14): a line that merely mentions a league or pasting does not.
+        prompt = ('<script type="text/plain" id="prompt-text">- Get every roster. Tell me where it lives: '
+                  'ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID ; Yahoo '
+                  'football.fantasysports.yahoo.com/f1/YOURID/starters ; Sleeper: just my username. Then go.\n'
                   'Use the Yahoo rankings as a tiebreaker.\n'
-                  'Then compare Sleeper ADP.</script>')
+                  'Paste your league, then check it on CBS.</script>')
         findings = _check(extra_html={"values.html": f"<html><body>{prompt}</body></html>"})
         hits = _hits(findings, "values.html", "platform name")
         self.assertEqual(len(hits), 2, findings)
         self.assertTrue(any("next to value term 'Yahoo'" in h for h in hits), hits)
-        self.assertTrue(any("outside league import 'Sleeper'" in h for h in hits), hits)
+        self.assertTrue(any("outside league import 'CBS'" in h for h in hits), hits)
 
     def test_apostrophe_does_not_hide_value_term(self):
         findings = _check(extra_html={"values.html": "<p>ESPN's projections: 12</p>"})
@@ -666,6 +668,113 @@ class PublicPrivacyNonBlockingFixes(unittest.TestCase):
                 self.assertEqual(pp.main([d]), 2)
         finally:
             pp.check_dir = original
+
+
+class PublicPrivacyReview2(unittest.TestCase):
+    """Second review of b166e7bb1 (2026-12-14).  Every fixture here failed on b166e7bb1 and passes now
+    (repros: scratchpad review2/probe*.py)."""
+
+    def _fails(self, files, needle=""):
+        findings = _check(extra_html=files)
+        name = next(iter(files))
+        hits = [f for f in findings if f.startswith(f"{name}:") and needle in f]
+        self.assertTrue(hits, f"{files!r} should fail: {findings}")
+        return hits
+
+    # 1. Import blocks span only real containers with a matching end tag.
+    def test_void_element_block_does_not_exempt(self):
+        self._fails({"values.html": '<input type="radio" data-provider="espn"><p>Sleeper and CBS below</p>'},
+                    "outside league import")
+
+    def test_self_closing_block_does_not_exempt(self):
+        self._fails({"values.html": '<span data-walkthrough="x"/><p>Yahoo</p>'}, "'Yahoo'")
+
+    def test_block_attribute_inside_js_string_does_not_exempt(self):
+        html = '<div id=a><script>var s=\'<div data-provider="x">\';</script><p>Yahoo below</p></div><p>CBS</p>'
+        hits = self._fails({"values.html": html}, "platform name")
+        self.assertEqual(len(hits), 2, hits)
+
+    def test_body_block_does_not_exempt(self):
+        self._fails({"values.html": '<body data-provider="x"><p>Sleeper column</p></body>'}, "'Sleeper'")
+
+    def test_unclosed_block_does_not_exempt(self):
+        self._fails({"waivers.html": '<div data-walkthrough="espn"><p>Open ESPN.</p><p>CBS'}, "'CBS'")
+
+    # 2. BANNED on the visible view.
+    def test_banned_names_split_or_hidden_fail(self):
+        for text in ("<p>Fantasy<b></b>Pros</p>", "<p>Keep<span>Trade</span>Cut says 4,200</p>",
+                     "<p>Fantasy&shy;Pros</p>", "<p>Fantasy&#8203;Calc</p>"):
+            self._fails({"values.html": text}, "banned text (visible view)")
+
+    def test_js_escapes_and_concatenation_decoded(self):
+        for js in ('el.textContent = "\\u0046antasyPros";', 'el.textContent = "Keep\\x54radeCut";',
+                   'el.textContent = "Fantasy" + "Pros";'):
+            self._fails({"v.js": js}, "banned text (visible view)")
+
+    # 3. Platform next to a value: numbers, placeholders, .toFixed(, across tags and cells.
+    def test_template_value_in_import_script_fails(self):
+        self._fails({"sleeper-import.js": 'el.textContent = `Sleeper: ${p.proj.toFixed(1)}`;'}, "next to value")
+        self._fails({"espn-import.js": 'row.innerHTML = `<td>ESPN</td><td>${p.pts}</td>`;'}, "next to value")
+
+    def test_value_across_cells_in_walkthrough_fails(self):
+        html = '<div data-walkthrough="espn"><table><tr><th>ESPN</th><th>Projected</th></tr></table></div>'
+        self._fails({"waivers.html": html}, "next to value term 'ESPN'")
+
+    def test_number_and_new_terms_are_values(self):
+        for text in ("Sleeper: 142.1", "ESPN ADP", "Yahoo ECR", "Sleeper proj", "ESPN fpts"):
+            self._fails({"values.html": f"<p>{text}</p>"}, "next to value term")
+        self._fails({"v.js": 'el.textContent = "Sleeper " + n.toFixed(1);'}, "next to value term")
+
+    # 4. Counts.
+    def test_counts_fail(self):
+        self._fails({"v.js": "el.textContent = `${a} of ${b} sources agree`;"}, "of")
+        self._fails({"values.html": "<p><b>3</b> of 4 sources</p>"}, "3 of 4")
+        self._fails({"values.html": "<p>2 of 5 sources agree</p>"}, "2 of 5 sources")
+        self._fails({"v.js": "el.textContent = `${a}/4 charts`;"}, "source count")
+
+    def test_bare_slash_count_passes(self):
+        findings = _check(extra_html={"v.js": "el.textContent = `${a}/4`;"})
+        self.assertEqual(findings, [], findings)
+
+    # 5. data-* attributes shown through CSS attr().
+    def test_css_attr_data_attributes_are_visible(self):
+        css = "<style>.m::before{content:attr(data-label)}.t:hover::after{content:attr(data-tip)}</style>"
+        self._fails({"values.html": css + '<span class="m" data-label="Sleeper projection">12</span>'},
+                    "next to value term 'Sleeper'")
+        self._fails({"values.html": css + '<i class="t" data-tip="Blended from several charts">i</i>'},
+                    "chart word 'charts'")
+        findings = _check(extra_html={"values.html": '<i data-tip="Blended from several charts">i</i>'})
+        self.assertEqual(findings, [], "data-* not shown by CSS stays code")
+
+    # 6. Cheap fixes.
+    def test_nbsp_does_not_shift_copy_allowlist(self):
+        ph = "Paste the whole Free Agents (ESPN) or Players (Yahoo) page"
+        hits = self._fails({"waivers.html": "<p>" + "&nbsp;" * 5 + ph + " and CBS</p>"}, "platform name")
+        self.assertEqual([h for h in hits if "'CBS'" not in h], [], hits)
+
+    def test_trade_value_chart_with_odd_spacing_fails(self):
+        self._fails({"values.html": "<p>Our trade&nbsp;value chart</p>"}, "chart word")
+        self._fails({"values.html": "<p>Our trade  value chart</p>"}, "chart word")
+
+    def test_escaped_slash_url_fails(self):
+        self._fails({"v.json": '{"u":"https:\\/\\/s3.amazonaws.com\\/b\\/values.json"}'}, "s3.amazonaws.com")
+
+    def test_more_file_types_scanned(self):
+        for fname, text in (("v.js.map", '{"sourcesContent":["// FantasyPros blend"]}'),
+                            ("export.csv", "player,fantasypros,ktc\nA,1,2\n"),
+                            ("old.htm", "<p>FantasyPros analyst charts</p>"),
+                            ("sitemap.xml", "<u>https://evil.example.com/x</u>"),
+                            ("site.webmanifest", '{"name":"KTC blend"}'),
+                            ("_redirects", "/x https://api.fantasycalc.com/values 200")):
+            self._fails({fname: text})
+
+    def test_js_comment_in_import_script_fails(self):
+        self._fails({"sleeper-import.js": "// mirrors Sleeper ADP feed\nvar x=1;"}, "next to value")
+
+    def test_prompt_line_with_league_word_not_exempt(self):
+        html = ('<script type="text/plain" id="prompt-text">Paste your league, then list ESPN picks for each '
+                'player</script>')
+        self._fails({"ai.html": html}, "outside league import 'ESPN'")
 
 
 class PublicPrivacyCLI(unittest.TestCase):
