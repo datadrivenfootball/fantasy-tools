@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-15T00:16:12.094355+00:00",
+  "run_at": "2026-12-15T01:00:14.658910+00:00",
   "nfl_week": 14,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
@@ -14,7 +14,6 @@
   "success": true,
   "outcome": "published_with_holds",
   "held": [
-    "cbsros",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -49,19 +48,6 @@
       "weeks_behind": 2,
       "hold_severity": "red",
       "rolled_back": 0
-    },
-    "cbsros": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "cbsros",
-        "cbsros_vorp"
-      ],
-      "sections": [
-        "cbsros"
-      ],
-      "detail": "1071/1071 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 16 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Carter Runyon, E.J. Jenkins, Emari Demercado, Feleipe Franks, Hayden Rucci, Isaiah Davis, Jack ",
-      "hold_severity": "amber",
-      "week": 14
     },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
@@ -301,7 +287,6 @@
   "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }
