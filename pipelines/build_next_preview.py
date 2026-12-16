@@ -32,6 +32,8 @@ SOURCE = ROOT / "app" / "next"
 DIST = ROOT / "dist"
 OUTPUT = "next"
 UNPUBLISHED = ("README.md", ".DS_Store")
+# JEG-1905: app/next files that ship only in the public build (the public engine adapter, spec section 4), never under /next/.
+PUBLIC_ONLY = ("ddf-engine-public.js",)
 
 ROBOTS = '<meta name="robots" content="noindex, nofollow">'
 ICON_BLANK = '<link rel="icon" href="data:,">'
@@ -77,6 +79,9 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, outp
     if not source.is_dir():
         return out
     shutil.copytree(source, out, ignore=shutil.ignore_patterns(*UNPUBLISHED))
+    if source.resolve() == SOURCE.resolve():
+        for name in PUBLIC_ONLY:
+            (out / name).unlink(missing_ok=True)
     for page in out.rglob("*.html"):
         name = str(page.relative_to(out))
         page.write_text(preview_html(page.read_text(encoding="utf-8"), tag, name), encoding="utf-8")
