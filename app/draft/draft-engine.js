@@ -55,6 +55,17 @@
     return Object.assign({}, SCORING_BASE, scoring || {});
   }
 
+  // TE premium (JEG-1838): extra points per reception for tight ends only.
+  // Sleeper's key name; ESPN's TE override and paste rows map to it. Not in
+  // STAT_KEYS, so fantasyPoints never reads it; 0 or absent adds nothing.
+  var TE_PREMIUM_KEY = "bonus_rec_te";
+  function tePremiumPoints(stats, scoring, pos) {
+    var bonus = Number(scoring && scoring[TE_PREMIUM_KEY]);
+    if (pos !== "TE" || !isFinite(bonus) || bonus === 0) return 0;
+    var rec = Number(stats && stats.rec);
+    return isFinite(rec) ? rec * bonus : 0;
+  }
+
   function fantasyPoints(stats, scoring) {
     var rules = scoringRules(scoring);
     var pts = 0;
@@ -297,7 +308,10 @@
       if (SKILL_POSITIONS.indexOf(p.pos) !== -1) skill[k] = { pos: p.pos, name: p.name };
     });
     var source = {}, ppg = {};
+    // TE premium 0 or absent leaves every number untouched (byte-identical).
+    var tePremium = tePremiumPoints({ rec: 1 }, league.scoring, "TE") !== 0;
     var keys = {};
+    var tePremiumMissed = {};
     Object.keys(proj).forEach(function (k) { keys[k] = 1; });
     Object.keys(vegas).forEach(function (k) { keys[k] = 1; });
     Object.keys(keys).forEach(function (k) {
@@ -311,14 +325,19 @@
         });
         if (!all) return; // no projection and partial props: the market fallback prices him
         var vpts = fantasyPoints(cov.line, league.scoring);
+        if (tePremium) vpts += tePremiumPoints(cov.line, league.scoring, skill[k].pos);
         if (isFinite(vpts)) { ppg[k] = vpts / SEASON_GAMES; source[k] = "vegas"; }
         return;
       }
       var pts;
-      if (typeof row === "number") { pts = row; source[k] = "proj"; }
+      // A points-only row has no receptions, so a TE premium cannot reach it.
+      if (typeof row === "number") { pts = row; source[k] = "proj"; if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "points-only"; }
       else {
         var m = mergeStatLine(vegas[k], row);
         pts = fantasyPoints(m.line, league.scoring);
+        if (tePremium) pts += tePremiumPoints(m.line, league.scoring, skill[k].pos);
+        // No projected receptions and no receptions prop: the premium has nothing to multiply.
+        if (tePremium && skill[k].pos === "TE" && !hasNum(row.rec) && !(vegas[k] && hasNum(vegas[k].rec))) tePremiumMissed[k] = "no-rec";
         source[k] = m.source;
       }
       if (isFinite(pts)) ppg[k] = pts / SEASON_GAMES;
@@ -353,19 +372,23 @@
     var fixedDollars = {};
     Object.keys(fill).forEach(function (k) {
       values[k] = fill[k]; source[k] = "market";
+      if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "market";
       if (mktDollars[k] != null) fixedDollars[k] = mktDollars[k];
     });
     Object.keys(input.overrides || {}).forEach(function (k) {
       var v = num(input.overrides[k]);
-      if (!isNaN(v) && v >= 0) { values[k] = v; delete fixedDollars[k]; }
+      if (!isNaN(v) && v >= 0) { values[k] = v; delete fixedDollars[k]; delete tePremiumMissed[k]; }
     });
     var counts = {};
     SOURCE_LABELS.forEach(function (l) { counts[l] = 0; });
     Object.keys(values).forEach(function (k) { if (source[k]) counts[source[k]] += 1; });
-    return { values: values, source: source, counts: counts, pipeline: pipeline, fixedDollars: fixedDollars,
+    var out = { values: values, source: source, counts: counts, pipeline: pipeline, fixedDollars: fixedDollars,
       vegasFactors: scale ? scale.factors : null, vegasFactorN: scale ? scale.n : null,
       vegasFactorBasis: scale ? scale.basis : null, vegasFactorPooledN: scale ? scale.pooledN : null,
       vegasUsed: vegasOk && Object.keys(input.vegas || {}).length > 0 };
+    // Only a TE premium league carries this key, so TE premium 0 output is unchanged.
+    if (tePremium) out.tePremiumMissed = tePremiumMissed;
+    return out;
   }
 
   // ---------------------------------------------------------------- dollars
@@ -807,6 +830,8 @@
     SCORING_PRESETS: SCORING_PRESETS,
     VEGAS_MARKETS: VEGAS_MARKETS,
     fantasyPoints: fantasyPoints,
+    tePremiumPoints: tePremiumPoints,
+    TE_PREMIUM_KEY: TE_PREMIUM_KEY,
     vegasStatLine: vegasStatLine,
     leagueShape: leagueShape,
     pipelineSetting: pipelineSetting,
