@@ -1,10 +1,10 @@
 {
-  "run_at": "2026-12-16T12:45:02.349481+00:00",
+  "run_at": "2026-12-16T15:53:08.323213+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
     "fantasycalc": "HELD at stage 'review' (amber, review hold): kept last promoted section (Week 15); candidate not promoted: fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: native_drift:full_12_qb1:fail -- 150/150 values moved > 0.05 (live mismatch 6/24 top-25 match (need 80%); e.g. jahmyr gibbs, bijan robinson, jonathan taylor); coverage_list:full_12_qb1/QB:warn -- list changed (30 -> 33): dropped: anthony richardson, fernando mendoza, jj mccarthy, joe milton iii, mason rudolph, shedeur sanders, spencer rattler, tommy devito; added: daniel jones, deshaun watson, drake maye, jalen hurts, jameis winston, kyler murray, malik willis, marcus mariota, michael penix jr, tyler shough, tyson bagent; coverage_list:full_12_qb1/RB:warn -- list changed (60 -> 61): dropped: audric estime, austin ekeler, devin singletary, dylan sampson, isiah pacheco, justice hill, samaje perine, sione vaki, tyrone tracy jr, will shipley; added: brian robinson, david montgomery, george holani, jadarian price, kaleb johnson, kendre miller, kenneth gainwell, marshawn lloyd, tank bigsby, treveyon henderson, tyjae spears; coverage_list:full_12_qb1/WR:warn -- list changed (70 -> 77): dropped: brandon aiyuk, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, konata mumpfield, malachi fields, omar cooper jr, ryan flournoy, ted hurst iii, treylon burks, xavier hutchinson; added: alec pierce, chris bell, courtland sutton, dezhaun stribling, dontayvion wicks, jauan jennings, kalif raymond, kayshon boutte, mack hollins, malik washington, michael pittman, michael wilson, puka nacua, quentin johnston, rashid shaheed, rashod bateman, roman wilson, terry mclaurin, tre harris, tyreek hill, wandale robinson; coverage_list:full_12_qb1/TE:warn -- list changed (27 -> 27): dropped: cade otton, chig okonkwo, michael mayer, mike gesicki, sam roush; added: jake ferguson, kenyon sadiq, oronde gadsden ii, terrance ferguson, tucker kraft. A hold means a human must review first; the chain will not override it.",
-    "fantasypros": "HELD at stage 'snapshot' (red, failed at stage 'snapshot'): kept last promoted section (Week 12); candidate not promoted: no snapshot.json found under data/raw/sources",
+    "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "cbsros": "promoted 1/1",
@@ -54,9 +54,9 @@
       "rolled_back": 0
     },
     "fantasypros": {
-      "detail": "no snapshot.json found under data/raw/sources",
-      "reason": "failed at stage 'snapshot'",
-      "stage": "snapshot",
+      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
+      "reason": "failed at stage 'promote'",
+      "stage": "promote",
       "kept_section": {
         "present": true,
         "week_designated": "Week 12",
@@ -131,13 +131,14 @@
     "fantasypros": {
       "source": "fantasypros",
       "status": "held",
-      "stage": "snapshot",
-      "detail": "no snapshot.json found under data/raw/sources",
+      "stage": "promote",
+      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
       "promoted": 0,
-      "sections": 0,
+      "sections": 3,
+      "list_change_warnings": [],
       "held": false,
-      "held_reason": "failed at stage 'snapshot'",
-      "failed_stage": "snapshot",
+      "held_reason": "failed at stage 'promote'",
+      "failed_stage": "promote",
       "rolled_back": 0,
       "rolled_back_records": [],
       "kept_section": {
@@ -153,7 +154,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7644 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7656 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -183,7 +184,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-15 -> 12 DDF legs -> section; review passed (4380 values)",
+      "detail": "snapshot 2026-12-16 -> 12 DDF legs -> section; review passed (4380 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -191,7 +192,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-15 -> 12 DDF legs -> section; review passed (6336 values)",
+      "detail": "snapshot 2026-12-16 -> 12 DDF legs -> section; review passed (6312 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -214,13 +215,13 @@
       "lagging_one_week": false
     },
     "fantasypros": {
-      "content_vintage": null,
-      "content_week": null,
-      "health_status": "missing",
+      "content_vintage": "2026-11-24",
+      "content_week": 12,
+      "health_status": "stale",
       "lagging_one_week": false
     },
     "espn": {
-      "content_vintage": "2026-12-15",
+      "content_vintage": "2026-12-16",
       "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
@@ -232,13 +233,13 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-15",
+      "content_vintage": "2026-12-16",
       "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-15",
+      "content_vintage": "2026-12-16",
       "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
@@ -259,7 +260,7 @@
     "cbsros": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-15",
+      "published_at": "2026-12-16",
       "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -270,7 +271,7 @@
     "espn": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-15",
+      "published_at": "2026-12-16",
       "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -303,7 +304,7 @@
     "razzball": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-15",
+      "published_at": "2026-12-16",
       "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
