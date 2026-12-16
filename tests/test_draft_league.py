@@ -1058,3 +1058,110 @@ class EspnOverrideOnlyWhenItDiffers(unittest.TestCase):
                 item["pointsOverrides"] = {"6": item["points"], "4": 0}
         notes = _run(f"const es={json.dumps(espn)};process.stdout.write(JSON.stringify(DL.fromEspn(es).notes))")
         self.assertEqual(notes, ["rec for WR 0 (read, not applied)"])
+
+
+# ---------------------------------------------------------------------------
+# JEG-1962: scoring-paste guard improvements
+# ---------------------------------------------------------------------------
+
+# Minimal Yahoo paste with the offense section and a 2-point label (value wrapped).
+_YAHOO_OFFENSE_WRAP = (
+    "League Name: TestLeague\nMax Teams: 10\nSalary Cap Draft Budget: $200\n"
+    "Offense  League Value  Yahoo Default Value\n"
+    "Receptions\n1\n"
+    "{label}\n"
+    "2\n"
+)
+
+# Minimal Sleeper paste with a 2-point label (value wrapped).
+_SLEEPER_WRAP = (
+    "League Name\nTestLeague\nLeague Size\n10 Teams\nDraft Type\nAuction (Linear)\n"
+    "Auction Budget\n$200\n"
+    "Scoring Settings\nPassing\nPassing Yards\t0.04\n"
+    "{label}\n"
+    "2\n"
+)
+
+
+class TwoPointGuardNonAsciiAndAbbrev(unittest.TestCase):
+    """Non-ASCII hyphens and abbreviations 2PC/2XP in a 2-point label must go
+    to unread in the Yahoo and Sleeper paste parsers (JEG-1962)."""
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    # --- Yahoo parser ---
+
+    def test_yahoo_en_dash_in_2pt_label_goes_to_unread(self):
+        # U+2013 EN DASH in "(2–Pt) Conversion"
+        label = "2–Point Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_yahoo_2pc_label_goes_to_unread(self):
+        label = "2PC Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_yahoo_2xp_label_goes_to_unread(self):
+        label = "2XP Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    # --- Sleeper parser ---
+
+    def test_sleeper_en_dash_in_2pt_label_goes_to_unread(self):
+        label = "2–Point Conversion"
+        r = self._parse(_SLEEPER_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_sleeper_2pc_label_goes_to_unread(self):
+        label = "2PC Conversion"
+        r = self._parse(_SLEEPER_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_sleeper_2xp_label_goes_to_unread(self):
+        label = "2XP Conversion"
+        r = self._parse(_SLEEPER_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    # --- existing ASCII hyphen must still work ---
+
+    def test_yahoo_ascii_hyphen_2pt_still_works(self):
+        label = "2-Point Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+
+class EspnPasteValueFormatsAndGuard(unittest.TestCase):
+    """ESPN paste parser must parse leading-dot values, 'points' suffix, and
+    flag 2PC/2XP labels (JEG-1962)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (FIX / "espn_settings_paste-reconstructed.txt").read_text()
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    def test_leading_dot_negative_value_parsed(self):
+        # "-.5 pts" has no leading digit; the scoreM regex must handle it.
+        text = self.text.replace("Receptions (REC)\t0.5 pts", "Receptions (REC)\t-.5 pts")
+        r = self._parse(text)
+        self.assertAlmostEqual(r["league"]["scoring"]["rec"], -0.5, places=4)
+
+    def test_points_suffix_parsed(self):
+        # "0.5 points" uses the full word; pts? does not match it.
+        text = self.text.replace("Receptions (REC)\t0.5 pts", "Receptions (REC)\t0.5 points")
+        r = self._parse(text)
+        self.assertAlmostEqual(r["league"]["scoring"]["rec"], 0.5, places=4)
+
+    def test_2pc_label_goes_to_notes_and_unread(self):
+        # A "2PC" label must appear in both notes and unread, never silently dropped.
+        line = "2PC Conversion\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("2PC" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("2PC" in n for n in r["league"]["notes"]), r["league"]["notes"])
