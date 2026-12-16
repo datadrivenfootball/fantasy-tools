@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-15T23:29:43.491836+00:00",
+  "run_at": "2026-12-16T00:45:30.832826+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
@@ -21,6 +21,7 @@
     "espn",
     "fantasycalc",
     "fantasypros",
+    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
@@ -76,7 +77,7 @@
       "sections": [
         "fantasycalc"
       ],
-      "detail": "775/1135 values match exactly across 6 columns; 360 values differ, 2 outside the movement band; 0 live players not stored, 2 stored players not live (above the list's churn line); 3 players entered or left the bottom of the list since the save (churn)",
+      "detail": "64/1127 values match exactly across 6 columns; 1063 values differ, 12 outside the movement band; 0 live players not stored, 2 stored players not live (above the list's churn line); 4 players entered or left the bottom of the list since the save (churn)",
       "hold_severity": "red",
       "week": 15
     },
@@ -102,7 +103,20 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1080/1080 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 11 players at the page's last listed value swapped in or out (ties at the row cap: E.J. Jenkins, Eli Heidenreich, Grant Calcaterra, Jerome Ford, John Bates, Keleki Latu, Kene Nwangwu, Roschon Joh",
+      "detail": "1065/1065 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 21 players at the page's last listed value swapped in or out (ties at the row cap: Brian Thomas Jr., Cameron Latu, Colbie Young, Colson Yankoff, Grant Calcaterra, Isaac TeSlaa, Isaiah Davis, Isai",
+      "hold_severity": "amber",
+      "week": 15
+    },
+    "razzball": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "razzball",
+        "razzball_vorp"
+      ],
+      "sections": [
+        "razzball"
+      ],
+      "detail": "1668/1668 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
       "hold_severity": "amber",
       "week": 15
     }
@@ -346,7 +360,8 @@
   "fidelity_holds": {
     "fantasycalc": "fidelity: publisher_vs_stored",
     "espn": "fidelity: publisher_vs_stored",
-    "cbsros": "fidelity: publisher_vs_stored"
+    "cbsros": "fidelity: publisher_vs_stored",
+    "razzball": "fidelity: publisher_vs_stored"
   },
   "post_rebuild_validation": {
     "status": "failed",
@@ -362,7 +377,7 @@
       "Makefile:717: data-gate"
     ],
     "detail": "FAIL tests.test_rank_guard.TestEngineKeepsOrderEverySetting.test_indexed_order_equals_native_order\nAssertionError: Lists differ: [\"('standard', 8, 'null') fantasycalc: no [1023 chars]nks'] != []",
-    "recorded_at": "2026-12-15T23:38:10.320543+00:00",
+    "recorded_at": "2026-12-16T00:52:16.672429+00:00",
     "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
