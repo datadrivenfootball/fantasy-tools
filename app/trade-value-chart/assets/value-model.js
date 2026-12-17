@@ -193,7 +193,10 @@
   // input = {
   //   setting: {teams, slots: {QB,RB,WR,TE}, flex, superflex, bench_per_team,
   //             bench_share (optional; 0.15 default), position_shares
-  //             (optional {pos: share})},
+  //             (optional {pos: share}), pie_basis (optional; "per_team"
+  //             default = budget_per_team x teams, "per_slot_28" = the old
+  //             28 x teams x starting slots, JEG-1745), budget_per_team
+  //             (optional; 200)},
   //   players: {key: {pos, name?}},
   //   sources: {key: {family: "projection"|"chart", status: "included" |
   //             <exclusion reason>, values: {playerKey: native}, label?}},
@@ -220,6 +223,23 @@
   var VP_ESTIMATE_FIT_N = 10;
   var VP_DEFAULT_BENCH_SHARE = 0.15;
   var VP_PIE_PER_STARTING_SLOT = 28;
+  // JEG-1745 (Jeremy, 2026-12-09): "in a 12 team league, the whole pie is
+  // 12 x 200". The default pie is $200 per team; "per_slot_28" keeps the old
+  // OC-1 total (28 x teams x starting slots) to reproduce earlier results.
+  // A pure scale: every value is the old one times 200 / (28 x starters).
+  var VP_PIE_BASIS_PER_SLOT = "per_slot_28";
+  var VP_PIE_BASIS_PER_TEAM = "per_team";
+  var VP_DEFAULT_PIE_BASIS = VP_PIE_BASIS_PER_TEAM;
+  var VP_BUDGET_PER_TEAM = 200;
+
+  function vpPieTotal(teams, startingSlots, basis, budgetPerTeam) {
+    var b = basis || VP_DEFAULT_PIE_BASIS;
+    if (b === VP_PIE_BASIS_PER_SLOT) return VP_PIE_PER_STARTING_SLOT * teams * startingSlots;
+    if (b === VP_PIE_BASIS_PER_TEAM) {
+      return (Number.isFinite(budgetPerTeam) ? budgetPerTeam : VP_BUDGET_PER_TEAM) * teams;
+    }
+    throw new Error("unknown pie basis " + b);
+  }
   var VP_FLEX_ELIGIBLE = ["RB", "WR", "TE"];
   var VP_ROLES = ["starter", "bench"];
 
@@ -1447,7 +1467,7 @@
     var startingSlots = POSITION_ORDER.reduce(function (s, p) { return s + (Number(slots[p]) || 0); }, 0)
       + (Number(setting.flex) || 0) + (Number(setting.superflex) || 0);
     var pie = vpFinite(input.pie) ? input.pie
-      : VP_PIE_PER_STARTING_SLOT * (Number(setting.teams) || 0) * startingSlots;
+      : vpPieTotal(Number(setting.teams) || 0, startingSlots, setting.pie_basis, setting.budget_per_team);
     var bsInput = vpFinite(setting.bench_share) ? setting.bench_share : VP_DEFAULT_BENCH_SHARE;
     // ES-5 / ES-14: with lineup parameters the parts replace the slices and
     // the bench share is computed unless the reader's override is set.
@@ -2493,6 +2513,11 @@
     PROMOTION_MODEL_ENABLED: PROMOTION_MODEL_ENABLED,
     VP_DEFAULT_BENCH_SHARE: VP_DEFAULT_BENCH_SHARE,
     VP_PIE_PER_STARTING_SLOT: VP_PIE_PER_STARTING_SLOT,
+    VP_PIE_BASIS_PER_SLOT: VP_PIE_BASIS_PER_SLOT,
+    VP_PIE_BASIS_PER_TEAM: VP_PIE_BASIS_PER_TEAM,
+    VP_DEFAULT_PIE_BASIS: VP_DEFAULT_PIE_BASIS,
+    VP_BUDGET_PER_TEAM: VP_BUDGET_PER_TEAM,
+    vpPieTotal: vpPieTotal,
     runValuePipeline: runValuePipeline,
     applyDdfOverride: applyDdfOverride,
     normalizeOverride: normalizeOverride,

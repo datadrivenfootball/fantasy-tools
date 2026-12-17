@@ -97,8 +97,8 @@
     return [a, fc ? 'the live market, FantasyCalc' : ''].filter(Boolean).join(' and ');
   }
   function pieText() {
-    return fInt(snap.pie) + (num(snap.perSlot) && Number.isInteger(snap.perSlot)
-      ? ' = ' + snap.perSlot + ' × ' + snap.settings.teams + ' teams × ' + snap.startSlots + ' starting slots' : '');
+    return fInt(snap.pie) + (num(snap.perTeam) && Number.isInteger(snap.perTeam)
+      ? ' = ' + snap.perTeam + ' × ' + snap.settings.teams + ' teams' : '');
   }
   function snapshotLine() {
     var m = snap.meta;

@@ -148,7 +148,8 @@ implementation follows the rule as written.
   an even count is the mean of the two middle values.
 - **Constants.** `BENCH_MIX_12 = {QB 10, RB 27, WR 33, TE 10}`.
   `IMPUTE_MIN_FIT = 3`. `ESTIMATE_FIT_N = 10`. `DEFAULT_BENCH_SHARE = 0.15`
-  (OC-2). `PIE_PER_STARTING_SLOT = 28` (OC-1).
+  (OC-2). `BUDGET_PER_TEAM = 200` (OC-1, the default pie basis since
+  2026-12-09); `PIE_PER_STARTING_SLOT = 28` (the old basis, kept as an option).
 - **Week.** Everything below runs once per content week. The prior week runs
   the same steps on the prior inputs (VP-8).
 
@@ -546,10 +547,23 @@ that day). JEG-1393 R4 (OP-01, OP-11).
 
 ### VP-5 Fixed league pie and Adjusted values
 
-1. **Pie** (OC-1): `Pie(L) = 28 x T x (sum of D_p + F + SF)`, which is 28 per
-   starting slot. It depends on neither scoring nor bench. At the default
-   roster (7 starters) it is 1,568 / 1,960 / 2,352 / 2,744 at 8 / 10 / 12 /
-   14 teams, and 2,688 at 12 teams with one superflex slot.
+1. **Pie** (OC-1, JEG-1745): `Pie(L) = 200 x T`, $200 per team (Jeremy,
+   2026-12-09: "in a 12 team league, the whole pie is 12 x 200. In a 14 team
+   league 14 * 200. 8 team, 8 x 200."). It depends on neither scoring, bench
+   nor roster shape: 1,600 / 2,000 / 2,400 / 2,800 at 8 / 10 / 12 / 14 teams,
+   default or superflex roster. K and DEF are not in the pie. Every engine
+   takes it as `pie_basis` (default `"per_team"`) and `budget_per_team`
+   (200): `value-model.js` `setting.pie_basis`, `League.pie_basis` in
+   `value_reference.py`, `Setting.pie_basis` in the spec reference, `_pie()`
+   in `expected_starts_model.py`.
+   The old basis, `pie_basis = "per_slot_28"`, is `28 x T x (sum of D_p + F +
+   SF)`, 28 per starting slot (2,352 at 12 teams on the 7-slot roster, 2,688
+   with superflex); it stays as an option to reproduce earlier results and the
+   hand-checked worked example declares it. The pipeline is linear in the
+   pie, so the two bases differ by one factor per setting, `200 / (28 x
+   starters)` (1.0204 on the 7-slot roster, 0.8929 with superflex): order,
+   weights, allocation, waiver lines and tiers do not move ("we just want to
+   adjust scales", Jeremy, 2026-12-09).
 2. **Budgets**: `b[g] = Pie x W[g]`. In fixed-share mode the bench budgets
    total `Pie x bs` (15% of the pie by default) for every source. Under
    expected starts (the live method) they total the bench groups' share of
@@ -1545,7 +1559,7 @@ recommendation, kept for the record; "Decided" governs.
 
 | # | Choice | Options | Recommended (first draft) | Decided 2026-10-09 |
 | --- | --- | --- | --- | --- |
-| OC-1 | Pie total per league setting | (A) 28 per starting slot: `28 x T x starters per team` (2,688 at the 12-team default of the time, 8 starting slots; 2,352 at today's 7-slot default). (B) 16 per rostered slot: `16 x T x (starters + bench)` (also 2,688 at the default; grows with bench size) | A | **A**, 28 per starting slot (VP-5.1) |
+| OC-1 | Pie total per league setting | (A) 28 per starting slot: `28 x T x starters per team` (2,688 at the 12-team default of the time, 8 starting slots; 2,352 at today's 7-slot default). (B) 16 per rostered slot: `16 x T x (starters + bench)` (also 2,688 at the default; grows with bench size) | A | **A**, 28 per starting slot; superseded 2026-12-09 by $200 per team, `200 x T` (JEG-1745, VP-5.1) |
 | OC-2 | Bench share default | (A) Source-implied; the slider overrides at the source level before averaging. (B) 15% applied to every source, like today. (C) 15% per position, like today's two-tier | A | **15%**: "15% is right. There is no way 35% is rational math." The DDF weights give bench 15% of the pie and every source is normalized to that; source-implied share is not used (VP-3.4, VP-4) |
 | OC-3 | How a player's value splits between starter and bench | (A) Slices. (B) Whole player in his role's group | A | **A**, slices; the slice only splits a player's value into the starter and bench groups, whose totals the DDF weights set with bench at 15% (VP-2.6) |
 | OC-4 | Flex fill per source | (A) Greedy best remaining by the source's own values. (B) Today's D'Hondt surplus-weighted flex | A | **Best remaining by assumed (projected) points, not VORP**: the mean points per game of the included projections, the same order as slot filling (VP-2.2) |
