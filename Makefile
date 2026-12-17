@@ -1,4 +1,15 @@
-.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration
+.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync sync-public guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
+
+# JEG-1923 (Jeremy 2026-12-11, "pin date in check"): in the PR gate, after
+# tests/use_data_snapshot.py --apply writes data/.pr-gate-snapshot, every make
+# target runs on the snapshot's clock (DDF_NOW = the snapshot's commit time), so
+# build_week_history and the tests agree with the snapshot's content week instead of
+# today's. Production never has the marker (deploy-cloudflare.sh refuses it), so
+# its builds keep the real clock. An explicit DDF_NOW still wins.
+ifneq ($(wildcard data/.pr-gate-snapshot),)
+DDF_NOW ?= $(shell python3 -c "import json; print(json.load(open('data/.pr-gate-snapshot'))['snapshot']['source_committed_at'])")
+export DDF_NOW
+endif
 
 TODAY ?= $(shell date +%F)
 PORT ?= 8000
@@ -97,6 +108,12 @@ reference:
 sync:
 	python3 pipelines/sync_dashboard_artifacts.py
 
+# JEG-1908: the public site (dist-public/) from an already built dist/. Never writes dist/; docs/public-build.md.
+# python3.12 per CLAUDE.md (bare python3 is 3.9 here); DDF_PYTHON as in ci/local/pr-gate.sh.
+PUBLIC_PYTHON ?= $(or $(DDF_PYTHON),$(shell command -v python3.12 2>/dev/null),/opt/homebrew/bin/python3.12)
+sync-public:
+	$(PUBLIC_PYTHON) pipelines/build_public_site.py
+
 guard-harness:
 	node tools/guard_harness.mjs --assert-good
 	node tools/guard_harness.mjs --simulate espn-anchor --assert-bad
@@ -121,17 +138,25 @@ test-unit:
 
 test-unit-modules:
 	python3 -m unittest tests.test_baseline_reds
+	# Page speed: the hidden comparison table skips redraws until it is shown.
+	python3 -m unittest tests.test_hidden_dashboard_skips_redraw
 	python3 -m unittest tests.test_chromium_resolver
 	python3 -m unittest tests.test_run_suite
+	# Page speed: a saved league costs one engine rebuild on load (call counts, not timings).
+	python3 -m unittest tests.test_engine_saved_league_pipeline_runs
 	# JEG-1275: selected-package composition preview view model (node, no browser).
 	python3 -m unittest tests.test_package_composition_preview_contract
 	# Render-sweep coverage guard (JEG-976): a warning, not a deploy gate (Jeremy, 2026-10-26).
 	python3 -m unittest tests.test_render_sweep_coverage
 	python3 -m unittest tests.test_render_sweep_shards
 	python3 -m unittest tests.test_validate_runner
+	# Page speed: engine pages preload the engine data, and every preload is used (request counts).
+	python3 -m unittest tests.test_engine_data_preload
 	python3 -m unittest tests.test_doc_staleness
 	python3 -m unittest tests.test_managed_agents_retired
 	python3 -m unittest tests.test_mcp_remote
+	# Injury flags in the connector (Jeremy, 2026-11-22): get-values and the trade tools, answers unchanged otherwise.
+	python3 -m unittest tests.test_injury_flag_connector
 	# JEG-1372: the local stdio MCP server stays retired; docs point at the hosted connector.
 	python3 -m unittest tests.test_local_mcp_retired
 	# JEG-1256: edge drift checker against a local fake server (offline, no live endpoints).
@@ -139,6 +164,8 @@ test-unit-modules:
 	# JEG-1049: the daily/on-demand edge drift workflow stays read-only and keeps the checker's exit code.
 	python3 -m unittest tests.test_edge_drift_workflow
 	python3 -m unittest tests.test_ddf_state
+	# JEG-1543: the answers version shows no source name or source number and the same DDF Value (needs dist/answers).
+	python3 -m unittest tests.test_answers_site
 	# JEG-1334: fractional flex and bench seats helper (option B, JEG-1286).
 	python3 -m unittest tests.test_fractional_seats
 	# JEG-1335: the engine's copy of the seat functions, and the worked example's
@@ -208,8 +235,12 @@ test-unit-modules:
 	python3 -m unittest tests.test_weekly_fantasypros_contract
 	python3 -m unittest tests.test_source_probe
 	python3 -m unittest tests.test_source_lateness
+	# Week 10 rollover retro (2026-11-12): the Tuesday pre-flight's verdicts (no network).
+	python3 -m unittest tests.test_rollover_preflight
 	# JEG-1512: week-held escalation and the JEG-1194 alert (non-blocking: an alert test never holds data).
 	python3 -m unittest tests.test_week_held_alert tests.test_chain_stuck_alert
+	# JEG-1485 decision A: the chain and the deploy gate on data-gate; it stays inside test-core.
+	python3 -m unittest tests.test_chain_data_gate
 	python3 -m unittest tests.test_source_snapshot_match
 	python3 -m unittest tests.test_rebuild_chain_failclosed
 	python3 -m unittest tests.test_rebuild_chain_per_source_hold
@@ -305,6 +336,8 @@ test-unit-modules:
 	python3 -m unittest tests.test_watchdog_common_helpers
 	python3 -m unittest tests.test_razzball_sync_ci
 	python3 -m unittest tests.test_espn_weekly_store
+	# JEG-1641: weekly projection warehouse (row builders, savers, freshness, migration).
+	python3 -m unittest tests.test_projection_warehouse
 	python3 -m unittest tests.test_build_weekly_inputs
 	# JEG-1415: offline waiver-board builder and schema (slice 1 of JEG-1196).
 	python3 -m unittest tests.test_build_waiver_board
@@ -551,6 +584,8 @@ test-unit-modules:
 	python3 -m unittest tests.test_v2_phone_layout_collapse_render
 	python3 -m unittest tests.test_v2_phone_safe_area_render
 	python3 -m unittest tests.test_v2_phone_target_size_render
+	# Page speed: an engine page's first load runs the value pipeline once (call counts, not timings).
+	python3 -m unittest tests.test_engine_boot_pipeline_runs
 	# Dashboard render harnesses (JEG-308/310/312/318) that no target ran
 	# until 2026-10-08. They need tests/rendered_gate's playwright-core
 	# (npm ci --prefix tests/rendered_gate) and a Chromium (CHROMIUM_PATH).
@@ -558,6 +593,8 @@ test-unit-modules:
 	CHROMIUM_PATH="$(NODE_CHROMIUM)" node tests/rendered_gate/razzball_pill_harness.mjs dist
 	CHROMIUM_PATH="$(NODE_CHROMIUM)" node tests/rendered_gate/source-import-health-table.mjs dist
 	CHROMIUM_PATH="$(NODE_CHROMIUM)" node tests/rendered_gate/trade-qa-open-findings.mjs dist
+	# JEG-1755: registry runner unit tests (parsing, shard filtering, failure propagation, duplicates).
+	python3 -m unittest tests.test_registry_runner
 
 
 # Integration tests: multi-stage pipeline paths (cascade, savers, imports,
@@ -575,6 +612,13 @@ test-integration:
 
 # Full suite (local dev / rebuild workflow).
 test: test-unit test-integration
+
+# JEG-1923: refresh the pinned data snapshot the PR gate tests on
+# (tests/data-snapshot/, docs/local-runner.md). Copies data/fixtures/current,
+# data/history and data/inputs at FROM (default origin/main). Refresh on purpose, in its own PR.
+FROM ?= origin/main
+update-snapshot:
+	python3 tests/use_data_snapshot.py --refresh --from $(FROM)
 
 # Three-view candidate refresh (JEG-242): wires the reviewed imputation /
 # reweight producers into a versioned refresh path with the schema-specific
@@ -659,6 +703,42 @@ validate: reference sync guard-harness test-core value-check-compare test-integr
 # test-core's lines (none missing, none twice) and validate == validate-base + test-core.
 validate-base: reference sync guard-harness value-check-compare test-integration
 
+# JEG-1485 decision A (Jeremy, 2026-11-08): the rebuild chain and the Pages
+# deploy check DATA only before publishing; code tests (test-core) keep gating
+# PRs (preview.yml) and run nightly. A data check asserts something about the
+# build's own artifacts (fixture, players.json, history index, dist/): shape,
+# coverage, identity joins, week labels, bake-to-section consistency, published
+# order and invariants, the built site's surfaces. Engine vs reference on the
+# data is value-check-compare (strict) in validate-base. Every data-gate line is
+# also in test-core (a class or test line is covered by its module's test-core line).
+# JEG-1628 (Jeremy, 2026-11-12): synthetic replays built from the week's data
+# (transition replays, seeded holds, per-series coverage counts) are code tests only,
+# so a new week's data cannot hold the rollover on a replay's premise.
+# Definitions and the list's rules: docs/week-held-runbook.md.
+validate-data: validate-base data-gate
+
+data-gate:
+	python3 -m unittest tests.test_site_noindex
+	python3 -m unittest tests.test_static_export
+	python3 -m unittest tests.test_rank_guard.TestSavedValues tests.test_rank_guard.TestEngineKeepsOrderEverySetting
+	python3 -m unittest tests.test_view_invariants.ViewInvariants.test_every_view_holds_its_invariant
+	python3 -m unittest tests.test_games_remaining
+	python3 -m unittest tests.test_ppg_tie_parity
+	python3 -m unittest tests.test_kdst_removed
+	python3 -m unittest tests.test_comparison_source_integrity
+	python3 -m unittest tests.test_cbsros_bake_identity
+	python3 -m unittest tests.test_suffix_identity
+	python3 -m unittest tests.test_player_aliases
+	python3 -m unittest tests.test_razzball_refresh
+	python3 -m unittest tests.test_bake_on_change
+	python3 -m unittest tests.test_razzball_one_save
+	python3 -m unittest tests.test_player_scenario_matrix
+	python3 -m unittest tests.test_published_surfaces
+	python3 -m unittest tests.test_verify_live
+	python3 -m unittest tests.test_page_load_no_404
+	python3 -m unittest tests.test_lineup_content_week_advance
+	python3 -m unittest tests.test_week_history.WeekFileSchemaTest tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs
+
 value-check-compare:
 	python3 pipelines/value_check.py compare --rerun-engine --strict --report output/value-check.json
 
@@ -682,10 +762,16 @@ test-core:
 	python3 -m unittest tests.test_ppg_tie_parity
 	python3 -m unittest tests.test_kdst_removed
 	python3 -m unittest tests.test_market_bench
+	# League entry (Jeremy, 2026-11-20): notices when a league does not fit (team count, TE premium); 375px and desktop. Light, so in shard 1.
+	python3 -m unittest tests.test_entry_fit_notices_render
+	# Team counts: the Sleeper import, the paste reader and every page-link reader round up the same way (node, under a second).
+	python3 -m unittest tests.test_team_size_rule_sources
 	python3 -m unittest tests.test_comparison_source_integrity
 	python3 -m unittest tests.test_source_curves_distinct
 	python3 -m unittest tests.test_curve_default_guard
 	python3 -m unittest tests.test_superflex
+	# League entry (Jeremy, 2026-11-20): imported league settings as one line, marked From Sleeper; 375px and desktop. Light (about 100 s), so in shard 1.
+	python3 -m unittest tests.test_entry_settings_line_render
 	python3 -m unittest tests.test_superflex_publisher_values
 	python3 -m unittest tests.test_jeg1365_two_qb_superflex_values
 	python3 -m unittest tests.test_jeg1366_two_qb_native_share
@@ -693,11 +779,25 @@ test-core:
 	python3 -m unittest tests.test_suffix_identity
 	python3 -m unittest tests.test_player_aliases
 	python3 -m unittest tests.test_jeg1350_espn_dst
+	# League entry (Jeremy, 2026-11-20): scoring as three buttons on the read card, no silent PPR; 375px and desktop. Light, so in shard 1.
+	python3 -m unittest tests.test_entry_scoring_buttons_render
 	python3 -m unittest tests.test_ros_rank_keys
+	# League entry (Jeremy, 2026-11-20): pick your team on the read card; tap counts at 375px and desktop. Light (about 100 s), so in shard 1.
+	python3 -m unittest tests.test_entry_team_on_card_render
 	python3 -m unittest tests.test_one_name_resolver
 	python3 -m unittest tests.test_player_alias_table
 	python3 -m unittest tests.test_jeg539_position_and_inactive_rules
 	python3 -m unittest tests.test_chain_commits_legs
+	# League entry (Jeremy, 2026-11-20): ESPN and Yahoo quick wins (live rosters link, Paste rosters, remembered league); 375px and desktop. Light, so in shard 1.
+	python3 -m unittest tests.test_entry_espn_yahoo_quick_render
+	# League entry (Jeremy, 2026-11-24): a public ESPN league loads from its ID (ESPN faked); 375px and desktop. Light (about 50 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_load_render
+	# League entry (Jeremy, 2026-11-24): the shorter ESPN copy path (ESPN's data view, Use what I copied); 375px and desktop. Light (about 40 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_copy_render
+	# ESPN import reader: fixture responses, no live calls (node, under a second).
+	node tests/test_espn_import.js
+	# League entry (Jeremy, 2026-11-24): a Sleeper username finds your leagues and your team (Sleeper faked); 375px and desktop. About 3 min, in shard 1 (the lightest).
+	python3 -m unittest tests.test_entry_sleeper_username_render
 	# JEG-1206: a validated rebuild survives main moving under it (run 40689076971).
 	python3 -m unittest tests.test_rebuild_chain_concurrent_main
 	python3 -m unittest tests.test_razzball_refresh
@@ -725,19 +825,31 @@ test-core:
 	python3 -m unittest tests.test_player_flags
 	python3 -m unittest tests.test_waivers_views
 	python3 -m unittest tests.test_v2_copy_names
+	# League entry (Jeremy, 2026-11-20): a pasted league link sets the platform; tap counts at 375px and desktop. Light (about 35 s), so in shard 1.
+	python3 -m unittest tests.test_entry_platform_link_render
+	# League entry: every script on the entry pages parses (node --check), so a bad merge fails here. A few seconds.
+	python3 -m unittest tests.test_entry_scripts_parse
 	python3 -m unittest tests.test_v2_finder_trifit
 	python3 -m unittest tests.test_v2_finder_projection_noise
 	python3 -m unittest tests.test_v2_finder_triview_display
 	# JEG-1341: lineup presentation properties (#1133, JEG-1270); ran in no target.
 	python3 -m unittest tests.test_lineup_presentation_properties
 	node tests/test_v2_roster_paste.js
+	# Kickers and defenses in a paste are never read as another player (the Jason Sanders case, 2026-11-19).
+	node tests/test_kdef_paste_matching.js
 	# JEG-1341: mutation proof for roster-paste.js (#1134, JEG-1272); ran in no target.
 	python3 -m unittest tests.test_roster_paste_mutation_proof
 	node tests/test_v2_league_paste.js
 	# JEG-1538: connect.html paste reader (live roster-paste.js parity + real Yahoo phone/markdown pastes).
 	node tests/test_entry_league_paste.js
+	# JEG-1689: league settings read from a paste (team count, lineup, bench, K and DEF; notice copy).
+	node tests/test_paste_settings.js
+	# 2026-11-22: a defense line is never a team name in a bare-name league paste.
+	node tests/test_rosterparse_defense_names.js
 	# JEG-1570: Sleeper import (fixture API responses, no live calls).
 	node tests/test_sleeper_import.js
+	node tests/test_league_state.js
+	node tests/test_sleeper_league_state.js
 	node tests/test_v2_name_format.js
 	python3 -m unittest tests.test_v2_headlines
 	python3 -m unittest tests.test_v2_movers
@@ -757,6 +869,7 @@ test-core:
 	python3 -m unittest tests.test_v2_phone_layout_render
 	python3 -m unittest tests.test_v2_phone_context_row_render
 	python3 -m unittest tests.test_v2_hamburger_nav_render
+	python3 -m unittest tests.test_source_freshness_render
 	python3 -m unittest tests.test_v2_desktop_menu_render
 	python3 -m unittest tests.test_v2_phone_rank_overflow_render
 	python3 -m unittest tests.test_v2_phone_source_links_render
@@ -774,12 +887,20 @@ test-core:
 	# JEG-1560: partners.html ranking, reasons and copy rules on the engine.
 	python3 -m unittest tests.test_partners_rank_parity
 	python3 -m unittest tests.test_find_chart_links
+	# JEG-1647: the public-charts-agree filter on find.html.
+	python3 -m unittest tests.test_find_min_charts_filter
 	# JEG-1561: the Why panel (ddf-why.js) against finder.js, and its button on find.html.
 	python3 -m unittest tests.test_ddf_why
+	# Natural fit 2 (Jeremy, 2026-11-19): the offer card's lineup blocks, label count and tags, and the Why panel at 375px and desktop.
+	python3 -m unittest tests.test_find_natural_fit2_render
+	# Build picker pins selected players (Jeremy, 2026-11-22): 375px and desktop; light, so in shard 1.
+	python3 -m unittest tests.test_build_pin_selected_render
 	python3 -m unittest tests.test_league_card_pasted
 	python3 -m unittest tests.test_find_engine_parity
 	# JEG-1572: waiver-aware Natural fit on find.html (best available players vs the trade).
 	python3 -m unittest tests.test_find_waiver_alternative
+	# Find with an analyst chart on hold: fit on the other two, fails closed below two (Jeremy 2026-11-18).
+	python3 -m unittest tests.test_find_held_chart
 	# JEG-1558: opportunity tiers and roster-improvement percent (node unit tests).
 	python3 -m unittest tests.test_ddf_opportunity
 	python3 -m unittest tests.test_team_opportunity_render
@@ -788,13 +909,26 @@ test-core:
 	python3 -m unittest tests.test_legacy_routes
 	python3 -m unittest tests.test_legacy_links_state
 	python3 -m unittest tests.test_values_zero_override
+	# Values: find a player and see comparably valued players (values-search.js).
+	python3 -m unittest tests.test_values_player_search_render
 	python3 -m unittest tests.test_build_root_pages
 	# JEG-1537: build.html engine parity and the Compare a trade redirects.
 	python3 -m unittest tests.test_build_page_engine_parity
 	python3 -m unittest tests.test_build_swap_routes
+	# JEG-1633: Evaluate pickup on Waivers / Recommendations carries the league and pickup into Build a Trade.
+	python3 -m unittest tests.test_build_waiver_handoff
+	# JEG-1645: offer-card Build a Trade links carry the partner and Build a Trade preselects it.
+	python3 -m unittest tests.test_build_partner_handoff
+	# JEG-1635: Add from waivers in Any players with no league (typed roster and available players).
+	python3 -m unittest tests.test_build_any_waivers
 	# JEG-1559: offer message options by offer shape (table) and rendered at 1440/390.
 	node tests/node/build_offer_check.cjs
 	python3 -m unittest tests.test_build_offer_render
+	# Build a Trade lineup card (Jeremy, 2026-11-22): before / after lineups at 375 and 1440 on the USO fixture.
+	python3 -m unittest tests.test_build_lineup_card_render
+	# Injury flags (Jeremy, 2026-11-22: a flag, not a stopper): severity map, and Find / Build at 320-1440 on the USO fixture.
+	python3 -m unittest tests.test_injury_flag
+	python3 -m unittest tests.test_injury_flag_render
 	python3 -m unittest tests.test_math_inspector
 	python3 -m unittest tests.test_view_invariants
 	python3 -m unittest tests.test_launch_front_door
@@ -811,10 +945,15 @@ test-core:
 	python3 -m unittest tests.test_bookmark_freshness
 	# JEG-1568: Edit league opens the start of the entry flow; Start fresh clears every listed key.
 	python3 -m unittest tests.test_edit_league
+	# JEG-1696: a kept league stays editable; Viewing as any team (league menu, step trail), banner back to yours, 375px.
+	python3 -m unittest tests.test_league_view_as_render
 	# JEG-1568 follow-up: one sticky Back/Next bar on every entry page (connect, setup, settings).
 	python3 -m unittest tests.test_entry_sticky_bar
 	# JEG-1570: connect.html with Sleeper selected loads the league from its link or ID.
 	python3 -m unittest tests.test_sleeper_entry
+	python3 -m unittest tests.test_jeg1632_kdef_slots
+	# JEG-1689: a paste sets team count and lineup; League settings marks each "From your paste" until confirmed.
+	python3 -m unittest tests.test_jeg1689_paste_settings_render
 	python3 -m unittest tests.test_week_history
 	python3 -m unittest tests.test_asset_load_retry
 	python3 -m unittest tests.test_espn_listed_rows
@@ -827,7 +966,6 @@ test-core:
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_position_weights_setter
 	python3 -m unittest tests.test_value_overrides
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_search_players_universe
@@ -855,6 +993,8 @@ test-core:
 	# one-player perturbation tests run in test-unit (reported, not blocking) until
 	# JEG-1511 fixes the ES-parts coupling; band math and end-to-end stay in the gate.
 	python3 -m unittest tests.test_waiver_band_line.BandMathTest tests.test_waiver_band_line.EndToEndTest
+	# JEG-1755: new tests go in tests/registry/ instead of appended here.
+	python3 tests/registry/run.py --all
 
 # JEG-1170: test-core split into parallel shards for preview.yml and pages.yml. Their union
 # is exactly test-core: a line added to test-core must also go into one shard, or
@@ -863,31 +1003,73 @@ test-core:
 # JEG-1580 (2026-11-08): shard 3 had grown to 29.1 min of tests against its 30-min job timeout (pages run 42520541617;
 # 2 = 14.9, 4 = 14.8). Its tail, test_espn_listed_rows through test_razzball_outlier_guard (9.6 min), moved to shards 2
 # and 4 at their test-core positions. Add new lines to the shortest shard, not by default to shard 3.
+# 2026-11-25: mean tests-only minutes over 12 successful preview and pages runs (45516398949 to 45631025933, per-command log timestamps)
+# were 23.1 / 20.0 / 17.6 / 19.7 / 20.7 for shards 1-5; four league entry PRs add about 5 min to shard 1. Moved 7.1 min out of shard 1
+# to land at 16.0 / 21.8 / 21.2 / 21.5 / 20.7 before those PRs. Job timeouts raised from 30 to 40 minutes.
+# 2026-11-22: mean tests-only minutes over preview runs 44937904678, 44937945880, 44947279886 were 16.2 / 18.6 / 21.5 / 16.4 / 20.5
+# for shards 1-5 (job = tests + about 5.5 min setup). Moved three modules (about 4.9 min) to land at 17.9 / 18.6 / 18.4 / 19.6 / 18.7.
 test-core-shard-1:
+	# 2026-11-25 rebalance (CI shard 1 hit its job limit): test_main_table_engine_parity, test_week_history and two v2_phone
+	# render modules (about 7 min) moved to shards 4, 3 and 2, leaving room for the league entry tests. test_seeded_hold_build is about 10.5 min alone.
 	python3 -m unittest tests.test_seeded_hold_build
 	python3 -m unittest tests.test_isolate_post_validate
 	python3 -m unittest tests.test_post_validate_workflow_wiring
 	python3 -m unittest tests.test_market_bench
+	# League entry (Jeremy, 2026-11-20): notices when a league does not fit (team count, TE premium); 375px and desktop. Light, so in shard 1.
+	python3 -m unittest tests.test_entry_fit_notices_render
+	# Team counts: the Sleeper import, the paste reader and every page-link reader round up the same way (node, under a second).
+	python3 -m unittest tests.test_team_size_rule_sources
 	python3 -m unittest tests.test_superflex
+	# League entry (Jeremy, 2026-11-20): imported league settings as one line, marked From Sleeper; 375px and desktop. Light (about 100 s), so in shard 1.
+	python3 -m unittest tests.test_entry_settings_line_render
 	python3 -m unittest tests.test_player_aliases
 	python3 -m unittest tests.test_jeg1350_espn_dst
+	# League entry (Jeremy, 2026-11-20): scoring as three buttons on the read card, no silent PPR; 375px and desktop. Light, so in shard 1.
+	python3 -m unittest tests.test_entry_scoring_buttons_render
 	python3 -m unittest tests.test_ros_rank_keys
+	# League entry (Jeremy, 2026-11-20): pick your team on the read card; tap counts at 375px and desktop. Light (about 100 s), so in shard 1.
+	python3 -m unittest tests.test_entry_team_on_card_render
 	python3 -m unittest tests.test_chain_commits_legs
+	# League entry (Jeremy, 2026-11-20): ESPN and Yahoo quick wins (live rosters link, Paste rosters, remembered league); 375px and desktop. Light, so in shard 1.
+	python3 -m unittest tests.test_entry_espn_yahoo_quick_render
+	# League entry (Jeremy, 2026-11-24): a public ESPN league loads from its ID (ESPN faked); 375px and desktop. Light (about 50 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_load_render
+	# League entry (Jeremy, 2026-11-24): the shorter ESPN copy path (ESPN's data view, Use what I copied); 375px and desktop. Light (about 40 s), so in shard 1.
+	python3 -m unittest tests.test_entry_espn_copy_render
+	# ESPN import reader: fixture responses, no live calls (node, under a second).
+	node tests/test_espn_import.js
+	# League entry (Jeremy, 2026-11-24): a Sleeper username finds your leagues and your team (Sleeper faked); 375px and desktop. About 3 min, in shard 1 (the lightest).
+	python3 -m unittest tests.test_entry_sleeper_username_render
 	# JEG-1206: a validated rebuild survives main moving under it (run 40689076971).
 	python3 -m unittest tests.test_rebuild_chain_concurrent_main
 	python3 -m unittest tests.test_timestamps
 	python3 -m unittest tests.test_producers_schedule_tidy
 	python3 -m unittest tests.test_verify_live
 	python3 -m unittest tests.test_v2_copy_names
+	# League entry (Jeremy, 2026-11-20): a pasted league link sets the platform; tap counts at 375px and desktop. Light (about 35 s), so in shard 1.
+	python3 -m unittest tests.test_entry_platform_link_render
+	# League entry: every script on the entry pages parses (node --check), so a bad merge fails here. A few seconds.
+	python3 -m unittest tests.test_entry_scripts_parse
 	node tests/test_v2_roster_paste.js
+	# Kickers and defenses in a paste are never read as another player (the Jason Sanders case, 2026-11-19).
+	node tests/test_kdef_paste_matching.js
 	python3 -m unittest tests.test_roster_paste_mutation_proof
 	python3 -m unittest tests.test_v2_movers
 	python3 -m unittest tests.test_v2_phone_layout_render
-	python3 -m unittest tests.test_v2_phone_context_row_render
-	python3 -m unittest tests.test_v2_phone_trade_rows_render
-	python3 -m unittest tests.test_week_history
+	# Natural fit 2 (Jeremy, 2026-11-19): the Find card and Why at 375px and desktop; in shard 1 so shard 3 stays under its 30-minute limit.
+	python3 -m unittest tests.test_find_natural_fit2_render
+	# Build picker pins selected players (Jeremy, 2026-11-22): 375px and desktop; light, so in shard 1.
+	python3 -m unittest tests.test_build_pin_selected_render
+	# Injury flags (Jeremy, 2026-11-22): light (unit map plus two render tests, about 35 s), so in shard 1.
+	python3 -m unittest tests.test_injury_flag
+	python3 -m unittest tests.test_injury_flag_render
+	# JEG-1755: new tests for shard 1 go in tests/registry/ with shard: 1.
+	python3 tests/registry/run.py --shard 1
 
 test-core-shard-2:
+	# 2026-11-25 rebalance: moved from shard 1 (about 1.8 min).
+	python3 -m unittest tests.test_v2_phone_context_row_render
+	python3 -m unittest tests.test_v2_phone_trade_rows_render
 	python3 -m unittest tests.test_spec_reference_value_pipeline
 	python3 -m unittest tests.test_value_pipeline_engine
 	# JEG-1335: a 1 PPG fringe change moves no other player more than 1.0 DDF Value.
@@ -906,8 +1088,14 @@ test-core-shard-2:
 	node tests/test_v2_league_paste.js
 	# JEG-1538: connect.html paste reader (live roster-paste.js parity + real Yahoo phone/markdown pastes).
 	node tests/test_entry_league_paste.js
+	# JEG-1689: league settings read from a paste (team count, lineup, bench, K and DEF; notice copy).
+	node tests/test_paste_settings.js
+	# 2026-11-22: a defense line is never a team name in a bare-name league paste.
+	node tests/test_rosterparse_defense_names.js
 	# JEG-1570: Sleeper import (fixture API responses, no live calls).
 	node tests/test_sleeper_import.js
+	node tests/test_league_state.js
+	node tests/test_sleeper_league_state.js
 	python3 -m unittest tests.test_v2_trade_story
 	python3 -m unittest tests.test_v2_phone_customize_targets_render
 	python3 -m unittest tests.test_v2_phone_fallback_font_render
@@ -923,8 +1111,14 @@ test-core-shard-2:
 	python3 -m unittest tests.test_source_scale_agreement_retired
 	python3 -m unittest tests.test_value_reference_worked_example
 	python3 -m unittest tests.test_contract_qa_report
+	# Build a Trade lineup card (Jeremy, 2026-11-22): before / after lineups at 375 and 1440 on the USO fixture.
+	python3 -m unittest tests.test_build_lineup_card_render
+	# JEG-1755: new tests for shard 2 go in tests/registry/ with shard: 2.
+	python3 tests/registry/run.py --shard 2
 
 test-core-shard-3:
+	# 2026-11-25 rebalance: moved from shard 1 (about 3.6 min).
+	python3 -m unittest tests.test_week_history
 	python3 -m unittest tests.test_promotion_model_parity
 	python3 -m unittest tests.test_ppg_tie_parity
 	python3 -m unittest tests.test_source_curves_distinct
@@ -950,20 +1144,21 @@ test-core-shard-3:
 	node tests/node/league_status_check.cjs
 	python3 -m unittest tests.test_v2_phone_source_links_render
 	python3 -m unittest tests.test_v2_phone_zoom_render
-	python3 -m unittest tests.test_main_table_engine_parity
-	# JEG-1535: values.html engine parity, swap routes, and build_root_pages unit tests.
-	python3 -m unittest tests.test_values_page_engine_parity
 	# JEG-1539: team.html and find.html engine parity (same pattern as values page).
 	python3 -m unittest tests.test_team_engine_parity
 	# JEG-1560: partners.html ranking, reasons and copy rules on the engine.
 	python3 -m unittest tests.test_partners_rank_parity
 	python3 -m unittest tests.test_find_chart_links
+	# JEG-1647: the public-charts-agree filter on find.html.
+	python3 -m unittest tests.test_find_min_charts_filter
 	# JEG-1561: the Why panel (ddf-why.js) against finder.js, and its button on find.html.
 	python3 -m unittest tests.test_ddf_why
 	python3 -m unittest tests.test_league_card_pasted
 	python3 -m unittest tests.test_find_engine_parity
 	# JEG-1572: waiver-aware Natural fit on find.html (best available players vs the trade).
 	python3 -m unittest tests.test_find_waiver_alternative
+	# Find with an analyst chart on hold: fit on the other two, fails closed below two (Jeremy 2026-11-18).
+	python3 -m unittest tests.test_find_held_chart
 	# JEG-1558: opportunity tiers and roster-improvement percent (node unit tests).
 	python3 -m unittest tests.test_ddf_opportunity
 	python3 -m unittest tests.test_team_opportunity_render
@@ -972,15 +1167,32 @@ test-core-shard-3:
 	python3 -m unittest tests.test_legacy_routes
 	python3 -m unittest tests.test_legacy_links_state
 	python3 -m unittest tests.test_values_zero_override
+	# Values: find a player and see comparably valued players (values-search.js).
+	python3 -m unittest tests.test_values_player_search_render
 	python3 -m unittest tests.test_build_root_pages
 	# JEG-1537: build.html engine parity and the Compare a trade redirects.
 	python3 -m unittest tests.test_build_page_engine_parity
 	python3 -m unittest tests.test_build_swap_routes
+	# JEG-1633: Evaluate pickup on Waivers / Recommendations carries the league and pickup into Build a Trade.
+	python3 -m unittest tests.test_build_waiver_handoff
+	# JEG-1645: offer-card Build a Trade links carry the partner and Build a Trade preselects it.
+	python3 -m unittest tests.test_build_partner_handoff
+	# JEG-1635: Add from waivers in Any players with no league (typed roster and available players).
+	python3 -m unittest tests.test_build_any_waivers
 	# JEG-1559: offer message options by offer shape (table) and rendered at 1440/390.
 	node tests/node/build_offer_check.cjs
 	python3 -m unittest tests.test_build_offer_render
+	# JEG-1755: new tests for shard 3 go in tests/registry/ with shard: 3.
+	python3 tests/registry/run.py --shard 3
 
 test-core-shard-4:
+	# 2026-11-25 rebalance: moved from shard 1 (about 1.8 min).
+	python3 -m unittest tests.test_main_table_engine_parity
+	# 2026-11-22 rebalance: moved from shards 3 and 5 (shard 5 hit the 30-min job limit on several PRs).
+	# JEG-1535: values.html engine parity, swap routes, and build_root_pages unit tests.
+	python3 -m unittest tests.test_values_page_engine_parity
+	# JEG-1557: mobile defects, connect rework, caveats note, touch behavior (390 and 360, 1440 for the note).
+	python3 -m unittest tests.test_jeg1557_mobile_connect
 	python3 -m unittest tests.test_static_export
 	python3 -m unittest tests.test_rank_guard
 	python3 -m unittest tests.test_kdst_removed
@@ -1001,12 +1213,12 @@ test-core-shard-4:
 	python3 -m unittest tests.test_compare_evidence_view_contract
 	python3 -m unittest tests.test_v2_phone_landscape_render
 	python3 -m unittest tests.test_v2_hamburger_nav_render
+	python3 -m unittest tests.test_source_freshness_render
 	python3 -m unittest tests.test_v2_phone_trade_actions_render
 	python3 -m unittest tests.test_disagreement_units_render
 	python3 -m unittest tests.test_bench_share_readout_matches_reference
 	python3 -m unittest tests.test_bench_budget_cut_render
 	python3 -m unittest tests.test_position_weights_setter
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_week_calendar
@@ -1023,6 +1235,8 @@ test-core-shard-4:
 	# one-player perturbation tests run in test-unit (reported, not blocking) until
 	# JEG-1511 fixes the ES-parts coupling; band math and end-to-end stay in the gate.
 	python3 -m unittest tests.test_waiver_band_line.BandMathTest tests.test_waiver_band_line.EndToEndTest
+	# JEG-1755: new tests for shard 4 go in tests/registry/ with shard: 4.
+	python3 tests/registry/run.py --shard 4
 
 # JEG-1335: split from shard 1, which passed its 30-minute job limit once the seat mix
 # made the engine-heavy suites (seeded hold build, desktop menu, view invariants) slower.
@@ -1039,21 +1253,27 @@ test-core-shard-5:
 	python3 -m unittest tests.test_learn_engine_parity
 	# JEG-1538: entry pages at the root (paste -> recognition, setup -> live league store, link codec vectors, routes).
 	python3 -m unittest tests.test_entry_pages
-	# JEG-1557: mobile defects, connect rework, caveats note, touch behavior (390 and 360, 1440 for the note).
-	python3 -m unittest tests.test_jeg1557_mobile_connect
 	# JEG-1564: bookmark prompts, titles, league names, roster date freshness bands, header chip fit.
 	python3 -m unittest tests.test_bookmark_freshness
 	# JEG-1568: Edit league opens the start of the entry flow; Start fresh clears every listed key.
 	python3 -m unittest tests.test_edit_league
+	# JEG-1696: a kept league stays editable; Viewing as any team (league menu, step trail), banner back to yours, 375px.
+	python3 -m unittest tests.test_league_view_as_render
 	# JEG-1568 follow-up: one sticky Back/Next bar on every entry page (connect, setup, settings).
 	python3 -m unittest tests.test_entry_sticky_bar
 	# JEG-1570: connect.html with Sleeper selected loads the league from its link or ID.
 	python3 -m unittest tests.test_sleeper_entry
+	# JEG-1632: K and DEF slots in Settings (roster spots, link round trip, values unchanged, convention twins).
+	python3 -m unittest tests.test_jeg1632_kdef_slots
+	# JEG-1689: a paste sets team count and lineup; League settings marks each "From your paste" until confirmed.
+	python3 -m unittest tests.test_jeg1689_paste_settings_render
 	python3 -m unittest tests.test_missing_section_render
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_search_players_universe
 	python3 -m unittest tests.test_published_league_settings_engine
 	python3 -m unittest tests.test_player_tags
+	# JEG-1755: new tests for shard 5 go in tests/registry/ with shard: 5.
+	python3 tests/registry/run.py --shard 5
 
 # Daily render sweep (JEG-976): the green headless render modules that are in neither test-core nor
 # test-unit-modules (about 25 min together). Run by .github/workflows/render-sweep.yml, dispatched daily
@@ -1069,6 +1289,11 @@ test-render-sweep:
 # tests/test_render_sweep_shards.py fails otherwise, so a module added to test-render-extra must also
 # be added to one shard. Balanced by the per-module times of run 40287913420 (about 25 minutes each;
 # modules that run had not reached, at 80 s assumed, are spread by that guess).
+# JEG-1546: render-sweep.yml runs a shard through run_suite.py (keeps going past a red module and lists every failed
+# one), so one red module no longer hides the rest of its shard. `make test-render-sweep-N` still stops at the first red.
+test-render-sweep-shard:
+	python3 tests/run_suite.py test-render-sweep-$(SHARD)
+
 test-render-sweep-1:
 	# JEG-1389: settings reload regression, previously missing from all run lists.
 	python3 -m unittest tests.test_jeg1389_link_settings_reload_render
@@ -1133,6 +1358,8 @@ test-render-sweep-3:
 	# shard, because a make recipe stops at its first red module and this one would otherwise never run.
 	python3 -m unittest tests.test_compare_evidence_view_render
 	python3 -m unittest tests.test_v2_consistency_render
+	# JEG-1546: JEG-1403 added this to test-render-extra but to no shard (test_render_sweep_shards red); 18 tests, about 3 min, green on 2026-11-08 (Mac).
+	python3 -m unittest tests.test_uso_site_journey_render
 	python3 -m unittest tests.test_v2_a11y_batch1_render
 	python3 -m unittest tests.test_v2_a11y_batch2_render
 	python3 -m unittest tests.test_v2_chart_height_render
@@ -1151,6 +1378,12 @@ test-render-sweep-3:
 	python3 -m unittest tests.test_jeg1249_league_site_render
 	python3 -m unittest tests.test_league_problems_render
 	python3 -m unittest tests.test_v2_league_phone_render
+
+# JEG-1546 (2026-11-08): shard 3 hit its 60-minute timeout on the first full run (run 42536442898; 59.8 min at its
+# 25th of 31 modules, test_v2_league_tables_render alone 16.9 min while red, JEG-1584). Its tail moved here.
+test-render-sweep-4:
+	# JEG-1923: non-blocking until JEG-1930 (see test-render-extra).
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_v2_league_tables_render
 	python3 -m unittest tests.test_jeg1213_acceptance_render
 	python3 -m unittest tests.test_v2_overrides_basis_render
@@ -1167,6 +1400,9 @@ test-render-sweep-3:
 	python3 -m unittest tests.test_v2_finder_teams_render
 
 test-render-extra:
+	# JEG-1923 (Jeremy 2026-12-11, "non-blocking for now"): out of test-core until JEG-1930
+	# sets what DDF Value expects with USA Today/FantasyPros final at Week 12 on the pinned snapshot.
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_uso_site_journey_render
 	python3 -m unittest tests.test_jeg1389_link_settings_reload_render
 	python3 -m unittest tests.test_jeg1389_switch_redraw_render

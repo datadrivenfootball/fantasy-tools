@@ -25,7 +25,7 @@
   /* ---- The one switch. The GoatCounter site code: the "abc" in https://abc.goatcounter.com. Empty = off. ---- */
   var GOATCOUNTER_CODE = '';
   /* Counting happens only on the live site (not local copies, previews on other hosts, or tests). */
-  var HOSTS = ['datadrivenfootball.github.io'];
+  var HOSTS = ['ddf.galleryparkholdings.com', 'datadrivenfootball.github.io'];  // JEG-1748: custom domain
 
   /* Page file -> the fixed label sent as the page view. A page not listed sends no page view. */
   var PAGES = {
@@ -33,6 +33,7 @@
     'connect.html': '/entry/connect',        // Add your league
     'setup.html': '/entry/setup',            // Which team is yours?
     'settings.html': '/entry/settings',      // Settings
+    'teams.html': '/entry/teams',            // Edit teams
     'team.html': '/workspace/team',          // Team assessment
     'explore.html': '/workspace/explore',    // Pick players
     'partners.html': '/workspace/partners',  // Pick trading partners
@@ -47,7 +48,7 @@
   /* The DDF connector's tool names (09-mcp-server tools.ts). */
   var TOOLS = ['get_values', 'get_player_value', 'trade_targets', 'compare_trade', 'read_state', 'make_state',
     'site_next_steps', 'find_trades', 'find_trades_league', 'risers_fallers', 'audit_values', 'explain'];
-  var EVENTS = ['league-added/paste', 'league-added/link', 'league-added/sleeper', 'league-added/manual',
+  var EVENTS = ['league-added/paste', 'league-added/link', 'league-added/sleeper', 'league-added/espn', 'league-added/manual',
     'settings-confirmed', 'bookmark-clicked', 'bookmark-again', 'trade-message-copied', 'value-override-set',
     'start-fresh', 'visit/direct', 'visit/saved-link', 'visit/other-tag', 'device/phone', 'device/desktop'];
   CLIENTS.forEach(function(c){

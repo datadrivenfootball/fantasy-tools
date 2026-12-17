@@ -318,6 +318,10 @@ case "$1" in
     mkdir -p output
     echo "{{\\"held\\": [$HELD], \\"success\\": true}}" > output/comparison-chain-status.json
     exit 0;;
+  pipelines/candidate_evidence.py)
+    # JEG-1521 (e1bc511d6) runs validate as `candidate_evidence.py run ... -- make validate-data`:
+    # run the wrapped command, so the fake make still sees the anchor.
+    while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done; shift; exec "$@";;
 esac
 exit 0
 """

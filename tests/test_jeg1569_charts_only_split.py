@@ -1,9 +1,9 @@
 """JEG-1569: DDF_VALUE_SPLIT=charts builds DDF Value's position split (VP-4) from
 the trade charts in I only, and DDF Projections' from the projections in I only.
-Default off (DDF_VALUE_SPLIT_DEFAULT "all"); the flip waits for Jeremy's go.
+Live since the flip (DDF_VALUE_SPLIT_DEFAULT "charts"); "all" is the old split.
 
 Checks, on the week-9 fixture at half PPR 12 teams, 1QB and superflex:
-- the default (no flag) equals ddf_split="all" exactly;
+- the default (no flag) equals ddf_split="charts" exactly (the flip);
 - with the flag the weights equal the mean of the included charts' own
   ES-15.1 weights (the projections contribute nothing to the split);
 - the flag moves nothing else upstream: allocation and waiver lines are equal;
@@ -43,7 +43,7 @@ class ChartsOnlySplit(unittest.TestCase):
     def test_split(self):
         for sf in (0, 1):
             default, live, charts = self._pair(sf)
-            self.assertEqual(default["ddfWeights"], live["ddfWeights"])
+            self.assertEqual(default["ddfWeights"], charts["ddfWeights"])  # the flip: default is "charts"
             inc = [k for k in charts["included"]
                    if vr.FAMILY[k] == "chart" and charts["sources"][k]["weights"] is not None]
             self.assertGreaterEqual(len(inc), 1)
@@ -70,6 +70,7 @@ class ChartsOnlySplit(unittest.TestCase):
         for sf in (0, 1):
             _default, live, charts = self._pair(sf)
             self.assertNotIn("ddfWeightsProjections", live)
+            self.assertIn("ddfWeightsProjections", _default)
             live_res = vr.Setting(self.inp, "half_ppr", 12, sf, ddf_split="all").result()
             for key in ("ddf_split", "ddf_weights_projections", "group_budgets_projections"):
                 self.assertNotIn(key, live_res)
@@ -107,7 +108,12 @@ class SpecReferenceEqualsReferenceOnTheChartsSplit(unittest.TestCase):
         data = pl.load(pl.default_paths())
         cfg = pl.lineup_config()
         lineup = sp.resolve_lineup(cfg) if cfg else None
-        inp = vr.Inputs.load(today=date(2026, 11, 7))
+        # JEG-1791: the reference reads the same day as the live snapshot the spec reference
+        # loads (the served data's content week). A fixed 2026-11-07 put the reference in
+        # Week 9 while the snapshot moved on, so the two included different charts. Neither
+        # side has a week view here (the spec reference has none), so no hist.
+        from tests.test_week_history import _fixture_today
+        inp = vr.Inputs.load(today=date.fromisoformat(_fixture_today()))
         for split in ("all", "charts"):
             for sc, t, sf in (("ppr", 12, 0), ("half_ppr", 12, 1), ("standard", 10, 0)):
                 with self.subTest(split=split, setting=(sc, t, sf)):
@@ -158,7 +164,9 @@ class EngineEqualsReferenceOnTheChartsSplit(unittest.TestCase):
     def test_weights_and_values(self):
         for league, kw, extra in self.CASES:
             with self.subTest(league=league, extra=extra):
-                st = vr.Setting(self.inp, ddf_split="charts", **kw)
+                # JEG-1791: the reference prices the same week view as the engine (history
+                # served weeks, no carry-forward), as test_jeg1366 does since JEG-1697 (#1487).
+                st = vr.Setting(self.inp, ddf_split="charts", hist=vr.History(vr.HISTORY), **kw)
                 res = st.result()
                 got = self.edge({**league, "split": "charts"}, "--dump-weights", "1", *extra)
                 self.assertEqual(got.get("ddf_split"), "charts")
@@ -174,13 +182,16 @@ class EngineEqualsReferenceOnTheChartsSplit(unittest.TestCase):
                 self.assertEqual(bad[:10], [], f"{len(bad)} players differ")
 
     def test_default_request_is_the_live_split(self):
-        got = self.edge({"scoring": "ppr", "teams": 12}, "--dump-weights", "1")
+        # The flip: a request with no split is on "charts"; split=all is the old split, with none of the new keys.
+        default = self.edge({"scoring": "ppr", "teams": 12}, "--dump-weights", "1")
+        self.assertEqual(default.get("ddf_split"), "charts")
+        got = self.edge({"scoring": "ppr", "teams": 12, "split": "all"}, "--dump-weights", "1")
         self.assertNotIn("ddf_split", got)
-        res = vr.Setting(self.inp, "ppr", 12, ddf_split="all").result()
+        res = vr.Setting(self.inp, "ppr", 12, ddf_split="all", hist=vr.History(vr.HISTORY)).result()
         for g, v in res["ddf_weights"].items():
             self.assertAlmostEqual(got["ddf_weights"][g], v, places=9, msg=g)
         bogus = self.edge({"scoring": "ppr", "teams": 12, "split": "projections"}, "--dump-weights", "1")
-        self.assertEqual(bogus, got)
+        self.assertEqual(bogus, default)
 
 
 if __name__ == "__main__":

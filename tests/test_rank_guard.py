@@ -245,11 +245,27 @@ class TestEngineKeepsOrderEverySetting(unittest.TestCase):
         self.assertEqual(order_problems(self.swept), [])
 
     def test_native_rank_is_the_publishers(self):
+        # The publisher's ranks for the week the page read FantasyCalc in. On a
+        # Tuesday FantasyCalc can serve the new week while the default view is
+        # still the previous one; the page then prices and ranks it on its saved
+        # previous week (JEG-1606), so that saved week is the publisher's order
+        # here (JEG-1628: replayed on chain run 42779961289's inputs, this
+        # assertion read the served week and would have held the week).
+        res = self.swept[("ppr", 12, "null")]
         doc = _fixture()
         keys = doc["player_keys"]
-        combo = doc["sources"]["fantasycalc"]["combos"]["full_12_qb1"]
-        expected = native_ranks({keys[s]: float(v) for s, v in combo["native"].items() if s in keys})
-        ranks = self.swept[("ppr", 12, "null")]["ranks"]["fantasycalc"]
+        read_week = res["weeks"].get("fantasycalc")
+        index = json.loads((REPO / "data/history/index.json").read_text(encoding="utf-8"))
+        served_week = (index.get("served", {}).get("fantasycalc") or {}).get("week")
+        if isinstance(read_week, int) and isinstance(served_week, int) and read_week != served_week:
+            saved = json.loads((REPO / f"data/history/week-{read_week}.json").read_text(encoding="utf-8"))
+            natives = saved["sources"]["fantasycalc"]["natives"]["ppr"]
+            expected = native_ranks({int(k): float(v) for k, v in natives.items()
+                                     if int(k) in set(keys.values())})
+        else:
+            combo = doc["sources"]["fantasycalc"]["combos"]["full_12_qb1"]
+            expected = native_ranks({keys[s]: float(v) for s, v in combo["native"].items() if s in keys})
+        ranks = res["ranks"]["fantasycalc"]
         top = sorted(expected, key=lambda k: expected[k])[:10]
         self.assertEqual({k: ranks.get(str(k)) for k in top}, {k: expected[k] for k in top})
 
@@ -371,6 +387,116 @@ class TestEngineKeepsOrderWithHeldLaggingChart(TestEngineKeepsOrderInTransition)
         for setting, state in self.states.items():
             view = state["views"][str(state["week"])]
             self.assertNotIn("cbs", view["missing_sources"], (setting, state))
+
+
+class TestEngineKeepsOrderWithLiveHolds(TestEngineKeepsOrderInTransition):
+    """Chain runs 42704839004 and 42720406111 (2026-11-09): the built fixture
+    had ESPN, CBS ROS and Razzball on red fidelity holds. The replay kept
+    them, so only FantasyCalc and FantasyPros (2 of 4 counted charts) served
+    the newest week and the default view fell back a week: the replay was no
+    longer the transition this class checks. transition_overrides now clears
+    every hold; this feeds it that chain state and it must stay a transition.
+    (The fallen-back view itself is checked in the next class.)"""
+
+    LIVE_HELD = ("espn", "cbsros", "razzball")
+
+    @classmethod
+    def _live_held_fixture(cls, W, doc=None):
+        """The fixture with exactly LIVE_HELD held. Every other hold is cleared first
+        (JEG-1626, chain runs 43129080024 to 43187634152): the subclass keeps holds,
+        so a live red fidelity hold on FantasyCalc hid it from DDF Value and the replay
+        was 1 of 3 charts on the newest week, not the 2 of 4 it names."""
+        from tests._holds import without_holds
+        doc = without_holds(doc if doc is not None
+                            else json.loads((W.DIST / W.FIXTURE_ASSET).read_text(encoding="utf-8")))
+        for key in cls.LIVE_HELD:
+            doc["sources"][key]["validationHold"] = {"reason": "fidelity: scrape_validity", "hold_level": "red"}
+        return doc
+
+    @classmethod
+    def _overrides(cls, W):
+        return W.transition_overrides(fixture=cls._live_held_fixture(W))
+
+    def test_the_replay_clears_the_live_holds(self):
+        from tests import test_week_history as W
+        doc = json.loads(self.overrides[W.FIXTURE_ASSET])
+        # The only holds left are the replay's own (a chart off the replay's
+        # newest week, JEG-1618), never a live one.
+        held = {k: (s.get("validationHold") or s.get("promotionHold")) for k, s in doc["sources"].items()
+                if isinstance(s, dict) and (s.get("validationHold") or s.get("promotionHold"))}
+        live = {k for k, h in held.items() if not str(h.get("reason", "")).startswith("transition replay:")}
+        self.assertEqual(live, set(), held)
+
+
+class TestEngineKeepsOrderWhenTheDefaultFallsBack(TestEngineKeepsOrderWithLiveHolds):
+    """The same chain state with its holds kept: the default view is the
+    previous week, and FantasyCalc and FantasyPros (already on the newest
+    week) are priced on their saved previous week. Their native ranks must
+    come from that saved week too. Before JEG-1606 getNativeRanks ranked them
+    on the served week, so the page showed a newer rank next to an older
+    value (1854 FantasyCalc and 999 FantasyPros inversions at ppr/12). A
+    reader sees this view at the start of every transition and whenever they
+    pick the previous week."""
+
+    MOVED = ("fantasycalc", "fantasypros")
+
+    @classmethod
+    def _overrides(cls, W):
+        # JEG-1700: the scenario names MOVED as on the newest week; pin them there when the
+        # day's data has one still a week behind (FantasyPros at the Week 12 rollover).
+        return W.transition_overrides(fixture=cls._live_held_fixture(W), keep_holds=True, pin_newest=cls.MOVED)
+
+    def test_the_replay_clears_the_live_holds(self):
+        self.skipTest("this class keeps the live holds on purpose")
+
+    def test_the_replay_is_a_transition(self):
+        # Guards the sentinel: the holds tip the default view back a week and
+        # the moved charts are in it (read from their saved copy).
+        for setting, state in self.states.items():
+            newest = state["newest"]
+            self.assertEqual(state["week"], newest - 1, (setting, state))
+            self.assertEqual((state["on_newest"], state["total"]), (2, 4), (setting, state))
+            self.assertEqual({k: state["servedWeeks"].get(k) for k in self.MOVED},
+                             {k: newest for k in self.MOVED}, (setting, state))
+            self.assertTrue(set(self.MOVED) <= set(state["views"][str(state["week"])]["sources"]),
+                            (setting, state))
+
+    def test_lagging_charts_keep_order_in_their_own_week(self):
+        # Every chart is in the default view here; the moved ones are the point.
+        self.assertEqual(order_problems(self.swept), [])
+        for setting, res in self.swept.items():
+            default = self.states[setting[:2]]["week"]
+            self.assertEqual({k: res["weeks"][k] for k in PUBLISHED}, {k: default for k in PUBLISHED}, setting)
+
+    def test_a_reordered_moved_chart_still_fails(self):
+        setting = ("ppr", 12, "null")
+        res = copy.deepcopy(self.swept[setting])
+        ranks, indexed = res["ranks"]["fantasycalc"], res["indexed"]["fantasycalc"]
+        ordered = sorted((k for k in ranks if k in indexed), key=lambda k: float(ranks[k]))
+        first, second = next((a, b) for a, b in zip(ordered, ordered[1:]) if float(ranks[a]) != float(ranks[b]))
+        indexed[first], indexed[second] = indexed[second], indexed[first]
+        problems = order_problems({setting: res})
+        self.assertTrue([p for p in problems if " fantasycalc: " in p and "inversions" in p], problems)
+
+
+class TestLiveHeldFixtureIsPinned(unittest.TestCase):
+    """JEG-1626 regression (no browser): the replay's holds are exactly the
+    class's LIVE_HELD, whatever the live fixture holds. Fails before the fix:
+    the FantasyCalc red fidelity hold the chain wrote on 2026-11-12 survived."""
+
+    def test_a_live_hold_outside_live_held_is_cleared(self):
+        from tests import test_week_history as W
+        live = {"sources": {
+            "fantasycalc": {"validationHold": {"reason": "fidelity: publisher_vs_stored", "hold_level": "red",
+                                               "root": "fantasycalc"}},
+            "usatoday": {"validationHold": {"reason": "fidelity: publisher_vs_stored", "hold_level": "amber"}},
+            "cbs": {"promotionHold": {"reason": "chain hold: review hold"}},
+            "fantasypros": {}, "espn": {}, "cbsros": {}, "razzball": {}}}
+        for cls in (TestEngineKeepsOrderWithLiveHolds, TestEngineKeepsOrderWhenTheDefaultFallsBack):
+            doc = cls._live_held_fixture(W, doc=live)
+            held = {k for k, s in doc["sources"].items() if s.get("validationHold") or s.get("promotionHold")}
+            self.assertEqual(held, set(cls.LIVE_HELD), cls.__name__)
+        self.assertIn("validationHold", live["sources"]["fantasycalc"], "the input fixture is not mutated")
 
 
 class TestLaggingWeek(unittest.TestCase):

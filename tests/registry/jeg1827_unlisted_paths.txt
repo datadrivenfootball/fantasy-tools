@@ -1,0 +1,5 @@
+# JEG-1827: the /arc/ forwarding function, and /arc/ and /draft/ absent from dist nav.
+# Tests: function handler, security headers, 503/405/301 behavior, no-forward of cookies/auth.
+# /draft/ is served by the site build (JEG-1672), not a forwarder.
+shard: 1
+run: node --test tests/test_jeg1827_unlisted_paths.js

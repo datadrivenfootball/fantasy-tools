@@ -9,12 +9,12 @@
 (function () {
   'use strict';
 
-  var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
+  /*<private>*/var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
   var LABELS = {
     cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc',
     espn: 'ESPN', cbsros: 'CBS rest of season', razzball: 'Razzball'
   };
-  var SCORING_LABEL = { standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR' };
+  /*</private>*/var SCORING_LABEL = { standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR' };
   var SLOT_KEYS = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX', 'BENCH'];
   var finite = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
 
@@ -36,7 +36,7 @@
     };
   }
 
-  function fillPathOf(vp, source, pos, pk) {
+  /*<private>*/function fillPathOf(vp, source, pos, pk) {
     var o = vp.sources && vp.sources[source], e = o && o.positions && o.positions[pos] && o.positions[pos].estimates;
     return e && e[pk] ? e[pk].path || null : null;
   }
@@ -166,7 +166,9 @@
     var vsrc = (ins.valuePipeline && ins.valuePipeline.sources && ins.valuePipeline.sources[source]) || {};
     var posInfo = (vsrc.positions && vsrc.positions[p.pos]) || {};
     var rates = vsrc.rates || {};
-    var vp = ins.valuePipeline || {}, W = vp.ddfWeights || {}, groups = vsrc.groups || {};
+    var vp = ins.valuePipeline || {}, groups = vsrc.groups || {};
+    /* JEG-1569 (VP-4.6): on the charts-only split a projection is paid on its own family's weights, W_proj. */
+    var W = (vp.ddfSplit === 'charts' && vsrc.family === 'projection' && vp.ddfWeightsProjections) || vp.ddfWeights || {};
     var budget = function (g) { return finite(vp.pie) !== null && finite(W[g]) !== null ? vp.pie * W[g] : null; };
     var movedGroups = (vsrc.unfundedMoved || []).concat(vsrc.unfundedGroups || []).reduce(function (acc, m) {
       [m.from, m.to, m.group].forEach(function (g) { if (g) acc[g] = true; }); return acc;
@@ -188,7 +190,7 @@
         rostered: finite(cs.rostered), players: finite(cs.players) } : null,
       starterLineParts: starterLineParts(ins, source, p.pos, posInfo),
       waiverLineParts: waiverLineParts(snap, source, p.pos, posInfo), leagueRostered: finite(posInfo.rostered),
-      starterWeightInputs: weightInputs(vp, sg, p.pos), fillInWeightInputs: weightInputs(vp, bg, p.pos),
+      starterWeightInputs: weightInputs(vp, sg, p.pos, vsrc.family), fillInWeightInputs: weightInputs(vp, bg, p.pos, vsrc.family),
       allocationParts: allocationParts(vp, p.pos),
       fillPath: est ? est.path || null : null,
       sigmaRel: sigmaRel, sigmaFloor: sigmaFloor, sigma: sigma,
@@ -310,29 +312,36 @@
     if (e) { expected = {}; F.forEach(function (f) { expected[f] = finite(e[f]); }); }
     return { list: list, expected: expected };
   }
-  function groupMean(vp, group, pos) {
+  /* JEG-1569 (VP-4.6): on the charts-only split DDF Value's weights W average the included trade charts only, and
+     a projection is priced on W_proj, the same average over the included projections. null = every included source. */
+  function splitFamily(vp, sourceFamily) {
+    if (!vp || vp.ddfSplit !== 'charts') return null;
+    return sourceFamily === 'projection' && vp.ddfWeightsProjections ? 'projection' : 'chart';
+  }
+  function groupMean(vp, group, pos, family) {
     var srcs = vp.sources || {};
     var rows = (vp.included || []).filter(function (s) {
       var o = srcs[s];
-      return o && o.weights && finite(o.weights[group]) !== null && !(o.positions && o.positions[pos] && o.positions[pos].method === 'no_players');
+      return o && (!family || o.family === family) && o.weights && finite(o.weights[group]) !== null && !(o.positions && o.positions[pos] && o.positions[pos].method === 'no_players');
     }).map(function (s) { return { source: s, label: LABELS[s] || s, share: srcs[s].weights[group] }; });
     return rows.length ? { rows: rows, mean: rows.reduce(function (t, r) { return t + r.share; }, 0) / rows.length } : null;
   }
   var ROLES = ['starter', 'bench'];
   var POS4 = ['QB', 'RB', 'WR', 'TE'];
   /* R7-CX-01: each DDF weight's derivation, read back from the engine's own inputs (value-model.js vpWeightsOver, ES-15.1
-     and JEG-1366, then VP-4 saved position shares). Default: each group's weight is the mean of the included sources' own
-     shares, renormalized over the 8 groups. In a league with two or more QB slots and no superflex, the QB groups are the
+     and JEG-1366, then VP-4 saved position shares). Default (JEG-1569 charts-only split): each group's weight is the
+     mean of the included trade charts' own shares, renormalized over the 8 groups; on the old "all" split, of every
+     included source's. In a league with two or more QB slots and no superflex, the QB groups are the
      mean of the included projections' own QB shares (held ones too) and RB, WR and TE keep their relative shares of the
      rest. Saved position shares then scale each position's starter and bench weights to its share, in their own ratio.
      The page prints the derivation only when it reproduces the engine's weight (verified); otherwise it names the gap. */
-  function twoQbRule(vp) {
+  function twoQbRule(vp) {  /* off on the charts-only split (JEG-1569 decision 4) */
     var st = vp.setting || {}, slots = st.slots || {};
     return Math.floor(Number(slots.QB) || 0) >= 2 && !(Number(st.superflex) > 0) && vp.ddfSplit !== 'charts';
   }
-  function weightModel(vp) {
+  function weightModel(vp, family) {
     var srcs = vp.sources || {}, means = {}, total = 0;
-    POS4.forEach(function (p) { ROLES.forEach(function (role) { var g = p + '|' + role, m = groupMean(vp, g, p); means[g] = m; total += m ? m.mean : 0; }); });
+    POS4.forEach(function (p) { ROLES.forEach(function (role) { var g = p + '|' + role, m = groupMean(vp, g, p, family); means[g] = m; total += m ? m.mean : 0; }); });
     var base = {}, two = null;
     POS4.forEach(function (p) { ROLES.forEach(function (role) { var g = p + '|' + role; base[g] = means[g] && total > 0 ? means[g].mean / total : 0; }); });
     if (twoQbRule(vp)) {
@@ -361,17 +370,19 @@
     });
     return { means: means, total: total, base: base, two: two, shares: shares, final: final };
   }
-  function weightInputs(vp, group, pos) {
-    var m = groupMean(vp, group, pos);
-    var W = vp.ddfWeights ? finite(vp.ddfWeights[group]) : null;
+  function weightInputs(vp, group, pos, sourceFamily) {
+    var family = splitFamily(vp, sourceFamily);
+    var m = groupMean(vp, group, pos, family);
+    var Wset = family === 'projection' ? vp.ddfWeightsProjections : vp.ddfWeights;
+    var W = Wset ? finite(Wset[group]) : null;
     if (!m || W === null) return null;
-    var M = weightModel(vp), srcs = vp.sources || {}, role = group.split('|')[1];
+    var M = weightModel(vp, family), srcs = vp.sources || {}, role = group.split('|')[1];
     var sh = M.shares ? finite(M.shares[pos]) : null;
     /* The 2-QB rescale and saved shares are ratios, applied in each league allocation and then averaged, so the
        derivation from the averaged source shares lands close to the engine's weight, not on it (about 1e-5 here). */
     var gap = Math.abs(M.final[group] - W);
     var out = { rows: m.rows, mean: m.mean, weight: W, total: M.total, base: M.base[group], computed: M.final[group],
-      verified: gap <= 5e-4, exact: gap <= 5e-6 };
+      verified: gap <= 5e-4, exact: gap <= 5e-6, split: family ? family + 's' : 'all' };
     if (M.two) {
       out.twoQb = { projections: M.two.projections.map(function (s) { return { source: s, label: LABELS[s] || s, share: srcs[s].weights['QB|' + role] }; }),
         qbStarter: M.two.qbStarter, qbBench: M.two.qbBench, remainder: M.two.remainder, restRaw: M.two.restRaw };
@@ -408,21 +419,71 @@
     return url;
   }
 
-  /* Settings checked on this page apply to this page only: the engine's own setters with publish off, never
+  /*</private>*//*<public>function snapshot() {
+    var E = engine();
+    var C = E.controls();
+    var settings = currentSettings(C);
+    var meta = (E.meta && E.meta()) || {};
+    var players = [];
+    C.getAllRows().forEach(function (row) {
+      var overridden = row.valueOverride !== undefined && row.valueOverride !== null;
+      var ddf = finite(row.ddfPipelineValue);
+      if (ddf === null) return;
+      players.push({
+        player_key: row.player_key, name: row.name, pos: row.pos, team: row.team || '',
+        ddf: ddf, tier: row.ddfTier || null, vaw: finite(row.vaw),
+        override: overridden ? finite(row.values && row.values.ddf_value) : null,
+        overrideSet: overridden
+      });
+    });
+    players.sort(function (a, b) { return b.ddf - a.ddf || a.player_key - b.player_key; });
+    players.forEach(function (p, i) { p.rank = i + 1; });
+    return {
+      settings: settings,
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null },
+      players: players,
+      overrides: players.filter(function (p) { return p.overrideSet; }).length
+    };
+  }
+
+  </public>*//* Settings checked on this page apply to this page only: the engine's own setters with publish off, never
      DDF.engine.apply (which saves them as the reader's league). With no settings the engine keeps the reader's
      saved league, which ddf-engine.js applied before `ready` resolved. */
-  function applyHere(C, s) {
-    if (s.scoring) C.setScoring(s.scoring, false);
+  /*<public>var appliedKey = null, pending = 0;
+  function whenReady(E) {
+    return new Promise(function (resolve, reject) {
+      var off = null;
+      var check = function () {
+        var st = E.status ? E.status().state : 'ready';
+        if (st === 'working') return false;
+        if (off) off();
+        if (st === 'ready') resolve(); else reject(new Error('no values for these settings'));
+        return true;
+      };
+      if (!check()) off = E.on(check);
+    });
+  }
+  </public>*/function applyHere(C, s) {
+    /*<private>*/if (s.scoring) C.setScoring(s.scoring, false);
     if (s.teams) C.setTeams(Number(s.teams), false);
-    if (s.roster) Object.keys(s.roster).forEach(function (k) { C.setRosterSpot(k, s.roster[k], false); });
+    if (s.roster) Object.keys(s.roster).forEach(function (k) { C.setRosterSpot(k, s.roster[k], false); });/*</private>*//*<public>var st = C.getState(), r = C.getRosterShape(), want = {}, roster = {};
+    if (s.scoring && s.scoring !== st.scoring) want.scoring = s.scoring;
+    if (s.teams && Number(s.teams) !== Number(st.teams)) want.teams = Number(s.teams);
+    if (s.roster) Object.keys(s.roster).forEach(function (k) { if (Number(s.roster[k]) !== Number(r[k])) roster[k] = Number(s.roster[k]); });
+    if (Object.keys(roster).length) want.roster = roster;
+    var key = JSON.stringify(want);
+    if (key === '{}') { appliedKey = null; return; }
+    if (key === appliedKey) return;
+    appliedKey = key;
+    C.setLeague(want);</public>*/
   }
   /* Learn explains the default DDF Value (the four-chart mean), so a reader's own value basis is set aside on this
      page only (publish off; ddf-engine.js keeps it saved) and named in the page's notes. */
   function readerBasisLabel(E) {
     var rec = E.basis ? E.basis() : null;
-    if (!rec || !rec.mode || rec.mode === 'default') return null;
+    if (!rec || !rec.mode || rec.mode === 'default') return null;/*<private>*/
     if (rec.mode === 'single') return (LABELS[rec.source] || rec.source) + ' only';
-    return 'a blend of ' + (rec.sources || []).map(function (s) { return LABELS[s] || s; }).join(', ');
+    return 'a blend of ' + (rec.sources || []).map(function (s) { return LABELS[s] || s; }).join(', ');/*</private>*/
   }
   function pinDefaultBasis(C) {
     var b = C.getBasis ? C.getBasis() : null;
@@ -431,19 +492,28 @@
   function load(settings) {
     var E = engine();
     if (!E) return Promise.reject(new Error('engine missing'));
-    return E.ready.then(function (C) {
+    /*<public>pending += 1;
+    var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
+    </public>*/return E.ready.then(function (C) {
       C = E.controls() || C;
       pinDefaultBasis(C);
       if (settings) applyHere(C, settings);
-      var snap = snapshot();
+      /*<private>*/var snap = snapshot();
       snap.readerBasis = readerBasisLabel(E);
-      return snap;
-    });
+      return snap;/*</private>*//*<public>return whenReady(E).then(function () {
+        var snap = snapshot();
+        snap.readerBasis = readerBasisLabel(E);
+        return snap;
+      });</public>*/
+    })/*<public>.then(done, fail)</public>*/;
   }
 
   window.DDFLearnEngine = {
-    CHARTS: CHARTS, LABELS: LABELS, SCORING_LABEL: SCORING_LABEL,
-    load: load, snapshot: snapshot, health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,
-    rosterLabel: rosterLabel, onRebuild: function (fn) { var E = engine(); if (E && E.on) E.on(fn); }
+    /*<private>*/CHARTS: CHARTS, LABELS: LABELS, /*</private>*/SCORING_LABEL: SCORING_LABEL,
+    load: load, snapshot: snapshot, /*<private>*/health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,/*</private>*/
+    rosterLabel: rosterLabel, onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); }/*</private>*//*<public>function (fn) {
+      var E = engine();
+      if (E && E.on) E.on(function () { if (!pending && !(E.status && E.status().state === 'working')) fn(); });
+    }</public>*/
   };
 })();

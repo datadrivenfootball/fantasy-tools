@@ -97,19 +97,36 @@ def live_rows():
     return [{"player_key": k, "name": k, "values": v} for k, v in res["views"]["indexed"].items()]
 
 
-def run(trade_js: Path, pools: dict) -> dict:
+def live_charts(rows) -> list[str]:
+    """The charts of CHARTS that price at least one player in the live rows."""
+    return [c for c in CHARTS if any((r["values"] or {}).get(c) is not None for r in rows)]
+
+
+def week_view_charts() -> list[str] | None:
+    """The charts of CHARTS served on the live week view's own week (history index), or None
+    without a week view. A chart still on last week is left out of the view (no carry-forward;
+    Jeremy 2026-12-02: "ddf shouldn't use old data in it. It shouldn't average in stale sources.")."""
+    sys.path.insert(0, str(ROOT / "pipelines"))
+    import value_reference as R
+    view = R.Setting(R.Inputs.load(R.FIXTURE, R.PLAYERS), "ppr", 12, 0, hist=R.History(R.HISTORY)).week_view()
+    if not view:
+        return None
+    return [c for c in CHARTS if view["served_weeks"].get(c) == view["week"]]
+
+
+def run(trade_js: Path, pools: dict, charts=CHARTS) -> dict:
     if not shutil.which("node"):
         raise unittest.SkipTest("node is not installed")
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
-        json.dump({"pools": pools, "charts": CHARTS}, f)
+        json.dump({"pools": pools, "charts": list(charts)}, f)
     out = subprocess.run(["node", "-e", HARNESS, str(trade_js), f.name], check=True, capture_output=True, text=True)
     return json.loads(out.stdout)
 
 
-def check(trade_js: Path, pools: dict) -> list[str]:
+def check(trade_js: Path, pools: dict, charts=CHARTS) -> list[str]:
     errors = []
     try:
-        got = run(trade_js, pools)
+        got = run(trade_js, pools, charts)
     except subprocess.CalledProcessError as exc:
         return [f"harness failed: {exc.stderr[:300]}"]
     for name, res in got.items():
@@ -148,7 +165,22 @@ class MarketMissExamplesTest(unittest.TestCase):
         rows = live_rows()
         if rows is None:
             self.skipTest("the Python reference could not run on this checkout")
-        self.assertEqual(check(TRADE_JS, {"live ppr/12": rows}), [])
+        # The compared charts are the ones this week's reference prices, as on the page (v2.js passes the included
+        # charts): after a rollover a chart still on last week is left out (2026-11-17: USA Today on Week 10).
+        charts = live_charts(rows)
+        # JEG-1791: during a transition the view can hold only two charts (2026-12-02: FantasyPros and
+        # USA Today on Week 12, the view on Week 13). Every chart served on the view's week must price,
+        # so a chart missing for any other reason still fails; two is the least a comparison needs.
+        on_week = week_view_charts()
+        if on_week is not None:
+            self.assertEqual(charts, on_week, "a chart on the view's week prices no one")
+        self.assertGreaterEqual(len(charts), 2, f"fewer than 2 charts priced this week: {charts}")
+        if len(charts) < 3:
+            # Below MIN_DEAL_CHARTS (3, app/v2/trade.js) the picker gives none and the page shows the
+            # JEG-1190 sample; test_synthetic_pool covers the examples themselves.
+            self.assertEqual(run(TRADE_JS, {"live ppr/12": rows}, charts)["live ppr/12"]["picks"], [])
+            return
+        self.assertEqual(check(TRADE_JS, {"live ppr/12": rows}, charts), [])
 
     def test_checks_fail_on_broken_builds(self):
         source = TRADE_JS.read_text(encoding="utf-8")

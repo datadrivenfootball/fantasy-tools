@@ -187,18 +187,35 @@ def check(page, tag, width) -> list[str]:
     if page.evaluate("() => document.documentElement.scrollWidth - innerWidth") > 0:
         errors.append(tag + "the page scrolls sideways with the team summary shown")
 
-    # Changing the league scoring rebuilds the card from the new rows.
-    page.evaluate("""() => { window.TradeValueCurveControls.setScoring('standard');
-      document.dispatchEvent(new CustomEvent('ddf:league-settings-changed', {detail: {reason: 'settings', notes: []}})); }""")
-    page.wait_for_timeout(700)
+    # Changing the league scoring rebuilds the card from the new rows. The change must move the totals by well over the
+    # rounding tolerance, or a card that was never rebuilt still reads "close": after the 54674fbe0 bake, PPR -> standard
+    # moved Your team by 0.24 and the "card not rebuilt" mutation went uncaught. So try each scoring until both teams move.
+    # JEG-1700: with FantasyPros Week 12 (a scoring-agnostic chart) in the blend no scoring alone moved the second
+    # sample team by 1.0 (0.6 to 1.03 depending on the day), so after the scorings try scoring with a team-count change.
+    # The card must rebuild on either; the 1.0 bar is unchanged.
+    start = {side: page.evaluate(INDEP, side)["total"] for side in ("Mine", "Theirs")}
+    moved = False
+    changes = [(scoring, None) for scoring in ("standard", "ppr", "half_ppr")]
+    changes += [(scoring, teams) for teams in (8, 14, 10) for scoring in ("standard", "ppr", "half_ppr")]
+    for scoring, teams in changes:
+        page.evaluate("""([s, t]) => { const C = window.TradeValueCurveControls; C.setScoring(s); if (t) C.setTeams(t);
+          document.dispatchEvent(new CustomEvent('ddf:league-settings-changed', {detail: {reason: 'settings', notes: []}})); }""",
+                      [scoring, teams])
+        page.wait_for_timeout(700)
+        now = {side: page.evaluate(INDEP, side) for side in ("Mine", "Theirs")}
+        if all(abs(now[side]["total"] - start[side]) >= 1.0 for side in now):
+            moved = True
+            break
+    if not moved:
+        errors.append(tag + "no league scoring or team-count change moved both teams' DDF totals by 1.0, so a stale card could not be told apart")
     after = page.evaluate(CARD)
     if not after:
         errors.append(tag + "the team summary disappeared after a league scoring change")
     else:
-        mine2 = page.evaluate(INDEP, "Mine")
-        got = number(after["ddf"]["mine"]["total"])
-        if mine2["count"] and (got is None or not close(got, mine2["total"])):
-            errors.append(tag + f"after a league change the DDF total is {after['ddf']['mine']['total']!r}, the new rows sum to {mine2['total']:.1f}")
+        for side, who in (("Mine", "mine"), ("Theirs", "theirs")):
+            got = number(after["ddf"][who]["total"])
+            if now[side]["count"] and (got is None or not close(got, now[side]["total"])):
+                errors.append(tag + f"after a league change {who} DDF total is {after['ddf'][who]['total']!r}, the new rows sum to {now[side]['total']:.1f}")
     return errors
 
 
@@ -411,7 +428,11 @@ def run_checks(overrides=None, viewports=((1366, 768), (390, 844), (375, 667)), 
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     errors = []
-    with _built_dist() as base, sync_playwright() as playwright:
+    # JEG-1791: the premise is "no week transition". Mid-rollover (2026-12-03: USA Today and FantasyPros on Week 12,
+    # the view on Week 13) the engine leaves the lagging charts out (no carry-forward), so the few-charts fixture had
+    # 1 usable chart and FantasyPros had no partial Total. Every source is pinned to the newest served week, after the
+    # CBS hold (tests/_served_weeks.py, as #1487).
+    with _built_dist(pin_weeks=True) as base, sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium_executable(playwright))
         except PlaywrightError as exc:

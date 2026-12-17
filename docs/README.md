@@ -31,11 +31,13 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [research/projection-influence-ledger/](research/projection-influence-ledger/) | Record | JEG-1280 | 2026-10-29 | Offline ledger splitting each chart DDF Value move from projection inputs into lineup, bench, fill-in and position-weight stages (816 pairs, default league only). |
 | [feature-contract.md](feature-contract.md) | Maintained | unknown | unknown | Front-end feature contract with numbered IDs (GL-xx etc.); mirror of the Google Doc. |
 | [contract/feature-contract-id-map.md](contract/feature-contract-id-map.md) | Maintained | JEG-602 | 2026-10-22 | Maps every contract ID to its check or ticket, lists the Doc edits that need Jeremy's Drive (JEG-602), and the lines the Doc needs for the 2026-10-22 merges with the tests that pin them (JEG-874). |
+| [contract/league-state-v1.md](contract/league-state-v1.md) | Maintained | JEG-1655 | 2026-11-16 | Versioned league-state contract (records, PF/PA, schedule, playoff rules, deadline; null with a reason when missing). Validator `app/next/league-state.js`; not wired in yet. |
 | [kdst-group-contract.md](kdst-group-contract.md) | Record | - | - | K/DST group definitions, units and source availability (JEG-211). |
 | [kdst-source-audit.md](kdst-source-audit.md) | Record | - | - | K/DST source diagnosis, evidence from 2026-10-01 (JEG-19). |
 | [math-review-questions-2026-10-12.md](math-review-questions-2026-10-12.md) | Record | - | - | Judgment calls left for Jeremy after the 2026-10-15 verification of the math review agenda (JEG-450). |
 | [player-scenario-regression-tests.md](player-scenario-regression-tests.md) | Maintained | unknown | unknown | Football-question scenarios used as regression tests on current players. |
 | [QA_FRAMEWORKS.md](QA_FRAMEWORKS.md) | Maintained | unknown | unknown | Systematic QA frameworks for whole dimensions of the dashboard. |
+| [draft-tool/](draft-tool/README.md) | Proposal | JEG-1667 | 2026-11-27 | Draft tool Phase 0: price engine spec and worked example, daily pull and data sources, backtest, nomination and opponent research (JEG-1668), Yahoo app request draft. Not live. |
 | [product/methodology-outline.md](product/methodology-outline.md) | Proposal | - | - | Draft page list for a reader-facing Methodology section under "Learn" (JEG-1105); which pages wait for JEG-1081. |
 | [product/fit-label-glossary-draft.md](product/fit-label-glossary-draft.md) | Proposal | - | - | Draft plain definitions and numeric rules for Natural, Value, Market and Force fit, with code-vs-doc disagreements (JEG-1097). |
 | [product/ddf-two-views-article-outline.md](product/ddf-two-views-article-outline.md) | Proposal | - | - | Outline of the Trade Charts vs Projections view pros-and-cons article, with the JEG-1073 numbers and what is still to measure (JEG-1102). |
@@ -58,6 +60,7 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [weekly-inputs-contract.md](weekly-inputs-contract.md) | Maintained | JEG-1227 | 2026-10-29 | Weekly-input artifact contract (`weekly-inputs` v1): fields, availability vs freshness, missing vs zero, weekly-only rule, versions and every validation code; validator `pipelines/lib/weekly_inputs_contract.py` (JEG-1227). |
 | [waiver-board-contract.md](waiver-board-contract.md) | Maintained | JEG-1415 | 2026-10-31 | Waiver-board artifact contract (`waiver-board` v0.1): the Value and This week lanes, when each source is disabled, missing vs zero; builder `pipelines/build_waiver_board.py`, validator `pipelines/lib/waiver_board.py` (JEG-1196). |
 | [MODULES.md](MODULES.md) | Maintained | unknown | unknown | One instruction, one lane module rules. |
+| [answers-site.md](answers-site.md) | Maintained | JEG-1543 | 2026-11-08 | The no-sources answers version at /answers/: answer tables from get-values' pipeline, the build, the privacy check and its tests, next phases. |
 | [planning/](planning/) | Record | - | - | Consolidation layer scope, its Codex review, and the JEG-302 monitor cleanup scope. |
 | [contract/](contract/) | Maintained | JEG-327 | unknown | Front-end read contract v1, FE dependency inventory, v3 backend requirements (JEG-327). |
 | [design/vorp-reweight.md](design/vorp-reweight.md) | Record | - | - | Eight-group VORP reweight design (JEG-209/231), with `reweight_example.py` and a desktop mockup PNG. |
@@ -82,6 +85,9 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [SUPABASE_WRITER_AUDIT.md](SUPABASE_WRITER_AUDIT.md) | Record | - | - | Audit of Supabase writers' missing safeguards. |
 | [supabase-tables.md](supabase-tables.md) | Maintained | JEG-600 | 2026-10-12 | Every public table and view, who writes it, who reads it, and whether it is live or legacy (JEG-600). |
 | [projection-captures.md](projection-captures.md) | Maintained | JEG-944 | unknown | Forward-projection captures: what each source offers, the capture cadence, and the append-only table (JEG-944, parent JEG-943). |
+| [flaim-snapshot-schema.md](flaim-snapshot-schema.md) | Maintained | JEG-1732 | 2026-11-27 | Admin-only import of a Flaim league snapshot (stand-in until Yahoo approval) into ddf_accounts.leagues: `import_flaim_snapshot(email, snapshot)`, the ddf-connected-league/0 shape with win probability, free agents and transactions. |
+| [signed-in-staging.md](signed-in-staging.md) | Maintained | JEG-1732 | 2026-11-27 | Private staging for DDF sign-in (Supabase Auth) and read-only Sleeper, Yahoo and ESPN connections: `ddf-account` function, `ddf_accounts` schema, staging page, Jeremy's Google and Yahoo steps, Yahoo projections finding, ESPN extension proposal. |
+| [weekly-projection-warehouse.md](weekly-projection-warehouse.md) | Maintained | JEG-1641 | 2026-11-14 | Daily append-only warehouse of every future week's projection (ESPN, Sleeper; CBS current week) plus nflverse schedule and injury snapshots: tables, schedule, freshness and size alert, example queries. |
 | [values-endpoint.md](values-endpoint.md) | Maintained | JEG-1012 | 2026-10-24 | The `get-values` and remote `mcp` Supabase edge functions that serve blended values (JEG-616, JEG-1012). The old locally run server was retired (JEG-1372). |
 | [use-ddf-in-claude-chatgpt.md](use-ddf-in-claude-chatgpt.md) | Maintained | JEG-1028 | 2026-10-24 | How to connect the values to Claude and ChatGPT (connector URL, skill, llms.txt, server card, Custom GPT Actions) and the current limits. Sources are in `app/llm/`, built by `pipelines/build_llm_surfaces.py`. |
 | [get-values.openapi.yaml](get-values.openapi.yaml) | Maintained | JEG-1012 | 2026-10-24 | OpenAPI schema of `get-values` for a Custom GPT's Actions. |
@@ -93,6 +99,8 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | Doc | Status | Owner | Verified | What it is |
 |---|---|---|---|---|
 | [cutover-runbook.md](cutover-runbook.md) | Proposal | JEG-1445 | 2026-10-31 | PSpice/Muse full coordinator takeover checklist, installed Mac bridge/digest entry, recovery state, decision 11 merge gate and Claude/Duet gap inventory; dry run pending review. |
+| [agent-identities.md](agent-identities.md) | Maintained | JEG-1949 | 2026-12-12 | Who Claude, Codex, PSpice, Muse and MiniMax are; Muse attribution; prints for PSpice; cutover rule when Claude is out. Moved out of AGENTS.md. |
+| [rules-history.md](rules-history.md) | Maintained | JEG-1949 | 2026-12-12 | Dated quotes and older versions behind each AGENTS.md rule (merging, review, coordination, Linear, data and site). |
 | [picks-log.md](picks-log.md) | Record | - | - | Copy of the Claude lanes' picks log (choices made for Jeremy, each reversible; nothing merges on a pick alone). Source of truth is his main-chat log until lanes write here. |
 | [review-context.md](review-context.md) | Maintained | JEG-1211 | 2026-10-29 | Selective PR reading, concise briefs, and keeping review evidence without memo streams. |
 | [preview-deploys.md](preview-deploys.md) | Maintained | unknown | unknown | Preview deploy design and phase 1 status. |
@@ -135,3 +143,4 @@ The documentation-store work is tracked under JEG-583 in Linear. The consolidati
 
 - [week-transition-readiness.md](week-transition-readiness.md) — Maintained; JEG-1526; verified 2026-11-05. Offline capture, queue and isolated diagnostic runner; staging remains blocked.
 - [week9-regression-evidence.json](week9-regression-evidence.json) — Record; Week 9 incident case coordinates and evidence limitations.
+- [local-runner.md](local-runner.md) — Maintained; JEG-1749; verified 2026-11-29. Local act-based runner replacing GitHub Actions while the org flag is active; Cloudflare Pages deploy, launchd poller setup and revert steps.

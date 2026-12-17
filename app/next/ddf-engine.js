@@ -106,15 +106,24 @@
   function applySaved(saved) {
     if (!saved || saved.v !== 1) return;
     var attempt = function (fn) { try { fn(); } catch (e) { /* a part the engine no longer accepts is skipped, like v2.js */ } };
-    attempt(function () { if (saved.scoring && saved.scoring !== C.getState().scoring) C.setScoring(saved.scoring, false); });
-    attempt(function () { if (Number.isInteger(saved.teams) && saved.teams !== C.getState().teams) C.setTeams(saved.teams, false); });
-    attempt(function () {
-      var shape = C.getRosterShape();
-      Object.keys(shape).forEach(function (k) {
-        var want = saved.roster && saved.roster[k];
-        if (Number.isInteger(want) && want !== C.getRosterShape()[k]) C.setRosterSpot(k, want, false);
-      });
+    // Scoring, teams and roster in one engine rebuild (C.setLeague) rather than one per change: a saved league
+    // used to run the value pipeline up to once per changed setting on every page load. Same end state.
+    var league = {roster: {}};
+    var shape = C.getRosterShape();
+    if (saved.scoring && saved.scoring !== C.getState().scoring) league.scoring = saved.scoring;
+    if (Number.isInteger(saved.teams) && saved.teams !== C.getState().teams) league.teams = saved.teams;
+    Object.keys(shape).forEach(function (k) {
+      var want = saved.roster && saved.roster[k];
+      if (Number.isInteger(want) && want !== shape[k]) league.roster[k] = want;
     });
+    var changed = league.scoring || league.teams || Object.keys(league.roster).length;
+    if (!changed) { /* saved league already matches: no call, as before */ }
+    else if (C.setLeague) attempt(function () { C.setLeague(league, false); });
+    else {
+      attempt(function () { if (league.scoring) C.setScoring(league.scoring, false); });
+      attempt(function () { if (league.teams) C.setTeams(league.teams, false); });
+      attempt(function () { Object.keys(league.roster).forEach(function (k) { C.setRosterSpot(k, league.roster[k], false); }); });
+    }
     attempt(function () {
       var w = saved.weeks, build = C.getBuildContentWeek ? C.getBuildContentWeek() : null;
       if (!w || !Number.isInteger(build) || !C.setLeagueWeeks) return;
@@ -161,6 +170,20 @@
     } catch (e) { /* the parts the engine reports are kept */ }
     return snap;
   }
+  // JEG-1646: the site's standard roster (the engine's own defaults, read once before any saved or linked settings apply)
+  // and whether the roster now in use is exactly that. The settings and team pages say so in plain words.
+  function defaultRoster() { return defaults ? JSON.parse(defaults).roster : null; }
+  // JEG-1689: the site's standard team count, read the same way (settings.html names what a paste left standard).
+  function defaultTeams() { return defaults ? JSON.parse(defaults).teams : null; }
+  function isStandardRoster() {
+    var base = defaultRoster(), cur = settings().roster;
+    return !!base && Object.keys(base).every(function (k) { return cur[k] === base[k]; });
+  }
+  function rosterText(r) {
+    var parts = [["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["FLEX", "FLEX"], ["SUPERFLEX", "SUPERFLEX"], ["K", "K"], ["DST", "DEF"]]
+      .filter(function (x) { return r[x[0]] > 0; }).map(function (x) { return r[x[0]] + " " + x[1]; });
+    return parts.concat([r.BENCH + " bench"]).join(", ");
+  }
   function saveSettings() {
     var text = JSON.stringify(snapshot());
     try {
@@ -176,13 +199,28 @@
     if (typeof partial.superflex === "boolean") return partial.superflex ? 1 : 0;
     return null;
   }
+  // A partial's scoring, teams, superflex and roster, in the order apply() always set them (the roster's own
+  // SUPERFLEX wins over the superflex flag), through one engine rebuild when the engine has C.setLeague.
+  // run(fn) calls each step: directly for apply(), guarded for applyVisit().
+  function setLeague(partial, run) {
+    var sf = superflexOf(partial);
+    var roster = {};
+    if (sf !== null) roster.SUPERFLEX = sf;
+    if (partial.roster) Object.keys(partial.roster).forEach(function (k) { roster[k] = partial.roster[k]; });
+    if (C.setLeague) {
+      var league = {roster: roster};
+      if (partial.scoring) league.scoring = partial.scoring;
+      if (partial.teams) league.teams = Number(partial.teams);
+      run(function () { C.setLeague(league, false); });
+      return;
+    }
+    if (partial.scoring) run(function () { C.setScoring(partial.scoring, false); });
+    if (partial.teams) run(function () { C.setTeams(Number(partial.teams), false); });
+    Object.keys(roster).forEach(function (k) { run(function () { C.setRosterSpot(k, roster[k], false); }); });
+  }
   function apply(partial) {
     partial = partial || {};
-    if (partial.scoring) C.setScoring(partial.scoring, false);
-    if (partial.teams) C.setTeams(Number(partial.teams), false);
-    var sf = superflexOf(partial);
-    if (sf !== null) C.setRosterSpot("SUPERFLEX", sf, false);
-    if (partial.roster) Object.keys(partial.roster).forEach(function (k) { C.setRosterSpot(k, partial.roster[k], false); });
+    setLeague(partial, function (fn) { fn(); });
     saveSettings();
     changed();
     return settings();
@@ -201,11 +239,7 @@
       if (w.optimize !== C.getOptimizeFor()) C.setOptimizeFor(w.optimize);
       if (w.content !== C.getContentWeek()) C.setContentWeek(w.content === w.build ? null : w.content);
     });
-    if (partial.scoring) attempt(function () { C.setScoring(partial.scoring, false); });
-    if (partial.teams) attempt(function () { C.setTeams(Number(partial.teams), false); });
-    var sf = superflexOf(partial);
-    if (sf !== null) attempt(function () { C.setRosterSpot("SUPERFLEX", sf, false); });
-    if (partial.roster) Object.keys(partial.roster).forEach(function (k) { attempt(function () { C.setRosterSpot(k, partial.roster[k], false); }); });
+    setLeague(partial, attempt);
     if (Number.isInteger(partial.week) && C.setWeek) attempt(function () { C.setWeek(partial.week, false); });
     if (partial.adv && C.setLineupSettings) attempt(function () {
       var cur = C.getLineupSettings(), diff = {};
@@ -227,8 +261,8 @@
     var q = new URLSearchParams(location.hash.slice(at + 1)), out = {};
     if (["standard", "half_ppr", "ppr"].indexOf(q.get("scoring")) < 0) return null;
     out.scoring = q.get("scoring");
-    var teams = Number(q.get("teams"));
-    if ([8, 10, 12, 14].indexOf(teams) >= 0) out.teams = teams;
+    var teams = Number(q.get("teams"));   /* a count between sizes rounds up (9 -> 10), below 8 uses 8, above 14 uses 14 (Jeremy, 2026-11-24) */
+    if (Number.isInteger(teams) && teams >= 2 && teams <= 40) out.teams = [8, 10, 12, 14].filter(function (t) { return t >= teams; })[0] || 14;
     var roster = {};
     String(q.get("roster") || "").split(".").forEach(function (part) {
       var m = /^([A-Z]+)(\d+)$/.exec(part);
@@ -247,6 +281,9 @@
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
     keys.forEach(function (k, i) { if (Number.isInteger(s.slots[i])) roster[k] = s.slots[i]; });
     roster.SUPERFLEX = !s.superflex ? 0 : (Number(s.superflexSlots) === SF_SLOTS_MAX ? SF_SLOTS_MAX : 1);
+    // JEG-1632: kicker and defense slots (kdef [k, def]; absent = 1 and 1). Roster spots only, never valued.
+    var kd = DDF.link && DDF.link.kdefSlots ? DDF.link.kdefSlots(s) : {K: 1, DST: 1};
+    roster.K = kd.K; roster.DST = kd.DST;
     return {scoring: s.scoring, teams: Number(s.teams), roster: roster};
   }
 
@@ -419,13 +456,16 @@
   function buildHref(o) {
     o = o || {};
     var give = o.give || [], get = o.get || [];
+    var partner = typeof o.partner === "string" && o.partner.trim() ? o.partner.trim() : "";   // JEG-1645: the team the offer is with
     if (BUILD_PAGE.indexOf("#") >= 0) {
       var q = [];
       if (give.length) q.push("give=" + give.map(function (p) { return p.key; }).join(","));
       if (get.length) q.push("get=" + get.map(function (p) { return p.key; }).join(","));
+      if (partner) q.push("partner=" + encodeURIComponent(partner));
       return BUILD_PAGE + (q.length ? "?" + q.join("&") : "");
     }
     var params = new URLSearchParams();
+    if (partner) params.append("partner", partner);
     give.forEach(function (p) { params.append("give", p.n); });
     get.forEach(function (p) { params.append("get", p.n); });
     var text = params.toString();
@@ -436,7 +476,14 @@
     var tag = document.querySelector('meta[name="trade-chart-build"]');
     var asOf = null;
     try { asOf = JSON.parse(document.getElementById("players-data").textContent).meta.as_of || null; } catch (e) { asOf = null; }
-    var week = C && C.getReferenceWeek ? C.getReferenceWeek() : null;
+    // JEG-1795: the week the engine is pricing (its week view: the default,
+    // or the reader's pick), so labels always match the numbers. The build's
+    // reference week is only the fallback before the week view resolves; on
+    // 2026-12-02 a held ESPN put the engine on Week 12 while this read 13.
+    var view = null;
+    try { view = C && C.getWeekState ? C.getWeekState() : null; } catch (e) { view = null; }
+    var week = view && Number.isInteger(view.week) ? view.week
+      : (C && C.getReferenceWeek ? C.getReferenceWeek() : null);
     return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null};
   }
 
@@ -482,7 +529,7 @@
     controls: function () { return C; },
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
-    settings: settings, apply: apply, applyVisit: applyVisit, meta: meta, league: league,
+    settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText, isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, meta: meta, league: league,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     overrides: overrides,
     basis: function () { return JSON.parse(JSON.stringify(state.basis)); },

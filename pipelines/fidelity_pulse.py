@@ -206,7 +206,8 @@ RULES = {
                        f"{DROP_RED:.0%} too (if it did, or it was not read, amber); "
                        "JEG-482 published-rank inversions are red; so is a sentinel star (Allen, Lamar Jackson, "
                        "Mahomes, Gibbs, Nacua, Bowers) on a projection source's chart outside his per-game band "
-                       "derived from other sources (JEG-592, JEG-807). A player absent from a fully loaded chart means 0; "
+                       "derived from other sources (JEG-592, JEG-807), unless he is below it and the injury feed lists him "
+                       "out (IR, PUP, Out, suspended; JEG-1630), which is listed, not held. A player absent from a fully loaded chart means 0; "
                        "absences that may be processing errors are stages 1 and 2",
     "rollup": "a source is the worst of its stages; unknown (input unreadable) counts as amber",
     "hold": "JEG-520: a red in publisher_vs_stored, stored_vs_chart, freshness or scrape_validity holds that source "
@@ -333,6 +334,9 @@ class Table:
     rows: list[list[str]] = field(default_factory=list)
 
 
+_INVISIBLE = re.compile("[\u00ad\u200b\u200c\u200d\u2060\ufeff]")
+
+
 class _TableParser(HTMLParser):
     """Every <table> as rows of cell texts, with the text of the last heading
     (h1-h4) or <caption> before it. Nested markup inside cells is flattened."""
@@ -346,12 +350,16 @@ class _TableParser(HTMLParser):
         self._heading = ""
         self._hbuf: list[str] | None = None
         self._tbuf: list[str] | None = None
+        self._skip = 0  # inside <style>/<script>: their text is not page text
         self._table: Table | None = None
         self._row: list[str] | None = None
         self._cell: list[str] | None = None
         self._depth = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script"):
+            self._skip += 1
+            return
         if tag == "title":
             self._tbuf = []
         elif tag in self.HEADINGS:
@@ -368,12 +376,20 @@ class _TableParser(HTMLParser):
             self._cell.append(" ")
 
     def handle_endtag(self, tag):
+        if tag in ("style", "script"):
+            self._skip = max(0, self._skip - 1)
+            return
         if tag == "title" and self._tbuf is not None:
             # The document title is the first <title>; later ones are SVG icon titles.
             self.title = self.title or " ".join("".join(self._tbuf).split())
             self._tbuf = None
         elif tag in self.HEADINGS and self._hbuf is not None:
-            text = " ".join("".join(self._hbuf).split())
+            # JEG-1700: a heading with no visible text keeps the position. The Week 12 2026
+            # FantasyPros page has an <h3> between the QB heading and the QB table holding only
+            # a pasted Google Sheets <style> block; its CSS was read as heading text, replaced
+            # "Quarterback ..." and the QB table was read as no position. Style/script text is
+            # skipped (handle_data); invisible characters are dropped here.
+            text = " ".join(_INVISIBLE.sub("", "".join(self._hbuf)).split())
             if text:
                 self._heading = text
                 if tag == "caption" and self._table is not None:
@@ -393,6 +409,8 @@ class _TableParser(HTMLParser):
             self._depth = max(0, self._depth - 1)
 
     def handle_data(self, data):
+        if self._skip:
+            return
         if self._tbuf is not None:
             self._tbuf.append(data)
         if self._hbuf is not None:
@@ -1065,15 +1083,31 @@ def fc_list_churn(cmp: dict, left: dict, right: dict) -> list[dict]:
     """FantasyCalc lists ~200 players; as values move, players at the bottom
     enter and leave. Missing / extra players valued at or below the list's
     churn line (the 15th-percentile value of that list, or FC_DRIFT_ABS) are
-    movement, not a fidelity fault: moved to cmp['churn']."""
+    movement, not a fidelity fault: moved to cmp['churn'].
+
+    JEG-1630: all six lists share one player set, chosen by the 1-QB value
+    (checked live 2026-11-16: 196 players, identical ids in every list). A QB
+    at the bottom of the 1-QB list leaves the 2-QB lists too, where his value
+    sits far above that list's churn line (Kyler Murray 2026-11-15: 1-QB 18 to
+    40, 2-QB 145 to 352), and held FantasyCalc red. So a 2-QB entry is judged
+    on the 1-QB list of the same scoring when the player is gone from that
+    list as well; a player kept in 1-QB but dropped from 2-QB is not churn."""
+    def churn_line(src: dict, grain: str) -> float:
+        vals = sorted(c["value"] for c in src.get(grain, {}).values())
+        return max(FC_DRIFT_ABS, vals[int(len(vals) * 0.15)] if vals else 0)
+
     churn = []
-    for side, src in (("missing", left), ("extra", right)):
+    for side, src, other in (("missing", left, right), ("extra", right, left)):
         keep = []
         for m in cmp[side]:
-            vals = sorted(c["value"] for c in src.get(m["grain"], {}).values())
-            line = max(FC_DRIFT_ABS, vals[int(len(vals) * 0.15)] if vals else 0)
+            grain = m["grain"]
             v = float(m["left"] if m["left"] is not None else m["right"])
-            (churn if v <= line else keep).append(m)
+            scoring, _, qb = grain.partition("|")
+            one_qb = f"{scoring}|1"
+            cell = src.get(one_qb, {}).get(m["player_key"])
+            if qb != "1" and cell is not None and m["player_key"] not in other.get(one_qb, {}):
+                grain, v = one_qb, float(cell["value"])
+            (churn if v <= churn_line(src, grain) else keep).append(m)
         cmp[side] = keep
     cmp["churn"] = churn
     return churn
@@ -1523,6 +1557,18 @@ SENTINEL_PLAYERS = (
     ("Brock Bowers", "TE"),
 )
 
+# JEG-1630 (2026-11-13): a sentinel the injury feed lists as out for weeks is not a scrape error when a
+# source prices him BELOW his band. ESPN projects 0 rest of season for Lamar Jackson (IR, thumb) and Puka
+# Nacua (IR, knee) and CBS ROS prices Lamar at 10.1/g over the games he has left; each source printed the
+# number it means (publisher_vs_stored matched every value), and the engine already handles an ESPN zero
+# (espn_status "ineligible", JEG-496). The band only says how a healthy star should look, so a below-band
+# value for an injured sentinel is excused (listed in signals, never silently dropped). An above-band value
+# still holds (a column shift is not explained by an injury), and a healthy star at 0 still holds.
+# Statuses are players.json's Sleeper fields (bake_players ROSTER_FIELDS); Questionable and Doubtful are
+# one-week tags that do not move a rest-of-season number, so they are not excused.
+SENTINEL_EXCUSED_INJURY = frozenset({"IR", "PUP", "Out", "Sus", "NA", "DNR", "COV", "NFI"})
+SENTINEL_EXCUSED_ROSTER = frozenset({"injured_reserve"})
+
 # Used when no other projection source has a value for the sentinel player.
 SENTINEL_FALLBACK_BANDS = {
     "Josh Allen":     (17.0, 30.0),
@@ -1570,13 +1616,33 @@ def _derive_sentinel_band(name: str, source: str, players_data: list | None) -> 
     return (round(reference * SENTINEL_LOW_RATIO, 2), round(reference * SENTINEL_HIGH_RATIO, 2))
 
 
+def _sentinel_injury(name: str, players_data: list | None) -> str | None:
+    """The injury tag that excuses a below-band sentinel (JEG-1630), or None.
+
+    Read from players.json's Sleeper fields; a player whose row is missing or
+    carries no excusing status is treated as healthy (fail closed: held)."""
+    for p in players_data or ():
+        if (p.get("name") or p.get("full_name", "")) == name:
+            inj, roster = p.get("injury_status"), p.get("roster_status")
+            if inj in SENTINEL_EXCUSED_INJURY:
+                return str(inj)
+            if roster in SENTINEL_EXCUSED_ROSTER:
+                return str(p.get("roster_status_label") or roster)
+            return None
+    return None
+
+
 def sentinel_failures(source: str, chart: dict | None, ident: Identity,
-                      players_data: list | None = None) -> list[dict]:
+                      players_data: list | None = None, excused: list | None = None) -> list[dict]:
     """Sentinel players whose chart per-game value (1/2 PPR) is outside the expected band.
 
     JEG-807: bands are derived from other projection sources' values when available;
     falls back to SENTINEL_FALLBACK_BANDS when players_data is missing or the player
     has no coverage from other sources.
+
+    JEG-1630: a value BELOW the band for a sentinel players.json lists as out
+    (SENTINEL_EXCUSED_INJURY / SENTINEL_EXCUSED_ROSTER) is not a failure; it is
+    appended to *excused* (when given) with the injury tag.
     """
     if source not in PROJECTIONS or not chart:
         return []
@@ -1599,8 +1665,14 @@ def sentinel_failures(source: str, chart: dict | None, ident: Identity,
             lo, hi = fb
             band_source = "fallback"
         if not lo <= value <= hi:
-            out.append({"name": name, "pos": pos, "value": value, "expected": [lo, hi],
-                        "band_source": band_source})
+            row = {"name": name, "pos": pos, "value": value, "expected": [lo, hi],
+                   "band_source": band_source}
+            injury = _sentinel_injury(name, players_data) if value < lo else None
+            if injury is not None:
+                if excused is not None:
+                    excused.append({**row, "injury": injury})
+                continue
+            out.append(row)
     return out
 
 
@@ -1659,8 +1731,13 @@ def stage_scrape_validity(source: str, extras: dict, ident: Identity, *, publish
     elif inv:
         status = "red"
         reasons.append(f"rank guard: {inv} published-rank inversions (JEG-482)")
-    bad = sentinel_failures(source, chart, ident, players_data=extras.get("players_data"))
+    excused: list[dict] = []
+    bad = sentinel_failures(source, chart, ident, players_data=extras.get("players_data"), excused=excused)
     signals["sentinel_failures"] = bad
+    signals["sentinel_excused"] = excused
+    if excused:
+        reasons.append("sentinel below band but listed injured, not held (JEG-1630): " + ", ".join(
+            f"{e['name']} {e['value']:g} ({e['injury']})" for e in excused))
     if bad:
         status = "red"
         reasons.append("sentinel players outside their per-game band (JEG-592): " + ", ".join(
@@ -1757,7 +1834,13 @@ def dedupe_snapshot(rows: list[dict], mod=None) -> list[dict]:
 
 
 def fmt_dec(value: float, places: int, rounding=ROUND_HALF_UP) -> str:
-    return str(Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-places), rounding=rounding))
+    """`value` printed to `places`. Float storage noise is dropped first (read
+    to 9 decimals, as equal_after_rounding does): (114.16 + 0.5 * 15.7) / 6 is
+    20.335 but its binary form 20.334999999999997 would print 20.33 both ways, while the leg's
+    PPG_DECIMALS rate (JEG-1792) prints 20.34. After the 9 dp read, half-up and
+    half-down give 20.34 and 20.33, both roundings of 20.335."""
+    clean = Decimal(repr(float(value))).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+    return str(clean.quantize(Decimal(1).scaleb(-places), rounding=rounding))
 
 
 def projection_grains(rows: list[dict], fn, places: int | None = None, ident: Identity | None = None) -> dict:

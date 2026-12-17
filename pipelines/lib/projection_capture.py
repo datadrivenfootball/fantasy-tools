@@ -158,16 +158,29 @@ def required_cells(now: datetime, *, first_week: int = FIRST_REQUIRED_WEEK,
     return cells
 
 
-def missing_captures(counts: dict, cells) -> list[str]:
+# Dated exceptions for captures that cannot be recovered and must not block the gate.
+# Each entry is (season, source, horizon, phase, content_week).
+# Add exactly one entry per missed capture; never loosen the check generally.
+# 2026-11-29: GitHub Actions flagged for the whole org (JEG-1749); the Sunday
+# pre-kickoff run of espn-weekly-store.yml did not execute and cannot be re-run.
+EXCEPTED_GAPS: frozenset[tuple[int, str, str, str, int]] = frozenset({
+    (2026, "espn", "week", "sunday", 12),  # JEG-1749 outage 2026-11-29
+})
+
+
+def missing_captures(counts: dict, cells, *, season: int | None = None) -> list[str]:
     """Problems with stored captures; empty list = every required capture is there.
 
     counts: {source: {(week, phase, horizon): rows}}; cells from required_cells.
-    Each source must hold every horizon it offers, at least MIN_ROWS rows, per cell."""
+    Each source must hold every horizon it offers, at least MIN_ROWS rows, per cell.
+    season: when given, EXCEPTED_GAPS entries for this season are silently skipped."""
     problems = []
     for source in SOURCES:
         have = counts.get(source, {})
         for wk, phase in cells:
             for horizon in REQUIRED_HORIZONS[source]:
+                if season is not None and (season, source, horizon, phase, wk) in EXCEPTED_GAPS:
+                    continue
                 n = have.get((wk, phase, horizon), 0)
                 floor = MIN_ROWS[(source, horizon)]
                 what = f"{source} {horizon} {phase} capture for content week {wk}"

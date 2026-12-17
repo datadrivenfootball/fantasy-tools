@@ -96,7 +96,7 @@
 
   function nearestTeams(n) {
     if (!isFinite(n)) return null;
-    return TEAMS_ALLOWED.reduce(function (best, t) { return Math.abs(t - n) < Math.abs(best - n) ? t : best; }, 12);
+    return TEAMS_ALLOWED.filter(function (t) { return t >= n; })[0] || 14;   /* a count between sizes rounds up (9 -> 10), below 8 uses 8, above 14 uses 14 (Jeremy, 2026-11-24) */
   }
   // The link's league settings in the LINK-FORMAT shape (settings are required there): the link's own, else the
   // reader's saved settings, else the engine's default lineup (league.ts DEFAULT_ROSTER).
@@ -110,6 +110,9 @@
     var out = {scoring: (src && src.scoring) || "ppr", teams: nearestTeams(Number(src && src.teams)) || 12,
       superflex: Number(roster.SUPERFLEX) > 0, slots: slots};
     if (Number(roster.SUPERFLEX) >= 2) out.superflexSlots = 2;   // JEG-1571: two QB-eligible flex slots
+    // JEG-1632: kicker and defense slots (0-3); 1 and 1 is the default and is not written
+    var k = Number(roster.K), d = Number(roster.DST);
+    if ([k, d].every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 3; }) && (k !== 1 || d !== 1)) out.kdef = [k, d];
     return out;
   }
 

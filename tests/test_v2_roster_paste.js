@@ -129,6 +129,78 @@ test("cleanYahooName strips glued injury tags", function () {
   assert.strictEqual(P.cleanYahooName("Emeka EgbukaQVideo ForecastNew Player Note"), "Emeka Egbuka");
 });
 
+// JEG-1843: Yahoo's IR-R / NA designations and a tag after a roman-numeral suffix were left on the name
+test("cleanYahooName strips Yahoo IR-R, NA and tags after II/III", function () {
+  assert.strictEqual(P.cleanYahooName("RJ HarveyIR-RNew Player Note"), "RJ Harvey");
+  assert.strictEqual(P.cleanYahooName("Romeo DoubsIR-RNew Player Note"), "Romeo Doubs");
+  assert.strictEqual(P.cleanYahooName("Brandon AiyukNAPlayer Note"), "Brandon Aiyuk");
+  assert.strictEqual(P.cleanYahooName("Ollie Gordon IIQVideo ForecastNew Player Note"), "Ollie Gordon II");
+  assert.strictEqual(P.cleanYahooName("Luther Burden IIINew Player Note"), "Luther Burden III");
+  assert.strictEqual(P.cleanYahooName("Kenneth Walker IIIVideo ForecastNew Player Note"), "Kenneth Walker III");
+  assert.strictEqual(P.cleanYahooName("Kenny GainwellPUP-RPlayer Note"), "Kenny Gainwell");
+  assert.strictEqual(P.cleanYahooName("Kenny GainwellNFI-APlayer Note"), "Kenny Gainwell");
+  assert.strictEqual(P.cleanYahooName("Kenny GainwellSUSPPlayer Note"), "Kenny Gainwell");
+  // names with no tag come through unchanged
+  ["Joe Milton III", "Marvin Harrison Jr.", "Luther Burden III", "Montorie Foster Jr", "Puka Nacua", "Malik Nabers"].forEach(function (n) {
+    assert.strictEqual(P.cleanYahooName(n + "Player Note"), n);
+  });
+});
+
+// JEG-1843 review: a kicker's "Ari - K" line above a table that is not labelled Kickers/Defense (Yahoo IDP
+// "Defensive Players") is the kicker's position line, not the next team's name: the kicker stays on its team.
+test("parseLeague: Yahoo league rosters with an IDP table keep each team's kicker", function () {
+  const dir = path.join(ROOT, "tests", "fixtures", "league_paste");
+  const text = fs.readFileSync(path.join(dir, "yahoo-league-rosters.txt"), "utf8").replace(/Defense\/Special Teams/g, "Defensive Players");
+  const rows = [];
+  Object.values(JSON.parse(fs.readFileSync(path.join(dir, "teams.json"), "utf8"))).forEach(function (r) {
+    r.forEach(function (x) { if (x[2] !== "K" && x[2] !== "D/ST") rows.push({player_key: x[0], name: x[0], pos: x[2], team: x[1]}); });
+  });
+  const r = P.parseLeague(text, rows);
+  assert.ok(r.teams.length >= 4, "teams read");
+  r.teams.forEach(function (t) {
+    assert.ok(t.unmatched.some(function (u) { return u.pos === "K"; }), t.teamName + " keeps its kicker");
+  });
+});
+
+// JEG-1843: Yahoo "Starting Rosters" page. A team name that reads like a player ("... My Purdy Brock") must start its own
+// block, not be read as a player at the bottom of the team above it.
+test("parseLeague: Yahoo starting rosters keep IR-R players and team names that read like players", function () {
+  var rows = [
+    {player_key: "darnold", name: "Sam Darnold", pos: "QB", team: "SEA"},
+    {player_key: "aiyuk", name: "Brandon Aiyuk", pos: "WR", team: "WAS"},
+    {player_key: "allen_j", name: "Josh Allen", pos: "QB", team: "BUF"},
+    {player_key: "harvey", name: "RJ Harvey", pos: "RB", team: "DEN"},
+    {player_key: "purdy", name: "Brock Purdy", pos: "QB", team: "SF"},
+    {player_key: "pollard", name: "Tony Pollard", pos: "RB", team: "TEN"},
+    {player_key: "rice", name: "Rashee Rice", pos: "WR", team: "KC"},
+    {player_key: "warren", name: "Jaylen Warren", pos: "RB", team: "PIT"},
+    {player_key: "dell", name: "Tank Dell", pos: "WR", team: "HOU"},
+  ];
+  var text = [
+    "Starting Rosters", "Team", " ", "Position", " ", "Week 13", " ",
+    "Alpha Squad ", "", "Pos\tPlayer",
+    "QB\t", "Sam DarnoldPlayer Note", "Sea - QB", "Mon 8:15 pm vs Dal",
+    "WR\t", "Rashee RicePlayer Note", "KC - WR", "Thu 8:15 pm @ LAR",
+    "BN\t", "Brandon AiyukNAPlayer Note", "Was - WR", "Sun 1:00 pm @ Ten",
+    "Bravo Squad ", "", "Pos\tPlayer",
+    "QB\t", "Josh AllenVideo ForecastPlayer Note", "Buf - QB", "Sun 4:25 pm @ NE",
+    "RB\t", "Jaylen WarrenPlayer Note", "Pit - RB", "Sun 8:20 pm vs Hou",
+    "BN\t", "RJ HarveyIR-RNew Player Note", "Den - RB", "Sun 4:05 pm vs Mia",
+    "Gang My Purdy Brock ", "", "Pos\tPlayer",
+    "QB\t", "Brock PurdyQNew Player Note", "SF - QB", "Sun 1:00 pm @ NYG",
+    "RB\t", "Tony PollardVideo ForecastPlayer Note", "Ten - RB", "Sun 1:00 pm vs Was",
+    "WR\t", "Tank DellPlayer Note", "Hou - WR", "Sun 8:20 pm @ Pit",
+  ].join("\n");
+  var r = P.parseLeague(text, rows);
+  var by = {};
+  r.teams.forEach(function (t) { by[t.teamName] = t.players.map(function (p) { return p.id; }).sort(); });
+  assert.deepStrictEqual(by, {
+    "Alpha Squad": ["aiyuk", "darnold", "rice"],
+    "Bravo Squad": ["allen_j", "harvey", "warren"],
+    "Gang My Purdy Brock": ["dell", "pollard", "purdy"],
+  });
+});
+
 test("cleanESPNDoubled undoubles names", function () {
   assert.strictEqual(P.cleanESPNDoubled("Jordan LoveJordan Love"), "Jordan Love");
   assert.strictEqual(P.cleanESPNDoubled("Broncos D/STBroncos D/ST"), "Broncos D/ST");

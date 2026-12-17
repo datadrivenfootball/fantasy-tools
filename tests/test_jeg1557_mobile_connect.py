@@ -18,6 +18,7 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
+from tests.test_entry_platform_link_render import espn_data_view
 from tests._dist_server import serve
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,9 +109,10 @@ class MobileConnectTest(_RenderBase):
         page = self.page(390)
         self.go(page, "settings.html")
         self.assertNotIn("We filled in what we could read", page.inner_text("main"))
-        self.assertIn("We started with common settings (PPR, 12 teams, 1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 7 bench), or the ones from your chat link or your last visit. Confirm each one.", page.inner_text("main"))
+        self.assertIn("Roster sizes are optional. Unless you change them, we use a standard roster: 1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 1 K, 1 DEF, 7 bench.", page.inner_text("main"))   # JEG-1646: the real defaults, stated as optional
         self.assertEqual(page.eval_on_selector("#scoring", "e => e.value.toLowerCase()"), "ppr")
         self.assertEqual([page.input_value(f"#lineup-{k}") for k in ("qb", "rb", "wr", "te", "flex", "bench")], ["1", "2", "2", "1", "1", "7"])
+        self.assertEqual([page.input_value(f"#lineup-{k}") for k in ("k", "def")], ["1", "1"], "JEG-1632: 1 K and 1 DEF")
 
     def test_setup_shows_one_next_button_and_it_enables_after_a_team_is_picked(self):
         for width in (1440, 390, 360):
@@ -180,15 +182,16 @@ class MobileConnectTest(_RenderBase):
         self.assertNotIn("Step 1 of 3", text, "how-to slides must not reuse the page's step numbers")
         self.assertIn("Already copied your rosters? Jump to the paste box.", text)
         self.assertEqual(page.get_attribute("#league-ref", "placeholder"), "A league link or ID, such as 123456")
-        page.click("#get-link")
-        self.assertEqual(page.text_content("#link-result"), "Paste a link or league ID first.")
+        # League entry quick wins (2026-11-20): no Get rosters link step on ESPN or Yahoo; the link shows as the box fills
+        self.assertTrue(page.is_hidden("#get-link"))
         page.fill("#league-ref", "no id here")
-        page.click("#get-link")
+        page.locator("#league-ref").blur()
         self.assertIn("could not find a league ID", page.text_content("#link-result"))
         page.click("[data-provider=espn]")
         page.fill("#league-ref", "https://fantasy.espn.com/football/league?leagueId=123456")
-        page.click("#get-link")
-        self.assertEqual(page.get_attribute("#link-result a.button", "href"), "https://fantasy.espn.com/football/league/rosters?leagueId=123456")
+        page.wait_for_selector("#link-result a.button")
+        self.assertEqual(page.get_attribute("#link-result a.button", "href"), espn_data_view("123456"))
+        self.assertEqual(page.get_attribute("#link-result a.rosters-instead", "href"), "https://fantasy.espn.com/football/league/rosters?leagueId=123456")
         page.click("[data-provider=yahoo]")
         page.click("#tutorial > summary")
         toggle = page.locator("[data-walkthrough=yahoo] .dv-toggle:visible").first
@@ -204,7 +207,7 @@ class MobileConnectTest(_RenderBase):
         self.assertTrue(page.text_content("#recognition-summary").startswith("Found 3 teams and "), page.text_content("#recognition-summary"))
         top = page.eval_on_selector("#recognized", "e => e.getBoundingClientRect().top")
         self.assertTrue(0 <= top < 400, f"success card off screen (top={top})")
-        self.assertEqual(page.text_content("#entry-status").strip(), "Check the list below, then confirm your team.")
+        self.assertEqual(page.text_content("#entry-status").strip(), "Check the list below, then pick your team.")
 
     def test_connect_unreadable_paste_wording(self):
         page = self.page(390)

@@ -93,6 +93,68 @@ DDF_NOW=2026-10-29T17:01:00Z python3 pipelines/check_reference_freshness.py --ou
 Related: `runbooks/weekly-refresh.md` (the weekly check),
 `runbooks/source-held.md` (holds), `docs/watchdog.md` (producers).
 
+## Render tests while a source lags
+
+A lagging source is real data in the committed fixture, so a render test that
+assumes "every source on its newest week" goes red on the day's data, not on the
+product (2026-11-17: USA Today on Week 10 for the Week 11 rollover reddened the
+week selector, contract, phone context row, Learn parity, Compare examples,
+Find filter and 2-QB endpoint tests on main; a second pass found
+`test_jeg1366_two_qb_native_share` (reference without history),
+`test_ddf_why` (Find cards all unjudged) and `test_jeg1213_acceptance_render`
+(em dashes in the finder's team columns and fit explanations)).
+
+- A test whose premise is no transition pins the served weeks with
+  `tests/_served_weeks.py` (`pin_served_weeks_in_dist` on a copied dist,
+  `route_pinned_weeks` on a page), the same way `tests/_holds.py` pins holds.
+- `tests/test_week_selector_render.py` builds each transition itself:
+  `transition_index` sets every source, lagging ones to the older week and
+  the rest to the newer one.
+- A Python reference compared with the engine passes the saved history
+  (`hist=value_reference.History(value_reference.HISTORY)`); without it the
+  reference keeps a source the engine leaves out of the week's view.
+- Tests that read a list of charts take the charts this week prices, never a
+  fixed list of four.
+- Week 12 rollover (2026-11-24, JEG-1700) reddened test-core again on main.
+  The data deploy still shipped. The fixes:
+  - `test_build_page_engine_parity` now serves `pinned_documents` (it went
+    vacuous with 3 sources).
+  - The `test_rank_guard` fall-back replay now pins the charts it names as
+    newest with `transition_overrides(pin_newest=...)` rather than hiding a
+    real laggard.
+  - `test_fractional_seats_stability` now reads a pinned Week 11 input
+    snapshot (`tests/fixtures/fractional_seats_stability/`, read as of
+    2026-11-23). Its bound depends on which players sit at that week's fill
+    cutoff. The Week 12 failure (1.07) was the accepted JEG-1336 fill-set
+    step reaching a neighbour through the CBS chart estimate, not a seat move.
+  - `test_learn_engine_parity` formats numbers like the page's `toFixed`
+    (#1535).
+  - The `test_find_waiver_alternative` note regex now accepts the
+    multi-position wording.
+- Week 13 rollover (2026-12-06, JEG-1882): USA Today and FantasyPros still on
+  Week 12 and the 06:47Z chain run holding FantasyCalc (red, fidelity) left
+  one or two charts, and about a dozen render tests that pinned only the page
+  clock failed, a different one each run as the holds changed. Pinning the
+  week alone does not remove the day's holds, so a test that needs charts pins
+  both:
+  - a page on a served dist: `route_pinned_weeks(page_or_context, DIST,
+    with_pinned_holds)` (the detail is then always served, held-proof);
+  - `serve()` harnesses: `serve(DIST, {path: text.encode() for path, text in
+    pinned_documents(DIST, with_pinned_holds).items()})`;
+  - a copied dist: `pin_holds_in_dist(dist)` then `pin_served_weeks_in_dist(dist)`
+    (holds first, so the week pin keeps them); `test_v2_finder_render._built_dist(pin_weeks=True)`
+    and `_league_render.browser_on_build(pin_weeks=True)` do both;
+  - the edge runner (`tests/_edge_pipeline_runner.cjs`) takes the same
+    documents with `--comparison` and `--history-index`
+    (`test_endpoint_parity.edge_args`, `served_overrides`).
+  `with_pinned_holds` holds CBS; a test that names CBS as a series or may
+  stage CBS as lagging (connector analyses, endpoint parity) uses
+  `without_holds` instead. Tests that read the pipeline's
+  `sourceMaps` (held charts keep their rows) and read a lagging chart in its
+  own week (`tests/_week_view.py`), such as rank guard and superflex, need
+  neither. So does the answers parity test: its tables are built from the
+  same day's data as the page it is compared with.
+
 
 ## Exemption decision records
 

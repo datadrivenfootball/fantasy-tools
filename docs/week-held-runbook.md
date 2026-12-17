@@ -61,6 +61,160 @@ Owner: the Claude lane (coordinator). Response: same hour in waking hours
    comment and is closed by a person after the live check.
 4. **Record** the timeline and cause in a `docs/claude-log/` entry and on JEG-1485.
 
+## What the chain checks before publishing (JEG-1485 decision A)
+
+Jeremy, 2026-11-08: the chain checks **data** only before publishing; code
+tests keep gating PRs and run nightly; a held week still alerts within 2 hours.
+
+- The rebuild chain runs `make validate-data` = `validate-base` + `data-gate`,
+  before it commits anything. It fails closed: if any data check fails, only the
+  status is published and the week-held alert fires.
+- `pages.yml` needs its build job (`validate-base` + `data-gate`) for every
+  deploy. An automated data commit (author `github-actions[bot]`, message
+  `Automated ...`, from the chain and the other data writers, including the
+  status-only "chain failed" commits) deploys on that alone. Every other commit,
+  and a dispatched deploy, also needs the test-core matrix. Data is never held
+  by a code test. Known limit: a data deploy ships the tip of main, so code
+  merged while its tests were red reaches the site with the next data commit.
+  main's ruleset requires a PR but no status checks, so make the preview checks
+  required to close this (Jeremy's call).
+- `preview.yml` (PRs) runs `validate-base`, `data-gate` and all of test-core.
+  That is the code gate.
+
+**A data check** asserts something about this build's own artifacts (the fixture,
+players.json, the history index, dist/), so a failure means the numbers or the
+site would be wrong. It covers:
+
+- **Engine vs reference on the data and the build itself** (`validate-base`):
+  `reference`, `sync` (its history no-relabel guard stops the sync on a bad week
+  file), `guard-harness` (the ESPN anchor guard), `value-check-compare --strict`
+  (engine vs Python reference on every value) and `test-integration`.
+- **Shape and published-number protection**: `test_static_export`,
+  `test_rank_guard.TestSavedValues` and
+  `test_rank_guard.TestEngineKeepsOrderEverySetting` (published order),
+  `test_view_invariants.ViewInvariants.test_every_view_holds_its_invariant`
+  (equal pies and same-scale views, every setting measured), `test_kdst_removed`,
+  `test_player_scenario_matrix` (starter, bench and waiver boundaries ordered on
+  current players).
+- **Source coverage and identity joins**: `test_comparison_source_integrity`,
+  `test_cbsros_bake_identity`, `test_suffix_identity`, `test_player_aliases`.
+- **Bake-to-section consistency**: `test_games_remaining`, `test_ppg_tie_parity`,
+  `test_bake_on_change`, `test_razzball_refresh`, `test_razzball_one_save`.
+- **Week label, freshness and history**: `test_lineup_content_week_advance`,
+  `test_week_history.WeekFileSchemaTest` and
+  `test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs`
+  (the engine-side check of the prior-week values and the
+  week-over-week change the site shows).
+- **The built site**: `test_published_surfaces`, `test_verify_live`,
+  `test_page_load_no_404`, `test_site_noindex`.
+
+**A code test** checks the behaviour of code, on synthetic inputs or with
+current data used only as sample input. These stay in test-core and gate PRs:
+page and render parity (`test_team_opportunity_render`, `test_learn_engine_parity`,
+`test_*_engine_parity`, phone layouts), worked examples (`test_value_pipeline_engine`,
+`test_spec_reference_value_pipeline`), and property or perturbation tests that
+search the live data for a scenario (`test_fractional_seats_stability`; the
+waiver-band perturbation tests are already non-blocking). Left out on purpose
+(reviewed 2026-11-08): `test_superflex` and `test_two_qb_direction` read
+published numbers in a browser but have often failed on new data for code
+reasons; `test_market_bench` checks config, not build output; and
+`test_spec_reference_value_pipeline` is a worked example. Engine-vs-reference
+agreement on the data is not lost when these move out of the gate: it is
+`value-check-compare --strict`.
+
+**Synthetic replays inside data tests must not inherit live holds**
+(JEG-1606, 2026-11-09). The week-transition replay
+(`test_week_history.transition_overrides`, used by `test_rank_guard`,
+`test_week_history` and `test_bench_budget_cut_render`) clears every
+`validationHold`/`promotionHold` before it builds the transition. A red hold
+hides a chart from DDF Value, so with three projection holds only 2 of 4
+counted charts served the newest week, the default view fell back a week and
+the replay failed on its own premise (chain runs 42704839004, 42720406111).
+The same fallen-back view also showed a real page defect: charts already on
+the newest week are priced on their saved previous week, but
+`getNativeRanks` ranked them on the served week (a newer rank next to an older
+value). JEG-1606 fixes `nativeRanksFor`, and
+`TestEngineKeepsOrderWhenTheDefaultFallsBack` keeps that view covered. If a
+replay sentinel fails, check its premise (`week`, `on_newest`, `total` in the
+assertion) against the live holds in `dist/modules/fidelity-pulse.json`. Also
+check whether the failing state is one a reader can reach.
+The replay's newest week is the week most non-lagging charts serve, not the
+max (JEG-1618, 2026-11-10). On Tuesday morning CBS ROS alone was on Week 10,
+the max made the replay "lag" CBS and USA Today to their real week, and every
+sentinel failed (chain runs 42765640563, 42769574724). Charts off the replay
+week are hidden with a red hold whose reason starts "transition replay:".
+
+**Synthetic replays are code tests, not data checks** (JEG-1628, Jeremy
+2026-11-12). A test that builds a scenario from the week's data and asserts its
+premise (a transition replay, a seeded per-source hold or lag, a per-series
+coverage count) runs only in test-core: PRs and the nightly deploy. The Week 10 rollover
+was held about 39 hours, then 8 more, by four such premises, none a data fault
+(retro 2026-11-12). The data gate keeps the checks that hold for any week:
+published order, the view invariants on the real build, prior-week values,
+history schema. `tests/test_chain_data_gate.py` lists the replays (`REPLAYS`)
+and fails if one is put back in the gate. A replay whose premise the current
+data cannot form skips (`test_week_history.ReplayPremiseUnavailable`) and runs
+again once the data can form it. A replay pins the holds it names instead of
+inheriting live ones (JEG-1626: a live red FantasyCalc fidelity hold made the
+fallen-back replay 1 of 3 charts on the newest week, not 2 of 4; it held the
+chain whenever a run imported the FantasyCalc save the pulse had judged).
+
+**The Tuesday state: FantasyCalc alone on N+1** (JEG-1777, 2026-12-01).
+FantasyCalc saves Week N+1 on Tuesday 13:07 UTC, labelled by our save, so for
+hours it (and CBS ROS) are the only sources on N+1. What each layer does then:
+- The site's week view stays on N (JEG-1177 coverage rule: 2 of 7 sources on
+  N+1), so table values and the bench readout are unchanged.
+- The curve chart's first load (JEG-432 R5, `buildSourceFreshness`) takes N+1
+  as its reference and switches the N charts off, so FantasyCalc is the only
+  drawn curve. The widget never lets the last drawn curve be switched off. The
+  rendered sweep (`gate_flexibility.mjs`) now checks that guard, switches on a
+  second source, then does the off/on toggle. `test_view_switch_hidden_defaults`
+  does the same before it hides a default curve.
+- FantasyCalc, ahead of the Week N view, is priced on its saved Week N copy.
+  Saved weeks keep 1-QB natives only (VP-0), so at superflex and 2-QB settings
+  the page, the values endpoint and `value_reference` use FantasyCalc's 1-QB
+  list until the view moves. `test_superflex`, `test_superflex_publisher_values`,
+  `test_jeg1365_two_qb_superflex_values` and `test_jeg1366_two_qb_native_share`
+  fail on that state. This is open on JEG-1777.
+- Hold replays (`tests/_hold_scenarios.source_scenario`) drop saved weeks
+  newer than their baseline. Otherwise a lagging-root replay checked
+  FantasyCalc's real N+1 save in a world where it serves N-1.
+- The clean-room spec reference (`spec_reference/pipeline_live.py`) still
+  applies VP-1.1 against the calendar week, not the JEG-1177 week view. It
+  drops the N charts, so DDF weights come from FantasyCalc alone
+  (`LiveDump` bench 0.0198 at PPR/12/SF1). This is open on JEG-1777.
+
+Rules for the list: every `data-gate` test is also in test-core (a class or test line is covered by its module's line), and
+`tests/test_chain_data_gate.py` pins the exact list (change the test, this
+section and the Makefile together). Move a test into
+`data-gate` only if it reads the build's artifacts and its failure means
+published numbers or the site would be wrong. If a code test is red on main,
+data commits keep deploying and they ship the code at the tip of main, so fix
+main the same day.
+
+## Forced weekly chain runs (JEG-1485 decision B)
+
+pg_cron jobs `rebuild-chain-weekly-tue-evening` (`0 2 * * 3` UTC = Tue 20:00 CST) and
+`rebuild-chain-weekly-wed-morning` (`0 12 * * 3` UTC = Wed 06:00 CST) dispatch
+rebuild-chain.yml with source `pg_cron-weekly-tue-2000ct` / `pg_cron-weekly-wed-0600ct`.
+They were applied 2026-11-08; the record, verify and rollback are in
+`supabase/migrations/rebuild_chain_weekly_forced_20261108.sql`.
+
+- **First-fire check (Tue 2026-11-10 20:00 CST = 11-11 02:00Z):**
+  `cron.job_run_details` shows status `succeeded` for `rebuild-chain-weekly-tue-evening`;
+  `monitoring.dispatch_log` has a rebuild-chain.yml dispatch at ~02:00Z; and
+  `gh run list -R datadrivenfootball/fantasy-tools -w rebuild-chain.yml --event workflow_dispatch --limit 5`
+  shows a run created within a minute or two of 02:00Z. Match it by time: the `source`
+  input (`pg_cron-weekly-tue-2000ct`) is not shown in the run list, its log, or dispatch_log
+  (adding a `run-name` to rebuild-chain.yml would make it visible; follow-up). A
+  vintage-check dispatch at the same minute looks the same; either one counts as the
+  forced run. Repeat for the Wednesday 12:00Z job.
+- **Re-time for CDT:** pg_cron runs in UTC. From 2027-03-14 (CDT, UTC-5) these fire at
+  21:00 / 07:00 local. Before Week 1 of 2027, re-schedule to `0 1 * * 3` and `0 11 * * 3`
+  (cron.schedule upserts by name), or back again in November.
+- An overlap with the hourly vintage check or the 05:45 CST safety run adds at most one
+  queued run; an unchanged run commits nothing.
+
 ## Testing the alert
 
 Dispatch `Source lateness check` with `week_held_drill=true` once (any branch),

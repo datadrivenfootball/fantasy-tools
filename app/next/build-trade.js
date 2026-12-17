@@ -22,12 +22,15 @@
   const E = () => window.DDF && window.DDF.engine;
   const F = () => window.TradeValueFinder;
   const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
-  const ANALYST = ['cbs', 'usatoday', 'fantasypros'];
+  /*<private>*/const ANALYST = ['cbs', 'usatoday', 'fantasypros'];/*</private>*//*<public>const MKT_KEYS = ['perceived'];</public>*/
+  // Two of the three are enough for the analyst-chart average (Jeremy 2026-11-18, option A; same rule as find-engine.js).
+  /*<private>*/const MIN_ANALYST = 2;/*</private>*//*<public>const MIN_MKT = 1;</public>*/
   const SCORING_LABEL = {standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR'};
   const LIVE_CANDS = 'ddf.v2.waiverCandidates';   // the live Waivers tab's available players (v2/waivers.js)
 
   let C = null, ROWS = new Map(), BYNAME = new Map(), RC = new Map(), INS = null, FX = null;
   let L = null, S = {style: '', chart: ''}, W = null, P = null, linkNote = '';
+  let AR = [];   // JEG-1635: the roster typed or pasted in Any players + Add from waivers (DDF.state 'anyroster')
   const undoLog = [];
 
   /* ---------- engine records ---------- */
@@ -42,10 +45,10 @@
     RC = new Map(); INS = null; FX = null;
   }
   function normName(n) { return String(n || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim(); }
-  function inspection() {
+  /*<private>*/function inspection() {
     if (INS === null) { try { INS = C.getInspection ? C.getInspection() : false; } catch (e) { INS = false; } }
     return INS || null;
-  }
+  }/*</private>*/
   function rec(key) {
     key = String(key);
     if (RC.has(key)) return RC.get(key);
@@ -54,12 +57,12 @@
     else {
       const p = E().player(key), row = ROWS.get(key);
       if (p) r = Object.assign({}, p);
-      else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, cbs: null, usat: null, fp: null, fc: null, espn: null, cbsros: null, razzball: null};
+      /*<private>*/else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, cbs: null, usat: null, fp: null, fc: null, espn: null, cbsros: null, razzball: null};/*</private>*//*<public>else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, perceived: null};</public>*/
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    const an = [r.cbs, r.usat, r.fp];
-    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;
+    /*<private>*/const an = [r.cbs, r.usat, r.fp];
+    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
@@ -95,12 +98,19 @@
   }
   function readLeague() {
     const st = linkState();
-    if (st && st.settings) {
+    const fromLink = () => {
       const teams = (Array.isArray(st.teams) ? st.teams : []).map((t, i) => ({id: String(i), name: (t && t.name) || 'Team ' + (i + 1),
         keys: (t && Array.isArray(t.players) ? t.players : []).map(linkEntryKey).filter(Boolean)}));
       const me = Number.isInteger(st.me) && teams[st.me] ? st.me : -1;
       return Object.assign(summarize('link', 'From your chat', teams, me, +st.settings.teams || teams.length), {st});
-    }
+    };
+    // JEG-1633: confirming League settings on a pasted or saved league stores a link state with settings and no teams
+    // (site.js confirmSettings, ddf:link source 'manual'). Like ddf-league.js, that state is not the league: read on.
+    const linkTeams = st && Array.isArray(st.teams) ? st.teams : [];
+    let manual = false;
+    try { manual = (DDF.state.get('link', null) || {}).source === 'manual'; } catch (e) { manual = false; }
+    const linkHasLeague = linkTeams.length > 0 && !(manual && !linkTeams.some(t => t && Array.isArray(t.players) && t.players.length));
+    if (st && st.settings && linkHasLeague) return fromLink();
     // The shared league read (ddf-league.js: a chat link, a pasted league from connect/setup, or the saved League tab),
     // the same one the header pill and the workspace pages use (JEG-1559: a pasted league was missed here).
     const shared = window.DDF && DDF.league && DDF.league.current ? DDF.league.current() : null;
@@ -115,6 +125,7 @@
       const teams = lg.teams.map(t => ({id: t.id, name: t.name, keys: [...t.keys].filter(k => ROWS.has(k))}));
       return summarize('live', lg.name, teams, teams.findIndex(t => t.id === lg.mine), C.getState().teams);
     }
+    if (st && st.settings) return fromLink();   // a chat link with settings only: "No rosters entered yet"
     return summarize('none', '', [], -1, C.getState().teams);
   }
 
@@ -152,7 +163,7 @@
     const scoring = q.get('scoring');
     if (['standard', 'half_ppr', 'ppr'].includes(scoring)) out.scoring = scoring;
     const teams = Number(q.get('teams'));
-    if ([8, 10, 12, 14].includes(teams)) out.teams = teams;
+    if (Number.isInteger(teams) && teams >= 2 && teams <= 40) out.teams = [8, 10, 12, 14].find(t => t >= teams) || 14;   // a count between sizes rounds up (9 -> 10), below 8 uses 8, above 14 uses 14 (Jeremy, 2026-11-24)
     const roster = {};
     String(q.get('roster') || '').split('.').forEach(part => {
       const m = /^([A-Z]+)(\d+)$/.exec(part);
@@ -224,11 +235,33 @@
   const picked = side => S.mode === 'any' ? S.any[side].slice() : rosterKeys(side).filter(k => S.lg[side].has(k));
   const joinNames = list => list.length < 3 ? (list.join(' and ') || 'No players') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   const joinKeys = keys => joinNames(keys.map(nm));
+  /* The injury flag (injury-flag.js, Jeremy 2026-11-22: a flag, not a stopper): a chip beside a player's name and one
+     line under You give / You get. Display only: no pick, check, lineup, chart or value reads it. */
+  const injFlag = (k, fr) => (window.DDFInjury && ROWS.get(String(k)) ? window.DDFInjury.flagOf(ROWS.get(String(k)), fr) : null);
+  const injChip = (k, fr) => { const f = injFlag(k, fr); return f ? window.DDFInjury.chip(f) : ''; };
+  const injNow = () => (window.DDFInjury ? window.DDFInjury.freshness() : null);
+  function namesHTML(keys, fr) {
+    const list = keys.map(k => `<span class="inj-name">${esc(nm(k))}</span>${injChip(k, fr)}`);
+    return list.length < 3 ? (list.join(' and ') || 'No players') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  }
+  function renderInjury() {
+    const fr = injNow(), keys = picked('give').concat(picked('get'));
+    for (const side of ['give', 'get']) $(side + '-names').innerHTML = namesHTML(picked(side), fr);
+    const el = $('injury-note');
+    if (!el) return;
+    const I = window.DDFInjury, rows = keys.map(k => ROWS.get(String(k))).filter(Boolean);
+    const flags = I ? I.flagsOf(rows, fr) : [];
+    el.hidden = !flags.length;
+    el.textContent = flags.length ? I.summary(flags) : '';
+    el.title = I ? I.NOTE_TITLE : '';
+    el.dataset.injurySummary = String(flags.length);
+  }
 
   /* ---------- fit (league mode and waivers) ---------- */
-  const VALUATION_KEY = {'DDF': 'ddf_value', 'DDF (Projection based)': 'ddf_value_projections', 'Market': 'chart_avg', 'CBS Sports': 'cbs', 'USA Today': 'usatoday',
+  /*<private>*/const VALUATION_KEY = {'DDF': 'ddf_value', 'DDF (Projection based)': 'ddf_value_projections', 'Market': 'chart_avg', 'CBS Sports': 'cbs', 'USA Today': 'usatoday',
     'FantasyPros': 'fantasypros', 'FantasyCalc': 'fantasycalc', 'ESPN projections': 'espn', 'CBS rest-of-season projections': 'cbsros', 'Razzball projections': 'razzball'};
-  const VALUATION_LABEL = {'Market': 'Analyst charts', 'FantasyCalc': 'Live market (FantasyCalc)', 'DDF': 'DDF Value', 'DDF (Projection based)': 'DDF Value (projections)'};
+  const VALUATION_LABEL = {'Market': 'Analyst charts', 'FantasyCalc': 'Live market (FantasyCalc)', 'DDF': 'DDF Value', 'DDF (Projection based)': 'DDF Value (projections)'};/*</private>*//*<public>const VALUATION_KEY = {'DDF': 'ddf_value', 'Market': 'perceived'};
+  const VALUATION_LABEL = {'Market': 'Market Consensus', 'DDF': 'DDF Value'};</public>*/
   const valuationLabel = v => VALUATION_LABEL[v] || v;
   function fitBase() {
     if (FX !== null) return FX || null;
@@ -239,7 +272,7 @@
       const shape = C.getRosterShape();
       const expected = Fd.expectedDepth(C.getAdjustmentWeights().allocation, C.getState().teams);
       const info = C.getSourceInfo ? C.getSourceInfo() : [], avail = new Set(info.filter(i => i.available).map(i => i.key));
-      const analyst = ANALYST.filter(k => avail.has(k));
+      /*<private>*/const analyst = ANALYST.filter(k => avail.has(k));/*</private>*//*<public>const mkt = MKT_KEYS.filter(k => avail.has(k));</public>*/
       const market = Fd.CHART_KEYS.filter(k => avail.has(k));
       const readout = C.getBenchShareReadout ? C.getBenchShareReadout() : null;
       const overall = readout && finite(readout.overall) ? readout.overall : (C.getBenchShare ? C.getBenchShare() : null);
@@ -247,9 +280,10 @@
       const weights = {overall};
       ['QB', 'RB', 'WR', 'TE'].forEach(pos => { if (readout && finite(readout[pos])) weights[pos] = readout[pos]; });
       if (!shape || !expected) return null;
-      // Analyst charts = the three analyst charts' mean (all three, as finder.js withChartAverage), only when all three run.
-      const rows = new Map(Fd.withChartAverage([...ROWS.values()], analyst.length === 3 ? analyst : []).map(r => [String(r.player_key), r]));
-      FX = {Fd, shape, expected, weights, analyst, market: market.length >= Fd.MIN_CHARTS ? market : null, rows};
+      // Analyst charts = the mean of the analyst charts that run (finder.js withChartAverage), when at least two of the three do.
+      /*<private>*/const rows = new Map(Fd.withChartAverage([...ROWS.values()], analyst.length >= MIN_ANALYST ? analyst : []).map(r => [String(r.player_key), r]));
+      FX = {Fd, shape, expected, weights, analyst, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};/*</private>*//*<public>const rows = new Map(Fd.withChartAverage([...ROWS.values()], mkt.length >= MIN_MKT ? mkt : []).map(r => [String(r.player_key), r]));
+      FX = {Fd, shape, expected, weights, mkt, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};</public>*/
     } catch (err) { console.warn('Build a Trade: no fit context', err); FX = false; }
     return FX || null;
   }
@@ -257,12 +291,13 @@
   function tradeFit() {
     const X = fitBase();
     if (!X || L.me < 0 || S.partner < 0) return null;
-    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';
-    if ((ourKey === 'chart_avg' || theirKey === 'chart_avg') && X.analyst.length !== 3) return {missing: 'Analyst charts are not available for this league this week.'};
+    /*<private>*/const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';
+    if ((ourKey === 'chart_avg' || theirKey === 'chart_avg') && X.analyst.length < MIN_ANALYST) return {missing: 'Analyst charts are not available for this league this week.'};/*</private>*//*<public>const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';
+    if ((ourKey === 'perceived' || theirKey === 'perceived') && X.mkt.length < MIN_MKT) return {missing: 'Market Consensus is not available for this league this week.'};</public>*/
     const give = rowsOf(picked('give')), get = rowsOf(picked('get'));
     try {
       const fit = X.Fd.tradeFit({mine: {roster: rowsOf(myRosterKeys()), leaving: give, arriving: get}, theirs: {roster: rowsOf(L.teams[S.partner].keys), leaving: get, arriving: give}},
-        {shape: X.shape, expected: X.expected, weights: X.weights, ourKey, marketKey: theirKey, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, z: X.Fd.FIT_Z});
+        /*<private>*/{shape: X.shape, expected: X.expected, weights: X.weights, ourKey, marketKey: theirKey, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, gateKeys: X.gate, z: X.Fd.FIT_Z});/*</private>*//*<public>{shape: X.shape, expected: X.expected, weights: X.weights, ourKey, marketKey: theirKey, chartKeys: X.mkt.length ? X.mkt : X.market || undefined, gateKeys: X.gate, z: X.Fd.FIT_Z});</public>*/
       return fit ? {fit, ourKey, theirKey} : null;
     } catch (err) { console.warn('Build a Trade: trade checks not run', err); return null; }
   }
@@ -271,21 +306,16 @@
     const t = tradeFit();
     if (!t) return {pass: false, html: '<p>The trade checks need your roster, the partner\'s roster and this week\'s values.</p>'};
     if (t.missing) return {pass: false, html: `<p>${esc(t.missing)}</p>`};
+    // Natural fit 2 (Jeremy, 2026-11-19 / 2026-11-21): the rows are the shared Natural test (finder.js naturalChecks), so
+    // "Trade checks pass" holds exactly when every blocking row is ✓; their projection-based value is a caution (!).
     const {fit} = t, yl = valuationLabel($('your-valuation').value), tl = valuationLabel($('their-valuation').value);
-    const mark = ok => ok ? '✓' : '✕';
-    const moved = (d, who, label) => `${who} starters ${Math.abs(d) < 0.005 ? 'do not change' : d > 0 ? 'improve by ' + signed2(d) : 'decline by ' + signed2(d)} on ${esc(label)}`;
-    const issues = c => c.issues && c.issues.length ? ': ' + esc(c.issues.join('; ')) : '';
-    const coverage = ANALYST.filter(k => picked('give').concat(picked('get')).every(key => finite(chartListed(rec(key), k)))).length;
-    const lines = [
-      `<p>${mark(fit.us.starterDelta >= -0.05)} ${moved(fit.us.starterDelta, 'Your', yl)}</p>`,
-      `<p>${mark(fit.them.starterDelta >= -0.05)} ${moved(fit.them.starterDelta, 'Their', tl)}</p>`,
-      `<p>${mark(fit.myConstruction.ok)} Your roster construction ${fit.myConstruction.ok ? 'passes' : 'does not pass' + issues(fit.myConstruction)}</p>`,
-      `<p>${mark(fit.theirConstruction.ok)} Their roster construction ${fit.theirConstruction.ok ? 'passes' : 'does not pass' + issues(fit.theirConstruction)}</p>`,
-      `<p>${mark(coverage === 3)} Their analyst-charts coverage: ${coverage} of 3 charts</p>`
-    ];
+    const mark = ok => ok === true ? '✓' : ok === false ? '✕' : '!';
+    /*<private>*/const coverage = ANALYST.filter(k => picked('give').concat(picked('get')).every(key => finite(chartListed(rec(key), k)))).length;/*</private>*/
+    const lines = F().naturalChecks(fit, {you: yl, them: tl}).map(r => `<p data-check="${r.key}">${mark(r.ok)} ${esc(r.text)}</p>`)
+      /*<private>*/.concat([`<p data-check="coverage">• Their analyst-charts coverage: ${coverage} of 3 charts</p>`])/*</private>*/;
     return {pass: Boolean(fit.natural && fit.natural.ok), html: lines.join(''), fit};
   }
-  const chartListed = (p, k) => k === 'cbs' ? p.cbs : k === 'usatoday' ? p.usat : k === 'fantasypros' ? p.fp : k === 'fantasycalc' ? p.fc : null;
+  /*<private>*/const chartListed = (p, k) => k === 'cbs' ? p.cbs : k === 'usatoday' ? p.usat : k === 'fantasypros' ? p.fp : k === 'fantasycalc' ? p.fc : null;/*</private>*/
 
   /* ---------- init ---------- */
   function init() {
@@ -294,13 +324,14 @@
     P = readParams();
     W = loadWaivers();
     if (W.roster && L.me >= 0) L.teams[L.me] = Object.assign({}, L.teams[L.me], {keys: W.roster.slice()});
-    L.hasRoster = L.me >= 0 && myRosterKeys().length > 0;
+    AR = loadAnyRoster();
+    L.hasRoster = L.me >= 0 && leagueRosterKeys().length > 0;
     const st = L.st;
     const wv = S.wv || {min: 2, pos: 'All'};
     S = {mode: 'any', kind: P.waivers || (st && st.view === 'waivers') ? 'waivers' : 'trade', any: {give: [], get: []}, lg: {give: new Set(), get: new Set()},
       partner: L.partners.length ? L.partners[0] : -1, extras: {give: [], get: {}}, style: S.style || '', userStyle: Boolean(S.userStyle), chart: S.chart || '', chartUser: S.chartUser || '', dirty: false,
       wv: {drop: P.drop ? resolve(P.drop) : null, add: P.add ? resolve(P.add) : null, min: wv.min, pos: wv.pos, countKey: ''}, claimDirty: false};
-    let note = '';
+    let note = '', partnerNote = '';
     const trade = st && st.trade && (present(st.trade.give) || present(st.trade.get)) ? st.trade : null;
     if (trade) {
       const g = (trade.give || []).map(linkEntryKey).filter(Boolean), r = (trade.get || []).map(linkEntryKey).filter(Boolean);
@@ -312,6 +343,11 @@
       let idx = L.teams.findIndex(t => t.name === P.partner);
       if (idx < 0 && /^\d+$/.test(P.partner) && L.teams[+P.partner]) idx = +P.partner;
       if (idx >= 0 && idx !== L.me) { if (!L.partners.includes(idx)) L.partners.push(idx); S.partner = idx; }
+      else if (P.give.length || P.get.length) {
+        // JEG-1645: the offer is with a team this league does not have (or with you). Say so; never pass off another team's roster as theirs.
+        partnerNote = L.partners.length ? `The offer is with ${P.partner}, who is not a trading partner in this league. ${L.teams[S.partner] ? L.teams[S.partner].name : 'Another team'} is selected instead, so pick the right team before you trust the players you get.`
+          : `The offer is with ${P.partner}, but no league with that team is loaded, so its roster is not available.`;
+      }
     }
     const missing = [];
     const keysOf = list => [...new Set(list.map(t => { const k = resolve(t); if (!k) missing.push(t); return k; }).filter(Boolean))];
@@ -323,18 +359,25 @@
     }
     const unknown = S.any.give.concat(S.any.get).filter(k => rec(k).unknown).map(nm).concat(missing.map(t => 'player ' + t));
     if (unknown.length) note += ` ${joinNames(unknown)} ${unknown.length === 1 ? 'has' : 'have'} no value this week, so ${unknown.length === 1 ? 'that player is' : 'they are'} left out of the numbers.`;
+    if (partnerNote) note = (note ? note + ' ' : '') + partnerNote;
     if (linkNote) note = (note ? note + ' ' : '') + linkNote;
     for (const k of S.lg.give) addExtra('give', k);
     if (S.partner >= 0) for (const k of S.lg.get) addExtra('get', k);
     S.mode = L.full ? 'league' : P.mode || (P.partner && P.fromQuery && L.available ? 'league' : (L.source !== 'none' && L.available ? 'league' : (S.kind === 'waivers' && L.hasRoster ? 'league' : 'any')));
+    // A pickup link (?waivers=1&drop=&add=) opened in Any players: the drop joins your roster and the add your available
+    // players for this visit, so the evaluation opens prefilled as it does in My league.
+    if (anyWaivers()) {
+      if (S.wv.drop && ROWS.has(S.wv.drop) && !AR.includes(S.wv.drop)) AR = AR.concat([S.wv.drop]);
+      if (S.wv.add && ROWS.has(S.wv.add) && !AR.includes(S.wv.add) && !W.players.includes(S.wv.add)) W.players = W.players.concat([S.wv.add]);
+    }
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
-    const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');
+    /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
     $('constraints').textContent = P.constraints ? relabel(P.constraints) : defaultConstraints;
     $('constraints-note').textContent = P.constraints ? 'Carried constraints: ' + relabel(P.constraints) : 'Default search constraints shown.';
     /* Option values keep the old tokens ('Market' = Analyst charts, 'FantasyCalc' = Live market); old links and the new labels both load. */
-    const VAL_ALIAS = {'analyst charts': 'Market', 'analyst': 'Market', 'market': 'Market', 'live market': 'FantasyCalc', 'live market (fantasycalc)': 'FantasyCalc', 'fantasycalc': 'FantasyCalc', 'ddf': 'DDF', 'ddf value': 'DDF'};
+    /*<private>*/const VAL_ALIAS = {'analyst charts': 'Market', 'analyst': 'Market', 'market': 'Market', 'live market': 'FantasyCalc', 'live market (fantasycalc)': 'FantasyCalc', 'fantasycalc': 'FantasyCalc', 'ddf': 'DDF', 'ddf value': 'DDF'};/*</private>*//*<public>const VAL_ALIAS = {'market consensus': 'Market', 'market': 'Market', 'ddf': 'DDF', 'ddf value': 'DDF'};</public>*/
     const valTok = v => typeof v === 'string' && VAL_ALIAS[v.trim().toLowerCase()] || v;
-    const f = st && st.filters || {}, val = v => v === 'market' || v === 'analyst' ? 'Market' : v === 'fantasycalc' || v === 'live' ? 'FantasyCalc' : v === 'ddf' ? 'DDF' : null;
+    const f = st && st.filters || {}, /*<private>*/val = v => v === 'market' || v === 'analyst' ? 'Market' : v === 'fantasycalc' || v === 'live' ? 'FantasyCalc' : v === 'ddf' ? 'DDF' : null;/*</private>*//*<public>val = v => v === 'market' ? 'Market' : v === 'ddf' ? 'DDF' : null;</public>*/
     if (val(f.yourValuation)) $('your-valuation').value = val(f.yourValuation);
     if (val(f.theirValuation)) $('their-valuation').value = val(f.theirValuation);
     const pick = (id, v) => { v = valTok(v); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; };
@@ -348,7 +391,7 @@
   /* ---------- rendering ---------- */
   function show(key) {
     const any = S.mode === 'any';
-    return {any, 'any-noleague': any && !L.hasRoster, league: !any && L.available, 'league-off': !any && !L.available, full: !any && L.full, note: !any && !L.full, roster: !any && L.hasRoster, 'roster-off': !any && !L.hasRoster}[key];
+    return {any, wv: S.kind === 'waivers' && (any || L.hasRoster), 'any-noleague': any && !L.hasRoster, league: !any && L.available, 'league-off': !any && !L.available, full: !any && L.full, note: !any && !L.full, roster: !any && L.hasRoster, 'roster-off': !any && !L.hasRoster}[key];
   }
   function rosterNote() {
     if (L.source === 'none') return 'No league added yet · <a href="connect.html">add your league</a>';
@@ -375,10 +418,11 @@
     const strip = document.querySelector('.ctx-strip > span:first-child');
     if (strip) strip.textContent = (L.source === 'none' ? 'No league yet' : 'My league · ' + (L.source === 'link' ? 'From your chat' : L.name)) + ' · ' + settingsText();
     if (waivers) {
-      $('lede').textContent = any ? 'Adding from waivers works with your league: your roster and its available players.' : L.hasRoster ? 'Pick who to drop, then pick your best add from the available players.' : 'Add your roster to find your best adds from waivers.';
+      $('lede').textContent = any ? (AR.length ? 'Pick who to drop, then pick your best add from the available players.' : 'Add your roster and the available players, then pick who to drop and who to add.')
+        : L.hasRoster ? 'Pick who to drop, then pick your best add from the available players.' : 'Add your roster to find your best adds from waivers.';
       $('suggest').hidden = true;
-      if (!any && L.hasRoster) renderWaivers();
-      const ready = !any && L.hasRoster && waiverReady();
+      if (any || L.hasRoster) renderWaivers();
+      const ready = (any || L.hasRoster) && waiverReady();
       $('empty-state').hidden = true; $('result').hidden = !ready;
       if (ready) { renderWaiverCharts(); if (!S.claimDirty) writeClaim(); }
       return;
@@ -396,7 +440,8 @@
       $('get-title').textContent = partnerName() + ' · Pick players'; $('get-region').setAttribute('aria-label', partnerName() + ' players');
       if (L.full) { renderOutside('give'); renderOutside('get'); }
     }
-    for (const side of ['give', 'get']) $(side + '-names').textContent = joinKeys(picked(side));
+    renderInjury();
+    renderLineup();
     if (!any && L.available) {
       const c = ready ? checksHTML() : {pass: false, html: '<p>Add a player to each side to run the trade checks.</p>'};
       $('check-pass').textContent = c.pass ? '✓ Trade checks pass' : 'Review trade checks';
@@ -404,7 +449,8 @@
       $('checks').innerHTML = c.html; S.fit = c.fit || null;
       // JEG-1561: the sender-facing Why panel (tap to expand), from the shared module; nothing when it cannot judge.
       const w = ready ? why() : null;
-      $('build-why').innerHTML = w && w.e && window.DDFWhy.html ? window.DDFWhy.html(w.I.trade, w.I.ctx, {id: 'build-why-panel'}) : '';
+      // Its two lineup tables are left out: the lineup card above shows them (Jeremy, 2026-11-22).
+      $('build-why').innerHTML = w && w.e && window.DDFWhy.html ? window.DDFWhy.html(w.I.trade, w.I.ctx, {id: 'build-why-panel', lineups: false}) : '';
     } else S.fit = null;
     const shop = picked('give').length > 0 && !picked('get').length;
     $('empty-state').hidden = ready || shop; $('result').hidden = !(ready || shop); $('trade-charts').hidden = shop; $('shop-note').hidden = !shop;
@@ -424,17 +470,26 @@
     const query = $('any-' + side + '-search').value, taken = new Set(S.any.give.concat(S.any.get)), found = search(query, taken);
     $('any-' + side + '-results').innerHTML = found.map(p => matchRow(p, 'Add')).join('');
     $('any-' + side + '-count').textContent = countText(query, found.length);
+    const fr = injNow();
     $('any-' + side + '-chosen').innerHTML = S.any[side].length ? S.any[side].map(k => {
       const p = rec(k);
-      return `<li><span>${esc(p.n)}<small>${esc(p.pos)}</small> <span class="pick-num">${finite(p.ddf) ? 'DDF ' + p.ddf.toFixed(2) : 'No value this week'}</span></span><button type="button" data-remove="${esc(k)}" aria-label="Remove ${esc(p.n)}">Remove</button></li>`;
+      return `<li><span>${esc(p.n)}${injChip(k, fr)}<small>${esc(p.pos)}</small> <span class="pick-num">${finite(p.ddf) ? 'DDF ' + p.ddf.toFixed(2) : 'No value this week'}</span></span><button type="button" data-remove="${esc(k)}" aria-label="Remove ${esc(p.n)}">Remove</button></li>`;
     }).join('') : '<li class="pick-none">No player added yet</li>';
   }
   function renderChooser(side) {
     const query = normName($(side + '-search').value);
     const keys = rosterKeys(side);
-    $(side + '-picker').innerHTML = keys.map((k, i) => {
-      const p = rec(k), chosen = S.lg[side].has(k);
-      return `<tr class="${chosen ? 'selected' : ''}" data-key="${esc(k)}" ${normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td class="number">${fmt(p.an)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;
+    // Selected players pin to the top in selection order and ignore the search, so a pick never disappears; the rest keep roster order.
+    const indexOf = new Map(keys.map((k, i) => [k, i]));
+    const pinned = [...S.lg[side]].filter(k => indexOf.has(k));
+    const order = pinned.concat(keys.filter(k => !S.lg[side].has(k)));
+    let note = $(side + '-sel-count');
+    if (!note) { note = document.createElement('p'); note.id = side + '-sel-count'; note.className = 'sel-count'; note.setAttribute('aria-live', 'polite'); $(side + '-picker').closest('.player-scroll').before(note); }
+    note.textContent = pinned.length ? pinned.length + ' selected, shown first' : '';
+    const fr = injNow();
+    $(side + '-picker').innerHTML = order.map((k, n) => {
+      const i = indexOf.get(k), p = rec(k), chosen = S.lg[side].has(k);
+      /*<private>*/return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td class="number">${fmt(p.an)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;/*</private>*//*<public>return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;</public>*/
     }).join('') || '<tr><td colspan="5">No players on this roster yet.</td></tr>';
   }
   function renderOutside(side) {
@@ -442,12 +497,13 @@
     $(side + '-outside-results').innerHTML = found.map(p => matchRow(p, 'Include')).join('') || (query.trim() ? '<li class="pick-count">No players match.</li>' : '');
   }
   /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values). */
-  const SOURCES = [
+  /*<private>*/const SOURCES = [
     ['DDF', 'DDF Value', p => p.ddf], ['CBS Sports', 'CBS Sports', p => p.cbs], ['FantasyPros', 'FantasyPros', p => p.fp], ['USA Today', 'USA Today', p => p.usat],
     ['Market', 'Analyst charts', p => p.an], ['FantasyCalc', 'Live market (FantasyCalc)', p => p.fc]
   ];
   const EXTRA_SOURCES = {'DDF (Projection based)': ['DDF Value (projections)', p => p.proj], 'ESPN projections': ['ESPN projections', p => p.espn],
-    'CBS rest-of-season projections': ['CBS rest-of-season projections', p => p.cbsros], 'Razzball projections': ['Razzball projections', p => p.razzball]};
+    'CBS rest-of-season projections': ['CBS rest-of-season projections', p => p.cbsros], 'Razzball projections': ['Razzball projections', p => p.razzball]};/*</private>*//*<public>const SOURCES = [['DDF', 'DDF Value', p => p.ddf]];
+  const EXTRA_SOURCES = {};</public>*/
   function tradeSources() {
     const yv = S.mode === 'league' ? $('your-valuation').value : 'DDF';
     const list = SOURCES.slice();
@@ -471,23 +527,58 @@
   /* ---------- Add from waivers ---------- */
   /* Available players: this tab's list (DDF.state 'waivers', after a paste or a confirmed move), else a chat link's
      waivers, else the live Waivers tab's list (localStorage ddf.v2.waiverCandidates, written back on a paste). */
+  /* The list Waivers and Recommendations judge pickups on (waivers-page.js candidates, find-page.js available): the names
+     entered on waivers.html (DDF.state 'available'), else the league's available players (DDF.league waivers). */
+  function enteredList() {
+    let saved = null;
+    try { saved = DDF.state.get('available', null); } catch (e) { saved = null; }
+    return saved && Array.isArray(saved.players) ? saved.players.filter(p => p && typeof p.n === 'string') : [];
+  }
+  const hasEnteredList = () => enteredList().length > 0;
+  function sharedWaivers() {
+    const list = enteredList();
+    try {
+      if (list.length) {
+        const recs = E().players(), rows = recs.map(r => r.row), byRow = new Map(recs.map(r => [r.row, r]));
+        const m = window.TradeValueFinder.matchNames(list.map(p => ({name: p.n, pos: p.pos || ''})), rows);
+        return m.matched.map(row => String(byRow.get(row).key)).filter(k => ROWS.has(k));
+      }
+      const cur = DDF.league && DDF.league.current ? DDF.league.current() : null;
+      return cur && Array.isArray(cur.waivers) ? cur.waivers.map(r => String(r.key)).filter(k => ROWS.has(k)) : [];
+    } catch (e) { return []; }
+  }
   function readLive(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
   function loadWaivers() {
     let saved = null;
     try { saved = DDF.state.get('waivers', null); } catch (e) { saved = null; }
     const keys = list => Array.isArray(list) ? list.map(String).filter(k => /^\d+$/.test(k) ? ROWS.has(k) : k.startsWith('n:')) : null;
-    if (saved && saved.v === 2 && saved.source === L.source && keys(saved.players)) return {players: keys(saved.players), roster: keys(saved.roster)};
-    if (L.source === 'link') return {players: (Array.isArray(L.st.waivers) ? L.st.waivers : []).map(linkEntryKey).filter(Boolean), roster: null};
+    // A pickup opened from Waivers or Recommendations (?add=) must find its add here: a list saved on this page that
+    // does not hold it predates the reader's current list on those pages (JEG-1633).
+    const want = P && P.add ? resolve(P.add) : null;
+    if (saved && saved.v === 2 && saved.source === L.source && keys(saved.players) && (!want || keys(saved.players).includes(want))) return {players: keys(saved.players), roster: keys(saved.roster), inLeague: saved.inLeague === true};
+    if (L.source === 'link' && Array.isArray(L.st.waivers) && L.st.waivers.length) return {players: L.st.waivers.map(linkEntryKey).filter(Boolean), roster: null};
+    const shared = sharedWaivers();
+    if (shared.length) return {players: shared, roster: null, inLeague: !hasEnteredList()};
+    if (L.source === 'link') return {players: [], roster: null};
     const live = readLive(LIVE_CANDS);
     return {players: Array.isArray(live) ? live.map(p => p && String(p.key)).filter(k => k && ROWS.has(k)) : [], roster: null};
   }
   function saveWaivers(candidatesChanged) {
-    try { DDF.state.set('waivers', {v: 2, source: L.source, players: W.players, roster: W.roster}); } catch (e) { /* this visit still has it */ }
+    try { DDF.state.set('waivers', {v: 2, source: L.source, players: W.players, roster: W.roster, inLeague: W.inLeague === true}); } catch (e) { /* this visit still has it */ }
     if (candidatesChanged && L.source !== 'link') {
       try { localStorage.setItem(LIVE_CANDS, JSON.stringify(W.players.filter(k => ROWS.has(k)).map(k => { const r = ROWS.get(k); return {key: k, name: r.name, pos: r.pos, team: r.team || ''}; }))); } catch (e) { /* private window */ }
     }
   }
-  function myRosterKeys() { return L.me >= 0 ? (W && W.roster ? W.roster : L.teams[L.me].keys) : []; }
+  function leagueRosterKeys() { return L.me >= 0 ? (W && W.roster ? W.roster : L.teams[L.me].keys) : []; }
+  /* JEG-1635: Any players + Add from waivers needs no league: your roster is the list typed or pasted on this page. */
+  const anyWaivers = () => !!(S && S.mode === 'any' && S.kind === 'waivers');
+  function myRosterKeys() { return anyWaivers() ? AR : leagueRosterKeys(); }
+  function loadAnyRoster() {
+    let saved = null;
+    try { saved = DDF.state.get('anyroster', null); } catch (e) { saved = null; }
+    return saved && Array.isArray(saved.keys) ? saved.keys.map(String).filter(k => ROWS.has(k)) : [];
+  }
+  function saveAnyRoster() { try { DDF.state.set('anyroster', {v: 1, keys: AR}); } catch (e) { /* this visit still has it */ } }
   const availableNow = () => { const mine = new Set(myRosterKeys()); return W.players.filter(k => !mine.has(k)); };
   function benchSet() {
     const X = fitBase();
@@ -542,6 +633,12 @@
   const lastName = n => { const parts = String(n).trim().split(/\s+/); return parts.length > 1 ? parts.slice(1).join(' ') : parts[0]; };
   function renderWaivers() {
     const roster = myRosterKeys(), sug = suggestion(), bench = benchSet();
+    const entry = $('wv-roster-entry');
+    if (entry && anyWaivers()) {
+      if (entry.dataset.n !== String(roster.length)) { entry.open = !roster.length; entry.dataset.n = String(roster.length); }
+      $('wv-roster-clear').hidden = !roster.length;
+      $('wv-roster-summary').textContent = roster.length ? 'Add players to my roster' : 'Add my roster';
+    }
     if (!S.wv.drop || !roster.includes(S.wv.drop)) S.wv.drop = sug ? sug.k : null;
     if (S.wv.add && !availableNow().includes(S.wv.add)) S.wv.add = null;
     const drop = S.wv.drop;
@@ -549,11 +646,12 @@
     const opt = k => { const v = rec(k); return `<label class="wv-opt"><input type="radio" name="wv-drop" value="${esc(k)}"${k === drop ? ' checked' : ''}><span>${esc(v.n)}<small>${esc(v.pos)}</small></span>${sug && k === sug.k ? '<small class="wv-sugg-tag">Suggested</small>' : ''}<span class="wv-opt-val">${fmt(v.ddf)}<span class="sr-action"> DDF</span></span></label>`; };
     const byLow = (a, b) => (rec(a).ddf ?? -1) - (rec(b).ddf ?? -1) || nm(a).localeCompare(nm(b));
     const benchKeys = roster.filter(k => bench.has(k)).sort(byLow), starters = roster.filter(k => !bench.has(k)).sort(byLow);
-    $('wv-roster').innerHTML = benchKeys.length ? `<p class="wv-group" aria-hidden="true">Bench · DDF</p>${benchKeys.map(opt).join('')}<p class="wv-group" aria-hidden="true">Starters · DDF</p>${starters.map(opt).join('')}` : `<p class="wv-group" aria-hidden="true">Your roster · DDF</p>${starters.map(opt).join('')}`;
+    $('wv-roster').innerHTML = !roster.length ? '' : benchKeys.length ? `<p class="wv-group" aria-hidden="true">Bench · DDF</p>${benchKeys.map(opt).join('')}<p class="wv-group" aria-hidden="true">Starters · DDF</p>${starters.map(opt).join('')}` : `<p class="wv-group" aria-hidden="true">Your roster · DDF</p>${starters.map(opt).join('')}`;
     const avail = availableNow(), n = avail.length, empty = !n;
-    $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} entered · <a href="waivers.html">Manage list</a>`;
+    $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} ${W.inLeague ? 'in your league' : 'entered'} · <a href="waivers.html">Manage list</a>`;
     $('wv-empty').hidden = !empty; $('wv-filters').hidden = empty; $('wv-adds').hidden = empty;
     if (empty) { $('wv-adds').innerHTML = ''; return; }
+    if (!roster.length) { $('wv-filters').hidden = true; $('wv-filter-note').textContent = ''; $('wv-adds').innerHTML = '<li class="wv-meta">Add your roster to see your best adds.</li>'; return; }
     const positions = POS_ORDER.filter(pos => avail.some(k => rec(k).pos === pos));
     if (S.wv.pos !== 'All' && !positions.includes(S.wv.pos)) S.wv.pos = 'All';
     $('wv-pos').innerHTML = '<span class="wv-chip-label" aria-hidden="true">Position</span>' + ['All'].concat(positions).map(pos => `<button type="button" data-pos="${pos}" aria-pressed="${S.wv.pos === pos}">${pos}</button>`).join('');
@@ -621,7 +719,7 @@
      pct = (value they RECEIVE - value they SEND) / value they SEND x 100. "Even" band: |pct| <= 1%. Ranked by pct.
      "Works against you (they give up X% more)" states the other direction, so X = upPct = (SEND - RECEIVE) / RECEIVE x 100
      (CBS 58 sent for 47 received: 19% less than they send, 23% more than they receive; JEG-1393 R3-CX-01). */
-  const CHARTS = [['cbs', 'CBS Sports'], ['usatoday', 'USA Today'], ['fantasypros', 'FantasyPros'], ['fantasycalc', 'FantasyCalc']];
+  /*<private>*/const CHARTS = [['cbs', 'CBS Sports'], ['usatoday', 'USA Today'], ['fantasypros', 'FantasyPros'], ['fantasycalc', 'FantasyCalc']];
   const chartName = k => (CHARTS.find(c => c[0] === k) || [])[1] || '';
   const chartGroup = k => k === 'fantasycalc' ? 'live' : 'analyst', CHART_GROUPS = [['analyst', 'Analyst charts'], ['live', 'Live market']];
   const chartFull = k => k === 'fantasycalc' ? 'Live market (' + chartName(k) + ')' : chartName(k);
@@ -697,6 +795,59 @@
     const line = e.status === 'even' ? 'you get about even value' : pct <= PCT_CAP ? `you get about ${pct}% more value than you give` : 'you get a lot more value than you give';
     const src = chartSrc(e.k);
     return {k: e.k, status: e.status, text: `${src[0].toUpperCase() + src.slice(1)} ${e.k === 'fantasycalc' ? 'show' : 'shows'} ${line} (${nums}).`};
+  }/*</private>*//*<public>function renderChartPick() {}</public>*/
+
+  /* ---------- the starting lineup before and after (Jeremy, 2026-11-21/22: layout A "Changes first") ----------
+     Who starts is lineupValue's best lineup under the league's slots, as teamFit reads it: the trade checks' own
+     tradeFit when both teams and both sides are known, else teamFit for your side alone (shopping a player, Any players
+     with your league loaded). DDFWhy.lineupTable shapes it and DDFLineup draws it. No value math here. */
+  function lineupSides() {
+    const X = fitBase(), W = window.DDFWhy;
+    if (!X || !W || !W.lineupTable || !window.DDFLineup || L.me < 0) return null;
+    const any = S.mode === 'any', give = picked('give'), get = picked('get');
+    if (!give.length && !get.length) return null;
+    const mine = myRosterKeys();
+    if (give.some(k => !mine.includes(k))) return null;   // only a trade from your own roster changes your lineup
+    const yv = any ? 'DDF' : $('your-valuation').value, tv = $('their-valuation').value;
+    const ourKey = VALUATION_KEY[yv] || 'ddf_value';
+    const set = keys => new Set(keys.map(String));
+    const you = {who: 'you', title: 'Your lineup', sumTitle: 'Your starters', basis: valuationLabel(yv)};
+    const them = {who: 'them', title: (partnerName() || 'Their') + ' lineup', sumTitle: (partnerName() || 'Their') + ' starters', basis: valuationLabel(tv)};
+    const both = give.length > 0 && get.length > 0;
+    if (!any && L.available && S.partner >= 0 && both) {
+      const t = tradeFit();
+      if (t && t.fit) {
+        you.lineup = W.lineupTable(t.fit.us, X.shape, set(get), {natural: t.fit.natural, who: 'you'});
+        them.lineup = W.lineupTable(t.fit.them, X.shape, set(give), {natural: t.fit.natural, who: 'them'});
+        return {sides: [you, them]};
+      }
+      if (t && t.missing) them.note = t.missing;
+      else return null;
+    }
+    /*<private>*/const analystOff = X.analyst.length < MIN_ANALYST;
+    if (ourKey === 'chart_avg' && analystOff) return null;/*</private>*//*<public>const mktOff = X.mkt.length < MIN_MKT;
+    if (ourKey === 'perceived' && mktOff) return null;</public>*/
+    try {
+      const side = X.Fd.teamFit({roster: rowsOf(mine), leaving: rowsOf(give), arriving: rowsOf(get)},
+        /*<private>*/{shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, z: X.Fd.FIT_Z}, ourKey);/*</private>*//*<public>{shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.mkt.length ? X.mkt : X.market || undefined, z: X.Fd.FIT_Z}, ourKey);</public>*/
+      you.lineup = W.lineupTable(side, X.shape, set(get), {who: 'you'});
+    } catch (err) { console.warn('Build a Trade: no lineup', err); return null; }
+    if (any) return {sides: [you, Object.assign(them, {title: 'Their lineup', sumTitle: 'Their starters', basis: '', note: 'Pick a team in My league to see their lineup too.'})]};
+    if (them.note) return {sides: [you, them]};
+    const shop = give.length > 0 && !get.length;
+    return {sides: [you], title: shop ? 'Your lineup without ' + joinKeys(give) : 'Your lineup with ' + joinKeys(get),
+      foot: shop ? 'Add a player to receive to see the full trade.' : 'Add a player to give to see the full trade.'};
+  }
+  function renderLineup() {
+    const card = $('lineup-card'), body = $('lineup-body');
+    const got = S.kind === 'trade' ? lineupSides() : null;
+    card.hidden = !got;
+    if (!got) { body.innerHTML = ''; return; }
+    // A re-render (every pick) keeps the folds the reader opened.
+    const open = new Set([...body.querySelectorAll('details[open][data-fold]')].map(d => d.closest('[data-lineup-side]').dataset.lineupSide + '|' + d.dataset.fold));
+    $('lineup-title').textContent = got.title || 'Starting lineup after this trade';
+    body.innerHTML = window.DDFLineup.card(got.sides, {foot: got.foot});
+    body.querySelectorAll('details[data-fold]').forEach(d => { if (open.has(d.closest('[data-lineup-side]').dataset.lineupSide + '|' + d.dataset.fold)) d.open = true; });
   }
 
   /* ---------- the offer message: options by the shape of the offer (build-offer.js, JEG-1559) ---------- */
@@ -713,10 +864,10 @@
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
     const raw = keys => keys.map(k => ROWS.get(String(k))).filter(Boolean);
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
-    const analyst = X.analyst.length === 3 ? X.analyst : null;
+    /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;</public>*/
     return {trade: {mine: raw(myRosterKeys()), theirs: raw(L.teams[S.partner].keys), give: raw(picked('give')), receive: raw(picked('get'))},
       ctx: {shape: X.shape, expected: depth ? depth.expected : X.expected, weights: ui && ui.benchWeights ? ui.benchWeights() : X.weights,
-        analyst, chartKeys: analyst || undefined, senderKey: 'ddf_value', partnerKey: 'chart_avg'}};
+        /*<private>*/analyst, chartKeys: analyst || undefined, senderKey: 'ddf_value', partnerKey: 'chart_avg'}};/*</private>*//*<public>mkt, chartKeys: mkt || undefined, senderKey: 'ddf_value', partnerKey: 'perceived'}};</public>*/
   }
   function why() {
     const I = sharedInputs(), W = window.DDFWhy;
@@ -730,13 +881,13 @@
     const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };
     const give = picked('give'), get = picked('get');
     const fit = league && S.fit ? {usStarter: S.fit.us.starterDelta, themStarter: S.fit.them.starterDelta, themNeed: S.fit.them.towardAt || []} : null;
-    const shopText = (() => {
+    /*<private>*/const shopText = (() => {
       if (!userChart || get.length) return '';
       const vs = give.map(k => cval(userChart, k));
       if (!vs.length || vs.some(v => v === null)) return '';
       return ` By ${chartSrc(userChart)} ${give.length > 1 ? "they're" : "he's"} about ${cfmt(userChart, csum(vs))}${give.length > 1 ? ' together' : ''}, so I'm looking for something close.`;
     })();
-    const pickedClaim = claimFor(userChart);
+    const pickedClaim = claimFor(userChart);/*</private>*//*<public>const shopText = '', pickedClaim = null;</public>*/
     // JEG-1558: each roster's % change (DDFOpportunity.rosterImprovementPct, ddf-opportunity.js) when that module is on
     // the page; not computed here. Without it the message says nothing about roster %.
     const shared = sharedInputs();
@@ -751,7 +902,7 @@
     return {give: give.map(k => player(k, mine)), get: get.map(k => player(k, theirs)), league, fit,
       // The value option cites the reader's chart; with none picked, the best chart for the pitch; after an explicit
       // None, no chart (and so no value option). Other pitches cite only a chart the reader picked.
-      claim: S.chartUser === 'none' ? null : userChart ? pickedClaim : claimFor(chartRank().best), pickedClaim, shopText,
+      /*<private>*/claim: S.chartUser === 'none' ? null : userChart ? pickedClaim : claimFor(chartRank().best), pickedClaim, shopText,/*</private>*//*<public>claim: null, pickedClaim, shopText,</public>*/
       rationale: fillsText ? {text: fillsText.trim()} : null, partner: pct('partner'), sender: pct('sender')};
   }
   let OFFER = null;
@@ -761,10 +912,10 @@
     // "Offer with the numbers" cites a chart: with none picked it uses the best one for the pitch, and the picker says so.
     // The picker shows the chart the message cites: the reader's pick, else (value option on) the best chart, re-picked
     // on every render so a trade change never leaves a stale chart; nothing after an explicit None.
-    const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
+    /*<private>*/const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
     const auto = !userChart && S.chartUser !== 'none' && S.style === 'value' ? (offerInput().claim || {}).k || '' : '';
     const want = userChart || auto;
-    if (want !== S.chart) { S.chart = want; $('ref-chart').value = S.chart; chartLive(); }
+    if (want !== S.chart) { S.chart = want; $('ref-chart').value = S.chart; chartLive(); }/*</private>*/
     $('offer-shape').textContent = OFFER.summary;
     $('styles').innerHTML = OFFER.options.map(o => `<button type="button" data-style="${o.id}" aria-pressed="${o.id === S.style}"><span class="style-label">${esc(o.label)}</span><small>${esc(o.hint)}</small></button>`).join('');
   }
@@ -793,9 +944,18 @@
       $(side + '-picker').onclick = e => {
         const b = e.target.closest('button[data-index]'); if (!b) return;
         const k = rosterKeys(side)[Number(b.dataset.index)];
-        if (S.lg[side].has(k)) S.lg[side].delete(k); else S.lg[side].add(k);
+        const removed = S.lg[side].has(k);
+        if (removed) S.lg[side].delete(k); else S.lg[side].add(k);
         changed();
-        const again = $(side + '-picker').querySelector(`button[data-index="${b.dataset.index}"]`); if (again) again.focus();
+        const again = $(side + '-picker').querySelector(`button[data-index="${b.dataset.index}"]`);
+        if (again) again.focus({preventScroll: true});
+        const box = $(side + '-picker').closest('.player-scroll');
+        box.scrollTop = 0;
+        // A keyboard deselect (detail 0) sends the focused row back to its roster place, often below the fold: centre it.
+        if (again && removed && e.detail === 0) {
+          const row = again.closest('tr').getBoundingClientRect(), view = box.getBoundingClientRect();
+          box.scrollTop += row.top - view.top - (box.clientHeight - row.height) / 2;
+        }
       };
       const toggle = document.querySelector(`[aria-controls="${side}-outside"]`);
       toggle.onclick = () => { const panel = $(side + '-outside'), open = panel.hidden; panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); if (open) $(side + '-outside-search').focus(); };
@@ -807,8 +967,8 @@
     $('your-valuation').onchange = () => changed();
     $('their-valuation').onchange = () => changed();
     $('styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; S.style = b.dataset.style; S.userStyle = true; writeMessage(); const again = $('styles').querySelector(`[data-style="${b.dataset.style}"]`); if (again) again.focus(); };
-    $('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
-    $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };
+    /*<private>*/$('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
+    $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };/*</private>*/
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.info[open]').forEach(d => { d.open = false; d.querySelector('summary').focus(); }); });
     document.addEventListener('click', e => { document.querySelectorAll('details.info[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
     $('message').oninput = () => { S.dirty = true; }; $('regenerate').onclick = writeMessage;
@@ -819,7 +979,21 @@
       setUrl(q => { q.delete('tab'); if (S.kind === 'waivers') q.set('waivers', '1'); else q.delete('waivers'); });
       changed();
     });
-    $('wv-to-league').onclick = () => { S.mode = 'league'; setUrl(q => q.set('mode', 'league')); changed(); $('wv-drop-title').focus(); };
+    $('wv-roster-add').onclick = () => {
+      const text = $('wv-roster-paste').value, status = $('wv-roster-status');
+      if (!text.trim()) { status.textContent = 'Paste or type at least one player.'; return; }
+      const {keys, skipped, unmatched} = parseAvailable(text), fresh = keys.filter(k => !AR.includes(k));
+      const tail = (unmatched ? `, ${unmatched} name${unmatched === 1 ? '' : 's'} not found in this week's values` : '') + (skipped ? `, ${skipped} line${skipped === 1 ? '' : 's'} skipped` : '');
+      if (!fresh.length) { status.textContent = 'No new players found' + tail + '. Check the text and try again.'; return; }
+      AR = AR.concat(fresh); saveAnyRoster(); gainCache.clear();
+      $('wv-roster-paste').value = '';
+      status.textContent = `${fresh.length} player${fresh.length === 1 ? '' : 's'} added to your roster` + tail + '.';
+      changed(); $('wv-drop-title').focus();
+    };
+    $('wv-roster-clear').onclick = () => {
+      AR = []; saveAnyRoster(); gainCache.clear(); S.wv.drop = null; S.wv.add = null;
+      $('wv-roster-status').textContent = 'Your roster is cleared.'; changed(); $('wv-roster-paste').focus();
+    };
     $('wv-roster').onchange = e => { if (e.target.name !== 'wv-drop') return; S.wv.drop = e.target.value; S.wv.add = null; S.claimDirty = false; changed(); const again = $('wv-roster').querySelector('input:checked'); if (again) again.focus(); };
     document.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.wv.min = +b.dataset.min; changed(); b.focus(); });
     $('wv-pos').onclick = e => { const b = e.target.closest('[data-pos]'); if (!b) return; S.wv.pos = b.dataset.pos; changed(); const again = $('wv-pos').querySelector(`[data-pos="${b.dataset.pos}"]`); if (again) again.focus(); };
@@ -833,8 +1007,9 @@
     $('wv-confirm').onclick = () => {
       if (!waiverReady()) return;
       const drop = S.wv.drop, add = S.wv.add;
-      undoLog.push({players: W.players.slice(), roster: W.roster ? W.roster.slice() : null, drop, add});
-      W.roster = myRosterKeys().filter(k => k !== drop).concat([add]);
+      undoLog.push({players: W.players.slice(), roster: W.roster ? W.roster.slice() : null, any: anyWaivers() ? AR.slice() : null, drop, add});
+      if (anyWaivers()) { AR = AR.filter(k => k !== drop).concat([add]); saveAnyRoster(); }
+      else W.roster = myRosterKeys().filter(k => k !== drop).concat([add]);
       W.players = W.players.filter(k => k !== add).concat([drop]);
       S.lg.give.delete(drop); saveWaivers(false); gainCache.clear();
       S.wv.add = null; S.wv.drop = null; $('wv-copy-status').textContent = '';
@@ -844,6 +1019,7 @@
     $('wv-undo').onclick = () => {
       const last = undoLog.pop(); if (!last) return;
       W.players = last.players; W.roster = last.roster; saveWaivers(false); gainCache.clear();
+      if (last.any) { AR = last.any; saveAnyRoster(); }
       S.wv.drop = last.drop; S.wv.add = last.add; S.claimDirty = false;
       $('wv-move-status').textContent = `Undone: ${nm(last.add)} is back in your available players and ${nm(last.drop)} is back on your roster.`;
       $('wv-undo').hidden = !undoLog.length; changed(); ($('wv-confirm').offsetParent ? $('wv-confirm') : $('wv-drop-title')).focus();
@@ -856,7 +1032,7 @@
       const fresh = keys.filter(k => !mine.has(k) && !have.has(k)), onRoster = keys.filter(k => mine.has(k)).length;
       const tail = (unmatched ? `, ${unmatched} name${unmatched === 1 ? '' : 's'} not found in this week's values` : '') + (skipped ? `, ${skipped} line${skipped === 1 ? '' : 's'} skipped` : '');
       if (!fresh.length) { $('wv-paste-status').textContent = 'No new players found' + (onRoster ? ` (${onRoster} already on your roster)` : '') + tail + '. Check the text and try again.'; return; }
-      W.players = W.players.concat(fresh); saveWaivers(true);
+      W.players = W.players.concat(fresh); W.inLeague = false; saveWaivers(true);
       $('wv-paste').value = ''; $('wv-paste-status').textContent = '';
       $('wv-move-status').textContent = `${fresh.length} available player${fresh.length === 1 ? '' : 's'} added` + (onRoster ? `, ${onRoster} already on your roster` : '') + tail + '.';
       changed(); $('wv-board-title').focus();
@@ -905,5 +1081,5 @@
     if (window.DDF && DDF.link && DDF.link.ready) DDF.link.ready.then(r => { if (r && r.source === 'link' && !r.error) { init(); requestAnimationFrame(scrollToChartsIfLinked); } });
   }).catch(err => { console.error(err); $('build-status').textContent = 'The value engine did not load. Reload the page to try again.'; });
 
-  window.DDFBuild = {state: () => S, picked, rec, tradeSources, chartEval, gainFor, league: () => L, offer: () => OFFER, offerInput};
+  window.DDFBuild = {state: () => S, picked, rec, /*<private>*/tradeSources, chartEval, gainFor/*</private>*//*<public>tradeSources, gainFor</public>*/, league: () => L, offer: () => OFFER, offerInput, lineupSides};
 })();

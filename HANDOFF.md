@@ -19,6 +19,48 @@ below are history, including any "Codex reviews and merges" line.
 
 ## Resume here
 
+### Week 13 render gate during source holds (JEG-1882, Codex, 2026-12-06 CT)
+
+- Jeremy transferred the bug lane to Codex. The prior worktree at `ft-wt-1882` has generated changes from earlier runs. Continue from its committed stack in `.worktrees/jeg-1882-codex`, where that stack was merged with main at `10a7312ef`.
+- The draft on `claude/JEG-1882-hold-proof-render-tests` targets #1710's branch and includes its backlog and explainer fixes. The full local gate checks the stacked head. Rank-guard setup and the USO journey are included in the checks.
+- On a pass, confirm the rebuild chain is idle, retarget that same PR head to main, mark it ready and use `ci/local/merge-pr.sh`. Close #1710 with the merge commit and confirm the deploy before closing the five Linear issues. On a failure, stop and report options on JEG-1882.
+
+### FantasyPros Week 12 ingest failed closed on an empty heading (JEG-1700, Claude, 2026-11-25 UTC): PR #1538
+
+- `trade-chart-ingest` (fantasypros) failed four times on 2026-11-24 (18:10 to 21:10 UTC):
+  `position tables found: ['RB', 'WR', 'TE']`. The Week 12 page has an empty `<h3>` between the QB heading and the
+  QB table (outline printed by dry run 45539703581), and any heading reset the parser's position, so the QB table
+  was skipped. The site kept FantasyPros on Week 11.
+- Fix: an empty heading keeps the position (a heading with text still resets it); a table opens only on a real
+  `<table>` tag; one section walker for `parse_tables` and `parse_superflex`; a failed parse prints the page outline.
+  Fail-closed QB/RB/WR/TE check unchanged. Jeremy, 2026-11-25 03:25 UTC: "Don't wait for me, don't wait for 6 am.
+  Fix it" (merge after Codex review and CI).
+- After merge: run `trade-chart-ingest` mode=write source=fantasypros, then the chain, then check the live site.
+
+### Week 12 held by the overall-scale floor (JEG-1700, Claude, 2026-11-25 UTC): merged (#1530)
+
+- Every main chain run from 2026-11-23 06:44 UTC failed closed on one data-gate test,
+  `test_static_export.test_top_indexed_values_preserve_high_overall_scale` (min chart top >= 38). The low chart is
+  USA Today: its Nov 17 board is unchanged (top native 81, total 4710) and is indexed by one factor to ESPN's pie over
+  its players, which fell 2242.7 -> 2175.4 -> 2127.4 -> 2080.8, so its top went 38.6 -> 35.8. Not the CBS ROS hold
+  (cbsros was held 2026-11-23 12:48 to 2026-11-24 00:04 UTC, while this test was already failing).
+- Fix on branch `claude/project-thread-n8nb42`: test-only. The 38 floor now applies to anchor-scale charts (ESPN,
+  CBS ROS, Razzball); one-factor charts must reproduce their top as top native x factor, and their scale stays
+  pinned exactly by `test_published_indexed_is_one_factor_on_the_anchor_pie`. Max >= 68 unchanged. No value change.
+- Next: green CI, branch proof of the chain, independent review, Jeremy's yes, merge. Later data-gate tests never ran
+  on the held candidate, so the branch proof is what shows nothing else stands behind this one.
+
+### Week 10 held by the view-invariants count (JEG-1614, Claude, 2026-11-10 UTC): PR up, urgent
+
+- Every main chain run from 2026-11-10 03:25 UTC failed closed; the site kept the 01:13 UTC build (all Week 9).
+  From 15:05 UTC the one blocker was `tests.test_view_invariants` counting CBS and Razzball (still Week 9, left
+  out of the Week 10 view by JEG-1176 design) as missing. Fix on branch `claude/JEG-1614-view-invariants-lagging`
+  reads them in their own week view (`tests/_week_view.py`); test-only, no value change.
+- Next: independent `review-high-risk` review (it changes a gate assertion's count), green CI, Jeremy's yes, merge.
+  The next hourly chain run then publishes Week 10. Evidence: `docs/claude-log/2026-11-10-jeg1614-view-invariants-lagging.md`.
+- Public site is https://datadrivenfootball.github.io/fantasy-tools/ (the repo moved to the
+  `datadrivenfootball` org; the jb-barrel-droid Pages URL returns 404).
+
 ### JEG-1128 seat-tier docs (Claude, 2026-10-31 UTC): PR #1075, waiting on the merge gate
 
 - Branch `claude/JEG-1128-seat-tiers-docs`. Docs and a pin test only (VP-7.3 "tiers follow seats",

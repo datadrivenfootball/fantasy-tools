@@ -34,6 +34,15 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
   `fantasycalc-drift.yml` is a manual-only drift check now.
   `refresh_fantasycalc_supabase.py` (wrote raw natives into `value`, hardcoded
   Week 4, no bake_id) was deleted; see docs/watchdog.md "Producer schedules".
+- Shared player set (2026-11-16, JEG-1630): all six FantasyCalc lists
+  (3 scorings x 1/2 QB) carry the same ~196 player ids, chosen by the 1-QB
+  value. A QB at the 1-QB bottom flickers in and out of every list at once,
+  so in the 2-QB lists he appears or vanishes far above that list's churn
+  line (Kyler Murray: 1-QB 18 to 40, 2-QB 145 to 352). `fc_list_churn`
+  judges such a 2-QB entry on the 1-QB list; before that, one QB held
+  FantasyCalc red (hidden from DDF Value) on 2026-11-15 03:40Z and
+  2026-11-16 00:40Z. Bakes currently land about every 7 hours (00:05, 07:05,
+  14:05, 21:05 UTC).
 
 ## As-published indexing: proportional scaling (2026-09-30)
 - User directive: "there is no need for rounding like this, so figure out a logic that applies to all the ones sourced from trade value charts." The per-position quantile mapping was destroying real value differences (Jeanty 6365 vs Cook 7157 → both 41.4) and scrambling cross-position rank.
@@ -103,3 +112,185 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - A week view never mixes weeks: a source on an earlier week is left out (named in `missing_sources`); a source on a later week is priced on its own saved copy of the view's week. `curve-widget.js resolveWeekView`/`computePipeline` and `value_reference.Setting.week_view`/`state` must stay twins (value_check compare). `setWeek(w)` / `getWeekState()` on `TradeValueCurveControls` select and report the view.
 - Week-history validation checks every source in the view of its own served week (`tests/test_week_history.py by_served_week`). Lag is not a failure; a served file that differs from its own saved week still is. Before this fix the page priced lagging charts against the other week's blend, and the guard failed with one constant factor across the source (0.99946 for CBS on 2026-10-27): a constant ratio means a blend/anchor difference, not a corrupted file.
 - One calendar: `nfl_week.today_ny()` (America/New_York) with `set_clock()` / `DDF_NOW` for tests and replays. Never use the UTC date for a content week.
+
+## Week 10 rollover retro: where the hours went (2026-11-12, JEG-1625)
+
+- Week 10 went live Tue 2026-11-10 20:37 Central (Pages deployment of 676afdf18 at 02:37 UTC 11-11). Sources: FantasyPros 08:00, CBS 16:07, USA Today 17:45 Central (`public.source_probe_log.signals` date_modified / lastmod are the publish evidence).
+- Largest cause: the chain's data gate was red about 39 hours on replay tests whose premises depended on the week's data (rank guard transition replay, seeded FantasyCalc lagging, view invariants), each fixed by its own PR after the data landed. FantasyPros waited 12.6 hours. A data-gate test that builds a synthetic scenario from live data is a code test in disguise (JEG-1628).
+- JEG-1626 root cause (reproduced 2026-11-12 by overlaying run 43187634152's `candidate-evidence` tarball, `data/` `app/` `config/`, on a detached worktree at its head bb633f3db): the fidelity pulse held FantasyCalc red (`publisher_vs_stored`, measured on the 02:05Z save). A chain run that imported that save got the hold (identity match, JEG-799); a run that imported a later save (09:05Z) skipped it. `TestEngineKeepsOrderWhenTheDefaultFallsBack` keeps live holds, so FantasyCalc was hidden and the replay was 1 of 3 charts on the newest week, not 2 of 4. Same sha, red or green by which save was imported. Fix: replays pin their holds (`tests/_holds.without_holds` then the class's own). The previous attempt injected a hold into a locally built dist and did not reproduce; replay the run's own inputs instead.
+- JEG-1628 replay proof found one more week premise left in the gate: `TestEngineKeepsOrderEverySetting.test_native_rank_is_the_publishers` compared FantasyCalc's page ranks with its served week, but on a Tuesday when FantasyCalc alone has moved the default view is the previous week and the page ranks it on its saved previous week (JEG-1606). On chain run 42779961289's inputs it failed; it now reads the publisher order for the week the page read the chart in.
+- JEG-1628 (Jeremy, 2026-11-12): synthetic replays moved out of `data-gate` to test-core only; the list and the rule are in `docs/week-held-runbook.md` and `tests/test_chain_data_gate.py` (`REPLAYS`).
+- JEG-1644 (2026-11-15): a mutation ("drift") test is a premise on the data too. `test_partners_rank_parity` halved the give side and expected the seeded league to reorder; comparison rebuild 757a16aa6 left all 12 settings in the same order, so shard 3 went red with `metric drift not caught: []`. Fix pattern: apply the same mutation to the test's own oracle, search for a case where it must change the observed output (seeded rotations x settings), assert the guard catches it there, and fail on the premise if none exists. To prove a data cause, serve the old `data/fixtures/current/comparison-sources-data.json` as `assets/comparison-sources-data.json` via `serve(DIST, overrides)` on one build.
+- Local render tests on the Mac: system `python3` is 3.9 (`make sync` fails on `+00` timestamps); put `/opt/homebrew/bin/python3.12` first on PATH as `python3` and set `CHROMIUM_PATH` to the cached `chromium_headless_shell-*` binary, or `make sync` fails at its render step.
+- Detection: the trade-chart probe runs every 3 hours (`35 */3 * * 1-4`), so CBS waited 2 h 28 min (JEG-1627).
+- Publish conflict: a finished Week 10 build was discarded because the Fidelity pulse bot committed `dist/modules/fidelity-pulse.json` during the run (cost 42 min, JEG-1522).
+- Read a Pages run by its `deploy` job, not its conclusion: under decision A an automated data commit deploys with red test-core shards, so `gh run list` shows "failure" for runs that published.
+- Decision B pg_cron jobs (`rebuild-chain-weekly-*`, jobids 51/52) are applied and fired on 11-11. `net._http_response` keeps rows only hours, so dispatch HTTP status is gone by the next day; use GitHub run lists as the record.
+- Floor with today's runtimes: probe interval + chain (about 40 min) + Pages (about 35 min). Even with a 20-minute probe that is about 1.5 hours from publish to live.
+- Tuesday pre-flight: `python3 pipelines/rollover_preflight.py` (runbooks/weekly-refresh.md step 0).
+- Local render tests on this Mac need the repo venv (Python 3.12; the system 3.9 cannot parse Supabase offset timestamps) and `CHROMIUM_PATH` set to the cached chromium_headless_shell-1208 (risk register GAP-PLAYWRIGHT-BROWSER-MISMATCH).
+
+## K and DEF slots: roster spots, not values (2026-11-13, JEG-1632)
+
+- The engine's roster shape carries `K` and `DST` (curve-widget.js, 0-3, default 1 and 1). Only roster-space rules read them: `v2/waivers.js` `rosterSizeOf` (open spots = QB..SUPERFLEX + BENCH + K + DST less players held) and `isRequiredSpecial` (a required kicker or defense is not a drop), and v2 league problems. The value pipeline never sees them: `curve-widget.js pipelineSetting()` passes QB/RB/WR/TE slots and `bench_per_team = BENCH`, and `value-model.js` / `value_reference.py` give all teams x Bench seats to skill players (default-roster-001). `roster_convention.py/.js bench_seats` does give DEF D'Hondt seats, but no live value path calls it.
+- The JEG-1539 swap dropped the K/DEF steppers; JEG-1632 restored them on settings.html. Link format: `settings.kdef: [k, def]` in the JSON body, written only when not [1, 1] (absent = 1 and 1), so old links and 1/1 leagues keep their exact token. `DDF.link.kdefSlots(settings)` -> `{K, DST}` is the one mapping; every adapter (ddf-league.js toEngine, ddf-engine.js chat league, connect-entry.js, legacy-routes.js, team.html) uses it. Sleeper imports `K` and `DEF` roster positions.
+- A whole league's settings (a link) with no kdef means 1 K and 1 DEF, so a link league resets K/DST; a partial engine apply without K/DST leaves them alone.
+
+## Build a Trade must read the league and the waiver list the workspace pages read (2026-11-13, JEG-1633)
+
+- Symptom (Jeremy, live, phone): "Evaluate pickup" on a Waivers Best add card opened Build a Trade in Add from waivers + My league showing "No rosters entered yet" and the "Add your roster" lock card.
+- Cause 1: confirming League settings (site.js `confirmSettings`) on a pasted or saved league stores `ddf:league` = {settings} with no teams and `ddf:link` = {source:'manual'}, so `DDF.link.current()` returns a teamless state. ddf-league.js `build()` skips a link with no teams (or a manual one with no players); `build-trade.js readLeague` took it as the league. It now applies the same rule and only falls back to the teamless link when no other league exists.
+- Cause 2: Build a Trade's available players came only from its own `ddf:waivers` store, a chat link's list or the old v2 `ddf.v2.waiverCandidates`. It now falls back to the list Waivers and Recommendations judge pickups on (`ddf:available` names, else `DDF.league.current().waivers`), and a saved list that lacks the link's `?add=` is skipped.
+- Rule: any page that reads the league or the available players reads them through ddf-league.js (or mirrors its rules exactly). Guard: `tests/test_build_waiver_handoff.py` (clicks Evaluate pickup from both pages, with and without confirmed settings, 1440 and 375).
+
+## Natural fit and the Why percent read one number (2026-11-14, JEG-1639)
+
+The Natural fit test and the Why text's "Theirs -3.2%, clearly worse" used to be two measures: tradeFit allowed their
+loss up to the noise floor in points (often wider than 3% of a roster), while the Why text bands the percent of roster
+worth. The percent (`rosterChangePct`, its bands and MIN_BASE) now lives in `app/v2/finder.js`, because the connector and
+pages without `ddf-opportunity.js` (Partners, Values) evaluate finder.js alone; `rosterImprovementPct` is a wrapper that
+adds the wording. Do not re-derive the percent elsewhere: call one of the two. Natural counts moved by under 4% on the
+seeded and two real league rosters (PR for JEG-1639).
+
+
+## Natural fit 2: one test for the card, the Why panel and the connector (2026-11-19)
+
+- The Why panel used to run its own stricter Natural test (need filled and surplus given on both sides) and passed 0 of
+  44 offers the card called Natural on the USO 10-29 snapshot. `DDFWhy.explain` now reads tradeFit's label (plus
+  find-engine's waiver demotion) and words `naturalMisses`; never add a second test there.
+- The public-charts count lives in tradeFit (`fit.natural.charts`, `judgeSums` over `ctx.gateKeys`, default
+  `CHART_KEYS`). Pass `gateKeys` equal to the charts the page counts (find-engine `ctx.gate`, opportunities `ctx.charts`,
+  the connector its chart keys); on the USO snapshot it equals `rivalOkCount` on all 3,169 offers.
+- `NATURAL_RULES` (finder.js) is the only list of Natural rules: `naturalFit` evaluates it into `natural.rules`,
+  `naturalMisses` words the failed ones, `naturalChecks` renders them, and `FIT_TIPS.natural` is written from their text.
+  Add or change a rule there, never in a page.
+- Checklists (Build a Trade `checksHTML`, Buy / Sell `fitHTML`) render `naturalChecks(fit, names)`: one row per rule
+  of `naturalFit`, so "checks pass" / the Natural tag is `natural.ok` exactly (`tests/test_v2_finder_fit.py` check 30; 0
+  contradictions on the USO snapshot). Their projection-based value is a caution row (ok null), never a ✕.
+- `teamFit` carries `starterBefore` / `starterAfter` / `startersIn` / `startersOut` and `lineupBefore` / `lineupAfter`
+  (the lineupValue calls it already made), so cards and the Why read the fit's own lineups.
+- The connector (`supabase/functions/mcp/fit.ts`) follows through `tradeFit` / `fitText`; it still differs from the page in
+  that its partner valuation is the four-chart average (FantasyCalc included), it has no expected depth (so "a position
+  they are short at" never fires there) and it applies no waiver demotion.
+
+
+## One lineup renderer: DDFLineup (2026-11-22, Build a Trade lineup card)
+
+- `app/next/ddf-lineup.js` (`window.DDFLineup`) draws one side's starting lineup before and after in three sizes:
+  `line` (Find offer card), `changes` (Build a Trade card) and `full` (the Why panel's table). Its input is
+  `DDFWhy.lineupTable(teamFitSide, shape, arrivingKeys, {natural, who})` (ddf-why.js), which only reshapes teamFit's own
+  `lineupBefore` / `lineupAfter`; flags come from teamFit depth / `shortFilled` / empty slots and tradeFit's Natural tags.
+  Do not compute lineups or flags in a page.
+- "Starters" everywhere is lineupValue's best lineup under the league's slots, not a static starter list. K and DEF are
+  never valued (never starters in lineupValue); the card lists them as rows marked "not valued" from `lineup*.unvalued`.
+- The change chip is the unrounded difference shown to one decimal (same as the Find card and the Why), so it can differ by
+  0.1 from the two rounded totals beside it.
+- Build a Trade: a full league (every roster entered) always opens in My league; Any players appears only for a partial
+  league. Tests of the Any players state seed a league with one roster left out.
+
+## Fringe-player repricing is designed pricing (2026-11-16, JEG-1511 / JEG-1651)
+- `OnePlayerPerturbationTest` moves the waiver-line player by +/-1 PPG and bars any other player at the position from moving more than 1.0 Adjusted point. Stars can still move noticeably: the 7-player band moves the waiver line w by 1/7 of the change, every starter's surplus `x - w` moves with it, the starter group total G moves by about avail x starters x dw, and the source budget barely moves, so the rate (budget / G) reprices the whole position. It is largest in thin pools (1QB QB, 8-team TE). Band edges are not the cause.
+- Jeremy, 2026-11-16 (option A): this is designed pricing. No value change, the bar stays at 1.0, and the test carries no exemption list (`KNOWN_OVER_BAR_CASES` is gone). A future breach with this signature goes through `docs/exemption-decision-policy.md` (JEG-1518); do not add cases back to the test or widen the bar.
+- On current data the worst case is 0.648 (half_ppr/8 razzball TE, +1.0), across 286 held-slot cases. Full diagnosis and the probe are on JEG-1511.
+- `_cases` skips a waiver-line seat whose player has no projection record for that source and prints it. ESPN lists players it projects at zero with no `espn_ppg` record (`natives()` carries them at 0.0), so there is nothing to perturb (standard/14 ESPN RB, Adam Randall, was the one that crashed the tests).
+
+## Connector trade search: 3 of 4 charts, viable-first dedupe (2026-11-21, connector walkthrough)
+- Bug: find_trades_league gave 0 viable of 179 in a real 12-team league. `find-trades.ts` called the site finder
+  without `minCharts`, so it used `SEARCH_MIN_CHARTS = 1` (JEG-1403) while the tool promises 3 of 4; the 50 kept per
+  opponent (sorted by DDF edge) filled with lopsided trades that `perceived_fairness` then failed. And
+  `viability.ts deduplicateOffers` kept the highest-edge offer per received set, viable or not.
+- Fix (no value math): `minChartsFor` passes the finder's `MIN_CHARTS` (3 of 4; all of them when fewer are priced), and
+  dedupe prefers viable, then fewest failed checks, then edge. Live, same league: 0 -> 23 viable (34 with the
+  league's WR 3 shape). One-team results can still be 0 viable when their lineup never improves (Team 12): real.
+- Open (review, 2026-11-21): a chart on hold is still in get-values' `sources_included` and has `chart_indexed`
+  values (`get-values/pipeline.ts` hiddenKeys), so the connector's gate and viability still read a held chart.
+  Needs get-values to publish the hidden keys; separate ticket.
+- Tests: `tests/node/mcp_finder_gate_check.mjs` (run by `tests.test_mcp_remote`).
+
+## Pasted kickers and defenses are never another player (2026-11-19)
+- Bug (Jeremy): "Jason Sanders" (K) was read as Ja'Tavion Sanders (TE). Cause: `app/v2/roster-paste.js` fell back to
+  an initial form for any two-word name ("jason sanders" -> "j sanders") and took the only player with that form.
+  The engine rows carry no K or DEF, so every kicker name falls through to the fallbacks. Same class: Jake Bates ->
+  John Bates (TE), and a slot label read as a first name ("TE Tucker Kraft" -> Tre Tucker, "TE Hunter Henry" ->
+  Travis Hunter).
+- Rules now (paste, `roster-paste.js`; connect.html reads through it via `app/next/league-paste.js`):
+  an initial form only reaches a player whose first name starts with what was typed (`firstNameFits`); a K or DEF
+  hint only reaches K or DEF rows (`matchCandidate`); a nickname or initial never crosses a position the line names
+  (`disambiguate` with the line's `posSet`), while an exact full name keeps its own position (slot labels are not
+  always the player's position); a line that is only a team ("Miami", "49ers", "Miami Dolphins") is that team's
+  defense; with `window.TradeValueKDef` loaded (`v2/kdef-names.js`, also on connect.html), an untagged kicker name
+  is a kicker; ambiguous and off-position lines carry `candidates` ({name, pos, team}), shown on connect.html.
+- Chat connector (`supabase/functions/mcp/names.ts`): `positionTag` reads K/DEF/skill tags and team-only defenses;
+  K and DEF are left out of rosters as "not valued" (`resolveNames`), never a stop; a skill tag limits the pool; a
+  multi-word fuzzy match must keep its surname (`surnameFits`: "Tyler Bass" is not Tyler Badie). The connector has
+  no kicker list, so an untagged kicker name is "matches no player" (the model asks), not a kicker.
+- Tests: `tests/test_kdef_paste_matching.js`, `tests/node/mcp_kdef_names_check.mjs` (run by `tests.test_mcp_remote`).
+- Review follow-up (2026-11-20): "k" is a kicker tag only when it is not an initial. In chat it must not be the first
+  word or next to a one-letter word ("K. Walker", "J. K. Dobbins", "K Allen" are names). In a paste it must have no dot
+  and not sit next to an initial, so the slot label "K Jason Sanders" stays a tag. A city alone ("Washington",
+  "Dallas") is a defense only when no player's name holds that word. Otherwise it is ambiguous, listing those players
+  and the defense as an option. A paste also reads spaced initials ("J. K. Dobbins" as J.K. Dobbins).
+
+## Connector league entry (2026-11-21, connector walkthrough)
+- Jeremy, 2026-11-21: "Do all recommendations" on the walkthrough page (decisions 2-5 took the recommended option).
+- Scoring and superflex are required (`tools.ts settings()`): a missing one is a tool error naming it; never PPR or
+  no-superflex by default. A superflex slot in `slots` or a saved state answers superflex (a saved league with no
+  SUPERFLEX slot has none). A missing team count is priced as 12 with a note; 4 to 20 teams are priced at the nearest
+  of 8, 10, 12, 14 (`league.ts nearestTeams`, a tie goes up) with a note.
+- `slots` takes `{QB:1, ..., K:1, DEF:1, BN:5}`, the league's slot text ("QB, RB, RB, ..., W/R/T, K, DEF, BN") or the
+  old 6-number array; K/DEF/IR are read and dropped. Slots price through get-values' `league.roster` (JEG-1031) and
+  set the finders' lineup shape when `roster_shape` is not given.
+- `league_paste` runs the site's own paste reader in a sandbox (`league.ts evalPasteReader`; index.ts loads
+  `v2/kdef-names.js`, `v2/roster-paste.js`, `next/rosterparse.js`, `next/league-paste.js` from the site). League
+  rosters travel in the state as `work.teams` + `work.my_team` (codec `app/v2/ddf-state.js`; link params `lt=`, `mt=`),
+  by key only in replies; `prepare()` turns them back into `league_teams`/`mine`/`theirs` (`#key` entries), so a later
+  call needs only the state. The codec is loaded from the published site, so league rosters persist only after the
+  site publishes this codec.
+- Names: lists split on new lines and semicolons too; a leading "K " before a full name is a kicker; with the site's
+  kicker list loaded an untagged kicker name is "kicker, not valued"; a "Closest" guess keeps a surname within two
+  edits (no Chris Boswell -> Chris Bell).
+- The claude.ai connector caches the tool list it saw when it was connected. The walkthrough's `site_next_steps`,
+  `settings`, `slots`, `league_teams`, `my_team` came from the 2026-11-05 handoff build (v24, `09-mcp-server` in the
+  handoff folder), not from this repo; after a deploy, reconnect the connector to refresh its list.
+- The finders' lineup shape is this call's slots, else the saved league's roster. The trade reply budget leaves out
+  the saved state as it leaves out the site link (both grow with every team); otherwise a 12-team saved league hit
+  the size error.
+- Tests: `tests/node/mcp_entry_check.mjs` (run by `tests.test_mcp_remote`).
+
+## Connector answers (2026-11-21, connector walkthrough)
+- Jeremy, 2026-11-21: "Do all recommendations" (part B, clear short answers); decision 4A "Viable trades only, with a
+  closest fallback when none". Every reply opens with one plain line, also `structuredContent.summary` (its first key):
+  `finish({summary})` in `state.ts`; `week.ts withWeek` keeps the week line after `Settings:`, never above the answer.
+- Finders default `viable_only` to true; with none viable the closest 1-2 (fewest failed checks) come back as `closest`
+  with `why` (plain words + the check's detail), and the budget trims those rows. Check names stay in `failed`; the text
+  uses `CHECK_WORDS`. Name notices fold through `nameLines` (one line per kind; K/DEF counted, named when 3 or fewer).
+- compare_trade takes give/get (side_a/side_b still work); the lineup line uses `viability.ts pickStarters` with the
+  league's saved slots (`shapeOf`; the finders still use `s.roster` only, so a state's WR 3 is not their shape).
+- Reasons for a drop to 0 or a 2.5+ move come only from the trade charts and projections (get-values has no injury
+  field). Known: with #1503's gate a 12-team state reply passes the size budget only if the state is not counted.
+- One trade count everywhere: find_trades' summary, "Found N trades" line and `total` are the distinct trades after
+  dedupe (`ranked.length`), as in find_trades_league; the finder's raw total counts duplicate packages.
+- A bare surname follows the surname rule too ("Boswell" is offered no Josh Allen or Chris Bell). A known kicker's
+  surname alone is a kicker unless a priced player's name holds that word ("Bell" stays Chris Bell).
+- `tests/node/edge_drift_check.mjs` drives its required-list case with get_player_value: compare_trade has no
+  `required` since it took give/get. A guard fails loudly if get_player_value loses its own.
+- Tests: `tests/node/mcp_answer_format_check.mjs` (run by `tests.test_mcp_remote`).
+
+## Edge drift check: input field comparison (JEG-1049 / JEG-1256, 2026-11-21)
+- `tools/edge_drift_check.mjs` now compares top-level `inputSchema.properties` keys and the `required` list for each
+  tool present on both sides. A deployed server that advertises a tool but drops or adds fields (e.g. a claude.ai
+  connector walkthrough on 2026-11-21 showed `site_next_steps` and fields `settings, slots, league_teams, my_team`
+  that the deployed build did not have) now exits 1 (drift) instead of 0.
+- The checker also calls `initialize` to read `serverInfo.version` and `serverInfo.build` and prints both. If git
+  history is available it checks whether the deployed build SHA is an ancestor of the last commit that touched
+  `supabase/functions/mcp/`; a shallow clone or unknown SHA prints "build not compared" and never causes exit 2.
+- **claude.ai connector caches its tool list.** After a deploy, reconnect the connector in the claude.ai interface
+  to force it to re-fetch the latest tool definitions; stale caches will show the old fields until reconnected.
+
+## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
+- Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)
+  also kills other lanes' runs: on 2026-12-06 it ended a step of PR #1804's gate (Terminated: 15). Record the PIDs
+  you start (`$!`, or stop the background task you launched) and stop only those.
+- Under heavy load (load average 60 to 120 that morning) render tests fail on timing, not on the product: the sync's
+  values-explainer build hits its 120 s limit, and pages read after a fixed 1.2 s wait come back unrendered. Check
+  `uptime` before calling a red render test a regression, and rerun when the load drops.

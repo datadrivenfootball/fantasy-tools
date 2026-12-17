@@ -41,6 +41,25 @@ TWO_QB = {"scoring": "ppr", "teams": 12, "roster": {"QB": 2}}
 TOL = 0.06  # value_check's tolerance
 
 
+# JEG-1569 (flip): the live split is "charts", where the 2-QB rule is the charts' mean
+# (tests/test_jeg1569_charts_only_split.py). These tests keep the JEG-1366 rule covered on the
+# "all" split it still runs on; the env var reaches the Python reference and the engine under Node.
+_SPLIT_BEFORE = None
+
+
+def setUpModule():
+    global _SPLIT_BEFORE
+    _SPLIT_BEFORE = os.environ.get("DDF_VALUE_SPLIT")
+    os.environ["DDF_VALUE_SPLIT"] = "all"
+
+
+def tearDownModule():
+    if _SPLIT_BEFORE is None:
+        os.environ.pop("DDF_VALUE_SPLIT", None)
+    else:
+        os.environ["DDF_VALUE_SPLIT"] = _SPLIT_BEFORE
+
+
 def data_today() -> str:
     from tests.test_week_history import _fixture_today
     return _fixture_today()
@@ -92,7 +111,7 @@ class ReferenceWeights(unittest.TestCase):
         for scoring in ref.SCORINGS:
             for teams in ref.TEAM_COUNTS:
                 with self.subTest(scoring=scoring, teams=teams):
-                    res = ref.Setting(self.inp, scoring, teams, qb=2).result()
+                    res = ref.Setting(self.inp, scoring, teams, qb=2, hist=ref.History(ref.HISTORY)).result()
                     self.assertAlmostEqual(qb_weight(res), projection_qb_weight(res), places=9)
                     self.assertAlmostEqual(sum(res["ddf_weights"].values()), 1.0, places=9)
 
@@ -114,7 +133,7 @@ class ReferenceWeights(unittest.TestCase):
             return w
 
         with mock.patch.object(ref, "two_qb_native_weights", side_effect=check_allocation):
-            res = ref.Setting(self.inp, "ppr", 12, qb=2).result()
+            res = ref.Setting(self.inp, "ppr", 12, qb=2, hist=ref.History(ref.HISTORY)).result()
         mix = res["allocation_mix"]
         self.assertGreater(len(mix), 1)
         self.assertEqual(len(per_allocation), len(mix))
@@ -125,7 +144,7 @@ class ReferenceWeights(unittest.TestCase):
     def test_two_qb_prices_qbs_above_superflex(self):
         """On the current 12-team PPR fixture the native QB share and the
         top QB value exceed the corresponding superflex setting."""
-        two = ref.Setting(self.inp, "ppr", 12, qb=2)
+        two = ref.Setting(self.inp, "ppr", 12, qb=2, hist=ref.History(ref.HISTORY))
         sf = ref.Setting(self.inp, "ppr", 12, superflex=1)
         self.assertGreater(qb_weight(two.result()), qb_weight(sf.result()) + 0.02)
         pos = {k: p["pos"] for k, p in self.inp.players.items()}
@@ -161,7 +180,7 @@ class ReferenceBenchShare(unittest.TestCase):
                 and res["sources"][k]["weights"] is not None]
 
     def test_fixed_bench_share_rescales_starters_and_bench_separately(self):
-        res = ref.Setting(self.inp, "ppr", 12, qb=2, bench_share_override=0.1).result()
+        res = ref.Setting(self.inp, "ppr", 12, qb=2, bench_share_override=0.1, hist=ref.History(ref.HISTORY)).result()
         w, projs = res["ddf_weights"], self.projections(res)
         self.assertAlmostEqual(sum(w[f"{p}|bench"] for p in ref.POSITIONS), 0.1, places=9)
         self.assertAlmostEqual(sum(w.values()), 1.0, places=9)
@@ -170,7 +189,7 @@ class ReferenceBenchShare(unittest.TestCase):
             self.assertAlmostEqual(w[f"QB|{role}"], want, places=9)
 
     def test_computed_bench_share_is_the_reweighted_bench_total(self):
-        res = ref.Setting(self.inp, "ppr", 12, qb=2).result()
+        res = ref.Setting(self.inp, "ppr", 12, qb=2, hist=ref.History(ref.HISTORY)).result()
         bench = sum(res["ddf_weights"][f"{p}|bench"] for p in ref.POSITIONS)
         self.assertAlmostEqual(res["bench_share_applied"], bench, places=12)
         inc = [k for k in res["included"] if res["sources"][k]["weights"] is not None]
@@ -180,7 +199,7 @@ class ReferenceBenchShare(unittest.TestCase):
     def test_two_qb_with_a_superflex_slot_keeps_every_sources_share(self):
         """QB 2 plus a superflex slot is a superflex league: the QB weight is the
         mean over every included source, not the projections' alone."""
-        res = ref.Setting(self.inp, "ppr", 12, qb=2, superflex=1).result()
+        res = ref.Setting(self.inp, "ppr", 12, qb=2, superflex=1, hist=ref.History(ref.HISTORY)).result()
         inc = [k for k in res["included"] if res["sources"][k]["weights"] is not None]
         every = sum(res["sources"][k]["weights"]["QB|starter"] + res["sources"][k]["weights"]["QB|bench"]
                     for k in inc) / len(inc)
@@ -227,7 +246,9 @@ class SpecWeights(unittest.TestCase):
 class SpecWiring(unittest.TestCase):
     """run_week passes the league's own QB and superflex counts to VP-4."""
 
-    def calls(self, slots_qb, superflex):
+    def calls(self, slots_qb, superflex, split="all"):
+        # JEG-1569 flip: the JEG-1366 rule lives on the old "all" split, so it is pinned there.
+        import dataclasses
         from unittest import mock
         from spec_reference import worked_example as we
         fx = json.loads(we.FIXTURE.read_text(encoding="utf-8"))
@@ -235,14 +256,18 @@ class SpecWiring(unittest.TestCase):
         s = json.loads(json.dumps(fx["setting"]))
         s["slots"] = {**s["slots"], "QB": slots_qb}
         s["superflex"] = superflex
+        setting = dataclasses.replace(spec.Setting.from_fixture(s), ddf_split=split)
         with mock.patch.object(spec, "ddf_weights", wraps=spec.ddf_weights) as dw:
-            spec.run_week(spec.Setting.from_fixture(s), inp["pos_of"], inp["sources"], inp["included"],
-                          names=inp["names"])
+            spec.run_week(setting, inp["pos_of"], inp["sources"], inp["included"], names=inp["names"])
         return [c.args[4] if len(c.args) > 4 else c.kwargs.get("two_qb_native", False) for c in dw.call_args_list]
 
     def test_two_qb_league_takes_the_native_share(self):
         self.assertTrue(self.calls(2, 0))
         self.assertTrue(all(self.calls(2, 0)))
+
+    def test_charts_split_has_no_two_qb_rule(self):
+        # JEG-1569 decision 4 (Jeremy, 2026-11-07): on the charts split the charts' 2-QB lists set the QB share.
+        self.assertFalse(any(self.calls(2, 0, split="charts")))
 
     def test_superflex_and_one_qb_do_not(self):
         self.assertFalse(any(self.calls(2, 1)))
@@ -263,7 +288,7 @@ class Engine(unittest.TestCase):
                 with self.subTest(scoring=scoring, teams=teams):
                     league = {**TWO_QB, "scoring": scoring, "teams": teams}
                     edge = {int(k): v for k, v in self.edge(league).items()}
-                    rows = ref.Setting(self.inp, scoring, teams, qb=2).rows("adj")
+                    rows = ref.Setting(self.inp, scoring, teams, qb=2, hist=ref.History(ref.HISTORY)).rows("adj")
                     want = {int(k): v["ddf_value"] for k, v in rows.items()
                             if isinstance(v.get("ddf_value"), (int, float))}
                     self.assertGreater(len(edge), 50)
@@ -283,10 +308,10 @@ class Engine(unittest.TestCase):
         self.assertAlmostEqual(got["bench_share_applied"], res["bench_share_applied"], places=9)
 
     def test_engine_weights_and_bench_share_equal_the_reference(self):
-        self.assert_weights_match(TWO_QB, ref.Setting(self.inp, "ppr", 12, qb=2).result())
+        self.assert_weights_match(TWO_QB, ref.Setting(self.inp, "ppr", 12, qb=2, hist=ref.History(ref.HISTORY)).result())
 
     def test_engine_fixed_bench_share_equals_the_reference(self):
-        setting = ref.Setting(self.inp, "ppr", 12, qb=2, bench_share_override=0.1)
+        setting = ref.Setting(self.inp, "ppr", 12, qb=2, bench_share_override=0.1, hist=ref.History(ref.HISTORY))
         self.assert_weights_match(TWO_QB, setting.result(), "--bench-share-override", "0.1")
         edge = {int(k): v for k, v in self.edge(TWO_QB, "--bench-share-override", "0.1").items()}
         want = {int(k): v["ddf_value"] for k, v in setting.rows("adj").items()
@@ -297,7 +322,7 @@ class Engine(unittest.TestCase):
 
     def test_engine_two_qb_with_superflex_slot_equals_the_reference(self):
         league = {"scoring": "ppr", "teams": 12, "roster": {"QB": 2, "SUPERFLEX": 1}}
-        self.assert_weights_match(league, ref.Setting(self.inp, "ppr", 12, qb=2, superflex=1).result())
+        self.assert_weights_match(league, ref.Setting(self.inp, "ppr", 12, qb=2, superflex=1, hist=ref.History(ref.HISTORY)).result())
 
 
 if __name__ == "__main__":

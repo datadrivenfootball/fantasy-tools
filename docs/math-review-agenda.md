@@ -585,6 +585,8 @@ working on this now.
   for (closed PR #397 proposed one).
 - Harden the fallback bisection (GAP-QB8-FEASIBLE option B) so a window
   between 0.08 and 0.15 is never missed.
+  JEG-1780 (2026-12-02): the downward fallback now also searches below 1%
+  (to 1e-4) when [0.01, requested] finds nothing (GAP-FEASIBLE-BELOW-1PCT).
 
 **Depends on:** nothing upstream. It feeds MR-02 and MR-10.
 **Sources:** GAP-STEPUP-EDGE-PB0, GAP-QB8-FEASIBLE, GAP-CBSROS-8T-NO-QB.

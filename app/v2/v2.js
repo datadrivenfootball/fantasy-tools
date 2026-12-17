@@ -1059,6 +1059,8 @@
     $("v2FreshnessShort").textContent = view.refWeek ? `Week ${view.refWeek}${flagged ? " ⚠" : ""}` : $("v2FreshnessLabel").textContent;
     $("v2Freshness").classList.toggle("is-older", older || behind > 0 || unknown > 0 || held > 0);
     $("v2Freshness").classList.toggle("is-failing", stuck > 0);
+    // JEG-1620: the phone row drops the dot when the short form carries the warning mark (both say "needs attention").
+    $("v2Freshness").classList.toggle("is-flagged", flagged);
     $("v2Freshness").setAttribute("aria-label", `Source freshness: ${$("v2FreshnessLabel").textContent}`);
 
     // JEG-474 / JEG-466: one "Showing: …" line, a compact legend (not buttons) and one Customize control.
@@ -3689,13 +3691,27 @@
         return {pub, name, week: base?.week, status: "held", text: "Held",
           reason: `${name} is temporarily held for a data check.`};
       }
-      const prior = (shown && own && Number(own.weeks_behind) > 0) || items.some(item => item.available && item.stale);
+      // A source still on an earlier week than the week view is left out of that view (no carry-forward). Its own
+      // pipeline can be green, but it is not current for the board, so it is "Prior week", never "Current".
+      const weekState = C.getWeekState ? C.getWeekState() : null;
+      const servedWeek = weekState?.servedWeeks?.[pub];
+      const leftOut = Number.isInteger(weekState?.week) && Number.isInteger(servedWeek) && servedWeek < weekState.week;
+      const prior = leftOut || (shown && own && Number(own.weeks_behind) > 0) || items.some(item => item.available && item.stale);
       if (prior) {
         const isChart = items.some(item => sourceMeta(item.key).method === "indexed");
         const noun = isChart ? "chart" : "projections";
-        return {pub, name, week: base?.week, status: "prior", text: "Prior week",
-          reason: view.refWeek && base?.week
-            ? `${name} has not posted its Week ${view.refWeek} ${noun} yet; this page shows its Week ${base.week} ${noun}.` : ""};
+        // The week the source has not posted is the board's current week: the calendar week once it runs ahead
+        // of the data (the Tuesday flip), else the reference week. Same logic as the header's calendarNote.
+        const target = Math.max(view.calendarWeek || 0, view.refWeek || 0);
+        const shownWeek = base?.week;
+        if (leftOut) {
+          return {pub, name, week: servedWeek, status: "prior", text: "Prior week",
+            reason: `Week ${weekState.week} ${noun} not posted yet; left out of Week ${weekState.week} values.`};
+        }
+        const reason = target && shownWeek && target > shownWeek
+          ? `Week ${target} ${noun} not posted yet; showing Week ${shownWeek}.`
+          : shownWeek ? `Has not posted this week's ${noun} yet; showing Week ${shownWeek}.` : "";
+        return {pub, name, week: shownWeek, status: "prior", text: "Prior week", reason};
       }
       // Fail closed: Current only when this source's own rows say freshness_ok === true. A missing
       // or unreadable file, or a missing row, is "Freshness unknown", never a green tick.
@@ -5807,7 +5823,10 @@
       toggle.type = "button";
       toggle.className = "v2-link v2-cexpand";
       toggle.setAttribute("aria-expanded", String(open));
-      toggle.textContent = open ? "Hide players ▴" : "Show players ▾";
+      const glyph = document.createElement("span");
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = open ? " ▴" : " ▾";
+      toggle.replaceChildren(document.createTextNode(open ? "Hide players" : "Show players"), glyph);
       toggle.addEventListener("click", () => {
         if (TR.open.has(result.key)) TR.open.delete(result.key);
         else TR.open.add(result.key);
