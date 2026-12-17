@@ -489,12 +489,31 @@
     var b = C.getBasis ? C.getBasis() : null;
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
+  /* JEG-1774: when one of the engine's data files (assets/comparison-sources-data.json) cannot be fetched, the engine
+     never becomes ready, and ddf-engine.js gives up only after 60 seconds, so the reader sat on an empty pie with no
+     message. product-data.js records each fetch's outcome (3 attempts) in getLoadStatus(); the first asset that has
+     used its attempts and still failed rejects load() at once, which shows the Numbers error box. */
+  var DATA_FETCH_ATTEMPTS = 3;
+  function dataFileFailure() {
+    var P = window.TradeValueProductData, st = P && P.getLoadStatus ? P.getLoadStatus() : null, a = (st && st.assets) || {};
+    var name = Object.keys(a).filter(function (k) { return a[k] && a[k].ok === false && a[k].attempts >= DATA_FETCH_ATTEMPTS; })[0];
+    return name ? new Error('engine data file ' + name + ' failed to load: ' + a[name].error) : null;
+  }
+  function readyOrDataFailure(ready) {
+    return new Promise(function (resolve, reject) {
+      var timer = setInterval(function () {
+        var err = dataFileFailure();
+        if (err) { clearInterval(timer); reject(err); }
+      }, 250);
+      ready.then(function (v) { clearInterval(timer); resolve(v); }, function (e) { clearInterval(timer); reject(e); });
+    });
+  }
   function load(settings) {
     var E = engine();
     if (!E) return Promise.reject(new Error('engine missing'));
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return E.ready.then(function (C) {
+    </public>*/return readyOrDataFailure(E.ready).then(function (C) {
       C = E.controls() || C;
       pinDefaultBasis(C);
       if (settings) applyHere(C, settings);
