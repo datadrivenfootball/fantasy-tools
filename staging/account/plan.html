@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>DDF · Season Plan (staging)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://ddf.galleryparkholdings.com/styles.css">
+<link rel="icon" href="https://ddf.galleryparkholdings.com/icon.jpg">
+</head>
+<body>
+<!-- Season Plan (JEG-1736), the one NEW page. league-bridge.js signs in, loads the stored league and writes the live
+     site's own page (learn.html) for its header, Menu, footer and site.js, then puts the Season Plan in <main>
+     (data-own-main) and loads plan.css and plan.js. Jeremy, 2026-11-28: use the live header and Menu. -->
+<header><div class="header-inner"><div class="brand">DDF<small>DATA DRIVEN FOOTBALL</small></div></div></header>
+<main><p class="muted" id="bridge-status" role="status" aria-live="polite">Loading your league…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
+<script src="weekly.js"></script>
+<script src="league-bridge.js" data-live-page="learn.html" data-own-main="Season Plan" data-add="plan.css,plan.js" data-staging-pages="team.html,find.html,build.html"></script>
+</body>
+</html>
