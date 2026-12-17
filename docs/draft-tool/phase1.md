@@ -12,7 +12,8 @@ since 2026-11-16). `make sync` builds `dist/draft/` with
 | `app/draft/index.html`, `draft.css`, `draft-app.js` | The page: Board (home), Values, My roster, Setup; keyboard; link save. Tokens are the live site's (`app/next/styles.css`) |
 | `app/draft/draft-core.js` | Pure: prices through the engine, tiers, team money and open slots from the sales, the board, tier cliffs, roster summary, link codec |
 | `app/draft/draft-data.js` | Reads the public Supabase tables with the publishable key and assembles one bundle; the stale rule |
-| `app/draft/draft-league.js` | League by ID or link (Sleeper public API, ESPN public league endpoint), settings-page paste, rosters-page paste through the live readers |
+| `app/draft/draft-league.js` | League by ID or link (Sleeper public API, ESPN public league endpoint), settings-page paste, rosters-page paste through the live readers; settings provenance; TE premium import |
+| `app/draft/draft-tendencies.js` | League tendencies from past auction pastes: room heat by position and rank band, fading toward current sales at n/(n+3) |
 | `tools/draft_bundle.mjs`, `tools/draft_preview_build.mjs` | The bundle as a file; the one-file review preview (outputs hold third-party numbers, kept out of the repo) |
 | `tests/test_draft_core.py`, `test_draft_league.py`, `test_draft_app_render.py` | Gates below |
 
@@ -87,6 +88,64 @@ there, and this page refuses a version 1 token. The address bar is rewritten
 after every change and the last link is kept on the device, so a reload mid
 draft loses nothing. Nothing the user enters is sent to a server.
 
+## JEG-1838 ports (PR 2199, merged 2026-12-14, squash 2a6659271)
+
+### Settings provenance labels
+
+Every setting read from a paste or import is tagged with its source:
+`imported` (found and in-range), `assumed` (inferred by the reader, e.g. ESPN
+fills zeros for omitted stats), `default` (fell back to the tool's default),
+or `edited` (changed by the user after import). Tags survive normalization and
+the link round-trip. The Setup screen shows the label beside each setting.
+Values now sits under Setup with an explanation of how each source feeds the
+price.
+
+- `draft-league.js`: `league.provenance` keyed by canonical field names
+  (`slot.<k>`, `scoring.<k>`, `name`, `teams`, `budget`, `minBid`).
+- `draft-core.js` `normalizeLeague`: only canonical keys with known tags are
+  kept; legacy state without provenance is preserved.
+- `draft-app.js` `editLeague`: marks changed fields `edited` after each
+  user edit.
+
+### 2-point conversion guard
+
+Two-point conversion scoring rows (`2PC`, `2XP`, ASCII-hyphen `2-Pt`) are
+excluded from the base scoring import on all platforms. They are listed as
+read but not applied. The guard uses exact string matching; non-ASCII hyphen
+variants and partial-line matches via `_unappliedPasteSetting` are follow-up
+work (JEG-1962).
+
+### TE premium
+
+The engine prices TE projected receptions × `bonus_rec_te` and adds that to
+TE points before the value build; zero or absent changes nothing. TEs with no
+projected or prop receptions are tagged `no-rec`. Market-priced TEs are
+listed in `tePremiumMissed` and tagged on the board. A premium outside
+-10..10 is listed as read but not applied; values that round to zero import
+nothing. `TE Premium (PPR)` rows (ambiguous total vs bonus) are skipped.
+Import sources: Sleeper `bonus_rec_te` key, ESPN stat 53 slot-6 override
+(TE rate less base rate), Yahoo/Sleeper paste TE premium reception rows.
+
+### League tendencies
+
+Past auction pastes (Yahoo, ESPN, Sleeper result pages) set a starting room
+heat by position and rank band, following prototype v16. Heat fades toward
+this draft's actual sales at n/(n+3) where n is the number of sales so far.
+Fed to the opponent model through `tendency(teamId, pos)` in
+`draft-tendencies.js`. Setup section 5 shows the loaded history; a board
+card note appears when tendencies are active. No paste leaves state, the link,
+and the board byte-identical to a session with no history.
+
+History is kept when a league is re-read; every past sale counts for the
+settled rule; past prices are checked against the richest team's budget.
+
+### Stale-banner fix (390px)
+
+`.warn` set `font-size: 13px`, which overrode `.tag`'s `11px` for
+`.tag.warn` elements, pushing the stale banner 14px past the viewport on
+narrow screens. Fixed by adding `.tag.warn { font-size: 11px }` after
+`.warn` in `draft.css`. Regression: `test_draft_app_render` at 390px.
+
 ## Gates
 
 | Gate | Test |
@@ -98,6 +157,12 @@ draft loses nothing. Nothing the user enters is sent to a server.
 | Mid-draft link reopens deep-equal | `test_draft_core.LinkRoundTrip`, `test_draft_app_render.test_mid_draft_link_reopens_identical` |
 | Stale warning | `test_draft_core.Staleness`, `test_draft_app_render.test_stale_warning` |
 | Worked example to the dollar | `test_draft_core.WorkedExample` (from a draft state), `test_draft_app_render.test_worked_example_on_the_board_to_the_dollar` (the drawn cells) |
+| Provenance labels round-trip | `tests/test_draft_provenance.js`, `test_draft_provenance_labels.js` (Node) |
+| TE premium import and pricing | `tests/test_draft_te_premium.py` (328 tests) |
+| League tendencies and render | `tests/test_draft_tendencies.py` (323 tests), `test_draft_tendencies_render.py` (165 tests) |
+| Values flow source-to-price | `tests/test_draft_values_flow.js` (Node) |
+| 390px stale-banner overflow | `test_draft_app_render` at 390px viewport |
+| Receptions -.25 pts import | `test_draft_league` (JEG-1838 regression) |
 
 ## Not done, known limits
 
@@ -106,9 +171,8 @@ draft loses nothing. Nothing the user enters is sent to a server.
 - The ESPN league endpoint is tested against a reconstructed response only.
 - Platform prices are ESPN's for every league; Yahoo and Sleeper draft-room
   values are not loaded.
-- TE premium, bonuses and other scoring the engine has no key for are read,
-  listed and not applied, by ID import (Sleeper scoring keys, ESPN position
-  overrides and bonus stats) and by paste alike.
+- TE premium is now priced (JEG-1838). Other bonuses and scoring keys the
+  engine has no slot for are still read, listed, and not applied.
 - A Sleeper league's team count is its roster count (`total_rosters`), not
   its members; unclaimed rosters import as "Team N". A paste with no team
   count lists "teams (assumed 12)" as not found.
@@ -121,3 +185,11 @@ draft loses nothing. Nothing the user enters is sent to a server.
   market-only player of the same position and team). Sources join on name
   and position, so one player can show twice (a projected row and a
   market-only row) if his name or position differs between sources.
+- Non-ASCII hyphen `(2-Pt)` and alternate 2-point labels `2PC`/`2XP` are
+  silently dropped by the Yahoo/Sleeper guard rather than listed as
+  unrecognized (JEG-1962).
+- The ESPN parser has no 2-point conversion guard; `-.25 pts` / `0.5 points`
+  suffixed rows are not yet filtered (JEG-1962).
+- `_unappliedPasteSetting` matches `bonus|return|touchback` anywhere in a
+  line, which may suppress valid rows; scope to field-name position
+  (JEG-1962).
