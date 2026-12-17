@@ -6,7 +6,8 @@ Addition the same day: the settings page says the values were read from the past
 visible marker, and confirming or changing a value clears its marker and is remembered.
 
 Pinned here, on the real connect.html -> settings.html flow with tests/fixtures/paste_defaults:
-  * ESPN 10-team paste: the engine runs 10 teams and 6 bench; League settings shows them with "From your paste" on every
+  * ESPN 10-team paste, then Next (JEG-1728: the settings reach the league on Next, not on read): the engine runs 10
+    teams and 6 bench; League settings shows them with "From your paste" on every
     read value and the notice in place of "Roster sizes are optional".
   * Changing a value clears its marker and records it; reading the same paste again does not reset it; confirming the
     page clears every marker, and a reload shows them confirmed.
@@ -77,6 +78,17 @@ class PasteSettingsRender(unittest.TestCase):
         page.fill("#rosters", (FIX / fixture).read_text(encoding="utf-8"))
         page.evaluate("() => DDF.connectEntry.check(false, false)")
         page.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.pasteSettings; }", timeout=20000)
+        self.next(page)
+
+    def next(self, page):
+        """JEG-1728 (2026-12-17): the paste's settings reach the league on Next, not when the paste is read."""
+        if page.is_visible("#scoring-pick"):
+            page.click("#scoring-pick [data-scoring=ppr]")
+        page.wait_for_function("() => document.getElementById('connect-next').getAttribute('href')", timeout=10000)
+        page.evaluate("() => document.getElementById('connect-next').click()")
+        page.wait_for_url(lambda u: "/setup.html" in u or "/settings.html" in u, timeout=30000)
+        page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()", timeout=60000)
+        page.evaluate("() => DDF.engine.ready")
 
     def engine(self, page):
         return page.evaluate("() => { const s = DDF.engine.settings(); return Object.assign({teams: s.teams}, s.roster); }")
