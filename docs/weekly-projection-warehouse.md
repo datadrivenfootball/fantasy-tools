@@ -32,7 +32,7 @@ Per source in `source_weekly_projections`:
 
 | Source | `coverage` | Target weeks | Points | Stat line (`stats`) |
 |---|---|---|---|---|
-| espn | every_week | content week to 18 | `points_*` = ESPN's projected stat line rescored with the `v_player_game_actuals` formula; `source_points` = ESPN `appliedTotal` (leaguedefaults/3 scoring). 0 for a bye or out (MR-20, as ESPN gives it) | 9 mapped stat keys (passing/rushing/receiving yards and TDs, interceptions, receptions, targets) |
+| espn | every_week | content week to 18 | `points_*` = ESPN's projected stat line rescored with the `v_player_game_actuals` formula; `source_points` = ESPN `appliedTotal` (leaguedefaults/3 scoring). 0 for a bye or out (MR-20, as ESPN gives it); `stats._has_projection` tells padding from a real 0 (JEG-1683, below) | 9 mapped stat keys (passing/rushing/receiving yards and TDs, interceptions, receptions, targets) |
 | sleeper | every_week | content week to 18 (Sleeper offers no skill-position weeks 19+) | `pts_std / pts_half_ppr / pts_ppr` as given (RotoWire) | Sleeper's full stat dict as given (about 56 keys), plus `_company` |
 | cbs | current_week | the weeks CBS really serves (current and sometimes next) | non-PPR page total; half/PPR = plus 0.5/1 per reception (the existing puller) | none |
 
@@ -50,6 +50,48 @@ Limits found on 2026-11-14 (not fixed here):
   a Sunday is not kept.
 - nflverse injuries list only the latest report week. A future week's status is
   unknown until that week's report.
+
+### ESPN zero rows: `has_projection` (JEG-1683)
+
+ESPN sends a weekly projection block for every player it lists and every week,
+and pads bye, out and no-role weeks. In weeks 15 and 18 of the 2026-11-16 runs
+(JEG-1654), about half the ESPN rows had 0 points (for example, 84 of 131 TEs
+were above 0). Sleeper writes no such rows. `points_*` is never null for ESPN,
+so a 0 alone does not say whether ESPN projected the week.
+
+The payload does say. Every TE weekly projection block from the public
+`leaguedefaults/3` endpoint on 2026-12-17 showed the pattern (2,318 blocks,
+weeks 1 to 18). The 856 padded blocks had an empty `stats` object and
+`appliedTotal` 0. Of those, 509 were for players ESPN listed ACTIVE, so injury
+status cannot be used instead. The 1,462 real blocks each carried ESPN's stat
+dict and a non-zero `appliedTotal`. The saver now stores that difference in the
+existing `stats` jsonb as `_has_projection` (`true` or `false`), the same way
+Sleeper rows carry `_company`. No column or migration is needed, and every row
+is still stored.
+
+**Read rule.** For an ESPN row:
+
+- `stats._has_projection = true`: ESPN projected the week. A 0 is a real 0.
+- `stats._has_projection = false`: padding (bye, out or no role). Treat it as
+  **no projection**. Skip it in best-lineup, agreement and accuracy reads. Never
+  count it as 0 points.
+- Key absent (rows written before JEG-1683): use `source_points` (ESPN
+  `appliedTotal`). Non-zero means projected; 0 or null means padding.
+
+Sleeper and CBS rows do not use the rule: their rows are projections as given.
+The same rule in Python is `projection_warehouse.espn_has_projection(row)`.
+
+```sql
+case when p.source <> 'espn' then true
+     when p.stats ? '_has_projection' then (p.stats->>'_has_projection')::boolean
+     else coalesce(p.source_points, 0) <> 0
+end as has_projection
+```
+
+Not changed here: `projection_snapshots` (the per-game ESPN store in
+`save_espn_weekly.py`) keeps 0 for out weeks as before (MR-20), and the
+JEG-1658 module on PR #1474 still reads "ESPN above 0". It can switch to this
+rule after both merge.
 
 ### Considered and dropped: FantasyPros
 

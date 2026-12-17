@@ -1,0 +1,26 @@
+{
+  "_note": "JEG-1683. Trimmed ESPN kona_player_info weekly projection blocks (statSourceId 1, statSplitTypeId 1), shaped like the public leaguedefaults/3 response read on 2026-12-17. Ids and names are synthetic. Player 9001: week 16 is a real projection, week 17 is ESPN padding (empty stats, appliedTotal 0). Player 9002: week 16 is a real projection that scores 0 under v_player_game_actuals (only unmapped stat ids), week 17 is padding with no appliedTotal at all.",
+  "team_map": {"2": "BUF"},
+  "payload": {
+    "TE": [
+      {"player": {"id": 9001, "fullName": "Real Starter", "defaultPositionId": 4, "proTeamId": 2,
+                  "injuryStatus": "ACTIVE",
+                  "stats": [
+                    {"seasonId": 2026, "statSourceId": 1, "statSplitTypeId": 1, "scoringPeriodId": 16,
+                     "appliedTotal": 9.41, "proTeamId": 2,
+                     "stats": {"42": 52.4, "43": 0.41, "53": 4.6, "58": 6.2}},
+                    {"seasonId": 2026, "statSourceId": 1, "statSplitTypeId": 1, "scoringPeriodId": 17,
+                     "appliedTotal": 0.0, "proTeamId": 2, "stats": {}}
+                  ]}},
+      {"player": {"id": 9002, "fullName": "Real Zero", "defaultPositionId": 4, "proTeamId": 2,
+                  "injuryStatus": "ACTIVE",
+                  "stats": [
+                    {"seasonId": 2026, "statSourceId": 1, "statSplitTypeId": 1, "scoringPeriodId": 16,
+                     "appliedTotal": 0.02, "proTeamId": 2,
+                     "stats": {"44": 0.002, "47": 0.0, "56": 0.003}},
+                    {"seasonId": 2026, "statSourceId": 1, "statSplitTypeId": 1, "scoringPeriodId": 17,
+                     "proTeamId": 2, "stats": {}}
+                  ]}}
+    ]
+  }
+}
