@@ -12,6 +12,7 @@
 //     [--bench 6] [--league '<normalized DDF league JSON>'] [--week 8]
 //     [--bench-share-override 0.1] [--dump-weights 1]
 //     [--history-index <index.json in place of dist's>] [--with-week 1]
+//     [--history-dir <dir holding week-<N>.json in place of dist's>]   (JEG-1781: the test's saved weeks)
 //     [--comparison <comparison-sources-data.json in place of dist's>]   (JEG-1882: the test's pinned holds and weeks)
 //     [--basis <basis= text>] [--ov <ov= text>]
 //   JEG-1225: --basis and --ov are a share link's value context, read by app/v2/ddf-value-link.js and applied by
@@ -27,7 +28,7 @@
 "use strict";
 
 const { readFileSync } = require("fs");
-const { resolve, join } = require("path");
+const { basename, resolve, join } = require("path");
 
 // --- Parse args -------------------------------------------------------------
 const args = {};
@@ -88,7 +89,9 @@ try {
   const docs = {};
   for (const [week, meta] of Object.entries(index.weeks || {})) {
     try {
-      const doc = JSON.parse(readFileSync(join(distDir, meta.file), "utf8"));
+      // --history-dir DIR: the week documents from DIR (the test's own saved weeks, JEG-1781).
+      const docPath = args["history-dir"] ? join(args["history-dir"], basename(meta.file)) : join(distDir, meta.file);
+      const doc = JSON.parse(readFileSync(docPath, "utf8"));
       if (doc.week === Number(week)) docs[week] = doc;
     } catch (e) {
       // A week the build did not publish stays unloaded, as a failed fetch does in the function.
