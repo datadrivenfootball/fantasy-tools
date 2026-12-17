@@ -34,7 +34,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tests import _dist_server, _render_env  # noqa: E402
-from tests.test_endpoint_parity import LEGACY_APPLY  # noqa: E402
+from tests._holds import without_holds  # noqa: E402
+from tests.test_endpoint_parity import LEGACY_APPLY, edge_args, served_overrides  # noqa: E402
 from tests.test_week_history import _fixture_today  # noqa: E402
 
 RUNNER = ROOT / "tests" / "_edge_pipeline_runner.cjs"
@@ -74,6 +75,9 @@ def run_edge(setting, bench=None):
     args = ["node", "--experimental-strip-types", "--no-warnings", str(RUNNER), "--scoring", scoring,
             "--teams", str(teams), "--superflex", str(sf), "--dist", str(ROOT / "dist"),
             "--include", "series,prior,audit"] + (["--bench", str(bench)] if bench is not None else [])
+    # JEG-1882: both sides read the same pinned documents: no source held (SERIES names every chart, CBS included)
+    # and every source on the newest served week, so the day's holds or a lagging chart can't drop a series.
+    args += edge_args(without_holds)
     env = {**os.environ, "TRADE_VALUE_TODAY": _fixture_today()}
     out = subprocess.run(args, capture_output=True, text=True, timeout=120, env=env)
     if out.returncode != 0:
@@ -144,7 +148,7 @@ class ConnectorAnalysesPageParity(unittest.TestCase):
         if not exe:
             cls._pw.stop()
             raise _render_env.unavailable("no Chromium available")
-        cls._serve = _dist_server.serve()
+        cls._serve = _dist_server.serve(overrides=served_overrides(without_holds))
         cls._base = cls._serve.__enter__()
         cls._browser = cls._pw.chromium.launch(executable_path=exe, args=_render_env.HERMETIC_ARGS)
 

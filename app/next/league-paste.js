@@ -11,7 +11,11 @@
  *
  * DDF.leaguePaste.read(text, rows, opts)      rows: engine rows [{player_key, name, pos, team}]
  *   -> {ok, reason, site, strategy, names, teams:[{name, players:[{name, key, pos, team, slot, line, id}], unmatched:[{line, reason, pos, key?, team?}]}],
- *       matched, look, missing, notEvaluated}
+ *       matched, look, missing, notEvaluated, kdefMatched, matchedAll}
+ *   matched = valued players; kdefMatched = kickers and defenses identified; matchedAll = both (what the page counts, JEG-1844)
+ * DDF.leaguePaste.teamCount(team) -> {valued, kdef, all};
+ *   rosterCheck(res) -> [{index, name, count, size, kind: 'short'|'over'}], teams whose lines read do not match the slots
+ *   their rows print; whole-league reader only (JEG-1844)
  *   reason (when !ok): 'empty' | 'one-team' | 'unreadable'
  *   unmatched reason: 'look' (more than one player fits) | 'missing' (no player found) | 'kdef' (kicker or defense, not evaluated;
  *   carries the live roster key "x:POS:..." and team). 'look' (and 'missing' for a name only at another position) carries
@@ -20,7 +24,7 @@
  *   (read / readWithNames add superflexSlots 1-2 when the paste prints QB-eligible flex slot labels, JEG-1571)
  * DDF.leaguePaste.qbFlexSlots(text, teamCount) -> 0-2 QB flex slots per team from the paste's slot labels, or null
  * res.pasteSettings (read / readWithNames, JEG-1689): inferSettings(text, res), the league settings the paste shows
- *   -> {v:1, teamsRead, partial, rostered:{perTeam:[{name, count}], total, max}, teams: n|null,
+ *   -> {v:1, teamsRead, partial, rostered:{perTeam:[{name, count, slots?}], total, max}, teams: n|null,
  *       roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BENCH: n|null}, why:{teams|<slot>: 'partial'|'unsupported'|'mixed'|'no-labels'|'bounds'}}
  *   null = not inferred (the reader's current setting stays); record() keeps it on ddf:pasted.
  * opts.table: player table rows ("Name|POS|TEAM|player_key"), for the table id of each player (DDF.link IDs).
@@ -58,11 +62,20 @@
         return {name: row.name || p.name, key: String(p.id), pos: row.pos || p.pos || "", team: row.team || "", slot: p.slot || "", line: String(p.sourceLine || "").trim().slice(0, 80),
           id: ids[String(p.id)] === undefined ? null : ids[String(p.id)]};
       }),
-      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own */
-      unmatched: (unmatched || []).filter(function (u) {
-        var line = String(u.line || "").trim(), lib = P();
-        return !((u.pos === "K" || u.pos === "DEF") && (!/[a-z]/.test(line) || (lib && lib.isSlotLabel && lib.isSlotLabel(line))));
-      }).map(function (u) {
+      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own. An all-caps
+         "NYJ D/ST" is ESPN's team-and-position cell under "Jets D/ST" and is dropped then; on its own it is the
+         defense (JEG-1718: "DET D/ST" pasted alone was lost). */
+      unmatched: (function (list) {
+        var lib = P();
+        var named = function (u) { return /[a-z]/.test(String(u.line || "")); };
+        return list.filter(function (u) {
+          var line = String(u.line || "").trim();
+          if (u.pos !== "K" && u.pos !== "DEF") return true;
+          if (lib && lib.isSlotLabel && lib.isSlotLabel(line)) return false;
+          if (named(u)) return true;
+          return !!u.team && !list.some(function (o) { return o !== u && o.pos === u.pos && o.team === u.team && named(o); });
+        });
+      })(unmatched || []).map(function (u) {
         var out = {line: String(u.line || "").trim().slice(0, 80), reason: reasonOf(u), pos: u.pos || ""};
         if (out.reason !== "kdef" && Array.isArray(u.candidates) && u.candidates.length) {
           out.options = u.candidates.slice(0, 5).map(function (c) { return {name: String(c.name || ""), pos: String(c.pos || ""), team: String(c.team || "")}; });
@@ -123,12 +136,43 @@
     });
   }
 
+  /* JEG-1844: players matched on one team, kickers and defenses included. A K or DEF line the reader identified is
+     matched (it is still not valued in trades); a line read both as a player and as a K or DEF counts once.
+     -> {valued, kdef, all} */
+  function teamCount(t) {
+    var lines = {}, players = (t && t.players) || [];
+    players.forEach(function (p) { if (p.line) lines[p.line] = 1; });
+    var kdef = ((t && t.unmatched) || []).filter(function (u) { return u.reason === "kdef" && !(u.line && lines[u.line]); }).length;
+    return {valued: players.length, kdef: kdef, all: players.length + kdef};
+  }
+  /* JEG-1844: teams whose lines read do not fit the roster slots the team's own rows print -> [{index, name, count, size, kind}]
+     size: the slot labels on the team's rows (every row a rosters page prints carries one: starters, bench, IR) plus taxi /
+     reserve / NA labels, less the slots the page prints as empty (pasteSettings.rostered.perTeam[].slots).
+     count: every line read for the team (matched, needs a look, not found, kickers and defenses), so a line already listed
+     to check is not flagged twice.
+     kind 'short': fewer lines read than filled slots (a line we missed);
+     kind 'over': more lines read than slots (a player read onto the wrong team).
+     Only on the whole-league reader (strategy 'live'), which reads each team's kickers and defenses, and only for teams
+     whose rows print slot labels. */
+  function rosterCheck(res) {
+    if (!res || res.strategy !== "live" || !res.pasteSettings || !res.pasteSettings.rostered) return [];
+    var per = res.pasteSettings.rostered.perTeam || [], out = [];
+    (res.teams || []).forEach(function (t, i) {
+      var row = per[i] && per[i].name === t.name ? per[i] : null;
+      if (!row || !(row.slots > 0)) return;
+      if (row.count !== row.slots) out.push({index: i, name: t.name, count: row.count, size: row.slots, kind: row.count < row.slots ? "short" : "over"});
+    });
+    return out;
+  }
   function summarize(out) {
     out.matched = out.look = out.missing = out.notEvaluated = 0;
     out.teams.forEach(function (t) {
       out.matched += t.players.length;
       t.unmatched.forEach(function (u) { if (u.reason === "look") out.look++; else if (u.reason === "kdef") out.notEvaluated++; else out.missing++; });
     });
+    /* JEG-1844: matched counts kickers and defenses too; matched stays the valued players (the strategy pick and links use it) */
+    out.kdefMatched = out.teams.reduce(function (a, t) { return a + teamCount(t).kdef; }, 0);
+    out.matchedAll = out.matched + out.kdefMatched;
     return out;
   }
   function matchedIn(teams) { return teams.reduce(function (a, t) { return a + t.players.length; }, 0); }
@@ -155,10 +199,10 @@
          else is null with why 'mixed' (teams disagree) or 'no-labels' (the paste shows no slot labels). A count the
          engine does not run (curve-widget.js ROSTER_BOUNDS, 1-5 for QB..FLEX) is null with why 'bounds'.
        - the lineup is read only from whole rosters: every team shows a bench label and at least one slot label per
-         player read; else every slot is null with why 'no-labels'. No K or DEF label anywhere: K and DEF stay null
+         player read (a taxi / reserve / NA label counts, JEG-1845); else every slot is null with why 'no-labels'. No K or DEF label anywhere: K and DEF stay null
          (a copy can leave out a separate kickers and defenses table).
        - bench: the largest bench shown (a site may hide an empty bench slot), raised to the biggest roster's players
-         (not on IR) minus the starting slots.
+         (not on IR, taxi, reserve or NA) minus the starting slots.
        - SUPERFLEX with no lineup labels falls back to qbFlexSlots (JEG-1571).
        - a partial paste infers no roster (its labels are cut off too).
      rostered: players read per team (matched, needs-a-look, not found, kickers and defenses), known data for the
@@ -179,10 +223,13 @@
     var t = String(line || "").trim(), m = LABEL_ALONE.exec(t) || LABEL_INLINE.exec(t);
     return m ? SLOT_OF[m[1]] : null;
   }
+  /* JEG-1844: taxi / reserve / Yahoo NA slot labels: not lineup slots (labels stay as they were), only for the roster check */
+  var RESERVE_LINE = /^\s*\|?\s*(TAXI|TX|RES|RESERVE|NA)\d?\s*(?:[\t|].*)?$/i;
+  var EMPTY_LINE = /^\s*[(\-–]*\s*empty(?: slot)?\s*[)\-–]*\s*$/i;   /* an empty slot's row ("Empty", "(Empty)", "--empty--") */
   function labelCounts(text) {
-    var c = {labels: 0, IR: 0};
+    var c = {labels: 0, IR: 0, RESERVE: 0, EMPTY: 0};
     STARTERS.concat(["BENCH"]).forEach(function (k) { c[k] = 0; });
-    String(text || "").split(/\r?\n/).forEach(function (l) { var s = slotOf(l); if (s) { c[s]++; c.labels++; } });
+    String(text || "").split(/\r?\n/).forEach(function (l) { var s = slotOf(l); if (s) { c[s]++; c.labels++; } else if (RESERVE_LINE.test(l)) c.RESERVE++; else if (EMPTY_LINE.test(l)) c.EMPTY++; });
     return c;
   }
   function inferSettings(text, res) {
@@ -211,8 +258,11 @@
     var byName = {};
     blocks(text, teams.map(function (t) { return t.name; })).forEach(function (b) { byName[b.name] = labelCounts(b.text); });
     var per = teams.map(function (t) { return byName[t.name] || labelCounts(""); });
-    /* a whole roster shows a label on every row (empty slots too) and a bench: anything less is not a lineup to read */
-    if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels >= counts[i].count; })) {
+    /* JEG-1844: roster slots each team's rows print (lineup, bench, IR, taxi / reserve / NA), for the roster check */
+    per.forEach(function (c, i) { if (c.labels > 0) counts[i].slots = c.labels + c.RESERVE - c.EMPTY; });
+    /* a whole roster shows a label on every row (empty slots too) and a bench: anything less is not a lineup to read.
+       A taxi / reserve / NA row is a labelled row too, though not a lineup slot (JEG-1845). */
+    if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels + c.RESERVE >= counts[i].count; })) {
       none("no-labels");
       if (fallbackSf !== null) { out.roster.SUPERFLEX = fallbackSf; delete out.why.SUPERFLEX; }
       return out;
@@ -231,7 +281,7 @@
       var bench = per.reduce(function (a, c) { return Math.max(a, c.BENCH); }, 0);
       if (STARTERS.every(function (k) { return out.roster[k] !== null; })) {
         var starting = STARTERS.reduce(function (a, k) { return a + out.roster[k]; }, 0);
-        teams.forEach(function (t, i) { bench = Math.max(bench, counts[i].count - per[i].IR - starting); });
+        teams.forEach(function (t, i) { bench = Math.max(bench, counts[i].count - per[i].IR - per[i].RESERVE - starting); });
       }
       if (within("BENCH", bench)) out.roster.BENCH = bench; else out.why.BENCH = "bounds";
     }
@@ -411,6 +461,7 @@
   }
 
   var api = {read: read, readWithNames: readWithNames, fromBlocks: fromBlocks, record: record, qbFlexSlots: qbFlexSlots, inferSettings: inferSettings, slotOf: slotOf, _blocks: blocks,
+    teamCount: teamCount, rosterCheck: rosterCheck,
     FIELDS: FIELDS, inferredValue: inferredValue, pendingFields: pendingFields, enginePatch: enginePatch, sameLeague: sameLeague, pasteNotice: pasteNotice};
   root.DDF = root.DDF || {};
   root.DDF.leaguePaste = api;

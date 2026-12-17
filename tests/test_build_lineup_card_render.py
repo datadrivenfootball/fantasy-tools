@@ -5,7 +5,8 @@ Boston for Cook and Henry), what we guard:
 - One card, "Starting lineup after this trade", right under You give / You get and above the trade checks.
 - Both teams' totals at the top: your starters on DDF Value and Team 9's on the Analyst charts, before, after and the
   change. The totals are recomputed here, independently of finder.js: the best lineup under the league's slots (QB, RB,
-  WR, TE by value, then FLEX from RB/WR/TE, SUPERFLEX from QB/RB/WR/TE) from the engine's own rows.
+  WR, TE by value, then FLEX from RB/WR/TE, SUPERFLEX from QB/RB/WR/TE) from the engine's own rows. The totals are
+  read twice: from the card's data attributes and from the numbers it draws (shown, inside the card).
 - Changed slots open (every player who enters a starting slot, by that same independent lineup, has a changed row);
   unchanged starters and the bench are folded to one line each by default.
 - K and DEF rows are listed, marked "not valued".
@@ -81,8 +82,14 @@ INDEPENDENT = r"""([mineKeys, theirKeys, give, get]) => {
 READ = r"""() => {
   const card = document.getElementById('lineup-card'), box = el => el ? el.getBoundingClientRect() : null;
   const shown = n => Math.abs(n) < 0.05 ? '0.0' : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(1);
+  // What a reader sees: the rendered text of the before / after numbers and the change chip, each shown and inside the card.
+  const cardBox = box(card);
+  const drawn = el => { if (!el) return {text: null, seen: false}; const r = box(el);
+    return {text: el.innerText.trim(), seen: el.checkVisibility({opacityProperty: true, visibilityProperty: true}) && r.width > 0 && r.height > 0 && r.left >= cardBox.left - 1 && r.right <= cardBox.right + 1}; };
   const sum = who => { const el = card.querySelector('[data-lineup-sum="' + who + '"]'); if (!el) return null;
-    return {before: el.dataset.before, after: el.dataset.after, delta: el.dataset.delta, missing: el.hasAttribute('data-missing'), text: el.textContent.replace(/\s+/g, ' ').trim(), top: box(el).top}; };
+    const nums = el.querySelectorAll(':scope > .lu-n > .lu-tn');
+    return {before: el.dataset.before, after: el.dataset.after, delta: el.dataset.delta, missing: el.hasAttribute('data-missing'), text: el.textContent.replace(/\s+/g, ' ').trim(), top: box(el).top,
+      drawn: {before: drawn(nums[0]), after: drawn(nums[1]), delta: drawn(el.querySelector(':scope > .lu-d'))}}; };
   const side = who => { const el = card.querySelector('[data-lineup-side="' + who + '"]'); if (!el) return null;
     const fold = name => { const d = el.querySelector('details[data-fold="' + name + '"]'); return d ? {open: d.open, summary: d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim()} : null; };
     return {changed: [...el.querySelectorAll(':scope > [data-changed]')].map(r => ({slot: r.dataset.slot, name: (r.querySelector('.lu-nm') || {}).textContent, visible: r.checkVisibility()})),
@@ -142,6 +149,10 @@ class BuildLineupCardRenderTest(unittest.TestCase):
         self.assertEqual((got_sum["before"], got_sum["after"]), (want["before"], want["after"]), f"{label}: totals vs the independent lineup")
         # The change is the unrounded difference shown to one decimal, as on the Find card and in the Why.
         self.assertEqual(got_sum["delta"], want["delta"], label)
+        # JEG-1718: the data attributes alone can be right while the card draws something else; check what is drawn.
+        drawn = got_sum["drawn"]
+        self.assertEqual({k: v["text"] for k, v in drawn.items()}, {k: want[k] for k in ("before", "after", "delta")}, f"{label}: drawn totals vs the independent lineup")
+        self.assertTrue(all(v["seen"] for v in drawn.values()), f"{label}: a total is hidden or drawn outside the card: {drawn}")
         changed = [r["name"] for r in got_side["changed"]]
         for name in want["into"]:
             self.assertIn(name, changed, f"{label}: {name} enters a starting slot but has no open row")

@@ -42,6 +42,8 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 
 import build_v2_page  # noqa: E402
 from tests import _render_env  # noqa: E402
+from tests._holds import with_pinned_holds  # noqa: E402
+from tests._served_weeks import route_pinned_weeks  # noqa: E402
 
 
 def setUpModule():
@@ -317,6 +319,9 @@ class FrontDoorRenderedTests(unittest.TestCase):
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.add_init_script(_render_env.pin_data_week_script())
         page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+        # JEG-1882: the pinned holds and every source on the newest served week (tests/_holds.py,
+        # tests/_served_weeks.py), so the day's holds or a week transition can't cut the 3+ chart columns.
+        route_pinned_weeks(page, DIST, with_pinned_holds)
         if v2_body is not None:
             page.route("**/v2/v2.js*", lambda route: route.fulfill(
                 status=200, content_type="text/javascript", body=v2_body))
@@ -379,6 +384,7 @@ class FrontDoorRenderedTests(unittest.TestCase):
                     errors = []
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+                    route_pinned_weeks(page, DIST, with_pinned_holds)   # JEG-1882: as in _table_vs_engine
                     response = page.goto(url, wait_until="networkidle", timeout=120000)
                     return page, errors, response
 

@@ -158,5 +158,36 @@ class NightlyShardingTest(unittest.TestCase):
         self.assertIn("name: full-suite-shard-${{ matrix.shard }}", text)
 
 
+class SnapshotClockPin(unittest.TestCase):
+    """JEG-1945: run_suite pins DDF_NOW from the PR-gate snapshot marker, like the Makefile."""
+
+    def _run(self, root: Path, env_now: str | None) -> str:
+        (root / "Makefile").write_text('t:\n\tpython3 -c "import os; print(\'now=\' + os.environ.get(\'DDF_NOW\', \'\'))"\n')
+        env = {k: v for k, v in os.environ.items() if k != "DDF_NOW"}
+        if env_now:
+            env["DDF_NOW"] = env_now
+        proc = subprocess.run([sys.executable, str(RUNNER), "--makefile", str(root / "Makefile"), "t"],
+                              capture_output=True, text=True, env=env)
+        self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
+        return [l for l in proc.stdout.splitlines() if l.startswith("now=")][0]
+
+    def test_marker_pins_and_explicit_wins(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual("now=", self._run(root, None))
+            (root / "data").mkdir()
+            (root / "data" / ".pr-gate-snapshot").write_text(json.dumps(
+                {"snapshot": {"source_committed_at": "2026-12-06T17:59:03-06:00"}}))
+            self.assertEqual("now=2026-12-06T17:59:03-06:00", self._run(root, None))
+            self.assertEqual("now=2026-11-01T12:00:00-05:00", self._run(root, "2026-11-01T12:00:00-05:00"))
+
+    def test_marker_path_matches_use_data_snapshot(self):
+        sys.path.insert(0, str(ROOT / "tests"))
+        import run_suite
+        import use_data_snapshot as uds
+        self.assertEqual(uds.MARKER, run_suite.SNAPSHOT_MARKER)
+
+
 if __name__ == "__main__":
     unittest.main()

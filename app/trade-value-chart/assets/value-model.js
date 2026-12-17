@@ -2188,6 +2188,11 @@
     return result;
   }
 
+  // VP-7.3 "a DDF Value of 0 is waiver": a value within this of 0 counts as 0.
+  // The engine and value_reference.py agree to 1e-9; their float noise (e.g.
+  // 1.2e-18 here vs 0.0 there) must not split a tier (JEG-1853).
+  var VP_TIER_ZERO = 1e-9;
+
   // VP-7.3: each row's tier from its rank on the blended DDF Value.
   function vpAssignTiers(rows, rowKeys, slotFill) {
     POSITION_ORDER.forEach(function (pos) {
@@ -2207,7 +2212,7 @@
       ranked.forEach(function (k, i) {
         var rank = i + 1;
         var v = rows[k].ddfByVersion.blended.value;
-        rows[k].tier = v === 0 ? "waiver"
+        rows[k].tier = Math.abs(v) <= VP_TIER_ZERO ? "waiver"
           : (rank <= slotFill[pos].starters ? "starter" : (rank <= slotFill[pos].rostered ? "bench" : "waiver"));
       });
     });
@@ -2523,6 +2528,8 @@
     DDF_VALUE_SPLIT_DEFAULT: DDF_VALUE_SPLIT_DEFAULT,
     ddfSplit: vpDdfSplit,
     stableTiebreak: stableTiebreak,
+    assignTiers: vpAssignTiers,
+    TIER_ZERO: VP_TIER_ZERO,
     BENCH_LEVELS: VP_BENCH_LEVELS,
     leagueDepth: vpLeagueDepth,
     leagueCompleteness: vpLeagueCompleteness,

@@ -171,7 +171,7 @@ ALWAYS
 </script>
 </section>
 
-<section id="connect" aria-labelledby="connect-h">
+<!--<private>--><section id="connect" aria-labelledby="connect-h">
 <h2 id="connect-h">Connect the tool</h2>
 <p class="sec-intro">DDF is a free remote MCP server. Add this address to your assistant as a custom connector, with authentication set to none. Menu names change between app updates; if yours differ from the steps below, open the app's own help page on adding a custom MCP connector.</p>
 <div class="urlbar"><span class="lbl">MCP URL</span><code id="mcp-url">https://iskiybsimubiujwuchsl.supabase.co/functions/v1/mcp</code><button class="btn-sm" type="button" data-copy-from="mcp-url" data-status="url-status">Copy URL</button><span class="status" id="url-status" role="status"></span></div>
@@ -242,12 +242,12 @@ url = "https://iskiybsimubiujwuchsl.supabase.co/functions/v1/mcp"</code><button 
 <p>If the assistant has no place to add one, use paste mode below.</p>
 </div>
 <p class="sec-intro" style="margin-top:16px">Once connected, the assistant tests the connection with one call. If it fails, it tells you what failed. Refresh or start a new chat and try once more. The DDF prompt never asks for passwords, cookies or tokens.</p>
-</section>
+</section><!--</private>-->
 
 <section id="tools" aria-labelledby="tools-h">
 <h2 id="tools-h">What your assistant can do</h2>
-<p class="sec-intro">Ask in plain words, for example which of two players is worth more in a 10-team half-PPR superflex league. The assistant calls these tools with your league settings.</p>
-<ul class="tools">
+<p class="sec-intro">Ask in plain words, for example which of two players is worth more in a 10-team half-PPR superflex league.<!--<private>--> The assistant calls these tools with your league settings.<!--</private>--></p>
+<!--<private>--><ul class="tools">
 <li><code>get_values</code><span>Ranked players with DDF value and tier for your league, filtered by position if you like.</span></li>
 <li><code>get_player_value</code><span>Value and tier for the players you name, with a note when a name could mean more than one player.</span></li>
 <li><code>trade_targets</code><span>Players close in value to one you name, within a range you set, so you can see who is a fair ask.</span></li>
@@ -260,19 +260,19 @@ url = "https://iskiybsimubiujwuchsl.supabase.co/functions/v1/mcp"</code><button 
 <li><code>make_state</code><span>Packs your league settings, rosters, a trade or a target into a link to the site, plus a block you can paste.</span></li>
 <li><code>read_state</code><span>Reads a link or DDF block you bring back from the site and picks up where you left off.</span></li>
 <li><code>site_next_steps</code><span>Suggests two or three things to try on the site for where you are now.</span></li>
-</ul>
+</ul><!--</private>-->
 </section>
 
 <section id="handoff" aria-labelledby="handoff-h">
 <h2 id="handoff-h">From chat to the site</h2>
 <p class="sec-intro">The chat is for reading your league and quick answers. The site is where you explore, compare and decide. After your league settings and rosters are in, the assistant gives you a link that opens the site already set to your league, and gives you a fresh one after each later step.</p>
 <div class="cols">
-<div class="pcard">
+<!--<private>--><div class="pcard">
 <h3>The link holds your league</h3>
 <p>Your league settings (scoring, team count, superflex, roster slots), rosters, and the trade or player you were working on are packed into the link itself, after the <code>#</code>. Nothing is stored on a server, and that part of a link is never sent to one.</p>
 <p>The link ends with a short checksum, so the site can tell if a chat app garbled it.</p>
 <p>Links open the page that fits: team assessment, recommendations, Build a Trade, values or waivers. Safari older than 16.4 cannot read them.</p>
-</div>
+</div><!--</private>-->
 <div class="pcard">
 <h3>Link got mangled? Paste it</h3>
 <p>Long links are sometimes cut or re-wrapped by chat apps, so the assistant also gives you a DDF block. Paste either one on the site and it picks up where you left off, with your league loaded.</p>

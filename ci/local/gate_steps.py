@@ -13,9 +13,11 @@ jeg1265-values-fieldnotes when the PR touches their `paths:`.
 
 Kept: `run:` steps (after the browser install where one is named; the steps
 before it only decide whether CI should spend time). Dropped: `uses:` steps
-(checkout, setup, cache, artifact upload, PR comment). The `make test-core`
-step stands in for preview's five test-core shards, which together are exactly
-test-core (tests/test_validate_shards.py).
+(checkout, setup, cache, artifact upload, PR comment). The test-core step
+stands in for preview's five test-core shards, which together are exactly
+test-core (tests/test_validate_shards.py). It runs through tests/run_suite.py,
+which runs every test-core line and lists every failure, because `make
+test-core` stops at the first one and hid about 40 failures behind it (JEG-1791).
 
 Usage: gate_steps.py <worktree> [changed-files-file]
 Without a changed-files list every path-filtered workflow is included.
@@ -93,8 +95,8 @@ def main():
             continue
         steps += job_steps(repo, workflow, job_id, start_after)
         if job_id == "preview-build":
-            steps.append({"check": "preview-shard", "name": "make test-core (all preview shards)",
-                          "run": "make test-core", "env": {}, "blocking": True})
+            steps.append({"check": "preview-shard", "name": "test-core, every failure (all preview shards)",
+                          "run": "python3 tests/run_suite.py test-core", "env": {}, "blocking": True})
     print(json.dumps(steps, indent=1))
 
 

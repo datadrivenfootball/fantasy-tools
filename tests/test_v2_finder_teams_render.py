@@ -428,7 +428,11 @@ def run_checks(overrides=None, viewports=((1366, 768), (390, 844), (375, 667)), 
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     errors = []
-    with _built_dist() as base, sync_playwright() as playwright:
+    # JEG-1791: the premise is "no week transition". Mid-rollover (2026-12-03: USA Today and FantasyPros on Week 12,
+    # the view on Week 13) the engine leaves the lagging charts out (no carry-forward), so the few-charts fixture had
+    # 1 usable chart and FantasyPros had no partial Total. Every source is pinned to the newest served week, after the
+    # CBS hold (tests/_served_weeks.py, as #1487).
+    with _built_dist(pin_weeks=True) as base, sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium_executable(playwright))
         except PlaywrightError as exc:
