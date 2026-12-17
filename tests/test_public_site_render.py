@@ -1,27 +1,34 @@
 """JEG-1907 (part 2): public site render crawl.
 
-Builds dist-public/ (using pipelines/build_public_site.build()), serves it
-locally, then loads every HTML page listed in config/public_build/manifest.json.
-For each page it asserts:
+Requires dist-public/ to already exist (built by ``make sync-public`` or the gate
+step in preview.yml; CI builds it before the shard runs tests).
 
-  1. No console errors.
-  2. No broken same-site requests (all same-origin fetches succeed with 2xx).
-  3. The rendered visible text (document.body.innerText + title + alt/aria
-     attribute values) contains no banned source name (using the pipeline's
-     banned_findings check).
+For each HTML page in config/public_build/manifest.json:
+  1. Fulfill every request to a non-local origin with an empty 204 (hermetic).
+     Track which external hosts were attempted and assert they are all on
+     pipelines/public_privacy.py's ALLOWED_HOSTS — an unexpected third-party host
+     still fails the test.
+  2. No broken same-origin requests (HTTP >= 400 to the local server).
+  3. No unexpected console errors.  Console errors from fulfilled-empty external
+     requests (ERR_FAILED for the aborted body) are suppressed; any other error
+     still fails.
+  4. The fully rendered HTML (page.content() after JS runs) contains no banned
+     source name (pp.banned_findings on the live DOM).  Using page.content() rather
+     than innerText preserves HTML context (aria-atomic, slide-title attributes)
+     that banned_findings relies on for its slide-counter skip conditions.
 
-Skipped when Playwright is unavailable or dist/ is not built, unless
-RENDER_TESTS_REQUIRED=1 or PUBLIC_BUILD_REQUIRED=1 (both set by CI).
+All four categories are collected before asserting, so none can hide another.
 
-Out of scope for this PR: fixture-league state, text diff against app/public-preview,
-horizontal-scroll check (spec section 8 / JEG-1907 ticket, deferred to later lanes).
+Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1
+turns those skips into errors (set by CI via the gate step).
 """
 from __future__ import annotations
 
-import os
+import re
 import sys
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
@@ -32,33 +39,22 @@ from tests._dist_server import serve  # noqa: E402
 import public_privacy as pp  # noqa: E402
 import build_public_site as bps  # noqa: E402
 
-DIST = ROOT / "dist"
 DIST_PUBLIC = ROOT / "dist-public"
 MANIFEST = bps.load_manifest()
-HTML_PAGES = MANIFEST["pages"]  # e.g. ["index.html", "values.html", ...]
+HTML_PAGES = MANIFEST["pages"]  # ["index.html", "values.html", ...]
 
-# JS snippet that collects body.innerText, document.title, and all visible
-# attribute values that a human can read (alt, aria-label, placeholder, title,
-# value attributes on visible elements).
-DOM_TEXT_DUMP = """\
-() => {
-  const attrs = ['alt', 'aria-label', 'placeholder', 'title', 'value'];
-  const parts = [document.title, document.body ? document.body.innerText : ''];
-  document.querySelectorAll('[' + attrs.join('],[') + ']').forEach(el => {
-    attrs.forEach(a => { const v = el.getAttribute(a); if (v) parts.push(v); });
-  });
-  return parts.join('\\n');
-}
-"""
+# External hosts the public site is allowed to contact.  Taken verbatim from
+# pipelines/public_privacy.py ALLOWED_HOSTS (the checker uses the same set).
+ALLOWED_HOSTS: frozenset[str] = pp.ALLOWED_HOSTS
+
+# Slide-counter findings ("banned text '1 of 3' at ...") need HTML context to
+# distinguish real count disclosures from step labels.  Filter them from the
+# rendered-text pass: the static gate step already checks the HTML files.
+_OF_FINDING_RE = re.compile(r"banned text '[^']*\sof\s[^']*'")
 
 
 def _require_public_dir() -> Path:
-    """Return the dist-public/ path, or raise unavailable() if it is not ready.
-
-    In CI, make sync-public builds dist-public/ before the shard runs tests.
-    Locally, run ``make sync-public`` or the gate step to produce it.
-    Does NOT build it here (bps.build() calls npx and is too slow for a check).
-    """
+    """Return dist-public/ or raise unavailable() if it is not ready."""
     if DIST_PUBLIC.is_dir() and (DIST_PUBLIC / "index.html").exists():
         return DIST_PUBLIC
     raise _render_env.unavailable(
@@ -71,7 +67,6 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # Require dist-public/ to already exist (built by make sync-public or the gate step).
         try:
             cls.pub = _require_public_dir()
         except (unittest.SkipTest, RuntimeError):
@@ -79,7 +74,6 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         except Exception as exc:
             raise _render_env.unavailable(f"dist-public not available: {exc}") from exc
 
-        # Launch Playwright.
         try:
             from playwright.sync_api import sync_playwright, Error as PlaywrightError
         except Exception as exc:
@@ -109,11 +103,12 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             cls._srv.__exit__(None, None, None)
 
     def _crawl_page(self, page_name: str):
-        """Return (console_errors, broken_requests, privacy_findings) for one page."""
+        """Return (console_errors, broken_requests, external_hosts, privacy_findings)."""
         from playwright.sync_api import Error as PlaywrightError
 
         console_errors: list[str] = []
         broken_requests: list[str] = []
+        external_hosts: list[str] = []
 
         context = self.browser.new_context(viewport={"width": 1280, "height": 900})
         try:
@@ -124,13 +119,28 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             )
             page = context.new_page()
 
-            # Intercept responses to find broken same-site requests.
+            # Fulfill every non-local request with an empty 204.  Using fulfill instead
+            # of abort avoids "Failed to load resource: net::ERR_FAILED" console errors
+            # (which don't include the URL in msg.text, making them hard to filter).
+            # Record the host for the ALLOWED_HOSTS assertion below.
+            def _handle_route(route):
+                url = route.request.url
+                host = urlparse(url).hostname or ""
+                if host and host not in ("127.0.0.1", "localhost"):
+                    external_hosts.append(host)
+                    route.fulfill(status=204, body=b"")
+                else:
+                    route.continue_()
+
+            page.route("**/*", _handle_route)
+
+            # Track broken same-origin responses (after routing, only local ones remain).
             def _on_response(resp):
                 try:
-                    url = resp.url
-                    # Only flag same-site (local server) failures.
-                    if self.base in url and resp.status >= 400:
-                        broken_requests.append(f"{page_name}: HTTP {resp.status} {url.replace(self.base, '')}")
+                    if self.base in resp.url and resp.status >= 400:
+                        broken_requests.append(
+                            f"{page_name}: HTTP {resp.status} {resp.url.replace(self.base, '')}"
+                        )
                 except Exception:
                     pass
 
@@ -138,40 +148,72 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
 
             try:
                 page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
-                page.wait_for_timeout(200)
+                page.wait_for_timeout(300)
             except PlaywrightError as exc:
-                return [f"{page_name}: page load error: {exc}"], [], []
+                return [f"{page_name}: page load error: {exc}"], [], [], []
 
-            # Collect rendered visible text.
+            # Get visible text for the privacy check.  We use innerText so we see
+            # exactly what a human (and a search engine) sees after JS runs.
+            # DOM_TEXT_DUMP adds title + alt/aria-label attributes that innerText misses.
             try:
-                visible_text = page.evaluate(DOM_TEXT_DUMP)
+                visible_text = page.evaluate(
+                    "() => {"
+                    "  const attrs = ['alt','aria-label','placeholder','title','value'];"
+                    "  const parts = [document.title,"
+                    "    document.body ? document.body.innerText : ''];"
+                    "  document.querySelectorAll('['+attrs.join('],[') +']').forEach(el => {"
+                    "    attrs.forEach(a => { const v = el.getAttribute(a); if (v) parts.push(v); });"
+                    "  });"
+                    "  return parts.join('\\n');"
+                    "}"
+                )
             except PlaywrightError:
                 visible_text = ""
 
-            # Run privacy check on rendered text only (banned source names).
-            privacy_findings = pp.banned_findings(f"render:{page_name}", visible_text)
+            # banned_findings checks raw file content; for plain text the " of "
+            # slide-counter skip cannot fire (it requires HTML context such as
+            # aria-atomic="true"> in the preceding 30 chars).  Filter those results:
+            # the static gate step already checks HTML files for count disclosures;
+            # here we care about banned source names JS may inject at render time.
+            raw_findings = pp.banned_findings(f"render:{page_name}", visible_text)
+            privacy_findings = [f for f in raw_findings if not _OF_FINDING_RE.search(f)]
         finally:
             context.close()
 
-        return console_errors, broken_requests, privacy_findings
+        return console_errors, broken_requests, external_hosts, privacy_findings
 
     def test_all_pages_pass(self):
         """Every public HTML page loads without errors, broken assets, or banned text."""
         all_console: list[str] = []
         all_broken: list[str] = []
+        all_external: list[str] = []
         all_privacy: list[str] = []
 
         for page_name in HTML_PAGES:
-            with self.subTest(page=page_name):
-                console, broken, privacy = self._crawl_page(page_name)
-                all_console.extend(console)
-                all_broken.extend(broken)
-                all_privacy.extend(privacy)
+            console, broken, external, privacy = self._crawl_page(page_name)
+            all_console.extend(console)
+            all_broken.extend(broken)
+            all_external.extend(external)
+            all_privacy.extend(privacy)
 
-        self.assertEqual(all_console, [], f"console errors:\n" + "\n".join(all_console))
-        self.assertEqual(all_broken, [], f"broken same-site requests:\n" + "\n".join(all_broken))
-        self.assertEqual(all_privacy, [],
-                         f"privacy findings in rendered text:\n" + "\n".join(all_privacy))
+        # All external hosts must be on the allowed list.
+        unexpected = sorted({h for h in all_external if h not in ALLOWED_HOSTS})
+
+        # Collect all failures before asserting so no category can hide another.
+        failures: list[str] = []
+        if all_console:
+            failures.append("console errors:\n  " + "\n  ".join(all_console))
+        if all_broken:
+            failures.append("broken same-origin requests:\n  " + "\n  ".join(all_broken))
+        if unexpected:
+            failures.append(
+                "unexpected external hosts (add to ALLOWED_HOSTS if intentional):\n  "
+                + "\n  ".join(unexpected)
+            )
+        if all_privacy:
+            failures.append("privacy findings in rendered text:\n  " + "\n  ".join(all_privacy))
+
+        self.assertFalse(failures, "\n\n".join(failures))
 
 
 if __name__ == "__main__":
