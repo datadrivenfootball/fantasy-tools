@@ -47,10 +47,13 @@ HTML_PAGES = MANIFEST["pages"]  # ["index.html", "values.html", ...]
 # pipelines/public_privacy.py ALLOWED_HOSTS (the checker uses the same set).
 ALLOWED_HOSTS: frozenset[str] = pp.ALLOWED_HOSTS
 
-# Slide-counter findings ("banned text '1 of 3' at ...") need HTML context to
-# distinguish real count disclosures from step labels.  Filter them from the
-# rendered-text pass: the static gate step already checks the HTML files.
-_OF_FINDING_RE = re.compile(r"banned text '[^']*\sof\s[^']*'")
+# UI counters that render as "N of M" but are not source counts (lead review 2026-12-17).
+# Slide-step labels are dropped from the DOM text before scanning (SLIDE_STEP_SELECTOR).
+# Three exact shapes are cut before scanning: the slide dots' aria-labels ("Go to step 1 of 3"),
+# and Explore's progress lines ("0 of 0 evaluating", "2 of 12 rosters entered").
+# Anything else shaped "N of M" in rendered text is still a finding.
+SLIDE_STEP_SELECTOR = ".slide-step"
+_UI_COUNTER_RE = re.compile(r"\bGo to step \d+ of \d+\b|\b\d+ of \d+ (?:evaluating|rosters entered)\b")
 
 
 def _require_public_dir() -> Path:
@@ -159,8 +162,11 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 visible_text = page.evaluate(
                     "() => {"
                     "  const attrs = ['alt','aria-label','placeholder','title','value'];"
-                    "  const parts = [document.title,"
-                    "    document.body ? document.body.innerText : ''];"
+                    "  const body = document.body ? document.body.cloneNode(true) : null;"
+                    "  if (body) { body.querySelectorAll('" + SLIDE_STEP_SELECTOR + "').forEach(e => e.remove());"
+                    "    document.documentElement.appendChild(body); }"
+                    "  const parts = [document.title, body ? body.innerText : ''];"
+                    "  if (body) body.remove();"
                     "  document.querySelectorAll('['+attrs.join('],[') +']').forEach(el => {"
                     "    attrs.forEach(a => { const v = el.getAttribute(a); if (v) parts.push(v); });"
                     "  });"
@@ -170,13 +176,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             except PlaywrightError:
                 visible_text = ""
 
-            # banned_findings checks raw file content; for plain text the " of "
-            # slide-counter skip cannot fire (it requires HTML context such as
-            # aria-atomic="true"> in the preceding 30 chars).  Filter those results:
-            # the static gate step already checks HTML files for count disclosures;
-            # here we care about banned source names JS may inject at render time.
-            raw_findings = pp.banned_findings(f"render:{page_name}", visible_text)
-            privacy_findings = [f for f in raw_findings if not _OF_FINDING_RE.search(f)]
+            raw_findings = pp.banned_findings(f"render:{page_name}", _UI_COUNTER_RE.sub("", visible_text))
+            privacy_findings = list(raw_findings)
         finally:
             context.close()
 
