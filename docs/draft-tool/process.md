@@ -123,9 +123,9 @@ outside `draft_`.
   `supabase/rollbacks/draft_<what>_<yyyymmdd>.sql`.
 - **Pull cadence:** weekly from January to May, daily from June to December.
 - **Pull health:** before claiming a draft ticket, a session checks the
-  latest `draft_pulls` row. If the newest pull is older than 8 days (January
-  to May) or 36 hours (June to December), or the newest pull failed, it
-  files a Bug in Draft Tool.
+  newest `draft_pulls` row for each source (today `fantasypros_ecr` and
+  `espn`). If any source's newest pull is older than 8 days (January to May)
+  or 36 hours (June to December), or failed, it files a Bug in Draft Tool.
 - **User data:** all state lives in links; no user input is stored server
   side, through August 2027.
 - `.claude/settings.json` asks before `apply_migration` and function

@@ -23,6 +23,9 @@ ticket. In short:
 - Check pull health before claiming a ticket. Done means merged, checked
   live, docs updated and a closing comment.
 - Engine decisions that stand: ours picks by source availability (Vegas,
-  then projection, then market) and never averages sources. DDF draft
-  value = DDF Value x 200 / (28 x starting slots). See `engine.md` and
-  `learnings.md`.
+  then projection, then market) and never averages sources. Today the
+  engine prices ours by surplus share: every valued slot gets the minimum
+  bid, and the league's spare budget is split by DDF Value
+  (`pricesFromWeights`). The fixed conversion DDF x 200 / (28 x starting
+  slots) (Jeremy, 2026-12-01) is not implemented yet; JEG-1745 tracks that
+  switch. See `engine.md` and `learnings.md`.
