@@ -84,11 +84,13 @@ class PasteSettingsRender(unittest.TestCase):
         """JEG-1728 (2026-12-17): the paste's settings reach the league on Next, not when the paste is read."""
         if page.is_visible("#scoring-pick"):
             page.click("#scoring-pick [data-scoring=ppr]")
-        page.wait_for_function("() => document.getElementById('connect-next').getAttribute('href')", timeout=10000)
+        page.locator("#team-pick-list .team-pick-option").first.click()   # a team picked: Next goes to League settings
+        page.wait_for_function("() => /settings\\.html$/.test(document.getElementById('connect-next').getAttribute('href') || '')", timeout=10000)
         page.evaluate("() => document.getElementById('connect-next').click()")
-        page.wait_for_url(lambda u: "/setup.html" in u or "/settings.html" in u, timeout=30000)
+        page.wait_for_url("**/settings.html", timeout=30000)
         page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()", timeout=60000)
         page.evaluate("() => DDF.engine.ready")
+        page.evaluate("() => DDF.league.ready")
 
     def engine(self, page):
         return page.evaluate("() => { const s = DDF.engine.settings(); return Object.assign({teams: s.teams}, s.roster); }")
