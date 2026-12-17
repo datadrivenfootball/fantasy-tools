@@ -15,8 +15,9 @@ import save_fantasycalc_references as S  # noqa: E402
 
 
 def api_payload(n):
+    # redraftValue: every live row carries it, and the JEG-1602 guard holds without it.
     return [{"player": {"name": f"Player {i}", "position": "WR", "maybeTeam": "SEA", "id": i},
-             "value": 5000 - i} for i in range(n)]
+             "value": 5000 - i, "redraftValue": 5000 - i} for i in range(n)]
 
 
 class PullFantasyCalc12TeamTest(unittest.TestCase):
@@ -95,6 +96,23 @@ class MixedRefreshTest(unittest.TestCase):
         self.assertEqual(["full vs standard: redraftValue differs for 1 of 200 players "
                           "(mixed FantasyCalc refresh)"], problems)
         self.assertEqual([], P.mixed_refresh({"standard": api_payload(200), "full": api_payload(200)}))
+
+    def test_missing_redraft_value_holds_the_group(self):
+        """Fail closed: without redraftValue one refresh cannot be confirmed."""
+        def bare(u):
+            rows = based_payload()
+            if "ppr=1" in u and "numQbs=1&" in u:
+                rows[3]["redraftValue"] = None
+            return rows
+        with TemporaryDirectory() as tmp:
+            rc = P.main(["--cache-dir", tmp, "--week", "5"], fetch_fn=bare)
+            self.assertEqual(2, rc)
+            self.assertEqual([], list(Path(tmp).glob("*.json")))
+        problems = P.mixed_refresh({"standard": based_payload(),
+                                    "full": [{k: v for k, v in r.items() if k != "redraftValue"}
+                                             for r in based_payload()]})
+        self.assertEqual(["full: no redraftValue for 200 of 200 players "
+                          "(cannot confirm one FantasyCalc refresh)"], problems)
 
 
 if __name__ == "__main__":

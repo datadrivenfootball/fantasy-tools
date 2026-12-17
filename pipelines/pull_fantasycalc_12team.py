@@ -32,7 +32,7 @@ One refresh per QB count (JEG-1602): FantasyCalc caches each setting for 20
 minutes on its own, so the three scorings can come from two data refreshes.
 Within one refresh every scoring carries the same `redraftValue` per player
 (the 12-team Full PPR base), so a mismatch means a mixed pull and holds the
-group the same way a short list does. No ETag or Last-Modified is served.
+group the same way a short list does. A missing redraftValue holds it too. No ETag or Last-Modified is served.
 """
 from __future__ import annotations
 
@@ -87,18 +87,20 @@ def check_pull(lists: dict[str, list[dict]]) -> list[str]:
 def mixed_refresh(payloads: dict[str, list[dict]]) -> list[str]:
     """Name the scorings whose redraftValue base differs from the first list's.
 
-    A list with no redraftValue at all cannot be checked and is not flagged.
+    Fail closed: a row with no redraftValue means one refresh cannot be
+    confirmed, so its group is held too (every captured row carries one).
     """
-    bases = {}
+    bases, problems = {}, []
     for scoring, payload in payloads.items():
-        base = {str((p.get("player") or {}).get("id")): p["redraftValue"]
-                for p in payload if isinstance(p, dict) and p.get("redraftValue") is not None}
-        if base:
-            bases[scoring] = base
+        missing = sum(not isinstance(p, dict) or p.get("redraftValue") is None for p in payload)
+        if missing:
+            problems.append(f"{scoring}: no redraftValue for {missing} of {len(payload)} players "
+                            "(cannot confirm one FantasyCalc refresh)")
+            continue
+        bases[scoring] = {str((p.get("player") or {}).get("id")): p["redraftValue"] for p in payload}
     if len(bases) < 2:
-        return []
+        return problems
     (first, ref), *rest = bases.items()
-    problems = []
     for scoring, base in rest:
         shared = ref.keys() & base.keys()
         differ = sum(ref[k] != base[k] for k in shared)

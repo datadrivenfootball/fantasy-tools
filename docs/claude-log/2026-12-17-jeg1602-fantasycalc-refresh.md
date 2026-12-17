@@ -12,3 +12,15 @@ Contract: check whether the weekly FantasyCalc pull can still mix two data refre
 - Holding is the right response, not refetching: each setting stays cached up to 20 minutes, so an immediate refetch would likely return the same mixed lists; the next scheduled or probe-driven run is the retry. Not tested live.
 - A list without `redraftValue` is not flagged (the check cannot run), so an API schema change would silently disable the guard. Existing test payloads have no `redraftValue` and still pass unchanged.
 - The local gate (`ci/local/pr-gate.sh`) was not run; it runs on the Mac mini.
+
+## 2026-12-17 - JEG-1602 follow-up: fail closed without redraftValue
+
+Contract: corrects the last "Claimed" bullet above. The coordinating session (session_01Xsd4vBuHURGVm5gdptSwZf) answered the open question: a list with missing or null `redraftValue` holds its group instead of passing.
+
+### Verified (check named)
+- None of the 34 captured FantasyCalc responses on `claude/JEG-1597-scoring-aware` has a row without `redraftValue` (0 of 196 in each), so failing closed does not block a normal live pull.
+- `test_missing_redraft_value_holds_the_group` fails on d69923f2 and passes after. `python3.12 -m unittest tests.test_pull_fantasycalc_12team tests.test_content_observations tests.test_fantasycalc_full_feed`: OK.
+- Two test inputs gained `redraftValue` (`api_payload` in `tests/test_pull_fantasycalc_12team.py`, the FantasyCalc rows in `tests/test_content_observations.py`), to match the live payload. No assertion changed.
+
+### Claimed, not confirmed
+- The rule change came from the coordinating session, not from Jeremy; the high-risk reviewer should confirm it.
