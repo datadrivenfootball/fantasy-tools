@@ -202,11 +202,13 @@ class PhoneContextRowTest(unittest.TestCase):
                         # The bar moves on the matchMedia change event; a fixed 100 ms wait raced it on a loaded gate
                         # machine (failed intermittently 2026-12-05 and 2026-12-15), so wait for the move itself.
                         page.wait_for_function("() => Boolean(document.querySelector('#v2Context #v2OvBar'))", timeout=5000)
+                        # JEG-1756: the move back to the phone row and the hide on a hash change are async the same
+                        # way, so wait for each of them too instead of a fixed 100 ms.
                         page.set_viewport_size({"width": width, "height": height})
-                        page.wait_for_timeout(100)
+                        page.wait_for_selector("#v2OvPhoneRow #v2OvBar", state="attached")
                         self.assertLessEqual(page.evaluate(MEASURE)["height"], ONE_LINE_MAX)
                         page.evaluate("() => location.hash = '#writing/manifesto'")
-                        page.wait_for_timeout(100)
+                        page.wait_for_selector("#v2OvBar", state="hidden")
                         self.assertFalse(page.locator("#v2OvBar").is_visible())
                         page.close()
             finally:
