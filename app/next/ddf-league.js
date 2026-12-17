@@ -110,6 +110,14 @@
     return {name: String(st.name || (st.league && st.league.name) || "Your league"), source: "link", manual: !!(info && info.source === "manual"),
       settings: st.settings || null, me: Number.isInteger(st.me) && teams[st.me] ? st.me : null, teams: teams, linkWaivers: waivers};
   }
+  // JEG-1759: lines on a pasted team that hold no roster spot: players on IR (slot IR / IR+), and a kicker or defense line
+  // read both as a player and as an unmatched line (league-paste.js inferSettings drops the same repeats).
+  function notHeld(list, unmatched) {
+    var lines = {}, n = 0, ir = function (e) { return /^IR/i.test(String((e && e.slot) || "")); };
+    (list || []).forEach(function (e) { if (!e) return; if (ir(e)) n++; if (e.line) lines[e.line] = 1; });
+    (Array.isArray(unmatched) ? unmatched : []).forEach(function (u) { if (u && ((u.line && lines[u.line]) || ir(u))) n++; });
+    return n;
+  }
   function fromPasted(ix) {
     var p = DDF.state ? DDF.state.get("pasted", null) : readJSON(sessionStorage, PASTED);
     if (!p || !Array.isArray(p.teams) || !p.teams.length) return null;
@@ -117,7 +125,8 @@
       var list = Array.isArray(t && t.players) ? t.players : [];
       return {index: i, name: String((t && t.name) || ("Team " + (i + 1))),
         players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })),
-        unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0)};
+        unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
+        notHeld: notHeld(list, t && t.unmatched)};
     });
     return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null};
   }
