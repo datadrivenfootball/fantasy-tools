@@ -257,6 +257,8 @@ RANK = """async () => {""" + HELPERS + """
     [tierRow(2, 'waiver'), tierRow(2, 'bench'), tierRow(1, 'bench')],
     [tierRow(2, 'waiver'), tierRow(2 - Number.EPSILON, 'bench')]
   ]) if (firstTierInversion(rows) < 0) problems.push('tier-order guard missed a strict value inversion');
+  // JEG-1944: VP-7.3 "DDF 0 is waiver" within 1e-9 (value-model.js VP_TIER_ZERO, value_reference.py TIER_ZERO), not only exactly 0.
+  const VP_TIER_ZERO = 1e-9;
   const P = ['QB', 'RB', 'WR', 'TE'];
   const sum = shape => P.reduce((s, p) => s + shape[p], 0) + shape.FLEX + (shape.SUPERFLEX || 0);
   c.setLockOrder('ddf_value');
@@ -278,7 +280,7 @@ RANK = """async () => {""" + HELPERS + """
         (b.values.ddf_value - a.values.ddf_value)
         || ((a.meanPpg === null) - (b.meanPpg === null)) || ((b.meanPpg ?? 0) - (a.meanPpg ?? 0))
         || (a.player_key - b.player_key));
-      ranked.forEach((r, i) => want.set(r.player_key, r.values.ddf_value === 0 ? 'waiver'
+      ranked.forEach((r, i) => want.set(r.player_key, Math.abs(r.values.ddf_value) <= VP_TIER_ZERO ? 'waiver'
         : i + 1 <= alloc[pos].lineup ? 'starter' : i + 1 <= alloc[pos].rostered ? 'bench' : 'waiver'));
     });
     all.forEach(r => {
