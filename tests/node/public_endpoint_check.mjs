@@ -1,0 +1,228 @@
+// JEG-1906: the public endpoint (get-values-public) and the public AI tool (mcp-public), run in node on a built dist/.
+//
+// 1. Grid parity: at three public grid cells the public answer equals the public site's own table
+//    (pipelines/answer_tables.cjs publicTable, the grid.json basis): DDF Value, tier, Agreement, Market Consensus and
+//    the prior week, player for player.
+// 2. Records the replies to a fixed set of requests (each get-values-public request and each mcp-public tool) into
+//    <out>, one JSON file per reply, for tests/test_public_endpoint_privacy.py to scan (pipelines/public_privacy.py)
+//    and check against its field allowlist. --trim N keeps the first N players of a get-values reply (the committed
+//    fixtures under tests/fixtures/public_endpoint/ are trimmed; the gate's fresh run is not).
+// 3. The public address: with DDF_PUBLIC_SITE_URL set, the attribution and the result links use it; unset, links
+//    carry the "[public site address]" placeholder.
+//
+// Usage: node --experimental-strip-types --no-warnings tests/node/public_endpoint_check.mjs <dist> [--out <dir>] [--trim N]
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+
+const args = process.argv.slice(2);
+const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
+const dist = resolve(args.find((a, i) => !a.startsWith("--") && !["--out", "--trim"].includes(args[i - 1])) || "dist");
+const out = opt("--out") ? resolve(opt("--out")) : null;
+const trim = opt("--trim") ? Number(opt("--trim")) : null;
+const ROOT = resolve(new URL("../..", import.meta.url).pathname);
+const require = createRequire(import.meta.url);
+const tables = require(join(ROOT, "pipelines/answer_tables.cjs"));
+const { todayIso } = await import("../../supabase/functions/get-values/pipeline.ts");
+const TODAY = todayIso();
+
+const SITE = "https://site.test";
+const FN = "https://fn.test/functions/v1";
+let env = {};
+let failFetch = false;
+const fileResponse = (path) => {
+  const file = join(dist, path === "/" || path === "" ? "index.html" : path);
+  try { return new Response(readFileSync(file), { status: 200 }); } catch { return new Response("not found", { status: 404 }); }
+};
+let valuesHandler = null;
+globalThis.fetch = async (input) => {
+  const url = new URL(String(input instanceof Request ? input.url : input));
+  if (failFetch) return new Response("down", { status: 503 });
+  if (url.origin === new URL(FN).origin) return await valuesHandler(new Request(url, { headers: { "x-forwarded-for": nextIp() } }));
+  return fileResponse(url.pathname);
+};
+let ipN = 0;
+const nextIp = () => { ipN += 1; return `10.6.${ipN >> 8}.${ipN & 255}`; };
+
+/** A fresh handler from an entry file (one per import, as one deployed instance). */
+let copy = 0;
+async function serve(entry) {
+  let handler = null;
+  globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
+  await import(`../../supabase/functions/${entry}?copy=${copy++}`);
+  assert.equal(typeof handler, "function", `${entry} registered a Deno.serve handler`);
+  return handler;
+}
+
+env = { DDF_SITE_ORIGIN: SITE, DDF_TODAY: TODAY, DDF_PUBLIC_API_URL: `${FN}/get-values-public` };
+valuesHandler = await serve("get-values-public/index.ts");
+const askValues = async (body) => {
+  const res = await valuesHandler(new Request(`${FN}/get-values-public`, { method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": nextIp() }, body: JSON.stringify(body) }));
+  return { status: res.status, headers: res.headers, body: await res.json() };
+};
+
+// ---- 1. grid parity ----
+const loaded = tables.loadBundle(dist);
+const leagueOf = (c) => ({ scoring: c.scoring, teams: c.teams,
+  roster: { QB: c.qb, RB: 2, WR: c.wr, TE: 1, FLEX: c.flex, SUPERFLEX: c.sf, BENCH: c.bench } });
+const WORD = { h: "high", m: "medium", l: "low" };
+const round1 = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+for (const id of [tables.DEFAULT_CELL, "half_ppr-10-sf1-q1w3f1-b6", "standard-14-sf0-q1w2f2-b5"]) {
+  const c = tables.parseCell(id);
+  const table = tables.publicTable(loaded, c, TODAY, true);
+  const rows = new Map(table.rows.map((r) => [r[0], Object.fromEntries(table.fields.map((f, i) => [f, r[i]]))]));
+  const { status, body } = await askValues({ scoring: c.scoring, teams: c.teams, league: leagueOf(c), include: "prior" });
+  assert.equal(status, 200, `${id}: ${JSON.stringify(body).slice(0, 200)}`);
+  assert.equal(body.week, table.week, `${id}: week`);
+  assert.ok(body.players.length > 100, `${id}: priced players`);
+  let mkt = 0;
+  for (const p of body.players) {
+    const r = rows.get(p.player_key);
+    assert.ok(r, `${id}: ${p.name} is in the public grid table`);
+    assert.equal(p.value, round1(r.ddf), `${id} ${p.name}: DDF Value`);
+    assert.equal(p.tier, r.tier ?? 0, `${id} ${p.name}: tier`);
+    assert.equal(p.agreement, WORD[r.agr], `${id} ${p.name}: Agreement`);
+    assert.equal(p.market_consensus, r.mkt, `${id} ${p.name}: Market Consensus`);
+    assert.equal(p.prior, round1(r.prior), `${id} ${p.name}: prior week`);
+    if (p.market_consensus !== null) mkt += 1;
+  }
+  // Every grid row the island names is in the answer (the answer lists the island's players only).
+  assert.ok(body.players.length >= rows.size - 5, `${id}: ${body.players.length} players for ${rows.size} grid rows`);
+  assert.ok(mkt > 0, `${id}: some players carry Market Consensus`);
+  assert.deepEqual(body.bench_share, table.bench_share, `${id}: bench share`);
+  console.log(`grid parity ${id}: ${body.players.length} players, ${mkt} with Market Consensus`);
+}
+
+// ---- 2. replies ----
+const record = (name, body) => {
+  if (!out) return;
+  let saved = body;
+  if (trim && Array.isArray(body?.players)) {
+    const keep = body.players.slice(0, trim);
+    const keys = new Set(keep.map((p) => String(p.player_key)));
+    saved = { ...body, players: keep };
+    if (body.series?.ddf_value) {
+      saved.series = { ddf_value: Object.fromEntries(Object.entries(body.series.ddf_value).filter(([k]) => keys.has(k))) };
+    }
+  }
+  writeFileSync(join(out, `${name}.json`), `${JSON.stringify(saved, null, 1)}\n`);
+};
+if (out) { rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); }
+
+const base = await askValues({ scoring: "ppr", teams: 12 });
+assert.equal(base.status, 200);
+assert.equal(base.headers.get("access-control-allow-origin"), "*");
+assert.equal(base.body.attribution, "Data Driven Football values");
+const key = base.body.players[0].player_key;
+const custom = { roster: { WR: 3, BENCH: 6 }, shares: { QB: 0.2, RB: 0.4, WR: 0.3, TE: 0.1 }, bso: 0.2,
+  inj: "all", conf: 1.5, weeks: { regend: 13, playoffs: [14, 16], optimize: "playoffs" } };
+const valueCases = [
+  ["values_default", { scoring: "ppr", teams: 12 }, 200],
+  ["values_half_ppr_10_superflex", { scoring: "half_ppr", teams: 10, superflex: 1 }, 200],
+  ["values_custom_league", { scoring: "half_ppr", teams: 10, superflex: 1, league: custom }, 200],
+  ["values_series_prior", { scoring: "ppr", teams: 12, include: "series,prior" }, 200],
+  ["values_overrides", { scoring: "ppr", teams: 12, ov: `${key}:50` }, 200],
+  ["values_week_asked", { scoring: "ppr", teams: 12, week: base.body.week }, 200],
+  ["values_err_basis", { scoring: "ppr", teams: 12, basis: "fantasycalc" }, 400],
+  ["values_err_split", { scoring: "ppr", teams: 12, split: "charts" }, 400],
+  ["values_err_include_charts", { scoring: "ppr", teams: 12, include: "charts" }, 400],
+  ["values_err_include_audit", { scoring: "ppr", teams: 12, include: "series,audit" }, 400],
+  ["values_err_week_unavailable", { scoring: "ppr", teams: 12, week: 3 }, 400],
+  ["values_err_week_invalid", { scoring: "ppr", teams: 12, week: 99 }, 400],
+  ["values_err_scoring", { scoring: "bogus" }, 400],
+  ["values_err_teams", { teams: 7 }, 400],
+  ["values_err_ov_unreadable", { scoring: "ppr", teams: 12, ov: "nope" }, 400],
+];
+for (const [name, req, status] of valueCases) {
+  const res = await askValues(req);
+  assert.equal(res.status, status, `${name}: ${JSON.stringify(res.body).slice(0, 300)}`);
+  record(name, res.body);
+}
+// The overrides case prices the override and says so.
+const ov = await askValues({ scoring: "ppr", teams: 12, ov: `${key}:50` });
+assert.equal(ov.body.value_context.overrides_applied, 1);
+assert.equal(ov.body.players.find((p) => p.player_key === key).override, 50);
+// The prior week rides on each player, the series is DDF Value only.
+const sp = await askValues({ scoring: "ppr", teams: 12, include: "series,prior" });
+assert.ok(Number.isInteger(sp.body.prior_week) || sp.body.prior_week === null);
+assert.deepEqual(Object.keys(sp.body.series), ["ddf_value"]);
+// A failure inside the function says "internal error" and nothing else.
+const failing = await serve("get-values-public/index.ts");
+failFetch = true;
+const broken = await failing(new Request(`${FN}/get-values-public?scoring=ppr&teams=12`, { headers: { "x-forwarded-for": nextIp() } }));
+failFetch = false;
+assert.equal(broken.status, 500);
+const brokenBody = await broken.json();
+assert.deepEqual(brokenBody, { error: "internal error" });
+record("values_err_internal", brokenBody);
+
+// The MCP server, end to end: mcp-public/index.ts prices through get-values-public (above) and loads the state
+// codec and paste reader from the site.
+const mcp = await serve("mcp-public/index.ts");
+let rpcId = 0;
+const rpc = async (method, params) => {
+  const res = await mcp(new Request(`${FN}/mcp-public`, { method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": nextIp() },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }) }));
+  assert.equal(res.status, 200, `${method}`);
+  return await res.json();
+};
+const top = base.body.players.filter((p) => p.value > 5 && ["QB", "RB", "WR", "TE"].includes(p.pos));
+const names = (from, n) => top.slice(from, from + n).map((p) => p.name);
+// The paste reader reads a position before each name, as a league's roster page copies.
+const roster = (from, n) => top.slice(from, from + n).map((p) => `${p.pos} ${p.name}`);
+const paste = ["Team Alpha", ...roster(0, 9), "", "Team Bravo", ...roster(9, 9), "", "Team Charlie", ...roster(18, 9)].join("\n");
+const settings = { scoring: "ppr", superflex: false, teams: 12 };
+const init = await rpc("initialize", { protocolVersion: "2025-06-18" });
+assert.match(init.result.instructions, /Data Driven Football values/);
+record("mcp_initialize", init);
+const list = await rpc("tools/list", {});
+assert.deepEqual(list.result.tools.map((t) => t.name),
+  ["get_values", "get_player_value", "trade_targets", "compare_trade", "read_state", "make_state", "explain"]);
+assert.match(list.result.tools.find((t) => t.name === "get_values").description, /Data Driven Football values/);
+record("mcp_tools_list", list);
+const made = await rpc("tools/call", { name: "make_state", arguments: { ...settings, league_paste: paste, my_team: 0,
+  give: names(1, 1)[0], get: names(10, 1)[0] } });
+assert.ok(!made.result.isError, JSON.stringify(made).slice(0, 400));
+assert.ok(made.result.structuredContent.site_url.startsWith("[public site address]/"), made.result.structuredContent.site_url);
+record("mcp_make_state", made);
+const toolCases = [
+  ["mcp_get_values", "get_values", { ...settings, limit: 25 }],
+  ["mcp_get_values_wr_week", "get_values", { ...settings, position: "WR", limit: 10, week: base.body.week }],
+  ["mcp_get_values_week_unavailable", "get_values", { ...settings, week: 3 }],
+  ["mcp_get_player_value", "get_player_value", { ...settings, names: `${names(0, 1)[0]}, ${names(5, 1)[0]}, Nobody Atall` }],
+  ["mcp_trade_targets", "trade_targets", { ...settings, player_name: names(4, 1)[0] }],
+  ["mcp_trade_targets_league", "trade_targets", { ...settings, league_paste: paste, my_team: 0 }],
+  ["mcp_compare_trade", "compare_trade", { ...settings, give: names(2, 1)[0], get: names(3, 2).join(", ") }],
+  ["mcp_compare_trade_lineup", "compare_trade", { ...settings, give: names(2, 1)[0], get: names(3, 1)[0], league_paste: paste, my_team: 0 }],
+  ["mcp_compare_trade_by_source", "compare_trade", { ...settings, give: names(2, 1)[0], get: names(3, 1)[0], by_source: true }],
+  ["mcp_read_state", "read_state", { state: JSON.stringify(made.result.structuredContent.state) }],
+  ["mcp_find_trades_not_public", "find_trades", { ...settings, mine: names(0, 5).join(", "), theirs: names(5, 5).join(", ") }],
+  ["mcp_audit_values_not_public", "audit_values", { ...settings }],
+  ["mcp_risers_fallers_not_public", "risers_fallers", { ...settings }],
+  ["mcp_explain_private_topic", "explain", { topic: "sources" }],
+  ...["methodology", "value_scale", "scoring_formats", "superflex", "tiers", "agreement", "market_consensus", "how_to_trade"]
+    .map((topic) => [`mcp_explain_${topic}`, "explain", { topic }]),
+];
+for (const [file, name, a] of toolCases) {
+  const reply = await rpc("tools/call", { name, arguments: a });
+  const expectError = /not_public|by_source|private_topic|unavailable/.test(file);
+  assert.equal(Boolean(reply.result?.isError), expectError, `${file}: ${JSON.stringify(reply).slice(0, 400)}`);
+  record(file, reply);
+}
+
+// ---- 3. the public address, once set ----
+env = { ...env, DDF_PUBLIC_SITE_URL: "https://public.test/" };
+valuesHandler = await serve("get-values-public/index.ts");
+const named = await askValues({ scoring: "ppr", teams: 12 });
+assert.equal(named.body.attribution, "Data Driven Football values — https://public.test/");
+const mcpNamed = await serve("mcp-public/index.ts");
+const linked = await (await mcpNamed(new Request(`${FN}/mcp-public`, { method: "POST",
+  headers: { "content-type": "application/json", "x-forwarded-for": nextIp() },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_values", arguments: settings } }) }))).json();
+assert.ok(linked.result.structuredContent.site_url.startsWith("https://public.test/#"), linked.result.structuredContent.site_url);
+
+console.log(`recorded ${out ? valueCases.length + 1 + toolCases.length + 3 : 0} replies${out ? ` to ${out}` : ""}`);
+console.log("ok");
