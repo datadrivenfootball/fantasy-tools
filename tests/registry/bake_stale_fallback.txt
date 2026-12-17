@@ -1,0 +1,4 @@
+# JEG-1788: stale ESPN bake-fallback health entry
+# Tests: stale→warning, >24h→alert, fresh→nothing
+shard: 1
+run: python3 -m unittest tests.test_bake_stale_fallback

@@ -66,6 +66,7 @@ from pathlib import Path
 LABEL = "ops-alert"
 SOURCE_STUCK_DAYS = 10      # weekly sources + 3 days of slack
 REBUILD_STALE_HOURS = 12    # two missed 6-hourly chain runs
+BAKE_STALE_HOURS = 24       # one missed daily ESPN scrape → alert
 KEY_MARKER = re.compile(r"<!--\s*ops-alert-key:\s*([a-z0-9_.-]+)\s*-->")
 
 
@@ -132,6 +133,45 @@ def source_stuck_alerts(import_health, now, stuck_days=SOURCE_STUCK_DAYS):
             f"import status `{entry.get('status')}`.\n\n"
             f"Reason recorded by the import-health check: {entry.get('failure_reason') or 'none'}"))
     return out
+
+
+def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
+    """JEG-1788: alert when a source has been baked from a stale committed
+    anchor for more than BAKE_STALE_HOURS (24 h by default).
+
+    The check rebuild_chain_bake_stale_fallback is recorded each chain run by
+    pipelines/record_bake_stale_fallback.py.  This function fires a GitHub-
+    issue alert once it has been failing continuously for over 24 h (i.e. the
+    daily ESPN scrape did not produce a fresh CSV on two consecutive runs).
+
+    CBS ROS and Razzball do not have a committed anchor CSV, so there is no
+    comparable stale-fallback path for those sources.
+    """
+    CHECK = "rebuild_chain_bake_stale_fallback"
+    check = next((c for c in (summary.get("checks") or [])
+                  if c.get("check_id") == CHECK), None)
+    if not check or check.get("state") not in ("error",):
+        return []
+    last_ok = parse_ts(check.get("last_ok_at"))
+    if last_ok and now - last_ok <= timedelta(hours=stale_hours):
+        return []
+    age = "unknown" if last_ok is None else f"{int((now - last_ok).total_seconds() // 3600)} h"
+    error_code = check.get("reason") or check.get("error_code") or ""
+    # Pull anchor/latest from the error_code if present
+    # (format: STALE_FALLBACK_ESPN:anchor=YYYY-MM-DD,latest=YYYY-MM-DD,days=N)
+    extra = ""
+    if "anchor=" in error_code:
+        extra = f"\nLast recorded: `{error_code}`"
+    return [Alert(
+        "stale-bake-fallback-espn",
+        "ESPN bake has used a stale committed anchor for over 24 h",
+        f"For **{age}**, `rebuild-chain.yml` has baked `players.json` from an ESPN CSV "
+        f"older than Supabase's latest ESPN snapshot (alert threshold {stale_hours} h).\n\n"
+        f"Last ok: {_fmt(last_ok)}.{extra}\n\n"
+        "Causes seen: the chain could not find the newest scrape's CSV (JEG-1780: the "
+        "local-runner artifact lookup), the scrape failed (`espn-supabase-sync.yml`), "
+        "or an ESPN hold re-baked on the committed anchor. The next chain run that "
+        "bakes a CSV matching Supabase's latest clears this.")]
 
 
 def monitor_unreadable_alert(summary):
@@ -225,12 +265,14 @@ def in_pulse_scope(key):
     return bool(key) and key.startswith(PULSE_PREFIX)
 
 
-def evaluate(summary, import_health, now, stuck_days=SOURCE_STUCK_DAYS, stale_hours=REBUILD_STALE_HOURS):
+def evaluate(summary, import_health, now, stuck_days=SOURCE_STUCK_DAYS, stale_hours=REBUILD_STALE_HOURS,
+             bake_stale_hours=BAKE_STALE_HOURS):
     """All alert conditions that hold now (list of Alert, unique keys)."""
     summary = summary or {}
     alerts = [monitor_unreadable_alert(summary), security_alert(summary)]
     if not summary.get("read_error"):
         alerts.append(rebuild_chain_alert(summary, now, stale_hours))
+        alerts.extend(stale_bake_fallback_alerts(summary, now, bake_stale_hours))
     alerts.extend(identity_unmatched_alerts(summary))
     alerts.extend(source_stuck_alerts(import_health or {}, now, stuck_days))
     return [a for a in alerts if a]

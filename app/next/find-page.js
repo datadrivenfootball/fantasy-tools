@@ -23,13 +23,13 @@
   /* ---------- valuation labels (F08: every basis name follows the selects) ---------- */
   var optText = function (id) { var o = $(id).selectedOptions[0]; return o ? o.text : $(id).value; };
   function basis() { return {you: optText("your-valuation"), them: optText("their-valuation"), yv: $("your-valuation").value, tv: $("their-valuation").value}; }
-  var onBasis = function (b) { return /projections$/.test(b) ? b : b === "Analyst charts" ? "the analyst charts" : b === "Live market (FantasyCalc)" ? "live market (FantasyCalc) value" : b + " value"; };
+  /*<private>*/var onBasis = function (b) { return /projections$/.test(b) ? b : b === "Analyst charts" ? "the analyst charts" : b === "Live market (FantasyCalc)" ? "live market (FantasyCalc) value" : b + " value"; };/*</private>*//*<public>var onBasis = function (b) { return /projections$/.test(b) || b === "Market Consensus" ? b : b + " value"; };</public>*/
   function updateBasisText() {
     var B = basis();
-    $("natural-def").textContent = "Both sides improve: your team on " + onBasis(B.you) + ", their team on " + onBasis(B.them) + ", and their roster is not clearly worse (a loss of 3% or more). An offer a free pickup mostly matches is listed under Partner neutral.";
-    $("neutral-def").textContent = "Your team improves on " + onBasis(B.you) + "; their team does not get worse on " + onBasis(B.them) + " beyond the sources' disagreement. An offer that leaves their roster clearly worse (a loss of 3% or more) is listed here too, as a harder sell.";
+    $("natural-def").textContent = "Both sides have a real reason. Yours on " + onBasis(B.you) + ": your starters improve, you fill a position you are short at, or you add bench depth worth at least 1% of your starters once weighted (tagged Bench depth). Theirs on " + onBasis(B.them) + ": their total rises and their starters improve, a position they are short at is filled, or they add bench depth on the same 1% bar (tagged Bench depth for them); their projection-based value falling more than 5% of their starters on projections rules it out. Neither side's best lineup gets weaker, at least 2 public trade charts call it even or better for them, and no starting slot is left empty. An offer a free pickup mostly matches is listed under Partner neutral.";
+    $("neutral-def").textContent = "Your team improves on " + onBasis(B.you) + "; their team does not get worse on " + onBasis(B.them) + " beyond the sources' disagreement, but they lack a clear reason or fewer than 2 public charts agree. The Why says which.";
     $("force-def").textContent = "Your team improves on " + onBasis(B.you) + ", but their team loses on " + onBasis(B.them) + ". Shown so you can see them; they are a harder sell.";
-    $("fit-note").textContent = "Natural fit: both teams improve (you on " + B.you + ", them on " + (B.them === "Analyst charts" ? "the analyst charts" : B.them) + "), and their roster is not clearly worse (a loss of 3% or more). Partner neutral: you improve and their side does not get worse beyond the sources' disagreement; an offer that leaves their roster clearly worse (3% or more), or where the best available players at the positions you get already close half the gap or more is listed here too. Force fits: they lose; listed only when you pick them.";
+    $("fit-note").textContent = "Natural fit: both sides have a real reason (you on " + B.you + ", them on " + (B.them === "Analyst charts" ? "the analyst charts" : B.them) + "): starters improve, a short position is filled, or bench depth worth at least 1% of the starters once weighted (tagged). Their projection-based value may not fall more than 5% of their starters on projections. Neither side's best lineup gets weaker, at least 2 of the public trade charts call it even or better for them, and no starting slot is left empty. Partner neutral: you improve and their side does not get worse beyond the sources' disagreement, but they lack a clear reason, fewer than 2 charts agree, or a free pickup gets most of the gain. Force fits: they lose; listed only when you pick them.";
     $("sort-ddf").textContent = "Biggest " + B.you + " gain";
     $("sort-note").textContent = "Order offers by how much your starters improve, how much theirs improve, or the biggest " + B.you + " gain.";
   }
@@ -100,7 +100,7 @@
   /* ---------- the search ---------- */
   function searchSig(cur, ctx, list) {
     var me = DDF.league.myTeam();
-    return JSON.stringify([DDF.engine.settings(), DDF.engine.basis(), DDF.engine.overrides.count(), ctx.gate, ctx.analyst, basis().yv, basis().tv, sizes(), minBench(),
+    return JSON.stringify([DDF.engine.settings(), DDF.engine.basis(), DDF.engine.overrides.count(), /*<private>*/ctx.gate, ctx.analyst, basis().yv/*</private>*//*<public>ctx.gate, ctx.perceived, basis().yv</public>*/, basis().tv, sizes(), minBench(),
       [].concat(held().size ? Array.from(held()).sort() : []), DDF.find.rowsOf(me).map(keyOf),
       list.map(function (t) { return [t.index, t.name, DDF.find.rowsOf(t).map(keyOf)]; })]);
   }
@@ -115,7 +115,8 @@
     if (!me) { flags("noteam"); S.groups = []; S.pickups = null; S.partners = []; return finish(); }
     var ctx = DDF.find.context();
     if (!ctx) return;
-    S.chartTotal = ctx.gate.length;
+    /*<private>*/S.chartTotal = ctx.gate.length;/*</private>*/
+    S.ctx = ctx;
     var list = partners(cur);
     fillPartners(list);
     fillBench(me, ctx);
@@ -130,7 +131,7 @@
     S.sig = sig;
     var token = ++S.token;
     var mine = DDF.find.rowsOf(me), opts = {your: basis().yv, their: basis().tv, sizes: sizes(), minBench: minBench(), held: held(), waivers: waiverPool()};
-    var groups = [], notes = {sanity: 0, guardrail: 0, partial: [], unjudged: false, searchedTop: false};
+    var groups = [], notes = {sanity: 0, guardrail: 0, partial: [], unjudged: false, unjudgedCharts: false, searchedTop: false};
     S.running = true;
     for (var i = 0; i < list.length; i++) {
       $("search-status").textContent = "Searching " + (i + 1) + " of " + list.length + " teams: " + list[i].name + ".";
@@ -140,6 +141,7 @@
       notes.sanity += res.sanityDropped; notes.guardrail += res.guardrailDropped;
       if (res.partial) notes.partial.push(list[i].name);
       if (!res.judged) notes.unjudged = true;
+      if (res.unjudged === "charts") notes.unjudgedCharts = true;
       if (res.searched.mine.searched < res.searched.mine.of || res.searched.theirs.searched < res.searched.theirs.of) notes.searchedTop = true;
       var team = list[i], theirRows = DDF.find.rowsOf(list[i]);
       DDF.find.group(res.trades, opts).forEach(function (g) {
@@ -152,6 +154,23 @@
     finish();
   }
   function finish() { $("search-status").textContent = statusText(); render(); }
+  // Option A (Jeremy 2026-11-18): one analyst chart on hold, so an analyst-chart valuation uses the other two. Said in
+  // plain words wherever that valuation is picked; nothing when it is not (DDF on both sides reads no analyst chart).
+  /*<private>*/var usesAnalyst = function () { var B = basis(); return B.yv === "Market" || B.tv === "Market"; };
+  function heldNames() { return DDF.find.chartNames(S.ctx && S.ctx.analystMissing); }
+  function analystNote() {
+    var ctx = S.ctx, missing = ctx && ctx.analystMissing || [];
+    if (!S.cur || !DDF.league.myTeam() || !ctx || !ctx.analyst || !missing.length || !usesAnalyst()) return "";
+    return heldNames() + (missing.length === 1 ? " is" : " are") + " on hold this week, so fit on the analyst charts uses "
+      + DDF.find.chartNames(ctx.analyst) + ".";
+  }/*</private>*//*<public>function stampNote() { var meta = DDF.engine && DDF.engine.meta ? DDF.engine.meta() : null; return S.cur && DDF.league.myTeam() && meta && meta.stamp ? meta.stamp : ""; }</public>*/
+  // No fit label: fewer than two analyst charts for an analyst-chart valuation, or no lineup settings / expected depth.
+  // The empty sections say why instead of "no offers".
+  /*<private>*/function unjudgedText() {
+    var missing = S.ctx && S.ctx.analystMissing || [];
+    if (!(S.notes && S.notes.unjudgedCharts)) return "Fit can’t be judged: this league’s lineup settings are not available";
+    return "Fit can’t be judged this week: " + (missing.length ? heldNames() + (missing.length === 1 ? " is" : " are") + " on hold" : "not enough analyst charts are available");
+  }/*</private>*//*<public>function unjudgedText() { return "Fit can’t be judged: this league’s lineup settings are not available"; }</public>*/
   function statusText() {
     if (!S.cur || !DDF.league.myTeam()) return "";
     var n = S.notes || {}, parts = [];
@@ -161,7 +180,7 @@
     if (n.sanity) parts.push(n.sanity + (n.sanity === 1 ? " trade was" : " trades were") + " left out because a starting lineup would be short at a position.");
     if (n.searchedTop) parts.push("Large rosters are searched among each team's top players by your valuation.");
     if (n.partial && n.partial.length) parts.push("Partial roster: " + n.partial.join(", ") + ".");
-    if (n.unjudged) parts.push("Fit is not judged: not enough analyst charts are available this week.");
+    if (n.unjudged) parts.push(unjudgedText() + ".");
     if (held().size) parts.push("Players you hold are left out.");
     return parts.join(" ");
   }
@@ -171,8 +190,9 @@
   // reader picks one the card shows the first variant that does (so the card never contradicts the filter). A variant the
   // reader picks by hand is kept even if it is under the minimum, until the filter changes.
   function selected(g) {
-    var i = S.pick[g.id], min = minChartsValue();
-    if (i === undefined && min) i = g.trades.findIndex(function (t) { return DDF.find.meetsChartMin(t, min); });
+    /*<private>*/var i = S.pick[g.id], min = minChartsValue();
+    if (i === undefined && min) i = g.trades.findIndex(function (t) { return DDF.find.meetsChartMin(t, min); });/*</private>*//*<public>var i = S.pick[g.id], min = consensusValue();
+    if (i === undefined && min) i = g.trades.findIndex(function (t) { return DDF.find.meetsConsensus(t, min); });</public>*/
     return g.trades[i > 0 ? i : 0] || g.best;
   }
   function sorter() {
@@ -186,11 +206,12 @@
     };
   }
   // The groups the page lists, in order, after the display filters (partner, fit, repeat cap, page size).
-  function minChartsValue() { var el = $("min-charts"); return el ? +el.value || 0 : 0; }
+  /*<private>*/function minChartsValue() { var el = $("min-charts"); return el ? +el.value || 0 : 0; }/*</private>*//*<public>function consensusValue() { var el = $("consensus"); return el ? el.value : ""; }</public>*/
   function visible() {
     var partner = $("partner").value, fit = $("fit").value;
-    var minCharts = minChartsValue();
-    var pool = S.groups.filter(function (g) { return (partner === "all" || String(g.partnerIndex) === partner) && (g.trades.length ? g.trades : [g.best]).some(function (t) { return DDF.find.meetsChartMin(t, minCharts); }); });
+    /*<private>*/var minCharts = minChartsValue();
+    var pool = S.groups.filter(function (g) { return (partner === "all" || String(g.partnerIndex) === partner) && (g.trades.length ? g.trades : [g.best]).some(function (t) { return DDF.find.meetsChartMin(t, minCharts); }); });/*</private>*//*<public>var minConsensus = consensusValue();
+    var pool = S.groups.filter(function (g) { return (partner === "all" || String(g.partnerIndex) === partner) && (g.trades.length ? g.trades : [g.best]).some(function (t) { return DDF.find.meetsConsensus(t, minConsensus); }); });</public>*/
     var cls = function (c) { return pool.filter(function (g) { return g.cls === c; }).sort(sorter()); };
     var nat = fit === "all" || fit === "natural" ? cls("natural") : [];
     var neu = fit === "all" || fit === "neutral" ? cls("neutral").concat(cls("unjudged")) : [];
@@ -211,7 +232,7 @@
   function hrefFor(t, partner) { return DDF.engine.buildHref({partner: partner, give: t.give.map(recOf), get: t.receive.map(recOf)}); }
   // JEG-1560 (Jeremy 2026-11-07): the chart count is a link to Build a Trade for this trade, scrolled to its charts
   // (build.html?give=..&get=..#trade-charts, the anchor JEG-1559 adds). Same count: charts even or better for them.
-  function chartsHref(t, partner) { return hrefFor(t, partner) + "#trade-charts"; }
+  /*<private>*/function chartsHref(t, partner) { return hrefFor(t, partner) + "#trade-charts"; }
   var CHARTS_TITLE = "A chart that doesn’t list a player prices him at zero, below the waiver line. Where the engine fills him in for that chart from the other charts, that estimate counts here.";
   function chartsLink(t, partner) {
     // JEG-1393 decision 4 (2026-11-08): the title says how an unlisted player is priced. Find reads the engine rows, so a
@@ -219,17 +240,48 @@
     var ca = DDF.find.chartAgreement(t);
     return '<a class="charts-link" data-charts href="' + esc(chartsHref(t, partner)) + '" title="' + esc(CHARTS_TITLE) + '" aria-label="See the ' + ca.agree + " of " + ca.total
       + ' public trade charts for this trade">' + ca.agree + "/" + ca.total + " public trade charts</a>";
+  }/*</private>*//*<public>var AGREEMENT_WORD = {high: "High", medium: "Medium", low: "Low"};
+  function consensusBand(t) { return t.consensus && AGREEMENT_WORD[t.consensus] ? '<span class="fit" data-consensus="' + t.consensus + '" title="How fair the offer looks to the other manager.">Agreement ' + AGREEMENT_WORD[t.consensus] + "</span>" : ""; }</public>*/
+  // Natural fit 2 (Jeremy, 2026-11-19): the label carries the public-charts count, and a Natural fit its tags (Bench depth:
+  // your gain is bench depth only; Bench depth for them: theirs is; Thin for them: their gain is under 1% of their starters). finder.js naturalTags.
+  function fitTags(cls, t) {
+    return cls === "natural" && t.fit && window.TradeValueFinder.naturalTags ? window.TradeValueFinder.naturalTags(t.fit) : [];
   }
+  function fitLabel(cls, t) {
+    /*<private>*/var ca = DDF.find.chartAgreement(t);
+    return esc(FIT_WORD[cls] + (cls === "natural" ? " · " + ca.agree + "/" + ca.total + " public charts" : ""))/*</private>*//*<public>return esc(FIT_WORD[cls])</public>*/
+      + fitTags(cls, t).map(function (x) { return ' <span class="fit-tag" data-fit-tag>' + esc(x) + "</span>"; }).join("");
+  }
+  // JEG-1718: a lineup flag the fit label already carries as a tag is not drawn again ("Thin gain" under "Thin for
+  // them", "Bench depth only" under "Bench depth"), so the line's one chip is free for a flag the card does not show.
+  var TAG_OF_FLAG = {thin: {them: "Thin for them"}, bench: {you: "Bench depth", them: "Bench depth for them"}};
+  // One side's starting lineup before and after on that side's valuation (tradeFit's starterBefore / starterAfter and the
+  // players entering or leaving a starting slot), so the card shows how the starting lineup's total changes. Drawn by the
+  // shared DDFLineup at "line" size (Jeremy, 2026-11-22), from DDFWhy.lineupTable on the fit the card already has.
+  function lineupMini(t, who, title, label, tags) {
+    var side = t.fit && t.fit[who === "you" ? "us" : "them"];
+    if (!side || !DDF.find.finite(side.starterBefore) || !window.DDFWhy || !window.DDFLineup) return "";
+    var arriving = new Set((who === "you" ? t.receive : t.give).map(keyOf));
+    var C = window.TradeValueCurveControls, shape = C && C.getRosterShape ? C.getRosterShape() : null;
+    var table = window.DDFWhy.lineupTable(side, shape, arriving, {natural: t.fit.natural, who: who});
+    table.flags = (table.flags || []).filter(function (f) { var tag = TAG_OF_FLAG[f.kind] && TAG_OF_FLAG[f.kind][who]; return !(tag && tags.indexOf(tag) >= 0); });
+    return window.DDFLineup.html(table, {size: "line", who: who, title: title, basis: label});
+  }
+  // The injury flag (injury-flag.js, Jeremy 2026-11-22: a flag, not a stopper): a chip beside the name and one line on
+  // the card. Display only: drawn after the offer is classed, counted and sorted, and read by none of them.
+  var INJ = function () { return window.DDFInjury || null; };
+  function named(r, fr) { var I = INJ(), f = I ? I.flagOf(r, fr) : null; return '<span class="inj-name">' + esc(r.name) + "</span>" + (f ? I.chip(f) : ""); }
   function card(g, k, mx) {
-    var B = basis(), t = selected(g);
-    var pct = function (v) { return v === null ? "0" : Math.max(0, Math.min(100, v / mx * 100)).toFixed(1); };
+    var B = basis(), t = selected(g), I = INJ(), fr = I ? I.freshness() : null;
+    var giveFlags = I ? I.flagsOf(t.give, fr) : [];
     var giveCell = g.trades.length > 1
       ? '<select aria-label="You give, for ' + esc(names(g.heavy)) + '" data-group="' + esc(g.id) + '">' + g.trades.map(function (x, i) {
         var extra = x.receive.length !== g.heavy.length ? " for " + names(x.receive) : "";
         return '<option value="' + i + '"' + (x === t ? " selected" : "") + ">" + esc(names(x.give) + extra) + "</option>";
       }).join("") + "</select>"
-      : "<b>" + esc(names(t.give)) + "</b>";
-    var gets = t.receive.map(function (r) { return esc(r.name) + " · " + esc(r.pos); }).join("<br>");
+        + (giveFlags.length ? '<span class="inj-sub">' + giveFlags.map(function (f) { return '<span class="inj-name">' + esc(f.name) + "</span>" + I.chip(f); }).join(" ") + "</span>" : "")
+      : "<b>" + t.give.map(function (r) { return named(r, fr); }).join(", ") + "</b>";
+    var gets = t.receive.map(function (r) { return named(r, fr) + " · " + esc(r.pos); }).join("<br>");
     var throwIns = t.throwIns ? t.throwIns.give.concat(t.throwIns.receive) : [];
     var added = (t.addedThrowIns || []).map(function (a) { return a.row.name + (a.side === "give" ? " (you add)" : " (they add)"); });
     var you = t.you, them = t.them;
@@ -238,18 +290,17 @@
       + '" data-you="' + (you === null ? "" : you) + '" data-them="' + (them === null ? "" : them) + '" data-edge="' + t.edge + '"' + (t.waiver ? ' data-waiver-covered="' + (t.waiver.covered === null ? "" : t.waiver.covered.toFixed(3)) + '" data-waiver-demoted="' + (t.waiver.demoted ? "1" : "0") + '"' : "") + '>'
       + '<div class="pk-main"><div class="pk-ex"><div class="pk-side"><small>You give</small>' + giveCell + '</div><span class="pk-arrow" aria-hidden="true">&rarr;</span>'
       + '<div class="pk-side"><small>You get</small><b>' + gets + "</b></div></div>"
-      + '<div class="pk-meta"><span class="ptag" data-partner-tag title="' + esc("Trading partner: " + g.partner) + '">Trade with <b>' + esc(g.partner) + '</b></span><span class="fit">' + FIT_WORD[g.cls] + "</span>"
-      + '<span class="fit">' + chartsLink(t, g.partner) + " even or better for them</span></div>"
+      + '<div class="pk-meta"><span class="ptag" data-partner-tag title="' + esc("Trading partner: " + g.partner) + '">Trade with <b>' + esc(g.partner) + '</b></span><span class="fit" data-fit-label>' + fitLabel(g.cls, t) + "</span>"
+      /*<private>*/+ '<span class="fit">' + chartsLink(t, g.partner) + " even or better for them</span></div>"/*</private>*//*<public>+ consensusBand(t) + "</div>"</public>*/
+      + (I ? I.note(t.give.concat(t.receive), fr) : "")
       + (t.waiver && t.waiver.demoted && window.DDFWhy && DDFWhy.waiverLine ? '<p class="muted pk-note" data-waiver-note>' + esc(DDFWhy.waiverLine(t.waiver, t.give)) + "</p>" : "")
       + (added.length ? '<p class="muted pk-note">Players even out: ' + esc(added.join(", ")) + ".</p>" : "")
       + (throwIns.length ? '<p class="muted pk-note">Also seen with ' + esc(names(throwIns)) + " (worth 0.0) added.</p>" : "")
       + (t.unbalanced ? '<p class="muted pk-note">Uneven player counts: the team getting more players has no bench player left to add.</p>' : "")
       + (window.DDFWhy && t.fit ? '<details class="why" data-why data-group="' + esc(g.id) + '"><summary aria-label="Why this offer: ' + esc(names(t.give)) + " for " + esc(names(t.receive)) + '">Why</summary><div class="why-slot"></div></details>' : "")
       + "</div>"
-      + '<div class="pk-gain"><small>Your starters (' + esc(B.you) + ')</small><b class="gain" data-shown="' + (you === null ? "" : shown(you)) + '">' + (you === null ? "—" : shown(you)) + "</b>"
-      + '<div class="meter" role="img" aria-label="Your starters ' + (you === null ? "no value" : shown(you)) + " on " + esc(B.you) + "; their starters " + (them === null ? "no value" : shown(them)) + " on " + esc(B.them) + '"><span class="ml"><i data-grow style="width:' + pct(you) + '%"></i></span><span class="mr"><i data-grow style="width:' + pct(them) + '%"></i></span></div>'
-      + '<div class="mlab"><span>You ' + (you === null ? "—" : shown(you)) + " " + esc(B.you) + "</span><span>Them " + (them === null ? "—" : shown(them)) + " " + esc(B.them) + "</span></div>"
-      + '<small class="pk-total">Trade value ' + shown(t.edge) + " " + esc(B.you) + "</small></div>"
+      + '<div class="pk-gain"><small>Trade value (' + esc(B.you) + ')</small><b class="gain" data-trade-value="' + shown(t.edge) + '">' + shown(t.edge) + "</b>"
+      + lineupMini(t, "you", "Your starters", B.you, fitTags(g.cls, t)) + lineupMini(t, "them", "Their starters", B.them, fitTags(g.cls, t)) + "</div>"
       + '<div class="pk-act"><a class="button" data-build href="' + esc(hrefFor(t, g.partner)) + '">Build a Trade <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
   }
   // JEG-1561: the Why panel, filled on first open from DDFWhy (ddf-why.js) on the same rows and valuations as the card.
@@ -257,9 +308,10 @@
     var g = S.groups.filter(function (x) { return x.id === det.dataset.group; })[0];
     var slot = det.querySelector(".why-slot");
     if (!g || !slot || slot.dataset.filled === "1") return;
-    var t = selected(g), B = basis(), ctx = Object.assign({}, DDF.find.context(), {ourKey: DDF.find.valuation(B.yv).key, marketKey: DDF.find.valuation(B.tv).key});
-    slot.innerHTML = window.DDFWhy.body({mine: g.mineRows, theirs: g.theirRows, give: t.give, receive: t.receive, waiver: t.waiver || null}, ctx,
-      {extra: '<p class="why-charts">' + chartsLink(t, g.partner) + " even or better for them</p>"}) || '<p class="muted">No explanation for this offer yet.</p>';
+    var t = selected(g), B = basis(), name = function (l) { return l === "DDF" ? "DDF" : onBasis(l); };
+    var ctx = Object.assign({}, DDF.find.context(), {ourKey: DDF.find.valuation(B.yv).key, marketKey: DDF.find.valuation(B.tv).key, labels: {you: name(B.you), them: name(B.them)}});
+    slot.innerHTML = window.DDFWhy.body({mine: g.mineRows, theirs: g.theirRows, give: t.give, receive: t.receive, waiver: t.waiver || null, edge: t.edge}, ctx,
+      {units: {youSub: B.you, themSub: B.them}/*<private>*/, extra: '<p class="why-charts">' + chartsLink(t, g.partner) + " even or better for them</p>"/*</private>*/}) || '<p class="muted">No explanation for this offer yet.</p>';
     slot.dataset.filled = "1";
   }
   function section(id, list, tableId, empty) {
@@ -269,22 +321,28 @@
     if (DDF.growBars) DDF.growBars($(tableId));
   }
   // JEG-1647: the filter note says how the count works, and how many of the public charts are available this week.
-  function updateChartsNote() {
+  /*<private>*/function updateChartsNote() {
     var el = $("min-charts-note"); if (!el) return;
     var total = S.chartTotal, nominal = 4;   // the public charts the finder reads (finder.js CHART_KEYS)
     el.textContent = "Keeps offers where at least this many public trade charts rate the trade even or better for them. A chart that is missing or on hold counts as not agreeing."
       + (total !== null && total !== undefined && total < nominal ? " Only " + total + " of " + nominal + " public charts are available this week, so the highest count an offer can reach is " + total + "." : "");
-  }
+  }/*</private>*/
   var footerTargets = 0;
   function render() {
     updateBasisText();
     updateChips();
     var v = visible();
     var empty = S.running ? "Searching your league." : "No offers clear the bar. Add partners, allow more players each side, or lower the minimum bench." + (minChartsValue() ? " The public charts filter is also on: set it to Any to see every offer." : "");
-    updateChartsNote();
-    section("natural-count", v.list.filter(function (g) { return g.cls === "natural"; }), "natural-table", empty);
+    // Natural and Force fits need a fit label: when none could be judged, their empty text says so (the offers are listed
+    // under Partner neutral as "Fit not judged").
+    var unjudged = !S.running && S.notes && S.notes.unjudged ? unjudgedText() + ". Offers are listed under Partner neutral as “Fit not judged”." : null;
+    /*<private>*/updateChartsNote();
+    $("analyst-note").textContent = analystNote();
+    $("analyst-note").hidden = !$("analyst-note").textContent;/*</private>*//*<public>$("stamp-note").textContent = stampNote();
+    $("stamp-note").hidden = !$("stamp-note").textContent;</public>*/
+    section("natural-count", v.list.filter(function (g) { return g.cls === "natural"; }), "natural-table", unjudged || empty);
     section("neutral-count", v.list.filter(function (g) { return g.cls === "neutral" || g.cls === "unjudged"; }), "all-table", empty);
-    section("force-count", v.list.filter(function (g) { return g.cls === "force"; }), "force-table", empty);
+    section("force-count", v.list.filter(function (g) { return g.cls === "force"; }), "force-table", unjudged || empty);
     $("sec-force").hidden = $("fit").value !== "force" || $("sec-natural").hidden;
     $("force-note").textContent = v.forceHidden ? v.forceHidden + (v.forceHidden === 1 ? " force fit is" : " force fits are") + " not listed. Pick Fit: Force fits to see " + (v.forceHidden === 1 ? "it" : "them") + "." : "";
     footerTargets = $("sec-natural").hidden ? 0 : v.list.length;
@@ -359,7 +417,7 @@
     var line = $("bench-line");
     var key = DDF.find.valuation(basis().yv).key;
     var rows = DDF.find.rowsOf(me);
-    if (DDF.find.valuation(basis().yv).avg && ctx.analyst) rows = window.TradeValueFinder.withChartAverage(rows, ctx.analyst);
+    /*<private>*/if (DDF.find.valuation(basis().yv).avg && ctx.analyst) rows = window.TradeValueFinder.withChartAverage(rows, ctx.analyst);/*</private>*/
     var bench = ctx.shape ? window.TradeValueFinder.pickStarters(rows, ctx.shape, key).bench : [];
     line.textContent = bench.length ? "Bench: " + bench.map(function (r) { return r.name + " (" + r.pos + ")"; }).join(", ") + "." : "Bench: nobody on your bench has a value in this view.";
   }

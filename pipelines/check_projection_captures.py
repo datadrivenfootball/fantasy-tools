@@ -44,7 +44,7 @@ def main(argv=None) -> int:
     except ImportError:
         import gh_sbclient as sbclient  # noqa: PLC0415
     counts = pc.fetch_capture_counts(sbclient, a.season, cells)
-    problems = pc.missing_captures(counts, cells)
+    problems = pc.missing_captures(counts, cells, season=a.season)
     if problems:
         print(f"PROJECTION CAPTURE MISSING (season {a.season}):",
               file=sys.stderr)

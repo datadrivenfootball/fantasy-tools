@@ -47,15 +47,46 @@
 
   function clean(s){ return String(s).replace(/\s+/g, ' ').replace(/^[#\d.)\s:-]+(?=[A-Za-z])/, '').replace(/\s*[\-–—|·:]\s*$/, '').replace(/^\|\s*|\s*\|$/g, '').trim(); }
   function isRow(line){ return POS.test(line); }
-  function candidate(line, set){
+  /* A line that is only an NFL defense ("Lions", "Detroit Lions", "Lions D/ST") is a roster row, not a team name.
+     In a paste of bare names every team ends with its defense line, which would otherwise read as the next team's name.
+     Only the nickname, "City Nickname" and "Nickname D/ST|DST|DEF|Defense" forms count; a city alone stays a possible
+     name. strong = the line is a heading, sits above a table header or before a ":" list, or opens the paste, so a
+     real team called "Lions" is still read there. */
+  var DEFENSE_NICK = 'cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|seahawks|buccaneers|titans|commanders';
+  var DEFENSE_CITY = 'arizona|atlanta|baltimore|buffalo|carolina|chicago|cincinnati|cleveland|dallas|denver|detroit|green bay|houston|indianapolis|jacksonville|kansas city|las vegas|los angeles|miami|minnesota|new england|new orleans|new york|philadelphia|pittsburgh|san francisco|seattle|tampa bay|tennessee|washington' +
+    /* JEG-1718: short forms ("NY Giants", "LA Rams", "KC Chiefs", "DET Lions") */
+    '|ny|la|ari|atl|bal|buf|car|chi|cin|cle|dal|den|det|gb|hou|ind|jac|jax|kc|lv|lac|lar|mia|min|ne|no|nyg|nyj|phi|pit|sf|sea|tb|ten|was|wsh';
+  var DEFENSE_LINE = new RegExp('^(?:(?:' + DEFENSE_CITY + ')\\s+)?(?:' + DEFENSE_NICK + ')(?:\\s+(?:d\\/st|dst|def|defense|defence))?$');
+  var DEF_ROW = /(^|[\s\-·|,(])(DEF|D\/ST|DST)([\s\-·|,)]|$)/i;
+  /* a bare line that is the full name of a kicker on an NFL team now (v2/kdef-names.js) */
+  function isKicker(line){
+    var kd = typeof window !== 'undefined' ? window.TradeValueKDef : null, w = words(line);
+    return !!(kd && kd.kickers && kd.kickers.some(function(k){ return k && k.name && words(k.name) === w; })) || isKickerInitial(line);
+  }
+  /* JEG-1718: "K. Boswell" / "C. Boswell", an initial (or the K slot) and the surname of exactly one kicker on an NFL
+     team now. Read as a team name it renamed the next team and lost the kicker. */
+  function isKickerInitial(line){
+    var kd = typeof window !== 'undefined' ? window.TradeValueKDef : null;
+    var m = /^([a-z])\.?\s+([a-z][a-z' -]+)$/.exec(words(line));
+    if (!m || !kd || !kd.kickers) return false;
+    var fits = kd.kickers.filter(function(k){
+      var parts = k && k.name ? words(k.name).replace(/\./g, '').split(' ') : [];
+      return parts.length > 1 && parts.slice(1).join(' ') === m[2] && (parts[0][0] === m[1] || m[1] === 'k');
+    });
+    return fits.length === 1;
+  }
+  function isDefenseLine(s){ return DEFENSE_LINE.test(String(s).toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\/ ]/g, '').trim()); }
+  function candidate(line, set, strong){
     var s = clean(line);
     if (s.length < 2 || s.length > 42) return '';
     if (!/[A-Za-z]/.test(s)) return '';
     if (STOP.test(s) || GAMEY.test(s)) return '';
     if (isRow(s)) return '';
+    if (!strong && (isDefenseLine(s) || isDefenseLine(line))) return '';   /* raw line too: clean() strips the "49" of "49ers" */
     if (/^\|/.test(line)) return '';
     if (/\b\d+-\d+(-\d+)?\b/.test(s) && s.length < 14) return '';
     if (set && hasKnownPlayer(s, set)) return '';
+    if (isKickerInitial(s)) return '';
     return s;
   }
   var TABLE_HEAD = /^\|?\s*(pos(ition)?|slot|rk|#)\s*\|?\s*(player|name)\b/i;
@@ -65,7 +96,7 @@
     var out = [], cur = null;
     for (var i = 0; i < L.length; i++) {
       if (i + 1 < L.length && TABLE_HEAD.test(L[i + 1].t) && !TABLE_HEAD.test(L[i].t)) {
-        var name = candidate(L[i].t, set);
+        var name = candidate(L[i].t, set, true);
         if (name) { cur = {name: name, players: 0}; out.push(cur); i++; continue; }
       }
       if (cur && SLOT_ONLY.test(L[i].t)) cur.players++;
@@ -75,10 +106,12 @@
 
   /* B: heading line (markdown # or a lone short line) before a block of player rows */
   function byBlocks(L, set, playersAsRows){
-    var out = [], seen = {}, cur = null, run = [];
-    L.forEach(function(o){
+    var out = [], seen = {}, cur = null, run = [], first = L[0], curDef = false;
+    L.forEach(function(o, i){
       var line = o.t, rowLike = isRow(line) || (playersAsRows && set && hasKnownPlayer(line, set));
       if (rowLike) {
+        if (run.length) curDef = false;
+        if (DEF_ROW.test(line)) curDef = true;
         if (run.length) {
           var heads = run.filter(function(r){ return r.h; });
           var name = (heads.length ? heads[heads.length - 1] : run[0]).name, key = name.toLowerCase();
@@ -90,7 +123,14 @@
       }
       if (set && hasKnownPlayer(line, set)) return;
       if (TABLE_HEAD.test(line) || /^\|/.test(o.raw.trim())) return;
-      var c = candidate(line, set);
+      /* a defense-like line is the current team's defense only while that team has none yet, and then only when it
+         follows a kicker or no player line follows it (a team name is followed by its players; a Yahoo Starting
+         Rosters page puts the bench after the defense). Otherwise it is a team named like a defense. */
+      var nxt = L[i + 1], prev = L[i - 1];
+      var beforePlayer = !!nxt && (isRow(nxt.t) || (set && hasKnownPlayer(nxt.t, set)));
+      var afterKicker = !!prev && isKicker(prev.t);
+      var c = candidate(line, set, o.h || o === first || curDef || (beforePlayer && !afterKicker));
+      if (!c && (isDefenseLine(clean(line)) || isDefenseLine(line))) curDef = true;
       if (c) { run.push({name: c, h: o.h}); if (run.length > 4) run.shift(); } else run = [];
     });
     return out;
@@ -106,7 +146,7 @@
       if (items.length < 4) return;
       var known = set ? items.filter(function(i){ return hasKnownPlayer(i, set); }).length : 0;
       if (known < 3 && items.filter(function(i){ return isRow(i); }).length < 3) return;
-      var name = candidate(m[1], set); if (name) out.push({name: name, players: items.length});
+      var name = candidate(m[1], set, true); if (name) out.push({name: name, players: items.length});
     });
     return out;
   }
@@ -194,8 +234,9 @@
     ((opts && opts.teams) || []).forEach(function(t){ teamNames[String(t.name || t).toLowerCase()] = 1; });
     var plat = /\(\s*ID#\s*\d/.test(raw) || /^\s*\**\s*Yahoo Sports/im.test(raw) || /fantasysports\.yahoo\.com/i.test(raw) ? 'yahoo'
       : /^\s*ESPN( Fantasy)?\s*$/im.test(raw) || /espn\.com/i.test(raw) ? 'espn'
-      : /^\s*Sleeper\s*$/im.test(raw) || /sleeper\.(com|app)/i.test(raw) ? 'sleeper'
-      : /CBS Sports/i.test(raw) ? 'cbs' : null;
+      : /^\s*Sleeper\s*$/im.test(raw) || /sleeper\.(com|app)/i.test(raw) ? 'sleeper'/*<private>*/
+      : /CBS Sports/i.test(raw) ? 'cbs' : null;/*</private>*//*<public>
+      : null;</public>*/
     var out = {leagueName: null, leagueId: null, platform: plat, confidence: 0};
     var okName = function(n){
       n = clean(n || '');

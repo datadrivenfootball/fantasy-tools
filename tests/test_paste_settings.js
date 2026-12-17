@@ -150,6 +150,19 @@ test("a paste without slot labels reads the team count only", () => {
   assert.ok(Object.values(ps.roster).every(v => v === null));
   assert.strictEqual(ps.why.QB, "no-labels");
 });
+// JEG-1845: a player in a Yahoo NA or Sleeper taxi slot is a labelled roster row, not a lineup or bench slot. One such
+// player on one team used to set every roster field to 'no-labels'.
+[["yahoo-12team-superflex.txt", "NA\nMason TaylorNo new player Notes\nNyj - TE\nSun 12:00 pm vs Opp\n"],
+ ["sleeper-14team.txt", "TAXI\nMason Taylor\nTE - NYJ\n"]].forEach(([f, block]) => test(`an extra player in an NA / taxi slot keeps the lineup read: ${f}`, () => {
+  const text = fs.readFileSync(path.join(DEF_DIR, f), "utf8"), want = PROVIDERS[f];
+  const second = readDef(f).teams[1].name, at = text.indexOf("\n" + second + "\n");
+  assert.ok(at > 0, "second team found");
+  const res = LP.read(text.slice(0, at).replace(/\n*$/, "\n") + block + "\n" + text.slice(at + 1), DEF_ROWS), ps = res.pasteSettings;
+  assert.strictEqual(res.teams[0].players.length + res.teams[0].unmatched.length, want.perTeam + 1, "the NA / taxi player is read");
+  assert.deepStrictEqual(ps.why, {}, "nothing left unread");
+  assert.deepStrictEqual(ps.roster, want.roster, "same lineup; the NA / taxi player does not add a bench slot");
+  assert.strictEqual(ps.rostered.perTeam[0].slots, want.perTeam + 1, "the roster check counts the NA / taxi slot");
+}));
 
 // 3. confirmations win; no paste, no change
 test("a confirmed or changed field is never set from the paste again", () => {
@@ -202,6 +215,15 @@ test("notice: everything confirmed", () => {
   const ps = readDef("espn-10team.txt").pasteSettings, all = {};
   LP.FIELDS.forEach(f => { all[f] = after(ps)[f]; });
   assert.strictEqual(notice(ps, all).lines.slice(-1)[0], "You've checked these. You can still change any of them below.");
+});
+test("6 to 20 teams read: a size between 8, 10, 12 and 14 rounds up, the ends clamp, and the notice says so (Jeremy, 2026-11-24)", () => {
+  const league = n => ({teams: Array.from({length: n}, (_, i) => ({name: "T" + i, players: [{line: "a" + i}, {line: "b" + i}], unmatched: []}))});
+  const sizes = [6, 9, 11, 13, 16, 20].map(n => LP.inferSettings("", league(n)));
+  assert.deepStrictEqual(sizes.map(ps => ps.teams), [8, 10, 12, 14, 14, 14]);
+  assert.ok(sizes.every(ps => ps.why.teams === "rounded"));
+  assert.ok(notice(sizes[1], {}).lines.includes("Values are for 8, 10, 12 or 14 teams, so we use 10, the closest size at or above yours."));
+  assert.ok(notice(sizes[4], {}).lines.includes("Values are for 8, 10, 12 or 14 teams, so we use 14."));
+  assert.strictEqual(LP.inferSettings("", league(5)).why.teams, "unsupported", "5 or fewer: more often a partial copy; the reader picks");
 });
 test("notice: nothing read (no labels, supported size not reached) keeps the page's own text", () => {
   const ps = LP.inferSettings("A\nx\nB\ny", {teams: [{name: "A", players: [1], unmatched: []}, {name: "B", players: [1], unmatched: []}]});

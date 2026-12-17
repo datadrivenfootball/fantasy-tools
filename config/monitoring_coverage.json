@@ -16,6 +16,7 @@
      "records": [{"check_id": "rebuild_chain", "file": ".github/workflows/rebuild-chain.yml", "contains": "--check-id rebuild_chain --owner rebuild-chain.yml"},
                  {"check_id": "rebuild_chain_source_held", "file": ".github/workflows/rebuild-chain.yml", "contains": "pipelines/record_chain_holds.py --owner rebuild-chain.yml"},
                  {"check_id": "rebuild_chain_source_held_stale", "file": ".github/workflows/rebuild-chain.yml", "contains": "pipelines/record_chain_holds.py --owner rebuild-chain.yml"},
+                 {"check_id": "rebuild_chain_bake_stale_fallback", "file": ".github/workflows/rebuild-chain.yml", "contains": "pipelines/record_bake_stale_fallback.py --owner rebuild-chain.yml"},
                  {"check_id": "consolidated_values_write", "file": ".github/workflows/rebuild-chain.yml", "contains": "--check-id consolidated_values_write --owner rebuild-chain.yml --outcome \"${{ steps.consolidate.outcome }}\""},
                  {"check_id": "value_check_write", "file": ".github/workflows/rebuild-chain.yml", "contains": "--check-id value_check_write --owner rebuild-chain.yml --outcome \"${{ steps.valuestore.outcome }}\""},
                  {"check_id": "value_check_agree", "file": ".github/workflows/rebuild-chain.yml", "contains": "--check-id value_check_agree --owner rebuild-chain.yml --outcome \"$AGREE\""}]},

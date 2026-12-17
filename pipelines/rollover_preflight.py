@@ -31,9 +31,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nfl_week  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
+from lib.repository import SITE_URL  # noqa: E402
 
 REPO = "datadrivenfootball/fantasy-tools"
-SITE = "https://datadrivenfootball.github.io/fantasy-tools"
+SITE = SITE_URL.rstrip("/")  # JEG-1748: the live custom domain
 GET_VALUES = "https://iskiybsimubiujwuchsl.supabase.co/functions/v1/get-values?scoring=ppr&teams=12&superflex=0"
 CRON_SQL = """select jobname, schedule, active from cron.job
  where jobname in ('rebuild-chain-weekly-tue-evening','rebuild-chain-weekly-wed-morning',

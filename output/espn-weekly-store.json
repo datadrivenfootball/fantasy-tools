@@ -1,8 +1,8 @@
 {
- "run_at": "2026-11-19T12:40:44+00:00",
+ "run_at": "2026-12-17T12:57:42+00:00",
  "season": 2026,
  "dry_run": false,
- "pulled_at": "2026-11-19T12:40:24+00:00",
+ "pulled_at": "2026-12-17T12:56:57+00:00",
  "played_weeks": [
   1,
   2,
@@ -13,7 +13,11 @@
   7,
   8,
   9,
-  10
+  10,
+  11,
+  12,
+  13,
+  14
  ],
  "actual_weeks": [
   1,
@@ -25,22 +29,69 @@
   7,
   8,
   9,
-  10
+  10,
+  11,
+  12,
+  13,
+  14
  ],
  "actuals": {
-  "rows_in": 4003,
-  "resolved": 4003,
+  "rows_in": 5529,
+  "resolved": 5523,
   "resolved_by": {
-   "espn_id->gsis_id": 589,
-   "espn_id->name": 440,
-   "name": 2974
+   "espn_id->gsis_id": 801,
+   "espn_id->name": 604,
+   "name": 4118
   },
-  "n_unresolved": 0,
-  "unresolved": [],
+  "n_unresolved": 6,
+  "unresolved": [
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 11,
+    "why": "name: inactive"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 12,
+    "why": "name: inactive"
+   },
+   {
+    "espn_id": "4379769",
+    "name": "Qadir Ismail",
+    "pos": "TE",
+    "week": 13,
+    "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 13,
+    "why": "name: inactive"
+   },
+   {
+    "espn_id": "4379769",
+    "name": "Qadir Ismail",
+    "pos": "TE",
+    "week": 14,
+    "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 14,
+    "why": "name: inactive"
+   }
+  ],
   "n_no_game": 0,
   "no_game": [],
-  "to_upsert": 1660,
-  "no_offensive_line_skipped": 888,
+  "to_upsert": 2789,
+  "no_offensive_line_skipped": 1279,
   "comparison_with_existing": {
    "by_position": {
     "QB": {
@@ -190,49 +241,45 @@
    8,
    9,
    10,
-   11
-  ],
-  "rows_written": 146,
-  "unchanged_skipped": 16393,
-  "unresolved_rows": 0,
-  "no_game_skipped": 875
- },
- "captures": {
-  "target_weeks": [
    11,
    12,
    13,
    14,
+   15
+  ],
+  "rows_written": 0,
+  "unchanged_skipped": 23097,
+  "unresolved_rows": 5,
+  "no_game_skipped": 1226
+ },
+ "captures": {
+  "target_weeks": [
    15,
    16,
    17,
    18
   ],
-  "rows": 14832,
-  "unresolved_rows": 0,
-  "source_week": 11,
+  "rows": 7656,
+  "unresolved_rows": 8,
+  "source_week": 15,
   "phase": "midweek",
   "written": 0,
   "note": "capture for this content week and phase already stored; first one wins"
  },
- "resolved_share": 1.0,
+ "resolved_share": 0.9989,
  "written": {
-  "player_game_stats": 1660,
-  "projection_snapshots": 146
+  "player_game_stats": 2789,
+  "projection_snapshots": 0
  },
  "warehouse": {
-  "unresolved_rows": 0,
-  "rows": 4944,
+  "unresolved_rows": 8,
+  "rows": 2560,
   "rows_by_week": {
-   "11": 618,
-   "12": 618,
-   "13": 618,
-   "14": 618,
-   "15": 618,
-   "16": 618,
-   "17": 618,
-   "18": 618
+   "15": 640,
+   "16": 640,
+   "17": 640,
+   "18": 640
   },
-  "written": 4944
+  "written": 2560
  }
 }

@@ -28,10 +28,12 @@ from __future__ import annotations
 import math
 import re
 import unittest
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import serve, chromium_executable
+from tests._holds import without_holds
 from tests._served_weeks import route_pinned_weeks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -313,6 +315,26 @@ def manifesto_words(mirror: str) -> list[str]:
     return body.replace("*", "").replace("#", " ").split()
 
 
+SOURCES = ("usatoday", "fantasypros", "fantasycalc", "cbs", "espn", "cbsros", "razzball")
+HELD_PROJECTION, HELD_CHART = "razzball", "fantasycalc"
+
+
+def scrape_hold(*roots):
+    """A detail transform: no source held except `roots`, each held the way the fidelity pulse holds a failed scrape
+    (shape of the live FantasyCalc hold, 2026-11-22)."""
+    def transform(detail: dict) -> dict:
+        out = without_holds(detail)
+        for root in roots:
+            out["sources"][root]["validationHold"] = {"hold_level": "red", "reason": "fidelity: scrape_validity",
+                                                      "root": root, "stage": "scrape_validity", "week": None}
+        return out
+    return transform
+
+
+def js_fixed(value: float, digits: int) -> str:
+    """Number.prototype.toFixed: the double's exact decimal value, a tie rounded away from zero."""
+    return str(Decimal(value).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))
+
 class LearnEngineParity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -328,7 +350,7 @@ class LearnEngineParity(unittest.TestCase):
             raise unittest.SkipTest("dist/learn.html is not built")
         cls.sync_playwright = staticmethod(sync_playwright)
 
-    def _page(self, p, base, viewport=(1440, 900)):
+    def _page(self, p, base, viewport=(1440, 900), detail_transform=None):
         browser = p.chromium.launch(executable_path=chromium_executable(p), args=_render_env.HERMETIC_ARGS)
         page = browser.new_page(viewport={"width": viewport[0], "height": viewport[1]})
         errors = []
@@ -337,7 +359,8 @@ class LearnEngineParity(unittest.TestCase):
         # Served weeks pinned (tests/_served_weeks.py): parity is checked on the 4-chart board. With a chart still on last
         # week (2026-11-17: USA Today on Week 10) the page and engine still agree, but the rate's ≈ budget ÷ total figure
         # drifts past the 5% bound from the averaged rate (3.66 vs 3.94 at standard/12), a display question, not parity.
-        route_pinned_weeks(page, DIST)
+        # detail_transform: the test's own holds (scrape_hold), so a hold check never rests on the day's fidelity pulse.
+        route_pinned_weeks(page, DIST, detail_transform)
         page.goto(base + "/learn.html#numbers/pie")
         page.wait_for_function("() => window.DDFNumbers && DDFNumbers.snapshot()", timeout=90000)
         return browser, page, errors
@@ -363,13 +386,11 @@ class LearnEngineParity(unittest.TestCase):
             browser.close()
         self.assertTrue(any("DDF Value" in e or "trace" in e for e in errors), errors[:5])
 
-    def test_round4_notes(self):
-        """R4-OP-03 (superflex: the trace says the ≈ rate is not the averaged rate and why), R4-OP-06 (a held source's
-        note in plain words, projections left out of DDF Value · projections) and R4-OP-01 (glossary Bench weight is
-        not the bench share of the pie)."""
+    def _round4(self, detail_transform):
+        """The R4 page reads at superflex 12: the Josh Allen trace, each source's build-up note, the glossary."""
         q = "?scoring=ppr&teams=12&roster=" + ROSTER.format(sf=1)
         with serve() as base, self.sync_playwright() as p:
-            browser, page, console = self._page(p, base, viewport=(390, 844))
+            browser, page, console = self._page(p, base, viewport=(390, 844), detail_transform=detail_transform)
             go(page, "#numbers/pie" + q)
             page.wait_for_function(SNAP_READY, arg={"scoring": "ppr", "teams": 12, "sf": True}, timeout=60000)
             snap = page.evaluate("""() => { const s = DDFNumbers.snapshot(), a = s.players.find(p => p.name === 'Josh Allen');
@@ -379,22 +400,47 @@ class LearnEngineParity(unittest.TestCase):
             go(page, f"#numbers/trace/{snap['key']}{q}")
             trace = page.text_content("#tr-adj-body")
             notes = {}
-            for src in snap["held"]:
+            for src in SOURCES:
                 go(page, f"#numbers/build-up/{src}{q}")
                 notes[src] = page.text_content("#bu-meta")
             gloss = page.text_content("#g-bench-weight")
             overflow = page.evaluate("() => document.documentElement.scrollWidth > innerWidth + 1")
             browser.close()
+        self.assertEqual([e for e in console if "Failed to load resource" not in e], [])
+        return snap, trace, notes, gloss, overflow
+
+    def test_round4_notes(self):
+        """R4-OP-03 (superflex: the trace says the ≈ rate is not the averaged rate and why), R4-OP-06 (a held source's
+        note in plain words: a held projection is left out of DDF Value · projections, a held chart out of DDF Value,
+        both still counted in the allocation and the weights) and R4-OP-01 (glossary Bench weight is not the bench
+        share of the pie). The test holds one projection and one chart itself (scrape_hold), so the held path is checked
+        whatever the fidelity pulse held that day (2026-11-22: FantasyCalc held, a chart, turned the projection-only
+        wording red; with nothing held the note loop checked nothing)."""
+        snap, trace, notes, gloss, overflow = self._round4(scrape_hold(HELD_PROJECTION, HELD_CHART))
         self.assertGreater(snap["mix"], 1, "superflex should average several allocations; the check proves nothing")
         self.assertIn(f"the engine’s rate, the weight-average of each of the {snap['mix']} league allocations’ own rate", trace)
         self.assertNotIn("averaged over the allocations:", trace)
-        for src, note in notes.items():
-            self.assertNotIn("held: fidelity", note, src)
-            self.assertIn("Held this week (its latest scrape failed validation): left out of DDF Value · projections, but still "
-                          "counted in the league allocation and the DDF weights.", note, src)
+        self.assertEqual(sorted(snap["held"]), sorted([HELD_PROJECTION, HELD_CHART]),
+                         "the engine does not report the test's holds; the note checks would prove nothing")
+        for src, out in ((HELD_PROJECTION, "DDF Value · projections"), (HELD_CHART, "DDF Value")):
+            self.assertNotIn("held: fidelity", notes[src], src)
+            self.assertIn(f"Held this week (its latest scrape failed validation): left out of {out}, but still "
+                          "counted in the league allocation and the DDF weights.", notes[src], src)
+        for src in set(SOURCES) - {HELD_PROJECTION, HELD_CHART}:
+            self.assertNotIn("Held this week", notes[src], src)
         self.assertIn("It is not the bench share of the pie shown on Full value logic", gloss)
         self.assertFalse(overflow, "horizontal overflow at 390 px")
-        self.assertEqual([e for e in console if "Failed to load resource" not in e], [])
+
+    def test_round4_no_held_note_when_nothing_is_held(self):
+        """R4-OP-06, the other side: with no source held, no build-up says a source is held or left out."""
+        snap, _, notes, _, overflow = self._round4(without_holds)
+        self.assertEqual(snap["held"], [])
+        for src, note in notes.items():
+            self.assertTrue(note, f"{src}: empty build-up note; the absence check proves nothing")
+            self.assertNotIn("Held this week", note, src)
+            self.assertNotIn("Left out of DDF Value", note, src)
+            self.assertNotIn("held:", note, src)
+        self.assertFalse(overflow, "horizontal overflow at 390 px")
 
     def test_round5_derivations_and_status(self):
         """R5-OP-02: the worked rows derive availability, the starter line, the chart spread rate and the DDF weights at the
@@ -435,7 +481,10 @@ class LearnEngineParity(unittest.TestCase):
             tag = "/".join(map(str, combo))
             # Availability = (1 − bye share) × (1 − missed-game rate).
             a = (1 - eng["bye"]) * (1 - eng["m"])
-            want = f"(1 − bye share {eng['bye'] * 100:.2f}%) × (1 − RB missed-game rate {eng['m'] * 100:.2f}%) = {1 - eng['bye']:.4f} × {1 - eng['m']:.4f} = {a * 100:.1f}%"
+            # The page formats with JS toFixed (exact binary value, ties away from zero); Python's
+            # format rounds the 3.125% Week 12 bye share (1/32) to 3.12 where the page shows 3.13 (JEG-1700).
+            want = (f"(1 − bye share {js_fixed(eng['bye'] * 100, 2)}%) × (1 − RB missed-game rate {js_fixed(eng['m'] * 100, 2)}%)"
+                    f" = {js_fixed(1 - eng['bye'], 4)} × {js_fixed(1 - eng['m'], 4)} = {js_fixed(a * 100, 1)}%")
             if want not in worked["Availability"]["how"] or abs(a - eng["avail"]) > 1e-9:
                 errors.append(f"{tag}: availability {worked['Availability']['how']!r}, want {want!r} (engine {eng['avail']})")
             # DDF weight = mean of the included sources' own shares for the group; on the charts-only split
@@ -459,7 +508,10 @@ class LearnEngineParity(unittest.TestCase):
                 shares[s] = shares.get(s, 0) + wt
             tot = sum(shares.values())
             line = sum(w / tot * max((work[s - 1] + work[s]) / 2 if len(work) > s else work[s - 1], eng["waiver"]) for s, w in shares.items())
-            want = f"weighted by those shares, {line:.2f}" if len(shares) > 1 else f"= {line:.2f} ({next(iter(shares))} RB starters)"
+            # JEG-1727: with several allocations the page states the engine's line when the weighted sum agrees with it
+            # (checked to 1e-6 below); with one it states that allocation's own midpoint.
+            want = (f"weighted by those shares, {js_fixed(eng['starterLine'], 2)}" if len(shares) > 1
+                    else f"= {js_fixed(line, 2)} ({next(iter(shares))} RB starters)")
             if abs(line - eng["starterLine"]) > 1e-6 or want not in worked["RB starter line"]["how"]:
                 errors.append(f"{tag}: starter line {worked['RB starter line']['how']!r}, want {want!r} (engine {eng['starterLine']})")
             # Chart spread rate and its rank band.
@@ -529,7 +581,7 @@ class LearnEngineParity(unittest.TestCase):
                 overflow = page.evaluate("() => document.documentElement.scrollWidth > innerWidth + 1")
                 got.append((src, eng, intro, worked, trace, overflow))
             browser.close()
-        u = lambda v, s: f"{round(v):,}" if s == "fantasycalc" else f"{v:.2f}"
+        u = lambda v, s: f"{round(v):,}" if s == "fantasycalc" else js_fixed(v, 2)  # the page's toFixed(2), ties included
         for src, eng, intro, worked, trace, overflow in got:
             pos, reads = eng["pos"], eng["reads"]
             tot = sum(r["weight"] for r in reads)
@@ -548,7 +600,10 @@ class LearnEngineParity(unittest.TestCase):
                 # JEG-1583: the page names one count when every allocation rosters the same number (numbers.js).
                 span = f"{lo} rostered, read at {pos}{lo + 1}" if lo == hi else f"{lo} to {hi} rostered, read at {pos}{lo + 1} to {pos}{hi + 1}"
                 self.assertIn(f"weighted over the {eng['n']} league allocations ({span}", how, src)
-                self.assertIn(f") = {u(line, src)}", how, src)
+                # JEG-1727: the weighted line is stated as the engine's figure (the row's own value), which `line` matches to
+                # 9 places above; formatting `line` itself reads a 2 dp tie off the summation order (Week 12: eight reads of
+                # 0.325 summed to 0.32499999999999996 on the page and to 0.325 in Python 3.12's compensated sum).
+                self.assertIn(f") = {u(eng['waiver'], src)}", how, src)
             self.assertNotIn("the engine’s line is", how, src)
             # R6-OP-02: N′ = the starters plus the D'Hondt bench seats.
             cs = eng["cs"]

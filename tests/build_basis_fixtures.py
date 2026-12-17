@@ -12,6 +12,16 @@ rule change, not a test bent to go green. The hand check
 (test_default_fixture_is_the_chart_mean) and the two independent Python
 references (changed separately) must reproduce the regenerated numbers.
 
+JEG-1791 (2026-12-02): regenerated ONCE more, every case. The test ran in no
+Makefile target, so it went red unseen when the worked example's values moved
+under three value rule changes Jeremy approved: the 7-player projection
+waiver band (JEG-1047, #1077, 2026-10-29: first drift), fractional seats
+(JEG-1335, #1242) and the charts-only position split (JEG-1569, #1367).
+Before regenerating, the JS engine and both Python references were checked to
+agree on every case on the current code (0 differing leaves), and the whole
+suite passed against fixtures rebuilt in a temp dir; only numbers moved (plus
+one ddf_tier in projections_only and override_missing_source).
+
 How each is made:
 * basis_default.json is the JEG-1073 engine's output with no basis. Before
   JEG-1073 it was the pre-change engine at origin/main 61ecb39e (the

@@ -7,7 +7,7 @@
    ?scoring=<standard|half_ppr|ppr>&teams=<8|10|12|14>&roster=QB1.RB2.WR2.TE1.FLEX1.SF0.BN7 to pin the league settings. */
 (function () {
   'use strict';
-  var VIEWS = ['pie', 'build-up', 'trace', 'glossary', 'logic'];
+  var VIEWS = /*<private>*/['pie', 'build-up', 'trace', 'glossary', 'logic']/*</private>*//*<public>['trace', 'glossary']</public>*/;
   var POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE'];
   var COLORS = ['#0f5139', '#2f8f6b', '#6bb394', '#b5dcc8'];
   var PAGE = 50;
@@ -15,7 +15,7 @@
   var LE = function () { return window.DDFLearnEngine; };
 
   var snap = null, byKey = {}, byName = {}, loading = null, loadedQuery = null;
-  var state = { view: 'pie', player: null, source: 'cbs', position: 'ALL', limit: PAGE, query: '' };
+  var state = { view: /*<private>*/'pie'/*</private>*//*<public>'trace'</public>*/, player: null, source: /*<private>*/'cbs'/*</private>*//*<public>null</public>*/, position: 'ALL', limit: PAGE, query: '' };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var calm = function () { return !window.matchMedia || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches; };
@@ -25,11 +25,11 @@
   var DASH = '—';
   var num = function (n) { return typeof n === 'number' && isFinite(n); };
   var f1 = function (n) { return num(n) ? Number(n).toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−') : DASH; };
-  var fPub = function (src, n) {
+  /*<private>*/var fPub = function (src, n) {
     if (!num(n)) return DASH;
     return src === 'fantasycalc' ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : f1(n);
   };
-  var fPts = function (n) { return num(n) ? Number(n).toFixed(2) : DASH; };
+  /*</private>*/var fPts = function (n) { return num(n) ? Number(n).toFixed(2) : DASH; };
   var fInt = function (n) { return num(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : DASH; };
   var fFactor = function (n) { return num(n) ? String(Number(n.toPrecision(6))) : DASH; };
   var tenths = function (n) { return Math.round(Number(n) * 10); };
@@ -58,7 +58,7 @@
     var sc = p.get('scoring');
     if (sc && LE().SCORING_LABEL[sc]) s.scoring = sc;
     var t = Number(p.get('teams'));
-    if ([8, 10, 12, 14].indexOf(t) >= 0) s.teams = t;
+    if (Number.isInteger(t) && t >= 2 && t <= 40) s.teams = [8, 10, 12, 14].filter(function (x) { return x >= t; })[0] || 14;   /* a count between sizes rounds up (9 -> 10), below 8 uses 8, above 14 uses 14 (Jeremy, 2026-11-24) */
     var r = parseRoster(p.get('roster'));
     if (r) s.roster = r;
     return Object.keys(s).length ? s : null;
@@ -70,7 +70,7 @@
     return st.scoringLabel + ', ' + st.teams + ' teams, roster ' + st.rosterLabel + (st.superflex ? ' (superflex)' : '');
   }
   /* ---------- formulas ---------- */
-  function shownMean(p) {
+  /*<private>*/function shownMean(p) {
     var t = snap.charts.reduce(function (a, s) { return a + tenths(p.sources[s].adjusted); }, 0);
     return t / (10 * snap.charts.length);
   }
@@ -96,7 +96,7 @@
     var a = an.length === 3 ? 'three analyst charts' : an.length ? (words[an.length] || an.length) + ' analyst chart' + (an.length > 1 ? 's' : '') + ', ' + an.map(label).join(' and ') + (fc ? ',' : '') : '';
     return [a, fc ? 'the live market, FantasyCalc' : ''].filter(Boolean).join(' and ');
   }
-  function pieText() {
+  /*</private>*/function pieText() {
     return fInt(snap.pie) + (num(snap.perSlot) && Number.isInteger(snap.perSlot)
       ? ' = ' + snap.perSlot + ' × ' + snap.settings.teams + ' teams × ' + snap.startSlots + ' starting slots' : '');
   }
@@ -116,7 +116,7 @@
   }
   function link(view, arg) { return '#numbers/' + view + (arg !== undefined && arg !== '' ? '/' + arg : '') + state.query; }
 
-  function llmText(p) {
+  /*<private>*/function llmText(p) {
     var inputs = snap.charts.map(function (s) {
       var r = p.sources[s];
       if (!r) return label(s) + ': not priced';
@@ -144,7 +144,7 @@
     }, null, 2);
   }
 
-  /* ---------- tabs ---------- */
+  /*</private>*//* ---------- tabs ---------- */
   function setArea(area) {
     var numbers = area === 'numbers';
     $('panel-writing').hidden = numbers;
@@ -198,7 +198,7 @@
       return '<a class="nx-chip" href="' + link(view, p.player_key) + '"' + (p.player_key === state.player ? ' aria-current="true"' : '') + '>' + esc(p.name) + '</a>';
     }).join('');
   }
-  function estTag(r) { return r && r.estimated ? ' <span class="nx-est" title="' + esc(fillWords(r.fillPath).replace(/^f/, 'F')) + '">est.</span>' : ''; }
+  /*<private>*/function estTag(r) { return r && r.estimated ? ' <span class="nx-est" title="' + esc(fillWords(r.fillPath).replace(/^f/, 'F')) + '">est.</span>' : ''; }
 
   /* ---------- (a) Value pie: one player ---------- */
   function renderPie(p, animate) {
@@ -462,10 +462,13 @@
       var t = g.next ? '(' + who(g.last, g.starters) + ' + ' + who(g.next, g.starters + 1) + ') ÷ 2 = ' + plain(g.mid) : who(g.last, g.starters) + ', the last player listed';
       return t + (g.floored ? ', under the waiver line, so ' + plain(g.line) : '');
     };
+    /* JEG-1727: when the weighted sum agrees with the engine's line, state the engine's figure (the row's own value):
+       summation order can leave the sum one ulp under a 2 dp tie (0.32499999999999996 for eight reads of 0.325) and
+       print a different figure from the row and from every read it averages. */
+    var ok = Math.abs(L.line - w.starterLine) <= 1e-6 * Math.max(1, Math.abs(w.starterLine));
     var body = L.groups.length === 1 ? one(L.groups[0]) + ' (' + L.groups[0].starters + ' ' + pos + ' starters)'
       : L.groups.map(function (g) { return pct(g.share) + ' of the league allocations have ' + g.starters + ' ' + pos + ' starters: ' + one(g); }).join('; ') +
-        '; weighted by those shares, ' + plain(L.line);
-    var ok = Math.abs(L.line - w.starterLine) <= 1e-6 * Math.max(1, Math.abs(w.starterLine));
+        '; weighted by those shares, ' + plain(ok ? w.starterLine : L.line);
     return body + (ok ? '' : '; the engine’s line is ' + plain(w.starterLine));
   }
   /* R6-OP-01: the waiver line's derivation, read from each league allocation's own list (learn-engine.js
@@ -480,6 +483,9 @@
       if (proj) return pos + x.lo + '–' + pos + x.hi + ', mean ' + plain(x.waiver);
       return pos + (x.rostered + 1) + ' ' + nameOf(x.key) + (x.estimated ? '(est.) ' : '') + plain(x.value);
     };
+    /* JEG-1727: as lineText, the agreeing weighted line is stated as the engine's figure, so a 2 dp tie cannot print
+       0.32 under reads and a row of 0.33. */
+    var ok = Math.abs(L.line - w.waiver) <= 1e-6 * Math.max(1, Math.abs(w.waiver));
     var h = L.heavy, many = L.reads.length > 1;
     var body = one(h) + (many ? ' at the heaviest allocation (' + h.rostered + ' ' + pos + 's rostered)' : ' (' + h.rostered + ' ' + pos + 's rostered)');
     if (many) {
@@ -489,9 +495,8 @@
       var keys = L.reads.map(function (x) { return x.key; });
       var same = !proj && keys.every(function (k) { return k && k === keys[0]; });
       body += '; weighted over the ' + L.reads.length + ' league allocations (' + (lo === hi ? lo : lo + ' to ' + hi) + ' rostered, read at ' + seats +
-        (same && lo !== hi ? ', the same player in each allocation’s own list' : '') + ') = ' + plain(L.line);
+        (same && lo !== hi ? ', the same player in each allocation’s own list' : '') + ') = ' + plain(ok ? w.waiver : L.line);
     }
-    var ok = Math.abs(L.line - w.waiver) <= 1e-6 * Math.max(1, Math.abs(w.waiver));
     return body + (ok ? '' : '; the engine’s line is ' + plain(w.waiver));
   }
   function nameOf(key) { var p = byKey[key]; return p ? p.name + ' ' : ''; }
@@ -709,12 +714,12 @@
       items.map(function (x) { return esc(x[0]) + ': ' + esc(x[1]) + '.'; }).join(' ') + '</p>' : '';
   }
 
-  /* ---------- (c) Trace ---------- */
+  /*</private>*//* ---------- (c) Trace ---------- */
   function renderTrace(p) {
     $('tr-name').textContent = p.name + ' · ' + p.pos;
     $('tr-big').textContent = f1(p.ddf);
     $('tr-sub').textContent = 'DDF Value · #' + p.rank + ' by DDF Value · ' + settingsLine(snap.settings);
-    $('tr-step1').textContent = chartWord().replace(/^./, function (c) { return c.toUpperCase(); }) + ' charts publish a value; indexed shows it on DDF Value’s scale, and adjusted fits it to your league';
+    /*<private>*/$('tr-step1').textContent = chartWord().replace(/^./, function (c) { return c.toUpperCase(); }) + ' charts publish a value; indexed shows it on DDF Value’s scale, and adjusted fits it to your league';
     /* How each chart's published value becomes its adjusted value, for this player (R1-CX-07 / R1-OP-07). */
     var shared = null;
     $('tr-adj-body').innerHTML = '<ul class="nx-adj-lines">' + snap.charts.map(function (s) {
@@ -745,24 +750,24 @@
     var round = inDdf(p) && !tiesOut(p);
     $('tr-round').textContent = round ? ROUNDING_NOTE : '';
     $('tr-round').hidden = !round;
-    $('tr-pin').textContent = snapshotLine() + ' · ' + settingsLine(snap.settings) + ' · ' + overridesLine();
+    /*</private>*/$('tr-pin').textContent = snapshotLine() + ' · ' + settingsLine(snap.settings) + ' · ' + overridesLine();
     $('tr-ov').innerHTML = p.overrideSet ? 'Your override for ' + esc(p.name) + ' is ' + f1(p.override) + '. It replaces DDF Value on the other pages; this trace shows the model’s own value. <a href="values.html#overrides">See your overrides</a>' : '';
     $('tr-ov').hidden = !p.overrideSet;
-    $('tr-llm').textContent = llmText(p);
-    $('tr-status').textContent = '';
+    /*<private>*/$('tr-llm').textContent = llmText(p);
+    /*</private>*/$('tr-status').textContent = '';
   }
 
   /* ---------- (d) Glossary: examples filled from the engine ---------- */
   function fillGlossary() {
     var top = snap.players[0];
     if (!top) return;
-    var cbs = top.sources.cbs, fc = top.sources.fantasycalc;
-    var set = function (k, text) { Array.prototype.forEach.call(document.querySelectorAll('[data-gl="' + k + '"]'), function (el) { el.textContent = text; }); };
-    set('published', cbs && fc && !cbs.estimated && !fc.estimated ? ' Right now CBS Sports lists ' + top.name + ' at ' + fPub('cbs', cbs.published) + ' and FantasyCalc lists him at ' + fPub('fantasycalc', fc.published) + '.' : '');
-    set('pie', ' (' + pieText() + ' at ' + settingsLine(snap.settings) + ')');
-    var vaw = top.sources && snap.inspection.rows[String(top.player_key)];
+    /*<private>*/var cbs = top.sources.cbs, fc = top.sources.fantasycalc;
+    /*</private>*/var set = function (k, text) { Array.prototype.forEach.call(document.querySelectorAll('[data-gl="' + k + '"]'), function (el) { el.textContent = text; }); };
+    /*<private>*/set('published', cbs && fc && !cbs.estimated && !fc.estimated ? ' Right now CBS Sports lists ' + top.name + ' at ' + fPub('cbs', cbs.published) + ' and FantasyCalc lists him at ' + fPub('fantasycalc', fc.published) + '.' : '');
+    /*</private>*/set('pie', ' (' + pieText() + ' at ' + settingsLine(snap.settings) + ')');
+    /*<private>*/var vaw = top.sources && snap.inspection.rows[String(top.player_key)];
     var vals = vaw && vaw.vorp ? snap.charts.map(function (s) { return vaw.vorp[s]; }).filter(num) : [];
-    set('vaw', vals.length === snap.charts.length ? ' (right now ' + top.name + ': ' + f1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');
+    set('vaw', vals.length === snap.charts.length ? ' (right now ' + top.name + ': ' + f1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
   }
 
   /* ---------- (e) Full value logic (the engine-built explainer, framed) ---------- */
@@ -794,16 +799,16 @@
     var path = qAt >= 0 ? raw.slice(0, qAt) : raw;
     var query = qAt >= 0 ? raw.slice(qAt) : '';
     var parts = path.split('/');
-    var view = VIEWS.indexOf(parts[0]) >= 0 ? parts[0] : 'pie';
+    var view = VIEWS.indexOf(parts[0]) >= 0 ? parts[0] : /*<private>*/'pie'/*</private>*//*<public>'trace'</public>*/;
     return { view: view, arg: decodeURIComponent(parts[1] || ''), arg2: decodeURIComponent(parts[2] || ''), query: query, canonical: VIEWS.indexOf(parts[0]) >= 0 };
   }
   function syncSubTabs() {
-    $('nx-tab-pie').href = link('pie', state.player || '');
+    /*<private>*/$('nx-tab-pie').href = link('pie', state.player || '');
     $('nx-tab-build-up').href = link('build-up', state.source + (state.position !== 'ALL' ? '/' + state.position : ''));
-    $('nx-tab-trace').href = link('trace', state.player || '');
+    /*</private>*/$('nx-tab-trace').href = link('trace', state.player || '');
     $('nx-tab-glossary').href = link('glossary');
-    $('nx-tab-logic').href = link('logic');
-    setTabs($('nx-tabs'), 'nx-tab-' + state.view);
+    /*<private>*/$('nx-tab-logic').href = link('logic');
+    /*</private>*/setTabs($('nx-tabs'), 'nx-tab-' + state.view);
     VIEWS.forEach(function (v) { $('nx-view-' + v).hidden = v !== state.view; });
     $('nx-settings-wrap').hidden = state.view === 'glossary' || state.view === 'logic';
   }
@@ -841,8 +846,8 @@
     state.query = settingsQuery(st);
     $('nx-snapshot').textContent = snapshotLine();
     $('nx-settings').textContent = settingsLine(st) + ' · ' + overridesLine();
-    $('nx-method').textContent = 'DDF Value is the average of the ' + chartWord() + ' trade charts (' + chartMix() + '), each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
-    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. A chart that is held this week is left out of the average, never counted as zero.';
+    /*<private>*/$('nx-method').textContent = 'DDF Value is the average of the ' + chartWord() + ' trade charts (' + chartMix() + '), each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
+    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. A chart that is held this week is left out of the average, never counted as zero.';/*</private>*//*<public>$('nx-method').textContent = 'DDF Value is a blend of expert and market signals, each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate. Values update weekly.';</public>*/
     $('set-scoring').value = st.scoring;
     $('set-teams').value = String(st.teams);
     $('set-sf').checked = st.superflex;
@@ -864,13 +869,13 @@
     ensureLoaded(r.query).then(function () { if (parse().view === r.view) render(r); }, function () {});
   }
   function render(r) {
-    if (!r.canonical) { history.replaceState(null, '', link('pie', state.player || '')); r = parse(); }
+    if (!r.canonical) { history.replaceState(null, '', link(/*<private>*/'pie'/*</private>*//*<public>'trace'</public>*/, state.player || '')); r = parse(); }
     var prev = { view: lastView, player: state.player, source: state.source, position: state.position, query: lastLiveQuery };
     if ((r.view === 'pie' || r.view === 'trace') && r.arg) {
       if (byKey[r.arg]) state.player = +r.arg;
       else if (state.player) { $('nx-live').textContent = 'That player has no DDF Value at these settings. Showing ' + byKey[state.player].name + '.'; history.replaceState(null, '', link(r.view, state.player)); r = parse(); }
     }
-    if (r.view === 'build-up') {
+    /*<private>*/if (r.view === 'build-up') {
       var known = LE().buildUpSources().map(function (s) { return s.key; });
       if (r.arg && known.indexOf(r.arg) >= 0) state.source = r.arg;
       else if (r.arg) { history.replaceState(null, '', link('build-up', state.source)); r = parse(); }
@@ -878,23 +883,23 @@
       if (pos !== state.position || state.source !== prev.source) state.limit = PAGE;
       state.position = pos;
     }
-    if (!r.query) history.replaceState(null, '', location.hash + state.query);
+    /*</private>*/if (!r.query) history.replaceState(null, '', location.hash + state.query);
     syncSubTabs();
     var p = byKey[state.player];
     var key = state.view + '|' + loadedQuery + '|' + (state.view === 'build-up' ? state.source + state.position + state.limit : state.player);
     if (key === lastRendered) return;
     lastRendered = key;
     lastView = state.view;
-    if (state.view === 'pie' && p) {
+    /*<private>*/if (state.view === 'pie' && p) {
       $('pie-pick').value = p.name; quickPicks($('pie-quick'), 'pie');
       renderPie(p, !calm());
       renderHealth();
-    } else if (state.view === 'trace' && p) {
+    } else /*</private>*/if (state.view === 'trace' && p) {
       $('tr-pick').value = p.name; quickPicks($('tr-quick'), 'trace');
       renderTrace(p);
-    } else if (state.view === 'build-up') {
+    }/*<private>*/ else if (state.view === 'build-up') {
       renderBuildUp();
-    }
+    }/*</private>*/
     /* R5-OP-08: a settings change re-announces, so the status never keeps the old setting's DDF Value. */
     var changed = state.view !== prev.view || state.player !== prev.player || state.source !== prev.source || state.position !== prev.position || loadedQuery !== prev.query;
     lastLiveQuery = loadedQuery;
@@ -910,8 +915,8 @@
     var prevView = lastView;
     lastView = 'glossary';
     /* Source rename (Jeremy, 2026-11-06): the old Market term now lives at Analyst charts; old links still land on it. */
-    if (term === 'market') { term = 'analyst-charts'; history.replaceState(null, '', '#numbers/glossary/analyst-charts' + state.query); }
-    var el = term ? $('g-' + term) : null;
+    /*<private>*/if (term === 'market') { term = 'analyst-charts'; history.replaceState(null, '', '#numbers/glossary/analyst-charts' + state.query); }
+    /*</private>*/var el = term ? $('g-' + term) : null;
     if (term && !el) history.replaceState(null, '', '#numbers/glossary' + state.query);
     Array.prototype.forEach.call($('nx-view-glossary').querySelectorAll('.nx-term'), function (t) { t.classList.toggle('is-current', t === el); });
     var key = 'glossary|' + (el ? term : '');
@@ -946,15 +951,15 @@
   function init() {
     wireTabKeys($('learn-area-tabs'));
     wireTabKeys($('nx-tabs'));
-    $('bu-sources').innerHTML = LE() ? LE().buildUpSources().map(function (s) { return '<a class="nx-chip" href="#numbers/build-up/' + s.key + '" data-src="' + s.key + '">' + esc(s.label) + '</a>'; }).join('') : '';
+    /*<private>*/$('bu-sources').innerHTML = LE() ? LE().buildUpSources().map(function (s) { return '<a class="nx-chip" href="#numbers/build-up/' + s.key + '" data-src="' + s.key + '">' + esc(s.label) + '</a>'; }).join('') : '';
     $('bu-positions').innerHTML = POSITIONS.map(function (p) { return '<a class="nx-chip" href="#numbers/build-up/cbs/' + p + '" data-pos="' + p + '">' + (p === 'ALL' ? 'All' : p) + '</a>'; }).join('');
     wirePicker($('pie-pick'), 'pie');
-    wirePicker($('tr-pick'), 'trace');
-    $('bu-more').addEventListener('click', function () { state.limit += PAGE; lastRendered = ''; renderBuildUp(); lastRendered = 'build-up|' + loadedQuery + '|' + state.source + state.position + state.limit; });
+    /*</private>*/wirePicker($('tr-pick'), 'trace');
+    /*<private>*/$('bu-more').addEventListener('click', function () { state.limit += PAGE; lastRendered = ''; renderBuildUp(); lastRendered = 'build-up|' + loadedQuery + '|' + state.source + state.position + state.limit; });
     $('tr-copy-llm').addEventListener('click', function () { copy(llmText(byKey[state.player]), this); });
-    $('tr-copy-link').addEventListener('click', function () { copy(permalink('trace', state.player), this); });
-    $('tr-copy-json').addEventListener('click', function () { copy(jsonFor(byKey[state.player]), this); });
-    ['set-scoring', 'set-teams', 'set-sf'].forEach(function (id) { $(id).addEventListener('change', changeSettings); });
+    /*</private>*/$('tr-copy-link').addEventListener('click', function () { copy(permalink('trace', state.player), this); });
+    /*<private>*/$('tr-copy-json').addEventListener('click', function () { copy(jsonFor(byKey[state.player]), this); });
+    /*</private>*/['set-scoring', 'set-teams', 'set-sf'].forEach(function (id) { $(id).addEventListener('change', changeSettings); });
     window.addEventListener('hashchange', route);
     /* The reader's league or overrides changed elsewhere (another tab): read the engine again. */
     if (LE()) LE().onRebuild(function () { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); });
