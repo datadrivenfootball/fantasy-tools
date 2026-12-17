@@ -105,6 +105,18 @@ DDF_VERSIONS = {"ddf_value": "blended", "ddf_value_charts": "charts", "ddf_value
 # JEG-1073 (Jeremy, 2026-10-25): DDF Value = the Adjusted trade charts, equal
 # weight; the projections version is the alternate. Reverses JEG-804.
 DDF_FAMILY = {"blended": "chart", "charts": "chart", "projections": "projection"}
+
+
+def blended_family(ddf_basis: str | None) -> str:
+    """JEG-1886: the family the blended DDF Value averages (value-model.js
+    blendedI): the projections during a projections cutover, else the charts."""
+    return "projection" if ddf_basis == "projections" else DDF_FAMILY["blended"]
+
+
+def version_family(name: str, ddf_basis: str | None) -> str:
+    return blended_family(ddf_basis) if name == "blended" else DDF_FAMILY[name]
+
+
 DDF_COUNT_FIELD = {"ddf_value": "ddf_count", "ddf_value_charts": "ddf_charts_count",
                    "ddf_value_projections": "ddf_projections_count"}
 # JEG-1058: the fixed-pie scale a reader override lives on (spec 3.6).
@@ -269,6 +281,10 @@ class League:
     # projections their own split; live since the flip). Setting resolves it (argument, then the DDF_VALUE_SPLIT
     # environment variable); a League built directly takes this default.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
+    # JEG-1886: what the blended DDF Value averages. "charts" = the trade
+    # charts (JEG-1073); "projections" = the projections version, only while
+    # config/ddf_basis.json names stopped publishers and is switched on.
+    ddf_basis: str = "charts"
 
     @property
     def starting_slots(self) -> int:
@@ -1368,7 +1384,7 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
         _price(d, budgets_proj if budgets_proj is not None and d["family"] == "projection" else budgets,
                pie, timing_factor)
 
-    rows = _rows(sources, details, pos_of, inc, selection, m, hidden or set(), basis)
+    rows = _rows(sources, details, pos_of, inc, selection, m, hidden or set(), basis, league.ddf_basis)
     for i, r in rows.items():
         by_src = {k: details[k]["players"][i]["lineup_share"] for k in sources
                   if i in details[k]["players"] and details[k]["players"][i]["lineup_share"] is not None}
@@ -1541,7 +1557,7 @@ def _ddf(values: dict, keys: list, hidden: set | None = None) -> dict:
 
 
 def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: dict,
-          hidden: set | None = None, basis: dict | None = None) -> dict:
+          hidden: set | None = None, basis: dict | None = None, ddf_basis: str | None = None) -> dict:
     """VP-6.1 - 6.3: one row per player any source lists."""
     asked = normalize_basis(basis, list(sources))
     plan = None
@@ -1568,11 +1584,13 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
                 e = d["positions"][pos]["imputation_ratios"][i]
                 est[key] = e["path"]
         ddf = {}
-        for version, fam in DDF_FAMILY.items():
+        for version in DDF_FAMILY:
+            fam = version_family(version, ddf_basis)
             # JEG-930 (Jeremy, 2026-10-23): the charts-only version ignores the blend selection.
             keys = [k for k in inc if (fam is None or sources[k].family == fam) and (sel is None or version == "charts" or k in sel)]
             # JEG-1073: no fallback to the other family. With no chart in I
-            # the blended DDF Value is unavailable (null).
+            # the blended DDF Value is unavailable (null). JEG-1886: a
+            # projections cutover is the named switch, not a fallback.
             if plan is not None and version == "blended":
                 ddf[version] = _ddf_weighted(adj, plan["keys"], plan["weights"])
             else:
@@ -1756,6 +1774,14 @@ class Inputs:
             if n is not None and n == int(n):
                 key_of[slug] = int(n)
         return cls(fx, canon, key_of, today or today_ny(), {})
+
+    @property
+    def ddf_basis(self) -> str:
+        """JEG-1886: the fixture's `ddf_basis` block (the published copy, written
+        by make sync), else config/ddf_basis.json."""
+        from ddf_basis import basis_of, published_block
+        block = self.fixture.get("ddf_basis")
+        return basis_of(block if isinstance(block, dict) else published_block())
 
     def section(self, source: str) -> dict | None:
         sec = (self.fixture.get("sources") or {}).get(source)
@@ -2011,7 +2037,7 @@ class Setting:
             position_shares=position_shares, bench_share_override=bench_share_override,
             league_rostered=tuple(league_rostered) if league_rostered is not None else None,
             bench_level=bench_level, league_reserve=tuple(league_reserve or ()),
-            ddf_split=resolve_ddf_split(ddf_split))
+            ddf_split=resolve_ddf_split(ddf_split), ddf_basis=inp.ddf_basis)
         self.pos_of = {k: p["pos"] for k, p in inp.players.items()}
         self._current = None
         self._prior = None
@@ -2317,7 +2343,7 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
         out["views"][view] = s.rows(view)
     out["estimated"] = {i: dict(r["estimated"]) for i, r in res["rows"].items() if r["estimated"]}
     for version, name in DDF_VERSIONS.items():
-        fam = DDF_FAMILY[name]
+        fam = version_family(name, s.league.ddf_basis)
         inputs = [k for k in st["included"] if fam is None or FAMILY[k] == fam]
         # JEG-1044: under a reader basis the blended version's inputs are the
         # basis' sources in I (any family); none in I = the default.

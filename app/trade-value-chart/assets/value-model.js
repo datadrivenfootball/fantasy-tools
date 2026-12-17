@@ -1927,7 +1927,13 @@
     // version is the alternate. This reverses JEG-804. With no chart in I the
     // blended value is unavailable (null), never a fallback to projections
     // (Jeremy, 2026-10-25).
-    var blendedI = chartsI;
+    // JEG-1886 (Jeremy, 2026-12-09): input.ddfBasis "projections" is the named
+    // projections cutover while trade-value publishers have stopped publishing
+    // (config/ddf_basis.json, announced on the page): the blended value is the
+    // projections version. Anything else keeps the charts. Python twin:
+    // value_reference.blended_family.
+    var ddfBasis = input.ddfBasis === "projections" ? "projections" : "charts";
+    var blendedI = ddfBasis === "projections" ? projI : chartsI;
     var versionSources = {
       blended: blendedI,
       charts: chartsI,
@@ -2179,6 +2185,8 @@
       defaultRanking: defaultRanking,
       timingFactor: timingFactor
     };
+    // JEG-1886: present only during a projections cutover, so the default result is unchanged.
+    if (ddfBasis === "projections") result.ddfBasis = ddfBasis;
     // JEG-1569: present only on the "charts" split, so the live result is unchanged.
     if (ddfSplit === "charts") {
       result.ddfSplit = splitCharts.length ? "charts" : "all";
