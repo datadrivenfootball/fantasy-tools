@@ -263,21 +263,35 @@ class PrivateOutputTest(unittest.TestCase):
                      "<script>var a = 1/*<private>*/ + 2/*</private>*/;</script></div>")
         self.assertEqual(html_fence_misplacements(good_page), [])
 
-    @unittest.skipUnless(os.environ.get("PUBLIC_PRIVATE_BASE"), "set PUBLIC_PRIVATE_BASE=<git ref> to compare with it")
     def test_private_output_unchanged_since_base(self):
-        # For a PR that only fences (JEG-1908): PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every fenced file,
-        # minified, equals the same file at the base. Not a default check: a later PR may change private code on purpose.
-        base = os.environ["PUBLIC_PRIVATE_BASE"]
+        # JEG-1968: runs by default using git merge-base HEAD origin/main; falls back to PUBLIC_PRIVATE_BASE env var;
+        # skips cleanly when neither is available. Covers every changed app/ file (not only fenced ones), so a PR that
+        # adds only fences cannot accidentally alter the private build.
+        base = os.environ.get("PUBLIC_PRIVATE_BASE")
+        if not base:
+            proc = subprocess.run(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True, text=True)
+            if proc.returncode != 0:
+                self.skipTest("origin/main not available and PUBLIC_PRIVATE_BASE not set")
+            base = proc.stdout.strip()
+        # Files changed in app/ between base and HEAD (web extensions only, no dist outputs).
+        diff = subprocess.run(["git", "diff", "--name-only", base, "HEAD", "--", "app/next/", "app/v2/"],
+                              cwd=ROOT, capture_output=True, text=True)
+        changed = [l for l in diff.stdout.splitlines() if Path(l).suffix in (".html", ".js", ".css")]
+        # Also include all currently fenced files even if not changed in this PR (original coverage).
+        candidates = sorted(set(changed) | set(self.files))
         old = {}
-        for rel in self.files:
+        for rel in candidates:
             proc = subprocess.run(["git", "show", f"{base}:{rel}"], cwd=ROOT, capture_output=True, text=True)
             if proc.returncode == 0:
                 old[f"base/{rel}"] = proc.stdout
-        self.assertTrue(old, f"no fenced file exists at {base}")
+        if not old:
+            self.skipTest(f"no app/ file exists at {base}")
         for key, text in minified(old).items():
             rel = key[len("base/"):]
             with self.subTest(rel):
-                self.assertEqual(self.min[f"raw/{rel}"], text, f"{rel}: private output differs from {base}")
+                private_text = bps.apply_fences(self.raw.get(rel, (ROOT / rel).read_text(encoding="utf-8")), rel, public=False)
+                curr = minified({f"private/{rel}": private_text})[f"private/{rel}"]
+                self.assertEqual(curr, text, f"{rel}: private output differs from {base}")
 
 
 class StringTableTest(unittest.TestCase):
@@ -440,7 +454,8 @@ class BuildTest(unittest.TestCase):
         for gone in ("min-charts", "analyst-note", "chartAgreement", "meetsChartMin", "chartNames"):
             self.assertNotIn(gone, js)
         self.assertIn("meetsConsensus", js)
-        self.assertIn('id="consensus"', self.pages()["find.html"])
+        # JEG-1968: Agreement filter is hidden in the public build (no agreement server; all null empties Find).
+        self.assertNotIn('id="consensus"', self.pages()["find.html"])
 
     def test_public_league_path(self):
         # The public league path: no Analyst charts / Live market sides; the partner tie-break is DDF starters / Market
