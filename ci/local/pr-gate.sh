@@ -90,7 +90,9 @@ post_status pending "Local gate running on this Mac"
 CHANGED="$(mktemp)"
 DRAFT_LANE=0
 if base="$(git merge-base origin/main "${SHA}" 2>/dev/null)"; then
-  git diff --name-only "${base}" "${SHA}" > "${CHANGED}"
+  # --no-renames lists both sides of a move, so a file moved into a draft path
+  # still counts as a change to its old (non-draft) path (Codex P1 on PR 2646).
+  git diff --no-renames --name-only "${base}" "${SHA}" > "${CHANGED}"
   if "${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --check-draft-only "${CHANGED}" 2>>"${LOG}"; then
     DRAFT_LANE=1
     STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --steps "${WT}")"

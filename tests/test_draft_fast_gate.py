@@ -85,3 +85,14 @@ class IsDraftOnlyTest(unittest.TestCase):
             "tools/draft_",
         }
         self.assertEqual(set(DRAFT_PREFIXES), expected)
+
+
+class RenameSourcePathTest(unittest.TestCase):
+    """A file moved into a draft path must not pass as draft-only (Codex P1, PR 2646)."""
+
+    def test_moved_file_lists_old_path(self):
+        self.assertFalse(is_draft_only(["app/next/ai.html", "docs/draft-tool/ai.html"]))
+
+    def test_pr_gate_diff_lists_both_sides_of_a_rename(self):
+        gate = (Path(__file__).resolve().parents[1] / "ci" / "local" / "pr-gate.sh").read_text()
+        self.assertIn('git diff --no-renames --name-only "${base}" "${SHA}"', gate)
