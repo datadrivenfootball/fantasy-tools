@@ -8,8 +8,9 @@
 #     gate in ci/local/triggers.py or a manual run; result in ~/ddf-runner/gates/results).
 # Then it squash-merges with --admin (the required checks are pinned to the GitHub
 # Actions app, so nothing we post can satisfy them), pinned to the gated commit.
-# Merges run one at a time. The poller deploys the site within about a minute,
-# because a merged PR is a human commit on main (ci/local/triggers.py).
+# Merges run one at a time. A merged PR is a human commit on main, so the poller
+# deploys the site (ci/local/triggers.py), in about 5 to 6 minutes, longer when
+# the runner is busy.
 
 set -euo pipefail
 
@@ -60,4 +61,4 @@ esac
 echo "merge-pr: gate passed at ${sha:0:9}; squash-merging PR ${PR}"
 gh pr merge "${PR}" --repo "${SLUG}" --admin --squash --match-head-commit "${sha}"
 merged="$(gh pr view "${PR}" --repo "${SLUG}" --json mergeCommit --jq .mergeCommit.oid)"
-echo "merge-pr: merged as ${merged}. The site deploy starts within about a minute; log: ~/Library/Logs/ddf-runner/*-trigger-pages.yml.log"
+echo "merge-pr: merged as ${merged}. The site deploy takes about 5 to 6 minutes, longer when the runner is busy; log: ~/Library/Logs/ddf-runner/*-trigger-pages.yml.log"
