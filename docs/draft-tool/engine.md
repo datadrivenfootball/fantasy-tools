@@ -350,10 +350,59 @@ auction loaded nothing changes (state, link and board are byte-identical;
 - **Use:** the hook is `DraftTendencies.hookFor(heat, key)`, passed as
   `opponentModel(..., {tendency})`. Today only the board card's
   league-history note passes it: the room's expected price (clearing) with
-  and without history. Board numbers (walk-away, push floor, buy limit),
-  `pushFloors` and `nominationPlays` do not use heat (pinned by
-  `test_board_numbers_do_not_use_heat`); feeding it into them changes
-  values and is an open decision. The note goes once the draft settles:
-  36 sales of any position (K/DEF included), or 6 at his position.
+  and without history. Board numbers (walk-away, push floor, buy limit) do
+  not use heat (pinned by `test_board_numbers_do_not_use_heat`).
+  `pushFloors` and `nominationPlays` take it per player through
+  `options.tendencyFor` (JEG-1940, decided 2026-12-11; see "Opponent flags
+  and room heat"); the board passes it once the Phase 2 wiring lands.
+  The note goes once the draft settles: 36 sales of any position (K/DEF
+  included), or 6 at his position.
 - **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
   auction results page yet.
+
+## Opponent flags and room heat (JEG-1957, JEG-1940)
+
+Decisions O1 and O2 (Jeremy, 2026-12-14, on JEG-1668) are what
+`opponentModel` already computed in Phase 0: willingness `min(max bid, room
+price x need x tendency)`, need 1 / 0.6 / 0, room price the inflated market
+blended 50/50 with the inflated platform price, clearing `min(w1, w2 + $1)`.
+The `min` with w1 only binds when the top two rivals are within $1 of each
+other (the usual case: two rivals with an open starter and enough money have
+the same willingness), since the top rival will not pay past his own limit.
+Each rival row now also carries `uncapped`, his willingness before the
+max-bid cap (the money he would need).
+
+`opponentFlags(state, key, options)` gives the four flags; `opponentBoard`
+gives them for every available player with one inflation cache and one
+scarcity per position. Nothing visible reads them yet (Phase 2 flag).
+
+| Flag | Set when |
+| --- | --- |
+| Bid | Our walk-away >= cost to win + $2, where cost to win = the top rival's limit + $1 (w1 + $1; $1 with no rival). Jeremy, 2026-12-17, option C ("Both"): Bid means we can actually buy him at a discount. The research rule compared with clearing, which flags players one rival will outbid us on (worked example P5: clearing $2, cost to win $20.75, walk-away $9: no Bid) |
+| Uncontested | At most one rival has an open starting slot for him and max bid >= his uncapped willingness |
+| Drain | Two or more rivals with an open starting slot are willing to pay over our walk-away |
+| Scarcity | Rivals with an open starting slot at his position / players left in the position's best tier still on the board > 1.0. Needs tiers (`options.tiers`, the model's `tiers`); null without |
+
+**Cheap room** (Jeremy, 2026-12-17, option C) is a separate row field, not a
+fifth flag: `cheapRoom` holds the clearing price (`min(w1, w2 + $1)`, the
+runner-up rival's limit + $1) when our walk-away >= clearing + $2, and is null
+otherwise. It is set whether or not Bid fires: P5 shows no Bid and a cheap
+room of $2. Clearing never exceeds the cost to win, so every Bid also has a
+cheap room. With no rival, walk-away is the $1 minimum (we never pay past the
+top rival's max bid + $1), so neither is set; Uncontested covers that case.
+The `bidAgainst` switch is gone: cost to win is the only Bid rule, and no
+caller used the switch. The board's display of the note is JEG-1980.
+`VisibleNumbersPinned` in `tests/test_draft_opponent_model.py` pins
+walk-away, buy limit, rule B and the engine board rows (SHA-256 of the worked
+example's rows) at their values from before the change.
+
+**Room heat in the opponent paths.** `options.tendencyFor(key)` returns the
+tendency for one player; callers pass `k => DraftTendencies.hookFor(heat, k)`.
+It wins over a single `options.tendency` and flows through `pushFloors`,
+`nominationPlays`, `opponentFlags` and `opponentBoard`. With no past auction
+loaded the hook is undefined and every output is byte-identical. Heat moves
+rival willingness, so it moves the clearing price, the classification, rule C
+and the nomination plays; it never moves walk-away, buy limit or rule B (no
+rival estimate enters them). Pinned in `tests/test_draft_opponent_model.py`,
+with a per-sale timing check (board, heat, flags for every player and the
+plays: about 5 ms median, 11 ms worst on the 12-team fixture).
