@@ -199,8 +199,9 @@ class PhoneContextRowTest(unittest.TestCase):
                             self.assertTrue(page.locator(control).is_visible(), state)
                             self.assertEqual(page.evaluate("() => DDFOverrides.count()"), 0 if state == "reset" else 1)
                         page.set_viewport_size({"width": 1440, "height": 900})
-                        page.wait_for_timeout(100)
-                        self.assertTrue(page.evaluate("() => Boolean(document.querySelector('#v2Context #v2OvBar'))"))
+                        # The bar moves on the matchMedia change event; a fixed 100 ms wait raced it on a loaded gate
+                        # machine (failed intermittently 2026-12-05 and 2026-12-15), so wait for the move itself.
+                        page.wait_for_function("() => Boolean(document.querySelector('#v2Context #v2OvBar'))", timeout=5000)
                         page.set_viewport_size({"width": width, "height": height})
                         page.wait_for_timeout(100)
                         self.assertLessEqual(page.evaluate(MEASURE)["height"], ONE_LINE_MAX)

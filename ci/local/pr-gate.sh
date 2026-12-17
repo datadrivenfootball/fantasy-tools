@@ -77,6 +77,7 @@ fi
 cleanup() {
   [ "${FINISHED}" -eq 1 ] || post_status error "Local gate stopped before it finished"
   git worktree remove --force "${WT}" >/dev/null 2>&1 || rm -rf "${WT}"
+  [ -z "${MAIN_WT:-}" ] || git worktree remove --force "${MAIN_WT}" >/dev/null 2>&1 || rm -rf "${MAIN_WT}"
   rm -rf "${GATE_LOCK}"
 }
 trap cleanup EXIT
@@ -102,8 +103,117 @@ export RUNNER_TEMP="${GH_FILES}/runner-temp"
 mkdir -p "${RUNNER_TEMP}"
 SUMMARY="${GATE_HOME}/summary-${SHORT}-$$.txt"
 
+MAIN_SHA="$(git rev-parse origin/main)"
+MAIN_WT=""
+MAIN_READY=0
+# The main comparison uses the PR's pinned data snapshot (JEG-1923), so "fails on
+# main" means main's code fails on the same data. The cache key holds both.
+SNAP_TREE="$(git rev-parse -q --verify "${SHA}:tests/data-snapshot" 2>/dev/null || echo live)"
+MAIN_TESTS_CACHE="${GATE_HOME}/results/main-${MAIN_SHA:0:12}-${SNAP_TREE:0:12}-tests.json"
+
+# A main worktree. The registry and baseline_reds.py are read from it, never from
+# the PR, so a PR cannot excuse its own failures by adding a registry entry.
+ensure_main_wt() {
+  [ -z "${MAIN_WT}" ] || return 0
+  MAIN_WT="${GATE_HOME}/wt-main-${MAIN_SHA:0:9}-$$"
+  git worktree add -q --detach "${MAIN_WT}" "${MAIN_SHA}" 2>>"${LOG}" || { MAIN_WT=""; return 1; }
+}
+
+# Build main the way the PR's steps were built: the PR's data snapshot, then make sync.
+prepare_main_build() {
+  [ "${MAIN_READY}" -eq 0 ] || return 0
+  ensure_main_wt || return 1
+  echo "=== main comparison: building ${MAIN_SHA:0:9} on the PR's data snapshot" >> "${LOG}"
+  if [ -f "${WT}/tests/use_data_snapshot.py" ]; then
+    rm -rf "${MAIN_WT}/tests/data-snapshot"
+    cp -R "${WT}/tests/data-snapshot" "${MAIN_WT}/tests/data-snapshot" || return 1
+    "${VENV}/bin/python" "${WT}/tests/use_data_snapshot.py" --apply --force --root "${MAIN_WT}" >> "${LOG}" 2>&1 || return 1
+  fi
+  (cd "${MAIN_WT}" && make sync) >> "${LOG}" 2>&1 || return 1
+  MAIN_READY=1
+}
+
+# verify_on_main test1 test2 ...
+# Returns 0 only if every test also fails on origin/main (cached or run now).
+verify_on_main() {
+  local tests=("$@")
+  local cached="{}"
+  [ -f "${MAIN_TESTS_CACHE}" ] && cached="$(cat "${MAIN_TESTS_CACHE}")"
+
+  local uncached
+  uncached="$("${VENV}/bin/python" -c "
+import json, sys
+d = json.loads(sys.argv[1])
+print('\n'.join(t for t in sys.argv[2:] if t not in d))
+" "${cached}" "${tests[@]}")"
+
+  if [ -n "${uncached}" ]; then
+    prepare_main_build || return 1
+    local run_log
+    run_log="$(mktemp)"
+    (cd "${MAIN_WT}" && "${VENV}/bin/python" -m unittest -v ${uncached} 2>&1) > "${run_log}" || true
+    cat "${run_log}" >> "${LOG}"
+    local new_results
+    new_results="$(cd "${MAIN_WT}" && "${VENV}/bin/python" -c "
+import json, sys
+from pipelines.baseline_reds import results
+r = results(open(sys.argv[1]).read())
+print(json.dumps({t: ('fail' if o == 'red' else 'pass') for t, o in r.items()}))
+" "${run_log}")" || { rm -f "${run_log}"; return 1; }
+    rm -f "${run_log}"
+    cached="$("${VENV}/bin/python" -c "
+import json, sys
+existing = json.loads(sys.argv[1])
+existing.update(json.loads(sys.argv[2]))
+print(json.dumps(existing))
+" "${cached}" "${new_results}")"
+    printf '%s' "${cached}" > "${MAIN_TESTS_CACHE}"
+  fi
+
+  "${VENV}/bin/python" -c "
+import json, sys
+d = json.loads(sys.argv[1])
+tests = sys.argv[2:]
+sys.exit(0 if tests and all(d.get(t) == 'fail' for t in tests) else 1)
+" "${cached}" "${tests[@]}"
+}
+
+# check_step_inherited <step_log_content>
+# Returns 0 and sets INHERIT_TICKETS if every failure in the step log has an entry
+# in main's registry AND also fails on current origin/main.
+INHERIT_TICKETS=""
+check_step_inherited() {
+  local step_log="$1"
+  ensure_main_wt || return 1
+  local check_json
+  check_json="$(printf '%s' "${step_log}" | (cd "${MAIN_WT}" && \
+    "${VENV}/bin/python" -m pipelines.baseline_reds --check-inherited --context local \
+      --registry "${MAIN_WT}/docs/baseline-reds/registry.json") 2>>"${LOG}")" \
+    || return 1
+
+  local all_known failing_tests
+  all_known="$("${VENV}/bin/python" -c "import json,sys; print(json.load(sys.stdin)['all_known'])" \
+    <<< "${check_json}")"
+  [ "${all_known}" = "True" ] || return 1
+
+  failing_tests=($("${VENV}/bin/python" -c "
+import json, sys
+print(' '.join(json.load(sys.stdin)['failing_tests']))
+" <<< "${check_json}"))
+  [ "${#failing_tests[@]}" -gt 0 ] || return 1
+
+  verify_on_main "${failing_tests[@]}" || return 1
+
+  INHERIT_TICKETS="$("${VENV}/bin/python" -c "
+import json, sys
+d = json.load(sys.stdin)
+print(', '.join(sorted(set(d['entries'].values()))))
+" <<< "${check_json}")"
+}
+
 echo "PR gate for ${SHA} (${COUNT} steps). Full log: ${LOG}" | tee -a "${LOG}"
 failed=()
+inherited=()
 for i in $(seq 0 $((COUNT - 1))); do
   step="$(printf '%s' "${STEPS_JSON}" | python -c "import json,sys; print(json.dumps(json.load(sys.stdin)[${i}]))")"
   name="$(printf '%s' "${step}" | python -c 'import json,sys; s=json.load(sys.stdin); print(s["check"] + ": " + s["name"])')"
@@ -117,13 +227,20 @@ def value(v):  # ${RUNNER_TEMP} from gate_steps.py must expand; everything else 
 lines = ["set -eo pipefail"] + [f"export {k}={value(v)}" for k, v in s["env"].items()] + [s["run"]]
 print("\n".join(lines))' > "${script}"
   start=$(date +%s)
+  LOG_BEFORE="$(wc -c < "${LOG}" 2>/dev/null || echo 0)"
   echo "=== ${name}" >> "${LOG}"
   if (cd "${WT}" && bash "${script}") >> "${LOG}" 2>&1; then
     printf 'PASS  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
   elif [ "${blocking}" = "True" ]; then
     printf 'FAIL  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}"
-    failed+=("${name}")
-    printf 'FAIL  %s\n' "${name}" >> "${SUMMARY}"
+    STEP_LOG="$(tail -c "+$((LOG_BEFORE + 1))" "${LOG}")"
+    if check_step_inherited "${STEP_LOG}"; then
+      printf 'INHERITED  %s (baseline red on main; %s)\n' "${name}" "${INHERIT_TICKETS}" | tee -a "${LOG}" "${SUMMARY}"
+      inherited+=("${name}")
+    else
+      failed+=("${name}")
+      printf 'FAIL  %s\n' "${name}" >> "${SUMMARY}"
+    fi
   else
     printf 'WARN  %4ss  %s (continue-on-error in CI)\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
   fi
@@ -139,6 +256,9 @@ comment_pr() {
 }
 
 FINISHED=1
+if [ "${#inherited[@]}" -gt 0 ]; then
+  echo "PR gate: ${#inherited[@]} step(s) inherited from main baseline reds (not blocking): ${inherited[*]}" | tee -a "${LOG}"
+fi
 if [ "${#failed[@]}" -gt 0 ]; then
   echo "PR GATE FAILED ${SHA}: ${#failed[@]} blocking step(s) failed. See ${LOG}" | tee -a "${LOG}"
   echo "failed ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
@@ -147,8 +267,10 @@ if [ "${#failed[@]}" -gt 0 ]; then
   rm -f "${SUMMARY}"
   exit 1
 fi
-echo "passed ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
-post_status success "PR GATE PASSED (${COUNT} steps)"
+INHERIT_NOTE=""
+[ "${#inherited[@]}" -eq 0 ] || INHERIT_NOTE="; ${#inherited[@]} inherited from main"
+echo "passed${INHERIT_NOTE} ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
+post_status success "PR GATE PASSED (${COUNT} steps${INHERIT_NOTE})"
 comment_pr "PASSED"
 rm -f "${SUMMARY}"
-echo "PR GATE PASSED ${SHA}" | tee -a "${LOG}"
+echo "PR GATE PASSED ${SHA}${INHERIT_NOTE}" | tee -a "${LOG}"

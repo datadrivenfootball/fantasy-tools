@@ -22,8 +22,15 @@ FILES = sorted(p.name for p in APP.glob("*.js") if not p.name.startswith("audit-
 RETIRED = re.compile(r"Trade chart avg(?!erage)|(?<!\w)Fundamentals?\b(?! of)|fundamental evaluation|DDF Projections", re.I)
 
 
+FENCE_MARKER = re.compile(r"/\*</?private>\*/|/\*<public>|</public>\*/")
+
+
 def strings_of(source: str):
-    """The text of every line that is code, not a comment (a line starting with // or inside a block comment is skipped)."""
+    """The text of every line that is code, not a comment (a line starting with // or inside a block comment is skipped).
+
+    JEG-1908: public-build fence markers are removed first, so a fenced private line and the public replacement inside
+    /*<public> ... </public>*/ are both scanned as code (each is user-visible on its own site)."""
+    source = FENCE_MARKER.sub("", source)
     in_block = False
     for number, line in enumerate(source.split("\n"), 1):
         stripped = line.strip()
