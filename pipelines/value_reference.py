@@ -2191,11 +2191,11 @@ class Setting:
             for k in eligible:
                 if k not in prior:
                     excluded[k] = "no prior week"
-            # VP-6.1 in the prior week: a held or unpublished source that has
-            # the week saved is run and shown (its listed players get rows),
-            # never counted, as in the current week.
+            # VP-6.1: a source run in the current week may also be shown in
+            # the prior week without counting toward DDF. This includes an
+            # eligible source that could not be paired, but has that archive.
             for k in SOURCES:
-                if k in eligible or not current[k] or self.inp.section(k) is None:
+                if k in prior or not current[k] or self.inp.section(k) is None:
                     continue
                 entry, _why = history_entry(hist, k, current_week - 1)
                 nat = snapshot_natives(self.inp, k, entry, self.scoring) if entry else {}
