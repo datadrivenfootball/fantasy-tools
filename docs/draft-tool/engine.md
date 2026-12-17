@@ -248,43 +248,112 @@ the market judge B now trails A (A - B = +3.2 +/- 0.6 in the table above), so
 B's edge rests on the truth judge and should be re-checked with the USO
 auction and real-room tendencies.
 
-## Cheap-end fixes and spend-down policy (JEG-1739, 2026-12-10)
+## Cheap-end simulator and inflation re-test (JEG-1739, 2026-12-16)
 
-Three changes to `tools/draft_sim.mjs`:
+**Simulator changes** (`tools/draft_sim.mjs`):
 
-1. **Rival nomination** was picking the top-3 market-priced candidates
-   uniformly. Changed to an exponential-decay weighted draw from the full
-   pool (half-life 10 by rank). The #1 player is still most likely to be
-   nominated; a player ranked 11th gets half the weight; cheap tail players
-   get a realistic nonzero shot.
+1. **Rival nominations follow a real auction.** Rivals used to nominate at
+   random among the three priciest players they could roster, so cheap
+   players waited for a broke endgame. Now they draw a rank in their order
+   from a mix of two exponentials: with chance 0.85 the half-life is 5.5
+   ranks (the room's next star), otherwise 46 (sleepers, fades, fillers).
+   `tools/draft_nom_calibrate.mjs` fits this by maximum likelihood to the
+   159 skill-player nominations of the USO 2026 auction, in sale order
+   (`tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt`).
+   Log-likelihood is -568.0, against -604.6 for one exponential (half-life
+   11.5). Only 34% of real nominations were in the top 3 left, the only
+   ranks the old rule could reach. One league and one season, and the fit
+   ignores the roster filter, because the paste does not say who nominated.
+2. **Rivals order the cheap end by ECR.** Both dollar curves price only
+   about 120 players, but 156 skill slots fill. Players past the curves
+   were ordered by key, i.e. at random. Now the order is market dollars,
+   then platform dollars, then FP ECR rank (`rivalOrder`;
+   `buildPrices` returns `ecrRank`).
+3. **Rival limits round to the nearest dollar,** not down. The runner-up
+   shift assumes a continuous limit, so flooring took $0.50 off every
+   rival limit.
+4. **Spend-down and room inflation under both rules.** Spend-down's factor
+   is `room + (personal - room) x share of our slots filled`. It is run as
+   `walkaway-spenddown` and `B-spenddown`, and room inflation as `B-room`.
+   Our own nominations still use the plain personal factor.
+5. **Cheap-end diagnostics.** Each policy now reports, per market price
+   band, the players sold, their mean price, their mean position in the
+   sale order and our buys (`results.<policy>.bands`).
 
-2. **Bid noise rounding** was `Math.floor`, which collapsed bids on $2–5
-   players to a single integer (e.g., a $3 room price always bid $2).
-   Changed to `Math.round`, which spreads cheap bids across a 2-unit range.
-   For expensive players ($10+), the difference is negligible.
-
-3. **Spend-down policy** (`walkaway-spenddown`) added to POLICIES. At each
-   bid it blends room and personal inflation by our roster-fill fraction:
-
-   ```
-   factor = roomFactor + (personalFactor − roomFactor) × (slotsFilledByUs / totalSlots)
-   ```
-
-   At draft start (share = 0) the board uses room inflation (conservative);
-   as slots fill the blended factor rises toward personal. The rule is
-   walkaway so there is no push logic to interact with.
-
-**Re-run needed.** The 300-draft table above predates these fixes. After
-merging this branch, re-run on Jeremy's Mac with the 2026 data files:
+**Inputs.** These inputs were rebuilt on 2026-12-16; the files are not in the
+repo. FP projections (snapshot 2026-09-11) and Vegas season lines
+(2026-09-12) came from Supabase. ESPN 2026 values and the FP half-PPR ECR
+page (updated 9/10) were fetched the same day. Main's simulator on these
+inputs gives B means of 216.7 (ours), 160.7 (market), 220.5 (truth) and 298.6
+(realized). Ours, market and truth are within about 1 point of the
+2026-11-27 table. The realized judge moved: walk-away with room inflation
+went from -27.4 to -47.0 against B.
 
 ```bash
 node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
   --ecr-dir <dir> --actuals data/inputs/weekly_actuals_2024_2026.csv \
   --drafts 300 --seed 2 > sim_jeg1739.json
+node tools/draft_nom_calibrate.mjs --fp fp.json --vegas vegas.json \
+  --espn espn.json --ecr-dir <dir> \
+  --paste tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt
 ```
 
-Then update the table with the new policy added. The existing defaults
-(B + personal) are not changed; any default change requires Jeremy's yes.
+**Results** (300 drafts, seed 2). Each row is the policy minus B, paired by
+seed (mean +/- standard error). "Main" is the old simulator on the same
+inputs.
+
+| Policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| Walk-away, room | -51.5 +/- 1.0 (main -60.7) | -74.4 +/- 1.0 (-88.8) | -9.7 +/- 0.9 (-7.4) | -34.8 +/- 3.6 (-47.0) | 93.0 |
+| Walk-away, personal | -0.6 +/- 0.7 (-10.5) | +4.5 +/- 0.9 (-3.4) | -4.5 +/- 0.6 (-4.9) | -12.1 +/- 3.6 (-55.5) | 1.3 |
+| Walk-away, spend-down | -7.4 +/- 1.0 | -4.2 +/- 1.1 | -7.1 +/- 1.0 | -32.1 +/- 3.9 | 3.9 |
+| A, personal | +4.1 +/- 0.6 (-7.8) | +15.2 +/- 0.9 (+2.8) | -2.9 +/- 0.4 (-4.5) | -2.2 +/- 3.1 (-39.1) | 2.0 |
+| B, room | -59.9 +/- 1.0 | -81.5 +/- 1.1 | -6.9 +/- 0.9 | -69.3 +/- 3.6 | 117.8 |
+| B, spend-down | -13.1 +/- 1.0 | -15.5 +/- 1.2 | -2.7 +/- 0.9 | -38.2 +/- 3.6 | 19.4 |
+| C, personal | +0.2 +/- 0.2 (-1.1) | +0.3 +/- 0.3 (-0.3) | -5.3 +/- 0.4 (-7.6) | -0.8 +/- 1.0 (-8.2) | 7.2 |
+
+B (personal) means per draft: 205.8 (ours), 143.5 (market), 218.4 (truth)
+and 266.5 (realized roster; 231.7 for starters). B leaves $7.2 unspent
+(main: $1.3).
+
+Inflation factor, same rule, every judge:
+
+| Contrast | Ours | Market | Truth | Realized |
+| --- | --- | --- | --- | --- |
+| Walk-away: personal - room | +50.9 +/- 1.0 | +78.9 +/- 1.1 | +5.2 +/- 1.0 | **+22.7 +/- 3.9** (main -8.5; 2026-11-27 -22.0) |
+| Walk-away: spend-down - personal | -6.8 +/- 1.0 | -8.7 +/- 1.0 | -2.6 +/- 1.1 | -20.0 +/- 3.9 |
+| B: personal - room | +59.9 +/- 1.0 | +81.5 +/- 1.1 | +6.9 +/- 0.9 | +69.3 +/- 3.6 |
+| B: spend-down - personal | -13.1 +/- 1.0 | -15.5 +/- 1.2 | -2.7 +/- 0.9 | -38.2 +/- 3.6 |
+
+The nomination change does almost all of this. With nominations alone and
+the old floor rounding, walk-away personal - room on the realized judge is
++22.4 +/- 3.7, and A - B is -7.4 +/- 3.2.
+
+What it shows:
+
+1. **Personal inflation now wins under every judge.** That holds with the
+   walk-away and with B. The realized loss on 2026-11-27 (-22.0) came from
+   the top-3 nomination rule: with room inflation we sat on cash until the
+   cheap end sold for $1.
+2. **Spend-down loses to personal everywhere.** That holds under both rules
+   and all four judges (-20.0 and -38.2 on the realized judge). Starting on
+   the room's factor leaves money for a cheap end that no longer comes last.
+   Spend-down still beats room inflation.
+3. **B against A is now split.** A beats B under the ours judge (+4.1) and
+   the market judge (+15.2). B beats A under the truth judge (+2.9 +/- 0.4).
+   The realized judge is a tie (-2.2 +/- 3.1). On 2026-11-27, B won under
+   every judge but market. No default is changed; the question is on
+   JEG-1739.
+4. **The cheap end is placed right but still priced low.** Sale positions
+   by market band match USO 2026. The mean position in the sale order is
+   0.13 / 0.29 / 0.43 / 0.63 / 0.81 from $35+ down to unpriced; USO's is
+   0.11 / 0.27 / 0.45 / 0.65 / 0.77. Prices do not match. The sim's $1-5
+   players sell for $2.58, against $4.58 in USO (1.5x their $2.99 market).
+   Unpriced players sell for $1.05, against $1.74. The +/-20% lognormal
+   noise is too narrow for cheap players. Giving rivals their own personal
+   factor was tried (20 drafts). It spent their cash but put it on $35+
+   players ($53.3), not on the cheap end ($2.62), so it was dropped. The
+   follow-up is JEG-1979.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 

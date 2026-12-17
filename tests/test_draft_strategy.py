@@ -227,10 +227,11 @@ class Simulator(unittest.TestCase):
 
 
 SIM_CHEAPEND_JS = """
-import { simulate, POLICIES } from './tools/draft_sim.mjs';
+import { simulate, POLICIES, rankDraw, spendDownFactor, rivalOrder, NOM_DRAW, BANDS } from './tools/draft_sim.mjs';
+import { nominationRanks, fitMixture } from './tools/draft_nom_calibrate.mjs';
 
-// Pool: enough players for 12 teams × 13 slots = 156 slots.
-// First 5 of each position are expensive ($30 down); rest are $3 "cheap end".
+// Pool: enough players for 12 teams x 13 slots = 156 slots. First few of
+// each position are expensive; the rest are a $3 cheap end.
 const players = {}, ours = {}, market = {}, platform = {}, values = {};
 const add = (k, pos, v) => { players[k]={pos,name:k}; ours[k]=v; market[k]=v; platform[k]=v; values[k]=v; };
 for (let i=1;i<=60;i++) add('rb'+i,'RB',i<=5?36-i*5:3);
@@ -241,29 +242,39 @@ const league = {teams:12,budget:200,minBid:1,slots:{QB:1,RB:2,WR:3,TE:1,FLEX:1,K
 const source = Object.fromEntries(Object.keys(ours).map(k=>[k,'proj']));
 const prices = {players,ours,market,platform,values,source};
 
-// Run 10 drafts of each policy; check fills, budget, determinism.
-const sdRuns = [];
-const sdPolicy = POLICIES.find(p => p.name === 'walkaway-spenddown');
-for (let d=0;d<10;d++) sdRuns.push(simulate({prices,league,policy:sdPolicy,draft:d,seed:9}));
-const sdAgain = simulate({prices,league,policy:sdPolicy,draft:0,seed:9});
+const byName = n => POLICIES.find(p => p.name === n);
+const sdRuns = [], bsdRuns = [];
+for (let d=0;d<10;d++) {
+  sdRuns.push(simulate({prices,league,policy:byName('walkaway-spenddown'),draft:d,seed:9}));
+  bsdRuns.push(simulate({prices,league,policy:byName('B-spenddown'),draft:d,seed:9}));
+}
+const sdAgain = simulate({prices,league,policy:byName('walkaway-spenddown'),draft:0,seed:9});
 
-// Nomination reach: run 30 drafts with walkaway-personal; collect unspent +
-// openLeft across runs — if cheap players (rb6-rb15) are never nominated,
-// some rivals will have open slots at end. All-fills proves they were nominated.
-const walkaways = [];
-const waPolicy = POLICIES.find(p => p.name === 'walkaway');
-for (let d=0;d<30;d++) walkaways.push(simulate({prices,league,policy:waPolicy,draft:d,seed:13}));
+// rankDraw on an even grid of u: counts per rank.
+const counts = Array(8).fill(0);
+for (let i=0;i<40000;i++) counts[rankDraw(8, (i+0.5)/40000, 2)] += 1;
+
+// Tail order: unpriced players by ECR rank, not by key.
+const order = rivalOrder(['z','a','m','top'], { market:{top:10}, platform:{}, ecrRank:{z:5,a:30,m:12} });
+
+// The fit recovers a known mixture from 1500 simulated nominations.
+let u = 0.5; const next = () => (u = (u * 9301 + 49297) % 233280) / 233280;
+const sim = [];
+for (let i=0;i<1500;i++) { const h = next() < 0.8 ? 3 : 30; sim.push({ rank: rankDraw(400, next(), h), poolSize: 400 }); }
+const fit = fitMixture(sim);
+const ranks = nominationRanks(['c','a','x','b'], ['a','b','c','d']);
 
 process.stdout.write(JSON.stringify({
-  policyNames: POLICIES.map(p=>p.name),
-  sdRuns, sdAgain,
-  walkaways,
+  policyNames: POLICIES.map(p=>p.name), sdRuns, bsdRuns, sdAgain, counts, order, fit, ranks, NOM_DRAW,
+  bandNames: BANDS.map(b=>b[0]),
+  spend: [spendDownFactor(1.2,1.6,0), spendDownFactor(1.2,1.6,1), spendDownFactor(1.2,1.6,0.25),
+          spendDownFactor(null,1.6,0.5), spendDownFactor(1.2,null,0.5)],
 }));
 """
 
 
 class SimulatorCheapEnd(unittest.TestCase):
-    """JEG-1739: nomination reach, bid noise, and spend-down policy."""
+    """JEG-1739: nomination draw, tail order, spend-down policy."""
 
     @classmethod
     def setUpClass(cls):
@@ -271,22 +282,48 @@ class SimulatorCheapEnd(unittest.TestCase):
                              capture_output=True, text=True, check=True, cwd=ROOT)
         cls.data = json.loads(res.stdout)
 
-    def test_spenddown_policy_in_list(self):
-        self.assertIn("walkaway-spenddown", self.data["policyNames"])
+    def test_factor_grid_under_walkaway_and_b(self):
+        names = set(self.data["policyNames"])
+        for n in ["walkaway-room", "walkaway", "walkaway-spenddown", "B-room", "B", "B-spenddown"]:
+            self.assertIn(n, names)
 
     def test_spenddown_fills_roster_within_budget(self):
-        for r in self.data["sdRuns"]:
+        for r in self.data["sdRuns"] + self.data["bsdRuns"]:
             self.assertTrue(r["filled"], f"open slots: {r.get('openLeft')}")
             self.assertGreaterEqual(r["unspent"], 0)
 
     def test_spenddown_is_deterministic(self):
         self.assertEqual(self.data["sdRuns"][0], self.data["sdAgain"])
 
-    def test_nomination_reach_all_drafts_fill(self):
-        """With weighted nomination, cheap players get nominated; every rival
-        fills their roster."""
-        for r in self.data["walkaways"]:
-            self.assertTrue(r["filled"], f"open slots after draft: {r.get('openLeft')}")
+    def test_spenddown_factor_moves_room_to_personal(self):
+        self.assertEqual(self.data["spend"], [1.2, 1.6, 1.3, 1.6, 1.2])
+
+    def test_rank_draw_halves_each_half_life(self):
+        c = self.data["counts"]
+        # Half-life 2 ranks: weights 1, 0.707, 0.5, ...; rank 2 is half of rank 0.
+        self.assertAlmostEqual(c[2] / c[0], 0.5, delta=0.01)
+        self.assertAlmostEqual(c[4] / c[2], 0.5, delta=0.02)
+        self.assertEqual(sum(c), 40000)
+
+    def test_unpriced_tail_ordered_by_ecr_not_key(self):
+        self.assertEqual(self.data["order"], ["top", "z", "m", "a"])
+
+    def test_fit_recovers_known_mixture(self):
+        f = self.data["fit"]
+        self.assertAlmostEqual(f["w"], 0.8, delta=0.08)
+        self.assertAlmostEqual(f["short"], 3, delta=1)
+        self.assertAlmostEqual(f["long"], 30, delta=8)
+
+    def test_nomination_ranks_track_the_shrinking_pool(self):
+        # c is 3rd of a,b,c,d; then a is 1st of a,b,d; x is not in the pool; b is 1st of b,d.
+        self.assertEqual([r["rank"] for r in self.data["ranks"]], [2, 0, 0])
+        self.assertEqual([r["poolSize"] for r in self.data["ranks"]], [4, 3, 2])
+
+    def test_band_diagnostics_count_every_sale(self):
+        for r in self.data["sdRuns"]:
+            self.assertEqual(len(r["bands"]), len(self.data["bandNames"]))
+            self.assertEqual(sum(b["n"] for b in r["bands"]), r["sales"])
+            self.assertLessEqual(sum(b["oursN"] for b in r["bands"]), 13)
 
 
 if __name__ == "__main__":
