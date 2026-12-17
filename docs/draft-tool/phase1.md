@@ -113,9 +113,11 @@ Yahoo and Sleeper paste lines that contain a 2-point conversion label are
 listed as read but not applied. The guard is `_unappliedPasteSetting`, which
 runs a regex `/\b(?:2|two)[ -]?(?:pt|point)s?\b/i` against the label text
 (trailing point values stripped): it catches labels such as `2 Pt`,
-`2-Pt`, `2 Point`, `two-point`, and `2pts`. Non-ASCII hyphens and alternate
-labels `2PC`/`2XP` are not matched and are silently dropped rather than
-listed as unrecognized (JEG-1962, PR 2647).
+`2-Pt`, `2 Point`, `two-point`, and `2pts`. Non-ASCII hyphens and alternate labels `2PC`/`2XP` are not matched by the
+guard. On Yahoo, an unrecognized offense line that ends in a value falls
+through to the offense catch-all and is listed as read but not applied. On
+Sleeper, there is no such fallthrough, so those lines are dropped without
+being listed (JEG-1962, PR 2647).
 
 ### TE premium
 
