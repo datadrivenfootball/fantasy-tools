@@ -109,11 +109,13 @@ price.
 
 ### 2-point conversion guard
 
-Two-point conversion scoring rows (`2PC`, `2XP`, ASCII-hyphen `2-Pt`) are
-excluded from the base scoring import on all platforms. They are listed as
-read but not applied. The guard uses exact string matching; non-ASCII hyphen
-variants and partial-line matches via `_unappliedPasteSetting` are follow-up
-work (JEG-1962).
+Yahoo and Sleeper paste lines that contain a 2-point conversion label are
+listed as read but not applied. The guard is `_unappliedPasteSetting`, which
+runs a regex `/\b(?:2|two)[ -]?(?:pt|point)s?\b/i` against the label text
+(trailing point values stripped): it catches labels such as `2 Pt`,
+`2-Pt`, `2 Point`, `two-point`, and `2pts`. Non-ASCII hyphens and alternate
+labels `2PC`/`2XP` are not matched and are silently dropped rather than
+listed as unrecognized (JEG-1962, PR 2647).
 
 ### TE premium
 
@@ -158,8 +160,8 @@ narrow screens. Fixed by adding `.tag.warn { font-size: 11px }` after
 | Stale warning | `test_draft_core.Staleness`, `test_draft_app_render.test_stale_warning` |
 | Worked example to the dollar | `test_draft_core.WorkedExample` (from a draft state), `test_draft_app_render.test_worked_example_on_the_board_to_the_dollar` (the drawn cells) |
 | Provenance labels round-trip | `tests/test_draft_provenance.js`, `test_draft_provenance_labels.js` (Node) |
-| TE premium import and pricing | `tests/test_draft_te_premium.py` (328 tests) |
-| League tendencies and render | `tests/test_draft_tendencies.py` (323 tests), `test_draft_tendencies_render.py` (165 tests) |
+| TE premium import and pricing | `tests/test_draft_te_premium.py` |
+| League tendencies and render | `tests/test_draft_tendencies.py`, `test_draft_tendencies_render.py` |
 | Values flow source-to-price | `tests/test_draft_values_flow.js` (Node) |
 | 390px stale-banner overflow | `test_draft_app_render` at 390px viewport |
 | Receptions -.25 pts import | `test_draft_league` (JEG-1838 regression) |
