@@ -1,28 +1,69 @@
-# Merging a PR: the rules used on 2026-10-22
+# Merging a PR
 
-The merge checks the lead ran on every PR merged on 2026-10-22 (PRs #795 to #821), restated as a runbook. It adds to `heavy-suites-and-hot-files.md` (hot files, one engine PR at a time) and `AGENTS.md` "Merge protocol". Owner ticket: JEG-874.
+How a PR gets from green to merged. The rules themselves are in `AGENTS.md`
+(Review and merge). This file covers the mechanics. Rewritten on 2026-12-12
+(JEG-1949) for the local runner: GitHub Actions is off, and checks run on the
+Mac mini. Hot files and heavy suites: `heavy-suites-and-hot-files.md`. The
+first version (JEG-874) is in git history.
 
 ## Before merging
 
-1. **The bot report matches the head.** The `preview.yml` run posts one "Preview build for `<sha>` (validate passed)" comment on the PR with the build tag, the dist manifest root, the artifact link and the rendered gate result. The `<sha>` must be the PR's current head (`gh pr view <n> --json headRefOid`). A report for an older head proves nothing about the commit you merge.
-2. **`v2-render` is green** on the head (`gh pr checks <n>`; about 4 to 5 minutes).
-3. **The PR is mergeable** (`gh pr view <n> --json mergeable`): no conflicts with `main`. If `UNKNOWN`, wait a minute and ask again.
-4. **Read the preview run's `make validate` step result**, not only the check mark. The preview job runs `make validate` with `RENDER_TESTS_REQUIRED=1`; the bot comment says "validate passed" only when it did. When the job fails, open the run (`gh run view <run id> --log-failed | grep -n -E "FAIL|Error" | head`) and name the failing test on the ticket.
-5. **Diff scope check for generated churn.** `gh pr view <n> --json files --jq '.files[].path'` must list only the files the PR claims. Regenerated `dist/`, `data/fixtures/current/`, `app/trade-value-chart/assets/*.json` or `players.json` in a front-end or docs PR mean `git add -A` ran after `make sync` or a render test; ask for them to be dropped unless the PR is a data refresh. (#806 carried `dist/assets/comparison-sources-data.json` and `dist/modules/comparison-sources-data.json` this way.)
-6. **Stacked PRs merge in order.** A PR that "contains" another's commits (#795 stacked on #791) merges after its base, and its preview must have run on a head that includes the merged base. After the base merges, re-check that the stacked PR is still mergeable and its report still matches its head.
-7. **Nav tab-count rule.** A PR that adds or removes a top-level tab must update every test that pins the tab list (`tests/test_v2_nav_render.py`, `test_v2_contract_render.py`, `test_v2_states_render.py`, the phone nav-width guards, `tests/rendered_gate/live.mjs` `V2_TABS` and `test_live_page_synthetic.py`) in the same PR, and the phone nav must still fit one row at 390 px (GL-13). Two tab PRs in flight at once (#808 Values auditing, #810 Writing) each had to merge `main` and re-run the nav tests before merging; #810 reverted #808's eight-tab compression once there were six tabs.
+1. **Gate green on the exact head.** The poller starts a gate on open PRs by
+   itself (`ci/local/triggers.py`). To start one by hand, run this from a
+   checkout of the repo:
+   `bash ~/ddf-runner/ci/local/pr-gate.sh --pr <n> <head sha>`
+   It posts a `local-gate` commit status and a PR comment, and its last line
+   is `PR GATE PASSED <sha>`. The log is in
+   `~/Library/Logs/ddf-runner/*-pr-gate-<short sha>.log`. A pass on an older
+   head proves nothing about the commit you merge
+   (`gh pr view <n> --json headRefOid`).
+2. **Reds inherited from main.** The gate marks a step INHERITED, not FAIL, only
+   when every failure also fails on current `origin/main` and has an entry in
+   `docs/baseline-reds/registry.json`. Anything else blocks.
+3. **The gate runs on a pinned data copy** (`data/.pr-gate-snapshot`), and the
+   date is pinned to that copy (`DDF_NOW`, set by the Makefile and
+   `tests/run_suite.py`). A PR fails only for its own changes. Never deploy a
+   checkout that still holds the snapshot: `deploy-cloudflare.sh` refuses.
+4. **One independent review** on that head, at the risk tier the coordinator
+   set (`AGENTS.md`). Discard reviews of older heads.
+5. **Mergeable.** `gh pr view <n> --json mergeable` shows no conflicts with
+   `main`. If it shows conflicts, the owner merges `origin/main` in (never a
+   rebase), and the new head gets a new gate and a delta review.
+6. **No generated churn.** `gh pr view <n> --json files --jq '.files[].path'`
+   lists only the files the PR claims. Regenerated `dist/`,
+   `data/fixtures/current/`, `app/trade-value-chart/assets/*.json` or
+   `players.json` in a front-end or docs PR means `git add -A` ran after
+   `make sync`. Drop them unless the PR is a data refresh.
+7. **Stacked PRs merge in order**, and the stacked PR's gate must run on a head
+   that includes the merged base.
+8. **Nav tab count.** A PR that adds or removes a top-level tab updates every
+   test that pins the tab list in the same PR: `tests/test_v2_nav_render.py`,
+   `test_v2_contract_render.py`, `test_v2_states_render.py`, the phone
+   nav-width guards, `V2_TABS` in `tests/rendered_gate/live.mjs` and
+   `test_live_page_synthetic.py`. The phone nav must still fit one row at
+   390 px (GL-13).
+9. **No yes from Jeremy is needed** (2026-12-12). A value-math PR posts its
+   before and after values on the ticket first. The merge publishes the site.
 
 ## Merge
 
-- Squash-merge. Final PR of a ticket: title is the bare id ("JEG-850 ..."); earlier PRs say "(part of JEG-850)".
-- Comment on the ticket: PR number, head sha, "bot report matched head", "v2-render green", what the lead checked and what is not yet verified (live site after deploy).
-- Published output changed: wait for Deploy dashboard, then `runbooks/verify-live.md`.
+- Mark the PR ready (`gh pr ready <n>`), then run
+  `bash ~/ddf-runner/ci/local/merge-pr.sh <n>`. It refuses drafts, PRs
+  that don't merge cleanly, and heads without a passing gate. It squash-merges
+  pinned to the gated commit, one merge at a time.
+- Engine PRs merge one at a time. Order across lanes: back-end engine, then
+  the front end that depends on it, then copy.
+- Title: the final PR of a ticket carries the bare id ("JEG-850 ..."). Earlier
+  PRs say "(part of JEG-850)".
 
-## When the preview log is unreadable until the run ends
+## After merging
 
-The preview job takes 54 to 67 minutes (completed runs on 2026-10-22: #815 54 min, #817 65 min, #809 67 min), and GitHub does not serve the step log while the job runs, so a `make validate` failure is invisible until the end. While waiting:
-
-- Run the targeted suites for the diff locally with `RENDER_TESTS_REQUIRED=1` (one machine at a time: `heavy-suites-and-hot-files.md`), and the test modules the PR touched.
-- Do not merge on `v2-render` alone: it runs only the v2 render modules, not `make validate`.
-- If the run fails, the first useful line is usually the `FAIL:` or `ERROR:` line of the validate step: `gh run view <run id> --log-failed | grep -n -E "^.*(FAIL|ERROR):" | head`.
-- A cancelled preview (a newer push on the same branch cancels the older run) is not a failure; wait for the run on the new head.
+- The poller deploys the site within about a minute. Confirm
+  `deploy-cloudflare.sh succeeded` and `run-workflow.sh done: pages.yml rc=0` in the newest
+  `~/Library/Logs/ddf-runner/*-trigger-pages.yml.log`,
+  then check the live site (`runbooks/verify-live.md`) when published output
+  changed.
+- Comment on the ticket: PR number, merged sha, the gate receipt and what is
+  not yet verified.
+- If main goes red, stop merging and diagnose. A revert goes through the same
+  gate.

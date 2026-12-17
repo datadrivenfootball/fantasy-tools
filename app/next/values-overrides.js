@@ -13,7 +13,7 @@ const isAdj=e=>!!(e&&typeof e==='object'&&e.type==='adjustment');
 const NEAR=4,LINK_BUDGET=1800;
 
 /* basis config */
-const SINGLE_ORDER=['fantasycalc','usatoday','fantasypros','cbs','espn','cbsros','razzball'];
+/*<private>*/const SINGLE_ORDER=['fantasycalc','usatoday','fantasypros','cbs','espn','cbsros','razzball'];
 const DEFAULT_SOURCES=['fantasycalc','usatoday','fantasypros','cbs'];
 const SRC_LABELS={espn:'ESPN',cbsros:'CBS rest of season',razzball:'Razzball',fantasycalc:'FantasyCalc',usatoday:'USA Today',fantasypros:'FantasyPros',cbs:'CBS trade chart'};
 const labelOf=k=>SRC_LABELS[k]||k;
@@ -70,7 +70,7 @@ function percents(){
 function applyBasis(){
   const e=E();if(!e)return;
   const rec=basisRecordLocal();e.setBasis(rec.mode==='default'?null:rec);
-}
+}/*</private>*//*<public>function syncBasisFromEngine(){}</public>*/
 
 /* picker state */
 let cur=null;let mode='absolute';let opts=[],act=-1;
@@ -154,19 +154,19 @@ function preview(){
 function renderEditor(keepField){
   const p=cur&&pRec(cur);const ed=$('ov-editor');if(!ed)return;
   if(!p){ed.hidden=true;return}ed.hidden=false;
-  const name=$('ov-name'),pos=$('ov-pos'),team=$('ov-team'),ddfEl=$('ov-ddf'),mktEl=$('ov-mkt'),curEl=$('ov-cur');
+  const name=$('ov-name'),pos=$('ov-pos'),team=$('ov-team'),ddfEl=$('ov-ddf'),/*<private>*/mktEl=$('ov-mkt'),/*</private>*/curEl=$('ov-cur');
   if(name)name.textContent=p.n;
   if(pos){pos.className='pos pos-'+p.pos;pos.textContent=p.pos}
   if(team)team.textContent=p.team||'';
   const base=p.base!=null?p.base:p.ddf;
   if(ddfEl)ddfEl.textContent=f1(base);
-  if(mktEl){
+/*<private>*/  if(mktEl){
     const D=V()&&V().D;const dp=D&&D.find(q=>q.key===String(cur));
     if(dp&&V().bs&&typeof V().bs.marketOf==='function')mktEl.textContent=f1(V().bs.marketOf(dp));
     else if(typeof p.cbs==='number'&&isFinite(p.cbs)&&typeof p.fc==='number'&&isFinite(p.fc))mktEl.textContent=f1((p.cbs+p.fc)/2);
     else mktEl.textContent='—';
   }
-  const e=E();const curEntry=e?e.overrides.get(String(cur)):null;const hasEntry=curEntry!==null&&curEntry!==undefined;
+/*</private>*/  const e=E();const curEntry=e?e.overrides.get(String(cur)):null;const hasEntry=curEntry!==null&&curEntry!==undefined;
   if(curEl){
     if(!hasEntry)curEl.textContent='= DDF';
     else if(isAdj(curEntry))curEl.textContent=sg(curEntry.delta)+' adj.';
@@ -329,8 +329,8 @@ $('ov-import')&&$('ov-import').addEventListener('click',()=>{
       const note=$('ov-import-note');
       if(!doc||typeof doc!=='object'||![1,2].includes(doc.v)||!doc.values){if(note)note.textContent='That file is not an overrides export, so nothing was changed.';return}
       const e=E();if(!e)return;const vl=VL();
-      let basisSet=false;
-      if(doc.basis&&doc.basis.mode&&doc.basis.mode!=='default'){e.setBasis(doc.basis);syncBasisFromEngine();renderBasis();basisSet=true;}
+      /*<private>*/let basisSet=false;
+      if(doc.basis&&doc.basis.mode&&doc.basis.mode!=='default'){e.setBasis(doc.basis);syncBasisFromEngine();renderBasis();basisSet=true;}/*</private>*//*<public>const basisSet=false;</public>*/
       const vals={};
       Object.keys(doc.values||{}).forEach(key=>{
         const raw=doc.values[key];const entry=vl?vl.normalizeEntry(raw):raw;if(entry!=null)vals[key]=entry;
@@ -344,7 +344,7 @@ $('ov-import')&&$('ov-import').addEventListener('click',()=>{
 });
 
 /* basis section */
-function renderBasis(){
+/*<private>*/function renderBasis(){
   const box=$('ov-basis-presets');if(!box)return;
   box.innerHTML='';
   const presets=[{id:'default',text:'Our method'}];
@@ -415,7 +415,9 @@ function renderBlendEditor(){
     wl.append(row);
   });
   box.append(wl);
-}
+}/*</private>*//*<public>function renderBasis(){}
+function updateBasisLabel(){}
+function renderBlendEditor(){}</public>*/
 
 /* what changes */
 function ranks(useBase){
@@ -445,10 +447,10 @@ function renderWhat(){
       let baseDB,effDB;try{baseDB=bs.makeDB(true);effDB=bs.makeDB(false)}catch(_){return}
       const b=fn(baseDB).slice(0,5),a=fn(effDB).slice(0,5);
       const bn=b.map(o=>o.p.n),an=a.map(o=>o.p.n);const L=side==='sell'?'Sell':'Buy';
-      const gap=o=>(o&&o.g)?('gap '+f1(Math.abs(o.g.g))+' '+o.g.c):'';
+      /*<private>*/const gap=o=>(o&&o.g)?('gap '+f1(Math.abs(o.g.g))+' '+o.g.c):'';/*</private>*//*<public>const gap=o=>(o&&o.p)?('DDF '+f1(o.p.ddf)):'';</public>*/
       a.forEach((o,i)=>{const j=bn.indexOf(o.p.n);
         if(j<0)rows.push({area:L,what:o.p.n+' enters '+L+' top 5',before:'not in top 5',after:'#'+(i+1)+(gap(o)?' · '+gap(o):''),changed:true});
-        else if(b[j]&&o.g&&b[j].g&&Math.abs(b[j].g.g-o.g.g)>=0.005)rows.push({area:L,what:o.p.n+' gap changes',before:'#'+(j+1)+(b[j].g?' · '+gap(b[j]):''),after:'#'+(i+1)+(o.g?' · '+gap(o):''),changed:true});
+        /*<private>*/else if(b[j]&&o.g&&b[j].g&&Math.abs(b[j].g.g-o.g.g)>=0.005)rows.push({area:L,what:o.p.n+' gap changes',before:'#'+(j+1)+(b[j].g?' · '+gap(b[j]):''),after:'#'+(i+1)+(o.g?' · '+gap(o):''),changed:true});/*</private>*//*<public>else if(b[j]&&Math.abs(b[j].p.ddf-o.p.ddf)>=0.005)rows.push({area:L,what:o.p.n+' value changes',before:'#'+(j+1)+' · '+gap(b[j]),after:'#'+(i+1)+' · '+gap(o),changed:true});</public>*/
         else if(i!==j)rows.push({area:L,what:o.p.n+' moves in '+L+' top 5',before:'#'+(j+1),after:'#'+(i+1),changed:true});
       });
       b.forEach((o,j)=>{if(!an.includes(o.p.n))rows.push({area:L,what:o.p.n+' leaves '+L+' top 5',before:'#'+(j+1)+(gap(o)?' · '+gap(o):''),after:'not in top 5',changed:true})});

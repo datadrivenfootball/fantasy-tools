@@ -1,0 +1,4 @@
+# JEG-1908: the public page build (pipelines/build_public_site.py; spec docs/public-build-spec.md section 8). Needs the
+# built dist/ the shard's sync made; PUBLIC_BUILD_REQUIRED=1 turns a missing build into a failure instead of a skip.
+shard: 2
+run: PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_build
