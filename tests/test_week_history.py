@@ -1108,6 +1108,12 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
                "the current data cannot form a transition with the newest week as the default view")
         print(f"::warning title=replay skipped::{why}")  # visible in CI, not a silent skip
         raise ReplayPremiseUnavailable(why)
+    missing = [src for src in lagging if src not in saved["sources"]]
+    if missing:
+        why = (f"transition replay: saved week-{week} has no data for {missing}; "
+               "source(s) may be held before that week was saved")
+        print(f"::warning title=replay skipped::{why}")  # visible in CI, not a silent skip
+        raise ReplayPremiseUnavailable(why)
     for src in lagging:
         entry = saved["sources"][src]
         index["served"][src] = {"week": week, "version": "snapshot", "fingerprint": entry["fingerprint"],
