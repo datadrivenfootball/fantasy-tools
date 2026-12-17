@@ -1124,7 +1124,8 @@ async function runPricedTool(
     // A player at 0 who was not at 0 last week: a reason from what get-values has (the trade charts, projections).
     const zeros = results.filter((r) => r.player && r.player.value <= ZERO);
     const reasons = new Map<number, { before: number; reason: string; week: number | null }>();
-    if (zeros.length && finderDeps?.analysis?.fetchAnalysis) {
+    // The reason names trade charts (inputs): never on the public profile, even if finderDeps is passed later.
+    if (!pub && zeros.length && finderDeps?.analysis?.fetchAnalysis) {
       try {
         const prior = await finderDeps.analysis.fetchAnalysis(s.scoring, s.teams, s.superflex, s.league, null, ["series", "prior"]);
         const rows = new Map(pageRows(prior).map((r) => [r.player_key, r]));

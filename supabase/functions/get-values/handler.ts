@@ -532,7 +532,7 @@ export function createHandler(profile: Profile = "private"): (req: Request) => P
 
     // JEG-1906: the public endpoint refuses what picks or names inputs (basis, split, include=charts/audit).
     if (pub) {
-      const refused = publicRequestError({ basis: rawBasis, split: rawSplit, include: rawInclude });
+      const refused = publicRequestError({ basis: rawBasis, split: rawSplit, include: rawInclude, league });
       if (refused) return Response.json({ error: refused }, { status: 400, headers: cors });
     }
 

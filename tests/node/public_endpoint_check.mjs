@@ -127,6 +127,10 @@ const valueCases = [
   ["values_week_asked", { scoring: "ppr", teams: 12, week: base.body.week }, 200],
   ["values_err_basis", { scoring: "ppr", teams: 12, basis: "fantasycalc" }, 400],
   ["values_err_split", { scoring: "ppr", teams: 12, split: "charts" }, 400],
+  // The league section cannot pick inputs either: mapLeague reads league.split as setting.ddf_split.
+  ["values_err_league_split", { scoring: "ppr", teams: 12, league: { split: "all" } }, 400],
+  ["values_err_league_split_charts", { scoring: "ppr", teams: 12, league: { ...custom, split: "charts" } }, 400],
+  ["values_err_league_basis", { scoring: "ppr", teams: 12, league: { basis: "fantasycalc" } }, 400],
   ["values_err_include_charts", { scoring: "ppr", teams: 12, include: "charts" }, 400],
   ["values_err_include_audit", { scoring: "ppr", teams: 12, include: "series,audit" }, 400],
   ["values_err_week_unavailable", { scoring: "ppr", teams: 12, week: 3 }, 400],
@@ -140,6 +144,18 @@ for (const [name, req, status] of valueCases) {
   assert.equal(res.status, status, `${name}: ${JSON.stringify(res.body).slice(0, 300)}`);
   record(name, res.body);
 }
+// league.split and league.basis get the same neutral 400 as the top-level fields, by POST body and by GET query.
+const splitError = (await askValues({ scoring: "ppr", teams: 12, split: "all" })).body;
+assert.deepEqual((await askValues({ scoring: "ppr", teams: 12, league: { split: "all" } })).body, splitError);
+assert.deepEqual((await askValues({ scoring: "ppr", teams: 12, basis: "fantasycalc" })).body,
+  (await askValues({ scoring: "ppr", teams: 12, league: { basis: "fantasycalc" } })).body);
+const viaQuery = await valuesHandler(new Request(
+  `${FN}/get-values-public?scoring=ppr&teams=12&league=${encodeURIComponent(JSON.stringify({ split: "all" }))}`,
+  { headers: { "x-forwarded-for": nextIp() } }));
+assert.equal(viaQuery.status, 400);
+const viaQueryBody = await viaQuery.json();
+assert.deepEqual(viaQueryBody, splitError);
+record("values_err_league_split_query", viaQueryBody);
 // The overrides case prices the override and says so.
 const ov = await askValues({ scoring: "ppr", teams: 12, ov: `${key}:50` });
 assert.equal(ov.body.value_context.overrides_applied, 1);

@@ -140,6 +140,45 @@ try {
     assert.ok(a === b, `mcp ${method} ${params?.name ?? ""}: reply changed\nbefore: ${a.slice(0, 400)}\nafter:  ${b.slice(0, 400)}`);
   }
   console.log(`mcp: ${calls.length} calls, private replies unchanged against ${ref.slice(0, 9)}`);
+
+  // The MCP HTTP layer (mcp/index.ts before, mcp/server.ts now): method, preflight, parse error, batch,
+  // notification-only (202) and the per-address rate limit (429 on the 61st request in a minute).
+  const mcpBefore = await handlerFrom(pathToFileURL(join(work, "supabase/functions/mcp/index.ts")).href);
+  const mcpAfter = await handlerFrom(pathToFileURL(join(ROOT, "supabase/functions/mcp/index.ts")).href);
+  const mcpRequest = (spec) => {
+    const headers = { "x-forwarded-for": spec.ip ?? `10.8.${++ip >> 8}.${ip & 255}`, ...(spec.headers ?? {}) };
+    if (spec.method === "GET" || spec.method === "OPTIONS") {
+      return new Request("https://fn.test/functions/v1/mcp", { method: spec.method, headers });
+    }
+    return new Request("https://fn.test/functions/v1/mcp", { method: "POST",
+      headers: { "content-type": "application/json", ...headers }, body: spec.raw ?? JSON.stringify(spec.body) });
+  };
+  const compareMcp = async (label, spec) => {
+    const a = await snapshot(await mcpBefore(mcpRequest(spec)));
+    const b = await snapshot(await mcpAfter(mcpRequest(spec)));
+    assert.deepEqual(b.headers, a.headers, `mcp http ${label}: headers changed`);
+    assert.equal(b.status, a.status, `mcp http ${label}: status changed`);
+    assert.ok(b.body === a.body, `mcp http ${label}: body changed\nbefore: ${a.body.slice(0, 300)}\nafter:  ${b.body.slice(0, 300)}`);
+    return a;
+  };
+  const note = { jsonrpc: "2.0", method: "notifications/initialized" };
+  const httpCases = [
+    ["GET", { method: "GET" }, 405],
+    ["preflight", { method: "OPTIONS", headers: { origin: "https://claude.ai" } }, null],
+    ["parse error", { raw: "{nope" }, 400],
+    ["batch", { body: [{ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
+      { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, note] }, 200],
+    ["notification only", { body: note }, 202],
+    ["single", { body: { jsonrpc: "2.0", id: 3, method: "tools/list", params: {} } }, 200],
+  ];
+  for (const [label, spec, status] of httpCases) {
+    const a = await compareMcp(label, spec);
+    if (status !== null) assert.equal(a.status, status, `mcp http ${label}: status ${a.status}`);
+  }
+  let limited = null;
+  for (let n = 1; n <= 61; n++) limited = await compareMcp(`rate ${n}`, { ip: "10.7.0.1", body: note });
+  assert.equal(limited.status, 429, "the 61st request in a minute is rate limited");
+  console.log(`mcp http: ${httpCases.length + 61} requests, private HTTP replies unchanged against ${ref.slice(0, 9)}`);
   console.log("ok");
 } finally {
   rmSync(work, { recursive: true, force: true });

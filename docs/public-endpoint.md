@@ -41,7 +41,10 @@ caller overrides him), `injury{status, label, level, body}`, `agreement` (`high`
   `marketConsensus`; `docs/public-data.md`). The node check holds the endpoint equal to `publicTable` at three cells:
   DDF Value, tier, Agreement, Market Consensus, prior and bench share, player for player.
 - `bench_share` is a percent at 1 dp, as the grid ships it (`docs/public-data.md`, call 3), not the private share.
-- Refused (400) before anything loads: `basis`, `split`, and any `include` but `series` and `prior`. Error texts name
+- Refused (400) before anything loads: `basis`, `split`, and any `include` but `series` and `prior`. `league.split`
+  and `league.basis` get the same 400 as the top-level fields (review of #2664: `mapLeague` reads `league.split` as
+  `setting.ddf_split`, so it picked inputs; nothing reads `league.basis` today). The other league fields (scoring,
+  teams, roster, bso, shares, weeks, inj, conf) are the caller's league, not a choice of inputs. Error texts name
   no input: a week with no values lists the weeks there are, an unreadable `ov` says what `ov` takes, and a failure
   inside the function is `{"error": "internal error"}` with no message.
 - CORS is `*` with no credentials. Rate limits and the answer cache are the private ones; log events are

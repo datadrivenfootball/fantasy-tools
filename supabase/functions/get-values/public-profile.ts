@@ -66,12 +66,20 @@ export function publicAttribution(siteUrl: string | null | undefined): string {
 
 /**
  * A request the public endpoint refuses before anything is loaded, or null. basis and split pick inputs, so they
- * are private; include takes series and prior only.
+ * are private, whether given at the top level or inside the league section (mapLeague reads league.split as
+ * setting.ddf_split; league.basis is read by nothing today and is refused so it never can be); include takes
+ * series and prior only. The other league fields (scoring, teams, roster, bso, shares, weeks, inj, conf) are the
+ * caller's league, not a choice of inputs.
  */
-export function publicRequestError(raw: { basis: unknown; split: unknown; include: unknown }): string | null {
+export function publicRequestError(
+  raw: { basis: unknown; split: unknown; include: unknown; league?: Record<string, unknown> | null },
+): string | null {
   const given = (v: unknown) => v !== null && v !== undefined && v !== "";
-  if (given(raw.basis)) return "basis is not available on this endpoint. Data Driven Football values follow one method.";
-  if (given(raw.split)) return "split is not available on this endpoint.";
+  const league = raw.league && typeof raw.league === "object" ? raw.league : {};
+  if (given(raw.basis) || given(league.basis)) {
+    return "basis is not available on this endpoint. Data Driven Football values follow one method.";
+  }
+  if (given(raw.split) || given(league.split)) return "split is not available on this endpoint.";
   if (given(raw.include)) {
     const parts = String(raw.include).split(",").map((s) => s.trim()).filter(Boolean);
     if (parts.some((p) => !PUBLIC_INCLUDES.includes(p))) {
