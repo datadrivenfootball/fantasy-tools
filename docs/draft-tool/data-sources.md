@@ -9,15 +9,43 @@ All test data is the **2026 season** and is labeled "2026 data". Every row
 carries the season the source itself states; a page for another season fails
 closed (`tests/test_draft_pull_parse.py`).
 
-## The daily pull
+## The pull schedule (seasonal cadence, JEG-1956)
+
+Two pg_cron jobs call the same edge function:
+
+| Season window | Job name | Cron | Rationale |
+| --- | --- | --- | --- |
+| January–May (off-season) | `draft-pull-weekly` | `15 11 * 1-5 1` | Mondays 11:15 UTC; sources update at most a few times a week |
+| June–December (pre-season through post-season) | `draft-pull-daily` | `15 11 * 6-12 *` | Daily 11:15 UTC (05:15 CST / 06:15 CDT); rankings and values move daily |
+
+Migration: `supabase/migrations/draft_pull_cadence_20261217.sql` (applied 2026-12-17, JEG-1956). Rollback: `supabase/rollbacks/draft_pull_cadence_20261217.sql` (restores the original flat `15 11 * * *` daily job).
+
+### Pull health check
+
+`tools/draft_pull_health.mjs` reads the newest `draft_pulls` row for each source and exits non-zero if any source is stale, failed, or missing. Stale limits match the cadence: **192 h (8 days) in January–May**, **36 h in June–December**. Output is one line suitable for pasting into a Linear comment.
+
+Usage:
+
+```
+node tools/draft_pull_health.mjs [--now <iso>] [--mock-data <json_file>]
+```
+
+- `--now <iso>` overrides the current time (for replays and tests).
+- `--mock-data <json_file>` skips the Supabase fetch and reads rows from a local JSON file (array of `{source, status, rows, pulled_at}`).
+
+Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary).
+
+## The pull components
 
 | Piece | File | State |
 | --- | --- | --- |
 | Parsers (shared Node/Deno) | `supabase/functions/draft-pull/parse.js` | Tested |
 | Edge function | `supabase/functions/draft-pull/index.ts` | Deployed 2026-11-27 (v1, verify_jwt on) |
 | Tables and view | `supabase/migrations/draft_tool_phase0_20261127.sql` (`draft_pulls`, `draft_market_values`, `draft_market_latest`) | Applied 2026-11-27 |
-| Daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, 11:15 UTC = 5:15 AM CST) | Applied 2026-11-27 |
+| Original flat daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, `15 11 * * *`) | Applied 2026-11-27; superseded by cadence migration |
+| Seasonal cadence schedule | `supabase/migrations/draft_pull_cadence_20261217.sql` | Applied 2026-12-17 (JEG-1956) |
 | Local runner | `tools/draft_pull.mjs` | Ran once 2026-11-27 |
+| Health check | `tools/draft_pull_health.mjs` | Added 2026-12-17 (JEG-1956) |
 
 The function pulls each source at most once per UTC day, so a repeat call
 costs nothing upstream and the public key is enough to trigger it. Every
