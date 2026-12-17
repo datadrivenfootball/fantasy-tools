@@ -1,13 +1,16 @@
 """Draft tool opponent model (JEG-1957, JEG-1940): the four flags per player
-(Bid, Uncontested, Drain, Scarcity), room heat feeding pushFloors and
+(Bid, Uncontested, Drain, Scarcity) and the cheap-room note, room heat feeding pushFloors and
 nominationPlays per player, and the 200 ms recompute gate with both on.
 
 Decisions (Jeremy, 2026-12-14, on JEG-1668): O1 willingness = min(max bid,
 inflated price x need), need 1 / 0.6 / 0; clearing = second-highest + $1.
-O2 the price is the platform blended with the market.
+O2 the price is the platform blended with the market. Bid (Jeremy,
+2026-12-17, option C): walk-away >= cost to win (top rival's limit + $1) +
+$2; cheapRoom carries the clearing price when walk-away >= clearing + $2.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import unittest
 
@@ -27,14 +30,63 @@ class FourFlags(unittest.TestCase):
     def test_qb_p5_one_rival_far_above_us(self):
         # Only C can roster a QB: willingness 19.75 (inflated market), w2 =
         # the $1 opener, clearing = min(19.75, 1 + 1) = 2. Our walk-away 9
-        # (personal factor 0.8). Bid (research A: walk-away >= clearing + $2)
-        # fires; against the cost to win (19.75 + 1) it does not.
+        # (personal factor 0.8). Bid compares with the cost to win, 19.75 +
+        # 1 = 20.75 (Jeremy 2026-12-17, option C): no Bid. The room is still
+        # cheap: walk-away 9 >= clearing 2 + $2, so cheapRoom carries $2.
         f = flags("P5")
         self.assertAlmostEqual(f["clearing"], 2)
         self.assertAlmostEqual(f["costToWin"], 20.75)
         self.assertEqual(f["walkAway"], 9)
-        self.assertEqual(f["flags"], {"bid": True, "uncontested": True, "drain": False, "scarcity": False})
-        self.assertFalse(flags("P5", "{bidAgainst:'costToWin'}")["flags"]["bid"])
+        self.assertEqual(f["flags"], {"bid": False, "uncontested": True, "drain": False, "scarcity": False})
+        self.assertEqual(f["cheapRoom"], 2)
+
+    def test_bid_is_cost_to_win_only(self):
+        # The bidAgainst switch is gone: passing it changes nothing.
+        self.assertEqual(flags("P5", "{bidAgainst:'clearing'}"), flags("P5"))
+
+    def test_bid_and_cheap_room_rules_on_every_player(self):
+        # Bid iff walk-away >= cost to win + $2; cheapRoom = clearing iff
+        # walk-away >= clearing + $2. Clearing never exceeds the cost to
+        # win, so Bid always comes with a cheap room.
+        r = _cjs(f"E.opponentBoard(st(),{{tiers:{json.dumps(TIERS)}}})")
+        seen = {"bid": 0, "cheapOnly": 0, "neither": 0}
+        for k, f in r.items():
+            wa, ctw = f["walkAway"], f["costToWin"]
+            clearing = 1 if f["clearing"] is None else f["clearing"]
+            self.assertEqual(f["flags"]["bid"], wa >= 1 and wa >= ctw + 2 - 1e-9, k)
+            self.assertEqual(f["cheapRoom"], clearing if wa >= clearing + 2 - 1e-9 else None, k)
+            if f["flags"]["bid"]:
+                self.assertIsNotNone(f["cheapRoom"], k)
+                seen["bid"] += 1
+            elif f["cheapRoom"] is not None:
+                seen["cheapOnly"] += 1
+            else:
+                seen["neither"] += 1
+        # The fixture exercises cheap-room-without-Bid (P5) and neither.
+        self.assertGreater(seen["cheapOnly"], 0)
+        self.assertGreater(seen["neither"], 0)
+
+    def test_bid_fires_when_the_top_rival_is_cold(self):
+        # P6 (WR), only C needs one. A room running 0.3x on him: C's limit
+        # 9.75 x 0.3 = 2.925, cost to win 3.925. Walk-away 8 (no rival
+        # estimate enters it) >= 3.925 + 2: Bid, with a cheap room of 2.
+        f = flags("P6", "{tendency:()=>0.3}")
+        self.assertAlmostEqual(f["costToWin"], 3.925)
+        self.assertEqual(f["walkAway"], 8)
+        self.assertTrue(f["flags"]["bid"])
+        self.assertEqual(f["cheapRoom"], 2)
+        # The same player in a normal room: cost to win 10.75, no Bid.
+        self.assertFalse(flags("P6")["flags"]["bid"])
+
+    def test_no_rival_no_bid(self):
+        # No rival can roster him: walk-away is the $1 minimum (we never pay
+        # past the top rival's max bid + $1), so neither Bid nor the cheap
+        # room is set; Uncontested carries it.
+        f = _cjs("E.opponentFlags(st({teams:W.teams.map(t=>t.id==='A'?t:Object.assign({},t,{open:{}}))}),'P5')")
+        self.assertEqual((f["rivals"], f["costToWin"], f["walkAway"]), (0, 1, 1))
+        self.assertFalse(f["flags"]["bid"])
+        self.assertIsNone(f["cheapRoom"])
+        self.assertTrue(f["flags"]["uncontested"])
 
     def test_rb_p7_two_needy_rivals_no_slot_for_us(self):
         # B (max 13) and C (max 27) both need an RB: willingness min(13,
@@ -72,6 +124,29 @@ class FourFlags(unittest.TestCase):
                  "const c=E.inflation(s,pl).factor;return [c,E.opponentModel(s,'P5').roomPrice]})()")
         platform_infl = 1 + 19 * r[0]
         self.assertAlmostEqual(r[1], 19.75 * 0.5 + platform_infl * 0.5)
+
+
+class VisibleNumbersPinned(unittest.TestCase):
+    """The Bid rule change (option C, 2026-12-17) touches only opponentFlags.
+    Walk-away, buy limit, push floor rule B and every engine board number
+    are pinned at their values from 486633cca (before the change)."""
+
+    BOARD_SHA256 = "99c8fa50ea527cf58041d30d72f8a8a22bc067d8d13c4b8ae21bf5a31cffc49a"
+
+    def test_walk_away_buy_limit_rule_b(self):
+        got = _cjs("Object.keys(W.players).map(k=>{const p=E.pushFloors(st(),k);return [k,p.walkAway,p.buyLimit,p.pushFloor.B]})")
+        self.assertEqual(got, [["P5", 9, 9, 9], ["P6", 8, 8, 8], ["P7", 0, 0, None], ["P8", 5, 5, 5],
+                               ["P9", 5, 5, 5], ["P10", 0, 0, None], ["P11", 1, 1, 1], ["P12", 1, 1, 1],
+                               ["P13", 1, 1, 1]])
+
+    def test_board_rows_byte_identical(self):
+        rows = _cjs("E.board(st()).rows")
+        blob = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+        self.assertEqual(hashlib.sha256(blob).hexdigest(), self.BOARD_SHA256)
+
+    def test_flags_walk_away_is_the_board_walk_away(self):
+        r = _cjs("(()=>{const b=E.opponentBoard(st());return E.board(st()).rows.every(x=>b[x.key].walkAway===x.walkAway)})()")
+        self.assertTrue(r)
 
 
 class HeatFeedsOpponentPaths(unittest.TestCase):

@@ -667,7 +667,7 @@
     sigma: 0.2,            // relative spread of a rival's limit around the estimate
     platformBlend: 0.5,    // room price = market x (1 - blend) + platform x blend
     benchStuckFactor: 0.5, // our value of a bench-only player, share of his price
-    targetMargin: 2,       // $ over the clearing price that makes him a target
+    targetMargin: 2,       // $ over the cost to win that makes him a target (and Bid)
     drainWeight: 0.5,      // what a rival dollar drained is worth to us (candidate C)
     stuckAllowance: 1      // most expected $ loss we accept on one push (candidate C)
   };
@@ -842,11 +842,12 @@
 
   // ------------------------------------------------------- opponent flags
   // Four flags per available player (O1-O2, Jeremy 2026-12-14; definitions
-  // from research-nominations-opponents.md section 1). Estimates only; no
-  // visible board number reads them (Phase 2 flag, JEG-1957).
-  //   bid          our walk-away is at least targetMargin ($2) over the
-  //                clearing price (options.bidAgainst "costToWin": over the
-  //                top rival's limit + $1 instead)
+  // from research-nominations-opponents.md section 1), plus the cheap-room
+  // note. Estimates only; no visible board number reads them (Phase 2 flag,
+  // JEG-1957).
+  //   bid          our walk-away is at least targetMargin ($2) over the cost
+  //                to win: the top rival's limit + $1 (Jeremy 2026-12-17,
+  //                option C). Bid means we can actually buy him at a discount.
   //   uncontested  at most one rival has a starting need and the money for
   //                him (max bid >= his uncapped willingness)
   //   drain        two or more rivals with a starting need are willing to
@@ -855,7 +856,12 @@
   //                players left in the position's best tier still on the
   //                board; the flag is set over 1.0. Needs tiers
   //                (options.tiers or state.tiers, {key: n}); null without.
-  // options: as opponentModel (tendency, tendencyFor), plus tiers, bidAgainst.
+  //   cheapRoom    (row field, not a flag) the clearing price, the runner-up
+  //                rival's limit + $1, when our walk-away is at least
+  //                targetMargin over it; null otherwise. Set whether or not
+  //                Bid fires: the room is cheap even when one rival will
+  //                outbid us (Jeremy 2026-12-17, option C).
+  // options: as opponentModel (tendency, tendencyFor), plus tiers.
   function scarcityAt(state, pos, tiers, needy) {
     if (!tiers) return null;
     var top = Infinity, left = 0;
@@ -879,7 +885,7 @@
     var withMoney = starters.filter(function (r) { return r.maxBid + EPS >= r.uncapped; }).length;
     var overUs = starters.filter(function (r) { return r.estimate > wa + EPS; }).length;
     var costToWin = model.rivals.length ? model.w1 + minBid : minBid;
-    var price = opts.bidAgainst === "costToWin" ? costToWin : (model.clearing == null ? minBid : model.clearing);
+    var clearing = model.clearing == null ? minBid : model.clearing;
     var tiers = opts.tiers || state.tiers || null;
     var sc = opts.scarcityByPos && model.pos in opts.scarcityByPos ? opts.scarcityByPos[model.pos]
       : scarcityAt(state, model.pos, tiers, starters.length);
@@ -887,8 +893,9 @@
       costToWin: costToWin, w1: model.w1, w2: model.w2, walkAway: wa,
       rivals: model.rivals.length, startingNeed: starters.length, startingNeedWithMoney: withMoney,
       willingOverWalkAway: overUs, scarcity: sc,
+      cheapRoom: wa + EPS >= clearing + opts.targetMargin ? clearing : null,
       flags: {
-        bid: wa >= minBid && wa + EPS >= price + opts.targetMargin,
+        bid: wa >= minBid && wa + EPS >= costToWin + opts.targetMargin,
         uncontested: withMoney <= 1,
         drain: overUs >= 2,
         scarcity: !!sc && sc.ratio > 1 + EPS

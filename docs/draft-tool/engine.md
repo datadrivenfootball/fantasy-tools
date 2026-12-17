@@ -378,10 +378,23 @@ scarcity per position. Nothing visible reads them yet (Phase 2 flag).
 
 | Flag | Set when |
 | --- | --- |
-| Bid | Our walk-away >= clearing + $2 (`bidAgainst: "costToWin"`: >= w1 + $1 + $2). Open question on JEG-1957: clearing understates what we must pay when one rival sits far above the rest (worked example P5: clearing $2, cost to win $20.75, walk-away $9 still flags Bid) |
+| Bid | Our walk-away >= cost to win + $2, where cost to win = the top rival's limit + $1 (w1 + $1; $1 with no rival). Jeremy, 2026-12-17, option C ("Both"): Bid means we can actually buy him at a discount. The research rule compared with clearing, which flags players one rival will outbid us on (worked example P5: clearing $2, cost to win $20.75, walk-away $9: no Bid) |
 | Uncontested | At most one rival has an open starting slot for him and max bid >= his uncapped willingness |
 | Drain | Two or more rivals with an open starting slot are willing to pay over our walk-away |
 | Scarcity | Rivals with an open starting slot at his position / players left in the position's best tier still on the board > 1.0. Needs tiers (`options.tiers`, the model's `tiers`); null without |
+
+**Cheap room** (Jeremy, 2026-12-17, option C) is a separate row field, not a
+fifth flag: `cheapRoom` holds the clearing price (`min(w1, w2 + $1)`, the
+runner-up rival's limit + $1) when our walk-away >= clearing + $2, and is null
+otherwise. It is set whether or not Bid fires: P5 shows no Bid and a cheap
+room of $2. Clearing never exceeds the cost to win, so every Bid also has a
+cheap room. With no rival, walk-away is the $1 minimum (we never pay past the
+top rival's max bid + $1), so neither is set; Uncontested covers that case.
+The `bidAgainst` switch is gone: cost to win is the only Bid rule, and no
+caller used the switch. The board's display of the note is JEG-1980.
+`VisibleNumbersPinned` in `tests/test_draft_opponent_model.py` pins
+walk-away, buy limit, rule B and the engine board rows (SHA-256 of the worked
+example's rows) at their values from before the change.
 
 **Room heat in the opponent paths.** `options.tendencyFor(key)` returns the
 tendency for one player; callers pass `k => DraftTendencies.hookFor(heat, k)`.
