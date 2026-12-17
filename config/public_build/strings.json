@@ -1375,12 +1375,12 @@
   },
   {
    "id": "find.min-charts-filter",
-   "find": "<label for=\"min-charts\">Public charts agree</label><details class=\"info\"><summary aria-label=\"About Public charts agree\">&#9432;</summary><span role=\"note\" id=\"min-charts-note\">Keeps offers where at least this many public trade charts rate the trade even or better for them.</span></details></span><select id=\"min-charts\"><option value=\"0\" selected>Any</option><option value=\"2\">2 or more</option><option value=\"3\">3 or more</option><option value=\"4\">4 of 4</option></select></div>",
-   "replace": "<label for=\"consensus\">Agreement</label><details class=\"info\"><summary aria-label=\"About Agreement\">&#9432;</summary><span role=\"note\" id=\"consensus-note\">How fair the offer looks to the other manager.</span></details></span><select id=\"consensus\"><option value=\"\" selected>Any</option><option value=\"high\">High</option><option value=\"medium\">Medium</option><option value=\"low\">Low</option></select></div>",
+   "find": "<div class=\"ff\"><span class=\"ffl\"><label for=\"min-charts\">Public charts agree</label><details class=\"info\"><summary aria-label=\"About Public charts agree\">&#9432;</summary><span role=\"note\" id=\"min-charts-note\">Keeps offers where at least this many public trade charts rate the trade even or better for them.</span></details></span><select id=\"min-charts\"><option value=\"0\" selected>Any</option><option value=\"2\">2 or more</option><option value=\"3\">3 or more</option><option value=\"4\">4 of 4</option></select></div>",
+   "replace": "",
    "count": {
     "find.html": 1
    },
-   "decision": "section 3 removal: 'Public charts agree', 'trade charts' in min-charts filter; C2 2026-12-11"
+   "decision": "JEG-1968: Agreement filter hidden in public build (no agreement server; every offer's Agreement is null, selecting any non-Any option empties Find). section 3 removal: 'Public charts agree', 'trade charts' in min-charts filter; C2 2026-12-11"
   },
   {
    "id": "find.rm-charts-link-css",

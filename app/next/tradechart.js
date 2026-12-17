@@ -72,7 +72,7 @@
     return '<div class="tc-wf" aria-hidden="true"><span class="tc-zero" style="left:' + zero.toFixed(3) + '%"></span>' + lines + '</div><span class="tc-sr">' + esc(label) + '</span>';
   }
 
-  function plain(net){ var s = sign(net); return s > 0 ? 'you get more by this source' : s < 0 ? 'you give more by this source' : 'even by this source'; }
+  /*<private>*/function plain(net){ var s = sign(net); return s > 0 ? 'you get more by this source' : s < 0 ? 'you give more by this source' : 'even by this source'; }/*</private>*//*<public>function plain(net){ var s = sign(net); return s > 0 ? 'you receive more' : s < 0 ? 'you give more' : 'even'; }</public>*/
   function ariaFor(r){ return r.name + ': give ' + num(r.give) + ', receive ' + num(r.receive) + ', result ' + signed(r.net) + ', ' + plain(r.net) + '.'; }
 
   function verdictText(main){

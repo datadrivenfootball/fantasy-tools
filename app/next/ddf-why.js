@@ -205,7 +205,7 @@
     var O = window.DDFOpportunity;
     if (!O || typeof O.rosterImprovementPct !== "function") return null;
     try {
-      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, chartKeys: ctx.analyst || undefined});
+      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, /*<private>*/chartKeys: ctx.analyst || undefined/*</private>*//*<public>chartKeys: ctx.gate</public>*/});
       var s = O.rosterImprovementPct(trade, "sender", octx), p = O.rosterImprovementPct(trade, "partner", octx);
       if (!s || !p || !finite(s.pct) || !finite(p.pct) || !finite(s.shown) || !finite(p.shown) || !BAND_NAME[p.band]) return null;
       var you = "Your roster " + signed(s.shown), them = "Theirs " + signed(p.shown);
@@ -404,7 +404,7 @@
     var give = wide(trade.give || []), recv = wide(trade.receive || []);
     // The fit exactly as find-engine.js computes it (both sides, Natural fit predicate, bench weighted by benchWeight).
     var fit = f.tradeFit({mine: {roster: mine, leaving: give, arriving: recv}, theirs: {roster: theirs, leaving: recv, arriving: give}},
-      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});
+      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, /*<private>*/chartKeys: ctx.analyst || undefined/*</private>*//*<public>chartKeys: ctx.gate</public>*/, gateKeys: ctx.gate || undefined, z: f.FIT_Z});
     if (!fit) return null;   // the trade is not judged (find-engine leaves it unjudged): no Why
     var you = view(mine, give, recv, ctx.shape, k.our, fit.us);
     var them = view(theirs, recv, give, ctx.shape, k.market, fit.them);
