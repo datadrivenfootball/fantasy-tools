@@ -69,6 +69,12 @@ jobs:
       - name: Validation coverage and workflow guards
         run: python3 -m unittest tests.test_validate_shards tests.test_preview_workflow_matches_pages tests.test_deploy_gate_unconditional tests.test_ci_speedup_workflows
       - run: make sync
+      # JEG-1907 (part 2): build the public site and check it passes the denylist.
+      # Exit 1 = findings; exit 2 = build did not run. Both fail the gate.
+      - name: Public build privacy check (JEG-1907)
+        run: |
+          make sync-public
+          python3 pipelines/public_privacy.py dist-public
       # JEG-133: validation runs on every commit and blocks publication.
       # test-core runs in validate-shard; the coverage guard pins the exact union.
       - run: make validate-base
