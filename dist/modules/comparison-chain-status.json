@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-17T11:51:03.378305+00:00",
+  "run_at": "2026-12-17T12:09:21.710985+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
@@ -15,7 +15,6 @@
   "outcome": "published_with_holds",
   "held": [
     "cbs",
-    "cbsros",
     "espn",
     "fantasypros",
     "razzball",
@@ -76,19 +75,6 @@
         "espn"
       ],
       "detail": "1914/1914 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 15-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]); 339 players without 2026 weekly projection blocks skipp",
-      "hold_severity": "amber",
-      "week": 15
-    },
-    "cbsros": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "cbsros",
-        "cbsros_vorp"
-      ],
-      "sections": [
-        "cbsros"
-      ],
-      "detail": "1077/1077 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 12 players at the page's last listed value swapped in or out (ties at the row cap: Cameron Latu, E.J. Jenkins, Emari Demercado, Grant Calcaterra, Hayden Rucci, Isaiah Williams, Jack Stoll, Jalen ",
       "hold_severity": "amber",
       "week": 15
     },
@@ -344,7 +330,6 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "espn": "fidelity: publisher_vs_stored",
-    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }
