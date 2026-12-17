@@ -113,7 +113,9 @@
         removed: Array.isArray(t.removed) ? t.removed.map(String) : [], entries: cleanEntries(t.entries),
         createdAt: Number(t.createdAt) || base.createdAt, updatedAt: Number(t.updatedAt) || base.createdAt,
         // A JEG-1188 save kept rosterAt / unresolved on the team: rosterAt was refreshed by every edit, so it reads as editedAt only.
-        provenance: provenanceOf(isObject(t.provenance) ? t.provenance : {unresolved: t.unresolved, rosterAt: t.rosterAt})});
+        provenance: provenanceOf(isObject(t.provenance) ? t.provenance : {unresolved: t.unresolved, rosterAt: t.rosterAt}),
+        // JEG-1742: the platform's name for a team renamed on Edit teams (app/next/teams.html), kept so a later paste finds it
+        ...(typeof t.pastedAs === "string" && t.pastedAs.trim() ? {pastedAs: cleanName(t.pastedAs, "")} : {})});
     });
     const ui = isObject(raw.ui) ? raw.ui : {};
     // JEG-1685: league-state/1 (docs/contract/league-state-v1.md), kept as stored; null with a reason when the league has none

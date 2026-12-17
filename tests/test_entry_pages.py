@@ -60,8 +60,8 @@ class EntryBuildTest(unittest.TestCase):
     def test_prompts_point_no_tools_users_at_connect_html(self):
         for page in ("connect.html", "values.html", "index.html", "find.html", "ai.html"):
             text = (ROOT / "app" / "next" / page).read_text(encoding="utf-8")
-            self.assertNotIn("fantasy-tools/connect/", text, page)
-            self.assertIn("fantasy-tools/connect.html", text, page)
+            self.assertNotIn("/connect/", text, page)  # JEG-1748: guard against directory-style path
+            self.assertIn("ddf.galleryparkholdings.com/connect.html", text, page)
 
     def test_connect_has_no_static_sample(self):
         text = (ROOT / "app" / "next" / "connect.html").read_text(encoding="utf-8")
@@ -137,7 +137,10 @@ class EntryPagesRenderTest(unittest.TestCase):
         kept = page.evaluate("JSON.parse(sessionStorage.getItem('ddf:pasted'))")
         self.assertEqual(kept["source"], "paste")
         self.assertIn("Drake Maye", [p["name"] for p in kept["teams"][0]["players"]])
-        self.assertIsNone(page.get_attribute("#connect-next", "aria-disabled"), "Next enabled after a read")
+        self.assertEqual(page.get_attribute("#connect-next", "aria-disabled"), "true", "Next waits for the scoring")
+        self.assertIn("Pick your league's scoring to continue.", page.text_content(".ddf-actionbar__sum"))
+        page.click("#scoring-pick [data-scoring=ppr]")  # League entry (2026-11-20): a paste asks its scoring on the read card
+        self.assertIsNone(page.get_attribute("#connect-next", "aria-disabled"), "Next enabled after a read and a scoring")
         self.assertEqual(page.errors, [])
 
     def test_unreadable_paste_offers_edit_names(self):
@@ -163,6 +166,7 @@ class EntryPagesRenderTest(unittest.TestCase):
         self.connect(page)
         self.paste(page, (FIXTURES / "01-yahoo-iphone.txt").read_text(encoding="utf-8"))
         page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
+        page.click("#scoring-pick [data-scoring=ppr]")  # League entry (2026-11-20): a paste asks its scoring on the read card
         page.click(".ddf-actionbar__next")  # the sticky bar is the one Next (JEG-1568)
         page.wait_for_url("**/setup.html", timeout=20000)
         names = page.eval_on_selector_all("input[name=team]", "els => els.map(e => e.value)")
@@ -186,10 +190,17 @@ class EntryPagesRenderTest(unittest.TestCase):
         self.assertEqual([t["id"] for t in again["teams"]], ids)
         self.assertEqual(again["id"], live["id"])
         self.assertEqual(again["myTeamId"], ids[2])
+        # JEG-1696 (Jeremy, 2026-11-17: "back up in the league setup easily and be able to see the selections there"):
+        # a later visit without the tab session reads the saved league, its team still picked (was: the empty state)
         page.evaluate("sessionStorage.clear()")
         page.reload(wait_until="domcontentloaded")
-        page.wait_for_selector("#setup-empty", state="visible", timeout=60000)   # readiness: the empty state is drawn
-        self.assertTrue(page.is_visible("#setup-empty"))
+        page.wait_for_selector("input[name=team]", timeout=60000)   # readiness: the team choices are drawn
+        self.assertTrue(page.is_hidden("#setup-empty"))
+        self.assertEqual(page.eval_on_selector_all("input[name=team]", "els => els.map(e => e.value)"), names)
+        self.assertEqual(page.eval_on_selector("input[name=team]:checked", "e => e.value"), names[2])
+        page.evaluate("localStorage.clear()")
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_selector("#setup-empty", state="visible", timeout=60000)   # no league anywhere: the empty state
         self.assertEqual(page.eval_on_selector_all("input[name=team]", "els => els.length"), 0)
 
     def test_bridge_asks_before_replacing_a_saved_league(self):
@@ -200,6 +211,7 @@ class EntryPagesRenderTest(unittest.TestCase):
         self.connect(page)
         self.paste(page, (FIXTURES / "03-espn.txt").read_text(encoding="utf-8"))
         page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
+        page.click("#scoring-pick [data-scoring=ppr]")  # League entry (2026-11-20): a paste asks its scoring on the read card
         page.click(".ddf-actionbar__next")  # the sticky bar is the one Next (JEG-1568)
         page.wait_for_url("**/setup.html", timeout=20000)
         page.click("label.setup-option >> nth=0")

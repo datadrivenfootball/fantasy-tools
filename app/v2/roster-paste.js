@@ -193,7 +193,12 @@
       DEFENSE_NAME_TEAM[m] = code;
       DEFENSE_NAME_TEAM[c] = code;   // "miami", or the whole name where the city key carries it ("new york jets")
       if (c.slice(-m.length - 1) !== " " + m) { DEFENSE_NAME_TEAM[c + " " + m] = code; DEFENSE_CITY[c] = true; }
+      // JEG-1718: the short forms platforms print ("NY Giants", "LA Rams", "KC Chiefs", "PIT Steelers")
+      DEFENSE_NAME_TEAM[code.toLowerCase() + " " + m] = code;
     }
+    DEFENSE_NAME_TEAM["ny giants"] = "NYG"; DEFENSE_NAME_TEAM["ny jets"] = "NYJ";
+    DEFENSE_NAME_TEAM["la rams"] = "LAR"; DEFENSE_NAME_TEAM["la chargers"] = "LAC";
+    DEFENSE_NAME_TEAM["jax jaguars"] = "JAC"; DEFENSE_NAME_TEAM["wsh commanders"] = "WAS";
   })();
   // index (optional): a city alone is a defense only when no player's name holds that word ("Washington": Malik and
   // Darnell Washington); then it is left to the caller as a name (cityHolders).
@@ -204,6 +209,7 @@
   }
   function defenseKey(text) {
     return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()
+      .replace(/^(bn|be|bench|ir|res)\s+/, "")   // a bench slot before the name ("BN Steelers", JEG-1718)
       .replace(/\s+(d st|dst|def|defense|defence)$/, "").trim();
   }
   // The players whose names hold a city's words ("washington" -> Malik Washington, Darnell Washington).
@@ -220,6 +226,17 @@
     var data = root && root.TradeValueKDef, out = {};
     ((data && data.kickers) || []).forEach(function (k) { if (k && k.name) out[normName(k.name)] = normTeam(k.team) || ""; });
     return out;
+  }
+  // JEG-1718: "k boswell" / "c boswell" (an initial, or the K slot, and a kicker's surname) -> that kicker's
+  // {name, team} when exactly one kicker fits; else null.
+  function kickerByInitial(normed, kickers) {
+    var m = /^([a-z]) ([a-z].*)$/.exec(String(normed).replace(/^k (?=[a-z] )/, ""));   // "K K. Boswell": the K slot first
+    if (!m) return null;
+    var fits = Object.keys(kickers).filter(function (n) {
+      var sp = n.indexOf(" ");
+      return sp > 0 && n.slice(sp + 1) === m[2] && (n[0] === m[1] || m[1] === "k");
+    });
+    return fits.length === 1 ? {name: fits[0], team: kickers[fits[0]]} : null;
   }
 
   /** Generate search names for a DEF entry. */
@@ -253,8 +270,10 @@
   var YAHOO_SEARCH_NOISE_RE = /^(?:Yahoo\s*Sports\s*)+(?:Search\s*query\s*S?)?$|^Search\s*query\s*S?$/i;
   // Injury tags glued directly onto a name: "LoveQ", "EgbukaQ", "Samuel Sr.O"
   // Single uppercase letter Q/O/D right after a lowercase letter or period, or
-  // multi-char tags like IR/SSPD/PUP/DTD after a lowercase letter.
-  var INJURY_TAG_GLUED = /([a-z.])(Q|O|D|IR|SSPD|PUP|DTD)$/;
+  // multi-char tags like IR/SSPD/PUP/DTD after a lowercase letter. Yahoo also prints
+  // IR-R, PUP-R/P, NFI-R/A, SUSP and NA ("RJ HarveyIR-R", "Brandon AiyukNA"), and tags after a
+  // roman-numeral suffix ("Ollie Gordon IIQ"), JEG-1843.
+  var INJURY_TAG_GLUED = /([a-z.]|\s(?:II|III|IV))(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A|DTD|NA)$/;
 
   function cleanYahooName(raw) {
     var s = raw;
@@ -480,7 +499,7 @@
         var team = normTeam(teamLine);
         if (!team) continue;
         var j = i - 2;
-        if (/^(Q|O|D|IR|SSPD|PUP|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(lines[j].trim()) && j > 0) j--;
+        if (/^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(lines[j].trim()) && j > 0) j--;
         var single = lines[j].trim();
         if (!single || normTeam(single)) continue;
         take(single, team, ESPN_POS_TOKENS[ln], single);
@@ -685,7 +704,7 @@
         for (var look = 0; look < 5 && scan + look < lines.length; look++) {
           var ln = lines[scan + look].trim();
           if (!ln) continue;
-          if (/^(Q|O|D|IR|SSPD|PUP|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(ln) && !injuryTag) {
+          if (/^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A|DOUBTFUL|QUESTIONABLE|OUT|PROBABLE)$/i.test(ln) && !injuryTag) {
             injuryTag = ln;
             continue;
           }
@@ -836,7 +855,7 @@
           found = true;
           break;
         }
-        if (/^(Q|O|D|IR|SSPD|PUP)$/i.test(ln) && !injTag) {
+        if (/^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A)$/i.test(ln) && !injTag) {
           injTag = ln;
           continue;
         }
@@ -914,7 +933,7 @@
           }
           i += 3;
           // Skip injury tag line
-          if (i < end && /^(Q|O|D|IR|SSPD|PUP)$/i.test(lines[i].trim())) i++;
+          if (i < end && /^(Q|O|D|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI-R|NFI-A)$/i.test(lines[i].trim())) i++;
           continue;
         }
       }
@@ -1440,6 +1459,12 @@
             reported = true;
           }
         }
+        // "K. Boswell": no player has the name, one kicker has the surname and the initial (or K) fits
+        var byInitial = !reported && !foundOnLine.length && !offPosition ? kickerByInitial(normName(cleaned), kickers) : null;
+        if (byInitial) {
+          unmatched.push({line: trimmed, reason: "kicker not matched", pos: "K", team: hints.teamHint || byInitial.team});
+          reported = true;
+        }
         var defTeam = !reported && !foundOnLine.length ? defenseLineTeam(cleaned, index) : null;
         if (defTeam) {
           addDefense({line: trimmed, reason: "defence not matched", pos: "DEF", team: defTeam});
@@ -1540,6 +1565,7 @@
     }
     return heads;
   }
+  var TEAM_POS_LINE_RE = /^[A-Za-z]{2,4}\s*[-–]\s*[A-Z][A-Z\/,]{0,7}$/;   // "Ari - K", "Sea - QB", "Nyj - DEF"
   function markerHeaders(lines, index) {
     var heads = [];
     for (var i = 0; i < lines.length; i++) {
@@ -1552,7 +1578,14 @@
         if (lineIsPlayer(u, index)) break;          // ran into the previous team's table
         if (plausibleTeamName(u, index)) { name = cleanTeamName(u); break; }
       }
-      heads.push({line: i, name: name});
+      // nameLine: when the team name sits right above its table (only blank lines between), the previous team's block
+      // ends above that name, so a name like "Jackson My Purdy Brock" is never read as a player on the team above
+      // (JEG-1843). Kickers / Defense tables keep the old boundary: the line above them is the previous table's player,
+      // and so does any "name" that is a Yahoo team-position line ("Ari - K" above an IDP "Defensive Players" table).
+      var head = {line: i, name: name};
+      if (name && !/kicker|defen[cs]e/i.test(lines[i]) && !TEAM_POS_LINE_RE.test(lines[j].trim())
+          && lines.slice(j + 1, i).every(function (l) { return !l.trim(); })) head.nameLine = j;
+      heads.push(head);
     }
     return heads;
   }
@@ -1603,7 +1636,8 @@
     var teams = [];
     for (var h = 0; h < heads.length; h++) {
       var from = heads[h].line + 1;
-      var to = h + 1 < heads.length ? heads[h + 1].line : lines.length;
+      var next = heads[h + 1];
+      var to = next ? (next.nameLine !== undefined ? next.nameLine : next.line) : lines.length;
       var blockLines = lines.slice(from, to);
       var ex = extractPlayers(blockLines.join("\n"), playerRows);
       // The extractor also flags slot and position lines ("D/ST", "SEA K") as unmatched kickers and defenses: drop those,

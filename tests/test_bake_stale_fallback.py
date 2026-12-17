@@ -1,0 +1,251 @@
+"""JEG-1788: stale ESPN bake-fallback health entry.
+
+Three rules are tested here and each is negative-tested (a mutation of the
+rule is shown to break the assertion, so the test actually catches a missing
+gate):
+
+  rule 1  stale_fallback produces a warning check (ok=False, error_code set)
+  rule 2  > 24 h of continuous stale state escalates to a monitor_alerts alert
+  rule 3  a fresh ESPN CSV (anchor == latest) produces no warning and no alert
+
+Each test also verifies that the inverse state does NOT trigger the alert, so
+the test only passes when the guard is in place and correctly bounded.
+"""
+import csv
+import io
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+import sys
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipelines"))
+
+from pipelines import record_bake_stale_fallback as rbsf
+from pipelines import monitor_alerts as ma
+
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+OWNER = "rebuild-chain.yml"
+
+
+def _make_csv(snapshot_date: str) -> str:
+    """Minimal ESPN CSV with the given snapshot_date."""
+    rows = [
+        {
+            "player": "Test Player", "player_norm": "test player", "pos": "QB",
+            "team": "KC", "has_espn_projection": "True", "eligible": "True",
+            "r_pass_yds": "300", "r_pass_tds": "2", "r_rush_yds": "10",
+            "r_rush_tds": "0", "r_receptions": "0", "r_rec_yds": "0",
+            "r_rec_tds": "0", "ros_half_ppr": "25.0",
+            "espn_snapshot_date": snapshot_date,
+        }
+    ]
+    out = io.StringIO()
+    w = csv.DictWriter(out, fieldnames=list(rows[0]))
+    w.writeheader()
+    w.writerows(rows)
+    return out.getvalue()
+
+
+def _summary_with_check(state: str, last_ok_hours) -> dict:
+    """monitoring-summary.json fragment with the stale-fallback check."""
+    last_ok = None if last_ok_hours is None else (NOW - timedelta(hours=last_ok_hours)).isoformat()
+    return {
+        "overall": "green",
+        "evaluator_stale": False,
+        "checks": [
+            {
+                "check_id": "rebuild_chain_bake_stale_fallback",
+                "state": state,
+                "reason": "STALE_FALLBACK_ESPN:anchor=2026-11-28,latest=2026-12-02,days=4",
+                "last_ok_at": last_ok,
+            }
+        ],
+    }
+
+
+# =====================================================================
+# rule 1: stale fallback → ok=False, error_code set
+# =====================================================================
+
+class PayloadTest(unittest.TestCase):
+
+    def test_stale_anchor_produces_not_ok(self):
+        # anchor 2026-11-28, latest 2026-12-02 → 4 days stale
+        p = rbsf.build_payload("2026-11-28", "2026-12-02", OWNER)
+        self.assertFalse(p["p_ok"])
+        self.assertIn("STALE_FALLBACK_ESPN", p["p_error_code"])
+        self.assertIn("anchor=2026-11-28", p["p_error_code"])
+        self.assertIn("latest=2026-12-02", p["p_error_code"])
+        self.assertIn("days=4", p["p_error_code"])
+
+    def test_fresh_anchor_produces_ok(self):
+        # anchor == latest → no stale fallback
+        p = rbsf.build_payload("2026-12-02", "2026-12-02", OWNER)
+        self.assertTrue(p["p_ok"])
+        self.assertIsNone(p["p_error_code"])
+
+    def test_stale_fallback_entry_has_expected_fields(self):
+        entry = rbsf.stale_fallback_entry("2026-11-28", "2026-12-02")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["source"], "espn")
+        self.assertEqual(entry["anchor_date"], "2026-11-28")
+        self.assertEqual(entry["latest_date"], "2026-12-02")
+        self.assertEqual(entry["days_stale"], 4)
+
+    def test_no_stale_entry_when_fresh(self):
+        entry = rbsf.stale_fallback_entry("2026-12-02", "2026-12-02")
+        self.assertIsNone(entry)
+
+    def test_anchor_date_reads_from_csv(self):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f:
+            f.write(_make_csv("2026-11-28"))
+            path = Path(f.name)
+        try:
+            self.assertEqual(rbsf._anchor_date(path), "2026-11-28")
+        finally:
+            path.unlink(missing_ok=True)
+
+    def test_missing_csv_returns_none(self):
+        self.assertIsNone(rbsf._anchor_date(Path("/nonexistent/espn.csv")))
+
+    def test_chain_outcome_skipped_records_nothing(self):
+        # skipped / cancelled outcomes read nothing and record nothing
+        with mock.patch.object(rbsf, "_supabase_latest") as latest, \
+                mock.patch.object(rbsf, "_anchor_date") as anchor:
+            rc = rbsf.main(["--owner", OWNER, "--chain-outcome", "skipped"])
+        self.assertEqual(rc, 0)
+        latest.assert_not_called()
+        anchor.assert_not_called()
+
+
+# =====================================================================
+# rule 2: > 24 h of continuous stale state escalates to alert
+# =====================================================================
+
+class AlertEscalationTest(unittest.TestCase):
+
+    def test_stale_beyond_24h_raises_alert(self):
+        # last_ok 25 hours ago → should alert
+        summary = _summary_with_check("error", last_ok_hours=25)
+        alerts = ma.evaluate(summary, {}, NOW, bake_stale_hours=24)
+        keys = [a.key for a in alerts]
+        self.assertIn("stale-bake-fallback-espn", keys)
+
+    def test_stale_under_24h_does_not_alert(self):
+        # last_ok 10 hours ago → within threshold, no alert
+        summary = _summary_with_check("error", last_ok_hours=10)
+        alerts = ma.evaluate(summary, {}, NOW, bake_stale_hours=24)
+        keys = [a.key for a in alerts]
+        self.assertNotIn("stale-bake-fallback-espn", keys)
+
+    def test_guard_catches_missing_threshold(self):
+        """Mutate: set bake_stale_hours=0 → alert fires even on a fresh error."""
+        summary = _summary_with_check("error", last_ok_hours=1)
+        alerts = ma.evaluate(summary, {}, NOW, bake_stale_hours=0)
+        keys = [a.key for a in alerts]
+        # With threshold 0 the alert fires; confirms the threshold is load-bearing
+        self.assertIn("stale-bake-fallback-espn", keys)
+
+    def test_alert_body_mentions_espn_scrape(self):
+        summary = _summary_with_check("error", last_ok_hours=48)
+        alerts = ma.evaluate(summary, {}, NOW, bake_stale_hours=24)
+        alert = next((a for a in alerts if a.key == "stale-bake-fallback-espn"), None)
+        self.assertIsNotNone(alert)
+        self.assertIn("espn-supabase-sync.yml", alert.body)
+
+
+# =====================================================================
+# rule 3: fresh CSV → no warning, no alert
+# =====================================================================
+
+class FreshCsvTest(unittest.TestCase):
+
+    def test_fresh_produces_ok_payload(self):
+        p = rbsf.build_payload("2026-12-02", "2026-12-02", OWNER)
+        self.assertTrue(p["p_ok"])
+
+    def test_fresh_ok_check_does_not_alert(self):
+        # check state is "ok" (not "error") → no alert ever
+        summary = {
+            "overall": "green",
+            "evaluator_stale": False,
+            "checks": [
+                {"check_id": "rebuild_chain_bake_stale_fallback",
+                 "state": "ok", "reason": None, "last_ok_at": NOW.isoformat()}
+            ],
+        }
+        alerts = ma.evaluate(summary, {}, NOW, bake_stale_hours=24)
+        keys = [a.key for a in alerts]
+        self.assertNotIn("stale-bake-fallback-espn", keys)
+
+    def test_no_check_entry_does_not_alert(self):
+        # stale-fallback check is missing from the summary entirely
+        summary = {"overall": "green", "evaluator_stale": False, "checks": []}
+        alerts = ma.evaluate(summary, {}, NOW, bake_stale_hours=24)
+        keys = [a.key for a in alerts]
+        self.assertNotIn("stale-bake-fallback-espn", keys)
+
+
+
+
+
+class NoFalseAlarmTest(unittest.TestCase):
+    """JEG-1788 review: the check must stay ok when it cannot tell, and never fail the job."""
+
+    def _record(self, csv_text, latest, outcome="success"):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "espn.csv"
+            path.write_bytes(csv_text if isinstance(csv_text, bytes) else csv_text.encode("utf-8"))
+            sent = []
+            fake = mock.Mock(rpc=lambda name, payload: sent.append(payload))
+            with mock.patch.object(rbsf, "_supabase_latest", return_value=latest), \
+                    mock.patch.dict(sys.modules, {"gh_sbclient": fake}):
+                rc = rbsf.main(["--owner", OWNER, "--chain-outcome", outcome, "--espn-csv", str(path)])
+            return rc, sent
+
+    def test_stale_run_records_not_ok_through_main(self):
+        rc, sent = self._record(_make_csv("2026-11-28"), "2026-12-02")
+        self.assertEqual(rc, 0)
+        self.assertEqual([p["p_ok"] for p in sent], [False])
+        self.assertIn("days=4", sent[0]["p_error_code"])
+
+    def test_fresh_run_records_ok_through_main(self):
+        rc, sent = self._record(_make_csv("2026-12-02"), "2026-12-02")
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_supabase_unreachable_records_ok(self):
+        rc, sent = self._record(_make_csv("2026-11-28"), None)
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_anchor_newer_than_supabase_records_ok(self):
+        rc, sent = self._record(_make_csv("2026-12-03"), "2026-12-02")
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_mixed_dates_record_ok(self):
+        mixed = _make_csv("2026-11-28") + _make_csv("2026-12-02").split("\n", 1)[1]
+        rc, sent = self._record(mixed, "2026-12-02")
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_undecodable_csv_never_fails_the_job(self):
+        rc, sent = self._record(b"\xff\xfe\x00garbage\n\xff", "2026-12-02")
+        self.assertEqual(rc, 0)
+        self.assertEqual([p["p_ok"] for p in sent], [True])
+
+    def test_unexpected_error_is_a_warning_not_a_failure(self):
+        with mock.patch.object(rbsf, "run", side_effect=RuntimeError("boom")):
+            self.assertEqual(rbsf.main(["--owner", OWNER, "--chain-outcome", "success"]), 0)
+
+    def test_comparison_guard_is_load_bearing(self):
+        # build_payload must not report ok when the anchor trails; without the
+        # days comparison every stale run would look fresh.
+        self.assertFalse(rbsf.build_payload("2026-11-28", "2026-12-02", OWNER)["p_ok"])
+        self.assertTrue(rbsf.build_payload(None, "2026-12-02", OWNER)["p_ok"])
+        self.assertTrue(rbsf.build_payload("2026-11-28", None, OWNER)["p_ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

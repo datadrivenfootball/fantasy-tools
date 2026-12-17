@@ -19,6 +19,7 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
+from tests._served_weeks import route_pinned_weeks
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -27,6 +28,14 @@ CSS = ROOT / "app" / "v2" / "v2.css"
 
 def setUpModule():
     _render_env.ensure_built()
+
+
+class _Server(socketserver.ThreadingTCPServer):
+    # JEG-1852 (see JEG-1840): the v2 page requests ~50 files at once, and a page.route (the guard tests'
+    # mutated builds) turns Chromium's cache off, so every reload sends them all again. With the default
+    # backlog of 5 a busy machine resets some of those connections; a reset script leaves the page without
+    # window.TradeValueV2. 128 is the macOS cap.
+    request_queue_size = 128
 
 
 @contextlib.contextmanager
@@ -38,7 +47,7 @@ def _served():
             pass
         def translate_path(self, path):
             return _engine_path(path) or super().translate_path(path)
-    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST))) as server:
+    with _Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST))) as server:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -77,6 +86,9 @@ def _run(css=None) -> dict:
         for width in (375,):
             page = browser.new_page(viewport={"width": width, "height": 812})
             page.add_init_script(_render_env.pin_data_week_script())
+            # JEG-1881: every source on the newest served week, so a week transition in the served data can't change the
+            # weight table's columns (and with them whether it overflows its box).
+            route_pinned_weeks(page, ROOT / "dist")
             if css is not None:
                 page.route("**/v2/v2.css*", lambda route: route.fulfill(status=200, content_type="text/css", body=css))
             page.goto(base + "#trade-targets", wait_until="networkidle")

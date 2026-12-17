@@ -70,10 +70,10 @@
       byPublisher.get(m.publisher)[m.method] = {row, week: m.week};
     });
     for (const [publisher, pair] of byPublisher) {
-      if (!pair.dda || !pair.indexed || pair.dda.week !== pair.indexed.week) continue;
+      /*<private>*/if (!pair.dda || !pair.indexed || pair.dda.week !== pair.indexed.week) continue;
       const a = sign(pair.dda.row);
       const b = sign(pair.indexed.row);
-      if (a && b && a !== b) return {kind: "contrast", publisher, dda: pair.dda.row, indexed: pair.indexed.row};
+      if (a && b && a !== b) return {kind: "contrast", publisher, dda: pair.dda.row, indexed: pair.indexed.row};/*</private>*//*<public>if (!pair.dda) continue;</public>*/
     }
     // Which series point which way, so the copy can name them (Jeremy, 2026-10-08).
     const keysWhere = want => complete.filter(row => sign(row) === want).map(row => row.key);
@@ -303,10 +303,11 @@
   // is at most the negative of that, otherwise even. The read is a fixed 9-cell table on (V, M): a manager who
   // trades off the market sees M's loss as their win, so V win with M lose is the arbitrage; V lose with M win
   // is the trap. P is a one-sentence production check against V. Deterministic: no model, no blending.
-  const DEAL_KEYS = {value: "ddf_value", market: "ddf_value_charts", projections: "ddf_value_projections"};
-  const MIN_DEAL_CHARTS = 3;
+  /*<private>*/const DEAL_KEYS = {value: "ddf_value", market: "ddf_value_charts", projections: "ddf_value_projections"};
+  const MIN_DEAL_CHARTS = 3;/*</private>*//*<public>const DEAL_KEYS = {value: "ddf_value", market: "perceived", projections: "ddf_value_projections"};
+  const MIN_DEAL_CHARTS = 1;</public>*/
   const DEAL_SIDES = ["win", "even", "lose"];
-  const DEAL_READS = {
+  /*<private>*/const DEAL_READS = {
     "win|win": {title: "Win, but a hard sell", action: "Propose, expect pushback",
       text: "DDF Value says you come out ahead and the trade charts agree, so the other manager will likely see a loss."},
     "win|even": {title: "Value win at a fair market price", action: "Propose it",
@@ -327,7 +328,26 @@
       text: "DDF Value says you lose and the trade charts call it fair."},
     "lose|lose": {title: "A loss on both", action: "Pass",
       text: "DDF Value and the trade charts both say you lose."}
-  };
+  };/*</private>*//*<public>const DEAL_READS = {
+    "win|win": {title: "Win, but a hard sell", action: "Propose, expect pushback",
+      text: "DDF Value says you come out ahead and Market Consensus agrees, so the other manager will likely see a loss."},
+    "win|even": {title: "Value win at a fair market price", action: "Propose it",
+      text: "DDF Value says you come out ahead and Market Consensus calls it fair, so the other manager has little reason to refuse."},
+    "win|lose": {title: "DDF Value likes it. The market doesn't.", action: "",
+      text: "DDF Value says you come out ahead while Market Consensus says you lose, so the other manager will likely see it as their win."},
+    "even|win": {title: "Even on value, a hard sell", action: "Counter for more",
+      text: "DDF Value calls it even but Market Consensus says you win, so the other manager will likely see a loss."},
+    "even|even": {title: "A fair trade", action: "Your call",
+      text: "DDF Value and Market Consensus both call it even."},
+    "even|lose": {title: "Even on value, an easy sell", action: "Fine to propose",
+      text: "DDF Value calls it even while Market Consensus says you lose, so the other manager will likely see a win for them."},
+    "lose|win": {title: "Trap", action: "Pass",
+      text: "Market Consensus says you win but DDF Value says you lose: it looks good at market prices, not on value."},
+    "lose|even": {title: "An overpay", action: "Pass or counter",
+      text: "DDF Value says you lose and Market Consensus calls it fair."},
+    "lose|lose": {title: "A loss on both", action: "Pass",
+      text: "DDF Value and Market Consensus both say you lose."}
+  };</public>*/
   const sideOf = (net, give, receive) => {
     const threshold = evenBand(give, receive);
     return {side: net >= threshold ? "win" : net <= -threshold ? "lose" : "even", threshold};
@@ -341,11 +361,15 @@
   // outline and the card's side) stays the average's: only the title, action and text change.
   const DEAL_SPLIT_ACCEPT = {win: "Unlikely", even: "Likely", lose: "Likely"};
   const acceptAnswer = (yes, of) => (yes / of >= 2 / 3 ? "Likely" : yes / of <= 1 / 3 ? "Unlikely" : "Toss-up");
-  const SPLIT_READS = {
+  /*<private>*/const SPLIT_READS = {
     win: {title: "Value win, but the trade charts split", action: "Propose it"},
     even: {title: "Even on value, and the trade charts split", action: "Your call"},
     lose: {title: "A loss on value, and the trade charts split", action: "Pass or counter"}
-  };
+  };/*</private>*//*<public>const SPLIT_READS = {
+    win: {title: "Value win, Market Consensus is mixed", action: "Propose it"},
+    even: {title: "Even on value, Market Consensus is mixed", action: "Your call"},
+    lose: {title: "A loss on value, Market Consensus is mixed", action: "Pass or counter"}
+  };</public>*/
   const fmtSigned = n => (Math.abs(n) < 0.05 ? "0.0" : (n < 0 ? "−" : "+") + Math.abs(n).toFixed(1));   // the minus sign the cards use
   function splitRead(vSide, charts) {
     const said = {win: "DDF Value says you come out ahead", even: "DDF Value calls it even", lose: "DDF Value says you lose"}[vSide];
@@ -353,7 +377,7 @@
       ? `disagree with each other by ${(charts.max - charts.min).toFixed(1)} points (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`
       : `call it close (${fmtSigned(charts.min)} to ${fmtSigned(charts.max)})`;
     return {...SPLIT_READS[vSide],
-      text: `${said}, but the trade charts ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`};
+      /*<private>*/text: `${said}, but the trade charts ${range}: ${charts.yes} of ${charts.of} have the other manager winning or even, so acceptance is uncertain.`/*</private>*//*<public>text: `${said}, but Market Consensus ${range}, so acceptance is uncertain.`</public>*/};
   }
   // JEG-950 (Jeremy, 2026-10-26): the win|lose sub-line shows the real computed market gap, so the number
   // and the direction word always come from the market net, never hard-coded: "ahead" or "behind", "even"
@@ -361,9 +385,11 @@
   // manager is likely to accept, so the line says so instead of advising to close it (Jeremy, 2026-10-28:
   // the old "down ... Close the gap to land it." read like advice to give up more). One decimal.
   const marketGapWord = net => (net > 0 ? "ahead" : net < 0 ? "behind" : "even");
-  const marketGapText = net => (net === 0 ? "The trade charts call it even."
+  /*<private>*/const marketGapText = net => (net === 0 ? "The trade charts call it even."
     : net > 0 ? `The trade charts have you ${Math.abs(net).toFixed(1)} points ahead.`
-      : `The trade charts have you ${Math.abs(net).toFixed(1)} points behind, so the other manager will likely see it as their win.`);
+      : `The trade charts have you ${Math.abs(net).toFixed(1)} points behind, so the other manager will likely see it as their win.`);/*</private>*//*<public>const marketGapText = net => (net === 0 ? "Market Consensus calls it even."
+    : net > 0 ? `Market Consensus has you ${Math.abs(net).toFixed(1)} points ahead.`
+      : `Market Consensus has you ${Math.abs(net).toFixed(1)} points behind, so the other manager will likely see it as their win.`);</public>*/
   // One production sentence: P's side against V's side.
   // JEG-1073: DDF Value is the trade charts again and the projections version is the alternate, so p !== v is a
   // live case (it was dead between JEG-804 and JEG-1073): the sentence says how the two differ.
@@ -381,7 +407,7 @@
     const net = row => (row.net === null ? {net: null, give: null, receive: null, side: null, threshold: null, missing: row.missing}
       : {net: row.net, give: row.give, receive: row.receive, ...sideOf(row.net, row.give, row.receive), missing: []});
     // JEG-832: compute M from the mean of the per-chart rescaled nets.
-    const chartRows = chartKeys && chartKeys.length ? compareTrade(giveRows, receiveRows, chartKeys).rows : [];
+    /*<private>*/const chartRows = chartKeys && chartKeys.length ? compareTrade(giveRows, receiveRows, chartKeys).rows : [];/*</private>*//*<public>const chartRows = compareTrade(giveRows, receiveRows, ["perceived"]).rows;</public>*/
     const completeCharts = chartRows.filter(row => row.net !== null);
     let market;
     if (completeCharts.length < MIN_DEAL_CHARTS) {
@@ -435,8 +461,8 @@
   // slots: [{test(deal) -> score | null}]. select(lists) -> picks or null, where lists[i] is slot i's candidates,
   // ranked. Tiers are added smallest first and the walk stops at the first tier where select fills.
   function rankExamples(rows, chartKeys, slots, select, pool = EXAMPLE_POOL) {
-    const need = [DEAL_KEYS.value, DEAL_KEYS.projections].concat(chartKeys || []);
-    if (!chartKeys || chartKeys.length < MIN_DEAL_CHARTS) return [];
+    /*<private>*/const need = [DEAL_KEYS.value, DEAL_KEYS.projections].concat(chartKeys || []);
+    if (!chartKeys || chartKeys.length < MIN_DEAL_CHARTS) return [];/*</private>*//*<public>const need = [DEAL_KEYS.value, DEAL_KEYS.projections, "perceived"];</public>*/
     const top = rows.filter(row => row.values && need.every(k => finite(row.values[k])))
       .sort((a, b) => b.values[DEAL_KEYS.value] - a.values[DEAL_KEYS.value] || String(a.player_key).localeCompare(String(b.player_key)))
       .slice(0, pool);
