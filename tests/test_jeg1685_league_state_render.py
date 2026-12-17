@@ -186,6 +186,10 @@ class LeagueStateRender(unittest.TestCase):
         b = self.page(ctx)
         self.go(b, "connect.html")
         self.assertEqual(self.weeks(b), {"regularEnd": 13, "playoffLo": 14, "playoffHi": 17})
+        # the last-platform restore (ddf.v2.entry-last) may switch to Sleeper mode, hiding #entry;
+        # clicking "Paste the rosters page instead" shows it, matching the real user flow
+        if b.locator("#sleeper-paste-instead").is_visible():
+            b.click("#sleeper-paste-instead")
         b.fill("#rosters", (FIX / "paste_defaults" / "espn-10team.txt").read_text(encoding="utf-8"))
         b.evaluate("() => DDF.connectEntry.check(false, false)")
         b.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'paste'; }", timeout=20000)
@@ -212,6 +216,9 @@ class LeagueStateRender(unittest.TestCase):
         a.evaluate("() => DDF.engine.apply({weeks: {regularEnd: 12, playoffLo: 13, playoffHi: 16}})")
         b = self.page(ctx)
         self.go(b, "connect.html")
+        # the last-platform restore may switch to Sleeper mode, hiding #entry
+        if b.locator("#sleeper-paste-instead").is_visible():
+            b.click("#sleeper-paste-instead")
         b.fill("#rosters", (FIX / "paste_defaults" / "espn-10team.txt").read_text(encoding="utf-8"))
         b.evaluate("() => DDF.connectEntry.check(false, false)")
         b.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'paste'; }", timeout=20000)
