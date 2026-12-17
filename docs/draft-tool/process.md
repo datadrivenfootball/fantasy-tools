@@ -42,8 +42,11 @@ fixes and backtests.
   lead every 4 hours. The lead rotates at about 200k context: first it writes
   a handoff on JEG-1667, the draft parent ticket (state, open PRs, next
   step, pending decisions), then it ends.
-- **Up to three builders** run at once, each in its own worktree under
-  `~/code/wt/`, each owning one lane's files:
+- **Up to three builders** run at once as cloud sessions, each owning one
+  lane's files. A builder pushes a `claude/*` branch and opens a draft PR.
+  The Mac is light on RAM, so local work is only gates, data builds, merges
+  and work that needs local data (Jeremy, 2026-12-17: "Cloud codes and
+  pushes"):
 
 | Lane | Owns |
 | --- | --- |
@@ -56,12 +59,14 @@ fixes and backtests.
   Never give two In Progress tickets the same file.
 - **Models.** Opus (`deep-worker`) builds the opponent model, nominations,
   engine and simulator, and does every high-risk review. Sonnet (`worker`)
-  builds UI, import, tests and docs. Set `model` on every Agent call. A Sonnet
-  builder escalates to Opus after two failed gates.
+  builds UI, import, tests and docs. Set the model on every builder and
+  review session. A Sonnet builder escalates to Opus after two failed gates.
 - **Codex** gives only the independent high-risk review, through the local
   bridge (`job_type: review`, with `linear_issue` set). Claude builds
-  everything. Standard and light reviews come from a separate Claude session.
-- **Disk** is tight. Remove a worktree as soon as its PR merges.
+  everything. Standard and light reviews come from a separate cloud Claude
+  session.
+- **Disk** is tight. The lead keeps local worktrees only for gates and
+  merges, and removes each one as soon as its PR merges.
 
 ## Git and pull requests
 
@@ -172,19 +177,20 @@ The scheduled task `draft-lead` starts a fresh lead every 4 hours. Each run:
 4. **Merge what's ready.** For each open draft PR: if the right gate is
    green at its head and the tier's review approved that head, merge it with
    `merge-pr.sh`, check `/draft/` live, and close the ticket per Done. If a
-   PR needs review, start the review: Codex for high-risk, a separate Claude
-   session for the rest.
+   PR needs review, start the review: Codex for high-risk, a separate cloud
+   Claude session for the rest.
 5. **Fill the lanes.** For each lane with no In Progress ticket, take the
    highest-priority Todo ticket for it (grooming first if Todo is empty).
-   Claim it and start a builder session in a new worktree with the right
-   model. The brief names the ticket, the lane's files, the gate and Done.
+   Claim it and start a cloud builder session (repository
+   `datadrivenfootball/fantasy-tools`) with the right model. The brief names the ticket, the lane's files, the gate and Done.
    Never start a ticket whose owner has heartbeated in the last 4 hours.
 6. **Hand off.** Comment on JEG-1667: what merged,
    what's running, what's blocked, and what's next. On Sundays, publish the
    digest first.
 
-Builders never merge. They push, comment on the ticket, and stop when their
-PR is ready for review.
+Builders never merge. They push a `claude/*` branch, open a draft PR,
+comment on the ticket, and stop when the PR is ready for review. The lead
+starts the gate on the Mac.
 
 ## Sunday digest
 
