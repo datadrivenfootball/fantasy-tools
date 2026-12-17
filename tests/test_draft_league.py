@@ -998,7 +998,7 @@ class SleeperTeamsFromRosters(unittest.TestCase):
 
 
 class UnappliedScoringIsListed(unittest.TestCase):
-    """TE premium and bonuses are read and listed as not applied, never dropped without a word."""
+    """Bonuses are read and listed as not applied, never dropped without a word; TE premium is applied (JEG-1838)."""
 
     @classmethod
     def setUpClass(cls):
@@ -1018,14 +1018,18 @@ class UnappliedScoringIsListed(unittest.TestCase):
 
     def test_sleeper_te_premium_and_bonus_listed(self):
         notes = self.out["sleeper"]["notes"]
-        self.assertIn("bonus_rec_te 0.5 (read, not applied)", notes)
+        self.assertFalse([n for n in notes if n.startswith("bonus_rec_te")], notes)
+        self.assertEqual(self.out["sleeper"]["scoring"]["bonus_rec_te"], 0.5)
+        self.assertEqual(self.out["sleeper"]["provenance"], {"scoring.bonus_rec_te": "imported"})
         self.assertIn("bonus_rush_yd_100 3 (read, not applied)", notes)
         self.assertFalse([n for n in notes if n.startswith(("def_", "idp_", "rec_fd"))], notes)
         self.assertEqual(self.out["sleeper"]["scoring"]["rec"], 1.0)  # the base rate is unchanged
 
     def test_espn_te_override_and_bonus_listed(self):
         notes = self.out["espn"]["notes"]
-        self.assertIn("rec for TE 1.5 (read, not applied)", notes)
+        self.assertFalse([n for n in notes if "for TE" in n], notes)
+        self.assertEqual(self.out["espn"]["scoring"]["bonus_rec_te"], 1.0)  # TE rate 1.5 less base 0.5
+        self.assertEqual(self.out["espn"]["provenance"], {"scoring.bonus_rec_te": "imported"})
         self.assertIn("ESPN stat 17 2 (read, not applied)", notes)
         self.assertFalse([n for n in notes if "stat 99" in n], notes)
         self.assertEqual(self.out["espn"]["scoring"]["rec"], 0.5)
