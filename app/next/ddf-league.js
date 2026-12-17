@@ -56,6 +56,7 @@
   var DDF = window.DDF = window.DDF || {};
   var VALUE_KEY = "ddf_value";
   var ANALYST = ["cbs", "usatoday", "fantasypros"];
+  var MIN_ANALYST = 2;
   var LIVE = "fantasycalc";
   var CAP = 1.25, STRONG = 1.10, AVERAGE = 0.90, EDGE = 1.15;
   var POS_ROWS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
@@ -257,10 +258,21 @@
   /* ---- reads on the engine rows ---- */
   function priced(team) { return (team ? team.players : []).filter(function (p) { return !p.unpriced; }); }
   function recsOf(rows, ix) { return rows.map(function (r) { return ix.get(r); }); }
+  // The analyst charts available this week (at least MIN_ANALYST of the 3), or null when fewer are serving.
+  // Mirrors the same check in find-engine.js using C.getSourceInfo() (JEG-1853/JEG-1862).
+  function analystKeys() {
+    var C = window.TradeValueCurveControls;
+    var info = C && C.getSourceInfo ? C.getSourceInfo() : [];
+    var avail = new Set(info.filter(function (i) { return i.available; }).map(function (i) { return i.key; }));
+    var keys = ANALYST.filter(function (k) { return avail.has(k); });
+    return keys.length >= MIN_ANALYST ? keys : null;
+  }
   // Engine rows for the Analyst charts and Live market figures: a chart's fill-in estimate (row.estimated[k]) is not that
   // chart's own number, so it never counts; the chart does not price him, which is an implied 0 (Jeremy, 2026-11-08,
   // JEG-1393 decision 4: "No price is an implied 0"). A real null (a chart that does not run) stays null. Then the
   // Analyst charts average (F.MARKET_KEY, withChartAverage) is added. DDF Value is untouched.
+  // When fewer than MIN_ANALYST analyst charts are running, analystKeys() returns null and we pass [] so every row
+  // gets chart_avg=null; leagueTable() then skips the analyst column rankings entirely.
   function chartRows(rows) {
     var keys = ANALYST.concat([LIVE]);
     var listed = rows.map(function (r) {
@@ -270,7 +282,7 @@
       keys.forEach(function (k) { if (est[k]) v[k] = 0; });
       return Object.assign({}, r, {values: v});
     });
-    return F().withChartAverage(listed, ANALYST);
+    return F().withChartAverage(listed, analystKeys() || []);
   }
   function lineup(team) {
     var recs = priced(team), rows = recs.map(function (r) { return r.row; });
@@ -328,15 +340,19 @@
   }
   function rankTier(rank, n) { return rank <= Math.round(n / 3) ? "strong" : rank <= Math.round(2 * n / 3) ? "average" : "weak"; }
   var COLUMNS = ["starter", "roster", "analystStarter", "analystRoster"];
+  var ANALYST_COLS = ["analystStarter", "analystRoster"];
   function leagueTable() {
     var cur = build();
+    var akeys = analystKeys();
     var rows = rostered(cur).map(function (t) {
       var L = lineup(t);
       return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total,
         analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete, ranks: {}, tiers: {}};
     });
     COLUMNS.forEach(function (c) {
+      var skipAnalyst = akeys === null && ANALYST_COLS.indexOf(c) >= 0;
       rows.forEach(function (r) {
+        if (skipAnalyst) { r.ranks[c] = null; r.tiers[c] = null; return; }
         r.ranks[c] = 1 + rows.filter(function (o) { return o[c] > r[c]; }).length;   // ties share the better rank
         r.tiers[c] = rankTier(r.ranks[c], rows.length);
       });
