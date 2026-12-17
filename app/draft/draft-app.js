@@ -15,7 +15,7 @@
 (function (root) {
   "use strict";
 
-  var C = root.DraftCore, D = root.DraftData, T = root.DraftTendencies;
+  var C = root.DraftCore, D = root.DraftData, T = root.DraftTendencies, A = root.AnalystPaste;
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -654,9 +654,8 @@
       (su.linkShown ? '<input type="text" readonly id="link-shown" aria-label="Saved link" value="' + esc(su.linkShown) + '">' : "") + "</div>";
 
     // Section 5: analyst target/fade
-    var A = root.AnalystPaste;
     var analystStatus = "";
-    if (A && s.analystRanksPaste) {
+    if (typeof A !== "undefined" && A && s.analystRanksPaste) {
       var ap = A.parsePaste(s.analystRanksPaste, app.model.players);
       var nT = Object.keys(app.analystSignals).filter(function (k) { return app.analystSignals[k] === "target" && !s.manualTargets[k]; }).length;
       var nF = Object.keys(app.analystSignals).filter(function (k) { return app.analystSignals[k] === "fade" && !s.manualFades[k]; }).length;
@@ -668,7 +667,7 @@
     var tKeys = Object.keys(s.manualTargets || {});
     var fKeys = Object.keys(s.manualFades || {});
     h += '<div class="card stack"><h2>5. Analyst target/fade</h2>' +
-      '<p class="small muted">Paste any analyst\'s rankings as a numbered list. Where our rank is ' + ANALYST_THRESHOLD + '+ spots higher, they\'re a target; ' + ANALYST_THRESHOLD + '+ spots lower, a fade. Shown as ▲T / ▼F on the board.</p>' +
+      '<p class="small muted">Paste any analyst\'s rankings as a numbered list. Where our rank is 20+ spots higher, they\'re a target; 20+ spots lower, a fade. Shown as ▲T / ▼F on the board.</p>' +
       '<textarea id="analyst-paste" aria-label="Analyst rankings" placeholder="Paste an analyst\'s rankings here (numbered list, one player per line)">' + esc(s.analystRanksPaste || "") + "</textarea>" +
       analystStatus +
       (s.analystRanksPaste ? '<div class="row"><button type="button" data-act="analyst-clear">Clear</button></div>' : "") +
