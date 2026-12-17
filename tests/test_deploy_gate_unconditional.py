@@ -322,11 +322,11 @@ class DeployNeverStarves(unittest.TestCase):
 
 
 class PublicBuildGateStepTest(unittest.TestCase):
-    """JEG-1907 (part 2): the public build privacy check is a blocking step of the local PR gate.
+    """JEG-1907 (part 2): the public build privacy check is a blocking PR-gate step in preview.yml.
 
-    The step appears in preview.yml (the workflow gate_steps.py reads) and in pages.yml (the deploy
-    gate), and must never carry continue-on-error: true so that any finding or build failure blocks
-    both the PR gate and the deploy.
+    The step is in preview.yml ONLY (not pages.yml) because pages.yml deploys the private site on
+    every push to main, including automated data rebuilds, and the public data check can fail on live
+    data. The PR gate uses the pinned data snapshot (JEG-1923) so it is unaffected.
     """
 
     STEP_MARKER = "public_privacy.py dist-public"
@@ -341,18 +341,17 @@ class PublicBuildGateStepTest(unittest.TestCase):
     def test_step_exists_in_preview_yml(self):
         self._gate_step(PREVIEW, "preview.yml")
 
-    def test_step_exists_in_pages_yml(self):
-        self._gate_step(PAGES, "pages.yml")
+    def test_step_is_not_in_pages_yml(self):
+        """The step must NOT be in pages.yml (private deploy gate; can fail on live data)."""
+        blk = get_step(steps(job(PAGES, "build")), self.STEP_MARKER)
+        self.assertIsNone(blk,
+                          "public build privacy check must NOT be in pages.yml "
+                          "(it gates the PR only; see class docstring)")
 
     def test_step_is_blocking_in_preview_yml(self):
         blk = self._gate_step(PREVIEW, "preview.yml")
         self.assertNotIn("continue-on-error: true", blk,
                          "public build privacy check must block the PR gate (no continue-on-error)")
-
-    def test_step_is_blocking_in_pages_yml(self):
-        blk = self._gate_step(PAGES, "pages.yml")
-        self.assertNotIn("continue-on-error: true", blk,
-                         "public build privacy check must block the deploy (no continue-on-error)")
 
     def test_sync_public_runs_before_checker_in_preview(self):
         """make sync-public and the denylist checker are both in the same step block."""
