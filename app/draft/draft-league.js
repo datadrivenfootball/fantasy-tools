@@ -32,6 +32,19 @@
 
   var DEFAULT_SLOTS = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BN: 6 };
 
+  // TE premium: extra points per reception for tight ends (JEG-1838). Same
+  // key as Sleeper and the engine; kept only when it is not 0.
+  var TE_PREMIUM_KEY = "bonus_rec_te";
+  function _tePremiumValue(v) {
+    v = Math.round(Number(v) * 1e6) / 1e6;
+    return isFinite(v) && v !== 0 && Math.abs(v) <= 10 ? v : null;
+  }
+  // A nonzero premium outside -10..10 is read and listed, never dropped without a word.
+  function _tePremiumOutOfRange(v) {
+    v = Math.round(Number(v) * 1e6) / 1e6;
+    return isFinite(v) && Math.abs(v) > 10;
+  }
+
   // ---- parseRef -------------------------------------------------------
 
   // Accepts league URLs from each platform and bare IDs.
@@ -217,6 +230,11 @@
       scoring[engineKey] = (typeof v === "number" && isFinite(v)) ? v : DEFAULT_SCORING[engineKey];
     });
 
+    var provenance = {};
+    var tePremium = _tePremiumValue(sc[TE_PREMIUM_KEY]);
+    if (tePremium !== null) { scoring[TE_PREMIUM_KEY] = tePremium; provenance["scoring." + TE_PREMIUM_KEY] = "imported"; }
+    var tePremiumNote = _tePremiumOutOfRange(sc[TE_PREMIUM_KEY]) ? TE_PREMIUM_KEY + " " + sc[TE_PREMIUM_KEY] + " (read, not applied: outside -10 to 10)" : null;
+
     // Slots
     var slots = _sleeperSlots(lg.roster_positions);
 
@@ -251,14 +269,15 @@
       teams.push({ name: userName(owner) || "Team " + (i + 1), budget: budget });
     }
 
-    // Scoring the engine has no key for (TE premium, bonuses, first downs,
-    // 2-point conversions) is read and listed, not applied.
+    // Scoring the engine has no key for (bonuses, first downs, 2-point
+    // conversions) is read and listed, not applied. TE premium is applied.
     var notes = [];
     Object.keys(sc).sort().forEach(function (k) {
-      if (SLEEPER_SCORING[k] || !SLEEPER_OFFENSE_UNREAD.test(k)) return;
+      if (SLEEPER_SCORING[k] || k === TE_PREMIUM_KEY || !SLEEPER_OFFENSE_UNREAD.test(k)) return;
       var v = sc[k];
       if (typeof v === "number" && isFinite(v) && v !== 0) notes.push(k + " " + v + " (read, not applied)");
     });
+    if (tePremiumNote) notes.push(tePremiumNote);
 
     var recVal = typeof sc.rec === "number" ? sc.rec : 0;
     var scoringLabel = recVal >= 0.75 ? "PPR" : recVal >= 0.25 ? "Half PPR" : "Standard";
@@ -274,7 +293,8 @@
       slots: slots,
       scoring: scoring,
       scoringLabel: scoringLabel,
-      notes: notes
+      notes: notes,
+      provenance: provenance
     };
   }
 
@@ -332,7 +352,7 @@
 
     // Scoring
     var scoring = {};
-    var notes = [];
+    var notes = [], provenance = {};
     Object.keys(DEFAULT_SCORING).forEach(function (k) { scoring[k] = DEFAULT_SCORING[k]; });
     (scoringS.scoringItems || []).forEach(function (item) {
       if (!item) return;
@@ -347,12 +367,18 @@
       if (!isFinite(pts)) return;
       // isReversal: true means the event subtracts; negate the value.
       scoring[engineKey] = item.isReversal ? -pts : pts;
-      // Position overrides (TE premium is stat 53 with slot 6) are read, not applied.
+      // Position overrides: TE premium is stat 53 with slot 6, applied as the
+      // TE rate less the base rate. Any other override is read, not applied.
       var ov = item.pointsOverrides || {};
       Object.keys(ov).sort().forEach(function (slotId) {
         var v = Number(ov[slotId]);
         // Equal to the base rate changes nothing; 0 is kept (it removes the points for that position).
         if (!isFinite(v) || v === pts) return;
+        if (engineKey === "rec" && slotId === "6" && !item.isReversal) {
+          var premium = _tePremiumValue(v - pts);
+          if (premium !== null) { scoring[TE_PREMIUM_KEY] = premium; provenance["scoring." + TE_PREMIUM_KEY] = "imported"; return; }
+          if (Math.round((v - pts) * 1e6) === 0) return; // rounds to no premium
+        }
         notes.push(engineKey + " for " + (ESPN_SLOTS[slotId] || "slot " + slotId) + " " + v + " (read, not applied)");
       });
     });
@@ -377,7 +403,8 @@
       slots: slots,
       scoring: scoring,
       scoringLabel: scoringLabel,
-      notes: notes
+      notes: notes,
+      provenance: provenance
     };
   }
 
@@ -435,6 +462,7 @@
     out.league.teams = read.teams.map(function (t, i) { return { name: t.name || "Team " + (i + 1), budget: out.league.budget }; });
     out.missing = out.missing.filter(function (m) { return m.indexOf("scoring.") !== 0; }).concat(["scoring"]);
     out.ok = true;
+    Object.keys(slots).forEach(function (k) { out.league.provenance["slot." + k] = "assumed"; });
     out.source = "rosters";
     return out;
   }
@@ -541,15 +569,17 @@
       }
     }
 
+    var inferredZero = [];
     // The page lists only stats that score: one left out is worth 0 here
     // (no reception line = no points per reception).
     if (Object.keys(scoring).length) {
       Object.keys(DEFAULT_SCORING).forEach(function (k) {
-        if (scoring[k] === undefined) { scoring[k] = 0; found.push("scoring." + k); }
+        if (scoring[k] === undefined) { scoring[k] = 0; inferredZero.push(k); found.push("scoring." + k); }
       });
     }
 
     var out = _buildPasteResult("espn", slots, scoring, budget, 1, teams, leagueName, found, missing, unread, notes);
+    inferredZero.forEach(function (k) { out.league.provenance["scoring." + k] = "assumed"; });
     // Team names: the Teams and Divisions list holds division headings too.
     // Every opposing team is a team; of the rest, division headings are
     // dropped, and what remains must be exactly the one team that is ours.
@@ -730,18 +760,6 @@
         if (label === "max teams" && /^\d+$/.test(value)) { teams = Number(value); found.push("teams"); continue; }
         if (label === "salary cap draft budget" && /^\$?\d+$/.test(value)) { budget = Number(value.replace("$", "")); found.push("budget"); continue; }
       }
-      // "Passing Yards  25 yards per point" = 1/25 of a point per yard.
-      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point$/i);
-      if (perPoint && _yahooStatLine(perPoint[1]) && Number(perPoint[2]) > 0) {
-        var ypp = _yahooStatLine(perPoint[1]);
-        scoring[ypp] = 1 / Number(perPoint[2]); found.push("scoring." + ypp);
-        continue;
-      }
-      // An Offense row the engine has no stat for is read and listed, not applied.
-      if (section === "offense" && !_yahooStatLine(line.replace(/\s+-?[\d.]+$/, "")) && /\s-?[\d.]+$/.test(line)) {
-        notes.push(line); unread.push(line); continue;
-      }
-
       // League name follows a "League Name" header
       if (/^league name$/i.test(line) && i + 1 < lines.length) {
         var val = norm(lines[i + 1]);
@@ -787,23 +805,38 @@
       var rpM = line.match(/^roster positions[:\s]+([QRWTKDEFBNa-z,/ ]+)$/i);
       if (rpM) { _parseYahooRosterLine(rpM[1], slots, found); continue; }
 
+      var teRow = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
+      if (teRow && _tePremiumOutOfRange(teRow.value)) { notes.push(line + " (outside -10 to 10)"); unread.push(line); if (teRow.wrapped) i++; continue; }
+      if (teRow) { scoring[TE_PREMIUM_KEY] = teRow.value; if (teRow.wrapped) i++; continue; }
+      if (_unappliedPasteSetting(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
+
+      // "Passing Yards  25 yards per point" = 1/25 of a point per yard.
+      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point$/i);
+      if (perPoint && _yahooStatLine(perPoint[1]) && Number(perPoint[2]) > 0) {
+        var ypp = _yahooStatLine(perPoint[1]);
+        scoring[ypp] = 1 / Number(perPoint[2]); found.push("scoring." + ypp);
+        continue;
+      }
+      // An Offense row the engine has no stat for is read and listed, not applied.
+      if (section === "offense" && !_yahooStatLine(line.replace(/\s+-?[\d.]+$/, "")) && /\s-?[\d.]+$/.test(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
+
       // Scoring lines
       var scoreKey = _yahooStatLine(line);
       if (scoreKey) {
         // Value on the same line or next line
         var scoreVal = _extractNum(line);
         if (scoreVal === null && i + 1 < lines.length) {
-          scoreVal = _extractNum(norm(lines[i + 1]));
+          scoreVal = _wrappedPastePoints(norm(lines[i + 1]));
           if (scoreVal !== null) i++;
         }
         if (scoreVal !== null) {
           scoring[scoreKey] = scoreVal; found.push("scoring." + scoreKey);
         }
         continue;
-      }
-
-      if (/te premium|bonus|2-?point|touchback|return/i.test(line)) {
-        notes.push(line); unread.push(line);
       }
     }
 
@@ -830,7 +863,38 @@
     found.push("slots");
   }
 
+  // A TE premium row: "TE Premium 0.5", "Tight End Premium Receptions 0.5 pts",
+  // "Reception Bonus - TE 0.5", value on the line or the next. A premium on
+  // yards or touchdowns is another stat and stays unread. -> {value, wrapped} or null.
+  var TE_PREMIUM_LABEL = /^(?:(?:te|tight[ -]+end)[ -]+premium(?:[ -]+(?:per[ -]+)?receptions?)?|(?:reception[ -]+bonus|bonus[ -]+rec(?:eption)?)[ -]+(?:-[ -]+)?te)\s*:?$/i;
+  function _tePremiumRow(line, nextLine) {
+    var m = line.match(/^(.*?)\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(?:pts?|points?)?$/i);
+    if (m && TE_PREMIUM_LABEL.test(m[1].trim())) return { value: Number(m[2]), wrapped: false };
+    if (TE_PREMIUM_LABEL.test(line.trim())) {
+      var v = _wrappedPastePoints(nextLine || "");
+      if (v !== null) return { value: v, wrapped: true };
+    }
+    return null;
+  }
+
+  // Explicit modifiers can contain the same phrase as a supported base stat.
+  // Flag them before the substring matcher or a wrapped base value reads them.
+  function _unappliedPasteSetting(line) {
+    // A trailing score such as -2 points is a value, even on a wrapped line.
+    var label = line.replace(/(?:^|\s)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|point)s?$/i, "");
+    if (/\b(?:2|two)[ -]?(?:pt|point)s?\b/i.test(label)) return true;
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+  }
+
+  function _wrappedPastePoints(line) {
+    var match = line.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s*(?:pt|point)s?)?$/i);
+    if (!match) return null;
+    var value = Number(match[1]);
+    return isFinite(value) ? value : null;
+  }
+
   function _yahooStatLine(line) {
+    line = line.replace(/(\d)\s*(?:pt|point)s?$/i, "$1");
     var l = line.toLowerCase().replace(/[^a-z]/g, " ").replace(/  +/g, " ").trim();
     if (/passing yards/.test(l))       return "pass_yds";
     if (/passing touchdowns/.test(l))  return "pass_tds";
@@ -905,21 +969,24 @@
         }
       }
 
+      var teRowS = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
+      if (teRowS && _tePremiumOutOfRange(teRowS.value)) { notes.push(line + " (outside -10 to 10)"); unread.push(line); if (teRowS.wrapped) i++; continue; }
+      if (teRowS) { scoring[TE_PREMIUM_KEY] = teRowS.value; if (teRowS.wrapped) i++; continue; }
+      if (_unappliedPasteSetting(line)) {
+        notes.push(line); unread.push(line); continue;
+      }
+
       var scoreKey = _yahooStatLine(line); // Sleeper paste uses similar labels
       if (scoreKey) {
         var scoreVal = _extractNum(line);
         if (scoreVal === null && i + 1 < lines.length) {
-          scoreVal = _extractNum(norm(lines[i + 1]));
+          scoreVal = _wrappedPastePoints(norm(lines[i + 1]));
           if (scoreVal !== null) i++;
         }
         if (scoreVal !== null) {
           scoring[scoreKey] = scoreVal; found.push("scoring." + scoreKey);
         }
         continue;
-      }
-
-      if (/te premium|bonus|2-?point|touchback|return/i.test(line)) {
-        notes.push(line); unread.push(line);
       }
     }
 
@@ -964,6 +1031,9 @@
       }
     });
 
+    var tePremium = _tePremiumValue(scoring[TE_PREMIUM_KEY]);
+    if (tePremium !== null) { finalScoring[TE_PREMIUM_KEY] = tePremium; found.push("scoring." + TE_PREMIUM_KEY); }
+
     var finalBudget = budget !== null ? budget : 200;
     if (budget === null) missing.push("budget");
 
@@ -991,6 +1061,20 @@
       notes: notes
     };
 
+    var p = league.provenance = {
+      name: leagueName ? "imported" : "default",
+      teams: n >= 2 && n <= 32 ? "imported" : "assumed",
+      budget: budget !== null && finalBudget >= 1 && finalBudget <= 100000 ? "imported" : "default",
+      minBid: found.indexOf("minBid") >= 0 && finalMinBid >= 1 && finalMinBid <= 100 ? "imported" : "default"
+    };
+    Object.keys(DEFAULT_SLOTS).forEach(function (k) {
+      p["slot." + k] = !slotsMissing && Number.isFinite(slots[k]) && slots[k] >= 0 && slots[k] <= 30
+        ? "imported" : "default";
+    });
+    Object.keys(DEFAULT_SCORING).forEach(function (k) {
+      p["scoring." + k] = Number.isFinite(scoring[k]) ? "imported" : "default";
+    });
+    if (tePremium !== null) p["scoring." + TE_PREMIUM_KEY] = "imported";
     var ok = !slotsMissing || Object.keys(scoring).length > 0 || budget !== null;
 
     return { ok: ok, platform: platform, league: league, found: found, missing: missing, unread: unread };

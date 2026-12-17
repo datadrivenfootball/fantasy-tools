@@ -1203,7 +1203,7 @@ async function runPricedTool(
       ...(targets.length
         ? ["Player | Pos | Value | Tier | Diff", ...targets.map((t) => `${t.name}${injuryTag(t)} | ${t.pos} | ${t.value} | ${t.tier} | ${t.diff >= 0 ? "+" : ""}${t.diff.toFixed(1)}`)]
         : ["  none in range"]),
-      ...[injuryLine([player, ...targets])].filter((x): x is string => Boolean(x)),
+      ...[injuryLine([player, ...targets], 3)].filter((x): x is string => Boolean(x)),
     ].join("\n");
     return finish(ok(text, { as_of: data.as_of, setting: data.setting, player, targets, ...(nearest ? { nearest } : {}) }), {
       prepared, deps, settings: s, view: "targets", work: { target: entry(String(args.player_name), player) }, summary,
