@@ -27,6 +27,12 @@ week_titles=[] -- consumers can see the evidence is request-asserted.
 Fail closed: if any of the three lists has fewer than MIN_ROWS players, or the
 three disagree wildly in size, nothing is written (a 2026-10-05 outage returned
 a partial pull that then flowed into a table write two mornings running).
+
+One refresh per QB count (JEG-1602): FantasyCalc caches each setting for 20
+minutes on its own, so the three scorings can come from two data refreshes.
+Within one refresh every scoring carries the same `redraftValue` per player
+(the 12-team Full PPR base), so a mismatch means a mixed pull and holds the
+group the same way a short list does. No ETag or Last-Modified is served.
 """
 from __future__ import annotations
 
@@ -78,6 +84,30 @@ def check_pull(lists: dict[str, list[dict]]) -> list[str]:
     return problems
 
 
+def mixed_refresh(payloads: dict[str, list[dict]]) -> list[str]:
+    """Name the scorings whose redraftValue base differs from the first list's.
+
+    A list with no redraftValue at all cannot be checked and is not flagged.
+    """
+    bases = {}
+    for scoring, payload in payloads.items():
+        base = {str((p.get("player") or {}).get("id")): p["redraftValue"]
+                for p in payload if isinstance(p, dict) and p.get("redraftValue") is not None}
+        if base:
+            bases[scoring] = base
+    if len(bases) < 2:
+        return []
+    (first, ref), *rest = bases.items()
+    problems = []
+    for scoring, base in rest:
+        shared = ref.keys() & base.keys()
+        differ = sum(ref[k] != base[k] for k in shared)
+        if differ or not shared:
+            problems.append(f"{scoring} vs {first}: redraftValue differs for {differ} of "
+                            f"{len(shared)} players (mixed FantasyCalc refresh)")
+    return problems
+
+
 from lib.content_observations import acquired, acquisition_entry, acquisition_scope, record_failure
 
 
@@ -90,8 +120,9 @@ def main(argv: list[str] | None = None, fetch_fn=fetch) -> int:
     week = args.week or content_week()
     fetched_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-    lists = {s: to_rows(fetch_fn(fantasycalc_url(s))) for s in SCORINGS}
-    problems = check_pull(lists)
+    raw = {s: fetch_fn(fantasycalc_url(s)) for s in SCORINGS}
+    lists = {s: to_rows(payload) for s, payload in raw.items()}
+    problems = check_pull(lists) + mixed_refresh(raw)
     if problems:
         for p in problems:
             print(f"FAIL-CLOSED: {p}; nothing written", file=sys.stderr)
@@ -99,8 +130,9 @@ def main(argv: list[str] | None = None, fetch_fn=fetch) -> int:
 
     # Superflex lists: the same checks, but a failure only skips them.
     try:
-        superflex = {s: to_rows(fetch_fn(fantasycalc_url(s, 2))) for s in SCORINGS}
-        sf_problems = check_pull(superflex)
+        sf_raw = {s: fetch_fn(fantasycalc_url(s, 2)) for s in SCORINGS}
+        superflex = {s: to_rows(payload) for s, payload in sf_raw.items()}
+        sf_problems = check_pull(superflex) + mixed_refresh(sf_raw)
     except Exception as exc:  # noqa: BLE001 -- a 2-QB outage must not stop the 1-QB save
         superflex, sf_problems = {}, [f"fetch failed: {exc}"]
     if sf_problems:
