@@ -55,8 +55,8 @@
   "use strict";
   var DDF = window.DDF = window.DDF || {};
   var VALUE_KEY = "ddf_value";
-  var ANALYST = ["cbs", "usatoday", "fantasypros"];
-  var LIVE = "fantasycalc";
+  /*<private>*/var ANALYST = ["cbs", "usatoday", "fantasypros"];
+  var LIVE = "fantasycalc";/*</private>*/
   var CAP = 1.25, STRONG = 1.10, AVERAGE = 0.90, EDGE = 1.15;
   var POS_ROWS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"];
@@ -261,7 +261,7 @@
   // chart's own number, so it never counts; the chart does not price him, which is an implied 0 (Jeremy, 2026-11-08,
   // JEG-1393 decision 4: "No price is an implied 0"). A real null (a chart that does not run) stays null. Then the
   // Analyst charts average (F.MARKET_KEY, withChartAverage) is added. DDF Value is untouched.
-  function chartRows(rows) {
+  /*<private>*/function chartRows(rows) {
     var keys = ANALYST.concat([LIVE]);
     var listed = rows.map(function (r) {
       var est = r.estimated || {};
@@ -271,7 +271,8 @@
       return Object.assign({}, r, {values: v});
     });
     return F().withChartAverage(listed, ANALYST);
-  }
+  }/*</private>*//*<public>// Market Consensus rows: the engine's own `perceived` value as it is (null when it has fewer than 2 current sources).
+  function perceivedRows(rows) { return rows.slice(); }</public>*/
   function lineup(team) {
     var recs = priced(team), rows = recs.map(function (r) { return r.row; });
     var byRow = new Map(recs.map(function (r) { return [r.row, r]; }));
@@ -279,17 +280,19 @@
     var L = F().lineupValue(rows, shape, VALUE_KEY);
     var slots = {};
     POS_ROWS.forEach(function (s) { slots[s] = recsOf(L.slots[s] || [], byRow); });
-    // The chart figures count a fill-in estimate as 0 (chartRows). Each chart side is complete when every DDF starter has
+/*<private>*/    // The chart figures count a fill-in estimate as 0 (chartRows). Each chart side is complete when every DDF starter has
     // a value there; a bench player without one adds nothing (JEG-1393 decision 4, 2026-11-08).
     var listed = chartRows(rows), byOrig = new Map(rows.map(function (r, i) { return [r, listed[i]]; }));
     var A = F().lineupValue(listed, shape, F().MARKET_KEY);
     var Lv = F().lineupValue(listed, shape, LIVE);
     var startersListed = function (key) { return L.starters.every(function (r) { return finite(byOrig.get(r).values[key]); }); };
-    var side = function (v, key) { return {starterValue: v.starterValue, total: v.total, complete: startersListed(key), starters: v.starters.length, unvalued: v.unvalued.length}; };
+    var side = function (v, key) { return {starterValue: v.starterValue, total: v.total, complete: startersListed(key), starters: v.starters.length, unvalued: v.unvalued.length}; };/*</private>*//*<public>    // Market Consensus side: complete when every DDF starter has a Market Consensus value (a null is never 0).
+    var MK = F().MARKET_KEY, P = F().lineupValue(rows, shape, MK);
+    var perceived = {starterValue: P.starterValue, total: P.total, complete: L.starters.every(function (r) { return finite(r.values[MK]); }), starters: P.starters.length, unvalued: P.unvalued.length};</public>*/
     return {starters: recsOf(L.starters, byRow), bench: recsOf(L.bench, byRow), unvalued: recsOf(L.unvalued, byRow), slots: slots, empty: L.empty,
       unpriced: (team ? team.players : []).filter(function (p) { return p.unpriced; }),
-      starterValue: L.starterValue, benchValue: L.benchValue, total: L.total, counts: L.counts,
-      analyst: side(A, F().MARKET_KEY), live: side(Lv, LIVE)};
+/*<private>*/      starterValue: L.starterValue, benchValue: L.benchValue, total: L.total, counts: L.counts,
+      analyst: side(A, F().MARKET_KEY), live: side(Lv, LIVE)};/*</private>*//*<public>      starterValue: L.starterValue, benchValue: L.benchValue, total: L.total, counts: L.counts, perceived: perceived};</public>*/
   }
   function median(values) { return window.TradeValueTeamSummary.median(values); }
   var tierOf = function (ratio) { return ratio >= STRONG ? "strong" : ratio >= AVERAGE ? "average" : "weak"; };
@@ -327,13 +330,13 @@
     return {slots: medians, teams: out};
   }
   function rankTier(rank, n) { return rank <= Math.round(n / 3) ? "strong" : rank <= Math.round(2 * n / 3) ? "average" : "weak"; }
-  var COLUMNS = ["starter", "roster", "analystStarter", "analystRoster"];
+  /*<private>*/var COLUMNS = ["starter", "roster", "analystStarter", "analystRoster"];/*</private>*//*<public>var COLUMNS = ["starter", "roster"];</public>*/
   function leagueTable() {
     var cur = build();
     var rows = rostered(cur).map(function (t) {
       var L = lineup(t);
-      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total,
-        analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete, ranks: {}, tiers: {}};
+/*<private>*/      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total,
+        analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete, ranks: {}, tiers: {}};/*</private>*//*<public>      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total, ranks: {}, tiers: {}};</public>*/
     });
     COLUMNS.forEach(function (c) {
       rows.forEach(function (r) {
@@ -345,7 +348,7 @@
   }
   function partnerTags(team) {
     var L = lineup(team);
-    var ddf = L.starterValue, analyst = L.analyst.starterValue, live = L.live.starterValue;
+/*<private>*/    var ddf = L.starterValue, analyst = L.analyst.starterValue, live = L.live.starterValue;
     // A starter a chart does not list has no chart value, so an incomplete lineup is not judged against that chart
     // (missing is never 0: it would shrink the chart total and fake an edge). Review of PR #1345.
     var ra = L.analyst.complete && analyst > 0 ? ddf / analyst : null, rl = L.live.complete && live > 0 ? ddf / live : null;
@@ -354,7 +357,11 @@
     if (ra !== null && ra < 1) tags.push("analyst");
     if (rl !== null && rl < 1) tags.push("live");
     return {ddf: ddf, analyst: analyst, live: live, ratioAnalyst: ra, ratioLive: rl, tags: tags, lineup: L,
-      analystComplete: Boolean(L.analyst.complete), liveComplete: Boolean(L.live.complete)};
+      analystComplete: Boolean(L.analyst.complete), liveComplete: Boolean(L.live.complete)};/*</private>*//*<public>    // Partner-rank tie-break: DDF starter value / Market Consensus starter value, higher first; a lineup with a starter
+    // Market Consensus does not value is not judged (null, sorted last).
+    var ddf = L.starterValue, perceived = L.perceived.starterValue;
+    var ratio = L.perceived.complete && perceived > 0 ? ddf / perceived : null;
+    return {ddf: ddf, perceived: perceived, ratioPerceived: ratio, tags: [], lineup: L, perceivedComplete: Boolean(L.perceived.complete)};</public>*/
   }
   // Partner ranking (JEG-1560, docs/claude-log/2026-11-07-jeg1560-partners-ranking.md). Only positionTiers() ratios
   // (1.0 = the league's middle team at that position), their tiers and partnerTags().ratioAnalyst; no new value math.
@@ -387,11 +394,11 @@
         get.sort(big); give.sort(big);
       }
       return {index: team.index, name: team.name, score: score, get: get, give: give, twoWay: get.length > 0 && give.length > 0,
-        ratioAnalyst: tags.ratioAnalyst, partner: tags};
+        /*<private>*/ratioAnalyst: tags.ratioAnalyst, partner: tags};/*</private>*//*<public>ratioPerceived: tags.ratioPerceived, partner: tags};</public>*/
     });
     rows.sort(function (a, b) {
       if (a.score !== null && b.score !== null && a.score !== b.score) return b.score - a.score;
-      var ra = a.ratioAnalyst, rb = b.ratioAnalyst;
+      /*<private>*/var ra = a.ratioAnalyst, rb = b.ratioAnalyst;/*</private>*//*<public>var ra = a.ratioPerceived, rb = b.ratioPerceived;</public>*/
       if (ra !== rb) { if (ra === null) return 1; if (rb === null) return -1; return rb - ra; }
       return a.index - b.index;
     });
@@ -437,9 +444,9 @@
     setSkipped: function (names) { setList("skip", names); },
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
-    chartRows: chartRows,
+    /*<private>*/chartRows: chartRows,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
-    RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}
+    /*<private>*/RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}/*</private>*//*<public>RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, VALUE_KEY: VALUE_KEY}</public>*/
   };
 })();

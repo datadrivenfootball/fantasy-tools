@@ -5823,7 +5823,10 @@
       toggle.type = "button";
       toggle.className = "v2-link v2-cexpand";
       toggle.setAttribute("aria-expanded", String(open));
-      toggle.textContent = open ? "Hide players ▴" : "Show players ▾";
+      const glyph = document.createElement("span");
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = open ? " ▴" : " ▾";
+      toggle.replaceChildren(document.createTextNode(open ? "Hide players" : "Show players"), glyph);
       toggle.addEventListener("click", () => {
         if (TR.open.has(result.key)) TR.open.delete(result.key);
         else TR.open.add(result.key);

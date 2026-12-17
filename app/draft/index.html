@@ -14,9 +14,11 @@
   <div class="brand">DDF<small>AUCTION DRAFT</small></div>
   <nav class="tabs" aria-label="Draft tool screens">
     <button type="button" data-view="board" aria-pressed="true">Board</button>
-    <button type="button" data-view="values" aria-pressed="false">Values</button>
     <button type="button" data-view="roster" aria-pressed="false">My roster</button>
-    <button type="button" data-view="setup" aria-pressed="false">Setup</button>
+    <div class="tabs-setup" role="group" aria-label="Draft setup">
+      <button type="button" data-view="setup" aria-pressed="false">Setup</button>
+      <button type="button" data-view="values" aria-pressed="false">Values</button>
+    </div>
   </nav>
   <div class="header-right">
     <button type="button" id="save-link">Copy link</button>
@@ -50,6 +52,8 @@
 <script src="../next/rosterparse.js"></script>
 <script src="../next/league-paste.js"></script>
 <script src="draft-league.js"></script>
+<script src="auction-paste.js"></script>
+<script src="draft-tendencies.js"></script>
 <script src="draft-app.js"></script>
 <script>DraftApp.init();</script>
 </body>

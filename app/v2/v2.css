@@ -224,7 +224,7 @@ body.v2 > :not(.v2-app):not(script):not(.legacy-engine) { display: none !importa
   .v2-ctx-summary:focus-visible { outline: 2px solid var(--v2-action); outline-offset: 2px; border-radius: 4px; }
   .v2-ctx-summary-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .v2-ctx-summary-caret { flex: 0 0 auto; color: var(--v2-muted); font-size: 12px; line-height: 1; }
-  .v2-ctx-summary-caret::before { content: "▾"; }
+  .v2-ctx-summary-caret::before { content: "▾"; content: "▾" / ""; }
   .v2-ctx-summary[aria-expanded="true"] .v2-ctx-summary-caret { transform: rotate(180deg); }
   /* Closed: only the summary and freshness. Overrides and Reset / Undo use the separate phone notification strip. */
   .v2-context:not(.is-open) .v2-context-inner::before { content: none; }
@@ -764,7 +764,7 @@ a.v2-div-chip::after { content: ""; position: absolute; left: 0; right: 0; top: 
 .v2-how-league p { margin-top: 8px !important; }
 .v2-how-collapse { margin-top: 12px; font-size: 14px; max-width: 72ch; }
 .v2-how-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
-.v2-how-toggle::before { content: "\25B8"; display: inline-block; transition: transform .15s; }
+.v2-how-toggle::before { content: "\25B8"; content: "\25B8" / ""; display: inline-block; transition: transform .15s; }
 .v2-how-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
 .v2-how-toggle:focus-visible { outline: 2px solid var(--v2-action); outline-offset: 2px; }
 .v2-how-collapse-body[hidden] { display: none; }
@@ -1182,8 +1182,8 @@ a.v2-div-chip::after { content: ""; position: absolute; left: 0; right: 0; top: 
 #v2Compare .v2-cstory { border: 0; border-top: 1px solid var(--v2-border); padding-top: 8px; margin-top: 2px; }
 #v2Compare .v2-cstory[hidden] { display: none; }
 #v2Compare .v2-cstory summary { font-size: 13px; font-weight: 700; cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
-#v2Compare .v2-cstory summary::after { content: "▾"; color: var(--v2-muted); font-weight: 400; }
-#v2Compare .v2-cstory[open] summary::after { content: "▴"; }
+#v2Compare .v2-cstory summary::after { content: "▾"; content: "▾" / ""; color: var(--v2-muted); font-weight: 400; }
+#v2Compare .v2-cstory[open] summary::after { content: "▴"; content: "▴" / ""; }
 #v2Compare .v2-cstory summary::-webkit-details-marker { display: none; }
 #v2Compare .v2-cstory summary { list-style: none; }
 #v2Compare .v2-trade-side .v2-search { flex: none; }
@@ -2245,7 +2245,7 @@ body.v2-expand-open .v2-tip { z-index: 59; }   /* the hover card shows over the 
 .v2-lg-transfer-info > summary, .v2-lg-fit-info > summary { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .v2-lg-transfer-info p, .v2-lg-fit-info p { font-weight: 400; white-space: normal; min-width: 160px; max-width: 300px; }
 .v2-lg-card-summary { cursor: pointer; padding: 4px; align-items: center; gap: 10px; }
-.v2-lg-card-summary::before { content: "▸"; font-size: 22px; }
+.v2-lg-card-summary::before { content: "▸"; content: "▸" / ""; font-size: 22px; }
 .v2-lg-editor[open] > .v2-lg-card-summary::before { transform: rotate(90deg); }
 .v2-lg-card-summary h2 { display: inline; }
 .v2-lg-summary-controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
