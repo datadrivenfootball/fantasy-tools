@@ -71,3 +71,33 @@ audit tabs' models (`v2/audit-pie.js` AuditPie, `v2/audit-source.js` DDFAuditSou
 `numbers.js` renders. Nothing here computes a value, and there are no snapshot files
 (decision D8, 2026-11-06). Routes take `?scoring=&teams=&roster=QB1.RB2.WR2.TE1.FLEX1.SF0.BN7`.
 The Full value logic tab frames `value-logic/` (built by `make sync`).
+
+## Page speed: the engine starts on demand (JEG-1762, 2026-11-30)
+
+The Writing tab uses none of the engine, so `learn.html` keeps it in
+`<template id="learn-engine">` (`ddf-engine.js` plus what `build_root_pages.py`
+injects at `<!-- ddf-engine -->`: the hidden engine page, its scripts, the 1.13 MB
+players-data island, and, for this page only, the engine data preloads,
+`LAZY_ENGINE_PAGES`). `learn-engine.js` `boot()` puts it into the page once: in the
+background after the first Writing render (Jeremy, 2026-11-30, option B: once the page
+has loaded, `requestIdleCallback` with a 1.5 s timeout calls `DDFNumbers.prefetch()`,
+which loads the engine and the reader's numbers), when a Numbers view needs a number
+(`load()`, so `#numbers/...` deep links start it at once), or when the reader hovers,
+focuses or touches the "How we get our numbers" tab, whichever comes first: the external scripts are all requested at
+once and run in order, and each inline script runs after the scripts before it (the
+engine's dataset-health script waits for DOMContentLoaded, then reads
+`TradeValueProductData`, so it must not run ahead of `product-data.js`). The template's
+data preloads become plain fetches when the fetch-share shim has run, so the engine's
+own fetches reuse them and Chrome reports no unused preload. If `render.js` fails,
+the window load event shows the Writing error box. The Writing script starts as soon as
+`learn/render.js` (async) has run, not at DOMContentLoaded.
+
+Measured cold (`tools/perf/learn_load.py`, local gzip server, 2026-11-30): Writing
+text 0.71 s -> 0.36 s on desktop (10 Mbps) and 4.1 s -> 1.3 s on a throttled phone
+(1.6 Mbps, 150 ms, 4x CPU); a direct `#numbers/...` link loads as fast as before.
+With the background load the engine is ready about 1.1 s (desktop) and 5.7 s (phone)
+after the page starts, and opening the Numbers tab after that takes 14 ms / 59 ms.
+`tests/test_learn_load_budget.py` keeps engine files, preloads and the island out of
+the Writing tab's first load, and checks the background load and the wait-free tab. Anything added to the Writing tab's first view should
+stay out of the engine's path; anything the Numbers tab needs from the engine waits
+for `DDFLearnEngine.load()`.

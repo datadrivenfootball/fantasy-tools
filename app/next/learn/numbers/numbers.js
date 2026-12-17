@@ -960,11 +960,22 @@
     $('tr-copy-link').addEventListener('click', function () { copy(permalink('trace', state.player), this); });
     $('tr-copy-json').addEventListener('click', function () { copy(jsonFor(byKey[state.player]), this); });
     ['set-scoring', 'set-teams', 'set-sf'].forEach(function (id) { $(id).addEventListener('change', changeSettings); });
+    /* JEG-1762: the engine starts on demand; begin loading it when the reader reaches for this tab, so it is
+       usually in by the time the tab opens. */
+    var warm = function () { if (LE() && LE().boot) LE().boot().catch(function () {}); };
+    ['pointerenter', 'focus', 'touchstart'].forEach(function (ev) { $('tab-numbers').addEventListener(ev, warm, { once: true, passive: true }); });
     window.addEventListener('hashchange', route);
     /* The reader's league or overrides changed elsewhere (another tab): read the engine again. */
     if (LE()) LE().onRebuild(function () { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); });
     route();
   }
-  window.DDFNumbers = { isNumbersHash: isNumbersHash, snapshot: function () { return snap; } };
+  /* JEG-1762 (Jeremy, 2026-11-30: B): once the Writing text is showing, learn.html calls prefetch() when the browser
+     is idle, so the engine and the reader's numbers are ready before the tab opens. One load: nothing happens when a
+     snapshot is in or loading, or when a #numbers route is already loading its own settings. */
+  function prefetch() {
+    if (snap || loading || isNumbersHash()) return loading ? loading.p : Promise.resolve(snap);
+    return ensureLoaded('').catch(function () { return null; });
+  }
+  window.DDFNumbers = { isNumbersHash: isNumbersHash, snapshot: function () { return snap; }, prefetch: prefetch };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
