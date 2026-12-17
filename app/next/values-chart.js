@@ -18,9 +18,44 @@ function applyOverrides(){load()}
 const SCORING={standard:'Standard',half_ppr:'Half PPR',ppr:'Full PPR'};
 const SLOTS=[['QB','QB',1,5],['RB','RB',1,5],['WR','WR',1,5],['TE','TE',1,5],['FLEX','FLEX',1,5],['BENCH','Bench',0,14]];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
+const WEEK_SOURCES={cbs:'CBS Sports',usatoday:'USA Today',fantasypros:'FantasyPros',fantasycalc:'FantasyCalc',espn:'ESPN',cbsros:'CBS rest of season',razzball:'Razzball'};
+const weekNames=keys=>keys.map(key=>WEEK_SOURCES[key]||key).join(', ');
+function syncWeeks(ws){
+ const wrap=$('vweek-pick'),note=$('vweek-note'),stale=$('vweek-stale'),txt=$('vweek-text'),select=$('vweek');
+ if(!wrap||!note||!stale||!txt||!select)return;
+ const view=ws&&ws.views&&ws.views[ws.week],latest=ws&&ws.views&&ws.views[ws.newest];
+ const active=Boolean(view&&latest&&ws.transition&&ws.weeks.length>1);
+ wrap.hidden=!active;
+ let text='',late=false;
+ if(view&&latest){
+  const pd=window.TradeValueProductData;
+  let expected=ws.newest;
+  try{const fresh=pd&&pd.getSourceFreshness&&pd.getSourceFreshness();
+   if(fresh&&Number.isInteger(fresh.current_content_week))expected=Math.max(expected,fresh.current_content_week)}catch(_){}
+  if(active){
+   const options=ws.weeks.map(w=>[w,(ws.views[w]||{sources:[]}).sources.length]);
+   const signature=JSON.stringify([options,ws.total]);
+   if(select.dataset.signature!==signature){
+    select.replaceChildren(...options.map(([w,n])=>{const o=document.createElement('option');o.value=String(w);o.textContent=`Week ${w} (${n} of ${ws.total} sources)`;return o}));
+    select.dataset.signature=signature;
+   }
+   select.value=String(ws.week);
+   if(view.sources.length)text=`Week ${ws.week} sources: ${weekNames(view.sources)}.`;
+   if(view.missing_sources.length)text+=(text?' ':'')+`Left out: ${weekNames(view.missing_sources)}. No values carried forward.`;
+  }
+  if(expected>ws.newest)text+=(text?' ':'')+`No eligible source has published Week ${expected} yet. Showing Week ${ws.week}.`;
+  const lagging=expected>ws.newest?latest.sources.concat(latest.missing_sources):latest.missing_sources;
+  try{late=Boolean(lagging.length&&pd&&pd.pastThursdayNoon&&pd.pastThursdayNoon(expected))}catch(_){}
+  if(late)text+=(text?' ':'')+`Week ${expected} still unavailable from ${weekNames(lagging)} after Thursday noon CT.`;
+ }
+ stale.hidden=!late;
+ if(txt.textContent!==text)txt.textContent=text;
+ note.hidden=!text;
+}
+$('vweek')?.addEventListener('change',e=>{const engine=E();if(engine&&engine.chooseWeek)engine.chooseWeek(Number(e.currentTarget.value))});
+function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;const ws=e.weekState?e.weekState():null;syncWeeks(ws);
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
- $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
+ $('vchip-week').textContent=[ws&&ws.week?'WEEK '+ws.week:m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;
@@ -326,9 +361,23 @@ const V0=window.DDFValues;
 V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
  const lg=E().league();if(lg&&lg.mine){const t=lg.teams.find(t=>t.id===lg.mine);if(t)yours=new Set(t.keys)}
  load();syncChips();resetZoom();render();renderRisers();syncBasisNote();document.body.classList.add('values-live');
- E().on(()=>{load();syncChips();render();renderRisers();syncBasisNote();document.dispatchEvent(new CustomEvent('ddf:values-change'))});
- const pw=()=>{priorState='loading';E().priorWeek().then(r=>{prior=r;priorState='ok'},()=>{prior=null;priorState='failed'}).then(()=>{load();renderRisers();render()})};
- pw();E().on(()=>{clearTimeout(V0._pw);V0._pw=setTimeout(pw,250)});
+ let priorRequest=0;
+ const pw=()=>{
+  const request=++priorRequest;
+  E().priorWeek().then(r=>{
+   if(request!==priorRequest)return;
+   prior=r;priorState='ok';load();renderRisers();render()
+  },()=>{
+   if(request!==priorRequest)return;
+   prior=null;priorState='failed';load();renderRisers();render()
+  })
+ };
+ E().on(()=>{
+  ++priorRequest;prior=null;priorState='loading';
+  load();syncChips();render();renderRisers();syncBasisNote();document.dispatchEvent(new CustomEvent('ddf:values-change'));
+  clearTimeout(V0._pw);V0._pw=setTimeout(pw,250)
+ });
+ pw();
  return V0;
 });
 V0.ready.catch(()=>{$('chart-summary').textContent='';$('values-error').hidden=false;$('count').textContent=''});

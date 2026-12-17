@@ -28,6 +28,8 @@
  *   overrides.*           all(), get(key), set(key, value|{type:'adjustment', delta}), remove(key), clear(), count(),
  *                         replaceAll(map), session()
  *   basis() / setBasis(rec) the live basis record {mode:'default'} | {mode:'single', source} | {mode:'blend', sources, weights}
+ *   weekState() / chooseWeek(week)  the engine's offered week views; viewer picks stay in this tab and share URL only
+ *   pickedWeek()          explicit non-default week, or null (for copied links)
  *   priorWeek()           Promise of the engine's prior-week DDF Value (getPriorWeek('ddf_value'))
  *   league()              read-only roster bridge from ddf.v2.workspaces: {name, teams:[{id,name,keys:Set}], mine:id|null} or null
  */
@@ -240,7 +242,10 @@
       if (w.content !== C.getContentWeek()) C.setContentWeek(w.content === w.build ? null : w.content);
     });
     setLeague(partial, attempt);
-    if (Number.isInteger(partial.week) && C.setWeek) attempt(function () { C.setWeek(partial.week, false); });
+    if (Number.isInteger(partial.week) && C.setWeek) attempt(function () {
+      C.setWeek(partial.week, false);
+      if (hasWeekPicker()) visitWeek = partial.week;
+    });
     if (partial.adv && C.setLineupSettings) attempt(function () {
       var cur = C.getLineupSettings(), diff = {};
       ["injuryHistory", "projectionConfidence", "benchShareOverride"].forEach(function (k) { if (k in partial.adv && partial.adv[k] !== cur[k]) diff[k] = partial.adv[k]; });
@@ -285,6 +290,81 @@
     var kd = DDF.link && DDF.link.kdefSlots ? DDF.link.kdefSlots(s) : {K: 1, DST: 1};
     roster.K = kd.K; roster.DST = kd.DST;
     return {scoring: s.scoring, teams: Number(s.teams), roster: roster};
+  }
+
+  /* ---- value week view (JEG-1178) ----
+     The engine owns eligible views and their default. This is session/address state only,
+     not a season setting: never save it to the shared league record or setContentWeek. */
+  var WEEK_KEY = "ddf:values:week", WEEK_ENTRY = "ddfValuesWeek", visitWeek = null;
+  // The shared adapter also powers Build, Find, and Waivers. Only the
+  // actual Values surface has controls that disclose and choose this view.
+  function hasWeekPicker() { return Boolean(document.getElementById("vweek")); }
+  function weekState() { return C && C.getWeekState ? C.getWeekState() : null; }
+  function pickedWeek() { var ws = weekState(); return ws && ws.selected ? ws.week : null; }
+  function parseWeek(value) { return /^[1-9][0-9]?$/.test(String(value)) ? Number(value) : null; }
+  function weekInView(week, ws) {
+    return Number.isInteger(week) && ws && ws.transition && ws.weeks.includes(week);
+  }
+  function linkWeek() {
+    var query = new URLSearchParams(location.search);
+    if (query.has("wk")) return {week: parseWeek(query.get("wk"))};
+    var legacy = /(?:^#|[?&])wk=([^&]*)/.exec(location.hash);
+    return legacy ? {week: parseWeek(legacy[1]), legacy: true} : null;
+  }
+  function weekAddressState() {
+    return Object.assign({}, history.state || {}, {[WEEK_ENTRY]: pickedWeek()});
+  }
+  function weekAddress(week) {
+    var url = new URL(location.href);
+    // A legacy URL can carry wk in the hash query. Remove only that field;
+    // preserve the active tab, player, link token, and value context.
+    url.hash = url.hash.replace(/(^#|[?&])wk=[^&]*(?=&|$)/g, function (match, sep, at, full) {
+      return sep === "&" || full[at + match.length] !== "&" ? "" : sep;
+    }).replace(/^#&/, "#").replace(/\?&/, "?");
+    if (week === null) url.searchParams.delete("wk");
+    else url.searchParams.set("wk", week);
+    return url;
+  }
+  function rememberWeekView(pick) {
+    try {
+      if (pick === null) sessionStorage.removeItem(WEEK_KEY);
+      else sessionStorage.setItem(WEEK_KEY, String(pick));
+    } catch (e) { /* the view still applies */ }
+  }
+  function restoreWeekView(fromHistory) {
+    if (!C || !C.setWeek || !hasWeekPicker()) return false;
+    var link = linkWeek(), entry = history.state || {}, ws = weekState();
+    var entryOwn = Object.prototype.hasOwnProperty.call(entry, WEEK_ENTRY), stored = null;
+    try { stored = parseWeek(sessionStorage.getItem(WEEK_KEY)); } catch (e) { /* a link can still apply */ }
+    var linkOk = link && weekInView(link.week, ws);
+    var want = linkOk ? link.week : entryOwn ? entry[WEEK_ENTRY]
+      : weekInView(visitWeek, ws) ? visitWeek : link ? null : stored;
+    var pick = weekInView(want, ws) && want !== ws.default_week ? want : null;
+    // Keep the carried week when the tab or player fragment changes.
+    if (linkOk && link.legacy) try { history.replaceState(history.state, "", weekAddress(pick).href); }
+    catch (e) { /* the legacy link can still apply */ }
+    if (fromHistory && entryOwn) rememberWeekView(pick);
+    else if (stored !== null && !weekInView(stored, ws)) rememberWeekView(null);
+    if (pick === pickedWeek()) return false;
+    C.setWeek(pick, false);
+    return true;
+  }
+  function chooseWeek(week) {
+    var ws = weekState();
+    if (!C || !C.setWeek || !hasWeekPicker() || !weekInView(week, ws)) return false;
+    var before = weekAddressState(), pick = week === ws.default_week ? null : week;
+    C.setWeek(pick, false);
+    pick = pickedWeek();
+    rememberWeekView(pick);
+    try {
+      var url = weekAddress(pick);
+      if (url.href !== location.href) {
+        history.replaceState(before, "", location.href);
+        history.pushState(weekAddressState(), "", url.href);
+      } else history.replaceState(weekAddressState(), "", location.href);
+    } catch (e) { /* the view still applies */ }
+    changed();
+    return true;
   }
 
   /* ---- basis and overrides (shared with the live Overrides tab) ---- */
@@ -508,6 +588,12 @@
     C.setBasis(engineBasis(), false);
     if (Object.keys(state.values).length) C.setValueOverrides(state.values);
     cache = null;
+    if (hasWeekPicker()) {
+      restoreWeekView(false);
+      ["popstate", "hashchange"].forEach(function (event) {
+        window.addEventListener(event, function () { if (restoreWeekView(event === "popstate")) changed(); });
+      });
+    }
     window.addEventListener("trade-value-rows-change", function () { cache = null; });
     document.addEventListener("ddf:link", function () {
       var arrived = chatLeague();
@@ -535,6 +621,7 @@
     basis: function () { return JSON.parse(JSON.stringify(state.basis)); },
     basisInfo: function () { return C && C.getBasis ? C.getBasis() : null; },
     setBasis: setBasis,
+    weekState: weekState, pickedWeek: pickedWeek, chooseWeek: chooseWeek,
     priorWeek: function () { return C.getPriorWeek("ddf_value"); },
     buildHref: buildHref,
     CHARTS: CHARTS, SOURCES: SOURCES
