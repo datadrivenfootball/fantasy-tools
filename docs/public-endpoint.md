@@ -1,0 +1,95 @@
+# Public values endpoint and AI tool (JEG-1906)
+
+The public twins of `get-values` and `mcp`. Spec: `docs/public-build-spec.md` section 6 (Jeremy's picks 4A and 5A,
+2026-11-27). Their replies never name an input: no source keys, names, counts, families or reasons, in a field or in
+any message. The private functions answer exactly as before.
+
+**Not deployed.** Deploying either function waits for Jeremy's explicit yes. `supabase/config.toml` lists both with
+`verify_jwt = false` (like `get-values` and `mcp`) so a deploy, once approved, needs no flag.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `supabase/functions/get-values/handler.ts` | The shared core (was `index.ts`): `createHandler(profile)`. Each call keeps its own bundle cache, rate buckets and answer cache, as one import of the old `index.ts` did, so tests that import `index.ts?copy=N` still get a fresh instance. |
+| `supabase/functions/get-values/index.ts` | `Deno.serve(createHandler("private"))`. |
+| `supabase/functions/get-values-public/index.ts` | `Deno.serve(createHandler("public"))`. |
+| `supabase/functions/get-values/public-profile.ts` | The public field projection, refusals and error text, and the TS port of the grid's Agreement and Market Consensus rules. |
+| `supabase/functions/mcp/server.ts` | The shared MCP server (was `index.ts`): `createMcpHandler(profile)`. |
+| `supabase/functions/mcp/index.ts`, `supabase/functions/mcp-public/index.ts` | The two entries. |
+| `supabase/functions/mcp/public-text.ts` | The public tool names, explain topics and server instructions. |
+| `supabase/functions/mcp/public.ts` | The public `tools/list`: the private schemas, copied, with input and platform names rewritten. |
+
+The public profile is a field projection of the private answer: the same bundle, league mapping, week plan and
+pipeline run, then `publicBody()` keeps only listed fields. A field the private answer gains later stays out of the
+public one until someone adds it to `publicBody()` and to the test's allowlist.
+
+## get-values-public
+
+Reply (success), every key: `attribution`, `as_of`, `setting{scoring, teams, superflex}`, `league_custom`, `week`,
+`default_week`, `weeks`, `value_context{overrides, overrides_applied, overrides_not_priced}`, `players[]`,
+`bench_share{QB, RB, WR, TE, overall}`, and with `include=prior` `prior_week`, with `include=series`
+`series{ddf_value{<player_key>: value}}`.
+
+Per player: `player_key`, `name`, `pos`, `value` (DDF Value, 1 dp), `tier`, `override` and `pipeline_value` (when the
+caller overrides him), `injury{status, label, level, body}`, `agreement` (`high`, `medium`, `low`),
+`market_consensus` (1 dp, null with fewer than 2 current projection inputs), and with `include=prior` `prior`
+(last week's DDF Value, 1 dp, or null).
+
+- `attribution` is "Data Driven Football values", plus the public site's address once `DDF_PUBLIC_SITE_URL` is set.
+- Agreement and Market Consensus use the public grid's rules (`pipelines/answer_tables.cjs` `agreement`,
+  `marketConsensus`; `docs/public-data.md`). The node check holds the endpoint equal to `publicTable` at three cells:
+  DDF Value, tier, Agreement, Market Consensus, prior and bench share, player for player.
+- `bench_share` is a percent at 1 dp, as the grid ships it (`docs/public-data.md`, call 3), not the private share.
+- Refused (400) before anything loads: `basis`, `split`, and any `include` but `series` and `prior`. `league.split`
+  and `league.basis` get the same 400 as the top-level fields (review of #2664: `mapLeague` reads `league.split` as
+  `setting.ddf_split`, so it picked inputs; nothing reads `league.basis` today). The other league fields (scoring,
+  teams, roster, bso, shares, weeks, inj, conf) are the caller's league, not a choice of inputs. Error texts name
+  no input: a week with no values lists the weeks there are, an unreadable `ov` says what `ov` takes, and a failure
+  inside the function is `{"error": "internal error"}` with no message.
+- CORS is `*` with no credentials. Rate limits and the answer cache are the private ones; log events are
+  `get_values_public.compute` and `get_values_public.rate_limited`.
+- Data path: it reads the private site (`DDF_SITE_ORIGIN`) like `get-values`, never the public site. Q6 A (a private
+  storage bucket) replaces this for both functions later.
+
+## mcp-public
+
+- Tools: `get_values`, `get_player_value`, `trade_targets`, `compare_trade`, `read_state`, `make_state`, `explain`.
+  Any other name is "unknown tool".
+- It prices through `get-values-public` (`DDF_PUBLIC_API_URL`, default `SUPABASE_URL/functions/v1/get-values-public`).
+  It reads the state codec and paste reader from `DDF_SITE_ORIGIN`, and loads no finder or page modules.
+- `get_values` and `get_player_value` show Agreement and Market Consensus. `compare_trade` refuses `by_source`. Results
+  carry `week`, `default_week` and `weeks` only (no `sources_included` or `missing_sources`).
+- Result links go to `DDF_PUBLIC_SITE_URL`; until it is set they start with the `[public site address]` placeholder,
+  as the public pages do before launch.
+- `explain` topics: `methodology`, `value_scale`, `scoring_formats`, `superflex`, `tiers`, `agreement`,
+  `market_consensus`, `how_to_trade`. Methodology uses Learn's public glossary wording (`learn.gl.ddf-value`,
+  `learn.gl.value-above-waivers`).
+
+### Not yet public
+
+These read per-input numbers and need a public version first. Each is a follow-up:
+
+- `find_trades`, `find_trades_league`: the public finder judges the other team on Market Consensus (`finder.js`
+  public fences, `MARKET_KEY = "perceived"`), and the trade Agreement band needs `op=agreement`.
+- `op=agreement` (trade Agreement labels) and `op=cell` (one off-grid cell), spec section 6.
+- `risers_fallers` (DDF Value series only, no disagreements) and `audit_values` (stays private).
+
+The public AI prompt (`config/public_build/prompts/`) lists `find_trades` among the tools; it answers "unknown tool"
+until the finder follow-up ships.
+
+## Checks
+
+- `tests/test_public_endpoint_privacy.py` (registry `tests/registry/public_endpoint.txt`):
+  - the recorded replies in `tests/fixtures/public_endpoint/` (one per request and per tool, players trimmed to 40)
+    pass `pipelines/public_privacy.py check_dir` and an explicit field allowlist (any key not on it fails, at any
+    depth; `tools/list` must be exactly the public tools with only the public argument names);
+  - with a built `dist/` (or `DDF_DIST`), `tests/node/public_endpoint_check.mjs` answers the same requests again,
+    untrimmed, checks grid parity and the public address, and the fresh replies pass both checks;
+  - `tests/node/private_endpoint_unchanged_check.mjs` runs `get-values` and `mcp` as they were at the commit this
+    work branched from (`git archive` into a temp dir) and as they are now, on the same dist and requests, and
+    requires identical status, headers and body bytes (22 get-values requests, 14 MCP calls). If you change the
+    private answer on purpose, move its `BASELINE` to your branch's merge base.
+  - seeded bad variants (an extra key, a source name, a private host, a platform next to a value) each fail.
+- Refresh the fixtures: `node --experimental-strip-types --no-warnings tests/node/public_endpoint_check.mjs dist --out
+  tests/fixtures/public_endpoint --trim 40`.

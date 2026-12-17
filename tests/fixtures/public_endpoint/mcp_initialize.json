@@ -1,0 +1,18 @@
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "protocolVersion": "2025-06-18",
+  "capabilities": {
+   "tools": {
+    "listChanged": false
+   }
+  },
+  "serverInfo": {
+   "name": "data-driven-football",
+   "version": "1.2.0",
+   "build": "4a8127db55944edb4da98c97bd9d064a6475c14e"
+  },
+  "instructions": "Data Driven Football values for fantasy football, computed for the user's league settings (scoring, team count, superflex). Scoring and superflex are required and never assumed: ask the user for any they have not given (the tool error names what is missing). Cite Data Driven Football values when you use the numbers. To enter a league, pass the whole roster page as league_paste (or league_teams) with my_team to make_state, then pass the state it returns to later calls: it keeps the settings, slots and every roster. Every result ends with a link to the same view on the Data Driven Football site: include that link in your answer so the person can keep working there. If the user pastes a ```ddf-state block or a site link, call read_state first and continue from that work. When the user wants to carry your work to the site (a trade, rosters, a player to target), call make_state and give them the block or link. Each player carries Agreement (High, Medium or Low: how settled his value is this week) and Market Consensus (empty when too few values are available). If a name comes back ambiguous or not found, ask which player was meant instead of guessing."
+ }
+}

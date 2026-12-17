@@ -23,6 +23,7 @@ import {
 } from "./viability.ts";
 import { kdefLine, LeagueInputError, MAX_TEAMS, MIN_TEAMS, nearestTeams, type LeagueRead, parseSlots, partnerIndex, readLeague, type Roster, shapeFromRoster, stateTeams } from "./league.ts";
 import { askedWeek, type WeekFields, weekProp, withWeek } from "./week.ts";
+import { PUBLIC_EXPLAIN_TOPICS, PUBLIC_EXPLANATIONS, PUBLIC_TOOL_NAMES } from "./public-text.ts";
 import { type InjuryFlag, injuryLine, injuryMap, injuryTag, withoutInjury } from "./injury.ts";
 import {
   type AnalysisDeps,
@@ -46,7 +47,13 @@ export interface PlayerValue {
   tier: string;
   /** Injury flag from get-values (display only; absent for a healthy player or when the status copy is stale). */
   injury?: InjuryFlag;
+  /** JEG-1906, get-values-public only: Agreement (high, medium, low) and Market Consensus (null when too few inputs). */
+  agreement?: string;
+  market_consensus?: number | null;
 }
+
+/** JEG-1906: which server a tool answers for. "public" is mcp-public: DDF fields only, no input named. */
+export type Profile = "private" | "public";
 
 // JEG-1179: every answer carries the week it was priced on (WeekFields: week, default_week, weeks,
 // missing_sources); sources_included lists the sources priced on that week.
@@ -1024,7 +1031,10 @@ export async function runTool(
   fetchValues: FetchValues,
   deps?: Deps,
   finderDeps?: FinderDeps,
+  profile: Profile = "private",
 ): Promise<ToolResult> {
+  // JEG-1906: the public server runs its own tools only (public-text.ts PUBLIC_TOOL_NAMES).
+  if (profile === "public" && !PUBLIC_TOOL_NAMES.includes(name)) throw new ToolInputError(`unknown tool: ${name}`);
   const week = askedWeek(args);
   if (Number.isNaN(week)) {
     throw new ToolInputError(`invalid week: ${args.week}. Give a whole number from 1 to 22, or leave it out for the default week.`);
@@ -1049,8 +1059,8 @@ export async function runTool(
       },
     } : {}),
   };
-  const result = await runPricedTool(name, args, weekValues, deps, weekDeps);
-  return withWeek(result, priced, week);
+  const result = await runPricedTool(name, args, weekValues, deps, weekDeps, profile);
+  return withWeek(result, priced, week, profile);
 }
 
 async function runPricedTool(
@@ -1059,7 +1069,9 @@ async function runPricedTool(
   fetchValues: FetchValues,
   deps?: Deps,
   finderDeps?: FinderDeps,
+  profile: Profile = "private",
 ): Promise<ToolResult> {
+  const pub = profile === "public";
   if (name === "read_state") return await readState(args, fetchValues, deps);
   if (name === "make_state") return await makeState(args, fetchValues, deps);
   if (name === "find_trades") return await findTradesHandler(args, fetchValues, deps, finderDeps);
@@ -1070,7 +1082,7 @@ async function runPricedTool(
   args = prepared.args;
   if (name === "explain") {
     const dummy = { scoring: "ppr", teams: 12, superflex: 0 };
-    const out = explain(String(args.topic ?? ""));
+    const out = pub ? explainPublic(String(args.topic ?? "")) : explain(String(args.topic ?? ""));
     const first = String(out.structuredContent?.text ?? "").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
     return finish(out, { prepared, deps, settings: dummy, view: "targets", bare: true, summary: first });
   }
@@ -1082,6 +1094,7 @@ async function runPricedTool(
     const pos = position(args);
     const limit = parseBounded(args.limit, "limit", 50, 1, 200);
     const data = await fetchValues(s.scoring, s.teams, s.superflex, s.league);
+    if (pub) return publicValues(data, s, pos, limit, prepared, deps);
     const players = data.players.filter((p) => pos === "all" || p.pos === pos).slice(0, limit)
       .map((p) => ({ name: p.name, pos: p.pos, value: p.value, tier: p.tier }));
     const text = [
@@ -1111,7 +1124,8 @@ async function runPricedTool(
     // A player at 0 who was not at 0 last week: a reason from what get-values has (the trade charts, projections).
     const zeros = results.filter((r) => r.player && r.player.value <= ZERO);
     const reasons = new Map<number, { before: number; reason: string; week: number | null }>();
-    if (zeros.length && finderDeps?.analysis?.fetchAnalysis) {
+    // The reason names trade charts (inputs): never on the public profile, even if finderDeps is passed later.
+    if (!pub && zeros.length && finderDeps?.analysis?.fetchAnalysis) {
       try {
         const prior = await finderDeps.analysis.fetchAnalysis(s.scoring, s.teams, s.superflex, s.league, null, ["series", "prior"]);
         const rows = new Map(pageRows(prior).map((r) => [r.player_key, r]));
@@ -1130,7 +1144,8 @@ async function runPricedTool(
       if (!r.player) return r.note || `${r.input}: NOT FOUND`;
       const why = reasons.get(r.player.player_key);
       const was = why ? ` (was ${why.before}${why.week ? ` in Week ${why.week}` : " last week"}${why.reason ? `; ${why.reason}` : ""})` : "";
-      return `${r.player.name} (${r.player.pos}): value ${r.player.value}, tier ${r.player.tier}${was}${r.note ? ` — ${r.note}` : ""}`;
+      const own = pub ? publicFields(r.player) : "";
+      return `${r.player.name} (${r.player.pos}): value ${r.player.value}, tier ${r.player.tier}${own}${was}${r.note ? ` — ${r.note}` : ""}`;
     };
     const text = [...header(data, s), "", ...results.map(lineOf)].join("\n");
     const found = results.filter((r) => r.player);
@@ -1220,6 +1235,8 @@ async function runPricedTool(
       throw new ToolInputError("give and get each need at least one name (what the user gives, what the user gets).");
     }
     const bySource = parseBool(args.by_source, "by_source", false);
+    // JEG-1906: the per-series breakdown names the inputs, so the public server has none.
+    if (pub && bySource) throw new ToolInputError("That breakdown is not available here: the comparison is by DDF Value.");
     const data: AnalysisResponse = bySource
       ? await analysisData(finderDeps?.analysis, "trade", s, ["series"])
       : await fetchValues(s.scoring, s.teams, s.superflex, s.league);
@@ -1281,7 +1298,7 @@ async function runPricedTool(
       fmt(b.matched),
       ...(hurt ? [hurt] : []),
       "",
-      `Verdict: DDF Value sum${lineup ? "; the lineup line above is your starting lineup's change" : ", not lineup-aware (give your roster for the lineup change)"} (a gap under 2 points counts as roughly even, a rule of thumb). The site's Compare a trade shows the per-chart breakdown; open the link below.`,
+      `Verdict: DDF Value sum${lineup ? "; the lineup line above is your starting lineup's change" : ", not lineup-aware (give your roster for the lineup change)"} (a gap under 2 points counts as roughly even, a rule of thumb). ${pub ? "Open the link below to keep working on the site." : "The site's Compare a trade shows the per-chart breakdown; open the link below."}`,
     ].join("\n");
     // Every name matched (stopOnUnresolved), so not_found stays empty; kept for the reply's shape.
     const pack = (rows: PlayerValue[]) => ({
@@ -2192,6 +2209,44 @@ function explain(topic: string): ToolResult {
   const text = EXPLANATIONS[topic];
   if (!text) throw new ToolInputError(`unknown topic: ${topic}. Must be one of: ${EXPLAIN_TOPICS.join(", ")}`);
   return ok(`Data Driven Football\n\n${text}`, { topic, text });
+}
+
+// ---------- JEG-1906: the public server's own answers (public-text.ts) ----------
+
+function explainPublic(topic: string): ToolResult {
+  const text = PUBLIC_EXPLANATIONS[topic];
+  if (!text) throw new ToolInputError(`unknown topic. Must be one of: ${PUBLIC_EXPLAIN_TOPICS.join(", ")}`);
+  return ok(`Data Driven Football values\n\n${text}`, { topic, text });
+}
+
+const word = (s: string | undefined) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "-");
+const marketText = (v: number | null | undefined) => (typeof v === "number" ? String(v) : "-");
+
+/** ", Agreement High, Market Consensus 41.2" after a player's value and tier (public get_player_value). */
+function publicFields(p: PlayerValue): string {
+  return `, Agreement ${word(p.agreement)}, Market Consensus ${marketText(p.market_consensus)}`;
+}
+
+/** get_values on the public server: DDF Value, tier, Agreement and Market Consensus; no input listed. */
+function publicValues(
+  data: ValuesResponse, s: Settings, pos: string, limit: number, prepared: Prepared, deps?: Deps,
+): ToolResult {
+  const players = data.players.filter((p) => pos === "all" || p.pos === pos).slice(0, limit)
+    .map((p) => ({ name: p.name, pos: p.pos, value: p.value, tier: p.tier, agreement: p.agreement ?? null,
+      market_consensus: p.market_consensus ?? null, ...(p.injury ? { injury: p.injury } : {}) }));
+  const text = [
+    ...header(data, s),
+    `${players.length} players, best first.`,
+    "Player | Pos | DDF Value | Tier | Agreement | Market Consensus",
+    ...players.map((p) => `${p.name}${injuryTag(p)} | ${p.pos} | ${p.value} | ${p.tier} | ${word(p.agreement ?? undefined)} | ${marketText(p.market_consensus)}`),
+  ].join("\n");
+  const label = pos === "all" ? "players" : `${pos}s`;
+  const summary = players.length
+    ? `Top ${label} by DDF Value: ${players.slice(0, 3).map((p) => `${p.name} ${p.value}`).join(", ")} (${players.length} shown).`
+    : `No ${label} are priced for these settings.`;
+  return finish(ok(text, { as_of: data.as_of, setting: data.setting, players }), {
+    prepared, deps, settings: s, view: "targets", summary,
+  });
 }
 
 // ---------- state tools (JEG-1027) ----------
