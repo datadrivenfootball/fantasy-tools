@@ -5,11 +5,12 @@ the default is the newer week once MORE than half of the league's sources serve 
 a missing source is named and left out (no carry-forward), the reader's pick is kept for the session and
 rides in share links as `wk=`, and the selector goes away once every source has the newer week.
 
-NEWER is the newest week any source serves in the committed data (derived below). Each scenario serves a history index that puts
-every source on NEWER and the lagging sources back on the week before (transition_index sets both, so a source that
-is really still a week behind after a rollover does not change the scenario). The engine drops a source whose served
-week is before the view's week; the BE sentinel, tests/test_week_history.py WeekTransitionSentinelTest, pins the value
-math of a real transition. Coverage is sources on NEWER (week 7 in the original wording) of the 7 that feed DDF Value at Full PPR / 12: 0, 3 (43%), 4 (57%) and 7 (100%).
+Replay Week 12 into Week 13 against the real frozen, complete Week 12 archive. The latest archive can be
+legitimately incomplete, which would turn the routing test into a check of current sources' publication
+schedules. Each scenario sets the served week for all seven sources independently of the live rollover.
+The engine drops a source whose served week is before the view's week; WeekTransitionSentinelTest in
+tests/test_week_history.py pins the value math of a real transition. Coverage on NEWER is 0, 3 (43%),
+4 (57%) and 7 (100%) of the seven sources that feed DDF Value at Full PPR / 12.
 The page is served with every source's validation and promotion hold taken off (hold_free_sources), so a
 fidelity hold in the day's committed data cannot shrink the 7 and turn this week-selector test red: holds have
 their own tests. On 2026-10-30 a red Razzball hold did exactly that (6 of 6 sources, JEG-1178).
@@ -39,21 +40,10 @@ DIST = ROOT / "dist"
 sys.path.insert(0, str(ROOT / "pipelines"))
 import build_v2_page  # noqa: E402
 from tests import _render_env  # noqa: E402
-from tests.test_week_history import _fixture_today  # noqa: E402
 
 SOURCES = ("espn", "cbsros", "razzball", "fantasycalc", "usatoday", "fantasypros", "cbs")
-def _served_newest() -> int:
-    """The newest content week any source serves in the built dist; the test replays a transition into it."""
-    try:
-        index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
-        return max(v["week"] for v in index["served"].values() if isinstance(v.get("week"), int))
-    except (OSError, ValueError, KeyError):
-        return 7
-
-
-NEWER = _served_newest()
-OLDER = NEWER - 1
-# lagging sources (served week 6), expected default week, and whether a selector shows
+OLDER, NEWER = 12, 13
+# Lagging sources and expected coverage of the newer week.
 SCENARIOS = {
     "0%": {"lagging": SOURCES, "on_newer": 0},
     "43%": {"lagging": ("espn", "cbsros", "razzball", "cbs"), "on_newer": 3},
@@ -62,18 +52,22 @@ SCENARIOS = {
 }
 NAMES = {"espn": "ESPN", "cbsros": "CBS rest of season", "razzball": "Razzball", "cbs": "CBS Sports",
          "fantasycalc": "FantasyCalc", "usatoday": "USA Today", "fantasypros": "FantasyPros"}
-THURSDAY = (datetime.date(2026, 10, 22) + datetime.timedelta(days=7 * (NEWER - 7))).isoformat()  # Thursday of content week NEWER (week 7 = 2026-10-22)
 
 
-def _thursday_at(hour: int) -> str:
-    central = datetime.datetime.combine(datetime.date.fromisoformat(THURSDAY),
-                                        datetime.time(hour), tzinfo=ZoneInfo("America/Chicago"))
+def _thursday(week: int) -> datetime.date:
+    return datetime.date(2026, 10, 22) + datetime.timedelta(weeks=week - 7)
+
+
+def _thursday_at(week: int, hour: int) -> str:
+    central = datetime.datetime.combine(_thursday(week), datetime.time(hour),
+                                        tzinfo=ZoneInfo("America/Chicago"))
     return central.astimezone(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-BEFORE_NOON = _thursday_at(11)
-AT_NOON = _thursday_at(12)       # Exactly noon remains before the strict "past noon" boundary.
-AFTER_NOON = _thursday_at(13)
+THURSDAY = _thursday(NEWER).isoformat()
+BEFORE_NOON = _thursday_at(NEWER, 11)
+AT_NOON = _thursday_at(NEWER, 12)       # Exactly noon remains before the strict "past noon" boundary.
+AFTER_NOON = _thursday_at(NEWER, 13)
 
 
 def setUpModule():
@@ -152,7 +146,8 @@ def transition_index(lagging) -> str:
     index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
     for source in SOURCES:
         week = OLDER if source in lagging else NEWER
-        index["served"][source] = {**index["served"][source], "week": week, "label_week": week}
+        # Do not inherit a live "superseded" pointer to another week's archive.
+        index["served"][source] = {"week": week, "label_week": week, "version": "snapshot"}
     return json.dumps(index)
 
 
@@ -191,7 +186,7 @@ def open_page(browser, url, width, height, today=None, now=None, errors=None):
     page = browser.new_page(viewport={"width": width, "height": height})
     if errors is not None:
         page.on("pageerror", lambda e: errors.append(str(e)))
-    page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(today or _fixture_today())};"
+    page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(today or THURSDAY)};"
                          f"window.TRADE_VALUE_NOW = {json.dumps(now or BEFORE_NOON)};")
     page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     page.goto(url, wait_until="networkidle", timeout=120000)
@@ -285,6 +280,8 @@ def check_scenario(browser, base, label, spec, width, height, errors, now=None, 
         pick_week(page, OLDER)
         page.wait_for_timeout(300)
         older = page.evaluate(PROBE)
+        if older["options"] != want_options:
+            errors.append(f"{tag}: saved week options {older['options']}, expected {want_options}")
         if older["missing"]:
             errors.append(f"{tag}: saved older view is missing {older['missing']}")
         for key, got in page.evaluate(CONTRIBUTED).items():
@@ -335,6 +332,7 @@ def contributed_week_checks() -> list[str]:
                 for key in moved:
                     got = older.get(key)
                     if not got:
+                        errors.append(f"{key} is missing from the saved Week {OLDER} view")
                         continue
                     if got["served"] != NEWER:
                         errors.append(f"{key} should be a source that moved on to Week {NEWER}: {got}")
@@ -342,8 +340,12 @@ def contributed_week_checks() -> list[str]:
                         errors.append(f"Week {OLDER} view: {key} is labelled Week {got['week']} (data says {got['served']}), expected Week {OLDER}")
                 pick_week(page, NEWER)
                 page.wait_for_timeout(400)
-                for key, got in page.evaluate(CONTRIBUTED).items():
-                    if key in moved and got["week"] != NEWER:
+                newer = page.evaluate(CONTRIBUTED)
+                for key in moved:
+                    got = newer.get(key)
+                    if not got:
+                        errors.append(f"{key} is missing from the newer Week {NEWER} view")
+                    elif got["week"] != NEWER:
                         errors.append(f"Week {NEWER} view: {key} is labelled Week {got['week']}, expected Week {NEWER}")
                 page.close()
         finally:
@@ -361,6 +363,68 @@ def run_checks() -> list[str]:
                 with served_dist(overrides) as (base, _dist):
                     for width, height in ((390, 844), (1366, 768)):
                         check_scenario(browser, base, label, spec, width, height, errors)
+        finally:
+            browser.close()
+    return errors
+
+
+ARCHIVE_CONTRIBUTION = """source => {
+  const c = window.TradeValueCurveControls;
+  // These are actual player-level inputs to the selected DDF blend, not
+  // the Week Selector's publication coverage or a source's label.
+  const {natives, rows} = c.getInspection();
+  return {
+    priced: Object.keys(natives[source] || {}).length,
+    contributed: Object.values(rows).filter(row => row.ddfByVersion.blended.sources.includes(source)).length,
+  };
+}"""
+
+
+def missing_archive_checks() -> list[str]:
+    """A moved source without a saved older entry is left out, not borrowed from the newer week."""
+    lagging = SCENARIOS["57%"]["lagging"]
+    missing = "fantasypros"
+    index_text = transition_index(lagging)
+    original = {"assets/history/index.json": index_text}
+    archive_path = json.loads(index_text)["weeks"][str(OLDER)]["file"]
+    archive = json.loads((DIST / archive_path).read_text(encoding="utf-8"))
+    del archive["sources"][missing]
+    mutated = {**original, archive_path: json.dumps(archive)}
+    errors: list[str] = []
+    with sync_playwright() as playwright:
+        browser = launch(playwright)
+        try:
+            for label, overrides in (("complete archive", original), ("missing archive entry", mutated)):
+                omitted = overrides is mutated
+                with served_dist(overrides) as (base, _dist):
+                    page = open_page(browser, base, 1366, 768)
+                    newer = page.evaluate(PROBE)
+                    if (newer["engineWeek"] != NEWER or set(newer["missing"]) != set(lagging)
+                            or f"Week {NEWER} (4 of 7 sources)" not in newer["options"]):
+                        errors.append(f"{label}: unexpected Week {NEWER} publication coverage: {newer}")
+                    current_rows = page.evaluate(ARCHIVE_CONTRIBUTION, missing)
+                    # With the mutation, Week 13 still has the native chart,
+                    # but its missing Week 12 counterpart excludes it from
+                    # the prior-paired DDF blend (VP-1.2).
+                    if not current_rows["priced"] or bool(current_rows["contributed"]) == omitted:
+                        errors.append(f"{label}: {missing} is not present in Week {NEWER} as expected: {current_rows}")
+                    pick_week(page, OLDER)
+                    page.wait_for_timeout(300)
+                    older = page.evaluate(PROBE)
+                    older_rows = page.evaluate(ARCHIVE_CONTRIBUTION, missing)
+                    expected_missing = [missing] if omitted else []
+                    expected_count = 6 if omitted else 7
+                    if older["engineWeek"] != OLDER or older["missing"] != expected_missing or older["priced"] < 50:
+                        errors.append(f"{label}: unexpected Week {OLDER} coverage or prices: {older}")
+                    if f"Week {OLDER} ({expected_count} of 7 sources)" not in older["options"]:
+                        errors.append(f"{label}: Week {OLDER} does not show {expected_count} of 7 sources: {older['options']}")
+                    if omitted and f"{NAMES[missing]} left out." not in older["note"]:
+                        errors.append(f"{label}: Week {OLDER} does not name the missing source: {older['note']!r}")
+                    if omitted and (older_rows["priced"] or older_rows["contributed"]):
+                        errors.append(f"{label}: Week {OLDER} borrowed {missing}: {older_rows}")
+                    elif not omitted and not (older_rows["priced"] and older_rows["contributed"]):
+                        errors.append(f"{label}: Week {OLDER} does not use the saved {missing} chart: {older_rows}")
+                    page.close()
         finally:
             browser.close()
     return errors
@@ -448,7 +512,7 @@ def link_round_trip() -> list[str]:
                 page.close()
                 # A fresh tab opening the link (no session memory) lands on the sender's week.
                 fresh = browser.new_context(viewport={"width": 1366, "height": 768}).new_page()
-                fresh.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(_fixture_today())};"
+                fresh.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(THURSDAY)};"
                                       f"window.TRADE_VALUE_NOW = {json.dumps(BEFORE_NOON)};")
                 fresh.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
                 fresh.goto(link, wait_until="networkidle", timeout=120000)
@@ -504,6 +568,9 @@ class WeekSelectorRenderTest(unittest.TestCase):
 
     def test_coverage_scenarios_phone_and_desktop(self):
         self.assertEqual(run_checks(), [])
+
+    def test_missing_archive_does_not_use_newer_values(self):
+        self.assertEqual(missing_archive_checks(), [])
 
     def test_each_source_is_labelled_with_the_week_it_contributes(self):
         self.assertEqual(contributed_week_checks(), [])
