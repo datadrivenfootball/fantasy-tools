@@ -328,8 +328,12 @@ export function planWeek(bundle: Bundle, m: LeagueInputs, requested: number | nu
 }
 
 // A saved week's natives for one source (curve-widget.js weekNatives / historyNatives / historyPpg).
-// The saved weeks carry 1-QB chart natives only, so a saved week at a superflex setting runs on them.
-export function savedNatives(bundle: Bundle, key: string, week: number, scoring: string): { values?: Record<number, number>; reason?: string } {
+// superflexValues (JEG-1781): the saved copy of the week view's week at a setting that uses superflex /
+// 2-QB values; the entry's saved `natives_sf` overlays its 1-QB natives as `native_superflex` does in the
+// current week. An entry saved without `natives_sf`, and the prior week (VP-8), run on the 1-QB natives.
+export function savedNatives(
+  bundle: Bundle, key: string, week: number, scoring: string, superflexValues = false,
+): { values?: Record<number, number>; reason?: string } {
   const doc = bundle.history?.docs?.[String(week)];
   const entry = doc?.sources?.[key];
   if (!doc) return { reason: `no Week ${week} content saved` };
@@ -344,10 +348,14 @@ export function savedNatives(bundle: Bundle, key: string, week: number, scoring:
       if (known.has(Number(pk)) && Number.isFinite(value)) values[Number(pk)] = value;
     }
   } else {
-    for (const [pk, raw] of Object.entries((entry.natives?.[scoring] ?? {}) as Record<string, number>)) {
-      const value = Number(raw);
-      if (known.has(Number(pk)) && Number.isFinite(value)) values[Number(pk)] = value;
-    }
+    const take = (natives: Record<string, number> | undefined) => {
+      for (const [pk, raw] of Object.entries(natives ?? {})) {
+        const value = Number(raw);
+        if (known.has(Number(pk)) && Number.isFinite(value)) values[Number(pk)] = value;
+      }
+    };
+    take(entry.natives?.[scoring]);
+    if (superflexValues && Object.keys(values).length) take(entry.natives_sf?.[scoring]);
   }
   if (!Object.keys(values).length) return { reason: `no ${scoring} values saved for Week ${week}` };
   return { values };
@@ -375,7 +383,8 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
     for (const key of PIPELINE_SOURCE_KEYS) {
       const s = plan.served[key];
       if (!(Number.isInteger(s) && s! > week)) continue;
-      const got = savedNatives(bundle, key, week, scoring);
+      // JEG-1781: with its saved superflex / 2-QB list where this setting uses one.
+      const got = savedNatives(bundle, key, week, scoring, superflexValues);
       if (got.values) saved[key] = got.values;
       else missingSaved[key] = got.reason!;
     }

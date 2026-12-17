@@ -728,10 +728,11 @@
   }
 
   // A saved week's natives for one source: {values} | {reason}.
-  function weekNatives(key, week, index, doc) {
+  // superflexValues: historyNatives' (the week view's saved copy only).
+  function weekNatives(key, week, index, doc, superflexValues = false) {
     const found = historyEntryOf(key, week, index, doc);
     if (!found.entry) return {reason: found.error || found.missing};
-    const values = familyOf(key) === "projection" ? historyPpg(found.entry) : historyNatives(found.entry);
+    const values = familyOf(key) === "projection" ? historyPpg(found.entry) : historyNatives(found.entry, superflexValues);
     if (!values.size) return {reason: `no ${scoreLabel()} values saved for Week ${week}`};
     return {values, entry: found.entry};
   }
@@ -885,9 +886,13 @@
     }
     const savedNatives = {};
     const missingSaved = {};
+    // JEG-1781: a source ahead of the view is priced on its saved copy of the
+    // view's week, with its saved superflex / 2-QB list where the setting uses one.
+    const superflexValues = ValueModel.usesSuperflexValues(rosterShape);
     PIPELINE_SOURCE_KEYS.forEach(key => {
       if (!(Number.isInteger(servedWeeks[key]) && servedWeeks[key] > week)) return;
-      const got = doc ? weekNatives(key, week, index, doc) : {reason: docError || `no Week ${week} content saved`};
+      const got = doc ? weekNatives(key, week, index, doc, superflexValues)
+        : {reason: docError || `no Week ${week} content saved`};
       if (got.values) savedNatives[key] = got.values;
       else missingSaved[key] = got.reason;
     });
@@ -2936,16 +2941,20 @@
     return {source, week, available: false, reason, values: null, setting: historySetting(), ...(extra || {})};
   }
   // A saved published chart's natives at the active scoring, keyed like
-  // savedPublishedNative (canonical players, finite values). The saved weeks
-  // carry 1-QB natives only, so a saved week at a superflex setting runs on
-  // them (no superflex overlay).
-  function historyNatives(entry) {
+  // savedPublishedNative (canonical players, finite values). superflexValues
+  // (JEG-1781): the saved copy of the week view's week at a setting that uses
+  // superflex / 2-QB values; the entry's saved `natives_sf` overlays its 1-QB
+  // natives as `native_superflex` does in the current week. An entry saved
+  // without `natives_sf`, and the prior week (VP-8), run on the 1-QB natives.
+  function historyNatives(entry, superflexValues = false) {
     const native = new Map();
-    Object.entries(entry?.natives?.[scoring] || {}).forEach(([key, rawValue]) => {
+    const take = values => Object.entries(values || {}).forEach(([key, rawValue]) => {
       const playerKey = Number(key);
       const value = Number(rawValue);
       if (canonicalByKey.has(playerKey) && Number.isFinite(value)) native.set(playerKey, value);
     });
+    take(entry?.natives?.[scoring]);
+    if (native.size && superflexValues) take(entry?.natives_sf?.[scoring]);
     return native;
   }
   // A saved week's per-game projections at the active scoring.
