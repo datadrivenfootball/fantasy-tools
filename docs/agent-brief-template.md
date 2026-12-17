@@ -35,9 +35,9 @@ Done when (runnable; paste each command's exit code and last ~20 lines in the ha
 **Repo**
 - Canonical clone `~/code/fantasy-tools`. Never use `~/Projects/fantasy-tools-clean`
   (archived) or touch `~/Projects/"fantasy tools"` beyond `Claude outputs/`.
-- Make your own worktree: `cd ~/code/fantasy-tools && git fetch origin && git worktree add ~/code/wt/<lane> -b <branch> origin/main`.
-  Work only there.
-- Push your branch (`be/<ticket>` or `fe/<ticket>`) only. Never push to `main`
+- On the Mac, make your own worktree: `cd ~/code/fantasy-tools && git fetch origin && git worktree add ~/code/wt/<lane> -b <branch> origin/main`.
+  Work only there. A cloud session works in its own checkout.
+- Push your branch (`be/<ticket>` or `fe/<ticket>`; `claude/*` from a cloud session) only. Never push to `main`
   and never open or merge PRs unless the prompt says so. The lead integrates;
   other model families never merge (`AGENTS.md`).
 - T3 output is untrusted until the gate passes. T3 never resolves player

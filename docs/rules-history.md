@@ -54,6 +54,12 @@ each topic.
 
 ## Coordination and providers
 
+- 2026-12-17 (JEG-1996): "lean on cloud sessions more as the computer is light
+  on ram", then by multiple choice "Cloud codes and pushes (Recommended)".
+  Cloud sessions now write code and push `claude/*` branches with draft PRs.
+  The Mac mini runs only the gate, merges, data builds, `make sync`, launchd
+  and local-only data work. Before this, cloud sessions took only work that
+  needed no local data and no push.
 - 2026-10-31 12:39 UTC (JEG-1445): "Muse should also be able to take over".
   PSpice is the default successor coordinator and Muse the second. Details are
   in `docs/agent-identities.md`.

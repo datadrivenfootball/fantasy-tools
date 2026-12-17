@@ -64,10 +64,13 @@ works here. Where user-level rules differ, the repo rules in `AGENTS.md` win.
   only for its own changes. Known reds on main show as INHERITED.
 
 ## Where work runs
-- Cloud sessions: work that needs no local data and no push, such as reading,
-  reviews, write-ups and drafts.
-- Mac mini: anything that builds data, runs the gate, pushes, merges or
-  touches launchd.
+The Mac mini is light on RAM, so cloud sessions take everything else
+(2026-12-17, JEG-1996).
+- Cloud sessions: implementation, reviews, research and docs. They may push
+  `claude/*` branches and open draft PRs, never merge.
+- Mac mini: only what needs it. That is the gate (`ci/local/pr-gate.sh`),
+  merges (`merge-pr.sh`), data builds and `make sync`, launchd, and anything
+  that reads local-only data.
 - Changes to the runner's launchd setup (running `install.sh`, editing plists)
   need Jeremy's yes.
 
