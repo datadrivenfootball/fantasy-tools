@@ -109,7 +109,7 @@
     // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation) or "depth".
     var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : "depth";
     var fitCtx = judged ? {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: your.key, marketKey: their.key,
-      /*<private>*/chartKeys: ctx.analyst || undefined/*</private>*//*<public>chartKeys: ctx.gate</public>*/, gateKeys: ctx.gate, z: f.FIT_Z} : null;
+      chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;
     var mineW = widen(mine), theirW = widen(theirs);
     // A list typed on waivers.html is only checked against your roster: a player on either roster here is not available.
     var onRoster = new Set(mine.concat(theirs).map(keyOf));
@@ -206,7 +206,7 @@
     var dd = w.dedupe(candEntries, mineEntries);
     var cands = w.rowsFor(dd.kept, byKey);
     var view = w.viewFor(valuation(token).view, null);
-    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, /*<private>*/chartKeys: ctx.analyst,/*</private>*//*<public>chartKeys: ctx.gate,</public>*/ rosterSize: w.rosterSizeOf(ctx.shape),
+    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: w.rosterSizeOf(ctx.shape),
       byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view};
     if (!mine.rows.length || !cands.rows.length) return {results: [], combos: [], dd: dd, mine: mine, cands: cands, view: view};
     var out = w.evaluateAll(wctx, mine.rows, cands.rows);

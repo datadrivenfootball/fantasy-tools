@@ -1068,16 +1068,16 @@
   {
    "id": "find-engine.chart-keys-analyst",
    "find": "      chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
-   "replace": "      perceivedKeys: undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
+   "replace": "      chartKeys: ctx.gate, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
    "count": {
     "find-engine.js": 1
    },
-   "decision": "section 3 removal: ctx.analyst in fitCtx; C2 2026-12-11"
+   "decision": "section 3 removal: ctx.analyst in fitCtx; JEG-1968: public passes chartKeys explicitly (ctx.gate); C2 2026-12-11"
   },
   {
    "id": "find-engine.pickups-chart-keys",
    "find": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: w.rosterSizeOf(ctx.shape),",
-   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, perceivedKeys: null, rosterSize: w.rosterSizeOf(ctx.shape),",
+   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.gate, rosterSize: w.rosterSizeOf(ctx.shape),",
    "count": {
     "find-engine.js": 1
    },
@@ -1113,7 +1113,7 @@
   {
    "id": "ddf-why.pct-chart-keys",
    "find": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, chartKeys: ctx.analyst || undefined});",
-   "replace": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, perceivedKeys: ctx.mkt || undefined});",
+   "replace": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, chartKeys: ctx.gate});",
    "count": {
     "ddf-why.js": 1
    },
@@ -1185,7 +1185,7 @@
   {
    "id": "ddf-why.explain-chart-keys",
    "find": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
-   "replace": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, perceivedKeys: ctx.mkt || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
+   "replace": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, chartKeys: ctx.gate, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
    "count": {
     "ddf-why.js": 1
    },
