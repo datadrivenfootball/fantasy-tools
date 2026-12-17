@@ -9,11 +9,10 @@ This document covers the process. The content of #2624 was re-reviewed on 2026-1
   `refs/pull/2624/head` = `615089f8b`, and branch `dot/jeg-1882-register-jeg1569-red`.
 - **Repo code.** `ci/local/merge-pr.sh`, `ci/local/pr-gate.sh`, `ci/local/triggers.py`,
   `runbooks/merging-prs.md`, `docs/local-runner.md`, `docs/agent-identities.md`.
-- **Not read: the GitHub REST API for `datadrivenfootball/fantasy-tools`.** That covers
-  the pull, timeline, statuses and reviews. This cloud session could not attach the
-  repo: a same-named repo (`jb-barrel-droid/fantasy-tools`, its old name) was already
-  attached. The gate and review facts below therefore come from the JEG-1987 ticket text,
-  not from a fresh API read.
+- **GitHub REST, read by the coordinator session.** The pull, timeline, statuses and
+  reviews for #2624, read on 2026-12-17 by the coordinator session
+  (session_01Xsd4vBuHURGVm5gdptSwZf) and relayed here. This session could not attach the
+  renamed repo.
 - **No session log** in `docs/claude-log/` covers 2026-12-13 to 2026-12-17, and none
   mentions 2624.
 
@@ -22,12 +21,15 @@ This document covers the process. The content of #2624 was re-reviewed on 2026-1
 | Time | Event | Source |
 | --- | --- | --- |
 | 2026-12-12 16:48:58 | Commit `96fa78676` "Register jeg1569_charts_only_split as a known main red (JEG-1882)", author and committer `rv <r@x>` | git |
-| after 12-12 16:48 | Local gate runs on `96fa78676` and **FAILS**. Codex reviews `96fa78676`. | ticket |
+| 2026-12-12 16:49:02 | PR #2624 opened | REST |
+| 2026-12-12 19:46:11 | Marked ready for review by JB-barrel-droid | REST timeline |
+| 2026-12-12 19:47:56 | Codex bot review, COMMENTED, on `96fa78676` | REST reviews |
+| 2026-12-12 20:00:46 to 21:42:45 | `local-gate` pending, then **failure** on `96fa78676` ("1 blocking step(s) failed: preview-shard: test-core"). Gate comment FAILED at 21:42:46. | REST statuses |
 | 2026-12-14 16:58:16 | Commit `615089f8b` "Scope jeg1569 baseline red to the included-sources failure and add expiry", `rv <r@x>`. It changes 3 lines of `docs/baseline-reds/registry.json`. | git |
-| about 16:58:15 | `615089f8b` pushed to `dot/jeg-1882-register-jeg1569-red`. This is the PR head. | ticket, `refs/pull/2624/head` |
-| 2026-12-14 16:59:06 | Squash merge `63fb7b4db` onto main. Author `JB-barrel-droid`, committer `GitHub` (web-flow), GitHub's default squash message. | git |
+| 16:58:16 to 16:59:07 | `615089f8b` pushed to `dot/jeg-1882-register-jeg1569-red`. This is the final PR head. It has **no commit statuses at all**: no `local-gate` pending, pass or fail. | REST statuses, `refs/pull/2624/head` |
+| 2026-12-14 16:59:07 | Squash merge `63fb7b4db` onto main (`merged_by` JB-barrel-droid). Author `JB-barrel-droid`, committer `GitHub` (web-flow), GitHub's default squash message. | git |
 | 16:59:06 + ~1 min | The poller sees a human commit on main and deploys (`triggers.py` push_tick). | code, not checked in logs |
-| 2026-12-17 | APPROVE-style comment review posted on `615089f8b`. | ticket |
+| 2026-12-17 18:54:49 | Post-merge review, COMMENTED with approve content, on `615089f8b` | REST reviews |
 
 The commit was created, pushed and merged within about 50 seconds, so one actor most
 likely did all three in sequence.
@@ -49,7 +51,7 @@ likely did all three in sequence.
 
 | Candidate | Possible? | Why |
 | --- | --- | --- |
-| `merge-pr.sh` used as written | **Very unlikely** | It reads the head (`615089f8b`) and needs `~/ddf-runner/gates/results/615089f8b…` to start with `passed`. The only gate (on `96fa78676`) failed. A real gate takes about 70 min, and the auto-gate waits `GATE_SETTLE_MIN` before it starts. Merging 51 s after the push leaves no room for a gate. The ticket also says the head has no `local-gate` status, which `pr-gate.sh` posts on every pass or fail. |
+| `merge-pr.sh` used as written | **Very unlikely** | It reads the head (`615089f8b`) and needs `~/ddf-runner/gates/results/615089f8b…` to start with `passed`. The only gate (on `96fa78676`) failed. A real gate takes about 70 min, and the auto-gate waits `GATE_SETTLE_MIN` before it starts. Merging 51 s after the push leaves no room for a gate. The REST API shows no status at all on the head. `pr-gate.sh` posts a `local-gate` pending status when it starts, so no gate ever started on `615089f8b`. |
 | `merge-pr.sh` with a forged or copied result file | Possible, less likely | Any process on the Mac can write `gates/results/<sha>`. Before this fix the script checked only the file's name and first word, not that its line named the same commit. It also never checked for a review. |
 | Head pin race in `merge-pr.sh` | **No** | It merges with `--match-head-commit <sha>`, the same sha whose gate file it checked. A stale head read would have found `96fa78676`'s FAILED result and refused. |
 | **Direct `gh pr merge --admin` or the REST merge endpoint, outside the script** | **Most likely** | The account is a repo admin, and the required checks are pinned to the GitHub Actions app, so `--admin` is how every merge happens. GitHub therefore enforces nothing: no gate, no review. `ci/local/pr-gate.sh`'s header still said "an agent may `gh pr merge --admin` once this gate passes", which reads as permission to call it directly. A committer of `GitHub` and the default squash message fit both this path and the script, so neither rules this out. |
@@ -77,8 +79,7 @@ The Mac or Jeremy should confirm these items:
 5. **GitHub org audit log** (Jeremy, in the browser): the `pull_request.merge` event for
    #2624, and any `protected_branch.policy_override` event at 16:59:06. These show the
    actor, token type and user agent: `gh` CLI, REST client or browser.
-6. The PR timeline and statuses for `615089f8b`. Use `gh api` from a session that has the
-   repo attached under its current name, to confirm there is no `local-gate` status.
+6. Done: the coordinator read the REST timeline and statuses. The head has no statuses.
 
 ## Fix in this branch (Part 2)
 

@@ -16,10 +16,11 @@ Cloud session, draft PR only. The Mac gate and a high-risk review come next.
   the fix (`python3.12 -m unittest tests.test_merge_pr_guard`).
 - `tests.test_validate_shards` passes. `bash -n` passes on both scripts.
 
+- Gate FAILED on `96fa78676`, the Codex review was only on `96fa78676`, and `615089f8b` has
+  no commit statuses. Checked with the GitHub REST API (statuses, reviews, timeline), run by
+  the coordinator session and relayed here.
+
 ### Claimed, not confirmed
-- Gate FAILED on `96fa78676`, Codex review only on `96fa78676`, and no `local-gate` status
-  on `615089f8b`. These come from the ticket text: the GitHub REST API for the renamed repo
-  was not reachable from this session.
 - The merge path was most likely a direct `gh pr merge --admin` outside `merge-pr.sh`.
   This is an inference; the Mac logs and the GitHub audit log must confirm it
   (`docs/research/jeg1987-pr2624-merge-bypass.md`).
