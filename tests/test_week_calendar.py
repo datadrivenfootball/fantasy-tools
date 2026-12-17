@@ -88,6 +88,102 @@ class CalendarTest(unittest.TestCase):
             self.assertEqual(_common.game_week(d), nfl_week.game_week(d))
 
 
+def ny(iso: str) -> date:
+    """The New York day of a UTC instant (the clock every caller reads)."""
+    from datetime import datetime
+    return nfl_week.today_ny(datetime.fromisoformat(iso.replace("Z", "+00:00")))
+
+
+class SeasonBoundTest(unittest.TestCase):
+    """JEG-2000: the calendar is the 2026 season only. A date past it must
+    be reported as unsupported, never clamped to Week 18 / 22, while every
+    in-season answer stays as it was."""
+
+    UNSUPPORTED = getattr(nfl_week, "UnsupportedSeasonError", None)
+
+    def assert_unsupported(self, fn, *args):
+        self.assertIsNotNone(self.UNSUPPORTED, "nfl_week.UnsupportedSeasonError is missing")
+        with self.assertRaises(self.UNSUPPORTED) as ctx:
+            fn(*args)
+        self.assertIn("past the 2026 season", str(ctx.exception))
+
+    def test_next_season_date_is_unsupported(self):
+        d = date(2027, 9, 7)  # the audit's case: used to return Week 18
+        for fn in (nfl_week.content_week, nfl_week.current_nfl_week, nfl_week.game_week,
+                   nfl_week.content_week_or_none):
+            self.assert_unsupported(fn, d)
+        self.assert_unsupported(nfl_week.week_of_date, "2027-09-07T12:00:00Z")
+        self.assertIsNone(nfl_week.week_of_date("not a date"))  # bad text is still None
+
+    def test_unsupported_is_not_a_value_error(self):
+        # week_of_date maps ValueError to None; the season error must not be swallowed there.
+        self.assertIsNotNone(self.UNSUPPORTED)
+        self.assertFalse(issubclass(self.UNSUPPORTED, ValueError))
+
+    def test_season_ends_the_monday_after_the_super_bowl(self):
+        super_bowl = date(2027, 2, 14)
+        self.assertEqual(nfl_week.content_week(super_bowl), 18)
+        self.assertEqual(nfl_week.game_week(super_bowl), 22)
+        last = date(2027, 2, 15)
+        self.assertEqual(nfl_week.content_week(last), 18)
+        self.assertEqual(nfl_week.game_week(last), 22)
+        self.assert_unsupported(nfl_week.content_week, date(2027, 2, 16))
+        self.assert_unsupported(nfl_week.game_week, date(2027, 2, 16))
+
+    def test_week_1_boundaries_unchanged(self):
+        self.assertEqual(nfl_week.content_week(date(2026, 9, 7)), 1)       # preseason
+        self.assertIsNone(nfl_week.content_week_or_none(date(2026, 9, 7)))
+        self.assertEqual(nfl_week.content_week_or_none(date(2026, 9, 8)), 1)
+        self.assertEqual(nfl_week.content_week(date(2026, 9, 14)), 1)
+        self.assertEqual(nfl_week.content_week(date(2026, 9, 15)), 2)
+        self.assertEqual(nfl_week.game_week(date(2026, 9, 9)), 1)          # Wed opener
+        self.assertEqual(nfl_week.game_week(date(2026, 9, 16)), 1)
+        self.assertEqual(nfl_week.game_week(date(2026, 9, 17)), 2)
+
+    def test_week_18_boundaries_unchanged(self):
+        self.assertEqual(nfl_week.content_week(date(2027, 1, 4)), 17)
+        self.assertEqual(nfl_week.content_week(date(2027, 1, 5)), 18)
+        self.assertEqual(nfl_week.content_week_start(18), date(2027, 1, 5))
+        self.assertEqual(nfl_week.game_week(date(2027, 1, 6)), 17)
+        self.assertEqual(nfl_week.game_week(date(2027, 1, 7)), 18)
+
+    def test_new_york_flip_and_dst_edges(self):
+        cases = (
+            ("2026-09-08T03:59:59Z", None),  # Mon 23:59:59 EDT: preseason
+            ("2026-09-08T04:00:00Z", 1),     # Tue 00:00 EDT
+            ("2026-10-27T03:59:59Z", 7),     # last EDT flip
+            ("2026-10-27T04:00:00Z", 8),
+            ("2026-11-03T04:30:00Z", 8),     # Mon 23:30 EST (DST ended Nov 1): not yet
+            ("2026-11-03T04:59:59Z", 8),
+            ("2026-11-03T05:00:00Z", 9),     # Tue 00:00 EST
+            ("2027-01-05T04:59:59Z", 17),
+            ("2027-01-05T05:00:00Z", 18),
+            ("2027-02-16T04:59:59Z", 18),    # Mon 23:59:59 EST, last supported instant
+        )
+        for instant, week in cases:
+            self.assertEqual(nfl_week.content_week_or_none(ny(instant)), week, instant)
+        self.assert_unsupported(nfl_week.content_week, ny("2027-02-16T05:00:00Z"))
+
+    def test_default_clock_past_the_season_is_unsupported(self):
+        from datetime import datetime, timezone
+        nfl_week.set_clock(datetime(2027, 9, 7, 16, tzinfo=timezone.utc))
+        try:
+            self.assert_unsupported(nfl_week.content_week)
+            self.assert_unsupported(nfl_week.current_nfl_week)
+            self.assert_unsupported(nfl_week.game_week)
+        finally:
+            nfl_week.set_clock(None)
+
+    def test_cli_holds_with_the_cause(self):
+        import os
+        env = {**os.environ, "DDF_NOW": "2027-09-07T16:00:00Z"}
+        run = subprocess.run([sys.executable, str(ROOT / "pipelines" / "nfl_week.py")],
+                             capture_output=True, text=True, env=env, cwd=ROOT)
+        self.assertNotEqual(run.returncode, 0, run.stdout)
+        self.assertIn("past the 2026 season", run.stderr)
+        self.assertNotIn("18", run.stdout)
+
+
 class OneRuleTest(unittest.TestCase):
     def test_no_second_calendar_in_the_code(self):
         self.assertEqual(calendar_copies(tracked_sources()), [])

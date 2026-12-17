@@ -17,6 +17,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -226,8 +227,16 @@ class SaverTest(unittest.TestCase):
         self.assertEqual(2, clean[0]["week"])
         # Far from today's date, so a run-date stamp cannot pass by coincidence.
         for vintage, season in (("2029-01-15", 2028), ("2029-09-10", 2029), ("2027-02-01", 2026)):
-            clean, _, _ = saver.build_razzball_rows(write_snapshot(self.tmp.name, vintage))
-            self.assertEqual(season, clean[0]["season"], vintage)  # Jan-Jul = prior season
+            self.assertEqual(season, saver.season_for_vintage(date.fromisoformat(vintage)), vintage)
+        clean, _, _ = saver.build_razzball_rows(write_snapshot(self.tmp.name, "2027-02-01"))
+        self.assertEqual(2026, clean[0]["season"])  # Jan-Jul = prior season
+        self.assertEqual(18, clean[0]["week"])
+        # JEG-2000: nfl_week.py has no week past the 2026 season, so a later
+        # vintage holds with the cause instead of being saved as 2026 Week 18.
+        import nfl_week
+        for vintage in ("2029-01-15", "2029-09-10", "2027-09-07"):
+            with self.assertRaises(nfl_week.UnsupportedSeasonError, msg=vintage):
+                saver.build_razzball_rows(write_snapshot(self.tmp.name, vintage))
 
     def test_unmatched_and_ambiguous_names_go_to_review_never_guessed(self):
         rows = SNAPSHOT_ROWS + [snapshot_row("Nobody Real", "nobody real", "WR", "X", 1, 1, 1)]
