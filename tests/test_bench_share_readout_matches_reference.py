@@ -35,8 +35,8 @@ NON_DEFAULT = [
     ("ppr", 12, {"optimizeFor": "playoffs"}, {"objective": "playoffs"}),
     ("half_ppr", 10, {"injuryHistory": "all", "projectionConfidence": 0.5},
      {"injury_history": "all", "projection_confidence": 0.5}),
-    ("standard", 14, {"optimizeFor": "regular", "regularSeasonEnd": 13, "playoffWeeks": [14, 16]},
-     {"objective": "regular", "league_weeks": {"regular_season_end": 13, "playoff_weeks": [14, 16]}}),
+    ("standard", 14, {"optimizeFor": "regular", "regularSeasonEnd": 13, "playoffWeeks": [14, 16], "contentWeek": 9},
+     {"objective": "regular", "league_weeks": {"regular_season_end": 13, "playoff_weeks": [14, 16]}, "content_week": 9}),
     # JEG-527: a reader-set content week moves the window (and the drift horizon) in both.
     ("ppr", 12, {"contentWeek": 9, "optimizeFor": "regular"}, {"content_week": 9, "objective": "regular"}),
 ]
