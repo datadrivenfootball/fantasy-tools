@@ -666,10 +666,11 @@
       }
 
       // Scoring lines: "Passing Yards (PY)\t0.04 pts" or "Passing Yards (PY)  0.04 pts"
-      var scoreM = line.match(/^(.+?)\s+(-?\d+\.?\d*)\s+pts?$/i);
+      // Also handles leading-dot values ("-.25 pts") and the "points" suffix.
+      var scoreM = line.match(/^(.+?)\s+(-?(?:\d+\.?\d*|\.\d+))\s+(?:pts?|points?)$/i);
       if (!scoreM && kv) {
-        var ptVal = kv.val.replace(/\s*pts?$/i, "").trim();
-        if (/^-?\d+\.?\d*$/.test(ptVal)) {
+        var ptVal = kv.val.replace(/\s*(?:pts?|points?)$/i, "").trim();
+        if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(ptVal)) {
           scoreM = { 1: kv.label, 2: ptVal };
         }
       }
@@ -679,6 +680,9 @@
         var engineKey = _espnStatLabel(statLabel);
         if (engineKey) {
           scoring[engineKey] = statVal; found.push("scoring." + engineKey);
+        } else if (/2-?point|2pc|2xp/i.test(statLabel)) {
+          // 2-point conversion labels are listed in notes and unread, not silently ignored.
+          notes.push(line); unread.push(line);
         } else if (!_isKnownIgnoredStat(statLabel)) {
           unread.push(line);
         }
@@ -686,7 +690,7 @@
       }
 
       // Known unread patterns: TE premium, bonuses, 2pt conversions, etc.
-      if (/te premium|bonus|2-?point|touchback|sack|safety|block/i.test(line)) {
+      if (/te premium|bonus|2-?point|2pc|2xp|touchback|sack|safety|block/i.test(line)) {
         notes.push(line);
         unread.push(line);
       }
@@ -882,8 +886,11 @@
   function _unappliedPasteSetting(line) {
     // A trailing score such as -2 points is a value, even on a wrapped line.
     var label = line.replace(/(?:^|\s)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|point)s?$/i, "");
-    if (/\b(?:2|two)[ -]?(?:pt|point)s?\b/i.test(label)) return true;
-    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+    // 2-point conversion: ASCII hyphen, non-ASCII hyphens/dashes (U+2010–U+2015,
+    // U+2212 minus, U+FE58, U+FE63, U+FF0D), or abbreviations 2PC / 2XP.
+    if (/\b(?:2|two)(?:[ -]|[‐-―−﹘﹣－])?(?:pt|point)s?\b/i.test(label)) return true;
+    if (/\b2(?:pc|xp)\b/i.test(label)) return true;
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|\bbonus\b|\btouchbacks?\b|\breturns?\b|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
   }
 
   function _wrappedPastePoints(line) {
