@@ -9,7 +9,32 @@ contract and points to the detailed rules that own each section.
 market, fundamental (value above waivers, usable production) and portfolio
 value, and decisions come from the gaps between them. Judge features against it.
 
-## The steps, and the code that does each (JEG-597, checked 2026-10-12)
+## How a value is built
+
+One pipeline, twelve steps. Reviewed against code at `origin/main` 18927c13
+(JEG-1776, 2026-12-01); full evidence in `jeg-1776-evidence/method-spec.md`.
+Type: **F** = forecast, **M** = market price, **P** = policy transformation.
+
+| # | Step | What it computes | Engine | Python reference | Type |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Raw inputs | 3 projections (ESPN, CBS ROS, Razzball) as per-game points at the chosen scoring; 4 trade charts (FantasyCalc, USA Today, FantasyPros, CBS) as published values from the saved 12-team list (superflex list when SF ≥ 1 or QB ≥ 2). | CW:526-546, 672-692 | `Inputs`, `run_pipeline` | F / M |
+| 1 | Canonical IDs | Everything keyed by numeric `player_key`; chart keys outside the player map dropped; Razzball resolves names and aliases upstream before a key is assigned. | CW:456-467, 541 | `Inputs.player_key` | — |
+| 2 | Native units | No conversion. ESPN per team game (absences included); CBS ROS per game played; Razzball unresolved (JEG-1776 finding, see risk register). ESPN-ineligible players listed at 0. | CW:678-689; BP:965-974 | BP:375-379 | F / M |
+| 3 | Included set, holds | Eligible sources with a prior-week snapshot. Red holds stay in weights, pie and allocation but drop out of the DDF blend. | VM:1337-1370 | `run_pipeline` includes/holds | P |
+| 4 | Mean PPG and seats | `m` = mean of included projections. Dedicated seats fill first; superflex seat by `m` (hard cutoff); flex seats fractional, `Φ((m−τ)/0.75)`; bench seats by usage discount on `m` (no league loaded) or from loaded rosters. | VM:401-841, 1395-1435 | `_source_lines`, `_estimate` | F → P |
+| 5 | Chart fill-in | A chart missing a rosterable player gets an imputed native: median peer ratio over the last ≤10 shared players (≥3 needed), else a fit on `m`, clamped to the chart's lowest listed value. | VM:1487-1595 | `_estimate` | M (imputed) |
+| 6 | Waiver and starter lines | Projections: mean of 7 rows around the last rostered seat. Charts: single row. Starter line = midpoint of last starter and first non-starter, floored at waivers. `v = max(0, x − w)`. | VM:387-394, 1601-1657 | `_source_lines` | P |
+| 7 | Expected starts | With `X ~ N(x, s(x))`: start part = availability × `v` × P(X above starter line); fill-in part = availability × `v` × Σ P(fill k) × P(X in band k). Promotion model is off (JEG-1142). | VM:1090-1121 | `_expected_start_parts` | F × P |
+| 8 | Source weights | Each source's starter/bench totals per position, as shares. The bench share is a readout from this step, not an input. | VM:1662-1726 | `_mixes`, `ddf_weights` | P |
+| 9 | Family weights | Charts' mean shares → `W`; projections' → `W_proj`. Reader's position shares rescale within each family. 2-QB adjustment applies only on the retired `"all"` split, not on live `"charts"`. | VM:1741-1856 | `ddf_weights` | P |
+| 10 | Pie, budgets, Adjusted | Pie = 28 × teams × starting slots. Budget = Pie × weight; rate = budget ÷ that source's group total; Adjusted = rate × parts. Each source's Adjusted sums to the pie by construction. | VM:1446-1450, 1858-1918 | `_price` | P |
+| 11 | Composite | **DDF Value** = equal-weight mean of the four trade charts' Adjusted values. **DDF Projections** = mean of the three projections' Adjusted, shown separately. A per-player reader override replaces DDF Value after the run. | VM:1921-2045 | `_ddf`, `_rows` | P over M |
+
+**What is being estimated.** Forecasts: projection natives, `m`, start/fill probabilities — these have realized outcomes to score against. Market: chart natives and their fill-ins. Policy: everything from value above waivers onward — DDF Value is a pie-normalized average of market prices, reshaped by a forecast-driven roster model. Pie conservation is built into step 10; a pie-sum or parity test does not validate allocation, curve shape, waiver lines or usefulness.
+
+The detailed per-step spec with spec-section references, roster-convention history and pending changes is in the **Detailed steps** section below.
+
+## Detailed steps (JEG-597, checked 2026-10-12; history inline)
 
 Last checked against code at `origin/main` a66f3f40 (after PR 499 JEG-536, PR 532 JEG-539, PR 557 JEG-560 and PR 558 JEG-561); the "Value above waivers, per source" row was rechecked at d788d34a8 (2026-11-07, JEG-1393). "Today" in a row means live behavior; notes about older code sit under that row's **History**. Each row names the spec section, the function that does it in the browser engine (`app/trade-value-chart/assets/value-model.js`, the monolith `runValuePipeline`, whose `// --- VP-x` comments mark each step) and in the Python reference (`pipelines/value_reference.py`), and the roster convention it uses **today**. The convention that is meant to replace the differences is `roster-convention-001` in `docs/decisions.md` (JEG-556); it lands path by path in JEG-560, 561 and 563.
 
