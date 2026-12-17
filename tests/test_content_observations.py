@@ -176,7 +176,9 @@ class ReviewRegressions(unittest.TestCase):
         from unittest.mock import patch
         from pipelines import pull_fantasycalc_12team as pull
         from pipelines.lib.content_observations import recorded_scopes
-        rows = [{'player': {'id': i, 'name': str(i), 'position': 'WR'}, 'value': i} for i in range(200)]
+        # Live rows carry redraftValue; the JEG-1602 guard holds a list without it.
+        rows = [{'player': {'id': i, 'name': str(i), 'position': 'WR'}, 'value': i, 'redraftValue': i}
+                for i in range(200)]
         output = Path(self.tmp.name) / 'cache'
         with patch.dict(os.environ, CONTENT_OBSERVATION_LEDGER=str(self.ledger.path)):
             self.assertEqual(0, pull.main(['--cache-dir', str(output)], fetch_fn=lambda _: rows))
