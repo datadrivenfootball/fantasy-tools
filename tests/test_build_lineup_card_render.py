@@ -19,6 +19,7 @@ Boston for Cook and Henry), what we guard:
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -78,6 +79,23 @@ INDEPENDENT = r"""([mineKeys, theirKeys, give, get]) => {
     return {before: b.total.toFixed(1), after: a.total.toFixed(1), delta, into: a.names.filter(n => !b.names.includes(n))}; };
   return {you: side(mineKeys, give, get, val.ddf), them: side(theirKeys, get, give, val.an), shape: {K: shape.K, DST: shape.DST}};
 }"""
+
+FRESH_SETTLED = """() => {
+  const f = window.DDF && window.DDF.freshness;
+  if (!f) return false;
+  if (!window.__freshSum) { window.__freshSum = {done: false}; f.load().then(sum => { window.__freshSum = {done: true, has: !!sum}; }); }
+  if (!window.__freshSum.done) return false;
+  return !!document.querySelector('header .ddf-fresh-hdr') === window.__freshSum.has;
+}"""
+DOT_RE = re.compile(r'<span class="ddf-fresh-hdr">.*?</span></a></span>', re.S)
+
+
+def split_fresh_dot(header_html):
+    """(header without the Sources dot, the dot's own markup). JEG-1961: site.js adds the dot, and nav.apply() adds the links,
+    each at its own time and both before .morewrap, so which comes first in the nav varies from load to load. Its markup is
+    compared whole; only its place among the nav links is left free."""
+    return DOT_RE.sub("", header_html), DOT_RE.findall(header_html)
+
 
 READ = r"""() => {
   const card = document.getElementById('lineup-card'), box = el => el ? el.getBoundingClientRect() : null;
@@ -141,6 +159,9 @@ class BuildLineupCardRenderTest(unittest.TestCase):
         page.add_init_script(seed(with_league, partial))
         page.goto(f"{self.base}/build.html?{query}", wait_until="load", timeout=60000)
         page.wait_for_function(LIVE, timeout=60000)
+        # JEG-1961: site.js adds the "Sources" dot (span.ddf-fresh-hdr) only after an async status fetch. Wait for that
+        # fetch to settle and for the header to show the dot (or not), so every page's header is read in its final state.
+        page.wait_for_function(FRESH_SETTLED, timeout=60000)
         page.evaluate(APPLY)
         page.wait_for_timeout(600)
         return page, errors
@@ -204,7 +225,8 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 bare, _ = self.open(width, "mode=league")
                 ref = bare.evaluate(READ)
                 self.assertTrue(ref["hidden"], f"{label}: card shows with no players picked")
-                self.assertEqual((got["header"], got["headerBox"]), (ref["header"], ref["headerBox"]), f"{label}: header changed")
+                self.assertEqual(len(split_fresh_dot(got["header"])[1]), 1, f"{label}: the Sources dot is missing from the header")
+                self.assertEqual((split_fresh_dot(got["header"]), got["headerBox"]), (split_fresh_dot(ref["header"]), ref["headerBox"]), f"{label}: header changed")
                 ref_header = ref_header or got["header"]
 
     def test_shop_any_and_no_league_states(self):
