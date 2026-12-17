@@ -1398,6 +1398,11 @@ test-render-sweep-4:
 	python3 -m unittest tests.test_package_composition_preview_render
 	# JEG-1263: render modules from other tickets that were in no run list; each passed alone on 2026-10-30 (Mac, Chrome).
 	python3 -m unittest tests.test_v2_finder_teams_render
+	# JEG-1946: wired from no run list; 4 of the 8 the guard found were already in tests/registry/.
+	python3 -m unittest tests.test_phone_320_render
+	python3 -m unittest tests.test_values_chart_fullscreen_render
+	python3 -m unittest tests.test_values_compact_table_render
+	python3 -m unittest tests.test_values_range_box_render
 
 test-render-extra:
 	# JEG-1923 (Jeremy 2026-12-11, "non-blocking for now"): out of test-core until JEG-1930
@@ -1489,6 +1494,11 @@ test-render-extra:
 	# JEG-1231 modules were in shard 3 but not in this list (tests.test_render_sweep_shards).
 	python3 -m unittest tests.test_jeg1231_opponent_inclusion_render
 	python3 -m unittest tests.test_jeg1231_league_inclusion_render
+	# JEG-1946: wired from no run list; 4 of the 8 the guard found were already in tests/registry/.
+	python3 -m unittest tests.test_phone_320_render
+	python3 -m unittest tests.test_values_chart_fullscreen_render
+	python3 -m unittest tests.test_values_compact_table_render
+	python3 -m unittest tests.test_values_range_box_render
 
 # Contract QA report (JEG-491): runs every live contract check, writes docs/qa-report.md, exits non-zero on a failing line.
 qa-report:
