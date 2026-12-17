@@ -246,7 +246,17 @@
 
   var shown = function (n) { return Math.abs(n) < 0.05 ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
 
+  // JEG-1867: filter the waiver pickup results to hide K/DEF candidates by default; shown when includeKDef is true.
+  // Runs at the display layer so the engine's evaluation (best drops, opportunity figure) is not affected.
+  function shownPickups(results, includeKDef) {
+    if (includeKDef) return results || [];
+    return (results || []).filter(function (r) {
+      var pos = r.candidate && r.candidate.pos;
+      return pos !== "K" && pos !== "DEF" && pos !== "DST";
+    });
+  }
+
   DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,
     classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, pickupsByBasis: pickupsByBasis, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
-    chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
+    chartAgreement: chartAgreement, meetsChartMin: meetsChartMin, shownPickups: shownPickups};
 })();
