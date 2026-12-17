@@ -22,6 +22,7 @@ from tests.test_validate_shards import matrix_problems
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+PREVIEW = (ROOT / ".github/workflows/preview.yml").read_text(encoding="utf-8")
 
 
 def steps(text):
@@ -318,6 +319,68 @@ class DeployNeverStarves(unittest.TestCase):
         block = re.search(r"^concurrency:\n((?:  .*\n?)+)", PAGES, re.M)
         self.assertIsNotNone(block, "pages.yml has no concurrency block")
         self.assertRegex(block.group(1), r"cancel-in-progress:\s*false")
+
+
+class PublicBuildGateStepTest(unittest.TestCase):
+    """JEG-1907 (part 2): the public build privacy check is a blocking PR-gate step in preview.yml.
+
+    The step is in preview.yml ONLY (not pages.yml) because pages.yml deploys the private site on
+    every push to main, including automated data rebuilds, and the public data check can fail on live
+    data. The PR gate uses the pinned data snapshot (JEG-1923) so it is unaffected.
+    """
+
+    STEP_MARKER = "public_privacy.py dist-public"
+    SYNC_MARKER = "make sync-public"
+
+    def _gate_step(self, text, label):
+        blk = get_step(steps(job(text, "preview-build" if "preview-build" in text else "build")),
+                       self.STEP_MARKER)
+        self.assertIsNotNone(blk, f"{label} must have a step running public_privacy.py dist-public")
+        return blk
+
+    def test_step_exists_in_preview_yml(self):
+        self._gate_step(PREVIEW, "preview.yml")
+
+    def test_step_is_not_in_pages_yml(self):
+        """The step must NOT be in pages.yml (private deploy gate; can fail on live data)."""
+        blk = get_step(steps(job(PAGES, "build")), self.STEP_MARKER)
+        self.assertIsNone(blk,
+                          "public build privacy check must NOT be in pages.yml "
+                          "(it gates the PR only; see class docstring)")
+
+    def test_step_is_blocking_in_preview_yml(self):
+        blk = self._gate_step(PREVIEW, "preview.yml")
+        self.assertNotIn("continue-on-error: true", blk,
+                         "public build privacy check must block the PR gate (no continue-on-error)")
+
+    def test_sync_public_runs_before_checker_in_preview(self):
+        """make sync-public and the denylist checker are both in the same step block."""
+        blk = self._gate_step(PREVIEW, "preview.yml")
+        self.assertIn(self.SYNC_MARKER, blk,
+                      "step must call make sync-public before running the checker")
+
+    def test_step_comes_after_make_sync_in_preview(self):
+        """The public build step must come after make sync (which builds dist/)."""
+        build_job = job(PREVIEW, "preview-build")
+        self.assertIsNotNone(build_job, "preview.yml must have a preview-build job")
+        sync_pos = build_job.find("- run: make sync\n")
+        step_pos = build_job.find(self.STEP_MARKER)
+        self.assertGreater(step_pos, sync_pos,
+                           "public build privacy check must come after make sync")
+
+    def test_non_blocking_step_is_caught(self):
+        """Mutating the step to continue-on-error: true is detected."""
+        # Inject continue-on-error after the step name line.
+        marker = "Public build privacy check (JEG-1907)"
+        mutated = PREVIEW.replace(
+            f"      - name: {marker}\n",
+            f"      - name: {marker}\n        continue-on-error: true\n",
+        )
+        blk = get_step(steps(job(mutated, "preview-build")), self.STEP_MARKER)
+        self.assertIsNotNone(blk)
+        self.assertIn("continue-on-error: true", blk,
+                      "mutation test: injected continue-on-error should be present")
+
 
 if __name__ == "__main__":
     unittest.main()

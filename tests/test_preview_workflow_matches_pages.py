@@ -25,6 +25,16 @@ FULL_SUITE = (ROOT / ".github/workflows/full-suite.yml").read_text(encoding="utf
 FORBIDDEN_IN_PREVIEW = ("deploy-pages", "upload-pages-artifact", "configure-pages",
                         "pages: write", "id-token: write")
 
+# JEG-1907 (2026-12-17): steps that are intentionally in preview.yml only, not pages.yml.
+# pages.yml deploys the private site on every push to main, including automated data rebuilds.
+# The public data check currently fails on live data (vaw column fingerprints a source), so
+# adding it to pages.yml would block private deploys. The PR gate uses the pinned data snapshot
+# (JEG-1923), so preview.yml is unaffected. The public deploy step (future lane) gates the
+# public deploy itself.
+PREVIEW_ONLY_STEPS = {
+    "Public build privacy check (JEG-1907)",
+}
+
 
 # Both build jobs run validate-base; their exhaustive matrices run test-core.
 WORKFLOW_GUARDS = ("python3 -m unittest tests.test_validate_shards "
@@ -551,6 +561,33 @@ class PreviewMatchesPagesTest(unittest.TestCase):
         flags = dict(build_steps(job(mutated, "build")))
         self.assertTrue(flags.get("make validate-base"),
                         "a non-blocking validate in pages.yml must fail the test")
+
+
+class PreviewOnlyStepsTest(unittest.TestCase):
+    """JEG-1907 (2026-12-17): steps that are intentionally in preview.yml only, not pages.yml.
+
+    Each entry in PREVIEW_ONLY_STEPS must be present in preview.yml and absent from pages.yml.
+    Adding the step to pages.yml is a regression (see PREVIEW_ONLY_STEPS comment for the reason).
+    """
+
+    def test_preview_only_steps_are_in_preview(self):
+        for name in PREVIEW_ONLY_STEPS:
+            with self.subTest(step=name):
+                self.assertIn(
+                    f"name: {name}",
+                    PREVIEW,
+                    f"PREVIEW_ONLY_STEPS: '{name}' must be present in preview.yml",
+                )
+
+    def test_preview_only_steps_are_not_in_pages(self):
+        for name in PREVIEW_ONLY_STEPS:
+            with self.subTest(step=name):
+                self.assertNotIn(
+                    f"name: {name}",
+                    PAGES,
+                    f"PREVIEW_ONLY_STEPS: '{name}' must NOT appear in pages.yml "
+                    f"(see PREVIEW_ONLY_STEPS comment for reason)",
+                )
 
 
 if __name__ == "__main__":

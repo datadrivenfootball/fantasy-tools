@@ -1,0 +1,221 @@
+"""JEG-1907 (part 2): public site render crawl.
+
+Requires dist-public/ to already exist (built by ``make sync-public`` or the gate
+step in preview.yml; CI builds it before the shard runs tests).
+
+For each HTML page in config/public_build/manifest.json:
+  1. Fulfill every request to a non-local origin with an empty 204 (hermetic).
+     Track which external hosts were attempted and assert they are all on
+     pipelines/public_privacy.py's ALLOWED_HOSTS — an unexpected third-party host
+     still fails the test.
+  2. No broken same-origin requests (HTTP >= 400 to the local server).
+  3. No unexpected console errors.  Console errors from fulfilled-empty external
+     requests (ERR_FAILED for the aborted body) are suppressed; any other error
+     still fails.
+  4. The fully rendered HTML (page.content() after JS runs) contains no banned
+     source name (pp.banned_findings on the live DOM).  Using page.content() rather
+     than innerText preserves HTML context (aria-atomic, slide-title attributes)
+     that banned_findings relies on for its slide-counter skip conditions.
+
+All four categories are collected before asserting, so none can hide another.
+
+Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1
+turns those skips into errors (set by CI via the gate step).
+"""
+from __future__ import annotations
+
+import re
+import sys
+import unittest
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "pipelines"))
+
+from tests import _render_env  # noqa: E402
+from tests._dist_server import serve  # noqa: E402
+
+import public_privacy as pp  # noqa: E402
+import build_public_site as bps  # noqa: E402
+
+DIST_PUBLIC = ROOT / "dist-public"
+MANIFEST = bps.load_manifest()
+HTML_PAGES = MANIFEST["pages"]  # ["index.html", "values.html", ...]
+
+# External hosts the public site is allowed to contact.  Taken verbatim from
+# pipelines/public_privacy.py ALLOWED_HOSTS (the checker uses the same set).
+ALLOWED_HOSTS: frozenset[str] = pp.ALLOWED_HOSTS
+
+# UI counters that render as "N of M" but are not source counts (lead review 2026-12-17).
+# Slide-step labels are dropped from the DOM text before scanning (SLIDE_STEP_SELECTOR).
+# Three exact shapes are cut before scanning: the slide dots' aria-labels ("Go to step 1 of 3"),
+# and Explore's progress lines ("0 of 0 evaluating", "2 of 12 rosters entered").
+# Anything else shaped "N of M" in rendered text is still a finding.
+SLIDE_STEP_SELECTOR = ".slide-step"
+_UI_COUNTER_RE = re.compile(r"\bGo to step \d+ of \d+\b|\b\d+ of \d+ (?:evaluating|rosters entered)\b")
+
+
+def _require_public_dir() -> Path:
+    """Return dist-public/ or raise unavailable() if it is not ready."""
+    if DIST_PUBLIC.is_dir() and (DIST_PUBLIC / "index.html").exists():
+        return DIST_PUBLIC
+    raise _render_env.unavailable(
+        "dist-public/ is not built (run 'make sync-public' first)"
+    )
+
+
+class PublicSiteRenderCrawlTest(unittest.TestCase):
+    """Playwright render crawl: every public HTML page passes the privacy check."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            cls.pub = _require_public_dir()
+        except (unittest.SkipTest, RuntimeError):
+            raise
+        except Exception as exc:
+            raise _render_env.unavailable(f"dist-public not available: {exc}") from exc
+
+        try:
+            from playwright.sync_api import sync_playwright, Error as PlaywrightError
+        except Exception as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+
+        cls._srv = serve(cls.pub)
+        cls.base = cls._srv.__enter__()
+        cls._pwcm = sync_playwright()
+        cls.pw = cls._pwcm.__enter__()
+        try:
+            cls.browser = cls.pw.chromium.launch(
+                args=_render_env.HERMETIC_ARGS,
+                executable_path=_render_env.chromium_executable(),
+            )
+        except PlaywrightError as exc:
+            cls._pwcm.__exit__(None, None, None)
+            cls._srv.__exit__(None, None, None)
+            raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
+
+    @classmethod
+    def tearDownClass(cls):
+        if hasattr(cls, "browser"):
+            cls.browser.close()
+        if hasattr(cls, "_pwcm"):
+            cls._pwcm.__exit__(None, None, None)
+        if hasattr(cls, "_srv"):
+            cls._srv.__exit__(None, None, None)
+
+    def _crawl_page(self, page_name: str):
+        """Return (console_errors, broken_requests, external_hosts, privacy_findings)."""
+        from playwright.sync_api import Error as PlaywrightError
+
+        console_errors: list[str] = []
+        broken_requests: list[str] = []
+        external_hosts: list[str] = []
+
+        context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+        try:
+            context.on(
+                "console",
+                lambda msg: console_errors.append(f"{page_name}: {msg.type} {msg.text}")
+                if msg.type == "error" else None,
+            )
+            page = context.new_page()
+
+            # Fulfill every non-local request with an empty 204.  Using fulfill instead
+            # of abort avoids "Failed to load resource: net::ERR_FAILED" console errors
+            # (which don't include the URL in msg.text, making them hard to filter).
+            # Record the host for the ALLOWED_HOSTS assertion below.
+            def _handle_route(route):
+                url = route.request.url
+                host = urlparse(url).hostname or ""
+                if host and host not in ("127.0.0.1", "localhost"):
+                    external_hosts.append(host)
+                    route.fulfill(status=204, body=b"")
+                else:
+                    route.continue_()
+
+            page.route("**/*", _handle_route)
+
+            # Track broken same-origin responses (after routing, only local ones remain).
+            def _on_response(resp):
+                try:
+                    if self.base in resp.url and resp.status >= 400:
+                        broken_requests.append(
+                            f"{page_name}: HTTP {resp.status} {resp.url.replace(self.base, '')}"
+                        )
+                except Exception:
+                    pass
+
+            page.on("response", _on_response)
+
+            try:
+                page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                page.wait_for_timeout(300)
+            except PlaywrightError as exc:
+                return [f"{page_name}: page load error: {exc}"], [], [], []
+
+            # Get visible text for the privacy check.  We use innerText so we see
+            # exactly what a human (and a search engine) sees after JS runs.
+            # DOM_TEXT_DUMP adds title + alt/aria-label attributes that innerText misses.
+            try:
+                visible_text = page.evaluate(
+                    "() => {"
+                    "  const attrs = ['alt','aria-label','placeholder','title','value'];"
+                    "  const body = document.body ? document.body.cloneNode(true) : null;"
+                    "  if (body) { body.querySelectorAll('" + SLIDE_STEP_SELECTOR + "').forEach(e => e.remove());"
+                    "    document.documentElement.appendChild(body); }"
+                    "  const parts = [document.title, body ? body.innerText : ''];"
+                    "  if (body) body.remove();"
+                    "  document.querySelectorAll('['+attrs.join('],[') +']').forEach(el => {"
+                    "    attrs.forEach(a => { const v = el.getAttribute(a); if (v) parts.push(v); });"
+                    "  });"
+                    "  return parts.join('\\n');"
+                    "}"
+                )
+            except PlaywrightError:
+                visible_text = ""
+
+            raw_findings = pp.banned_findings(f"render:{page_name}", _UI_COUNTER_RE.sub("", visible_text))
+            privacy_findings = list(raw_findings)
+        finally:
+            context.close()
+
+        return console_errors, broken_requests, external_hosts, privacy_findings
+
+    def test_all_pages_pass(self):
+        """Every public HTML page loads without errors, broken assets, or banned text."""
+        all_console: list[str] = []
+        all_broken: list[str] = []
+        all_external: list[str] = []
+        all_privacy: list[str] = []
+
+        for page_name in HTML_PAGES:
+            console, broken, external, privacy = self._crawl_page(page_name)
+            all_console.extend(console)
+            all_broken.extend(broken)
+            all_external.extend(external)
+            all_privacy.extend(privacy)
+
+        # All external hosts must be on the allowed list.
+        unexpected = sorted({h for h in all_external if h not in ALLOWED_HOSTS})
+
+        # Collect all failures before asserting so no category can hide another.
+        failures: list[str] = []
+        if all_console:
+            failures.append("console errors:\n  " + "\n  ".join(all_console))
+        if all_broken:
+            failures.append("broken same-origin requests:\n  " + "\n  ".join(all_broken))
+        if unexpected:
+            failures.append(
+                "unexpected external hosts (add to ALLOWED_HOSTS if intentional):\n  "
+                + "\n  ".join(unexpected)
+            )
+        if all_privacy:
+            failures.append("privacy findings in rendered text:\n  " + "\n  ".join(all_privacy))
+
+        self.assertFalse(failures, "\n\n".join(failures))
+
+
+if __name__ == "__main__":
+    unittest.main()

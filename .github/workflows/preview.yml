@@ -143,6 +143,12 @@ jobs:
       - name: Pinned data snapshot (PR gate, JEG-1923)
         run: python3 tests/use_data_snapshot.py --apply
       - run: make sync
+      # JEG-1907 (part 2): build the public site and check it passes the denylist.
+      # Exit 1 = findings; exit 2 = build did not run. Both fail the gate.
+      - name: Public build privacy check (JEG-1907)
+        run: |
+          make sync-public
+          "${DDF_PYTHON:-/opt/homebrew/bin/python3.12}" pipelines/public_privacy.py dist-public
       # JEG-1170: test-core runs in the preview-shard jobs.
       - run: make validate-base
       # JEG-1485 decision A: the data checks pages.yml deploys on (parity with production).

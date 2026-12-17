@@ -1,0 +1,5 @@
+# JEG-1907 (part 2): public site render crawl — every public HTML page loads, no console errors,
+# no broken same-site requests, rendered visible text passes the privacy checker.
+# PUBLIC_BUILD_REQUIRED=1 turns a missing dist/ or build failure into an error instead of a skip.
+shard: 2
+run: PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render
