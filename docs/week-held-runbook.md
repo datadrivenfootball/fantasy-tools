@@ -4,7 +4,7 @@ A **week-held** alert means Supabase has a newer content week for one or more
 sources than the site serves, and the rebuild chain has not published it. The
 alert is a GitHub issue labelled `week-held` (GitHub emails the owner) and an
 Urgent Linear sub-issue of JEG-1512 titled `Week N is held: the site still shows
-week M [week-held:<season>:wN]`, labelled owner:claude.
+week M [week-held:<season>:wN]`, labelled claude.
 
 Why it exists: Week 9, 2026. Every source had Week 9 in Supabase by
 2026-11-04 00:38Z; the chain failed every run from 2026-11-01 to 2026-11-05
