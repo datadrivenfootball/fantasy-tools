@@ -189,21 +189,24 @@ class FailurePropagationTest(unittest.TestCase):
         code = run_commands(entries, shard_filter=1)
         self.assertEqual(code, 42)
 
-    def test_commands_after_failure_are_not_run(self):
+    def test_commands_after_failure_still_run(self):
+        # JEG-1791: a failure no longer hides the commands after it; the exit
+        # code is still the first failure's.
         called = []
         def fake_run(cmd, shell=True):
             called.append(cmd)
             class R:
-                returncode = 1 if "fail" in cmd else 0
+                returncode = 3 if "fail1" in cmd else 5 if "fail2" in cmd else 0
             return R()
         entries = [
-            ("a.txt", 1, ["echo fail"]),
-            ("b.txt", 1, ["echo after"]),
+            ("a.txt", 1, ["echo fail1"]),
+            ("b.txt", 1, ["echo after", "echo fail2"]),
+            ("c.txt", 1, ["echo last"]),
         ]
         with patch.object(_mod.subprocess, "run", fake_run):
             code = run_commands(entries, shard_filter=1)
-        self.assertEqual(code, 1)
-        self.assertEqual(called, ["echo fail"])  # stopped before "echo after"
+        self.assertEqual(code, 3)
+        self.assertEqual(called, ["echo fail1", "echo after", "echo fail2", "echo last"])
 
     def test_success_returns_zero(self):
         import tempfile

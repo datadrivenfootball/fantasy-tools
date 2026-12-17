@@ -10,8 +10,11 @@ name: Weekly projection warehouse (JEG-1641)
 # commits to the repo or dispatches anything.
 #
 #   pipelines/save_projection_warehouse.py   pulls, checks floors, appends
-#   pipelines/check_projection_warehouse.py  fails the run when any source's
-#                                            newest as_of is past its cadence
+#   pipelines/check_projection_warehouse.py  fails the run when a source this
+#                                            run writes (--warehouse-run: not
+#                                            ESPN) is past its cadence; ESPN is
+#                                            checked hourly in source-lateness
+#                                            (JEG-1768)
 #
 # Scheduler owner: Supabase pg_cron weekly-projection-warehouse-daily (13:30
 # UTC) and weekly-projection-warehouse-sunday (16:40 UTC Sunday), in the
@@ -75,7 +78,7 @@ jobs:
           SUPABASE_BYTES_CALLER: weekly-projection-warehouse:freshness
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: python3 pipelines/check_projection_warehouse.py
+        run: python3 pipelines/check_projection_warehouse.py --warehouse-run
 
       - name: Record monitored check
         if: always() && github.ref == 'refs/heads/main' && github.event.inputs.mode == 'write'

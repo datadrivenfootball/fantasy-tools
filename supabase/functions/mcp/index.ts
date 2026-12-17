@@ -17,9 +17,9 @@ import { type AnalysisResponse, evalPageModule, type FetchAnalysis, PAGE_MODULE_
 
 setMcpBuild(Deno.env.get("DDF_BUILD_SHA") || MCP_BUILD_SHA);
 
-// Same site origin as get-values; DDF_SITE_ORIGIN overrides it once the custom domain is live.
+// JEG-1748 (2026-11-29): default is now the custom domain. DDF_SITE_ORIGIN overrides.
 const SITE_ORIGIN = (Deno.env.get("DDF_SITE_ORIGIN") ||
-  "https://jb-barrel-droid.github.io/fantasy-tools").replace(/\/+$/, "");
+  "https://ddf.galleryparkholdings.com").replace(/\/+$/, "");
 
 const VALUES_URL = Deno.env.get("DDF_API_URL") ||
   `${(Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "")}/functions/v1/get-values`;

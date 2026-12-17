@@ -37,6 +37,7 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [math-review-questions-2026-10-12.md](math-review-questions-2026-10-12.md) | Record | - | - | Judgment calls left for Jeremy after the 2026-10-15 verification of the math review agenda (JEG-450). |
 | [player-scenario-regression-tests.md](player-scenario-regression-tests.md) | Maintained | unknown | unknown | Football-question scenarios used as regression tests on current players. |
 | [QA_FRAMEWORKS.md](QA_FRAMEWORKS.md) | Maintained | unknown | unknown | Systematic QA frameworks for whole dimensions of the dashboard. |
+| [draft-tool/](draft-tool/README.md) | Proposal | JEG-1667 | 2026-11-27 | Draft tool Phase 0: price engine spec and worked example, daily pull and data sources, backtest, nomination and opponent research (JEG-1668), Yahoo app request draft. Not live. |
 | [product/methodology-outline.md](product/methodology-outline.md) | Proposal | - | - | Draft page list for a reader-facing Methodology section under "Learn" (JEG-1105); which pages wait for JEG-1081. |
 | [product/fit-label-glossary-draft.md](product/fit-label-glossary-draft.md) | Proposal | - | - | Draft plain definitions and numeric rules for Natural, Value, Market and Force fit, with code-vs-doc disagreements (JEG-1097). |
 | [product/ddf-two-views-article-outline.md](product/ddf-two-views-article-outline.md) | Proposal | - | - | Outline of the Trade Charts vs Projections view pros-and-cons article, with the JEG-1073 numbers and what is still to measure (JEG-1102). |
@@ -98,6 +99,8 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | Doc | Status | Owner | Verified | What it is |
 |---|---|---|---|---|
 | [cutover-runbook.md](cutover-runbook.md) | Proposal | JEG-1445 | 2026-10-31 | PSpice/Muse full coordinator takeover checklist, installed Mac bridge/digest entry, recovery state, decision 11 merge gate and Claude/Duet gap inventory; dry run pending review. |
+| [agent-identities.md](agent-identities.md) | Maintained | JEG-1949 | 2026-12-12 | Who Claude, Codex, PSpice, Muse and MiniMax are; Muse attribution; prints for PSpice; cutover rule when Claude is out. Moved out of AGENTS.md. |
+| [rules-history.md](rules-history.md) | Maintained | JEG-1949 | 2026-12-12 | Dated quotes and older versions behind each AGENTS.md rule (merging, review, coordination, Linear, data and site). |
 | [picks-log.md](picks-log.md) | Record | - | - | Copy of the Claude lanes' picks log (choices made for Jeremy, each reversible; nothing merges on a pick alone). Source of truth is his main-chat log until lanes write here. |
 | [review-context.md](review-context.md) | Maintained | JEG-1211 | 2026-10-29 | Selective PR reading, concise briefs, and keeping review evidence without memo streams. |
 | [preview-deploys.md](preview-deploys.md) | Maintained | unknown | unknown | Preview deploy design and phase 1 status. |

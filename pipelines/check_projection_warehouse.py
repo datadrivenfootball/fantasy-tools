@@ -5,9 +5,10 @@ Reads only public.source_projection_runs (the newest as_of per source) and
 public.source_weekly_warehouse_size(); fetches no source.
 
 Stale = a source's newest run row is older than its cadence (RULES), or it has
-none. Each source runs daily (ESPN 12:40 UTC via espn-weekly-store, the rest
-13:30 UTC via weekly-projection-warehouse, plus Sunday copies), so 26 hours
-is one missed day plus the scheduler's grace. (FantasyPros was dropped from
+none. Each source runs daily (ESPN dispatched 12:40 UTC via espn-weekly-store,
+the rest 13:30 UTC via weekly-projection-warehouse, plus Sunday copies), so
+26 hours is the daily cadence plus 2 h grace: a missed day is stale. as_of is
+when the run saved, not when it was dispatched. (FantasyPros was dropped from
 the warehouse, Jeremy 2026-11-14, so it is not checked.)
 Outside the regular season (after SEASON_END) nothing is due.
 
@@ -16,10 +17,18 @@ Size: problem when the database passes DB_ALERT_BYTES (75% of the Pro plan's
 point Jeremy said to revisit retention; projection in
 docs/weekly-projection-warehouse.md).
 
-Two ways to run:
-  (default)  exit 1 when anything is stale or over size: the step in
-             weekly-projection-warehouse.yml, so the monitored run goes red.
-  --alert    open, update or close one GitHub issue (label warehouse-stale),
+Ways to run:
+  (default)  every source in RULES; exit 1 when anything is stale or over
+             size.
+  --warehouse-run
+             the same, but only the sources weekly-projection-warehouse.yml
+             writes (WAREHOUSE_RUN_SOURCES): its freshness step, so that
+             monitored run goes red for its own sources. ESPN is written by
+             espn-weekly-store, which on the local runner can run after this
+             step (one run lock, no fixed order), so ESPN is left to the
+             hourly --alert below (JEG-1768; Jeremy 2026-11-30: "Drop ESPN").
+  --alert    every source in RULES; open, update or close one GitHub issue
+             (label warehouse-stale),
              the source-lateness pattern; exit 1 only if the check or the
              alert cannot complete. Runs hourly in source-lateness.yml, which
              has its own schedule, so a dead pg_cron still alerts.
@@ -60,6 +69,9 @@ RULES = {
     "nflverse_schedule": Rule(26, True),
     "nflverse_injuries": Rule(26, True),
 }
+# The sources weekly-projection-warehouse.yml writes itself
+# (save_projection_warehouse.SOURCES); ESPN comes from espn-weekly-store.
+WAREHOUSE_RUN_SOURCES = ("sleeper", "cbs", "nflverse_schedule", "nflverse_injuries")
 
 
 def _ts(v):
@@ -68,12 +80,16 @@ def _ts(v):
     return parse_iso_timestamp(str(v))
 
 
-def judge(latest: dict[str, dict | None], sizes: dict[str, int], now: datetime) -> dict:
-    """latest: source -> newest run row ({as_of, rows_written}) or None."""
+def judge(latest: dict[str, dict | None], sizes: dict[str, int], now: datetime,
+          sources=None) -> dict:
+    """latest: source -> newest run row ({as_of, rows_written}) or None.
+    sources: the RULES keys to judge (default all)."""
     in_season = now.date() < SEASON_END
     out = {"checked_at": now.isoformat(timespec="seconds"), "in_season": in_season,
            "sources": {}, "stale": [], "warnings": [], "size": {}, "over_size": []}
     for source, rule in RULES.items():
+        if sources is not None and source not in sources:
+            continue
         row = latest.get(source)
         at = _ts((row or {}).get("as_of"))
         age = (now - at).total_seconds() / 3600 if at else None
@@ -146,9 +162,9 @@ def alert(rep: dict, repo: str | None, token: str | None, now: datetime, call=No
     return f"updated #{issue['number']}"
 
 
-def load(sb) -> tuple[dict, dict]:
+def load(sb, sources=None) -> tuple[dict, dict]:
     latest = {}
-    for source in RULES:
+    for source in (RULES if sources is None else sources):
         rows = sb.get("source_projection_runs",
                       f"?select=as_of,rows_written&source=eq.{source}&order=as_of.desc&limit=1")
         latest[source] = rows[0] if rows else None
@@ -158,7 +174,10 @@ def load(sb) -> tuple[dict, dict]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--alert", action="store_true")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--alert", action="store_true")
+    mode.add_argument("--warehouse-run", action="store_true",
+                      help="only the sources weekly-projection-warehouse.yml writes (no ESPN)")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
     now = datetime.now(timezone.utc)
@@ -167,7 +186,8 @@ def main(argv=None) -> int:
             import sbclient as sb  # noqa: PLC0415
         except ImportError:
             import gh_sbclient as sb  # noqa: PLC0415
-        rep = judge(*load(sb), now)
+        sources = WAREHOUSE_RUN_SOURCES if a.warehouse_run else None
+        rep = judge(*load(sb, sources), now, sources)
     except Exception as exc:  # noqa: BLE001 -- a check that cannot run must show red
         print(f"::error title=projection warehouse::not checked ({type(exc).__name__}: {exc})")
         return 1

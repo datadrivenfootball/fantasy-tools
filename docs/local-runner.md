@@ -11,7 +11,7 @@ Cloudflare Pages replaces GitHub Pages for the static site deploy.
 **Status.** Active while the GitHub org flag is in place.
 Revert with `ci/local/uninstall.sh` once Actions are restored.
 
-**Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-11-30.
+**Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-12-01.
 
 ---
 
@@ -19,7 +19,7 @@ Revert with `ci/local/uninstall.sh` once Actions are restored.
 
 ```sh
 # Source: clone at ~/ddf-runner/repo (created on first run)
-# Logs:   ~/Library/Logs/ddf-runner/<timestamp>-<workflow>.log
+# Logs:   ~/Library/Logs/ddf-runner/<timestamp>-<pid>-<workflow>.log
 
 # Trigger any workflow_dispatch workflow
 ci/local/run-workflow.sh loader-dry-run.yml
@@ -32,16 +32,31 @@ ci/local/run-workflow.sh pages.yml
 ```
 
 `run-workflow.sh` sources secrets automatically from Keychain before each run.
-One lock per workflow prevents the same workflow from running twice at once.
+Runs are serialized (one act run at a time) and start in the order they
+arrived (see "Run lock and queue"). A dispatch identical to one
+already queued or running (same workflow, same inputs) is skipped; the same
+workflow with different inputs waits its turn. Unlike a GitHub concurrency
+group, the runner keeps every waiting run rather than only the newest (JEG-1700: the source probe starts one `trade-chart-ingest` per source in the
+same second, and a lock on the file name alone dropped all but the first).
+`pages.yml` is the exception: it locks on the file name alone, so a second
+deploy (with or without inputs such as `retry_of`) is skipped while one runs.
 
 ## Where the logs are
 
 | Path | What |
 |---|---|
 | `~/Library/Logs/ddf-runner/poller.log` | launchd poller output |
-| `~/Library/Logs/ddf-runner/<ts>-<workflow>.log` | per-run act output |
+| `~/Library/Logs/ddf-runner/<ts>-<pid>-<workflow>.log` | per-run output (the pid keeps same-second dispatches apart; `ls *-<workflow>.log` still works) |
+| `~/Library/Logs/ddf-runner/<ts>-trigger-<workflow>.log` | stdout of a run started by `triggers.py` |
+| `~/ddf-runner/locks/run-queue.d/` | runs waiting for the run lock, oldest first |
 | `~/ddf-runner/repo/` | runner clone (kept up-to-date before each run) |
-| `~/ddf-runner/artifacts/` | act artifact uploads |
+| `~/ddf-runner/artifacts/` | act artifact uploads (`<ts>-<workflow>/<run>/<name>/<name>.zip`) |
+
+GitHub's artifact API (`gh api .../actions/artifacts`, `gh run download`) never
+sees these uploads; it still returns the last GitHub-hosted run's. A workflow
+that reads another run's artifact must look here first
+(`ci/local/latest_artifact.py`). JEG-1780: rebuild-chain's bake decision read
+the 2026-11-28 GitHub-hosted ESPN scrape for days, so ESPN stayed on Week 12.
 | `~/Library/Application Support/ddf-runner/last_runid` | last-seen cron row id |
 
 ## Adding secrets to Keychain
@@ -133,11 +148,33 @@ data-gate, test-core, rendered gate) and `v2-render` (render tests), plus
 and `jeg1265-values-fieldnotes` when the PR touches their `paths:`. Results land
 in `~/ddf-runner/gates/results/<sha>`. `make validate` alone is not enough.
 
+The test-core step runs `python3 tests/run_suite.py test-core`, not `make
+test-core`: it runs every test-core line and the registry runner keeps going
+too, so the log lists every failure (`run_suite: failed: ...` at the end).
+`make test-core` stops at the first failure, which hid about 40 failing tests
+behind one known red (JEG-1791, 2026-12-02).
+
 Like main's ruleset (strict status checks off), a pass stays valid when main
 moves on. Re-gating happens only when your head changes, for example after you
 merge origin/main to resolve a conflict. The statuses we post cannot satisfy
 the required checks (they are pinned to the GitHub Actions app), so merges keep
 using `--admin`. Touch `~/ddf-runner/auto-gate.off` to pause automatic gates.
+
+**Inherited failures (JEG-1913):** When a blocking step fails, `pr-gate.sh`
+checks whether every failure also appears in `docs/baseline-reds/registry.json`
+(with a `local` context entry) **and** also fails on the current `origin/main`
+head. If both conditions hold the step is marked INHERITED, not FAIL, and the
+gate still passes. The result file starts `passed; N inherited from main …` and
+`merge-pr.sh` accepts it. A failure that passes on main, or that lacks a
+registry ticket, still blocks. The registry and `pipelines/baseline_reds.py`
+are read from a checkout of `origin/main`, never from the PR, so a PR cannot
+excuse its own failure by adding a registry entry. The main checkout is built
+the way the PR was: the PR's pinned data snapshot (`tests/use_data_snapshot.py
+--apply`, JEG-1923), then `make sync`, then the failing tests. So "fails on
+main" means main's code fails on the same data. Per-test main results are cached
+in `~/ddf-runner/gates/results/main-<main sha>-<snapshot tree>-tests.json`.
+The rule takes effect for PR gates once this change is merged and installed in
+`~/ddf-runner/ci/local/`.
 
 ## Avoiding merge conflicts
 
@@ -184,6 +221,35 @@ Offline checks for the cron and filter matching:
 
 `pages.yml` deploys do not take the global run lock: they use no shared `/tmp`
 paths or act workspace, so the site can deploy while a job runs.
+
+## Run lock and queue
+
+Workflows hard-code shared `/tmp` paths, so act runs hold
+`~/ddf-runner/locks/run.lock.d` (with a `pid` file) one at a time. The logic
+lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
+
+- **Arrival order (JEG-1771).** Waiters used to loop on `mkdir run.lock.d`, so
+  whichever polled first won: on 2026-11-30 ESPN's 12:40 UTC weekly-store run
+  started at 14:23, behind a warehouse run queued 50 minutes later. Each waiter
+  now writes a ticket `run-queue.d/<arrival-ns>.<pid>` holding its process
+  start time, and only the oldest live ticket may take the lock. See the queue
+  with `ls ~/ddf-runner/locks/run-queue.d`.
+- **Dead waiters are skipped.** A ticket whose pid is gone, or whose pid now
+  belongs to a different process (start time differs, as after a reboot), is
+  deleted by the head waiter. A run's EXIT trap removes its own ticket.
+- **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
+  when it has had no `pid` for 2 minutes. Only the head does this, so two
+  waiters never race to clear and retake it.
+- **Release checks the owner.** A run removes `run.lock.d` only while its
+  `pid` file holds the run's own pid. On 2026-12-01 a second release on the
+  rebuild-chain follow-on path deleted a lock another run had just taken,
+  and four act runs then ran at once (the warehouse run lost its CBS import).
+- Polls every 5 s (`DDF_RUN_LOCK_POLL_S`). `pages.yml` never joins the queue.
+- Tests: `tests/test_local_runner_run_queue.py` (real processes, temp lock
+  dir), `tests/test_local_runner_lock.py`, `tests/test_local_runner_triggers_running.py`.
+- Runs already waiting under the old script keep the old first-to-poll loop
+  until they finish, so for a short while after an install one of them can
+  still start out of order.
 
 ## GitHub token for runner jobs
 
@@ -250,3 +316,65 @@ The local runner replicates GitHub `workflow_run` chaining:
 | `rebuild-chain.yml` succeeds | `fidelity-pulse.yml` launched in background |
 | `pages.yml` succeeds or fails | `record_monitor_check.py` called directly with conclusion |
 | `chain-run-feedback.yml` | **Skipped.** Requires real GitHub Actions run IDs (`github.event.workflow_run.id`) which are unavailable without a live GHA run. It only records latency metrics and does not affect correctness. |
+
+## Retired standalone launchd jobs
+
+### com.ddf.fantasysharks-daily (retired 2026-11-30, JEG-1769)
+
+**What it did.** Ran `.worktrees/JEG-621-mac-schedule/ops/mac/run_fantasysharks_daily.sh`
+at 6:15 AM CT daily: scraped Fantasy Sharks then called
+`pipelines/save_fantasysharks_references.py` to write rows to Supabase.
+
+**Why it was retired.** The local runner's `fantasysharks-supabase-sync.yml`
+(dispatched by `source-probe.yml` on new content or max age 20 h) covers the
+same pull, save, and identity-miss recording with full Supabase credentials.
+Running both double-wrote rows and double-scraped the source. The script
+also ran from an old feature worktree and had no SUPABASE_URL in scope, so
+every run logged:
+
+```
+identity queue fantasysharks: WARNING could not record misses (SupabaseError: SUPABASE_URL not set)
+```
+
+**Retirement.** Plist moved to `~/Library/LaunchAgents/disabled/`; job booted
+out with `launchctl bootout gui/$(id -u)/com.ddf.fantasysharks-daily`.
+
+**JEG-621-mac-schedule worktree.** No longer referenced by any active job or
+plist. Remove with:
+```sh
+git -C ~/code/fantasy-tools worktree remove .worktrees/JEG-621-mac-schedule
+```
+once confirmed nothing else depends on it.
+
+## The PR gate's data snapshot (JEG-1914, JEG-1923)
+
+The runner commits live data to main many times a day. So that a source hold or
+a week rollover does not fail every PR (JEG-1882), the PR checks build and test
+the PR's code on a pinned copy of the data:
+
+- `tests/data-snapshot/fixtures/current/` stands in for `data/fixtures/current/`
+- `tests/data-snapshot/history/` stands in for `data/history/`
+- `tests/data-snapshot/inputs/` stands in for `data/inputs/` (the ESPN anchor CSV and
+  other bake inputs move with the fixtures, so they must stay on one vintage)
+- `tests/data-snapshot/SNAPSHOT.json` names the main commit it came from
+
+The step `python3 tests/use_data_snapshot.py --apply` runs first in
+`preview.yml` (preview-build, before `make sync`, and each preview shard),
+`v2-render-test.yml` and `jeg1140-settings-render.yml`, so the local gate and
+GitHub run the same way. It copies the snapshot over the live data in the gate's
+throwaway checkout. Files the PR itself changes in those folders keep the
+PR's version, so a data PR is still tested on its own data. It writes
+`data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
+that has that file. `pages.yml`, the rebuild chain and the data jobs never apply
+the snapshot (`tests/test_preview_workflow_matches_pages.py` fails if pages.yml
+does), so production builds and checks live data as before.
+
+To run the same thing by hand in a scratch checkout:
+`python3 tests/use_data_snapshot.py --apply --force` (it overwrites live data).
+
+Refresh the snapshot on purpose, in its own PR, when the gate should move to
+newer data (for example after a data-shape change that code now depends on):
+
+1. `make update-snapshot` (or `make update-snapshot FROM=<commit>`)
+2. Run the local gate on the branch; it must pass on the new data.
+3. Commit `tests/data-snapshot/` alone and open a PR.

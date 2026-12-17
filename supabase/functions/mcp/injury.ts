@@ -17,12 +17,17 @@ function phrase(f: InjuryFlag): string {
   return head + (f.body ? ` (${f.body})` : "");
 }
 
-/** One line for the flagged players among `players`, or null when none is flagged (the site's Why line, joined). */
-export function injuryLine(players: Flagged[]): string | null {
+/** One line for the flagged players among `players`, or null when none is flagged (the site's Why line, joined).
+ * `maxNames` caps the names spelled out (JEG-1718: a long trade_targets list made one run-on line); the rest are
+ * counted, and each still carries its tag where it is listed. */
+export function injuryLine(players: Flagged[], maxNames = Infinity): string | null {
   const seen = new Set<string>();
   const flagged = players.filter((p) => p.injury && !seen.has(p.name) && seen.add(p.name));
   if (!flagged.length) return null;
-  return `Injury flag: ${flagged.map((p) => `${p.name} is ${phrase(p.injury!)}`).join("; ")}. A flag, not a stopper: the trade may not work as planned.`;
+  const named = flagged.slice(0, maxNames).map((p) => `${p.name} is ${phrase(p.injury!)}`);
+  const rest = flagged.length - named.length;
+  if (rest > 0) named.push(`${rest} more tagged above`);
+  return `Injury flag: ${named.join("; ")}. A flag, not a stopper: the trade may not work as planned.`;
 }
 
 /** player_key -> flag, from get-values' players. */

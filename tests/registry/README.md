@@ -41,6 +41,10 @@ non-empty shell command. Any unrecognized line is an error.
 
 With an empty registry (no `.txt` files) both commands exit 0 and run nothing.
 
+A failing command does not stop the runner (JEG-1791): every selected command
+runs, the failures are listed at the end, and the exit code is the first
+failure's.
+
 ## Runner reference
 
 ```

@@ -14,11 +14,15 @@ landing route, Customize, and a menu wider than the screen must each make the ch
 """
 from __future__ import annotations
 
+import socket
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests import _render_env
+from tests._holds import with_pinned_holds
+from tests._served_weeks import route_pinned_weeks
 from tests.test_v2_phone_weight_render import _served
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,6 +108,9 @@ def run_checks(css=None, js=None) -> list[str]:
     def open_page(browser, base, size, hash_):
         page = browser.new_page(viewport={"width": size[0], "height": size[1]})
         page.add_init_script(_render_env.pin_data_week_script())
+        # JEG-1882: the pinned holds and every source on the newest served week (tests/_holds.py, tests/_served_weeks.py),
+        # so the day's fidelity holds or a week transition can't change the charts this page shows.
+        route_pinned_weeks(page, ROOT / "dist", with_pinned_holds)
         if css is not None:
             page.route("**/v2/v2.css*", lambda route: route.fulfill(status=200, content_type="text/css", body=css))
         if js is not None:
@@ -208,6 +215,20 @@ def run_checks(css=None, js=None) -> list[str]:
 
 
 class DesktopMenuRenderTest(unittest.TestCase):
+    def test_server_listen_backlog(self):
+        # JEG-1852: with the default backlog of 5, the mutated builds' uncached reloads got connection resets on
+        # a busy machine, a script went missing and the TradeValueV2 wait timed out on a random mutation.
+        backlogs = []
+        listen = socket.socket.listen
+
+        def record(sock, *args):
+            backlogs.extend(args)
+            return listen(sock, *args)
+
+        with mock.patch.object(socket.socket, "listen", record), _served():
+            pass
+        self.assertTrue(backlogs and min(backlogs) >= 128, f"page server listen backlog {backlogs}, want >= 128")
+
     def test_desktop_menu(self):
         self.assertEqual(run_checks(), [])
 

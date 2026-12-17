@@ -17,7 +17,8 @@ const checks = [];
 Object.entries(result.sources).forEach(([key, src]) => {
   if (!src.hasWeights) return;
   // Same arithmetic as fixedPieDiagnostics.
-  const funded = {...result.budgets};
+  // JEG-1569: on the "charts" split a projection is paid its own family's budgets.
+  const funded = {...(src.budgets || result.budgets)};
   (src.unfundedMoved || []).forEach(m => { funded[m.to] += m.amount; funded[m.from] -= m.amount; });
   const unpaid = (src.unfundedGroups || []).reduce((s, g) => s + g.amount, 0);
   (src.unfundedGroups || []).forEach(g => { funded[g.group] -= g.amount; });

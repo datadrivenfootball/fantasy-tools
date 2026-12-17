@@ -29,9 +29,12 @@ Run by `make test-unit-modules`; CI sets RENDER_TESTS_REQUIRED=1 so a missing br
 """
 from __future__ import annotations
 
+import atexit
 import copy
+import functools
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,6 +45,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tests import _dist_server, _render_env  # noqa: E402
+from tests._holds import without_holds  # noqa: E402
+from tests._served_weeks import DETAIL, INDEX, pinned_documents  # noqa: E402
 from tests.test_week_history import _fixture_today  # noqa: E402
 
 
@@ -100,9 +105,41 @@ PAGE_APPLY_LEAGUE = """(l) => {
 
 
 
+@functools.cache
+def pinned_files(transform=without_holds) -> dict[str, Path]:
+    """JEG-1882: {published path: local file} for the source detail with `transform`'s holds (tests/_holds.py; by
+    default none held) and, when a source lags, the history index with every source on the newest served week
+    (tests/_served_weeks.py), written once per run. The page is served the same documents (served_overrides) and the
+    edge runner reads them (edge_args), so neither side prices the day's holds or a week transition: a held or lagging
+    FantasyCalc or USA Today must not change which sources the parity compares (2026-12-06: FantasyCalc on a red
+    fidelity hold turned this test red). No source is held because test_week_parity's staged transition may push any
+    source back a week (CBS included), and a held source is never listed as missing."""
+    out = Path(tempfile.mkdtemp(prefix="edge-parity-pinned-"))
+    atexit.register(shutil.rmtree, out, True)
+    files = {}
+    for path, text in pinned_documents(ROOT / "dist", transform).items():
+        files[path] = out / Path(path).name
+        files[path].write_text(text, encoding="utf-8")
+    return files
+
+
+def served_overrides(transform=without_holds) -> dict[str, bytes]:
+    """The pinned documents as a tests._dist_server.serve() override, for the page side."""
+    return {path: file.read_bytes() for path, file in pinned_files(transform).items()}
+
+
+def edge_args(transform=without_holds, history_index=True) -> list[str]:
+    """The edge runner's arguments for the same pinned documents (history_index=False: the caller passes its own)."""
+    files = pinned_files(transform)
+    args = ["--comparison", str(files[DETAIL])]
+    if history_index and INDEX in files:
+        args += ["--history-index", str(files[INDEX])]
+    return args
+
+
 def run_edge(extra, override_bench=None):
-    """The edge function's pipeline in Node.js, {pk: blended_value}."""
-    args = NODE + extra + ["--dist", str(ROOT / "dist")]
+    """The edge function's pipeline in Node.js, {pk: blended_value}, on the pinned documents."""
+    args = NODE + extra + ["--dist", str(ROOT / "dist")] + edge_args(history_index="--history-index" not in extra)
     if override_bench is not None:
         args += ["--bench", str(override_bench)]
     # JEG-982: both sides read the clock in the served data's own content week. On the real clock, from
@@ -155,7 +192,9 @@ def transition_index(lagging_count):
     """The served history index with `lagging_count` sources pushed back one week behind the newest
     served week N: a week transition on the build's own saved weeks. Only sources served from their
     week's own snapshot move (a kept "superseded" version is tied to its week)."""
-    index = json.loads((ROOT / "dist" / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
+    # JEG-1882: staged on the pinned index (every source on the newest week), so the day's own lag can't change it.
+    index_path = pinned_files().get(INDEX, ROOT / "dist" / INDEX)
+    index = json.loads(index_path.read_text(encoding="utf-8"))
     out = copy.deepcopy(index)
     served = out.get("served") or {}
     weeks = [served[k]["week"] for k in WEEK_SOURCES if isinstance((served.get(k) or {}).get("week"), int)]
@@ -222,7 +261,7 @@ class EndpointParityTests(unittest.TestCase):
         if not exe:
             cls._pw.stop()
             raise _render_env.unavailable("no Chromium available")
-        cls._serve = _dist_server.serve()
+        cls._serve = _dist_server.serve(overrides=served_overrides())
         base = cls._serve.__enter__()
         cls._browser = cls._pw.chromium.launch(
             executable_path=exe, args=_render_env.HERMETIC_ARGS)
@@ -276,7 +315,7 @@ class EndpointParityTests(unittest.TestCase):
             index, newest, lagging = transition_index(lagging_count)
             body = json.dumps(index).encode()
             with tempfile.TemporaryDirectory() as tmp, \
-                    _dist_server.serve(overrides={"assets/history/index.json": body}) as base:
+                    _dist_server.serve(overrides={**served_overrides(), INDEX: body}) as base:
                 index_path = Path(tmp) / "index.json"
                 index_path.write_bytes(body)
                 for week in (None, newest, newest - 1):

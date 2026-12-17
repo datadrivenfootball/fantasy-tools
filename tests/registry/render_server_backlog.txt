@@ -1,0 +1,3 @@
+# JEG-1840: render-test servers listen with a 128 backlog (tests/__init__.py), so script bursts are not reset.
+shard: 1
+run: python3 -m unittest tests.test_render_server_backlog
