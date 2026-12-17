@@ -113,6 +113,40 @@ def plan(base: dict, registry, known_sleeper_ids: set[str], team_ids: dict[str, 
     return {"insert": insert, "skipped": skipped, "n_universe": len(universe), "n_missing": len(missing)}
 
 
+REFRESH_POSITIONS = ("K",)
+
+
+def plan_team_refresh(base: dict, players: list[dict], team_ids: dict[str, str],
+                      positions=REFRESH_POSITIONS) -> list[dict]:
+    """JEG-1757: patches for existing rows whose metadata.team is stale.
+
+    The insert path above never touches an existing row, and the universe
+    excludes K, so a kicker who changed teams kept his old team. For each
+    players row at a refreshed position that carries metadata.sleeper_id, a
+    Sleeper team that differs from metadata.team is written (team_id too,
+    when the team is known). A Sleeper entry with no team (free agent or
+    missing) never overwrites a team. Other metadata keys are kept.
+    """
+    by_sid = base.get("by_sleeper_id") or {}
+    out = []
+    for r in players:
+        meta = dict(r.get("metadata") or {})
+        sid = str(meta.get("sleeper_id") or "")
+        if r.get("position") not in positions or sid not in by_sid:
+            continue
+        team = nfl_universe.board_team(by_sid[sid].get("team"))
+        if not team or team == meta.get("team"):
+            continue
+        meta["team"] = team
+        patch = {"metadata": meta}
+        if team in team_ids:
+            patch["team_id"] = team_ids[team]
+        out.append({"player_key": r["player_key"], "name": r.get("full_name"),
+                    "old_team": (r.get("metadata") or {}).get("team"), "new_team": team,
+                    "patch": patch})
+    return out
+
+
 def _team_ids(sb) -> dict[str, str]:
     out = {}
     for t in sorted(sb.get_all("teams", "?select=id,abbreviation&abbreviation=not.is.null"),
@@ -139,6 +173,16 @@ def main(argv=None) -> int:
         print(f"  skipped {s['name']} ({s['pos']}, sleeper {s['sleeper_id']}): {s['reason']}")
     for r in result["insert"][:10]:
         print(f"  + {r['full_name']} {r['position']} {r['metadata']['team']}")
+    team_ids = _team_ids(sbclient)
+    players = sbclient.get_all("players", "?select=player_key,full_name,position,metadata"
+                                          "&metadata->>sleeper_id=not.is.null")
+    refresh = plan_team_refresh(base, players, team_ids)
+    print(f"team refresh ({'/'.join(REFRESH_POSITIONS)}): {len(refresh)} stale")
+    for u in refresh:
+        print(f"  ~ {u['name']} {u['old_team']} -> {u['new_team']}")
+    if args.write:
+        for u in refresh:
+            sbclient.patch("players", u["patch"], f"?player_key=eq.{u['player_key']}")
     if args.write and result["insert"]:
         made = sbclient.post("players", result["insert"],
                              params="?select=player_key,full_name,position") or []
