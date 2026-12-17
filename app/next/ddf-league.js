@@ -35,11 +35,14 @@
  *                     a value there, so only a real null (a chart that does not run) leaves it incomplete (JEG-1393 d4)
  *   chartRows(rows)  engine rows with each fill-in estimate on the Analyst charts and Live market set to 0 (no price is an
  *                     implied 0), plus the Analyst charts average (F.MARKET_KEY)
+ *   analystCharts()  {use:[keys]|null, held:[keys]}: the analyst charts this week's average uses, null below two of three
+ *                     (Jeremy 2026-11-18 option A); lineup().analyst is then {starterValue:null, total:null, held:true}
  *   positionTiers()  {slots:{QB:[median..],..}, teams:[{index, positions:{QB:{ratio, tier, value, score, medianSum,
  *                     players:[record], empty}, ..}}]} — ratio = sum(min(v, 1.25 x slot median)) / sum(slot medians)
  *                     over the league's real per-slot medians from every team's starters; Strong >= 1.10, Average >= 0.90
- *   leagueTable()    [{index, name, mine, starter, roster, analystStarter, analystRoster, ranks:{..}, tiers:{..}}]
- *                     tiers by column rank in thirds of the team count (12 teams: 1-4 / 5-8 / 9-12)
+ *   leagueTable()    [{index, name, mine, starter, roster, analystStarter, analystRoster, analystHeld, ranks:{..}, tiers:{..}}]
+ *                     tiers by column rank in thirds of the teams with a value (12 teams: 1-4 / 5-8 / 9-12); a null value,
+ *                     or a column where no team has a value, has rank and tier null
  *   partnerTags(team) {ddf, analyst, live, ratioAnalyst, ratioLive, tags:['edge'|'analyst'|'live']} starters, 15% edge rule
  *   partnerRank()    [{index, name, rank, score, get:[{pos, amount, mine, theirs}], give:[..], twoWay, ratioAnalyst, partner}]
  *                     every opponent (never waivers), best trading partner first: score = sum over QB/RB/WR/TE where
@@ -58,6 +61,9 @@
   var ANALYST = ["cbs", "usatoday", "fantasypros"];
   var LIVE = "fantasycalc";
   var CAP = 1.25, STRONG = 1.10, AVERAGE = 0.90, EDGE = 1.15;
+  // Jeremy 2026-11-18 (option A, same rule as find-engine.js and build-trade.js): the Analyst charts average uses the
+  // analyst charts that run this week, when at least two of the three do; below two it is held (no number, no tier).
+  var MIN_ANALYST = 2;
   var POS_ROWS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"];
   var PASTED = "ddf:pasted", WS_KEY = "ddf.v2.workspaces";
@@ -261,7 +267,17 @@
   // chart's own number, so it never counts; the chart does not price him, which is an implied 0 (Jeremy, 2026-11-08,
   // JEG-1393 decision 4: "No price is an implied 0"). A real null (a chart that does not run) stays null. Then the
   // Analyst charts average (F.MARKET_KEY, withChartAverage) is added. DDF Value is untouched.
-  function chartRows(rows) {
+  // The analyst charts the engine prices this week (getSourceInfo: a chart on hold, or one still on an older week in the
+  // week view, is unavailable). use = the charts averaged, or null when fewer than MIN_ANALYST run (held).
+  function analystCharts() {
+    var C = DDF.engine && DDF.engine.controls ? DDF.engine.controls() : null;
+    var info = C && C.getSourceInfo ? C.getSourceInfo() : null;
+    // No source info: no chart is known to run, so held (as find-engine.js context()), never assumed all three.
+    var available = Array.isArray(info) ? info.filter(function (i) { return i && i.available; }).map(function (i) { return i.key; }) : [];
+    var on = ANALYST.filter(function (k) { return available.indexOf(k) >= 0; });
+    return {use: on.length >= MIN_ANALYST ? on : null, held: ANALYST.filter(function (k) { return on.indexOf(k) < 0; })};
+  }
+  function chartRows(rows, analyst) {
     var keys = ANALYST.concat([LIVE]);
     var listed = rows.map(function (r) {
       var est = r.estimated || {};
@@ -270,7 +286,8 @@
       keys.forEach(function (k) { if (est[k]) v[k] = 0; });
       return Object.assign({}, r, {values: v});
     });
-    return F().withChartAverage(listed, ANALYST);
+    if (analyst === undefined) analyst = analystCharts().use;   // callers outside lineup() get this week's charts
+    return F().withChartAverage(listed, analyst || []);
   }
   function lineup(team) {
     var recs = priced(team), rows = recs.map(function (r) { return r.row; });
@@ -281,15 +298,22 @@
     POS_ROWS.forEach(function (s) { slots[s] = recsOf(L.slots[s] || [], byRow); });
     // The chart figures count a fill-in estimate as 0 (chartRows). Each chart side is complete when every DDF starter has
     // a value there; a bench player without one adds nothing (JEG-1393 decision 4, 2026-11-08).
-    var listed = chartRows(rows), byOrig = new Map(rows.map(function (r, i) { return [r, listed[i]]; }));
+    var charts = analystCharts();
+    var listed = chartRows(rows, charts.use), byOrig = new Map(rows.map(function (r, i) { return [r, listed[i]]; }));
     var A = F().lineupValue(listed, shape, F().MARKET_KEY);
     var Lv = F().lineupValue(listed, shape, LIVE);
     var startersListed = function (key) { return L.starters.every(function (r) { return finite(byOrig.get(r).values[key]); }); };
     var side = function (v, key) { return {starterValue: v.starterValue, total: v.total, complete: startersListed(key), starters: v.starters.length, unvalued: v.unvalued.length}; };
+    // JEG-1862: with the analyst average held there is no analyst lineup. lineupValue would sum an empty lineup to 0,
+    // and a 0 for every team ranked them all 1st (Strong); held is null, never 0.
+    var analyst = charts.use ? side(A, F().MARKET_KEY)
+      : {starterValue: null, total: null, complete: false, starters: 0, unvalued: rows.length, held: true};
+    analyst.charts = charts.use;
+    analyst.heldCharts = charts.held;
     return {starters: recsOf(L.starters, byRow), bench: recsOf(L.bench, byRow), unvalued: recsOf(L.unvalued, byRow), slots: slots, empty: L.empty,
       unpriced: (team ? team.players : []).filter(function (p) { return p.unpriced; }),
       starterValue: L.starterValue, benchValue: L.benchValue, total: L.total, counts: L.counts,
-      analyst: side(A, F().MARKET_KEY), live: side(Lv, LIVE)};
+      analyst: analyst, live: side(Lv, LIVE)};
   }
   function median(values) { return window.TradeValueTeamSummary.median(values); }
   var tierOf = function (ratio) { return ratio >= STRONG ? "strong" : ratio >= AVERAGE ? "average" : "weak"; };
@@ -333,12 +357,18 @@
     var rows = rostered(cur).map(function (t) {
       var L = lineup(t);
       return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total,
-        analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete, ranks: {}, tiers: {}};
+        analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete,
+        analystHeld: Boolean(L.analyst.held), ranks: {}, tiers: {}};
     });
     COLUMNS.forEach(function (c) {
+      // Only a real value is ranked: a missing one (null) has no rank or tier, and a column where no team has any
+      // value is not judged at all, so a Strong badge never comes from 0 or missing values (JEG-1862).
+      var judged = rows.filter(function (r) { return finite(r[c]); });
+      var anyValue = judged.some(function (r) { return r[c] > 0; });
       rows.forEach(function (r) {
-        r.ranks[c] = 1 + rows.filter(function (o) { return o[c] > r[c]; }).length;   // ties share the better rank
-        r.tiers[c] = rankTier(r.ranks[c], rows.length);
+        var ok = anyValue && finite(r[c]);
+        r.ranks[c] = ok ? 1 + judged.filter(function (o) { return o[c] > r[c]; }).length : null;   // ties share the better rank
+        r.tiers[c] = ok ? rankTier(r.ranks[c], judged.length) : null;
       });
     });
     return rows;
@@ -438,6 +468,7 @@
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
     chartRows: chartRows,
+    analystCharts: analystCharts,
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}
