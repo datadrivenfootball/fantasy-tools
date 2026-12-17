@@ -27,8 +27,10 @@ Claude's settings file does not protect another runtime.
   deploy each merge triggers, do not (Review and merge, 2026-12-12).
 - **GitHub settings** are never changed by an agent. Write a paste-ready print for Jeremy
   (`docs/agent-identities.md`).
-- **Cloud first.** Cloud sessions take work that needs no local data and no push. The Mac mini
-  does the locally blocked part only, in `/Users/botcomp/code` and the bridge folders already
+- **Cloud first (2026-12-17, JEG-1996).** Cloud sessions write code, review, research and
+  write docs. They push `claude/*` branches and open draft PRs, never merge. The Mac mini is
+  light on RAM, so it runs only the gate, merges, data builds and `make sync`, launchd and work
+  that reads local-only data, in `/Users/botcomp/code` and the bridge folders already
   approved. Don't widen the folder list, and never read auth stores to rebuild access.
 - **Bridge jobs.** Never send work to, or kill, a session the bridge didn't start. Standard
   speed, fast mode off. One provider owns a ticket at a time: check active owners first and hand
