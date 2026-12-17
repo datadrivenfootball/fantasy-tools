@@ -248,40 +248,6 @@ the market judge B now trails A (A - B = +3.2 +/- 0.6 in the table above), so
 B's edge rests on the truth judge and should be re-checked with the USO
 auction and real-room tendencies.
 
-### Opponent flags and room heat (JEG-1957, JEG-1940)
-
-Decisions O1 and O2 (Jeremy, 2026-12-14, on JEG-1668) are what
-`opponentModel` already computed in Phase 0: willingness `min(max bid, room
-price x need x tendency)`, need 1 / 0.6 / 0, room price the inflated market
-blended 50/50 with the inflated platform price, clearing `min(w1, w2 + $1)`.
-The `min` with w1 only binds when the top two rivals are within $1 of each
-other (the usual case: two rivals with an open starter and enough money have
-the same willingness), since the top rival will not pay past his own limit.
-Each rival row now also carries `uncapped`, his willingness before the
-max-bid cap (the money he would need).
-
-`opponentFlags(state, key, options)` gives the four flags; `opponentBoard`
-gives them for every available player with one inflation cache and one
-scarcity per position. Nothing visible reads them yet (Phase 2 flag).
-
-| Flag | Set when |
-| --- | --- |
-| Bid | Our walk-away >= clearing + $2 (`bidAgainst: "costToWin"`: >= w1 + $1 + $2). Open question on JEG-1957: clearing understates what we must pay when one rival sits far above the rest (worked example P5: clearing $2, cost to win $20.75, walk-away $9 still flags Bid) |
-| Uncontested | At most one rival has an open starting slot for him and max bid >= his uncapped willingness |
-| Drain | Two or more rivals with an open starting slot are willing to pay over our walk-away |
-| Scarcity | Rivals with an open starting slot at his position / players left in the position's best tier still on the board > 1.0. Needs tiers (`options.tiers`, the model's `tiers`); null without |
-
-**Room heat in the opponent paths.** `options.tendencyFor(key)` returns the
-tendency for one player; callers pass `k => DraftTendencies.hookFor(heat, k)`.
-It wins over a single `options.tendency` and flows through `pushFloors`,
-`nominationPlays`, `opponentFlags` and `opponentBoard`. With no past auction
-loaded the hook is undefined and every output is byte-identical. Heat moves
-rival willingness, so it moves the clearing price, the classification, rule C
-and the nomination plays; it never moves walk-away, buy limit or rule B (no
-rival estimate enters them). Pinned in `tests/test_draft_opponent_model.py`,
-with a per-sale timing check (board, heat, flags for every player and the
-plays: about 5 ms median, 11 ms worst on the 12-team fixture).
-
 ## Worked example (hand-checked; the test matches it to the dollar)
 
 **Pricing.** 2 teams, $10 each, slots RB, WR, BN (3), min $1. Weights a 30,
@@ -388,7 +354,42 @@ auction loaded nothing changes (state, link and board are byte-identical;
   not use heat (pinned by `test_board_numbers_do_not_use_heat`).
   `pushFloors` and `nominationPlays` take it per player through
   `options.tendencyFor` (JEG-1940, decided 2026-12-11; see "Opponent flags
-  and room heat"); the board passes it once the Phase 2 wiring lands. The note goes once the draft settles:
-  36 sales of any position (K/DEF included), or 6 at his position.
+  and room heat"); the board passes it once the Phase 2 wiring lands.
+  The note goes once the draft settles: 36 sales of any position (K/DEF
+  included), or 6 at his position.
 - **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
   auction results page yet.
+
+## Opponent flags and room heat (JEG-1957, JEG-1940)
+
+Decisions O1 and O2 (Jeremy, 2026-12-14, on JEG-1668) are what
+`opponentModel` already computed in Phase 0: willingness `min(max bid, room
+price x need x tendency)`, need 1 / 0.6 / 0, room price the inflated market
+blended 50/50 with the inflated platform price, clearing `min(w1, w2 + $1)`.
+The `min` with w1 only binds when the top two rivals are within $1 of each
+other (the usual case: two rivals with an open starter and enough money have
+the same willingness), since the top rival will not pay past his own limit.
+Each rival row now also carries `uncapped`, his willingness before the
+max-bid cap (the money he would need).
+
+`opponentFlags(state, key, options)` gives the four flags; `opponentBoard`
+gives them for every available player with one inflation cache and one
+scarcity per position. Nothing visible reads them yet (Phase 2 flag).
+
+| Flag | Set when |
+| --- | --- |
+| Bid | Our walk-away >= clearing + $2 (`bidAgainst: "costToWin"`: >= w1 + $1 + $2). Open question on JEG-1957: clearing understates what we must pay when one rival sits far above the rest (worked example P5: clearing $2, cost to win $20.75, walk-away $9 still flags Bid) |
+| Uncontested | At most one rival has an open starting slot for him and max bid >= his uncapped willingness |
+| Drain | Two or more rivals with an open starting slot are willing to pay over our walk-away |
+| Scarcity | Rivals with an open starting slot at his position / players left in the position's best tier still on the board > 1.0. Needs tiers (`options.tiers`, the model's `tiers`); null without |
+
+**Room heat in the opponent paths.** `options.tendencyFor(key)` returns the
+tendency for one player; callers pass `k => DraftTendencies.hookFor(heat, k)`.
+It wins over a single `options.tendency` and flows through `pushFloors`,
+`nominationPlays`, `opponentFlags` and `opponentBoard`. With no past auction
+loaded the hook is undefined and every output is byte-identical. Heat moves
+rival willingness, so it moves the clearing price, the classification, rule C
+and the nomination plays; it never moves walk-away, buy limit or rule B (no
+rival estimate enters them). Pinned in `tests/test_draft_opponent_model.py`,
+with a per-sale timing check (board, heat, flags for every player and the
+plays: about 5 ms median, 11 ms worst on the 12-team fixture).
