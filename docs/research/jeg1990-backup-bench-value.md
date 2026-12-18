@@ -11,6 +11,12 @@ used. The synthetic bundle values QBs well above their market rank
 The sizes below show direction and order of magnitude, not what a real draft
 would show.
 
+## Decision
+
+Jeremy, 2026-12-18: "A". Option A, the expected-starts decay for the 2nd
+and later backups, goes ahead. The implementation is a separate engine change
+under the next steps below.
+
 ## Mechanism
 
 One function decides how much we want a player: `DraftEngine.needFactor`

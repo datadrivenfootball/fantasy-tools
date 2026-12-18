@@ -24,3 +24,7 @@ data. Write up the options for Jeremy. No engine code changed.
 - Sizes on real data will be smaller than on the synthetic bundle, which
   overvalues QBs.
 - The scratch harness was not committed.
+
+### Decision recorded (2026-12-18)
+- Jeremy, 2026-12-18: "A" (expected-starts decay). It is recorded in the
+  research doc and on JEG-1990. No engine code was changed in this session.
