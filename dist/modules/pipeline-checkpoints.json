@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T06:51:51.556676+00:00",
+  "generated_at": "2026-12-18T18:51:56.951246+00:00",
   "schema": "pipeline-checkpoints-v1",
   "nfl_week": 15,
   "checkpoints": [
@@ -59,9 +59,9 @@
       "label": "ESPN",
       "checkpoints": {
         "c1_publication": {
-          "timestamp": "2026-12-17",
+          "timestamp": "2026-12-18",
           "status": "ok",
-          "reason": "Publisher released 2026-12-17 (1.3d ago)."
+          "reason": "Publisher released 2026-12-18 (0.8d ago)."
         },
         "c2_collection": {
           "timestamp": "2026-12-16T15:26:23.54937+00:00",
@@ -71,22 +71,22 @@
         "c3_supabase": {
           "timestamp": "2026-12-16T15:26:23.54937+00:00",
           "status": "ok",
-          "reason": "638 rows landed in public.espn_season_projections 1.6d ago."
+          "reason": "638 rows landed in public.espn_season_projections 2.1d ago."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:36.334478+00:00",
+          "timestamp": "2026-12-18T18:50:53.285184+00:00",
           "status": "ok",
-          "reason": "Snapshot stamped 0.0d ago (data/raw/sources/espn/2026-12-17/snapshot.json, vintage 2026-12-17)."
+          "reason": "Snapshot stamped 0.0d ago (data/raw/sources/espn/2026-12-18/snapshot.json, vintage 2026-12-18)."
         },
         "c5_health": {
-          "timestamp": "2026-12-18T06:50:38Z",
+          "timestamp": "2026-12-18T18:50:55Z",
           "status": "ok",
           "reason": "Health gate ok (checked 0.0d ago)."
         },
         "c6_candidate": {
-          "timestamp": "2026-12-18T04:12:48.102144+00:00",
+          "timestamp": "2026-12-18T17:05:04.933343+00:00",
           "status": "ok",
-          "reason": "No candidate/review artifacts on disk. Chain reported 'promoted 1/1' at 2026-12-18T04:12:48.102144+00:00."
+          "reason": "No candidate/review artifacts on disk. Chain reported 'promoted 1/1' at 2026-12-18T17:05:04.933343+00:00."
         },
         "c7_promotion": {
           "timestamp": null,
@@ -99,17 +99,17 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:52.532496+00:00",
+          "timestamp": "2026-12-18T18:51:57.662016+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
-      "content_vintage": "2026-12-17",
+      "content_vintage": "2026-12-18",
       "content_vintage_source": "lineage.raw_vintage"
     },
     "cbs": {
@@ -123,27 +123,27 @@
         "c2_collection": {
           "timestamp": "2026-12-01T20:28:10.284239+00:00",
           "status": "bad",
-          "reason": "Last pull 16d ago (Supabase landing in public.cbs_trade_values). Pull pipeline may be broken."
+          "reason": "Last pull 17d ago (Supabase landing in public.cbs_trade_values). Pull pipeline may be broken."
         },
         "c3_supabase": {
           "timestamp": "2026-12-01T20:28:10.284239+00:00",
           "status": "bad",
-          "reason": "Last Supabase landing 16d ago. Save pipeline may be broken."
+          "reason": "Last Supabase landing 17d ago. Save pipeline may be broken."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:36.741235+00:00",
+          "timestamp": "2026-12-18T18:50:53.708426+00:00",
           "status": "ok",
           "reason": "Snapshot stamped 0.0d ago (data/raw/sources/cbs/week-13/snapshot.json, vintage Week 13)."
         },
         "c5_health": {
-          "timestamp": "2026-12-18T06:50:38Z",
+          "timestamp": "2026-12-18T18:50:55Z",
           "status": "warn",
           "reason": "Health gate stale: STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.."
         },
         "c6_candidate": {
-          "timestamp": "2026-12-18T04:12:48.102144+00:00",
+          "timestamp": "2026-12-18T17:05:04.933343+00:00",
           "status": "ok",
-          "reason": "No candidate/review artifacts on disk. Chain reported 'HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n' at 2026-12-18T04:12:48.102144+00:00."
+          "reason": "No candidate/review artifacts on disk. Chain reported 'HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n' at 2026-12-18T17:05:04.933343+00:00."
         },
         "c7_promotion": {
           "timestamp": null,
@@ -156,14 +156,14 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:52.670507+00:00",
+          "timestamp": "2026-12-18T18:51:57.797391+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
       "content_vintage": "Week 13",
@@ -175,32 +175,32 @@
         "c1_publication": {
           "timestamp": "2026-12-18",
           "status": "ok",
-          "reason": "Publisher released 2026-12-18 (0.3d ago)."
+          "reason": "Publisher released 2026-12-18 (0.8d ago)."
         },
         "c2_collection": {
-          "timestamp": "2026-12-18T03:26:35.864002+00:00",
+          "timestamp": "2026-12-18T15:26:20.925253+00:00",
           "status": "ok",
-          "reason": "Pulled 2026-12-18T03:26:35.864002+00:00 (Supabase landing in public.cbs_ros_projections)."
+          "reason": "Pulled 2026-12-18T15:26:20.925253+00:00 (Supabase landing in public.cbs_ros_projections)."
         },
         "c3_supabase": {
-          "timestamp": "2026-12-18T03:26:35.864002+00:00",
+          "timestamp": "2026-12-18T15:26:20.925253+00:00",
           "status": "ok",
-          "reason": "365 rows landed in public.cbs_ros_projections 0.1d ago."
+          "reason": "366 rows landed in public.cbs_ros_projections 0.1d ago."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:37.262412+00:00",
+          "timestamp": "2026-12-18T18:50:54.252559+00:00",
           "status": "ok",
           "reason": "Snapshot stamped 0.0d ago (data/raw/sources/cbsros/2026-12-18/snapshot.json, vintage 2026-12-18)."
         },
         "c5_health": {
-          "timestamp": "2026-12-18T06:50:38Z",
+          "timestamp": "2026-12-18T18:50:55Z",
           "status": "ok",
           "reason": "Health gate ok (checked 0.0d ago)."
         },
         "c6_candidate": {
-          "timestamp": "2026-12-18T04:12:48.102144+00:00",
+          "timestamp": "2026-12-18T17:05:04.933343+00:00",
           "status": "ok",
-          "reason": "No candidate/review artifacts on disk. Chain reported 'promoted 1/1' at 2026-12-18T04:12:48.102144+00:00."
+          "reason": "No candidate/review artifacts on disk. Chain reported 'promoted 1/1' at 2026-12-18T17:05:04.933343+00:00."
         },
         "c7_promotion": {
           "timestamp": null,
@@ -213,14 +213,14 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:52.803058+00:00",
+          "timestamp": "2026-12-18T18:51:57.938812+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
       "content_vintage": "2026-12-18",
@@ -232,12 +232,12 @@
         "c1_publication": {
           "timestamp": "2026-12-17",
           "status": "ok",
-          "reason": "Publisher released 2026-12-17 (1.3d ago)."
+          "reason": "Publisher released 2026-12-17 (1.8d ago)."
         },
         "c2_collection": {
-          "timestamp": "2026-12-18T03:51:26Z",
+          "timestamp": "2026-12-18T15:48:12Z",
           "status": "ok",
-          "reason": "Pulled 2026-12-18T03:51:26Z (generated_at of data/ddf-two-tier/ddf-20261217-razzball-ppr-12t-0p15/ddf_leg_razzball.json)."
+          "reason": "Pulled 2026-12-18T15:48:12Z (generated_at of data/ddf-two-tier/ddf-20261217-razzball-ppr-12t-0p15/ddf_leg_razzball.json)."
         },
         "c3_supabase": {
           "timestamp": null,
@@ -245,14 +245,14 @@
           "reason": "N/A by design: file-scraped source, no Supabase landing stage."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:18.668334+00:00",
+          "timestamp": "2026-12-18T18:50:28.958565+00:00",
           "status": "ok",
           "reason": "Snapshot stamped 0.0d ago (data/ddf-two-tier/ddf-20261217-razzball-ppr-12t-0p15/ddf_leg_razzball.json, vintage 2026-12-17)."
         },
         "c5_health": {
           "timestamp": "2026-12-17",
           "status": "ok",
-          "reason": "Razzball snapshot 2026-12-17 is 1.3d old (within 2d fresh window)."
+          "reason": "Razzball snapshot 2026-12-17 is 1.8d old (within 2d fresh window)."
         },
         "c6_candidate": {
           "timestamp": null,
@@ -270,14 +270,14 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:53.724036+00:00",
+          "timestamp": "2026-12-18T18:51:58.716224+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
       "content_vintage": "2026-12-17",
@@ -292,29 +292,29 @@
           "reason": "Publisher released Week 15 (0.0d ago)."
         },
         "c2_collection": {
-          "timestamp": "2026-12-18T02:06:07.52227+00:00",
+          "timestamp": "2026-12-18T16:06:15.517745+00:00",
           "status": "ok",
-          "reason": "Pulled 2026-12-18T02:06:07.52227+00:00 (Supabase landing in public.source_trade_values)."
+          "reason": "Pulled 2026-12-18T16:06:15.517745+00:00 (Supabase landing in public.source_trade_values)."
         },
         "c3_supabase": {
-          "timestamp": "2026-12-18T02:06:07.52227+00:00",
+          "timestamp": "2026-12-18T16:06:15.517745+00:00",
           "status": "ok",
-          "reason": "571 rows landed in public.source_trade_values 0.2d ago."
+          "reason": "569 rows landed in public.source_trade_values 0.1d ago."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:33.683957+00:00",
+          "timestamp": "2026-12-18T18:50:50.713280+00:00",
           "status": "ok",
           "reason": "Snapshot stamped 0.0d ago (data/raw/sources/fantasycalc/week-15/snapshot.json, vintage Week 15)."
         },
         "c5_health": {
-          "timestamp": "2026-12-18T06:50:38Z",
+          "timestamp": "2026-12-18T18:50:55Z",
           "status": "ok",
           "reason": "Health gate ok (checked 0.0d ago)."
         },
         "c6_candidate": {
-          "timestamp": "2026-12-18T04:12:48.102144+00:00",
+          "timestamp": "2026-12-18T17:05:04.933343+00:00",
           "status": "ok",
-          "reason": "No candidate/review artifacts on disk. Chain reported 'promoted 3/3' at 2026-12-18T04:12:48.102144+00:00."
+          "reason": "No candidate/review artifacts on disk. Chain reported 'promoted 3/3' at 2026-12-18T17:05:04.933343+00:00."
         },
         "c7_promotion": {
           "timestamp": null,
@@ -327,14 +327,14 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:53.843692+00:00",
+          "timestamp": "2026-12-18T18:51:58.856165+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
       "content_vintage": "Week 15",
@@ -346,32 +346,32 @@
         "c1_publication": {
           "timestamp": "2026-11-24",
           "status": "bad",
-          "reason": "Publisher data is 24 days old (2026-11-24). No new release detected."
+          "reason": "Publisher data is 25 days old (2026-11-24). No new release detected."
         },
         "c2_collection": {
           "timestamp": "2026-11-25T04:01:06.828987+00:00",
           "status": "bad",
-          "reason": "Last pull 23d ago (Supabase landing in public.source_trade_values). Pull pipeline may be broken."
+          "reason": "Last pull 24d ago (Supabase landing in public.source_trade_values). Pull pipeline may be broken."
         },
         "c3_supabase": {
           "timestamp": "2026-11-25T04:01:06.828987+00:00",
           "status": "bad",
-          "reason": "Last Supabase landing 23d ago. Save pipeline may be broken."
+          "reason": "Last Supabase landing 24d ago. Save pipeline may be broken."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:35.567931+00:00",
+          "timestamp": "2026-12-18T18:50:52.513853+00:00",
           "status": "ok",
           "reason": "Snapshot stamped 0.0d ago (data/raw/sources/fantasypros/2026-11-24/snapshot.json, vintage 2026-11-24)."
         },
         "c5_health": {
-          "timestamp": "2026-12-18T06:50:38Z",
+          "timestamp": "2026-12-18T18:50:55Z",
           "status": "warn",
           "reason": "Health gate stale: STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.."
         },
         "c6_candidate": {
-          "timestamp": "2026-12-18T04:12:48.102144+00:00",
+          "timestamp": "2026-12-18T17:05:04.933343+00:00",
           "status": "ok",
-          "reason": "No candidate/review artifacts on disk. Chain reported 'HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n' at 2026-12-18T04:12:48.102144+00:00."
+          "reason": "No candidate/review artifacts on disk. Chain reported 'HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n' at 2026-12-18T17:05:04.933343+00:00."
         },
         "c7_promotion": {
           "timestamp": null,
@@ -384,14 +384,14 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:53.971528+00:00",
+          "timestamp": "2026-12-18T18:51:59.012116+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
       "content_vintage": "2026-11-24",
@@ -403,7 +403,7 @@
         "c1_publication": {
           "timestamp": "2026-11-25",
           "status": "bad",
-          "reason": "Publisher data is 23 days old (2026-11-25). No new release detected."
+          "reason": "Publisher data is 24 days old (2026-11-25). No new release detected."
         },
         "c2_collection": {
           "timestamp": "2026-11-25T12:35:51.158495+00:00",
@@ -416,19 +416,19 @@
           "reason": "Last Supabase landing 23d ago. Save pipeline may be broken."
         },
         "c4_snapshot": {
-          "timestamp": "2026-12-18T06:50:34.663337+00:00",
+          "timestamp": "2026-12-18T18:50:51.594920+00:00",
           "status": "ok",
           "reason": "Snapshot stamped 0.0d ago (data/raw/sources/usatoday/2026-11-25/snapshot.json, vintage 2026-11-25)."
         },
         "c5_health": {
-          "timestamp": "2026-12-18T06:50:38Z",
+          "timestamp": "2026-12-18T18:50:55Z",
           "status": "bad",
           "reason": "Health gate red: MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.."
         },
         "c6_candidate": {
-          "timestamp": "2026-12-18T04:12:48.102144+00:00",
+          "timestamp": "2026-12-18T17:05:04.933343+00:00",
           "status": "ok",
-          "reason": "No candidate/review artifacts on disk. Chain reported 'HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n' at 2026-12-18T04:12:48.102144+00:00."
+          "reason": "No candidate/review artifacts on disk. Chain reported 'HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n' at 2026-12-18T17:05:04.933343+00:00."
         },
         "c7_promotion": {
           "timestamp": null,
@@ -441,14 +441,14 @@
           "reason": "Deployed comparison data is 53d old (built 2026-10-26). dist/ needs sync."
         },
         "c9_deploy": {
-          "timestamp": "2026-12-18T05:00:14Z",
-          "status": "bad",
-          "reason": "Last Pages deploy: completed/failure. Deploy may have failed."
+          "timestamp": null,
+          "status": "unk",
+          "reason": "Could not check Pages API: HTTP Error 403: rate limit exceeded. Browser checks live."
         },
         "c10_rendered": {
-          "timestamp": "2026-12-18T06:51:54.071559+00:00",
+          "timestamp": "2026-12-18T18:51:59.114346+00:00",
           "status": "bad",
-          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture a310c85bf346). Live built 2026-12-17T17:04."
+          "reason": "Production output WRONG: served bytes differ from fixture/ (live a335b32f27b3 vs fixture eae1e6cc3e52). Live built 2026-12-17T17:04."
         }
       },
       "content_vintage": "2026-11-25",
@@ -456,17 +456,17 @@
     }
   },
   "chain": {
-    "run_at": "2026-12-18T04:12:48.102144+00:00",
+    "run_at": "2026-12-18T17:05:04.933343+00:00",
     "runner": "github-actions",
     "runner_label": "github-actions",
     "success": true,
-    "run_age_days": 0.1104857575,
+    "run_age_days": 0.0742382064699074,
     "stale": false
   },
   "methodology_consistency": {
     "label": "Value above waivers / Adj: legacy methodology consistency",
     "what": "Legacy reindex method/anchor consistency; not eight-group value above waivers or shared reweight readiness",
-    "timestamp": "2026-12-18T06:51:54.091179+00:00",
+    "timestamp": "2026-12-18T18:51:59.132543+00:00",
     "status": "ok",
     "reason": "All 12 as-published combos use order_preserving_rescale anchored to espn_leg on the order_preserving_rescale reindex fit (translation step checked separately).",
     "expected_method": "order_preserving_rescale",
@@ -491,7 +491,7 @@
     "label": "Indexed keeps each published chart's own order (rank guard)",
     "status": "ok",
     "reason": "All 12 published chart x combo checks keep the native order.",
-    "timestamp": "2026-12-18T04:12:22.622791+00:00",
+    "timestamp": "2026-12-18T17:04:40.884495+00:00",
     "n_checks": 12,
     "n_failed": 0,
     "inversions": 0
