@@ -1,20 +1,24 @@
 {
-  "run_at": "2026-12-19T20:10:14.149267+00:00",
+  "run_at": "2026-12-19T21:48:27.300351+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "HELD at stage 'promote' (amber, failed at stage 'promote'): kept last promoted section (Week 15); candidate not promoted: fantasycalc-full-12-qb1-section: promote refused/failed: n refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "all_review_gated_sources_held",
+    "reindex_fixture"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbs",
+    "fantasycalc",
     "fantasypros",
     "usatoday"
   ],
@@ -33,6 +37,20 @@
       },
       "weeks_behind": 2,
       "hold_severity": "red",
+      "rolled_back": 0
+    },
+    "fantasycalc": {
+      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: n refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
+      "reason": "failed at stage 'promote'",
+      "stage": "promote",
+      "kept_section": {
+        "present": true,
+        "week_designated": "Week 15",
+        "content_vintage": "Week 15",
+        "content_week": 15
+      },
+      "weeks_behind": 0,
+      "hold_severity": "amber",
       "rolled_back": 0
     },
     "fantasypros": {
@@ -90,12 +108,25 @@
     },
     "fantasycalc": {
       "source": "fantasycalc",
-      "status": "ok",
-      "stage": "complete",
-      "detail": "promoted 3/3",
-      "promoted": 3,
+      "status": "held",
+      "stage": "promote",
+      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: n refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
+      "promoted": 0,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [],
+      "held": false,
+      "held_reason": "failed at stage 'promote'",
+      "failed_stage": "promote",
+      "rolled_back": 0,
+      "rolled_back_records": [],
+      "kept_section": {
+        "present": true,
+        "week_designated": "Week 15",
+        "content_vintage": "Week 15",
+        "content_week": 15
+      },
+      "weeks_behind": 0,
+      "hold_severity": "amber"
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -167,8 +198,8 @@
     }
   },
   "reindex_fixture": {
-    "status": "ok",
-    "detail": "re-index and rank guard ok"
+    "status": "skipped",
+    "detail": "skipped: sources failed: all review-gated sources held"
   },
   "source_vintages": {
     "usatoday": {
@@ -180,7 +211,7 @@
     "fantasycalc": {
       "content_vintage": "Week 15",
       "content_week": 15,
-      "health_status": "ok",
+      "health_status": "failed",
       "lagging_one_week": false
     },
     "fantasypros": {
@@ -219,7 +250,7 @@
       "served_week": 13,
       "label_week": 13,
       "published_at": "2026-12-01T20:28:09+00:00",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 2,
       "state": "stale",
@@ -230,7 +261,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-19",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
       "state": "current",
@@ -241,7 +272,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-19",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
       "state": "current",
@@ -252,7 +283,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-19T20:05:42+00:00",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
       "state": "current",
@@ -263,7 +294,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-24",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 3,
       "state": "stale",
@@ -274,7 +305,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-19",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 0,
       "state": "current",
@@ -285,7 +316,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-25",
-      "basis": "section_label",
+      "basis": "history_index",
       "expected_week": 15,
       "weeks_behind": 3,
       "state": "stale",
