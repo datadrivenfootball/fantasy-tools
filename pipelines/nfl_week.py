@@ -33,6 +33,14 @@ CLOCK (JEG-1177): every "today" is the New York calendar day
     Chicago), which is why value_reference.py and three CLIs read the wrong
     week each Monday night before this.
 
+SEASON BOUND (JEG-2000): this calendar covers the 2026 season only, through
+    `SEASON_LAST_DAY` (the Monday after Super Bowl LXI). A later date raises
+    `UnsupportedSeasonError` instead of clamping to week 18 / 22, so a 2027
+    date can never be filed as 2026 Week 18. Callers let it stop the run (a
+    visible hold with the cause) or check `season_supported(day)` first. The
+    fix for a new season is a new calendar here, never a catch-and-default.
+    Dates before Week 1 keep their preseason answers (week 1 / None).
+
 Usage:
     python3 pipelines/nfl_week.py          # prints the content week
     python3 pipelines/nfl_week.py --game   # prints the game week
@@ -51,9 +59,37 @@ CONTENT_WEEK_1_START = date(2026, 9, 8)   # Tuesday before the Week 1 kickoff
 GAME_WEEK_1_START = date(2026, 9, 10)     # Thursday, Week 1 kickoff
 REGULAR_SEASON_WEEKS = 18
 LAST_GAME_WEEK = 22                        # through the Super Bowl
+# Super Bowl LXI is Sunday 2027-02-14; its content week ends the next Monday.
+SEASON_LAST_DAY = date(2027, 2, 15)
 NEW_YORK = ZoneInfo("America/New_York")
 
 _clock: Callable[[], datetime] | None = None
+
+
+class UnsupportedSeasonError(LookupError):
+    """A date past the 2026 season: this calendar has no week for it.
+
+    Deliberately not a ValueError, so parsers that map a bad date string to
+    None (week_of_date) cannot swallow it."""
+
+    def __init__(self, day: date):
+        self.day = day
+        self.season = SEASON
+        super().__init__(
+            f"{day.isoformat()} is past the {SEASON} season (last day {SEASON_LAST_DAY.isoformat()}); "
+            f"pipelines/nfl_week.py has no calendar for it. Holding instead of "
+            f"labelling it {SEASON} Week {REGULAR_SEASON_WEEKS} (JEG-2000).")
+
+
+def season_supported(day: date) -> bool:
+    """True when `day` is on or before the last day of the 2026 season."""
+    return day <= SEASON_LAST_DAY
+
+
+def _require_season(day: date) -> date:
+    if not season_supported(day):
+        raise UnsupportedSeasonError(day)
+    return day
 
 
 def set_clock(clock: Callable[[], datetime] | datetime | None) -> None:
@@ -93,9 +129,10 @@ def today_ny(now: datetime | None = None) -> date:
 
 
 def content_week(day: date | None = None) -> int:
-    """Content week (Tuesday flip) for a date; 1 before the season, capped at 18.
+    """Content week (Tuesday flip) for a date; 1 before the season, 18 from
+    Week 18 through SEASON_LAST_DAY, UnsupportedSeasonError after it.
     No date: today in New York (today_ny)."""
-    day = day or today_ny()
+    day = _require_season(day or today_ny())
     days_since = (day - CONTENT_WEEK_1_START).days
     if days_since < 0:
         return 1
@@ -103,7 +140,9 @@ def content_week(day: date | None = None) -> int:
 
 
 def content_week_or_none(day: date) -> int | None:
-    """Content week of a date, or None before content week 1 (no week yet)."""
+    """Content week of a date, or None before content week 1 (no week yet).
+    UnsupportedSeasonError past SEASON_LAST_DAY."""
+    _require_season(day)
     if day < CONTENT_WEEK_1_START:
         return None
     return content_week(day)
@@ -115,8 +154,9 @@ def content_week_start(week: int) -> date:
 
 
 def game_week(day: date | None = None) -> int:
-    """Game week (Thursday flip) for a date; 1 before kickoff, capped at 22."""
-    day = day or today_ny()
+    """Game week (Thursday flip) for a date; 1 before kickoff, 22 from the
+    Week 22 Thursday through SEASON_LAST_DAY, UnsupportedSeasonError after it."""
+    day = _require_season(day or today_ny())
     week = (day - GAME_WEEK_1_START).days // 7 + 1
     return max(1, min(LAST_GAME_WEEK, week))
 
@@ -129,7 +169,8 @@ def week_of_label(value) -> int | None:
 
 
 def week_of_date(value) -> int | None:
-    """Content week of an ISO date/timestamp string, or None."""
+    """Content week of an ISO date/timestamp string, or None when it is not a
+    date. A date past the season raises UnsupportedSeasonError."""
     try:
         return content_week_or_none(date.fromisoformat(str(value or "")[:10]))
     except ValueError:
