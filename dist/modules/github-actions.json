@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T22:03:51.956812+00:00",
+  "generated_at": "2026-12-20T22:28:23.853770+00:00",
   "repo": "datadrivenfootball/fantasy-tools",
   "workflows": [
     {
@@ -1898,25 +1898,34 @@
         "schedule": "On push to main",
         "key_task": "Production deployment"
       },
-      "health": "running",
+      "health": "fail",
       "last_run": {
-        "created_at": "2026-12-20T21:41:31Z",
-        "updated_at": "2026-12-20T21:52:54Z",
-        "status": "in_progress",
-        "conclusion": null,
+        "created_at": "2026-12-20T22:04:00Z",
+        "updated_at": "2026-12-20T22:24:13Z",
+        "status": "completed",
+        "conclusion": "failure",
         "event": "push",
-        "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50683681279",
-        "duration_s": 683
+        "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50686017262",
+        "duration_s": 1213
       },
       "recent_runs": [
         {
+          "created_at": "2026-12-20T22:04:00Z",
+          "updated_at": "2026-12-20T22:24:13Z",
+          "status": "completed",
+          "conclusion": "failure",
+          "event": "push",
+          "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50686017262",
+          "duration_s": 1213
+        },
+        {
           "created_at": "2026-12-20T21:41:31Z",
-          "updated_at": "2026-12-20T21:52:54Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updated_at": "2026-12-20T22:09:55Z",
+          "status": "completed",
+          "conclusion": "failure",
           "event": "push",
           "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50683681279",
-          "duration_s": 683
+          "duration_s": 1704
         },
         {
           "created_at": "2026-12-20T19:38:16Z",
@@ -1944,22 +1953,13 @@
           "event": "push",
           "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50669840002",
           "duration_s": 477
-        },
-        {
-          "created_at": "2026-12-20T19:12:44Z",
-          "updated_at": "2026-12-20T19:43:18Z",
-          "status": "completed",
-          "conclusion": "failure",
-          "event": "push",
-          "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50668005655",
-          "duration_s": 1834
         }
       ],
-      "recent_failures": 2,
-      "consecutive_failures": 0,
+      "recent_failures": 3,
+      "consecutive_failures": 3,
       "last_success_at": null,
-      "failing_streak": false,
-      "alert_needed": false
+      "failing_streak": true,
+      "alert_needed": true
     },
     {
       "id": 377507485,
@@ -2146,10 +2146,10 @@
     "active": 29,
     "healthy": 23,
     "warn": 0,
-    "failing": 6,
-    "running": 1,
-    "failing_streak_count": 5,
-    "alert_needed_count": 5,
+    "failing": 7,
+    "running": 0,
+    "failing_streak_count": 6,
+    "alert_needed_count": 6,
     "max_consecutive_failures": 5,
     "gaps_count": 25
   }
