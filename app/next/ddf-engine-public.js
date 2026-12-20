@@ -33,7 +33,7 @@
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
- *   meta()                {buildTag, asOf, week, priorWeek, stamp, held, mktBasis, notice}  (mktBasis 'projections' and the
+ *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice}  (mktBasis 'projections' and the
  *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it)
  *   status()              {state:'ready'|'working'|'unavailable', cell, message}
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
@@ -489,7 +489,7 @@
   }
   function meta() {
     var g = GRID || {};
-    return {buildTag: g.build || null, asOf: g.as_of || null, week: Number.isInteger(g.week) ? g.week : null,
+    return {buildTag: g.build || null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
       priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true,
       mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null};
   }

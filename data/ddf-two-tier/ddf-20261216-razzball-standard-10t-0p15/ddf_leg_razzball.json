@@ -5,7 +5,7 @@
       "bench_raw": 10.154999999999998,
       "bench_share_used": 0.15,
       "n_bench": 12,
-      "n_pool": 80,
+      "n_pool": 81,
       "n_starters": 10,
       "pb": 0.20763019578430272,
       "pie": 67.69999999999999,
@@ -19,7 +19,7 @@
       "bench_raw": 50.4,
       "bench_share_used": 0.15,
       "n_bench": 24,
-      "n_pool": 134,
+      "n_pool": 133,
       "n_starters": 30,
       "pb": 0.9585189688497576,
       "pie": 336.0,
@@ -58,7 +58,7 @@
       "tau": 0.8499999999999999
     }
   },
-  "generated_at": "2026-12-17T07:32:30Z",
+  "generated_at": "2026-12-17T19:51:33Z",
   "identity": {
     "alias_note": "Shared verified alias map with the ESPN DDF leg (data/inputs/player_aliases.json); suffix, punctuation and nickname spellings match through norm_player_name (FixtureIdentity). Unresolvable identities are excluded, never guessed.",
     "aliases_used": [
@@ -216,7 +216,14 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball half_ppr 0.5 ppg is 16% of the ESPN/CBS mean 3.2 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball half_ppr 1.5 ppg is 45% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
+      "player": "Josh Williams",
+      "player_key": 4286,
+      "pos": "RB",
+      "reason": "rz_held"
+    },
+    {
+      "detail": "razzball half_ppr 0.5 ppg is 15% of the ESPN/CBS mean 3.3 (< 60%): likely an expected-missed-games discount",
       "player": "Jalen McMillan",
       "player_key": 3782,
       "pos": "WR",
@@ -265,7 +272,7 @@
       "reason": "rz_held"
     },
     {
-      "detail": "razzball standard 3.0 ppg is 50% of the ESPN/CBS mean 6.0 (< 60%): likely an expected-missed-games discount",
+      "detail": "razzball standard 3.0 ppg is 40% of the ESPN/CBS mean 7.5 (< 60%): likely an expected-missed-games discount",
       "player": "Sean Tucker",
       "player_key": 4490,
       "pos": "RB",
@@ -318,13 +325,6 @@
       "player": "Max Klare",
       "player_key": 2466,
       "pos": "TE",
-      "reason": "rz_held"
-    },
-    {
-      "detail": "razzball standard 0.1 ppg is 2% of the ESPN/CBS mean 4.2 (< 60%): likely an expected-missed-games discount",
-      "player": "Quinn Ewers",
-      "player_key": 2518,
-      "pos": "QB",
       "reason": "rz_held"
     }
   ],
@@ -4302,6 +4302,17 @@
       "value": 0.0
     },
     {
+      "player": "Quinn Ewers",
+      "player_key": 2518,
+      "player_norm": "quinn ewers",
+      "pos": "QB",
+      "ppg": 0.1,
+      "raw_value": 0.0,
+      "team": "JAC",
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
       "player": "Matthew Stafford",
       "player_key": 2534,
       "player_norm": "matthew stafford",
@@ -5882,17 +5893,6 @@
       "ppg": 0.6,
       "raw_value": 0.0,
       "team": "CLE",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Josh Williams",
-      "player_key": 4286,
-      "player_norm": "josh williams",
-      "pos": "RB",
-      "ppg": 1.3,
-      "raw_value": 0.0,
-      "team": "TB",
       "tier": "waiver",
       "value": 0.0
     },
