@@ -12,6 +12,10 @@ is listed in `docs/README.md`, and every runbook in `runbooks/README.md`.
 This file wins over `HANDOFF.md`, `docs/cutover-runbook.md`, `docs/decisions.md` and any older
 review or merge text where they differ.
 
+**Draft tool exception (Jeremy, 2026-12-12, JEG-1952):** draft-tool work follows
+`docs/draft-tool/process.md`, which wins over this file where they differ (fast draft gate,
+lanes, Codex high-risk review, additive `draft_` Supabase changes, milestone grooming).
+
 ## Coordination (2026-10-31, JEG-1445)
 
 Design work so Jeremy can switch agents at any time. Every harness enforces these rules.
