@@ -239,5 +239,74 @@ class PageViewWeekParityTest(unittest.TestCase):
         self.assertEqual(bad, {})
 
 
+class SpecSavedNativesTest(unittest.TestCase):
+    """pipeline_live.saved_natives on a hand-made saved week."""
+
+    WEEK = 14
+    ENTRY = {"complete": True, "week": WEEK,
+             "natives": {"ppr": {"1": 10.0, "2": 5.0}},
+             "natives_sf": {"ppr": {"1": 30.0, "3": 2.0, "99": 7.0}}}
+
+    def data(self, entry):
+        return {"weeks": {self.WEEK: {"week": self.WEEK, "sources": {AHEAD: entry}}},
+                "pos_of": {1: "QB", 2: "RB", 3: "QB"}}
+
+    def test_overlay_only_when_asked(self):
+        from spec_reference import pipeline_live as pl
+        data = self.data(self.ENTRY)
+        self.assertEqual(pl.saved_natives(data, AHEAD, "ppr", self.WEEK), {1: 10.0, 2: 5.0})
+        self.assertEqual(pl.saved_natives(data, AHEAD, "ppr", self.WEEK, True), {1: 30.0, 2: 5.0, 3: 2.0})
+
+    def test_no_saved_superflex_list_keeps_the_1qb_list(self):
+        from spec_reference import pipeline_live as pl
+        entry = {k: v for k, v in self.ENTRY.items() if k != "natives_sf"}
+        self.assertEqual(pl.saved_natives(self.data(entry), AHEAD, "ppr", self.WEEK, True), {1: 10.0, 2: 5.0})
+        entry = {**self.ENTRY, "natives": {"ppr": {"99": 1.0}}}
+        self.assertEqual(pl.saved_natives(self.data(entry), AHEAD, "ppr", self.WEEK, True), {},
+                         "an overlay alone is not a list (as snapshot_natives)")
+
+    def test_uses_superflex_values_matches_the_engine(self):
+        from spec_reference import pipeline_live as pl
+        for sf, qb in ((0, 1), (1, 1), (0, 2), (2, 1)):
+            setting = pl.vp.Setting(teams=12, slots={**pl.DEFAULT_SLOTS, "QB": qb}, superflex=sf)
+            self.assertEqual(pl.uses_superflex_values(setting),
+                             R.uses_superflex_values({"SUPERFLEX": sf, "QB": qb}), (sf, qb))
+
+
+class SpecReferenceViewWeekParityTest(unittest.TestCase):
+    """The spec reference (pipeline_live) against the Python reference on the
+    mixed week. Before the spec read the saved superflex list (trial merge of
+    #2431 + #2522 + #2663 at 320aefb26) PPR/12/SF1 DDF weights differed by up
+    to 0.112 here (0.116 in the 2026-12-17 review); SF0 matched."""
+
+    ONLY = ("ppr/12/sf0", "ppr/12/sf1")
+
+    @classmethod
+    def setUpClass(cls):
+        from spec_reference import pipeline_live as pl
+        sc = scenario()
+        cls.week, docs = sc["week"], sc["docs"]
+        with tempfile.TemporaryDirectory() as tmp:
+            hist, fixture = write_history(DIST, docs, Path(tmp))
+            cls.spec = pl.build({"history": hist, "fixture": fixture}, only=list(cls.ONLY))["settings"]
+            inp = R.Inputs.load(fixture, today=today_for(docs))
+            cls.ref = {}
+            for sid in cls.ONLY:
+                st = R.Setting(inp, "ppr", 12, superflex=int(sid[-1]), hist=R.History(hist))
+                cls.ref[sid] = (st.week_view(), st.result())
+
+    def test_ddf_weights_match_at_sf0_and_sf1(self):
+        for sid in self.ONLY:
+            spec = self.spec[sid]
+            view, res = self.ref[sid]
+            with self.subTest(setting=sid):
+                self.assertEqual((spec["week"]["week"], view["week"]), (self.week, self.week))
+                self.assertIn(AHEAD, view["saved"])
+                self.assertEqual(sorted(spec["included"]), sorted(res["included"]))
+                groups = set(spec["ddf_weights"]) | set(res["ddf_weights"])
+                diff = max(abs(spec["ddf_weights"].get(g, 0.0) - res["ddf_weights"].get(g, 0.0)) for g in groups)
+                self.assertLess(diff, 1e-12, f"{sid}: max DDF weight difference {diff:.6f}")
+
+
 if __name__ == "__main__":
     unittest.main()

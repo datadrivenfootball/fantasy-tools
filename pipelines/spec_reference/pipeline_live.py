@@ -24,7 +24,11 @@ Inputs (data files only):
   `data/history/index.json` `served[s].week`; the view week is the default
   week of the week-transition rule (`week_view`) over the setting's DDF Value
   sources. A source on an earlier week is unpublished; one on a later week is
-  priced on its saved copy of the view week (`week-<view>.json`).
+  priced on its saved copy of the view week (`week-<view>.json`); at a
+  setting that uses superflex values (SF >= 1 or 2+ QB slots) that copy's
+  `natives_sf[scoring]` overlays its 1-QB `natives[scoring]` as
+  `.native_superflex` does in the current week (JEG-1781). The prior week
+  stays on the 1-QB natives.
 - prior week: `data/history/week-<view week - 1>.json` (`natives[scoring]`
   for charts, `ppg[key][scoring index]` for projections). Without served
   weeks (or with a history index from another build) there is no view and the
@@ -230,10 +234,28 @@ def projection_natives(data: dict, s: str, scoring: str) -> dict | None:
     return out or None
 
 
-def saved_natives(data: dict, s: str, scoring: str, week: int | None) -> dict | None:
+def uses_superflex_values(setting: vp.Setting) -> bool:
+    """VP-0 "Superflex": a chart's superflex / 2-QB list prices a setting with
+    a superflex slot or 2+ dedicated QB slots (JEG-1365; the engine's
+    value_reference.uses_superflex_values)."""
+    return setting.superflex >= 1 or setting.slots.get("QB", 0) >= 2
+
+
+def saved_natives(data: dict, s: str, scoring: str, week: int | None,
+                  superflex: bool = False) -> dict | None:
     """A source's natives from its saved `week-<week>.json` entry (complete
-    entries only). Saved weeks keep 1-QB natives only, so a superflex setting
-    reads the 1-QB list (VP-0)."""
+    entries only): a chart's 12-team 1-QB natives at the scoring, a
+    projection's per-game points at the scoring.
+
+    superflex (JEG-1781): the setting uses superflex values
+    (uses_superflex_values) and `week` is the week view's week, read for a
+    chart ahead of the view. The entry's saved `natives_sf` (the publisher's
+    superflex / 2-QB list, PR #2522) then overlays its 1-QB natives as
+    `native_superflex` does in the current week: it sets every player it
+    lists, adding players only it lists. An entry saved without `natives_sf`
+    keeps its 1-QB natives, and an overlay alone (no 1-QB natives) is no
+    list. Every other read passes False; the prior week (VP-8) stays on the
+    1-QB natives (spec ruling 2026-10-09, "Prior week at superflex")."""
     doc = week_doc(data, week)
     if not doc:
         return None
@@ -247,7 +269,11 @@ def saved_natives(data: dict, s: str, scoring: str, week: int | None) -> dict | 
         nat = (entry.get("natives") or {}).get(scoring)
         if not nat:
             return None
-        return {int(k): float(v) for k, v in nat.items() if v is not None and int(k) in pos_of}
+        out = {int(k): float(v) for k, v in nat.items() if v is not None and int(k) in pos_of}
+        if out and superflex:
+            sf_nat = (entry.get("natives_sf") or {}).get(scoring) or {}
+            out.update({int(k): float(v) for k, v in sf_nat.items() if v is not None and int(k) in pos_of})
+        return out
     ppg = entry.get("ppg") or {}
     i = HIST_INDEX[scoring]
     out = {int(k): float(v[i]) for k, v in ppg.items()
@@ -331,8 +357,9 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         served = served_week(data, s)
         if not reason and nat and wview and served is not None and served > wview["week"]:
             # JEG-1177, no carry-forward: a source ahead of the view is priced
-            # on its saved copy of the view's week.
-            nat = saved_natives(data, s, scoring, wview["week"])
+            # on its saved copy of the view's week, with the saved superflex /
+            # 2-QB list where this setting uses one (JEG-1781).
+            nat = saved_natives(data, s, scoring, wview["week"], uses_superflex_values(setting))
             if not nat:
                 reason = f"no Week {wview['week']} saved"
         fam = vp.PROJECTION if s in PROJECTIONS else vp.CHART

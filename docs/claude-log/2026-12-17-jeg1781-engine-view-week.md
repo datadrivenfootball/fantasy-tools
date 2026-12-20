@@ -47,3 +47,19 @@ ruling 2026-10-09, unchanged). No new curve, tier or default.
   (1-QB `natives` only) matches the saved entry, so weeks captured before #2522 never gain `natives_sf`;
   the first week captured after it does. Backfill of older weeks is not part of either PR.
 - The get-values edge function needs a deploy to serve the change (deploys ask first).
+
+## 2026-12-20: spec reference gets the overlay (review condition)
+
+- The 2026-12-17 high-risk review approved the engine change on one condition: on a trial merge of
+  #2431 + #2522 + #2663, the spec reference (`pipeline_live`) and `value_reference` differed by a max
+  DDF weight of 0.116 at PPR/12/SF1 (0 at SF0), because `pipeline_live.saved_natives` (added by #2431)
+  read only the 1-QB list.
+- `saved_natives(..., superflex)` now overlays the saved `natives_sf` exactly as `snapshot_natives`
+  does (only over a non-empty 1-QB list; every listed player set, new ones added). Only the
+  ahead-of-view call passes `uses_superflex_values(setting)` (SF >= 1 or 2+ QB); the prior week and
+  every other read stay 1-QB. #2431's head (cedfab9eb) is merged into this branch because
+  `saved_natives` exists only there; merge order (#2431, #2522, #2663) is unchanged.
+- Parity (tests/test_jeg1781_sf_view_week.py `SpecReferenceViewWeekParityTest`, the mixed-week
+  replay): PPR/12/SF1 max DDF weight difference 0.111638 before (the review saw 0.116 on its build),
+  below 1e-12 after; SF0 0 both times. On the committed data all 13 spec settings are byte-identical
+  before and after (no saved week carries `natives_sf` yet).

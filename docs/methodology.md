@@ -135,7 +135,8 @@ implementation follows the rule as written.
     entry saved without `natives_sf` keeps its 1-QB natives. Jeremy,
     2026-12-01: "Save superflex lists (Recommended)". Engines:
     `value_reference.snapshot_natives(..., superflex_values)`,
-    `curve-widget.js historyNatives`, `get-values/pipeline.ts savedNatives`.
+    `curve-widget.js historyNatives`, `get-values/pipeline.ts savedNatives`;
+    spec reference `pipeline_live.saved_natives(..., superflex)`.
   - **Default roster** (the live default, `config/roster.json`, and the
     settings the chain compares, `pipelines/spec_reference/pipeline_live.py`):
     QB1 RB2 WR2 TE1 FLEX1, bench 7, so 7 starting slots and a 2,352-point pie
@@ -179,8 +180,13 @@ implementation follows the rule as written.
    when more than half of them serve it, else newest - 1 (exactly half stays
    on newest - 1; a source with no served week counts and is not on newest).
    A source serving a later week than the view is priced on its saved copy of
-   the view week (1-QB natives, VP-0), or is out ("no Week N saved") when it
-   has none. A source serving an earlier week is out of the view entirely,
+   the view week, or is out ("no Week N saved") when it has none. A chart's
+   saved copy gives its 1-QB `natives` at the scoring; where the setting uses
+   superflex values (`SF >= 1` or 2+ QB slots) the copy's saved `natives_sf`
+   at the scoring overlays them as `native_superflex` does in the current
+   week: it sets every player it lists, adding players only it lists. A copy
+   saved without `natives_sf` keeps its 1-QB natives, and an overlay with no
+   1-QB natives is no list (VP-0, JEG-1781). A source serving an earlier week is out of the view entirely,
    not shown (no carry-forward). The prior week (VP-1.2) is the week before
    the view week. A reader-picked week replaces the default view week on the page.
    Without served weeks (no history, or a history from another build) the
