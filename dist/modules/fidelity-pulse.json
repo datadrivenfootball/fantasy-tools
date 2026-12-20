@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-20T18:18:58.943131Z",
- "run_id": "047a7140-23e3-4a36-bbfa-e2cdbc46346f",
+ "checked_at": "2026-12-20T18:40:33.841245Z",
+ "run_id": "e4c128ba-0a22-480e-bb87-215f558f0378",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -57,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-20T18:18:58.943131Z",
+   "since": "2026-12-20T18:40:33.841245Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-20@2026-12-20T17:12:15.722979Z",
    "measured_site": null,
-   "since": "2026-12-20T18:18:58.943131Z",
+   "since": "2026-12-20T18:40:33.841245Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -1151,18 +1151,18 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1050/1068 values match exactly across 3 columns; 18 value mismatches, 0 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint ed8786ecfbf928aeb1530685 at the save, 6805163e2ba2986ec89114f7 now); 2 publisher names do not resolve to a canonical player; 18 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Grant Calcaterra, Harrison Bryant, Hayden Rucci, Ja'Tavion Sanders, Jack Stoll, Jackson Hawes, Jake Briningstool, Jelani Woods, John Bates, Kimani Vidal, Ko Kieft, Nick Muse, Oscar De); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 2 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Max Bredeson (FB)']",
+     "summary": "1053/1071 values match exactly across 3 columns; 18 value mismatches, 0 publisher players not stored, 0 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint ed8786ecfbf928aeb1530685 at the save, 6805163e2ba2986ec89114f7 now); 1 publisher names do not resolve to a canonical player; 17 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Colson Yankoff, E.J. Jenkins, Harrison Bryant, Jack Stoll, Jake Briningstool, John Bates, Keleki Latu, Kene Nwangwu, Luke Farrell, Mo Alie-Cox, Oscar Delp, Patrick Herbert, Seydou Tra); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 1 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)']",
      "counts": {
-      "publisher_players": 365,
+      "publisher_players": 366,
       "stored_players": 365,
-      "compared": 1068,
-      "matched": 1050,
+      "compared": 1071,
+      "matched": 1053,
       "mismatched": 18,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 18,
-      "unresolved_names": 2
+      "list_churn": 17,
+      "unresolved_names": 1
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
@@ -1170,25 +1170,25 @@
      "stored_saved_at": "2026-12-20T15:26:19.568967Z",
      "grains": {
       "full|1": {
-       "left": 365,
+       "left": 366,
        "right": 365,
        "mismatched": 6,
        "missing": 9,
-       "extra": 9
+       "extra": 8
       },
       "half|1": {
-       "left": 365,
+       "left": 366,
        "right": 365,
        "mismatched": 6,
        "missing": 9,
-       "extra": 9
+       "extra": 8
       },
       "std|1": {
-       "left": 365,
+       "left": 366,
        "right": 365,
        "mismatched": 6,
        "missing": 9,
-       "extra": 9
+       "extra": 8
       }
      },
      "publisher_version": "changed",
@@ -1287,17 +1287,6 @@
         "half|1": "1.6",
         "std|1": "0.1"
        }
-      },
-      {
-       "name": "Max Bredeson",
-       "pos": "TE",
-       "team": "MIN",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "0",
-        "half|1": "0.0",
-        "std|1": "0"
-       }
       }
      ]
     },
@@ -1366,7 +1355,7 @@
         "QB": 67,
         "RB": 100,
         "WR": 100,
-        "TE": 98
+        "TE": 99
        },
        "stored": {
         "QB": 67,
@@ -1753,7 +1742,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-20T18:18:58.943131Z",
+    "since": "2026-12-20T18:40:33.841245Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1769,86 +1758,9 @@
    "stored_bake": "2026-12-20",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "1430/1430 values match exactly across 3 columns; 3 publisher names do not resolve to a canonical player",
-     "counts": {
-      "publisher_players": 477,
-      "stored_players": 477,
-      "compared": 1430,
-      "matched": 1430,
-      "mismatched": 0,
-      "missing_in_stored": 0,
-      "extra_in_stored": 0,
-      "outside_universe": 0,
-      "list_churn": 0,
-      "unresolved_names": 3
-     },
-     "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18",
-     "publisher_vintage": "2026-12-20",
-     "stored_snapshot": "2026-12-20",
-     "stored_saved_at": "2026-12-20T17:12:15.722979Z",
-     "grains": {
-      "full|1": {
-       "left": 477,
-       "right": 477,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 477,
-       "right": 477,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 476,
-       "right": 476,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      }
-     },
-     "publisher_version": null,
-     "resync": null,
-     "examples": [],
-     "outside_universe": [],
-     "unresolved": [
-      {
-       "name": "Max Bredeson",
-       "pos": "TE",
-       "team": "MIN",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "8.7",
-        "half|1": "6.7",
-        "std|1": "4.6"
-       }
-      },
-      {
-       "name": "Connor Heyward",
-       "pos": "TE",
-       "team": "LVR",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "4.8",
-        "half|1": "3.9",
-        "std|1": "3.0"
-       }
-      },
-      {
-       "name": "Riley Nowakowski",
-       "pos": "TE",
-       "team": "PIT",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "4.3",
-        "half|1": "3.4",
-        "std|1": "2.6"
-       }
-      }
-     ]
+     "status": "unknown",
+     "summary": "publisher not read: Fantasy Sharks page HTTP 403",
+     "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18"
     },
     "stored_vs_chart": {
      "status": "red",
@@ -1869,12 +1781,7 @@
      "signals": {
       "position_counts": {
        "week_compared": 14,
-       "publisher": {
-        "QB": 70,
-        "RB": 129,
-        "WR": 173,
-        "TE": 105
-       },
+       "publisher": null,
        "stored": {
         "QB": 70,
         "RB": 129,
@@ -1904,13 +1811,13 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-20@2026-12-20T17:12:15.722979Z",
     "measured_site": null,
-    "since": "2026-12-20T18:18:58.943131Z",
+    "since": "2026-12-20T18:40:33.841245Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
  ],
  "not_covered": {},
- "requests": 38,
+ "requests": 35,
  "universe": {
   "status": "green",
   "n_rows": 1165,
@@ -1942,5 +1849,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
