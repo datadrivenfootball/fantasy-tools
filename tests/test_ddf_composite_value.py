@@ -51,21 +51,17 @@ from __future__ import annotations
 
 import json
 import unittest
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
-from pipelines.nfl_week import content_week, content_week_start
+from pipelines.nfl_week import content_week_start
 from tests._dist_server import DIST, serve
 from tests import _render_env  # noqa: E402
 from tests._holds import HOLD_FIELDS  # noqa: E402
 
 
-def page_week() -> int:
-    """The content week the page is on: product-data.js todayIsoDay takes the
-    New York date. content_week() alone takes the machine's date (UTC on CI),
-    which says week N+1 from 00:00 UTC Tuesday while the page still says
-    week N, so the bumped charts read as a week ahead (JEG-1152)."""
-    return content_week(datetime.now(ZoneInfo("America/New_York")).date())
+# Complete adjacent archives: both weeks have all four charts and three
+# projections. A production rollover can legitimately have only some of them.
+TEST_WEEK = 12
+TEST_PRIOR_WEEK = TEST_WEEK - 1
 
 
 def setUpModule():
@@ -302,11 +298,15 @@ RANK = """async () => {""" + HELPERS + """
         if (a !== null && b !== null && b > a) { problems.push(`${t}: rows not in DDF Value order at ${i}`); break; }
       }
       const zones = c.getZones();
-      const s = rows.filter(r => r.ddfTier === 'starter').length;
-      const n = s + rows.filter(r => r.ddfTier === 'bench').length;
+      const tierStarters = rows.filter(r => r.ddfTier === 'starter').length;
+      const tierRostered = tierStarters + rows.filter(r => r.ddfTier === 'bench').length;
+      // ALL shows configured league roster ordinals even when a seat has
+      // no positive DDF Value. Positional/FLEX views use their actual tiers.
+      const s = pos === 'ALL' ? teams * sum(shape) : tierStarters;
+      const n = pos === 'ALL' ? teams * (sum(shape) + shape.BENCH) : tierRostered;
       const at = k => Math.max(1, Math.min(rows.length, k + 0.5));
-      if (zones.starter_to_bench !== at(s)) problems.push(`${t}: starter zone ${zones.starter_to_bench}, DDF starters ${s}`);
-      if (zones.bench_to_waiver !== at(n)) problems.push(`${t}: bench zone ${zones.bench_to_waiver}, DDF rostered ${n}`);
+      if (zones.starter_to_bench !== at(s)) problems.push(`${t}: starter zone ${zones.starter_to_bench}, expected ordinal ${at(s)}`);
+      if (zones.bench_to_waiver !== at(n)) problems.push(`${t}: bench zone ${zones.bench_to_waiver}, expected ordinal ${at(n)}`);
       if (P.includes(pos)) {
         // Across distinct values within one position, tiers are a prefix of
         // DDF order. Exact per-player VP-7.3 tie breaks are checked above.
@@ -476,7 +476,7 @@ def normalize_chart_weeks(fixture):
     Tests that need an unheld baseline also need charts at the current week so
     the JS freshness check doesn't mark them "not yet published".  Projections
     (ESPN, CBS ROS, Razzball) carry "rest of season" and are unaffected."""
-    week = page_week()
+    week = TEST_WEEK
     label = f"Week {week}"
     # The content_vintage for date-based sections (e.g. usatoday "2026-10-06")
     # needs a date in the current content week, not a "Week N" label.
@@ -501,24 +501,17 @@ def normalize_chart_weeks(fixture):
                 section["content_vintage"] = week_start.isoformat()
 
 
-def normalize_served_weeks(hist_index, fixture):
-    """JEG-676: bump the history index's served weeks to the current content week.
-
-    The JS determines each source's served week from the history index (via
-    content fingerprinting at build time), not from the fixture's
-    week_designated.  When normalize_chart_weeks bumps fixture sections to the
-    current content week, the history index must agree or the JS sees a source
-    as serving a stale week and excludes it.  Projections ("rest of season")
-    also need bumping: they serve every week, so the history must report the
-    same week as the charts for the prior-week pairing to include them."""
-    week = page_week()
-    served = hist_index.get("served") or {}
-    for key in list(served):
-        entry = served[key]
-        if isinstance(entry, dict) and entry.get("week") != week:
-            entry["week"] = week
-            if "label_week" in entry and entry["label_week"] is not None:
-                entry["label_week"] = week
+def pin_served_history(index, week_doc, prior_doc):
+    """Pin the served metadata to the same real archives the browser reads."""
+    sources = set(CHARTS + PROJECTIONS)
+    assert week_doc["week"] == TEST_WEEK and prior_doc["week"] == TEST_PRIOR_WEEK
+    assert sources <= set(week_doc["sources"]) and sources <= set(prior_doc["sources"])
+    index["content_week"] = TEST_WEEK
+    index["served"] = {
+        key: {"week": TEST_WEEK, "label_week": TEST_WEEK, "version": "snapshot",
+              "fingerprint": week_doc["sources"][key]["fingerprint"]}
+        for key in CHARTS + PROJECTIONS
+    }
 
 
 def older_week(section):
@@ -545,35 +538,25 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
-    overrides = {}
-    if week_edit:
-        # (week, edit): serve that saved week's file edited.
-        week, edit = week_edit
-        path = f"assets/history/week-{week}.json"
-        doc = json.loads((DIST / path).read_text(encoding="utf-8"))
-        edit(doc)
-        overrides[path] = json.dumps(doc).encode("utf-8")
-    # JEG-569: the published fixture may legitimately carry a hold (a held
-    # source never takes the site down). These tests need an unheld
-    # baseline, so they strip holds from their own copy, then apply the edit.
-    # JEG-676: the fixture may also lag the calendar (charts at Week N-1 while
-    # the calendar says Week N), so normalize chart weeks to the current week
-    # before the data_edit applies test-specific holds or staleness.
-    fixture = json.loads((DIST / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
+    fixture = json.loads((DIST / "assets/comparison-sources-data.json").read_text(encoding="utf-8"))
+    # Ignore the real chain's holds; individual tests inject their own.
     strip_holds(fixture)
     normalize_chart_weeks(fixture)
-    # JEG-676: the JS reads the served week from the history index (content
-    # fingerprint match), not from the fixture's week_designated.  After
-    # bumping the fixture, bump the index too so the JS agrees.
-    index_path = DIST / "assets" / "history" / "index.json"
-    if index_path.exists():
-        hist_index = json.loads(index_path.read_text(encoding="utf-8"))
-        if history_edit:
-            history_edit(hist_index)
-        normalize_served_weeks(hist_index, fixture)
-        overrides["assets/history/index.json"] = json.dumps(hist_index).encode("utf-8")
-    elif history_edit:
-        raise ValueError("history_edit supplied but no history index exists")
+    history = DIST / "assets/history"
+    index = json.loads((history / "index.json").read_text(encoding="utf-8"))
+    docs = {
+        week: json.loads((history / f"week-{week}.json").read_text(encoding="utf-8"))
+        for week in (TEST_WEEK, TEST_PRIOR_WEEK)
+    }
+    pin_served_history(index, docs[TEST_WEEK], docs[TEST_PRIOR_WEEK])
+    if history_edit:
+        history_edit(index)
+    if week_edit:
+        week, edit = week_edit
+        edit(docs[week])
+    overrides = {"assets/history/index.json": json.dumps(index).encode("utf-8")}
+    overrides.update({f"assets/history/week-{week}.json": json.dumps(doc).encode("utf-8")
+                      for week, doc in docs.items()})
     if data_edit:
         data_edit(fixture)
     overrides["assets/comparison-sources-data.json"] = json.dumps(fixture).encode("utf-8")
@@ -582,8 +565,9 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
         try:
             with serve(DIST, overrides) as base:
                 page = browser.new_page(viewport={"width": 1280, "height": 900})
-                if init_script:
-                    page.add_init_script(init_script)
+                pinned_today = content_week_start(TEST_WEEK).isoformat()
+                page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(pinned_today)};\n"
+                                     + (init_script or ""))
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
                 # JEG-1539 step 5: dist/index.html is now the redesigned front door;
@@ -741,11 +725,6 @@ CHART_SERIES = CHARTS
 DERIVED_SETTING = "window.__setting = ['half_ppr', 10];"
 
 
-def served_week(source):
-    index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
-    return index["served"][source]["week"]
-
-
 class DdfChartPriorWeekTest(unittest.TestCase):
     """JEG-479 (Jeremy 2026-10-09, "Build prior week"): the four trade charts
     have a prior-week Adjusted value (the same derivePublishedViews batch on
@@ -773,9 +752,7 @@ class DdfChartPriorWeekTest(unittest.TestCase):
             self.assertGreater(res["compared"], 100, version)
 
     def test_chart_without_saved_prior_inputs_is_left_out_of_both_weeks(self):
-        # JEG-676: use the normalized served week (content_week), not the
-        # on-disk history week, since normalize_served_weeks bumps all sources.
-        prior = page_week() - 1
+        prior = TEST_PRIOR_WEEK
 
         def drop_cbs(doc):
             doc["sources"].pop("cbs")
