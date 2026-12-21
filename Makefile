@@ -1,4 +1,4 @@
-.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
+.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync sync-public guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
 
 # JEG-1923 (Jeremy 2026-12-11, "pin date in check"): in the PR gate, after
 # tests/use_data_snapshot.py --apply writes data/.pr-gate-snapshot, every make
@@ -107,6 +107,12 @@ reference:
 
 sync:
 	python3 pipelines/sync_dashboard_artifacts.py
+
+# JEG-1908: the public site (dist-public/) from an already built dist/. Never writes dist/; docs/public-build.md.
+# python3.12 per CLAUDE.md (bare python3 is 3.9 here); DDF_PYTHON as in ci/local/pr-gate.sh.
+PUBLIC_PYTHON ?= $(or $(DDF_PYTHON),$(shell command -v python3.12 2>/dev/null),/opt/homebrew/bin/python3.12)
+sync-public:
+	$(PUBLIC_PYTHON) pipelines/build_public_site.py
 
 guard-harness:
 	node tools/guard_harness.mjs --assert-good
@@ -960,6 +966,7 @@ test-core:
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_position_weights_setter
 	python3 -m unittest tests.test_value_overrides
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_search_players_universe
@@ -1213,6 +1220,7 @@ test-core-shard-4:
 	python3 -m unittest tests.test_bench_share_readout_matches_reference
 	python3 -m unittest tests.test_bench_budget_cut_render
 	python3 -m unittest tests.test_position_weights_setter
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_week_calendar
@@ -1376,8 +1384,6 @@ test-render-sweep-3:
 # JEG-1546 (2026-11-08): shard 3 hit its 60-minute timeout on the first full run (run 42536442898; 59.8 min at its
 # 25th of 31 modules, test_v2_league_tables_render alone 16.9 min while red, JEG-1584). Its tail moved here.
 test-render-sweep-4:
-	# JEG-1923: non-blocking until JEG-1930 (see test-render-extra).
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_v2_league_tables_render
 	python3 -m unittest tests.test_jeg1213_acceptance_render
 	python3 -m unittest tests.test_v2_overrides_basis_render
@@ -1394,9 +1400,6 @@ test-render-sweep-4:
 	python3 -m unittest tests.test_v2_finder_teams_render
 
 test-render-extra:
-	# JEG-1923 (Jeremy 2026-12-11, "non-blocking for now"): out of test-core until JEG-1930
-	# sets what DDF Value expects with USA Today/FantasyPros final at Week 12 on the pinned snapshot.
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_uso_site_journey_render
 	python3 -m unittest tests.test_jeg1389_link_settings_reload_render
 	python3 -m unittest tests.test_jeg1389_switch_redraw_render
