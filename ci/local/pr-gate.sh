@@ -42,20 +42,82 @@ post_status() {
 }
 
 # One gate at a time: a gate is CPU-heavy for about an hour and the Mac is shared
-# with the runner. A lock whose pid is gone is stale.
+# with the runner. Gates hold ${GATE_HOME}/gate.lock.d (with a pid file).
+#
+# JEG-2017: waiters used to poll `mkdir gate.lock.d` every 15 s, so whichever
+# polled first after a release won. On 2026-12-20/21 gates queued 7 hours were
+# passed again and again by gates queued minutes earlier. The gate lock now uses
+# run-lock.sh's arrival-order tickets (JEG-1771) in its own queue, gate-queue.d:
+# only the oldest live ticket may take gate.lock.d, dead tickets are skipped,
+# and only the head clears a stale holder. The lock is still gate.lock.d, so a
+# waiter from an older pr-gate.sh (a plain mkdir loop, no ticket) can never run
+# beside a new one; it can only still jump the queue until it has run.
+LOCK_DIR="${GATE_HOME}"
+log() { echo "pr-gate: $*" >&2; }
+# shellcheck source=run-lock.sh
+source "${SCRIPT_DIR}/run-lock.sh"
 GATE_LOCK="${GATE_HOME}/gate.lock.d"
-until mkdir "${GATE_LOCK}" 2>/dev/null; do
-  holder="$(cat "${GATE_LOCK}/pid" 2>/dev/null || true)"
-  if [ -z "${holder}" ] && [ -n "$(find "${GATE_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
-    # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
-    rmdir "${GATE_LOCK}" 2>/dev/null || true; continue
-  fi
-  if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then rm -rf "${GATE_LOCK}"; continue; fi
-  [ -z "${waiting:-}" ] && { echo "pr-gate: waiting for the gate running as pid ${holder:-?}" >&2; waiting=1; }
-  sleep 15
-done
-echo $$ > "${GATE_LOCK}/pid"
+RUN_LOCK="${GATE_LOCK}"
+RUN_QUEUE="${GATE_HOME}/gate-queue.d"
+RUN_LOCK_POLL_S="${DDF_GATE_LOCK_POLL_S:-15}"
+RUN_LOCK_LABEL="gate lock"
+
+# JEG-2017: one gate per (PR, sha). A second submission while a gate for the same
+# PR and commit is waiting or running exits 3 instead of queueing twice (#2658
+# and #2660 each had two gates queued on 2026-12-21). The claim is a directory
+# gate-claims.d/pr<N>-<sha> (mkdir is atomic) whose `owner` file holds
+# "<pid> <process start time>"; a claim whose owner is gone, or whose pid now
+# belongs to another process, is stale and taken over.
+GATE_CLAIM="${GATE_HOME}/gate-claims.d/pr${PR:-none}-${SHA}"
+HOLD_CLAIM=0
+claim_gate() {
+  local owner pid
+  mkdir -p "${GATE_CLAIM%/*}"
+  until mkdir "${GATE_CLAIM}" 2>/dev/null; do
+    owner="$(cat "${GATE_CLAIM}/owner" 2>/dev/null || true)"
+    pid="${owner%% *}"
+    if [ -n "${owner}" ] && kill -0 "${pid}" 2>/dev/null \
+        && [ "$(_run_proc_start "${pid}")" = "${owner#* }" ]; then
+      echo "pr-gate: a gate for PR ${PR:-(none)} at ${SHORT} is already waiting or running as pid ${pid}; not queueing it twice." >&2
+      echo "pr-gate: its result will be in ${GATE_HOME}/results/${SHA}" >&2
+      exit 3
+    fi
+    if [ -z "${owner}" ] && [ -z "$(find "${GATE_CLAIM}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+      # Just claimed, owner not written yet: treat it as live.
+      echo "pr-gate: a gate for PR ${PR:-(none)} at ${SHORT} is being queued right now; not queueing it twice." >&2
+      exit 3
+    fi
+    log "Taking over a stale claim for PR ${PR:-(none)} at ${SHORT} (owner ${owner:-unknown} is gone)"
+    rm -rf "${GATE_CLAIM}"
+  done
+  HOLD_CLAIM=1
+  # Atomic: the owner file is either missing or complete.
+  echo "$$ $(_run_proc_start "$$")" > "${GATE_CLAIM}/.owner.$$"
+  mv -f "${GATE_CLAIM}/.owner.$$" "${GATE_CLAIM}/owner"
+}
+release_claim() {
+  [ "${HOLD_CLAIM}" -eq 1 ] || return 0
+  local owner
+  owner="$(cat "${GATE_CLAIM}/owner" 2>/dev/null || true)"
+  [ "${owner%% *}" = "$$" ] && rm -rf "${GATE_CLAIM}"
+  HOLD_CLAIM=0
+}
+
 FINISHED=0
+cleanup() {
+  if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then
+    [ "${FINISHED}" -eq 1 ] || post_status error "Local gate stopped before it finished"
+    git worktree remove --force "${WT}" >/dev/null 2>&1 || rm -rf "${WT}"
+    [ -z "${MAIN_WT:-}" ] || git worktree remove --force "${MAIN_WT}" >/dev/null 2>&1 || rm -rf "${MAIN_WT}"
+  fi
+  run_queue_leave
+  # Removes gate.lock.d only while its pid is ours (run-lock.sh).
+  run_lock_release
+  release_claim
+}
+trap cleanup EXIT
+claim_gate
+run_lock_acquire
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${REF}" = "HEAD" ]; then
   echo "pr-gate: note – uncommitted changes are NOT gated; the gate runs on commit ${SHORT}" >&2
@@ -74,13 +136,6 @@ fi
 "${VENV}/bin/python" -m pip install --quiet --disable-pip-version-check playwright==1.49.1 pyyaml
 "${VENV}/bin/python" -m playwright install chromium >/dev/null
 
-cleanup() {
-  [ "${FINISHED}" -eq 1 ] || post_status error "Local gate stopped before it finished"
-  git worktree remove --force "${WT}" >/dev/null 2>&1 || rm -rf "${WT}"
-  [ -z "${MAIN_WT:-}" ] || git worktree remove --force "${MAIN_WT}" >/dev/null 2>&1 || rm -rf "${MAIN_WT}"
-  rm -rf "${GATE_LOCK}"
-}
-trap cleanup EXIT
 git worktree add -q --detach "${WT}" "${SHA}"
 post_status pending "Local gate running on this Mac"
 

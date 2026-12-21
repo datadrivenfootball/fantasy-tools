@@ -134,7 +134,9 @@ Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
    has not moved for 10 minutes, one gate at a time (about 70 minutes each).
    The PR gets a `local-gate` commit status (pending, then success or failure)
    and a comment with every step's result. To gate by hand instead:
-   `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It waits for any running gate.
+   `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It queues behind earlier
+   gates in arrival order, and exits 3 if a gate for the same PR and sha is
+   already waiting or running (see "Gate lock and queue").
 3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
    open, not a draft, mergeable, and the gate passed at its current head; then
    it squash-merges with `--admin`, pinned to that commit, one merge at a time.
@@ -250,6 +252,32 @@ lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
 - Runs already waiting under the old script keep the old first-to-poll loop
   until they finish, so for a short while after an install one of them can
   still start out of order.
+
+## Gate lock and queue (JEG-2017)
+
+PR gates run one at a time under `~/ddf-runner/gates/gate.lock.d` (with a `pid`
+file), separate from the run lock above.
+
+- **Arrival order.** Waiters used to poll `mkdir gate.lock.d` every 15 s, so
+  whichever polled first won: on 2026-12-20/21 gates queued for 7 hours were
+  passed again and again by gates queued minutes earlier. `pr-gate.sh` now
+  sources `run-lock.sh` and points it at its own queue, `gates/gate-queue.d`,
+  so the run-lock rules above (oldest live ticket wins, dead tickets skipped,
+  only the head clears a stale holder, release checks the owner) apply to
+  gates too. See the queue with `ls ~/ddf-runner/gates/gate-queue.d`. Polls
+  every 15 s (`DDF_GATE_LOCK_POLL_S`).
+- **One gate per PR and sha.** A gate claims `gates/gate-claims.d/pr<N>-<sha>`
+  (owner pid and start time) before it queues. A second submission for the
+  same PR and sha, while the first is waiting or running, prints the owner's
+  pid and exits 3 without queueing. A claim whose owner is gone is taken over.
+  The same sha under another PR number, or with no `--pr`, is a separate gate.
+- **Installing a new `pr-gate.sh`.** Copy then rename (as `install.sh` does),
+  never edit in place: a waiting gate is a bash process reading the old file.
+  Waiters from an older `pr-gate.sh` still loop on `mkdir gate.lock.d`. They
+  share the lock, so two gates never run at once, but they hold no ticket and
+  can still jump the queue until each has run.
+- Tests: `tests/test_local_runner_gate_queue.py` (real `pr-gate.sh`, temp HOME
+  and repo, fake `gh` and python).
 
 ## GitHub token for runner jobs
 
