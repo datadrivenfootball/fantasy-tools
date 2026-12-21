@@ -249,6 +249,6 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   the first N names all worthless. JEG-2026 (2026-12-21): ESPN's Dec 21
   snapshot priced none of the 12 alphabetical full_12 TEs, the USA Today
   reindex test fed an all-zero TE pie, the reindex failed closed as designed,
-  and no rebuild published for about 22 hours. To replay a failed chain's
+  and no rebuild published from 00:24 UTC that day. To replay a failed chain's
   candidate, extract `data/fixtures/current/*.json` from the tarball in
   `~/ddf-runner/artifacts/<run>/1/candidate-evidence/candidate-evidence.zip`.

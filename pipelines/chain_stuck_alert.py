@@ -76,19 +76,23 @@ def failing_check(status: dict) -> str:
     if failing:
         return "; ".join(str(f) for f in failing)
     per_source = status.get("detail")
-    if isinstance(per_source, dict):
-        failed = status.get("failed") or sorted(
-            s for s, r in per_source.items()
-            if isinstance(r, dict) and r.get("status") == "failed")
-        parts = []
-        for src in failed:
-            result = per_source.get(src)
-            why = result.get("detail") if isinstance(result, dict) else result
-            parts.append(f"{src}: {why}" if why else str(src))
-        if parts:
-            return "; ".join(parts)
-    elif per_source:
-        return str(per_source)
+    if isinstance(per_source, str) and per_source:
+        return per_source  # older status files kept a one-line summary here
+    if not isinstance(per_source, dict):
+        per_source = {}
+    # Same rule as write_chain_status: any status but ok or held is a failure.
+    failed = status.get("failed") or sorted(
+        s for s, r in per_source.items()
+        if isinstance(r, dict) and r.get("status") not in ("ok", "held"))
+    parts = []
+    for name in failed:
+        # A source's reason is in the per-source map; chain-level entries
+        # such as `reindex_fixture` keep theirs at the top level.
+        result = per_source.get(name, status.get(name))
+        why = result.get("detail") if isinstance(result, dict) else None
+        parts.append(f"{name}: {why}" if why else str(name))
+    if parts:
+        return "; ".join(parts)
     return "see the run log"
 
 

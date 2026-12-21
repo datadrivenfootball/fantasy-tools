@@ -100,6 +100,23 @@ class Body(unittest.TestCase):
         self.assertIn("Failing check: espn: HTTP 500 57014 statement timeout", text)
         self.assertNotIn("fantasycalc", text.split("Held sources")[0])
 
+    def test_chain_level_failures_carry_their_reason(self):
+        """The real early-failure shape (status files cee6b3236, 502c88475):
+        `failed` names chain-level checks whose reason sits at the top level,
+        not in the per-source map."""
+        status = {
+            "failed": ["all_review_gated_sources_held", "reindex_fixture"],
+            "detail": {"cbs": {"status": "held", "detail": "held: stale"}},
+            "reindex_fixture": {"status": "failed", "stage": "reindex",
+                                "detail": "skipped: sources failed: fantasycalc"},
+        }
+        text = alert.body(status, HISTORY, NOW)
+        self.assertIn("Failing check: all_review_gated_sources_held; "
+                      "reindex_fixture: skipped: sources failed: fantasycalc", text)
+
+    def test_a_string_detail_is_still_reported(self):
+        self.assertIn("Failing check: boom", alert.body({"detail": "boom"}, HISTORY, NOW))
+
     def test_early_failure_without_failed_list_still_names_failed_sources(self):
         status = {"detail": {"espn": {"status": "failed", "detail": "boom"},
                              "razzball": {"status": "ok", "detail": "fine"}}}

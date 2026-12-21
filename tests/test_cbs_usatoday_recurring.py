@@ -355,7 +355,12 @@ class UsatodayReindexTest(unittest.TestCase):
         first 12 slugs in key (alphabetical) order made these tests depend
         on which A-names ESPN happened to price; on the 2026-12-21 snapshot
         all 12 alphabetical full_12 TEs were 0.0, so the reindex correctly
-        failed closed (pre_total=0) and blocked every rebuild."""
+        failed closed (pre_total=0) and blocked every rebuild.
+
+        The published values are handed out alphabetically within those 12,
+        NOT in ESPN's order: the chart must rank them differently from the
+        anchor, or a reindex that copied ESPN's values instead of mapping
+        the chart's numbers would pass the rank-order test."""
         from save_usatoday_references import FIXTURE_SCORING
 
         fx = fx if fx is not None else cls._load_fixture()
@@ -373,7 +378,7 @@ class UsatodayReindexTest(unittest.TestCase):
                 if pos not in ("QB", "RB", "WR", "TE"):
                     continue  # the USA Today pull has no K/DST tables
                 top = sorted(slugs, key=lambda s: (-float(values[s] or 0.0), s))
-                for i, slug in enumerate(top[:12]):
+                for i, slug in enumerate(sorted(top[:12])):
                     _, key = slug_pos_key[slug]
                     native = 75.0 - 2.0 * i  # USA Today-like published scale
                     clean.append({
@@ -389,8 +394,9 @@ class UsatodayReindexTest(unittest.TestCase):
         """JEG-2026 regression: ESPN's 2026-12-21 snapshot priced none of the
         first 12 alphabetical full_12 TEs, and the helper's key-order pick
         then fed the reindex an all-zero TE pie, failing every rebuild's
-        post-validation. Zero those players in every *_12 combo (the
-        2026-12-21 shape) and the reindex must still run cleanly."""
+        post-validation. Zero those players in every *_12 combo (the Dec 21
+        shape for full_12; standard and half each still priced one there,
+        so this is stricter) and the reindex must still run cleanly."""
         import functools
         import os
         import tempfile
