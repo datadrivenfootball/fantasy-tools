@@ -1,26 +1,36 @@
 {
-  "run_at": "2026-12-17T18:46:49.545322+00:00",
+  "run_at": "2026-12-21T11:52:09.327903+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr | fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbs",
+    "cbsros",
     "espn",
     "fantasypros",
+    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr",
+      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr"
+    ]
+  },
   "held_detail": {
     "cbs": {
       "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 15. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -73,7 +83,33 @@
       "sections": [
         "espn"
       ],
-      "detail": "1914/1914 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 15-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]); 339 players without 2026 weekly projection blocks skipp",
+      "detail": "1923/1923 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 336 players without 2026 weekly projection blocks s",
+      "hold_severity": "amber",
+      "week": 15
+    },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1068/1068 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 17 players at the page's last listed value swapped in or out (ties at the row cap: Blake Whiteheart, Cameron Latu, Colson Yankoff, Grant Calcaterra, Harrison Bryant, Jackson Hawes, Jake Briningst",
+      "hold_severity": "amber",
+      "week": 15
+    },
+    "razzball": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "razzball",
+        "razzball_vorp"
+      ],
+      "sections": [
+        "razzball"
+      ],
+      "detail": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
       "hold_severity": "amber",
       "week": 15
     }
@@ -106,10 +142,14 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr | fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr",
+        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped none; added tyrone tracy jr"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -137,7 +177,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7656 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7692 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -167,7 +207,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-17 -> 12 DDF legs -> section; review passed (4380 values)",
+      "detail": "snapshot 2026-12-20 -> 12 DDF legs -> section; review passed (4368 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -175,7 +215,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-16 -> 12 DDF legs -> section; review passed (6360 values)",
+      "detail": "snapshot 2026-12-19 -> 12 DDF legs -> section; review passed (6360 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -204,7 +244,7 @@
       "lagging_one_week": false
     },
     "espn": {
-      "content_vintage": "2026-12-17",
+      "content_vintage": "2026-12-20",
       "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
@@ -216,13 +256,13 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-17",
+      "content_vintage": "2026-12-20",
       "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-16",
+      "content_vintage": "2026-12-19",
       "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
@@ -236,14 +276,15 @@
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 2,
-      "state": "stale",
-      "stale": true,
-      "stale_after": "2026-12-10T12:00:00-06:00"
+      "state": "final",
+      "stale": false,
+      "stale_after": null,
+      "final_week": 13
     },
     "cbsros": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-17",
+      "published_at": "2026-12-20",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -254,7 +295,7 @@
     "espn": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-17",
+      "published_at": "2026-12-20",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -265,7 +306,7 @@
     "fantasycalc": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-17T12:22:02+00:00",
+      "published_at": "2026-12-21T07:05:46+00:00",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -280,14 +321,15 @@
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 3,
-      "state": "stale",
-      "stale": true,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "state": "final",
+      "stale": false,
+      "stale_after": null,
+      "final_week": 12
     },
     "razzball": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-16",
+      "published_at": "2026-12-19",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -302,19 +344,41 @@
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 3,
-      "state": "stale",
-      "stale": true,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "state": "final",
+      "stale": false,
+      "stale_after": null,
+      "final_week": 12
     }
   },
-  "stale_sources": [
+  "stale_sources": [],
+  "lagging_sources": [],
+  "final_sources": [
     "cbs",
     "fantasypros",
     "usatoday"
   ],
-  "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "espn": "fidelity: publisher_vs_stored"
+    "espn": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored",
+    "razzball": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_anchor_pairs_by_player_key_not_slug",
+      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_moves_values_onto_anchor_scale",
+      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_preserves_rank_order_within_position",
+      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_unmatched_anchor_identity_goes_to_review"
+    ],
+    "assertions": [],
+    "breaches": [],
+    "make_targets": [
+      "test-integration"
+    ],
+    "detail": "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_anchor_pairs_by_player_key_not_slug\nERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_moves_values_onto_anchor_scale\nERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_preserves_rank_order_within_position\nERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_unmatched_anchor_identity_goes_to_review",
+    "recorded_at": "2026-12-21T11:55:50.658004+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
