@@ -61,7 +61,8 @@ and the evidence (the Supabase max week, and the ingest's daily
   the sources still publishing.
 - The week views still leave it out of every later week (no stale sources and
   no carry-forward). VP-1.2 and the engine's included set are unchanged.
-- The `DISCOVERY_OVERDUE` alert stays quiet for it.
+- The ingest still logs `DISCOVERY_OVERDUE` for it every day. The Mac alert
+  (`pipelines/discovery_overdue_alert.py`, JEG-1930) stays quiet for it.
 
 Add a source only once Supabase shows no new week and the web confirms that
 nothing was published. Empty the file before the next season starts, or set

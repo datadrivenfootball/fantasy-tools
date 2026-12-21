@@ -239,10 +239,11 @@ def season_end(repo=None, season=None) -> dict:
 
 def final_status(status: dict, final_week: int | None) -> dict:
     """source_week_status() output, marked final when the source's publisher
-    stopped at final_week and the source serves that week (or later) while the
-    calendar has moved past it. Otherwise unchanged."""
+    stopped at final_week, the source serves exactly that week and the calendar
+    has moved past it. Otherwise unchanged: an earlier week (a replay) or a later
+    one (the publisher came back) follows the usual rule."""
     served, expected = status.get("served_week"), status.get("expected_week")
-    if (final_week is None or not isinstance(served, int) or served < final_week
+    if (final_week is None or not isinstance(served, int) or served != final_week
             or not isinstance(expected, int) or expected <= served):
         return status
     return {**status, "state": "final", "stale": False, "stale_after": None, "final_week": final_week}

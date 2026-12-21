@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "season": 2026,
-  "rule": "A trade chart whose publisher has stopped for the season is final at its last published week (Jeremy, 2026-12-11, JEG-1930 decision A). The site shows it as 'Final: Week N', never as stale or held. It stays out of later weeks' views (no stale sources: nothing is carried forward); VP-1.2 and the engine's included set are unchanged. The DISCOVERY_OVERDUE alert stays quiet for it.",
+  "rule": "A trade chart whose publisher has stopped for the season is final at its last published week (Jeremy, 2026-12-11, JEG-1930 decision A). The site shows it as 'Final: Week N', never as stale or held. It stays out of later weeks' views (no stale sources: nothing is carried forward); VP-1.2 and the engine's included set are unchanged. The ingest still logs DISCOVERY_OVERDUE; the Mac alert (pipelines/discovery_overdue_alert.py) stays quiet for it.",
   "sources": {
     "usatoday": {
       "final_week": 12,
