@@ -1904,7 +1904,10 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     return {state: fresh === active.length ? 'all' : (fresh ? 'some' : 'none'), fresh:fresh, total:active.length,
       final:rows.length - active.length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
   }
-  function dotLabel(sum){ return DOT_TEXT[sum.state] + (sum.state === 'some' ? ' (' + sum.fresh + ' of ' + sum.total + ')' : ''); }
+  function dotLabel(sum){
+    var parts = (sum.state === 'some' ? [sum.fresh + ' of ' + sum.total] : []).concat(sum.final ? [sum.final + ' final for the season'] : []);
+    return DOT_TEXT[sum.state] + (parts.length ? ' (' + parts.join(', ') + ')' : '');
+  }
   var pending = null;
   function load(){
     if(!pending) pending = fetch(STATUS_URL, {credentials:'omit'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })

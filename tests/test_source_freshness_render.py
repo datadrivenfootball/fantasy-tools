@@ -204,10 +204,10 @@ class SourceFreshnessTest(unittest.TestCase):
                 for word in ("Stale", "held back", "after Thursday"):
                     self.assertNotIn(word, text)
         summary = page.inner_text("#fresh-sum")
-        self.assertIn("All sources fresh", summary)
+        self.assertIn("All sources fresh (3 final for the season)", summary)
         self.assertIn("4 of 4 are on Week 15", summary)
         self.assertIn("3 have stopped publishing for the season (final)", summary)
-        self.assertEqual(self.dot(self.open("values", body)), ("all", "All sources fresh"))
+        self.assertEqual(self.dot(self.open("values", body)), ("all", "All sources fresh (3 final for the season)"))
         # Discrimination: the same file without the final marks is the old "held back" stale wording.
         plain = status({"usatoday": 12, "fantasypros": 12, "cbs": 13}, held=["usatoday", "fantasypros", "cbs"],
                        stale_after=ALREADY_STALE, expected=15)

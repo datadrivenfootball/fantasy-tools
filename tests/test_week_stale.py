@@ -472,6 +472,10 @@ class WatchdogStaleTest(ClockMixin, unittest.TestCase):
         early = week_state.annotate_source_weeks(WEEKS, THURSDAY_1201_CT, final_weeks={"usatoday": 9})
         self.assertEqual(early["usatoday"]["state"], "stale")
         self.assertNotIn("final_week", early["usatoday"])
+        # Back after its final week (the publisher returned): the usual rule, never final.
+        back = week_state.annotate_source_weeks(WEEKS, THURSDAY_1201_CT, final_weeks={"razzball": 6})
+        self.assertEqual(back["razzball"]["state"], "stale")
+        self.assertNotIn("final_week", back["razzball"])
         # Still the calendar week of its final chart: current, not final.
         same = week_state.annotate_source_weeks(WEEKS, THURSDAY_1201_CT, final_weeks={"fantasypros": 8})
         self.assertEqual(same["fantasypros"]["state"], "current")

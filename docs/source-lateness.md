@@ -61,7 +61,12 @@ and the evidence (the Supabase max week, and the ingest's daily
   the sources still publishing.
 - The week views still leave it out of every later week (no stale sources and
   no carry-forward). VP-1.2 and the engine's included set are unchanged.
-- The `DISCOVERY_OVERDUE` alert stays quiet for it.
+- The ingest still logs `DISCOVERY_OVERDUE` for it every day. The Mac alert
+  (`pipelines/discovery_overdue_alert.py`, JEG-1930) stays quiet for it.
+
+Add a source only once Supabase shows no new week and the web confirms that
+nothing was published. Empty the file before the next season starts, or set
+its `season`, since entries apply only to their own season.
 
 ## The discovery-overdue alert (JEG-1930)
 
@@ -78,11 +83,8 @@ alert stays quiet for a source that is final for the season.
 
 When the alert fires, check the publisher. If the chart is out, discovery is
 missing it: dispatch `trade-chart-ingest.yml` with its url, then fix the
-discovery. If there is no chart, see the next paragraph.
-
-Add a source only once Supabase shows no new week and the web confirms that
-nothing was published. Empty the file before the next season starts, or set
-its `season`, since entries apply only to their own season.
+discovery. If there is no chart, mark the source final as the section above
+describes.
 
 ## What to do when the issue opens
 
