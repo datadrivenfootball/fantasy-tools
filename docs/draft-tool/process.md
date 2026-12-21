@@ -159,7 +159,8 @@ forward.
   `taken by <session> · <UTC> · branch <name>`.
 - Comment at every push, at least every 4 hours of work, and on handback.
 - **Done** takes four things: merged, checked live on `/draft/` with a real
-  league, docs updated (this folder's phase page, `learnings.md`, and
+  league, docs updated (this folder's phase page, a new file in `learnings/`
+  (never append to `learnings.md`, JEG-2020), and
   decisions), and a closing comment with the PR, the checks run and what's
   left. Follow-ups get their own tickets.
 
