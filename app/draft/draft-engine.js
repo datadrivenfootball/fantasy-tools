@@ -956,6 +956,7 @@
     boardRow: boardRow,
     pushFloorRuleA: pushFloorRuleA,
     board: board,
+    boardCache: boardCache,
     OPPONENT_DEFAULTS: OPPONENT_DEFAULTS,
     needFactor: needFactor,
     opponentModel: opponentModel,
