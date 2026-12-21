@@ -10,9 +10,9 @@ switching builders to per-file learnings under `docs/draft-tool/learnings/`.
   entries moved or edited. (file diff reviewed, 2026-12-21)
 - `docs/draft-tool/README.md` updated: table row for learnings/ added next to
   learnings.md row. (file diff reviewed, 2026-12-21)
-- `app/draft/CLAUDE.md` created: one-line rule pointing builders to learnings/.
-  (file exists, 2026-12-21)
+- `app/draft/CLAUDE.md` edited: one-line rule pointing builders to learnings/.
+  (file diff reviewed, 2026-12-21)
 
 ### Claimed, not confirmed
-- Existing open draft PRs still conflict on learnings.md until they are rebased
-  or re-gated; this change only prevents future conflicts.
+- PRs opened before this one (2485, 2650, 2652, 2660, 2702) still append to
+  `learnings.md`; their lines land as they merge. Only new PRs follow the rule.

@@ -4,7 +4,7 @@ Methods tried, what held, what failed. One line each, newest last.
 
 **New learnings go in [`docs/draft-tool/learnings/`](learnings/) as individual files (JEG-2020, 2026-12-21). Do not append here.**
 
-Entries below are frozen at 2026-12-21.
+No new PR appends here after 2026-12-21; lines from draft PRs opened before then may still land as they merge.
 
 - Ours picks by source availability (Vegas prop per stat, else projection, else market); it does not average sources (Jeremy, 2026-11-27).
 - With no chart source, `runValuePipeline`'s blended DDF Value is empty; read the projections version instead (2026-11-27).
