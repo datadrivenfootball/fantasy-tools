@@ -50,8 +50,12 @@ post_status() {
 # run-lock.sh's arrival-order tickets (JEG-1771) in its own queue, gate-queue.d:
 # only the oldest live ticket may take gate.lock.d, dead tickets are skipped,
 # and only the head clears a stale holder. The lock is still gate.lock.d, so a
-# waiter from an older pr-gate.sh (a plain mkdir loop, no ticket) can never run
-# beside a new one; it can only still jump the queue until it has run.
+# waiter from an older pr-gate.sh (a plain mkdir loop, no ticket) is excluded
+# by the same mkdir, but it can still jump the queue until it has run. One
+# narrow race remains while old waiters exist: if a holder dies and an old
+# waiter and the new head both clear its stale lock at the same moment, one can
+# delete the lock the other just took, and two gates run at once. The deploy
+# avoids this by re-queueing or draining old waiters (JEG-2017 deploy plan).
 LOCK_DIR="${GATE_HOME}"
 log() { echo "pr-gate: $*" >&2; }
 # shellcheck source=run-lock.sh
@@ -104,16 +108,20 @@ release_claim() {
 }
 
 FINISHED=0
+# Release the ticket, lock and claim first, and let no step fail the trap: under
+# set -e (bash 3.2) a failing `rm -rf` here used to end the trap before the
+# release, leaving gate.lock.d for the next head to clear as stale.
 cleanup() {
-  if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then
-    [ "${FINISHED}" -eq 1 ] || post_status error "Local gate stopped before it finished"
-    git worktree remove --force "${WT}" >/dev/null 2>&1 || rm -rf "${WT}"
-    [ -z "${MAIN_WT:-}" ] || git worktree remove --force "${MAIN_WT}" >/dev/null 2>&1 || rm -rf "${MAIN_WT}"
-  fi
-  run_queue_leave
+  local held="${HOLD_RUN_LOCK}"
+  run_queue_leave || true
   # Removes gate.lock.d only while its pid is ours (run-lock.sh).
-  run_lock_release
-  release_claim
+  run_lock_release || true
+  release_claim || true
+  if [ "${held}" -eq 1 ]; then
+    [ "${FINISHED}" -eq 1 ] || post_status error "Local gate stopped before it finished" || true
+    git worktree remove --force "${WT}" >/dev/null 2>&1 || rm -rf "${WT}" || true
+    [ -z "${MAIN_WT:-}" ] || git worktree remove --force "${MAIN_WT}" >/dev/null 2>&1 || rm -rf "${MAIN_WT}" || true
+  fi
 }
 trap cleanup EXIT
 claim_gate

@@ -274,8 +274,13 @@ file), separate from the run lock above.
 - **Installing a new `pr-gate.sh`.** Copy then rename (as `install.sh` does),
   never edit in place: a waiting gate is a bash process reading the old file.
   Waiters from an older `pr-gate.sh` still loop on `mkdir gate.lock.d`. They
-  share the lock, so two gates never run at once, but they hold no ticket and
-  can still jump the queue until each has run.
+  share the lock, so the same `mkdir` excludes them, but they hold no ticket
+  and can still jump the queue until each has run. One narrow race remains
+  while they exist: if a holder dies and an old waiter and the new head clear
+  its stale lock at the same moment, one can delete the lock the other just
+  took, and two gates run at once. Avoid it by re-queueing the old waiters
+  (kill and resubmit oldest first) or letting them drain before relying on
+  the new order.
 - Tests: `tests/test_local_runner_gate_queue.py` (real `pr-gate.sh`, temp HOME
   and repo, fake `gh` and python).
 

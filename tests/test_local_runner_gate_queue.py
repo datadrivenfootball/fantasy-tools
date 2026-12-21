@@ -110,8 +110,11 @@ class GateQueue(unittest.TestCase):
     def _log(self):
         return "\n".join(f"--- {p.name}\n{p.read_text()}" for p in sorted(self.logs.glob("*")))
 
-    def _start(self, name, pr, poll_s=0.1, hold_s=0.3):
-        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:{os.environ['PATH']}",
+    def _start(self, name, pr, poll_s=0.1, hold_s=0.3, extra_bin=None):
+        path = f"{self.bin}:{os.environ['PATH']}"
+        if extra_bin:
+            path = f"{extra_bin}:{path}"
+        env = dict(os.environ, HOME=str(self.home), PATH=path,
                    DDF_PYTHON=str(self.fake_python), DDF_GATE_LOCK_POLL_S=str(poll_s),
                    GATE_TEST_NAME=name, GATE_TEST_ORDER=str(self.out), GATE_TEST_HOLD=str(hold_s))
         log = open(self.logs / name, "w")
@@ -229,6 +232,21 @@ class GateQueue(unittest.TestCase):
         self.assertEqual(1, gate.wait(timeout=10), self._log())
         self.assertTrue(self.lock.is_dir(), "another gate's lock must survive our exit")
         self.assertIn("no longer ours", self._log())
+
+    def test_failing_worktree_cleanup_still_releases_lock_ticket_and_claim(self):
+        # Under set -e (bash 3.2) a failing `rm -rf "${WT}"` used to end the EXIT
+        # trap before the release, leaving gate.lock.d behind.
+        failing = self.tmp / "failing-rm"
+        failing.mkdir()
+        rm = failing / "rm"
+        rm.write_text('#!/bin/sh\ncase "$*" in *"/wt-"*) exit 1 ;; esac\nexec /bin/rm "$@"\n')
+        rm.chmod(0o755)
+        gate = self._start("first", 1, extra_bin=failing)
+        self.assertEqual(1, gate.wait(timeout=30), self._log())
+        self.assertEqual(["first"], self._order())
+        self.assertFalse(self.lock.exists(), self._log())
+        self.assertEqual([], self._tickets())
+        self.assertEqual([], self._claims())
 
 
 if __name__ == "__main__":
