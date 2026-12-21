@@ -1,8 +1,8 @@
 {
-  "run_at": "2026-12-21T13:41:58.819469+00:00",
+  "run_at": "2026-12-21T13:49:20.973282+00:00",
   "nfl_week": 15,
   "sources": {
-    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
+    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: tion refused: import health for 'usatoday' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
     "fantasycalc": "HELD at stage 'review' (amber, review hold): kept last promoted section (Week 15); candidate not promoted: fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: native_drift:full_12_qb1:fail -- 150/150 values moved > 0.05 (live mismatch 7/24 top-25 match (need 80%); e.g. bijan robinson, jonathan taylor, christian mccaffrey); coverage_list:full_12_qb1/QB:warn -- list changed (31 -> 33): dropped: anthony richardson, fernando mendoza, jj mccarthy, joe milton iii, mason rudolph, shedeur sanders, spencer rattler, tommy devito; added: daniel jones, deshaun watson, drake maye, jalen hurts, jameis winston, kyler murray, marcus mariota, michael penix jr, tyler shough, tyson bagent; coverage_list:full_12_qb1/RB:warn -- list changed (60 -> 61): dropped: audric estime, austin ekeler, devin singletary, dylan sampson, isiah pacheco, justice hill, raheim sanders, samaje perine, sean tucker, sione vaki, will shipley; added: brian robinson, bucky irving, david montgomery, george holani, jadarian price, kaleb johnson, kendre miller, kenneth gainwell, marshawn lloyd, tank bigsby, treveyon henderson, tyjae spears; coverage_list:full_12_qb1/WR:warn -- list changed (72 -> 77): dropped: brandon aiyuk, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, konata mumpfield, malachi fields, omar cooper jr, ryan flournoy, ted hurst iii, treylon burks, xavier hutchinson; added: alec pierce, chris bell, courtland sutton, dezhaun stribling, dontayvion wicks, jauan jennings, kalif raymond, kayshon boutte, malik washington, michael pittman, michael wilson, puka nacua, quentin johnston, rashid shaheed, rashod bateman, roman wilson, terry mclaurin, tre harris, tyreek hill, wandale robinson; coverage_list:full_12_qb1/TE:warn -- list changed (26 -> 27): dropped: cade otton, chig okonkwo, michael mayer, mike gesicki, sam roush; added: jake ferguson, juwan johnson, kenyon sadiq, oronde gadsden ii, terrance ferguson, tucker kraft. A hold means a human must review first; the chain will not override it.",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 15. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
@@ -68,7 +68,7 @@
       "rolled_back": 0
     },
     "usatoday": {
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
+      "detail": "usatoday-full-12-section: promote refused/failed: tion refused: import health for 'usatoday' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
       "reason": "failed at stage 'promote'",
       "stage": "promote",
       "kept_section": {
@@ -88,7 +88,7 @@
       "source": "usatoday",
       "status": "held",
       "stage": "promote",
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
+      "detail": "usatoday-full-12-section: promote refused/failed: tion refused: import health for 'usatoday' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
@@ -205,7 +205,7 @@
     "usatoday": {
       "content_vintage": "2026-11-25",
       "content_week": 12,
-      "health_status": "red",
+      "health_status": "failed",
       "lagging_one_week": false
     },
     "fantasycalc": {
