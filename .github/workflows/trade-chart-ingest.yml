@@ -175,10 +175,12 @@ jobs:
           LINEAR_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.LINEAR_API_KEY || '' }}
           OK: ${{ steps.ingest.outcome == 'success' }}
           ERROR_CODE: ${{ steps.ingest.outputs.error_code }}
+          EVENT_WEEK: ${{ github.event.inputs.week }}
+          SUPABASE_BYTES_CALLER: trade-chart-ingest:discovery-alert
         run: |
           alert=""
           [ "${{ github.ref }}" = "refs/heads/main" ] && alert="--alert"
-          python3 pipelines/discovery_overdue_alert.py record --source ${{ matrix.source }} --ok "$OK" --code "$ERROR_CODE" $alert
+          python3 pipelines/discovery_overdue_alert.py record --source ${{ matrix.source }} --ok "$OK" --code "$ERROR_CODE" --week "$EVENT_WEEK" $alert
 
       # Refresh cadence (source-probe.yml, pipelines/source_probe.py): acknowledge
       # the probe fingerprint this run was dispatched for, so the probe stops

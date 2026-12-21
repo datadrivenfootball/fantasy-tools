@@ -37,8 +37,10 @@ import pwd
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -54,6 +56,9 @@ LINEAR_API = "https://api.linear.app/graphql"
 LINEAR_TEAM_KEY = "JEG"
 LINEAR_LABEL = "claude"
 LABELS = {"cbs": "CBS Sports", "usatoday": "USA Today", "fantasypros": "FantasyPros"}
+
+
+CENTRAL = ZoneInfo("America/Chicago")
 
 
 def state_path() -> Path:
@@ -77,9 +82,11 @@ def load(path: Path) -> dict:
 
 def save(path: Path, doc: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    # A unique temp file per writer, so two matrix jobs never share one.
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    os.replace(tmp, path)
 
 
 def _ts(dt: datetime) -> str:
@@ -141,12 +148,12 @@ def message(item: dict, now: datetime) -> str:
             "to config/source_season_end.json with the evidence (docs/source-lateness.md), which also silences this alert.")
 
 
-def notify(title: str, text: str, run=subprocess.run) -> str:
+def notify(title: str, text: str, run=None) -> str:
     """A macOS notification. Not on a Mac (or no osascript): reported, not raised."""
     if sys.platform != "darwin" or not shutil.which("osascript"):
         return "notify: skipped (no osascript)"
     script = f"display notification {json.dumps(text)} with title {json.dumps(title)} sound name \"Basso\""
-    proc = run(["osascript", "-e", script], capture_output=True, text=True, timeout=30)
+    proc = (run or subprocess.run)(["osascript", "-e", script], capture_output=True, text=True, timeout=30)
     if proc.returncode != 0:
         raise RuntimeError(f"osascript rc={proc.returncode}: {(proc.stderr or '').strip()[:200]}")
     return "notify: sent"
@@ -167,9 +174,10 @@ def linear_key(season: int) -> str:
 
 
 def linear_comment(season: int, body: str, gql) -> str:
-    """Comment on the season's alert issue, found by its key; open it on first use."""
+    """Comment on the season's open alert issue, found by its key; open a new one
+    when there is none (first use, or the last one was closed)."""
     key = f"[{linear_key(season)}]"
-    found = gql("""query($k:String!){issues(first:5, filter:{title:{contains:$k}}){nodes{id identifier}}}""",
+    found = gql("""query($k:String!){issues(first:5, filter:{title:{contains:$k}, state:{type:{nin:["completed","canceled"]}}}){nodes{id identifier}}}""",
                 {"k": key})["issues"]["nodes"]
     if found:
         issue = found[0]
@@ -192,10 +200,11 @@ def linear_comment(season: int, body: str, gql) -> str:
 
 
 def deliver(doc: dict, now: datetime, final_weeks: dict, alert: bool, token: str | None,
-            gql=None, notifier=notify) -> list[str]:
+            gql=None, notifier=None) -> list[str]:
     """Alert every due, not-quiet source once per week and channel. Marks a channel
     only when it was delivered, so a failed one is retried on the next run."""
     lines = []
+    notifier = notifier or notify  # resolved per call, so a patched notify is used
     season = nfl_week.SEASON
     for item in due(doc, now, final_weeks):
         source, week = item["source"], item["week"]
@@ -235,6 +244,7 @@ def main(argv=None) -> int:
     rec.add_argument("--source", required=True, choices=SOURCES)
     rec.add_argument("--ok", required=True, choices=("true", "false"))
     rec.add_argument("--code", default="")
+    rec.add_argument("--week", default="", help="the run's week input; a backfill of another week is ignored")
     rec.add_argument("--alert", action="store_true")
     chk = sub.add_parser("check", help="alert for streaks 2 days old")
     chk.add_argument("--alert", action="store_true")
@@ -244,8 +254,14 @@ def main(argv=None) -> int:
     try:
         doc = load(path)
         if args.cmd == "record":
-            print("discovery-overdue: " + record(doc, args.source, args.ok == "true", args.code.strip() or None,
-                                                 now, nfl_week.content_week(nfl_week.today_ny(now))))
+            # The ingest labels weeks on Central dates (ops/watchdog/_common.content_week).
+            week = nfl_week.content_week(now.astimezone(CENTRAL).date())
+            backfill = args.week.strip()
+            if backfill and backfill != str(week):
+                print(f"discovery-overdue: {args.source}: backfill of week {backfill}, streak unchanged")
+            else:
+                print("discovery-overdue: " + record(doc, args.source, args.ok == "true",
+                                                     args.code.strip() or None, now, week))
         token = os.environ.get("LINEAR_API_KEY", "").strip() or None
         for line in deliver(doc, now, season_end(), args.alert, token) or ["nothing due"]:
             print("discovery-overdue: " + line)

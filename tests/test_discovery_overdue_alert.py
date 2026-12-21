@@ -4,6 +4,7 @@ Jeremy, 2026-12-11 (A): "... and add a Mac alert after 2 days of missed articles
 final for the season (config/source_season_end.json)."""
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
@@ -31,7 +32,9 @@ class FakeLinear:
         if self.fail:
             raise RuntimeError("linear down")
         if "issues(" in query:
-            return {"issues": {"nodes": [self.existing] if self.existing else []}}
+            # Linear applies the state filter: a closed issue is not found.
+            closed = self.existing and self.existing.get("closed") and 'nin:["completed","canceled"]' in query
+            return {"issues": {"nodes": [self.existing] if self.existing and not closed else []}}
         if "teams(" in query:
             return {"teams": {"nodes": [{"id": "team-1"}]}}
         if "issueLabels" in query:
@@ -125,12 +128,25 @@ class DeliverTest(unittest.TestCase):
         self.assertEqual((shown, gql.calls), ([], []))
         self.assertIn("quiet (final for the season)", out[0])
 
-    def test_the_committed_season_end_file_silences_the_2026_enders(self):
+    def test_a_season_end_file_silences_its_enders_only(self):
         from week_state import season_end
-        ends = season_end()
-        for source in ("usatoday", "fantasypros", "cbs"):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "config").mkdir()
+            (Path(tmp) / "config" / "source_season_end.json").write_text(json.dumps(
+                {"schema": 1, "season": 2026, "sources": {"usatoday": {"final_week": 12}, "cbs": {"final_week": 13}}}),
+                encoding="utf-8")
+            ends = season_end(repo=tmp, season=2026)
+        for source, quiet in (("usatoday", True), ("cbs", True), ("fantasypros", False)):
             doc, now = streak(4, source=source, week=15)
-            self.assertTrue(A.due(doc, now, ends)[0]["quiet"], source)
+            self.assertEqual(A.due(doc, now, ends)[0]["quiet"], quiet, source)
+
+    def test_a_closed_season_issue_gets_a_new_one(self):
+        doc, now = streak(3)
+        gql = FakeLinear(existing={"id": "old", "identifier": "JEG-4000", "closed": True})
+        out = A.deliver(doc, now, {}, True, "tok", gql=gql, notifier=sent_notifier([]))
+        self.assertEqual(len(gql.created), 1)
+        self.assertEqual(gql.comments[0]["issueId"], "new-1")
+        self.assertTrue(any("JEG-9999" in line for line in out))
 
     def test_failed_delivery_is_retried_and_never_raises(self):
         doc, now = streak(3)
@@ -167,9 +183,38 @@ class CliTest(unittest.TestCase):
             doc = json.loads(state.read_text(encoding="utf-8"))
             self.assertEqual(doc["sources"]["fantasypros"]["since"], "2026-12-17T18:00:00+00:00")
             self.assertEqual(doc["sources"]["fantasypros"]["week"], 15)
-            with mock.patch.dict(os.environ, {**env, "DDF_NOW": "2026-12-20T18:00:00Z"}), \
-                    mock.patch.object(A, "notify", side_effect=AssertionError("quiet source notified")):
-                self.assertEqual(A.main(["check", "--alert"]), 0)  # fantasypros is final at 12: quiet
+            later = {**env, "DDF_NOW": "2026-12-20T18:00:00Z"}
+            # Final at 12: quiet, no notification. Not final: notified.
+            for ends, notified, said in (({"fantasypros": 12}, [], "quiet (final for the season)"),
+                                         ({}, ["DDF: FantasyPros chart overdue"], "notify: sent")):
+                calls = []
+                with mock.patch.dict(os.environ, later), \
+                        mock.patch.object(A, "season_end", return_value=ends), \
+                        mock.patch.object(A, "notify", side_effect=lambda t, x: calls.append(t) or "notify: sent"), \
+                        mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                    self.assertEqual(A.main(["check", "--alert"]), 0)
+                self.assertEqual(calls, notified)
+                self.assertIn(said, out.getvalue())
+
+    def test_a_backfill_of_another_week_leaves_the_streak_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "discovery-overdue.json"
+            env = {"DDF_DISCOVERY_STATE": str(state), "LINEAR_API_KEY": "", "DDF_NOW": "2026-12-17T18:00:00Z"}
+            with mock.patch.dict(os.environ, env):
+                A.main(["record", "--source", "cbs", "--ok", "false", "--code", OVERDUE])
+                A.main(["record", "--source", "cbs", "--ok", "true", "--week", "13"])
+                self.assertEqual(json.loads(state.read_text(encoding="utf-8"))["sources"]["cbs"]["week"], 15)
+                A.main(["record", "--source", "cbs", "--ok", "true", "--week", "15"])
+            self.assertNotIn("since", json.loads(state.read_text(encoding="utf-8"))["sources"]["cbs"])
+
+    def test_the_week_is_the_ingest_s_central_week(self):
+        # Tuesday 00:30 New York is still Monday 23:30 Central: Week 15, not 16.
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "discovery-overdue.json"
+            with mock.patch.dict(os.environ, {"DDF_DISCOVERY_STATE": str(state), "LINEAR_API_KEY": "",
+                                              "DDF_NOW": "2026-12-22T05:30:00Z"}):
+                A.main(["record", "--source", "cbs", "--ok", "false", "--code", OVERDUE])
+            self.assertEqual(json.loads(state.read_text(encoding="utf-8"))["sources"]["cbs"]["week"], 15)
 
     def test_state_lives_in_the_real_home_not_HOME(self):
         with mock.patch.dict(os.environ, {"HOME": "/tmp/act-scratch", "DDF_DISCOVERY_STATE": ""}):
