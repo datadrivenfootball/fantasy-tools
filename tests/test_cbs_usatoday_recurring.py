@@ -317,18 +317,18 @@ class SaveUsatodayTest(unittest.TestCase):
 
 class UsatodayReindexTest(unittest.TestCase):
     @staticmethod
-    def _fixture_rows():
-        """Synthetic clean rows on the fixture's own ESPN slugs (>= 12 per
-        position per scoring, so the >= 10 anchor-pair floor is met), with
-        published-scale native values simulating USA Today's ~0-75 chart."""
+    def _load_fixture():
+        return json.loads(
+            (ROOT / "data/fixtures/current/comparison-sources-data.json")
+            .read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _slug_pos_key(fx):
+        """Fixture slug -> (position, player_key)."""
         import sys
         sys.path.insert(0, str(ROOT / "pipelines"))
         from match_source_snapshot import normalize_name
-        from save_usatoday_references import FIXTURE_SCORING
 
-        fx = json.loads(
-            (ROOT / "data/fixtures/current/comparison-sources-data.json")
-            .read_text(encoding="utf-8"))
         players = json.loads(
             (ROOT / "data/fixtures/current/players.json").read_text(encoding="utf-8"))["players"]
         slug_pos_key = {}
@@ -342,6 +342,24 @@ class UsatodayReindexTest(unittest.TestCase):
         for slug, key in fx.get("player_keys", {}).items():
             if slug not in slug_pos_key and key in key_pos:
                 slug_pos_key[slug] = (key_pos[key], key)
+        return slug_pos_key
+
+    @classmethod
+    def _fixture_rows(cls, fx=None):
+        """Synthetic clean rows on the fixture's own ESPN slugs (>= 12 per
+        position per scoring, so the >= 10 anchor-pair floor is met), with
+        published-scale native values simulating USA Today's ~0-75 chart.
+
+        Each position takes the 12 players the ESPN anchor values highest,
+        as USA Today's chart lists its top players. JEG-2026: taking the
+        first 12 slugs in key (alphabetical) order made these tests depend
+        on which A-names ESPN happened to price; on the 2026-12-21 snapshot
+        all 12 alphabetical full_12 TEs were 0.0, so the reindex correctly
+        failed closed (pre_total=0) and blocked every rebuild."""
+        from save_usatoday_references import FIXTURE_SCORING
+
+        fx = fx if fx is not None else cls._load_fixture()
+        slug_pos_key = cls._slug_pos_key(fx)
         espn_combos = fx["sources"]["espn"]["combos"]
         clean = []
         for scoring, stem in FIXTURE_SCORING.items():
@@ -354,7 +372,8 @@ class UsatodayReindexTest(unittest.TestCase):
             for pos, slugs in sorted(by_pos.items()):
                 if pos not in ("QB", "RB", "WR", "TE"):
                     continue  # the USA Today pull has no K/DST tables
-                for i, slug in enumerate(slugs[:12]):
+                top = sorted(slugs, key=lambda s: (-float(values[s] or 0.0), s))
+                for i, slug in enumerate(top[:12]):
                     _, key = slug_pos_key[slug]
                     native = 75.0 - 2.0 * i  # USA Today-like published scale
                     clean.append({
@@ -365,6 +384,43 @@ class UsatodayReindexTest(unittest.TestCase):
                         "value": native, "native_value": native,
                     })
         return clean, espn_combos
+
+    def test_rows_do_not_depend_on_alphabetical_anchor_values(self):
+        """JEG-2026 regression: ESPN's 2026-12-21 snapshot priced none of the
+        first 12 alphabetical full_12 TEs, and the helper's key-order pick
+        then fed the reindex an all-zero TE pie, failing every rebuild's
+        post-validation. Zero those players in every *_12 combo (the
+        2026-12-21 shape) and the reindex must still run cleanly."""
+        import functools
+        import os
+        import tempfile
+
+        from save_usatoday_references import FIXTURE_SCORING, apply_reindex
+
+        fx = self._load_fixture()
+        slug_pos_key = self._slug_pos_key(fx)
+        combos = fx["sources"]["espn"]["combos"]
+        for stem in FIXTURE_SCORING.values():
+            values = combos[f"{stem}_12"]["values"]
+            tes = [s for s in values if slug_pos_key.get(s, ("",))[0] == "TE"]
+            for slug in tes[:12]:
+                values[slug] = 0.0
+            self.assertTrue(any(float(values[s] or 0.0) > 0 for s in tes),
+                            f"{stem}_12 needs some priced TE for this test")
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".json", prefix="jeg2026-fixture-",
+                delete=False) as fh:
+            json.dump(fx, fh)
+            fixture_path = fh.name
+        self.addCleanup(os.unlink, fixture_path)
+
+        import reindex_comparison_section as rcs
+        clean, _ = self._fixture_rows(fx)
+        with patch.object(rcs, "reindex_section", functools.partial(
+                rcs.reindex_section, fixture_path=fixture_path)):
+            final, review = apply_reindex(clean, [], "test_bake")
+        self.assertEqual(review, [])
+        self.assertEqual(len(final), len(clean))
 
     def test_reindex_moves_values_onto_anchor_scale(self):
         """Named defect: the saver used to write raw published numbers into
