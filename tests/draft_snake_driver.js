@@ -47,7 +47,7 @@ function mock(d) {
     cpu.push((c1.user + c1.system) / 1000);
 
     const sum = res.rows.reduce((s, r) => s + r.pGone, 0);
-    const eligible = res.rows.filter((r) => r.need > 0 && r.base > 0).length;
+    const eligible = res.rows.filter((r) => r.need > 0).length;
     const want = Math.min(res.picksBefore, eligible);
     if (Math.abs(sum - want) > 1e-6) violations.push({ now, kind: "sum", sum, want });
     if (res.rows.some((r) => !(r.pGone >= 0 && r.pGone <= 1))) violations.push({ now, kind: "range" });

@@ -209,6 +209,84 @@ class GoneChanceTests(unittest.TestCase):
         self.assertEqual([(r["key"], r["rank"], r["availRank"]) for r in out], [("B", 5, 1), ("C", 6, 2), ("A", 7, 3)])
 
 
+def reference_logs(rows, m, need, sds=None):
+    """Independent P(gone) in logs (Codex P2s on 13c1e945f): base from math.erfc, which keeps the far tail; lambda
+    bisected on ln lambda over a bracket wide enough for any hazard. sds: per-row spread ("ecr"), else 1 + 0.1 rank."""
+    logw = []
+    for i, (key, pos, rank, value) in enumerate(rows, start=1):
+        sigma = max(1.0, sds[i - 1]) if sds else 1 + 0.1 * rank
+        b = min(1 - 1e-9, 0.5 * math.erfc(-(m + 0.5 - i) / sigma / math.sqrt(2)))
+        logw.append(math.log(need[pos]) + math.log(-math.log1p(-b)) if need[pos] > 0 else None)
+
+    def p_of(loglam, lw):
+        return 0.0 if lw is None else -math.expm1(-math.exp(min(700.0, loglam + lw)))
+
+    lo, hi = -800.0, 800.0
+    for _ in range(300):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if sum(p_of(mid, lw) for lw in logw) < m else (lo, mid)
+    return [p_of((lo + hi) / 2, lw) for lw in logw]
+
+
+class TailAndBracketTests(unittest.TestCase):
+    """Codex P2 findings on 13c1e945f: rosterable players far down the list."""
+    QB_ONLY = [{"id": 0, "open": {"QB": 1, "WR": 1}}, {"id": 1, "open": {"QB": 1, "WR": 0}},
+               {"id": 2, "open": {"QB": 1, "WR": 0}}]
+
+    def check(self, res, rows, ref):
+        by = {r["key"]: r for r in res["rows"]}
+        self.assertEqual(res["picksBefore"], 2)
+        self.assertAlmostEqual(sum(r["pGone"] for r in res["rows"]), 2, places=9)
+        for (key, pos, _, _), want in zip(rows, ref):
+            if pos == "WR":
+                self.assertEqual(by[key]["pGone"], 0, key)  # no rival can roster a WR: unchanged
+            else:
+                self.assertGreater(by[key]["pGone"], 0, key)
+                self.assertAlmostEqual(by[key]["pGone"], want, places=9, msg=key)
+        qbs = [by[k]["pGone"] for k, pos, _, _ in rows if pos == "QB"]
+        self.assertTrue(all(a >= b for a, b in zip(qbs, qbs[1:])), qbs)
+        self.assertFalse(by["QB1"]["stillThere"])
+        self.assertFalse(by["QB2"]["stillThere"])
+        return by
+
+    def test_lambda_bracket_reaches_the_window(self):
+        # 20 WRs at ranks 1-20, then QBs at 21-23; both rivals have only a QB slot. 13c1e945f capped lambda at
+        # 1e9 and the chances summed to about 1.354, not 2.
+        rows = [(f"WR{i}", "WR", i, 50 - i) for i in range(1, 21)] + [(f"QB{i}", "QB", 20 + i, 20 - i) for i in range(1, 4)]
+        res = call("recompute", {"order": [0, 1, 2, 0], "me": 0, "now": 1, "teams": self.QB_ONLY,
+                                 "players": players(rows)})
+        self.assertGreater(res["lambda"], 1e9)
+        self.check(res, rows, reference_logs(rows, 2, {"QB": 1, "WR": 0}))
+
+    def test_far_tail_keeps_a_positive_hazard(self):
+        # 12 WRs then 3 QBs, spread "ecr" with sd 1, a two-pick window, both rivals QB-only. In 13c1e945f the normal
+        # CDF rounded to 0, so every QB had pGone 0 and stillThere true although the rivals must take two of them.
+        rows = players([(f"WR{i}", "WR", i, 50 - i) for i in range(1, 13)] +
+                       [(f"QB{i}", "QB", 12 + i, 20 - i) for i in range(1, 4)])
+        for r in rows:
+            r["sd"] = 1
+        res = call("recompute", {"order": [0, 1, 2, 0], "me": 0, "now": 1, "teams": self.QB_ONLY, "players": rows,
+                                 "options": {"spread": "ecr"}})
+        ref = reference_logs([(r["key"], r["pos"], r["rank"], r["value"]) for r in rows], 2, {"QB": 1, "WR": 0},
+                             sds=[1] * len(rows))
+        by = self.check(res, [(r["key"], r["pos"], r["rank"], r["value"]) for r in rows], ref)
+        self.assertLess(by["QB3"]["pGone"], 0.2)
+
+    def test_hazard_below_the_smallest_double(self):
+        # z near -45: Phi itself underflows to 0, the chance of going must still be positive and ordered.
+        rows = players([(f"WR{i}", "WR", i, 50 - i) for i in range(1, 48)] +
+                       [(f"QB{i}", "QB", 47 + i, 20 - i) for i in range(1, 4)])
+        for r in rows:
+            r["sd"] = 1
+        res = call("recompute", {"order": [0, 1, 2, 0], "me": 0, "now": 1, "teams": self.QB_ONLY, "players": rows,
+                                 "options": {"spread": "ecr"}})
+        by = {r["key"]: r for r in res["rows"]}
+        self.assertEqual(by["QB1"]["base"], 0)
+        self.assertAlmostEqual(sum(r["pGone"] for r in res["rows"]), 2, places=9)
+        self.assertTrue(by["QB1"]["pGone"] >= by["QB2"]["pGone"] >= by["QB3"]["pGone"] > 0)
+        self.assertTrue(all(by[f"WR{i}"]["pGone"] == 0 for i in range(1, 48)))
+
+
 class WorkedExampleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

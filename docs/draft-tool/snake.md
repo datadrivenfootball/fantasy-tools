@@ -58,6 +58,15 @@ For a window of `m` rival picks:
    `m` players on average. Need moves chances between players; it never
    changes how many go. With equal needs everywhere it changes nothing.
    When `m` or fewer players are wanted by anyone, every one of them is gone.
+   The solve runs in logs (`ln(need x hazard)`, `ln lambda`). Far down the
+   list (z below -5) the base comes from a tail-safe `ln Phi` (continued
+   fraction for the Mills ratio), so a player some rival can roster always
+   keeps a positive hazard, however small; only need 0 means never gone. The
+   bisection bracket is derived, not fixed: `lambda = (m / 2) / sum(w)` gives
+   a total under `m`, and `lambda = ln(m + 1) / min(w)` gives every wanted
+   player at least `m / (m + 1)`, so a total of at least `m` (Codex P2s on
+   13c1e945f: a fixed 1e9 ceiling summed to 1.35 of 2 picks, and an
+   underflowed Phi made rosterable QBs never gone).
 
 **Still there next pick:** P(gone) under **0.2** (an 80% chance he is there).
 `options.stillThere` changes it.

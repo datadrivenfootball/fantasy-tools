@@ -39,9 +39,46 @@
     top: 3
   };
   var P_MAX = 1 - 1e-9;       // keeps a near-certain base chance's hazard finite
+  var TAIL_Z = -5;            // below this z, Phi via erf loses precision and then rounds to 0
+  var LOG_SQRT_2PI = 0.5 * Math.log(2 * Math.PI);
 
   function opts(o) { return Object.assign({}, DEFAULTS, o || {}); }
   function phi(z) { return 0.5 * (1 + VM.esErf(z / Math.SQRT2)); }
+
+  // ln Phi(z) for z < TAIL_Z, from the Laplace continued fraction for the Mills
+  // ratio: Phi(z) = pdf(z) / (x + 1/(x + 2/(x + 3/(x + ...)))), x = -z. Finite
+  // for any finite z, where Phi itself underflows to 0 below about z = -38.
+  function logPhiTail(z) {
+    var x = -z, t = x;
+    for (var k = 60; k >= 1; k -= 1) t = x + k / t;
+    return -0.5 * x * x - LOG_SQRT_2PI - Math.log(t);
+  }
+
+  // -> {base, logHazard}: base = min(P_MAX, Phi(z)), ln of -ln(1 - base).
+  // In the far tail the hazard is ~base, so its log stays finite and every
+  // player a rival can roster keeps a positive (if tiny) chance of going.
+  function baseAndLogHazard(z) {
+    if (z >= TAIL_Z) {
+      var b = Math.min(P_MAX, phi(z));
+      return { base: b, logHazard: Math.log(-Math.log(1 - b)) };
+    }
+    var lp = logPhiTail(z), bt = Math.exp(lp);
+    return { base: bt, logHazard: bt > 0 ? Math.log(-Math.log1p(-bt)) : lp };
+  }
+
+  function logSumExp(xs) {
+    var mx = -Infinity;
+    xs.forEach(function (x) { if (x > mx) mx = x; });
+    if (mx === -Infinity) return -Infinity;
+    var s = 0;
+    xs.forEach(function (x) { s += Math.exp(x - mx); });
+    return mx + Math.log(s);
+  }
+
+  // P = 1 - exp(-lambda x w) from ln lambda and ln w; exact near 0 and 1.
+  function goneFromLogs(logLambda, logW) {
+    return logW === -Infinity ? 0 : -Math.expm1(-Math.exp(logLambda + logW));
+  }
 
   // ------------------------------------------------------------ pick order
   // Round r (1-based) runs in round-1 order when forward. Plain snake: odd
@@ -135,40 +172,51 @@
     };
   }
 
-  // rows: from marketOrder. -> {pGone: [per row], base, need, sigma, lambda}
+  // rows: from marketOrder. -> {pGone: [per row], base, need, sigma, lambda, logLambda}
   // base_i = Phi((m + 0.5 - availRank_i) / sigma_i), hazard_i = -ln(1 - base_i),
   // P_i = 1 - exp(-lambda x need_i x hazard_i), lambda solved so sum P_i = m.
+  // Worked in logs (w_i = need_i x hazard_i as ln w_i): a far-tail hazard can
+  // sit below the smallest double, and lambda can then exceed the largest.
   function goneChances(rows, windowTeams, teamsById, o) {
     var op = opts(o);
     var m = windowTeams.length, n = rows.length;
     var need = windowNeed(windowTeams, teamsById, op.benchNeed);
-    var sigma = new Array(n), base = new Array(n), w = new Array(n), nu = new Array(n), p = new Array(n);
-    var eligible = 0;
+    var sigma = new Array(n), base = new Array(n), logW = new Array(n), nu = new Array(n), p = new Array(n);
+    var eligible = 0, minLogW = Infinity;
     for (var i = 0; i < n; i += 1) {
       var r = rows[i];
       sigma[i] = spread(r.rank, r.sd, op);
       nu[i] = need(r.pos);
-      base[i] = m ? Math.min(P_MAX, phi((m + 0.5 - r.availRank) / sigma[i])) : 0;
-      w[i] = nu[i] * -Math.log(1 - base[i]);
-      if (w[i] > 0) eligible += 1;
+      if (!m) { base[i] = 0; logW[i] = -Infinity; continue; }
+      var bh = baseAndLogHazard((m + 0.5 - r.availRank) / sigma[i]);
+      base[i] = bh.base;
+      // No rival can roster him (need 0): never gone. Otherwise a finite ln w.
+      logW[i] = nu[i] > 0 ? Math.log(nu[i]) + bh.logHazard : -Infinity;
+      if (logW[i] > -Infinity) { eligible += 1; if (logW[i] < minLogW) minLogW = logW[i]; }
     }
-    var lambda;
-    if (!m) lambda = 0;
-    else if (eligible <= m) lambda = Infinity;  // every player someone wants is gone
+    var lambda, logLambda;
+    if (!m) { lambda = 0; logLambda = -Infinity; }
+    else if (eligible <= m) { lambda = Infinity; logLambda = Infinity; }  // every player someone wants is gone
     else {
-      // sum_i (1 - exp(-lambda w_i)) rises with lambda: bisect on log lambda.
-      var lo = Math.log(1e-9), hi = Math.log(1e9);
-      for (var it = 0; it < 100; it += 1) {
-        var mid = (lo + hi) / 2, L = Math.exp(mid), s = 0;
-        for (var j = 0; j < n; j += 1) s += 1 - Math.exp(-L * w[j]);
+      // S(lambda) = sum_i (1 - exp(-lambda w_i)) rises with lambda; bisect on
+      // ln lambda inside a bracket that provably holds S = m:
+      //   lo: S <= lambda x sum w = m / 2 < m.
+      //   hi: lambda x w_i >= ln(m + 1) for every eligible i, so each
+      //       P_i >= m / (m + 1) and S >= eligible x m / (m + 1) >= m.
+      var lo = Math.log(m / 2) - logSumExp(logW);
+      var hi = Math.log(Math.log(m + 1)) - minLogW;
+      for (var it = 0; it < 200 && hi - lo > 1e-12; it += 1) {
+        var mid = (lo + hi) / 2, s = 0;
+        for (var j = 0; j < n; j += 1) s += goneFromLogs(mid, logW[j]);
         if (s < m) lo = mid; else hi = mid;
       }
-      lambda = Math.exp((lo + hi) / 2);
+      logLambda = (lo + hi) / 2;
+      lambda = Math.exp(logLambda);
     }
     for (var k = 0; k < n; k += 1) {
-      p[k] = !m || w[k] <= 0 ? 0 : lambda === Infinity ? 1 : 1 - Math.exp(-lambda * w[k]);
+      p[k] = !m || logW[k] === -Infinity ? 0 : logLambda === Infinity ? 1 : goneFromLogs(logLambda, logW[k]);
     }
-    return { pGone: p, base: base, need: nu, sigma: sigma, lambda: lambda, picks: m };
+    return { pGone: p, base: base, need: nu, sigma: sigma, lambda: lambda, logLambda: logLambda, picks: m };
   }
 
   // ------------------------------------------------------------ recommendation
@@ -232,7 +280,7 @@
   //   players: [{key, pos, rank, sd, value}] still available, options}
   // -> {now, round, onClock, ourPick, afterPick, nextPick, picksBefore,
   //    window, rows: [{key, pos, rank, availRank, value, sigma, need, base,
-  //    pGone, stillThere}] in market order, recs: top three, lambda}
+  //    pGone, stillThere}] in market order, recs: top three, lambda, logLambda}
   function recompute(input) {
     var op = opts(input.options);
     var order = Array.isArray(input.order) ? input.order
@@ -250,7 +298,7 @@
     var teamsN = Array.isArray(input.order) ? null : input.order.teams;
     return { now: tl.now, round: teamsN ? Math.ceil(tl.now / teamsN) : null, onClock: tl.onClock,
       ourPick: tl.ourPick, afterPick: tl.afterPick, nextPick: tl.nextPick, picksBefore: tl.goneWindow.length,
-      window: tl.goneWindow, lambda: gone.lambda, rows: out,
+      window: tl.goneWindow, lambda: gone.lambda, logLambda: gone.logLambda, rows: out,
       recs: tl.ourPick == null ? [] : recommend(rows, wait.pGone, teamsById && teamsById[input.me], tl.afterPick, op) };
   }
 
