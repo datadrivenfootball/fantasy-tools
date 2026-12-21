@@ -63,6 +63,23 @@ and the evidence (the Supabase max week, and the ingest's daily
   no carry-forward). VP-1.2 and the engine's included set are unchanged.
 - The `DISCOVERY_OVERDUE` alert stays quiet for it.
 
+## The discovery-overdue alert (JEG-1930)
+
+A trade-chart ingest reports `DISCOVERY_OVERDUE` once a week's chart is still
+missing 2 days into the week. `pipelines/discovery_overdue_alert.py` runs after
+every ingest (`trade-chart-ingest.yml`, all three sources, FantasyPros
+included) and hourly (`source-lateness.yml`). It keeps a streak per source in
+`~/ddf-runner/state/discovery-overdue.json` on the Mac. After 2 days of
+`DISCOVERY_OVERDUE` it sends a macOS notification and a comment on the season's
+Linear issue `[discovery-overdue:<season>]` (team Jegabee, created on first
+use), once per source and week. A successful ingest clears the streak. Other
+failures, such as a blocked or unreachable source, leave it unchanged. The
+alert stays quiet for a source that is final for the season.
+
+When the alert fires, check the publisher. If the chart is out, discovery is
+missing it: dispatch `trade-chart-ingest.yml` with its url, then fix the
+discovery. If there is no chart, see the next paragraph.
+
 Add a source only once Supabase shows no new week and the web confirms that
 nothing was published. Empty the file before the next season starts, or set
 its `season`, since entries apply only to their own season.
