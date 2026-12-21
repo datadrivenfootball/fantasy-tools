@@ -1165,3 +1165,76 @@ class EspnPasteValueFormatsAndGuard(unittest.TestCase):
         r = self._parse(text)
         self.assertTrue(any("2PC" in u for u in r["unread"]), r["unread"])
         self.assertTrue(any("2PC" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_real_2pt_label_goes_to_notes_and_unread(self):
+        # ESPN's real label "2pt Passing Conversion (2PC)" must land in notes+unread.
+        # The (2PC) suffix is stripped before the old check ran, so it missed "2pt".
+        line = "2pt Passing Conversion (2PC)\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("2pt" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("2pt" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_en_dash_2pt_label_goes_to_notes_and_unread(self):
+        # En dash (U+2013) in "2–Point" must be caught by the Unicode-safe predicate.
+        line = "2–Point Conversion\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("–" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("–" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_two_point_label_goes_to_notes_and_unread(self):
+        # "Two-Point (2PC)" must be caught as a 2-point label.
+        line = "Two-Point Conversion (2PC)\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("Two-Point" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("Two-Point" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+
+# ---------------------------------------------------------------------------
+# JEG-1962 item 1: plural bonus and "Returned" labels must not apply scoring
+# ---------------------------------------------------------------------------
+
+_YAHOO_BONUS_WRAP = (
+    "League Name: TestLeague\nMax Teams: 10\nSalary Cap Draft Budget: $200\n"
+    "Offense  League Value  Yahoo Default Value\n"
+    "Receptions\n1\n"
+    "Rushing Yards Bonuses\n"
+    "2\n"
+)
+
+_SLEEPER_RETURNED_WRAP = (
+    "League Name\nTestLeague\nLeague Size\n10 Teams\nDraft Type\nAuction (Linear)\n"
+    "Auction Budget\n$200\n"
+    "Scoring Settings\nPassing\nPassing Yards\t0.04\n"
+    "Returned For Touchdown\n"
+    "6\n"
+)
+
+
+class BonusPluralAndReturnedGuard(unittest.TestCase):
+    """'Rushing Yards Bonuses' and 'Returned ...' labels must NOT apply base
+    stat scoring values when the value is wrapped on the next line (JEG-1962)."""
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    def test_yahoo_rushing_yards_bonuses_not_applied(self):
+        # "Rushing Yards Bonuses\n2" must NOT apply rush_yds = 2 (the wrapped value).
+        # The bonus label goes to unread; rush_yds stays at its default (not 2).
+        r = self._parse(_YAHOO_BONUS_WRAP)
+        self.assertTrue(any("Bonuses" in u for u in r["unread"]), r)
+        scoring = r.get("league", {}).get("scoring", {})
+        self.assertNotEqual(scoring.get("rush_yds"), 2, scoring)
+        prov = r.get("league", {}).get("provenance", {})
+        self.assertNotEqual(prov.get("scoring.rush_yds"), "imported", prov)
+
+    def test_sleeper_returned_label_not_applied(self):
+        # "Returned For Touchdown\n6" must NOT apply rush_tds from the wrapped value.
+        # The returned label goes to unread; rush_tds stays at its default (not from this row).
+        r = self._parse(_SLEEPER_RETURNED_WRAP)
+        self.assertTrue(any("Returned" in u for u in r["unread"]), r)
+        prov = r.get("league", {}).get("provenance", {})
+        self.assertNotEqual(prov.get("scoring.rush_tds"), "imported", prov)

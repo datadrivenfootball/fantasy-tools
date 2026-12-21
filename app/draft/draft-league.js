@@ -675,13 +675,15 @@
         }
       }
       if (scoreM) {
-        var statLabel = scoreM[1].replace(/\s*\([^)]+\)$/, "").trim();
+        var rawLabel  = scoreM[1];
+        var statLabel = rawLabel.replace(/\s*\([^)]+\)$/, "").trim();
         var statVal   = Number(scoreM[2]);
         var engineKey = _espnStatLabel(statLabel);
         if (engineKey) {
           scoring[engineKey] = statVal; found.push("scoring." + engineKey);
-        } else if (/2-?point|2pc|2xp/i.test(statLabel)) {
-          // 2-point conversion labels are listed in notes and unread, not silently ignored.
+        } else if (_is2PointConvLabel(rawLabel)) {
+          // Check rawLabel (before parenthetical strip) so "2pt Passing Conversion (2PC)"
+          // is caught even though statLabel becomes "2pt Passing Conversion".
           notes.push(line); unread.push(line);
         } else if (!_isKnownIgnoredStat(statLabel)) {
           unread.push(line);
@@ -690,7 +692,7 @@
       }
 
       // Known unread patterns: TE premium, bonuses, 2pt conversions, etc.
-      if (/te premium|bonus|2-?point|2pc|2xp|touchback|sack|safety|block/i.test(line)) {
+      if (/te premium|bonus/i.test(line) || _is2PointConvLabel(line) || /touchback|sack|safety|block/i.test(line)) {
         notes.push(line);
         unread.push(line);
       }
@@ -728,7 +730,7 @@
 
   function _isKnownIgnoredStat(label) {
     // Stats we know exist on ESPN but are not engine keys; skip silently.
-    return /2-?point|extra point|field goal|punt|kickoff|return|tackle|sack|interception return|safety|blocked/i.test(label);
+    return /extra point|field goal|punt|kickoff|return|tackle|sack|interception return|safety|blocked/i.test(label);
   }
 
   // ---- Yahoo paste parser ----------------------------------------------
@@ -881,16 +883,23 @@
     return null;
   }
 
+  // Shared predicate: does `s` describe a 2-point conversion?
+  // Covers ASCII/non-ASCII hyphens (U+2010–U+2015, U+2212, U+FE58, U+FE63, U+FF0D),
+  // the "2pt" abbreviation (no separator), "Two-Point", and codes 2PC/2PR/2PRE/2XP.
+  function _is2PointConvLabel(s) {
+    if (/\b(?:2|two)(?:[ \t-]|[‐-―−﹘﹣－])?(?:pt|point)s?\b/i.test(s)) return true;
+    if (/\b2\s*(?:pc|pr[e]?|xp)\b/i.test(s)) return true;
+    return false;
+  }
+
   // Explicit modifiers can contain the same phrase as a supported base stat.
   // Flag them before the substring matcher or a wrapped base value reads them.
   function _unappliedPasteSetting(line) {
     // A trailing score such as -2 points is a value, even on a wrapped line.
     var label = line.replace(/(?:^|\s)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|point)s?$/i, "");
-    // 2-point conversion: ASCII hyphen, non-ASCII hyphens/dashes (U+2010–U+2015,
-    // U+2212 minus, U+FE58, U+FE63, U+FF0D), or abbreviations 2PC / 2XP.
-    if (/\b(?:2|two)(?:[ -]|[‐-―−﹘﹣－])?(?:pt|point)s?\b/i.test(label)) return true;
-    if (/\b2(?:pc|xp)\b/i.test(label)) return true;
-    return /(?:\bte|\btight[ -]+end)[ -]+premium|\bbonus\b|\btouchbacks?\b|\breturns?\b|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+    if (_is2PointConvLabel(label)) return true;
+    // "Bonuses" (plural) and "Returned" must also be caught here.
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|\bbonus(?:es)?\b|\btouchbacks?\b|\breturn(?:s|ed)?\b|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
   }
 
   function _wrappedPastePoints(line) {
