@@ -46,6 +46,28 @@ to 8 of 2026. Wednesday noon is a day before the Thursday 12:00 CT stale flag
 is what the page says. Change a rule in `RULES` in `pipelines/source_lateness.py`
 and its test in `tests/test_source_lateness.py`.
 
+## A publisher that has stopped for the season (JEG-1930)
+
+Some trade charts stop before the NFL season ends. In 2026, USA Today and
+FantasyPros stopped after Week 12 and CBS after Week 13. Jeremy decided on
+2026-12-11 (JEG-1930, A): "Mark both final at Week 12 on the site". Such a
+source goes in `config/source_season_end.json` with its last week, the decision
+and the evidence (the Supabase max week, and the ingest's daily
+`DISCOVERY_OVERDUE`). After that:
+
+- `week_state.annotate_source_weeks` gives it state `final` (never `stale` or
+  `lagging`). The chain status lists it in `final_sources`.
+- The freshness page and the menu dot show "Final: Week N". The dot counts only
+  the sources still publishing.
+- The week views still leave it out of every later week (no stale sources and
+  no carry-forward). VP-1.2 and the engine's included set are unchanged.
+- The ingest still logs `DISCOVERY_OVERDUE` for it every day. The Mac alert
+  (`pipelines/discovery_overdue_alert.py`, JEG-1930) stays quiet for it.
+
+Add a source only once Supabase shows no new week and the web confirms that
+nothing was published. Empty the file before the next season starts, or set
+its `season`, since entries apply only to their own season.
+
 ## What to do when the issue opens
 
 - **Check silent**: the pg_cron probe job did not dispatch, or the probe
