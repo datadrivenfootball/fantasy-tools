@@ -29,3 +29,4 @@ ticket. In short:
   (`pricesFromWeights`). The fixed conversion DDF x 200 / (28 x starting
   slots) (Jeremy, 2026-12-01) is not implemented yet; JEG-1745 tracks that
   switch. See `engine.md` and `learnings.md`.
+- Learnings: add a new file in `docs/draft-tool/learnings/YYYY-MM-DD-<slug>.md`; never append to `learnings.md` (JEG-2020, 2026-12-21).
