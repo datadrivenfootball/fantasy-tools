@@ -1880,21 +1880,29 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var e = sw[k] || {};
       var served = isWeek(e.served_week) ? e.served_week : null;
       var expected = isWeek(e.expected_week) ? e.expected_week : (isWeek(status.nfl_week) ? status.nfl_week : null);
-      var fresh = served !== null && expected !== null && served >= expected;
+      /* JEG-1930: a publisher that stopped for the season is final at its last week (config/source_season_end.json),
+         not stale or held; later weeks' values leave it out (nothing is carried forward). */
+      var finalWeek = e.state === 'final' && isWeek(e.final_week) ? e.final_week : null;
+      var fresh = finalWeek === null && served !== null && expected !== null && served >= expected;
       var cutoff = e.stale_after ? Date.parse(e.stale_after) : NaN;
-      var stale = !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
-      var isHeld = held.indexOf(k) >= 0 && !fresh;
+      var stale = finalWeek === null && !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
+      var isHeld = finalWeek === null && held.indexOf(k) >= 0 && !fresh;
       var reason = '';
       if(fresh) reason = '';
+      else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.';
       else if(served === null) reason = 'No week reported for this source.';
       else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
       else reason = 'Not yet published for Week ' + expected + '.';
-      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld, reason:reason, updated:e.published_at || null};
+      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld,
+        final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null};
     });
-    var fresh = rows.filter(function(r){ return r.fresh; }).length;
+    /* Fresh is counted over the sources still publishing; final ones are named apart (JEG-1930). */
+    var active = rows.filter(function(r){ return !r.final; });
+    var fresh = active.filter(function(r){ return r.fresh; }).length;
     var expectedWeek = rows.reduce(function(m, r){ return isWeek(r.expected) && r.expected > m ? r.expected : m; }, 0) || null;
-    return {state: fresh === rows.length ? 'all' : (fresh ? 'some' : 'none'), fresh:fresh, total:rows.length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
+    return {state: fresh === active.length ? 'all' : (fresh ? 'some' : 'none'), fresh:fresh, total:active.length,
+      final:rows.length - active.length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
   }
   function dotLabel(sum){ return DOT_TEXT[sum.state] + (sum.state === 'some' ? ' (' + sum.fresh + ' of ' + sum.total + ')' : ''); }
   var pending = null;

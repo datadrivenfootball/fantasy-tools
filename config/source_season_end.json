@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "season": 2026,
+  "rule": "A trade chart whose publisher has stopped for the season is final at its last published week (Jeremy, 2026-12-11, JEG-1930 decision A). The site shows it as 'Final: Week N', never as stale or held. It stays out of later weeks' views (no stale sources: nothing is carried forward); VP-1.2 and the engine's included set are unchanged. The DISCOVERY_OVERDUE alert stays quiet for it.",
+  "sources": {
+    "usatoday": {
+      "final_week": 12,
+      "decided": "Jeremy 2026-12-11 14:19 UTC, JEG-1930 A: 'Mark both final at Week 12 on the site'",
+      "evidence": "Supabase source_trade_values max week 12 (pulled 2026-11-25); gannett-cdn sitemaps list charts for Weeks 5-12 only; daily DISCOVERY_OVERDUE from 2026-12-02"
+    },
+    "fantasypros": {
+      "final_week": 12,
+      "decided": "Jeremy 2026-12-11 14:19 UTC, JEG-1930 A: 'Mark both final at Week 12 on the site'",
+      "evidence": "Supabase source_trade_values max week 12 (pulled 2026-11-25 04:01Z); Week 13-15 chart slugs 404; daily DISCOVERY_OVERDUE"
+    },
+    "cbs": {
+      "final_week": 13,
+      "decided": "JEG-1930 2026-12-20, same pattern under the pick-minor-edge-cases rule (Jeremy 2026-12-02)",
+      "evidence": "Supabase cbs_trade_values max week 13 (last pull 2026-12-01 20:28Z); cbs_trade_chart_ingest DISCOVERY_OVERDUE every day 2026-12-17 to 2026-12-21 (Week 15); no 2026 Week 14/15 chart found on the web"
+    }
+  }
+}

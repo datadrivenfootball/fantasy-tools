@@ -459,6 +459,34 @@ class WatchdogStaleTest(ClockMixin, unittest.TestCase):
             res = ic._with_week_state("cbs", {"status": "not_published", "week": 8, "newest_week": 7})
         self.assertEqual(res, {"status": "not_published", "week": 8, "newest_week": 7})
 
+    def test_a_source_final_for_the_season_is_final_not_stale(self):
+        """JEG-1930: a publisher that stopped for the season (config/source_season_end.json) is "final" at its
+        last week once the calendar moves past it: never stale or lagging, and listed apart."""
+        thu = week_state.annotate_source_weeks(WEEKS, THURSDAY_1201_CT, final_weeks={"usatoday": 7, "cbs": 7})
+        self.assertEqual(week_state.sources_in_state(thu, "final"), ["cbs", "usatoday"])
+        self.assertEqual(week_state.sources_in_state(thu, "stale"), ["razzball"])
+        self.assertEqual(thu["usatoday"]["final_week"], 7)
+        self.assertFalse(thu["usatoday"]["stale"])
+        self.assertIsNone(thu["usatoday"]["stale_after"])
+        # Before its final week (a replay of an earlier week) the usual rule applies.
+        early = week_state.annotate_source_weeks(WEEKS, THURSDAY_1201_CT, final_weeks={"usatoday": 9})
+        self.assertEqual(early["usatoday"]["state"], "stale")
+        self.assertNotIn("final_week", early["usatoday"])
+        # Still the calendar week of its final chart: current, not final.
+        same = week_state.annotate_source_weeks(WEEKS, THURSDAY_1201_CT, final_weeks={"fantasypros": 8})
+        self.assertEqual(same["fantasypros"]["state"], "current")
+
+    def test_season_end_config(self):
+        """The committed season-end file parses, is for this season, and names known chart sources."""
+        import nfl_week
+        ends = week_state.season_end()
+        self.assertEqual(ends, {"usatoday": 12, "fantasypros": 12, "cbs": 13})
+        doc = json.loads((Path(__file__).resolve().parents[1] / week_state.SEASON_END_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(doc["season"], nfl_week.SEASON)
+        for entry in doc["sources"].values():
+            self.assertTrue(entry["decided"] and entry["evidence"])
+        self.assertEqual(week_state.season_end(season=nfl_week.SEASON + 1), {})
+
 
 if __name__ == "__main__":
     unittest.main()

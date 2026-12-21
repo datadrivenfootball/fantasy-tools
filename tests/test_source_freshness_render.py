@@ -182,6 +182,42 @@ class SourceFreshnessTest(unittest.TestCase):
         self.assertIn("Stale", item.inner_text())
         self.assertIn("Still on Week 10 after Thursday 12:00 CT.", item.inner_text())
 
+    def test_a_source_final_for_the_season_is_neither_stale_nor_held(self):
+        """JEG-1930 (Jeremy 2026-12-11, A: "Mark both final at Week 12 on the site"): a publisher that stopped
+        for the season shows "Final: Week N", never Stale or "arrived but is held back", and the dot counts only
+        the sources still publishing."""
+        body = status({"usatoday": 12, "fantasypros": 12, "cbs": 13}, held=["usatoday", "fantasypros", "cbs"],
+                      stale_after=ALREADY_STALE, expected=15)
+        for key, week in (("usatoday", 12), ("fantasypros", 12), ("cbs", 13)):
+            body["source_weeks"][key].update({"state": "final", "final_week": week, "stale": False, "stale_after": None})
+        page = self.open("freshness", body)
+        for key, week in (("usatoday", 12), ("fantasypros", 12), ("cbs", 13)):
+            with self.subTest(source=key):
+                item = page.locator(f'.fresh-item[data-source="{key}"]')
+                chip = item.locator(".fresh-chip")
+                self.assertEqual(chip.inner_text().strip(), f"Final: Week {week}")
+                self.assertEqual(chip.get_attribute("data-fresh"), "final")
+                text = item.inner_text()
+                self.assertIn(f"Final: Week {week}.", text)
+                self.assertIn("stopped publishing its chart for the season", text)
+                self.assertIn("None, season over", text)
+                for word in ("Stale", "held back", "after Thursday"):
+                    self.assertNotIn(word, text)
+        summary = page.inner_text("#fresh-sum")
+        self.assertIn("All sources fresh", summary)
+        self.assertIn("4 of 4 are on Week 15", summary)
+        self.assertIn("3 have stopped publishing for the season (final)", summary)
+        self.assertEqual(self.dot(self.open("values", body)), ("all", "All sources fresh"))
+        # Discrimination: the same file without the final marks is the old "held back" stale wording.
+        plain = status({"usatoday": 12, "fantasypros": 12, "cbs": 13}, held=["usatoday", "fantasypros", "cbs"],
+                       stale_after=ALREADY_STALE, expected=15)
+        old = self.open("freshness", plain).locator('.fresh-item[data-source="usatoday"]').inner_text()
+        self.assertIn("held back", old)
+        # A final mark on a source that is not marked final in state (e.g. a stray final_week) changes nothing.
+        stray = status({"usatoday": 12}, stale_after=ALREADY_STALE, expected=15)
+        stray["source_weeks"]["usatoday"]["final_week"] = 12
+        self.assertIn("Stale", self.open("freshness", stray).locator('.fresh-item[data-source="usatoday"] .fresh-chip').inner_text())
+
 
 if __name__ == "__main__":
     unittest.main()

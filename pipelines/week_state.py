@@ -159,6 +159,8 @@ def published_week_state(fixture_path, history_root, players_path=None) -> dict:
 #   stale    behind, at or after that cutoff (a source two weeks behind is
 #            always stale: its cutoff passed last week)
 #   unknown  no served week
+#   final    the publisher stopped for the season at the served week
+#            (JEG-1930, season_end below); never stale
 # Stale is a warning. Nothing here fails the chain, changes a hold or
 # changes which sources a week's view uses.
 # ---------------------------------------------------------------------------
@@ -203,15 +205,61 @@ def source_week_status(served_week, now=None) -> dict:
             "stale_after": cutoff.isoformat() if cutoff else None}
 
 
-def annotate_source_weeks(weeks: dict, now=None) -> dict:
+# ---------------------------------------------------------------------------
+# Season end (JEG-1930). Jeremy, 2026-12-11, decision A: "Mark both final at
+# Week 12 on the site". A publisher that has stopped for the season is final
+# at its last published week (config/source_season_end.json): state "final",
+# never stale. Like stale, it is a label only: it changes no hold, and the
+# week views still leave the source out of every later week (no carry-forward).
+# ---------------------------------------------------------------------------
+
+SEASON_END_FILE = "config/source_season_end.json"
+
+
+def season_end(repo=None, season=None) -> dict:
+    """{source: final_week} for the configured season (default nfl_week.SEASON),
+    or {} when the file is missing, unreadable or for another season."""
+    import json
+    from pathlib import Path
+    import nfl_week
+    root = Path(repo) if repo else Path(__file__).resolve().parents[1]
+    try:
+        doc = json.loads((root / SEASON_END_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if doc.get("season") != (season or nfl_week.SEASON):
+        return {}
+    out = {}
+    for source, entry in (doc.get("sources") or {}).items():
+        week = entry.get("final_week") if isinstance(entry, dict) else None
+        if isinstance(week, int) and not isinstance(week, bool):
+            out[source] = week
+    return out
+
+
+def final_status(status: dict, final_week: int | None) -> dict:
+    """source_week_status() output, marked final when the source's publisher
+    stopped at final_week and the source serves that week (or later) while the
+    calendar has moved past it. Otherwise unchanged."""
+    served, expected = status.get("served_week"), status.get("expected_week")
+    if (final_week is None or not isinstance(served, int) or served < final_week
+            or not isinstance(expected, int) or expected <= served):
+        return status
+    return {**status, "state": "final", "stale": False, "stale_after": None, "final_week": final_week}
+
+
+def annotate_source_weeks(weeks: dict, now=None, final_weeks: dict | None = None) -> dict:
     """source_weeks() entries with each source's status (source_week_status)
-    merged in. Judged at one instant, so every source sees the same clock."""
+    merged in. Judged at one instant, so every source sees the same clock.
+    final_weeks: {source: final_week} (default: season_end())."""
     import nfl_week
     now = now or nfl_week.now_utc()
+    final_weeks = season_end() if final_weeks is None else final_weeks
     out = {}
     for source, entry in sorted((weeks or {}).items()):
         entry = dict(entry) if isinstance(entry, dict) else {}
-        out[source] = {**entry, **source_week_status(entry.get("served_week"), now)}
+        status = final_status(source_week_status(entry.get("served_week"), now), final_weeks.get(source))
+        out[source] = {**entry, **status}
     return out
 
 
