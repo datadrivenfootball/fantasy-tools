@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-22T12:46:17.067313+00:00",
+  "run_at": "2026-12-22T13:06:47.872273+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-    "fantasycalc": "HELD at stage 'review' (amber, review hold): kept last promoted section (Week 15); candidate not promoted: fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: native_drift:full_12_qb1:fail -- 150/150 values moved > 0.05 (live mismatch 7/24 top-25 match (need 80%); e.g. bijan robinson, jonathan taylor, christian mccaffrey); coverage_list:full_12_qb1/QB:warn -- list changed (31 -> 33): dropped: anthony richardson, fernando mendoza, jj mccarthy, joe milton iii, mason rudolph, shedeur sanders, spencer rattler, tommy devito; added: daniel jones, deshaun watson, drake maye, jalen hurts, jameis winston, kyler murray, marcus mariota, michael penix jr, tyler shough, tyson bagent; coverage_list:full_12_qb1/RB:warn -- list changed (60 -> 61): dropped: audric estime, austin ekeler, devin singletary, dylan sampson, isiah pacheco, justice hill, raheim sanders, samaje perine, sean tucker, sione vaki, will shipley; added: brian robinson, bucky irving, david montgomery, george holani, jadarian price, kaleb johnson, kendre miller, kenneth gainwell, marshawn lloyd, tank bigsby, treveyon henderson, tyjae spears; coverage_list:full_12_qb1/WR:warn -- list changed (72 -> 77): dropped: brandon aiyuk, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, konata mumpfield, malachi fields, omar cooper jr, ryan flournoy, ted hurst iii, treylon burks, xavier hutchinson; added: alec pierce, chris bell, courtland sutton, dezhaun stribling, dontayvion wicks, jauan jennings, kalif raymond, kayshon boutte, malik washington, michael pittman, michael wilson, puka nacua, quentin johnston, rashid shaheed, rashod bateman, roman wilson, terry mclaurin, tre harris, tyreek hill, wandale robinson; coverage_list:full_12_qb1/TE:warn -- list changed (26 -> 27): dropped: cade otton, chig okonkwo, michael mayer, mike gesicki, sam roush; added: jake ferguson, juwan johnson, kenyon sadiq, oronde gadsden ii, terrance ferguson, tucker kraft. A hold means a human must review first; the chain will not override it.",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr | fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr | fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr | fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -11,19 +11,26 @@
     "razzball": "promoted 1/1"
   },
   "failed": [
-    "all_review_gated_sources_held",
-    "reindex_fixture"
+    "post_rebuild_validation"
   ],
   "success": false,
   "outcome": "failed",
   "held": [
     "cbs",
-    "fantasycalc",
     "fantasypros",
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr",
+      "fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr",
+      "fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson"
+    ]
+  },
   "held_detail": {
     "cbs": {
       "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -37,20 +44,6 @@
       },
       "weeks_behind": 3,
       "hold_severity": "red",
-      "rolled_back": 0
-    },
-    "fantasycalc": {
-      "detail": "fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: native_drift:full_12_qb1:fail -- 150/150 values moved > 0.05 (live mismatch 7/24 top-25 match (need 80%); e.g. bijan robinson, jonathan taylor, christian mccaffrey); coverage_list:full_12_qb1/QB:warn -- list changed (31 -> 33): dropped: anthony richardson, fernando mendoza, jj mccarthy, joe milton iii, mason rudolph, shedeur sanders, spencer rattler, tommy devito; added: daniel jones, deshaun watson, drake maye, jalen hurts, jameis winston, kyler murray, marcus mariota, michael penix jr, tyler shough, tyson bagent; coverage_list:full_12_qb1/RB:warn -- list changed (60 -> 61): dropped: audric estime, austin ekeler, devin singletary, dylan sampson, isiah pacheco, justice hill, raheim sanders, samaje perine, sean tucker, sione vaki, will shipley; added: brian robinson, bucky irving, david montgomery, george holani, jadarian price, kaleb johnson, kendre miller, kenneth gainwell, marshawn lloyd, tank bigsby, treveyon henderson, tyjae spears; coverage_list:full_12_qb1/WR:warn -- list changed (72 -> 77): dropped: brandon aiyuk, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, konata mumpfield, malachi fields, omar cooper jr, ryan flournoy, ted hurst iii, treylon burks, xavier hutchinson; added: alec pierce, chris bell, courtland sutton, dezhaun stribling, dontayvion wicks, jauan jennings, kalif raymond, kayshon boutte, malik washington, michael pittman, michael wilson, puka nacua, quentin johnston, rashid shaheed, rashod bateman, roman wilson, terry mclaurin, tre harris, tyreek hill, wandale robinson; coverage_list:full_12_qb1/TE:warn -- list changed (26 -> 27): dropped: cade otton, chig okonkwo, michael mayer, mike gesicki, sam roush; added: jake ferguson, juwan johnson, kenyon sadiq, oronde gadsden ii, terrance ferguson, tucker kraft. A hold means a human must review first; the chain will not override it.",
-      "reason": "review hold",
-      "stage": "review",
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 15",
-        "content_vintage": "Week 15",
-        "content_week": 15
-      },
-      "weeks_behind": 1,
-      "hold_severity": "amber",
       "rolled_back": 0
     },
     "fantasypros": {
@@ -108,25 +101,19 @@
     },
     "fantasycalc": {
       "source": "fantasycalc",
-      "status": "held",
-      "stage": "review",
-      "detail": "fantasycalc-full-12-qb1-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: native_drift:full_12_qb1:fail -- 150/150 values moved > 0.05 (live mismatch 7/24 top-25 match (need 80%); e.g. bijan robinson, jonathan taylor, christian mccaffrey); coverage_list:full_12_qb1/QB:warn -- list changed (31 -> 33): dropped: anthony richardson, fernando mendoza, jj mccarthy, joe milton iii, mason rudolph, shedeur sanders, spencer rattler, tommy devito; added: daniel jones, deshaun watson, drake maye, jalen hurts, jameis winston, kyler murray, marcus mariota, michael penix jr, tyler shough, tyson bagent; coverage_list:full_12_qb1/RB:warn -- list changed (60 -> 61): dropped: audric estime, austin ekeler, devin singletary, dylan sampson, isiah pacheco, justice hill, raheim sanders, samaje perine, sean tucker, sione vaki, will shipley; added: brian robinson, bucky irving, david montgomery, george holani, jadarian price, kaleb johnson, kendre miller, kenneth gainwell, marshawn lloyd, tank bigsby, treveyon henderson, tyjae spears; coverage_list:full_12_qb1/WR:warn -- list changed (72 -> 77): dropped: brandon aiyuk, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, konata mumpfield, malachi fields, omar cooper jr, ryan flournoy, ted hurst iii, treylon burks, xavier hutchinson; added: alec pierce, chris bell, courtland sutton, dezhaun stribling, dontayvion wicks, jauan jennings, kalif raymond, kayshon boutte, malik washington, michael pittman, michael wilson, puka nacua, quentin johnston, rashid shaheed, rashod bateman, roman wilson, terry mclaurin, tre harris, tyreek hill, wandale robinson; coverage_list:full_12_qb1/TE:warn -- list changed (26 -> 27): dropped: cade otton, chig okonkwo, michael mayer, mike gesicki, sam roush; added: jake ferguson, juwan johnson, kenyon sadiq, oronde gadsden ii, terrance ferguson, tucker kraft. A hold means a human must review first; the chain will not override it.",
-      "promoted": 0,
+      "status": "ok",
+      "stage": "complete",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr | fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr | fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr | fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+      "promoted": 3,
       "sections": 3,
-      "list_change_warnings": [],
-      "held": true,
-      "held_reason": "review hold",
-      "failed_stage": "review",
-      "rolled_back": 0,
-      "rolled_back_records": [],
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 15",
-        "content_vintage": "Week 15",
-        "content_week": 15
-      },
-      "weeks_behind": 1,
-      "hold_severity": "amber"
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr",
+        "fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr",
+        "fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/RB list 60 -> 61: dropped keaton mitchell; added seth mcgowan, tyrone tracy jr",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -198,8 +185,8 @@
     }
   },
   "reindex_fixture": {
-    "status": "skipped",
-    "detail": "skipped: sources failed: all review-gated sources held"
+    "status": "ok",
+    "detail": "re-index and rank guard ok"
   },
   "source_vintages": {
     "usatoday": {
@@ -209,9 +196,9 @@
       "lagging_one_week": false
     },
     "fantasycalc": {
-      "content_vintage": null,
-      "content_week": null,
-      "health_status": "missing",
+      "content_vintage": "Week 16",
+      "content_week": 16,
+      "health_status": "ok",
       "lagging_one_week": false
     },
     "fantasypros": {
@@ -250,7 +237,7 @@
       "served_week": 13,
       "label_week": 13,
       "published_at": "2026-12-01T20:28:09+00:00",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 3,
       "state": "final",
@@ -262,7 +249,7 @@
       "served_week": 16,
       "label_week": 16,
       "published_at": "2026-12-22",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -273,7 +260,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-21",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 1,
       "state": "lagging",
@@ -281,21 +268,21 @@
       "stale_after": "2026-12-24T12:00:00-06:00"
     },
     "fantasycalc": {
-      "served_week": 15,
-      "label_week": 15,
-      "published_at": "2026-12-21T00:05:52+00:00",
-      "basis": "history_index",
+      "served_week": 16,
+      "label_week": 16,
+      "published_at": "2026-12-22T09:14:02+00:00",
+      "basis": "section_label",
       "expected_week": 16,
-      "weeks_behind": 1,
-      "state": "lagging",
+      "weeks_behind": 0,
+      "state": "current",
       "stale": false,
-      "stale_after": "2026-12-24T12:00:00-06:00"
+      "stale_after": null
     },
     "fantasypros": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-24",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 4,
       "state": "final",
@@ -307,7 +294,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-21",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 1,
       "state": "lagging",
@@ -318,7 +305,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-25",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 4,
       "state": "final",
@@ -330,7 +317,6 @@
   "stale_sources": [],
   "lagging_sources": [
     "espn",
-    "fantasycalc",
     "razzball"
   ],
   "final_sources": [
@@ -338,5 +324,22 @@
     "fantasypros",
     "usatoday"
   ],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: ['cbsros_vorp: prior week identical to the served values'] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "Makefile:740: data-gate"
+    ],
+    "detail": "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs\nAssertionError: Lists differ: ['cbsros_vorp: prior week identical to the served values'] != []",
+    "recorded_at": "2026-12-22T13:17:18.787998+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
+  }
 }
