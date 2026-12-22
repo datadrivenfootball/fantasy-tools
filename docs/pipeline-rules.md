@@ -259,3 +259,6 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   was filed as Week 16, matched the Week 15 capture, and post-rebuild
   validation (`test_week_history` "prior week identical to the served
   values") correctly refused to publish.
+  Capture weeks (`capture_calendar` in the CBS ROS and Razzball savers) use
+  the same New York day; `pipelines/lib/projection_capture.py` phase and
+  due-window math is still UTC (JEG-2045).
