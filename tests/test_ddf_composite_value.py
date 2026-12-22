@@ -292,6 +292,8 @@ RANK = """async () => {""" + HELPERS + """
     const slots = P.reduce((a, pos) => a + alloc[pos].lineup, 0);
     const rostered = P.reduce((a, pos) => a + alloc[pos].rostered, 0);
     if (slots !== teams * sum(shape)) problems.push(`${tag}: allocation starts ${slots}, slots ${teams * sum(shape)}`);
+    // JEG-1944 option A: the ALL line is the allocation total, which is the league's roster seats.
+    if (rostered !== teams * (sum(shape) + shape.BENCH)) problems.push(`${tag}: allocation rostered ${rostered}, seats ${teams * (sum(shape) + shape.BENCH)}`);
     if (starters > slots) problems.push(`${tag}: ${starters} DDF starters, slots ${slots}`);
     if (bench > rostered - slots) problems.push(`${tag}: ${bench} DDF bench, bench seats ${rostered - slots}`);
     for (const pos of ['ALL', 'QB', 'RB', 'WR', 'TE', 'FLEX']) {
@@ -307,8 +309,16 @@ RANK = """async () => {""" + HELPERS + """
       const s = rows.filter(r => r.ddfTier === 'starter').length;
       const n = s + rows.filter(r => r.ddfTier === 'bench').length;
       const at = k => Math.max(1, Math.min(rows.length, k + 0.5));
-      if (zones.starter_to_bench !== at(s)) problems.push(`${t}: starter zone ${zones.starter_to_bench}, DDF starters ${s}`);
-      if (zones.bench_to_waiver !== at(n)) problems.push(`${t}: bench zone ${zones.bench_to_waiver}, DDF rostered ${n}`);
+      if (pos === 'ALL') {
+        // JEG-1944 option A (Jeremy 2026-12-22): ALL keeps the league line (2026-10-03, both markers
+        // use roster ordinals), not the DDF tier counts. ALL has no single position to cut by, and
+        // zero-value (waiver-tier) rows may fill rostered seats, so they can sit on the bench side.
+        if (zones.starter_to_bench !== at(slots)) problems.push(`${t}: starter zone ${zones.starter_to_bench}, league starters ${slots}`);
+        if (zones.bench_to_waiver !== at(rostered)) problems.push(`${t}: bench zone ${zones.bench_to_waiver}, league rostered ${rostered}`);
+      } else {
+        if (zones.starter_to_bench !== at(s)) problems.push(`${t}: starter zone ${zones.starter_to_bench}, DDF starters ${s}`);
+        if (zones.bench_to_waiver !== at(n)) problems.push(`${t}: bench zone ${zones.bench_to_waiver}, DDF rostered ${n}`);
+      }
       if (P.includes(pos)) {
         // Across distinct values within one position, tiers are a prefix of
         // DDF order. Exact per-player VP-7.3 tie breaks are checked above.
