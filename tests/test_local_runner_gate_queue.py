@@ -14,6 +14,7 @@ ten times slower than the others, so under the old first-to-poll rule a later
 waiter would win.
 """
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -98,8 +99,16 @@ class GateQueue(unittest.TestCase):
         self.procs.append(p)
         return p
 
+    # JEG-2036: match only real tickets (<20-digit ns>.<pid>); Python's glob("*")
+    # also returns dot files such as .new.<pid>, which are run-lock.sh temp
+    # files, not tickets. Including them causes the test to SIGKILL the shell's
+    # rename helper and leave the temp file behind.
+    _TICKET_RE = re.compile(r"^\d{20}\.\d+$")
+
     def _tickets(self):
-        return sorted(p.name for p in self.queue.glob("*")) if self.queue.exists() else []
+        if not self.queue.exists():
+            return []
+        return sorted(p.name for p in self.queue.glob("*") if self._TICKET_RE.match(p.name))
 
     def _claims(self):
         return sorted(p.name for p in self.claims.glob("*")) if self.claims.exists() else []
