@@ -1,8 +1,8 @@
 {
- "run_at": "2026-12-20T16:46:15+00:00",
+ "run_at": "2026-12-21T12:43:33+00:00",
  "season": 2026,
  "dry_run": false,
- "pulled_at": "2026-12-20T16:45:37+00:00",
+ "pulled_at": "2026-12-21T12:42:59+00:00",
  "played_weeks": [
   1,
   2,
@@ -17,7 +17,8 @@
   11,
   12,
   13,
-  14
+  14,
+  15
  ],
  "actual_weeks": [
   1,
@@ -37,14 +38,14 @@
   15
  ],
  "actuals": {
-  "rows_in": 5606,
-  "resolved": 5599,
+  "rows_in": 5924,
+  "resolved": 5916,
   "resolved_by": {
-   "espn_id->gsis_id": 816,
-   "espn_id->name": 610,
-   "name": 4173
+   "espn_id->gsis_id": 855,
+   "espn_id->name": 646,
+   "name": 4415
   },
-  "n_unresolved": 7,
+  "n_unresolved": 8,
   "unresolved": [
    {
     "espn_id": "4694237",
@@ -94,12 +95,19 @@
     "pos": "TE",
     "week": 15,
     "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 15,
+    "why": "name: inactive"
    }
   ],
   "n_no_game": 0,
   "no_game": [],
-  "to_upsert": 2852,
-  "no_offensive_line_skipped": 1292,
+  "to_upsert": 3081,
+  "no_offensive_line_skipped": 1380,
   "comparison_with_existing": {
    "by_position": {
     "QB": {
@@ -253,41 +261,41 @@
    12,
    13,
    14,
-   15
+   15,
+   16
   ],
   "rows_written": 0,
-  "unchanged_skipped": 23151,
-  "unresolved_rows": 5,
-  "no_game_skipped": 1210
+  "unchanged_skipped": 24921,
+  "unresolved_rows": 7,
+  "no_game_skipped": 1261
  },
  "captures": {
   "target_weeks": [
-   15,
    16,
    17,
    18
   ],
-  "rows": 7680,
-  "unresolved_rows": 8,
+  "rows": 5769,
+  "unresolved_rows": 6,
   "source_week": 15,
-  "phase": "sunday",
+  "phase": "midweek",
   "written": 0,
   "note": "capture for this content week and phase already stored; first one wins"
  },
- "resolved_share": 0.9988,
+ "resolved_share": 0.9986,
  "written": {
-  "player_game_stats": 2852,
+  "player_game_stats": 3081,
   "projection_snapshots": 0
  },
  "warehouse": {
   "unresolved_rows": 8,
-  "rows": 2568,
+  "rows": 2571,
   "rows_by_week": {
    "15": 642,
-   "16": 642,
-   "17": 642,
-   "18": 642
+   "16": 643,
+   "17": 643,
+   "18": 643
   },
-  "written": 2568
+  "written": 2571
  }
 }

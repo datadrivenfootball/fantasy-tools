@@ -2,6 +2,10 @@
 
 Methods tried, what held, what failed. One line each, newest last.
 
+**New learnings go in [`docs/draft-tool/learnings/`](learnings/) as individual files (JEG-2020, 2026-12-21). Do not append here.**
+
+No new PR appends here after 2026-12-21; lines from draft PRs opened before then may still land as they merge.
+
 - Ours picks by source availability (Vegas prop per stat, else projection, else market); it does not average sources (Jeremy, 2026-11-27).
 - With no chart source, `runValuePipeline`'s blended DDF Value is empty; read the projections version instead (2026-11-27).
 - A Vegas source that lists only prop players distorts every other player through its own replacement line; Vegas must cover the projection's pool (review of f0fcfb1, 2026-11-27).
@@ -18,8 +22,7 @@ Methods tried, what held, what failed. One line each, newest last.
 - A paste reader built on reconstructed pages read neither real page: Yahoo's real settings page was taken for ESPN's ("Defense/Special Teams") and both layouts differed. Only real page text is evidence (Jeremy's pastes, 2026-11-28).
 - A reconstructed API fixture written by the same hand as the reader carries the same mistakes: ESPN stat 42 (receiving yard) and 53 (reception) were swapped in both, so a PPR league priced WR1 at $57 instead of $36 while every test passed. Pin IDs against the live reader and its fixture (`app/next/espn-import.js`, `tests/fixtures/espn/settings.json`) (Opus review, 2026-11-30).
 - Backtest prices only match the board when the backtest builds its player set with the board's own join (`DraftData.assemble` on the pull's rows); a separate name join dropped market-only players and took the last book's line, drifting $1-2 per player. Pinned by `BoardEqualsBacktest` (2026-11-30).
-- Clearing price alone is a poor buy signal: with one rival far above the rest it sits at w2 + $1 (the $1 opener + $1), so "walk-away >= clearing + $2" flags players we cannot win (worked example P5: clearing $2, cost to win $20.75). Bid now compares against the cost to win (top rival's limit + $1); the clearing price survives as the separate `cheapRoom` note (Jeremy, 2026-12-17, option C; JEG-1957). Under the new rule the worked example has no Bid at all in a normal room, so a Bid test needs a cold room (tendency 0.3 on P6).
-- A single `tendency` option is wrong for any call that loops over players (`nominationPlays`): room heat is per player (band and tier), so the hook must be built per key (`tendencyFor`) (JEG-1940, 2026-12-17).
+- Snake P(gone) must stay in logs: a far-tail normal CDF (z below about -8 with the erf series, -38 in doubles) rounds to 0 and silently drops rosterable players, and the multiplier that makes the window add up can exceed any fixed ceiling. Derive the bisection bracket from the weights instead of hard-coding it (Codex P2s on PR #2660, 2026-12-20).
 - A registry-only PR (JEG-1882, PR 2624) cannot pass its own gate: the gate reads the registry from `origin/main`, which lacks the new entry, so the PR fails the exact test it exists to register. Resolution: high-risk review of the entry, then an explicit admin-merge decision because the gate failure is the entry itself; re-gate the dependent PR afterward (JEG-1838 / PR 2199, 2026-12-14).
 - CSS specificity: a `.warn` rule with `font-size: 13px` beats `.tag`'s `11px` for elements that carry both classes. Place the more-specific rule (`.tag.warn`) after the broader one; a 390px regression test caught the stale-banner overflow (JEG-1838, 2026-12-10).
 - Settings provenance must be carried by field name, not inferred from the numeric value: a field that happens to equal its default is still `imported` if it came from the paste (JEG-1838, 2026-12-08).
