@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T03:12:17.143062+00:00",
+  "generated_at": "2026-12-22T03:24:08.732780+00:00",
   "repo": "datadrivenfootball/fantasy-tools",
   "workflows": [
     {
@@ -1898,17 +1898,26 @@
         "schedule": "On push to main",
         "key_task": "Production deployment"
       },
-      "health": "fail",
+      "health": "running",
       "last_run": {
-        "created_at": "2026-12-22T02:21:37Z",
-        "updated_at": "2026-12-22T02:45:23Z",
-        "status": "completed",
-        "conclusion": "failure",
+        "created_at": "2026-12-22T03:12:24Z",
+        "updated_at": "2026-12-22T03:22:39Z",
+        "status": "in_progress",
+        "conclusion": null,
         "event": "push",
-        "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50953179507",
-        "duration_s": 1426
+        "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50960940934",
+        "duration_s": 615
       },
       "recent_runs": [
+        {
+          "created_at": "2026-12-22T03:12:24Z",
+          "updated_at": "2026-12-22T03:22:39Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "event": "push",
+          "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50960940934",
+          "duration_s": 615
+        },
         {
           "created_at": "2026-12-22T02:21:37Z",
           "updated_at": "2026-12-22T02:45:23Z",
@@ -1944,22 +1953,13 @@
           "event": "push",
           "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50944819466",
           "duration_s": 1041
-        },
-        {
-          "created_at": "2026-12-22T01:17:56Z",
-          "updated_at": "2026-12-22T01:27:48Z",
-          "status": "completed",
-          "conclusion": "cancelled",
-          "event": "push",
-          "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/50943254544",
-          "duration_s": 592
         }
       ],
       "recent_failures": 4,
-      "consecutive_failures": 4,
+      "consecutive_failures": 0,
       "last_success_at": null,
-      "failing_streak": true,
-      "alert_needed": true
+      "failing_streak": false,
+      "alert_needed": false
     },
     {
       "id": 377507485,
@@ -2146,10 +2146,10 @@
     "active": 29,
     "healthy": 23,
     "warn": 0,
-    "failing": 7,
-    "running": 0,
-    "failing_streak_count": 6,
-    "alert_needed_count": 6,
+    "failing": 6,
+    "running": 1,
+    "failing_streak_count": 5,
+    "alert_needed_count": 5,
     "max_consecutive_failures": 5,
     "gaps_count": 25
   }
