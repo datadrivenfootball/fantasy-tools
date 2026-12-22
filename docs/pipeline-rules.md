@@ -241,3 +241,14 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   Rule"). Each source gets: raw snapshot format, parser/normalizer,
   fail-closed identity matching, reference artifact update, and a test proving
   nulls, zeros, and player keys behave correctly.
+- Post-rebuild validation (`make validate-data` in rebuild-chain.yml) runs the
+  unit tests against the freshly rebuilt candidate fixture, not the committed
+  one. A test that builds rows from `data/fixtures/current/` must pick the
+  players it needs by value (for example the anchor's top N per position),
+  never by key order: dict order is alphabetical, and a new snapshot can make
+  the first N names all worthless. JEG-2026 (2026-12-21): ESPN's Dec 21
+  snapshot priced none of the 12 alphabetical full_12 TEs, the USA Today
+  reindex test fed an all-zero TE pie, the reindex failed closed as designed,
+  and no rebuild published from 00:24 UTC that day. To replay a failed chain's
+  candidate, extract `data/fixtures/current/*.json` from the tarball in
+  `~/ddf-runner/artifacts/<run>/1/candidate-evidence/candidate-evidence.zip`.
