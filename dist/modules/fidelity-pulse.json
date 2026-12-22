@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-22T12:40:40.701847Z",
- "run_id": "80fa0f01-7fad-45bc-b411-aabb1768ad18",
+ "checked_at": "2026-12-22T15:40:32.716794Z",
+ "run_id": "aeb3b362-6883-4327-9ebb-ac7f85b9636d",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -31,9 +31,9 @@
    ],
    "hold_level": "red",
    "reason": "fidelity: scrape_validity",
-   "identity": "fcwk16_2026-12-22t0914_v1",
+   "identity": "fcwk16_2026-12-22t1515_v1",
    "measured_site": "2026-12-21T00:05:52+00:00",
-   "since": "2026-12-22T12:40:40.701847Z",
+   "since": "2026-12-22T15:40:32.716794Z",
    "summary": "player count dropped vs week 14: stored TE 29->27, chart TE 29->26"
   },
   "espn": {
@@ -44,9 +44,9 @@
    ],
    "hold_level": "amber",
    "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-21@2026-12-21T23:26:24.303196Z",
+   "identity": "2026-12-22@2026-12-22T15:26:25.350088Z",
    "measured_site": "2026-12-20",
-   "since": "2026-12-22T12:40:40.701847Z",
+   "since": "2026-12-22T15:40:32.716794Z",
    "summary": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 335 players without 2026 weekly projection blocks s"
   },
   "cbsros": {
@@ -56,10 +56,10 @@
    ],
    "hold_level": "amber",
    "reason": "fidelity: stored_vs_chart",
-   "identity": "2026-12-22@2026-12-22T03:26:24.813100Z",
+   "identity": "2026-12-22@2026-12-22T15:26:30.274747Z",
    "measured_site": "2026-12-20",
-   "since": "2026-12-22T12:40:40.701847Z",
-   "summary": "1092/1092 chart values equal stored snapshot 2026-12-20 (per game, 3 decimals); newer stored snapshot 2026-12-22 is not on the chart yet: 842 values changed, 21 added, 19 dropped"
+   "since": "2026-12-22T15:40:32.716794Z",
+   "summary": "1092/1092 chart values equal stored snapshot 2026-12-20 (per game, 3 decimals); newer stored snapshot 2026-12-22 is not on the chart yet: 855 values changed, 22 added, 20 dropped"
   },
   "razzball": {
    "stage": "publisher_vs_stored",
@@ -69,7 +69,7 @@
    ],
    "hold_level": "amber",
    "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-21@2026-12-22T07:26:09.676673Z",
+   "identity": "2026-12-21@2026-12-22T15:26:29.178084Z",
    "measured_site": "2026-12-19",
    "since": "2026-12-20T15:52:44.026994Z",
    "summary": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
@@ -83,7 +83,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-22T12:40:40.701847Z",
+   "since": "2026-12-22T15:40:32.716794Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -95,7 +95,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-21@2026-12-21T16:46:54.735479Z",
    "measured_site": null,
-   "since": "2026-12-22T12:40:40.701847Z",
+   "since": "2026-12-22T15:40:32.716794Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -310,17 +310,17 @@
    "status": "red",
    "stored_week": 16,
    "chart_week": 15,
-   "stored_bake": "fcwk16_2026-12-22t0914_v1",
+   "stored_bake": "fcwk16_2026-12-22t1515_v1",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "180/1134 values match exactly across 6 columns; 954 of 1134 values moved since the save at 2026-12-22T09:14:12.518505Z (largest 50%; 0 outside the max(25%, 50) band: none)",
+     "status": "green",
+     "summary": "1134/1134 values match exactly across 6 columns",
      "counts": {
       "publisher_players": 189,
       "stored_players": 189,
       "compared": 1134,
-      "matched": 180,
-      "mismatched": 954,
+      "matched": 1134,
+      "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -330,140 +330,59 @@
      "url": "https://api.fantasycalc.com/values/current (12 teams, 1 and 2 QB, 3 scorings)",
      "page_week": null,
      "page_modified": null,
-     "bake_id": "fcwk16_2026-12-22t0914_v1",
-     "bake_saved_at": "2026-12-22T09:14:12.518505Z",
+     "bake_id": "fcwk16_2026-12-22t1515_v1",
+     "bake_saved_at": "2026-12-22T15:15:35.078906Z",
      "grains": {
       "full|1": {
        "left": 189,
        "right": 189,
-       "mismatched": 158,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "full|2": {
        "left": 189,
        "right": 189,
-       "mismatched": 160,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "half|1": {
        "left": 189,
        "right": 189,
-       "mismatched": 158,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "half|2": {
        "left": 189,
        "right": 189,
-       "mismatched": 160,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 189,
        "right": 189,
-       "mismatched": 158,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       },
       "std|2": {
        "left": 189,
        "right": 189,
-       "mismatched": 160,
+       "mismatched": 0,
        "missing": 0,
        "extra": 0
       }
      },
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 171,
-       "name": "Jeremiyah Love",
-       "pos": "RB",
-       "left": "2859",
-       "right": 3016.0,
-       "delta": 157.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 171,
-       "name": "Jeremiyah Love",
-       "pos": "RB",
-       "left": "2843",
-       "right": 2999.0,
-       "delta": 156.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 171,
-       "name": "Jeremiyah Love",
-       "pos": "RB",
-       "left": "2841",
-       "right": 2997.0,
-       "delta": 156.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3594,
-       "name": "Patrick Mahomes",
-       "pos": "QB",
-       "left": "5905",
-       "right": 5766.0,
-       "delta": -139.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3594,
-       "name": "Patrick Mahomes",
-       "pos": "QB",
-       "left": "5909",
-       "right": 5770.0,
-       "delta": -139.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|2",
-       "player_key": 3594,
-       "name": "Patrick Mahomes",
-       "pos": "QB",
-       "left": "5839",
-       "right": 5701.0,
-       "delta": -138.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|2",
-       "player_key": 3892,
-       "name": "Justin Jefferson",
-       "pos": "WR",
-       "left": "7509",
-       "right": 7375.0,
-       "delta": -134.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|2",
-       "player_key": 3892,
-       "name": "Justin Jefferson",
-       "pos": "WR",
-       "left": "7458",
-       "right": 7324.0,
-       "delta": -134.0
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": []
     },
     "stored_vs_chart": {
      "status": "amber",
-     "summary": "1134/1134 chart values equal stored bake fcwk15_2026-12-21t0005_v1; newer stored bake fcwk16_2026-12-22t0914_v1 (week 16, saved 2026-12-22T09:14:12.518505Z) is not on the chart yet: 1080 values changed, 18 added, 18 dropped",
+     "summary": "1134/1134 chart values equal stored bake fcwk15_2026-12-21t0005_v1; newer stored bake fcwk16_2026-12-22t1515_v1 (week 16, saved 2026-12-22T15:15:35.078906Z) is not on the chart yet: 1094 values changed, 18 added, 18 dropped",
      "counts": {
       "chart_players": 189,
       "stored_players": 189,
@@ -480,11 +399,11 @@
      "bake_id": "fcwk15_2026-12-21t0005_v1",
      "bake_saved_at": "2026-12-21T00:06:03.257100Z",
      "behind": {
-      "bake_id": "fcwk16_2026-12-22t0914_v1",
-      "saved_at": "2026-12-22T09:14:12.518505Z",
-      "pulled_at": "2026-12-22T09:14:02Z",
+      "bake_id": "fcwk16_2026-12-22t1515_v1",
+      "saved_at": "2026-12-22T15:15:35.078906Z",
+      "pulled_at": "2026-12-22T15:15:25Z",
       "week": 16,
-      "changed_values": 1080,
+      "changed_values": 1094,
       "added": 18,
       "dropped": 18
      },
@@ -538,7 +457,7 @@
     },
     "freshness": {
      "status": "amber",
-     "summary": "content week 16 opened 1 h ago; chart still shows FantasyCalc week 15",
+     "summary": "content week 16 opened 4 h ago; chart still shows FantasyCalc week 15",
      "chart_week": 15,
      "publisher_week": 16
     },
@@ -607,96 +526,7 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 171,
-     "name": "Jeremiyah Love",
-     "pos": "RB",
-     "left": "2859",
-     "right": 3016.0,
-     "delta": 157.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 171,
-     "name": "Jeremiyah Love",
-     "pos": "RB",
-     "left": "2843",
-     "right": 2999.0,
-     "delta": 156.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 171,
-     "name": "Jeremiyah Love",
-     "pos": "RB",
-     "left": "2841",
-     "right": 2997.0,
-     "delta": 156.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3594,
-     "name": "Patrick Mahomes",
-     "pos": "QB",
-     "left": "5905",
-     "right": 5766.0,
-     "delta": -139.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3594,
-     "name": "Patrick Mahomes",
-     "pos": "QB",
-     "left": "5909",
-     "right": 5770.0,
-     "delta": -139.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|2",
-     "player_key": 3594,
-     "name": "Patrick Mahomes",
-     "pos": "QB",
-     "left": "5839",
-     "right": 5701.0,
-     "delta": -138.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|2",
-     "player_key": 3892,
-     "name": "Justin Jefferson",
-     "pos": "WR",
-     "left": "7509",
-     "right": 7375.0,
-     "delta": -134.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|2",
-     "player_key": 3892,
-     "name": "Justin Jefferson",
-     "pos": "WR",
-     "left": "7458",
-     "right": 7324.0,
-     "delta": -134.0
-    }
-   ],
+   "worst_examples": [],
    "held": null,
    "hold": {
     "stage": "scrape_validity",
@@ -705,9 +535,9 @@
     ],
     "hold_level": "red",
     "reason": "fidelity: scrape_validity",
-    "identity": "fcwk16_2026-12-22t0914_v1",
+    "identity": "fcwk16_2026-12-22t1515_v1",
     "measured_site": "2026-12-21T00:05:52+00:00",
-    "since": "2026-12-22T12:40:40.701847Z",
+    "since": "2026-12-22T15:40:32.716794Z",
     "summary": "player count dropped vs week 14: stored TE 29->27, chart TE 29->26"
    }
   },
@@ -1141,9 +971,9 @@
    "stored_week": null,
    "chart_week": null,
    "content_week": 16,
-   "stored_snapshot": "2026-12-21",
+   "stored_snapshot": "2026-12-22",
    "chart_snapshot": "2026-12-20",
-   "stored_bake": "2026-12-21",
+   "stored_bake": "2026-12-22",
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
@@ -1162,8 +992,8 @@
      },
      "url": "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leaguedefaults/3?scoringPeriodId=0&view=kona_player_info",
      "publisher_vintage": null,
-     "stored_snapshot": "2026-12-21",
-     "stored_saved_at": "2026-12-21T23:26:24.303196Z",
+     "stored_snapshot": "2026-12-22",
+     "stored_saved_at": "2026-12-22T15:26:25.350088Z",
      "grains": {
       "full|1": {
        "left": 642,
@@ -1207,16 +1037,16 @@
     },
     "stored_vs_chart": {
      "status": "amber",
-     "summary": "the chart's snapshot 2026-12-20 is no longer stored: the stored set is now 2026-12-21; the chart is behind until the next chain run rebuilds it",
+     "summary": "the chart's snapshot 2026-12-20 is no longer stored: the stored set is now 2026-12-22; the chart is behind until the next chain run rebuilds it",
      "chart_snapshot": "2026-12-20",
      "behind": {
-      "snapshot": "2026-12-21"
+      "snapshot": "2026-12-22"
      }
     },
     "freshness": {
      "status": "green",
-     "summary": "chart shows snapshot 2026-12-21 (stored has 2026-12-21, not published yet) (1 d old); the publisher prints no update date",
-     "chart_snapshot": "2026-12-21",
+     "summary": "chart shows snapshot 2026-12-22 (stored has 2026-12-22, not published yet) (0 d old); the publisher prints no update date",
+     "chart_snapshot": "2026-12-22",
      "publisher_vintage": null
     },
     "reference_vs_engine": {
@@ -1274,9 +1104,9 @@
     ],
     "hold_level": "amber",
     "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-21@2026-12-21T23:26:24.303196Z",
+    "identity": "2026-12-22@2026-12-22T15:26:25.350088Z",
     "measured_site": "2026-12-20",
-    "since": "2026-12-22T12:40:40.701847Z",
+    "since": "2026-12-22T15:40:32.716794Z",
     "summary": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 335 players without 2026 weekly projection blocks s"
    }
   },
@@ -1293,127 +1123,49 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "835/1053 values match exactly across 3 columns; 218 value mismatches, 3 publisher players not stored, 1 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint e429c5ec8699b60a0284e999 at the save, 04fd5bff82f34bd945aa4279 now); 2 publisher names do not resolve to a canonical player; 25 players at the page's last listed value swapped in or out (ties at the row cap: Cade Stover, Darnell Mooney, Demond Claiborne, Derius Davis, E.J. Jenkins, Emari Demercado, Foster Moreau, Grant Calcaterra, Harrison Bryant, Hunter Long, Ja'Tavion Sanders, Jelani Woods, Joe Mixon, J); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 2 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Riley Nowakowski (FB)']",
+     "summary": "1059/1059 values match exactly across 3 columns; 3 publisher names do not resolve to a canonical player; 24 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Cade Stover, Colson Yankoff, Dallen Bentley, Eli Heidenreich, Foster Moreau, Hunter Long, Ian Thomas, Isaiah Davis, Jack Stoll, Jaydn Ott, Jerome Ford, Joe Mixon, Justi); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 3 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Riley Nowakowski (FB)', 'Max Bredeson (FB)']",
      "counts": {
-      "publisher_players": 365,
+      "publisher_players": 364,
       "stored_players": 366,
-      "compared": 1053,
-      "matched": 835,
-      "mismatched": 218,
-      "missing_in_stored": 3,
-      "extra_in_stored": 1,
+      "compared": 1059,
+      "matched": 1059,
+      "mismatched": 0,
+      "missing_in_stored": 0,
+      "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 25,
-      "unresolved_names": 2
+      "list_churn": 24,
+      "unresolved_names": 3
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
      "stored_snapshot": "2026-12-22",
-     "stored_saved_at": "2026-12-22T03:26:24.813100Z",
+     "stored_saved_at": "2026-12-22T15:26:30.274747Z",
      "grains": {
       "full|1": {
-       "left": 365,
+       "left": 364,
        "right": 366,
-       "mismatched": 74,
-       "missing": 14,
-       "extra": 15
+       "mismatched": 0,
+       "missing": 11,
+       "extra": 13
       },
       "half|1": {
-       "left": 365,
+       "left": 364,
        "right": 366,
-       "mismatched": 74,
-       "missing": 14,
-       "extra": 15
+       "mismatched": 0,
+       "missing": 11,
+       "extra": 13
       },
       "std|1": {
-       "left": 365,
+       "left": 364,
        "right": 366,
-       "mismatched": 70,
-       "missing": 14,
-       "extra": 15
+       "mismatched": 0,
+       "missing": 11,
+       "extra": 13
       }
      },
-     "publisher_version": "changed",
+     "publisher_version": null,
      "resync": null,
-     "examples": [
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 3594,
-       "name": "Patrick Mahomes",
-       "pos": "QB",
-       "left": "61.3",
-       "right": 84.5,
-       "delta": 23.2
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 3594,
-       "name": "Patrick Mahomes",
-       "pos": "QB",
-       "left": "61.3",
-       "right": 84.5,
-       "delta": 23.2
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "std|1",
-       "player_key": 3594,
-       "name": "Patrick Mahomes",
-       "pos": "QB",
-       "left": "61.3",
-       "right": 84.5,
-       "delta": 23.2
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 1095,
-       "name": "Kenneth Walker III",
-       "pos": "RB",
-       "left": "52.6",
-       "right": 74.8,
-       "delta": 22.2
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 261,
-       "name": "Will Howard",
-       "pos": "QB",
-       "left": "30.8",
-       "right": 9.9,
-       "delta": -20.9
-      },
-      {
-       "type": "extra",
-       "grain": "full|1",
-       "player_key": 1121,
-       "name": "Xavier Worthy",
-       "pos": "WR",
-       "left": null,
-       "right": 23.7
-      },
-      {
-       "type": "extra",
-       "grain": "half|1",
-       "player_key": 1121,
-       "name": "Xavier Worthy",
-       "pos": "WR",
-       "left": null,
-       "right": 18.7
-      },
-      {
-       "type": "missing",
-       "grain": "full|1",
-       "player_key": 902,
-       "name": "Jalen Nailor",
-       "pos": "WR",
-       "left": "14.2",
-       "right": null
-      }
-     ],
+     "examples": [],
      "outside_universe": [],
      "unresolved": [
       {
@@ -1437,12 +1189,23 @@
         "half|1": "0.0",
         "std|1": "0"
        }
+      },
+      {
+       "name": "Max Bredeson",
+       "pos": "TE",
+       "team": "MIN",
+       "reason": "position_conflict",
+       "values": {
+        "full|1": "0",
+        "half|1": "0.0",
+        "std|1": "0"
+       }
       }
      ]
     },
     "stored_vs_chart": {
      "status": "amber",
-     "summary": "1092/1092 chart values equal stored snapshot 2026-12-20 (per game, 3 decimals); newer stored snapshot 2026-12-22 is not on the chart yet: 842 values changed, 21 added, 19 dropped",
+     "summary": "1092/1092 chart values equal stored snapshot 2026-12-20 (per game, 3 decimals); newer stored snapshot 2026-12-22 is not on the chart yet: 855 values changed, 22 added, 20 dropped",
      "counts": {
       "chart_players": 364,
       "stored_players": 364,
@@ -1458,9 +1221,9 @@
      "chart_snapshot": "2026-12-20",
      "behind": {
       "snapshot": "2026-12-22",
-      "changed_values": 842,
-      "added": 21,
-      "dropped": 19
+      "changed_values": 855,
+      "added": 22,
+      "dropped": 20
      },
      "grains": {
       "full|1": {
@@ -1510,7 +1273,7 @@
         "QB": 67,
         "RB": 100,
         "WR": 100,
-        "TE": 98
+        "TE": 97
        },
        "stored": {
         "QB": 67,
@@ -1545,93 +1308,7 @@
      }
     }
    },
-   "worst_examples": [
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 3594,
-     "name": "Patrick Mahomes",
-     "pos": "QB",
-     "left": "61.3",
-     "right": 84.5,
-     "delta": 23.2
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 3594,
-     "name": "Patrick Mahomes",
-     "pos": "QB",
-     "left": "61.3",
-     "right": 84.5,
-     "delta": 23.2
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "std|1",
-     "player_key": 3594,
-     "name": "Patrick Mahomes",
-     "pos": "QB",
-     "left": "61.3",
-     "right": 84.5,
-     "delta": 23.2
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 1095,
-     "name": "Kenneth Walker III",
-     "pos": "RB",
-     "left": "52.6",
-     "right": 74.8,
-     "delta": 22.2
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 261,
-     "name": "Will Howard",
-     "pos": "QB",
-     "left": "30.8",
-     "right": 9.9,
-     "delta": -20.9
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "extra",
-     "grain": "full|1",
-     "player_key": 1121,
-     "name": "Xavier Worthy",
-     "pos": "WR",
-     "left": null,
-     "right": 23.7
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "extra",
-     "grain": "half|1",
-     "player_key": 1121,
-     "name": "Xavier Worthy",
-     "pos": "WR",
-     "left": null,
-     "right": 18.7
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "missing",
-     "grain": "full|1",
-     "player_key": 902,
-     "name": "Jalen Nailor",
-     "pos": "WR",
-     "left": "14.2",
-     "right": null
-    }
-   ],
+   "worst_examples": [],
    "held": {
     "hold_level": "amber",
     "identity": "2026-12-20@2026-12-20T19:26:27.054671Z",
@@ -1648,10 +1325,10 @@
     ],
     "hold_level": "amber",
     "reason": "fidelity: stored_vs_chart",
-    "identity": "2026-12-22@2026-12-22T03:26:24.813100Z",
+    "identity": "2026-12-22@2026-12-22T15:26:30.274747Z",
     "measured_site": "2026-12-20",
-    "since": "2026-12-22T12:40:40.701847Z",
-    "summary": "1092/1092 chart values equal stored snapshot 2026-12-20 (per game, 3 decimals); newer stored snapshot 2026-12-22 is not on the chart yet: 842 values changed, 21 added, 19 dropped"
+    "since": "2026-12-22T15:40:32.716794Z",
+    "summary": "1092/1092 chart values equal stored snapshot 2026-12-20 (per game, 3 decimals); newer stored snapshot 2026-12-22 is not on the chart yet: 855 values changed, 22 added, 20 dropped"
    }
   },
   {
@@ -1683,7 +1360,7 @@
      "url": "https://football.razzball.com/projections-qb-restofseason/",
      "publisher_vintage": "2026-12-21",
      "stored_snapshot": "2026-12-21",
-     "stored_saved_at": "2026-12-22T07:26:09.676673Z",
+     "stored_saved_at": "2026-12-22T15:26:29.178084Z",
      "grains": {
       "full|1": {
        "left": 561,
@@ -1776,7 +1453,7 @@
     },
     "freshness": {
      "status": "amber",
-     "summary": "publisher updated 2026-12-21 (11 h ago); chart shows snapshot 2026-12-19; stored has 2026-12-21",
+     "summary": "publisher updated 2026-12-21 (14 h ago); chart shows snapshot 2026-12-19; stored has 2026-12-21",
      "chart_snapshot": "2026-12-19",
      "publisher_vintage": "2026-12-21"
     },
@@ -1848,7 +1525,7 @@
     ],
     "hold_level": "amber",
     "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-21@2026-12-22T07:26:09.676673Z",
+    "identity": "2026-12-21@2026-12-22T15:26:29.178084Z",
     "measured_site": "2026-12-19",
     "since": "2026-12-20T15:52:44.026994Z",
     "summary": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
@@ -1867,7 +1544,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "unknown",
-     "summary": "publisher not read: Draft Sharks page is 266378 bytes (< 1000000): bot wall or truncated",
+     "summary": "publisher not read: Draft Sharks page is 266377 bytes (< 1000000): bot wall or truncated",
      "url": "https://www.draftsharks.com/trade-value-chart"
     },
     "stored_vs_chart": {
@@ -1919,7 +1596,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-22T12:40:40.701847Z",
+    "since": "2026-12-22T15:40:32.716794Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1988,7 +1665,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-21@2026-12-21T16:46:54.735479Z",
     "measured_site": null,
-    "since": "2026-12-22T12:40:40.701847Z",
+    "since": "2026-12-22T15:40:32.716794Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -2026,5 +1703,5 @@
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": true
+ "holds_changed": false
 }
