@@ -828,6 +828,7 @@
   function render() {
     var main = $("app");
     if (!main) return;
+    if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
     var focusId = doc.activeElement && doc.activeElement.id;
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
