@@ -14,6 +14,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PR="${1:?usage: ci/local/merge-pr.sh <pr-number>}"
 SLUG="datadrivenfootball/fantasy-tools"
 GATE_RESULTS="${HOME}/ddf-runner/gates/results"
@@ -53,6 +54,15 @@ print(d["state"], d["isDraft"], d["baseRefName"], d["headRefOid"])')
 
 result="$(cat "${GATE_RESULTS}/${sha}" 2>/dev/null || true)"
 case "${result}" in
+  passed\ draft-lane*)
+    # Draft-lane result: re-verify the PR is still draft-only at this head (JEG-1955).
+    # If files were added since the gate ran, a new full gate is needed.
+    pr_files="$(gh api "repos/${SLUG}/pulls/${PR}/files" --jq '.[].filename' 2>/dev/null)" \
+      || fail "could not fetch the PR's changed-file list to verify draft-lane eligibility"
+    printf '%s\n' "${pr_files}" \
+      | python3 "${SCRIPT_DIR}/draft_gate.py" --check-draft-only /dev/stdin \
+      || fail "gate was draft-lane but the PR now touches non-draft paths; re-gate with the full gate: bash ci/local/pr-gate.sh --pr ${PR} ${sha}"
+    ;;
   passed*) ;;
   failed*) fail "the local gate FAILED at ${sha:0:9}: ${result#* * * }" ;;
   *) fail "no local gate result for head ${sha:0:9} yet. The poller gates open PRs one at a time (about 70 min each); or run: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;

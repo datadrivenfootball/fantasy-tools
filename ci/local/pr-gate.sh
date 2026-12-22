@@ -148,10 +148,20 @@ git worktree add -q --detach "${WT}" "${SHA}"
 post_status pending "Local gate running on this Mac"
 
 # Path-filtered PR workflows run only when the PR touches their paths, as on GitHub.
+# A PR that touches only draft paths runs the fast draft gate (~5 min) instead of
+# the full gate (~80 min) and records a "draft-lane" result (JEG-1955).
 CHANGED="$(mktemp)"
+DRAFT_LANE=0
 if base="$(git merge-base origin/main "${SHA}" 2>/dev/null)"; then
-  git diff --name-only "${base}" "${SHA}" > "${CHANGED}"
-  STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/gate_steps.py" "${WT}" "${CHANGED}")"
+  # --no-renames lists both sides of a move, so a file moved into a draft path
+  # still counts as a change to its old (non-draft) path (Codex P1 on PR 2646).
+  git diff --no-renames --name-only "${base}" "${SHA}" > "${CHANGED}"
+  if "${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --check-draft-only "${CHANGED}" 2>>"${LOG}"; then
+    DRAFT_LANE=1
+    STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --steps "${WT}")"
+  else
+    STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/gate_steps.py" "${WT}" "${CHANGED}")"
+  fi
 else
   STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/gate_steps.py" "${WT}")"
 fi
@@ -274,7 +284,8 @@ print(', '.join(sorted(set(d['entries'].values()))))
 " <<< "${check_json}")"
 }
 
-echo "PR gate for ${SHA} (${COUNT} steps). Full log: ${LOG}" | tee -a "${LOG}"
+[ "${DRAFT_LANE}" -eq 1 ] && GATE_TYPE="draft-lane" || GATE_TYPE="full"
+echo "PR gate for ${SHA} (${GATE_TYPE}, ${COUNT} steps). Full log: ${LOG}" | tee -a "${LOG}"
 failed=()
 inherited=()
 for i in $(seq 0 $((COUNT - 1))); do
@@ -332,8 +343,10 @@ if [ "${#failed[@]}" -gt 0 ]; then
 fi
 INHERIT_NOTE=""
 [ "${#inherited[@]}" -eq 0 ] || INHERIT_NOTE="; ${#inherited[@]} inherited from main"
-echo "passed${INHERIT_NOTE} ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
-post_status success "PR GATE PASSED (${COUNT} steps${INHERIT_NOTE})"
+LANE_NOTE=""
+[ "${DRAFT_LANE}" -eq 0 ] || LANE_NOTE=" draft-lane"
+echo "passed${LANE_NOTE}${INHERIT_NOTE} ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
+post_status success "PR GATE PASSED (${GATE_TYPE}, ${COUNT} steps${INHERIT_NOTE})"
 comment_pr "PASSED"
 rm -f "${SUMMARY}"
-echo "PR GATE PASSED ${SHA}${INHERIT_NOTE}" | tee -a "${LOG}"
+echo "PR GATE PASSED ${SHA}${LANE_NOTE}${INHERIT_NOTE}" | tee -a "${LOG}"

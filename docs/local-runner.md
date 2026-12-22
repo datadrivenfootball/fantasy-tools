@@ -178,6 +178,37 @@ in `~/ddf-runner/gates/results/main-<main sha>-<snapshot tree>-tests.json`.
 The rule takes effect for PR gates once this change is merged and installed in
 `~/ddf-runner/ci/local/`.
 
+## Draft fast gate (JEG-1955)
+
+A PR that touches **only** draft-lane paths runs a 5-minute draft gate instead
+of the full 80-minute gate. The gate posts the same `local-gate` commit status
+and a PR comment, but with a `draft-lane` result.
+
+**Draft-lane paths** (every changed path must match at least one):
+
+| Pattern | Examples |
+|---|---|
+| `app/draft/**` | `app/draft/index.html`, `app/draft/draft-core.js` |
+| `docs/draft-tool/**` | `docs/draft-tool/process.md` |
+| `tests/test_draft_*` | `tests/test_draft_core.py` |
+| `tests/draft_*` | `tests/draft_app_fixture.py` |
+| `tools/draft_*` | `tools/draft_values.mjs` |
+
+Any path outside these patterns falls back to the full gate automatically.
+
+**What the draft gate runs** (in order):
+
+1. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
+2. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
+3. Page render test (`tests/registry/draft_publish.txt`).
+
+The draft gate result file starts `passed draft-lane …`. `merge-pr.sh` accepts
+it only after re-checking that the PR's current file list is still draft-only.
+If a force-push added non-draft paths since the gate ran, `merge-pr.sh` refuses
+and prints the command to run a full gate.
+
+The path rule is pinned in `tests/registry/draft_fast_gate_paths.txt`.
+
 ## Avoiding merge conflicts
 
 Measured on main, 30 days to 2026-11-30: the Makefile took 77 human commits,
