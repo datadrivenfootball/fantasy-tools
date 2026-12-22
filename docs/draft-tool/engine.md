@@ -513,3 +513,50 @@ and the nomination plays; it never moves walk-away, buy limit or rule B (no
 rival estimate enters them). Pinned in `tests/test_draft_opponent_model.py`,
 with a per-sale timing check (board, heat, flags for every player and the
 plays: about 5 ms median, 11 ms worst on the 12-team fixture).
+
+## Nomination suggestions (JEG-1676, `?beta=nominations`)
+
+`DraftNominations.suggest(state, options)` (`app/draft/draft-nominations.js`)
+returns the top three nominations, each labeled with its play, a one-line
+reason, the opening bid (`open`) and the most we bid (`stopAt`). It reads the
+opponent model above (`opponentBoard`, one inflation cache) and `boardRow`;
+options pass `tiers` (the model's, for Tier cliff) and `tendencyFor` (room
+heat). The page shows it in a "Nominate next" card above Inflation only with
+`?beta=nominations`; clicking a suggestion selects the player. With the flag
+off nothing is computed and the board is byte-identical (pinned in
+`tests/test_draft_nominations_render.py`).
+
+Decisions (Jeremy, 2026-12-14, on JEG-1668): N1 automatic mix, N2 buy as soon
+as a target shows Uncontested and, past a third of the room's money spent,
+drain only when it does not delay a target, N3 drain = clearing >= walk-away
++ $3 with two or more rivals with a starting need who can pay it, N4 top
+three, one per play where possible.
+
+| Play | Fires when (we can roster him; QB/RB/WR/TE only) | Pick | Stop at |
+| --- | --- | --- | --- |
+| Uncontested buy | A target (worth to our roster >= cost to win + $2, buy limit >= cost to win) with the Uncontested flag | Most worth over cost to win | Buy limit |
+| Drain | Not a target; clearing >= walk-away + $3; two or more rivals with an open starting slot and max bid >= clearing | Most clearing over walk-away | Push floor |
+| Tier cliff | Past a third; Scarcity > 1.0 at a position where we have no open starting slot; the room's clearing >= our buy limit + $1 | Second-to-last player left in the best tier by our price (the last when one is left) | Push floor |
+| Price discovery | Under a third; not a target; room-price rank in the middle half of the room's open starting slots; two or more rivals with a starting need | Most rivals needing him, then closest to the band's middle | Push floor |
+| Endgame | Every rival who can roster him has max bid <= $2; our buy limit >= that + $1 | Most worth over the winning bid | Opens at the winning bid |
+
+**Order (N1, N2).** "Early" is under a third of the room's money spent
+(every team's starting budget, ours included). Early: Uncontested buy, Drain,
+Price discovery, Endgame. From a third on: Uncontested buy, Endgame, Tier
+cliff, and Drain only when no Uncontested buy is waiting. Each play takes its
+best player not already taken, in that order; then the list fills to three
+from the same order. A player qualifying for Endgame is left to Endgame.
+
+**Readings to confirm (questions on the PR):** "can pay it" in N3 is max bid
+>= the clearing price, so a runner-up bidding his whole max bid (clearing =
+his max + $1) does not count; "early" for Price discovery is the same third
+as N2; Tier cliff skips a player the room would sell below our buy limit (he
+is a buy for us, not an overpay).
+
+**Mock auction.** `tests/test_draft_nominations.py` runs a whole auction in
+the USO XVIII room (12 teams, $200, its nomination order and the order its
+players came up) on the synthetic board, with our nominations following the
+top suggestion: drain and discovery lead under a third spent, tier cliff and
+drain next, uncontested buys from about three quarters spent, endgame last.
+Each suggestion takes under 20 ms there; board + heat + suggestions per sale
+stays under 200 ms.

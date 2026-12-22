@@ -16,6 +16,9 @@
   "use strict";
 
   var C = root.DraftCore, D = root.DraftData, T = root.DraftTendencies, A = root.AnalystPaste;
+  // Phase 2 flags (JEG-1958): ?beta=nominations shows the nomination panel
+  // (JEG-1676). With the flag off nothing below draws or computes.
+  var F = root.DraftFlags, N = root.DraftNominations;
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -27,7 +30,7 @@
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
-    tend: { paste: "", label: "", read: null }, heat: null };
+    tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null };
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -133,6 +136,7 @@
   function recompute() {
     app.calc = C.board(app.state, app.model);
     app.heat = tendHeat();
+    app.noms = nominationsOn() ? nominations() : null;
     var avail = app.calc.derived.available;
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
     app.analystSignals = computeAnalystSignals();
@@ -420,7 +424,7 @@
   function sideHtml() {
     var inf = app.calc.inflation, s = app.state, teams = app.calc.derived.teams, maxBids = app.calc.board.maxBids;
     var usingPersonal = s.ourFactor !== "room" && inf.personal != null;
-    var h = '<div class="card"><h3>Inflation</h3><div class="row between"><div><div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' +
+    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div><div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' +
       pct(usingPersonal ? inf.personal : inf.room) + '</div><div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
       '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
       '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
@@ -795,6 +799,31 @@
   }
   function E() { return root.DraftEngine; }
 
+  // -------------------------------------- nominations (JEG-1676, Phase 2)
+  // Top three nomination suggestions, each labeled with its play
+  // (draft-nominations.js). Only with ?beta=nominations.
+  function nominationsOn() { return !!(app.flags && app.flags.isOn("nominations") && N); }
+  function nominations() {
+    var es = C.engineState(app.state, app.model, app.calc.derived);
+    var opts = { tiers: app.model.tiers };
+    if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
+    return N.suggest(es, opts);
+  }
+  function nominationsHtml() {
+    if (!app.noms) return "";
+    var r = app.noms;
+    var h = '<div class="card" id="nominations"><h3>Nominate next</h3><p class="small muted num">' + Math.round(r.spentShare * 100) + "% of the room's money spent · " +
+      (r.early ? "early: drain and price discovery" : "buys first; drain only with no buy waiting") + "</p>";
+    if (!r.suggestions.length) return h + '<p class="small muted" id="nom-none">No play fits now.</p></div>';
+    h += '<ol class="noms">';
+    r.suggestions.forEach(function (x) {
+      h += '<li data-play="' + x.play + '"><button type="button" class="nom" data-nom="' + esc(x.key) + '"><span class="play">' + esc(x.label) + "</span> <b>" +
+        esc(player(x.key).name) + '</b> <span class="muted">' + esc(x.pos) + '</span> <span class="num muted">open ' + money(x.open) + " · stop " + money(x.stopAt) + "</span></button>" +
+        '<div class="small">' + esc(x.reason) + "</div></li>";
+    });
+    return h + "</ol></div>";
+  }
+
   // ----------------------------------------------------------------- render
   function render() {
     var main = $("app");
@@ -904,6 +933,7 @@
     if (t.id === "help-open") return $("help").showModal();
     if (t.id === "help-close") return $("help").close();
     if (t.hasAttribute("data-buyer")) return sell(Number(t.getAttribute("data-buyer")));
+    if (t.hasAttribute("data-nom")) return select(t.getAttribute("data-nom"), true);
     if (t.hasAttribute("data-pos")) { app.pos = t.getAttribute("data-pos"); recompute(); return render(); }
     if (t.hasAttribute("data-vpos")) { app.vpos = t.getAttribute("data-vpos"); return render(); }
     if (t.hasAttribute("data-factor")) { app.state.ourFactor = t.getAttribute("data-factor"); return commit(); }
@@ -1101,6 +1131,7 @@
     var o = opts || root.DRAFT_PREVIEW || {};
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
+    app.flags = F && root.location ? F.fromQuery(new URLSearchParams(root.location.search).get("beta")) : null;
     bind();
     app.ready = loadData(o).then(function () { return loadState(o); }).then(function () {
       rebuild();
