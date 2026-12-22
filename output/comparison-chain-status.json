@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-22T03:17:25.916589+00:00",
+  "run_at": "2026-12-22T03:32:08.151316+00:00",
   "nfl_week": 15,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 3 weeks behind current Week 15. usatoday publishes on Tue.)\n",
@@ -18,7 +18,6 @@
   "held": [
     "cbs",
     "fantasypros",
-    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
@@ -71,19 +70,6 @@
       "weeks_behind": 3,
       "hold_severity": "red",
       "rolled_back": 0
-    },
-    "razzball": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "razzball",
-        "razzball_vorp"
-      ],
-      "sections": [
-        "razzball"
-      ],
-      "detail": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
-      "hold_severity": "amber",
-      "week": 15
     }
   },
   "runner": "github-actions",
@@ -179,7 +165,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-21 -> 12 DDF legs -> section; review passed (4380 values)",
+      "detail": "snapshot 2026-12-22 -> 12 DDF legs -> section; review passed (4392 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -187,7 +173,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-19 -> 12 DDF legs -> section; review passed (6384 values)",
+      "detail": "snapshot 2026-12-21 -> 12 DDF legs -> section; review passed (6384 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -228,15 +214,15 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-21",
-      "content_week": 15,
+      "content_vintage": "2026-12-22",
+      "content_week": 16,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-19",
+      "content_vintage": "2026-12-21",
       "content_week": 15,
-      "health_status": "warn",
+      "health_status": "ok",
       "lagging_one_week": false
     }
   },
@@ -254,9 +240,9 @@
       "final_week": 13
     },
     "cbsros": {
-      "served_week": 15,
-      "label_week": 15,
-      "published_at": "2026-12-21",
+      "served_week": 16,
+      "label_week": 16,
+      "published_at": "2026-12-22",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -301,7 +287,7 @@
     "razzball": {
       "served_week": 15,
       "label_week": 15,
-      "published_at": "2026-12-19",
+      "published_at": "2026-12-21",
       "basis": "section_label",
       "expected_week": 15,
       "weeks_behind": 0,
@@ -330,25 +316,17 @@
     "usatoday"
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
-  "fidelity_holds": {
-    "razzball": "fidelity: publisher_vs_stored"
-  },
   "post_rebuild_validation": {
     "status": "failed",
     "command": "make validate-data",
-    "failed_tests": [
-      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_anchor_pairs_by_player_key_not_slug",
-      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_moves_values_onto_anchor_scale",
-      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_preserves_rank_order_within_position",
-      "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_unmatched_anchor_identity_goes_to_review"
-    ],
+    "failed_tests": [],
     "assertions": [],
     "breaches": [],
     "make_targets": [
-      "Makefile:604: test-integration"
+      "Makefile:743: value-check-compare"
     ],
-    "detail": "ERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_anchor_pairs_by_player_key_not_slug\nERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_moves_values_onto_anchor_scale\nERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_reindex_preserves_rank_order_within_position\nERROR tests.test_cbs_usatoday_recurring.UsatodayReindexTest.test_unmatched_anchor_identity_goes_to_review",
-    "recorded_at": "2026-12-22T03:23:58.421595+00:00",
+    "detail": "make validate-data failed at Makefile:743: value-check-compare",
+    "recorded_at": "2026-12-22T03:37:15.604078+00:00",
     "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
