@@ -238,7 +238,9 @@ lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
   with `ls ~/ddf-runner/locks/run-queue.d`.
 - **Dead waiters are skipped.** A ticket whose pid is gone, or whose pid now
   belongs to a different process (start time differs, as after a reboot), is
-  deleted by the head waiter. A run's EXIT trap removes its own ticket.
+  deleted by the head waiter. A run's EXIT trap removes its own ticket. The
+  head waiter also removes stale `.new.<pid>` temp files left by SIGKILLed
+  waiters (JEG-2036); live pids' temp files are never touched.
 - **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
   when it has had no `pid` for 2 minutes. Only the head does this, so two
   waiters never race to clear and retake it.

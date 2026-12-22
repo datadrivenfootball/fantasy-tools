@@ -79,10 +79,20 @@ _run_ticket_live() {
 }
 
 # Sets RUN_QUEUE_HEAD to the oldest live ticket and deletes dead ones before it.
+# Also removes .new.<pid> temp files left by SIGKILLed waiters (JEG-2036):
+# the shell glob * skips dot files, so they would otherwise accumulate.
+# Never removes a .new.<pid> whose pid is still alive (owner may be mid-rename).
 _run_queue_head() {
   # Byte order: names are a 20-digit arrival key, so this is arrival order.
-  local LC_ALL=C t
+  local LC_ALL=C t pid
   RUN_QUEUE_HEAD=""
+  # Sweep .new.<pid> temp files whose pid is dead before scanning tickets.
+  for t in "${RUN_QUEUE}"/.new.*; do
+    [ -e "${t}" ] || continue
+    pid="${t##*/.new.}"
+    case "${pid}" in ''|*[!0-9]*) continue ;; esac
+    kill -0 "${pid}" 2>/dev/null || rm -f "${t}"
+  done
   for t in "${RUN_QUEUE}"/*; do
     [ -e "${t}" ] || continue
     if _run_ticket_live "${t}"; then
