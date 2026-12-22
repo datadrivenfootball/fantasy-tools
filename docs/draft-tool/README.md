@@ -16,4 +16,5 @@ all phases by 2027-01-14. Last updated 2026-12-14.
 | [research-nominations-opponents.md](research-nominations-opponents.md) | JEG-1668: opponent model and nomination plays, options A/B/C |
 | [yahoo-app-request.md](yahoo-app-request.md) | Draft Yahoo developer app and license request for Jeremy to submit |
 | [phase1.md](phase1.md) | Phase 1 page (2026-11-28): files, data, board rules, keys, link format, gates and known limits |
-| [learnings.md](learnings.md) | Methods tried, what held, what failed (one line each) |
+| [learnings.md](learnings.md) | Methods tried, what held, what failed — entries through 2026-12-21 (frozen) |
+| [learnings/](learnings/) | New learnings, one file per session, YYYY-MM-DD-slug.md (JEG-2020) |
