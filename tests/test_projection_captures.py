@@ -279,7 +279,9 @@ class CompletenessTests(unittest.TestCase):
 
 class NewYorkCalendarTests(unittest.TestCase):
     """JEG-2045: capture week, phase and due cells follow the New York calendar.
-    Each case is also run through the old UTC rule, which must answer differently."""
+    Each capture_slot case is also run through the old UTC rule, which must answer
+    differently. The required_cells cases pin behaviour only: at the current due
+    offsets the UTC date never changed required_cells' answer (review, 2026-12-22)."""
 
     @staticmethod
     def utc_rule(now):
@@ -350,7 +352,8 @@ class RedateInventoryTests(unittest.TestCase):
         self.assertTrue(self.rd.validate(self.mutated("43d7dfc0", correct_week=16)))
 
     def test_drop_over_a_later_occupant_fails(self):
-        occ = {"batch_id": "62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd", "capture_at": "2026-12-09T08:16:23+00:00"}
+        # Monday 23:30 EST: still week 13, but after the dropped batch's 03:26 UTC
+        occ = {"batch_id": "62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd", "capture_at": "2026-12-08T04:30:00+00:00"}
         self.assertTrue(self.rd.validate(self.mutated("ffd36c45", occupant=occ)))
 
     def test_two_moves_into_one_slot_fail(self):
@@ -367,6 +370,7 @@ class RedateInventoryTests(unittest.TestCase):
         self.assertGreater(sql.rindex("enable trigger"), sql.rindex("update "))
         self.assertLess(sql.rindex("delete from"), sql.index("update "))
         self.assertIn("refusing to overwrite", sql)
+        self.assertIn("horizon = 'week' and batch_id = '62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd'", sql)
         self.assertNotIn("truncate", sql.lower())
 
 

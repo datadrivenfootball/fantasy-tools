@@ -157,8 +157,7 @@ def required_cells(now: datetime, *, first_week: int = FIRST_REQUIRED_WEEK,
                    sunday_due: timedelta = SUNDAY_DUE) -> list[tuple[int, str]]:
     """(week, phase) captures that must exist at `now`.
 
-    Weeks are the New York calendar (JEG-2045): the current week is capture_week(now),
-    and week N's cells are only due once week N has opened, Tuesday 00:00 New York.
+    Weeks are the New York calendar (JEG-2045): the current week is capture_week(now).
     Due times are UTC clock times on that week's New York dates, because the schedules
     they follow (pg_cron, GMT) are UTC; JEG-1377 pins the pre-kickoff time between
     the 15:30 UTC capture and the 16:20 UTC check on both sides of the DST change.
@@ -172,11 +171,7 @@ def required_cells(now: datetime, *, first_week: int = FIRST_REQUIRED_WEEK,
     cur = capture_week(now)
     cells = []
     for wk in range(first_week, cur + 1):
-        opens_day = content_week_start(wk)
-        opens_ny = datetime.combine(opens_day, time(0), tzinfo=NEW_YORK)
-        day0_utc = datetime.combine(opens_day, time(0), tzinfo=timezone.utc)
-        if now < opens_ny:
-            continue
+        day0_utc = datetime.combine(content_week_start(wk), time(0), tzinfo=timezone.utc)
         if now >= day0_utc + timedelta(days=1, hours=12):
             cells.append((wk, "midweek"))
         if wk >= FIRST_SUNDAY_WEEK and now >= day0_utc + sunday_due:

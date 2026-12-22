@@ -143,9 +143,14 @@ def entry_sql(e: dict, season: int) -> str:
             "and capture_phase = 'midweek'")
     if e["action"] == "drop":
         occ = str(uuid.UUID(e["occupant"]["batch_id"]))
+        for h in pc.REQUIRED_HORIZONS[e["source"]]:
+            floor = pc.MIN_ROWS[(e["source"], h)]
+            lines += [
+                f"  select count(*) into held from {TABLE} where {slot} and horizon = '{h}' and batch_id = '{occ}';",
+                f"  if held < {floor} then raise exception 'JEG-2045 {tag}: occupant {occ} holds % {h} rows "
+                f"in its slot, floor {floor}', held; end if;",
+            ]
         lines += [
-            f"  select count(*) into held from {TABLE} where {slot} and batch_id = '{occ}';",
-            f"  if held = 0 then raise exception 'JEG-2045 {tag}: occupant {occ} is not in its slot'; end if;",
             f"  delete from {TABLE} where {_where(e, e['stored_week'])};",
             "  get diagnostics changed = row_count;",
             f"  select count(*) into held from {TABLE} where batch_id = '{bid}';",
