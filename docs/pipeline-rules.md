@@ -268,6 +268,7 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   Monday-night pulls held the next week's midweek slot. Weeks 13-16 were
   re-filed or removed (stage 1 of `tools/jeg2045_redate_captures.py`, backup
   in `source_projection_captures_jeg2045_backup`); the seven batches of
-  weeks 7-12 (stage 2) wait on Jeremy, because re-filing them empties cbs
-  week 12 and razzball weeks 8 and 10. Saturday-night pulls (Sunday in UTC)
+  weeks 7-12 (stage 2) follow once the dated `EXCEPTED_GAPS` for the slots
+  they empty (cbs week 12, razzball weeks 8 and 10: captures lost to the UTC
+  bug) are on main (Jeremy 2026-12-22, "A"). Saturday-night pulls (Sunday in UTC)
   still hold some `sunday` slots; see the follow-up on JEG-2045.

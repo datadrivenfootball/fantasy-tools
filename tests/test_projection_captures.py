@@ -360,6 +360,15 @@ class RedateInventoryTests(unittest.TestCase):
         self.assertTrue(self.rd.validate(self.mutated("4543bdab", correct_week=15,
                                                       capture_at="2026-12-22T03:00:00+00:00")))
 
+    def test_every_slot_stage_two_empties_is_an_excepted_gap(self):
+        # Jeremy 2026-12-22, "A": the gaps stage 2 leaves are dated exceptions, and only those.
+        season = self.inv["season"]
+        emptied = {(s, w) for s, w, why in self.rd.freed_slots(self.inv, "2") if "EMPTY" in why}
+        self.assertEqual(emptied, {("cbs", 12), ("razzball", 8), ("razzball", 10)})
+        ours = {g for g in pc.EXCEPTED_GAPS if g[0] == season and g[3] == "midweek"}
+        want = {(season, s, h, "midweek", w) for s, w in emptied for h in pc.REQUIRED_HORIZONS[s]}
+        self.assertEqual(ours, want)
+
     def test_stage_one_frees_only_the_current_week(self):
         self.assertEqual([w for _, w, why in self.rd.freed_slots(self.inv, "1") if "EMPTY" in why], [])
 

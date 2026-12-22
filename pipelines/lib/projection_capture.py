@@ -186,6 +186,14 @@ def required_cells(now: datetime, *, first_week: int = FIRST_REQUIRED_WEEK,
 # pre-kickoff run of espn-weekly-store.yml did not execute and cannot be re-run.
 EXCEPTED_GAPS: frozenset[tuple[int, str, str, str, int]] = frozenset({
     (2026, "espn", "week", "sunday", 12),  # JEG-1749 outage 2026-11-29
+    # JEG-2045 (Jeremy 2026-12-22, "A"): real lost captures from the UTC capture-week
+    # bug. A Monday-night pull filed under the next week held these midweek slots, so
+    # first-capture-wins ignored the week's real captures; re-filing that pull under its
+    # New York week (tools/jeg2045_redate_captures.py, stage 2) leaves the slot empty.
+    (2026, "cbs", "ros", "midweek", 12),        # JEG-2045 lost capture (UTC bug)
+    (2026, "cbs", "week", "midweek", 12),       # JEG-2045 lost capture (UTC bug)
+    (2026, "razzball", "ros", "midweek", 8),    # JEG-2045 lost capture (UTC bug)
+    (2026, "razzball", "ros", "midweek", 10),   # JEG-2045 lost capture (UTC bug)
 })
 
 
