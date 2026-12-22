@@ -277,6 +277,99 @@ class CompletenessTests(unittest.TestCase):
         self.assertEqual(c["razzball"], {})
 
 
+class NewYorkCalendarTests(unittest.TestCase):
+    """JEG-2045: capture week, phase and due cells follow the New York calendar.
+    Each case is also run through the old UTC rule, which must answer differently."""
+
+    @staticmethod
+    def utc_rule(now):
+        return pc.content_week(now.date()), ("sunday" if now.weekday() == 6 else "midweek")
+
+    def check(self, iso, slot):
+        now = datetime.fromisoformat(iso).astimezone(timezone.utc)
+        self.assertEqual(pc.capture_slot(now), slot, iso)
+        self.assertNotEqual(self.utc_rule(now), slot, f"{iso}: the UTC rule should disagree")
+
+    def test_monday_22_ny_is_the_week_that_is_ending(self):
+        # Monday 2026-12-21 22:00 EST = Tuesday 03:00 UTC: still content week 15.
+        self.check("2026-12-21T22:00:00-05:00", (15, "midweek"))
+
+    def test_the_rows_jeg2045_found(self):
+        self.check("2026-12-22T03:26:28+00:00", (15, "midweek"))  # cbs/razzball, stored as week 16
+        self.check("2026-12-15T01:14:09+00:00", (14, "midweek"))  # cbs, stored as week 15
+        self.check("2026-10-27T03:32:52+00:00", (7, "midweek"))   # Monday 23:32 EDT, stored as week 8
+
+    def test_saturday_night_is_midweek_and_sunday_evening_is_sunday(self):
+        self.check("2026-11-07T22:26:05-05:00", (9, "midweek"))   # Sunday 03:26 UTC
+        self.check("2026-12-20T21:00:00-05:00", (15, "sunday"))   # Monday 02:00 UTC
+
+    def test_the_week_flips_at_midnight_new_york(self):
+        self.assertEqual(pc.capture_slot(utc("2026-12-22T04:59")), (15, "midweek"))
+        self.assertEqual(pc.capture_slot(utc("2026-12-22T05:00")), (16, "midweek"))
+        self.assertEqual(pc.capture_slot(utc("2026-10-27T03:59")), (7, "midweek"))  # EDT
+        self.assertEqual(pc.capture_slot(utc("2026-10-27T04:00")), (8, "midweek"))
+
+    def test_required_cells_on_monday_night_new_york(self):
+        now = datetime.fromisoformat("2026-12-21T22:00:00-05:00")
+        cells = pc.required_cells(now, sunday_due=pc.SUNDAY_DUE_PRE_KICKOFF)
+        self.assertEqual(cells[-2:], [(15, "midweek"), (15, "sunday")])
+        self.assertFalse([c for c in cells if c[0] >= 16], cells)
+        self.assertEqual(pc.required_cells(now), cells)
+
+    def test_due_times_stay_on_the_utc_schedule(self):
+        # JEG-1377 windows are UTC clock times on the week's dates, unchanged by the NY week.
+        self.assertNotIn((16, "midweek"), pc.required_cells(utc("2026-12-23T11:59")))
+        self.assertIn((16, "midweek"), pc.required_cells(utc("2026-12-23T12:00")))
+        due = pc.SUNDAY_DUE_PRE_KICKOFF
+        self.assertNotIn((16, "sunday"), pc.required_cells(utc("2026-12-27T15:59"), sunday_due=due))
+        self.assertIn((16, "sunday"), pc.required_cells(utc("2026-12-27T16:00"), sunday_due=due))
+
+
+class RedateInventoryTests(unittest.TestCase):
+    """JEG-2045: the one-off rewrite's inventory follows the New York rule, never
+    drops a row over a later or misdated occupant, and its SQL is guarded."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("jeg2045", ROOT / "tools" / "jeg2045_redate_captures.py")
+        cls.rd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.rd)
+        cls.inv = cls.rd.load()
+
+    def mutated(self, batch_prefix, **change):
+        inv = json.loads(json.dumps(self.inv))
+        e = next(e for e in inv["entries"] if e["batch_id"].startswith(batch_prefix))
+        e.update(change)
+        return inv
+
+    def test_inventory_is_valid(self):
+        self.assertEqual(self.rd.validate(self.inv), [])
+
+    def test_wrong_week_fails(self):
+        self.assertTrue(self.rd.validate(self.mutated("43d7dfc0", correct_week=16)))
+
+    def test_drop_over_a_later_occupant_fails(self):
+        occ = {"batch_id": "62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd", "capture_at": "2026-12-09T08:16:23+00:00"}
+        self.assertTrue(self.rd.validate(self.mutated("ffd36c45", occupant=occ)))
+
+    def test_two_moves_into_one_slot_fail(self):
+        self.assertTrue(self.rd.validate(self.mutated("4543bdab", correct_week=15,
+                                                      capture_at="2026-12-22T03:00:00+00:00")))
+
+    def test_stage_one_frees_only_the_current_week(self):
+        self.assertEqual([w for _, w, why in self.rd.freed_slots(self.inv, "1") if "EMPTY" in why], [])
+
+    def test_sql_is_one_guarded_block_drops_before_moves(self):
+        sql = self.rd.write_sql(self.inv, "1")
+        self.assertEqual(sql.count("do $jeg2045$"), 1)
+        self.assertLess(sql.index("disable trigger"), sql.index("insert into"))
+        self.assertGreater(sql.rindex("enable trigger"), sql.rindex("update "))
+        self.assertLess(sql.rindex("delete from"), sql.index("update "))
+        self.assertIn("refusing to overwrite", sql)
+        self.assertNotIn("truncate", sql.lower())
+
+
 class BackfillTests(unittest.TestCase):
     def test_week_history_becomes_ros_ppg_rows_only(self):
         d = {"season": 2026, "week": 5, "sources": {

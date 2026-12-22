@@ -1,0 +1,55 @@
+{
+  "ticket": "JEG-2045",
+  "decision": "Jeremy 2026-12-22: \"B\" - rewrite the Monday-night rows under their correct week; do not record them as capture exceptions.",
+  "queried_at": "2026-12-22T19:40Z",
+  "query": "batches of public.source_projection_captures (capture_phase <> 'backfill') whose source_week <> public.nfl_content_week((capture_at at time zone 'America/New_York')::date); every batch has a single capture_at",
+  "season": 2026,
+  "phase": "midweek",
+  "stages": {
+    "1": "weeks 13-16: every slot a move frees is refilled by the next move, except week 16, the current week, which the next scheduled CBS and Razzball runs fill under the New York calendar",
+    "2": "weeks 7-12: HELD for Jeremy. Applying it leaves cbs week 12, razzball week 8 and razzball week 10 midweek empty, so check_projection_captures.py (espn-weekly-store.yml) would go red"
+  },
+  "entries": [
+    {"source": "cbs", "batch_id": "0c6d2806-5a26-4e80-8b92-8d216ac65d0a", "capture_at": "2026-10-27T03:32:52.112082+00:00",
+     "stored_week": 8, "correct_week": 7, "rows": {"ros": 1098, "week": 1062}, "stage": 2, "action": "drop",
+     "occupant": {"batch_id": "cf34ef96-6cde-4ed6-930a-3b8f23fcccac", "capture_at": "2026-10-23T23:26:00.270479+00:00"}},
+    {"source": "cbs", "batch_id": "4245b65b-2259-4c5f-a268-f2b2628dbc4b", "capture_at": "2026-11-03T03:25:58.467753+00:00",
+     "stored_week": 9, "correct_week": 8, "rows": {"ros": 1101, "week": 1080}, "stage": 2, "action": "move"},
+    {"source": "cbs", "batch_id": "dc333aca-972b-410a-890a-b6c9833f56f8", "capture_at": "2026-11-10T03:26:04.345936+00:00",
+     "stored_week": 10, "correct_week": 9, "rows": {"ros": 1101, "week": 1053}, "stage": 2, "action": "move"},
+    {"source": "cbs", "batch_id": "9727a83d-97c4-4bd9-b2a0-9505560abd44", "capture_at": "2026-11-17T03:26:00.566283+00:00",
+     "stored_week": 11, "correct_week": 10, "rows": {"ros": 1104, "week": 1041}, "stage": 2, "action": "move"},
+    {"source": "cbs", "batch_id": "1fdab974-8f2b-44b0-acb5-1006793ff7f1", "capture_at": "2026-11-24T03:26:07.122213+00:00",
+     "stored_week": 12, "correct_week": 11, "rows": {"ros": 1095, "week": 1089}, "stage": 2, "action": "move"},
+    {"source": "cbs", "batch_id": "ffd36c45-0346-4b28-b026-81da98525477", "capture_at": "2026-12-08T03:26:23.430333+00:00",
+     "stored_week": 14, "correct_week": 13, "rows": {"ros": 1095, "week": 1080}, "stage": 1, "action": "drop",
+     "occupant": {"batch_id": "62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd", "capture_at": "2026-12-01T08:16:23.478427+00:00"}},
+    {"source": "cbs", "batch_id": "4543bdab-9b39-425b-a945-239168960bea", "capture_at": "2026-12-15T01:14:09.413901+00:00",
+     "stored_week": 15, "correct_week": 14, "rows": {"ros": 1098, "week": 1092}, "stage": 1, "action": "move"},
+    {"source": "cbs", "batch_id": "43d7dfc0-ed3b-4b98-9553-7e0def75e40d", "capture_at": "2026-12-22T03:26:28.524576+00:00",
+     "stored_week": 16, "correct_week": 15, "rows": {"ros": 1098, "week": 1089}, "stage": 1, "action": "move"},
+    {"source": "razzball", "batch_id": "6f3ec32e-cfc9-4476-b974-0a2f89536a3b", "capture_at": "2026-10-27T03:32:39.240506+00:00",
+     "stored_week": 8, "correct_week": 7, "rows": {"ros": 2040}, "stage": 2, "action": "drop",
+     "occupant": {"batch_id": "0bb5aa1d-5628-4eca-9ba6-0b145fdd1afa", "capture_at": "2026-10-24T03:25:40.447645+00:00"}},
+    {"source": "razzball", "batch_id": "127a6aea-264d-44d7-acb7-8f32bcc516f5", "capture_at": "2026-11-10T03:25:49.312687+00:00",
+     "stored_week": 10, "correct_week": 9, "rows": {"ros": 1692}, "stage": 2, "action": "drop",
+     "occupant": {"batch_id": "56a477ef-1292-41df-b6a2-dd4c0887008d", "capture_at": "2026-11-03T19:26:06.318615+00:00"}},
+    {"source": "razzball", "batch_id": "5b520502-9c44-4b85-9eac-d190ee69b46f", "capture_at": "2026-12-15T03:25:57.579393+00:00",
+     "stored_week": 15, "correct_week": 14, "rows": {"ros": 1659}, "stage": 1, "action": "drop",
+     "occupant": {"batch_id": "d3551116-8ee3-45b5-8263-db3edd15feb3", "capture_at": "2026-12-08T08:56:28.636936+00:00"}},
+    {"source": "razzball", "batch_id": "c8867f0b-af70-4876-bbed-53e1bdbef496", "capture_at": "2026-12-22T03:26:37.190751+00:00",
+     "stored_week": 16, "correct_week": 15, "rows": {"ros": 1683}, "stage": 1, "action": "move"}
+  ],
+  "current_week_slots": [["cbs", 16], ["razzball", 16]],
+  "out_of_scope_phase_only": {
+    "note": "Week is right, phase is not: Saturday-night (New York) pulls that were Sunday in UTC took the 'sunday' slot. Not rewritten here (follow-up ticket).",
+    "batches": [
+      ["cbs", 9, "990539f8-024b-40ac-9f43-3f8a681ca9b0"], ["cbs", 10, "129dd67f-9b90-464f-a5fc-646e543467ad"],
+      ["cbs", 11, "52171046-a522-4e50-9b85-139106835faf"], ["cbs", 12, "ca8c59af-7d1e-4ce3-b65a-7e868090c475"],
+      ["cbs", 13, "1a17f631-9655-490f-b03b-8c29770c3eed"], ["cbs", 14, "c693d2a7-0c5c-4bd9-821e-f7272ee6cd0d"],
+      ["razzball", 7, "90dabc9d-7a39-472a-a5da-fa074c8da04c"], ["razzball", 9, "3fc89f89-0320-41e4-886d-20ba9ab0593f"],
+      ["razzball", 10, "2d6dfb12-2143-4431-b94e-4f19c92e490d"], ["razzball", 11, "fbe9f6de-3c70-4619-936e-cc0b1d61995e"],
+      ["razzball", 12, "6f1b43aa-9ea8-4ca3-837c-e998f1da0c55"], ["razzball", 14, "f308efcf-48aa-47d4-ae6c-78f3f6d62b9b"]
+    ]
+  }
+}
