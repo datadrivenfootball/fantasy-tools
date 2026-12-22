@@ -405,7 +405,13 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
 
     def paged(table, select, order, schema=None):
         # Keyset pagination on `id` (UUID primary key) avoids deep-offset
-        # statement timeouts (JEG-2047). Requires id in the select.
+        # statement timeouts (JEG-2047). Requires the primary sort to be `id`
+        # so that id=gt.{last_id} pages are contiguous in sorted order.
+        if not (order == "id" or order.startswith("id,")):
+            raise ValueError(
+                f"paged() keyset pagination requires order starting with 'id', got {order!r}. "
+                "Use order='id' or order='id,<secondary>' (JEG-2047)."
+            )
         select_with_id = select if select.startswith("id,") or ",id," in select or select.endswith(",id") else "id," + select
         rows = []
         last_id = None
