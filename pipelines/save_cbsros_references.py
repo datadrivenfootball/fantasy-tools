@@ -42,7 +42,7 @@ sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 import identity_queue  # noqa: E402 -- unresolved names, counted per source (JEG-438)
 import canonical_players  # noqa: E402 -- the one name -> player_key rule (JEG-438)
 import projection_capture as pc  # noqa: E402 -- JEG-944 append-only forward-projection history
-from nfl_week import current_nfl_week  # noqa: E402
+from nfl_week import current_nfl_week, today_ny  # noqa: E402
 
 
 def season_for_vintage(vintage_date: date) -> int:
@@ -264,7 +264,7 @@ def save_captures(snapshot_path: Path, vintage: str) -> None:
         weekly_path = snapshot_path.with_name("weekly_snapshot.json")
         weekly = json.loads(weekly_path.read_text(encoding="utf-8")) if weekly_path.exists() else None
         registry = build_registry(fetch_players())
-        today = datetime.now(timezone.utc).date()
+        today = today_ny()  # JEG-2044: the content week's own calendar, not UTC
         source_week = current_nfl_week(today)
         phase = pc.capture_phase(datetime.now(timezone.utc))
         rows, rep = capture_rows(
