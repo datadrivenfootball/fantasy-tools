@@ -1,29 +1,36 @@
 {
-  "run_at": "2026-12-22T22:10:02.689848+00:00",
+  "run_at": "2026-12-22T22:15:24.526595+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-    "fantasycalc": "HELD at stage 'promote' (amber, failed at stage 'promote'): kept last promoted section (Week 16); candidate not promoted: fantasycalc-full-12-qb1-section: promote refused/failed: promotion refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (TABLE_DRIFT: table has 43 rows at latest vintage Week 16, manifest expects 567; dropped more than 10%: total 43 < 567, QB 4 < 90, RB 15 < 183, TE 5 < 81, WR 19 < 213 -- partial/stale table, not complete)\n",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none | fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 72: dropped none; added mack hollins | fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none | fantasycalc-half-12-qb1-section half_12_qb1/WR list 71 -> 72: dropped none; added mack hollins | fantasycalc-standard-12-qb1-section standard_12_qb1/QB list 30 -> 31: dropped none; added malik willis | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 71 -> 72: dropped none; added mack hollins)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [
-    "all_review_gated_sources_held",
-    "reindex_fixture"
-  ],
-  "success": false,
-  "outcome": "failed",
+  "failed": [],
+  "success": true,
+  "outcome": "published_with_holds",
   "held": [
     "cbs",
-    "fantasycalc",
+    "espn",
     "fantasypros",
+    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none",
+      "fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 72: dropped none; added mack hollins",
+      "fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none",
+      "fantasycalc-half-12-qb1-section half_12_qb1/WR list 71 -> 72: dropped none; added mack hollins",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/QB list 30 -> 31: dropped none; added malik willis",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 71 -> 72: dropped none; added mack hollins"
+    ]
+  },
   "held_detail": {
     "cbs": {
       "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -37,20 +44,6 @@
       },
       "weeks_behind": 3,
       "hold_severity": "red",
-      "rolled_back": 0
-    },
-    "fantasycalc": {
-      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: promotion refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (TABLE_DRIFT: table has 43 rows at latest vintage Week 16, manifest expects 567; dropped more than 10%: total 43 < 567, QB 4 < 90, RB 15 < 183, TE 5 < 81, WR 19 < 213 -- partial/stale table, not complete)\n",
-      "reason": "failed at stage 'promote'",
-      "stage": "promote",
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 16",
-        "content_vintage": "Week 16",
-        "content_week": 16
-      },
-      "weeks_behind": 0,
-      "hold_severity": "amber",
       "rolled_back": 0
     },
     "fantasypros": {
@@ -80,6 +73,32 @@
       "weeks_behind": 4,
       "hold_severity": "red",
       "rolled_back": 0
+    },
+    "espn": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "espn",
+        "espn_vorp"
+      ],
+      "sections": [
+        "espn"
+      ],
+      "detail": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 335 players without 2026 weekly projection blocks s",
+      "hold_severity": "amber",
+      "week": 16
+    },
+    "razzball": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "razzball",
+        "razzball_vorp"
+      ],
+      "sections": [
+        "razzball"
+      ],
+      "detail": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "hold_severity": "amber",
+      "week": 16
     }
   },
   "runner": "github-actions",
@@ -108,25 +127,19 @@
     },
     "fantasycalc": {
       "source": "fantasycalc",
-      "status": "held",
-      "stage": "promote",
-      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: promotion refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (TABLE_DRIFT: table has 43 rows at latest vintage Week 16, manifest expects 567; dropped more than 10%: total 43 < 567, QB 4 < 90, RB 15 < 183, TE 5 < 81, WR 19 < 213 -- partial/stale table, not complete)\n",
-      "promoted": 0,
+      "status": "ok",
+      "stage": "complete",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none | fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 72: dropped none; added mack hollins | fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none | fantasycalc-half-12-qb1-section half_12_qb1/WR list 71 -> 72: dropped none; added mack hollins | fantasycalc-standard-12-qb1-section standard_12_qb1/QB list 30 -> 31: dropped none; added malik willis | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 71 -> 72: dropped none; added mack hollins",
+      "promoted": 3,
       "sections": 3,
-      "list_change_warnings": [],
-      "held": false,
-      "held_reason": "failed at stage 'promote'",
-      "failed_stage": "promote",
-      "rolled_back": 0,
-      "rolled_back_records": [],
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 16",
-        "content_vintage": "Week 16",
-        "content_week": 16
-      },
-      "weeks_behind": 0,
-      "hold_severity": "amber"
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none",
+        "fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 72: dropped none; added mack hollins",
+        "fantasycalc-half-12-qb1-section half_12_qb1/RB list 61 -> 60: dropped tyrone tracy jr; added none",
+        "fantasycalc-half-12-qb1-section half_12_qb1/WR list 71 -> 72: dropped none; added mack hollins",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/QB list 30 -> 31: dropped none; added malik willis",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 71 -> 72: dropped none; added mack hollins"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -198,8 +211,8 @@
     }
   },
   "reindex_fixture": {
-    "status": "skipped",
-    "detail": "skipped: sources failed: all review-gated sources held"
+    "status": "ok",
+    "detail": "re-index and rank guard ok"
   },
   "source_vintages": {
     "usatoday": {
@@ -211,7 +224,7 @@
     "fantasycalc": {
       "content_vintage": "Week 16",
       "content_week": 16,
-      "health_status": "failed",
+      "health_status": "ok",
       "lagging_one_week": false
     },
     "fantasypros": {
@@ -250,7 +263,7 @@
       "served_week": 13,
       "label_week": 13,
       "published_at": "2026-12-01T20:28:09+00:00",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 3,
       "state": "final",
@@ -262,7 +275,7 @@
       "served_week": 16,
       "label_week": 16,
       "published_at": "2026-12-22",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -273,7 +286,7 @@
       "served_week": 16,
       "label_week": 16,
       "published_at": "2026-12-22",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -283,8 +296,8 @@
     "fantasycalc": {
       "served_week": 16,
       "label_week": 16,
-      "published_at": "2026-12-22T15:15:25+00:00",
-      "basis": "history_index",
+      "published_at": "2026-12-22T22:05:47+00:00",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -295,7 +308,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-24",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 4,
       "state": "final",
@@ -307,7 +320,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-21",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 1,
       "state": "lagging",
@@ -318,7 +331,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-25",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 4,
       "state": "final",
@@ -336,5 +349,9 @@
     "fantasypros",
     "usatoday"
   ],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
+  "fidelity_holds": {
+    "espn": "fidelity: publisher_vs_stored",
+    "razzball": "fidelity: publisher_vs_stored"
+  }
 }
