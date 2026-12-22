@@ -602,8 +602,10 @@
     var budget = null, teams = null, leagueName = null;
     var minBid = 1;
 
-    // Normalize: trim and collapse multiple spaces/tabs
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    // Normalize: trim and collapse multiple spaces/tabs; also normalize
+    // Unicode non-breaking and narrow spaces (U+00A0, U+2007, U+202F) to ASCII
+    // space so label checks like _is2PointConvLabel see plain spaces.
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
 
     // Extract value from "Label\tValue" or "Label  Value" pairs
     function tabPair(line) {
@@ -691,10 +693,29 @@
         continue;
       }
 
+      // Wrapped value: recognized stat label on this line, bare number on the
+      // next line (e.g. "Passing Yards (PY)\n0.04 pts" across two clipboard lines).
+      var wrapLabel = line.replace(/\s*\([^)]+\)$/, "").trim();
+      var wrapKey = _espnStatLabel(wrapLabel);
+      if (wrapKey && i + 1 < lines.length) {
+        var wrapVal = _wrappedPastePoints(norm(lines[i + 1]));
+        if (wrapVal !== null) {
+          scoring[wrapKey] = wrapVal; found.push("scoring." + wrapKey);
+          i++; continue;
+        }
+      }
+
       // Known unread patterns: TE premium, bonuses, 2pt conversions, etc.
       if (/te premium|bonus/i.test(line) || _is2PointConvLabel(line) || /touchback|sack|safety|block/i.test(line)) {
         notes.push(line);
         unread.push(line);
+        continue;
+      }
+
+      // Bare number with no pairable preceding label: send to notes so it is
+      // visible rather than silently dropped.
+      if (_wrappedPastePoints(line) !== null) {
+        notes.push(line); unread.push(line);
       }
     }
 
@@ -742,7 +763,7 @@
     var budget = null, teams = null, leagueName = null;
     var minBid = 1;
 
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
     var leagueId = null;
     // The real page's scoring tables: "Offense  League Value  Yahoo Default
     // Value", then Kickers and Defense/Special Teams. Only Offense rows are
@@ -941,7 +962,7 @@
     var budget = null, teams = null, leagueName = null;
     var minBid = 1;
 
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
 
     for (var i = 0; i < lines.length; i++) {
       var line = norm(lines[i]);
