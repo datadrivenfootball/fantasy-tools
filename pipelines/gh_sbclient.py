@@ -187,21 +187,55 @@ def rpc(function, payload, params=""):
 
 
 def get_all(table, params="", batch=1000):
-    """Paginated read past PostgREST's 1000-row cap, with order=id enforced."""
-    rows, offset = [], 0
+    """Paginated read past PostgREST's 1000-row cap.
+
+    Uses keyset pagination (id=gt.{last_id}) when the primary sort is 'id',
+    avoiding O(N) deep-offset statement timeouts on large tables (JEG-2047).
+    Falls back to offset paging when the caller supplies a non-id primary sort
+    (e.g. order=season,week,gsis_id), where the table is expected to be small
+    and the cursor would be on the wrong column.
+    """
+    rows = []
     parts = [p for p in params.lstrip("?").split("&")
              if p and not p.startswith("limit=") and not p.startswith("offset=")]
     if not any(p.startswith("order=") for p in parts):
         parts.append("order=id")
-    base = "&".join(parts)
-    while True:
-        page = _request("GET", f"/rest/v1/{table}",
-                        params=f"?{base}&limit={batch}&offset={offset}" if base
-                        else f"?limit={batch}&offset={offset}", prefer="")
-        rows.extend(page)
-        if len(page) < batch:
-            return rows
-        offset += batch
+
+    order_val = next((p[len("order="):] for p in parts if p.startswith("order=")), "")
+    use_keyset = order_val == "id" or order_val.startswith("id,")
+
+    if use_keyset:
+        # Prepend id to select so we can read the cursor, unless already there.
+        new_parts = []
+        for p in parts:
+            if p.startswith("select="):
+                sel = p[len("select="):]
+                if sel and not (sel == "id" or sel.startswith("id,")
+                                or ",id," in sel or sel.endswith(",id")):
+                    p = "select=id," + sel
+            new_parts.append(p)
+        base = "&".join(new_parts)
+        last_id = None
+        while True:
+            keyset = f"&id=gt.{last_id}" if last_id else ""
+            page = _request("GET", f"/rest/v1/{table}",
+                            params=f"?{base}&limit={batch}{keyset}" if base
+                            else f"?limit={batch}{keyset}", prefer="")
+            rows.extend(page)
+            if len(page) < batch:
+                return rows
+            last_id = page[-1]["id"]
+    else:
+        base = "&".join(parts)
+        offset = 0
+        while True:
+            page = _request("GET", f"/rest/v1/{table}",
+                            params=f"?{base}&limit={batch}&offset={offset}" if base
+                            else f"?limit={batch}&offset={offset}", prefer="")
+            rows.extend(page)
+            if len(page) < batch:
+                return rows
+            offset += batch
 
 
 def post(table, body, params="", prefer="return=representation"):

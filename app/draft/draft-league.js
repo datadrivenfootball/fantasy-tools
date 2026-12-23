@@ -602,8 +602,10 @@
     var budget = null, teams = null, leagueName = null;
     var minBid = 1;
 
-    // Normalize: trim and collapse multiple spaces/tabs
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    // Normalize: trim and collapse multiple spaces/tabs; also normalize
+    // Unicode non-breaking and narrow spaces (U+00A0, U+2007, U+202F) to ASCII
+    // space so label checks like _is2PointConvLabel see plain spaces.
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
 
     // Extract value from "Label\tValue" or "Label  Value" pairs
     function tabPair(line) {
@@ -666,29 +668,54 @@
       }
 
       // Scoring lines: "Passing Yards (PY)\t0.04 pts" or "Passing Yards (PY)  0.04 pts"
-      var scoreM = line.match(/^(.+?)\s+(-?\d+\.?\d*)\s+pts?$/i);
+      // Also handles leading-dot values ("-.25 pts") and the "points" suffix.
+      var scoreM = line.match(/^(.+?)\s+(-?(?:\d+\.?\d*|\.\d+))\s+(?:pts?|points?)$/i);
       if (!scoreM && kv) {
-        var ptVal = kv.val.replace(/\s*pts?$/i, "").trim();
-        if (/^-?\d+\.?\d*$/.test(ptVal)) {
+        var ptVal = kv.val.replace(/\s*(?:pts?|points?)$/i, "").trim();
+        if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(ptVal)) {
           scoreM = { 1: kv.label, 2: ptVal };
         }
       }
       if (scoreM) {
-        var statLabel = scoreM[1].replace(/\s*\([^)]+\)$/, "").trim();
+        var rawLabel  = scoreM[1];
+        var statLabel = rawLabel.replace(/\s*\([^)]+\)$/, "").trim();
         var statVal   = Number(scoreM[2]);
         var engineKey = _espnStatLabel(statLabel);
         if (engineKey) {
           scoring[engineKey] = statVal; found.push("scoring." + engineKey);
+        } else if (_is2PointConvLabel(rawLabel)) {
+          // Check rawLabel (before parenthetical strip) so "2pt Passing Conversion (2PC)"
+          // is caught even though statLabel becomes "2pt Passing Conversion".
+          notes.push(line); unread.push(line);
         } else if (!_isKnownIgnoredStat(statLabel)) {
           unread.push(line);
         }
         continue;
       }
 
+      // Wrapped value: recognized stat label on this line, bare number on the
+      // next line (e.g. "Passing Yards (PY)\n0.04 pts" across two clipboard lines).
+      var wrapLabel = line.replace(/\s*\([^)]+\)$/, "").trim();
+      var wrapKey = _espnStatLabel(wrapLabel);
+      if (wrapKey && i + 1 < lines.length) {
+        var wrapVal = _wrappedPastePoints(norm(lines[i + 1]));
+        if (wrapVal !== null) {
+          scoring[wrapKey] = wrapVal; found.push("scoring." + wrapKey);
+          i++; continue;
+        }
+      }
+
       // Known unread patterns: TE premium, bonuses, 2pt conversions, etc.
-      if (/te premium|bonus|2-?point|touchback|sack|safety|block/i.test(line)) {
+      if (/te premium|bonus/i.test(line) || _is2PointConvLabel(line) || /touchback|sack|safety|block/i.test(line)) {
         notes.push(line);
         unread.push(line);
+        continue;
+      }
+
+      // Bare number with no pairable preceding label: send to notes so it is
+      // visible rather than silently dropped.
+      if (_wrappedPastePoints(line) !== null) {
+        notes.push(line); unread.push(line);
       }
     }
 
@@ -724,7 +751,7 @@
 
   function _isKnownIgnoredStat(label) {
     // Stats we know exist on ESPN but are not engine keys; skip silently.
-    return /2-?point|extra point|field goal|punt|kickoff|return|tackle|sack|interception return|safety|blocked/i.test(label);
+    return /extra point|field goal|punt|kickoff|return|tackle|sack|interception return|safety|blocked/i.test(label);
   }
 
   // ---- Yahoo paste parser ----------------------------------------------
@@ -736,7 +763,7 @@
     var budget = null, teams = null, leagueName = null;
     var minBid = 1;
 
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
     var leagueId = null;
     // The real page's scoring tables: "Offense  League Value  Yahoo Default
     // Value", then Kickers and Defense/Special Teams. Only Offense rows are
@@ -877,13 +904,23 @@
     return null;
   }
 
+  // Shared predicate: does `s` describe a 2-point conversion?
+  // Covers ASCII/non-ASCII hyphens (U+2010–U+2015, U+2212, U+FE58, U+FE63, U+FF0D),
+  // the "2pt" abbreviation (no separator), "Two-Point", and codes 2PC/2PR/2PRE/2XP.
+  function _is2PointConvLabel(s) {
+    if (/\b(?:2|two)(?:[ \t-]|[‐-―−﹘﹣－])?(?:pt|point)s?\b/i.test(s)) return true;
+    if (/\b2\s*(?:pc|pr[e]?|xp)\b/i.test(s)) return true;
+    return false;
+  }
+
   // Explicit modifiers can contain the same phrase as a supported base stat.
   // Flag them before the substring matcher or a wrapped base value reads them.
   function _unappliedPasteSetting(line) {
     // A trailing score such as -2 points is a value, even on a wrapped line.
     var label = line.replace(/(?:^|\s)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|point)s?$/i, "");
-    if (/\b(?:2|two)[ -]?(?:pt|point)s?\b/i.test(label)) return true;
-    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+    if (_is2PointConvLabel(label)) return true;
+    // "Bonuses" (plural) and "Returned" must also be caught here.
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|\bbonus(?:es)?\b|\btouchbacks?\b|\breturn(?:s|ed)?\b|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
   }
 
   function _wrappedPastePoints(line) {
@@ -925,7 +962,7 @@
     var budget = null, teams = null, leagueName = null;
     var minBid = 1;
 
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
 
     for (var i = 0; i < lines.length; i++) {
       var line = norm(lines[i]);

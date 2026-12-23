@@ -97,6 +97,16 @@ jobs:
           LINEAR_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.LINEAR_API_KEY || '' }}
         run: python3 pipelines/week_held_alert.py --mode tripwire
 
+      - name: Discovery overdue alert (JEG-1930)
+        if: always() && inputs.week_held_drill != 'true'
+        continue-on-error: true
+        env:
+          LINEAR_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.LINEAR_API_KEY || '' }}
+          SUPABASE_BYTES_CALLER: source-lateness:discovery-alert
+        run: |
+          alert=""
+          [ "${{ github.ref }}" = "refs/heads/main" ] && alert="--alert"
+          python3 pipelines/discovery_overdue_alert.py check $alert
       - name: Week-held alert drill (JEG-1512)
         if: inputs.week_held_drill == 'true'
         continue-on-error: true
