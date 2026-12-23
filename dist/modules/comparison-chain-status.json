@@ -1,25 +1,24 @@
 {
-  "run_at": "2026-12-23T02:45:09.071344+00:00",
+  "run_at": "2026-12-23T03:21:19.151515+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-    "fantasycalc": "HELD at stage 'promote' (amber, failed at stage 'promote'): kept last promoted section (Week 16); candidate not promoted: fantasycalc-full-12-qb1-section: promote refused/failed: n refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
-    "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: n refused: import health for 'fantasypros' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
+    "fantasycalc": "promoted 3/3",
+    "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [
-    "all_review_gated_sources_held",
-    "reindex_fixture"
-  ],
-  "success": false,
-  "outcome": "failed",
+  "failed": [],
+  "success": true,
+  "outcome": "published_with_holds",
   "held": [
     "cbs",
-    "fantasycalc",
+    "cbsros",
+    "espn",
     "fantasypros",
+    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
@@ -39,22 +38,8 @@
       "hold_severity": "red",
       "rolled_back": 0
     },
-    "fantasycalc": {
-      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: n refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
-      "reason": "failed at stage 'promote'",
-      "stage": "promote",
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 16",
-        "content_vintage": "Week 16",
-        "content_week": 16
-      },
-      "weeks_behind": 0,
-      "hold_severity": "amber",
-      "rolled_back": 0
-    },
     "fantasypros": {
-      "detail": "fantasypros-full-12-section: promote refused/failed: n refused: import health for 'fantasypros' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
+      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
       "reason": "failed at stage 'promote'",
       "stage": "promote",
       "kept_section": {
@@ -80,6 +65,45 @@
       "weeks_behind": 4,
       "hold_severity": "red",
       "rolled_back": 0
+    },
+    "espn": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "espn",
+        "espn_vorp"
+      ],
+      "sections": [
+        "espn"
+      ],
+      "detail": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 335 players without 2026 weekly projection blocks s",
+      "hold_severity": "amber",
+      "week": 16
+    },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1059/1059 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 26 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterr",
+      "hold_severity": "amber",
+      "week": 16
+    },
+    "razzball": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "razzball",
+        "razzball_vorp"
+      ],
+      "sections": [
+        "razzball"
+      ],
+      "detail": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "hold_severity": "amber",
+      "week": 16
     }
   },
   "runner": "github-actions",
@@ -108,31 +132,18 @@
     },
     "fantasycalc": {
       "source": "fantasycalc",
-      "status": "held",
-      "stage": "promote",
-      "detail": "fantasycalc-full-12-qb1-section: promote refused/failed: n refused: import health for 'fantasycalc' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
-      "promoted": 0,
+      "status": "ok",
+      "stage": "complete",
+      "detail": "promoted 3/3",
+      "promoted": 3,
       "sections": 3,
-      "list_change_warnings": [],
-      "held": false,
-      "held_reason": "failed at stage 'promote'",
-      "failed_stage": "promote",
-      "rolled_back": 0,
-      "rolled_back_records": [],
-      "kept_section": {
-        "present": true,
-        "week_designated": "Week 16",
-        "content_vintage": "Week 16",
-        "content_week": 16
-      },
-      "weeks_behind": 0,
-      "hold_severity": "amber"
+      "list_change_warnings": []
     },
     "fantasypros": {
       "source": "fantasypros",
       "status": "held",
       "stage": "promote",
-      "detail": "fantasypros-full-12-section: promote refused/failed: n refused: import health for 'fantasypros' is 'failed', not 'ok' or a one-week lag (IMPORT_FAILED: Supabase re-query of public.source_trade_values failed: GET /rest/v1/source_trade_values: HTTP 500 {\"code\":\"57014\",\"details\":null,\"hint\":null,\"message\":\"canceling statement due to statement timeout\"})\n",
+      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
@@ -198,8 +209,8 @@
     }
   },
   "reindex_fixture": {
-    "status": "skipped",
-    "detail": "skipped: sources failed: all review-gated sources held"
+    "status": "ok",
+    "detail": "re-index and rank guard ok"
   },
   "source_vintages": {
     "usatoday": {
@@ -211,13 +222,13 @@
     "fantasycalc": {
       "content_vintage": "Week 16",
       "content_week": 16,
-      "health_status": "failed",
+      "health_status": "ok",
       "lagging_one_week": false
     },
     "fantasypros": {
       "content_vintage": "2026-11-24",
       "content_week": 12,
-      "health_status": "failed",
+      "health_status": "stale",
       "lagging_one_week": false
     },
     "espn": {
@@ -250,7 +261,7 @@
       "served_week": 13,
       "label_week": 13,
       "published_at": "2026-12-01T20:28:09+00:00",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 3,
       "state": "final",
@@ -262,7 +273,7 @@
       "served_week": 16,
       "label_week": 16,
       "published_at": "2026-12-22",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -273,7 +284,7 @@
       "served_week": 16,
       "label_week": 16,
       "published_at": "2026-12-22",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -284,7 +295,7 @@
       "served_week": 16,
       "label_week": 16,
       "published_at": "2026-12-22T22:05:47+00:00",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
@@ -295,7 +306,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-24",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 4,
       "state": "final",
@@ -307,7 +318,7 @@
       "served_week": 15,
       "label_week": 15,
       "published_at": "2026-12-21",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 1,
       "state": "lagging",
@@ -318,7 +329,7 @@
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-25",
-      "basis": "history_index",
+      "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 4,
       "state": "final",
@@ -336,5 +347,10 @@
     "fantasypros",
     "usatoday"
   ],
-  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure"
+  "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
+  "fidelity_holds": {
+    "espn": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored",
+    "razzball": "fidelity: publisher_vs_stored"
+  }
 }

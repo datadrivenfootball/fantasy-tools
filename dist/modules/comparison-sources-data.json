@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-23T02:24:43.012036+00:00",
+  "built_at": "2026-12-23T03:20:47.939096+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -12596,7 +12596,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-23T02:24:53Z",
+        "raw_built_at": "2026-12-23T03:20:59Z",
         "raw_content_sha256": "56f03ef1953c0d369c0f88ab8c3c6f82cfe86e5790231c006431e47b82bf1bbf",
         "raw_vintage": "2026-12-22",
         "vintage_source": "legacy_fallback"
@@ -12607,7 +12607,16 @@
       "snapshot_id": "sha256:ae6a8c123f4d84cbc4d04834e63120d6408a363441f819fab4e4519d8515c523",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-22",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 16,
+        "root": "cbsros",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-22@2026-12-22T23:26:30.090920Z",
+        "since": "2026-12-23T00:40:29.604417Z",
+        "hold_level": "amber"
+      }
     },
     "espn": {
       "claimed_settings": "ESPN season fantasy projections (Mike Clay model) where priced; ECR fills the rest. Valued through our pinned starter model.",
@@ -44553,10 +44562,10 @@
         "stale": false,
         "vintage": "2026-12-22"
       },
-      "fetched_at": "2026-12-23T02:24:49Z",
+      "fetched_at": "2026-12-23T03:20:54Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-23T02:24:47Z",
+        "raw_built_at": "2026-12-23T03:20:52Z",
         "raw_content_sha256": "0a457bdcf23656dd5c8e44fef511dc4c26156f5f19007c6346206cdc6f121861",
         "raw_vintage": "2026-12-22",
         "vintage_source": "legacy_fallback"
@@ -46460,7 +46469,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-23T02:24:43Z",
+      "promoted_at": "2026-12-23T03:20:47Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-22T22:05:47+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46498,9 +46507,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-22T22:05:47+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/baff5dc516b6851b/hostexecutor/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/67fd617603da54d2/hostexecutor/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-23T02:19:34Z",
+        "source_pulled_at": "2026-12-23T03:15:40Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 16
@@ -62252,7 +62261,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-23T02:25:02Z",
+        "raw_built_at": "2026-12-23T03:21:07Z",
         "raw_content_sha256": "57720ce13c68d7dc7a5ed32ea5fe3ad1947657d876a572d39de65cb876e44ae6",
         "raw_vintage": "2026-12-21",
         "vintage_source": "legacy_fallback"
