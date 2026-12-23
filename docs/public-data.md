@@ -37,7 +37,7 @@ buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` prior
 | `agr` | player Agreement, below | `h`, `m`, `l` |
 | `mkt` | Market Consensus, below | 1 dp |
 | `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()); on the projections basis, the projection inputs' VORP; null under 2 inputs (JEG-1992) | 1 dp |
-| `sd` | DDF noise, \|charts version − projections version\| / 2 (as answers) | 1 dp |
+| `sd` | DDF noise, \|charts version − projections version\| / 2 (as answers). JEG-2081's implied 0 is in the projections version every week, so it moves `sd` with 2+ current charts too, when `ddf` does not move | 1 dp |
 | `low` | 1 when one source is counted | 0/1 |
 | `mkt_sd` | market noise, below | 1 dp |
 

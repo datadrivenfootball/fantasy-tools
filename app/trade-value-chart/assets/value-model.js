@@ -1983,11 +1983,11 @@
       heldBy[src] = Array.isArray(sources[src].held) ? {} : null;
       if (heldBy[src]) sources[src].held.forEach(function (k) { heldBy[src][k] = true; });
     });
-    // A current, not hidden projection (in the reader's selection) that prices the position, does not list him and
-    // does not hold him: his implied 0 there (JEG-1992). Listed on the row only when there is one.
+    // A current, not hidden projection that prices the position, does not list him and does not hold him: his implied
+    // 0 there (JEG-1992). The row lists the ones in the reader's selection, only when there is one; the Indexed basis
+    // ignores the selection (VP-6.4).
     function isImpliedZero(src, key, status) {
-      return status === "unlisted" && Boolean(heldBy[src]) && !heldBy[src][key] && Boolean(inI[src]) && !isHidden[src]
-        && (!selection || selection.indexOf(src) !== -1);
+      return status === "unlisted" && Boolean(heldBy[src]) && !heldBy[src][key] && Boolean(inI[src]) && !isHidden[src];
     }
     function rowCell(src, key) {
       var o = out[src];
@@ -2030,7 +2030,7 @@
           row.adjusted[src] = null;
           row.vorp[src] = null;
           row.reasons[src] = c.reason;
-          if (isImpliedZero(src, key, c.status)) (row.impliedZero = row.impliedZero || []).push(src);
+          if (isImpliedZero(src, key, c.status) && (!selection || selection.indexOf(src) !== -1)) (row.impliedZero = row.impliedZero || []).push(src);
         }
       });
       // ES-10: the blended mean over I of the sources' lineup share of his
@@ -2129,6 +2129,8 @@
       versionSources.blended.forEach(function (k) {
         if (isHidden[k]) return;
         var v = rows[key].adjusted[k];
+        // JEG-2081: the implied 0 DDF Value counts, so the basis (and the bench-share readout) is DDF Value.
+        if (!vpFinite(v) && isImpliedZero(k, key, rowCell(k, key).status)) v = 0;
         if (!vpFinite(v)) return;
         sum += v; n += 1;
       });
