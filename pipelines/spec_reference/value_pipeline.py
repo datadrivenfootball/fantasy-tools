@@ -1161,11 +1161,18 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
             adj[s], vorp[s] = a_v, v_v
             if path:
                 est[s] = path
+        # JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): in DDF Value a projection that prices the position but does
+        # not list him counts 0, the implied 0 a chart already gets (VP-6.2); a reader's weighted basis is unchanged.
+        # One held for him (source "held"), or whose holds are unknown (held None or absent), is skipped: JEG-555/611.
+        adj0 = {s: (0.0 if v is None and family[s] == PROJECTION
+                    and sources[s].get("held") is not None and k not in sources[s]["held"]
+                    and priced[s]["positions"][p]["method"] != "no_players" else v) for s, v in adj.items()}
         rows[k] = {"name": (names or {}).get(k), "pos": p, "adjusted": adj, "vorp_vs_waivers": vorp,
                    "estimated": est,
-                   "ddf_blended": ddf_version(adj, members["blended"], blend_weights),
+                   "ddf_blended": ddf_version(adj if blend_weights is not None else adj0, members["blended"],
+                                              blend_weights),
                    "ddf_charts": ddf_version(adj, members["charts"]),
-                   "ddf_projections": ddf_version(adj, members["projections"]),
+                   "ddf_projections": ddf_version(adj0, members["projections"]),
                    "mean_ppg": m.get(k)}
         shares = [(priced[s]["players"][k]["lineup_share"], priced[s]["players"][k]["start_worthy"])
                   for s in inc if k in priced[s]["players"] and priced[s]["players"][k]["lineup_share"] is not None]

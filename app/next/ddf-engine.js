@@ -59,8 +59,7 @@
 
   /* ---- page records ---- */
   // ins = the inspection's model row (vorp, ddfByVersion); ddfBasis = the pipeline's ddfBasis (JEG-2063);
-  // included = the run's sources in order.
-  function record(row, ins, ddfBasis, included) {
+  function record(row, ins, ddfBasis) {
     var v = row.values || {}, est = row.estimated || {};
     var listed = function (k) { return finite(v[k]) && !est[k] ? v[k] : null; };
     var vorp = ins ? ins.vorp : null;
@@ -69,16 +68,14 @@
       // JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): Value above waivers follows DDF Value's basis.
       // On "charts" it is unchanged (the four charts' VORP); on "projections" it averages the projections version's
       // own inputs (current, not hidden, pricing him). Under 2 inputs it is null (the Market Consensus rule).
-      // answer_tables.cjs valueAboveWaivers is the twin. On "projections" a current projection that prices his
-      // position but does not list him counts 0 (row.impliedZero); one held for him, or whose holds are unknown, is
-      // skipped (value-model.js projectionHolds).
+      // answer_tables.cjs valueAboveWaivers is the twin. On "projections" a projection that prices his position but
+      // does not list him counts 0 (projections are never missing); since JEG-2081 DDF Value's projections version
+      // counts that 0 too, so its sources are exactly the inputs. One held for him, or whose holds are unknown, is
+      // skipped there (value-model.js projectionHolds).
       var sum = 0;
       if (ddfBasis === "projections") {
-        var own = (ins.ddfByVersion && ins.ddfByVersion.projections && ins.ddfByVersion.projections.sources) || [];
-        (included || []).forEach(function (k) {
-          if (own.indexOf(k) < 0 && (ins.impliedZero || []).indexOf(k) < 0) return;
-          sum += finite(vorp[k]) ? vorp[k] : 0; vawN += 1;
-        });
+        var proj = (ins.ddfByVersion && ins.ddfByVersion.projections && ins.ddfByVersion.projections.sources) || [];
+        proj.forEach(function (k) { sum += finite(vorp[k]) ? vorp[k] : 0; vawN += 1; });
       } else {
         // JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts DDF Value's charts version averages
         // (not held), in CHARTS order.
@@ -105,10 +102,9 @@
     var inspect = null;
     try { inspect = C.getInspection ? C.getInspection() : null; } catch (e) { inspect = null; }
     var ddfBasis = inspect && inspect.valuePipeline ? inspect.valuePipeline.ddfBasis : null;
-    var included = inspect && inspect.valuePipeline ? inspect.valuePipeline.included : [];
     var list = rows.filter(function (r) { return POSITIONS.indexOf(r.pos) >= 0; }).map(function (r) {
       var ins = inspect && inspect.rows ? inspect.rows[String(r.player_key)] : null;
-      return record(r, ins, ddfBasis, included);
+      return record(r, ins, ddfBasis);
     }).filter(function (p) {
       return p.ddf !== null || SOURCES.some(function (k) { return p[k === "usatoday" ? "usat" : k === "fantasypros" ? "fp" : k === "fantasycalc" ? "fc" : k] !== null; });
     });

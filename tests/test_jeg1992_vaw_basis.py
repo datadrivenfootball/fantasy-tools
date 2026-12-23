@@ -123,7 +123,7 @@ const store = () => { const m = new Map(); return {getItem: (k) => (m.has(k) ? m
     ctx.DDF.engine.players().forEach((p) => { engine[p.key] = [p.vaw, p.vawN]; });
     const tables = {}, model = {};
     Object.entries(res.rows).forEach(([k, r]) => {
-      tables[k] = baseTablesPath ? vaw(r) : vaw(r, res.ddfBasis, res.included);
+      tables[k] = baseTablesPath ? vaw(r) : vaw(r, res.ddfBasis);
       model[k] = {vorp: r.vorp, pos: r.pos, projections: r.ddfByVersion.projections.sources,
         blended: r.ddfByVersion.blended.sources, implied: r.impliedZero || [], charts: r.ddfByVersion.charts.sources};
     });
@@ -174,8 +174,7 @@ def run_ref(included: list, hidden: list, fixture: Path = FIXTURE) -> dict:
     res = ref.run_pipeline(league, sources, pos_of, included, hidden=set(hidden), promotion_model=False,
                            flex_bench_seats=False)
     return {"basis": res["ddf_basis"], "implied": {str(k): r["implied_zero"] for k, r in res["rows"].items()},
-            "vaw": {str(k): ref.value_above_waivers(r, res["ddf_basis"], res["included"])
-                    for k, r in res["rows"].items()}}
+            "vaw": {str(k): ref.value_above_waivers(r, res["ddf_basis"]) for k, r in res["rows"].items()}}
 
 
 def _held(src: dict):
@@ -213,8 +212,10 @@ class FollowsTheBasis(unittest.TestCase):
                 self.assertEqual(self.ref[name]["basis"], want)
 
     def test_family(self):
-        # Charts: the mean VORP of the four charts that have one (held ones too, as before). Projections: every
-        # current projection that prices his position, a missing VORP counted 0 (projections are never missing).
+        # Charts: the mean VORP of the charts DDF Value's charts version averages. Projections: every current, not
+        # hidden projection that prices his position, a missing VORP counted 0 (projections are never missing); since
+        # JEG-2081 that is exactly DDF Value's projections version's sources (every fixture projection prices every
+        # position).
         for name, (_inc, hid, want) in SCENARIOS.items():
             with self.subTest(name):
                 priced = 0
@@ -222,10 +223,9 @@ class FollowsTheBasis(unittest.TestCase):
                     if want == "projections":
                         self.assertEqual(m["projections"], m["blended"], k)   # DDF Value's own inputs
                         self.assertTrue(set(m["projections"]) <= set(PROJS) - set(hid), m["projections"])
-                        # every current, not hidden projection prices every position here, and none is held
                         keys = [p for p in PROJS if p in _inc and p not in hid]
-                        self.assertEqual(set(m["projections"]) | set(m["implied"]), set(keys), k)
-                        self.assertFalse(set(m["projections"]) & set(m["implied"]))
+                        self.assertEqual(m["projections"], keys, k)   # JEG-2081: DDF Value's own set
+                        self.assertTrue(set(m["implied"]) <= set(keys))
                         vals = [m["vorp"][s] if isinstance(m["vorp"].get(s), (int, float)) else 0.0 for s in keys]
                     else:
                         keys = [c for c in CHARTS if c not in hid]   # JEG-2079: held charts left out
@@ -287,11 +287,14 @@ class FollowsTheBasis(unittest.TestCase):
         name = "0 current"
         js, rf = self.js[name], self.ref[name]
         self.assertEqual({k: m["implied"] for k, m in js["model"].items()}, rf["implied"])
+        self.assertTrue(all(v is not None for v in rf["vaw"].values()))
         one = 0
         for k, m in js["model"].items():
-            vals = [m["vorp"][s] if isinstance(m["vorp"].get(s), (int, float)) else 0.0 for s in PROJS]
+            self.assertEqual(m["projections"], PROJS, k)   # JEG-2081: both count, a missing one as 0
+            listed = [s for s in PROJS if isinstance(m["vorp"].get(s), (int, float))]
+            vals = [m["vorp"][s] if s in listed else 0.0 for s in PROJS]
             self.assertEqual(js["tables"][k], _mean(vals), k)
-            if len(m["projections"]) == 1:
+            if len(listed) == 1:
                 one += 1
                 self.assertIsNotNone(js["tables"][k])
         self.assertGreater(one, 0)   # rows the old per-row rule made null
@@ -545,16 +548,15 @@ class LinearFitFingerprint(unittest.TestCase):
 
     def tables_vaw(self, projs: list[dict]) -> dict:
         """answer_tables.cjs valueAboveWaivers on the projections basis, over rows whose inputs are these sources'
-        VORP (the sources pricing each player, as ddfByVersion.projections.sources; the rest an implied 0)."""
+        VORP; ddfByVersion.projections.sources is every source pricing his position (JEG-2081)."""
         names = ["espn", "cbsros", "razzball"][:len(projs)]
         rows = {}
         for k in set().union(*projs):
             vorp = {n: p[k] for n, p in zip(names, projs) if k in p}
-            rows[k] = {"pos": self.pos_of[k], "vorp": vorp, "ddfByVersion": {"projections": {"sources": list(vorp)}},
-                       "impliedZero": [n for n in names if n not in vorp]}
+            priced = [n for n, p in zip(names, projs) if any(self.pos_of[j] == self.pos_of[k] for j in p)]
+            rows[k] = {"pos": self.pos_of[k], "vorp": vorp, "ddfByVersion": {"projections": {"sources": priced}}}
         code = ("const T=require(process.argv[1]);const rows=JSON.parse(require('fs').readFileSync(0,'utf8'));"
-                f"const inc={json.dumps(names)};"
-                "const out={};for(const [k,r] of Object.entries(rows))out[k]=T.valueAboveWaivers(r,'projections',inc);"
+                "const out={};for(const [k,r] of Object.entries(rows))out[k]=T.valueAboveWaivers(r,'projections');"
                 "process.stdout.write(JSON.stringify(out));")
         proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", code, str(TABLES)],
                               input=json.dumps(rows), capture_output=True, text=True, timeout=60)

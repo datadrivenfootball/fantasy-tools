@@ -101,6 +101,9 @@ for (const [name, c] of Object.entries(cases)) {
     const a = NEW.runValuePipeline(input()), b = BASE.runValuePipeline(input());
     const basis = a.ddfBasis;
     delete a.ddfBasis;
+    // JEG-2081 (Jeremy, 2026-12-22, "Count it as 0") changed the projections version on purpose; the charts family
+    // is held byte-equal here and against JEG-2081's own base in tests/test_jeg2081_proj_implied_zero.py.
+    [a, b].forEach((res) => Object.values(res.rows).forEach((r) => { delete r.ddfByVersion.projections; }));
     const da = NEW.valuePipelineDiagnostics(a), db = BASE.valuePipelineDiagnostics(b);
     delete da.ddfBasis;
     out[name + " " + JSON.stringify(flags)] = {basis, same: JSON.stringify(a) === JSON.stringify(b),

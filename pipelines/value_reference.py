@@ -128,20 +128,19 @@ def ddf_family(version: str, basis: str = "charts") -> str:
     return "projection" if version == "blended" and basis == "projections" else DDF_FAMILY[version]
 
 
-def value_above_waivers(row: dict, basis: str = "charts", included: list = ()) -> float | None:
+def value_above_waivers(row: dict, basis: str = "charts") -> float | None:
     """The site's Value above waivers for one run_pipeline row (answer_tables.cjs valueAboveWaivers and ddf-engine.js
     record() are the twins). JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis.
     On "charts", the mean VORP of the published charts DDF Value's charts version averages (JEG-2079: held
     charts left out). On
-    "projections", the projections version's sources plus, at 0, every current projection that prices his position but
-    does not list him ("implied_zero"); one held for him, or whose holds are unknown (projection_holds), is skipped.
-    `included` = the run's sources in order.
+    "projections", the projections version's own sources: every current, not hidden projection that prices his
+    position, one whose list does not reach him counting 0 (projections are never missing; JEG-2081, "Count it as 0").
+    One held for him, or whose holds are unknown (projection_holds), is skipped.
     Under 2 inputs it is None (the Market Consensus rule, Jeremy 2026-12-11)."""
     vorp = row["vorp_vs_waivers"]
     if basis == "projections":
-        own = row["ddf"]["projections"]["sources"]
-        vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in included
-                if k in own or k in row["implied_zero"]]
+        keys = row["ddf"]["projections"]["sources"]
+        vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in keys]
     else:
         # JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts version's (not held) charts.
         vals = [vorp[k] for k in PUBLISHED if k in row["ddf"]["charts"]["sources"] and _finite(vorp.get(k))]
@@ -1627,11 +1626,14 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
             if pl is not None and pl["imputed"]:
                 e = d["positions"][pos]["imputation_ratios"][i]
                 est[key] = e["path"]
-        # JEG-1992: the current, not hidden projections (in the selection) that price the position, do not list him and
-        # do not hold him: his implied 0 there. A held player, or a source whose holds are unknown, is skipped.
+        # JEG-1992, JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): the current, not hidden projections (in the
+        # selection) that price the position, do not list him and do not hold him. Each counts 0 in DDF Value's
+        # projections version, the implied 0 a chart already gets (VP-6.2); adjusted itself stays None. A held
+        # player, or a source whose holds are unknown, is skipped.
         implied = [k for k in inc if sources[k].family == "projection" and k not in (hidden or set())
                    and (sel is None or k in sel) and sources[k].held is not None and i not in sources[k].held
                    and i not in details[k]["players"] and details[k]["positions"][pos]["method"] != "no_players"]
+        adj_ddf = {**adj, **{k: 0.0 for k in implied}}
         ddf = {}
         for version in DDF_FAMILY:
             fam = ddf_family(version, ddf_basis_family)
@@ -1643,7 +1645,7 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
             if plan is not None and version == "blended":
                 ddf[version] = _ddf_weighted(adj, plan["keys"], plan["weights"])
             else:
-                ddf[version] = _ddf(adj, keys, hidden)
+                ddf[version] = _ddf(adj_ddf, keys, hidden)
         if not inc:
             for v in ddf.values():
                 v["reason"] = "No source available this week"

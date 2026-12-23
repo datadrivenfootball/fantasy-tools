@@ -2070,6 +2070,10 @@
         keys.forEach(function (k) {
           if (isHidden[k]) return;
           var v = row.adjusted[k];
+          // JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): a projection that prices the position but does not list
+          // him counts 0 in DDF Value, the implied 0 a chart already gets (VP-6.2). One held for him, or whose holds
+          // are unknown, is not in impliedZero and is skipped (projectionHolds). row.adjusted stays null.
+          if (!vpFinite(v) && row.impliedZero && row.impliedZero.indexOf(k) !== -1) v = 0;
           if (!vpFinite(v)) return;
           used.push(k); sum += v;
         });

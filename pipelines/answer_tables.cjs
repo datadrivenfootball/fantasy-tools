@@ -195,16 +195,12 @@ function marketNoise(r, included) {
 // the VORP of the projections version's own inputs (current, not hidden, pricing him), the sources DDF Value averages.
 // Fewer than 2 inputs: null, so no cell ships one source's column (the Market Consensus rule, Jeremy 2026-12-11; lead's
 // pick for JEG-1992, 2026-12-22).
-// Projections are never missing (Jeremy's standing rule; lead, 2026-12-22): a current, not hidden projection that prices
-// the player's position but does not list him counts 0, the implied 0 a chart already gets (row.impliedZero). One whose
-// number for him we hold back (Razzball's rz_held, JEG-555, JEG-611: "never filled, never zero") is skipped: out of the
-// sum and the count. So is one whose holds are unknown (value-model.js projectionHolds).
-function projectionKeys(r, included) {
-  const own = (r.ddfByVersion && r.ddfByVersion.projections && r.ddfByVersion.projections.sources) || [];
-  const implied = r.impliedZero || [];
-  return (included || []).filter((k) => own.includes(k) || implied.includes(k));
-}
-function valueAboveWaivers(r, ddfBasis = "charts", included = []) {
+// Projections are never missing (Jeremy's standing rule; lead, 2026-12-22): a current, not hidden projection that
+// prices the player's position but does not list him counts 0. Since JEG-2081 (Jeremy, 2026-12-22, "Count it as 0")
+// DDF Value's projections version counts that 0 too, so its own per-row sources are exactly these inputs.
+// One whose number for him we hold back (Razzball's rz_held, JEG-555, JEG-611: "never filled, never zero") is skipped:
+// out of the sum and the count. So is one whose holds are unknown (value-model.js projectionHolds).
+function valueAboveWaivers(r, ddfBasis = "charts") {
   const vorp = r.vorp || {};
   if (ddfBasis !== "projections") {
     // JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts DDF Value's charts version averages (in the week
@@ -214,7 +210,7 @@ function valueAboveWaivers(r, ddfBasis = "charts", included = []) {
     const vals = CHART_KEYS.filter((k) => charts.includes(k)).map((k) => vorp[k]).filter(finite);
     return vals.length < 2 ? null : mean(vals);
   }
-  const keys = projectionKeys(r, included);
+  const keys = (r.ddfByVersion && r.ddfByVersion.projections && r.ddfByVersion.projections.sources) || [];
   return keys.length < 2 ? null : mean(keys.map((k) => (finite(vorp[k]) ? vorp[k] : 0)));
 }
 
@@ -257,7 +253,7 @@ function publicTable(loaded, c, today, withPrior, expectDdfBasis = null) {
     const chartsV = round1(v.charts && v.charts.value), projs = round1(v.projections && v.projections.value);
     const sd = chartsV !== null && projs !== null ? round1(Math.abs(chartsV - projs) / 2) : null;
     rows.push([Number(pk), blend.value, r.tier === undefined ? null : r.tier, finite(prior[pk]) ? prior[pk] : null,
-      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r, pipeline.ddfBasis, included)), sd,
+      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r, pipeline.ddfBasis)), sd,
       blend.count === 1 ? 1 : 0, round1(marketNoise(r, included))]);
   }
   rows.sort((a, b) => b[1] - a[1] || a[0] - b[0]);

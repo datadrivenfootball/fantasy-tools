@@ -182,6 +182,17 @@ def projection_natives(data: dict, s: str, scoring: str) -> dict | None:
     return out or None
 
 
+def projection_holds(data: dict, s: str) -> set | None:
+    """JEG-1992, JEG-2081: the players projection `s` prices but we hold back. ESPN and CBS rest of season have no
+    per-player hold; Razzball's are the players rows carrying rz_held (JEG-555, JEG-611). None = unknown (no row
+    carries it), and then nobody missing from it counts as 0. A saved week records no holds."""
+    if s in ("espn", "cbsros"):
+        return set()
+    if s != "razzball" or data is None:
+        return None
+    return {int(p["player_key"]) for p in data["players"] if p.get("rz_held")} or None
+
+
 def prior_natives(data: dict, s: str, scoring: str) -> dict | None:
     week = data["prior"]
     if not week:
@@ -267,6 +278,8 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         fam = vp.PROJECTION if s in PROJECTIONS else vp.CHART
         if nat:
             current[s] = {"family": fam, "values": nat, "status": reason or "eligible"}
+            if s in PROJECTIONS:
+                current[s]["held"] = projection_holds(data, s)
         if reason:
             excluded.append({"key": s, "reason": reason})
             continue
@@ -278,6 +291,8 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         pn = prior_natives(data, s, scoring)
         if pn:
             prior[s] = {"family": fam, "values": pn}
+            if s in PROJECTIONS:
+                prior[s]["held"] = projection_holds(None, s)
     included, has_prior = vp.included_set(eligible, {s: s in prior for s in eligible})
     for s in eligible:
         if s not in included:
