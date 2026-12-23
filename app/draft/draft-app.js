@@ -1068,6 +1068,7 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!app.state) return; // shortcuts read state; ignore keys until data loads (JEG-2039)
     var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (k === "?") { e.preventDefault(); return help.showModal(); }
     if (app.view === "board" && app.buyerMode) {

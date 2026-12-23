@@ -98,4 +98,12 @@ app.setup = { ref: '', msg: null, url: null, paste: '', read: null, link: '', li
 // That is expected and means the guard passed: the throw comes from render(), not from null state.
 // We only test the guard itself; full render is tested in test_draft_app_render.py.
 
-console.log('ok - 4 assertions passed: no throw before load, loading message preserved, view remembered');
+// --- Case 4: keyboard shortcuts are ignored until data loads ---
+const onKeyStart = src.indexOf('\n  function onKey(e)');
+const onKeyBody = src.slice(onKeyStart, src.indexOf('\n  }\n', onKeyStart));
+const metaIdx = onKeyBody.indexOf('if (e.metaKey || e.ctrlKey || e.altKey) return;');
+const guardIdx = onKeyBody.indexOf('if (!app.state) return;');
+assert(onKeyStart >= 0 && metaIdx >= 0, 'onKey or its modifier check not found');
+assert(guardIdx > metaIdx, 'onKey must return before shortcuts while app.state is null');
+
+console.log('ok - 5 assertions passed: no throw before load, loading message preserved, view remembered, shortcuts ignored');
