@@ -372,8 +372,11 @@ PRIOR = """async () => {""" + HELPERS + """
   view('indexed');
   const rows = c.getAllRows();
   const prices = pricedBy([...adj.values()].map(r => [r.pos, r.values]));
-  // A saved week records no holds (JEG-2100): Razzball's are unknown there; ESPN and CBS never hold a player.
-  const HELD_THEN = {...HELD_NOW, razzball: null};
+  // JEG-2100: the prior week's Razzball holds are the ones saved with it. A week saved without them: a player missing
+  // then counts 0 then only if he is unlisted now too, so everyone listed or held now stays missing. Unknown now:
+  // unknown then. ESPN and CBS never hold a player.
+  const listedNow = [...adj.values()].filter(r => Number.isFinite(r.values.razzball)).map(r => r.player_key);
+  const HELD_THEN = {...HELD_NOW, razzball: HELD_NOW.razzball && (window.__savedHeld || listedNow.concat(HELD_NOW.razzball))};
   // VP-6.1: a week has a row only for a player some source lists that week. Nobody listed him: no prior value at all
   // (null), not 0.
   view('adj');
@@ -650,6 +653,11 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
     # JEG-676: the JS reads the served week from the history index (content
     # fingerprint match), not from the fixture's week_designated.  After
     # bumping the fixture, bump the index too so the JS agrees.
+    saved_held = None   # JEG-2100: Razzball's holds as the prior week saved them
+    prior_path = f"assets/history/week-{page_week() - 1}.json"
+    if (DIST / prior_path).exists():
+        doc = docs.get(prior_path) or json.loads((DIST / prior_path).read_text(encoding="utf-8"))
+        saved_held = (doc["sources"].get("razzball") or {}).get("held")
     index_path = DIST / "assets" / "history" / "index.json"
     if index_path.exists():
         hist_index = json.loads(index_path.read_text(encoding="utf-8"))
@@ -669,7 +677,8 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
                 page = browser.new_page(viewport={"width": 1280, "height": 900})
                 # JEG-1930: the page's week is page_week(), the week the fixture was bumped to.
                 page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(page_day())};")
-                page.add_init_script(f"window.__heldPlayers = {json.dumps(held_players())};")
+                page.add_init_script(f"window.__heldPlayers = {json.dumps(held_players())};"
+                                     f"window.__savedHeld = {json.dumps(saved_held)};")
                 if init_script:
                     page.add_init_script(init_script)
                 errors = []
@@ -1132,6 +1141,15 @@ class DdfOneChartWeekTest(unittest.TestCase):
         self.assertEqual(out["series"]["ddf_value_projections"], PROJECTIONS)
         self.assertEqual(out["series"]["ddf_value_charts"], ["fantasycalc"])
         self.assertEqual(out["problems"], [], "\n".join(out["problems"][:40]))
+
+    def test_prior_week_uses_the_holds_saved_with_it(self):
+        """JEG-2100: the prior week saved with Razzball's holds (here, the players held this week)."""
+        def save_holds(doc):
+            entry = doc["sources"]["razzball"]
+            entry["held"] = held_players()["razzball"]
+        out = run(PRIOR, data_edit=one_current_chart, week_edit=(page_week() - 1, save_holds))
+        self.assertEqual(out["pageErrors"], [])
+        self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
 
     def test_prior_week_is_the_same_mean(self):
         out = run(PRIOR, data_edit=one_current_chart)
