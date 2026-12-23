@@ -23,7 +23,7 @@
  *   apply(partial)        set scoring / teams / superflex (bool) / superflexSlots (0-2, wins over the bool) / roster;
  *                         saves; returns settings()
  *   applyVisit(partial)   the same (plus weeks, week, adv, shares) for this visit only, never saved (a shared trade link's league)
- *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText} (ddfBasis "charts", "projections" or
+ *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText, earlierWeek} (ddfBasis "charts", "projections" or
  *                         null when unknown, JEG-2063; ddfNotice the page line and ddfLabel the short tag while the value
  *                         shown is on projections, else null; ddfText the other sentences, see basisText below, JEG-2102)
  *   on(fn)                fn() after every rebuild (settings, basis or override change); returns an unsubscribe
@@ -515,9 +515,12 @@
     var basis = null;
     try { basis = C && C.getBasis ? C.getBasis() : null; } catch (e) { basis = null; }
     var readerBasis = !!(basis && basis.isDefault === false && !basis.fellBackToDefault);
-    var text = basisText(ddfBasis, readerBasis);
+    // An earlier week, picked by the reader: that view can skip a projection that does not list a player, so nothing is
+    // said about why one is missing (JEG-2102).
+    var earlier = !!(view && Number.isInteger(view.week) && Number.isInteger(view.default_week) && view.week < view.default_week);
+    var text = basisText(ddfBasis, readerBasis, earlier);
     return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null,
-      ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text};
+      ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text, earlierWeek: earlier};
   }
   /* JEG-2102 (Jeremy, 2026-12-23: "site needs to make it clear throughout that DDF is based on projections at this point
      in the season"): every sentence the site shows about it, in one place. {} on the charts basis, so nothing shows.
@@ -531,7 +534,7 @@
   function inUse(version, names) {
     try { return C.getCompositeInputs(version).series.map(function (k) { return names[k] || k; }); } catch (e) { return []; }
   }
-  function basisText(ddfBasis, readerBasis) {
+  function basisText(ddfBasis, readerBasis, earlier) {
     if (ddfBasis === null) {
       return {exception: "When fewer than two trade charts are publishing, it is the average of the projections instead.",
         method: "When fewer than two trade charts are publishing, our method uses the average of the projections."};
@@ -551,6 +554,7 @@
       basis: "Right now the default is the average of " + named + " instead" + why,
       learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
     };
+    if (earlier) delete text.missing;
     if (readerBasis) return text;
     text.page = "DDF Value is based on projections right now. Too few trade charts are still publishing.";
     text.label = "projection-based";

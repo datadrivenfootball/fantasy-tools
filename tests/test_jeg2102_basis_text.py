@@ -74,6 +74,7 @@ CASES = {
     "no week view": {"pipeline": "projections", "projections": ALL3},
     "no week view, charts": {"pipeline": "charts", "charts": ["fantasycalc", "cbs"]},
     "unknown": {},
+    "earlier week picked": {"view": {"week": 15, "default_week": 16, "ddf_basis": "projections"}, "projections": ALL3},
 }
 
 SYNC = r"""
@@ -164,6 +165,15 @@ class PrivateMeta(unittest.TestCase):
         for text in m["ddfText"].values():
             self.assertIn("When fewer than two trade charts are publishing", text)
             self.assertNotIn("ight now", text)
+
+
+    def test_an_earlier_week_says_nothing_about_unlisted_players(self):
+        # That week's view can skip a projection that does not list a player, so no sentence claims it counts 0.
+        m = self.meta["earlier week picked"]
+        self.assertTrue(m["earlierWeek"])
+        self.assertFalse(self.meta["on"]["earlierWeek"])
+        self.assertEqual(sorted(m["ddfText"]), sorted(k for k in SHOWN + METHOD if k != "missing"))
+        self.assertNotRegex(json.dumps(m), r"does not project|counts as 0|hold")
 
 
 class PublicMeta(unittest.TestCase):

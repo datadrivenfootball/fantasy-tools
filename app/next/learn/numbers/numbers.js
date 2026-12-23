@@ -101,6 +101,9 @@
     var some = function (test) { return p.parts.filter(test).map(function (x) { return label(x.source); }); };
     var zero = some(function (x) { return x.state === 'zero'; }), one = some(function (x) { return x.state === 'held' && !x.week; });
     var week = some(function (x) { return x.state === 'held' && x.week; }), none = some(function (x) { return x.state === 'none'; });
+    /* An earlier week can skip a projection that does not list him, so it says what counts and not why (JEG-2102). */
+    if (snap.earlier) return [zero.length ? names(zero) + (zero.length === 1 ? ' counts' : ' each count') + ' as 0 for him.' : '',
+      none.length ? names(none) + (none.length === 1 ? ' is' : ' are') + ' not in the average for him.' : ''].filter(Boolean).join(' ');
     return [
       zero.length ? names(zero) + (zero.length === 1 ? ' does not project him, so it counts' : ' do not project him, so each counts') + ' as 0.' : '',
       one.length ? 'We are holding ' + names(one) + '’s number for him, so it is not in the average.' : '',
@@ -146,7 +149,7 @@
     var inputs = p.parts.map(function (x) {
       var r = p.sources[x.source];
       return label(x.source) + (x.state === 'value' ? ' projects ' + fPts(r.published) + ' points a game → adjusted ' + f1(r.adjusted)
-        : x.state === 'zero' ? ': does not project him, counts as 0' : x.state === 'held' ? ': held, not in the average' : ': no number, not in the average');
+        : x.state === 'zero' ? (snap.earlier ? ': counts as 0' : ': does not project him, counts as 0') : x.state === 'held' ? ': held, not in the average' : ': no number, not in the average');
     }).join('; ');
     return 'DDF Value, ' + p.name + ' (' + p.pos + '), ' + settingsLine(snap.settings) + ', ' + snapshotLine() + '.\n' +
       'Basis: projections, because fewer than two trade charts are publishing.\n' +
@@ -183,7 +186,7 @@
     });
     return JSON.stringify({
       snapshot: { week: snap.meta.week, as_of: snap.meta.asOf, build: snap.meta.build, settings: snap.settings, overrides: 'not applied (model value)', basis: proj ? 'projections (' + snap.inputs.map(label).join(', ') + ', equal weight), because fewer than two trade charts are publishing' : 'default (four trade charts, equal weight)',
-        rule: proj ? 'DDF Value = mean of the adjusted projections; one that does not project the player counts as 0, a held one is left out' : 'DDF Value = mean of the adjusted trade charts that price the player', value_pie: snap.pie },
+        rule: proj ? 'DDF Value = mean of the adjusted projections' + (snap.earlier ? '' : '; one that does not project the player counts as 0, a held one is left out') : 'DDF Value = mean of the adjusted trade charts that price the player', value_pie: snap.pie },
       player: { player_key: p.player_key, name: p.name, pos: p.pos, ddf_value: p.ddf, ddf_rank: p.rank, sources: proj ? projectionSources(p) : p.sources },
       sources: srcMeta, permalink: permalink('trace', p.player_key)
     }, null, 2);
@@ -194,7 +197,7 @@
     p.parts.forEach(function (x) {
       var r = p.sources[x.source];
       out[x.source] = { projected_points: r ? r.published : null, adjusted: r ? r.adjusted : null, counted_as: x.value,
-        status: { value: 'averaged', zero: 'does not project him, counts as 0', held: 'held, not averaged', none: 'not averaged' }[x.state] };
+        status: { value: 'averaged', zero: snap.earlier ? 'counts as 0' : 'does not project him, counts as 0', held: 'held, not averaged', none: 'not averaged' }[x.state] };
     });
     return out;
   }
@@ -788,7 +791,8 @@
     var n = counted(p).length, listed = p.parts.filter(function (x) { return x.state === 'value'; }).length, shared = null;
     $('tr-step1').textContent = numWord(listed).replace(/^./, function (c) { return c.toUpperCase(); }) + ' projection' + (listed === 1 ? ' gives' : 's give') + ' his points a game; adjusted fits each to your league';
     $('tr-step2').textContent = n === 1 ? 'Only one projection counts for him' : 'Average of the ' + numWord(n) + ' values that count';
-    var WORD = { zero: 'does not project ' + p.name + ', so it counts as 0.', none: 'has no number we can count for ' + p.name + ', so it is not in the average.' };
+    var WORD = snap.earlier ? { zero: 'counts as 0 for ' + p.name + '.', none: 'is not in the average for ' + p.name + '.' }
+      : { zero: 'does not project ' + p.name + ', so it counts as 0.', none: 'has no number we can count for ' + p.name + ', so it is not in the average.' };
     $('tr-adj-body').innerHTML = '<ul class="nx-adj-lines">' + p.parts.map(function (x) {
       var s = x.source, w = x.state === 'value' ? LE().worked(snap, s, p.player_key) : null;
       if (!w) return '<li><b>' + esc(label(s)) + '</b> ' + esc(WORD[x.state] || (x.state === 'held' ? (x.week ? 'is held this week' : 'has a number for ' + p.name + ' that we are holding') + ', so it is not in the average.' : 'gives ' + p.name + ' an adjusted value of ' + f1(x.value) + '.')) + '</li>';
@@ -957,7 +961,7 @@
     $('nx-snapshot').textContent = snapshotLine();
     $('nx-settings').textContent = settingsLine(st) + ' · ' + overridesLine();
     /*<private>*/$('nx-method').textContent = !snap.inputs.length ? 'No source is available at these settings right now, so there is no DDF Value to explain.' : 'DDF Value is the average of the ' + (onProj() ? inputWord() + ' (' + names(snap.inputs.map(label)) + ')' : chartWord() + ' trade charts (' + chartMix() + ')') + ', each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
-    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now. A projection that does not project a player counts as 0 for him. One we hold, for the week or for one player, is left out of the average' + (snap.heldInputs.length ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + '.' +
+    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now.' + (snap.earlier ? '' : ' A projection that does not project a player counts as 0 for him. One we hold, for the week or for one player, is left out of the average') + (snap.heldInputs.length && !snap.earlier ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + (snap.earlier ? '' : '.') +
         (snap.lateInputs.length ? ' ' + names(snap.lateInputs.map(label)) + (snap.lateInputs.length === 1 ? ' has' : ' have') + ' not posted ' + (snap.meta.week ? 'Week ' + snap.meta.week : 'this week') + ' yet, so ' + (snap.lateInputs.length === 1 ? 'it is' : 'they are') + ' left out until then.' : '')
       : 'A chart that is held this week is left out of the average, never counted as zero.');
     /* Source build-up opens on a source DDF Value uses, until the reader picks one. */

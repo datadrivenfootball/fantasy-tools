@@ -48,13 +48,13 @@
        zero   averaged as 0: it prices his position but does not project him (JEG-2081)
        held   not averaged: held for the week, or our hold on this one number (rz_held)
        none   not averaged for another reason (it does not price the position, or whether he is held is unknown) */
-  function projectionParts(inputs, heldInputs, averaged, sources, irow, row) {
+  function projectionParts(inputs, heldInputs, averaged, sources, row, earlier) {
     return PROJECTIONS.filter(function (s) { return inputs.indexOf(s) >= 0 || heldInputs.indexOf(s) >= 0; }).map(function (s) {
       var adj = sources[s] ? sources[s].adjusted : null;
       if (heldInputs.indexOf(s) >= 0) return { source: s, state: 'held', value: null, week: true };
       if (averaged.indexOf(s) >= 0) return adj === null ? { source: s, state: 'zero', value: 0 } : { source: s, state: 'value', value: adj };
-      if (s === 'razzball' && row.rz_held) return { source: s, state: 'held', value: null, week: false };
-      return { source: s, state: 'none', value: null, reason: (irow.reasons && irow.reasons[s]) || null };
+      if (s === 'razzball' && row.rz_held && !earlier) return { source: s, state: 'held', value: null, week: false };
+      return { source: s, state: 'none', value: null };
     });
   }
 
@@ -80,7 +80,7 @@
     var inputs = FAMILY.filter(function (k) { return used.indexOf(k) >= 0; });
     var heldInputs = family === 'projection' ? PROJECTIONS.filter(function (k) { return inputs.indexOf(k) < 0 && (held.indexOf(k) >= 0 || ((comp && comp.inputs) || []).indexOf(k) >= 0); }) : [];
     /* Projections left out because they have not posted this week yet (nothing is carried forward). */
-    var lateInputs = family === 'projection' ? ((comp && comp.excluded) || []).filter(function (e) { return e.notPublished && PROJECTIONS.indexOf(e.key) >= 0; }).map(function (e) { return e.key; }) : [];
+    var lateInputs = family === 'projection' && !meta.earlierWeek ? ((comp && comp.excluded) || []).filter(function (e) { return e.notPublished && PROJECTIONS.indexOf(e.key) >= 0; }).map(function (e) { return e.key; }) : [];
     var chartComp = family === 'projection' && C.getCompositeInputs ? C.getCompositeInputs('ddf_value_charts') : null;
     var charts = family === 'chart' ? inputs : CHARTS.filter(function (k) { return chartComp && (chartComp.series || []).indexOf(k) >= 0; });
 
@@ -118,7 +118,7 @@
         player_key: row.player_key, name: row.name, pos: row.pos, team: row.team || '',
         ddf: ddf, tier: row.ddfTier || null,
         ddfSources: (blended.sources || []).slice(),
-        parts: family === 'projection' ? projectionParts(inputs, heldInputs, blended.sources || [], sources, irow, row) : null,
+        parts: family === 'projection' ? projectionParts(inputs, heldInputs, blended.sources || [], sources, row, !!meta.earlierWeek) : null,
         override: overridden ? finite(row.values && row.values.ddf_value) : null,
         overrideSet: overridden,
         sources: sources
@@ -157,7 +157,7 @@
         ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
       pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
       startSlots: startSlots,
-      family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts,
+      family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
       sources: srcMeta,
       players: players,
