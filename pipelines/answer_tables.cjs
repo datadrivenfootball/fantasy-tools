@@ -212,9 +212,14 @@ function benchShareOf(pipeline) {
   return Object.fromEntries(BENCH_SHARE_KEYS.map((k) => [k, finite(b[k]) ? round1(b[k] * 100) : null]));
 }
 
-function publicTable(loaded, c, today, withPrior) {
+function publicTable(loaded, c, today, withPrior, expectDdfBasis = null) {
   const { bundle } = loaded;
   const { mapped, plan, input, pipeline } = runCell(loaded, c, today);
+  // JEG-2063: grid.json carries one ddf_basis (the default cell's) and the public notice reads it, so every cell
+  // must be on that same basis or the notice would be wrong for it.
+  if (expectDdfBasis !== null && (pipeline.ddfBasis || "charts") !== expectDdfBasis) {
+    throw new Error(`${c.id || JSON.stringify(c)}: ddf_basis ${pipeline.ddfBasis} != grid ${expectDdfBasis}`);
+  }
   let prior = {};
   if (withPrior) {
     const block = priorBlock(bundle, input, pipeline, plan.week, plan.served || {}, mapped.scoring);
@@ -312,8 +317,9 @@ function parseArgs(argv) {
 function runCells(distDir, outDir, cellIds, today, profile = "answers", withPrior = false) {
   const loaded = loadBundle(distDir);
   const keys = [];
+  const gridBasis = profile === "public" ? runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || "charts" : null;
   for (const id of cellIds) {
-    const t = profile === "public" ? publicTable(loaded, parseCell(id), today, withPrior) : table(loaded, parseCell(id), today);
+    const t = profile === "public" ? publicTable(loaded, parseCell(id), today, withPrior, gridBasis) : table(loaded, parseCell(id), today);
     (profile === "public" ? checkPublicTable : checkTable)(t);
     t.rows.forEach((r) => keys.push(r[0]));
     writeFileSync(join(outDir, `${t.cell}.json`), JSON.stringify(t));

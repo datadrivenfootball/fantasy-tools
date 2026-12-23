@@ -488,8 +488,12 @@
     // JEG-2063 (Jeremy, 2026-12-22): the family DDF Value averages this week
     // (the week view's ddf_basis) and the site notice while it is on projections.
     var ddfBasis = view && typeof view.ddf_basis === "string" ? view.ddf_basis : null;
+    // A reader's own basis (Values > Overrides) wins over the fallback, so the notice is for the default basis only.
+    var basis = null;
+    try { basis = C && C.getBasis ? C.getBasis() : null; } catch (e) { basis = null; }
+    var readerBasis = !!(basis && basis.isDefault === false);
     return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null,
-      ddfBasis: ddfBasis, ddfNotice: ddfBasis === "projections" ? DDF_PROJECTIONS_NOTICE : null};
+      ddfBasis: ddfBasis, ddfNotice: ddfBasis === "projections" && !readerBasis ? DDF_PROJECTIONS_NOTICE : null};
   }
   var DDF_PROJECTIONS_NOTICE = "DDF Value is using the projection-source average this week because fewer than two trade charts are publishing.";
 

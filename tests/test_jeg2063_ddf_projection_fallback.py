@@ -324,7 +324,8 @@ const store = () => { const m = new Map(); return {getItem: (k) => (m.has(k) ? m
       document: {addEventListener() {}, querySelector() { return null; }, getElementById() { return null; }},
       addEventListener() {}, dispatchEvent() { return true; }, CustomEvent: class {}};
     ctx.window = ctx;
-    ctx.TradeValueCurveControls = {isReady: () => true, getWeekState: () => st, getReferenceWeek: () => 16};
+    ctx.TradeValueCurveControls = {isReady: () => true, getWeekState: () => st, getReferenceWeek: () => 16,
+      getBasis: () => st._basis || null};
     vm.createContext(ctx);
     vm.runInContext(fs.readFileSync(enginePath, "utf8"), ctx, {filename: "ddf-engine.js"});
     await new Promise((r) => setTimeout(r, 30));
@@ -384,11 +385,15 @@ class SiteNotice(unittest.TestCase):
     """The notice shows only during the fallback; the public one names no source."""
 
     def test_private_engine_meta(self):
-        states = [{"week": 16, "ddf_basis": "projections"}, {"week": 16, "ddf_basis": "charts"}, {"week": 16}]
+        states = [{"week": 16, "ddf_basis": "projections", "_basis": {"isDefault": True}},
+                  {"week": 16, "ddf_basis": "charts"}, {"week": 16},
+                  # A reader's own basis wins over the fallback, so no notice (review of #2723).
+                  {"week": 16, "ddf_basis": "projections", "_basis": {"isDefault": False}}]
         proc = subprocess.run([_node(), "-e", ENGINE_META, str(PRIVATE_ENGINE), json.dumps(states)],
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
-        on, off, unknown = json.loads(proc.stdout)
+        on, off, unknown, reader = json.loads(proc.stdout)
+        self.assertEqual((reader["ddfBasis"], reader["ddfNotice"]), ("projections", None))
         self.assertEqual(on["ddfBasis"], "projections")
         self.assertIn("projection-source average", on["ddfNotice"])
         self.assertIn("fewer than two trade charts", on["ddfNotice"])
@@ -440,6 +445,17 @@ class SiteNotice(unittest.TestCase):
         on, off = json.loads(proc.stdout)
         self.assertEqual(on, [{"text": text, "hidden": False}, {"text": " " + text, "hidden": False}])
         self.assertEqual(off, [{"text": "", "hidden": True}, {"text": "", "hidden": True}])
+
+    def test_explainer_does_not_contradict_itself(self):
+        # Review of #2723: the kept "never a projection fallback" sentence is narrowed, not contradicted.
+        text = (REPO / "app" / "values-explainer" / "template.html").read_text(encoding="utf-8")
+        self.assertIn("never a projection fallback. Since JEG-2063 that holds only when no projection is current either", text)
+        self.assertNotIn("That holds while two or more trade charts are current", text)
+
+    def test_public_cells_must_share_the_grid_basis(self):
+        src = (REPO / "pipelines" / "answer_tables.cjs").read_text(encoding="utf-8")
+        self.assertIn("publicTable(loaded, parseCell(id), today, withPrior, gridBasis)", src)
+        self.assertIn("!== expectDdfBasis", src)
 
     def test_pages_carry_the_hook_hidden(self):
         # Additions only: one hidden hook on Values (under the intro) and in Learn's DDF Value term; Full value logic
