@@ -162,7 +162,7 @@ async function main() {
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
     const m = E.meta();
     if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
-      "ddfBasis", "ddfNotice"])) fail("meta keys");
+      "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // the last two: JEG-2102
     const basis = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "public_build", "market_basis.json"), "utf8"));
     if (m.mktBasis !== "projections" || m.notice !== basis.notice) fail(`meta basis/notice ${m.mktBasis} ${m.notice}`);
     // JEG-2063: DDF Value's basis follows the grid, and its notice shows only on "projections".
