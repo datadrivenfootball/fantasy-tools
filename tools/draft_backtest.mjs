@@ -181,6 +181,9 @@ export function buildPrices({ league, fp, vegas, espn, ecr, vegasScale }) {
     ours: E.ourPrices(build, league),
     market: E.rescaleDollars(fpMarketRaw, league),
     platform: E.rescaleDollars(platformRaw, league),
+    // FP ECR rank by key: the simulator's rivals order players the dollar
+    // curves leave unpriced by it (JEG-1739).
+    ecrRank: ecrByKey,
     method: build.pipeline.method, source: build.source, sourceCounts: build.counts,
     vegasFactors: build.vegasFactors, vegasFactorN: build.vegasFactorN,
     vegasFactorBasis: build.vegasFactorBasis, vegasFactorPooledN: build.vegasFactorPooledN,
