@@ -95,7 +95,8 @@ const store = () => { const m = new Map(); return {getItem: (k) => (m.has(k) ? m
     const sources = {};
     Object.entries(doc.inputs).forEach(([k, s]) => {
       const key = rename[k] || k;
-      if (c.included.includes(key)) sources[key] = {family: s.family, status: "included", values: s.values, label: key};
+      if (c.included.includes(key)) sources[key] = {family: s.family, status: "included", values: s.values, label: key,
+        ...(s.family === "projection" ? {held: "held" in s ? s.held : []} : {})};
     });
     const res = VM.runValuePipeline({setting: Object.assign({}, doc.setting, {promotion_model: false, flex_bench_seats: false}),
       players: doc.players, sources, included: c.included, hidden: c.hidden});
@@ -117,13 +118,12 @@ const store = () => { const m = new Map(); return {getItem: (k) => (m.has(k) ? m
     const engine = {};
     ctx.DDF.engine.players().forEach((p) => { engine[p.key] = [p.vaw, p.vawN]; });
     const tables = {}, model = {};
-    const family = baseTablesPath ? null : require(tablesPath).projectionFamily(res.rows, res.included);
     Object.entries(res.rows).forEach(([k, r]) => {
-      tables[k] = baseTablesPath ? vaw(r) : vaw(r, res.ddfBasis, family);
+      tables[k] = baseTablesPath ? vaw(r) : vaw(r, res.ddfBasis, res.included);
       model[k] = {vorp: r.vorp, pos: r.pos, projections: r.ddfByVersion.projections.sources,
-        blended: r.ddfByVersion.blended.sources};
+        blended: r.ddfByVersion.blended.sources, implied: r.impliedZero || []};
     });
-    out[name] = {basis: res.ddfBasis, tables, engine, model, family};
+    out[name] = {basis: res.ddfBasis, tables, engine, model};
   }
   process.stdout.write(JSON.stringify(out));
 })().catch((e) => { process.stderr.write(String(e.stack || e)); process.exit(1); });
@@ -143,9 +143,10 @@ def _cases(scenarios: dict) -> str:
     return json.dumps({n: {"included": inc, "hidden": hid} for n, (inc, hid, _b) in scenarios.items()})
 
 
-def run_js(scenarios: dict, engine: Path = PRIVATE_ENGINE, base_tables: Path | None = None) -> dict:
+def run_js(scenarios: dict, engine: Path = PRIVATE_ENGINE, base_tables: Path | None = None,
+           fixture: Path = FIXTURE) -> dict:
     proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", JS_RUN, str(VALUE_MODEL),
-                           str(TABLES), str(engine), str(FIXTURE), _cases(scenarios), str(base_tables or "")],
+                           str(TABLES), str(engine), str(fixture), _cases(scenarios), str(base_tables or "")],
                           capture_output=True, text=True, timeout=120, env={"RENAME": json.dumps(RENAME),
                                                                             "PATH": "/usr/bin:/bin"})
     if proc.returncode != 0:
@@ -153,8 +154,8 @@ def run_js(scenarios: dict, engine: Path = PRIVATE_ENGINE, base_tables: Path | N
     return json.loads(proc.stdout)
 
 
-def run_ref(included: list, hidden: list) -> dict:
-    fx = json.loads(FIXTURE.read_text(encoding="utf-8"))
+def run_ref(included: list, hidden: list, fixture: Path = FIXTURE) -> dict:
+    fx = json.loads(fixture.read_text(encoding="utf-8"))
     s = fx["setting"]
     league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
                         bench=s["bench_per_team"], bench_share=s["bench_share"],
@@ -163,13 +164,22 @@ def run_ref(included: list, hidden: list) -> dict:
     for k, v in fx["inputs"].items():
         key = RENAME.get(k, k)
         if key in included:
-            sources[key] = ref.SourceInput(key, v["family"], {int(i): float(x) for i, x in v["values"].items()})
+            sources[key] = ref.SourceInput(key, v["family"], {int(i): float(x) for i, x in v["values"].items()},
+                                           held=_held(v))
     pos_of = {int(i): p["pos"] for i, p in fx["players"].items()}
     res = ref.run_pipeline(league, sources, pos_of, included, hidden=set(hidden), promotion_model=False,
                            flex_bench_seats=False)
-    family = ref.projection_family(res["rows"], res["included"])
-    return {"basis": res["ddf_basis"], "family": family,
-            "vaw": {str(k): ref.value_above_waivers(r, res["ddf_basis"], family) for k, r in res["rows"].items()}}
+    return {"basis": res["ddf_basis"], "implied": {str(k): r["implied_zero"] for k, r in res["rows"].items()},
+            "vaw": {str(k): ref.value_above_waivers(r, res["ddf_basis"], res["included"])
+                    for k, r in res["rows"].items()}}
+
+
+def _held(src: dict):
+    """A projection's holds: the fixture's own `held` (None = unknown) when it has one, else known and empty."""
+    if src["family"] != "projection":
+        return None
+    held = src.get("held", [])
+    return None if held is None else frozenset(held)
 
 
 def _close(a, b, tol=TOL) -> bool:
@@ -208,8 +218,10 @@ class FollowsTheBasis(unittest.TestCase):
                     if want == "projections":
                         self.assertEqual(m["projections"], m["blended"], k)   # DDF Value's own inputs
                         self.assertTrue(set(m["projections"]) <= set(PROJS) - set(hid), m["projections"])
-                        keys = self.js[name]["family"].get(m["pos"], [])
-                        self.assertTrue(set(m["projections"]) <= set(keys))   # DDF Value's inputs are among them
+                        # every current, not hidden projection prices every position here, and none is held
+                        keys = [p for p in PROJS if p in _inc and p not in hid]
+                        self.assertEqual(set(m["projections"]) | set(m["implied"]), set(keys), k)
+                        self.assertFalse(set(m["projections"]) & set(m["implied"]))
                         vals = [m["vorp"][s] if isinstance(m["vorp"].get(s), (int, float)) else 0.0 for s in keys]
                     else:
                         vals = [m["vorp"][s] for s in CHARTS if isinstance(m["vorp"].get(s), (int, float))]
@@ -269,8 +281,7 @@ class FollowsTheBasis(unittest.TestCase):
         # reach him counts 0, so a row only one of them lists is that VORP / 2, not null (projections never missing).
         name = "0 current"
         js, rf = self.js[name], self.ref[name]
-        self.assertEqual(js["family"], {pos: PROJS for pos in ("QB", "RB", "WR", "TE")})
-        self.assertEqual({p: v for p, v in rf["family"].items()}, js["family"])
+        self.assertEqual({k: m["implied"] for k, m in js["model"].items()}, rf["implied"])
         one = 0
         for k, m in js["model"].items():
             vals = [m["vorp"][s] if isinstance(m["vorp"].get(s), (int, float)) else 0.0 for s in PROJS]
@@ -292,6 +303,108 @@ class FollowsTheBasis(unittest.TestCase):
         for k in with_held:
             vals = [m[k]["vorp"][s] for s in CHARTS if isinstance(m[k]["vorp"].get(s), (int, float))]
             self.assertEqual(t[k], _mean(vals))
+
+
+HELD_KEY = "207"      # p2 (Razzball) does not list him; p1 (ESPN) does
+UNLISTED_KEY = "202"  # dropped from Razzball in the held scenarios, not held
+
+
+def held_fixture(tmp: Path, held, three: bool = False) -> Path:
+    """The worked example with Razzball's holds = `held` (None = unknown) and UNLISTED_KEY dropped from Razzball.
+    three: adds CBS rest of season (ESPN's list less HELD_KEY, no holds)."""
+    fx = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    fx["inputs"]["p2"]["values"].pop(UNLISTED_KEY)
+    fx["inputs"]["p2"]["held"] = held
+    if three:
+        vals = {k: v for k, v in fx["inputs"]["p1"]["values"].items() if k != HELD_KEY}
+        fx["inputs"]["cbsros"] = {"family": "projection", "status": "included", "values": vals}
+    path = tmp / "fixture.json"
+    path.write_text(json.dumps(fx), encoding="utf-8")
+    return path
+
+
+class HeldIsSkippedUnlistedIsZero(unittest.TestCase):
+    """A projection that does not list a player counts 0 for him; one that lists him but whose number we hold back
+    (Razzball's rz_held, JEG-555, JEG-611) is skipped; unknown holds skip too."""
+
+    def run_both(self, held, three=False) -> tuple[dict, dict]:
+        inc = ["espn", "cbsros", "razzball"] if three else list(PROJS)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = held_fixture(Path(tmp), held, three)
+            js = run_js({"x": (inc, [], "projections")}, fixture=path)["x"]
+            rf = run_ref(inc, [], path)
+        self.assertEqual({k: m["implied"] for k, m in js["model"].items()}, rf["implied"])
+        for k, v in js["tables"].items():
+            self.assertTrue(_close(v, rf["vaw"][k]), (k, v, rf["vaw"][k]))
+            if k in js["engine"]:
+                self.assertEqual(js["engine"][k][0], v, k)
+        return js["tables"], js["model"]
+
+    def test_held_skipped_and_unlisted_zero(self):
+        t, m = self.run_both([int(HELD_KEY)])
+        self.assertIsNone(t[HELD_KEY])                  # 1 input left: ESPN's column never ships alone
+        self.assertEqual(m[HELD_KEY]["implied"], [])
+        self.assertEqual(m[UNLISTED_KEY]["implied"], ["razzball"])
+        self.assertGreater(m[UNLISTED_KEY]["vorp"]["espn"], 0)
+        self.assertEqual(t[UNLISTED_KEY], m[UNLISTED_KEY]["vorp"]["espn"] / 2)
+
+    def test_held_and_unlisted_on_one_player(self):
+        # Held by Razzball, unlisted by CBS, listed by ESPN: ESPN's VORP and one 0, over 2.
+        t, m = self.run_both([int(HELD_KEY)], three=True)
+        self.assertEqual(m[HELD_KEY]["implied"], ["cbsros"])
+        self.assertEqual(t[HELD_KEY], (m[HELD_KEY]["vorp"]["espn"] + 0) / 2)
+
+    def test_unknown_holds_skip(self):
+        t, m = self.run_both(None)
+        for k in (HELD_KEY, UNLISTED_KEY):
+            self.assertEqual(m[k]["implied"], [])
+            self.assertIsNone(t[k])
+
+
+class HoldSignal(unittest.TestCase):
+    """projectionHolds: the bake's rz_held rows, the same in value-model.js, get-values and the reference."""
+
+    ROWS = [{"player_key": 1, "rz_held": "razzball ppr 1.0 ppg is 10%"}, {"player_key": 2, "rz_ppg": {"ppr": 4.0}}]
+
+    def test_the_rule(self):
+        code = ("const V=require(process.argv[1]);const R=JSON.parse(process.argv[2]);const none=[{player_key:2}];"
+                "process.stdout.write(JSON.stringify([['espn',R],['espn',null],['cbsros',null],['razzball',R],"
+                "['razzball',none],['razzball',null],['new',R]].map(a=>V.projectionHolds(...a))));")
+        proc = subprocess.run([_node(), "-e", code, str(VALUE_MODEL), json.dumps(self.ROWS)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
+        self.assertEqual(json.loads(proc.stdout), [[], [], [], [1], None, None, None])
+        rows = {r["player_key"]: r for r in self.ROWS}
+        got = [ref.projection_holds("espn", rows), ref.projection_holds("cbsros", None),
+               ref.projection_holds("razzball", rows), ref.projection_holds("razzball", {2: {}}),
+               ref.projection_holds("razzball", None), ref.projection_holds("new", rows)]
+        self.assertEqual(got, [frozenset(), frozenset(), frozenset({1}), None, None, None])
+
+    def test_the_bake_carries_it_and_held_means_no_rate(self):
+        players = json.loads(PLAYERS.read_text(encoding="utf-8"))["players"]
+        held = [p for p in players if p.get("rz_held")]
+        self.assertTrue(held)
+        self.assertTrue(all(not p.get("rz_ppg") for p in held))
+        inp = ref.Inputs.load(BUNDLE, PLAYERS)
+        self.assertEqual(ref.projection_holds("razzball", inp.players),
+                         {p["player_key"] for p in held if p["player_key"] in inp.players})
+
+    def test_get_values_passes_it_and_a_saved_week_does_not(self):
+        code = ("const P=require(process.argv[1]);const V=require(process.argv[2]);const R=JSON.parse(process.argv[3]);"
+                "const b={ValueModel:V,players:R};const old={ValueModel:{},players:R};"
+                "process.stdout.write(JSON.stringify([P.projectionHolds(b,'razzball',R),P.projectionHolds(b,'razzball',null),"
+                "P.projectionHolds(b,'espn',null),P.projectionHolds(old,'espn',R)]));")
+        proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", code,
+                               str(REPO / "supabase" / "functions" / "get-values" / "pipeline.ts"), str(VALUE_MODEL),
+                               json.dumps(self.ROWS)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
+        self.assertEqual(json.loads(proc.stdout), [[1], None, [], None])
+
+    def test_the_page_passes_it(self):
+        widget = (VALUE_MODEL.parent / "curve-widget.js").read_text(encoding="utf-8")
+        self.assertIn("rz_held: player.rz_held || null", (VALUE_MODEL.parent / "product-data.js").read_text(encoding="utf-8"))
+        self.assertIn("rz_held: player.rz_held || null", widget)
+        self.assertIn("values.held = ValueModel.projectionHolds(key, [...canonicalByKey.values()]);", widget)
+        self.assertIn("sources[key].held = natives.held || ValueModel.projectionHolds(key, null);", widget)
 
 
 class ChartsPathByteUnchanged(unittest.TestCase):
@@ -410,15 +523,16 @@ class LinearFitFingerprint(unittest.TestCase):
 
     def tables_vaw(self, projs: list[dict]) -> dict:
         """answer_tables.cjs valueAboveWaivers on the projections basis, over rows whose inputs are these sources'
-        VORP (the sources pricing each player, as ddfByVersion.projections.sources), with projectionFamily."""
+        VORP (the sources pricing each player, as ddfByVersion.projections.sources; the rest an implied 0)."""
         names = ["espn", "cbsros", "razzball"][:len(projs)]
         rows = {}
         for k in set().union(*projs):
             vorp = {n: p[k] for n, p in zip(names, projs) if k in p}
-            rows[k] = {"pos": self.pos_of[k], "vorp": vorp, "ddfByVersion": {"projections": {"sources": list(vorp)}}}
+            rows[k] = {"pos": self.pos_of[k], "vorp": vorp, "ddfByVersion": {"projections": {"sources": list(vorp)}},
+                       "impliedZero": [n for n in names if n not in vorp]}
         code = ("const T=require(process.argv[1]);const rows=JSON.parse(require('fs').readFileSync(0,'utf8'));"
-                f"const fam=T.projectionFamily(rows,{json.dumps(names)});"
-                "const out={};for(const [k,r] of Object.entries(rows))out[k]=T.valueAboveWaivers(r,'projections',fam);"
+                f"const inc={json.dumps(names)};"
+                "const out={};for(const [k,r] of Object.entries(rows))out[k]=T.valueAboveWaivers(r,'projections',inc);"
                 "process.stdout.write(JSON.stringify(out));")
         proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", code, str(TABLES)],
                               input=json.dumps(rows), capture_output=True, text=True, timeout=60)

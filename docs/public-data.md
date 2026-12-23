@@ -114,9 +114,10 @@ Jeremy, 2026-12-22, "Yes, use projections too": `vaw` uses the same family as `d
 unchanged (the mean VORP of the four charts that have one, held charts too). On the projections basis it is the mean
 VORP of the projections version's own inputs (`ddfByVersion.projections.sources`: current, not hidden, pricing the
 player), the sources `ddf` averages then, except that every current projection pricing the position is an input and
-one whose list does not reach him counts 0 (projections are never missing; lead 2026-12-22; `projectionFamily`).
+one whose list does not reach him counts 0 (projections are never missing; lead 2026-12-22; the row's `impliedZero`). A projection held for him (Razzball's
+`rz_held`, JEG-555, JEG-611) is skipped, not 0, and so is one whose holds are unknown (docs/methodology.md, JEG-1992).
 Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22), which on the projections basis means
-fewer than 2 current projections price the position. On the 2026-12-16 build over 41 cells: 0 of 28,208 rows null
+fewer than 2 current projections list him or count 0 for him. On the 2026-12-16 build over 41 cells: 0 of 28,208 rows null
 (6,765 under the per-row count this replaced). `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
 `ddf-engine.js` `record()` and `value_reference.value_above_waivers` are the twins. Before it, a 1-chart week shipped
 that chart's VORP (FantasyCalc on week 15) and a 0-chart week shipped `vaw` null for everyone.

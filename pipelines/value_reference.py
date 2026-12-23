@@ -128,27 +128,19 @@ def ddf_family(version: str, basis: str = "charts") -> str:
     return "projection" if version == "blended" and basis == "projections" else DDF_FAMILY[version]
 
 
-def projection_family(rows: dict, included: list) -> dict:
-    """{pos: [projection]}: every current, not hidden projection that prices a position (it is in the projections
-    version's inputs on some row there), in the run's order. answer_tables.cjs projectionFamily is the twin."""
-    seen: dict = {}
-    for r in rows.values():
-        for k in r["ddf"]["projections"]["sources"]:
-            seen.setdefault(r["pos"], set()).add(k)
-    return {pos: [k for k in included if k in s] for pos, s in seen.items()}
-
-
-def value_above_waivers(row: dict, basis: str = "charts", family: dict | None = None) -> float | None:
+def value_above_waivers(row: dict, basis: str = "charts", included: list = ()) -> float | None:
     """The site's Value above waivers for one run_pipeline row (answer_tables.cjs valueAboveWaivers and ddf-engine.js
     record() are the twins). JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis.
     On "charts", the mean VORP of the four published charts that have one (unchanged, held charts too). On
-    "projections", every current projection that prices his position (family = projection_family(rows, included))
-    is an input and one whose list does not reach him counts 0 (projections are never missing; lead, 2026-12-22).
+    "projections", the projections version's sources plus, at 0, every current projection that prices his position but
+    does not list him ("implied_zero"); one held for him, or whose holds are unknown (projection_holds), is skipped.
+    `included` = the run's sources in order.
     Under 2 inputs it is None (the Market Consensus rule, Jeremy 2026-12-11)."""
     vorp = row["vorp_vs_waivers"]
     if basis == "projections":
-        keys = (family or {}).get(row["pos"], []) if family is not None else row["ddf"]["projections"]["sources"]
-        vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in keys]
+        own = row["ddf"]["projections"]["sources"]
+        vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in included
+                if k in own or k in row["implied_zero"]]
     else:
         vals = [vorp[k] for k in PUBLISHED if _finite(vorp.get(k))]
     total = 0.0
@@ -338,9 +330,22 @@ class SourceInput:
     family: str                      # "projection" | "chart"
     values: dict                     # {player_key: native}; a finite native = listed
     label: str = ""
+    # A projection's players we hold back (projection_holds); None = unknown, so nobody missing from it counts as 0.
+    held: frozenset | None = None
 
     def __post_init__(self):
         self.label = self.label or self.key
+
+
+def projection_holds(source: str, players: dict | None) -> frozenset | None:
+    """value-model.js projectionHolds: ESPN and CBS rest of season have no per-player hold rule; Razzball's holds are
+    the rz_held rows of the players its values were read from (JEG-555, JEG-611: never filled, never zero). None =
+    unknown: a saved week (players None) or a bake with no rz_held row."""
+    if source in ("espn", "cbsros"):
+        return frozenset()
+    if source != "razzball" or players is None:
+        return None
+    return frozenset(k for k, p in players.items() if p.get("rz_held")) or None
 
 
 # ---------------------------------------------------------------------------
@@ -1620,6 +1625,11 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
             if pl is not None and pl["imputed"]:
                 e = d["positions"][pos]["imputation_ratios"][i]
                 est[key] = e["path"]
+        # JEG-1992: the current, not hidden projections (in the selection) that price the position, do not list him and
+        # do not hold him: his implied 0 there. A held player, or a source whose holds are unknown, is skipped.
+        implied = [k for k in inc if sources[k].family == "projection" and k not in (hidden or set())
+                   and (sel is None or k in sel) and sources[k].held is not None and i not in sources[k].held
+                   and i not in details[k]["players"] and details[k]["positions"][pos]["method"] != "no_players"]
         ddf = {}
         for version in DDF_FAMILY:
             fam = ddf_family(version, ddf_basis_family)
@@ -1635,7 +1645,7 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
         if not inc:
             for v in ddf.values():
                 v["reason"] = "No source available this week"
-        rows[i] = {"pos": pos, "adjusted": adj, "vorp_vs_waivers": vorp, "estimated": est,
+        rows[i] = {"pos": pos, "implied_zero": implied, "adjusted": adj, "vorp_vs_waivers": vorp, "estimated": est,
                    "reasons": reasons, "ddf": ddf, "mean_ppg": m.get(i), "indexed": {}}
     return rows
 
@@ -1802,7 +1812,7 @@ class Inputs:
             canon[key] = {
                 "player_key": key, "name": name, "pos": p["pos"],
                 "espn_ppg": p.get("espn_ppg") or None, "rz_ppg": p.get("rz_ppg") or None,
-                "cbsros_ppg": p.get("cbsros_ppg") or None,
+                "cbsros_ppg": p.get("cbsros_ppg") or None, "rz_held": p.get("rz_held") or None,
                 "espn_zero": espn_projects_zero(p),
             }
         key_of = {}
@@ -2167,7 +2177,7 @@ class Setting:
         fresh = freshness(self.inp)
         current = {k: self.natives(k) for k in SOURCES}
         view = self.week_view()
-        eligible, excluded, hidden = [], {}, set()
+        eligible, excluded, hidden, from_saved = [], {}, set(), set()
         for k in SOURCES:
             hold = section_hold(self.inp, k)
             hold_level = section_hold_level(self.inp, k)
@@ -2186,6 +2196,7 @@ class Setting:
                     current[k] = {}
                     continue
                 current[k] = dict(view["saved"][k])
+                from_saved.add(k)
             if view and served is not None:
                 # Inside a week view "older" is judged against the view's week
                 # (a weekly chart whose own label is behind it), not the
@@ -2261,16 +2272,19 @@ class Setting:
             current_week = None
         self._state = {"eligible": eligible, "included": included, "excluded": excluded,
                        "current": current, "prior": prior, "prior_shown": prior_shown,
-                       "current_week": current_week, "hidden": hidden}
+                       "current_week": current_week, "hidden": hidden, "from_saved": from_saved}
         return self._state
 
-    def _sources(self, natives: dict) -> dict:
-        return {k: SourceInput(k, FAMILY[k], dict(natives[k])) for k in SOURCES if k in natives}
+    def _sources(self, natives: dict, from_saved=SOURCES) -> dict:
+        """from_saved: the sources whose natives are a saved week's (no holds recorded there)."""
+        return {k: SourceInput(k, FAMILY[k], dict(natives[k]), held=projection_holds(
+                    k, None if k in from_saved else self.inp.players) if FAMILY[k] == "projection" else None)
+                for k in SOURCES if k in natives}
 
     def result(self) -> dict:
         if self._current is None:
             st = self.state()
-            self._current = run_pipeline(self.league, self._sources(st["current"]), self.pos_of,
+            self._current = run_pipeline(self.league, self._sources(st["current"], st["from_saved"]), self.pos_of,
                                          st["included"], self.selection, lineup=self.lineup,
                                          hidden=st.get("hidden"),
                                          promotion_model=self.promotion_model,
@@ -2283,7 +2297,7 @@ class Setting:
         if not st["prior"]:
             return None
         if self._prior is None:
-            self._prior = run_pipeline(self.league, self._sources({**st["prior_shown"], **st["prior"]}),
+            self._prior = run_pipeline(self.league, self._sources({**st["prior_shown"], **st["prior"]}, SOURCES),
                                        self.pos_of,
                                        st["included"], self.selection, lineup=self.lineup,
                                        hidden=st.get("hidden"),

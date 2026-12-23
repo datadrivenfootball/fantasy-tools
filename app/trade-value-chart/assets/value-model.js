@@ -1333,6 +1333,22 @@
     return entry;
   }
 
+  // The players a projection prices but we hold back, one by one, as a pipeline source's `held` list: an array when
+  // the holds are known, null when they are not. A projection's missing player is an implied 0 only when he is not
+  // held, so null means nobody missing from it counts (skipped, never 0).
+  //   ESPN, CBS rest of season: no per-player hold rule, so [] always.
+  //   Razzball: the bake drops a rate under 60% of the ESPN/CBS mean and writes rz_held on the player's row
+  //   (bake_players.razzball_outlier_reason, JEG-555, JEG-611: "never filled, never zero"). `rows` = the players
+  //   rows its values were read from; none for a saved week, which does not record the holds. No row held at all
+  //   reads as unknown too: an older bake carries no rz_held.
+  function projectionHolds(source, rows) {
+    if (source === "espn" || source === "cbsros") return [];
+    if (source !== "razzball" || !rows) return null;
+    var keys = [];
+    rows.forEach(function (p) { if (p.rz_held) keys.push(Number(p.player_key)); });
+    return keys.length ? keys : null;
+  }
+
   function runValuePipeline(input) {
     var setting = input.setting || {};
     var players = input.players || {};
@@ -1949,6 +1965,19 @@
       charts: chartsI,
       projections: projI
     };
+    // Per projection: its held players {key: true}, or null when unknown (projectionHolds).
+    var heldBy = {};
+    sourceKeys.forEach(function (src) {
+      if (familyOf(src) !== "projection") return;
+      heldBy[src] = Array.isArray(sources[src].held) ? {} : null;
+      if (heldBy[src]) sources[src].held.forEach(function (k) { heldBy[src][k] = true; });
+    });
+    // A current, not hidden projection (in the reader's selection) that prices the position, does not list him and
+    // does not hold him: his implied 0 there (JEG-1992). Listed on the row only when there is one.
+    function isImpliedZero(src, key, status) {
+      return status === "unlisted" && Boolean(heldBy[src]) && !heldBy[src][key] && Boolean(inI[src]) && !isHidden[src]
+        && (!selection || selection.indexOf(src) !== -1);
+    }
     function rowCell(src, key) {
       var o = out[src];
       var pos = posOf(key);
@@ -1986,6 +2015,7 @@
           row.adjusted[src] = null;
           row.vorp[src] = null;
           row.reasons[src] = c.reason;
+          if (isImpliedZero(src, key, c.status)) (row.impliedZero = row.impliedZero || []).push(src);
         }
       });
       // ES-10: the blended mean over I of the sources' lineup share of his
@@ -2512,6 +2542,7 @@
     PROMOTION_MODEL_ENABLED: PROMOTION_MODEL_ENABLED,
     VP_DEFAULT_BENCH_SHARE: VP_DEFAULT_BENCH_SHARE,
     VP_PIE_PER_STARTING_SLOT: VP_PIE_PER_STARTING_SLOT,
+    projectionHolds: projectionHolds,
     runValuePipeline: runValuePipeline,
     applyDdfOverride: applyDdfOverride,
     normalizeOverride: normalizeOverride,

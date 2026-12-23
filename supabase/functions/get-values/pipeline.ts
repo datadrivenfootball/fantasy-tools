@@ -163,6 +163,14 @@ export function usesSuperflexValues(setting: LeagueInputs["setting"]): boolean {
 }
 
 /** A source's natives this week (curve-widget.js currentNatives): {player_key: value}. */
+/** A projection's held players for the engine (value-model.js projectionHolds, the site's own rule); rows: the players
+ * its values were read from, null for a saved week. null = unknown: a player missing from it is skipped, never 0. An
+ * older published model has no such rule and reads no `held` either. */
+export function projectionHolds(bundle: Bundle, key: string, rows: Bundle["players"] | null): number[] | null {
+  const rule = (bundle.ValueModel as Any).projectionHolds;
+  return typeof rule === "function" ? rule(key, rows) : null;
+}
+
 function currentNatives(bundle: Bundle, key: string, scoring: string, superflexValues: boolean): Record<number, number> {
   const detail = bundle.detail as Any;
   const section = detail.sources?.[key];
@@ -392,6 +400,7 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
     if (!f.section) continue;
 
     let values = currentNatives(bundle, key, scoring, superflexValues);
+    let heldFrom: Bundle["players"] | null = bundle.players;
     const served = view ? plan.served[key] : null;
     let olderWeek: boolean;
     if (view && Number.isInteger(served)) {
@@ -400,6 +409,7 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
         if (served! < week!) continue;
         if (!saved[key]) continue;
         values = saved[key];
+        heldFrom = null;
       }
       // Inside a week view "older" is judged against the view's week (compositeKeyOlderWeek).
       const label = WEEKED_SOURCES.has(key) ? sourceVintage(f.section).week : null;
@@ -412,7 +422,8 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
     if (olderWeek && !f.hold && !f.validationHeld && !f.divergenceExcluded) continue;
     if (Object.keys(values).length === 0) continue;
 
-    sources[key] = { family, status: "included", values, label: key };
+    sources[key] = { family, status: "included", values, label: key,
+      ...(family === "projection" ? { held: projectionHolds(bundle, key, heldFrom) } : {}) };
     included.push(key);
 
     // Mark as hidden if red-held, validation-held, or divergence-excluded.

@@ -463,6 +463,7 @@
         pos: player.pos,
         espn_ppg: player.espn_ppg || null,
         rz_ppg: player.rz_ppg || null,
+        rz_held: player.rz_held || null,
         cbsros_ppg: player.cbsros_ppg || null,
         projectionSource: player.espn_ppg ? "ESPN" : null,
         // GAP-025: ESPN projects 0 (injured/out); not set when ESPN has no row.
@@ -687,6 +688,8 @@
       const ppg = Number(raw);
       if (Number.isFinite(ppg)) values.set(playerKey, ppg);
     });
+    // Read off the same rows; a saved week's natives carry none (runPipeline).
+    values.held = ValueModel.projectionHolds(key, [...canonicalByKey.values()]);
     return values;
   }
 
@@ -778,6 +781,7 @@
       if (!natives || !natives.size) return;
       sources[key] = {family: familyOf(key), status: included.includes(key) ? "included" : "excluded",
         values: mapToValues(natives), label: pipelineLabel(key)};
+      if (familyOf(key) === "projection") sources[key].held = natives.held || ValueModel.projectionHolds(key, null);
     });
     return ValueModel.runValuePipeline({
       setting: {...pipelineSetting(), ...(settingExtra || {})}, players: pipelinePlayers(), sources, included,
