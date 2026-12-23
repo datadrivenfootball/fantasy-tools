@@ -1,27 +1,11 @@
-## 2026-12-23 — Save-link flag wiring (JEG-1958 W3)
+## 2026-12-23: save-link flags (JEG-1958)
 
-**What**: wiring a flag module into an existing link codec without
-changing the codec itself.
-
-**Pattern**: keep the codec (`draft-core.js decodeLink`) untouched.
-The token regex `/(?:^|&)s=([^&]*)/` already stops before `&beta=`,
-so `#s=TOKEN&beta=enc` is parsed correctly without any change to core.
-
-**betaFromLink goes in draft-flags.js**: extraction logic belongs next
-to the encode/decode helpers, not inline in draft-app.js, so it is
-independently testable from Node.
-
-**Flag source priority at init**: fragment beta wins over query beta.
-This lets a pasted link (which carries a fragment) override whatever
-`?beta=` is in the page's current query string.
-
-**hashchange vs openLink**: the hashchange event needs a different
-contract than the Setup "Open" box — hashchange keeps current flags
-when no `&beta=` is in the new fragment, while openLink always resets
-to the link's flags (default if absent). Handle the difference at the
-call site (hashchange handler), not inside openLink.
-
-**Preview mode**: no `history.replaceState` call in preview (sandboxed
-frame); carry flags in the fragment only: `#s=TOKEN&beta=enc`.
-Normal pages carry flags in `?beta=` (address bar) and in the fragment
-for the copy-to-clipboard link.
+- Give each setting one home in the address. Flags live in `?beta=` on the
+  site and in the fragment only for preview links. Writing both made the
+  fragment win on load, so editing `?beta=` did nothing.
+- `history.replaceState(null, "", "#...")` keeps the current query. To drop a
+  query param, pass the whole URL.
+- `openLink` recomputes, redraws and saves. Set the flags before it does, not
+  after it returns, or the board and the link show the wrong ones.
+- `decodeLink` already stops at `&`, so `&beta=` after the token needs no
+  codec change.
