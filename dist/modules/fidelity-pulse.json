@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-23T02:17:38.516513Z",
- "run_id": "517f3693-87da-41c1-a662-b63c01a804c7",
+ "checked_at": "2026-12-23T02:37:06.516821Z",
+ "run_id": "584b1afa-ce8b-4a62-b799-4210741a122c",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-23T01:21:21.665391+00:00",
+  "built_at": "2026-12-23T02:06:46.525726+00:00",
   "error": null
  },
  "rules": {
@@ -36,6 +36,18 @@
    "since": "2026-12-22T21:40:38.325584Z",
    "summary": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 335 players without 2026 weekly projection blocks s"
   },
+  "cbsros": {
+   "stage": "publisher_vs_stored",
+   "stages": [
+    "publisher_vs_stored"
+   ],
+   "hold_level": "amber",
+   "reason": "fidelity: publisher_vs_stored",
+   "identity": "2026-12-22@2026-12-22T23:26:30.090920Z",
+   "measured_site": "2026-12-22",
+   "since": "2026-12-23T00:40:29.604417Z",
+   "summary": "1059/1059 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 26 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterr"
+  },
   "razzball": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -57,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-23T02:17:38.516513Z",
+   "since": "2026-12-23T02:37:06.516821Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -69,7 +81,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-22@2026-12-22T17:18:36.616125Z",
    "measured_site": null,
-   "since": "2026-12-23T02:17:38.516513Z",
+   "since": "2026-12-23T02:37:06.516821Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -227,7 +239,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -450,7 +462,7 @@
       "unresolved_names": 0
      },
      "chart_week": 16,
-     "chart_imported_at": "2026-12-23T01:17:44Z",
+     "chart_imported_at": "2026-12-23T02:01:13Z",
      "bake_id": "fcwk16_2026-12-22t2205_v1",
      "bake_saved_at": "2026-12-22T22:05:56.294267Z",
      "behind": null,
@@ -511,7 +523,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -804,7 +816,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1008,7 +1020,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "amber",
@@ -1198,7 +1210,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1304,18 +1316,18 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1065/1065 values match exactly across 3 columns; 3 publisher names do not resolve to a canonical player; 21 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Colson Yankoff, Dallen Bentley, Demond Claiborne, Eli Heidenreich, Emari Demercado, Grant Calcaterra, Ja'Tavion Sanders, Jaydn Ott, Joe Mixon, John Bates, Josiah Deguar); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 3 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Riley Nowakowski (FB)', 'Max Bredeson (FB)']",
+     "summary": "1059/1059 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 26 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterra, Hunter Long, Ian Thomas, Jake Briningstool, Jaydn Ott, Jelani Woods, John Bates, John); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 2 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Max Bredeson (FB)']",
      "counts": {
-      "publisher_players": 365,
+      "publisher_players": 366,
       "stored_players": 366,
-      "compared": 1065,
-      "matched": 1065,
+      "compared": 1059,
+      "matched": 1059,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 21,
-      "unresolved_names": 3
+      "list_churn": 26,
+      "unresolved_names": 2
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
@@ -1323,25 +1335,25 @@
      "stored_saved_at": "2026-12-22T23:26:30.090920Z",
      "grains": {
       "full|1": {
-       "left": 365,
+       "left": 366,
        "right": 366,
        "mismatched": 0,
-       "missing": 10,
-       "extra": 11
+       "missing": 13,
+       "extra": 13
       },
       "half|1": {
-       "left": 365,
+       "left": 366,
        "right": 366,
        "mismatched": 0,
-       "missing": 10,
-       "extra": 11
+       "missing": 13,
+       "extra": 13
       },
       "std|1": {
-       "left": 365,
+       "left": 366,
        "right": 366,
        "mismatched": 0,
-       "missing": 10,
-       "extra": 11
+       "missing": 13,
+       "extra": 13
       }
      },
      "publisher_version": null,
@@ -1358,17 +1370,6 @@
         "full|1": "2.1",
         "half|1": "1.1",
         "std|1": "0.1"
-       }
-      },
-      {
-       "name": "Riley Nowakowski",
-       "pos": "TE",
-       "team": "PIT",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "0",
-        "half|1": "0.0",
-        "std|1": "0"
        }
       },
       {
@@ -1437,7 +1438,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1449,7 +1450,7 @@
         "QB": 68,
         "RB": 100,
         "WR": 100,
-        "TE": 97
+        "TE": 98
        },
        "stored": {
         "QB": 68,
@@ -1494,7 +1495,18 @@
     "stage": "publisher_vs_stored",
     "week": 16
    },
-   "hold": null
+   "hold": {
+    "stage": "publisher_vs_stored",
+    "stages": [
+     "publisher_vs_stored"
+    ],
+    "hold_level": "amber",
+    "reason": "fidelity: publisher_vs_stored",
+    "identity": "2026-12-22@2026-12-22T23:26:30.090920Z",
+    "measured_site": "2026-12-22",
+    "since": "2026-12-23T00:40:29.604417Z",
+    "summary": "1059/1059 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 26 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterr"
+   }
   },
   {
    "source": "razzball",
@@ -1620,7 +1632,7 @@
     "reference_vs_engine": {
      "status": "green",
      "summary": "engine and Python reference agree (908836 values compared in the whole report)",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1717,7 +1729,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover draftsharks",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1755,7 +1767,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-23T02:17:38.516513Z",
+    "since": "2026-12-23T02:37:06.516821Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1863,7 +1875,7 @@
     "reference_vs_engine": {
      "status": "n/a",
      "summary": "dist/modules/value-check.json: report does not cover fantasysharks",
-     "report_generated_at": "2026-12-23T02:13:09.487832+00:00"
+     "report_generated_at": "2026-12-23T02:32:08.156364+00:00"
     },
     "scrape_validity": {
      "status": "green",
@@ -1906,7 +1918,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-22@2026-12-22T17:18:36.616125Z",
     "measured_site": null,
-    "since": "2026-12-23T02:17:38.516513Z",
+    "since": "2026-12-23T02:37:06.516821Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1933,10 +1945,10 @@
   "summary": "1165 players searchable; 878 active NFL players (504 active roster, 187 practice squad, 107 injured reserve, 0 pup, 0 reserve, 80 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-23T01:21:21.665391+00:00",
-  "fantasycalc": "2026-12-23T01:21:21.665391+00:00",
-  "fantasypros": "2026-12-23T01:21:21.665391+00:00",
-  "cbs": "2026-12-23T01:21:21.665391+00:00",
+  "usatoday": "2026-12-23T02:06:46.525726+00:00",
+  "fantasycalc": "2026-12-23T02:06:46.525726+00:00",
+  "fantasypros": "2026-12-23T02:06:46.525726+00:00",
+  "cbs": "2026-12-23T02:06:46.525726+00:00",
   "espn": "2026-12-22T18:07:07.392316+00:00",
   "cbsros": "2026-12-23T01:21:21.665391+00:00",
   "razzball": "2026-12-17T17:04:44.368898+00:00",
