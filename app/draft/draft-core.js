@@ -191,7 +191,8 @@
 
   // ------------------------------------------------------------------ state
   function newState(league) {
-    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, ourFactor: "personal" };
+    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, ourFactor: "personal",
+      analystRanksPaste: "", manualTargets: {}, manualFades: {} };
   }
 
   function normalizeState(s) {
@@ -209,8 +210,17 @@
       var v = Number(s.overrides[k]);
       if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.round(v * 10) / 10;
     });
+    // Normalize manual targets/fades: keys must be non-empty strings.
+    function normKeySet(src) {
+      var out = {};
+      Object.keys(src || {}).forEach(function (k) { if (k) out[k] = 1; });
+      return out;
+    }
     var out = { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
-      overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal" };
+      overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal",
+      analystRanksPaste: String((s && s.analystRanksPaste) || ""),
+      manualTargets: normKeySet(s && s.manualTargets),
+      manualFades: normKeySet(s && s.manualFades) };
     // Past auctions (JEG-1838): kept only when there are some, so a state
     // without them is exactly what it was before.
     if (s && Array.isArray(s.tend) && s.tend.length) {

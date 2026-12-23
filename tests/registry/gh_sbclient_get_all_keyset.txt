@@ -1,0 +1,4 @@
+# JEG-2047: keyset pagination in gh_sbclient.get_all
+# Tests keyset for id-ordered calls, offset fallback for non-id sorts
+shard: 1
+run: python3 -m unittest tests.test_gh_sbclient_get_all_keyset

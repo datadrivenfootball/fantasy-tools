@@ -58,7 +58,8 @@ first version (JEG-874) is in git history.
 
 ## After merging
 
-- The poller deploys the site within about a minute. Confirm
+- The poller deploys the site in about 5 to 6 minutes when the runner is idle,
+  longer when it is busy (runs on 2026-12-14 took 5 to 36 minutes). Confirm
   `deploy-cloudflare.sh succeeded` and `run-workflow.sh done: pages.yml rc=0` in the newest
   `~/Library/Logs/ddf-runner/*-trigger-pages.yml.log`,
   then check the live site (`runbooks/verify-live.md`) when published output

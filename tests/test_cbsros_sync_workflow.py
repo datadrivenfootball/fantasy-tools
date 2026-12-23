@@ -97,14 +97,23 @@ class WorkflowReadsRealSnapshot(unittest.TestCase):
         body = _scrape_step_body()
         readers = re.findall(r'python3 -c "(.*?)"\)', body)
         self.assertTrue(readers, "expected the step-summary row reader in the scrape step")
+        # JEG-2044: the summary also reads the snapshot's own vintage_date
+        # (the New York day) instead of the runner's UTC date.
+        snap = json.loads(self.snapshot.read_text(encoding="utf-8"))
+        expected = {"['n_rows']": str(self.n_rows), "['vintage_date']": snap["vintage_date"]}
+        seen = set()
         for code in readers:
             self.assertIn(CI_SNAPSHOT, code)
+            field = next((f for f in expected if f in code), None)
+            self.assertIsNotNone(field, f"unexpected reader in the scrape step: {code}")
+            seen.add(field)
             res = subprocess.run(
                 [sys.executable, "-c", code.replace(CI_SNAPSHOT, str(self.snapshot))],
                 capture_output=True, text=True,
             )
             self.assertEqual(res.returncode, 0, f"workflow reader failed: {code}\n{res.stderr}")
-            self.assertEqual(res.stdout.strip(), str(self.n_rows))
+            self.assertEqual(res.stdout.strip(), expected[field])
+        self.assertIn("['n_rows']", seen, "the row-count reader must stay")
 
     def test_scrape_step_is_fail_closed_bash(self):
         # The run step uses GitHub's default `bash -e`; a reader failure must
