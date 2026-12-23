@@ -1,12 +1,12 @@
 {
-  "run_at": "2026-12-11T10:05:30.497367+00:00",
-  "nfl_week": 14,
+  "run_at": "2026-12-23T02:25:14.296114+00:00",
+  "nfl_week": 16,
   "sources": {
-    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
+    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
     "fantasycalc": "promoted 3/3",
-    "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
+    "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
-    "cbs": "promoted 3/3",
+    "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
@@ -14,7 +14,8 @@
   "success": true,
   "outcome": "published_with_holds",
   "held": [
-    "cbsros",
+    "cbs",
+    "espn",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -22,8 +23,22 @@
   "hold_severity": "red",
   "list_changes": {},
   "held_detail": {
+    "cbs": {
+      "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
+      "reason": "failed at stage 'promote'",
+      "stage": "promote",
+      "kept_section": {
+        "present": true,
+        "week_designated": "Week 13",
+        "content_vintage": "Week 13",
+        "content_week": 13
+      },
+      "weeks_behind": 3,
+      "hold_severity": "red",
+      "rolled_back": 0
+    },
     "fantasypros": {
-      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
+      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
       "reason": "failed at stage 'promote'",
       "stage": "promote",
       "kept_section": {
@@ -32,12 +47,12 @@
         "content_vintage": "2026-11-24",
         "content_week": 12
       },
-      "weeks_behind": 2,
+      "weeks_behind": 4,
       "hold_severity": "red",
       "rolled_back": 0
     },
     "usatoday": {
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
+      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
       "reason": "failed at stage 'promote'",
       "stage": "promote",
       "kept_section": {
@@ -46,22 +61,22 @@
         "content_vintage": "2026-11-25",
         "content_week": 12
       },
-      "weeks_behind": 2,
+      "weeks_behind": 4,
       "hold_severity": "red",
       "rolled_back": 0
     },
-    "cbsros": {
+    "espn": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
-        "cbsros",
-        "cbsros_vorp"
+        "espn",
+        "espn_vorp"
       ],
       "sections": [
-        "cbsros"
+        "espn"
       ],
-      "detail": "1095/1095 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 4 players at the page's last listed value swapped in or out (ties at the row cap: Colbie Young, Isaac TeSlaa, Kene Nwangwu, Lan Larison); parse notes: RB: 3 players listed with another position i",
+      "detail": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 335 players without 2026 weekly projection blocks s",
       "hold_severity": "amber",
-      "week": 14
+      "week": 16
     },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
@@ -72,9 +87,9 @@
       "sections": [
         "razzball"
       ],
-      "detail": "1668/1668 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "detail": "1683/1683 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
       "hold_severity": "amber",
-      "week": 14
+      "week": 16
     }
   },
   "runner": "github-actions",
@@ -83,7 +98,7 @@
       "source": "usatoday",
       "status": "held",
       "stage": "promote",
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 2 weeks behind current Week 14. usatoday publishes on Tue.)\n",
+      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
@@ -98,7 +113,7 @@
         "content_vintage": "2026-11-25",
         "content_week": 12
       },
-      "weeks_behind": 2,
+      "weeks_behind": 4,
       "hold_severity": "red"
     },
     "fantasycalc": {
@@ -114,7 +129,7 @@
       "source": "fantasypros",
       "status": "held",
       "stage": "promote",
-      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 14. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
+      "detail": "fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
@@ -129,31 +144,44 @@
         "content_vintage": "2026-11-24",
         "content_week": 12
       },
-      "weeks_behind": 2,
+      "weeks_behind": 4,
       "hold_severity": "red"
     },
     "espn": {
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7608 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7704 values)",
       "promoted": 1,
       "sections": 1
     },
     "cbs": {
       "source": "cbs",
-      "status": "ok",
-      "stage": "complete",
-      "detail": "promoted 3/3",
-      "promoted": 3,
+      "status": "held",
+      "stage": "promote",
+      "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
+      "promoted": 0,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [],
+      "held": false,
+      "held_reason": "failed at stage 'promote'",
+      "failed_stage": "promote",
+      "rolled_back": 0,
+      "rolled_back_records": [],
+      "kept_section": {
+        "present": true,
+        "week_designated": "Week 13",
+        "content_vintage": "Week 13",
+        "content_week": 13
+      },
+      "weeks_behind": 3,
+      "hold_severity": "red"
     },
     "cbsros": {
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-11 -> 12 DDF legs -> section; review passed (4404 values)",
+      "detail": "snapshot 2026-12-22 -> 12 DDF legs -> section; review passed (4392 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -161,7 +189,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-10 -> 12 DDF legs -> section; review passed (6360 values)",
+      "detail": "snapshot 2026-12-21 -> 12 DDF legs -> section; review passed (6396 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -178,8 +206,8 @@
       "lagging_one_week": false
     },
     "fantasycalc": {
-      "content_vintage": "Week 14",
-      "content_week": 14,
+      "content_vintage": "Week 16",
+      "content_week": 16,
       "health_status": "ok",
       "lagging_one_week": false
     },
@@ -190,26 +218,26 @@
       "lagging_one_week": false
     },
     "espn": {
-      "content_vintage": "2026-12-10",
-      "content_week": 14,
+      "content_vintage": "2026-12-22",
+      "content_week": 16,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "cbs": {
       "content_vintage": "Week 13",
       "content_week": 13,
-      "health_status": "warning",
-      "lagging_one_week": true
+      "health_status": "stale",
+      "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-11",
-      "content_week": 14,
+      "content_vintage": "2026-12-22",
+      "content_week": 16,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-10",
-      "content_week": 14,
+      "content_vintage": "2026-12-21",
+      "content_week": 15,
       "health_status": "ok",
       "lagging_one_week": false
     }
@@ -220,40 +248,41 @@
       "label_week": 13,
       "published_at": "2026-12-01T20:28:09+00:00",
       "basis": "section_label",
-      "expected_week": 14,
-      "weeks_behind": 1,
-      "state": "stale",
-      "stale": true,
-      "stale_after": "2026-12-10T12:00:00-06:00"
+      "expected_week": 16,
+      "weeks_behind": 3,
+      "state": "final",
+      "stale": false,
+      "stale_after": null,
+      "final_week": 13
     },
     "cbsros": {
-      "served_week": 14,
-      "label_week": 14,
-      "published_at": "2026-12-11",
+      "served_week": 16,
+      "label_week": 16,
+      "published_at": "2026-12-22",
       "basis": "section_label",
-      "expected_week": 14,
+      "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
       "stale": false,
       "stale_after": null
     },
     "espn": {
-      "served_week": 14,
-      "label_week": 14,
-      "published_at": "2026-12-10",
+      "served_week": 16,
+      "label_week": 16,
+      "published_at": "2026-12-22",
       "basis": "section_label",
-      "expected_week": 14,
+      "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
       "stale": false,
       "stale_after": null
     },
     "fantasycalc": {
-      "served_week": 14,
-      "label_week": 14,
-      "published_at": "2026-12-11T07:05:44+00:00",
+      "served_week": 16,
+      "label_week": 16,
+      "published_at": "2026-12-22T22:05:47+00:00",
       "basis": "section_label",
-      "expected_week": 14,
+      "expected_week": 16,
       "weeks_behind": 0,
       "state": "current",
       "stale": false,
@@ -264,44 +293,49 @@
       "label_week": 12,
       "published_at": "2026-11-24",
       "basis": "section_label",
-      "expected_week": 14,
-      "weeks_behind": 2,
-      "state": "stale",
-      "stale": true,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "expected_week": 16,
+      "weeks_behind": 4,
+      "state": "final",
+      "stale": false,
+      "stale_after": null,
+      "final_week": 12
     },
     "razzball": {
-      "served_week": 14,
-      "label_week": 14,
-      "published_at": "2026-12-10",
+      "served_week": 15,
+      "label_week": 15,
+      "published_at": "2026-12-21",
       "basis": "section_label",
-      "expected_week": 14,
-      "weeks_behind": 0,
-      "state": "current",
+      "expected_week": 16,
+      "weeks_behind": 1,
+      "state": "lagging",
       "stale": false,
-      "stale_after": null
+      "stale_after": "2026-12-24T12:00:00-06:00"
     },
     "usatoday": {
       "served_week": 12,
       "label_week": 12,
       "published_at": "2026-11-25",
       "basis": "section_label",
-      "expected_week": 14,
-      "weeks_behind": 2,
-      "state": "stale",
-      "stale": true,
-      "stale_after": "2026-12-03T12:00:00-06:00"
+      "expected_week": 16,
+      "weeks_behind": 4,
+      "state": "final",
+      "stale": false,
+      "stale_after": null,
+      "final_week": 12
     }
   },
-  "stale_sources": [
+  "stale_sources": [],
+  "lagging_sources": [
+    "razzball"
+  ],
+  "final_sources": [
     "cbs",
     "fantasypros",
     "usatoday"
   ],
-  "lagging_sources": [],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "cbsros": "fidelity: publisher_vs_stored",
+    "espn": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }

@@ -21,6 +21,7 @@ also works where python3 is not on PATH (Windows).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -97,6 +98,25 @@ def suite_guards(target: str) -> list[str]:
             if target == "test-unit-modules" else [])
 
 
+# Written by tests/use_data_snapshot.py --apply (uds.MARKER). Kept as a literal so this
+# runner imports nothing from tests/.
+SNAPSHOT_MARKER = Path("data") / ".pr-gate-snapshot"
+
+
+def pin_snapshot_clock(root: Path) -> str | None:
+    """JEG-1923/JEG-1945: in the PR gate (marker present) run every line on the snapshot's
+    clock, as the Makefile does: DDF_NOW = the snapshot's commit time. Recipe lines run
+    here outside make, so the Makefile's export does not reach them. An explicit DDF_NOW
+    still wins; production never has the marker."""
+    marker = root / SNAPSHOT_MARKER
+    if not marker.exists():
+        return None
+    now = (json.loads(marker.read_text(encoding="utf-8")).get("snapshot") or {}).get("source_committed_at")
+    if now:
+        os.environ.setdefault("DDF_NOW", now)
+    return os.environ.get("DDF_NOW")
+
+
 def shard_commands(commands: list[str], shard_index: int, shard_count: int) -> list[str]:
     """One-based round-robin partition; preserve order within each shard."""
     if shard_count < 1 or not 1 <= shard_index <= shard_count:
@@ -116,6 +136,9 @@ def main(argv=None) -> int:
     # Consume once: child tests may invoke this runner and must not inherit a shard.
     os.environ.pop("RUN_SUITE_SHARD_INDEX", None)
     os.environ.pop("RUN_SUITE_SHARD_COUNT", None)
+    pinned = pin_snapshot_clock(args.makefile.resolve().parent)
+    if pinned:
+        print(f"run_suite: PR-gate data snapshot in place; DDF_NOW={pinned}", flush=True)
     commands = suite_guards(args.target) + recipe_lines(args.makefile, args.target)
     commands = shard_commands(commands, args.shard_index, args.shard_count)
     failed = run(commands, args.makefile.resolve().parent)

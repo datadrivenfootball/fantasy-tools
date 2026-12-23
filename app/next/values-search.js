@@ -141,7 +141,7 @@ function render(){
  const c=comparables(st.key,st.band,st.scope);
  if(!c){card.hidden=true;card.innerHTML='';msg.textContent='That player has no DDF Value at your league settings this week, so there is nothing to compare. Search for another player.';return}
  msg.textContent='';
- const all=rows(),rk=ranks(all),own=owners(),me=c.me,r=rk.get(me.key),avg=num(me.avg)?me.avg:null;
+ const all=rows(),rk=ranks(all),own=owners(),me=c.me,r=rk.get(me.key)/*<private>*/,avg=num(me.avg)?me.avg:null/*</private>*/;
  const sh=shownList(c);
  const items=sh.rows.slice();let at=items.findIndex(p=>p.ddf<me.ddf);if(at<0)at=items.length;
  const lis=items.map(p=>rowHTML(p,me,rk,own.get(p.key)));lis.splice(at,0,selfHTML(me,rk,own.get(me.key)));

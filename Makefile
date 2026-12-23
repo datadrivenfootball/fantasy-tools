@@ -1,4 +1,15 @@
-.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration
+.PHONY: help value-check-compare values-explainer source-import source-match source-reference comparison-section comparison-reindex comparison-review comparison-promote coverage-triage comparison-merge naming reference sync sync-public guard-harness test validate serve preview-local deploy-status supabase-import import-health plan-status test-core validate-base test-core-shard-1 test-core-shard-2 test-core-shard-3 test-core-shard-4 test-core-shard-5 test-all test-unit test-unit-modules test-integration update-snapshot
+
+# JEG-1923 (Jeremy 2026-12-11, "pin date in check"): in the PR gate, after
+# tests/use_data_snapshot.py --apply writes data/.pr-gate-snapshot, every make
+# target runs on the snapshot's clock (DDF_NOW = the snapshot's commit time), so
+# build_week_history and the tests agree with the snapshot's content week instead of
+# today's. Production never has the marker (deploy-cloudflare.sh refuses it), so
+# its builds keep the real clock. An explicit DDF_NOW still wins.
+ifneq ($(wildcard data/.pr-gate-snapshot),)
+DDF_NOW ?= $(shell python3 -c "import json; print(json.load(open('data/.pr-gate-snapshot'))['snapshot']['source_committed_at'])")
+export DDF_NOW
+endif
 
 TODAY ?= $(shell date +%F)
 PORT ?= 8000
@@ -96,6 +107,12 @@ reference:
 
 sync:
 	python3 pipelines/sync_dashboard_artifacts.py
+
+# JEG-1908: the public site (dist-public/) from an already built dist/. Never writes dist/; docs/public-build.md.
+# python3.12 per CLAUDE.md (bare python3 is 3.9 here); DDF_PYTHON as in ci/local/pr-gate.sh.
+PUBLIC_PYTHON ?= $(or $(DDF_PYTHON),$(shell command -v python3.12 2>/dev/null),/opt/homebrew/bin/python3.12)
+sync-public:
+	$(PUBLIC_PYTHON) pipelines/build_public_site.py
 
 guard-harness:
 	node tools/guard_harness.mjs --assert-good
@@ -427,6 +444,7 @@ test-unit-modules:
 	python3 -m unittest tests.test_player_identity_guard
 	python3 -m unittest tests.test_espn_ci_workflow
 	python3 -m unittest tests.test_cbsros_sync_workflow
+	python3 -m unittest tests.test_cbsros_vintage_ny_date
 	python3 -m unittest tests.test_github_actions_status
 	python3 -m unittest tests.test_check_fidelity_ordering
 	python3 -m unittest tests.test_input_lineage
@@ -595,6 +613,13 @@ test-integration:
 
 # Full suite (local dev / rebuild workflow).
 test: test-unit test-integration
+
+# JEG-1923: refresh the pinned data snapshot the PR gate tests on
+# (tests/data-snapshot/, docs/local-runner.md). Copies data/fixtures/current,
+# data/history and data/inputs at FROM (default origin/main). Refresh on purpose, in its own PR.
+FROM ?= origin/main
+update-snapshot:
+	python3 tests/use_data_snapshot.py --refresh --from $(FROM)
 
 # Three-view candidate refresh (JEG-242): wires the reviewed imputation /
 # reweight producers into a versioned refresh path with the schema-specific

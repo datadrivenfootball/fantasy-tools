@@ -241,16 +241,17 @@ connector (MCP loads `/v2/finder.js`) behave exactly as now.
 
 | File | Keys (exact, in order) | Row fields (exact) |
 |---|---|---|
-| `data/grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells` | (`held` is a bool: the whole set is last week's; `stamp` is the one freshness line) |
+| `data/grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice` | (`held` is a bool: the whole set is last week's; `stamp` is the one freshness line; `mkt_basis` and `notice` added 2026-12-11, see Market Consensus) |
 | `data/players.json` | `v, build, fields, rows` | `key, name, pos, team` (as answers) |
-| `data/<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low` |
+| `data/<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` (`mkt_sd` is Q7 A's market noise, added in PR B) |
 
 Field notes:
 
 - `ddf`: DDF Value. `prior`: last week's DDF Value at the same cell.
 - `tier`: the engine's tier.
 - `agr`: `h`, `m` or `l`, Agreement.
-- `mkt`: Market Consensus, at 1 dp.
+- `mkt`: Market Consensus, at 1 dp. Null with fewer than 2 current projection inputs (PR B, 2026-12-11).
+- `mkt_sd`: market noise, the standard error of the mean over the same projection inputs, at 1 dp (Q7 A).
 - `vaw`: value above waivers, at 1 dp (Q7).
 - `sd`: DDF noise, as answers defines it (|charts version − projections version| / 2), at 1 dp. The finder's fit z-test needs it.
 - `low`: 0 or 1.
@@ -281,9 +282,14 @@ Field notes:
   DDF Value used, with stale weeks excluded under the same rule as DDF. Take the coefficient of variation: under 0.09 is
   High, under 0.16 is Medium, anything else Low. A player with fewer than 2 inputs is Medium. These are Jeremy's
   cutoffs, 2026-11-27. Only the letter ships.
-- **Market Consensus.** In the grid builder, per cell: the mean of the 4 charts' `indexed` values (get-values
-  `chart_indexed`, the same number as live's "Trade chart average · indexed" according to the v8 note). An unlisted or
-  estimated chart counts 0, as in v9. Only the mean ships.
+- **Market Consensus.** Changed 2026-12-11. Jeremy: "We should use the projection sources instead of the trade value
+  chart avg and make it clear we switched on site". In the grid builder, per cell: the mean of the projection sources'
+  league-adjusted values, the same inputs as the projections version of DDF Value. Only sources on the current week
+  count (DDF's stale rule), listed only, and fewer than 2 inputs gives null (one source's value would ship as it is).
+  No trade chart feeds it. `grid.json` carries `mkt_basis: "projections"` and a source-free `notice` from
+  `config/public_build/market_basis.json`; JEG-1908 shows the notice on the pages. Only the mean ships.
+  (Superseded: the mean of the 4 charts' `indexed` values with an unlisted or estimated chart counted 0, as in v9. In
+  a thin week it equalled one chart's published column; see `docs/public-data.md`.)
 - **Market gain.** Computed in the browser by the shared finder (`teamFit` on `perceived`) from `mkt`. Nothing is
   precomputed.
 - **Trade Agreement.** Server only (JEG-1906). The rule is the live finder's `rivalOkCount` over the 4 charts' indexed
@@ -376,14 +382,15 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 
 | Check | Rule |
 |---|---|
-| Banned text | the union of denycheck `DENY` and answers `BANNED` (source and publisher names, "analyst", "live market", "trade chart(s)", "indexed", "rescaled", "projection sources", "held source", "chart depth", "ESPN-implied", blend counts such as `n of 4` and `n/4`, `chart [a-d]`, `supabase`, `github.io`, `fantasy-tools`, "source freshness", "buy / sell", island and file names `players-data`, `methodology-data`, `comparison-sources`, `chart_values`, `chart_indexed`, `sources_included`, ...). Keep denycheck's drawing exemptions for "chart". |
-| League platforms | `espn`, `yahoo` and `sleeper` are allowed only in the entry and import files (`connect*`, `setup*`, `league-paste.js`, `rosterparse.js`, `v2/roster-paste.js`, `espn-import.js`, `sleeper-import.js`, `sleeper-players.json`, the AI prompt's platform lines). They are banned in `data/*`, `ddf-engine-public.js`, and next to a value. |
+| Banned text | the union of denycheck `DENY` and answers `BANNED` (source and publisher names, "analyst", "live market", "trade chart(s)", "indexed", "rescaled", "projection sources", "held source", "chart depth", "ESPN-implied", blend counts such as `n of 4` and `n/4`, `chart [a-d]`, `supabase`, `github.io`, `fantasy-tools`, "source freshness", "buy / sell", island and file names `players-data`, `methodology-data`, `comparison-sources`, `chart_values`, `chart_indexed`, `sources_included`, ...). Keep denycheck's drawing exemptions for "chart". Plus every source the repo pulls (pull_/save_/load_ scripts, `source_probe.POLICIES`, ROS-ranking and audit sources, source hosts under `pipelines/` and `config/`); `tests/test_public_privacy.py` fails when one is missing (JEG-1907 review, 2026-12-14). |
+| Chart words | only what a visitor can read counts (lead, 2026-12-14): HTML text, visible attributes (alt, title, aria-label, placeholder, value, content), string and template literals, comments. Code tokens, regex literals, id/class/data-* values and CSS selectors are not checked. Hidden literals (storage keys, event names, ids) pass only from the dated `HIDDEN_STRING_ALLOWLIST`. In visible text the singular drawing "chart" passes only in explicit phrases (the Chart tab, "the chart", "verdict, chart", "Values chart", "landscape chart"); plural "charts", counts and analyst/trade/published charts are hits. |
+| League platforms | ESPN, Sleeper, Yahoo, CBS, NFL.com, Fleaflicker and MFL (substring, so `espnId` counts) are allowed only in the entry and import files, matched on exact relative path (`connect.html`, `connect-entry.js`, `setup.html`, `setup-entry.js`, `teams-entry.js`, `league-paste.js`, `rosterparse.js`, `v2/roster-paste.js`, `espn-import.js`, `sleeper-import.js`, `sleeper-players.json`), inside the paste walkthrough / provider toggle blocks (`data-provider`, `data-wv-provider`, `data-walkthrough` elements, lead 2026-12-14), and on the AI prompt's lines (`#prompt-text`) that are about pasting or connecting a league. Next to a value term (projections, values, points, rankings, a number; same text run, 80 chars) they are a hit in any file. Digits in URL paths, league or roster IDs (6+ digits) and "step N" are not values (2026-12-14). The user's own league data strings in `sleeper-import.js` (season points, playoff week) pass by exact string (OWN_LEAGUE_DATA_ALLOWLIST, JEG-1907). Code tokens are not checked (as for chart words); always banned in `data/*` and `ddf-engine-public.js`, code included. (JEG-1907 review, 2026-12-14.) |
 | Numbers | no 3+ decimal numbers, except the allowlisted columns Q8 exempts |
 | Schema | exact keys and row shapes for `data/*` and `players-table-1.json` (section 4) |
 | Fingerprints | no cell column (`ddf`, `prior`, `mkt`, `vaw`, `sd`) equals any per-player source column of the same build's bundle on 40% or more of rows (answers rule) |
 | Files | file allowlist = the manifest; no `.md` except the sha-pinned manifesto; no comments in JS, CSS or HTML |
 | Engine | no `<!-- ddf-engine -->`, no `legacyEngine`, no engine globals (`TradeValueModel`, `ValueModel`), no fetch of `assets/` or `modules/` |
-| URLs | absolute URLs only to allowed hosts (fonts.googleapis/gstatic, the platform hosts the import scripts call, the analytics host, and the public tool address once set) |
+| URLs | absolute URLs only to allowed hosts (fonts.googleapis/gstatic, the platform hosts the import scripts call, the analytics host, and the public tool address once set) Protocol-relative `//host` URLs count. `www.w3.org` passes only as an `xmlns` attribute value. |
 | Launch mode (`PUBLIC_LAUNCH=1`) | no `[public ... address]` placeholder left; the noindex switch matches the manifest |
 
 **Where it runs:**
@@ -512,5 +519,6 @@ options are kept for the record only.
 - The runtime of the grid with prior and extra fields.
 - What share of real leagues fall outside the grid.
 - Whether live's "Trade chart average · indexed" counts a held chart as 0 or leaves it out, which Market Consensus must
-  match. Check `value-model.js` in PR-B.
+  match. Check `value-model.js` in PR-B. (Answered in PR B: live leaves it out; Market Consensus then moved to the
+  projection sources, 2026-12-11.)
 - The exact `Buy / Sell` counts per file for entry 1. PR-C generates every count.
