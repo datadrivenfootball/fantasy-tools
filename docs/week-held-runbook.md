@@ -179,10 +179,10 @@ hours it (and CBS ROS) are the only sources on N+1. What each layer does then:
 - Hold replays (`tests/_hold_scenarios.source_scenario`) drop saved weeks
   newer than their baseline. Otherwise a lagging-root replay checked
   FantasyCalc's real N+1 save in a world where it serves N-1.
-- The clean-room spec reference (`spec_reference/pipeline_live.py`) still
-  applies VP-1.1 against the calendar week, not the JEG-1177 week view. It
-  drops the N charts, so DDF weights come from FantasyCalc alone
-  (`LiveDump` bench 0.0198 at PPR/12/SF1). This is open on JEG-1777.
+- The clean-room spec reference (`spec_reference/pipeline_live.py`) applies
+  VP-1.1 against the JEG-1177 week view since JEG-1782 (it used the content
+  week and dropped the Week N charts, so DDF weights came from FantasyCalc
+  alone). `LiveDump.test_mixed_week_uses_the_week_view` replays that state.
 
 Rules for the list: every `data-gate` test is also in test-core (a class or test line is covered by its module's line), and
 `tests/test_chain_data_gate.py` pins the exact list (change the test, this
