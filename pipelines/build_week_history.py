@@ -18,7 +18,8 @@ What an entry holds (one source, one content week):
     cbsros_ppg, rz_ppg), rounded to PPG_DECIMALS as pipelines/bake_players.py
     does.
     Origin: players.json (what the page served) or the Supabase projection
-    tables.
+    tables. Razzball's entry from players.json also lists the players the bake
+    held back (`held`, JEG-2100), so a prior week can tell held from unlisted.
 
 Week coding (docs/week-coding-rules.md): an entry's week comes from its
 CONTENT, never from the request or a label:
@@ -251,6 +252,9 @@ def validate_week_doc(doc: dict, expected_week: int | None = None) -> None:
                 int(k)
                 if not (isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)):
                     raise HistoryError(f"{source}: ppg {k} must be [standard, half_ppr, ppr]")
+            held = entry.get("held", [])
+            if not (isinstance(held, list) and all(isinstance(k, int) and str(k) not in entry["ppg"] for k in held)):
+                raise HistoryError(f"{source}: held must list player keys with no ppg")
         else:
             raise HistoryError(f"{source}: unknown kind {entry.get('kind')!r}")
         if entry.get("fingerprint") != fingerprint(entry):
@@ -349,6 +353,15 @@ def projection_entry(source: str, ppg: dict, snapshot_date: str, origin: str, or
     return entry
 
 
+def held_players(players: dict, source: str) -> list[int] | None:
+    """JEG-2100: the players `source` prices but the bake holds back (Razzball's rz_held, JEG-555, JEG-611), so the
+    week can tell held from unlisted when it is priced as a prior week. None = not known (a players.json from before
+    the bake counted its holds) or a source with no per-player hold; then the entry says nothing."""
+    if source != "razzball" or "n_rz_held" not in (players.get("meta") or {}):
+        return None
+    return sorted(int(p["player_key"]) for p in players.get("players") or [] if p.get("rz_held"))
+
+
 def projection_entries_from_players(players: dict, origin: str) -> list[dict]:
     meta = players.get("meta") or {}
     out = []
@@ -371,7 +384,11 @@ def projection_entries_from_players(players: dict, origin: str) -> list[dict]:
             if all(isinstance(x, (int, float)) and x == x for x in vals):
                 ppg[str(int(p["player_key"]))] = [float(x) for x in vals]
         if ppg:
-            out.append(projection_entry(source, ppg, str(snap), origin, "players.json"))
+            entry = projection_entry(source, ppg, str(snap), origin, "players.json")
+            held = held_players(players, source)
+            if held is not None:
+                entry["held"] = held   # not part of the fingerprint, which is the values only
+            out.append(entry)
     return out
 
 
@@ -605,6 +622,11 @@ def merge(docs: dict[int, dict], candidates: list[dict], content_week: int, log=
             log(f"add {cand['source']} week {week}{' (late, frozen week)' if doc['frozen'] else ''}")
             continue
         if have["fingerprint"] == cand["fingerprint"]:
+            # JEG-2100: the same values, but the holds can be new or changed (a held player has no value). An open
+            # week takes the latest; a frozen week is never edited.
+            if "held" in cand and not doc["frozen"] and have.get("held") != cand["held"]:
+                have["held"] = cand["held"]
+                log(f"holds {cand['source']} week {week}: {len(cand['held'])} player(s)")
             continue
         if doc["frozen"] and same_content_finer(have, cand):
             cand["captured_at"] = _stamp()

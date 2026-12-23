@@ -349,6 +349,20 @@ def projection_holds(source: str, players: dict | None) -> frozenset | None:
     return frozenset(k for k, p in players.items() if p.get("rz_held")) or None
 
 
+def saved_projection_holds(source: str, saved, current: SourceInput | None) -> frozenset | None:
+    """value-model.js savedProjectionHolds (JEG-2100): a saved week's holds. The entry's own `held` when it has one;
+    else a player missing then counts 0 only if he is unlisted now too, so those listed or held now stand in as held.
+    None when this week's own holds are unknown."""
+    always = projection_holds(source, None)
+    if always is not None:
+        return always
+    if current is None or current.held is None:
+        return None
+    if isinstance(saved, list):
+        return frozenset(int(k) for k in saved)
+    return frozenset(current.values) | current.held
+
+
 # ---------------------------------------------------------------------------
 # VP-2.2 league allocation
 # ---------------------------------------------------------------------------
@@ -2280,7 +2294,7 @@ class Setting:
         return self._state
 
     def _sources(self, natives: dict, from_saved=SOURCES) -> dict:
-        """from_saved: the sources whose natives are a saved week's (no holds recorded there)."""
+        """from_saved: the sources whose natives are a saved week's (prior_result sets the prior week's holds)."""
         return {k: SourceInput(k, FAMILY[k], dict(natives[k]), held=projection_holds(
                     k, None if k in from_saved else self.inp.players) if FAMILY[k] == "projection" else None)
                 for k in SOURCES if k in natives}
@@ -2301,7 +2315,13 @@ class Setting:
         if not st["prior"]:
             return None
         if self._prior is None:
-            self._prior = run_pipeline(self.league, self._sources({**st["prior_shown"], **st["prior"]}, SOURCES),
+            sources = self._sources({**st["prior_shown"], **st["prior"]}, SOURCES)
+            now = self._sources(st["current"], st["from_saved"])
+            for k, src in sources.items():
+                if src.family == "projection":
+                    entry, _why = history_entry(self.hist, k, st["current_week"] - 1)
+                    src.held = saved_projection_holds(k, (entry or {}).get("held"), now.get(k))
+            self._prior = run_pipeline(self.league, sources,
                                        self.pos_of,
                                        st["included"], self.selection, lineup=self.lineup,
                                        hidden=st.get("hidden"),

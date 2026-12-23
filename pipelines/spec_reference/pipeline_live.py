@@ -185,12 +185,24 @@ def projection_natives(data: dict, s: str, scoring: str) -> dict | None:
 def projection_holds(data: dict, s: str) -> set | None:
     """JEG-1992, JEG-2081: the players projection `s` prices but we hold back. ESPN and CBS rest of season have no
     per-player hold; Razzball's are the players rows carrying rz_held (JEG-555, JEG-611). None = unknown (no row
-    carries it), and then nobody missing from it counts as 0. A saved week records no holds."""
+    carries it), and then nobody missing from it counts as 0. A saved week: saved_holds."""
     if s in ("espn", "cbsros"):
         return set()
-    if s != "razzball" or data is None:
+    if s != "razzball":
         return None
     return {int(p["player_key"]) for p in data["players"] if p.get("rz_held")} or None
+
+
+def saved_holds(data: dict, s: str, now: dict | None) -> set | None:
+    """JEG-2100: the holds for the prior week's run of projection `s`; `now` = its source dict this week. A week
+    saved with its holds uses them. One saved without cannot tell held from unlisted, so a player missing then is
+    unlisted then only if he is unlisted now (neither priced nor held)."""
+    if s in ("espn", "cbsros"):
+        return set()
+    if now is None or now.get("held") is None:
+        return None
+    held = ((data["prior"].get("sources") or {}).get(s) or {}).get("held")
+    return {int(k) for k in held} if held is not None else set(now["values"]) | now["held"]
 
 
 def prior_natives(data: dict, s: str, scoring: str) -> dict | None:
@@ -292,7 +304,7 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         if pn:
             prior[s] = {"family": fam, "values": pn}
             if s in PROJECTIONS:
-                prior[s]["held"] = projection_holds(None, s)
+                prior[s]["held"] = saved_holds(data, s, current.get(s))
     included, has_prior = vp.included_set(eligible, {s: s in prior for s in eligible})
     for s in eligible:
         if s not in included:
