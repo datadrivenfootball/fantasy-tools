@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-23T03:40:28.423024Z",
- "run_id": "d2110e43-25ac-4159-8ceb-b824617aeb6c",
+ "checked_at": "2026-12-23T03:42:56.683987Z",
+ "run_id": "a1245da0-d5a2-4e61-8b7a-e6731a46700d",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -69,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-23T03:40:28.423024Z",
+   "since": "2026-12-23T03:42:56.683987Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -81,7 +81,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-22@2026-12-22T17:18:36.616125Z",
    "measured_site": null,
-   "since": "2026-12-23T03:40:28.423024Z",
+   "since": "2026-12-23T03:42:56.683987Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -1767,7 +1767,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-23T03:40:28.423024Z",
+    "since": "2026-12-23T03:42:56.683987Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1783,86 +1783,9 @@
    "stored_bake": "2026-12-22",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "1395/1395 values match exactly across 3 columns; 3 publisher names do not resolve to a canonical player",
-     "counts": {
-      "publisher_players": 465,
-      "stored_players": 465,
-      "compared": 1395,
-      "matched": 1395,
-      "mismatched": 0,
-      "missing_in_stored": 0,
-      "extra_in_stored": 0,
-      "outside_universe": 0,
-      "list_churn": 0,
-      "unresolved_names": 3
-     },
-     "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18",
-     "publisher_vintage": "2026-12-22",
-     "stored_snapshot": "2026-12-22",
-     "stored_saved_at": "2026-12-22T17:18:36.616125Z",
-     "grains": {
-      "full|1": {
-       "left": 465,
-       "right": 465,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "half|1": {
-       "left": 465,
-       "right": 465,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      },
-      "std|1": {
-       "left": 465,
-       "right": 465,
-       "mismatched": 0,
-       "missing": 0,
-       "extra": 0
-      }
-     },
-     "publisher_version": null,
-     "resync": null,
-     "examples": [],
-     "outside_universe": [],
-     "unresolved": [
-      {
-       "name": "Max Bredeson",
-       "pos": "TE",
-       "team": "MIN",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "6.3",
-        "half|1": "4.9",
-        "std|1": "3.4"
-       }
-      },
-      {
-       "name": "Connor Heyward",
-       "pos": "TE",
-       "team": "LVR",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "3.6",
-        "half|1": "2.9",
-        "std|1": "2.2"
-       }
-      },
-      {
-       "name": "Riley Nowakowski",
-       "pos": "TE",
-       "team": "PIT",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "2.9",
-        "half|1": "2.2",
-        "std|1": "1.6"
-       }
-      }
-     ]
+     "status": "unknown",
+     "summary": "publisher not read: Fantasy Sharks page HTTP 403",
+     "url": "https://www.fantasysharks.com/apps/bert/forecasts/projections.php?Segment=877&Position=97&scoring=18"
     },
     "stored_vs_chart": {
      "status": "red",
@@ -1883,12 +1806,7 @@
      "signals": {
       "position_counts": {
        "week_compared": 15,
-       "publisher": {
-        "QB": 69,
-        "RB": 126,
-        "WR": 168,
-        "TE": 102
-       },
+       "publisher": null,
        "stored": {
         "QB": 69,
         "RB": 126,
@@ -1918,13 +1836,13 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-22@2026-12-22T17:18:36.616125Z",
     "measured_site": null,
-    "since": "2026-12-23T03:40:28.423024Z",
+    "since": "2026-12-23T03:42:56.683987Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
  ],
  "not_covered": {},
- "requests": 38,
+ "requests": 35,
  "universe": {
   "status": "green",
   "n_rows": 1165,
