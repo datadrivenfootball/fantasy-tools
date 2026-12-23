@@ -8,7 +8,9 @@ with the right half of the panel empty.
 from __future__ import annotations
 
 import contextlib
+import re
 import unittest
+from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import serve
@@ -25,6 +27,14 @@ GEOM = """() => { const d = document.getElementById('bs-detail'), cs = getComput
     checks: document.querySelectorAll('#bs-fit .bs-checks li').length,
     order: [...d.children].filter(c => getComputedStyle(c).display !== 'none').sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(c => c.id || c.className),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth} }"""
+
+
+# Roster fit is a checklist when enough charts are in, and one note when they are not (the data decides, JEG-1761
+# re-land 2026-12-23). The layout has to hold for both, so each test measures the live state and then a full checklist.
+CHECKLIST = """() => { document.getElementById('bs-fit').innerHTML = '<div class="bs-fithead"><h4>Roster fit</h4></div><ul class="bs-checks">'
+  + '<li><span class="ok">✓</span> Your starters improve, and the other team keeps a full lineup after the swap</li>'.repeat(5) + '</ul>' }"""
+# the public build's own columns for this panel (values.html, the <public> style block)
+PUBLIC_CSS = Path(__file__).resolve().parents[1] / "app" / "next" / "values.html"
 
 
 def setUpModule():
@@ -59,7 +69,7 @@ class SwapPanelLayoutTest(unittest.TestCase):
                 page.goto(f"{base}/values.html#buy-sell", wait_until="domcontentloaded", timeout=90000)
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(LIVE + " && DDFValues.bs && DDFValues.bs.isLeague()", timeout=60000)
-                page.wait_for_function("() => !document.getElementById('bs-detail').hidden && document.querySelectorAll('#bs-fit .bs-checks li').length > 0", timeout=30000)
+                page.wait_for_function("() => !document.getElementById('bs-detail').hidden && !!document.querySelector('#bs-fit h4')", timeout=30000)
                 page.wait_for_timeout(300)
                 yield page
                 self.assertEqual([], errors)
@@ -68,7 +78,6 @@ class SwapPanelLayoutTest(unittest.TestCase):
 
     def _desktop(self, g, what):
         inner = g["inner"]
-        self.assertGreater(g["checks"], 0, f"{what}: the swap has Roster fit checks")
         self.assertGreaterEqual(g["head"]["w"], inner["w"] - 2, f"{what}: heading spans the panel")
         self.assertLess(abs(g["vals"]["t"] - g["fit"]["t"]), 2, f"{what}: Value comparison and Roster fit share a row")
         self.assertLess(g["vals"]["r"], g["fit"]["l"], f"{what}: Value comparison sits left of Roster fit")
@@ -91,9 +100,28 @@ class SwapPanelLayoutTest(unittest.TestCase):
                 g = page.evaluate(GEOM)
                 self.assertFalse(g["injCell"], f"{w}px: an empty injury box is not laid out")
                 self._desktop(g, f"{w}px, no flag")
+                page.evaluate(CHECKLIST)
+                g = page.evaluate(GEOM)
+                self.assertEqual(5, g["checks"])
+                self._desktop(g, f"{w}px, checklist")
+
+    def test_public_build_keeps_heading_beside_roster_fit(self):
+        """The public page has no Value comparison card: heading left, Roster fit in the wide right column."""
+        html = PUBLIC_CSS.read_text(encoding="utf-8")
+        css = next(b for b in re.findall(r"/\*<public>\n(.*?)</public>\*/", html, re.S) if ".bs-detail{" in b)
+        with self._page(1280, 900) as page:
+            page.evaluate("""css => { document.querySelector('#bs-detail > .bs-box:not(#bs-fit)').remove();
+              document.getElementById('bs-inj').innerHTML = '';
+              const s = document.createElement('style'); s.textContent = css; document.head.append(s) }""", css)
+            g = page.evaluate("""() => { const r = e => e.getBoundingClientRect(), h = r(document.querySelector('#bs-detail .bs-dhead')),
+              f = r(document.getElementById('bs-fit')); return {hr: h.right, ht: h.top, fl: f.left, ft: f.top, fw: f.width} }""")
+        self.assertLess(g["hr"], g["fl"], "heading sits left of Roster fit")
+        self.assertLess(abs(g["ht"] - g["ft"]), 2, "heading and Roster fit share a row")
+        self.assertGreaterEqual(g["fw"], 600, "Roster fit takes the wide column")
 
     def test_phone_one_column_in_page_order(self):
         with self._page(375, 812, mobile=True) as page:
+            page.evaluate(CHECKLIST)
             g = page.evaluate(GEOM)
             for k in ("head", "vals", "fit", "act"):
                 self.assertGreaterEqual(g[k]["w"], g["inner"]["w"] - 2, f"phone: {k} is full width")

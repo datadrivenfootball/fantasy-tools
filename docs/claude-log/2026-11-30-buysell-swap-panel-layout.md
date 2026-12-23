@@ -21,3 +21,11 @@ Phone (one column) keeps its order.
 
 ### Claimed, not confirmed
 - Jeremy's Diggs → Downs pair was not reproduced; the seeded league selects Brown → Allen, same layout path.
+
+### Re-land, 2026-12-23
+- Main merged in. The render test waited for the Roster fit checklist, which the page
+  replaces with a note when too few charts are in (2 of 4 in the gate's pinned data). It
+  now measures the layout with the live content and with a full checklist.
+- The public build (added after this branch) has no Value comparison card. Its style
+  block now keeps the heading beside Roster fit; without that line the heading would
+  span the panel and squeeze Roster fit into the narrow column. New test covers it.
