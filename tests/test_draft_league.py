@@ -1191,6 +1191,84 @@ class EspnPasteValueFormatsAndGuard(unittest.TestCase):
         self.assertTrue(any("Two-Point" in u for u in r["unread"]), r["unread"])
         self.assertTrue(any("Two-Point" in n for n in r["league"]["notes"]), r["league"]["notes"])
 
+    def test_espn_nbsp_in_2pt_label_goes_to_notes_and_unread(self):
+        # "2 Point Conversion" (no-break space) must be caught as a 2-point
+        # label.  U+00A0 is normalized to ASCII space by norm(), so
+        # _is2PointConvLabel's word boundary check succeeds (JEG-2015 bug 1).
+        line = "2 Point Conversion (2PC)\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("2" in u and "Point" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("2" in n and "Point" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+
+# ---------------------------------------------------------------------------
+# JEG-2015: wrapped value (label on one line, number on the next) in ESPN paste
+# ---------------------------------------------------------------------------
+
+_ESPN_WRAPPED_VALUE = (
+    "League Name\tTest ESPN League\nTeams\t10\n"
+    "Auction Budget\t$200\n"
+    "Quarterback (QB)\t1\nRunning Back (RB)\t2\nWide Receiver (WR)\t2\n"
+    "Tight End (TE)\t1\nFlex (W/R/T)\t1\nBench\t6\nKicker (K)\t1\n"
+    "Defense/Special Teams (D/ST)\t1\n"
+    "Passing Yards (PY)\n0.04 pts\n"
+    "Passing Touchdowns (PTD)\t4 pts\n"
+    "Interceptions Thrown (INT)\t-2 pts\n"
+    "Rushing Yards (RY)\t0.1 pts\n"
+    "Rushing Touchdowns (RTD)\t6 pts\n"
+    "Receptions (REC)\t0.5 pts\n"
+    "Receiving Yards (REY)\t0.1 pts\n"
+    "Receiving Touchdowns (RETD)\t6 pts\n"
+    "Fumbles Lost\t-2 pts\n"
+)
+
+
+class EspnWrappedValue(unittest.TestCase):
+    """ESPN paste: label and value split across two lines must be paired
+    correctly, not dropped (JEG-2015 bug 2)."""
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    def test_espn_wrapped_stat_value_is_applied(self):
+        # "Passing Yards (PY)\n0.04 pts" — the value is on the next line.
+        # It must be read and applied, not silently dropped.
+        r = self._parse(_ESPN_WRAPPED_VALUE)
+        scoring = r.get("league", {}).get("scoring", {})
+        self.assertAlmostEqual(scoring.get("pass_yds"), 0.04, places=4, msg=scoring)
+        prov = r.get("league", {}).get("provenance", {})
+        self.assertEqual(prov.get("scoring.pass_yds"), "imported", prov)
+
+    def test_espn_2pt_label_wrapped_bare_number_not_applied(self):
+        # "2 Point Conversion\n2" — a 2PC label followed by a bare number.
+        # The 2PC label must NOT consume the next line as a stat value.
+        # The bare number should land in notes (not silently dropped).
+        text = (
+            "League Name\tTest ESPN League\nTeams\t10\nAuction Budget\t$200\n"
+            "Quarterback (QB)\t1\nRunning Back (RB)\t2\nWide Receiver (WR)\t2\n"
+            "Tight End (TE)\t1\nFlex (W/R/T)\t1\nBench\t6\nKicker (K)\t1\n"
+            "Defense/Special Teams (D/ST)\t1\n"
+            "Passing Yards (PY)\t0.04 pts\n"
+            "Passing Touchdowns (PTD)\t4 pts\n"
+            "Interceptions Thrown (INT)\t-2 pts\n"
+            "Rushing Yards (RY)\t0.1 pts\n"
+            "Rushing Touchdowns (RTD)\t6 pts\n"
+            "Receptions (REC)\t0.5 pts\n"
+            "Receiving Yards (REY)\t0.1 pts\n"
+            "Receiving Touchdowns (RETD)\t6 pts\n"
+            "Fumbles Lost\t-2 pts\n"
+            "2 Point Conversion (2PC)\n"
+            "2\n"
+        )
+        r = self._parse(text)
+        notes = r.get("league", {}).get("notes", [])
+        # The 2PC label must be in notes.
+        self.assertTrue(any("Point" in n for n in notes), notes)
+        # The bare "2" that follows must also appear in notes (not silently dropped).
+        self.assertTrue(any(n.strip() == "2" for n in notes), notes)
+
 
 # ---------------------------------------------------------------------------
 # JEG-1962 item 1: plural bonus and "Returned" labels must not apply scoring
