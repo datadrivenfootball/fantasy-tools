@@ -83,7 +83,7 @@ so main stays green.
   `review-high-risk` review for value math, published numbers, rules files and anything else the
   high-risk floor catches. Merge with `ci/local/merge-pr.sh` (squash, pinned to the gated head).
   A merge publishes the site. Then comment the PR, head, gate receipt and review on the ticket
-  and confirm the deploy. No merges from 10 PM to 6 AM Central (2026-11-16).
+  and confirm the deploy. Merges run at any hour, overnight included (2026-12-23).
 - **Ships alone:** value math, pipeline, engine, CI or runner, migrations and rules changes. One
   PR per release, engine PRs one at a time. A value-math PR posts the before and after values on
   its ticket before merging. An Urgent fix (live numbers wrong, deploy broken) ships alone with
