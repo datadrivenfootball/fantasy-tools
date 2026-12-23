@@ -6,8 +6,8 @@
     "Compare native -> Indexed -> display values against the chart's Indexed factor for 5 sample players.",
     "Resolve it one way: parser fix, mapping/fit fix, or accept as genuine opinion (record it in data/source-divergence-resolutions.json with a note and the Linear issue)."
   ],
-  "fixture_built_at": "2026-12-23T06:47:14.973129+00:00",
-  "generated_at": "2026-12-23T07:00:16.909589Z",
+  "fixture_built_at": "2026-12-23T07:30:31.055563+00:00",
+  "generated_at": "2026-12-23T07:40:19.097110Z",
   "schema": "source-divergence-v1",
   "sources": {
     "cbs": {
@@ -333,443 +333,435 @@
       "week_basis": "history_index"
     },
     "cbsros": {
-      "bias": -5.81,
+      "bias": -4.68,
       "combos": {
         "full_12": {
           "baseline": null,
-          "bias": -4.61,
+          "bias": -3.57,
           "by_position": {
             "QB": {
-              "bias": 0.57,
-              "mad": 4.24,
+              "bias": -2.8,
+              "mad": 6.29,
               "n": 20,
-              "outlier_rate": 0.35,
-              "outliers": 7
+              "outlier_rate": 0.65,
+              "outliers": 13
             },
             "RB": {
-              "bias": -9.42,
-              "mad": 9.62,
-              "n": 43,
-              "outlier_rate": 0.581,
-              "outliers": 25
+              "bias": -6.97,
+              "mad": 7.56,
+              "n": 45,
+              "outlier_rate": 0.533,
+              "outliers": 24
             },
             "TE": {
-              "bias": -2.48,
-              "mad": 2.98,
-              "n": 12,
-              "outlier_rate": 0.417,
-              "outliers": 5
-            },
-            "WR": {
-              "bias": -3.08,
-              "mad": 4.27,
-              "n": 51,
-              "outlier_rate": 0.392,
-              "outliers": 20
-            }
-          },
-          "examples": [
-            {
-              "consensus": 52.2,
-              "player_key": 4048,
-              "value": 26.7
-            },
-            {
-              "consensus": 34.0,
-              "player_key": 1663,
-              "value": 10.8
-            },
-            {
-              "consensus": 42.5,
-              "player_key": 4617,
-              "value": 20.4
-            },
-            {
-              "consensus": 6.3,
-              "player_key": 3225,
-              "value": 28.0
-            },
-            {
-              "consensus": 31.8,
-              "player_key": 471,
-              "value": 11.6
-            }
-          ],
-          "mad": 5.97,
-          "n": 126,
-          "outlier_rate": 0.452,
-          "outliers": 57,
-          "prior_weeks": [],
-          "reasons": [
-            "outlier rate 45% > 45%"
-          ],
-          "status": "warn"
-        },
-        "half_12": {
-          "baseline": null,
-          "bias": -5.81,
-          "by_position": {
-            "QB": {
-              "bias": -0.11,
-              "mad": 4.83,
-              "n": 20,
-              "outlier_rate": 0.35,
-              "outliers": 7
-            },
-            "RB": {
-              "bias": -11.22,
-              "mad": 11.35,
-              "n": 43,
-              "outlier_rate": 0.628,
-              "outliers": 27
-            },
-            "TE": {
-              "bias": -2.61,
-              "mad": 3.23,
-              "n": 13,
-              "outlier_rate": 0.615,
-              "outliers": 8
-            },
-            "WR": {
-              "bias": -4.18,
-              "mad": 5.2,
-              "n": 47,
-              "outlier_rate": 0.404,
-              "outliers": 19
-            }
-          },
-          "examples": [
-            {
-              "consensus": 55.5,
-              "player_key": 4048,
-              "value": 28.6
-            },
-            {
-              "consensus": 39.6,
-              "player_key": 1663,
-              "value": 13.8
-            },
-            {
-              "consensus": 7.5,
-              "player_key": 3225,
-              "value": 31.3
-            },
-            {
-              "consensus": 46.0,
-              "player_key": 4617,
-              "value": 23.3
-            },
-            {
-              "consensus": 28.4,
-              "player_key": 3167,
-              "value": 6.4
-            }
-          ],
-          "mad": 7.08,
-          "n": 123,
-          "outlier_rate": 0.496,
-          "outliers": 61,
-          "prior_weeks": [],
-          "reasons": [
-            "outlier rate 50% > 45%",
-            "bias -5.8 pts beyond \u00b15",
-            "RB far out of line (bias -11.2, outliers 63%, n=43)"
-          ],
-          "status": "investigate"
-        },
-        "standard_12": {
-          "baseline": null,
-          "bias": -4.82,
-          "by_position": {
-            "QB": {
-              "bias": 1.34,
-              "mad": 5.64,
-              "n": 20,
-              "outlier_rate": 0.45,
-              "outliers": 9
-            },
-            "RB": {
-              "bias": -8.91,
-              "mad": 9.59,
-              "n": 44,
-              "outlier_rate": 0.523,
-              "outliers": 23
-            },
-            "TE": {
-              "bias": -0.72,
-              "mad": 2.38,
-              "n": 13,
-              "outlier_rate": 0.538,
-              "outliers": 7
-            },
-            "WR": {
-              "bias": -4.73,
-              "mad": 5.48,
-              "n": 47,
-              "outlier_rate": 0.468,
-              "outliers": 22
-            }
-          },
-          "examples": [
-            {
-              "consensus": 8.2,
-              "player_key": 3225,
-              "value": 37.6
-            },
-            {
-              "consensus": 57.5,
-              "player_key": 4048,
-              "value": 32.9
-            },
-            {
-              "consensus": 43.2,
-              "player_key": 1663,
-              "value": 20.3
-            },
-            {
-              "consensus": 44.0,
-              "player_key": 2730,
-              "value": 21.9
-            },
-            {
-              "consensus": 29.9,
-              "player_key": 3167,
-              "value": 9.1
-            }
-          ],
-          "mad": 6.64,
-          "n": 124,
-          "outlier_rate": 0.492,
-          "outliers": 61,
-          "prior_weeks": [],
-          "reasons": [
-            "outlier rate 49% > 45%"
-          ],
-          "status": "warn"
-        }
-      },
-      "computed_status": "investigate",
-      "group": "projections",
-      "headline_combo": "half_12",
-      "label": "CBS rest of season",
-      "mad": 7.08,
-      "message": "CBS rest of season disagrees with the other projections on 50% of players this week. Under review.",
-      "n": 123,
-      "outlier_rate": 0.496,
-      "reasons": [
-        "half: outlier rate 50% > 45%",
-        "half: bias -5.8 pts beyond \u00b15",
-        "half: RB far out of line (bias -11.2, outliers 63%, n=43)"
-      ],
-      "resolution": null,
-      "status": "investigate",
-      "usual_outlier_rate": null,
-      "week": 16,
-      "week_basis": "history_index"
-    },
-    "espn": {
-      "bias": -2.14,
-      "combos": {
-        "full_12": {
-          "baseline": null,
-          "bias": -2.14,
-          "by_position": {
-            "QB": {
-              "bias": -2.85,
-              "mad": 4.38,
-              "n": 20,
-              "outlier_rate": 0.45,
-              "outliers": 9
-            },
-            "RB": {
-              "bias": -1.78,
-              "mad": 4.54,
-              "n": 43,
-              "outlier_rate": 0.186,
-              "outliers": 8
-            },
-            "TE": {
-              "bias": -1.43,
-              "mad": 2.79,
-              "n": 12,
-              "outlier_rate": 0.333,
-              "outliers": 4
-            },
-            "WR": {
-              "bias": -2.35,
-              "mad": 3.66,
-              "n": 51,
-              "outlier_rate": 0.275,
-              "outliers": 14
-            }
-          },
-          "examples": [
-            {
-              "consensus": 28.8,
-              "player_key": 3862,
-              "value": 8.1
-            },
-            {
-              "consensus": 33.2,
-              "player_key": 1311,
-              "value": 15.1
-            },
-            {
-              "consensus": 22.0,
-              "player_key": 4035,
-              "value": 5.9
-            },
-            {
-              "consensus": 55.4,
-              "player_key": 217,
-              "value": 41.7
-            },
-            {
-              "consensus": 22.0,
-              "player_key": 1663,
-              "value": 34.8
-            }
-          ],
-          "mad": 3.99,
-          "n": 126,
-          "outlier_rate": 0.278,
-          "outliers": 35,
-          "prior_weeks": [],
-          "reasons": [],
-          "status": "ok"
-        },
-        "half_12": {
-          "baseline": null,
-          "bias": -2.0,
-          "by_position": {
-            "QB": {
-              "bias": -3.36,
-              "mad": 5.12,
-              "n": 20,
-              "outlier_rate": 0.45,
-              "outliers": 9
-            },
-            "RB": {
-              "bias": -1.77,
-              "mad": 4.46,
-              "n": 43,
-              "outlier_rate": 0.14,
-              "outliers": 6
-            },
-            "TE": {
-              "bias": -1.64,
-              "mad": 2.57,
+              "bias": -1.41,
+              "mad": 2.54,
               "n": 13,
               "outlier_rate": 0.308,
               "outliers": 4
             },
             "WR": {
-              "bias": -1.75,
-              "mad": 3.49,
-              "n": 47,
-              "outlier_rate": 0.319,
+              "bias": -1.43,
+              "mad": 3.42,
+              "n": 51,
+              "outlier_rate": 0.314,
+              "outliers": 16
+            }
+          },
+          "examples": [
+            {
+              "consensus": 26.5,
+              "player_key": 4152,
+              "value": 1.5
+            },
+            {
+              "consensus": 51.5,
+              "player_key": 4048,
+              "value": 26.7
+            },
+            {
+              "consensus": 58.2,
+              "player_key": 1095,
+              "value": 38.1
+            },
+            {
+              "consensus": 28.8,
+              "player_key": 1663,
+              "value": 10.8
+            },
+            {
+              "consensus": 11.7,
+              "player_key": 3225,
+              "value": 28.0
+            }
+          ],
+          "mad": 5.22,
+          "n": 129,
+          "outlier_rate": 0.442,
+          "outliers": 57,
+          "prior_weeks": [],
+          "reasons": [],
+          "status": "ok"
+        },
+        "half_12": {
+          "baseline": null,
+          "bias": -4.68,
+          "by_position": {
+            "QB": {
+              "bias": -4.01,
+              "mad": 7.6,
+              "n": 20,
+              "outlier_rate": 0.6,
+              "outliers": 12
+            },
+            "RB": {
+              "bias": -8.13,
+              "mad": 8.57,
+              "n": 46,
+              "outlier_rate": 0.543,
+              "outliers": 25
+            },
+            "TE": {
+              "bias": -1.77,
+              "mad": 2.77,
+              "n": 13,
+              "outlier_rate": 0.462,
+              "outliers": 6
+            },
+            "WR": {
+              "bias": -2.45,
+              "mad": 3.79,
+              "n": 48,
+              "outlier_rate": 0.312,
               "outliers": 15
             }
           },
           "examples": [
             {
-              "consensus": 38.9,
-              "player_key": 1311,
-              "value": 17.5
+              "consensus": 28.1,
+              "player_key": 4152,
+              "value": 2.6
             },
             {
-              "consensus": 28.6,
-              "player_key": 3862,
-              "value": 9.3
+              "consensus": 54.0,
+              "player_key": 4048,
+              "value": 28.6
             },
             {
-              "consensus": 21.6,
-              "player_key": 4035,
-              "value": 4.9
+              "consensus": 60.3,
+              "player_key": 1095,
+              "value": 39.8
             },
             {
-              "consensus": 28.6,
-              "player_key": 1381,
-              "value": 14.4
-            },
-            {
-              "consensus": 26.5,
+              "consensus": 34.0,
               "player_key": 1663,
-              "value": 39.9
+              "value": 13.8
+            },
+            {
+              "consensus": 28.4,
+              "player_key": 4158,
+              "value": 10.7
             }
           ],
-          "mad": 4.0,
-          "n": 123,
-          "outlier_rate": 0.276,
-          "outliers": 34,
+          "mad": 6.01,
+          "n": 127,
+          "outlier_rate": 0.457,
+          "outliers": 58,
+          "prior_weeks": [],
+          "reasons": [
+            "outlier rate 46% > 45%"
+          ],
+          "status": "warn"
+        },
+        "standard_12": {
+          "baseline": null,
+          "bias": -4.35,
+          "by_position": {
+            "QB": {
+              "bias": -3.81,
+              "mad": 8.47,
+              "n": 20,
+              "outlier_rate": 0.65,
+              "outliers": 13
+            },
+            "RB": {
+              "bias": -6.39,
+              "mad": 7.25,
+              "n": 47,
+              "outlier_rate": 0.426,
+              "outliers": 20
+            },
+            "TE": {
+              "bias": -0.69,
+              "mad": 2.31,
+              "n": 13,
+              "outlier_rate": 0.308,
+              "outliers": 4
+            },
+            "WR": {
+              "bias": -3.53,
+              "mad": 4.41,
+              "n": 46,
+              "outlier_rate": 0.304,
+              "outliers": 14
+            }
+          },
+          "examples": [
+            {
+              "consensus": 28.3,
+              "player_key": 4152,
+              "value": 5.7
+            },
+            {
+              "consensus": 55.0,
+              "player_key": 4048,
+              "value": 32.9
+            },
+            {
+              "consensus": 15.8,
+              "player_key": 3225,
+              "value": 37.6
+            },
+            {
+              "consensus": 32.5,
+              "player_key": 4158,
+              "value": 12.9
+            },
+            {
+              "consensus": 40.5,
+              "player_key": 2730,
+              "value": 21.9
+            }
+          ],
+          "mad": 5.9,
+          "n": 126,
+          "outlier_rate": 0.405,
+          "outliers": 51,
+          "prior_weeks": [],
+          "reasons": [],
+          "status": "ok"
+        }
+      },
+      "computed_status": "warn",
+      "group": "projections",
+      "headline_combo": "half_12",
+      "label": "CBS rest of season",
+      "mad": 6.01,
+      "message": "CBS rest of season disagrees with the other projections on 46% of players this week. Under review.",
+      "n": 127,
+      "outlier_rate": 0.457,
+      "reasons": [
+        "half: outlier rate 46% > 45%"
+      ],
+      "resolution": null,
+      "status": "warn",
+      "usual_outlier_rate": null,
+      "week": 16,
+      "week_basis": "history_index"
+    },
+    "espn": {
+      "bias": -0.97,
+      "combos": {
+        "full_12": {
+          "baseline": null,
+          "bias": -0.97,
+          "by_position": {
+            "QB": {
+              "bias": -6.22,
+              "mad": 6.59,
+              "n": 20,
+              "outlier_rate": 0.5,
+              "outliers": 10
+            },
+            "RB": {
+              "bias": 0.7,
+              "mad": 4.95,
+              "n": 45,
+              "outlier_rate": 0.311,
+              "outliers": 14
+            },
+            "TE": {
+              "bias": 0.02,
+              "mad": 2.17,
+              "n": 13,
+              "outlier_rate": 0.308,
+              "outliers": 4
+            },
+            "WR": {
+              "bias": -0.63,
+              "mad": 2.91,
+              "n": 51,
+              "outlier_rate": 0.216,
+              "outliers": 11
+            }
+          },
+          "examples": [
+            {
+              "consensus": 24.9,
+              "player_key": 4152,
+              "value": 4.7
+            },
+            {
+              "consensus": 26.9,
+              "player_key": 3862,
+              "value": 8.1
+            },
+            {
+              "consensus": 23.9,
+              "player_key": 3594,
+              "value": 5.5
+            },
+            {
+              "consensus": 16.9,
+              "player_key": 1663,
+              "value": 34.8
+            },
+            {
+              "consensus": 22.8,
+              "player_key": 3225,
+              "value": 5.9
+            }
+          ],
+          "mad": 4.12,
+          "n": 129,
+          "outlier_rate": 0.302,
+          "outliers": 39,
+          "prior_weeks": [],
+          "reasons": [],
+          "status": "ok"
+        },
+        "half_12": {
+          "baseline": null,
+          "bias": -0.73,
+          "by_position": {
+            "QB": {
+              "bias": -7.25,
+              "mad": 7.69,
+              "n": 20,
+              "outlier_rate": 0.5,
+              "outliers": 10
+            },
+            "RB": {
+              "bias": 1.19,
+              "mad": 5.03,
+              "n": 46,
+              "outlier_rate": 0.283,
+              "outliers": 13
+            },
+            "TE": {
+              "bias": -0.24,
+              "mad": 2.06,
+              "n": 13,
+              "outlier_rate": 0.308,
+              "outliers": 4
+            },
+            "WR": {
+              "bias": 0.02,
+              "mad": 3.21,
+              "n": 48,
+              "outlier_rate": 0.25,
+              "outliers": 12
+            }
+          },
+          "examples": [
+            {
+              "consensus": 28.1,
+              "player_key": 3594,
+              "value": 6.4
+            },
+            {
+              "consensus": 26.1,
+              "player_key": 4152,
+              "value": 6.6
+            },
+            {
+              "consensus": 26.1,
+              "player_key": 3225,
+              "value": 6.8
+            },
+            {
+              "consensus": 21.0,
+              "player_key": 1663,
+              "value": 39.9
+            },
+            {
+              "consensus": 26.9,
+              "player_key": 3862,
+              "value": 9.3
+            }
+          ],
+          "mad": 4.46,
+          "n": 127,
+          "outlier_rate": 0.307,
+          "outliers": 39,
           "prior_weeks": [],
           "reasons": [],
           "status": "ok"
         },
         "standard_12": {
           "baseline": null,
-          "bias": -1.59,
+          "bias": -0.94,
           "by_position": {
             "QB": {
-              "bias": -3.69,
-              "mad": 5.74,
+              "bias": -8.83,
+              "mad": 9.28,
               "n": 20,
-              "outlier_rate": 0.5,
-              "outliers": 10
+              "outlier_rate": 0.55,
+              "outliers": 11
             },
             "RB": {
-              "bias": -2.02,
-              "mad": 4.64,
-              "n": 44,
-              "outlier_rate": 0.136,
-              "outliers": 6
+              "bias": 0.42,
+              "mad": 5.06,
+              "n": 47,
+              "outlier_rate": 0.255,
+              "outliers": 12
             },
             "TE": {
-              "bias": -1.75,
-              "mad": 2.4,
+              "bias": -1.11,
+              "mad": 2.12,
               "n": 13,
-              "outlier_rate": 0.385,
-              "outliers": 5
+              "outlier_rate": 0.308,
+              "outliers": 4
             },
             "WR": {
-              "bias": -0.25,
-              "mad": 3.19,
-              "n": 47,
-              "outlier_rate": 0.319,
-              "outliers": 15
+              "bias": 1.16,
+              "mad": 3.58,
+              "n": 46,
+              "outlier_rate": 0.391,
+              "outliers": 18
             }
           },
           "examples": [
             {
-              "consensus": 43.4,
-              "player_key": 1311,
-              "value": 19.8
+              "consensus": 32.6,
+              "player_key": 3594,
+              "value": 7.2
             },
             {
-              "consensus": 28.2,
-              "player_key": 3862,
-              "value": 9.4
-            },
-            {
-              "consensus": 19.2,
-              "player_key": 4035,
-              "value": 3.8
-            },
-            {
-              "consensus": 23.1,
+              "consensus": 30.7,
               "player_key": 3225,
               "value": 7.7
             },
             {
-              "consensus": 25.0,
+              "consensus": 27.2,
+              "player_key": 4152,
+              "value": 8.0
+            },
+            {
+              "consensus": 29.8,
               "player_key": 1381,
               "value": 10.8
+            },
+            {
+              "consensus": 26.5,
+              "player_key": 1663,
+              "value": 44.7
             }
           ],
-          "mad": 4.03,
-          "n": 124,
-          "outlier_rate": 0.29,
-          "outliers": 36,
+          "mad": 4.89,
+          "n": 126,
+          "outlier_rate": 0.357,
+          "outliers": 45,
           "prior_weeks": [],
           "reasons": [],
           "status": "ok"
@@ -779,10 +771,10 @@
       "group": "projections",
       "headline_combo": "full_12",
       "label": "ESPN",
-      "mad": 3.99,
-      "message": "ESPN disagrees with the other projections on 28% of players this week.",
-      "n": 126,
-      "outlier_rate": 0.278,
+      "mad": 4.12,
+      "message": "ESPN disagrees with the other projections on 30% of players this week.",
+      "n": 129,
+      "outlier_rate": 0.302,
       "reasons": [],
       "resolution": null,
       "status": "ok",
@@ -1423,242 +1415,240 @@
       "week_basis": "history_index"
     },
     "razzball": {
-      "bias": 6.75,
+      "bias": 5.29,
       "combos": {
         "full_12": {
           "baseline": null,
-          "bias": 6.75,
+          "bias": 4.54,
           "by_position": {
             "QB": {
-              "bias": 2.27,
-              "mad": 5.21,
+              "bias": 9.03,
+              "mad": 9.33,
               "n": 20,
-              "outlier_rate": 0.5,
-              "outliers": 10
+              "outlier_rate": 0.75,
+              "outliers": 15
             },
             "RB": {
-              "bias": 11.2,
-              "mad": 11.51,
-              "n": 43,
-              "outlier_rate": 0.674,
-              "outliers": 29
+              "bias": 6.27,
+              "mad": 8.01,
+              "n": 45,
+              "outlier_rate": 0.556,
+              "outliers": 25
             },
             "TE": {
-              "bias": 3.9,
-              "mad": 4.29,
-              "n": 12,
-              "outlier_rate": 0.667,
-              "outliers": 8
+              "bias": 1.39,
+              "mad": 2.16,
+              "n": 13,
+              "outlier_rate": 0.308,
+              "outliers": 4
             },
             "WR": {
-              "bias": 5.43,
-              "mad": 6.69,
+              "bias": 2.06,
+              "mad": 4.5,
               "n": 51,
-              "outlier_rate": 0.529,
-              "outliers": 27
+              "outlier_rate": 0.353,
+              "outliers": 18
             }
           },
           "examples": [
             {
-              "consensus": 7.3,
-              "player_key": 2901,
-              "value": 38.4
+              "consensus": 3.1,
+              "player_key": 4152,
+              "value": 48.2
             },
             {
-              "consensus": 17.6,
-              "player_key": 4589,
-              "value": 46.6
+              "consensus": 8.4,
+              "player_key": 3594,
+              "value": 36.5
             },
             {
-              "consensus": 15.4,
-              "player_key": 471,
-              "value": 44.4
+              "consensus": 16.5,
+              "player_key": 1381,
+              "value": 44.2
             },
             {
-              "consensus": 25.5,
-              "player_key": 4617,
-              "value": 54.5
+              "consensus": 10.6,
+              "player_key": 4158,
+              "value": 36.5
             },
             {
-              "consensus": 8.0,
-              "player_key": 4035,
-              "value": 33.9
+              "consensus": 13.6,
+              "player_key": 3862,
+              "value": 34.6
             }
           ],
-          "mad": 7.87,
-          "n": 126,
-          "outlier_rate": 0.587,
-          "outliers": 74,
+          "mad": 6.24,
+          "n": 129,
+          "outlier_rate": 0.481,
+          "outliers": 62,
           "prior_weeks": [],
           "reasons": [
-            "outlier rate 59% > 45%",
-            "bias +6.8 pts beyond \u00b15",
-            "RB far out of line (bias +11.2, outliers 67%, n=43)"
+            "outlier rate 48% > 45%"
           ],
-          "status": "investigate"
+          "status": "warn"
         },
         "half_12": {
           "baseline": null,
-          "bias": 7.82,
+          "bias": 5.41,
           "by_position": {
             "QB": {
-              "bias": 3.47,
-              "mad": 6.46,
+              "bias": 11.26,
+              "mad": 11.59,
               "n": 20,
-              "outlier_rate": 0.7,
-              "outliers": 14
+              "outlier_rate": 0.75,
+              "outliers": 15
             },
             "RB": {
-              "bias": 12.98,
-              "mad": 13.16,
-              "n": 43,
-              "outlier_rate": 0.721,
-              "outliers": 31
+              "bias": 6.95,
+              "mad": 8.51,
+              "n": 46,
+              "outlier_rate": 0.543,
+              "outliers": 25
             },
             "TE": {
-              "bias": 4.25,
-              "mad": 4.36,
+              "bias": 2.01,
+              "mad": 2.42,
               "n": 13,
-              "outlier_rate": 0.615,
-              "outliers": 8
+              "outlier_rate": 0.308,
+              "outliers": 4
             },
             "WR": {
-              "bias": 5.92,
-              "mad": 7.07,
-              "n": 47,
-              "outlier_rate": 0.574,
-              "outliers": 27
+              "bias": 2.43,
+              "mad": 4.91,
+              "n": 48,
+              "outlier_rate": 0.417,
+              "outliers": 20
             }
           },
           "examples": [
             {
-              "consensus": 8.9,
-              "player_key": 2901,
-              "value": 40.9
-            },
-            {
-              "consensus": 19.4,
-              "player_key": 4589,
+              "consensus": 4.6,
+              "player_key": 4152,
               "value": 49.6
             },
             {
-              "consensus": 14.8,
-              "player_key": 471,
-              "value": 44.6
-            },
-            {
-              "consensus": 29.1,
-              "player_key": 4617,
-              "value": 57.0
+              "consensus": 9.6,
+              "player_key": 3594,
+              "value": 43.4
             },
             {
               "consensus": 14.9,
               "player_key": 1381,
-              "value": 41.9
+              "value": 47.4
+            },
+            {
+              "consensus": 12.1,
+              "player_key": 4158,
+              "value": 43.4
+            },
+            {
+              "consensus": 19.9,
+              "player_key": 1285,
+              "value": 43.4
             }
           ],
-          "mad": 8.81,
-          "n": 123,
-          "outlier_rate": 0.65,
-          "outliers": 80,
+          "mad": 7.01,
+          "n": 127,
+          "outlier_rate": 0.504,
+          "outliers": 64,
           "prior_weeks": [],
           "reasons": [
-            "outlier rate 65% > 45%",
-            "bias +7.8 pts beyond \u00b15",
-            "RB far out of line (bias +13.0, outliers 72%, n=43)"
+            "outlier rate 50% > 45%",
+            "bias +5.4 pts beyond \u00b15",
+            "QB far out of line (bias +11.3, outliers 75%, n=20)"
           ],
           "status": "investigate"
         },
         "standard_12": {
           "baseline": null,
-          "bias": 6.4,
+          "bias": 5.29,
           "by_position": {
             "QB": {
-              "bias": 2.35,
-              "mad": 6.52,
+              "bias": 12.64,
+              "mad": 13.04,
               "n": 20,
-              "outlier_rate": 0.6,
-              "outliers": 12
+              "outlier_rate": 0.8,
+              "outliers": 16
             },
             "RB": {
-              "bias": 10.93,
-              "mad": 11.16,
-              "n": 44,
-              "outlier_rate": 0.636,
-              "outliers": 28
+              "bias": 5.98,
+              "mad": 7.8,
+              "n": 47,
+              "outlier_rate": 0.532,
+              "outliers": 25
             },
             "TE": {
-              "bias": 2.47,
-              "mad": 3.36,
+              "bias": 1.8,
+              "mad": 2.39,
               "n": 13,
-              "outlier_rate": 0.538,
-              "outliers": 7
+              "outlier_rate": 0.231,
+              "outliers": 3
             },
             "WR": {
-              "bias": 4.98,
-              "mad": 6.26,
-              "n": 47,
-              "outlier_rate": 0.574,
-              "outliers": 27
+              "bias": 2.38,
+              "mad": 4.94,
+              "n": 46,
+              "outlier_rate": 0.413,
+              "outliers": 19
             }
           },
           "examples": [
             {
-              "consensus": 10.9,
-              "player_key": 2901,
-              "value": 39.8
+              "consensus": 6.8,
+              "player_key": 4152,
+              "value": 48.6
             },
             {
-              "consensus": 22.4,
-              "player_key": 4589,
-              "value": 50.1
+              "consensus": 11.3,
+              "player_key": 3594,
+              "value": 49.7
             },
             {
               "consensus": 11.2,
               "player_key": 1381,
-              "value": 38.2
+              "value": 47.8
             },
             {
-              "consensus": 12.9,
-              "player_key": 471,
-              "value": 38.2
+              "consensus": 14.1,
+              "player_key": 4158,
+              "value": 49.7
             },
             {
-              "consensus": 5.8,
-              "player_key": 4035,
-              "value": 30.6
+              "consensus": 23.2,
+              "player_key": 1285,
+              "value": 49.7
             }
           ],
-          "mad": 7.73,
-          "n": 124,
-          "outlier_rate": 0.597,
-          "outliers": 74,
+          "mad": 7.03,
+          "n": 126,
+          "outlier_rate": 0.5,
+          "outliers": 63,
           "prior_weeks": [],
           "reasons": [
-            "outlier rate 60% > 45%",
-            "bias +6.4 pts beyond \u00b15",
-            "RB far out of line (bias +10.9, outliers 64%, n=44)"
+            "outlier rate 50% > 45%",
+            "bias +5.3 pts beyond \u00b15",
+            "QB far out of line (bias +12.6, outliers 80%, n=20)"
           ],
           "status": "investigate"
         }
       },
       "computed_status": "investigate",
       "group": "projections",
-      "headline_combo": "full_12",
+      "headline_combo": "standard_12",
       "label": "Razzball",
-      "mad": 7.87,
-      "message": "Razzball disagrees with the other projections on 59% of players this week. Under review.",
+      "mad": 7.03,
+      "message": "Razzball disagrees with the other projections on 50% of players this week. Under review.",
       "n": 126,
-      "outlier_rate": 0.587,
+      "outlier_rate": 0.5,
       "reasons": [
-        "full: outlier rate 59% > 45%",
-        "full: bias +6.8 pts beyond \u00b15",
-        "full: RB far out of line (bias +11.2, outliers 67%, n=43)"
+        "standard: outlier rate 50% > 45%",
+        "standard: bias +5.3 pts beyond \u00b15",
+        "standard: QB far out of line (bias +12.6, outliers 80%, n=20)"
       ],
       "resolution": null,
       "status": "investigate",
       "usual_outlier_rate": null,
-      "week": 15,
+      "week": 16,
       "week_basis": "history_index"
     },
     "usatoday": {
@@ -1992,7 +1982,6 @@
       "Razzball"
     ],
     "investigate": [
-      "CBS rest of season",
       "Razzball"
     ],
     "resolution_problems": [],
