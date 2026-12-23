@@ -292,7 +292,9 @@ print(', '.join(sorted(set(d['entries'].values()))))
 # It is INFRA, not a PR failure: a blocking step whose own log shows it is run
 # once more, and if it aborts again the gate records `infra`, never `failed`.
 is_chromium_launch_abort() {
-  printf '%s' "$1" | grep -qE 'mach_port_rendezvous|bootstrap_check_in'
+  # Here-string, not a pipe: with pipefail, grep -q exiting on an early match
+  # would SIGPIPE the writer and make a found marker read as "not found".
+  grep -qE 'mach_port_rendezvous|bootstrap_check_in' <<<"$1"
 }
 INFRA_RETRY_DELAY_S="${DDF_GATE_INFRA_RETRY_DELAY_S:-30}"
 

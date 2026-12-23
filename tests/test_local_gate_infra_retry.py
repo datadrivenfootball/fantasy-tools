@@ -57,6 +57,12 @@ def step(name, run, blocking=True):
     return {"check": "preview", "name": name, "blocking": blocking, "env": {}, "run": run}
 
 
+def aborts_loudly_then_passes(counter, aborts):
+    """Like aborts_then_passes, but the abort is followed by about 1 MB of output."""
+    return (f'n=$(cat "{counter}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "{counter}"; '
+            f'if [ $n -le {aborts} ]; then echo "{ABORT}" >&2; head -c 1048576 /dev/zero | tr "\\0" x; echo; exit 1; fi; echo rendered')
+
+
 def aborts_then_passes(counter, aborts):
     """A step that prints the Chromium abort and fails its first `aborts` runs."""
     return (f'n=$(cat "{counter}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "{counter}"; '
@@ -139,6 +145,14 @@ class PrGateInfraRetry(_Sandbox):
         self.assertNotIn("failed", self.result())
         self.assertIn("PR GATE INFRA", out.stdout)
         self.assertIn("state=error", self.statuses()[-1])
+
+    def test_abort_before_a_large_log_is_still_retried(self):
+        # Codex P2 on 2148bfd49: a pipe into grep -q lost the match under pipefail.
+        counter = self.tmp / "render-runs"
+        out = self.gate([step("render", aborts_loudly_then_passes(counter, 1)), step("unit", "true")])
+        self.assertEqual(out.returncode, 0, out.stdout[-2000:] + out.stderr[-2000:])
+        self.assertEqual(counter.read_text().strip(), "2")
+        self.assertTrue(self.result().startswith(f"passed {self.sha}"), self.result())
 
     def test_ordinary_failure_stays_failed_and_is_not_retried(self):
         counter = self.tmp / "unit-runs"
@@ -252,7 +266,7 @@ class PollerRegatesInfraOnce(unittest.TestCase):
 class GateScriptRules(unittest.TestCase):
     def test_detection_matches_both_markers_only(self):
         gate = (CI_LOCAL / "pr-gate.sh").read_text()
-        self.assertIn("grep -qE 'mach_port_rendezvous|bootstrap_check_in'", gate)
+        self.assertIn("grep -qE 'mach_port_rendezvous|bootstrap_check_in' <<<", gate)
 
 
 if __name__ == "__main__":
