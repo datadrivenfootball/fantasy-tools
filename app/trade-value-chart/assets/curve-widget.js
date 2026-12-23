@@ -1443,8 +1443,12 @@
       let value = sourceMaps.get(key)?.get(player.player_key);
       // VP-6.2: a player no source lists has no pipeline row; a chart that
       // prices his position still shows 0 for him (below rosterable depth).
+      // JEG-2063: while DDF Value is on the projections, a projection that
+      // prices the position does the same, so DDF Value is 0, not blank.
       const source = seriesSource(key);
-      if (value === undefined && !pipelineRow && source && familyOf(source) === "chart"
+      const zeroFamily = source && (familyOf(source) === "chart"
+        || (familyOf(source) === "projection" && pipeline?.ddfBasis === "projections"));
+      if (value === undefined && !pipelineRow && zeroFamily
           && pipeline?.sources?.[source]?.positions?.[player.pos]?.method !== undefined
           && pipeline.sources[source].positions[player.pos].method !== "no_players"
           && !(seriesField(key) === "indexed" && pipeline.sources[source].indexedFactor === null)) {

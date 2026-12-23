@@ -474,3 +474,11 @@ class SiteNotice(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnpricedPlayerZero(unittest.TestCase):
+    """Review of #2723: a search-only player shows DDF Value 0, not blank, while DDF Value is on the projections."""
+
+    def test_projection_zero_follows_the_basis(self):
+        src = (REPO / "app" / "trade-value-chart" / "assets" / "curve-widget.js").read_text(encoding="utf-8")
+        self.assertIn('(familyOf(source) === "projection" && pipeline?.ddfBasis === "projections")', src)
