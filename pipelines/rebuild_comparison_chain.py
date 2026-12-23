@@ -1278,6 +1278,8 @@ def write_chain_status(repo, results, reindex_result, nfl_week, runner):
         "source_weeks": source_weeks,
         "stale_sources": sources_in_state(source_weeks, "stale"),
         "lagging_sources": sources_in_state(source_weeks, "lagging"),
+        # JEG-1930: publishers that stopped for the season (config/source_season_end.json).
+        "final_sources": sources_in_state(source_weeks, "final"),
         "stale_rule": STALE_RULE,
     }
     for rel in ("output/comparison-chain-status.json",

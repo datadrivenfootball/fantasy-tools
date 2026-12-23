@@ -360,6 +360,7 @@
     }
     .settings-summary::before {
       content: "▸";
+      content: "▸" / "";
       position: absolute;
       left: 18px;
       top: 50%;
@@ -368,7 +369,7 @@
       line-height: 1;
       transform: translateY(-50%);
     }
-    .settings[open] > .settings-summary::before { content: "▾"; }
+    .settings[open] > .settings-summary::before { content: "▾"; content: "▾" / ""; }
     .settings-summary:hover, .settings-summary:focus-visible { background: #1d4058; outline: 0; }
     .settings-summary:focus-visible { box-shadow: inset 0 0 0 2px var(--orange); }
     .settings-summary-main { min-width: 0; }

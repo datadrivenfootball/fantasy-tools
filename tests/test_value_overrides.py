@@ -27,6 +27,8 @@ import unittest
 
 from tests._dist_server import DIST, ENGINE_PAGE, serve
 from tests import _render_env  # noqa: E402
+from tests._holds import with_pinned_holds  # noqa: E402
+from tests._served_weeks import pinned_documents  # noqa: E402
 
 
 def setUpModule():
@@ -170,7 +172,10 @@ def run(script, arg=None):
             raise _render_env.unavailable("no Chromium available")
         browser = p.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=exe)
         try:
-            with serve(DIST) as base:
+            # JEG-1882: the pinned holds and every source on the newest served week (tests/_holds.py,
+            # tests/_served_weeks.py), so the day's fidelity holds or a week transition can't change the rows checked.
+            pinned = {path: text.encode("utf-8") for path, text in pinned_documents(DIST, with_pinned_holds).items()}
+            with serve(DIST, pinned) as base:
                 page = browser.new_page(viewport={"width": 1280, "height": 900})
                 page.add_init_script(_render_env.pin_data_week_script())
                 page.goto(base + "/classic/", wait_until="networkidle")

@@ -8,11 +8,13 @@
 #     gate in ci/local/triggers.py or a manual run; result in ~/ddf-runner/gates/results).
 # Then it squash-merges with --admin (the required checks are pinned to the GitHub
 # Actions app, so nothing we post can satisfy them), pinned to the gated commit.
-# Merges run one at a time. The poller deploys the site within about a minute,
-# because a merged PR is a human commit on main (ci/local/triggers.py).
+# Merges run one at a time. A merged PR is a human commit on main, so the poller
+# deploys the site (ci/local/triggers.py), in about 5 to 6 minutes, longer when
+# the runner is busy.
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PR="${1:?usage: ci/local/merge-pr.sh <pr-number>}"
 SLUG="datadrivenfootball/fantasy-tools"
 GATE_RESULTS="${HOME}/ddf-runner/gates/results"
@@ -52,6 +54,15 @@ print(d["state"], d["isDraft"], d["baseRefName"], d["headRefOid"])')
 
 result="$(cat "${GATE_RESULTS}/${sha}" 2>/dev/null || true)"
 case "${result}" in
+  passed\ draft-lane*)
+    # Draft-lane result: re-verify the PR is still draft-only at this head (JEG-1955).
+    # If files were added since the gate ran, a new full gate is needed.
+    pr_files="$(gh api "repos/${SLUG}/pulls/${PR}/files" --jq '.[].filename' 2>/dev/null)" \
+      || fail "could not fetch the PR's changed-file list to verify draft-lane eligibility"
+    printf '%s\n' "${pr_files}" \
+      | python3 "${SCRIPT_DIR}/draft_gate.py" --check-draft-only /dev/stdin \
+      || fail "gate was draft-lane but the PR now touches non-draft paths; re-gate with the full gate: bash ci/local/pr-gate.sh --pr ${PR} ${sha}"
+    ;;
   passed*) ;;
   failed*) fail "the local gate FAILED at ${sha:0:9}: ${result#* * * }" ;;
   *) fail "no local gate result for head ${sha:0:9} yet. The poller gates open PRs one at a time (about 70 min each); or run: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
@@ -60,4 +71,4 @@ esac
 echo "merge-pr: gate passed at ${sha:0:9}; squash-merging PR ${PR}"
 gh pr merge "${PR}" --repo "${SLUG}" --admin --squash --match-head-commit "${sha}"
 merged="$(gh pr view "${PR}" --repo "${SLUG}" --json mergeCommit --jq .mergeCommit.oid)"
-echo "merge-pr: merged as ${merged}. The site deploy starts within about a minute; log: ~/Library/Logs/ddf-runner/*-trigger-pages.yml.log"
+echo "merge-pr: merged as ${merged}. The site deploy takes about 5 to 6 minutes, longer when the runner is busy; log: ~/Library/Logs/ddf-runner/*-trigger-pages.yml.log"

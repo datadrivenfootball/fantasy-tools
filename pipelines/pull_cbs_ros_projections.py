@@ -41,7 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 sys.path.insert(0, str(ROOT / "pipelines"))
-from nfl_week import content_week  # noqa: E402
+from nfl_week import content_week, today_ny  # noqa: E402
 from canonical_players import norm_plain as norm_player_name  # noqa: E402
 # NOTE: norm_plain (NO nickname expansion) is the fixture join convention:
 # fixture player_keys and the ESPN leg's csv player_norm both use it
@@ -264,11 +264,20 @@ def pull_weekly(source_week: int, scraped_at: str) -> dict:
 from content_observations import acquired, acquisition_entry
 
 
+def default_vintage() -> str:
+    """Today's snapshot vintage: the New York calendar day (JEG-2044)."""
+    return today_ny().isoformat()
+
+
 @acquisition_entry('cbsros')
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--date", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-                        help="Snapshot vintage date (default: today UTC)")
+    # JEG-2044: the vintage is the New York calendar day, like the content
+    # week it is filed under (Tuesday flip, nfl_week). A UTC date filed a
+    # Monday-night pull (2026-12-22 03:26 UTC = Monday 22:26 ET) as the next
+    # week, and post-rebuild validation caught Week 15 served as Week 16.
+    parser.add_argument("--date", default=default_vintage(),
+                        help="Snapshot vintage date (default: today in New York)")
     parser.add_argument("--out-dir", type=Path, default=None)
     args = parser.parse_args()
 
