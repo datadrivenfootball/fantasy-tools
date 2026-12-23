@@ -1959,19 +1959,32 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   document.addEventListener('DOMContentLoaded', watchHeader);</public>*/
 })();
 
-/* ===== DDF Value basis notice (JEG-2063, Jeremy 2026-12-22): while fewer than two trade value lists are current, DDF Value
-   averages the projection-based values, and the engine's meta().ddfNotice says so (null otherwise). Every
-   [data-ddf-basis-notice] element shows that sentence and is hidden while it is null. Each engine owns its wording. ===== */
+/* ===== DDF Value basis notice (JEG-2063 / JEG-2102, Jeremy 2026-12-22 and 2026-12-23): while fewer than two trade value
+   lists are current, DDF Value averages the projection-based values. The engine's meta() owns every sentence; nothing here
+   works the basis out. Each element below is empty and hidden while the engine has no text for it.
+     [data-ddf-basis-notice]          meta().ddfNotice, the page line
+     [data-ddf-basis-notice="kind"]   meta().ddfText[kind] (kinds: basisText in ddf-engine.js); a SPAN gets a leading space
+     [data-ddf-basis-wrap]            around one of those, hidden and shown with it
+     [data-ddf-basis-alt="words"]     reads "words" while the page line shows, its own text otherwise ===== */
 (function(){
   window.DDF = window.DDF || {};
   function sync(root){
-    var E = window.DDF.engine, text = null;
-    try{ text = E && E.meta ? (E.meta().ddfNotice || null) : null; }catch(e){ text = null; }
-    Array.prototype.forEach.call((root || document).querySelectorAll('[data-ddf-basis-notice]'), function(el){
+    var E = window.DDF.engine, meta = {};
+    try{ meta = (E && E.meta && E.meta()) || {}; }catch(e){ meta = {}; }
+    var notice = meta.ddfNotice || null, texts = meta.ddfText || {}, all = function(q){ return Array.prototype.slice.call((root || document).querySelectorAll(q)); };
+    all('[data-ddf-basis-notice]').forEach(function(el){
+      var kind = el.getAttribute ? el.getAttribute('data-ddf-basis-notice') : '', text = kind ? texts[kind] || null : notice;
       el.textContent = text ? (el.tagName === 'SPAN' ? ' ' : '') + text : '';
       el.hidden = !text;
+      var wrap = el.closest ? el.closest('[data-ddf-basis-wrap]') : null;
+      if(wrap) wrap.hidden = !text;
     });
-    return text;
+    all('[data-ddf-basis-alt]').forEach(function(el){
+      if(!el.getAttribute) return;
+      if(el._ddfOwn === undefined) el._ddfOwn = el.textContent;
+      el.textContent = notice ? el.getAttribute('data-ddf-basis-alt') : el._ddfOwn;
+    });
+    return notice;
   }
   window.DDF.syncDdfBasisNotice = sync;
   var started = false;

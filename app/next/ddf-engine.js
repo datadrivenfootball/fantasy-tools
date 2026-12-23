@@ -23,8 +23,9 @@
  *   apply(partial)        set scoring / teams / superflex (bool) / superflexSlots (0-2, wins over the bool) / roster;
  *                         saves; returns settings()
  *   applyVisit(partial)   the same (plus weeks, week, adv, shares) for this visit only, never saved (a shared trade link's league)
- *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice} (ddfBasis "charts" or "projections",
- *                         JEG-2063; ddfNotice the site sentence while it is "projections", else null)
+ *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText} (ddfBasis "charts", "projections" or
+ *                         null when unknown, JEG-2063; ddfNotice the page line and ddfLabel the short tag while the value
+ *                         shown is on projections, else null; ddfText the other sentences, see basisText below, JEG-2102)
  *   on(fn)                fn() after every rebuild (settings, basis or override change); returns an unsubscribe
  *   overrides.*           all(), get(key), set(key, value|{type:'adjustment', delta}), remove(key), clear(), count(),
  *                         replaceAll(map), session()
@@ -503,17 +504,62 @@
     try { view = C && C.getWeekState ? C.getWeekState() : null; } catch (e) { view = null; }
     var week = view && Number.isInteger(view.week) ? view.week
       : (C && C.getReferenceWeek ? C.getReferenceWeek() : null);
-    // JEG-2063 (Jeremy, 2026-12-22): the family DDF Value averages this week
-    // (the week view's ddf_basis) and the site notice while it is on projections.
+    // JEG-2063 (Jeremy, 2026-12-22): the family DDF Value averages this week (the week view's ddf_basis). With no week
+    // view (the history index did not load) the pipeline still knows it (JEG-2102). null = unknown: claim neither.
     var ddfBasis = view && typeof view.ddf_basis === "string" ? view.ddf_basis : null;
-    // A reader's own basis (Values > Overrides) wins over the fallback, so the notice is for the default basis only.
+    if (!ddfBasis) {
+      try { ddfBasis = C.getInspection().valuePipeline.ddfBasis || null; } catch (e) { ddfBasis = null; }
+    }
+    // A reader's own basis (Values > Overrides) wins over ours, unless none of its sources is available this week:
+    // then the engine shows the default, so the notice is for him too (JEG-2102).
     var basis = null;
     try { basis = C && C.getBasis ? C.getBasis() : null; } catch (e) { basis = null; }
-    var readerBasis = !!(basis && basis.isDefault === false);
+    var readerBasis = !!(basis && basis.isDefault === false && !basis.fellBackToDefault);
+    var text = basisText(ddfBasis, readerBasis);
     return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null,
-      ddfBasis: ddfBasis, ddfNotice: ddfBasis === "projections" && !readerBasis ? DDF_PROJECTIONS_NOTICE : null};
+      ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text};
   }
-  var DDF_PROJECTIONS_NOTICE = "DDF Value is using the projection-source average this week because fewer than two trade charts are publishing.";
+  /* JEG-2102 (Jeremy, 2026-12-23: "site needs to make it clear throughout that DDF is based on projections at this point
+     in the season"): every sentence the site shows about it, in one place. {} on the charts basis, so nothing shows.
+     Pages take one by kind: <p data-ddf-basis-notice="page" hidden> (site.js), or meta().ddfText from a script.
+       About the value shown (absent while a reader's own basis decides it): page, label, buysell, movers, assumes.
+       About our method (the exception after a sentence that says "four trade charts"): exception, method, pie, weights,
+       nochart, same, missing, basis, learn. On an unknown basis only exception and method, worded to be true on both. */
+  var PROJECTION_NAMES = {espn: "ESPN", cbsros: "CBS rest of season", razzball: "Razzball"};
+  var CHART_NAMES = {cbs: "CBS Sports", usatoday: "USA Today", fantasypros: "FantasyPros", fantasycalc: "FantasyCalc"};
+  function listed(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
+  function inUse(version, names) {
+    try { return C.getCompositeInputs(version).series.map(function (k) { return names[k] || k; }); } catch (e) { return []; }
+  }
+  function basisText(ddfBasis, readerBasis) {
+    if (ddfBasis === null) {
+      return {exception: "When fewer than two trade charts are publishing, it is the average of the projections instead.",
+        method: "When fewer than two trade charts are publishing, our method uses the average of the projections."};
+    }
+    if (ddfBasis !== "projections") return {};
+    var why = ", because too few trade charts are still publishing.";
+    var projections = inUse("ddf_value_projections", PROJECTION_NAMES), charts = inUse("ddf_value_charts", CHART_NAMES);
+    var named = "the projections" + (projections.length ? " (" + projections.join(", ") + ")" : "");
+    var text = {
+      exception: "Right now " + (readerBasis ? "the default" : "it") + " is the average of the projections instead" + why,
+      method: "Right now our method uses the average of " + named + why,
+      pie: "Right now it splits across the projections instead" + why,
+      weights: "Right now DDF Value uses the projections’ weights" + why,
+      nochart: "Right now no trade chart is in DDF Value" + why,
+      same: "Right now DDF Value uses projections too, so the two are the same.",
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him, and one we hold is left out.",
+      basis: "Right now the default is the average of " + named + " instead" + why,
+      learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
+    };
+    if (readerBasis) return text;
+    text.page = "DDF Value is based on projections right now. Too few trade charts are still publishing.";
+    text.label = "projection-based";
+    text.buysell = charts.length ? "Right now this compares projections (DDF Value) with the trade charts still publishing: " + listed(charts) + "."
+      : "DDF Value is based on projections right now, and no trade chart is still publishing to compare it with.";
+    text.movers = "Both weeks use projections, so last week’s number can differ from the one shown here then.";
+    text.assumes = "DDF Value uses projections right now, so the chart estimates described here do not affect it.";
+    return text;
+  }
 
   var ready = new Promise(function (resolve, reject) {
     var started = Date.now();
