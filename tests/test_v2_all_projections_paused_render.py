@@ -110,8 +110,10 @@ def read_page(v2_js=None, extra_held=ALL_HELD) -> dict:
 
 def problems(got) -> list[str]:
     errors = list(got["errors"])
-    if got["series"] or sorted(got["inputs"]) != sorted(CHARTS):
-        errors.append(f"premise: expected the four trade charts held, none blended: inputs {got['inputs']}, series {got['series']}")
+    # The fixture holds all four charts. A chart on an older week is not in the week view at all, so the inputs are the
+    # current ones (all four, or fewer late in the season), and none of them may be blended.
+    if got["series"] or not got["inputs"] or not set(got["inputs"]) <= set(CHARTS):
+        errors.append(f"premise: expected only held trade charts, none blended: inputs {got['inputs']}, series {got['series']}")
     if got["rows"] or not got["empty_shown"]:
         errors.append(f"default view must list no player (rows {got['rows']}, empty state shown {got['empty_shown']})")
     if NOTE not in got["empty_text"]:

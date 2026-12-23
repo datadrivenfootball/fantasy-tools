@@ -46,10 +46,18 @@ Adjusted-tab value is its Adjusted value; "fantasycalc_adjusted" and
 within the position, then mean projected points, cut at the league
 allocation of VP-2.2, DDF 0 = waiver) instead of ValueModel.roleMap; a source's
 prior week is compared in the Adjusted tab, where its averaged value lives.
+
+JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): in a DDF average a projection that prices the player's position but does
+not list him counts 0, except one whose number for him we hold back (Razzball's rz_held, JEG-555) or whose holds are
+unknown, which is skipped. The recompute here works that out itself (withImpliedZeros) from the Adjusted tab's values
+and the published players' rz_held, never from the engine's own list of zeros.
+JEG-2063: under 2 current charts DDF Value is the projections version; DdfOneChartWeekTest covers that week.
 """
 from __future__ import annotations
 
+import copy
 import json
+import re
 import unittest
 
 from pipelines.nfl_week import content_week, content_week_start, today_ny
@@ -107,9 +115,30 @@ HELPERS = """
   };
   const near = (a, b) => (a === null || a === undefined) ? (b === null || b === undefined) : (b !== null && b !== undefined && Math.abs(a - b) <= 1e-9);
   const isDdf = k => VERSIONS.includes(k);
+  // JEG-2081: `values` ({source: value}) plus the 0 of every projection in `keys` that prices `pos` but not him.
+  // prices(source, pos): the source has a value for somebody at that position. held: {source: [player keys] or null
+  // when unknown}; a held player, or anybody when it is unknown, stays missing.
+  const withImpliedZeros = (values, keys, pk, pos, prices, held) => {
+    const out = {...values};
+    keys.forEach(k => {
+      if (!Object.prototype.hasOwnProperty.call(held, k) || (typeof out[k] === 'number' && Number.isFinite(out[k]))) return;
+      if (held[k] !== null && !held[k].includes(pk) && prices(k, pos)) out[k] = 0;
+    });
+    return out;
+  };
+  // [[pos, {source: value}]] -> prices(source, pos)
+  const pricedBy = pairs => {
+    const seen = new Set();
+    pairs.forEach(([pos, values]) => Object.entries(values).forEach(([k, v]) => {
+      if (typeof v === 'number' && Number.isFinite(v)) seen.add(`${k}|${pos}`);
+    }));
+    return (k, pos) => seen.has(`${k}|${pos}`);
+  };
+  const HELD_NOW = window.__heldPlayers;
   // JEG-1044: Indexed follows the reader's basis, so a basis change legitimately moves the trade charts' Indexed
   // series. others() is every non-DDF series; othersNoCharts() drops those four for the "nothing else moved" rule.
   const CHART_SERIES = ['fantasycalc', 'usatoday', 'fantasypros', 'cbs'];
+  const ALL_SOURCES = ['espn', 'cbsros', 'razzball'].concat(CHART_SERIES);
   const others = (skip = []) => JSON.stringify(c.getAllRows().map(r => {
     const v = {...r.values}; VERSIONS.concat(skip).forEach(k => delete v[k]); return [r.player_key, v];
   }));
@@ -129,11 +158,13 @@ HELPERS = """
     if (was !== 'adj') view('adj');
     const adj = new Map(c.getAllRows().map(r => [r.player_key, r]));
     if (was !== 'adj') view(was);
+    const prices = pricedBy([...adj.values()].map(r => [r.pos, r.values]));
     rowsNow.forEach(r => {
       const a = adj.get(r.player_key);
       for (const v of VERSIONS) {
         const series = c.getCompositeInputs(v).series;
-        const values = Object.fromEntries(series.map(s => [s, seriesValue(a, s)]));
+        const values = withImpliedZeros(Object.fromEntries(series.map(s => [s, seriesValue(a, s)])), series,
+          r.player_key, r.pos, prices, HELD_NOW);
         const want = mean(values, series);
         const got = r.ddfByVersion[NAME[v]];
         if (!near(got.value, want.value) && problems.length < 40) problems.push(`${tag}/${v} ${r.name}: ${got.value} != mean ${want.value}`);
@@ -340,6 +371,18 @@ PRIOR = """async () => {""" + HELPERS + """
   const adj = new Map(c.getAllRows().map(r => [r.player_key, r]));
   view('indexed');
   const rows = c.getAllRows();
+  const prices = pricedBy([...adj.values()].map(r => [r.pos, r.values]));
+  // A saved week records no holds (JEG-2100): Razzball's are unknown there; ESPN and CBS never hold a player.
+  const HELD_THEN = {...HELD_NOW, razzball: null};
+  // VP-6.1: a week has a row only for a player some source lists that week. Nobody listed him: no prior value at all
+  // (null), not 0.
+  view('adj');
+  const listedThen = new Set();
+  for (const s of ALL_SOURCES) {
+    const own = await c.getPriorWeek(s);
+    if (own.available) Object.keys(own.values).forEach(k => listedThen.add(Number(k)));
+  }
+  view('indexed');
   for (const v of VERSIONS) {
     const info = c.getCompositeInputs(v);
     const r = await c.getPriorWeek(v);
@@ -359,15 +402,17 @@ PRIOR = """async () => {""" + HELPERS + """
       if (JSON.stringify(Object.keys(own).sort()) !== JSON.stringify(Object.keys(used).sort())
           || Object.keys(own).some(pk => !near(own[pk], used[pk]))) out.problems.push(`${v} ${s}: averaged prior differs from getPriorWeek`);
     }
+    const pricedThen = pricedBy(rows.map(row => [row.pos, Object.fromEntries(r.sources.map(s => [s, r.seriesValues[s][row.player_key]]))]));
     rows.forEach(row => {
       const k = row.player_key;
       const a = adj.get(k);
-      const cur = mean(Object.fromEntries(r.sources.map(s => [s, seriesValue(a, s)])), r.sources);
+      const cur = mean(withImpliedZeros(Object.fromEntries(r.sources.map(s => [s, seriesValue(a, s)])), r.sources,
+        k, row.pos, prices, HELD_NOW), r.sources);
       if (!near(r.currentValues[k] ?? null, cur.value) && out.problems.length < 30) out.problems.push(`${v} ${row.name}: current ${r.currentValues[k]} != ${cur.value}`);
       if (!near(row.values[v], cur.value)) out.problems.push(`${v} ${row.name}: row value ${row.values[v]} != ${cur.value} over the pair's inputs`);
       const pv = {};
       r.sources.forEach(s => { pv[s] = r.seriesValues[s][k]; });
-      const want = mean(pv, r.sources);
+      const want = mean(listedThen.has(k) ? withImpliedZeros(pv, r.sources, k, row.pos, pricedThen, HELD_THEN) : pv, r.sources);
       const got = row.ddfByVersion[NAME[v]];
       if (!near(r.values[k] ?? null, want.value) && out.problems.length < 30) out.problems.push(`${v} ${row.name}: prior ${r.values[k]} != ${want.value}`);
       if (!near(got.prior, want.value) && out.problems.length < 30) out.problems.push(`${v} ${row.name}: row prior ${got.prior} != ${want.value}`);
@@ -530,6 +575,36 @@ def normalize_served_weeks(hist_index, fixture):
                 entry["label_week"] = week
 
 
+def held_players() -> dict:
+    """{projection: players it prices but we hold back} for this week, from the published players themselves. None =
+    not known (no player carries rz_held), and then nobody missing from it counts 0."""
+    html = (DIST / "index.html").read_text(encoding="utf-8")
+    players = json.loads(re.search(r'id="players-data"[^>]*>([\s\S]*?)</script>', html).group(1))["players"]
+    return {"espn": [], "cbsros": [], "razzball": [p["player_key"] for p in players if p.get("rz_held")] or None}
+
+
+def prior_week_with_every_chart() -> dict:
+    """{path: week document}: the week before page_week() with every chart in it. A chart that stopped publishing (live
+    data late in the season) has no entry there, so its newest earlier one stands in, relabelled: these tests need four
+    charts with a prior week whatever the data says."""
+    prior = page_week() - 1
+    history = DIST / "assets" / "history"
+    path = f"assets/history/week-{prior}.json"
+    if not (DIST / path).exists():
+        return {}
+    doc = json.loads((DIST / path).read_text(encoding="utf-8"))
+    for week in range(prior - 1, 0, -1):
+        missing = [k for k in CHARTS if k not in doc["sources"]]
+        if not missing:
+            break
+        older = history / f"week-{week}.json"
+        saved = json.loads(older.read_text(encoding="utf-8"))["sources"] if older.exists() else {}
+        for key in missing:
+            if key in saved:
+                doc["sources"][key] = {**copy.deepcopy(saved[key]), "week": prior}
+    return {path: doc}
+
+
 def older_week(section):
     """The section's publisher has not posted the current week: label it a
     week behind every other chart."""
@@ -554,14 +629,15 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
-    overrides = {}
+    docs = prior_week_with_every_chart()
     if week_edit:
         # (week, edit): serve that saved week's file edited.
         week, edit = week_edit
         path = f"assets/history/week-{week}.json"
-        doc = json.loads((DIST / path).read_text(encoding="utf-8"))
-        edit(doc)
-        overrides[path] = json.dumps(doc).encode("utf-8")
+        if path not in docs:
+            docs[path] = json.loads((DIST / path).read_text(encoding="utf-8"))
+        edit(docs[path])
+    overrides = {path: json.dumps(doc).encode("utf-8") for path, doc in docs.items()}
     # JEG-569: the published fixture may legitimately carry a hold (a held
     # source never takes the site down). These tests need an unheld
     # baseline, so they strip holds from their own copy, then apply the edit.
@@ -593,6 +669,7 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
                 page = browser.new_page(viewport={"width": 1280, "height": 900})
                 # JEG-1930: the page's week is page_week(), the week the fixture was bumped to.
                 page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(page_day())};")
+                page.add_init_script(f"window.__heldPlayers = {json.dumps(held_players())};")
                 if init_script:
                     page.add_init_script(init_script)
                 errors = []
@@ -1030,6 +1107,40 @@ class DdfHeldSeriesTest(unittest.TestCase):
             self.assertTrue(key in charts["inputs"] or reasons.get(key, "").startswith("no prior week"), (key, reasons))
         # JEG-1073: withHeld uses a chart key (fantasycalc) in the unheld baseline.
         self.assertNotIn("dropped", out["withHeld"])
+
+
+
+def one_current_chart(fixture):
+    """JEG-2063's week: only FantasyCalc has published it."""
+    for chart in ("usatoday", "fantasypros", "cbs"):
+        older_week(chart)(fixture)
+
+
+class DdfOneChartWeekTest(unittest.TestCase):
+    """One current chart: DDF Value is the projections version (JEG-2063), an unlisted projection counting 0 (JEG-2081).
+    The same recompute as the four-chart week, on the pinned data with three charts a week behind."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not (DIST / "index.html").exists():
+            raise _render_env.unavailable("dist/ not built (run make sync)")
+
+    def test_ddf_value_is_the_projections_mean_in_every_tab(self):
+        out = run(MEAN, data_edit=one_current_chart)
+        self.assertEqual(out["pageErrors"], [])
+        self.assertEqual(out["series"]["ddf_value"], PROJECTIONS)
+        self.assertEqual(out["series"]["ddf_value_projections"], PROJECTIONS)
+        self.assertEqual(out["series"]["ddf_value_charts"], ["fantasycalc"])
+        self.assertEqual(out["problems"], [], "\n".join(out["problems"][:40]))
+
+    def test_prior_week_is_the_same_mean(self):
+        out = run(PRIOR, data_edit=one_current_chart)
+        self.assertEqual(out["pageErrors"], [])
+        self.assertEqual(out["problems"], [], "\n".join(out["problems"]))
+        res = out["versions"]["ddf_value"]
+        self.assertTrue(res["available"], res)
+        self.assertEqual(res["sources"], PROJECTIONS)
+        self.assertGreater(res["compared"], 100)
 
 
 if __name__ == "__main__":
