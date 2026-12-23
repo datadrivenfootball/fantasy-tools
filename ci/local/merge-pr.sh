@@ -65,6 +65,8 @@ case "${result}" in
     ;;
   passed*) ;;
   failed*) fail "the local gate FAILED at ${sha:0:9}: ${result#* * * }" ;;
+  # JEG-2005: a Chromium launch abort that came back on retry. Not a pass.
+  infra*) fail "the local gate hit INFRA (Chromium launch abort) at ${sha:0:9}, so it did not pass; re-gate: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
   *) fail "no local gate result for head ${sha:0:9} yet. The poller gates open PRs one at a time (about 70 min each); or run: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
 esac
 

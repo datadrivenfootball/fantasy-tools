@@ -178,6 +178,27 @@ in `~/ddf-runner/gates/results/main-<main sha>-<snapshot tree>-tests.json`.
 The rule takes effect for PR gates once this change is merged and installed in
 `~/ddf-runner/ci/local/`.
 
+**Chromium launch abort is INFRA (JEG-2005; Jeremy, 2026-12-22, option A):**
+On 2026-12-17 gates started together failed 24 PR heads because headless
+Chromium aborted at launch (`FATAL:mach_port_rendezvous.cc` /
+`bootstrap_check_in`). When a **blocking** step fails and its own log contains
+`mach_port_rendezvous` or `bootstrap_check_in`, `pr-gate.sh` prints `INFRA`,
+waits `DDF_GATE_INFRA_RETRY_DELAY_S` seconds (default 30) and runs that step
+once more. If the retry passes, the gate goes on as normal. If it fails without
+the abort, that is an ordinary `FAIL`. If it aborts again, the step is INFRA:
+when no step really failed, the gate writes a result file starting `infra <sha>`,
+posts the `local-gate` status as `error`, comments `INFRA` on the PR and exits 4.
+A real failure in any step still wins, and the result is `failed`. Result file
+words are now `passed`, `failed` and `infra`; `merge-pr.sh` merges only on
+`passed` and refuses `infra` with a re-gate command. The poller
+(`triggers.py`) gates an `infra` head automatically **once more** (state key
+`gate_infra_retried`); after that it needs a manual re-gate or a new push.
+Non-blocking steps are never retried. Tests:
+`tests/test_local_gate_infra_retry.py` (real `pr-gate.sh` and `merge-pr.sh`
+with a temp HOME, fake `gh` and a fake gate venv python; no browser). Takes
+effect once `pr-gate.sh`, `merge-pr.sh` and `triggers.py` are installed in
+`~/ddf-runner/ci/local/` (copy then rename).
+
 ## Draft fast gate (JEG-1955)
 
 A PR that touches **only** draft-lane paths runs a 5-minute draft gate instead

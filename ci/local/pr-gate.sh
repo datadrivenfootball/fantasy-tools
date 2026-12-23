@@ -10,6 +10,8 @@
 #   bash ci/local/pr-gate.sh <commit>           # gates another commit
 #   bash ci/local/pr-gate.sh --pr 123 <commit>  # also comments the result on PR 123
 # Exit 0 only when every blocking step passed. Prints "PR GATE PASSED <sha>" last.
+# Exit 1 on a failed blocking step, 3 for a duplicate submission, 4 for INFRA
+# (a Chromium launch abort that came back on its one retry; JEG-2005).
 #
 # JEG-1754: also runs the non-required PR workflows (see gate_steps.py), posts a
 # `local-gate` commit status (pending, then success/failure) so the PR page shows
@@ -284,10 +286,33 @@ print(', '.join(sorted(set(d['entries'].values()))))
 " <<< "${check_json}")"
 }
 
+# JEG-2005 (Jeremy, 2026-12-22, option A): headless Chromium sometimes aborts at
+# launch when it cannot register its mach port (FATAL:mach_port_rendezvous.cc /
+# bootstrap_check_in). On 2026-12-17 that failed 24 heads that had nothing wrong.
+# It is INFRA, not a PR failure: a blocking step whose own log shows it is run
+# once more, and if it aborts again the gate records `infra`, never `failed`.
+is_chromium_launch_abort() {
+  printf '%s' "$1" | grep -qE 'mach_port_rendezvous|bootstrap_check_in'
+}
+INFRA_RETRY_DELAY_S="${DDF_GATE_INFRA_RETRY_DELAY_S:-30}"
+
+# run_step <name> <script>: appends the step's output to ${LOG}; sets STEP_LOG
+# to that output (with its header line) and returns the step's exit status.
+STEP_LOG=""
+run_step() {
+  local before rc=0
+  before="$(wc -c < "${LOG}" 2>/dev/null || echo 0)"
+  echo "=== $1" >> "${LOG}"
+  (cd "${WT}" && bash "$2") >> "${LOG}" 2>&1 || rc=$?
+  STEP_LOG="$(tail -c "+$((before + 1))" "${LOG}")"
+  return "${rc}"
+}
+
 [ "${DRAFT_LANE}" -eq 1 ] && GATE_TYPE="draft-lane" || GATE_TYPE="full"
 echo "PR gate for ${SHA} (${GATE_TYPE}, ${COUNT} steps). Full log: ${LOG}" | tee -a "${LOG}"
 failed=()
 inherited=()
+infra=()
 for i in $(seq 0 $((COUNT - 1))); do
   step="$(printf '%s' "${STEPS_JSON}" | python -c "import json,sys; print(json.dumps(json.load(sys.stdin)[${i}]))")"
   name="$(printf '%s' "${step}" | python -c 'import json,sys; s=json.load(sys.stdin); print(s["check"] + ": " + s["name"])')"
@@ -301,13 +326,25 @@ def value(v):  # ${RUNNER_TEMP} from gate_steps.py must expand; everything else 
 lines = ["set -eo pipefail"] + [f"export {k}={value(v)}" for k, v in s["env"].items()] + [s["run"]]
 print("\n".join(lines))' > "${script}"
   start=$(date +%s)
-  LOG_BEFORE="$(wc -c < "${LOG}" 2>/dev/null || echo 0)"
-  echo "=== ${name}" >> "${LOG}"
-  if (cd "${WT}" && bash "${script}") >> "${LOG}" 2>&1; then
+  step_ok=0
+  run_step "${name}" "${script}" && step_ok=1
+  if [ "${step_ok}" -eq 0 ] && [ "${blocking}" = "True" ] && is_chromium_launch_abort "${STEP_LOG}"; then
+    printf 'INFRA %4ss  %s (Chromium launch abort; retrying once in %ss)\n' \
+      "$(( $(date +%s) - start ))" "${name}" "${INFRA_RETRY_DELAY_S}" | tee -a "${LOG}"
+    sleep "${INFRA_RETRY_DELAY_S}"
+    start=$(date +%s)
+    run_step "${name} (retry after Chromium launch abort)" "${script}" && step_ok=1
+    if [ "${step_ok}" -eq 0 ] && is_chromium_launch_abort "${STEP_LOG}"; then
+      printf 'INFRA %4ss  %s (Chromium launch abort again; not a PR failure)\n' \
+        "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
+      infra+=("${name}")
+      continue
+    fi
+  fi
+  if [ "${step_ok}" -eq 1 ]; then
     printf 'PASS  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
   elif [ "${blocking}" = "True" ]; then
     printf 'FAIL  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}"
-    STEP_LOG="$(tail -c "+$((LOG_BEFORE + 1))" "${LOG}")"
     if check_step_inherited "${STEP_LOG}"; then
       printf 'INHERITED  %s (baseline red on main; %s)\n' "${name}" "${INHERIT_TICKETS}" | tee -a "${LOG}" "${SUMMARY}"
       inherited+=("${name}")
@@ -340,6 +377,16 @@ if [ "${#failed[@]}" -gt 0 ]; then
   comment_pr "FAILED"
   rm -f "${SUMMARY}"
   exit 1
+fi
+# JEG-2005: only Chromium launch aborts and no real failure: `infra`, never
+# `failed`. merge-pr.sh refuses it and the poller may gate the head once more.
+if [ "${#infra[@]}" -gt 0 ]; then
+  echo "PR GATE INFRA ${SHA}: ${#infra[@]} blocking step(s) hit the Chromium launch abort twice (not a PR failure). See ${LOG}" | tee -a "${LOG}"
+  echo "infra ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
+  post_status error "INFRA: Chromium launch abort in ${#infra[@]} step(s); not a PR failure, re-gate"
+  comment_pr "INFRA (Chromium launch abort, not a PR failure; re-gate this head)"
+  rm -f "${SUMMARY}"
+  exit 4
 fi
 INHERIT_NOTE=""
 [ "${#inherited[@]}" -eq 0 ] || INHERIT_NOTE="; ${#inherited[@]} inherited from main"
