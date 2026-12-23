@@ -68,7 +68,9 @@ READ = r"""() => {
     sorted: [...document.querySelectorAll('.team-table thead th')].map(th => th.getAttribute('aria-sort')),
     table: DDF.league.leagueTable().map(r => [r.analystStarter, r.analystRoster, r.ranks.analystStarter, r.ranks.analystRoster,
       r.tiers.analystStarter, r.tiers.analystRoster]),
-    scrolls: wrap.scrollWidth - wrap.clientWidth};
+    scrolls: wrap.scrollWidth - wrap.clientWidth,
+    broken: [...document.querySelectorAll('#league-rows td.number .cell > span')].filter(s => s.getClientRects().length > 1
+      || s.offsetHeight > 1.6 * parseFloat(getComputedStyle(s).lineHeight || 20)).length};
 }"""
 
 # The expected analyst figures: this test's own average of the current charts on the rows the page holds.
@@ -201,6 +203,7 @@ class TeamAnalystColumnsTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self._assert_hidden(got)
         self.assertLessEqual(got["scrolls"], 1)
+        self.assertEqual(got["broken"], 0, "a value wraps inside its cell")
 
 
 if __name__ == "__main__":
