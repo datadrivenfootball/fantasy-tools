@@ -109,8 +109,12 @@ def dedupe(rows: list[dict]) -> list[dict]:
 
 
 def _cell_params(source, season, source_week, phase, horizon, offset):
+    # JEG-2085: order by the rest of source_projection_captures_key, never by id.
+    # With order=id Postgres walks the primary key through every older capture (the
+    # whole table for an empty cell) and hits the 8 s statement timeout.
     return (f"?select=id&source=eq.{source}&season=eq.{season}&source_week=eq.{source_week}"
-            f"&capture_phase=eq.{phase}&horizon=eq.{horizon}&order=id&offset={offset}&limit=1")
+            f"&capture_phase=eq.{phase}&horizon=eq.{horizon}"
+            f"&order=target_week,player_key,scoring_format&offset={offset}&limit=1")
 
 
 def capture_exists(sb, source: str, season: int, source_week: int, phase: str, horizon: str) -> bool:
