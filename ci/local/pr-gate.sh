@@ -2,8 +2,9 @@
 # ci/local/pr-gate.sh – local stand-in for the required PR checks `preview` and `v2-render`.
 #
 # GitHub Actions is down for the flagged org (JEG-1749). Jeremy, 2026-11-29: "Local
-# gate is enough" – an agent may `gh pr merge --admin` once this gate passes at the
-# PR's head commit. Steps are read from the workflow files by gate_steps.py.
+# gate is enough". Merge only with ci/local/merge-pr.sh, which checks this gate's
+# result and a review on the PR's head commit (JEG-1987); never call
+# `gh pr merge --admin` directly. Steps are read from the workflow files by gate_steps.py.
 #
 # Usage (from a checkout of the PR branch, with recent origin/main merged in):
 #   bash ci/local/pr-gate.sh                    # gates HEAD

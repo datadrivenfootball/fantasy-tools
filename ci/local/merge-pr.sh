@@ -5,7 +5,9 @@
 # merge code while the org is flagged. It refuses unless:
 #   - the PR is open, not a draft, targets main and GitHub says it merges cleanly;
 #   - ci/local/pr-gate.sh passed at the PR's current head commit (the automatic
-#     gate in ci/local/triggers.py or a manual run; result in ~/ddf-runner/gates/results).
+#     gate in ci/local/triggers.py or a manual run; result in ~/ddf-runner/gates/results),
+#     and the result line names that commit;
+#   - a COMMENTED or APPROVED review exists on that same head commit (JEG-1987).
 # Then it squash-merges with --admin (the required checks are pinned to the GitHub
 # Actions app, so nothing we post can satisfy them), pinned to the gated commit.
 # Merges run one at a time. A merged PR is a human commit on main, so the poller
@@ -67,8 +69,33 @@ case "${result}" in
   failed*) fail "the local gate FAILED at ${sha:0:9}: ${result#* * * }" ;;
   *) fail "no local gate result for head ${sha:0:9} yet. The poller gates open PRs one at a time (about 70 min each); or run: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
 esac
+# JEG-1987: the result line pr-gate.sh writes names the commit it gated. A file
+# whose line names another commit (hand-written or copied) is not a receipt.
+case " ${result} " in
+  *" ${sha} "*) ;;
+  *) fail "the gate result for ${sha:0:9} does not name that commit; rerun: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
+esac
 
-echo "merge-pr: gate passed at ${sha:0:9}; squash-merging PR ${PR}"
+# JEG-1987: one review on this exact head (AGENTS.md, Review and merge). A review
+# of an older head does not count. PR #2624 merged with its only review on an
+# older head.
+reviewed=0
+page=1
+while :; do
+  batch="$(gh api "repos/${SLUG}/pulls/${PR}/reviews?per_page=100&page=${page}")"
+  read -r count hits < <(printf '%s' "${batch}" | SHA="${sha}" python3 -c '
+import json, os, sys
+rows = json.load(sys.stdin)
+sha = os.environ["SHA"]
+hits = [r for r in rows if r.get("commit_id") == sha and r.get("state") in ("COMMENTED", "APPROVED")]
+print(len(rows), len(hits))')
+  reviewed=$((reviewed + hits))
+  [ "${count}" -lt 100 ] && break
+  page=$((page + 1))
+done
+[ "${reviewed}" -gt 0 ] || fail "no review on head ${sha:0:9}. A review of an older head does not count; get one independent review on this head (AGENTS.md)"
+
+echo "merge-pr: gate passed and ${reviewed} review(s) at ${sha:0:9}; squash-merging PR ${PR}"
 gh pr merge "${PR}" --repo "${SLUG}" --admin --squash --match-head-commit "${sha}"
 merged="$(gh pr view "${PR}" --repo "${SLUG}" --json mergeCommit --jq .mergeCommit.oid)"
 echo "merge-pr: merged as ${merged}. The site deploy takes about 5 to 6 minutes, longer when the runner is busy; log: ~/Library/Logs/ddf-runner/*-trigger-pages.yml.log"
