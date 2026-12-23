@@ -7,5 +7,5 @@
   unfinished or not green, or if any other GitHub Actions check on that head failed
   or is unfinished. A Mac failure still blocks. The draft-lane check is unchanged.
 - Tests: `tests/test_merge_pr_either_gate.py` runs the real script with a fake `gh`.
-- Needs Jeremy's yes before merge (gate-rule change), then a copy of `merge-pr.sh`
+- Jeremy, 2026-12-23: "Yes, either one counts (Recommended)". After merge it needs a copy of `merge-pr.sh`
   into `~/ddf-runner/ci/local/`. PRs #2676 and #2722 edit the same file.

@@ -11,19 +11,25 @@ each topic.
 
 ## Merging
 
-- 2026-12-23: either full gate counts (JEG-2101, answers JEG-2056). GitHub
+- 2026-12-23: "Yes, either one counts (Recommended)" (Jeremy, multiple
+  choice, JEG-2101; answers JEG-2056). Either full gate clears a PR. GitHub
   Actions works again and runs the same checks in parallel, while the Mac gates
   one PR at a time. `merge-pr.sh` accepts GitHub's `preview` and `v2-render` on
   the exact head when the Mac has no result there. This replaces the
   2026-11-29 "Local gate is enough" setup as the only path.
+- 2026-12-23: "I don't want merges stopping overnight, fix whatever process is
+  causing that. I want merges to be able to flow without an artificial
+  bottleneck" (Jeremy, site-ticket session, JEG-2101). The overnight merge ban
+  is retired. The rule against asking Jeremy questions from 10 PM to 6 AM
+  Central is separate and still holds.
 - 2026-12-12: "I don't want to approve any merges" (Jeremy, Claude Duet chat,
   JEG-1949). **This is the current rule.** A PR merges once the local gate is
   green on its exact head and it has the review its risk tier requires, with
   no yes from Jeremy. This replaces the 2026-12-05 rule below.
-- 2026-12-12: the overnight merge ban (no merges from 10 PM to 6 AM Central) was
-  kept when merge approval was dropped. `AGENTS.md` still states it, dated
+- 2026-12-12, retired 2026-12-23: the overnight merge ban (no merges from 10 PM to 6 AM Central) was
+  kept when merge approval was dropped. `AGENTS.md` stated it, dated
   2026-11-16. The 2026-11-16 entry below is marked retired 2026-12-05 because
-  its auto-merge ended then; its overnight ban was not retired and still holds.
+  its auto-merge ended then; its overnight ban was not retired until 2026-12-23.
 - 2026-12-11: a merge is a deploy. Any push to `main` makes the local runner
   publish `dist/` to Cloudflare (ddf.galleryparkholdings.com). This still holds; the
   merge-yes part was replaced on 2026-12-12.
