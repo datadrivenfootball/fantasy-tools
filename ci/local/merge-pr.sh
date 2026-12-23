@@ -8,7 +8,7 @@
 #     ci/local/pr-gate.sh on this Mac (automatic from ci/local/triggers.py or a
 #     manual run; result in ~/ddf-runner/gates/results), or, when the Mac has no
 #     result for that head, GitHub's own `preview` and `v2-render` checks with no
-#     other GitHub Actions check failing or unfinished. A Mac failure always blocks.
+#     other GitHub Actions workflow failing or unfinished. A Mac failure always blocks.
 # Then it squash-merges with --admin (the required checks are pinned to the GitHub
 # Actions app, so nothing we post can satisfy them), pinned to the gated commit.
 # Merges run one at a time. A merged PR is a human commit on main, so the poller
@@ -57,28 +57,40 @@ print(d["state"], d["isDraft"], d["baseRefName"], d["headRefOid"])')
 
 result="$(cat "${GATE_RESULTS}/${sha}" 2>/dev/null || true)"
 # github_gate: prints "passed", or why GitHub's checks at ${sha} do not count.
-# Only the newest run of each check counts, and only runs by GitHub Actions.
+# Only GitHub Actions checks count, and only from the newest run of each workflow:
+# a superseded run leaves cancelled jobs on the commit whose names never come back.
 github_gate() {
-  gh api --paginate --slurp "repos/${SLUG}/commits/${sha}/check-runs?per_page=100" | SHA="${sha}" python3 -c '
+  local runs checks
+  runs="$(gh api --paginate --slurp "repos/${SLUG}/actions/runs?head_sha=${sha}&per_page=100")" || return 1
+  checks="$(gh api --paginate --slurp "repos/${SLUG}/commits/${sha}/check-runs?per_page=100")" || return 1
+  printf '%s\n%s\n' "$(printf '%s' "${runs}" | tr -d '\n')" "$(printf '%s' "${checks}" | tr -d '\n')" | SHA="${sha}" python3 -c '
 import json, os, sys
+sha = os.environ["SHA"]
+runs, checks = (json.loads(line) for line in sys.stdin)
 newest = {}
-for page in json.load(sys.stdin):
-    for run in page["check_runs"]:
-        if (run.get("app") or {}).get("slug") != "github-actions" or run.get("head_sha") != os.environ["SHA"]:
-            continue
-        old = newest.get(run["name"])
-        if old is None or run["id"] > old["id"]:
-            newest[run["name"]] = run
+for page in runs:
+    for run in page["workflow_runs"]:
+        key = (run["workflow_id"], run["event"])
+        if run["head_sha"] == sha and (key not in newest or run["id"] > newest[key]["id"]):
+            newest[key] = run
 problems = []
-for name in ("preview", "v2-render"):
-    if name not in newest:
-        problems.append(name + " has not reported")
-for name, run in sorted(newest.items()):
+for run in newest.values():
     state = run["conclusion"] if run["status"] == "completed" else run["status"]
-    allowed = ("success",) if name in ("preview", "v2-render") else ("success", "skipped", "neutral")
-    if state not in allowed:
-        problems.append(name + " is " + str(state))
-print("; ".join(problems) or "passed")'
+    if state not in ("success", "skipped", "neutral"):
+        problems.append("workflow " + run["name"] + " is " + str(state))
+suites = {run["check_suite_id"] for run in newest.values()}
+required = {"preview": [], "v2-render": []}
+for page in checks:
+    for check in page["check_runs"]:
+        if (check.get("app") or {}).get("slug") != "github-actions" or check.get("head_sha") != sha:
+            continue
+        if (check.get("check_suite") or {}).get("id") in suites and check["name"] in required:
+            required[check["name"]].append(check["conclusion"] if check["status"] == "completed" else check["status"])
+for name, states in required.items():
+    if not states:
+        problems.append(name + " has not reported")
+    problems += [name + " is " + str(state) for state in states if state != "success"]
+print("; ".join(sorted(problems)) or "passed")'
 }
 
 case "${result}" in

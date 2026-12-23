@@ -62,7 +62,7 @@ so main stays green.
 
 - **Either full gate counts (2026-12-23, JEG-2101).** A PR is green when, on its exact head,
   `ci/local/pr-gate.sh` passes on the Mac, or GitHub's `preview` and `v2-render` checks pass with
-  no other GitHub Actions check failing or unfinished. A Mac failure on that head blocks. The
+  no other GitHub Actions workflow failing or unfinished. A Mac failure on that head blocks. The
   poller starts Mac gates on open PRs one at a time, or run one by hand. PR gates use a pinned data copy with the date pinned to match, so a PR fails only
   for its own changes.
 - **Reds on main (JEG-1913).** Before calling a red a regression, check

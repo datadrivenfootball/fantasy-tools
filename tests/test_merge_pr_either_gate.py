@@ -23,6 +23,9 @@ elif args[:2] == ["pr", "merge"]:
 elif args[:1] == ["api"]:
     if os.path.exists(box + "/api-down"):
         sys.exit("HTTP 502")
+    if any("/actions/runs" in a for a in args):
+        print(open(box + "/runs.json").read())
+        sys.exit(0)
     if any("/files" in a for a in args):
         print(open(box + "/files.txt").read())
         sys.exit(0)
@@ -32,16 +35,23 @@ else:
 """
 
 
-def run(name, conclusion="success", status="completed", id=1, app="github-actions", sha=SHA):
-    return {"name": name, "conclusion": conclusion, "status": status, "id": id,
-            "app": {"slug": app}, "head_sha": sha}
+def check(name, conclusion="success", status="completed", suite=1, app="github-actions", sha=SHA):
+    return {"name": name, "conclusion": conclusion, "status": status,
+            "app": {"slug": app}, "head_sha": sha, "check_suite": {"id": suite}}
 
 
-GREEN = [run("preview"), run("v2-render"), run("preview-shard (1)"), run("docs-only", "skipped")]
+def workflow(name, suite, conclusion="success", status="completed", id=None, event="pull_request", sha=SHA):
+    return {"name": name, "workflow_id": name, "check_suite_id": suite, "id": id or suite,
+            "conclusion": conclusion, "status": status, "event": event, "head_sha": sha}
+
+
+# suite 1 = Preview build, suite 2 = v2 render test
+RUNS = [workflow("Preview build", 1), workflow("v2 render test", 2)]
+GREEN = [check("preview"), check("v2-render", suite=2), check("preview-shard (1)"), check("docs-only", "skipped")]
 
 
 class EitherGate(unittest.TestCase):
-    def merge(self, checks=(), mac=None, api_down=False, files=""):
+    def merge(self, checks=(), runs=RUNS, mac=None, api_down=False, files=""):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             (tmp / "bin").mkdir()
@@ -51,6 +61,7 @@ class EitherGate(unittest.TestCase):
             (tmp / "pr.json").write_text(json.dumps({
                 "state": "OPEN", "isDraft": False, "baseRefName": "main",
                 "headRefOid": SHA, "mergeable": "MERGEABLE", "title": "t"}))
+            (tmp / "runs.json").write_text(json.dumps([{"workflow_runs": list(runs)[:1]}, {"workflow_runs": list(runs)[1:]}]))
             # Two pages, as `gh api --paginate --slurp` returns them.
             checks = list(checks)
             (tmp / "checks.json").write_text(json.dumps(
@@ -98,28 +109,42 @@ class EitherGate(unittest.TestCase):
         self.assertRefuses("local gate FAILED", checks=GREEN, mac=f"failed {SHA} now log")
 
     def test_nothing_reported(self):
-        self.assertRefuses("preview has not reported")
+        self.assertRefuses("preview has not reported", runs=[])
 
     def test_one_required_check_missing(self):
-        self.assertRefuses("v2-render has not reported", checks=[run("preview")])
+        self.assertRefuses("v2-render has not reported", checks=[check("preview")], runs=RUNS[:1])
 
     def test_required_check_not_green(self):
         for conclusion, status in (("failure", "completed"), ("cancelled", "completed"),
                                    ("skipped", "completed"), (None, "in_progress")):
             with self.subTest(conclusion=conclusion, status=status):
-                self.assertRefuses("preview is", checks=[run("preview", conclusion, status), run("v2-render")])
+                self.assertRefuses("preview is", checks=[check("preview", conclusion, status), check("v2-render", suite=2)])
 
-    def test_any_other_check_failing_or_running(self):
-        self.assertRefuses("security-contracts is failure", checks=GREEN + [run("security-contracts", "failure")])
-        self.assertRefuses("settings-render is queued", checks=GREEN + [run("settings-render", None, "queued")])
+    def test_any_other_workflow_failing_or_running(self):
+        self.assertRefuses("workflow Main writer is failure", checks=GREEN,
+                           runs=RUNS + [workflow("Main writer", 3, "failure")])
+        self.assertRefuses("workflow Settings is queued", checks=GREEN,
+                           runs=RUNS + [workflow("Settings", 3, None, "queued")])
 
-    def test_newest_run_decides(self):
-        self.assertMerges(checks=GREEN + [run("preview", "failure", id=0)])
-        self.assertRefuses("preview is failure", checks=GREEN + [run("preview", "failure", id=9)])
+    def test_superseded_run_is_ignored(self):
+        """Seen on #2693: marking a PR ready starts a second run and cancels the first. The cancelled run's
+        placeholder jobs ("preview-shard", no shard number) stay on the commit and never get a newer result."""
+        old = [workflow("Preview build", 3, "cancelled", id=-3), workflow("v2 render test", 4, "cancelled", id=-4)]
+        stale = [check("preview-shard", "cancelled", suite=3), check("preview", "cancelled", suite=3),
+                 check("v2-render", "failure", suite=4)]
+        self.assertMerges(checks=stale + GREEN, runs=old + RUNS)
+
+    def test_an_older_green_run_does_not_count(self):
+        newer = [workflow("Preview build", 3, None, "in_progress", id=99)]
+        self.assertRefuses("preview has not reported", checks=GREEN, runs=RUNS + newer)
+        self.assertRefuses("workflow Preview build is failure", checks=GREEN + [check("preview", "failure", suite=3)],
+                           runs=RUNS + [workflow("Preview build", 3, "failure", id=99)])
 
     def test_other_apps_and_other_heads_do_not_count(self):
-        self.assertRefuses("preview has not reported", checks=[run("preview", app="someone-else"), run("v2-render")])
-        self.assertRefuses("preview has not reported", checks=[run("preview", sha="b" * 40), run("v2-render")])
+        self.assertRefuses("preview has not reported", checks=[check("preview", app="someone-else"), check("v2-render", suite=2)])
+        self.assertRefuses("preview has not reported", checks=[check("preview", sha="b" * 40), check("v2-render", suite=2)])
+        self.assertRefuses("preview has not reported", checks=GREEN,
+                           runs=[workflow("Preview build", 1, sha="b" * 40), RUNS[1]])
 
     def test_github_unreachable(self):
         self.assertRefuses("could not read GitHub's checks", api_down=True)
