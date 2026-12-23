@@ -89,6 +89,9 @@ class Setting:
     # "charts" = over the charts in I, no JEG-1366 rule, and the projections
     # priced on their own split over the projections in I.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
+    # JEG-1886: "projections" = the named projections cutover (config/ddf_basis.json):
+    # the blended DDF Value is the projections version. Anything else = the charts.
+    ddf_basis: str = "charts"
 
     @classmethod
     def from_fixture(cls, s: dict) -> "Setting":
@@ -1122,7 +1125,9 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     # equal weight; the projections version is the alternate. Reverses JEG-804.
     proj_members = [s for s in inc if s not in hidden_set and family[s] == PROJECTION and (sel is None or s in sel)]
     # No fallback to the other family: with no chart in I, DDF Value is null.
-    blended_members = [s for s in inc if s not in hidden_set and family[s] == CHART and (sel is None or s in sel)]
+    # JEG-1886: the projections cutover is a named switch, not a fallback.
+    blended_members = (list(proj_members) if setting.ddf_basis == "projections" else
+                       [s for s in inc if s not in hidden_set and family[s] == CHART and (sel is None or s in sel)])
     blend_weights = None
     asked = normalize_basis(basis, list(sources))
     basis_out = None
