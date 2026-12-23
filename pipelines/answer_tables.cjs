@@ -167,9 +167,9 @@ function agreement(r) {
 }
 
 // Market Consensus (Jeremy, 2026-12-11: "use the projection sources instead of the trade value chart avg"): the mean of
-// the projection sources' league-adjusted values at the cell, the same inputs as the projections version of DDF Value
-// (ddfByVersion.projections.sources). Only sources in this week's run count (the week rule DDF uses leaves out a source
-// on an older week); listed only. Fewer than 2 inputs: null, because one source's value would ship as it is.
+// the projection sources' league-adjusted values at the cell, over the projections version of DDF Value's sources
+// (ddfByVersion.projections.sources) that list him: unlike DDF Value (JEG-2081) an unlisted one is skipped, not 0.
+// Only sources in this week's run count (the week rule DDF uses leaves out a source on an older week). Fewer than 2 inputs: null, because one source's value would ship as it is.
 function projectionInputs(r, included) {
   const proj = (r.ddfByVersion && r.ddfByVersion.projections) || {};
   const est = r.estimated || {}, adjusted = r.adjusted || {};

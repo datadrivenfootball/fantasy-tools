@@ -13,8 +13,9 @@ zero") is not unlisted: it is skipped, out of the sum and the count. Each projec
 On the worked-example fixture (p2 does not list player 207) the three implementations, value-model.js under node,
 pipelines/value_reference.py and pipelines/spec_reference/value_pipeline.py, must agree on the projections version's
 value and sources, and a variant where p2 lists no TE checks that a source not pricing a position is still left out.
-Against BASE_COMMIT (#2725's head, before this change) every result field but the projections version (and the
-blended version in a projections week) is byte-equal: the charts family does not move.
+Against BASE_COMMIT (#2725's head, before this change) every result field but the projections version is byte-equal in
+a charts week: the charts family does not move. In a projections week the blended version moves, and so do Indexed
+(VP-6.4) and the bench-share readout (ES-14), which are read off it.
 
 No dist and no browser: node runs the sources directly.
 """
@@ -43,6 +44,7 @@ FIXTURE = REPO / "tests" / "fixtures" / "value_pipeline_worked_example.json"
 BASE_COMMIT = "475330a98"
 TOL = 1e-9
 PROJS = ["p1", "p2"]
+SHARES = ("QB", "RB", "WR", "TE", "overall")
 CHARTS = ["c1", "c2", "c4", "c5"]
 UNLISTED = "207"   # the fixture's one player p2 does not list
 
@@ -67,14 +69,19 @@ const out = {};
 for (const [name, c] of Object.entries(cases)) {
   const sources = {};
   Object.entries(doc.inputs).forEach(([k, s]) => { sources[k] = {family: s.family, status: s.status, values: s.values, label: k, held: s.held}; });
-  const res = VM.runValuePipeline({setting, players: doc.players, sources, included: c.included, hidden: c.hidden});
+  const res = VM.runValuePipeline({setting, players: doc.players, sources, included: c.included, hidden: c.hidden,
+    compositeInputs: c.selection});
   const rows = {};
   Object.entries(res.rows).forEach(([k, r]) => {
     const v = r.ddfByVersion;
     rows[k] = {pos: r.pos, adjusted: r.adjusted, projections: [v.projections.value, v.projections.sources],
       charts: [v.charts.value, v.charts.sources], blended: [v.blended.value, v.blended.sources]};
   });
-  out[name] = {basis: res.ddfBasis, rows};
+  const share = {};
+  ["QB", "RB", "WR", "TE", "overall"].forEach((p) => { share[p] = res.benchShare ? res.benchShare[p] : null; });
+  const indexed = {};
+  Object.entries(res.indexed).forEach(([k, x]) => { indexed[k] = [x.factor, x.ddfTotal, x.nativeTotal]; });
+  out[name] = {basis: res.ddfBasis, rows, share, indexed};
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -97,18 +104,18 @@ for (const [name, c] of Object.entries(cases)) {
           hidden: c.hidden, basisConfig};
       };
       const a = NEW.runValuePipeline(input()), b = BASE.runValuePipeline(input());
-      const projWeek = a.ddfBasis === "projections";
-      let moved = 0;
-      // Both engines are given the same holds, so both list the same implied zeros; only the average differs.
-      [a, b].forEach((res, i) => Object.values(res.rows).forEach((r) => {
-        if (i === 0 && JSON.stringify(r.ddfByVersion.projections) !== JSON.stringify(b.rows[r.key].ddfByVersion.projections)) moved += 1;
-        delete r.ddfByVersion.projections;
-        // The blended version is the projections version in a projections week (JEG-2063) unless a reader basis is set.
-        if (projWeek && !basisConfig) delete r.ddfByVersion.blended;
-      }));
-      const da = NEW.valuePipelineDiagnostics(a), db = BASE.valuePipelineDiagnostics(b);
-      out[name + " " + JSON.stringify(flags) + " " + JSON.stringify(basisConfig)] = {basis: a.ddfBasis, moved,
-        same: JSON.stringify(a) === JSON.stringify(b), sameDiag: JSON.stringify(da) === JSON.stringify(db)};
+      // Every field that differs, as a path with player, source and position keys starred.
+      const moved = new Set();
+      const walk = (x, y, path) => {
+        if (JSON.stringify(x) === JSON.stringify(y)) return;
+        if (x && y && typeof x === "object" && typeof y === "object" && !Array.isArray(x)) {
+          new Set([...Object.keys(x), ...Object.keys(y)]).forEach((k) => walk(x[k], y[k],
+            path.concat(/^\d+$/.test(k) || doc.inputs[k] ? "*" : k)));
+        } else moved.add(path.join("."));
+      };
+      walk(a, b, []);
+      out[name + " " + JSON.stringify(flags) + " " + JSON.stringify(basisConfig)] = {basis: a.ddfBasis, custom: !!basisConfig,
+        moved: [...moved].sort(), charts: c.included.some((k) => doc.inputs[k].family === "chart")};
     }
   }
 }
@@ -117,7 +124,9 @@ process.stdout.write(JSON.stringify(out));
 
 
 def _cases(scenarios: dict) -> str:
-    return json.dumps({n: {"included": inc, "hidden": hid} for n, (inc, hid) in scenarios.items()})
+    """name -> (included, hidden[, selection])"""
+    return json.dumps({n: {"included": s[0], "hidden": s[1], "selection": s[2] if len(s) > 2 else None}
+                       for n, s in scenarios.items()})
 
 
 HELD_ROW = "202"   # p2's list drops him in the held scenarios, next to UNLISTED
@@ -164,6 +173,8 @@ def run_ref(fx: dict, included: list, hidden: list) -> dict:
     res = ref.run_pipeline(league, sources, pos_of, included, hidden=set(hidden), promotion_model=False,
                            flex_bench_seats=False)
     return {"basis": res["ddf_basis"],
+            "share": {p: (res["bench_share_readout"] or {}).get(p) for p in SHARES},
+            "indexed": {s: [x["factor"], x["ddf_total"], x["native_total"]] for s, x in res["indexed"].items()},
             "rows": {str(k): {v: [r["ddf"][v]["value"], r["ddf"][v]["sources"]]
                               for v in ("projections", "charts", "blended")} for k, r in res["rows"].items()}}
 
@@ -176,6 +187,8 @@ def run_spec(fx: dict, included: list, hidden: list) -> dict:
     res = sp.run_week(setting, inp["pos_of"], inp["sources"], included, names=inp["names"], hidden=hidden,
                       promotion_model=False, flex_bench_seats=False)
     return {"basis": res["ddf_basis"],
+            "share": {p: (res["bench_share_readout"] or {}).get(p) for p in SHARES},
+            "indexed": {s: [x["factor"], x["ddf_total"], x["native_total"]] for s, x in res["indexed"].items()},
             "rows": {str(k): {v: [r["ddf_" + v]["value"], r["ddf_" + v]["sources"]]
                               for v in ("projections", "charts", "blended")} for k, r in res["rows"].items()}}
 
@@ -202,6 +215,14 @@ class ParityAndRule(unittest.TestCase):
                 self.assertEqual(js[name]["basis"], spc["basis"])
                 self.assertEqual(set(js[name]["rows"]), set(rf["rows"]))
                 self.assertEqual(set(js[name]["rows"]), set(spc["rows"]))
+                for other in (rf, spc):   # VP-6.4 and ES-14 are read off DDF Value, implied zeros and holds included
+                    for p in SHARES:
+                        self.assertTrue(_close(js[name]["share"][p], other["share"][p]),
+                                        (name, p, js[name]["share"][p], other["share"][p]))
+                    self.assertEqual(set(js[name]["indexed"]), set(other["indexed"]))
+                    for s, x in js[name]["indexed"].items():
+                        for mine, theirs in zip(x, other["indexed"][s]):
+                            self.assertTrue(_close(mine, theirs), (name, s, x, other["indexed"][s]))
                 for k, row in js[name]["rows"].items():
                     for version in ("projections", "charts", "blended"):
                         jv, js_src = row[version]
@@ -232,6 +253,34 @@ class ParityAndRule(unittest.TestCase):
             with self.subTest(name):
                 for k, row in self.js[name]["rows"].items():
                     self.assertEqual(row["projections"][1], want, k)
+
+    def test_indexed_and_bench_share_count_the_zero(self):
+        # p2 also does not list HELD_ROW, whom p1 prices above 0. Unlisted: his DDF Value halves, so does his part of
+        # the Indexed total. Held (or unknown): p2 is skipped and the total is larger. All three agree each time.
+        sc = {"1 current": SCENARIOS["1 current"]}
+        total = {}
+        for label, held in (("unlisted", ()), ("held", [HELD_ROW]), ("unknown", None)):
+            fx = _fixture(p2_held=held, drop=[HELD_ROW])
+            js = run_js(sc, fx)
+            self._three_way(js, fx, sc)
+            total[label] = js["1 current"]["indexed"]["c1"][1]
+            rows, listed = js["1 current"]["rows"], fx["inputs"]["c1"]["values"]
+            self.assertTrue(_close(total[label], sum(rows[k]["blended"][0] for k in listed if k in rows)), label)
+        p1 = js["1 current"]["rows"][HELD_ROW]["adjusted"]["p1"]
+        self.assertGreater(p1, 0)
+        self.assertIn(HELD_ROW, fx["inputs"]["c1"]["values"])
+        self.assertTrue(_close(total["held"] - total["unlisted"], p1 / 2))
+        self.assertEqual(total["held"], total["unknown"])
+
+    def test_indexed_basis_ignores_the_selection(self):
+        # VP-6.4: a blend selection that leaves p2 out does not change the basis, p2's implied zeros included.
+        fx = _fixture(drop=[HELD_ROW])
+        inc, hid = SCENARIOS["1 current"]
+        plain = run_js({"x": (inc, hid)}, fx)["x"]
+        picked = run_js({"x": (inc, hid, ["p1", "c1"])}, fx)["x"]
+        self.assertEqual(plain["indexed"], picked["indexed"])
+        self.assertEqual(plain["share"], picked["share"])
+        self.assertNotEqual(plain["rows"][HELD_ROW]["blended"], picked["rows"][HELD_ROW]["blended"])
 
     def test_hidden_projection_does_not_count(self):
         row = self.js["1 current, p2 on a red hold"]["rows"][UNLISTED]
@@ -299,21 +348,35 @@ class ChartsFamilyByteUnchanged(unittest.TestCase):
         if base.returncode != 0:
             self.skipTest(f"base commit {BASE_COMMIT} not in this clone")
         with tempfile.TemporaryDirectory() as tmp:
-            base_path = Path(tmp) / "value-model-base.js"
+            base_path, fx_path = Path(tmp) / "value-model-base.js", Path(tmp) / "fixture.json"
             base_path.write_text(base.stdout, encoding="utf-8")
-            proc = subprocess.run([_node(), "-e", JS_BASE_EQUAL, str(VALUE_MODEL), str(base_path), str(FIXTURE),
+            fx_path.write_text(json.dumps(_fixture(drop=[HELD_ROW])), encoding="utf-8")
+            proc = subprocess.run([_node(), "-e", JS_BASE_EQUAL, str(VALUE_MODEL), str(base_path), str(fx_path),
                                    _cases(SCENARIOS)], capture_output=True, text=True, timeout=180)
         self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
         got = json.loads(proc.stdout)
         self.assertEqual(len(got), 4 * len(SCENARIOS))
-        moved = 0
+        indexed = 0
         for name, r in got.items():
             with self.subTest(name):
-                self.assertTrue(r["same"], "a field outside the projections version moved")
-                if r["basis"] == "charts":
-                    self.assertTrue(r["sameDiag"], "diagnostics differ from the pre-change engine")
-                moved += r["moved"]
-        self.assertGreater(moved, 0)   # discrimination: the projections version did change
+                outside = [m for m in r["moved"] if not m.startswith("rows.*.ddfByVersion.projections.")]
+                if r["basis"] == "charts" or r["custom"]:
+                    self.assertEqual(outside, [])   # the charts family and a reader's basis: nothing else moves
+                    continue
+                if "p2 on a red hold" in name:
+                    self.assertEqual(outside, [])   # the one projection with an unlisted player is hidden
+                    continue
+                # Until 2026-12-23 this test also required Indexed and the bench-share readout not to move here. That
+                # was wrong: in a projections week DDF Value is the projections version, and both are read off DDF
+                # Value (VP-6.4, ES-14), so they must move with it or Indexed no longer sums to DDF Value.
+                follows = ("rows.*.ddfByVersion.blended.", "rows.*.indexed.", "indexed.", "sources.*.indexedFactor",
+                           "benchShare.", "rows.*.tier", "defaultRanking")
+                self.assertEqual([m for m in outside if not m.startswith(follows)], [])
+                self.assertIn("benchShare.overall", outside)
+                if r["charts"]:
+                    self.assertIn("indexed.*.factor", outside)
+                    indexed += 1
+        self.assertGreater(indexed, 0)
 
 
 if __name__ == "__main__":
