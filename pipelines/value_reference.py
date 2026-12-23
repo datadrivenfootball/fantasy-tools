@@ -1784,7 +1784,9 @@ class Inputs:
 
 
 # ---------------------------------------------------------------------------
-# Content weeks (Tuesday flip, pipelines/nfl_week.py) and holds (VP-1.1)
+# Content weeks (Tuesday flip, pipelines/nfl_week.py) and holds (VP-1.1).
+# VP-1.1 judges a source by the setting's JEG-1177 week view (week_view
+# below); the calendar week is the fallback without a matching history.
 # ---------------------------------------------------------------------------
 
 def section_week(section: dict | None, today: date) -> tuple[int | None, bool]:
@@ -1807,7 +1809,13 @@ def section_week(section: dict | None, today: date) -> tuple[int | None, bool]:
 def freshness(inp: Inputs) -> dict:
     """{"current_week", "reference_week", "series": {source: {week, weekly,
     older, first_load_excluded}}}. Only charts are weekly; projections are
-    rest-of-season and always current."""
+    rest-of-season and always current.
+
+    VP-1.1 fallback only. With a week view (JEG-1177, Setting.week_view) a
+    source with a served week is judged against the view's week, not the
+    calendar's, and these flags are overridden in Setting.state; the
+    calendar week here applies only to a source with no served week or a
+    setting with no matching history (JEG-1782)."""
     from nfl_week import current_nfl_week
     current = current_nfl_week(inp.today)
     rows = {}
@@ -1934,18 +1942,29 @@ def history_entry(hist: History, base: str, week: int):
     return entry, None
 
 
-def snapshot_natives(inp: Inputs, source: str, entry: dict, scoring: str) -> dict:
+def snapshot_natives(inp: Inputs, source: str, entry: dict, scoring: str,
+                     superflex_values: bool = False) -> dict:
     """A source's natives from a saved week entry: a chart's 12-team natives
-    at the scoring, a projection's per-game points at the scoring. Reference
-    reading: the snapshot has no superflex natives, so a superflex setting's
-    prior week uses the 1-QB natives (nothing from the current week enters
-    the prior week, VP-8.1)."""
+    at the scoring, a projection's per-game points at the scoring.
+    superflex_values (JEG-1781): the setting uses the publisher's superflex /
+    2-QB values (uses_superflex_values) and this is the saved copy of the
+    week view's week. The entry's saved `natives_sf` then overlays its 1-QB
+    natives as `native_superflex` does in the current week (Setting.natives):
+    it sets every player it lists, adding players only it lists. An entry
+    saved without `natives_sf` keeps its 1-QB natives. The prior week
+    (VP-8) passes False: it stays on the 1-QB natives (spec ruling
+    2026-10-09, "Prior week at superflex")."""
     out = {}
     if FAMILY[source] == "chart":
         for key, v in ((entry.get("natives") or {}).get(scoring) or {}).items():
             k, f = int(key), _num(v)
             if k in inp.players and f is not None:
                 out[k] = f
+        if out and superflex_values:
+            for key, v in ((entry.get("natives_sf") or {}).get(scoring) or {}).items():
+                k, f = int(key), _num(v)
+                if k in inp.players and f is not None:
+                    out[k] = f
     else:
         idx = HISTORY_SCORING_INDEX[scoring]
         for key, triple in (entry.get("ppg") or {}).items():
@@ -2087,7 +2106,10 @@ class Setting:
             if served[k] is None or served[k] <= week:
                 continue
             entry, why = history_entry(hist, k, week)
-            nat = snapshot_natives(self.inp, k, entry, self.scoring) if entry else {}
+            # JEG-1781: priced on its saved copy of the view's week, with the
+            # saved superflex / 2-QB list where this setting uses one.
+            nat = (snapshot_natives(self.inp, k, entry, self.scoring, uses_superflex_values(self.shape))
+                   if entry else {})
             if nat:
                 saved[k] = nat
             else:

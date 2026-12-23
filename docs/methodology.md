@@ -122,8 +122,21 @@ implementation follows the rule as written.
     superflex list 35); players it does not list keep their 1-QB native.
   - **Prior week** (VP-8): the history snapshot
     `data/history/week-<content_week - 1>.json`, charts from `natives`,
-    projections from `ppg`, as saved. The snapshot keeps no superflex
-    overlay, so at `SF >= 1` the prior week uses the charts' 1-QB natives.
+    projections from `ppg`, as saved. At `SF >= 1` (or 2+ QB slots) the
+    prior week uses the charts' 1-QB natives (spec ruling 2026-10-09; it
+    stands now that the snapshot also saves `natives_sf`, JEG-1781).
+  - **A chart ahead of the week view** (JEG-1177, JEG-1781): during a week
+    transition a chart serving a later week than the view is priced on its
+    saved copy of the view's week, `natives` at the scoring. Where the
+    setting uses the superflex overlay (`SF >= 1` or 2+ QB slots), the saved
+    `natives_sf` (the publisher's qb_slots = 2 list, saved with the week
+    since PR #2522) overlays them as `native_superflex` does in the current
+    week: it sets every player it lists, adding players only it lists. An
+    entry saved without `natives_sf` keeps its 1-QB natives. Jeremy,
+    2026-12-01: "Save superflex lists (Recommended)". Engines:
+    `value_reference.snapshot_natives(..., superflex_values)`,
+    `curve-widget.js historyNatives`, `get-values/pipeline.ts savedNatives`;
+    spec reference `pipeline_live.saved_natives(..., superflex)`.
   - **Default roster** (the live default, `config/roster.json`, and the
     settings the chain compares, `pipelines/spec_reference/pipeline_live.py`):
     QB1 RB2 WR2 TE1 FLEX1, bench 7, so 7 starting slots and a 2,352-point pie
@@ -155,10 +168,30 @@ implementation follows the rule as written.
 ### VP-1 The included set
 
 1. A source is **eligible** this week when all three hold:
-   - it is not unpublished (a weekly chart whose content week is older than
-     the current content week);
+   - it is not unpublished: it does not serve a week before the setting's
+     **view week**;
    - it has values at `L` (the section exists and the scoring is saved);
    - it is not missing from the build.
+
+   **View week** (JEG-1177 week view; JEG-1782, Jeremy 2026-12-01: "Port
+   week-view rule"). Each source serves a week (history index
+   `served[s].week`). Over the setting's DDF Value sources (values at `L`,
+   not hidden), newest = the highest served week; the view week is newest
+   when more than half of them serve it, else newest - 1 (exactly half stays
+   on newest - 1; a source with no served week counts and is not on newest).
+   A source serving a later week than the view is priced on its saved copy of
+   the view week, or is out ("no Week N saved") when it has none. A chart's
+   saved copy gives its 1-QB `natives` at the scoring; where the setting uses
+   superflex values (`SF >= 1` or 2+ QB slots) the copy's saved `natives_sf`
+   at the scoring overlays them as `native_superflex` does in the current
+   week: it sets every player it lists, adding players only it lists. A copy
+   saved without `natives_sf` keeps its 1-QB natives, and an overlay with no
+   1-QB natives is no list (VP-0, JEG-1781). A source serving an earlier week is out of the view entirely,
+   not shown (no carry-forward). The prior week (VP-1.2) is the week before
+   the view week. A reader-picked week replaces the default view week on the page.
+   Without served weeks (no history, or a history from another build) the
+   content week stands in for the view week and only weekly charts can be
+   unpublished.
 
    **Held sources** (`validationHold` or `promotionHold` on its section, JEG-569
    part 2) and **divergence-excluded source-weeks** (a JEG-610 `exclude`
@@ -180,8 +213,8 @@ implementation follows the rule as written.
    out of the DDF Value blend they would feed (VP-6.3), the Indexed basis
    (VP-6.4) and the bench-weight readout (ES-14). They are still shown,
    labelled held, on Full value logic (JEG-1393 R5-OP-06).
-4. A source outside `I` (unpublished, no prior week) is still shown from
-   its kept section. It goes through VP-2, VP-3, VP-5 and VP-6.4 against the
+4. A source outside `I` (unpublished with no week view, no prior week) is
+   still shown from its kept section; one behind the view week is not (1). It goes through VP-2, VP-3, VP-5 and VP-6.4 against the
    same allocation, rosterable set, pie and DDF weights, with the charts in
    `I` as its fill-in peers, so its numbers stay on the page's scale. It
    contributes nothing to weights, peers, `m` or DDF.
@@ -839,7 +872,8 @@ above left a choice. Each was settled here, and the text above now states it:
 - **ESPN ineligible players.** Listed at 0 and counted as 0 in `m` (VP-0).
 - **Superflex overlay.** It sets every player it lists, adding players only
   it lists (VP-0).
-- **Prior week at superflex.** 1-QB natives, since no overlay is saved (VP-0).
+- **Prior week at superflex.** 1-QB natives (VP-0). Ruled when no overlay was saved; it
+  stands after JEG-1781 saved one, which only the week view's saved copy reads.
 - **Default roster.** Stated in VP-0.
 - **Null Indexed factor.** The whole chart is null (VP-6.4).
 - **Zero DDF sum.** A chart whose shared players all have DDF Value 0 gets a
