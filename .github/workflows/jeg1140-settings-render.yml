@@ -58,6 +58,8 @@ jobs:
           python3 -m pip install --quiet playwright==1.49.1
           bash .github/scripts/retry-browser-install.sh python3 -m playwright install --with-deps chromium
           echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Pinned data snapshot (PR gate, JEG-1923)
+        run: python3 tests/use_data_snapshot.py --apply
       - run: make sync
       - run: python3 -m unittest -v tests.test_jeg1140_settings_fieldnotes
       - run: python3 -m unittest -v tests.test_jeg1140_settings_fieldnotes_render

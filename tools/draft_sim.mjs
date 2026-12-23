@@ -4,7 +4,7 @@
 //
 // Usage:
 //   node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
-//     --ecr-dir <dir> [--drafts 200] [--seed 1] > sim.json
+//     --ecr-dir <dir> [--actuals weekly_actuals.csv] [--drafts 200] [--seed 1] > sim.json
 //
 // League: Jeremy's 2026 auction league settings (12 teams, half PPR with
 // Yahoo scoring, QB/2RB/3WR/TE/FLEX/K/DEF/5 bench). Budget $200 is assumed.
@@ -16,7 +16,9 @@
 // Rivals: each rival's limit for a player = room price now (engine opponent
 // model, market/platform blend, inflated) x its own seeded noise (lognormal,
 // sigma 0.2) x need (1 starting slot, 0.6 bench only), capped at its max bid.
-// Rivals nominate at random among the three priciest players they can roster.
+// Rivals nominate by a two-exponential draw on rank among the players they
+// can roster (NOM_DRAW, fitted to the USO 2026 auction's real nomination
+// order by tools/draft_nom_calibrate.mjs; JEG-1739).
 // Sale: the highest limit wins at the runner-up's limit + $1 (English
 // auction); ties break by seed.
 //
@@ -42,7 +44,52 @@ export const POLICIES = [
   { name: "A", rule: "A", factor: "personal" },
   { name: "B", rule: "B", factor: "personal" },
   { name: "C", rule: "C", factor: "personal" },
+  // Spend-down (JEG-1739): room + (personal - room) x share of our roster
+  // filled, so we start on the room's factor and move to personal as we
+  // fill. Tested with both the plain walk-away and push floor B, as is room
+  // inflation under B.
+  { name: "walkaway-spenddown", rule: "walkaway", factor: "spenddown" },
+  { name: "B-room", rule: "B", factor: "room" },
+  { name: "B-spenddown", rule: "B", factor: "spenddown" },
 ];
+// Rival nomination draw over rank (0 = first in rivalOrder among players the
+// nominator can roster): with probability w, P(i) ~ 2^(-i / short) (the
+// room's next star), else P(i) ~ 2^(-i / long) (sleepers, fades, roster
+// fillers). Fitted by maximum likelihood to the 159 skill-player
+// nominations of the USO 2026 auction (tools/draft_nom_calibrate.mjs,
+// 2026-12-16): log-likelihood -568.0 against -604.6 for one exponential
+// (half-life 11.5). One league, one season.
+export const NOM_DRAW = { w: 0.85, short: 5.5, long: 46 };
+
+// The order rivals see: market dollars, then platform dollars, then FP ECR
+// rank. Both dollar curves stop near the 120th player, so without the ECR
+// rank the cheap end would be ordered by key, i.e. at random.
+export function rivalOrder(keys, prices) {
+  const m = k => prices.market[k] || 0, p = k => prices.platform[k] || 0;
+  const r = k => (prices.ecrRank && prices.ecrRank[k] != null ? prices.ecrRank[k] : Infinity);
+  return [...keys].sort((a, b) => m(b) - m(a) || p(b) - p(a) || r(a) - r(b) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+// Index drawn from ranked candidates 0..n-1 with weight 2^(-i / halfLife),
+// for a uniform u in [0, 1).
+export function rankDraw(n, u, halfLife) {
+  if (n <= 0) return -1;
+  const q = Math.exp(-Math.LN2 / halfLife);
+  let left = u * (1 - q ** n) / (1 - q);
+  for (let i = 0; i < n; i += 1) { left -= q ** i; if (left < 0) return i; }
+  return n - 1;
+}
+
+// Spend-down factor: the room factor at an empty roster, the personal
+// factor at a full one, linear in the share of our slots filled.
+export function spendDownFactor(room, personal, share) {
+  if (room == null || personal == null) return personal ?? room;
+  return room + (personal - room) * share;
+}
+
+// Price bands (market dollars) for the cheap-end diagnostics.
+export const BANDS = [["unpriced", 0, 0], ["$1-5", 0, 5], ["$5-15", 5, 15], ["$15-35", 15, 35], ["$35+", 35, Infinity]];
+const bandOf = v => (!(v > 0) ? 0 : BANDS.findIndex(([, lo, hi], i) => i > 0 && v > lo && v <= hi));
 const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1 };
 const NOISE_SIGMA = 0.2;
 // Bots are not the engine's opponent model (review of f662c66): each bot has
@@ -137,6 +184,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const policy = pol.rule;
   const simLeague = { teams, budget: league.budget - (league.slots.K + league.slots.DST) * league.minBid,
     minBid: league.minBid, slots: { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, BN: league.slots.BN } };
+  const totalOurSlots = Object.values(simLeague.slots).reduce((a, b) => a + b, 0);
   const pos = Object.fromEntries(Object.entries(prices.players).map(([k, p]) => [k, p.pos]));
   const me = Math.floor(uniform(seed, draft, "me") * teams);
   const state = {
@@ -150,6 +198,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const rosters = Array.from({ length: teams }, () => []);
   const ours = { buys: [], pushWins: 0, aboveValue: 0, aboveValueDollars: 0, aboveWalkAway: 0, drained: 0 };
   const rivalSales = [];
+  const sales = [];
   let nominator = Math.floor(uniform(seed, draft, "first") * teams);
   const openTotal = t => Object.values(t.open).reduce((a, b) => a + b, 0);
   // A team that still has open slots but no player left who fits them can
@@ -166,9 +215,9 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       key = plays.length ? plays[0].key : null;
     }
     if (!key) {
-      const can = state.available.filter(k => slotFor(nomTeam.open, pos[k]))
-        .sort((a, b) => (prices.market[b] || 0) - (prices.market[a] || 0) || (a < b ? -1 : 1)).slice(0, 3);
-      key = can[Math.floor(uniform(seed, draft, guard, "nom") * can.length)];
+      const can = rivalOrder(state.available.filter(k => slotFor(nomTeam.open, pos[k])), prices);
+      const h = uniform(seed, draft, guard, "nom-mix") < NOM_DRAW.w ? NOM_DRAW.short : NOM_DRAW.long;
+      key = can[rankDraw(can.length, uniform(seed, draft, guard, "nom"), h)];
     }
     if (!key) break;
     const cache = { ours: E.inflation(state, state.prices.ours), market: E.inflation(state, state.prices.market),
@@ -184,7 +233,16 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       let limit;
       let mode = "buy";
       if (t.id === me) {
-        const pf = E.pushFloors(state, key, { cache });
+        let myCache = cache;
+        if (pol.factor === "spenddown") {
+          // The board reads personalFactor unless ourFactor is "room", so the
+          // blend goes there. (Our own nominations, from nominationPlays,
+          // still use the plain personal factor.)
+          const share = (totalOurSlots - openTotal(state.teams[me])) / totalOurSlots;
+          myCache = { ...cache, ours: { ...cache.ours,
+            personalFactor: spendDownFactor(cache.ours.factor, cache.ours.personalFactor, share) } };
+        }
+        const pf = E.pushFloors(state, key, { cache: myCache });
         const row = pf;
         if (policy === "walkaway") limit = row.walkAway;
         else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : row.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
@@ -199,7 +257,9 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         const mk = E.inflatedPrice(prices.market[key], cache.market.factor, simLeague.minBid);
         const pl = E.inflatedPrice(prices.platform[key], cache.platform.factor, simLeague.minBid);
         const room = mk != null && pl != null ? mk * (1 - blend) + pl * blend : (mk ?? pl ?? simLeague.minBid);
-        limit = Math.min(mb, Math.floor(room * noise * need * tend + 1e-9));
+        // Math.round (vs floor) spreads bids on cheap players across a 2-unit
+        // range instead of collapsing them to a single integer.
+        limit = Math.min(mb, Math.round(room * noise * need * tend));
         if (t.id === nominator) limit = Math.max(limit, simLeague.minBid);
         bids.push({ id: t.id, limit: Math.max(0, limit) });
       }
@@ -218,6 +278,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     team.open[slot] -= 1;
     team.budgetLeft -= price;
     rosters[win.id].push(key);
+    sales.push({ band: bandOf(realPrices.market[key]), price, ours: win.id === me });
     state.available = state.available.filter(k => k !== key);
     if (win.id !== me && live.length > 1 && live[1].id === me) {
       // We set the price: what the winner would have paid without us.
@@ -263,6 +324,13 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     filled: openTotal(state.teams[me]) === 0,
     openLeft: Object.fromEntries(Object.entries(state.teams[me].open).filter(([, v]) => v > 0)),
     sales: guard, poolLeft: state.available.length,
+    // Cheap-end diagnostics by real market band: players sold, dollars paid,
+    // mean position in the sale order (0 = first sale, 1 = last), our buys.
+    bands: BANDS.map((_, b) => {
+      const s = sales.map((x, i) => ({ ...x, at: i / Math.max(1, sales.length - 1) })).filter(x => x.band === b);
+      return { n: s.length, paid: s.reduce((t, x) => t + x.price, 0), at: s.reduce((t, x) => t + x.at, 0),
+        oursN: s.filter(x => x.ours).length, oursPaid: s.filter(x => x.ours).reduce((t, x) => t + x.price, 0) };
+    }),
   };
 }
 
@@ -292,6 +360,13 @@ function summarize(runs) {
     aboveWalkAway: mean("aboveWalkAway"), drained: mean("drained"),
     rivalOverpay: mean("rivalOverpay"),
     filledShare: runs.filter(r => r.filled).length / runs.length,
+    // Per draft: players sold, mean price, mean sale position, our buys.
+    bands: Object.fromEntries(BANDS.map(([name], b) => {
+      const sum = f => runs.reduce((t, r) => t + r.bands[b][f], 0);
+      const n = sum("n");
+      return [name, { sold: n / runs.length, meanPrice: n ? sum("paid") / n : null, meanAt: n ? sum("at") / n : null,
+        oursBought: sum("oursN") / runs.length, oursPaid: sum("oursPaid") / runs.length }];
+    })),
   };
 }
 
@@ -328,13 +403,25 @@ function main() {
     vsB[p.name] = Object.fromEntries(Object.entries(JUDGES).map(([j, f]) => [j, paired(allRuns[p.name], allRuns.B, f)]));
     vsB[p.name].truth = paired(truthRuns[p.name], truthRuns.B, "starterTruth");
   });
-  // Personal minus room inflation (same rule, walk-away), every judge.
-  const personalVsRoom = Object.fromEntries(Object.entries(JUDGES).map(([j, f]) => [j, paired(allRuns.walkaway, allRuns["walkaway-room"], f)]));
-  personalVsRoom.truth = paired(truthRuns.walkaway, truthRuns["walkaway-room"], "starterTruth");
+  // Factor contrasts under the same rule, every judge (JEG-1739).
+  const contrast = (a, b) => {
+    const out = Object.fromEntries(Object.entries(JUDGES).map(([j, f]) => [j, paired(allRuns[a], allRuns[b], f)]));
+    out.truth = paired(truthRuns[a], truthRuns[b], "starterTruth");
+    return out;
+  };
+  const personalVsRoom = contrast("walkaway", "walkaway-room");
+  const contrasts = {
+    "walkaway: personal - room": personalVsRoom,
+    "walkaway: spenddown - personal": contrast("walkaway-spenddown", "walkaway"),
+    "walkaway: spenddown - room": contrast("walkaway-spenddown", "walkaway-room"),
+    "B: personal - room": contrast("B", "B-room"),
+    "B: spenddown - personal": contrast("B-spenddown", "B"),
+    "B: spenddown - room": contrast("B-spenddown", "B-room"),
+  };
   process.stdout.write(JSON.stringify({ generated: new Date().toISOString(), data: "2026 data", league,
     drafts, seed, noiseSigma: NOISE_SIGMA, tendencySigma: TENDENCY_SIGMA, truthSigma: TRUTH_SIGMA,
     estimateSigma: ESTIMATE_SIGMA, opponentDefaults: E.OPPONENT_DEFAULTS, results, truthResults, vsB,
-    personalVsRoom }, null, 1));
+    nomDraw: NOM_DRAW, personalVsRoom, contrasts }, null, 1));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) main();

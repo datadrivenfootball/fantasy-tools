@@ -404,31 +404,45 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     import sbclient  # the CI shim (pipelines/gh_sbclient.py) or Muse's client
 
     def paged(table, select, order, schema=None):
-        rows, offset = [], 0
+        # Keyset pagination on `id` (UUID primary key) avoids deep-offset
+        # statement timeouts (JEG-2047). Requires the primary sort to be `id`
+        # so that id=gt.{last_id} pages are contiguous in sorted order.
+        if not (order == "id" or order.startswith("id,")):
+            raise ValueError(
+                f"paged() keyset pagination requires order starting with 'id', got {order!r}. "
+                "Use order='id' or order='id,<secondary>' (JEG-2047)."
+            )
+        select_with_id = select if select.startswith("id,") or ",id," in select or select.endswith(",id") else "id," + select
+        rows = []
+        last_id = None
         while True:
-            page = sbclient.get(table, f"?select={select}&order={order}&limit=1000&offset={offset}",
-                                schema=schema) if schema else \
-                sbclient.get(table, f"?select={select}&order={order}&limit=1000&offset={offset}")
+            keyset = f"&id=gt.{last_id}" if last_id else ""
+            qs = f"?select={select_with_id}&order={order}&limit=1000{keyset}"
+            page = sbclient.get(table, qs, schema=schema) if schema else sbclient.get(table, qs)
             rows.extend(page)
             if len(page) < 1000:
                 return rows
-            offset += 1000
+            last_id = page[-1]["id"]
 
     # Every saved version (HISTORY-WEEK-CAPTURE): the ingests write each
     # revision as an immutable bake, so reading the base tables (not the
     # latest-pull view) recovers a version replaced between two chain runs.
-    cols = "source,season,week,scoring,player_key,native_value,source_content_date,pulled_at,bake_id,qb_slots,league_teams,variant"
+    # id included so keyset pagination can read page[-1]["id"] (JEG-2047).
+    cols = "id,source,season,week,scoring,player_key,native_value,source_content_date,pulled_at,bake_id,qb_slots,league_teams,variant"
     grain = f"&season=eq.{SEASON}&league_teams=eq.12&qb_slots=eq.1&variant=eq.as_published"
 
     def published_rows(table, source_filter):
-        rows, offset = [], 0
+        # Keyset pagination on `id` to avoid deep-offset timeouts (JEG-2047).
+        rows = []
+        last_id = None
         while True:
+            keyset = f"&id=gt.{last_id}" if last_id else ""
             page = sbclient.get(table, f"?select={cols}&{source_filter}{grain}"
-                                       f"&order=id&limit=1000&offset={offset}")
+                                       f"&order=id&limit=1000{keyset}")
             rows.extend(page)
             if len(page) < 1000:
                 return rows
-            offset += 1000
+            last_id = page[-1]["id"]
 
     published = (published_rows("source_trade_values", "source=in.(fantasycalc,fantasypros,usatoday)")
                  + published_rows("cbs_trade_values", "source=eq.cbs"))
