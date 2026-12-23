@@ -382,7 +382,9 @@ async function main() {
   checkPlayers(p);
   writeFileSync(join(outDir, "players.json"), JSON.stringify(p));
   const grid = profile === "public" ? publicGrid(loaded, cells, today)
-    : { v: SCHEMA, build: loaded.build, grid: GRID, cells: cells.length };
+    // JEG-2102: the family DDF Value averages at the default cell, for the notice on /answers/ and the freshness page.
+    : { v: SCHEMA, build: loaded.build, grid: GRID, cells: cells.length,
+        ddf_basis: runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || null };
   if (profile === "public" && Object.keys(grid).join() !== PUBLIC_GRID_KEYS.join()) throw new Error("public grid keys changed");
   writeFileSync(join(outDir, "grid.json"), JSON.stringify(grid));
   process.stderr.write(`answer_tables${profile === "public" ? " (public" + (withPrior ? ", prior" : "") + ")" : ""}: ` +
