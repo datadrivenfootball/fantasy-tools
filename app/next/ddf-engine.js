@@ -80,7 +80,10 @@
           sum += finite(vorp[k]) ? vorp[k] : 0; vawN += 1;
         });
       } else {
-        CHARTS.forEach(function (k) { if (finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
+        // JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts DDF Value's charts version averages
+        // (not held), in CHARTS order.
+        var held = (ins.ddfByVersion && ins.ddfByVersion.charts && ins.ddfByVersion.charts.sources) || [];
+        CHARTS.forEach(function (k) { if (held.indexOf(k) >= 0 && finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
       }
       vaw = vawN >= 2 ? sum / vawN : null;
     }

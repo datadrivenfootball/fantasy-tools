@@ -131,7 +131,8 @@ def ddf_family(version: str, basis: str = "charts") -> str:
 def value_above_waivers(row: dict, basis: str = "charts", included: list = ()) -> float | None:
     """The site's Value above waivers for one run_pipeline row (answer_tables.cjs valueAboveWaivers and ddf-engine.js
     record() are the twins). JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis.
-    On "charts", the mean VORP of the four published charts that have one (unchanged, held charts too). On
+    On "charts", the mean VORP of the published charts DDF Value's charts version averages (JEG-2079: held
+    charts left out). On
     "projections", the projections version's sources plus, at 0, every current projection that prices his position but
     does not list him ("implied_zero"); one held for him, or whose holds are unknown (projection_holds), is skipped.
     `included` = the run's sources in order.
@@ -142,7 +143,8 @@ def value_above_waivers(row: dict, basis: str = "charts", included: list = ()) -
         vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in included
                 if k in own or k in row["implied_zero"]]
     else:
-        vals = [vorp[k] for k in PUBLISHED if _finite(vorp.get(k))]
+        # JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts version's (not held) charts.
+        vals = [vorp[k] for k in PUBLISHED if k in row["ddf"]["charts"]["sources"] and _finite(vorp.get(k))]
     total = 0.0
     for v in vals:
         total += v   # left to right, as the JS twins add

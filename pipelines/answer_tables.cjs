@@ -207,7 +207,11 @@ function projectionKeys(r, included) {
 function valueAboveWaivers(r, ddfBasis = "charts", included = []) {
   const vorp = r.vorp || {};
   if (ddfBasis !== "projections") {
-    const vals = CHART_KEYS.map((k) => vorp[k]).filter(finite);
+    // JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts DDF Value's charts version averages (in the week
+    // view, not on a red hold, a validation hold or a divergence exclusion), in CHART_KEYS order, so the sum is the
+    // same as before when nothing is held.
+    const charts = (r.ddfByVersion && r.ddfByVersion.charts && r.ddfByVersion.charts.sources) || [];
+    const vals = CHART_KEYS.filter((k) => charts.includes(k)).map((k) => vorp[k]).filter(finite);
     return vals.length < 2 ? null : mean(vals);
   }
   const keys = projectionKeys(r, included);

@@ -770,7 +770,9 @@
        (ddf-engine.js record(): every current projection pricing the position, a missing one at 0, none under 2). */
     var vawProjOn = snap.meta.ddfBasis === 'projections';
     var vawRec = vawProjOn && window.DDF && window.DDF.engine && window.DDF.engine.player ? window.DDF.engine.player(String(top.player_key)) : null;
-    var vawKeys = vawProjOn ? [] : snap.charts;
+    /* JEG-2079: on the charts basis a held chart is left out, as in DDF Value's charts version. */
+    var vawCharts = (vaw && vaw.ddfByVersion && vaw.ddfByVersion.charts && vaw.ddfByVersion.charts.sources) || [];
+    var vawKeys = vawProjOn ? [] : snap.charts.filter(function (s) { return vawCharts.indexOf(s) >= 0; });
     var vals = vaw && vaw.vorp ? vawKeys.map(function (s) { return vaw.vorp[s]; }).filter(num) : [];
     var vawFig = vawProjOn ? (vawRec && num(vawRec.vaw) ? vawRec.vaw : null)
       : (vals.length >= 2 && vals.length === vawKeys.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null);

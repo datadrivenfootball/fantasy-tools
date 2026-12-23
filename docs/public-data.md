@@ -111,7 +111,8 @@ basis is read at the default cell only; a cell whose current chart count differs
 ## Value above waivers follows the DDF basis (JEG-1992, Jeremy 2026-12-22)
 
 Jeremy, 2026-12-22, "Yes, use projections too": `vaw` uses the same family as `ddf`. On the charts basis it is
-unchanged (the mean VORP of the four charts that have one, held charts too). On the projections basis it is the mean
+unchanged (the mean VORP of the four charts that have one), except that since JEG-2079 (Jeremy, 2026-12-22, "Leave them
+out") a held chart is left out, as `ddf` does. On the projections basis it is the mean
 VORP of the projections version's own inputs (`ddfByVersion.projections.sources`: current, not hidden, pricing the
 player), the sources `ddf` averages then, except that every current projection pricing the position is an input and
 one whose list does not reach him counts 0 (projections are never missing; lead 2026-12-22; the row's `impliedZero`). A projection held for him (Razzball's

@@ -9,7 +9,8 @@ the projections version's own inputs: the current, not hidden, projection source
    as the week rule does) the public twin (answer_tables.cjs valueAboveWaivers), the private engine (ddf-engine.js
    record(), run in a vm on the model's rows) and the Python reference (value_reference.value_above_waivers on
    run_pipeline's rows) agree at 0, 1, 2 and 3 current charts, with a red hold and with a hidden projection. With 2 or
-   more current charts both JS engines equal the pre-change engines (BASE_COMMIT) byte for byte.
+   more current charts and nothing held both JS engines equal the pre-change engines (BASE_COMMIT) byte for byte.
+   JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): in a 2+ chart week a held chart is left out, as DDF Value does.
    Under 2 inputs it is null (lead's pick 2026-12-22, the Market Consensus rule of Jeremy 2026-12-11).
 2. Fingerprint (JEG-1992 option A): public_data_schema.linear_fit_findings flags a derived column that is a near-exact
    per-position linear transform of one source column (R^2 >= 0.9999). On the tracked source fixture it catches a
@@ -61,9 +62,12 @@ SCENARIOS = {
     "4 current": (PROJS + CHARTS, [], "charts"),
     "2 in view, 1 on a red hold": (PROJS + ["fantasycalc", "cbs"], ["cbs"], "projections"),
     "3 in view, 1 on a red hold": (PROJS + ["fantasycalc", "cbs", "usatoday"], ["usatoday"], "charts"),
+    "4 in view, 1 on a red hold": (PROJS + CHARTS, ["cbs"], "charts"),
     "1 current, a projection on a red hold": (PROJS + ["fantasycalc"], ["razzball"], "projections"),
     "1 current projection, no chart": (["espn"], [], "projections"),
 }
+# 2+ chart weeks with a chart on a red hold (JEG-2079) -> the held chart.
+HELD = {"3 in view, 1 on a red hold": "usatoday", "4 in view, 1 on a red hold": "cbs"}
 # Scenarios where Value above waivers has 1 input at most on every row.
 ONE_INPUT = ("1 current, a projection on a red hold", "1 current projection, no chart")
 
@@ -121,7 +125,7 @@ const store = () => { const m = new Map(); return {getItem: (k) => (m.has(k) ? m
     Object.entries(res.rows).forEach(([k, r]) => {
       tables[k] = baseTablesPath ? vaw(r) : vaw(r, res.ddfBasis, res.included);
       model[k] = {vorp: r.vorp, pos: r.pos, projections: r.ddfByVersion.projections.sources,
-        blended: r.ddfByVersion.blended.sources, implied: r.impliedZero || []};
+        blended: r.ddfByVersion.blended.sources, implied: r.impliedZero || [], charts: r.ddfByVersion.charts.sources};
     });
     out[name] = {basis: res.ddfBasis, tables, engine, model};
   }
@@ -224,7 +228,8 @@ class FollowsTheBasis(unittest.TestCase):
                         self.assertFalse(set(m["projections"]) & set(m["implied"]))
                         vals = [m["vorp"][s] if isinstance(m["vorp"].get(s), (int, float)) else 0.0 for s in keys]
                     else:
-                        vals = [m["vorp"][s] for s in CHARTS if isinstance(m["vorp"].get(s), (int, float))]
+                        keys = [c for c in CHARTS if c not in hid]   # JEG-2079: held charts left out
+                        vals = [m["vorp"][s] for s in keys if isinstance(m["vorp"].get(s), (int, float))]
                     self.assertEqual(self.js[name]["tables"][k], _mean(vals) if len(vals) >= 2 else None, k)
                     priced += self.js[name]["tables"][k] is not None
                 if name in ONE_INPUT:
@@ -292,18 +297,27 @@ class FollowsTheBasis(unittest.TestCase):
         self.assertGreater(one, 0)   # rows the old per-row rule made null
         self.assertTrue(all(v is not None for v in js["tables"].values()))
 
-    def test_charts_path_keeps_a_held_chart(self):
-        # Unchanged behavior, recorded: with 2+ current charts a chart on a red hold still counts in Value above
-        # waivers (DDF Value leaves it out). Whether to drop it is an open question on JEG-1992.
-        name = "3 in view, 1 on a red hold"
-        m, t = self.js[name]["model"], self.js[name]["tables"]
-        with_held = [k for k in t
-                     if isinstance(m[k]["vorp"].get("usatoday"), (int, float)) and m[k]["vorp"]["usatoday"] > 0]
-        self.assertTrue(with_held)
-        for k in with_held:
-            vals = [m[k]["vorp"][s] for s in CHARTS if isinstance(m[k]["vorp"].get(s), (int, float))]
-            self.assertEqual(t[k], _mean(vals))
-
+    def test_held_chart_left_out(self):
+        # JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): in a 2+ chart week a chart on a red hold is left out of
+        # Value above waivers, the same set DDF Value's charts version averages, in all three implementations.
+        for name, held in HELD.items():
+            js, rf = self.js[name], self.ref[name]["vaw"]
+            m, t = js["model"], js["tables"]
+            with self.subTest(name):
+                self.assertEqual(js["basis"], "charts")
+                moved = 0
+                for k in t:
+                    used = [c for c in CHARTS if c in m[k]["charts"]]
+                    self.assertNotIn(held, used)
+                    vals = [m[k]["vorp"][c] for c in used]
+                    self.assertEqual(t[k], _mean(vals) if len(vals) >= 2 else None, k)
+                    self.assertTrue(_close(rf[k], t[k]), (k, rf[k], t[k]))
+                    if k in js["engine"]:
+                        self.assertTrue(_close(js["engine"][k][0], t[k], 1e-9), k)
+                    held_v = m[k]["vorp"].get(held)
+                    with_held = vals + [held_v] if isinstance(held_v, (int, float)) else vals
+                    moved += t[k] is not None and len(with_held) > len(vals) and abs(_mean(with_held) - t[k]) > 1e-9
+                self.assertGreater(moved, 5)   # the held chart's VORP really moved the old figure
 
 HELD_KEY = "207"      # p2 (Razzball) does not list him; p1 (ESPN) does
 UNLISTED_KEY = "202"  # dropped from Razzball in the held scenarios, not held
@@ -434,13 +448,21 @@ class ChartsPathByteUnchanged(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_charts_basis_byte_equal(self):
-        cases = [n for n, sc in SCENARIOS.items() if sc[2] == "charts"]
-        self.assertEqual(len(cases), 4)
+        # Nothing held: byte-equal (JEG-2079 moves only a week with a held chart, below).
+        cases = [n for n, sc in SCENARIOS.items() if sc[2] == "charts" and not sc[1]]
+        self.assertEqual(len(cases), 3)
         for name in cases:
             with self.subTest(name):
                 self.assertEqual(json.dumps(self.now[name]["tables"]), json.dumps(self.base[name]["tables"]))
                 self.assertEqual(json.dumps(self.now[name]["engine"], sort_keys=True),
                                  json.dumps(self.base[name]["engine"], sort_keys=True))
+
+    def test_held_chart_week_differs_from_base(self):
+        for name in HELD:
+            with self.subTest(name):
+                self.assertNotEqual(json.dumps(self.now[name]["tables"]), json.dumps(self.base[name]["tables"]))
+                self.assertNotEqual(json.dumps(self.now[name]["engine"], sort_keys=True),
+                                    json.dumps(self.base[name]["engine"], sort_keys=True))
 
     def test_fallback_differs_from_base(self):
         for name in ("0 current", "1 current"):
