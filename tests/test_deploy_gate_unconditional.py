@@ -12,6 +12,7 @@ was still present and the rendered gate was missing, and PASSES after the fix.
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -65,6 +66,7 @@ ARTIFACT_NAME = "ddf-site-${{ github.sha }}-${{ github.run_attempt }}"
 # commit is an automated data commit ("Automated ...").
 SUCCESS_GUARD = '[ "$BUILD_RESULT" = "success" ]'''
 PUBLISH_COMMAND = "wrangler@3 pages deploy dist --project-name ddf --branch main"
+UPLOAD_PATHS = "          path: |\n            dist\n            functions\n"
 OWNER_GUARD = 'if [ "$DEPLOY_OWNER" != "github" ]; then'
 CODE_GUARD = '*) [ "$SHARD_RESULT" = "success" ] ;;'
 
@@ -109,13 +111,15 @@ def pages_problems(text):
     uploads = [b for b in build_blocks if "uses: actions/upload-artifact@" in b]
     if len(uploads) != 1 or uploads[0] != build_blocks[-1]:
         problems.append("build must upload exactly once, after all checks, as its last step")
-    elif (setting(uploads[0], "path") != "dist" or setting(uploads[0], "name") != ARTIFACT_NAME):
+    elif (UPLOAD_PATHS not in uploads[0] or setting(uploads[0], "name") != ARTIFACT_NAME):
         problems.append("upload must contain the build dist under its exact artifact name")
+    elif "          include-hidden-files: true" not in uploads[0]:
+        problems.append("upload must include dist/.well-known")
     if not re.search(r"^    outputs:\n      artifact-name: " + re.escape(ARTIFACT_NAME) + "$", build, re.M):
         problems.append("build must expose its uploaded artifact name for partial reruns")
     if text.count("uses: actions/upload-artifact@") != 1:
         problems.append("only build may upload the publication artifact")
-    if text.count(PUBLISH_COMMAND) != 1:
+    if text.count(PUBLISH_COMMAND + "\n") != 1 or len(re.findall(r"wrangler\S*\s+(?:pages\s+)?(?:deploy|publish)", text)) != 1:
         problems.append("only deploy may publish")
     if re.search(r"deploy-pages|configure-pages|upload-pages-artifact|pages: write", text):
         problems.append("GitHub Pages is retired")
@@ -141,7 +145,7 @@ def pages_problems(text):
         if (OWNER_GUARD not in publish
                 or setting(publish, "DEPLOY_OWNER") != "${{ vars.DDF_DEPLOY_OWNER }}"):
             problems.append("deploy must publish only when GitHub owns the deploy")
-        if "uses: actions/download-artifact@v4" not in download or setting(download, "path") != "dist":
+        if "uses: actions/download-artifact@v4" not in download or setting(download, "path") != ".":
             problems.append("deploy must publish the downloaded build")
         if setting(download, "name") != "${{ needs.build.outputs.artifact-name }}":
             problems.append("deploy must consume the successful build's exact artifact name")
@@ -236,13 +240,47 @@ class PagesParallelValidationTest(unittest.TestCase):
                         self.assertEqual(result.returncode == 0,
                                          build == "success" and (shard == "success" or data_commit))
 
+    def test_actual_publish_step_only_deploys_main_when_github_owns_it(self):
+        publish = steps(job(PAGES, "deploy"))[2].split("        run: |\n", 1)[1]
+        script = "\n".join(line[10:] for line in publish.splitlines())
+        good = {"DEPLOY_OWNER": "github", "GITHUB_REF": "refs/heads/main",
+                "CLOUDFLARE_API_TOKEN": "t", "CLOUDFLARE_ACCOUNT_ID": "a"}
+        cases = [({}, (), 0, True),
+                 ({"DEPLOY_OWNER": ""}, (), 0, False),
+                 ({"DEPLOY_OWNER": "mac"}, (), 0, False),
+                 ({"GITHUB_REF": "refs/heads/some-branch"}, (), 1, False),
+                 ({"CLOUDFLARE_API_TOKEN": ""}, (), 1, False),
+                 ({"CLOUDFLARE_ACCOUNT_ID": ""}, (), 1, False),
+                 ({}, ("functions/arc",), 1, False),
+                 ({}, ("dist/index.html",), 1, False)]
+        for change, missing, code, published in cases:
+            with self.subTest(change=change, missing=missing), tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                for name in ("bin", "dist", "functions"):
+                    (tmp / name).mkdir()
+                if "dist/index.html" not in missing:
+                    (tmp / "dist/index.html").write_text("x")
+                if "functions/arc" not in missing:
+                    (tmp / "functions/arc").mkdir()
+                npx = tmp / "bin/npx"
+                npx.write_text("#!/bin/sh\necho \"$@\" > called\n")
+                npx.chmod(0o755)
+                result = subprocess.run(["bash", "-e", "-c", script], cwd=tmp, capture_output=True, text=True,
+                                        env={**os.environ, **good, **change, "PATH": f"{tmp}/bin:{os.environ['PATH']}"})
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertEqual((tmp / "called").exists(), published)
+
     def test_artifact_must_come_from_the_rendered_build(self):
         upload = get_step(steps(job(PAGES, "build")), "uses: actions/upload-artifact@")
         gate = get_step(steps(job(PAGES, "build")), "tests/rendered_gate/gate.mjs")
         # Move the upload before the rendered gate: the published bytes were never gated.
         mutated = PAGES.replace(upload, "", 1).replace(gate, upload + "\n" + gate, 1)
         self.assertCaught(mutated, "after all checks")
-        for old, new, fragment in (("          path: dist", "          path: output", "build dist"),
+        for old, new, fragment in (("            dist\n            functions\n", "            output\n            functions\n", "build dist"),
+                                   ("            functions\n", "", "build dist"),
+                                   ("          include-hidden-files: true", "          include-hidden-files: false", "well-known"),
+                                   (PUBLISH_COMMAND, PUBLISH_COMMAND + " || true", "only deploy may publish"),
+                                   (PUBLISH_COMMAND, PUBLISH_COMMAND + "\n          wrangler pages deploy dist", "only deploy may publish"),
                                    ("          name: " + ARTIFACT_NAME, "          name: other", "exact artifact name"),
                                    ("      artifact-name: " + ARTIFACT_NAME, "      artifact-name: other", "partial reruns"),
                                    ("name: ${{ needs.build.outputs.artifact-name }}", "name: other", "successful build's exact artifact name")):

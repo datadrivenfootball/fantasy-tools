@@ -123,7 +123,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ddf-site-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist
+          # functions/ serves /arc/; wrangler reads it from the working directory.
+          path: |
+            dist
+            functions
           include-hidden-files: true  # dist/.well-known
           if-no-files-found: error
           retention-days: 7
@@ -200,7 +203,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.artifact-name }}
-          path: dist
+          path: .
       - name: Publish to ddf.galleryparkholdings.com (Cloudflare Pages)
         env:
           DEPLOY_OWNER: ${{ vars.DDF_DEPLOY_OWNER }}
@@ -210,6 +213,14 @@ jobs:
           if [ "$DEPLOY_OWNER" != "github" ]; then
             echo "::notice title=Checked, not published::DDF_DEPLOY_OWNER is not 'github', so the Mac publishes the site (ci/local/deploy-cloudflare.sh)."
             exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error title=Site not published::only main may publish, not $GITHUB_REF."
+            exit 1
+          fi
+          if [ ! -f dist/index.html ] || [ ! -d functions/arc ]; then
+            echo "::error title=Site not published::the build artifact is missing dist/ or functions/arc (which serves /arc/)."
+            exit 1
           fi
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error title=Site not published::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing from the repo secrets."
