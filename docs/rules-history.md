@@ -11,6 +11,11 @@ each topic.
 
 ## Merging
 
+- 2026-12-23: either full gate counts (JEG-2101, answers JEG-2056). GitHub
+  Actions works again and runs the same checks in parallel, while the Mac gates
+  one PR at a time. `merge-pr.sh` accepts GitHub's `preview` and `v2-render` on
+  the exact head when the Mac has no result there. This replaces the
+  2026-11-29 "Local gate is enough" setup as the only path.
 - 2026-12-12: "I don't want to approve any merges" (Jeremy, Claude Duet chat,
   JEG-1949). **This is the current rule.** A PR merges once the local gate is
   green on its exact head and it has the review its risk tier requires, with

@@ -4,8 +4,11 @@
 # Jeremy, 2026-11-29: "Local gate is enough." This is the only way agents should
 # merge code while the org is flagged. It refuses unless:
 #   - the PR is open, not a draft, targets main and GitHub says it merges cleanly;
-#   - ci/local/pr-gate.sh passed at the PR's current head commit (the automatic
-#     gate in ci/local/triggers.py or a manual run; result in ~/ddf-runner/gates/results).
+#   - one full gate passed at the PR's current head commit (JEG-2101). Either
+#     ci/local/pr-gate.sh on this Mac (automatic from ci/local/triggers.py or a
+#     manual run; result in ~/ddf-runner/gates/results), or, when the Mac has no
+#     result for that head, GitHub's own `preview` and `v2-render` checks with no
+#     other GitHub Actions check failing or unfinished. A Mac failure always blocks.
 # Then it squash-merges with --admin (the required checks are pinned to the GitHub
 # Actions app, so nothing we post can satisfy them), pinned to the gated commit.
 # Merges run one at a time. A merged PR is a human commit on main, so the poller
@@ -53,6 +56,31 @@ print(d["state"], d["isDraft"], d["baseRefName"], d["headRefOid"])')
 [ "${mergeable}" = "MERGEABLE" ] || fail "PR ${PR} is ${mergeable}: merge origin/main into the branch, fix conflicts, push (the gate reruns on the new head)"
 
 result="$(cat "${GATE_RESULTS}/${sha}" 2>/dev/null || true)"
+# github_gate: prints "passed", or why GitHub's checks at ${sha} do not count.
+# Only the newest run of each check counts, and only runs by GitHub Actions.
+github_gate() {
+  gh api --paginate --slurp "repos/${SLUG}/commits/${sha}/check-runs?per_page=100" | SHA="${sha}" python3 -c '
+import json, os, sys
+newest = {}
+for page in json.load(sys.stdin):
+    for run in page["check_runs"]:
+        if (run.get("app") or {}).get("slug") != "github-actions" or run.get("head_sha") != os.environ["SHA"]:
+            continue
+        old = newest.get(run["name"])
+        if old is None or run["id"] > old["id"]:
+            newest[run["name"]] = run
+problems = []
+for name in ("preview", "v2-render"):
+    if name not in newest:
+        problems.append(name + " has not reported")
+for name, run in sorted(newest.items()):
+    state = run["conclusion"] if run["status"] == "completed" else run["status"]
+    allowed = ("success",) if name in ("preview", "v2-render") else ("success", "skipped", "neutral")
+    if state not in allowed:
+        problems.append(name + " is " + str(state))
+print("; ".join(problems) or "passed")'
+}
+
 case "${result}" in
   passed\ draft-lane*)
     # Draft-lane result: re-verify the PR is still draft-only at this head (JEG-1955).
@@ -62,13 +90,17 @@ case "${result}" in
     printf '%s\n' "${pr_files}" \
       | python3 "${SCRIPT_DIR}/draft_gate.py" --check-draft-only /dev/stdin \
       || fail "gate was draft-lane but the PR now touches non-draft paths; re-gate with the full gate: bash ci/local/pr-gate.sh --pr ${PR} ${sha}"
-    ;;
-  passed*) ;;
+    gate="Mac draft gate" ;;
+  passed*) gate="Mac gate" ;;
   failed*) fail "the local gate FAILED at ${sha:0:9}: ${result#* * * }" ;;
-  *) fail "no local gate result for head ${sha:0:9} yet. The poller gates open PRs one at a time (about 70 min each); or run: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
+  "")
+    github="$(github_gate)" || fail "could not read GitHub's checks at ${sha:0:9}, and the Mac gate has no result for it"
+    [ "${github}" = "passed" ] || fail "no Mac gate result for head ${sha:0:9}, and GitHub's checks are not green: ${github}. Wait for either one, or run: bash ci/local/pr-gate.sh --pr ${PR} ${sha}"
+    gate="GitHub preview and v2-render" ;;
+  *) fail "unrecognised gate result for ${sha:0:9}: ${result}" ;;
 esac
 
-echo "merge-pr: gate passed at ${sha:0:9}; squash-merging PR ${PR}"
+echo "merge-pr: gate passed at ${sha:0:9} (${gate}); squash-merging PR ${PR}"
 gh pr merge "${PR}" --repo "${SLUG}" --admin --squash --match-head-commit "${sha}"
 merged="$(gh pr view "${PR}" --repo "${SLUG}" --json mergeCommit --jq .mergeCommit.oid)"
 echo "merge-pr: merged as ${merged}. The site deploy takes about 5 to 6 minutes, longer when the runner is busy; log: ~/Library/Logs/ddf-runner/*-trigger-pages.yml.log"
