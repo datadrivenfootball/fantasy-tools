@@ -1635,7 +1635,9 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
             adj[key], why = row_value(src, d, i, pos, "adjusted")
             vorp[key], _ = row_value(src, d, i, pos, "vorp_display")
             if why:
-                reasons[key] = why
+                # Held is not unlisted (JEG-2098), as value-model.js rowCell says.
+                held = src.family == "projection" and i in (src.held or ())
+                reasons[key] = f"{src.label} projects this player, but we hold its number back" if held else why
             pl = d["players"].get(i)
             if pl is not None and pl["imputed"]:
                 e = d["positions"][pos]["imputation_ratios"][i]

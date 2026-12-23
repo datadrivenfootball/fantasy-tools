@@ -1364,6 +1364,17 @@
     return Object.keys(current.values || {}).map(Number).concat(current.held);
   }
 
+  // Why a projection we hold back for a player is missing, in plain words, or null when we do not hold it (JEG-2098:
+  // the page said "doesn't project this player"). `player` = his players row. The hold: bake_players.py
+  // razzball_outlier_reason (JEG-555).
+  function projectionMissReason(source, label, player) {
+    if (source === "razzball" && player && player.rz_held) {
+      return label + " projects this player, but we hold its number back: it is under 60% of the average of the other"
+        + " projections, most likely because it assumes he misses games";
+    }
+    return null;
+  }
+
   function runValuePipeline(input) {
     var setting = input.setting || {};
     var players = input.players || {};
@@ -2004,6 +2015,10 @@
         return { status: "no_players", reason: o.label + " doesn't price " + pos };
       }
       if (o.family === "projection") {
+        // Held is not unlisted (JEG-2098); the page adds why (projectionMissReason).
+        if (heldBy[src] && heldBy[src][key]) {
+          return { status: "held", reason: o.label + " projects this player, but we hold its number back" };
+        }
         return { status: "unlisted", reason: o.label + " doesn't project this player" };
       }
       return { status: "below_depth", reason: "Below rosterable depth; " + o.label + " doesn't list him" };
@@ -2565,6 +2580,7 @@
     VP_PIE_PER_STARTING_SLOT: VP_PIE_PER_STARTING_SLOT,
     projectionHolds: projectionHolds,
     savedProjectionHolds: savedProjectionHolds,
+    projectionMissReason: projectionMissReason,
     runValuePipeline: runValuePipeline,
     applyDdfOverride: applyDdfOverride,
     normalizeOverride: normalizeOverride,
