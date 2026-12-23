@@ -170,7 +170,7 @@ jobs:
             echo "Every capture due is stored: no backstop."; exit 0
           fi
           echo "::warning title=projection capture backstop::a capture is missing at the pre-kickoff check; pulling CBS and Razzball"
-          python3 pipelines/pull_cbs_ros_projections.py --date "$(date -u +%F)" --out-dir /tmp/cbsros_snapshot
+          python3 pipelines/pull_cbs_ros_projections.py --out-dir /tmp/cbsros_snapshot
           python3 pipelines/pull_razzball_ros.py --out-dir /tmp/razzball
           python3 pipelines/capture_projections_only.py --cbs /tmp/cbsros_snapshot --razzball /tmp/razzball
 

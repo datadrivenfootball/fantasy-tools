@@ -241,3 +241,24 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   Rule"). Each source gets: raw snapshot format, parser/normalizer,
   fail-closed identity matching, reference artifact update, and a test proving
   nulls, zeros, and player keys behave correctly.
+- Post-rebuild validation (`make validate-data` in rebuild-chain.yml) runs the
+  unit tests against the freshly rebuilt candidate fixture, not the committed
+  one. A test that builds rows from `data/fixtures/current/` must pick the
+  players it needs by value (for example the anchor's top N per position),
+  never by key order: dict order is alphabetical, and a new snapshot can make
+  the first N names all worthless. JEG-2026 (2026-12-21): ESPN's Dec 21
+  snapshot priced none of the 12 alphabetical full_12 TEs, the USA Today
+  reindex test fed an all-zero TE pie, the reindex failed closed as designed,
+  and no rebuild published from 00:24 UTC that day. To replay a failed chain's
+  candidate, extract `data/fixtures/current/*.json` from the tarball in
+  `~/ddf-runner/artifacts/<run>/1/candidate-evidence/candidate-evidence.zip`.
+- Snapshot vintages are New York calendar days (`nfl_week.today_ny`), the same
+  calendar as the content week (Tuesday flip). Never pass `date -u +%F` as a
+  vintage: from 00:00 UTC Tuesday to midnight ET Monday that is already the
+  next week. JEG-2044 (2026-12-22): a CBS ROS pull at 03:26 UTC Monday night
+  was filed as Week 16, matched the Week 15 capture, and post-rebuild
+  validation (`test_week_history` "prior week identical to the served
+  values") correctly refused to publish.
+  Capture weeks (`capture_calendar` in the CBS ROS and Razzball savers) use
+  the same New York day; `pipelines/lib/projection_capture.py` phase and
+  due-window math is still UTC (JEG-2045).

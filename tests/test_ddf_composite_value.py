@@ -51,21 +51,29 @@ from __future__ import annotations
 
 import json
 import unittest
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
-from pipelines.nfl_week import content_week, content_week_start
+from pipelines.nfl_week import content_week, content_week_start, today_ny
 from tests._dist_server import DIST, serve
 from tests import _render_env  # noqa: E402
 from tests._holds import HOLD_FIELDS  # noqa: E402
 
 
+def page_day() -> str:
+    """The New York day the page runs on. product-data.js todayIsoDay takes the
+    New York date; the machine's date (UTC on CI) says week N+1 from 00:00 UTC
+    Tuesday while the page still says week N (JEG-1152). JEG-1930: the day comes
+    from nfl_week.today_ny(), which honours DDF_NOW, and run() pins the page's
+    clock (window.TRADE_VALUE_TODAY) to it. In the PR gate DDF_NOW is the data
+    snapshot's time, so the bumped charts, the history the page reads and the
+    page's own week agree. On the wall clock the bump went to the calendar week
+    while the snapshot's saved weeks stop earlier, so every chart lost its prior
+    week."""
+    return today_ny().isoformat()
+
+
 def page_week() -> int:
-    """The content week the page is on: product-data.js todayIsoDay takes the
-    New York date. content_week() alone takes the machine's date (UTC on CI),
-    which says week N+1 from 00:00 UTC Tuesday while the page still says
-    week N, so the bumped charts read as a week ahead (JEG-1152)."""
-    return content_week(datetime.now(ZoneInfo("America/New_York")).date())
+    """The content week the page is on (page_day's week)."""
+    return content_week(today_ny())
 
 
 def setUpModule():
@@ -582,6 +590,8 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
         try:
             with serve(DIST, overrides) as base:
                 page = browser.new_page(viewport={"width": 1280, "height": 900})
+                # JEG-1930: the page's week is page_week(), the week the fixture was bumped to.
+                page.add_init_script(f"window.TRADE_VALUE_TODAY = {json.dumps(page_day())};")
                 if init_script:
                     page.add_init_script(init_script)
                 errors = []
