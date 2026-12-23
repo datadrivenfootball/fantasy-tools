@@ -241,3 +241,34 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   Rule"). Each source gets: raw snapshot format, parser/normalizer,
   fail-closed identity matching, reference artifact update, and a test proving
   nulls, zeros, and player keys behave correctly.
+- Post-rebuild validation (`make validate-data` in rebuild-chain.yml) runs the
+  unit tests against the freshly rebuilt candidate fixture, not the committed
+  one. A test that builds rows from `data/fixtures/current/` must pick the
+  players it needs by value (for example the anchor's top N per position),
+  never by key order: dict order is alphabetical, and a new snapshot can make
+  the first N names all worthless. JEG-2026 (2026-12-21): ESPN's Dec 21
+  snapshot priced none of the 12 alphabetical full_12 TEs, the USA Today
+  reindex test fed an all-zero TE pie, the reindex failed closed as designed,
+  and no rebuild published from 00:24 UTC that day. To replay a failed chain's
+  candidate, extract `data/fixtures/current/*.json` from the tarball in
+  `~/ddf-runner/artifacts/<run>/1/candidate-evidence/candidate-evidence.zip`.
+- Snapshot vintages are New York calendar days (`nfl_week.today_ny`), the same
+  calendar as the content week (Tuesday flip). Never pass `date -u +%F` as a
+  vintage: from 00:00 UTC Tuesday to midnight ET Monday that is already the
+  next week. JEG-2044 (2026-12-22): a CBS ROS pull at 03:26 UTC Monday night
+  was filed as Week 16, matched the Week 15 capture, and post-rebuild
+  validation (`test_week_history` "prior week identical to the served
+  values") correctly refused to publish.
+  Capture weeks (`capture_calendar` in the CBS ROS and Razzball savers) use
+  the same New York day, and so do `projection_capture.capture_phase`
+  (Sunday = the New York Sunday) and `required_cells` (the current week is
+  `capture_week(now)`). The due times stay UTC clock times on the week's
+  dates, because the schedules they follow (pg_cron) run in GMT (JEG-1377).
+  JEG-2045 (2026-12-22): before JEG-2044 eight CBS and four Razzball
+  Monday-night pulls held the next week's midweek slot. Weeks 13-16 were
+  re-filed or removed (stage 1 of `tools/jeg2045_redate_captures.py`, backup
+  in `source_projection_captures_jeg2045_backup`); the seven batches of
+  weeks 7-12 (stage 2) follow once the dated `EXCEPTED_GAPS` for the slots
+  they empty (cbs week 12, razzball weeks 8 and 10: captures lost to the UTC
+  bug) are on main (Jeremy 2026-12-22, "A"). Saturday-night pulls (Sunday in UTC)
+  still hold some `sunday` slots; see the follow-up on JEG-2045.

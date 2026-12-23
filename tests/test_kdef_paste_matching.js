@@ -41,7 +41,7 @@ const ROWS = [
 ];
 const KICKERS = {defenses: [], kickers: [
   {name: "Jason Sanders", team: "MIA"}, {name: "Jake Bates", team: "DET"}, {name: "Tyler Bass", team: "BUF"},
-  {name: "Brandon McManus", team: "GB"}]};
+  {name: "Brandon McManus", team: "GB"}, {name: "Chris Boswell", team: "PIT"}]};
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -192,6 +192,26 @@ test("league paste with the kicker list: a bare kicker line is a kicker, not a t
   assert.deepStrictEqual(res.teams.map(t => t.name.replace(/ \(.*\)$/, "")), ["Kick Six", "Field Goal Unit"]);
   assert.deepStrictEqual(res.teams[1].players.map(p => p.name), ["Shedeur Sanders", "Bijan Robinson"]);
   assert.ok(res.teams[1].unmatched.some(u => u.reason === "kdef" && u.pos === "K" && u.line === "Jason Sanders"));
+}));
+// JEG-1718: on main a kicker written "K. Boswell" was read as nothing, and in a bare-name paste as the next team's name
+// (Team 2 became "K. Boswell" and lost its own name).
+test("an initial-form kicker line is that kicker: K. Boswell, C. Boswell, K K. Boswell", () => withKickers(() => {
+  ["K. Boswell", "C. Boswell", "K K. Boswell", "C Boswell"].forEach(line => {
+    const res = read(line);
+    assert.deepStrictEqual(ids(res), [], line);
+    assert.deepStrictEqual(res.unmatched.map(u => [u.pos, u.team]), [["K", "PIT"]], line);
+  });
+  assert.deepStrictEqual(read("D. Boswell").unmatched, [], "an initial that fits no kicker is not guessed");
+  assert.deepStrictEqual(ids(read("K. Walker")), [20], "K. Walker is still Kenneth Walker");
+  assert.deepStrictEqual(ids(read("J. Sanders")), [3925], "an initial that reaches a player keeps the player");
+}));
+test("league paste: a K. Boswell line is its team's kicker, never the next team's name", () => withKickers(() => {
+  const table = ROWS.map(r => `${r.name}|${r.pos}|${r.team}|${r.player_key}`);
+  const text = ["Team 1", "Josh Allen", "Bijan Robinson", "K. Boswell", "Team 2", "Derrick Henry", "Tucker Kraft", "Jake Bates"].join("\n");
+  const res = LP.read(text, ROWS, {table});
+  assert.ok(res.ok, res.reason);
+  assert.deepStrictEqual(res.teams.map(t => t.name), ["Team 1", "Team 2"]);
+  assert.deepStrictEqual(res.teams.map(t => t.unmatched.filter(u => u.reason === "kdef").map(u => u.key)), [["x:K:PIT"], ["x:K:DET"]]);
 }));
 test("Sleeper import blocks ('Name POS TEAM'): the kicker is a kicker, the TE is the TE", () => {
   const res = LP.fromBlocks([{name: "A", text: "Jason Sanders K MIA\nJa'Tavion Sanders TE CAR"}, {name: "B", text: "MIA Defense DEF\nJosh Allen QB BUF"}], ROWS);

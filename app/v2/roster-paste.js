@@ -193,7 +193,12 @@
       DEFENSE_NAME_TEAM[m] = code;
       DEFENSE_NAME_TEAM[c] = code;   // "miami", or the whole name where the city key carries it ("new york jets")
       if (c.slice(-m.length - 1) !== " " + m) { DEFENSE_NAME_TEAM[c + " " + m] = code; DEFENSE_CITY[c] = true; }
+      // JEG-1718: the short forms platforms print ("NY Giants", "LA Rams", "KC Chiefs", "PIT Steelers")
+      DEFENSE_NAME_TEAM[code.toLowerCase() + " " + m] = code;
     }
+    DEFENSE_NAME_TEAM["ny giants"] = "NYG"; DEFENSE_NAME_TEAM["ny jets"] = "NYJ";
+    DEFENSE_NAME_TEAM["la rams"] = "LAR"; DEFENSE_NAME_TEAM["la chargers"] = "LAC";
+    DEFENSE_NAME_TEAM["jax jaguars"] = "JAC"; DEFENSE_NAME_TEAM["wsh commanders"] = "WAS";
   })();
   // index (optional): a city alone is a defense only when no player's name holds that word ("Washington": Malik and
   // Darnell Washington); then it is left to the caller as a name (cityHolders).
@@ -204,6 +209,7 @@
   }
   function defenseKey(text) {
     return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()
+      .replace(/^(bn|be|bench|ir|res)\s+/, "")   // a bench slot before the name ("BN Steelers", JEG-1718)
       .replace(/\s+(d st|dst|def|defense|defence)$/, "").trim();
   }
   // The players whose names hold a city's words ("washington" -> Malik Washington, Darnell Washington).
@@ -220,6 +226,17 @@
     var data = root && root.TradeValueKDef, out = {};
     ((data && data.kickers) || []).forEach(function (k) { if (k && k.name) out[normName(k.name)] = normTeam(k.team) || ""; });
     return out;
+  }
+  // JEG-1718: "k boswell" / "c boswell" (an initial, or the K slot, and a kicker's surname) -> that kicker's
+  // {name, team} when exactly one kicker fits; else null.
+  function kickerByInitial(normed, kickers) {
+    var m = /^([a-z]) ([a-z].*)$/.exec(String(normed).replace(/^k (?=[a-z] )/, ""));   // "K K. Boswell": the K slot first
+    if (!m) return null;
+    var fits = Object.keys(kickers).filter(function (n) {
+      var sp = n.indexOf(" ");
+      return sp > 0 && n.slice(sp + 1) === m[2] && (n[0] === m[1] || m[1] === "k");
+    });
+    return fits.length === 1 ? {name: fits[0], team: kickers[fits[0]]} : null;
   }
 
   /** Generate search names for a DEF entry. */
@@ -1441,6 +1458,12 @@
             for (var kc2 = ks2; kc2 < ks2 + kw2; kc2++) consumed[kc2] = true;
             reported = true;
           }
+        }
+        // "K. Boswell": no player has the name, one kicker has the surname and the initial (or K) fits
+        var byInitial = !reported && !foundOnLine.length && !offPosition ? kickerByInitial(normName(cleaned), kickers) : null;
+        if (byInitial) {
+          unmatched.push({line: trimmed, reason: "kicker not matched", pos: "K", team: hints.teamHint || byInitial.team});
+          reported = true;
         }
         var defTeam = !reported && !foundOnLine.length ? defenseLineTeam(cleaned, index) : null;
         if (defTeam) {

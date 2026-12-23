@@ -62,7 +62,7 @@ jobs:
           flag="--dry-run"
           [ "$EVENT_MODE" = "write" ] && flag=""
           attempt=1
-          until python3 pipelines/pull_cbs_ros_projections.py --date "$(date -u +%F)" --out-dir /tmp/cbsros_snapshot &&
+          until python3 pipelines/pull_cbs_ros_projections.py --out-dir /tmp/cbsros_snapshot &&
                 python3 pipelines/pull_razzball_ros.py --out-dir /tmp/razzball &&
                 python3 pipelines/capture_projections_only.py --cbs /tmp/cbsros_snapshot --razzball /tmp/razzball $flag; do
             if [ "$attempt" -ge 3 ]; then
