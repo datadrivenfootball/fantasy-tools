@@ -73,6 +73,7 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
 <section id="settings">
 <h1>League settings</h1>
 <div class="paste-notice" id="paste-notice" role="status" hidden></div>
+<p class="muted" id="weeks-note" role="status" hidden></p>
 <div class="st-sum" id="settings-summary" hidden><div class="st-sum-top"><span class="st-src" id="settings-source"></span><button type="button" class="st-edit" id="settings-edit" aria-controls="editor" aria-expanded="false">Edit</button></div><p class="st-sum-vals" id="settings-values"></p><p class="st-sum-note" id="settings-note"></p></div>
 <p class="muted" id="roster-optional">Roster sizes are optional. Unless you change them, we use a standard roster: <span id="std-roster-text">1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 1 K, 1 DEF, 7 bench</span>. You can change any of it below, or just continue. Leagues you import or paste fill in their own sizes.</p>
 <div class="fit-notice" id="fit-notice" role="status" hidden></div>
@@ -180,6 +181,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
 <script src="ddf-engine.js" defer></script>
 <script src="ddf-league.js" defer></script>
 <script src="league-paste.js" defer></script>
+<script src="league-state.js" defer></script>
 <script type="module">
 /* League settings on the live engine (JEG-1539): the form shows the league's settings (a link's own settings, else the
    engine's saved settings, ddf.v2.league-settings) and confirming writes them through DDF.league.setSettings, which calls
@@ -265,6 +267,17 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     DDF.state.set('pasted', rec);
     showPaste();
   }
+  /* JEG-1685: the ES-12 weeks a league's season state filled (Sleeper import), with where they came from and as of when.
+     Shown only while the weeks in use are still those values: a week the reader changed elsewhere is theirs, not the league's. */
+  function showWeeks(c) {
+    const box = $('weeks-note'), w = c && c.weeksFilled, cur = DDF.engine.weeks && DDF.engine.weeks();
+    box.hidden = true;
+    if (!w || !cur || !DDF.leagueState || !c.leagueState || cur.regularEnd !== w.regularEnd || cur.playoffLo !== w.playoffLo || cur.playoffHi !== w.playoffHi) return;
+    const plan = DDF.leagueState.weekPlan(c.leagueState);
+    if (plan.why) return;
+    box.textContent = 'Last regular-season week ' + w.regularEnd + ', playoffs start week ' + w.playoffLo + '. ' + DDF.leagueState.WEEKS_FROM(plan) + '.';
+    box.hidden = false;
+  }
   /* Settings read from the league itself (Sleeper today): one line marked "From Sleeper" with Edit, instead of the full
      form and the "we use a standard roster" intro. Shown only when scoring, team count and the lineup all came from
      the league; otherwise the form stays open, each value that did come from the league marked. Edit opens the form;
@@ -341,6 +354,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     filling = true; try { fill(s); } finally { filling = false; }
     pasteOn = !!(c && c.source === 'pasted');
     showPaste();
+    showWeeks(c);
     showImport(c);
     const std = DDF.engine.defaultRoster && DDF.engine.defaultRoster();
     if (std) $('std-roster-text').textContent = DDF.engine.rosterText(std);

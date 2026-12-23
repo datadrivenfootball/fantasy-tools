@@ -353,7 +353,12 @@
     var rec = {v: 1, source: source || "paste", site: result.site || "unknown", me: null, enteredAt: today(),
       suggestedName: lg.leagueName || null, leagueId: lg.leagueId || null, platform: lg.platform || null,
       teams: result.teams.map(function (t) { return {name: t.name, players: t.players, unmatched: t.unmatched}; }),
-      pasteSettings: result.pasteSettings || null};
+      pasteSettings: result.pasteSettings || null,
+      /* JEG-1685: the league-state/1 object (docs/contract/league-state-v1.md) when the import path supplies one (Sleeper);
+         a paste or manual league has none: null with the reason, never zeros. weeksFilled = the ES-12 weeks it filled. */
+      leagueState: result.leagueState || null,
+      leagueStateReason: result.leagueState ? null : (source === "sleeper" ? "Sleeper did not return the season state for this league." : "A pasted league has no season state (records, schedule, playoff rules): the paste drops them."),
+      weeksFilled: null};
     /* what an imported league has that the values cannot reflect (sleeper-import.js fitOf), for settings.html to say */
     if (result.fit) rec.fit = result.fit;
     return rec;

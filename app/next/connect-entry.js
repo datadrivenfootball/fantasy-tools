@@ -138,7 +138,34 @@
     if (record && record.pasteSettings && prior && prior.confirmed && DDF.leaguePaste.sameLeague(prior, record)) record.confirmed = prior.confirmed;
     return keepSettings(record);
   }
+  /* JEG-1685: the league's last regular-season week and playoff start (league-state/1) fill the ES-12 weeks, unless the reader
+     set them. What an import filled is saved with the weeks (DDF.engine.weeksFilled, in ddf.v2.league-settings), so every tab
+     tells import-filled weeks from the reader's own; weeks that differ from that marker, standard ones included, are the
+     reader's. Returns the weeks now in use that came from this league's state, or null. */
+  function sameWeeks(a, b) { return !!a && !!b && a.regularEnd === b.regularEnd && a.playoffLo === b.playoffLo && a.playoffHi === b.playoffHi; }
+  /* a league with no weeks of its own (paste, manual, a state without them) must not inherit the last import's weeks: back to
+     the standard, but only while they are still exactly what that import filled */
+  function releaseWeeks() {
+    var E = DDF.engine;
+    if (!E || !E.weeks || !E.weeksFilled || !E.defaultWeeks) return;
+    var mark = E.weeksFilled(), def = E.defaultWeeks();
+    if (mark && def && sameWeeks(E.weeks(), mark)) { try { E.apply({weeks: def, weeksFilled: null}); } catch (e) { /* settings.html asks */ } }
+  }
+  function fillWeeks(ls) {
+    var LS = DDF.leagueState, E = DDF.engine;
+    if (!E || !E.weeks || !E.apply || !E.weeksFilled) return null;
+    if (!ls || !LS) { releaseWeeks(); return null; }
+    var cur = E.weeks(), prior = E.weeksFilled();
+    var fill = LS.weekFill(ls, cur, E.defaultWeeks ? E.defaultWeeks() : null, prior);
+    if (fill.patch) {
+      try { E.apply({weeks: fill.patch, weeksFilled: fill.patch}); } catch (e) { return null; /* settings.html asks */ }
+      return fill.patch;
+    }
+    if (sameWeeks(cur, prior)) { releaseWeeks(); return null; }   // the last import's weeks, and this league cannot set its own
+    return null;   // weekFill always sets why when it refuses (patch null): nothing to record as filled
+  }
   function save(record) {
+    if (record && !record.leagueState) releaseWeeks();   /* JEG-1685: a paste or manual league has no weeks of its own */
     if (pickable(record) && !Number.isInteger(record.me)) {
       var known = knownTeam(record, kept() || dropped);
       if (known !== null) { record.me = known; record.own = known; }
@@ -504,7 +531,8 @@
     }
     var rec = {v: 1, source: "manual", site: "unknown", me: mine,
       enteredAt: prior && prior.source === "manual" && prior.enteredAt ? prior.enteredAt : (DDF.leagueMeta ? DDF.leagueMeta.today() : null),
-      teams: manual.teams.map(function (t) { return {name: t.name, players: t.players.slice(), unmatched: []}; })};
+      teams: manual.teams.map(function (t) { return {name: t.name, players: t.players.slice(), unmatched: []}; }),
+      leagueState: null, leagueStateReason: "A league entered by hand has no season state (records, schedule, playoff rules).", weeksFilled: null};   /* JEG-1685 */
     if (prior && prior.source === "manual" && prior.name) rec.name = prior.name;
     return rec;
   }
@@ -703,7 +731,7 @@
     sleeperBusy = true; el.btn.disabled = true; el.btn.setAttribute("aria-busy", "true");
     linkMsg("Loading your league from Sleeper...", "loading");
     return whenRows().then(function (rows) {
-      return DDF.sleeper.load(id, {rows: rows, table: table(), userId: byUser ? user.id : null}).then(function (out) {
+      return DDF.sleeper.load(id, {rows: rows, table: table(), leagueState: true, userId: byUser ? user.id : null}).then(function (out) {
         if (!current()) { if (seq === sleeperSeq) { sleeperDone(el); linkMsg("", ""); } return null; }   /* the field changed meanwhile */
         sleeperDone(el);
         if (!out || !out.ok) { sleeperLast = null; linkMsg(DDF.sleeper.MESSAGES[(out && out.code) || "network"](out), "error"); return out; }
@@ -712,8 +740,10 @@
         /* the settings reach the league on Next (applyImported): editing, Keep my league leaves them as they were */
         hideEditNames();
         showResult(res, "sleeper");
+        res.leagueState = out.leagueState || null;
         /* the settings Sleeper gave (sleeper-import.js settingsOf), so settings.html can show them as read from the league */
         var srec = DDF.leaguePaste.record(res, "sleeper");
+        srec.weeksFilled = fillWeeks(out.leagueState);
         if (out.settings) srec.importSettings = out.settings;
         var mine = byUser && Number.isInteger(out.mine) && res.teams[out.mine] ? out.mine : null;
         if (byUser) user.loaded = id;
