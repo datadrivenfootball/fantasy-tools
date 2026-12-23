@@ -37,13 +37,13 @@ import argparse
 import json
 import sys
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 import projection_capture as pc  # noqa: E402
+from timestamps import parse_iso_timestamp  # noqa: E402
 
 INVENTORY = ROOT / "tools" / "jeg2045_capture_inventory.json"
 TABLE = "public.source_projection_captures"
@@ -80,7 +80,7 @@ def validate(inv: dict) -> list[str]:
             problems.append(f"stage {stage}: two moves target one slot")
         for e in entries:
             what = f"{e['source']} {e['batch_id']}"
-            at = datetime.fromisoformat(e["capture_at"])
+            at = parse_iso_timestamp(e["capture_at"])
             uuid.UUID(e["batch_id"])
             if pc.capture_slot(at) != (e["correct_week"], phase):
                 problems.append(f"{what}: New York slot is {pc.capture_slot(at)}, inventory says "
@@ -89,7 +89,7 @@ def validate(inv: dict) -> list[str]:
                 problems.append(f"{what}: not misdated")
             if e["action"] == "drop":
                 occ = e.get("occupant") or {}
-                occ_at = datetime.fromisoformat(occ["capture_at"]) if occ.get("capture_at") else None
+                occ_at = parse_iso_timestamp(occ["capture_at"]) if occ.get("capture_at") else None
                 if occ_at is None or pc.capture_slot(occ_at) != (e["correct_week"], phase) or occ_at >= at:
                     problems.append(f"{what}: drop needs an earlier, correctly dated occupant of its slot")
                 if (e["source"], e["correct_week"]) in vacated:
@@ -211,7 +211,7 @@ def plan_text(inv: dict, stage: str) -> str:
     out = [f"stage {stage}:"]
     for e in ordered(selected(inv, stage)):
         n = sum(e["rows"].values())
-        at = datetime.fromisoformat(e["capture_at"])
+        at = parse_iso_timestamp(e["capture_at"])
         ny = at.astimezone(pc.NEW_YORK).strftime("%a %Y-%m-%d %H:%M")
         if e["action"] == "drop":
             how = f"DROP (week {e['correct_week']} already holds {e['occupant']['batch_id'][:8]}, earlier and correctly dated)"
