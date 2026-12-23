@@ -14,13 +14,21 @@ from datetime import datetime, timezone
 import gzip
 import json
 import os
+import random
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
+
+# JEG-2047 part 2: retry budgets for GET reads cancelled by a statement timeout.
+# Applies only to HTTP 500 with Postgres error code 57014; all other errors are
+# raised immediately as before.  POST/PATCH/DELETE/RPC are never retried.
+_RETRY_DELAYS = (2.0, 5.0, 10.0)  # base seconds before each of 3 attempts
+_RETRY_JITTER = 1.0                # uniform jitter added on top (0 .. +1 s)
 
 # JEG-793: response-body bytes per (method, table or rpc/<fn>), so the
 # Supabase egress hogs can be ranked from real numbers. Counts only; no row
@@ -138,36 +146,64 @@ def _api_key():
     return key
 
 
+def _is_statement_timeout(e, err_bytes):
+    """Return True iff the HTTPError is a Postgres statement-timeout (57014)."""
+    if e.code != 500:
+        return False
+    try:
+        body = json.loads(err_bytes.decode())
+        return str(body.get("code", "")) == "57014"
+    except Exception:
+        return b"57014" in err_bytes
+
+
 def _request(method, path, body=None, params="", prefer="return=representation",
              schema=None):
-    url = _base_url() + path + params
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("apikey", _api_key())
-    req.add_header("Authorization", f"Bearer {_api_key()}")
-    req.add_header("Content-Type", "application/json")
-    # JEG-793: ask for gzip; decoded transparently below (urllib does not).
-    req.add_header("Accept-Encoding", "gzip")
-    if schema:
-        # PostgREST schema selector for non-public schemas (e.g. api.*).
-        req.add_header("Accept-Profile", schema)
-        req.add_header("Content-Profile", schema)
-    if prefer:
-        req.add_header("Prefer", prefer)
-    try:
-        resp = urllib.request.urlopen(req, timeout=60)
-        raw, wire = _decode_body(resp.read(), getattr(resp, "headers", None))
-        _count(method, path, len(raw), wire)
-        if not raw:
-            return []
+    # JEG-2047 part 2: retry GET reads cancelled by a statement timeout (57014).
+    # POST, PATCH, DELETE and RPC calls are never retried.
+    is_read = method == "GET"
+    attempts_remaining = list(_RETRY_DELAYS) if is_read else []
+
+    while True:
+        url = _base_url() + path + params
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method)
+        req.add_header("apikey", _api_key())
+        req.add_header("Authorization", f"Bearer {_api_key()}")
+        req.add_header("Content-Type", "application/json")
+        # JEG-793: ask for gzip; decoded transparently below (urllib does not).
+        req.add_header("Accept-Encoding", "gzip")
+        if schema:
+            # PostgREST schema selector for non-public schemas (e.g. api.*).
+            req.add_header("Accept-Profile", schema)
+            req.add_header("Content-Profile", schema)
+        if prefer:
+            req.add_header("Prefer", prefer)
         try:
-            return json.loads(raw.decode())
-        except json.JSONDecodeError:
-            return raw.decode()[:500]
-    except urllib.error.HTTPError as e:
-        err, wire = _decode_body(e.read(), getattr(e, "headers", None))
-        _count(method, path, len(err), wire)
-        raise SupabaseError(f"{method} {path}: HTTP {e.code} {err.decode()[:400]}")
+            resp = urllib.request.urlopen(req, timeout=60)
+            raw, wire = _decode_body(resp.read(), getattr(resp, "headers", None))
+            _count(method, path, len(raw), wire)
+            if not raw:
+                return []
+            try:
+                return json.loads(raw.decode())
+            except json.JSONDecodeError:
+                return raw.decode()[:500]
+        except urllib.error.HTTPError as e:
+            err, wire = _decode_body(e.read(), getattr(e, "headers", None))
+            _count(method, path, len(err), wire)
+            if attempts_remaining and _is_statement_timeout(e, err):
+                delay = attempts_remaining.pop(0) + random.uniform(0, _RETRY_JITTER)
+                retries_done = len(_RETRY_DELAYS) - len(attempts_remaining)
+                print(
+                    f"[sbclient-retry] 57014 on GET {_label(path)}"
+                    f" attempt={retries_done}/{len(_RETRY_DELAYS)}"
+                    f" sleeping={delay:.1f}s",
+                    file=sys.stderr,
+                )
+                time.sleep(delay)
+                continue
+            raise SupabaseError(f"{method} {path}: HTTP {e.code} {err.decode()[:400]}")
 
 
 def get(table, params="", schema=None):
