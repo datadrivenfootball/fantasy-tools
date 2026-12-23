@@ -667,7 +667,7 @@
     sigma: 0.2,            // relative spread of a rival's limit around the estimate
     platformBlend: 0.5,    // room price = market x (1 - blend) + platform x blend
     benchStuckFactor: 0.5, // our value of a bench-only player, share of his price
-    targetMargin: 2,       // $ over the clearing price that makes him a target
+    targetMargin: 2,       // $ over the cost to win that makes him a target (and Bid)
     drainWeight: 0.5,      // what a rival dollar drained is worth to us (candidate C)
     stuckAllowance: 1      // most expected $ loss we accept on one push (candidate C)
   };
@@ -686,8 +686,20 @@
 
   function normCdf(z) { return 0.5 * (1 + ValueModel.esErf(z / Math.SQRT2)); }
 
-  // The room's price for a player now and every rival's estimated limit.
-  // tendency(teamId, pos) -> multiplier (league tendencies; default 1).
+  // A rival's tendency function for one player. options.tendencyFor(key)
+  // (per player: room heat, DraftTendencies.hookFor(heat, key)) wins over a
+  // single options.tendency; neither = multiplier 1 for every rival.
+  function tendencyOf(opts, key) {
+    var fn = opts.tendencyFor ? opts.tendencyFor(key) : opts.tendency;
+    return typeof fn === "function" ? fn : null;
+  }
+
+  // The room's price for a player now and every rival's estimated limit
+  // (O1, Jeremy 2026-12-14: willingness = min(max bid, room price x need x
+  // tendency); O2: room price = inflated market blended with the inflated
+  // platform price). tendency(teamId, pos) -> multiplier (default 1).
+  // Clearing = min(w1, w2 + $1): the runner-up's limit + $1, never past the
+  // top rival's own limit (he will not pay more than he is willing to).
   function opponentModel(state, key, options) {
     var opts = Object.assign({}, OPPONENT_DEFAULTS, options || {});
     var league = state.league;
@@ -699,14 +711,17 @@
     var pl = c.platform ? inflatedPrice(p.platform && p.platform[key], c.platform.factor, minBid) : null;
     var room = m != null && pl != null ? m * (1 - opts.platformBlend) + pl * opts.platformBlend : (m != null ? m : pl);
     var rivals = [];
+    var tendFn = tendencyOf(opts, key);
     state.teams.forEach(function (t) {
       if (t.id === state.me) return;
       var need = needFactor(t, pos, opts);
       var mb = maxBid(t, league);
       if (need <= 0 || mb < minBid) return;
-      var tend = opts.tendency ? opts.tendency(t.id, pos) : 1;
-      var est = room == null ? minBid : Math.min(mb, Math.max(minBid, room * need * tend));
-      rivals.push({ id: t.id, need: need, maxBid: mb, estimate: est });
+      var tend = tendFn ? tendFn(t.id, pos) : 1;
+      // uncapped: his willingness before the max-bid cap (the money he would
+      // need); estimate: willingness = min(max bid, uncapped).
+      var uncapped = room == null ? minBid : Math.max(minBid, room * need * tend);
+      rivals.push({ id: t.id, need: need, maxBid: mb, estimate: Math.min(mb, uncapped), uncapped: uncapped });
     });
     rivals.sort(function (a, b) { return b.estimate - a.estimate || b.maxBid - a.maxBid; });
     var w1 = rivals.length ? rivals[0].estimate : 0;
@@ -825,6 +840,91 @@
     return plays.slice(0, opts.limit);
   }
 
+  // ------------------------------------------------------- opponent flags
+  // Four flags per available player (O1-O2, Jeremy 2026-12-14; definitions
+  // from research-nominations-opponents.md section 1), plus the cheap-room
+  // note. Estimates only; no visible board number reads them (Phase 2 flag,
+  // JEG-1957).
+  //   bid          our walk-away is at least targetMargin ($2) over the cost
+  //                to win: the top rival's limit + $1 (Jeremy 2026-12-17,
+  //                option C). Bid means we can actually buy him at a discount.
+  //   uncontested  at most one rival has a starting need and the money for
+  //                him (max bid >= his uncapped willingness)
+  //   drain        two or more rivals with a starting need are willing to
+  //                pay over our walk-away
+  //   scarcity     rivals with a starting need at his position over the
+  //                players left in the position's best tier still on the
+  //                board; the flag is set over 1.0. Needs tiers
+  //                (options.tiers or state.tiers, {key: n}); null without.
+  //   cheapRoom    (row field, not a flag) the clearing price, the runner-up
+  //                rival's limit + $1, when our walk-away is at least
+  //                targetMargin over it; null otherwise. Set whether or not
+  //                Bid fires: the room is cheap even when one rival will
+  //                outbid us (Jeremy 2026-12-17, option C).
+  // options: as opponentModel (tendency, tendencyFor), plus tiers.
+  function scarcityAt(state, pos, tiers, needy) {
+    if (!tiers) return null;
+    var top = Infinity, left = 0;
+    state.available.forEach(function (k) {
+      if (state.pos[k] !== pos || tiers[k] == null) return;
+      if (tiers[k] < top) { top = tiers[k]; left = 0; }
+      if (tiers[k] === top) left += 1;
+    });
+    if (!left) return null;
+    return { tier: top, left: left, needy: needy, ratio: needy / left };
+  }
+
+  function opponentFlags(state, key, options) {
+    var opts = Object.assign({}, OPPONENT_DEFAULTS, options || {});
+    var cache = opts.cache || boardCache(state);
+    var minBid = leagueShape(state.league).minBid;
+    var model = opponentModel(state, key, Object.assign({}, opts, { cache: cache }));
+    var row = boardRow(state, key, cache);
+    var wa = row.walkAway;
+    var starters = model.rivals.filter(function (r) { return r.need >= 1; });
+    var withMoney = starters.filter(function (r) { return r.maxBid + EPS >= r.uncapped; }).length;
+    var overUs = starters.filter(function (r) { return r.estimate > wa + EPS; }).length;
+    var costToWin = model.rivals.length ? model.w1 + minBid : minBid;
+    var clearing = model.clearing == null ? minBid : model.clearing;
+    var tiers = opts.tiers || state.tiers || null;
+    var sc = opts.scarcityByPos && model.pos in opts.scarcityByPos ? opts.scarcityByPos[model.pos]
+      : scarcityAt(state, model.pos, tiers, starters.length);
+    return { key: key, pos: model.pos, roomPrice: model.roomPrice, clearing: model.clearing,
+      costToWin: costToWin, w1: model.w1, w2: model.w2, walkAway: wa,
+      rivals: model.rivals.length, startingNeed: starters.length, startingNeedWithMoney: withMoney,
+      willingOverWalkAway: overUs, scarcity: sc,
+      cheapRoom: wa + EPS >= clearing + opts.targetMargin ? clearing : null,
+      flags: {
+        bid: wa >= minBid && wa + EPS >= costToWin + opts.targetMargin,
+        uncontested: withMoney <= 1,
+        drain: overUs >= 2,
+        scarcity: !!sc && sc.ratio > 1 + EPS
+      } };
+  }
+
+  // Flags for every available player, sharing one inflation cache and one
+  // scarcity per position. -> {key: opponentFlags row}
+  function opponentBoard(state, options) {
+    var opts = Object.assign({}, options || {});
+    var cache = opts.cache || boardCache(state);
+    var tiers = opts.tiers || state.tiers || null;
+    var byPos = {};
+    if (tiers) {
+      var minBid = leagueShape(state.league).minBid;
+      SKILL_POSITIONS.forEach(function (ps) {
+        var needy = 0;
+        state.teams.forEach(function (t) {
+          if (t.id !== state.me && needFactor(t, ps) >= 1 && maxBid(t, state.league) >= minBid) needy += 1;
+        });
+        byPos[ps] = scarcityAt(state, ps, tiers, needy);
+      });
+    }
+    var out = {};
+    var rowOpts = Object.assign({}, opts, { cache: cache, scarcityByPos: tiers ? byPos : null });
+    state.available.forEach(function (k) { out[k] = opponentFlags(state, k, rowOpts); });
+    return out;
+  }
+
   var DraftEngine = {
     VERSION: VERSION,
     SCORING_PRESETS: SCORING_PRESETS,
@@ -856,12 +956,15 @@
     boardRow: boardRow,
     pushFloorRuleA: pushFloorRuleA,
     board: board,
+    boardCache: boardCache,
     OPPONENT_DEFAULTS: OPPONENT_DEFAULTS,
     needFactor: needFactor,
     opponentModel: opponentModel,
     rosterValue: rosterValue,
     pushFloors: pushFloors,
-    nominationPlays: nominationPlays
+    nominationPlays: nominationPlays,
+    opponentFlags: opponentFlags,
+    opponentBoard: opponentBoard
   };
   root.DraftEngine = DraftEngine;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftEngine;

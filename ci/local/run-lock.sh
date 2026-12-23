@@ -1,6 +1,7 @@
 # ci/local/run-lock.sh: the global run lock, granted in arrival order (JEG-1771).
 # shellcheck shell=bash
-# Sourced by run-workflow.sh and by tests/test_local_runner_run_queue.py.
+# Sourced by run-workflow.sh, pr-gate.sh (for the gate lock, JEG-2017) and
+# tests/test_local_runner_run_queue.py.
 # bash 3.2 (macOS); no flock, so it relies on mkdir and rename being atomic.
 #
 # Workflows hard-code shared /tmp paths (/tmp/gh_shim, /tmp/dispatches.jsonl, ...).
@@ -21,6 +22,10 @@
 #   run_queue_leave    drop this run's ticket; safe to call more than once
 #   run_lock_release   remove run.lock.d if this run holds it; safe to call twice
 # DDF_RUN_LOCK_POLL_S sets the poll interval in seconds (default 5).
+#
+# A second queue reuses these functions by setting RUN_LOCK, RUN_QUEUE,
+# RUN_LOCK_POLL_S and RUN_LOCK_LABEL after sourcing (pr-gate.sh does this for
+# gate.lock.d and gate-queue.d). Set them after, not before: sourcing resets them.
 
 RUN_LOCK="${LOCK_DIR}/run.lock.d"
 RUN_QUEUE="${LOCK_DIR}/run-queue.d"
@@ -28,6 +33,7 @@ RUN_TICKET=""
 RUN_QUEUE_HEAD=""
 HOLD_RUN_LOCK=0
 RUN_LOCK_POLL_S="${DDF_RUN_LOCK_POLL_S:-5}"
+RUN_LOCK_LABEL="run lock"
 
 # Process start time, used to tell a live waiter from a reused pid.
 _run_proc_start() {
@@ -73,17 +79,27 @@ _run_ticket_live() {
 }
 
 # Sets RUN_QUEUE_HEAD to the oldest live ticket and deletes dead ones before it.
+# Also removes .new.<pid> temp files left by SIGKILLed waiters (JEG-2036):
+# the shell glob * skips dot files, so they would otherwise accumulate.
+# Never removes a .new.<pid> whose pid is still alive (owner may be mid-rename).
 _run_queue_head() {
   # Byte order: names are a 20-digit arrival key, so this is arrival order.
-  local LC_ALL=C t
+  local LC_ALL=C t pid
   RUN_QUEUE_HEAD=""
+  # Sweep .new.<pid> temp files whose pid is dead before scanning tickets.
+  for t in "${RUN_QUEUE}"/.new.*; do
+    [ -e "${t}" ] || continue
+    pid="${t##*/.new.}"
+    case "${pid}" in ''|*[!0-9]*) continue ;; esac
+    kill -0 "${pid}" 2>/dev/null || rm -f "${t}"
+  done
   for t in "${RUN_QUEUE}"/*; do
     [ -e "${t}" ] || continue
     if _run_ticket_live "${t}"; then
       RUN_QUEUE_HEAD="${t}"
       return 0
     fi
-    log "Run queue: skipping dead waiter ${t##*/}"
+    log "Queue for the ${RUN_LOCK_LABEL}: skipping dead waiter ${t##*/}"
     rm -f "${t}"
   done
   return 0
@@ -95,7 +111,7 @@ run_lock_acquire() {
   for t in "${RUN_QUEUE}"/*; do
     if [ -e "${t}" ] && [ "${t}" \< "${RUN_TICKET}" ]; then ahead=$((ahead + 1)); fi
   done
-  log "Queued for the run lock as ${RUN_TICKET##*/} (${ahead} ticket(s) ahead)"
+  log "Queued for the ${RUN_LOCK_LABEL} as ${RUN_TICKET##*/} (${ahead} ticket(s) ahead)"
   started="$(date +%s)"
   while :; do
     # Someone removed our ticket by hand: put it back in the same place.
@@ -112,12 +128,12 @@ run_lock_acquire() {
         # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
         # An empty pid file (from an older, non-atomic write) counts as no pid. On
         # failure fall through to the sleep, so this never spins.
-        log "Removing stale run lock (no pid for 2+ minutes)"
+        log "Removing stale ${RUN_LOCK_LABEL} (no pid for 2+ minutes)"
         rm -f "${RUN_LOCK}/pid"
         if rmdir "${RUN_LOCK}" 2>/dev/null; then continue; fi
       fi
       if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
-        log "Removing stale run lock (pid ${holder} is gone)"
+        log "Removing stale ${RUN_LOCK_LABEL} (pid ${holder} is gone)"
         rm -rf "${RUN_LOCK}"
         continue
       fi
@@ -128,7 +144,7 @@ run_lock_acquire() {
   echo $$ > "${RUN_LOCK}.pid.$$"
   mv -f "${RUN_LOCK}.pid.$$" "${RUN_LOCK}/pid"
   run_queue_leave
-  log "Acquired run lock (waited $(( $(date +%s) - started )) s)"
+  log "Acquired ${RUN_LOCK_LABEL} (waited $(( $(date +%s) - started )) s)"
 }
 
 run_lock_release() {
@@ -140,7 +156,7 @@ run_lock_release() {
     if [ "$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")" = "$$" ]; then
       rm -rf "${RUN_LOCK}"
     else
-      log "Not removing the run lock: it is no longer ours"
+      log "Not removing the ${RUN_LOCK_LABEL}: it is no longer ours"
     fi
     HOLD_RUN_LOCK=0
   fi
