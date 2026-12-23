@@ -1073,6 +1073,11 @@
       if (why === "missing from this build") return "Missing from this build";
       return `Not available for ${scoreLabel()} / ${teams} teams`;
     }
+    // A number we hold back is not "doesn't project him" (JEG-2098). A saved week's natives carry no holds.
+    if (pipelineNatives[source]?.held?.includes(Number(playerKey))) {
+      const why = ValueModel.projectionMissReason(source, pipelineLabel(source), canonicalByKey.get(Number(playerKey)));
+      if (why) return why;
+    }
     const row = result.rows[playerKey];
     if (!row) {
       if (familyOf(source) === "projection") return `${pipelineLabel(source)} doesn't project this player`;
