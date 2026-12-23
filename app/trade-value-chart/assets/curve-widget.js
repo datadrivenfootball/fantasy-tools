@@ -688,7 +688,7 @@
       const ppg = Number(raw);
       if (Number.isFinite(ppg)) values.set(playerKey, ppg);
     });
-    // Read off the same rows; a saved week's natives carry none (runPipeline).
+    // Read off the same rows; a saved week's come from weekPipeline.
     values.held = ValueModel.projectionHolds(key, [...canonicalByKey.values()]);
     return values;
   }
@@ -1037,8 +1037,14 @@
         const dropped = [];
         runKeys.forEach(key => {
           const got = weekNatives(key, week, index, doc);
-          if (got.values) natives[key] = got.values;
-          else dropped.push({source: key, reason: got.reason});
+          if (got.values) {
+            natives[key] = got.values;
+            // JEG-2100: the saved week's holds, or this week's standing in for them.
+            const now = pipelineNatives[key] || currentNatives(key);
+            if (familyOf(key) === "projection") {
+              got.values.held = ValueModel.savedProjectionHolds(key, got.entry.held, {values: mapToValues(now), held: now.held});
+            }
+          } else dropped.push({source: key, reason: got.reason});
         });
         const included = pipelineState.included.filter(key => natives[key]);
         result = Object.keys(natives).length

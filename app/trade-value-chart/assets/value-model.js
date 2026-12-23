@@ -1339,7 +1339,7 @@
   //   ESPN, CBS rest of season: no per-player hold rule, so [] always.
   //   Razzball: the bake drops a rate under 60% of the ESPN/CBS mean and writes rz_held on the player's row
   //   (bake_players.razzball_outlier_reason, JEG-555, JEG-611: "never filled, never zero"). `rows` = the players
-  //   rows its values were read from; none for a saved week, which does not record the holds. No row held at all
+  //   rows its values were read from; none for a saved week (savedProjectionHolds). No row held at all
   //   reads as unknown too: an older bake carries no rz_held.
   function projectionHolds(source, rows) {
     if (source === "espn" || source === "cbsros") return [];
@@ -1347,6 +1347,21 @@
     var keys = [];
     rows.forEach(function (p) { if (p.rz_held) keys.push(Number(p.player_key)); });
     return keys.length ? keys : null;
+  }
+
+  // JEG-2100: a saved week's `held` for the same source, so the week-over-week change compares like with like.
+  // saved = the week entry's own `held` (build_week_history.py writes Razzball's), or undefined when it was saved
+  // without one. current = the source as this week prices it, {values: {key: native}, held}.
+  //   Saved holds known: they are used, so a player unlisted then counts 0 then.
+  //   Not known: a player missing then counts 0 then only if he is unlisted now too. Missing then and listed or held
+  //   now stays skipped, because the saved week cannot say which he was. The implied 0 alone never makes a move.
+  //   This week's own holds unknown: unknown, because this week skips its missing players as well.
+  function savedProjectionHolds(source, saved, current) {
+    var always = projectionHolds(source, null);
+    if (always) return always;
+    if (!current || !Array.isArray(current.held)) return null;
+    if (Array.isArray(saved)) return saved.map(Number);
+    return Object.keys(current.values || {}).map(Number).concat(current.held);
   }
 
   function runValuePipeline(input) {
@@ -2549,6 +2564,7 @@
     VP_DEFAULT_BENCH_SHARE: VP_DEFAULT_BENCH_SHARE,
     VP_PIE_PER_STARTING_SLOT: VP_PIE_PER_STARTING_SLOT,
     projectionHolds: projectionHolds,
+    savedProjectionHolds: savedProjectionHolds,
     runValuePipeline: runValuePipeline,
     applyDdfOverride: applyDdfOverride,
     normalizeOverride: normalizeOverride,

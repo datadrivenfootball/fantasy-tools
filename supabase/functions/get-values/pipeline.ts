@@ -171,6 +171,14 @@ export function projectionHolds(bundle: Bundle, key: string, rows: Bundle["playe
   return typeof rule === "function" ? rule(key, rows) : null;
 }
 
+/** JEG-2100: a saved week's holds for the prior run (value-model.js savedProjectionHolds); current: the source as this
+ * week prices it. An older published model has no such rule: unknown, as before. */
+export function savedProjectionHolds(bundle: Bundle, key: string, week: number, current: Any): number[] | null {
+  const rule = (bundle.ValueModel as Any).savedProjectionHolds;
+  if (typeof rule !== "function") return projectionHolds(bundle, key, null);
+  return rule(key, (bundle.history?.docs?.[String(week)]?.sources?.[key] as Any)?.held, current);
+}
+
 function currentNatives(bundle: Bundle, key: string, scoring: string, superflexValues: boolean): Record<number, number> {
   const detail = bundle.detail as Any;
   const section = detail.sources?.[key];
