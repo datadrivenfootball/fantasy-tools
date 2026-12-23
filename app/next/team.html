@@ -314,7 +314,7 @@ body.league-pending .team-page{visibility:hidden}
       ['Analyst premium', gaps.over.length ? `${names(gaps.over.slice(0, 3))} rate higher on the analyst charts than on DDF value. Compare returns.` : 'None of your players rate clearly higher on the analyst charts than on DDF value.'],
       ['Bench depth', L.bench.length ? `${names(L.bench.slice(0, 2).map(r => ({name: r.n})))} may offer useful depth to another team. Evaluate the full exchange.` : 'You have no bench players outside your best lineup.']
     ];
-    $('take-areas').innerHTML = items/*<private>*/.filter(([h]) => !(row && row.analystHeld && h === 'Analyst premium'))/*</private>*/.map(([h, t]) => `<div><h3>${h}</h3><p>${t}</p></div>`).join('') + '<p>These are areas to explore, not instructions to trade. All players start included on the next screen.</p>';
+    $('take-areas').innerHTML = items/*<private>*/.filter(([h]) => !(analystHeld() && h === 'Analyst premium'))/*</private>*/.map(([h, t]) => `<div><h3>${h}</h3><p>${t}</p></div>`).join('') + '<p>These are areas to explore, not instructions to trade. All players start included on the next screen.</p>';
     const line = 'Next: pick players.' + (strong.length ? ' Strong at ' + strong.join(', ') + '.' : '') + (weak.length ? ' Thin at ' + weak.join(', ') + '.' : '');
     $('next-top-label').textContent = line;
     const summary = (strong.length || weak.length) ? line.replace('Next: pick players. ', '') : 'Your team: ' + mine.name;

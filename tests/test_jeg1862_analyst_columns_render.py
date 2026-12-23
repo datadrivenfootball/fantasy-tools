@@ -12,6 +12,7 @@ chart on every row and null on the others, as the week view serves them), so the
   tiers there; the DDF columns are what they are with the columns shown; at phone width the table does not scroll.
 - 2 and 3 of 3: all five columns, each analyst figure equal to the average of the current charts computed here, with a
   tier; the sentences quote the analyst rank.
+- A team with no priced player: no Analyst premium card below two current charts either.
 - One page: a sort on STARTER ANALYST goes back to the default order when the column goes, and the columns come back.
 """
 from __future__ import annotations
@@ -98,14 +99,14 @@ ORACLE = r"""([league, current]) => {
 }"""
 
 
-def _session(case, viewport=None):
+def _session(case, viewport=None, league=None):
     try:
         from playwright.sync_api import sync_playwright
     except Exception as exc:  # noqa: BLE001
         raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
     if not (DIST / "team.html").exists():
         raise _render_env.unavailable("dist/team.html is not built")
-    league = seeded_league()
+    league = league or seeded_league()
     with serve(DIST) as base, sync_playwright() as pw:
         browser = _browser(pw)
         try:
@@ -164,6 +165,20 @@ class TeamAnalystColumnsTest(unittest.TestCase):
         for got in (none, one):
             self._assert_hidden(got)
             self.assertEqual(_ddf(got), _ddf(full))
+
+    def test_no_premium_card_when_my_team_has_no_priced_player(self):
+        league = seeded_league()
+        league["teams"][0]["players"] = [p for p in league["teams"][0]["players"] if p["pos"] == "K"]
+
+        def case(page, league):
+            return [_read(page, cur) for cur in (ALL, [], ["cbs"])]
+
+        (full, none, one), errors = _session(case, league=league)
+        self.assertEqual(errors, [])
+        self.assertIn("Analyst premium", full["cards"])
+        for got in (none, one):
+            self.assertIn("Bench depth", got["cards"])
+            self.assertNotIn("analyst", got["cards"].lower())
 
     def test_two_or_three_current_show_the_columns(self):
         def case(page, league):
