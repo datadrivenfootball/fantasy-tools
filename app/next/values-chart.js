@@ -290,7 +290,7 @@ function syncVaw(){const on=$('vaw-on').checked,sel=$('rank');let opt=sel.queryS
  if(on&&!opt){opt=document.createElement('option');opt.value='vaw';opt.textContent='Value above waivers';sel.appendChild(opt)}
  if(!on&&opt){if(sel.value==='vaw')sel.value='ddf';opt.remove()}
  const ch=$('vaw-chart');ch.disabled=!on;if(!on)ch.checked=false;$('vaw-legend').hidden=!(on&&ch.checked);
- $('vaw-note').textContent=on?'Shown as a column, in the player card and in Rank by. The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values. Your overrides change DDF Value, not this.':'Off. Turn it on to add a Value above waivers column and a Rank by option.';
+ $('vaw-note').textContent=on?'Shown as a column, in the player card and in Rank by. The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values. It follows DDF Value’s basis: in a week when DDF Value averages the projection-based values, so does this. Your overrides change DDF Value, not this.':'Off. Turn it on to add a Value above waivers column and a Rank by option.';
  hideCard(true);render()}
 $('vaw-on').addEventListener('change',syncVaw);$('vaw-chart').addEventListener('change',syncVaw);
 /* Esc closes an open (i) first, leaving Customize open */

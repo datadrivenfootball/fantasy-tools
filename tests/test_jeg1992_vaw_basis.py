@@ -1,0 +1,430 @@
+"""JEG-1992: Value above waivers follows DDF Value's basis, and the public data check fits lines.
+
+Jeremy, 2026-12-22, asked "Should that column [Value above waivers] also switch to the projections?": "Yes, use
+projections too (Recommended)". While 2 or more trade charts are current, Value above waivers is unchanged (the charts'
+VORP average); while fewer are (JEG-2063's fallback, the pipeline's ddfBasis "projections"), it averages the VORP of
+the projections version's own inputs: the current, not hidden, projection sources that price the player.
+
+1. Basis: on the worked-example fixture (sources renamed to the site's keys, and only the week view's sources passed,
+   as the week rule does) the public twin (answer_tables.cjs valueAboveWaivers), the private engine (ddf-engine.js
+   record(), run in a vm on the model's rows) and the Python reference (value_reference.value_above_waivers on
+   run_pipeline's rows) agree at 0, 1, 2 and 3 current charts, with a red hold and with a hidden projection. With 2 or
+   more current charts both JS engines equal the pre-change engines (BASE_COMMIT) byte for byte.
+2. Fingerprint (JEG-1992 option A): public_data_schema.linear_fit_findings flags a derived column that is a near-exact
+   per-position linear transform of one source column (R^2 >= 0.9999). On the tracked source fixture it catches a
+   scaled FantasyCalc column and a single projection's VORP, and passes a 3-source projection average.
+
+No dist and no browser: node runs the sources directly. About 3 s.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "pipelines"))
+
+from tests import _render_env  # noqa: E402
+import public_data_schema as pds  # noqa: E402
+import value_reference as ref  # noqa: E402
+from answers_privacy import source_columns  # noqa: E402
+
+VALUE_MODEL = REPO / "app" / "trade-value-chart" / "assets" / "value-model.js"
+TABLES = REPO / "pipelines" / "answer_tables.cjs"
+PRIVATE_ENGINE = REPO / "app" / "next" / "ddf-engine.js"
+FIXTURE = REPO / "tests" / "fixtures" / "value_pipeline_worked_example.json"
+BUNDLE = REPO / "data" / "fixtures" / "current" / "comparison-sources-data.json"
+PLAYERS = REPO / "data" / "fixtures" / "current" / "players.json"
+# The engines before JEG-1992: #2723's head (JEG-2063), which this branch stacks on.
+BASE_COMMIT = "95fe81f83"
+TOL = 1e-6
+# The fixture's sources under the site's keys (value-model.js and the reference do not price by name; the two JS
+# engines pick the four charts by name). c3 is the fixture's held chart, never in the week view here.
+RENAME = {"p1": "espn", "p2": "razzball", "c1": "fantasycalc", "c2": "cbs", "c4": "usatoday", "c5": "fantasypros"}
+PROJS = ["espn", "razzball"]
+CHARTS = ["usatoday", "fantasycalc", "fantasypros", "cbs"]   # answer_tables.cjs CHART_KEYS order
+PIE = 28.0 * 12 * 9
+
+# name -> (week view's sources = included, hidden, expected basis)
+SCENARIOS = {
+    "0 current": (PROJS, [], "projections"),
+    "1 current": (PROJS + ["fantasycalc"], [], "projections"),
+    "2 current": (PROJS + ["fantasycalc", "cbs"], [], "charts"),
+    "3 current": (PROJS + ["fantasycalc", "cbs", "usatoday"], [], "charts"),
+    "4 current": (PROJS + CHARTS, [], "charts"),
+    "2 in view, 1 on a red hold": (PROJS + ["fantasycalc", "cbs"], ["cbs"], "projections"),
+    "3 in view, 1 on a red hold": (PROJS + ["fantasycalc", "cbs", "usatoday"], ["usatoday"], "charts"),
+    "1 current, a projection on a red hold": (PROJS + ["fantasycalc"], ["razzball"], "projections"),
+}
+
+# Runs the model once per case, then both JS engines on its rows. argv: model, answer_tables (or ""), engine, fixture,
+# cases, base answer_tables source file (or ""). The private engine runs in a vm on fake controls: getAllRows (the
+# page rows) and getInspection (the model's rows and diagnostics), as on the site.
+JS_RUN = r"""
+const fs = require("fs"), vm = require("vm");
+const [modelPath, tablesPath, enginePath, fixturePath, casesJson, baseTablesPath] = process.argv.slice(1);
+const VM = require(modelPath);
+const rename = JSON.parse(process.env.RENAME);
+const doc = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
+const cases = JSON.parse(casesJson);
+let vaw;
+if (baseTablesPath) {
+  // The pre-change public twin: its own valueAboveWaivers, CHART_KEYS, finite and mean, cut from the file.
+  const src = fs.readFileSync(baseTablesPath, "utf8");
+  const grab = (re) => { const m = src.match(re); if (!m) throw new Error("not in base answer_tables: " + re); return m[0]; };
+  const code = [grab(/^const CHART_KEYS = .*$/m), grab(/^const finite = .*$/m), grab(/^const mean = .*$/m),
+    grab(/^function valueAboveWaivers\(r\) \{[\s\S]*?\n\}/m), "valueAboveWaivers"].join("\n");
+  vaw = vm.runInNewContext(code, {Number});
+} else {
+  vaw = require(tablesPath).valueAboveWaivers;
+}
+const store = () => { const m = new Map(); return {getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k)}; };
+(async () => {
+  const out = {};
+  for (const [name, c] of Object.entries(cases)) {
+    const sources = {};
+    Object.entries(doc.inputs).forEach(([k, s]) => {
+      const key = rename[k] || k;
+      if (c.included.includes(key)) sources[key] = {family: s.family, status: "included", values: s.values, label: key};
+    });
+    const res = VM.runValuePipeline({setting: Object.assign({}, doc.setting, {promotion_model: false, flex_bench_seats: false}),
+      players: doc.players, sources, included: c.included, hidden: c.hidden});
+    const diag = VM.valuePipelineDiagnostics(res);
+    const rows = Object.entries(res.rows).map(([k, r]) => ({player_key: Number(k), name: r.name || k, pos: r.pos, team: "",
+      values: {ddf_value: r.ddfByVersion.blended.value}, estimated: {}}));
+    const ctx = {console: {log() {}, error() {}, warn() {}}, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date,
+      isFinite, URLSearchParams, setTimeout, clearTimeout, localStorage: store(), sessionStorage: store(),
+      location: {hash: "", pathname: "/values.html", search: ""}, history: {state: null, replaceState() {}},
+      document: {addEventListener() {}, querySelector() { return null; }, getElementById() { return null; }},
+      addEventListener() {}, dispatchEvent() { return true; }, CustomEvent: class {}};
+    ctx.window = ctx;
+    ctx.TradeValueCurveControls = {isReady: () => true, getAllRows: () => rows,
+      getInspection: () => ({rows: JSON.parse(JSON.stringify(res.rows)), valuePipeline: diag}),
+      getWeekState: () => ({week: 16, ddf_basis: res.ddfBasis}), getReferenceWeek: () => 16, getBasis: () => null};
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(enginePath, "utf8"), ctx, {filename: "ddf-engine.js"});
+    await new Promise((r) => setTimeout(r, 10));
+    const engine = {};
+    ctx.DDF.engine.players().forEach((p) => { engine[p.key] = [p.vaw, p.vawN]; });
+    const tables = {}, model = {};
+    Object.entries(res.rows).forEach(([k, r]) => {
+      tables[k] = baseTablesPath ? vaw(r) : vaw(r, res.ddfBasis);
+      model[k] = {vorp: r.vorp, projections: r.ddfByVersion.projections.sources, blended: r.ddfByVersion.blended.sources};
+    });
+    out[name] = {basis: res.ddfBasis, tables, engine, model};
+  }
+  process.stdout.write(JSON.stringify(out));
+})().catch((e) => { process.stderr.write(String(e.stack || e)); process.exit(1); });
+"""
+
+
+def _node() -> str:
+    node = shutil.which("node")
+    if node is None:
+        if _render_env.required():
+            raise AssertionError("node is required (RENDER_TESTS_REQUIRED=1) but not installed")
+        raise unittest.SkipTest("node not installed")
+    return node
+
+
+def _cases(scenarios: dict) -> str:
+    return json.dumps({n: {"included": inc, "hidden": hid} for n, (inc, hid, _b) in scenarios.items()})
+
+
+def run_js(scenarios: dict, engine: Path = PRIVATE_ENGINE, base_tables: Path | None = None) -> dict:
+    proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", JS_RUN, str(VALUE_MODEL),
+                           str(TABLES), str(engine), str(FIXTURE), _cases(scenarios), str(base_tables or "")],
+                          capture_output=True, text=True, timeout=120, env={"RENAME": json.dumps(RENAME),
+                                                                            "PATH": "/usr/bin:/bin"})
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr[-2000:])
+    return json.loads(proc.stdout)
+
+
+def run_ref(included: list, hidden: list) -> dict:
+    fx = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    s = fx["setting"]
+    league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
+                        bench=s["bench_per_team"], bench_share=s["bench_share"],
+                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"))
+    sources = {}
+    for k, v in fx["inputs"].items():
+        key = RENAME.get(k, k)
+        if key in included:
+            sources[key] = ref.SourceInput(key, v["family"], {int(i): float(x) for i, x in v["values"].items()})
+    pos_of = {int(i): p["pos"] for i, p in fx["players"].items()}
+    res = ref.run_pipeline(league, sources, pos_of, included, hidden=set(hidden), promotion_model=False,
+                           flex_bench_seats=False)
+    return {"basis": res["ddf_basis"],
+            "vaw": {str(k): ref.value_above_waivers(r, res["ddf_basis"]) for k, r in res["rows"].items()}}
+
+
+def _close(a, b, tol=TOL) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(a - b) <= tol
+
+
+def _mean(vals):
+    """Left to right, as the engines add (Python's sum() compensates, so it can differ in the last bit)."""
+    total = 0.0
+    for v in vals:
+        total += v
+    return total / len(vals) if vals else None
+
+
+class FollowsTheBasis(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js = run_js(SCENARIOS)
+        cls.ref = {n: run_ref(inc, hid) for n, (inc, hid, _b) in SCENARIOS.items()}
+
+    def test_basis(self):
+        for name, (_inc, _hid, want) in SCENARIOS.items():
+            with self.subTest(name):
+                self.assertEqual(self.js[name]["basis"], want)
+                self.assertEqual(self.ref[name]["basis"], want)
+
+    def test_family(self):
+        # Charts: the mean VORP of the four charts that have one (held ones too, as before). Projections: the mean
+        # VORP of the projections version's inputs, which are exactly the sources DDF Value averages then.
+        for name, (_inc, hid, want) in SCENARIOS.items():
+            with self.subTest(name):
+                priced = 0
+                for k, m in self.js[name]["model"].items():
+                    if want == "projections":
+                        self.assertEqual(m["projections"], m["blended"], k)   # DDF Value's own inputs
+                        self.assertTrue(set(m["projections"]) <= set(PROJS) - set(hid), m["projections"])
+                        keys = m["projections"]
+                    else:
+                        keys = CHARTS
+                    vals = [m["vorp"][s] for s in keys if isinstance(m["vorp"].get(s), (int, float))]
+                    self.assertEqual(self.js[name]["tables"][k], _mean(vals), k)
+                    priced += self.js[name]["tables"][k] is not None
+                self.assertGreater(priced, 10)   # never blank for everyone
+
+    def test_parity_two_engines_and_reference(self):
+        for name in SCENARIOS:
+            js, rf = self.js[name], self.ref[name]["vaw"]
+            with self.subTest(name):
+                self.assertEqual(set(js["tables"]), set(rf))
+                for k, v in js["tables"].items():
+                    self.assertTrue(_close(v, rf[k]), (k, v, rf[k]))
+                    if k in js["engine"]:
+                        e = js["engine"][k][0]
+                        if js["basis"] == "projections":
+                            self.assertEqual(e, v, k)   # same inputs, same order: equal, not just close
+                        else:
+                            self.assertTrue(_close(e, v, 1e-9), (k, e, v))
+                self.assertGreater(len(js["engine"]), 10)
+
+    def test_the_single_chart_fingerprint_is_gone(self):
+        # At 1 current chart the old column was that chart's VORP on every row; now it is the projections'.
+        m = self.js["1 current"]["model"]
+        t = self.js["1 current"]["tables"]
+        same = [k for k in t if t[k] and t[k] == m[k]["vorp"].get("fantasycalc")]
+        moved = [k for k in t if t[k] is not None and isinstance(m[k]["vorp"].get("fantasycalc"), (int, float))
+                 and abs(t[k] - m[k]["vorp"]["fantasycalc"]) > 0.5]
+        self.assertLess(len(same), 3, same)
+        self.assertGreater(len(moved), 5)
+
+    def test_hidden_projection_left_out(self):
+        m = self.js["1 current, a projection on a red hold"]["model"]
+        for r in m.values():
+            self.assertNotIn("razzball", r["projections"])
+
+    def test_charts_path_keeps_a_held_chart(self):
+        # Unchanged behavior, recorded: with 2+ current charts a chart on a red hold still counts in Value above
+        # waivers (DDF Value leaves it out). Whether to drop it is an open question on JEG-1992.
+        name = "3 in view, 1 on a red hold"
+        m, t = self.js[name]["model"], self.js[name]["tables"]
+        with_held = [k for k in t
+                     if isinstance(m[k]["vorp"].get("usatoday"), (int, float)) and m[k]["vorp"]["usatoday"] > 0]
+        self.assertTrue(with_held)
+        for k in with_held:
+            vals = [m[k]["vorp"][s] for s in CHARTS if isinstance(m[k]["vorp"].get(s), (int, float))]
+            self.assertEqual(t[k], _mean(vals))
+
+
+class ChartsPathByteUnchanged(unittest.TestCase):
+    """With 2 or more current charts both JS engines give the pre-change engines' Value above waivers byte for byte;
+    on the fallback they do not (discrimination)."""
+
+    @classmethod
+    def setUpClass(cls):
+        _node()
+        cls.tmp = tempfile.TemporaryDirectory()
+        tmp = Path(cls.tmp.name)
+        cls.paths = {}
+        for rel, name in (("pipelines/answer_tables.cjs", "answer_tables.base.cjs"),
+                          ("app/next/ddf-engine.js", "ddf-engine.base.js")):
+            base = subprocess.run(["git", "-C", str(REPO), "show", f"{BASE_COMMIT}:{rel}"],
+                                  capture_output=True, text=True)
+            if base.returncode != 0:
+                raise unittest.SkipTest(f"base commit {BASE_COMMIT} not in this clone")
+            (tmp / name).write_text(base.stdout, encoding="utf-8")
+            cls.paths[rel] = tmp / name
+        cls.now = run_js(SCENARIOS)
+        cls.base = run_js(SCENARIOS, engine=cls.paths["app/next/ddf-engine.js"],
+                          base_tables=cls.paths["pipelines/answer_tables.cjs"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_charts_basis_byte_equal(self):
+        cases = [n for n, sc in SCENARIOS.items() if sc[2] == "charts"]
+        self.assertEqual(len(cases), 4)
+        for name in cases:
+            with self.subTest(name):
+                self.assertEqual(json.dumps(self.now[name]["tables"]), json.dumps(self.base[name]["tables"]))
+                self.assertEqual(json.dumps(self.now[name]["engine"], sort_keys=True),
+                                 json.dumps(self.base[name]["engine"], sort_keys=True))
+
+    def test_fallback_differs_from_base(self):
+        for name in ("0 current", "1 current"):
+            with self.subTest(name):
+                self.assertNotEqual(json.dumps(self.now[name]["tables"]), json.dumps(self.base[name]["tables"]))
+                self.assertNotEqual(json.dumps(self.now[name]["engine"], sort_keys=True),
+                                    json.dumps(self.base[name]["engine"], sort_keys=True))
+        # The pre-change column at 0 current charts was null for everyone (the fingerprint report's first case).
+        self.assertTrue(all(v is None for v in self.base["0 current"]["tables"].values()))
+
+
+def _fixture_columns():
+    bundle = json.loads(BUNDLE.read_text(encoding="utf-8"))
+    players = json.loads(PLAYERS.read_text(encoding="utf-8"))["players"]
+    pos_of = {p["player_key"]: p["pos"] for p in players if p.get("pos") in ("QB", "RB", "WR", "TE")}
+    keys = bundle["player_keys"]
+
+    def native(src, combo):
+        vals = bundle["sources"][src]["combos"][combo]["native"]
+        return {int(keys[n]): float(v) for n, v in vals.items() if n in keys and int(keys[n]) in pos_of}
+    return bundle, pos_of, native
+
+
+def _vorp(col: dict, pos_of: dict, rostered: dict) -> dict:
+    """max(0, value - waiver line) x one factor (the column sums to the pie of a 12-team, 9-starter league,
+    28 x 12 x 9), the line = the value at the position's rostered count: the shape of a source's value above
+    waivers (VP-5.6)."""
+    out = {}
+    for pos, n in rostered.items():
+        vals = sorted((v for k, v in col.items() if pos_of[k] == pos), reverse=True)
+        line = vals[min(n, len(vals) - 1)]
+        for k, v in col.items():
+            if pos_of[k] == pos:
+                out[k] = max(0.0, v - line)
+    total = sum(out.values())
+    return {k: v * PIE / total for k, v in out.items()}
+
+
+class LinearFitFingerprint(unittest.TestCase):
+    ROSTERED = {"QB": 20, "RB": 50, "WR": 60, "TE": 18}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bundle, cls.pos_of, native = _fixture_columns()
+        cls.columns = source_columns(cls.bundle)
+        cls.raw = source_columns(cls.bundle, digits=None)
+        cls.fc = _vorp(native("fantasycalc", "full_12_qb1"), cls.pos_of, cls.ROSTERED)
+        cls.projs = [_vorp(native(s, "full_12"), cls.pos_of, cls.ROSTERED) for s in ("espn", "cbsros", "razzball")]
+
+    def table(self, vaw: dict) -> dict:
+        keys = sorted(vaw, key=lambda k: -vaw[k])
+        rows = [[k, 50.0 - i * 0.1, "bench", None, "m", None, round(vaw[k], 1), None, 0, None]
+                for i, k in enumerate(keys)]
+        return {"rows": rows}
+
+    def findings(self, vaw: dict, columns=None) -> list[str]:
+        return pds.linear_fit_findings("cell.json", self.table(vaw), columns or self.raw, self.pos_of)
+
+    def test_catches_a_scaled_fantasycalc_column(self):
+        found = self.findings(self.fc)
+        self.assertTrue(found)
+        self.assertTrue(all("column vaw" in f and "fantasycalc" in f for f in found), found)
+        self.assertGreaterEqual(len({f.split(" at ")[1].split()[0] for f in found}), 3)   # QB, RB, WR (and TE)
+        # The 1-dp exact-match test misses it: a factor and an offset is all it takes.
+        doc = {"rows": self.table(self.fc)["rows"]}
+        self.assertEqual([], pds.fingerprint_findings("cell.json", doc, self.columns))
+
+    def test_catches_a_single_projection(self):
+        found = self.findings(self.projs[0])
+        self.assertTrue(any("espn" in f for f in found), found)
+
+    def test_passes_a_three_projection_average(self):
+        keys = set().union(*self.projs)
+        avg = {}
+        for k in keys:
+            vals = [p[k] for p in self.projs if k in p]
+            avg[k] = sum(vals) / len(vals)
+        self.assertEqual([], self.findings(avg))
+        self.assertEqual([], self.findings(avg, self.columns))
+
+    def test_check_data_dir_runs_it(self):
+        # check_data_dir reads positions from players.json and fits the cells with the full-precision columns.
+        def write(tmp: Path, vaw: dict):
+            doc = self.table(vaw)
+            keys = [r[0] for r in doc["rows"]]
+            cell = "ppr-12-sf0-q1w2f1-b7"
+            alloc = {p: {f: 1.0 for f in pds.ALLOC_FIELDS} for p in pds.ALLOC_POSITIONS}
+            files = {
+                "grid": {"v": 1, "build": "b", "as_of": "2026-12-22T00:00:00+00:00", "week": 16, "prior_week": 15,
+                         "held": False, "stamp": None, "cells": [cell], "mkt_basis": "projections", "notice": None,
+                         "ddf_basis": "projections"},
+                "players": {"v": 1, "build": "b", "fields": pds.PLAYER_FIELDS,
+                            "rows": [[k, f"P{k}", self.pos_of[k], ""] for k in keys]},
+                cell: {"v": 1, "cell": cell, "build": "b", "as_of": "2026-12-22T00:00:00+00:00", "week": 16,
+                       "fields": pds.ROW_FIELDS, "alloc": alloc,
+                       "bench_share": {k: 1.0 for k in pds.BENCH_SHARE_KEYS}, "rows": doc["rows"]},
+            }
+            for name, d in files.items():
+                (tmp / f"{name}.json").write_text(json.dumps(d), encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp), self.fc)
+            found = pds.check_data_dir(Path(tmp), self.columns, raw_columns=self.raw)
+            self.assertTrue(any("linear transform" in f and "fantasycalc" in f for f in found), found)
+            self.assertEqual([], pds.check_data_dir(Path(tmp), self.columns, fingerprint_every=0, raw_columns=self.raw))
+        with tempfile.TemporaryDirectory() as tmp:
+            keys = set().union(*self.projs)
+            write(Path(tmp), {k: sum(p[k] for p in self.projs if k in p) / sum(1 for p in self.projs if k in p)
+                              for k in keys})
+            self.assertEqual([], pds.check_data_dir(Path(tmp), self.columns, raw_columns=self.raw))
+
+
+class CopySaysSo(unittest.TestCase):
+    """Additions only: one sentence on Learn, the Values info note and the Values option note; no source named."""
+    SENTENCE = ("It follows DDF Value’s basis: in a week when DDF Value averages the projection-based values, "
+                "so does this.")
+
+    def test_sentence_present(self):
+        for rel in ("app/next/learn.html", "app/next/values.html", "app/next/values-chart.js"):
+            with self.subTest(rel):
+                self.assertEqual((REPO / rel).read_text(encoding="utf-8").count(self.SENTENCE), 1)
+
+    def test_names_no_source(self):
+        import public_privacy as pp
+        self.assertIsNone(pds.SOURCE_RE.search(self.SENTENCE))
+        self.assertIsNone(pp.BANNED_RE.search(self.SENTENCE))
+
+    def test_public_string_table_still_matches(self):
+        # strings.json pins each find's count per shipped file; the sentence sits outside every find it touches.
+        table = json.loads((REPO / "config" / "public_build" / "strings.json").read_text(encoding="utf-8"))
+        for rel in ("app/next/learn.html", "app/next/values.html", "app/next/values-chart.js"):
+            now = (REPO / rel).read_text(encoding="utf-8")
+            before = now.replace(" " + self.SENTENCE, "")
+            for e in table["entries"]:
+                if isinstance(e.get("find"), str):
+                    with self.subTest(rel=rel, entry=e["id"]):
+                        self.assertEqual(now.count(e["find"]), before.count(e["find"]))
+        ids = {e["id"] for e in table["entries"]}
+        self.assertTrue({"learn.gl.value-above-waivers", "values.vaw.note.charts"} <= ids)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,9 @@ Self-contained (standard library only), so JEG-1907's pipelines/public_privacy.p
 4. Source text: no source, publisher or league-platform name and no per-source field name anywhere in the text.
 5. Fingerprints (optional, the caller passes the bundle's per-player source columns at 1 dp): no numeric cell column
    equals one source column on 40% or more of the rows both carry (the answers rule, answers_privacy.py).
+6. Linear-fit fingerprints (JEG-1992, with the same columns, at full precision when the caller passes raw_columns):
+   no derived 1-dp column (mkt, vaw, sd, mkt_sd) is, at one position, a near-exact linear transform of one source
+   column (R^2 >= 0.9999 over 10 or more players).
 
 check_data_dir(path) returns a list of findings (empty = pass). docs/public-data.md describes the files.
 """
@@ -189,6 +192,80 @@ def fingerprint_findings(name: str, doc, columns: dict[str, dict[int, float]], s
     return out
 
 
+# JEG-1992 option A (Jeremy, 2026-12-22): the exact-match test above misses a column that is a source column times a
+# factor plus an offset (Value above waivers is max(0, native - waiver line) x one factor per source), which gives that
+# source's list back however it is rounded. So a derived 1-dp column also fails when, at one position, it is a near
+# exact linear transform of one source column: R^2 >= LINEAR_FIT_R2 over LINEAR_FIT_MIN_ROWS or more players both
+# price (zeros left out, as above: a 0 is the clamp at the waiver line). ddf and prior are not fitted: DDF Value is
+# piecewise in a source (starter and bench rates), and its thin-week risk is the accepted one (spec decision 1).
+LINEAR_FIT_COLUMNS = ("mkt", "vaw", "sd", "mkt_sd")
+LINEAR_FIT_R2 = 0.9999
+LINEAR_FIT_MIN_ROWS = 10
+
+
+def _r2(pairs: list[tuple[float, float]]) -> float | None:
+    """Squared correlation of the pairs (the R^2 of the least-squares line), None when either side is constant."""
+    n = len(pairs)
+    mx = sum(x for x, _ in pairs) / n
+    my = sum(y for _, y in pairs) / n
+    sxx = sum((x - mx) ** 2 for x, _ in pairs)
+    syy = sum((y - my) ** 2 for _, y in pairs)
+    if sxx <= 0 or syy <= 0:
+        return None
+    sxy = sum((x - mx) * (y - my) for x, y in pairs)
+    return sxy * sxy / (sxx * syy)
+
+
+def linear_index(columns: dict[str, dict[int, float]], pos_of: dict[int, str],
+                 min_rows: int = LINEAR_FIT_MIN_ROWS) -> dict:
+    """{pos: [(label, {player_key: value})]} over the nonzero values of players with a known position. A column
+    identical at a position to an earlier one (a list repeated per team count) is kept once, under the first label."""
+    out: dict[str, list[tuple[str, dict[int, float]]]] = {}
+    seen: set[tuple[str, frozenset]] = set()
+    for label, col in columns.items():
+        by_pos: dict[str, dict[int, float]] = {}
+        for k, v in col.items():
+            pos = pos_of.get(k)
+            if pos is not None and _num(v) and v != 0:
+                by_pos.setdefault(pos, {})[k] = float(v)
+        for pos, vals in by_pos.items():
+            sig = (pos, frozenset(vals.items()))
+            if len(vals) >= min_rows and sig not in seen:
+                seen.add(sig)
+                out.setdefault(pos, []).append((label, vals))
+    return out
+
+
+def linear_fit_findings(name: str, doc, columns: dict[str, dict[int, float]], pos_of: dict[int, str],
+                        r2: float = LINEAR_FIT_R2, min_rows: int = LINEAR_FIT_MIN_ROWS,
+                        index: dict | None = None) -> list[str]:
+    """columns = {label: {player_key: value}} from the same build's source bundle (full precision is best: a column
+    rounded to 1 dp hides a transform of a points-per-game list); pos_of = {player_key: position} (players.json).
+    index (optional) = linear_index(columns, pos_of), for speed over many tables."""
+    index = index if index is not None else linear_index(columns, pos_of, min_rows)
+    out = []
+    rows = doc.get("rows") or []
+    for field in LINEAR_FIT_COLUMNS:
+        i = ROW_FIELDS.index(field)
+        by_pos: dict[str, dict[int, float]] = {}
+        for r in rows:
+            pos = pos_of.get(r[0])
+            if pos is not None and _num(r[i]) and r[i] != 0:
+                by_pos.setdefault(pos, {})[r[0]] = float(r[i])
+        for pos, ys in sorted(by_pos.items()):
+            if len(ys) < min_rows:
+                continue
+            for label, col in index.get(pos, ()):
+                pairs = [(col[k], y) for k, y in ys.items() if k in col]
+                if len(pairs) < min_rows:
+                    continue
+                fit = _r2(pairs)
+                if fit is not None and fit >= r2:
+                    out.append(f"{name}: column {field} at {pos} is a linear transform of source column {label} "
+                               f"(R^2 {fit:.6f} on {len(pairs)} rows)")
+    return out
+
+
 def column_index(columns: dict[str, dict[int, float]]) -> dict:
     pairs: dict[tuple[int, float], list[str]] = {}
     for label, col in columns.items():
@@ -198,8 +275,11 @@ def column_index(columns: dict[str, dict[int, float]]) -> dict:
     return {"keys": {label: frozenset(col) for label, col in columns.items()}, "pairs": pairs}
 
 
-def check_data_dir(data: Path, columns: dict[str, dict[int, float]] | None = None, fingerprint_every: int = 1) -> list[str]:
-    """All findings for a public data directory (dist-public/data)."""
+def check_data_dir(data: Path, columns: dict[str, dict[int, float]] | None = None, fingerprint_every: int = 1,
+                   raw_columns: dict[str, dict[int, float]] | None = None) -> list[str]:
+    """All findings for a public data directory (dist-public/data). columns = the source columns at 1 dp (exact
+    fingerprints); raw_columns = the same at full precision for the linear-fit fingerprint (JEG-1992; columns when
+    not given)."""
     data = Path(data)
     findings: list[str] = []
     docs: dict[str, object] = {}
@@ -223,6 +303,10 @@ def check_data_dir(data: Path, columns: dict[str, dict[int, float]] | None = Non
     known = {r[0] for r in players.get("rows", [])} if isinstance(players, dict) else set()
     listed = set(cells)
     index = column_index(columns) if columns and fingerprint_every else None
+    fit_columns = raw_columns if raw_columns is not None else columns
+    pos_of = {r[0]: r[2] for r in players.get("rows", []) if isinstance(r, list) and len(r) == 4} \
+        if isinstance(players, dict) else {}
+    fit_index = linear_index(fit_columns, pos_of) if fit_columns and fingerprint_every else None
     for n, (base, doc) in enumerate(sorted(docs.items())):
         name = f"{base}.json"
         if base not in listed:
@@ -236,6 +320,8 @@ def check_data_dir(data: Path, columns: dict[str, dict[int, float]] | None = Non
                 findings.append(f"{name}: rows with no players.json entry {unnamed[:5]}")
             if index is not None and n % fingerprint_every == 0:
                 findings += fingerprint_findings(name, doc, columns, index=index)
+            if fit_index is not None and n % fingerprint_every == 0:
+                findings += linear_fit_findings(name, doc, fit_columns, pos_of, index=fit_index)
     missing = sorted(listed - set(docs))
     if missing:
         findings.append(f"grid.json lists {len(missing)} cells with no file, e.g. {missing[:3]}")

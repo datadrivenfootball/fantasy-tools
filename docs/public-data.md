@@ -36,7 +36,7 @@ buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` prior
 | `prior` | priorBlock `series.ddf_value.values` (null when that player or week has none) | full (Q8 A) |
 | `agr` | player Agreement, below | `h`, `m`, `l` |
 | `mkt` | Market Consensus, below | 1 dp |
-| `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()) | 1 dp |
+| `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()); on the projections basis, the projection inputs' VORP (JEG-1992) | 1 dp |
 | `sd` | DDF noise, \|charts version − projections version\| / 2 (as answers) | 1 dp |
 | `low` | 1 when one source is counted | 0/1 |
 | `mkt_sd` | market noise, below | 1 dp |
@@ -107,3 +107,22 @@ sentence ("trade value lists", not "trade charts", for the same scan reason as t
 shows it in every `[data-ddf-basis-notice]` element (Values under the intro, Learn's DDF Value term). Judgment call: the
 basis is read at the default cell only; a cell whose current chart count differs from it would carry the other notice.
 `vaw` still averages the charts' value above waivers (JEG-1992 is not changed by this).
+
+## Value above waivers follows the DDF basis (JEG-1992, Jeremy 2026-12-22)
+
+Jeremy, 2026-12-22, "Yes, use projections too": `vaw` uses the same family as `ddf`. On the charts basis it is
+unchanged (the mean VORP of the four charts that have one, held charts too). On the projections basis it is the mean
+VORP of the projections version's own inputs (`ddfByVersion.projections.sources`: current, not hidden, pricing the
+player), the sources `ddf` averages then. `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
+`ddf-engine.js` `record()` and `value_reference.value_above_waivers` are the twins. Before it, a 1-chart week shipped
+that chart's VORP (FantasyCalc on week 15) and a 0-chart week shipped `vaw` null for everyone.
+
+The data check also fits lines (option A of the 2026-12-17 analysis): `public_data_schema.linear_fit_findings` fails a
+cell when `mkt`, `vaw`, `sd` or `mkt_sd` is, at one position, a near-exact linear transform of one source column
+(R^2 >= 0.9999 over 10 or more players both price, zeros left out). The exact-match test misses that case: a factor and
+an offset per position is all `vaw` was. `build_public_data` passes the bundle's columns at full precision
+(`source_columns(bundle, digits=None)`): rounded to 1 dp, a points-per-game list hides a transform (R^2 about 0.9996).
+`ddf` and `prior` are not fitted: DDF Value is piecewise in a source, and its thin-week risk is the accepted one (spec
+decision 1). Measured on the 2026-12-16 build (week 15, 1 current chart) over 41 cells: the old `vaw` fails it in
+every cell (R^2 0.999998 against FantasyCalc at every position); the new one passes with a highest R^2 of 0.983
+(`mkt` 0.974, `sd` 0.971). It adds about 0.02 s per cell, about 30 s over the full grid.

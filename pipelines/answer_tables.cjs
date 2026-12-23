@@ -190,9 +190,17 @@ function marketNoise(r, included) {
 }
 
 // Value above waivers: the mean of the charts' VORP values (ddf-engine.js record(), from the inspection's vorp).
-function valueAboveWaivers(r) {
+// JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis (the pipeline's ddfBasis,
+// JEG-2063). On "charts" it is unchanged: the four charts' VORP, any that has one. On "projections" it is the mean of
+// the VORP of the projections version's own inputs (current, not hidden, pricing him), the sources DDF Value averages.
+function valueAboveWaiversKeys(r, ddfBasis) {
+  if (ddfBasis !== "projections") return CHART_KEYS;
+  const proj = (r.ddfByVersion && r.ddfByVersion.projections) || {};
+  return proj.sources || [];
+}
+function valueAboveWaivers(r, ddfBasis = "charts") {
   const vorp = r.vorp || {};
-  const vals = CHART_KEYS.map((k) => vorp[k]).filter(finite);
+  const vals = valueAboveWaiversKeys(r, ddfBasis).map((k) => vorp[k]).filter(finite);
   return vals.length ? mean(vals) : null;
 }
 
@@ -235,8 +243,8 @@ function publicTable(loaded, c, today, withPrior, expectDdfBasis = null) {
     const chartsV = round1(v.charts && v.charts.value), projs = round1(v.projections && v.projections.value);
     const sd = chartsV !== null && projs !== null ? round1(Math.abs(chartsV - projs) / 2) : null;
     rows.push([Number(pk), blend.value, r.tier === undefined ? null : r.tier, finite(prior[pk]) ? prior[pk] : null,
-      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r)), sd, blend.count === 1 ? 1 : 0,
-      round1(marketNoise(r, included))]);
+      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r, pipeline.ddfBasis)), sd,
+      blend.count === 1 ? 1 : 0, round1(marketNoise(r, included))]);
   }
   rows.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   return { v: SCHEMA, cell: cellId(c), build: loaded.build, as_of: loaded.asOf, week: weekOf(plan), fields: PUBLIC_ROW_FIELDS,
@@ -374,7 +382,7 @@ async function main() {
 
 module.exports = { GRID, ROW_FIELDS, TABLE_KEYS, PLAYER_FIELDS, PUBLIC_TABLE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_GRID_KEYS,
   ALLOC_FIELDS, BENCH_SHARE_KEYS, DEFAULT_CELL, cellId, parseCell, allCells, agreement, marketConsensus, marketNoise, MARKET_BASIS,
-  loadBundle, publicTable, runCell };
+  loadBundle, publicTable, runCell, valueAboveWaivers };
 if (!isMainThread) {
   parentPort.postMessage(runCells(workerData.distDir, workerData.outDir, workerData.cells, workerData.today,
     workerData.profile, workerData.withPrior));

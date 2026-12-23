@@ -58,13 +58,20 @@
   }
 
   /* ---- page records ---- */
-  function record(row, vorp) {
+  // ins = the inspection's model row (vorp, ddfByVersion); ddfBasis = the pipeline's ddfBasis (JEG-2063).
+  function record(row, ins, ddfBasis) {
     var v = row.values || {}, est = row.estimated || {};
     var listed = function (k) { return finite(v[k]) && !est[k] ? v[k] : null; };
+    var vorp = ins ? ins.vorp : null;
     var vaw = null, vawN = 0;
     if (vorp) {
+      // JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): Value above waivers follows DDF Value's basis.
+      // On "charts" it is unchanged (the four charts' VORP); on "projections" it averages the projections version's
+      // own inputs (current, not hidden, pricing him). answer_tables.cjs valueAboveWaivers is the twin.
+      var proj = ins.ddfByVersion && ins.ddfByVersion.projections;
+      var keys = ddfBasis === "projections" ? ((proj && proj.sources) || []) : CHARTS;
       var sum = 0;
-      CHARTS.forEach(function (k) { if (finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
+      keys.forEach(function (k) { if (finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
       vaw = vawN ? sum / vawN : null;
     }
     var spec = row.valueOverrideSpec || null;
@@ -84,9 +91,10 @@
     var rows = C.getAllRows();
     var inspect = null;
     try { inspect = C.getInspection ? C.getInspection() : null; } catch (e) { inspect = null; }
+    var ddfBasis = inspect && inspect.valuePipeline ? inspect.valuePipeline.ddfBasis : null;
     var list = rows.filter(function (r) { return POSITIONS.indexOf(r.pos) >= 0; }).map(function (r) {
       var ins = inspect && inspect.rows ? inspect.rows[String(r.player_key)] : null;
-      return record(r, ins ? ins.vorp : null);
+      return record(r, ins, ddfBasis);
     }).filter(function (p) {
       return p.ddf !== null || SOURCES.some(function (k) { return p[k === "usatoday" ? "usat" : k === "fantasypros" ? "fp" : k === "fantasycalc" ? "fc" : k] !== null; });
     });

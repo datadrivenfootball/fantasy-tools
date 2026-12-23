@@ -83,8 +83,9 @@ def players_findings(name: str, doc) -> list[str]:
     return []
 
 
-def source_columns(bundle: dict) -> dict[str, dict[int, float]]:
-    """Every per-player numeric column in the source bundle, by player key, at 1 dp: {label: {key: value}}."""
+def source_columns(bundle: dict, digits: int | None = 1) -> dict[str, dict[int, float]]:
+    """Every per-player numeric column in the source bundle, by player key, at 1 dp: {label: {key: value}}.
+    digits=None keeps full precision (the public linear-fit fingerprint, JEG-1992)."""
     keys = bundle.get("player_keys") or {}
     cols: dict[str, dict[int, float]] = {}
 
@@ -93,7 +94,8 @@ def source_columns(bundle: dict) -> dict[str, dict[int, float]]:
             return
         named = {k: v for k, v in obj.items() if k in keys and _num(v)}
         if len(named) >= 20:
-            cols[label] = {int(keys[k]): round(float(v), 1) for k, v in named.items()}
+            cols[label] = {int(keys[k]): float(v) if digits is None else round(float(v), digits)
+                           for k, v in named.items()}
         for k, v in obj.items():
             if isinstance(v, dict):
                 walk(v, f"{label}.{k}", depth + 1)

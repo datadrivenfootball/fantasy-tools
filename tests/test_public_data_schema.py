@@ -5,7 +5,8 @@ Self-contained (no build, no node): a small valid data directory passes, and eac
 - a source or league-platform name anywhere in the data;
 - a 3-dp number outside the exempt columns (ddf and prior ship at full precision);
 - a file outside the allowlist, a cell grid.json does not list, a row with no players.json entry;
-- a column equal to a source column on 40% or more of rows (fingerprint).
+- a column equal to a source column on 40% or more of rows (fingerprint), or a per-position linear transform of one
+  (JEG-1992).
 JEG-1907's public_privacy.py wraps check_data_dir.
 """
 from __future__ import annotations
@@ -135,7 +136,12 @@ class SchemaTest(unittest.TestCase):
         source = {"x.combos.full_12.reindexed": {r[0]: r[mkt] for r in rows[:25]}}
         found = self.check(valid_docs(), columns=source)
         self.assertTrue(any("column mkt matches source column" in f for f in found), found)
-        unrelated = {"x.combos.full_12.reindexed": {r[0]: r[mkt] + 3 for r in rows[:25]}}
+        # An offset copy is no exact match, but since JEG-1992 it is a linear transform, so it fails on the fit.
+        offset = {"x.combos.full_12.reindexed": {r[0]: r[mkt] + 3 for r in rows[:25]}}
+        found = self.check(valid_docs(), columns=offset)
+        self.assertFalse(any("matches source column" in f for f in found), found)
+        self.assertTrue(any("column mkt at WR is a linear transform" in f for f in found), found)
+        unrelated = {"x.combos.full_12.reindexed": {r[0]: float((r[0] * 7919) % 23) for r in rows[:25]}}
         self.assertEqual([], self.check(valid_docs(), columns=unrelated))
 
 

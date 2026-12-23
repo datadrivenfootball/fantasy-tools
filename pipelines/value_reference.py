@@ -128,6 +128,17 @@ def ddf_family(version: str, basis: str = "charts") -> str:
     return "projection" if version == "blended" and basis == "projections" else DDF_FAMILY[version]
 
 
+def value_above_waivers(row: dict, basis: str = "charts") -> float | None:
+    """The site's Value above waivers for one run_pipeline row (answer_tables.cjs valueAboveWaivers and ddf-engine.js
+    record() are the twins). JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis.
+    On "charts", the mean VORP of the four published charts that have one (unchanged, held charts too); on
+    "projections", the mean VORP of the projections version's own inputs (current, not hidden, pricing him)."""
+    vorp = row["vorp_vs_waivers"]
+    keys = row["ddf"]["projections"]["sources"] if basis == "projections" else PUBLISHED
+    vals = [vorp[k] for k in keys if _finite(vorp.get(k))]
+    return sum(vals) / len(vals) if vals else None
+
+
 DDF_COUNT_FIELD = {"ddf_value": "ddf_count", "ddf_value_charts": "ddf_charts_count",
                    "ddf_value_projections": "ddf_projections_count"}
 # JEG-1058: the fixed-pie scale a reader override lives on (spec 3.6).
