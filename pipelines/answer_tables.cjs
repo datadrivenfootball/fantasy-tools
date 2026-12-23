@@ -54,7 +54,10 @@ const PUBLIC_TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "all
 const PUBLIC_ROW_FIELDS = ["key", "ddf", "tier", "prior", "agr", "mkt", "vaw", "sd", "low", "mkt_sd"];
 // mkt_basis and notice: Jeremy 2026-12-11 (Market Consensus from projections, the switch said on the site), after the
 // section 4 keys.
-const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice"];
+// ddf_basis: JEG-2063 (Jeremy 2026-12-22, "Under 2 charts"), the family DDF Value averages at the default cell ("charts" or
+// "projections"); the public engine shows its own notice while it is "projections".
+const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice",
+  "ddf_basis"];
 const ALLOC_FIELDS = ["direct", "flex", "superflex", "bench", "lineup", "rostered"];
 const BENCH_SHARE_KEYS = ["QB", "RB", "WR", "TE", "overall"];
 const TIERS = new Set(["starter", "bench", "waiver", null]);
@@ -259,9 +262,10 @@ function publicGrid(loaded, cells, today) {
   const def = publicTable(loaded, parseCell(DEFAULT_CELL), today, false);
   const calendar = contentWeekForDay(today.slice(0, 10));
   const week = def.week;
+  const ddfBasis = runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || "charts";
   return { v: SCHEMA, build: loaded.build, as_of: loaded.asOf, week, prior_week: Number.isInteger(week) ? week - 1 : null,
     held: Number.isInteger(week) && Number.isInteger(calendar) && week < calendar, stamp: null, cells,
-    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice };
+    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice, ddf_basis: ddfBasis };
 }
 const DEFAULT_CELL = "ppr-12-sf0-q1w2f1-b7";
 

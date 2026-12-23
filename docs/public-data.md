@@ -11,7 +11,7 @@ written.
 
 | File | Keys, in order | Rows |
 |---|---|---|
-| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json` |
+| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice, ddf_basis` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json`; `ddf_basis` is `"charts"` or `"projections"`, the family DDF Value averages at the default cell (JEG-2063) |
 | `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers) |
 | `<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` |
 
@@ -97,3 +97,13 @@ It is not in `build_root_pages.ROOT_FILES` and `build_next_preview.PUBLIC_ONLY` 
   `tests/registry/public_data.txt`.
 - Cache: `build/public-cache/<key>/`, key = `build_answers_pages.cache_key(..., profile="public", extra_code=...)`.
   Uncached run about 90 s on the Mac (71 s node with prior, the rest the check); cached about 12 s.
+
+## DDF Value basis (JEG-2063, Jeremy 2026-12-22)
+
+Under 2 current trade charts DDF Value (`ddf`) is the projections version ("Under 2 charts"; the rule is in
+`docs/methodology.md`). The tables need no new column: `ddf` already follows the engine. `grid.json` `ddf_basis` is the
+default cell's family; while it is `"projections"` the public engine's `meta().ddfNotice` is a fixed, source-free
+sentence ("trade value lists", not "trade charts", for the same scan reason as the Market Consensus notice) and site.js
+shows it in every `[data-ddf-basis-notice]` element (Values under the intro, Learn's DDF Value term). Judgment call: the
+basis is read at the default cell only; a cell whose current chart count differs from it would carry the other notice.
+`vaw` still averages the charts' value above waivers (JEG-1992 is not changed by this).

@@ -1958,3 +1958,30 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   // spec section 3, one-stamp rule: no per-input status file or menu dot in the public build
   document.addEventListener('DOMContentLoaded', watchHeader);</public>*/
 })();
+
+/* ===== DDF Value basis notice (JEG-2063, Jeremy 2026-12-22): while fewer than two trade value lists are current, DDF Value
+   averages the projection-based values, and the engine's meta().ddfNotice says so (null otherwise). Every
+   [data-ddf-basis-notice] element shows that sentence and is hidden while it is null. Each engine owns its wording. ===== */
+(function(){
+  window.DDF = window.DDF || {};
+  function sync(root){
+    var E = window.DDF.engine, text = null;
+    try{ text = E && E.meta ? (E.meta().ddfNotice || null) : null; }catch(e){ text = null; }
+    Array.prototype.forEach.call((root || document).querySelectorAll('[data-ddf-basis-notice]'), function(el){
+      el.textContent = text ? (el.tagName === 'SPAN' ? ' ' : '') + text : '';
+      el.hidden = !text;
+    });
+    return text;
+  }
+  window.DDF.syncDdfBasisNotice = sync;
+  var started = false;
+  function start(){
+    var E = window.DDF.engine;
+    if(started || !E || !E.ready || !document.querySelector('[data-ddf-basis-notice]')) return;
+    started = true;
+    E.ready.then(function(){ sync(); if(E.on) E.on(function(){ sync(); }); }, function(){});
+  }
+  /* site.js is the first deferred script: the engine exists only once every deferred script has run */
+  if(document.readyState === 'complete') start();
+  else { document.addEventListener('DOMContentLoaded', start); window.addEventListener('load', start); }
+})();

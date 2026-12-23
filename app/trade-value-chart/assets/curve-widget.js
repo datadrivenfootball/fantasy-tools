@@ -906,8 +906,10 @@
   function publicWeekView() {
     if (!weekView) return null;
     const {savedNatives, missingSaved, servedWeeks, ...rest} = weekView;
+    // JEG-2063: the family DDF Value averages in this view ("charts" |
+    // "projections"; null before the pipeline has run).
     return {...rest, servedWeeks: {...servedWeeks}, missingSaved: {...missingSaved},
-      views: JSON.parse(JSON.stringify(weekView.views))};
+      views: JSON.parse(JSON.stringify(weekView.views)), ddf_basis: pipeline?.ddfBasis || null};
   }
 
   function computePipeline() {
@@ -1125,6 +1127,12 @@
     ddf_value_projections: COMPOSITE_PROJECTION_INPUTS,
   };
   const COMPOSITE_VERSION_KEYS = Object.keys(COMPOSITE_VERSIONS);
+  // JEG-2063: the inputs a version averages this run. DDF Value (blended)
+  // averages the projections while fewer than ValueModel.MIN_CURRENT_CHARTS
+  // charts are current (the pipeline's ddfBasis); the other versions are fixed.
+  const versionFamily = (version, result = pipeline) =>
+    version === COMPOSITE_KEY && result?.ddfBasis === "projections"
+      ? COMPOSITE_VERSIONS.ddf_value_projections : COMPOSITE_VERSIONS[version];
   const isCompositeKey = key => COMPOSITE_VERSION_KEYS.includes(key);
   // The short names of the versions (VP-11): row.ddfByVersion keys, and
   // accepted by getCompositeInputs / getCompositeValues.
@@ -1207,7 +1215,7 @@
   // variant ignores the DDF blend selection (the blend lists projections only), so
   // it always uses every open trade chart and is never blank after a blend edit.
   function versionInputs(version) {
-    const family = COMPOSITE_VERSIONS[version];
+    const family = versionFamily(version);
     // JEG-1044: under a reader basis the blended version's inputs are the
     // basis' sources (any family); the charts-only and projections versions
     // are fixed (the projections version stays the equal-weight reference).
@@ -1221,7 +1229,7 @@
   const productLoadStatus = () => window.TradeValueProductData?.getLoadStatus?.() || {assets: {}, adjustmentsLoaded: false};
   function compositeInputsInfo(version = COMPOSITE_KEY) {
     version = compositeVersionOf(version);
-    const family = COMPOSITE_VERSIONS[version];
+    const family = versionFamily(version);
     const inputs = versionInputs(version);
     const excluded = [];
     family.forEach(key => {
@@ -1268,7 +1276,7 @@
       const name = COMPOSITE_VERSION_NAMES[version];
       let value, count, sources, reason;
       if (useRowValues) {
-        const inputs = COMPOSITE_VERSIONS[version];
+        const inputs = versionFamily(version);
         const finite = inputs.filter(k => Number.isFinite(row.values[k]));
         value = finite.length ? finite.reduce((s, k) => s + row.values[k], 0) / finite.length : null;
         count = finite.length;

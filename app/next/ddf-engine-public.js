@@ -7,7 +7,7 @@
  * No value math here. docs/public-data.md describes the files.
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
- *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice}
+ *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis}
  *   data/players.json  {v, build, fields:[key, name, pos, team], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
@@ -33,8 +33,9 @@
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
- *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice}  (mktBasis 'projections' and the
- *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it)
+ *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice}  (mktBasis 'projections' and the
+ *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it. ddfBasis is grid.json
+ *                         ddf_basis and ddfNotice is null unless it is 'projections': JEG-2063, site.js shows it)
  *   status()              {state:'ready'|'working'|'unavailable', cell, message}
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
  *   overrides.*           all, get, set, remove, clear, count, replaceAll, session
@@ -491,8 +492,11 @@
     var g = GRID || {};
     return {buildTag: g.build || null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
       priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true,
-      mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null};
+      mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null,
+      ddfBasis: typeof g.ddf_basis === "string" ? g.ddf_basis : null, ddfNotice: g.ddf_basis === "projections" ? DDF_PROJECTIONS_NOTICE : null};
   }
+  /* JEG-2063 (Jeremy, 2026-12-22): shown while DDF Value is on projections (grid.json ddf_basis). Names no source. */
+  var DDF_PROJECTIONS_NOTICE = "DDF Value now averages projection-based values, because fewer than two weekly trade value lists are publishing.";
 
   /* ---- value controls (the subset of the engine's controls the pages and v2 scripts call) ---- */
   function allocation() {

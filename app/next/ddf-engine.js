@@ -23,7 +23,8 @@
  *   apply(partial)        set scoring / teams / superflex (bool) / superflexSlots (0-2, wins over the bool) / roster;
  *                         saves; returns settings()
  *   applyVisit(partial)   the same (plus weeks, week, adv, shares) for this visit only, never saved (a shared trade link's league)
- *   meta()                {buildTag, asOf, week}
+ *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice} (ddfBasis "charts" or "projections",
+ *                         JEG-2063; ddfNotice the site sentence while it is "projections", else null)
  *   on(fn)                fn() after every rebuild (settings, basis or override change); returns an unsubscribe
  *   overrides.*           all(), get(key), set(key, value|{type:'adjustment', delta}), remove(key), clear(), count(),
  *                         replaceAll(map), session()
@@ -484,8 +485,13 @@
     try { view = C && C.getWeekState ? C.getWeekState() : null; } catch (e) { view = null; }
     var week = view && Number.isInteger(view.week) ? view.week
       : (C && C.getReferenceWeek ? C.getReferenceWeek() : null);
-    return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null};
+    // JEG-2063 (Jeremy, 2026-12-22): the family DDF Value averages this week
+    // (the week view's ddf_basis) and the site notice while it is on projections.
+    var ddfBasis = view && typeof view.ddf_basis === "string" ? view.ddf_basis : null;
+    return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null,
+      ddfBasis: ddfBasis, ddfNotice: ddfBasis === "projections" ? DDF_PROJECTIONS_NOTICE : null};
   }
+  var DDF_PROJECTIONS_NOTICE = "DDF Value is using the projection-source average this week because fewer than two trade charts are publishing.";
 
   var ready = new Promise(function (resolve, reject) {
     var started = Date.now();

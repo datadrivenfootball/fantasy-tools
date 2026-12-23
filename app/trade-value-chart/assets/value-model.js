@@ -69,6 +69,19 @@
   // (Node: the DDF_VALUE_SPLIT environment variable, as the Python reference).
   var DDF_VALUE_SPLIT_DEFAULT = "charts";  // JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
   var DDF_VALUE_SPLITS = ["all", "charts"];
+  // JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): DDF Value (blended)
+  // averages the trade charts only while at least this many are current (in I
+  // and not on a red hold; the week view already left out a chart on an older
+  // week). Under it, DDF Value is the projections version (the current
+  // projections, the same DDF weights) and says so. Twins:
+  // value_reference.MIN_CURRENT_CHARTS, spec_reference MIN_CURRENT_CHARTS.
+  var MIN_CURRENT_CHARTS = 2;
+  // "charts" | "projections": the family DDF Value averages, given the current
+  // (in I, not hidden) chart and projection counts. With no current projection
+  // the charts stay (a projections fallback would leave every value blank).
+  function vpDdfBasis(currentCharts, currentProjections) {
+    return currentCharts < MIN_CURRENT_CHARTS && currentProjections > 0 ? "projections" : "charts";
+  }
   function vpDdfSplit(setting) {
     var asked = setting && setting.ddf_split;
     if (DDF_VALUE_SPLITS.indexOf(asked) >= 0) return asked;
@@ -1926,8 +1939,11 @@
     // (FantasyCalc, USA Today, FantasyPros, CBS), equal weight. The projections
     // version is the alternate. This reverses JEG-804. With no chart in I the
     // blended value is unavailable (null), never a fallback to projections
-    // (Jeremy, 2026-10-25).
-    var blendedI = chartsI;
+    // (Jeremy, 2026-10-25). JEG-2063 narrows that to weeks with
+    // MIN_CURRENT_CHARTS current charts: under it, blended = the projections.
+    var notHidden = function (k) { return !isHidden[k]; };
+    var ddfBasis = vpDdfBasis(chartsI.filter(notHidden).length, projI.filter(notHidden).length);
+    var blendedI = ddfBasis === "projections" ? projI : chartsI;
     var versionSources = {
       blended: blendedI,
       charts: chartsI,
@@ -2164,6 +2180,8 @@
         weights: basisPlan ? Object.assign({}, basisPlan.weights) : {},
         fellBackToDefault: !basisPlan } : null,
       degenerate: degenerate,
+      // JEG-2063: the family DDF Value (blended) averages this run.
+      ddfBasis: ddfBasis,
       meanPpg: meanPpg,
       allocation: allocation,
       slotFill: slotFill,
@@ -2419,7 +2437,8 @@
       benchShareOverride: result.benchShareOverride, lineup: result.lineup, chartSigma: result.chartSigma,
       benchShareApplied: result.benchShareApplied, included: result.included, excluded: result.excluded,
       basis: result.basis || null,
-      degenerate: result.degenerate, ddfWeights: result.ddfWeights, allocation: result.allocation,
+      degenerate: result.degenerate, ddfBasis: result.ddfBasis || null,
+      ddfWeights: result.ddfWeights, allocation: result.allocation,
       slotFill: result.slotFill, fillSets: result.fillSets,
       allocationMix: result.allocationMix || null, allocationExpected: result.allocationExpected || null,
       seatSigma: vpSeatSigma(result.setting || {}),
@@ -2527,6 +2546,8 @@
     usesTwoQbNativeShare: usesTwoQbNativeShare,
     DDF_VALUE_SPLIT_DEFAULT: DDF_VALUE_SPLIT_DEFAULT,
     ddfSplit: vpDdfSplit,
+    MIN_CURRENT_CHARTS: MIN_CURRENT_CHARTS,
+    ddfBasis: vpDdfBasis,
     stableTiebreak: stableTiebreak,
     assignTiers: vpAssignTiers,
     TIER_ZERO: VP_TIER_ZERO,

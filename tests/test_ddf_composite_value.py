@@ -440,7 +440,8 @@ HELD = """async () => {""" + HELPERS + """
 }"""
 
 # JEG-1073 (Jeremy, 2026-10-25): with no trade chart in I the main DDF Value is
-# unavailable (null), never a fallback to the projections.
+# unavailable (null), never a fallback to the projections. JEG-2063 (Jeremy,
+# 2026-12-22) narrows that: under 2 current charts it is the projections version.
 NO_CHART = """async () => {
   const c = window.TradeValueCurveControls;
   const rows = c.getAllRows();
@@ -1001,21 +1002,21 @@ class DdfHeldSeriesTest(unittest.TestCase):
         self.assertNotIn("usatoday", out["loadByVersion"]["ddf_value_projections"]["inputs"])
         self.assertEqual(out["loadByVersion"]["ddf_value_projections"]["inputs"], PROJECTIONS)
 
-    def test_no_chart_in_the_pipeline_leaves_ddf_value_null_not_the_projections(self):
-        """JEG-1073: with every chart unpublished for the week the main DDF
-        Value is null for everyone; it does not fall back to the projections
-        (which still price players in the alternate). Fails on the JEG-804
-        fallback, where a missing projection set fell back to all sources."""
+    def test_no_chart_in_the_pipeline_uses_the_projections_version(self):
+        """JEG-1073 narrowed by JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"):
+        with every chart unpublished for the week (0 current charts) the main
+        DDF Value is the projections version, and its inputs are the
+        projections. (Before JEG-2063 it was null for everyone.)"""
         def all_charts_old(fixture):
             for chart in CHARTS:
                 older_week(chart)(fixture)
         out = run(NO_CHART, data_edit=all_charts_old)
         self.assertEqual(out["pageErrors"], [])
-        self.assertEqual(out["inputs"], [])
-        self.assertEqual(out["ddfPriced"], 0)
-        self.assertEqual(out["blendedPriced"], 0)
-        self.assertEqual(out["blendedSources"], 0)
+        self.assertTrue(out["inputs"], "the projections feed DDF Value")
+        self.assertFalse(set(out["inputs"]) & set(CHARTS), out["inputs"])
         self.assertGreater(out["projectionsPriced"], 100, "the projections alternate should still price players")
+        self.assertEqual(out["ddfPriced"], out["projectionsPriced"])
+        self.assertEqual(out["blendedPriced"], out["projectionsPriced"])
 
     def test_unheld_fixture_has_no_held_series(self):
         out = self.unheld

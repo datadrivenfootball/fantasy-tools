@@ -112,6 +112,15 @@ and make it clear we switched on site". `config/public_build/market_basis.json` 
 
 The test checks every one.
 
+## DDF Value basis notice (JEG-2063, Jeremy 2026-12-22)
+
+Under 2 current trade charts DDF Value averages the projections ("Under 2 charts"). It is not a placeholder: the notice
+must come and go with the data, so each engine owns its sentence (`meta().ddfNotice`, null unless `ddfBasis` is
+`"projections"`; the public one names no source and says "trade value lists") and `site.js` fills every
+`[data-ddf-basis-notice]` element, hidden otherwise: Values under the intro (after the Market Consensus notice) and the
+end of Learn's `#g-ddf-value` term. Both hooks sit outside fences and outside every string-table `find`, so no pinned
+count moved. The public engine reads `grid.json` `ddf_basis`.
+
 ## Learnings
 
 - esbuild's plain printer keeps comments inside object literals, arrays and call arguments. Only

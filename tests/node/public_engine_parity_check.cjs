@@ -161,9 +161,15 @@ async function main() {
     const rec = E.players()[0];
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
     const m = E.meta();
-    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice"])) fail("meta keys");
+    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
+      "ddfBasis", "ddfNotice"])) fail("meta keys");
     const basis = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "public_build", "market_basis.json"), "utf8"));
     if (m.mktBasis !== "projections" || m.notice !== basis.notice) fail(`meta basis/notice ${m.mktBasis} ${m.notice}`);
+    // JEG-2063: DDF Value's basis follows the grid, and its notice shows only on "projections".
+    const gridDoc = JSON.parse(fs.readFileSync(path.join(dataDir, "grid.json"), "utf8"));
+    if (m.ddfBasis !== gridDoc.ddf_basis || (m.ddfNotice !== null) !== (gridDoc.ddf_basis === "projections")) {
+      fail(`meta ddfBasis/ddfNotice ${m.ddfBasis} ${m.ddfNotice}`);
+    }
 
     // 3b. Market Consensus (Jeremy, 2026-12-11): projection inputs in this week's run only; fewer than 2 is null.
     const T = require(TABLES);

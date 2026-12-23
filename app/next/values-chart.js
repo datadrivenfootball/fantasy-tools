@@ -316,7 +316,8 @@ window.DDFValues={D,render,fs:{open:fsOpenNow,close:fsClose,isOpen:()=>fsOpen},a
 /* R7-CX-03: Sources & methodology names the reader's value basis (Values > Overrides) when it is not the default; read
    the way the Overrides tab reads it (engine basisInfo). No computation. */
 /*<private>*/function basisNoteText(){const b=E()&&E().basisInfo?E().basisInfo():null;
- if(!b||b.isDefault)return'';
+ /* JEG-2063: on the default basis, the projections fallback is the caption's exception (engine meta().ddfNotice) */
+ if(!b||b.isDefault){const m=E()&&E().meta?E().meta():null;return m&&m.ddfNotice?' '+m.ddfNotice:''}
  if(b.fellBackToDefault)return' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
  const names={cbs:'CBS Sports',usatoday:'USA Today',fantasypros:'FantasyPros',fantasycalc:'FantasyCalc'};(b.sourceStates||[]).forEach(s=>{if(!names[s.key])names[s.key]=s.label});const nm=k=>names[k]||k;
  if(b.mode==='single')return' Your current basis is '+nm(b.source)+' only, so the DDF Value shown is '+nm(b.source)+'’s adjusted value at your league settings.';

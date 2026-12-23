@@ -35,7 +35,7 @@ def valid_docs() -> dict[str, dict]:
     return {
         "grid": {"v": 1, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00", "week": 14,
                  "prior_week": 13, "held": False, "stamp": None, "cells": [CELL],
-                 "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"]},
+                 "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections"},
         "players": {"v": 1, "build": "tv-20261210-1430-263c06202", "fields": ["key", "name", "pos", "team"],
                     "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)] + [[2000, "Late Pick", "TE", ""]]},
         CELL: {"v": 1, "cell": CELL, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00",
@@ -64,9 +64,10 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual([], self.check(valid_docs()))
 
     def test_section4_lists_are_exact(self):
-        # Section 4's grid keys, then the Market Consensus basis and its site notice (Jeremy, 2026-12-11).
+        # Section 4's grid keys, then the Market Consensus basis and its site notice (Jeremy, 2026-12-11), then
+        # DDF Value's basis (JEG-2063, Jeremy 2026-12-22).
         self.assertEqual(ps.GRID_KEYS, ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells",
-                                        "mkt_basis", "notice"])
+                                        "mkt_basis", "notice", "ddf_basis"])
         self.assertEqual(ps.PLAYERS_KEYS, ["v", "build", "fields", "rows"])
         self.assertEqual(ps.TABLE_KEYS, ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"])
         # Section 4's row fields in order, then Q7 A's market noise column.
@@ -87,6 +88,7 @@ class SchemaTest(unittest.TestCase):
             "player field": lambda d: d["players"].update(fields=["key", "name", "pos", "team", "source"]),
             "agreement value": lambda d: d[CELL]["rows"][0].__setitem__(4, "high"),
             "market basis": lambda d: d["grid"].update(mkt_basis="charts"),
+            "ddf basis": lambda d: d["grid"].update(ddf_basis="blend"),
         }
         for name, fn in cases.items():
             with self.subTest(name):

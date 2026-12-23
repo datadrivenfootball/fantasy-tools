@@ -58,6 +58,11 @@ PIE_PER_STARTING_SLOT = 28.0
 
 PROJECTION = "projection"
 CHART = "chart"
+# JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): DDF Value averages the
+# trade charts only while at least this many are current (in I and not
+# hidden); under it, DDF Value is the projections version. With no current
+# projection the charts stay.
+MIN_CURRENT_CHARTS = 2
 # JEG-1058: the fixed-pie scale a reader override lives on (spec 3.6).
 OVERRIDE_MIN = 0.0
 OVERRIDE_MAX = 100.0
@@ -1121,8 +1126,15 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     # JEG-1073 (Jeremy, 2026-10-25): DDF Value = the Adjusted trade charts,
     # equal weight; the projections version is the alternate. Reverses JEG-804.
     proj_members = [s for s in inc if s not in hidden_set and family[s] == PROJECTION and (sel is None or s in sel)]
-    # No fallback to the other family: with no chart in I, DDF Value is null.
-    blended_members = [s for s in inc if s not in hidden_set and family[s] == CHART and (sel is None or s in sel)]
+    # No fallback to the other family while MIN_CURRENT_CHARTS charts are
+    # current (JEG-2063); under it DDF Value is the projections version.
+    current = [s for s in inc if s not in hidden_set]
+    n_charts = sum(1 for s in current if family[s] == CHART)
+    n_projs = sum(1 for s in current if family[s] == PROJECTION)
+    ddf_basis = "projections" if n_charts < MIN_CURRENT_CHARTS and n_projs > 0 else "charts"
+    blended_family = PROJECTION if ddf_basis == "projections" else CHART
+    blended_members = [s for s in inc if s not in hidden_set and family[s] == blended_family
+                       and (sel is None or s in sel)]
     blend_weights = None
     asked = normalize_basis(basis, list(sources))
     basis_out = None
@@ -1235,6 +1247,7 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     out = {
         "included": inc,
         "basis": basis_out,
+        "ddf_basis": ddf_basis,
         "hidden": [s for s in inc if s in hidden_set],
         "pie": pie,
         "starting_slots_per_team": setting.starting_slots_per_team(),

@@ -105,6 +105,29 @@ DDF_VERSIONS = {"ddf_value": "blended", "ddf_value_charts": "charts", "ddf_value
 # JEG-1073 (Jeremy, 2026-10-25): DDF Value = the Adjusted trade charts, equal
 # weight; the projections version is the alternate. Reverses JEG-804.
 DDF_FAMILY = {"blended": "chart", "charts": "chart", "projections": "projection"}
+# JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): the blended DDF Value
+# averages the charts only while at least MIN_CURRENT_CHARTS are current (in I,
+# not on a red hold; the week view already left out a chart on an older week).
+# Under it, the blended version is the projections version. value-model.js
+# MIN_CURRENT_CHARTS / vpDdfBasis is the twin.
+MIN_CURRENT_CHARTS = 2
+
+
+def ddf_basis(sources: dict, inc: list, hidden: set | None = None) -> str:
+    """"charts" | "projections": the family the blended DDF Value averages.
+    With no current projection the charts stay (no all-blank fallback)."""
+    h = hidden or set()
+    current = [k for k in inc if k not in h]
+    charts = sum(1 for k in current if sources[k].family == "chart")
+    projections = sum(1 for k in current if sources[k].family == "projection")
+    return "projections" if charts < MIN_CURRENT_CHARTS and projections > 0 else "charts"
+
+
+def ddf_family(version: str, basis: str = "charts") -> str:
+    """DDF_FAMILY with JEG-2063's switch applied to the blended version."""
+    return "projection" if version == "blended" and basis == "projections" else DDF_FAMILY[version]
+
+
 DDF_COUNT_FIELD = {"ddf_value": "ddf_count", "ddf_value_charts": "ddf_charts_count",
                    "ddf_value_projections": "ddf_projections_count"}
 # JEG-1058: the fixed-pie scale a reader override lives on (spec 3.6).
@@ -1368,7 +1391,8 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
         _price(d, budgets_proj if budgets_proj is not None and d["family"] == "projection" else budgets,
                pie, timing_factor)
 
-    rows = _rows(sources, details, pos_of, inc, selection, m, hidden or set(), basis)
+    basis_family = ddf_basis(sources, inc, hidden)
+    rows = _rows(sources, details, pos_of, inc, selection, m, hidden or set(), basis, basis_family)
     for i, r in rows.items():
         by_src = {k: details[k]["players"][i]["lineup_share"] for k in sources
                   if i in details[k]["players"] and details[k]["players"][i]["lineup_share"] is not None}
@@ -1415,7 +1439,7 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
     ranking = sorted(rows, key=lambda i: (rows[i]["ddf"]["blended"]["value"] is None,
                                           -(rows[i]["ddf"]["blended"]["value"] or 0.0), i))
     res = {
-        "included": inc, "degenerate": degenerate, "pie": pie,
+        "included": inc, "degenerate": degenerate, "pie": pie, "ddf_basis": basis_family,
         "starting_slots_per_team": league.starting_slots,
         "bench_share": league.bench_share, "bench_share_applied": wts["bench_share_applied"],
         "method": "expected-starts" if es is not None else "slices",
@@ -1541,7 +1565,7 @@ def _ddf(values: dict, keys: list, hidden: set | None = None) -> dict:
 
 
 def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: dict,
-          hidden: set | None = None, basis: dict | None = None) -> dict:
+          hidden: set | None = None, basis: dict | None = None, ddf_basis_family: str = "charts") -> dict:
     """VP-6.1 - 6.3: one row per player any source lists."""
     asked = normalize_basis(basis, list(sources))
     plan = None
@@ -1568,11 +1592,13 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
                 e = d["positions"][pos]["imputation_ratios"][i]
                 est[key] = e["path"]
         ddf = {}
-        for version, fam in DDF_FAMILY.items():
+        for version in DDF_FAMILY:
+            fam = ddf_family(version, ddf_basis_family)
             # JEG-930 (Jeremy, 2026-10-23): the charts-only version ignores the blend selection.
             keys = [k for k in inc if (fam is None or sources[k].family == fam) and (sel is None or version == "charts" or k in sel)]
-            # JEG-1073: no fallback to the other family. With no chart in I
-            # the blended DDF Value is unavailable (null).
+            # JEG-1073: no fallback to the other family while MIN_CURRENT_CHARTS
+            # charts are current; under it the blended version is the
+            # projections' (JEG-2063).
             if plan is not None and version == "blended":
                 ddf[version] = _ddf_weighted(adj, plan["keys"], plan["weights"])
             else:
@@ -2286,6 +2312,7 @@ class Setting:
                 "included": res["included"],
                 "excluded": [{"key": k, "reason": v} for k, v in st["excluded"].items()],
                 "ddfWeights": res["ddf_weights"], "allocation": res["slot_fill"],
+                "ddfBasis": res.get("ddf_basis"),
                 **({"ddfSplit": res["ddf_split"], "ddfWeightsProjections": res["ddf_weights_projections"]}
                    if "ddf_split" in res else {}),
                 "fillSets": res["fill_sets"], "sources": srcs}
@@ -2317,7 +2344,7 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
         out["views"][view] = s.rows(view)
     out["estimated"] = {i: dict(r["estimated"]) for i, r in res["rows"].items() if r["estimated"]}
     for version, name in DDF_VERSIONS.items():
-        fam = DDF_FAMILY[name]
+        fam = ddf_family(name, res.get("ddf_basis", "charts"))
         inputs = [k for k in st["included"] if fam is None or FAMILY[k] == fam]
         # JEG-1044: under a reader basis the blended version's inputs are the
         # basis' sources in I (any family); none in I = the default.

@@ -18,8 +18,10 @@ import re
 from pathlib import Path
 
 # Section 4, then mkt_basis and notice (Jeremy, 2026-12-11: Market Consensus from projections, the switch said on the site).
-GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice"]
+# Then ddf_basis (JEG-2063, Jeremy 2026-12-22: DDF Value on the projections under 2 current trade charts).
+GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice", "ddf_basis"]
 MARKET_BASES = frozenset({"projections"})
+DDF_BASES = frozenset({"charts", "projections"})
 PLAYERS_KEYS = ["v", "build", "fields", "rows"]
 PLAYER_FIELDS = ["key", "name", "pos", "team"]
 TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"]
@@ -84,6 +86,8 @@ def grid_findings(name: str, doc) -> list[str]:
             out.append(f"{name}: {k} is not text")
     if doc["mkt_basis"] not in MARKET_BASES:
         out.append(f"{name}: mkt_basis {doc['mkt_basis']!r} not in {sorted(MARKET_BASES)}")
+    if doc["ddf_basis"] not in DDF_BASES:
+        out.append(f"{name}: ddf_basis {doc['ddf_basis']!r} not in {sorted(DDF_BASES)}")
     cells = doc["cells"]
     if not (isinstance(cells, list) and cells and all(isinstance(c, str) and CELL_ID.match(c) for c in cells)):
         out.append(f"{name}: cells must be a list of cell ids")
