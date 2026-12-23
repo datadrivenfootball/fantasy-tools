@@ -398,8 +398,9 @@ class SiteNotice(unittest.TestCase):
         on, off, unknown, reader = json.loads(proc.stdout)
         self.assertEqual((reader["ddfBasis"], reader["ddfNotice"]), ("projections", None))
         self.assertEqual(on["ddfBasis"], "projections")
-        self.assertIn("projection-source average", on["ddfNotice"])
-        self.assertIn("fewer than two trade charts", on["ddfNotice"])
+        # JEG-2102 (Jeremy, 2026-12-23): the "right now" wording; tests/test_jeg2102_basis_text.py owns the full set.
+        self.assertIn("is based on projections right now", on["ddfNotice"])
+        self.assertIn("Too few trade charts are still publishing", on["ddfNotice"])
         self.assertEqual((off["ddfBasis"], off["ddfNotice"]), ("charts", None))
         self.assertEqual((unknown["ddfBasis"], unknown["ddfNotice"]), (None, None))
         self.assertEqual(on["week"], 16)
