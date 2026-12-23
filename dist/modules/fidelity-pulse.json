@@ -1,11 +1,11 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-23T03:34:29.342587Z",
- "run_id": "eb308a54-8153-4914-8189-c7b655a08407",
+ "checked_at": "2026-12-23T03:40:28.423024Z",
+ "run_id": "d2110e43-25ac-4159-8ceb-b824617aeb6c",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
-  "built_at": "2026-12-23T02:24:43.012036+00:00",
+  "built_at": "2026-12-23T03:20:47.939096+00:00",
   "error": null
  },
  "rules": {
@@ -45,8 +45,8 @@
    "reason": "fidelity: publisher_vs_stored",
    "identity": "2026-12-22@2026-12-22T23:26:30.090920Z",
    "measured_site": "2026-12-22",
-   "since": "2026-12-23T03:34:29.342587Z",
-   "summary": "1065/1065 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 22 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Blake Whiteheart, Cameron Latu, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterra, "
+   "since": "2026-12-23T00:40:29.604417Z",
+   "summary": "1056/1056 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 28 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, E.J. Jenkins, Eli Heidenreich, Emari Demercado, Foster Moreau,"
   },
   "razzball": {
    "stage": "publisher_vs_stored",
@@ -69,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-23T03:34:29.342587Z",
+   "since": "2026-12-23T03:40:28.423024Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -81,7 +81,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-22@2026-12-22T17:18:36.616125Z",
    "measured_site": null,
-   "since": "2026-12-23T03:34:29.342587Z",
+   "since": "2026-12-23T03:40:28.423024Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -462,7 +462,7 @@
       "unresolved_names": 0
      },
      "chart_week": 16,
-     "chart_imported_at": "2026-12-23T02:19:34Z",
+     "chart_imported_at": "2026-12-23T03:15:40Z",
      "bake_id": "fcwk16_2026-12-22t2205_v1",
      "bake_saved_at": "2026-12-22T22:05:56.294267Z",
      "behind": null,
@@ -1316,17 +1316,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1065/1065 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 22 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Blake Whiteheart, Cameron Latu, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterra, Harrison Bryant, Ja'Tavion Sanders, Jack Stoll, Jake Briningstool, Jerome Ford, John Fit); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 2 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Max Bredeson (FB)']",
+     "summary": "1056/1056 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 28 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, E.J. Jenkins, Eli Heidenreich, Emari Demercado, Foster Moreau, Grant Calcaterra, Hunter Long, Ian Thomas, Jake Briningstool, Jelani Woods, Joe Mixon, ); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Max Hurleman (WR)', 'Kyle Juszczyk (FB)', 'Andrew Beck (FB)']; TE: 2 players listed with another position in the cell (kept as TE): ['Connor Heyward (FB)', 'Max Bredeson (FB)']",
      "counts": {
       "publisher_players": 366,
       "stored_players": 366,
-      "compared": 1065,
-      "matched": 1065,
+      "compared": 1056,
+      "matched": 1056,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 22,
+      "list_churn": 28,
       "unresolved_names": 2
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1338,22 +1338,22 @@
        "left": 366,
        "right": 366,
        "mismatched": 0,
-       "missing": 11,
-       "extra": 11
+       "missing": 14,
+       "extra": 14
       },
       "half|1": {
        "left": 366,
        "right": 366,
        "mismatched": 0,
-       "missing": 11,
-       "extra": 11
+       "missing": 14,
+       "extra": 14
       },
       "std|1": {
        "left": 366,
        "right": 366,
        "mismatched": 0,
-       "missing": 11,
-       "extra": 11
+       "missing": 14,
+       "extra": 14
       }
      },
      "publisher_version": null,
@@ -1486,7 +1486,15 @@
     }
    },
    "worst_examples": [],
-   "held": null,
+   "held": {
+    "hold_level": "amber",
+    "identity": "2026-12-22@2026-12-22T23:26:30.090920Z",
+    "reason": "fidelity: publisher_vs_stored",
+    "root": "cbsros",
+    "since": "2026-12-23T00:40:29.604417Z",
+    "stage": "publisher_vs_stored",
+    "week": 16
+   },
    "hold": {
     "stage": "publisher_vs_stored",
     "stages": [
@@ -1496,8 +1504,8 @@
     "reason": "fidelity: publisher_vs_stored",
     "identity": "2026-12-22@2026-12-22T23:26:30.090920Z",
     "measured_site": "2026-12-22",
-    "since": "2026-12-23T03:34:29.342587Z",
-    "summary": "1065/1065 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 22 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Blake Whiteheart, Cameron Latu, Demond Claiborne, E.J. Jenkins, Foster Moreau, Grant Calcaterra, "
+    "since": "2026-12-23T00:40:29.604417Z",
+    "summary": "1056/1056 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 28 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Blake Whiteheart, E.J. Jenkins, Eli Heidenreich, Emari Demercado, Foster Moreau,"
    }
   },
   {
@@ -1759,7 +1767,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-23T03:34:29.342587Z",
+    "since": "2026-12-23T03:40:28.423024Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1910,7 +1918,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-22@2026-12-22T17:18:36.616125Z",
     "measured_site": null,
-    "since": "2026-12-23T03:34:29.342587Z",
+    "since": "2026-12-23T03:40:28.423024Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1937,10 +1945,10 @@
   "summary": "1165 players searchable; 878 active NFL players (504 active roster, 187 practice squad, 107 injured reserve, 0 pup, 0 reserve, 80 free agent)"
  },
  "last_good": {
-  "usatoday": "2026-12-23T02:24:43.012036+00:00",
-  "fantasycalc": "2026-12-23T02:24:43.012036+00:00",
-  "fantasypros": "2026-12-23T02:24:43.012036+00:00",
-  "cbs": "2026-12-23T02:24:43.012036+00:00",
+  "usatoday": "2026-12-23T03:20:47.939096+00:00",
+  "fantasycalc": "2026-12-23T03:20:47.939096+00:00",
+  "fantasypros": "2026-12-23T03:20:47.939096+00:00",
+  "cbs": "2026-12-23T03:20:47.939096+00:00",
   "espn": "2026-12-22T18:07:07.392316+00:00",
   "cbsros": "2026-12-23T01:21:21.665391+00:00",
   "razzball": "2026-12-17T17:04:44.368898+00:00",
