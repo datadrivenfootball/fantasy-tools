@@ -766,12 +766,15 @@
     /*<private>*/set('published', cbs && fc && !cbs.estimated && !fc.estimated ? ' Right now CBS Sports lists ' + top.name + ' at ' + fPub('cbs', cbs.published) + ' and FantasyCalc lists him at ' + fPub('fantasycalc', fc.published) + '.' : '');
     /*</private>*/set('pie', ' (' + pieText() + ' at ' + settingsLine(snap.settings) + ')');
     /*<private>*/var vaw = top.sources && snap.inspection.rows[String(top.player_key)];
-    /* JEG-1992: Value above waivers follows DDF Value's basis; on the projections it averages the projections
-       version's own inputs, as ddf-engine.js record() does; under 2 inputs there is no figure. */
-    var vawProj = snap.meta.ddfBasis === 'projections' && vaw && vaw.ddfByVersion && vaw.ddfByVersion.projections;
-    var vawKeys = snap.meta.ddfBasis === 'projections' ? ((vawProj && vawProj.sources) || []) : snap.charts;
+    /* JEG-1992: Value above waivers follows DDF Value's basis. On the projections it is the engine's own figure
+       (ddf-engine.js record(): every current projection pricing the position, a missing one at 0, none under 2). */
+    var vawProjOn = snap.meta.ddfBasis === 'projections';
+    var vawRec = vawProjOn && window.DDF && window.DDF.engine && window.DDF.engine.player ? window.DDF.engine.player(String(top.player_key)) : null;
+    var vawKeys = vawProjOn ? [] : snap.charts;
     var vals = vaw && vaw.vorp ? vawKeys.map(function (s) { return vaw.vorp[s]; }).filter(num) : [];
-    set('vaw', vals.length >= 2 && vals.length === vawKeys.length ? ' (right now ' + top.name + ': ' + f1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
+    var vawFig = vawProjOn ? (vawRec && num(vawRec.vaw) ? vawRec.vaw : null)
+      : (vals.length >= 2 && vals.length === vawKeys.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null);
+    set('vaw', vawFig !== null ? ' (right now ' + top.name + ': ' + f1(vawFig) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
   }
 
   /* ---------- (e) Full value logic (the engine-built explainer, framed) ---------- */

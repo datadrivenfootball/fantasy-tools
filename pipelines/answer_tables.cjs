@@ -195,15 +195,27 @@ function marketNoise(r, included) {
 // the VORP of the projections version's own inputs (current, not hidden, pricing him), the sources DDF Value averages.
 // Fewer than 2 inputs: null, so no cell ships one source's column (the Market Consensus rule, Jeremy 2026-12-11; lead's
 // pick for JEG-1992, 2026-12-22).
-function valueAboveWaiversKeys(r, ddfBasis) {
-  if (ddfBasis !== "projections") return CHART_KEYS;
-  const proj = (r.ddfByVersion && r.ddfByVersion.projections) || {};
-  return proj.sources || [];
+// Projections are never missing (Jeremy's standing rule; lead, 2026-12-22): on "projections" the inputs are every
+// current, not hidden projection that prices the player's position (projectionFamily), and one whose list does not
+// reach him counts 0, the implied 0 a chart already gets. So the null applies only where fewer than 2 current
+// projections price the position at all. The projections version's own per-row sources leave that 0 out.
+function projectionFamily(rows, included) {
+  const seen = {};
+  for (const r of Object.values(rows || {})) {
+    const proj = r.ddfByVersion && r.ddfByVersion.projections;
+    for (const k of (proj && proj.sources) || []) (seen[r.pos] = seen[r.pos] || new Set()).add(k);
+  }
+  return Object.fromEntries(Object.entries(seen).map(([pos, s]) => [pos, (included || []).filter((k) => s.has(k))]));
 }
-function valueAboveWaivers(r, ddfBasis = "charts") {
+function valueAboveWaivers(r, ddfBasis = "charts", family = null) {
   const vorp = r.vorp || {};
-  const vals = valueAboveWaiversKeys(r, ddfBasis).map((k) => vorp[k]).filter(finite);
-  return vals.length < 2 ? null : mean(vals);
+  if (ddfBasis !== "projections") {
+    const vals = CHART_KEYS.map((k) => vorp[k]).filter(finite);
+    return vals.length < 2 ? null : mean(vals);
+  }
+  const own = (r.ddfByVersion && r.ddfByVersion.projections && r.ddfByVersion.projections.sources) || [];
+  const keys = family ? family[r.pos] || [] : own;
+  return keys.length < 2 ? null : mean(keys.map((k) => (finite(vorp[k]) ? vorp[k] : 0)));
 }
 
 function allocOf(pipeline) {
@@ -237,6 +249,7 @@ function publicTable(loaded, c, today, withPrior, expectDdfBasis = null) {
     if (block.available && series && series.available) prior = series.values || {};
   }
   const included = pipeline.included || [];
+  const family = projectionFamily(pipeline.rows, included);
   const rows = [];
   for (const [pk, r] of Object.entries(pipeline.rows || {})) {
     const blend = r.ddfByVersion && r.ddfByVersion.blended;
@@ -245,7 +258,7 @@ function publicTable(loaded, c, today, withPrior, expectDdfBasis = null) {
     const chartsV = round1(v.charts && v.charts.value), projs = round1(v.projections && v.projections.value);
     const sd = chartsV !== null && projs !== null ? round1(Math.abs(chartsV - projs) / 2) : null;
     rows.push([Number(pk), blend.value, r.tier === undefined ? null : r.tier, finite(prior[pk]) ? prior[pk] : null,
-      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r, pipeline.ddfBasis)), sd,
+      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r, pipeline.ddfBasis, family)), sd,
       blend.count === 1 ? 1 : 0, round1(marketNoise(r, included))]);
   }
   rows.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
@@ -384,7 +397,7 @@ async function main() {
 
 module.exports = { GRID, ROW_FIELDS, TABLE_KEYS, PLAYER_FIELDS, PUBLIC_TABLE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_GRID_KEYS,
   ALLOC_FIELDS, BENCH_SHARE_KEYS, DEFAULT_CELL, cellId, parseCell, allCells, agreement, marketConsensus, marketNoise, MARKET_BASIS,
-  loadBundle, publicTable, runCell, valueAboveWaivers };
+  loadBundle, publicTable, runCell, valueAboveWaivers, projectionFamily };
 if (!isMainThread) {
   parentPort.postMessage(runCells(workerData.distDir, workerData.outDir, workerData.cells, workerData.today,
     workerData.profile, workerData.withPrior));

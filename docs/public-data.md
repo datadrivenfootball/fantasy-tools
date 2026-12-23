@@ -113,8 +113,11 @@ basis is read at the default cell only; a cell whose current chart count differs
 Jeremy, 2026-12-22, "Yes, use projections too": `vaw` uses the same family as `ddf`. On the charts basis it is
 unchanged (the mean VORP of the four charts that have one, held charts too). On the projections basis it is the mean
 VORP of the projections version's own inputs (`ddfByVersion.projections.sources`: current, not hidden, pricing the
-player), the sources `ddf` averages then. Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22): on
-the 2026-12-16 build that is 6,765 of 28,208 rows over 41 cells, the players only one projection prices. `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
+player), the sources `ddf` averages then, except that every current projection pricing the position is an input and
+one whose list does not reach him counts 0 (projections are never missing; lead 2026-12-22; `projectionFamily`).
+Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22), which on the projections basis means
+fewer than 2 current projections price the position. On the 2026-12-16 build over 41 cells: 0 of 28,208 rows null
+(6,765 under the per-row count this replaced). `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
 `ddf-engine.js` `record()` and `value_reference.value_above_waivers` are the twins. Before it, a 1-chart week shipped
 that chart's VORP (FantasyCalc on week 15) and a 0-chart week shipped `vaw` null for everyone.
 

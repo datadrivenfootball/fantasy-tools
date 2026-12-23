@@ -128,15 +128,29 @@ def ddf_family(version: str, basis: str = "charts") -> str:
     return "projection" if version == "blended" and basis == "projections" else DDF_FAMILY[version]
 
 
-def value_above_waivers(row: dict, basis: str = "charts") -> float | None:
+def projection_family(rows: dict, included: list) -> dict:
+    """{pos: [projection]}: every current, not hidden projection that prices a position (it is in the projections
+    version's inputs on some row there), in the run's order. answer_tables.cjs projectionFamily is the twin."""
+    seen: dict = {}
+    for r in rows.values():
+        for k in r["ddf"]["projections"]["sources"]:
+            seen.setdefault(r["pos"], set()).add(k)
+    return {pos: [k for k in included if k in s] for pos, s in seen.items()}
+
+
+def value_above_waivers(row: dict, basis: str = "charts", family: dict | None = None) -> float | None:
     """The site's Value above waivers for one run_pipeline row (answer_tables.cjs valueAboveWaivers and ddf-engine.js
     record() are the twins). JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis.
-    On "charts", the mean VORP of the four published charts that have one (unchanged, held charts too); on
-    "projections", the mean VORP of the projections version's own inputs (current, not hidden, pricing him).
+    On "charts", the mean VORP of the four published charts that have one (unchanged, held charts too). On
+    "projections", every current projection that prices his position (family = projection_family(rows, included))
+    is an input and one whose list does not reach him counts 0 (projections are never missing; lead, 2026-12-22).
     Under 2 inputs it is None (the Market Consensus rule, Jeremy 2026-12-11)."""
     vorp = row["vorp_vs_waivers"]
-    keys = row["ddf"]["projections"]["sources"] if basis == "projections" else PUBLISHED
-    vals = [vorp[k] for k in keys if _finite(vorp.get(k))]
+    if basis == "projections":
+        keys = (family or {}).get(row["pos"], []) if family is not None else row["ddf"]["projections"]["sources"]
+        vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in keys]
+    else:
+        vals = [vorp[k] for k in PUBLISHED if _finite(vorp.get(k))]
     total = 0.0
     for v in vals:
         total += v   # left to right, as the JS twins add
