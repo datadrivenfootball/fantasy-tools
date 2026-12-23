@@ -193,6 +193,8 @@ function marketNoise(r, included) {
 // JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis (the pipeline's ddfBasis,
 // JEG-2063). On "charts" it is unchanged: the four charts' VORP, any that has one. On "projections" it is the mean of
 // the VORP of the projections version's own inputs (current, not hidden, pricing him), the sources DDF Value averages.
+// Fewer than 2 inputs: null, so no cell ships one source's column (the Market Consensus rule, Jeremy 2026-12-11; lead's
+// pick for JEG-1992, 2026-12-22).
 function valueAboveWaiversKeys(r, ddfBasis) {
   if (ddfBasis !== "projections") return CHART_KEYS;
   const proj = (r.ddfByVersion && r.ddfByVersion.projections) || {};
@@ -201,7 +203,7 @@ function valueAboveWaiversKeys(r, ddfBasis) {
 function valueAboveWaivers(r, ddfBasis = "charts") {
   const vorp = r.vorp || {};
   const vals = valueAboveWaiversKeys(r, ddfBasis).map((k) => vorp[k]).filter(finite);
-  return vals.length ? mean(vals) : null;
+  return vals.length < 2 ? null : mean(vals);
 }
 
 function allocOf(pipeline) {

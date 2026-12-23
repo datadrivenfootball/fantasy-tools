@@ -767,11 +767,11 @@
     /*</private>*/set('pie', ' (' + pieText() + ' at ' + settingsLine(snap.settings) + ')');
     /*<private>*/var vaw = top.sources && snap.inspection.rows[String(top.player_key)];
     /* JEG-1992: Value above waivers follows DDF Value's basis; on the projections it averages the projections
-       version's own inputs, as ddf-engine.js record() does. */
+       version's own inputs, as ddf-engine.js record() does; under 2 inputs there is no figure. */
     var vawProj = snap.meta.ddfBasis === 'projections' && vaw && vaw.ddfByVersion && vaw.ddfByVersion.projections;
     var vawKeys = snap.meta.ddfBasis === 'projections' ? ((vawProj && vawProj.sources) || []) : snap.charts;
     var vals = vaw && vaw.vorp ? vawKeys.map(function (s) { return vaw.vorp[s]; }).filter(num) : [];
-    set('vaw', vals.length && vals.length === vawKeys.length ? ' (right now ' + top.name + ': ' + f1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
+    set('vaw', vals.length >= 2 && vals.length === vawKeys.length ? ' (right now ' + top.name + ': ' + f1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
   }
 
   /* ---------- (e) Full value logic (the engine-built explainer, framed) ---------- */

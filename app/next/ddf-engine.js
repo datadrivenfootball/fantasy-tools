@@ -67,12 +67,13 @@
     if (vorp) {
       // JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): Value above waivers follows DDF Value's basis.
       // On "charts" it is unchanged (the four charts' VORP); on "projections" it averages the projections version's
-      // own inputs (current, not hidden, pricing him). answer_tables.cjs valueAboveWaivers is the twin.
+      // own inputs (current, not hidden, pricing him). Under 2 inputs it is null (the Market Consensus rule).
+      // answer_tables.cjs valueAboveWaivers is the twin.
       var proj = ins.ddfByVersion && ins.ddfByVersion.projections;
       var keys = ddfBasis === "projections" ? ((proj && proj.sources) || []) : CHARTS;
       var sum = 0;
       keys.forEach(function (k) { if (finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
-      vaw = vawN ? sum / vawN : null;
+      vaw = vawN >= 2 ? sum / vawN : null;
     }
     var spec = row.valueOverrideSpec || null;
     return {

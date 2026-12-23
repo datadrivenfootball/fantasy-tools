@@ -10,6 +10,7 @@ the projections version's own inputs: the current, not hidden, projection source
    record(), run in a vm on the model's rows) and the Python reference (value_reference.value_above_waivers on
    run_pipeline's rows) agree at 0, 1, 2 and 3 current charts, with a red hold and with a hidden projection. With 2 or
    more current charts both JS engines equal the pre-change engines (BASE_COMMIT) byte for byte.
+   Under 2 inputs it is null (lead's pick 2026-12-22, the Market Consensus rule of Jeremy 2026-12-11).
 2. Fingerprint (JEG-1992 option A): public_data_schema.linear_fit_findings flags a derived column that is a near-exact
    per-position linear transform of one source column (R^2 >= 0.9999). On the tracked source fixture it catches a
    scaled FantasyCalc column and a single projection's VORP, and passes a 3-source projection average.
@@ -61,7 +62,10 @@ SCENARIOS = {
     "2 in view, 1 on a red hold": (PROJS + ["fantasycalc", "cbs"], ["cbs"], "projections"),
     "3 in view, 1 on a red hold": (PROJS + ["fantasycalc", "cbs", "usatoday"], ["usatoday"], "charts"),
     "1 current, a projection on a red hold": (PROJS + ["fantasycalc"], ["razzball"], "projections"),
+    "1 current projection, no chart": (["espn"], [], "projections"),
 }
+# Scenarios where Value above waivers has 1 input at most on every row.
+ONE_INPUT = ("1 current, a projection on a red hold", "1 current projection, no chart")
 
 # Runs the model once per case, then both JS engines on its rows. argv: model, answer_tables (or ""), engine, fixture,
 # cases, base answer_tables source file (or ""). The private engine runs in a vm on fake controls: getAllRows (the
@@ -205,9 +209,12 @@ class FollowsTheBasis(unittest.TestCase):
                     else:
                         keys = CHARTS
                     vals = [m["vorp"][s] for s in keys if isinstance(m["vorp"].get(s), (int, float))]
-                    self.assertEqual(self.js[name]["tables"][k], _mean(vals), k)
+                    self.assertEqual(self.js[name]["tables"][k], _mean(vals) if len(vals) >= 2 else None, k)
                     priced += self.js[name]["tables"][k] is not None
-                self.assertGreater(priced, 10)   # never blank for everyone
+                if name in ONE_INPUT:
+                    self.assertEqual(priced, 0)   # one source's column never ships
+                else:
+                    self.assertGreater(priced, 10)   # never blank for everyone
 
     def test_parity_two_engines_and_reference(self):
         for name in SCENARIOS:
@@ -238,6 +245,36 @@ class FollowsTheBasis(unittest.TestCase):
         m = self.js["1 current, a projection on a red hold"]["model"]
         for r in m.values():
             self.assertNotIn("razzball", r["projections"])
+
+    def test_one_current_projection_is_null(self):
+        # Lead's pick, 2026-12-22 (the Market Consensus rule, Jeremy 2026-12-11): under 2 inputs Value above waivers
+        # is null in both engines and the reference, so a 1-projection fallback week ships no single source's VORP.
+        for name in ONE_INPUT:
+            js, rf = self.js[name], self.ref[name]["vaw"]
+            with self.subTest(name):
+                self.assertEqual(js["basis"], "projections")
+                self.assertTrue(any(isinstance(r["vorp"].get("espn"), (int, float)) and r["vorp"]["espn"] > 0
+                                    for r in js["model"].values()))   # there was a value to leak
+                self.assertTrue(all(v is None for v in js["tables"].values()))
+                self.assertTrue(all(v[0] is None for v in js["engine"].values()))
+                self.assertTrue(all(v[1] <= 1 for v in js["engine"].values()))
+                self.assertTrue(all(v is None for v in rf.values()))
+
+    def test_two_current_projections(self):
+        # 2 inputs: the mean; a row only one of them prices is null.
+        name = "0 current"
+        js = self.js[name]
+        both = one = 0
+        for k, m in js["model"].items():
+            vals = [m["vorp"][s] for s in m["projections"]]
+            if len(vals) >= 2:
+                both += 1
+                self.assertEqual(js["tables"][k], _mean(vals))
+            else:
+                one += 1
+                self.assertIsNone(js["tables"][k])
+        self.assertGreater(both, 10)
+        self.assertGreater(one, 0)
 
     def test_charts_path_keeps_a_held_chart(self):
         # Unchanged behavior, recorded: with 2+ current charts a chart on a red hold still counts in Value above
@@ -366,6 +403,34 @@ class LinearFitFingerprint(unittest.TestCase):
         self.assertEqual([], self.findings(avg))
         self.assertEqual([], self.findings(avg, self.columns))
 
+    def tables_vaw(self, projs: list[dict]) -> dict:
+        """answer_tables.cjs valueAboveWaivers on the projections basis, over rows whose inputs are these sources'
+        VORP (the sources pricing each player, as ddfByVersion.projections.sources)."""
+        names = ["espn", "cbsros", "razzball"][:len(projs)]
+        rows = {}
+        for k in set().union(*projs):
+            vorp = {n: p[k] for n, p in zip(names, projs) if k in p}
+            rows[k] = {"vorp": vorp, "ddfByVersion": {"projections": {"sources": list(vorp)}}}
+        code = ("const T=require(process.argv[1]);const rows=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+                "const out={};for(const [k,r] of Object.entries(rows))out[k]=T.valueAboveWaivers(r,'projections');"
+                "process.stdout.write(JSON.stringify(out));")
+        proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", code, str(TABLES)],
+                              input=json.dumps(rows), capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-1500:])
+        return {int(k): v for k, v in json.loads(proc.stdout).items() if v is not None}
+
+    def test_one_current_projection_ships_null_and_passes(self):
+        one = self.tables_vaw(self.projs[:1])
+        self.assertEqual(one, {})   # null on every row
+        self.assertTrue(self.findings(self.projs[0]))   # what it would have shipped fails the check
+        self.assertEqual([], self.findings(one))
+
+    def test_two_current_projections_pass(self):
+        two = self.tables_vaw(self.projs[:2])
+        self.assertGreater(len(two), 100)
+        self.assertEqual([], self.findings(two))
+        self.assertEqual([], self.findings(two, self.columns))
+
     def test_check_data_dir_runs_it(self):
         # check_data_dir reads positions from players.json and fits the cells with the full-precision columns.
         def write(tmp: Path, vaw: dict):
@@ -423,7 +488,21 @@ class CopySaysSo(unittest.TestCase):
                     with self.subTest(rel=rel, entry=e["id"]):
                         self.assertEqual(now.count(e["find"]), before.count(e["find"]))
         ids = {e["id"] for e in table["entries"]}
+        self.assertIn("values.vaw.na.title", ids)
         self.assertTrue({"learn.gl.value-above-waivers", "values.vaw.note.charts"} <= ids)
+
+    def test_tooltip_on_the_projections_basis(self):
+        # Additions only: the charts-basis tip is untouched; the projections-basis one is private-fenced, so the public
+        # text (and its strings.json swap to "Not available this week") is the same as before.
+        import build_public_site as bps
+        src = (REPO / "app" / "next" / "values-chart.js").read_text(encoding="utf-8")
+        private, public = bps.apply_fences(src, public=False), bps.apply_fences(src, public=True)
+        old = ' title="No trade chart prices this player"'
+        new = ' title="No source prices this player"'
+        self.assertEqual(private.count(f"(vawProj?'{new}':'{old}')"), 1)
+        self.assertEqual(public.count(f"'{old}'"), 1)
+        self.assertNotIn(new, public)
+        self.assertNotIn("vawProj", public)
 
 
 if __name__ == "__main__":

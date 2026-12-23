@@ -36,7 +36,7 @@ buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` prior
 | `prior` | priorBlock `series.ddf_value.values` (null when that player or week has none) | full (Q8 A) |
 | `agr` | player Agreement, below | `h`, `m`, `l` |
 | `mkt` | Market Consensus, below | 1 dp |
-| `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()); on the projections basis, the projection inputs' VORP (JEG-1992) | 1 dp |
+| `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()); on the projections basis, the projection inputs' VORP; null under 2 inputs (JEG-1992) | 1 dp |
 | `sd` | DDF noise, \|charts version − projections version\| / 2 (as answers) | 1 dp |
 | `low` | 1 when one source is counted | 0/1 |
 | `mkt_sd` | market noise, below | 1 dp |
@@ -113,7 +113,8 @@ basis is read at the default cell only; a cell whose current chart count differs
 Jeremy, 2026-12-22, "Yes, use projections too": `vaw` uses the same family as `ddf`. On the charts basis it is
 unchanged (the mean VORP of the four charts that have one, held charts too). On the projections basis it is the mean
 VORP of the projections version's own inputs (`ddfByVersion.projections.sources`: current, not hidden, pricing the
-player), the sources `ddf` averages then. `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
+player), the sources `ddf` averages then. Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22): on
+the 2026-12-16 build that is 6,765 of 28,208 rows over 41 cells, the players only one projection prices. `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
 `ddf-engine.js` `record()` and `value_reference.value_above_waivers` are the twins. Before it, a 1-chart week shipped
 that chart's VORP (FantasyCalc on week 15) and a 0-chart week shipped `vaw` null for everyone.
 
