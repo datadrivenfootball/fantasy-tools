@@ -1,7 +1,7 @@
 {
  "blocks": {
   "alerts": {
-   "as_of": "2026-12-23T06:51:27.724610+00:00",
+   "as_of": "2026-12-23T07:36:10.915784+00:00",
    "label": "ops-alert",
    "open": [
     {
@@ -10,7 +10,7 @@
      "key": "source-stuck-cbs",
      "number": 2622,
      "title": "[ops-alert] cbs: no new data for 10 days",
-     "updated_at": "2026-12-23T06:51:20Z"
+     "updated_at": "2026-12-23T07:36:02Z"
     },
     {
      "created_at": "2026-12-11T17:35:35Z",
@@ -82,7 +82,7 @@
      "key": "source-stuck-usatoday",
      "number": 2598,
      "title": "[ops-alert] usatoday: no new data for 16 days",
-     "updated_at": "2026-12-23T06:51:22Z"
+     "updated_at": "2026-12-23T07:36:04Z"
     },
     {
      "created_at": "2026-12-11T12:52:23Z",
@@ -90,7 +90,7 @@
      "key": "source-stuck-fantasypros",
      "number": 2597,
      "title": "[ops-alert] fantasypros: no new data for 16 days",
-     "updated_at": "2026-12-23T06:51:21Z"
+     "updated_at": "2026-12-23T07:36:03Z"
     },
     {
      "created_at": "2026-12-11T12:52:22Z",
@@ -98,7 +98,7 @@
      "key": "security-regression",
      "number": 2596,
      "title": "[ops-alert] Supabase security regression: a public table or grant is open",
-     "updated_at": "2026-12-23T06:51:20Z"
+     "updated_at": "2026-12-23T07:36:02Z"
     },
     {
      "created_at": "2026-12-11T12:42:45Z",
@@ -808,35 +808,79 @@
    "status": "ok"
   },
   "deploy": {
-   "as_of": "2026-12-23T06:51:24.886216+00:00",
+   "as_of": "2026-12-23T07:36:07.796856+00:00",
    "last_success_sha": null,
    "live_http_status": 200,
-   "live_tag": "tv-20261223-0641-6d7bf707d",
+   "live_tag": "tv-20261223-0110-f56838395",
    "live_url": "https://ddf.galleryparkholdings.com/",
-   "main_committed_at": "2026-12-23T06:51:16Z",
-   "main_sha": "f31738e372fdf54dd7f019fe6a27ac50d61884f6",
+   "main_committed_at": "2026-12-23T07:35:55Z",
+   "main_sha": "4c6dff2e297e0c345d324c7e21679cc8c235f93e",
    "pages_runs": [
     {
      "conclusion": null,
-     "created_at": "2026-12-23T06:51:20Z",
+     "created_at": "2026-12-23T07:36:01Z",
      "duration_s": 1,
+     "event": "push",
+     "head_sha": "4c6dff2e297e0c345d324c7e21679cc8c235f93e",
+     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51277538719",
+     "id": 51277538719,
+     "status": "pending",
+     "updated_at": "2026-12-23T07:36:02Z"
+    },
+    {
+     "conclusion": null,
+     "created_at": "2026-12-23T07:10:44Z",
+     "duration_s": 1218,
+     "event": "push",
+     "head_sha": "f56838395bbe0c9510376787b68d22222a820332",
+     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51273211970",
+     "id": 51273211970,
+     "status": "in_progress",
+     "updated_at": "2026-12-23T07:31:02Z"
+    },
+    {
+     "conclusion": "cancelled",
+     "created_at": "2026-12-23T07:06:23Z",
+     "duration_s": 262,
+     "event": "push",
+     "head_sha": "05097bcd2f1e14fcb7b40d53dab6f291d3163be6",
+     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51272466083",
+     "id": 51272466083,
+     "status": "completed",
+     "updated_at": "2026-12-23T07:10:45Z"
+    },
+    {
+     "conclusion": "failure",
+     "created_at": "2026-12-23T06:51:32Z",
+     "duration_s": 1646,
+     "event": "push",
+     "head_sha": "eff42e266fa8f2576758db48e91a414bca8debf0",
+     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51269970770",
+     "id": 51269970770,
+     "status": "completed",
+     "updated_at": "2026-12-23T07:18:58Z"
+    },
+    {
+     "conclusion": "cancelled",
+     "created_at": "2026-12-23T06:51:20Z",
+     "duration_s": 13,
      "event": "push",
      "head_sha": "f31738e372fdf54dd7f019fe6a27ac50d61884f6",
      "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51269937122",
      "id": 51269937122,
-     "status": "pending",
-     "updated_at": "2026-12-23T06:51:21Z"
+     "status": "completed",
+     "updated_at": "2026-12-23T06:51:33Z"
     },
     {
-     "conclusion": null,
+     "conclusion": "failure",
      "created_at": "2026-12-23T06:41:27Z",
-     "duration_s": 19,
+     "duration_s": 1060,
      "event": "push",
      "head_sha": "6d7bf707d2bfa51b37791c63cacd7589510454ee",
      "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51268285407",
      "id": 51268285407,
-     "status": "in_progress",
-     "updated_at": "2026-12-23T06:41:46Z"
+     "status": "completed",
+     "updated_at": "2026-12-23T06:59:07Z"
     },
     {
      "conclusion": "failure",
@@ -881,50 +925,6 @@
      "id": 51256429224,
      "status": "completed",
      "updated_at": "2026-12-23T05:44:26Z"
-    },
-    {
-     "conclusion": "failure",
-     "created_at": "2026-12-23T05:04:09Z",
-     "duration_s": 2764,
-     "event": "push",
-     "head_sha": "67085b55500154487722857d18d6df135c343048",
-     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51252655935",
-     "id": 51252655935,
-     "status": "completed",
-     "updated_at": "2026-12-23T05:50:13Z"
-    },
-    {
-     "conclusion": "failure",
-     "created_at": "2026-12-23T04:45:34Z",
-     "duration_s": 2269,
-     "event": "push",
-     "head_sha": "4e7113ba60c4c7c26caacc7fea3e6de7f162a3d7",
-     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51249840802",
-     "id": 51249840802,
-     "status": "completed",
-     "updated_at": "2026-12-23T05:23:23Z"
-    },
-    {
-     "conclusion": "failure",
-     "created_at": "2026-12-23T04:43:31Z",
-     "duration_s": 1202,
-     "event": "push",
-     "head_sha": "d0e22c49cb2c04ee0ef3f1dc99bd7240789c459a",
-     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51249526918",
-     "id": 51249526918,
-     "status": "completed",
-     "updated_at": "2026-12-23T05:03:33Z"
-    },
-    {
-     "conclusion": "failure",
-     "created_at": "2026-12-23T04:20:50Z",
-     "duration_s": 1212,
-     "event": "push",
-     "head_sha": "de72a82fed81e61a1636f448d173a113cd72c842",
-     "html_url": "https://github.com/datadrivenfootball/fantasy-tools/actions/runs/51246055148",
-     "id": 51246055148,
-     "status": "completed",
-     "updated_at": "2026-12-23T04:41:02Z"
     }
    ],
    "status": "ok",
@@ -932,7 +932,7 @@
    "verdict_reason": "live site serves a build that is neither main's HEAD nor the last successful deploy"
   },
   "identity": {
-   "as_of": "2026-12-23T06:51:28.014544+00:00",
+   "as_of": "2026-12-23T07:36:11.294949+00:00",
    "by_source": [
     {
      "last_seen_at": "2026-10-30T18:16:19.647021+00:00",
@@ -1041,7 +1041,7 @@
    "status": "ok"
   },
   "synthetic": {
-   "as_of": "2026-12-23T06:51:26.069244+00:00",
+   "as_of": "2026-12-23T07:36:09.792729+00:00",
    "report": {
     "expectedBuilds": [
      "tv-20261222-0610-dc6d427",
@@ -1070,8 +1070,8 @@
    "status": "ok"
   }
  },
- "checkout_sha": "f31738e372fdf54dd7f019fe6a27ac50d61884f6",
- "generated_at": "2026-12-23T06:51:28.024606+00:00",
+ "checkout_sha": "4c6dff2e297e0c345d324c7e21679cc8c235f93e",
+ "generated_at": "2026-12-23T07:36:11.322361+00:00",
  "producer": "Health artifacts (non-Muse producer + watch)",
  "schema": "ddf-ops-status-v1"
 }
