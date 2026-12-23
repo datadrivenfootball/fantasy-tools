@@ -286,3 +286,11 @@ seeded and two real league rosters (PR for JEG-1639).
   `supabase/functions/mcp/`; a shallow clone or unknown SHA prints "build not compared" and never causes exit 2.
 - **claude.ai connector caches its tool list.** After a deploy, reconnect the connector in the claude.ai interface
   to force it to re-fetch the latest tool definitions; stale caches will show the old fields until reconnected.
+
+## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
+- Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)
+  also kills other lanes' runs: on 2026-12-06 it ended a step of PR #1804's gate (Terminated: 15). Record the PIDs
+  you start (`$!`, or stop the background task you launched) and stop only those.
+- Under heavy load (load average 60 to 120 that morning) render tests fail on timing, not on the product: the sync's
+  values-explainer build hits its 120 s limit, and pages read after a fixed 1.2 s wait come back unrendered. Check
+  `uptime` before calling a red render test a regression, and rerun when the load drops.
