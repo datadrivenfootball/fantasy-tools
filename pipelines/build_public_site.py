@@ -16,6 +16,7 @@ Steps, in order (each a pure text transform; the whole build is idempotent for t
  5. Shared root-page steps from build_root_pages: links, icon, ?v=<tag> stamps, the data version shim, the build meta.
  6. Addresses: {{public.site_url}}, {{public.tool_url}}, {{public.skill_url}} from the manifest (the bracket placeholder
     while null); {{public.market_notice}} is grid.json's `notice` (Jeremy, 2026-12-11), HTML-escaped.
+    {{DEFAULT_ROSTER}} in the prompts is the standard roster from config/roster.json, as on the private site.
     Then the `derived` pages: ai-instructions.html is static HTML written from the prompt ai.html now carries (JEG-1812).
  7. Comments: HTML comments outside <script>/<style> are removed; JS and CSS (inline ones too) go through pinned esbuild
     run by npx (Q1 A); every output .js passes node --check.
@@ -60,7 +61,7 @@ TEXT_EXT = (".html", ".js", ".css", ".json", ".md", ".txt")
 sys.path.insert(0, str(ROOT / "pipelines"))
 from build_answers_pages import build_tag  # noqa: E402
 from build_next_preview import DATA_VERSION, LOCAL_ASSET, data_version_script  # noqa: E402
-from build_root_pages import BUILD_META, ENGINE_MARKER, ICON_BLANK, ICON_SITE, NO_REWRITE, ai_guide_html, rewrite_links  # noqa: E402
+from build_root_pages import BUILD_META, ENGINE_MARKER, ICON_BLANK, ICON_SITE, NO_REWRITE, ai_guide_html, fill_roster, rewrite_links  # noqa: E402
 from site_noindex import noindex_html  # noqa: E402
 
 
@@ -280,7 +281,7 @@ def render_placeholders(text: str, name: str, m: dict, notice: str | None) -> st
         if key not in m["placeholders"]:
             raise PublicBuildError(f"{name}: unknown placeholder {mm.group(0)}")
         return m["addresses"].get(key) or m["placeholders"][key]
-    return PLACEHOLDER.sub(sub, text)
+    return PLACEHOLDER.sub(sub, fill_roster(text))
 
 
 def guide_page(page: str, name: str) -> str:

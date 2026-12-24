@@ -23,11 +23,27 @@ import build_root_pages as brp  # noqa: E402
 NEXT = ROOT / "app" / "next"
 
 AI_PAGES = ("ai.html", "connect.html", "find.html", "index.html", "values.html")
+PROMPT_IDS = ("prompt-text", "prompt-text-short")
 STANDARD_ROSTER = "1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 1 K, 1 DEF, 7 bench"
 
 
-def prompt_of(page: str) -> str:
-    return re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', page, re.S).group(1).strip()
+def prompt_of(page: str, ident: str = "prompt-text") -> str:
+    return re.search(rf'<script type="text/plain" id="{ident}">(.*?)</script>', page, re.S).group(1).strip()
+
+
+def config_roster() -> dict:
+    shape = json.loads((ROOT / "config" / "roster.json").read_text(encoding="utf-8"))["roster_shape"]
+    return {k: n for k, n in shape.items() if n}
+
+
+def stated_rosters(prompt: str) -> list[dict]:
+    """Every default roster a prompt states, read back to {slot: count}; "WR 3", "WR3" and "3 WR" all count."""
+    out = []
+    for text in re.findall(r"\(default ([^)]*\bbench\b[^)]*|[^)]*\bWR[^)]*)\)", prompt):
+        pairs = re.findall(r"(\d+) ([A-Za-z]+)", text) if text[0].isdigit() else \
+            [(n, k) for k, n in re.findall(r"([A-Za-z]+) ?(\d+)", text)]
+        out.append({k.upper(): int(n) for n, k in pairs})
+    return out
 
 
 def text_without_scripts(page: str) -> str:
@@ -60,6 +76,23 @@ class GuideReadsWithoutScripts(unittest.TestCase):
         prompt = prompt_of(texts["ai.html"])
         self.assertNotEqual(prompt, prompt_of((NEXT / "ai.html").read_text(encoding="utf-8")), "the public prompt")
         self.check(texts["ai-instructions.html"], prompt)
+
+    def test_every_prompt_states_the_config_roster(self):
+        m = dict(bps.load_manifest(), files=[], v2_files=[], generated=[], dist_files=[])
+        public, _, _ = bps.transform(m, bps.load_strings(), ROOT / "no-dist", "tv-test", "notice", strict=False)
+        for name in AI_PAGES:
+            source = (NEXT / name).read_text(encoding="utf-8")
+            pages = {"private": brp.fill_roster(source), "public": public[name]}
+            for build, page in pages.items():
+                for ident in PROMPT_IDS:
+                    with self.subTest(build=build, page=name, prompt=ident):
+                        self.assertEqual(stated_rosters(prompt_of(page, ident)), [config_roster()])
+
+    def test_stated_rosters_reads_the_old_wordings(self):
+        old = {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "FLEX": 1, "BENCH": 6}
+        for text in ("QB 1, RB 2, WR 3, TE 1, FLEX 1, bench 6", "QB1 RB2 WR3 TE1 FLEX1 bench 6",
+                     "1 QB, 2 RB, 3 WR, 1 TE, 1 FLEX, 6 bench"):
+            self.assertEqual(stated_rosters(f"roster slots (default {text})."), [old])
 
     def test_no_hand_kept_copy(self):
         self.assertFalse((NEXT / "ai-instructions.html").exists(), "both builds write this page from their own prompt")
@@ -99,6 +132,9 @@ class AiCopyPointsToGuidePage(unittest.TestCase):
                 self.assertIn('id="copy-ai-line" type="button">\u29c9 Copy AI prompt</button>', page)
                 self.assertIn('id="copy-prompt" type="button">Copy the full prompt</button>', page)
                 self.assertIn('id="prompt-text"', page)
+                # The note is its own line under the row; inside .ai-in (a flex row) it is squeezed to a column.
+                row = re.search(r'<div class="ai-in">.*?</div>', page, re.S).group(0)
+                self.assertNotIn("copy-prompt", row)
 
     def test_copied_line_points_beside_the_current_page(self):
         src = (NEXT / "site.js").read_text(encoding="utf-8")

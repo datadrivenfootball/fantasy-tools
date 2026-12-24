@@ -386,14 +386,23 @@ class BuildTest(unittest.TestCase):
                 guide = (site / "ai-instructions.html").read_text(encoding="utf-8")
                 page = (site / source).read_text(encoding="utf-8")
                 prompt = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', page, re.S).group(1).strip()
-                # connect.html fills this one token in the browser; the guide has it filled in already.
-                prompt = prompt.replace("{{DEFAULT_ROSTER}}", "1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 1 K, 1 DEF, 7 bench")
                 text = html_lib.unescape(re.sub(r"<[^>]+>", "", bps.SCRIPT_OR_STYLE.sub("", guide)))
                 self.assertIn(prompt.splitlines()[0], text)
                 self.assertIn(prompt.splitlines()[-1], text)
                 self.assertIn(prompt, text)
                 self.assertNotIn("{{", guide)
                 self.assertNotIn("}}", text)   # the page's version script holds a plain "}}"
+
+    def test_prompts_state_the_config_roster(self):
+        """JEG-1812: every AI prompt on the two built sites, and both guides, name the roster in config/roster.json."""
+        from tests.test_muse_ai_guide import AI_PAGES, PROMPT_IDS, prompt_of, stated_rosters, config_roster
+        for site in (DIST, self.out):
+            texts = {(name, ident): prompt_of((site / name).read_text(encoding="utf-8"), ident)
+                     for name in AI_PAGES for ident in PROMPT_IDS}
+            texts["ai-instructions.html", ""] = (site / "ai-instructions.html").read_text(encoding="utf-8")
+            for where, text in texts.items():
+                with self.subTest(site=site.name, where=where):
+                    self.assertEqual(stated_rosters(text), [config_roster()])
 
     def test_no_engine_or_islands(self):
         for rel, text in self.pages().items():

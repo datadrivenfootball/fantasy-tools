@@ -237,6 +237,25 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     context.close()
         self.assertEqual(sorted(clicked), ["ai.html", "connect.html", "find.html", "index.html", "values.html"])
 
+    def test_copy_full_note_sits_under_the_row(self):
+        """JEG-1812: the "Copy the full prompt" note is a line under the AI band's row, never a squeezed column in it."""
+        for page_name in ("connect.html", "find.html", "index.html", "values.html"):
+            for width in (1280, 768, 375):
+                with self.subTest(page=page_name, width=width):
+                    context = self.browser.new_context(viewport={"width": width, "height": 900})
+                    try:
+                        page = context.new_page()
+                        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.base)
+                                   else route.fulfill(status=204, body=b""))
+                        page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                        box = page.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                            const note = r('.copy-full-note'), row = r('.aiband .ai-in');
+                            return {gap: note.top - row.bottom, note: note.width, row: row.width}; }""")
+                        self.assertGreaterEqual(box["gap"], 0, box)
+                        self.assertAlmostEqual(box["note"], box["row"], delta=1)
+                    finally:
+                        context.close()
+
     def test_all_pages_pass(self):
         """Every public HTML page loads without errors, broken assets, or banned text."""
         all_console: list[str] = []

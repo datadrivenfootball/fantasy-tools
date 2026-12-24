@@ -20,6 +20,7 @@ ROOT_PAGES (and the <!-- ddf-engine --> marker when it needs numbers) plus the f
 from __future__ import annotations
 
 import html as html_lib
+import json
 import re
 import shutil
 import sys
@@ -203,7 +204,7 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
     engine = name in ENGINE_PAGES or ENGINE_MARKER in html
     engine_links = preload_links(preload) if engine and preload else ""
     links = "" if name in LAZY_ENGINE_PAGES else engine_links
-    html = rewrite_links(html, root_pages)
+    html = fill_roster(rewrite_links(html, root_pages))
     html = html.replace(ICON_BLANK, ICON_SITE)
     if tag:
         html = LOCAL_ASSET.sub(lambda m: f"{m.group(1)}{m.group(2)}?v={tag}{m.group(3)}", html)
@@ -245,6 +246,7 @@ def redirect_stub(page: str) -> str:
 # chatbot to this page, which holds the full prompt. Built from connect.html's prompt so the two never drift.
 AI_GUIDE = "ai-instructions.html"
 ROSTER_CONFIG = ROOT / "config" / "roster.json"
+ROSTER_TOKEN = "{{DEFAULT_ROSTER}}"
 _ROSTER_ORDER = (("QB", "QB"), ("RB", "RB"), ("WR", "WR"), ("TE", "TE"), ("FLEX", "FLEX"), ("SUPERFLEX", "SUPERFLEX"),
                  ("K", "K"), ("DEF", "DEF"))
 
@@ -255,11 +257,18 @@ def roster_text(shape: dict) -> str:
     return ", ".join(parts + [f"{shape.get('BENCH', 0)} bench"])
 
 
-def ai_guide_text(connect_html: str, shape: dict) -> str:
+def fill_roster(text: str, roster_config: Path = ROSTER_CONFIG) -> str:
+    """Every AI prompt says {{DEFAULT_ROSTER}}; both builds put config/roster.json's standard roster there (JEG-1812)."""
+    if ROSTER_TOKEN not in text:
+        return text
+    return text.replace(ROSTER_TOKEN, roster_text(json.loads(roster_config.read_text(encoding="utf-8"))["roster_shape"]))
+
+
+def ai_guide_text(connect_html: str, roster_config: Path = ROSTER_CONFIG) -> str:
     m = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', connect_html, re.S)
     if not m:
         raise SystemExit("build_root_pages: connect.html has no prompt-text block for the AI guide")
-    return m.group(1).strip().replace("{{DEFAULT_ROSTER}}", roster_text(shape))
+    return fill_roster(m.group(1).strip(), roster_config)
 
 
 def ai_guide_html(text: str) -> str:
@@ -273,10 +282,8 @@ def ai_guide_html(text: str) -> str:
 
 
 def write_ai_guide(dist: Path, source: Path = SOURCE, roster_config: Path = ROSTER_CONFIG) -> Path:
-    import json
-    shape = json.loads(roster_config.read_text(encoding="utf-8"))["roster_shape"]
     out = dist / AI_GUIDE
-    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), shape)),
+    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), roster_config)),
                    encoding="utf-8")
     return out
 

@@ -64,8 +64,9 @@ after.
   `count`). If the edit adds private-only text, fence it. Run `--counts` to see the actual numbers.
 - **The AI prompt** (`script#prompt-text`, `script#prompt-text-short`) is a block entry. Its `private_sha256` pins the
   private text. When the private prompt changes, re-read `config/public_build/prompts/ai-prompt*.txt` against it, then
-  pin the new sha. `private_sha256` may be a `{file: sha}` map when pages carry different private text: `connect.html`
-  has the JEG-1649 `{{DEFAULT_ROSTER}}` template, the other pages the typed default.
+  pin the new sha. `private_sha256` may be a `{file: sha}` map when pages carry different private text.
+  Never type a roster in a prompt, private or public: write `{{DEFAULT_ROSTER}}`. Both builds put the standard roster
+  from `config/roster.json` there (`build_root_pages.fill_roster()`), and a test compares every prompt with that file.
 - **The AI guide page** (`ai-instructions.html`, JEG-1812) is what the "Copy AI prompt" line links to. Chatbots read a
   page without running its scripts, so each build writes the whole prompt into plain HTML from its own prompt: the
   private site from `connect.html` (`build_root_pages.write_ai_guide()`), the public site from `ai.html` after its string
