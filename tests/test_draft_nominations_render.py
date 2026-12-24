@@ -9,6 +9,8 @@ Gates covered here:
    reason; clicking one selects that player in the block; the copied link keeps the flag.
 3. With the flag on, 40 keyboard sales each recompute and redraw in under 200 ms (the page's own timer).
 4. No horizontal scroll at 375 px with the panel drawn.
+5. The saved link carries the flags (JEG-1958): a copied link reopens with the panel on, on the site and in the
+   preview; a link opened under Setup brings its own flags, on or off; a link that cannot be read changes none.
 """
 from __future__ import annotations
 
@@ -159,6 +161,76 @@ class NominationsPage(unittest.TestCase):
         page = self.open("?beta=nominations", width=375)
         self.assertTrue(page.is_visible("#nominations"))
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 375)
+
+    # -------------------------------------------------------------------- 5
+    PREVIEW = STATE + ", preview: true"
+
+    def link(self, page):
+        return page.evaluate("async () => { await DraftApp.app.latestSave(); return DraftApp.linkUrl(); }")
+
+    def on(self, page):
+        return page.evaluate("DraftApp.app.flags.isOn('nominations')")
+
+    def open_under_setup(self, page, text):
+        page.evaluate("async (t) => { await DraftApp.openLink(t); await DraftApp.app.latestSave(); }", text)
+
+    def query(self, url):
+        return url.split("#")[0].partition("?")[2]
+
+    def test_copied_link_reopens_with_the_flag_on(self):
+        # The flag comes from a link opened under Setup, so only the link the page writes can carry it on.
+        page = self.open("?x=a%20b")
+        off = self.link(page)
+        self.assertEqual(self.query(off), "x=a%20b")
+        self.assertNotIn("beta", off + page.url)
+        self.open_under_setup(page, off.replace("#s=", "&beta=nominations#s="))
+        copied = self.link(page)
+        self.assertEqual(self.query(copied), "x=a%20b&beta=nominations")
+        self.assertEqual(page.url, copied)
+        again = self.open("?" + copied.split("?", 1)[1])
+        self.assertTrue(self.on(again))
+        self.assertTrue(again.is_visible("#nominations"))
+
+    def test_preview_link_carries_the_flag(self):
+        page = self.open("?beta=nominations", state=self.PREVIEW)
+        copied = self.link(page)
+        self.assertRegex(copied, r"^#s=[^&]+&beta=nominations$")
+        plain = self.open(state=self.PREVIEW)
+        self.assertRegex(self.link(plain), r"^#s=[^&]+$")
+        self.assertFalse(self.on(plain))
+        self.open_under_setup(plain, copied)
+        self.assertTrue(self.on(plain))
+        self.assertIsNotNone(plain.evaluate("DraftApp.app.noms"))
+        self.assertTrue(self.on(self.open(copied, state=self.PREVIEW)))
+
+    def test_link_without_flags_turns_them_off(self):
+        page = self.open("?beta=nominations")
+        self.assertTrue(page.is_visible("#nominations"))
+        self.open_under_setup(page, self.link(self.open()))
+        self.assertFalse(self.on(page))
+        self.assertEqual(page.locator("#nominations").count(), 0)
+        self.assertNotIn("beta", page.url)  # so a reload keeps it off
+
+    def test_unreadable_link_changes_no_flags(self):
+        page = self.open()
+        self.open_under_setup(page, "#s=broken&beta=nominations")
+        self.assertFalse(self.on(page))
+        self.assertNotIn("beta", self.link(page))
+
+    def test_changed_fragment_keeps_the_page_flags(self):
+        page = self.open("?beta=nominations")
+        other = self.link(self.open(state="")).split("#")[1]
+        page.evaluate("(h) => { location.hash = h; }", other)
+        page.wait_for_function("DraftApp.app.state.picks.length === 0")
+        self.assertIn("?beta=nominations#s=", self.link(page))
+        self.assertTrue(self.on(page))
+        self.assertIsNotNone(page.evaluate("DraftApp.app.noms"))
+        self.assertIn("?beta=nominations#s=", page.url)
+
+    def test_unknown_flags_are_not_carried(self):
+        page = self.open("?beta=nominations,%3Cimg%20src=x%3E,nonsense")
+        self.assertEqual(self.query(self.link(page)), "beta=nominations")
+        self.assertEqual(page.url, self.link(page))
 
 
 if __name__ == "__main__":

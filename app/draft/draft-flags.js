@@ -101,11 +101,39 @@
     };
   }
 
+  /**
+   * Extract the raw beta string from a link text (URL or bare fragment).
+   * Checks ?beta= (full URL query) first, then &beta= inside a fragment.
+   * Returns the raw (URL-encoded) value string if the key is present, or null if absent.
+   * Never returns a value that could be an HTML injection vector; callers pass the
+   * result to fromQuery/decode which filter to KNOWN names only.
+   * @param {string} text - a full URL, a bare fragment ("#s=...&beta=..."), or any string
+   * @returns {string|null}
+   */
+  function betaFromLink(text) {
+    var str = String(text || "");
+    // Check ?beta= or &beta= in the query portion (before any fragment)
+    var hashIdx = str.indexOf("#");
+    var queryPart = hashIdx !== -1 ? str.slice(0, hashIdx) : str;
+    var qm = /[?&]beta=([^&#]*)/.exec(queryPart);
+    if (qm) {
+      try { return decodeURIComponent(qm[1]); } catch (e) { return ""; }
+    }
+    // Check &beta= (or beta= at fragment start) inside the fragment
+    var frag = hashIdx !== -1 ? str.slice(hashIdx) : "";
+    var hm = /(?:^#|&)beta=([^&]*)/.exec(frag);
+    if (hm) {
+      try { return decodeURIComponent(hm[1]); } catch (e) { return ""; }
+    }
+    return null; // beta key not present in the link
+  }
+
   return {
     KNOWN: KNOWN,
     DEFAULT_ON: DEFAULT_ON,
     fromQuery: fromQuery,
     encode: encode,
-    decode: decode
+    decode: decode,
+    betaFromLink: betaFromLink
   };
 }));
