@@ -275,8 +275,11 @@ def cmd_apply(args) -> int:
         vc.STATUS.parent.mkdir(parents=True, exist_ok=True)
         vc.STATUS.write_text(json.dumps(update_chain_status(status, report, week), indent=2) + "\n", encoding="utf-8")
     for root, r in report.items():
-        print(f"::warning title=Fidelity hold ({root})::{r['reason']}: {', '.join(r['sections'])} held, "
-              f"values stripped (no computation on old data); {(r['summary'] or '')[:200]}")
+        # An amber hold is a label: the values stay (Jeremy, 2026-10-19; JEG-2149).
+        effect = ("labelled, values kept (amber)" if r["hold_level"] == "amber"
+                  else "held, values stripped (no computation on old data)")
+        print(f"::warning title=Fidelity hold ({root})::{r['reason']}: {', '.join(r['sections'])} {effect}; "
+              f"{(r['summary'] or '')[:200]}")
     if not report:
         print("fidelity hold: the pulse holds no source")
     return 0
