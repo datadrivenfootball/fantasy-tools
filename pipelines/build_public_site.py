@@ -14,7 +14,7 @@ Steps, in order (each a pure text transform; the whole build is idempotent for t
  4. Engine swap: the <!-- ddf-engine --> marker is dropped (no engine block, no players-data island, no preloads) and
     ddf-engine.js becomes ddf-engine-public.js.
  5. Shared root-page steps from build_root_pages: links, icon, ?v=<tag> stamps, the data version shim, the build meta.
- 6. Addresses: {{public.site_url}}, {{public.tool_url}}, {{public.skill_url}} from the manifest (the bracket placeholder
+ 6. Addresses: {{public.site_url}}, {{public.tool_url}}, {{public.skill_url}}, {{public.values_url}} from the manifest (the bracket placeholder
     while null); {{public.market_notice}} is grid.json's `notice` (Jeremy, 2026-12-11), HTML-escaped.
  7. Comments: HTML comments outside <script>/<style> are removed; JS and CSS (inline ones too) go through pinned esbuild
     run by npx (Q1 A); every output .js passes node --check.
@@ -202,6 +202,9 @@ def load_manifest(path: Path = MANIFEST) -> dict:
                 "placeholders", "noindex"):
         if key not in m:
             raise PublicBuildError(f"{path.name}: missing {key}")
+    values_url = m["addresses"].get("values_url")
+    if values_url is not None and not VALUES_URL.fullmatch(str(values_url)):
+        raise PublicBuildError(f"{path.name}: addresses.values_url must be null or a plain https address (no query)")
     shipped = shipped_files(m)
     if len(set(shipped)) != len(shipped):
         raise PublicBuildError(f"{path.name}: a file is listed twice")
@@ -244,6 +247,8 @@ ENGINE_SCRIPT = re.compile(r'<script src="ddf-engine\.js"')
 SCRIPT_OR_STYLE = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)|(<style\b[^>]*>)(.*?)(</style>)", re.S | re.I)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 INLINE_JS_TYPE = re.compile(r'\btype="(?!text/javascript"|module")[^"]*"', re.I)
+# The public endpoint op=cell answers from (docs/public-endpoint.md). It lands inside a JS string, so it is a plain address.
+VALUES_URL = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)+")
 PLACEHOLDER = re.compile(r"\{\{public\.([a-z_]+)\}\}")
 
 
@@ -413,7 +418,9 @@ def denylist_findings(out: Path, m: dict) -> list[str]:
             (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, Path(tmp) / rel)
             n += 1
-        proc = subprocess.run([sys.executable, str(DENYCHECK), tmp], capture_output=True, text=True, timeout=600)
+        # The one address the pages may carry that the denylist would stop: this build's own endpoint, where the engine names it.
+        allow = ["--values-url", m["addresses"]["values_url"]] if m["addresses"].get("values_url") else []
+        proc = subprocess.run([sys.executable, str(DENYCHECK), tmp, *allow], capture_output=True, text=True, timeout=600)
     # Exit 0 = clean, 1 = findings (the JEG-1907 wrapper; the legacy checker exits 0 either way), else it did not run.
     total = re.search(r"^TOTAL (\d+)", proc.stdout, re.M)
     if proc.returncode not in (0, 1) or not total:

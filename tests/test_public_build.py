@@ -39,6 +39,8 @@ import build_public_site as bps  # noqa: E402
 DIST = ROOT / "dist"
 REQUIRED = os.environ.get("PUBLIC_BUILD_REQUIRED") == "1"
 CELL = "ppr-12-sf0-q1w2f1-b7"
+# A made-up address of the real one's form: its host is on no allowlist and carries a banned word.
+VALUES_URL = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/get-values-public"
 # Pages that show Market Consensus (Values: Rank by, series, table, card; Learn: the glossary term; Find and Build:
 # the valuation pickers; Team: Where to look; Explore: the premium strategy).
 NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html", "team.html", "explore.html")
@@ -342,6 +344,23 @@ class ManifestTest(unittest.TestCase):
         for rel in bps.shipped_files(m):
             self.assertFalse(rel.endswith(".md") and rel not in m["pinned"], rel)
 
+    def test_values_address(self):
+        """JEG-2161: null, or one plain https address. It is written into a JS string, so nothing else gets that far."""
+        m = json.loads(bps.MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(m["placeholders"]["values_url"], "", "no address is an empty string, which the engine never asks")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "manifest.json")
+
+            def load(url):
+                path.write_text(json.dumps({**m, "addresses": {**m["addresses"], "values_url": url}}), encoding="utf-8")
+                return bps.load_manifest(path)["addresses"]["values_url"]
+            for url in (None, VALUES_URL, "https://values.example.test/get-values-public"):
+                self.assertEqual(load(url), url)
+            for bad in ("", "http://a.test/x", "https://a.test/x?op=cell", 'https://a.test/x";alert(1);"', "https://a.test/x\n",
+                        "//a.test/x", "https://user@a.test/x", "https://a.test", "a.test/x", 7):
+                with self.subTest(bad), self.assertRaises(bps.PublicBuildError):
+                    load(bad)
+
 
 @unittest.skipUnless(REQUIRED or built_site_ready() is None, built_site_ready() or "")
 class BuildTest(unittest.TestCase):
@@ -520,6 +539,25 @@ class BuildTest(unittest.TestCase):
         js = (self.out / "tradechart.js").read_text(encoding="utf-8")
         for gone in ("Difference by source", "Every source agrees", "Sources split", "One source shown"):
             self.assertNotIn(gone, js)
+
+    def test_values_address_in_the_build(self):
+        """JEG-2161: with no address the engine carries an empty one; with one, every build check still passes and only the
+        engine file changes."""
+        engine = "ddf-engine-public.js"
+        self.assertIsNone(self.manifest["addresses"]["values_url"], "set the address with Jeremy's yes, then update this test")
+        self.assertIn('var VALUES_URL="";', (self.out / engine).read_text(encoding="utf-8"))
+        path = self.tmp / "manifest.json"
+        path.write_text(json.dumps({**self.manifest, "addresses": {**self.manifest["addresses"], "values_url": VALUES_URL}}),
+                        encoding="utf-8")
+        out = bps.build(DIST, self.tmp / "c" / "dist-public", cells=[CELL], cache=None, receipt=None, manifest=path)
+        self.assertIn(f'var VALUES_URL="{VALUES_URL}";', (out / engine).read_text(encoding="utf-8"))
+        before, after = tree_hash(self.out), tree_hash(out)
+        self.assertEqual([f for f in after if after[f] != before.get(f)], [engine])
+        # The check the publish job runs on the finished folder: clean with the address, and it needs it.
+        check = [sys.executable, str(ROOT / "pipelines" / "public_privacy.py"), str(out)]
+        told = subprocess.run([*check, "--values-url", VALUES_URL], capture_output=True, text=True)
+        self.assertEqual((told.returncode, told.stdout.strip()), (0, "TOTAL 0"), told.stdout[-800:])
+        self.assertEqual(subprocess.run(check, capture_output=True, text=True).returncode, 1)
 
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):

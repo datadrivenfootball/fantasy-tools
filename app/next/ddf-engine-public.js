@@ -12,14 +12,16 @@
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
  * Cell id (the answers rule): <scoring>-<teams>-sf<n>-q<n>w<n>f<n>-b<n>, RB 2 and TE 1 fixed. Settings outside the
- * grid (Q2 A, 2026-12-10) go to the server hook below; meanwhile status() is 'working' ("Working out the numbers"),
+ * grid (Q2 A, 2026-12-10) go to the public endpoint below; meanwhile status() is 'working' ("Working out the numbers"),
  * and no player has a value. When no table comes, status() is 'unavailable' and its message says why (JEG-2161); site.js
  * shows both messages where a page has a [data-ddf-values-state] element, and styles.css hides what needs values.
  *
- * Server hook (JEG-1906 builds the endpoint; stubbed here): window.DDF.publicServer
- *   cell({settings})                 Promise<a data/<cell>.json document | null>   (op=cell)
- *   agreement({cell, trades:[{give:[key], get:[key]}]})  Promise<['h'|'m'|'l'|null, ...]>   (op=agreement)
- * The stub answers null: an off-grid league then has status 'unavailable', and a trade has no Agreement band.
+ * Server: window.DDF.publicServer (docs/public-endpoint.md)
+ *   cell({settings, week, ddfBasis}, signal)  Promise<a data/<cell>.json document | null>   (op=cell, JEG-2161)
+ *       null = there are no values for this league (it is not one we price, or no address is set: then no request is made).
+ *       A rejection = the values did not load: no answer in time, a busy or failing server, or a server on another week or
+ *       DDF Value basis than data/grid.json. The page never mixes two weeks.
+ *   agreement({cell, trades:[{give:[key], get:[key]}]})  Promise<['h'|'m'|'l'|null, ...]>   (op=agreement: JEG-1993, null here)
  *
  * Storage (the same keys the site's other scripts read):
  *   localStorage ddf.v2.league-settings   {v:1, scoring, teams, roster}
@@ -80,10 +82,29 @@
   var DEFAULT_ROSTER = {QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, BENCH: 7, K: 1, DST: 1};
   var DEFAULTS = {scoring: "ppr", teams: 12, roster: clone(DEFAULT_ROSTER)};
 
-  /* The hook JEG-1906 replaces. Until then an off-grid league has no values and a trade has no band. */
+  /* The endpoint's address: config/public_build/manifest.json addresses.values_url, empty until it is set. */
+  var VALUES_URL = "{{public.values_url}}";
+  /* A lineup is changed one spot at a time: only the one the reader stops on is asked for. Then the server has until
+     SERVER_LIMIT_MS, so a page never stays on WORKING_TEXT. */
+  var SERVER_WAIT_MS = 300, SERVER_LIMIT_MS = 15000;
+  function askCell(o, signal) {
+    if (!/^https:\/\//.test(VALUES_URL)) return Promise.resolve(null);
+    var s = o.settings, r = s.roster;
+    var q = new URLSearchParams({op: "cell", scoring: s.scoring, teams: s.teams, qb: r.QB, rb: r.RB, wr: r.WR, te: r.TE,
+      flex: r.FLEX, superflex: r.SUPERFLEX, bench: r.BENCH});
+    if (Number.isInteger(o.week)) q.set("week", o.week);
+    if (o.ddfBasis) q.set("ddf_basis", o.ddfBasis);
+    return new Promise(function (resolve) { setTimeout(resolve, SERVER_WAIT_MS); }).then(function () {
+      return fetch(VALUES_URL + "?" + q, {signal: signal, credentials: "omit"});
+    }).then(function (res) {
+      if (res.status === 400 || res.status === 422) return null;
+      if (!res.ok) throw new Error("values: HTTP " + res.status);
+      return res.json();
+    });
+  }
   if (!DDF.publicServer) {
     DDF.publicServer = {
-      cell: function () { return Promise.resolve(null); },
+      cell: askCell,
       agreement: function () { return Promise.resolve(null); }
     };
   }
@@ -101,7 +122,7 @@
   var GRID = null, CELLS = new Set(), NAMES = [], BY_KEY = new Map(), tables = new Map();
   var current = null;                 /* the table for the settings now in use, or null while working / unavailable */
   var status = {state: "working", cell: null, message: WORKING_TEXT, action: null};
-  var loadSeq = 0;
+  var loadSeq = 0, asking = null;     /* asking: the server request in flight (an AbortController), if any */
 
   function validCell(doc) {
     return doc && typeof doc === "object" && Object.keys(doc).join() === CELL_KEYS.join() && Array.isArray(doc.rows)
@@ -181,7 +202,8 @@
     return "We do not have player values for this league setup: " + league.teams + " teams, "
       + rosterText(Object.assign(rosterShape(), {K: 0, DST: 0})) + ".";
   }
-  /* 'unavailable' is one of two things: a league outside the grid with no table for it, or a file that did not load. */
+  /* 'unavailable' is one of two things: a league outside the grid that has no table (noTable), or values that did not load
+     (a file, or the server's answer), where checking the league settings would not help and a reload can. */
   function setStatus(next, cell, noTable) {
     status = {state: next, cell: cell || null,
       message: next === "working" ? WORKING_TEXT : next === "ready" ? null : noTable ? noTableText() : FAILED_TEXT,
@@ -243,11 +265,33 @@
     Object.keys(partial.roster || {}).forEach(function (k) { run(function () { setRosterSpot(k, partial.roster[k]); }); });
   }
 
+  /* The server's table for a league outside the grid, or null. It must be for the week this page's own files are for. */
+  function serverTable(s) {
+    var ask = asking = new AbortController();
+    var timer;
+    var late = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () { reject(new Error("values: no answer in time")); ask.abort(); }, SERVER_LIMIT_MS);
+    });
+    var got = Promise.resolve().then(function () {
+      return DDF.publicServer.cell({settings: s, week: weekOf(GRID), ddfBasis: GRID.ddf_basis || null}, ask.signal);
+    }).then(function (doc) {
+      if (!doc) return null;
+      if (!validCell(doc)) throw new Error("values: not a table");
+      if (weekOf(doc) !== weekOf(GRID)) throw new Error("values: week " + doc.week + ", not " + GRID.week);
+      return doc;
+    });
+    return Promise.race([got, late]).finally(function () { clearTimeout(timer); });
+  }
+  function weekOf(doc) { return Number.isInteger(doc.week) ? doc.week : null; }
+
   /* Load the table for the settings now in use. A table already loaded applies at once; otherwise the status is
-     'working' (no values) until it arrives. A late answer for settings no longer in use is dropped. */
+     'working' (no values) until it arrives. A late answer for settings no longer in use is dropped. Kickers and defenses
+     do not change a table, so they do not ask for a new one. */
   function loadTable() {
     var seq = ++loadSeq, s = settings(), id = cellIdOf(s);
-    var key = id || "server:" + JSON.stringify(s);
+    var key = id || "server:" + JSON.stringify([s.scoring, s.teams, Object.assign(s.roster, {K: 0, DST: 0})]);
+    if (asking) asking.abort();
+    asking = null;
     if (tables.has(key)) {
       current = tables.get(key);
       setStatus("ready", current.doc.cell);
@@ -257,8 +301,7 @@
     current = null;
     setStatus("working", id);
     changed();
-    var got = id ? fetchJSON(id + ".json") : Promise.resolve().then(function () { return DDF.publicServer.cell({settings: s}); });
-    return got.then(function (doc) {
+    return (id ? fetchJSON(id + ".json") : serverTable(s)).then(function (doc) {
       if (seq !== loadSeq) return false;
       if (!validCell(doc)) { setStatus("unavailable", id, !id); changed(); return false; }
       var t = indexCell(doc);
@@ -270,7 +313,7 @@
     }, function (e) {
       if (seq !== loadSeq) return false;
       console.error(e);
-      setStatus("unavailable", id, !id);
+      setStatus("unavailable", id);
       changed();
       return false;
     });

@@ -66,7 +66,7 @@ function privateRows(cell) {
 function loadAdapter(source, dataDir, server) {
   const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
   const ctx = {
-    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout,
+    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout, clearTimeout, AbortController,
     localStorage: store(), sessionStorage: store(),
     location: { hash: "", pathname: "/values.html", search: "" },
     history: { state: null, replaceState() {} },

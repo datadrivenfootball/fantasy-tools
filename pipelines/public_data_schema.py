@@ -39,6 +39,8 @@ TIERS = frozenset({"starter", "bench", "waiver"})
 AGREEMENT = frozenset({"h", "m", "l"})
 POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
 CELL_ID = re.compile(r"^(standard|half_ppr|ppr)-\d+-sf\d-q\dw\df\d-b\d+$")
+# The public endpoint's op=cell (JEG-2161) also names RB and TE spots when they are not the grid's 2 and 1.
+SERVED_CELL_ID = re.compile(r"^(standard|half_ppr|ppr)-\d+-sf\d-q\d(r\dw\dt\d|w\d)f\d-b\d+$")
 
 # Source and publisher names, league platforms (banned in data/*, spec section 7) and per-source field names.
 SOURCE_TERMS = [
@@ -132,13 +134,13 @@ def _row_problem(r) -> str | None:
     return None
 
 
-def table_findings(name: str, doc, cell: str | None = None) -> list[str]:
+def table_findings(name: str, doc, cell: str | None = None, cell_id: re.Pattern = CELL_ID) -> list[str]:
     out = _keys(name, doc, TABLE_KEYS)
     if out:
         return out
     if doc["fields"] != ROW_FIELDS:
         out.append(f"{name}: fields {doc['fields']} != {ROW_FIELDS}")
-    if not isinstance(doc["cell"], str) or not CELL_ID.match(doc["cell"]) or (cell and doc["cell"] != cell):
+    if not isinstance(doc["cell"], str) or not cell_id.match(doc["cell"]) or (cell and doc["cell"] != cell):
         out.append(f"{name}: bad cell id {doc['cell']!r}")
     if not (doc["week"] is None or isinstance(doc["week"], int)):
         out.append(f"{name}: week is not a week")

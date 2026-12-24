@@ -21,7 +21,8 @@ For each HTML page in config/public_build/manifest.json:
 All four categories are collected before asserting, so none can hide another.
 
 JEG-2161 adds the league the public site has no values for (3 QB): every page that shows values says so, and shows none of
-the empty lists or untrue lines it had in their place.
+the empty lists or untrue lines it had in their place. With an endpoint address (a test one, faked here) the same league
+shows the endpoint's values, and an answer that is late, failing or for another week ends in a message, never in values.
 
 Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1 (the
 gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
@@ -35,7 +36,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
@@ -66,6 +67,10 @@ NO_TABLE_TEXT = ("We do not have player values for this league setup: 12 teams, 
 FAILED_TEXT = "The player values did not load. Reload the page to try again."
 WORKING_TEXT = "Working out the numbers"
 NOTE = "[data-ddf-values-state]"
+# The address build_public_site.py writes from manifest addresses.values_url, as the built engine file carries it.
+VALUES_URL = "https://values.example.test/functions/v1/get-values-public"
+BUILT_VALUES_URL = f'var VALUES_URL="{MANIFEST["addresses"]["values_url"] or ""}"'
+BUILT_LIMIT = "SERVER_LIMIT_MS=15e3"
 
 # External hosts the public site is allowed to contact.  Taken verbatim from
 # pipelines/public_privacy.py ALLOWED_HOSTS (the checker uses the same set).
@@ -324,9 +329,12 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
 
     # ---- JEG-2161: a league with no values ----
 
-    def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None):
+    def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None,
+              endpoint=None, limit_ms: int | None = None):
         """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
-        standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503."""
+        standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503. `endpoint` gives the built
+        engine file the address VALUES_URL and is a Playwright route handler answering there; `limit_ms` shortens the
+        page's wait for it. `page.asked` lists every request that left the site."""
         cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
         people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
         best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
@@ -345,7 +353,21 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                              % json.dumps(stored))
         if server:
             page.add_init_script("window.DDF = {publicServer: {cell: %s, agreement: () => Promise.resolve(null)}};" % server)
-        page.route(lambda url: not url.startswith(self.base), lambda route: route.fulfill(status=204, body=b""))
+        page.asked = []
+
+        def _outside(route):
+            page.asked.append(route.request.url)
+            if endpoint and route.request.url.startswith(VALUES_URL + "?"):
+                return endpoint(route)
+            route.fulfill(status=204, body=b"")
+        page.route(lambda url: not url.startswith(self.base), _outside)
+        if endpoint:
+            js = (self.pub / "ddf-engine-public.js").read_text(encoding="utf-8")
+            self.assertEqual((js.count(BUILT_VALUES_URL), js.count(BUILT_LIMIT)), (1, 1))
+            js = js.replace(BUILT_VALUES_URL, f'var VALUES_URL="{VALUES_URL}"')
+            js = js.replace(BUILT_LIMIT, f"SERVER_LIMIT_MS={limit_ms}") if limit_ms else js
+            page.route(lambda url: "/ddf-engine-public.js" in url,
+                       lambda route: route.fulfill(status=200, body=js, content_type="text/javascript"))
         if break_file:
             page.route(lambda url: f"/data/{break_file}" in url, lambda route: route.fulfill(status=503, body=b""))
         page.goto(f"{self.base}/{name}" + ("#numbers/trace" if name == "learn.html" else ""), wait_until="load", timeout=30000)
@@ -411,7 +433,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         page.context.close()
 
     def test_values_that_do_not_load(self):
-        """A failed file or server is not blamed on the league, unless no table exists for the league."""
+        """A failed file or server is not blamed on the league."""
         for name in ("values.html", "learn.html"):
             for broken in ("grid.json", f"{IN_GRID_CELL}.json"):
                 with self.subTest(page=name, broken=broken):
@@ -419,7 +441,100 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     self._wait_note(page, FAILED_TEXT)
                     page.context.close()
         page = self._open("values.html", server="() => Promise.reject(new Error('down'))")
+        self._wait_note(page, FAILED_TEXT)
+        page.context.close()
+
+    # ---- JEG-2161: the endpoint's values for a league outside the grid ----
+
+    def _table(self, **changes) -> tuple[dict, str]:
+        """A 3-QB table as the endpoint sends it (the shipped cell with its best QB at 99.9), and that QB's name."""
+        doc = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
+        people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
+        qb = next(r for r in doc["rows"] if people[r[0]][2] == "QB")
+        rows = [[qb[0], 99.9, *qb[2:]], *(r for r in doc["rows"] if r is not qb)]
+        return {**doc, "cell": "ppr-12-sf0-q3w2f1-b7", "rows": rows, **changes}, people[qb[0]][1]
+
+    @staticmethod
+    def _reply(status: int, body) -> object:
+        return lambda route: route.fulfill(status=status, body=body if isinstance(body, str) else json.dumps(body),
+                                           content_type="application/json", headers={"Access-Control-Allow-Origin": "*"})
+
+    def _asked(self, page) -> list[dict]:
+        return [dict(parse_qsl(urlparse(u).query)) for u in page.asked if u.startswith(VALUES_URL)]
+
+    def test_values_from_the_endpoint(self):
+        """A 3-QB league on every value page: one request, for that lineup, week and basis; its values, no message."""
+        doc, name = self._table()
+        grid = json.loads((self.pub / "data" / "grid.json").read_text(encoding="utf-8"))
+        want = {"op": "cell", "scoring": "ppr", "teams": "12", "qb": "3", "rb": "2", "wr": "2", "te": "1", "flex": "1",
+                "superflex": "0", "bench": "7", "week": str(grid["week"]), "ddf_basis": grid["ddf_basis"]}
+        for page_name in VALUE_PAGES:
+            with self.subTest(page=page_name):
+                page = self._open(page_name, endpoint=self._reply(200, doc))
+                page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
+                page.wait_for_timeout(300)
+                self.assertEqual(self._asked(page), [want])
+                self.assertEqual(page.evaluate("n => DDF.engine.players().find(p => p.n === n).ddf", name), 99.9)
+                self.assertIn(page.text_content(NOTE), ("", "The player values are ready."))
+                self.assertFalse(page.evaluate("document.documentElement.hasAttribute('data-ddf-no-values')"))
+                if page_name == "values.html":
+                    page.wait_for_function("n => [...document.querySelectorAll('#panel-chart tbody tr')].some("
+                                           "r => r.textContent.includes(n) && r.textContent.includes('99.9'))", arg=name, timeout=10000)
+                page.context.close()
+
+    def test_no_request_while_there_is_no_address(self):
+        """The build as it ships today (address null) asks no server about a league outside the grid."""
+        if MANIFEST["addresses"]["values_url"]:
+            self.skipTest("the address is set")
+        page = self._open("values.html")
         self._wait_note(page, NO_TABLE_TEXT)
+        page.wait_for_timeout(600)
+        self.assertEqual([u for u in page.asked if urlparse(u).hostname not in ALLOWED_HOSTS], [])
+        page.context.close()
+
+    def test_endpoint_answers_that_are_not_values(self):
+        """A league the endpoint does not price is about the league; anything else did not load. No player has a value."""
+        doc, _ = self._table()
+        cases = {
+            "not a league it takes": (self._reply(400, {"error": "x", "code": "invalid_request"}), NO_TABLE_TEXT),
+            "no usable table": (self._reply(422, {"error": "x", "code": "league_not_priced"}), NO_TABLE_TEXT),
+            "refused, another week": (self._reply(409, {"error": "x", "code": "week_differs"}), FAILED_TEXT),
+            "busy": (self._reply(429, {"error": "rate limited"}), FAILED_TEXT),
+            "failing": (self._reply(500, {"error": "internal error"}), FAILED_TEXT),
+            "unreachable": (lambda route: route.abort(), FAILED_TEXT),
+            "a table for another week": (self._reply(200, {**doc, "week": doc["week"] - 1}), FAILED_TEXT),
+            "not a table": (self._reply(200, {"players": []}), FAILED_TEXT),
+            "not JSON": (self._reply(200, "<html>"), FAILED_TEXT),
+        }
+        for label, (endpoint, text) in cases.items():
+            with self.subTest(label):
+                page = self._open("values.html", endpoint=endpoint)
+                self._wait_note(page, text)
+                self.assertEqual(page.evaluate("DDF.engine.players().length"), 0)
+                self.assertEqual(len(self._asked(page)), 1)
+                page.context.close()
+
+    def test_endpoint_that_never_answers(self):
+        """The page says it is working, then that the values did not load. It does not wait for good."""
+        held = []
+        page = self._open("values.html", endpoint=held.append, limit_ms=2500)
+        self._wait_note(page, WORKING_TEXT)
+        self._wait_note(page, FAILED_TEXT)
+        self.assertEqual(len(held), 1)
+        held[0].abort()
+        page.context.close()
+
+    def test_lineup_changed_spot_by_spot(self):
+        """Only the lineup the reader stops on is asked for; kickers and defenses ask for nothing."""
+        doc, _ = self._table()
+        page = self._open("values.html", qb=1, endpoint=self._reply(200, doc))
+        page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
+        page.evaluate("() => { for (const RB of [3, 4, 5]) DDF.engine.apply({roster: {RB}}); }")
+        page.wait_for_function("() => DDF.engine.status().state === 'ready'", timeout=10000)
+        page.evaluate("() => DDF.engine.apply({roster: {K: 0, DST: 0}})")
+        page.wait_for_timeout(600)
+        self.assertEqual([a["rb"] for a in self._asked(page)], ["5"])
+        self.assertEqual(page.evaluate("DDF.engine.status().state"), "ready")
         page.context.close()
 
     def test_learn_recovers_from_a_league_with_no_values(self):
