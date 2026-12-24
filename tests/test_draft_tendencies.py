@@ -390,6 +390,20 @@ return { cost, gross: [gross.ok, gross.draft.budget, gross.draft.teams], net: [n
         self.assertEqual(r["gross"], [True, 200, 12])
         self.assertEqual(r["net"], [True, 200, 12])
 
+    def test_a_team_whose_keepers_used_its_whole_budget_still_counts(self):
+        # Codex on PR 2762: one $200 keeper leaves his team $0 and the other 11 start with $200. That is a
+        # 12-team, $200 league, whether the room spent all its money or left some.
+        r = run(KEEPER_JS + """
+const budgets = [0].concat(Array(11).fill(200));
+const spent = o => { const g = read({ RB: { 1: 200 } }, Object.assign({ budgets }, o)); return [g.ok, g.draft.budget, g.draft.teams]; };
+const noKeeper = read({}, { budgets }).draft;
+return { under: spent({}), full: spent({ extra: ['1.\\tZebulon Quist (Mia - RB)\\t$150\\tSome Team', '1.\\tYorick Pell (Mia - RB)\\t$150\\tSome Team'] }),
+  noKeeper: [noKeeper.budget, 'teams' in noKeeper] };
+""")
+        self.assertEqual(r["under"], [True, 200, 12])
+        self.assertEqual(r["full"], [True, 200, 12])
+        self.assertEqual(r["noKeeper"], [200, False])  # no keepers: as before
+
     def test_keepers_survive_the_link_and_old_links_load_unchanged(self):
         r = run(KEEPER_JS + """
 const kept = {}; T.SKILL.forEach(p => { kept[p] = {}; for (let i = 1; i <= 6; i += 1) kept[p][i] = 7; });

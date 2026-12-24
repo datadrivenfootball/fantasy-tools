@@ -112,16 +112,19 @@
     if (keep.length) {
       draft.keep = keep;
       if (budgets.length) {
-        draft.teams = budgets.length;
+        // Every listed team counts here, also one whose keepers used its whole
+        // budget ($0 left), which pastBudget above leaves out.
+        draft.teams = r.teams.length;
         // Whether the page's starting budgets already have keeper costs taken
         // out is not confirmed on a real keeper page. A room cannot spend more
         // than it started with, so when sales plus keepers come to more than
-        // the listed budgets, they do: add the costs back.
+        // the listed budgets, they do: add the costs back. A $0 team shows the
+        // same, since no team starts an auction league with nothing.
         var listed = budgets.reduce(function (s, b) { return s + b; }, 0);
-        if (r.total > listed) {
+        if (r.total > listed || budgets.length < r.teams.length) {
           var costs = (r.sales || []).concat(r.unread || [], r.kdef || [])
             .reduce(function (s, x) { return s + (x.keeper ? x.price : 0); }, 0);
-          draft.budget = (listed + costs) / budgets.length;
+          draft.budget = (listed + costs) / r.teams.length;
         }
       }
     }
