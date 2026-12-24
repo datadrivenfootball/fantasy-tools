@@ -2013,3 +2013,42 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   else { document.addEventListener('DOMContentLoaded', start); window.addEventListener('load', start); }
   window.DDF.startDdfBasisNotice = start;   // learn.html loads its engine later (JEG-1762): learn-engine.js calls this then
 })();
+/*<public>
+// ===== No-values message (JEG-2161). While the engine has no player values for the league in use, every page that shows
+// values says so in its [data-ddf-values-state] element (role="status", in the page from the start, so a screen reader
+// hears the text arrive), and <html data-ddf-no-values> lets styles.css hide the empty charts and lists. The engine's
+// status() owns the words. [data-ddf-values-state="unavailable"] shows that state only (Learn has its own working line).
+// A page load is 'working' for a moment too: that shows only after WAIT ms. =====
+(function(){
+  var WAIT = 400, READY = 'The player values are ready.', timer = 0;
+  function paint(st){
+    var any = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ddf-values-state]'), function(el){
+      var only = el.getAttribute('data-ddf-values-state');
+      if(st.state !== 'ready' && (!only || only === st.state)){
+        any = true;
+        el.removeAttribute('data-done');
+        var text = document.createDocumentFragment();
+        text.append(st.message);
+        if(st.action){
+          var a = document.createElement('a');
+          a.href = st.action.href; a.textContent = st.action.text;
+          text.append(' ', a);
+        }
+        if(el.textContent !== text.textContent) el.replaceChildren(text);   // the same words again are not announced twice
+      } else if(el.textContent){
+        // heard, not seen: the values themselves are back on the page
+        var done = st.state === 'ready' ? READY : '';
+        if(el.textContent !== done) el.textContent = done;
+        el.setAttribute('data-done', '');
+      }
+    });
+    document.documentElement.toggleAttribute('data-ddf-no-values', any);
+  }
+  // The event comes before the engine's rebuild, so a chart is visible again by the time it is measured and drawn.
+  window.addEventListener('ddf-values-state', function(e){
+    clearTimeout(timer);
+    if(e.detail.state === 'working') timer = setTimeout(function(){ paint(e.detail); }, WAIT);
+    else paint(e.detail);
+  });
+})();</public>*/

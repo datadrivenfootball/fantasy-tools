@@ -20,7 +20,10 @@
 const SUPABASE_URL = "https://iskiybsimubiujwuchsl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7";
 
-const SOURCES = ["fantasypros_ecr", "espn"];
+// The first two log every attempt in draft_pulls. ADP (JEG-2156) has only its
+// saved rows, so a failed day shows up here as stale.
+const LOGGED = ["fantasypros_ecr", "espn"];
+const SOURCES = [...LOGGED, "ffc_adp"];
 
 // Stale limit in hours by month (1-based). Jan-May: weekly cadence → 8 days.
 // Jun-Dec: daily cadence → 36 h.
@@ -37,7 +40,7 @@ function arg(name) {
 async function fetchRows(fetchFn) {
   // One request per source: order by pulled_at desc, limit 1.
   const rows = [];
-  for (const source of SOURCES) {
+  for (const source of LOGGED) {
     const url = `${SUPABASE_URL}/rest/v1/draft_pulls` +
       `?source=eq.${encodeURIComponent(source)}&order=pulled_at.desc&limit=1`;
     const r = await fetchFn(url, {
@@ -50,6 +53,12 @@ async function fetchRows(fetchFn) {
     const data = await r.json();
     if (data.length > 0) rows.push(data[0]);
   }
+  const r = await fetchFn(`${SUPABASE_URL}/rest/v1/draft_adp?select=pulled_at&order=pulled_at.desc&limit=1`, {
+    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
+  });
+  if (!r.ok && r.status !== 404) throw new Error(`draft_adp fetch: HTTP ${r.status}`);
+  const adp = r.ok ? await r.json() : []; // 404: the table is not there, so the source is missing
+  if (adp.length > 0) rows.push({ source: "ffc_adp", status: "ok", rows: adp.length, pulled_at: adp[0].pulled_at });
   return rows;
 }
 
@@ -63,7 +72,7 @@ export function checkHealth(rows, now) {
   for (const source of SOURCES) {
     const row = rows.find((r) => r.source === source);
     if (!row) {
-      results.push({ source, ok: false, reason: "missing", detail: "no rows in draft_pulls" });
+      results.push({ source, ok: false, reason: "missing", detail: "no pull saved" });
       continue;
     }
     if (row.status !== "ok") {

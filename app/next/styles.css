@@ -533,3 +533,22 @@ nav.ws-steps .ws-viewas.is-other select{border-color:#e96528;box-shadow:inset 0 
 
 /* JEG-1812: the full-prompt fallback under the AI Copy button reads as a text link */
 .copy-full,.aiband .copy-full{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.copy-full-note,.aiband .ai-in+.copy-full-note{font-size:14px;margin:12px 0 0;color:var(--muted)}
+
+/* Public build only: the no-values message (site.js, JEG-2161), and what it stands in for on each page. A page part that
+   reads player values and would be empty, or say something untrue ("0 players", "no position is weak"), goes in the list. */
+/*<public>
+[data-ddf-values-state]{max-width:75ch;margin:16px 0;padding:14px 16px;border:1px solid var(--border);border-left:4px solid var(--primary-hover);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:var(--text-body);line-height:1.5;overflow-wrap:anywhere}
+[data-ddf-values-state] a{display:block;width:max-content;max-width:100%;padding:10px 0 4px;font-weight:600}
+[data-ddf-values-state]:empty{margin:0;padding:0;border:0}
+[data-ddf-values-state][data-done]{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+[data-ddf-no-values] :is(
+.values-page #vfind,.values-page [role=tabpanel],
+.find-page .ddf-caveats,.find-page .ddf-caveats~:not([data-ddf-values-state],.aiband,.find-ready),
+.build-page main>:not(.row,[data-ddf-values-state]),
+.team-page .ddf-caveats,.team-page .team-stats,.team-page #team-context,.team-page #opportunity,.team-page #positions,.team-page #team-assets,.team-page .team-table,
+.explore .roster-heading,.explore .roster-table,.explore #hold-nudge,.explore .market-notice,.explore #kd,.explore #empty-msg,.explore #selection-count,
+.partners #lede,.partners .ddf-caveats,.partners .pt-list,.partners #skip-note,
+.waivers-page main>:not(h1,[data-ddf-values-state]),
+.learn .nx-snap,.learn #nx-settings-wrap,.learn #nx-view-trace,
+[data-ddf-basis-notice=page]){display:none!important}
+</public>*/

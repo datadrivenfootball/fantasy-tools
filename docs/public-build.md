@@ -146,6 +146,21 @@ placeholder: the text comes and goes with the data.
 - The public engine reads `grid.json` `ddf_basis`; the private answers grid carries it too.
 - Tests: `tests/test_jeg2102_basis_text.py`, `tests/test_jeg2102_basis_text_render.py`.
 
+## A league with no values (JEG-2161)
+
+`data/` holds 1,728 league setups. Any other lineup (3 QB, 3 RB, no flex, an 11-man bench) has no table until the endpoint
+answers `op=cell` (spec Q2 A), so the page says so instead of showing an empty chart.
+
+- **The words** are the public engine's `status()`: `message`, and `action` (a link). `working`: "Working out the numbers".
+  `unavailable`: the league setup we have no values for, with a link to League settings, or "did not load" when a file failed.
+- **The place** is one `<p data-ddf-values-state role="status"></p>` per page, in a public fence. `site.js` fills it on the
+  engine's `ddf-values-state` event and sets `<html data-ddf-no-values>`; the working line waits 400 ms, so an ordinary
+  load does not flash it.
+- **What it replaces** is the selector list in the last public fence of `styles.css`. Hidden there: anything that would be
+  empty, or untrue without values ("No position lines up", "0.0"). A new part of a page that reads values goes in the list.
+- A page that loads the engine must have the element or be named in `NO_VALUE_PAGES`
+  (`tests/test_public_site_render.py`). Settings, Edit teams and Paste my league show no values, so they have none.
+
 ## Learnings
 
 - esbuild's plain printer keeps comments inside object literals, arrays and call arguments. Only
