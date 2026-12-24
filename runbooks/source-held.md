@@ -28,6 +28,7 @@ A held section in the fixture carries `validationHold: {reason, ...}`; a reason 
 | Value check lists mismatches | Engine and `pipelines/value_reference.py` disagree. | Treat as a code bug; reproduce with [sweep-and-rank-guard.md](sweep-and-rank-guard.md). |
 | Import health `stale` | A producer did not write. | Re-dispatch it. |
 | One Razzball row far below ESPN and CBS | The missed-games guard (`razzball_outlier_reason`, JEG-555) holds that row, not the source. | See `rz_held` in `review_rows` and `docs/risk-register.md` GAP-RZ-MISSED-GAMES-DISCOUNT. |
+| Pulse: Razzball amber, "hold list changed after the live chart was built" | A CBS or ESPN update changed who the guard holds; the live chart is one update behind (JEG-2150). | None. It clears after the next deploy. If it stays, check why the site is not deploying. |
 
 ## 3. Release
 
