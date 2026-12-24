@@ -324,6 +324,100 @@ class AssembleBundle(unittest.TestCase):
         self.assertEqual(b["dropped"]["vegasUnmatched"], 0)
 
 
+def _dst_raw(espn_team: str = "BUF", fp_team: str = "BUF", extra_market: list | None = None) -> dict:
+    """Minimal assemble() input: two DST rows (one per source) plus one RB."""
+    market = [
+        {"source": "espn", "scoring": "STD", "source_player_id": "-16002",
+         "player_name": "Bills D/ST", "pos": "D/ST", "team": espn_team, "dollars": 3, "aav": 2.5},
+        {"source": "espn", "scoring": "PPR", "source_player_id": "-16002",
+         "player_name": "Bills D/ST", "pos": "D/ST", "team": espn_team, "dollars": 4, "aav": 2.5},
+        {"source": "fantasypros_ecr", "scoring": "HALF", "source_player_id": "8030",
+         "player_name": "Buffalo Bills", "pos": "DEF", "team": fp_team,
+         "bye": 7, "rank_overall": 10, "tier": 2, "rank_sd": 3.1},
+        {"source": "fantasypros_ecr", "scoring": "STD", "source_player_id": "8030",
+         "player_name": "Buffalo Bills", "pos": "DEF", "team": fp_team,
+         "bye": 7, "rank_overall": 10, "tier": 2, "rank_sd": 3.1},
+        # One skill player so the bundle is non-trivial.
+        {"source": "espn", "scoring": "STD", "source_player_id": "91",
+         "player_name": "Alpha Back", "pos": "RB", "team": "DET", "dollars": 57},
+        {"source": "fantasypros_ecr", "scoring": "STD", "source_player_id": "11",
+         "player_name": "Alpha Back", "pos": "RB", "team": "DET",
+         "rank_overall": 1, "tier": 1, "rank_sd": 2.0},
+    ] + (extra_market or [])
+    return {"pulls": [], "projections": [], "market": market, "vegas": []}
+
+
+class DstTeamJoin(unittest.TestCase):
+    """JEG-2131: ESPN 'Bills D/ST' and FantasyPros 'Buffalo Bills' join to one player."""
+
+    def test_dst_joins_on_team_code_produces_one_entry(self):
+        """Each team's defense appears exactly once with both its FP rank and ESPN price."""
+        b = run("return D.assemble(input);", _dst_raw())
+        dst = [p for p in b["players"] if p["pos"] == "DST"]
+        self.assertEqual(len(dst), 1, f"expected 1 DST, got {len(dst)}: {[p['name'] for p in dst]}")
+        p = dst[0]
+        # ESPN data present.
+        self.assertIn("STD", p["espn"], "ESPN STD price missing")
+        self.assertEqual(p["espn"]["STD"], 3)
+        # FantasyPros data present.
+        self.assertIn("HALF", p["ecr"], "FP ECR missing")
+        self.assertEqual(p["ecr"]["HALF"]["rank"], 10)
+        self.assertEqual(p["bye"], 7)
+
+    def test_jac_jax_normalises_to_same_team(self):
+        """FantasyPros uses JAC; ESPN uses JAX; they still join."""
+        b = run("return D.assemble(input);", _dst_raw(espn_team="JAX", fp_team="JAC"))
+        dst = [p for p in b["players"] if p["pos"] == "DST"]
+        self.assertEqual(len(dst), 1, f"JAC/JAX did not join: {[p['name'] for p in dst]}")
+        p = dst[0]
+        self.assertIn("STD", p["espn"])
+        self.assertIn("HALF", p["ecr"])
+
+    def test_dst_with_no_team_code_still_appears_once(self):
+        """A DST row with no team code is not merged with another entry; it appears on its own."""
+        raw = _dst_raw()
+        # Remove team from the FP row so name lookup fails and team lookup can't fire.
+        for m in raw["market"]:
+            if m["source"] == "fantasypros_ecr" and m["pos"] == "DEF":
+                m["team"] = None
+        b = run("return D.assemble(input);", raw)
+        dst = [p for p in b["players"] if p["pos"] == "DST"]
+        # ESPN entry (team=BUF) + FP entry (team=None) stay separate: 2 total.
+        self.assertEqual(len(dst), 2, "DST with no team should produce its own entry")
+        keys = {p["key"] for p in dst}
+        self.assertIn("espn:-16002", keys)
+        self.assertIn("fp:8030", keys)
+
+    def test_old_espn_key_resolves_via_key_alias(self):
+        """keyAliases maps the secondary source's key to the canonical key (backward compat info)."""
+        b = run("return D.assemble(input);", _dst_raw())
+        # ESPN rows are sorted first (espn < fantasypros_ecr), so the ESPN key is canonical.
+        canonical = "espn:-16002"
+        alias = "fp:8030"
+        dst_keys = {p["key"] for p in b["players"] if p["pos"] == "DST"}
+        self.assertIn(canonical, dst_keys, "canonical ESPN key must be in players")
+        self.assertNotIn(alias, dst_keys, "FP alias key must NOT appear as a separate player")
+        # keyAliases in the bundle maps old FP key -> canonical ESPN key.
+        aliases = b.get("keyAliases", {})
+        self.assertEqual(aliases.get(alias), canonical,
+                         "keyAliases must map fp:8030 -> espn:-16002 for old-link compat")
+
+    def test_non_dst_positions_unchanged(self):
+        """The fix touches only DST; QB/RB/WR/TE/K rows are identical before and after."""
+        b = run("return D.assemble(input);", _dst_raw())
+        rb = [p for p in b["players"] if p["pos"] == "RB"]
+        self.assertEqual(len(rb), 1)
+        self.assertEqual(rb[0]["name"], "Alpha Back")
+        self.assertEqual(rb[0]["espn"]["STD"], 57)
+        self.assertEqual(rb[0]["ecr"]["STD"]["rank"], 1)
+
+    def test_normteam_exported(self):
+        """D.normTeam is exported and aligns JAC and JAX to the same code."""
+        result = run("return { jac: D.normTeam('JAC'), jax: D.normTeam('JAX'), buf: D.normTeam('BUF') };", {})
+        self.assertEqual(result["jac"], result["jax"], "JAC and JAX should normalise to the same code")
+        self.assertEqual(result["buf"], "BUF")
+
+
 class CheckSale(unittest.TestCase):
     """C.checkSale and C.posInSlot, plus override round-trip through the link codec."""
 
