@@ -239,19 +239,14 @@ class TradeCheckResultMatchesShownTotals(unittest.TestCase):
 
 
 class NotFoundPageLinksHomeOnEitherHost(unittest.TestCase):
-    """JEG-1802 (seen during the audit): the 404 page's "main page" link went to /fantasy-tools/, the GitHub Pages path,
-    which is broken where Cloudflare Pages serves the site at the domain root. The link now follows the host."""
+    """JEG-1802 (seen during the audit): the 404 page's "main page" link went to /fantasy-tools/, the GitHub Pages path.
+    GitHub Pages is now retired (JEG-1748); the site is served only from Cloudflare Pages at the domain root.
+    The link must be a plain href="/" with no script needed."""
 
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_home_link_follows_path(self):
+    def test_home_link_goes_to_root(self):
         page = (ROOT / "app" / "trade-value-chart" / "404.html").read_text(encoding="utf-8")
-        script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
-        js = ("const out=[];for(const path of ['/fantasy-tools/nope','/nope','/check']){"
-              "const a={href:'/',setAttribute(k,v){this.href=v}};"
-              "const document={getElementById:()=>a};const location={pathname:path};"
-              + script + "out.push(a.href)}process.stdout.write(JSON.stringify(out))")
-        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(out), ["/fantasy-tools/", "/", "/"])
+        self.assertIn('href="/"', page, "404 home link must point to /")
+        self.assertNotIn("/fantasy-tools/", page, "retired GitHub Pages path must not appear in 404.html")
 
 
 if __name__ == "__main__":
