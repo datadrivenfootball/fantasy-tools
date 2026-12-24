@@ -52,8 +52,21 @@ if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; th
 fi
 
 echo "[deploy-cloudflare] Deploying dist/ to Cloudflare Pages"
-npx --yes wrangler@3 pages deploy dist \
-  --project-name ddf \
-  --branch main
+# Cloudflare sometimes drops the connection on the last request ("fetch failed"). Files already uploaded are
+# skipped on the next try, so a retry costs seconds; a failed run costs a whole new build.
+UPLOAD_TRIES=3
+for try in $(seq 1 "${UPLOAD_TRIES}"); do
+  rc=0
+  npx --yes wrangler@3 pages deploy dist \
+    --project-name ddf \
+    --branch main || rc=$?
+  [ "${rc}" -eq 0 ] && break
+  if [ "${try}" -eq "${UPLOAD_TRIES}" ]; then
+    echo "[deploy-cloudflare] upload FAILED ${UPLOAD_TRIES} times (rc=${rc})" >&2
+    exit "${rc}"
+  fi
+  echo "[deploy-cloudflare] upload failed (rc=${rc}), try ${try} of ${UPLOAD_TRIES}; trying again" >&2
+  sleep "$((try * ${DDF_UPLOAD_WAIT:-20}))"
+done
 
 echo "[deploy-cloudflare] Deploy complete"
