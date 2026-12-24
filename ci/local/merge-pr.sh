@@ -138,6 +138,8 @@ case "${result}" in
     gate="Mac draft gate" ;;
   passed*) gate="Mac gate" ;;
   failed*) fail "the local gate FAILED at ${sha:0:9}: ${result#* * * }" ;;
+  # JEG-2005: a Chromium launch abort that came back on retry. Not a pass.
+  infra*) fail "the local gate hit INFRA (Chromium launch abort) at ${sha:0:9}, so it did not pass; re-gate: bash ci/local/pr-gate.sh --pr ${PR} ${sha}" ;;
   "")
     # No result file here: another machine, or cleaned up after 30 days. Newest status
     # first; a rerun that is pending or was stopped does not clear an earlier failure.
