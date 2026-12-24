@@ -32,6 +32,19 @@ def _unavailable(reason: str) -> Exception:
     return _render_env.unavailable(reason)
 
 
+def set_market_apart(path: Path) -> None:
+    """Give Market Consensus its own numbers: 40% above DDF Value for every other player, 40% below for the rest.
+
+    In a projections week the two are nearly equal (JEG-2063), so whether changing Their valuation changed the Why
+    depended on the day's data."""
+    table = json.loads(path.read_text(encoding="utf-8"))
+    ddf, mkt = table["fields"].index("ddf"), table["fields"].index("mkt")
+    for i, row in enumerate(table["rows"]):
+        if row[ddf] is not None:
+            row[mkt] = round(row[ddf] * (1.4 if i % 2 else 0.6), 1)
+    path.write_text(json.dumps(table), encoding="utf-8")
+
+
 class PublicBuildWhyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -41,6 +54,7 @@ class PublicBuildWhyTest(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp(prefix="public-build-why-"))
         cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
         cls.out = bps.build(DIST, cls.tmp / "dist-public", cells=[CELL], cache=None, receipt=None)
+        set_market_apart(cls.out / "data" / f"{CELL}.json")
 
     def test_why_follows_both_valuations(self):
         try:

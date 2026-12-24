@@ -1359,7 +1359,7 @@
   //   ESPN, CBS rest of season: no per-player hold rule, so [] always.
   //   Razzball: the bake drops a rate under 60% of the ESPN/CBS mean and writes rz_held on the player's row
   //   (bake_players.razzball_outlier_reason, JEG-555, JEG-611: "never filled, never zero"). `rows` = the players
-  //   rows its values were read from; none for a saved week (savedProjectionHolds). No row held at all
+  //   rows its values were read from; none for a saved week (savedWeekHolds). No row held at all
   //   reads as unknown too: an older bake carries no rz_held.
   function projectionHolds(source, rows) {
     if (source === "espn" || source === "cbsros") return [];
@@ -1369,7 +1369,13 @@
     return keys.length ? keys : null;
   }
 
-  // JEG-2100: a saved week's `held` for the same source, so the week-over-week change compares like with like.
+  // JEG-2105: `held` for a source priced on its saved copy of the week shown (it already serves a later week).
+  // saved = the week entry's own `held`. A week saved without one is unknown (null): nobody missing from it counts 0.
+  function savedWeekHolds(source, saved) {
+    return projectionHolds(source, null) || (Array.isArray(saved) ? saved.map(Number) : null);
+  }
+
+  // JEG-2100: the prior week's `held` for the same source, so the week-over-week change compares like with like.
   // saved = the week entry's own `held` (build_week_history.py writes Razzball's), or undefined when it was saved
   // without one. current = the source as this week prices it, {values: {key: native}, held}.
   //   Saved holds known: they are used, so a player unlisted then counts 0 then.
@@ -2605,6 +2611,7 @@
     vpPieTotal: vpPieTotal,
     projectionHolds: projectionHolds,
     savedProjectionHolds: savedProjectionHolds,
+    savedWeekHolds: savedWeekHolds,
     projectionMissReason: projectionMissReason,
     runValuePipeline: runValuePipeline,
     applyDdfOverride: applyDdfOverride,
