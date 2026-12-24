@@ -21,6 +21,12 @@ REQUIRED_COLUMNS = ("player", "player_norm", "pos", "team", "has_espn_projection
                     "ros_half_ppr", "espn_snapshot_date")
 MIN_ROWS = 100  # the scrape's own floor (espn-supabase-sync.yml)
 
+# Per-position player-count floors.  From 61 dates (2026-09-30 – 2026-12-23):
+#   QB low 76 median 82 | RB low 122 median 159
+#   WR low 188 median 245 | TE low 109 median 132
+# Floors are set well below each observed low (JEG-2104).
+ROW_FLOORS = {"QB": 65, "RB": 100, "WR": 150, "TE": 90}
+
 
 def csv_problems(header, rows, db_vintage):
     """Problems with an ESPN CSV (header + row dicts) against Supabase's latest date."""
@@ -30,6 +36,10 @@ def csv_problems(header, rows, db_vintage):
     problems = []
     if len(rows) < MIN_ROWS:
         problems.append(f"only {len(rows)} rows (floor {MIN_ROWS})")
+    for pos, floor in ROW_FLOORS.items():
+        n = sum(1 for r in rows if (r.get("pos") or "").strip() == pos)
+        if n > 0 and n < floor:
+            problems.append(f"{pos}: only {n} rows (floor {floor})")
     dates = {(r.get("espn_snapshot_date") or "").strip() for r in rows}
     if len(dates) != 1 or "" in dates:
         problems.append(f"espn_snapshot_date is not one unanimous date: {sorted(dates)[:5]}")

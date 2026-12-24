@@ -318,15 +318,8 @@ def main() -> int:
             all_rows.extend(rows)
             all_review.extend(review)
 
-        if not all_rows:
-            raise PullError("no players parsed from any CBS page.", "SOURCE_TRUNCATED")
-        # A position page that parses to nothing is a page change or a block, not
-        # an empty position: publishing the other three would silently drop it.
-        empty = [p for p in POSITIONS if not page_counts.get(p)]
-        if empty:
-            raise PullError(
-                f"no players parsed for {', '.join(empty)}.", "SOURCE_TRUNCATED"
-            )
+        # A short or empty page is caught per-position above; both are below
+        # the floor and would silently zero every missing player (JEG-2104).
     except PullError as e:
         print(f"CBS ROS PULL FAILED [{e.code}]: {e}", file=sys.stderr, flush=True)
         return 1
