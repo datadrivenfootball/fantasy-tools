@@ -352,6 +352,8 @@ class PublicBuildGateStepTest(unittest.TestCase):
         blk = self._gate_step(PREVIEW, "preview.yml")
         self.assertNotIn("continue-on-error: true", blk,
                          "public build privacy check must block the PR gate (no continue-on-error)")
+        self.assertFalse(has_if_clause(blk), "the step must run on every PR (no if:)")
+        self.assertNotRegex(blk, r"\|\||set \+e|;\s*true|exit 0", "no command in the step may swallow a failure")
 
     def test_sync_public_runs_before_checker_in_preview(self):
         """make sync-public and the denylist checker are both in the same step block."""

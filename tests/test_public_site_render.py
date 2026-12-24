@@ -9,7 +9,8 @@ For each HTML page in config/public_build/manifest.json:
      pipelines/public_privacy.py's ALLOWED_HOSTS — an unexpected third-party host
      still fails the test.
   2. No broken same-origin requests (HTTP >= 400 to the local server).
-  3. No unexpected console errors.  Console errors from fulfilled-empty external
+  3. No uncaught script error (a page that throws while loading is broken even when nothing is
+     logged to the console) and no unexpected console errors.  Console errors from fulfilled-empty external
      requests (ERR_FAILED for the aborted body) are suppressed; any other error
      still fails.
   4. The fully rendered HTML (page.content() after JS runs) contains no banned
@@ -19,13 +20,15 @@ For each HTML page in config/public_build/manifest.json:
 
 All four categories are collected before asserting, so none can hide another.
 
-Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1
-turns those skips into errors (set by CI via the gate step).
+Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1 (the
+gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import urlparse
@@ -56,11 +59,17 @@ SLIDE_STEP_SELECTOR = ".slide-step"
 _UI_COUNTER_RE = re.compile(r"\bGo to step \d+ of \d+\b|\b\d+ of \d+ (?:evaluating|rosters entered)\b")
 
 
+def _unavailable(reason: str) -> Exception:
+    if os.environ.get("PUBLIC_BUILD_REQUIRED") == "1":
+        return RuntimeError(f"public crawl cannot run (PUBLIC_BUILD_REQUIRED=1): {reason}")
+    return _render_env.unavailable(reason)
+
+
 def _require_public_dir() -> Path:
-    """Return dist-public/ or raise unavailable() if it is not ready."""
+    """Return dist-public/ or raise _unavailable() if it is not ready."""
     if DIST_PUBLIC.is_dir() and (DIST_PUBLIC / "index.html").exists():
         return DIST_PUBLIC
-    raise _render_env.unavailable(
+    raise _unavailable(
         "dist-public/ is not built (run 'make sync-public' first)"
     )
 
@@ -75,12 +84,12 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         except (unittest.SkipTest, RuntimeError):
             raise
         except Exception as exc:
-            raise _render_env.unavailable(f"dist-public not available: {exc}") from exc
+            raise _unavailable(f"dist-public not available: {exc}") from exc
 
         try:
             from playwright.sync_api import sync_playwright, Error as PlaywrightError
         except Exception as exc:
-            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+            raise _unavailable(f"Playwright not available: {exc}") from exc
 
         cls._srv = serve(cls.pub)
         cls.base = cls._srv.__enter__()
@@ -94,7 +103,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         except PlaywrightError as exc:
             cls._pwcm.__exit__(None, None, None)
             cls._srv.__exit__(None, None, None)
-            raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
+            raise _unavailable(f"Chromium not available: {exc}") from exc
 
     @classmethod
     def tearDownClass(cls):
@@ -121,6 +130,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 if msg.type == "error" else None,
             )
             page = context.new_page()
+            page.on("pageerror", lambda exc: console_errors.append(f"{page_name}: uncaught {exc}"))
 
             # Fulfill every non-local request with an empty 204.  Using fulfill instead
             # of abort avoids "Failed to load resource: net::ERR_FAILED" console errors
@@ -173,7 +183,9 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     "  return parts.join('\\n');"
                     "}"
                 )
-            except PlaywrightError:
+            except PlaywrightError as exc:
+                # Unread text is not clean text.
+                console_errors.append(f"{page_name}: could not read the rendered text: {exc}")
                 visible_text = ""
 
             raw_findings = pp.banned_findings(f"render:{page_name}", _UI_COUNTER_RE.sub("", visible_text))
@@ -182,6 +194,21 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             context.close()
 
         return console_errors, broken_requests, external_hosts, privacy_findings
+
+    def test_crawl_reports_a_page_that_throws(self):
+        """An uncaught exception is not a console message, so it needs its own listener."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, script in (("throws", 'document.getElementById("gone").value;'), ("clean", "var ok = 1;")):
+                (Path(tmp) / f"{name}.html").write_text(
+                    f"<!DOCTYPE html><html><head><title>T</title><link rel='icon' href='data:,'></head>"
+                    f"<body><p>Hi</p><script>{script}</script></body></html>", encoding="utf-8")
+            with serve(Path(tmp)) as base:
+                self.base = base
+                try:
+                    self.assertIn("uncaught", " ".join(self._crawl_page("throws.html")[0]))
+                    self.assertEqual(self._crawl_page("clean.html"), ([], [], [], []))
+                finally:
+                    del self.base
 
     def test_all_pages_pass(self):
         """Every public HTML page loads without errors, broken assets, or banned text."""
