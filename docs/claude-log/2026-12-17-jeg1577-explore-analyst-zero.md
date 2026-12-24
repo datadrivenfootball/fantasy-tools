@@ -10,8 +10,8 @@ value model and published values are unchanged. PR #2687.
   applies the two-of-three rule (#2748).
 - Build a Trade (`build-trade.js`): `r.an` reads `chartRows` too. Before, one estimated chart made it a dash.
 - Both pages show "A chart that doesn’t price a player counts him at zero." while two of the three charts are current.
-- Glossary: "So the better he ranks at his position, the higher his DDF Value is relative to his value above waivers:
-  usually above it for the best starters, and below it for most bench players", in `app/next/learn.html`,
+- Glossary: "So the better he ranks at his position, the higher his DDF Value tends to be relative to his value above
+  waivers, and for most bench players it is below it", in `app/next/learn.html`,
   `app/public-preview/learn.html` and `config/public_build/strings.json` (the public page's copy).
 
 ### What each use of r.an does on Build a Trade
@@ -22,33 +22,43 @@ value model and published values are unchanged. PR #2687.
   player in the trade is affected. The CBS Sports, USA Today and FantasyPros rows still need every player listed.
 - Search results' label and sort: used only when a player has no DDF Value. All 694 have one today.
 - Offer message (`build-offer.js`): kept on listed prices (`r.anListed`, null when a current chart leaves him out). With
-  the 0 it would call Sean Tucker (DDF Value 16.5, analyst 0.5) "an add-in" in the text sent to the other manager, and
-  replace "not every player listed" with a verdict.
+  the 0 it would call RJ Harvey (DDF Value 3.4, analyst 0.8: standard scoring, 12 teams, CBS Sports, USA Today and
+  FantasyCalc current) "an add-in" in the text sent to the other manager, and replace "not every player listed" with a
+  verdict.
 
-### Measured with charts made current (2026-12-24 data, seeded 12-team league, 180 rostered players)
-| Current charts | Players whose average changes (rostered / all 694) | Premium tags before, after |
+### Measured with charts made current (2026-12-24 data, seeded 12-team league, full PPR, 180 rostered players)
+Each chart counted as current serves the content week, is not held and has a saved prior week (its last saved numbers), so
+DDF Value averages the current charts, as it would in such a week. FantasyCalc is current too.
+
+| Current analyst charts | Averages that change (rostered / all 694) | Premium tags before, after |
 | -- | -- | -- |
-| all three | 29 / 64 | 78, 72 |
-| CBS Sports, USA Today | 29 / 63 | 79, 66 |
-| CBS Sports, FantasyPros | 29 / 64 | 80, 70 |
-| USA Today, FantasyPros | 9 / 31 | 73, 73 |
+| all three | 29 / 64 | 67, 61 |
+| CBS Sports, USA Today | 29 / 62 | 64, 51 |
+| CBS Sports, FantasyPros | 29 / 64 | 75, 60 |
+| USA Today, FantasyPros | 9 / 31 | 66, 66 |
 
-The same players go from a dash to a number on Build a Trade. No "Start here" suggestion changes for any of the 12 teams.
-Nothing changes today, because all three charts are late.
+With FantasyCalc held, as it is today, the averages change for the same number of players, and the tags go 67 to 63, 63 to
+50, 77 to 63 and 62 to 62. The same players go from a dash to a number on Build a Trade. One "Start here" suggestion changes
+across the 12 teams and 8 mixes (My Squad, with CBS Sports, FantasyPros and FantasyCalc). Nothing changes today, because all
+three analyst charts are late.
+
+**Corrected 2026-12-24.** The first version of this log and of the PR gave tags of 78 to 72 and 79 to 66, natural fits of
+2,581 and 2,801, and a player worth 16.5. Those were wrong. The holds were lifted and the served week moved, but the charts
+had no saved prior week, so the engine left them out and DDF Value was still the projections' average.
 
 ### Not changed: the trade search still counts the estimates
 `find-engine.js` `searchPartner` averages the engine rows as they are (`withChartAverage(rows, ctx.analyst)`), and so does
 Build a Trade's fit check (`fitBase`). `find-page.js` CHARTS_TITLE, `caveats.js` and the Learn glossary all say so. With
-three charts current, 1 or 2 players a side, your DDF Value against their Analyst charts, my team against 11 partners:
-2,581 natural fits with estimates and 2,801 with zeros; 92 drop out and 312 appear.
+all four charts current, 1 or 2 players a side, your DDF Value against their Analyst charts, my team against 11 partners:
+160 natural fits with estimates and 179 with zeros; 10 drop out and 29 appear.
 
 ### Verified (check named)
 - `test_jeg1577_explore_analyst_zero`: passes. On main's sources, 4 of its 6 tests fail.
-- The glossary clause at all 12 settings and 4 positions on the built data: the best three starters keep a larger share of
-  value above waivers than the last three, and those more than the bench. The earlier draft ("a starter's DDF Value usually
-  sits above") was false at QB: 6 of 12 starters.
-- `test_team_engine_parity` and `test_build_page_engine_parity`: oracles moved to this rule. They pass on the built data, and
-  with holds lifted (all three charts current, and two).
+- The glossary clause: `test_clause_holds_at_every_position` passes on the built data and with two or three analyst charts
+  current. The review found the previous wording ("usually above it for the best starters") false for superflex QBs in weeks
+  when DDF Value averages the charts; this wording and its test are the reviewer's. The review checked 16 chart mixes.
+- `test_team_engine_parity` and `test_build_page_engine_parity`: oracles moved to this rule. They pass on a fresh build, and
+  with two mixes of two analyst charts current and with all three.
 - Public build before and after: apart from the build tag and time, only the glossary clause in `learn.html` differs.
 
 ### Claimed, not confirmed

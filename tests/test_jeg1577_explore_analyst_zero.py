@@ -211,21 +211,25 @@ class AnalystZeroTest(PageCase):
             self.assertLessEqual(page.evaluate("() => document.documentElement.scrollWidth"), 390)
 
 
-# {position: [DDF Value / value above waivers for the best three starters, the last three, the bench; how many players from
-# the top have a DDF Value above it]}. Under 0.5 above waivers is noise.
-RELATIVE = r"""() => Object.fromEntries(TradeValueCurveControls.getAdjustmentWeights().allocation.map(a => {
-  const list = DDF.engine.players().filter(r => r.pos === a.pos && Number.isFinite(r.vaw)).sort((x, y) => y.ddf - x.ddf);
-  const ratio = x => { const v = x.filter(r => r.vaw > 0.5); return v.reduce((t, r) => t + r.ddf, 0) / v.reduce((t, r) => t + r.vaw, 0); };
-  const start = list.slice(0, a.lineup), bench = list.slice(a.lineup, a.rostered);
-  return [a.pos, {best: ratio(start.slice(0, 3)), last: ratio(start.slice(-3)), bench: ratio(bench),
-    below: bench.filter(r => r.ddf <= r.vaw).length / bench.length}]; }))"""
+# Every position's rostered players in DDF Value order: how closely DDF Value / value above waivers falls with rank (rank
+# correlation, 1 = always), and across positions the share of bench players at or below their value above waivers. Not
+# "the best starters are above it": false for superflex QBs in weeks when DDF Value averages the charts. Under 0.5 is noise.
+RELATIVE = r"""() => { let bench = 0, below = 0; const fit = {};
+  TradeValueCurveControls.getAdjustmentWeights().allocation.forEach(a => {
+    const list = DDF.engine.players().filter(r => r.pos === a.pos && Number.isFinite(r.vaw)).sort((x, y) => y.ddf - x.ddf).slice(0, a.rostered);
+    list.slice(a.lineup).forEach(r => { bench += 1; below += r.ddf <= r.vaw; });
+    const ratio = list.filter(r => r.vaw > 0.5).map(r => r.ddf / r.vaw), n = ratio.length;
+    const byRatio = ratio.map((x, i) => i).sort((i, j) => ratio[j] - ratio[i]);
+    fit[a.pos] = 1 - 6 * byRatio.reduce((s, i, at) => s + (i - at) ** 2, 0) / (n * (n * n - 1));
+  });
+  return {fit, below: below / bench}; }"""
 
 
 class GlossaryTest(PageCase):
     """The clause as worded, and that it holds at every position on the built data at all 12 settings."""
 
-    CLAUSE = ("So the better he ranks at his position, the higher his DDF Value is relative to his value above waivers: "
-              "usually above it for the best starters, and below it for most bench players")
+    CLAUSE = ("So the better he ranks at his position, the higher his DDF Value tends to be relative to his value above "
+              "waivers, and for most bench players it is below it")
 
     def test_value_above_waivers_clause(self):
         for path in ("app/next/learn.html", "app/public-preview/learn.html", "config/public_build/strings.json"):
@@ -237,12 +241,12 @@ class GlossaryTest(PageCase):
         page, seen = self.open("explore.html"), 0
         for scoring, teams, sf in PARITY_SETTINGS:
             page.evaluate(APPLY, [scoring, teams, sf])
-            for pos, r in page.evaluate(RELATIVE).items():
-                seen += 1
-                with self.subTest(setting=(scoring, teams, sf), pos=pos):
-                    self.assertGreater(r["best"], r["last"])
-                    self.assertGreater(r["last"], r["bench"])
-                    self.assertGreater(r["below"], 0.5)
+            got = page.evaluate(RELATIVE)
+            with self.subTest(setting=(scoring, teams, sf)):
+                self.assertGreater(got["below"], 0.5)
+                for pos, fit in got["fit"].items():
+                    seen += 1
+                    self.assertGreater(fit, 0, pos)
         self.assertEqual(seen, 48)
 
 
