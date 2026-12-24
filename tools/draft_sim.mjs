@@ -4,7 +4,8 @@
 //
 // Usage:
 //   node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
-//     --ecr-dir <dir> [--actuals weekly_actuals.csv] [--drafts 200] [--seed 1] > sim.json
+//     --ecr-dir <dir> [--actuals weekly_actuals.csv] [--drafts 200] [--seed 1] \
+//     [--rivals calibrated|old] > sim.json
 //
 // League: Jeremy's 2026 auction league settings (12 teams, half PPR with
 // Yahoo scoring, QB/2RB/3WR/TE/FLEX/K/DEF/5 bench). Budget $200 is assumed.
@@ -15,7 +16,9 @@
 //
 // Rivals: each rival's limit for a player = room price now (engine opponent
 // model, market/platform blend, inflated) x its own seeded noise (lognormal,
-// sigma 0.2) x need (1 starting slot, 0.6 bench only), capped at its max bid.
+// sigma 0.2) x need (1 starting slot, 0.6 bench only), capped at its max bid
+// and at what it lets itself spend with $4 kept per other open slot
+// (RIVAL_BIDS, fitted to USO 2026 prices; JEG-1979).
 // Rivals nominate by a two-exponential draw on rank among the players they
 // can roster (NOM_DRAW, fitted to the USO 2026 auction's real nomination
 // order by tools/draft_nom_calibrate.mjs; JEG-1739).
@@ -89,9 +92,24 @@ export function spendDownFactor(room, personal, share) {
 
 // Price bands (market dollars) for the cheap-end diagnostics.
 export const BANDS = [["unpriced", 0, 0], ["$1-5", 0, 5], ["$5-15", 5, 15], ["$15-35", 15, 35], ["$35+", 35, Infinity]];
-const bandOf = v => (!(v > 0) ? 0 : BANDS.findIndex(([, lo, hi], i) => i > 0 && v > lo && v <= hi));
+export const bandOf = v => (!(v > 0) ? 0 : BANDS.findIndex(([, lo, hi], i) => i > 0 && v > lo && v <= hi));
 const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1 };
-const NOISE_SIGMA = 0.2;
+// How rivals bid (JEG-1979). A rival's limit is
+//   need x (room price x lognormal(sigma) x tendency + normal(dollarSd)),
+// capped by his max bid and by rivalCap(reserve).
+//   sigma     relative spread of opinion, the same at every price
+//   dollarSd  whole-dollar spread on top; 0, see below
+//   reserve   dollars a rival keeps back for each other open slot
+// The cheap end was a cash problem, not a noise problem: with no reserve half
+// the rivals are down to a $1-2 max bid when most $1-5 players come up, and
+// no noise can lift a bid past that. reserve 4 is fitted to the unpriced,
+// $1-5 and $5-15 bands of the USO 2026 auction (109 sales) by
+// tools/draft_noise_calibrate.mjs, 2026-12-23; 3.75 fits equally well. With
+// the reserve in place a dollarSd of 1.5 fits no better, so it stays 0.
+// One league, one season.
+export const OLD_RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 0 }; // before JEG-1979
+export const RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 4 };
+export const RIVAL_BID_MODELS = { old: OLD_RIVAL_BIDS, calibrated: RIVAL_BIDS };
 // Bots are not the engine's opponent model (review of f662c66): each bot has
 // its own market/platform blend (uniform 0-1; the model assumes 0.5) and its
 // own position tendencies (lognormal, sigma 0.1), drawn per draft.
@@ -158,6 +176,14 @@ function runnerUpShift(n) {
   return n >= 2 ? invNorm((n - 1 - 0.375) / (n + 0.25)) : 0;
 }
 
+// The most a rival lets himself bid: he keeps `reserve` dollars for each other
+// open slot. Once he is short of that he spreads what is left evenly over his
+// open slots. reserve 0 leaves only the league's max bid.
+export function rivalCap(budgetLeft, open, reserve) {
+  if (!reserve) return Infinity;
+  return Math.max(budgetLeft - reserve * (open - 1), Math.floor(budgetLeft / open));
+}
+
 function slotFor(open, pos) {
   if ((open[pos] || 0) > 0) return pos;
   if (["RB", "WR", "TE"].includes(pos) && (open.FLEX || 0) > 0) return "FLEX";
@@ -179,7 +205,7 @@ export function starterValue(roster, pos, val) {
   return total;
 }
 
-export function simulate({ prices: realPrices, league, policy: pol, draft, seed, teams = 12, truth = false }) {
+export function simulate({ prices: realPrices, league, policy: pol, draft, seed, teams = 12, truth = false, rivalBids = RIVAL_BIDS }) {
   const prices = truth ? truthWorld(realPrices, seed, draft) : realPrices;
   const policy = pol.rule;
   const simLeague = { teams, budget: league.budget - (league.slots.K + league.slots.DST) * league.minBid,
@@ -251,7 +277,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         bids.push({ id: t.id, limit: Math.max(0, limit), mode, value: pf.rosterValue, walkAway: pf.walkAway });
       } else {
         const need = E.needFactor(t, pos[key]);
-        const noise = Math.exp(NOISE_SIGMA * (gauss(seed, draft, t.id, key) - shift));
+        const noise = Math.exp(rivalBids.sigma * (gauss(seed, draft, t.id, key) - shift));
         const blend = uniform(seed, draft, t.id, "blend");
         const tend = Math.exp(TENDENCY_SIGMA * gauss(seed, draft, t.id, pos[key], "tend"));
         const mk = E.inflatedPrice(prices.market[key], cache.market.factor, simLeague.minBid);
@@ -259,7 +285,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         const room = mk != null && pl != null ? mk * (1 - blend) + pl * blend : (mk ?? pl ?? simLeague.minBid);
         // Math.round (vs floor) spreads bids on cheap players across a 2-unit
         // range instead of collapsing them to a single integer.
-        limit = Math.min(mb, Math.round(room * noise * need * tend));
+        const dollars = rivalBids.dollarSd ? rivalBids.dollarSd * gauss(seed, draft, t.id, key, "dollar") : 0;
+        limit = Math.min(mb, rivalCap(t.budgetLeft, openTotal(t), rivalBids.reserve), Math.round(room * noise * need * tend + dollars * need));
         if (t.id === nominator) limit = Math.max(limit, simLeague.minBid);
         bids.push({ id: t.id, limit: Math.max(0, limit) });
       }
@@ -386,12 +413,14 @@ function main() {
     "half_ppr", Number(a.weeks || 11), keys);
   const LINEUP = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "lineup_parameters.json"), "utf8"));
   prices.realized = E.ddfDraftValues({ league, players: prices.players, projections: { realized: pts }, lineupConfig: LINEUP }).values;
+  const rivals = a.rivals || "calibrated", rivalBids = RIVAL_BID_MODELS[rivals];
+  if (!rivalBids) throw new Error(`--rivals must be one of ${Object.keys(RIVAL_BID_MODELS).join(", ")}`);
   const results = {}, allRuns = {}, truthRuns = {}, truthResults = {};
   POLICIES.forEach(policy => {
     const runs = [], tr = [];
     for (let d = 0; d < drafts; d += 1) {
-      runs.push(simulate({ prices, league, policy, draft: d, seed }));
-      tr.push(simulate({ prices, league, policy, draft: d, seed, truth: true }));
+      runs.push(simulate({ prices, league, policy, draft: d, seed, rivalBids }));
+      tr.push(simulate({ prices, league, policy, draft: d, seed, truth: true, rivalBids }));
     }
     allRuns[policy.name] = runs; truthRuns[policy.name] = tr;
     results[policy.name] = { ...summarize(runs), rule: policy.rule, factor: policy.factor };
@@ -419,7 +448,7 @@ function main() {
     "B: spenddown - room": contrast("B-spenddown", "B-room"),
   };
   process.stdout.write(JSON.stringify({ generated: new Date().toISOString(), data: "2026 data", league,
-    drafts, seed, noiseSigma: NOISE_SIGMA, tendencySigma: TENDENCY_SIGMA, truthSigma: TRUTH_SIGMA,
+    drafts, seed, rivals, rivalBids, tendencySigma: TENDENCY_SIGMA, truthSigma: TRUTH_SIGMA,
     estimateSigma: ESTIMATE_SIGMA, opponentDefaults: E.OPPONENT_DEFAULTS, results, truthResults, vsB,
     nomDraw: NOM_DRAW, personalVsRoom, contrasts }, null, 1));
 }

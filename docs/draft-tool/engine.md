@@ -353,7 +353,95 @@ What it shows:
    noise is too narrow for cheap players. Giving rivals their own personal
    factor was tried (20 drafts). It spent their cash but put it on $35+
    players ($53.3), not on the cheap end ($2.62), so it was dropped. The
-   follow-up is JEG-1979.
+   follow-up, JEG-1979, found the cause was rival cash, not noise (next
+   section).
+
+## Rival cash reserve: the cheap end at real prices (JEG-1979, 2026-12-23)
+
+**Cause.** Rivals ran out of cash; their noise was not too narrow. When most
+$1-5 players came up (sales 82-108), the median rival's max bid was $1.80,
+so no noise could lift the price. After 54 sales every USO team could still
+bid $12 or more; in the old simulator half the teams were at $19 or less,
+three of them at $6 or less.
+
+**Change** (`RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
+each other open slot (`reserve: 4`). When he is short of that, he spreads what
+is left evenly (`rivalCap`). The lognormal +/-20% is unchanged. `--rivals old`
+runs the previous behavior (identical to main's simulator on 32 drafts).
+
+**Fit** (`tools/draft_noise_calibrate.mjs`, policy B, 40 drafts, seed 101).
+One parameter, fitted to the unpriced, $1-5 and $5-15 bands (109 USO sales).
+The score is the sum of squared band errors in units of USO's own standard
+error. The $15+ bands (50 sales) are never scored.
+
+| Rival model | Score | Unpriced | $1-5 | $5-15 |
+| --- | --- | --- | --- | --- |
+| Old | 31.1 | $1.04 | $2.55 | $9.04 |
+| Dollar noise only, SD $3 | 25.3 | $1.04 | $2.93 | $9.21 |
+| Dollar noise only, SD $6 (unpriced $0) | 21.5 | $1.05 | $3.18 | $9.72 |
+| Reserve $3 | 4.8 | $1.48 | $3.98 | $8.78 |
+| Reserve $3.75 | 2.1 | $1.60 | $4.65 | $8.75 |
+| **Reserve $4** | **2.1** | $1.66 | $4.83 | $8.69 |
+| Reserve $4 + dollar noise SD $1.5 | 2.6 | $1.69 | $4.99 | $8.62 |
+| Reserve $4.50 | 4.3 | $1.80 | $5.31 | $8.51 |
+
+The dollar noise in those rows was not applied to players with no price. A
+separate $1 SD for them moved the unpriced band to $1.18 at most. It was
+dropped, so a `--dollar` rerun today also applies to unpriced players.
+
+**Price by band** (policy B, 300 drafts, seed 2, same inputs before and after):
+
+| Market band | Before | After | USO 2026 (+/- SE) | USO sales | Sim sales per draft |
+| --- | --- | --- | --- | --- | --- |
+| Unpriced | $1.05 | $1.67 | $1.74 +/- 0.19 | 39 | 36.5 |
+| $1-5 | $2.59 | $4.81 | $4.58 +/- 0.51 | 43 | 42.5 |
+| $5-15 | $9.01 | $8.74 | $10.00 +/- 1.01 | 27 | 27.0 |
+| $15-35 (held out) | $22.86 | $21.05 | $22.30 +/- 1.83 | 23 | 23.0 |
+| $35+ (held out) | $50.71 | $49.25 | $47.41 +/- 2.74 | 27 | 27.0 |
+
+The before column reproduces the 2026-12-16 table within $0.02 per band.
+
+**Each policy minus B** (300 drafts, paired, mean +/- SE; "old" = `--rivals old`):
+
+| Policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| **A, personal** | +0.7 +/- 0.7 (old +4.9 +/- 0.6) | +11.3 +/- 0.9 (+14.5 +/- 0.8) | -3.8 +/- 0.5 (-2.4 +/- 0.4) | -32.0 +/- 3.3 (-7.5 +/- 3.2) | 1.6 |
+| Walk-away, room | -32.1 +/- 1.2 | -44.3 +/- 1.6 | -13.7 +/- 1.0 | -34.2 +/- 3.9 | 66.1 |
+| Walk-away, personal | -4.8 +/- 0.9 | +0.7 +/- 1.1 | -4.4 +/- 0.6 | -37.9 +/- 3.2 | 1.4 |
+| Walk-away, spend-down | -9.4 +/- 1.0 | -5.3 +/- 1.2 | -11.3 +/- 1.0 | -43.9 +/- 3.8 | 2.6 |
+| B, room | -35.0 +/- 1.1 | -47.2 +/- 1.5 | -10.6 +/- 0.9 | -39.6 +/- 3.9 | 92.1 |
+| B, spend-down | -10.5 +/- 1.1 | -12.6 +/- 1.4 | -6.9 +/- 1.0 | -34.9 +/- 3.7 | 15.7 |
+| C, personal | -0.4 +/- 0.2 | -0.5 +/- 0.3 | -1.6 +/- 0.3 | -2.0 +/- 1.1 | 5.3 |
+
+B means per draft: 208.8 (ours), 150.0 (market), 219.8 (truth), 273.3
+(realized roster; 236.4 for starters). B leaves $5.5 unspent.
+
+What it shows:
+
+1. **A no longer wins.** B beats A on the truth and realized judges, ours is
+   a tie, and A keeps the market judge. The default stays B with personal
+   inflation (Jeremy, 2026-12-22). At reserves of $3, $3.75 and $5 (100
+   drafts each) B also wins truth (3.8 to 4.9) and realized (18.7 to 32.8),
+   and A wins market (5.1 to 13.7).
+2. **Personal inflation still beats room inflation under B** on all four
+   judges (+35.0, +47.2, +10.6, +39.6). Under the plain walk-away the realized
+   judge is now a tie (-3.8 +/- 4.0; old +20.1 +/- 3.7).
+3. **Spend-down still trails personal** under both rules, though the
+   walk-away realized gap is within two SEs (-6.0 +/- 3.5).
+
+Limits:
+
+- **The $15-35 band got worse:** $0.56 over USO before, $1.25 under now
+  (0.7 of USO's SE). $35+ improved from $3.30 over to $1.84 over. $5-15, a
+  fitted band, slipped from $0.99 under to $1.26 under.
+- **The unpriced mean matches for the wrong reason.** The five or so with an
+  ESPN value sell for $5.16 (USO $2.60, 5 sales). Those with no price anywhere
+  still go for $1.01 (USO $1.62, 34 sales).
+- **Rival cash is too even, and lasts too long.** Every rival keeps the same
+  $4. After 135 sales the sim's top max bids are $16, $15 and $13; USO's were
+  $4, $4 and $2. Letting the reserve vary by rival is the next thing to try.
+- One league, one season. Fitted and tested on the same auction; only the
+  $15+ bands were held out.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 
