@@ -381,7 +381,8 @@ class PublicBuildGateStepTest(unittest.TestCase):
     STEP_MARKER = "public_privacy.py dist-public"
     SYNC_MARKER = "make sync-public"
     COMMANDS = ["make sync-public", "python3 pipelines/public_privacy.py dist-public",
-                "PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render"]
+                "PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render"
+                " tests.test_public_build_why"]
 
     def _gate_step(self, text, label):
         blk = get_step(steps(job(text, "preview-build" if "preview-build" in text else "build")),
@@ -422,11 +423,13 @@ class PublicBuildGateStepTest(unittest.TestCase):
 
     def test_page_crawl_cannot_reach_the_live_deploy(self):
         """pages.yml runs test-core and the registry without dist-public, so the crawl there would block every deploy."""
-        self.assertNotIn(self.CRAWL, PAGES)
+        only_here = (self.CRAWL, "tests.test_public_build_why")
+        for name in only_here:
+            self.assertNotIn(name, PAGES)
         root = Path(__file__).resolve().parents[1]
         files = [root / "Makefile", *sorted((root / "tests" / "registry").glob("*.txt"))]
         self.assertGreater(len(files), 1)
-        self.assertEqual([f.name for f in files if self.CRAWL in f.read_text(encoding="utf-8")], [])
+        self.assertEqual([f.name for f in files if any(n in f.read_text(encoding="utf-8") for n in only_here)], [])
 
     def test_gate_step_uses_a_python_github_has(self):
         self.assertNotIn("/opt/homebrew", self._gate_step(PREVIEW, "preview.yml"))
