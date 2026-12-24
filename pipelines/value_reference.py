@@ -2308,9 +2308,11 @@ class Setting:
                        "current_week": current_week, "hidden": hidden, "saved_held": saved_held}
         return self._state
 
-    def _sources(self, natives: dict, saved_held: dict) -> dict:
+    def _sources(self, natives: dict, saved_held: dict | None = None) -> dict:
         """saved_held: {source: its holds} for the sources whose natives are a saved week's; the others' holds are read
-        off the players rows."""
+        off the players rows. Left out: every source is a saved week's with unknown holds (the research scripts)."""
+        if saved_held is None:
+            saved_held = {k: projection_holds(k, None) for k in SOURCES}
         return {k: SourceInput(k, FAMILY[k], dict(natives[k]), held=None if FAMILY[k] != "projection"
                                else saved_held[k] if k in saved_held else projection_holds(k, self.inp.players))
                 for k in SOURCES if k in natives}

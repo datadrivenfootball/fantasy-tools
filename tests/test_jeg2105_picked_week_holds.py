@@ -200,6 +200,16 @@ class PickedWeek(unittest.TestCase):
                 for k, v in self.edge[name]["prior"].items():
                     self.assertAlmostEqual(v, prior[int(k)]["ddf"]["blended"]["value"], places=6, msg=k)
 
+    def test_sources_given_only_natives_read_the_holds_as_unknown(self):
+        """The research scripts (tools/research*) price a week from its natives alone: unknown holds, never today's."""
+        setting = object.__new__(ref.Setting)
+        setting.inp = ref.Inputs.__new__(ref.Inputs)
+        object.__setattr__(setting.inp, "players", {1: {"rz_held": HELD_NOTE}})
+        natives = {k: {1: 5.0} for k in ("espn", "razzball", "fantasycalc")}
+        held = {k: src.held for k, src in setting._sources(natives).items()}
+        self.assertEqual(held, {k: ref.projection_holds(k, None) if ref.FAMILY[k] == "projection" else None for k in natives})
+        self.assertIsNone(held["razzball"])
+
     def test_the_page_passes_the_saved_holds(self):
         for held, want in (([self.held], [self.held]), ([], []), (MISSING, None)):
             c = self.case(held, [self.player], WEEK)
