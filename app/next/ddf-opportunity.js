@@ -203,7 +203,8 @@
     if (!ctx || !ctx.shape) return null;
     var lg = DDF.league || {};
     var skip = new Set(lg.skipped ? lg.skipped() : []), held = new Set((lg.held ? lg.held() : []).map(String));
-    var mineRows = DDF.find.rowsOf(mine), cand = candidates(cur), open = DDF.find.openSpots(cur, mine, ctx.shape);   // JEG-1759
+    var mineRows = DDF.find.rowsOf(mine), cand = candidates(cur);
+    var open = cand.length && root.TradeValueWaivers ? DDF.find.openSpots(cur, mine, ctx.shape) : null;   // JEG-1759
     var teams = cur.teams.map(function (t) { return {index: t.index, name: t.name, rows: DDF.find.rowsOf(t)}; }).filter(function (t) { return t.rows.length; });
     var partners = teams.filter(function (t) { return t.index !== mine.index && !skip.has(t.name); });
     var sig = JSON.stringify([DDF.engine.settings(), DDF.engine.basis ? DDF.engine.basis() : null, DDF.engine.overrides && DDF.engine.overrides.all ? DDF.engine.overrides.all() : null,
