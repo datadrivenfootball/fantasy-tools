@@ -29,6 +29,7 @@ const { Worker, isMainThread, parentPort, workerData } = require("worker_threads
 const ROOT = resolve(__dirname, "..");
 const FUNCTION = join(ROOT, "supabase/functions/get-values");
 const { contentWeekForDay, todayIso } = require(join(FUNCTION, "pipeline.ts"));
+const { windowChangeReason } = require(join(FUNCTION, "analysis.ts"));
 const { agreementOf: agreement, marketConsensusOf: marketConsensus } = require(join(FUNCTION, "public-profile.ts"));
 const { ALLOC_FIELDS, BENCH_SHARE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_TABLE_KEYS, SCHEMA, asOfOf, buildTagOf, cellId,
   checkPublicTable, marketNoise, publicCell, round1, runCell, valueAboveWaivers, weekOf } = require(join(FUNCTION, "public-cell.ts"));
@@ -54,8 +55,10 @@ const POSITIONS = new Set(["QB", "RB", "WR", "TE"]);
 // section 4 keys.
 // ddf_basis: JEG-2063 (Jeremy 2026-12-22, "Under 2 charts"), the family DDF Value averages at the default cell ("charts" or
 // "projections"); the public engine shows its own notice while it is "projections".
+// prior_note: JEG-2109, why no change since last week is shown (the two weeks count games through different NFL weeks),
+// else null; prior_week is null with it.
 const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice",
-  "ddf_basis"];
+  "ddf_basis", "prior_note"];
 // Market Consensus basis and the site notice (config/public_build/market_basis.json; Jeremy, 2026-12-11).
 const MARKET_BASIS = JSON.parse(readFileSync(join(ROOT, "config/public_build/market_basis.json"), "utf8"));
 if (MARKET_BASIS.basis !== "projections") throw new Error(`unknown Market Consensus basis ${MARKET_BASIS.basis}`);
@@ -129,10 +132,13 @@ function publicGrid(loaded, cells, today) {
   const def = publicTable(loaded, parseCell(DEFAULT_CELL), today, false);
   const calendar = contentWeekForDay(today.slice(0, 10));
   const week = def.week;
-  const ddfBasis = runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || "charts";
-  return { v: SCHEMA, build: loaded.build, as_of: loaded.asOf, week, prior_week: Number.isInteger(week) ? week - 1 : null,
+  const { pipeline } = runCell(loaded, parseCell(DEFAULT_CELL), today);
+  const ddfBasis = pipeline.ddfBasis || "charts";
+  const priorNote = Number.isInteger(week) ? windowChangeReason(loaded.bundle, week, pipeline.included || []) : null;
+  return { v: SCHEMA, build: loaded.build, as_of: loaded.asOf, week,
+    prior_week: Number.isInteger(week) && !priorNote ? week - 1 : null,
     held: Number.isInteger(week) && Number.isInteger(calendar) && week < calendar, stamp: null, cells,
-    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice, ddf_basis: ddfBasis };
+    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice, ddf_basis: ddfBasis, prior_note: priorNote };
 }
 const DEFAULT_CELL = "ppr-12-sf0-q1w2f1-b7";
 

@@ -86,7 +86,8 @@ from canonical_players import (  # noqa: E402
 from scoring import fantasy_points  # noqa: E402
 from dataset_status import build_dataset_status  # noqa: E402
 from games_remaining import (  # noqa: E402
-    load_byes, schedule_problems, window_from_csv, games_by_team,
+    LAST_COUNTED_WEEK, LAST_NFL_WEEK, load_byes, parse_window, schedule_problems,
+    window_from_csv, window_from_rows, games_by_team,
     canonical_team, PPG_DECIMALS,
 )
 from preseason_ecr import (  # noqa: E402
@@ -164,11 +165,19 @@ RZ_OUTLIER_RATIO = 0.60
 RZ_OUTLIER_MIN_REF = 3.0
 
 
+def hold_espn_ppg(row):
+    """The ESPN per-team-game rates a players.json row gives the Razzball hold
+    (JEG-2109): ESPN through Week 18, as Razzball's rate covers it. A row baked
+    before the average ended at Week 17 has only espn_ppg, which is that rate."""
+    return row.get("espn_hold_ppg") or row.get("espn_ppg")
+
+
 def razzball_outlier_reason(rz, espn_ppg, cbsros_ppg):
     """Why Razzball's per-game rates are held for this player, or None.
 
     rz / espn_ppg / cbsros_ppg are {scoring: ppg} (the latter two may be
-    None). The reference is the mean of the ESPN and CBS ROS rates present.
+    None); espn_ppg is ESPN through Week 18 (hold_espn_ppg). The reference is
+    the mean of the ESPN and CBS ROS rates present.
     """
     for s in SCORINGS:
         refs = [d[s] for d in (espn_ppg, cbsros_ppg)
@@ -487,6 +496,40 @@ def fetch_espn_intake(path, registry):
         raise SystemExit("FAIL-CLOSED: ESPN intake priced 0 skill players — "
                          "refusing to bake a chart with no primary-leg input.")
     return espn_med, snap
+
+
+def fetch_espn_hold(path, registry):
+    """{player_key: {"ros": {scoring: points}, "projected_games", "window"}}:
+    ESPN over every unplayed week, for the Razzball hold (JEG-555, JEG-2109).
+
+    Every row is read, also one the published average leaves out (a player ESPN
+    projects only in Week 18). Fails closed when the average ends before Week 18
+    and the CSV does not carry the hold columns: comparing Razzball with the
+    shorter average would release or hold players by accident. An older CSV's
+    average runs through Week 18 and is its own hold reference ({}).
+    """
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+    if "hold_half_ppr" not in (reader.fieldnames or []):
+        if window_from_rows(rows)[1] < LAST_NFL_WEEK:
+            raise SystemExit("FAIL-CLOSED: the ESPN CSV ends before Week "
+                             f"{LAST_NFL_WEEK} and has no hold_* columns for the Razzball hold.")
+        return {}
+    out = {}
+    for r in rows:
+        half = float(r.get("hold_half_ppr") or 0)
+        if not half:
+            continue
+        key = _resolve_csv_row(r.get("player", ""), (r.get("pos") or "").strip(), "espn", registry)
+        if key is None:
+            continue
+        rec = float(r.get("hold_receptions") or 0)
+        out[key] = {"ros": {"standard": round(half - 0.5 * rec, 2), "half_ppr": half,
+                            "ppr": round(half + 0.5 * rec, 2)},
+                    "projected_games": int(r.get("hold_projected_games") or 0),
+                    "window": parse_window(r.get("hold_weeks_covered"))}
+    return out
 
 
 SKILL_POS = ("QB", "RB", "WR", "TE")
@@ -825,6 +868,13 @@ def bake(args):
                                                   args.espn_csv)
     print(f"games remaining: ESPN ROS weeks {ros_window[0]}-{ros_window[1]}, "
           f"per team {sorted(set(games_left.values()))}")
+    # JEG-2109: the Razzball hold's own ESPN reference, through Week 18.
+    espn_hold = fetch_espn_hold(args.espn_csv, registry)
+    hold_windows = {h.pop("window") for h in espn_hold.values()}
+    if len(hold_windows) > 1:
+        raise SystemExit(f"FAIL-CLOSED: ESPN hold_weeks_covered disagree: {sorted(hold_windows)}.")
+    hold_window = next(iter(hold_windows), ros_window)
+    hold_games_left = games_by_team(hold_window, load_byes()[0])
 
     # ---- Skill-player rows ----------------------------------------------------
     # Iterate over ESPN intake keys (every charted skill player has an
@@ -983,16 +1033,28 @@ def bake(args):
             # points / team games remaining (bye excluded), the pre-JEG-535
             # basis, so a part-timer's few projected games no longer price
             # him like a starter.
-            espn_played_ppg = None
             if has_espn:
                 row["blend_ppg"] = {s: round(v / ppg_divisor, PPG_DECIMALS) for s, v in row["blend_ros"].items()}
                 row["espn_ppg"] = {s: round(v / ppg_divisor, PPG_DECIMALS) for s, v in row["espn_ros"].items()}
-                # The JEG-555 hold still compares Razzball against ESPN per
-                # game PLAYED (espn_expected_games, else team games), so
-                # Razzball's held set and values are unchanged by JEG-702.
-                espn_played = eg if eg else ppg_divisor
+            # The JEG-555 hold still compares Razzball against ESPN per
+            # game PLAYED (the weeks ESPN projects him in, else team games), so
+            # Razzball's held set and values are unchanged by JEG-702 -- and by
+            # JEG-2109: this ESPN rate runs through Week 18, as Razzball's does,
+            # also for a player whose counted weeks are all 0.
+            hold = espn_hold.get(key) or ({"ros": row["espn_ros"], "projected_games": eg}
+                                          if has_espn and not espn_hold else None)
+            espn_played_ppg = None
+            if hold:
+                hold_divisor = hold_games_left.get(canonical_team(espn_team)) if espn_has_team else (
+                    hold_window[1] - hold_window[0] + 1)
+                espn_played = hold["projected_games"] or hold_divisor
                 espn_played_ppg = {s: round(v / espn_played, PPG_DECIMALS)
-                                   for s, v in row["espn_ros"].items()}
+                                   for s, v in hold["ros"].items()}
+                # The same reference per TEAM game, for the readers that hold
+                # on the published rate (hold_espn_ppg: the Razzball leg, the
+                # fidelity pulse).
+                row["espn_hold_ppg"] = {s: round(v / hold_divisor, PPG_DECIMALS)
+                                        for s, v in hold["ros"].items()}
             # Razzball: rz_ros = rz_ppg x the pipeline's OWN games_remaining.
             # Razzball's displayed Games/totals are doubled (Allen: 32 games)
             # and are NEVER used. The source-accounting audit below fails the
@@ -1226,7 +1288,12 @@ def bake(args):
         "scoring_note": "No INT/fumble data in season sources; values exclude them.",
         "ppg_note": ("Per-game points = ROS fantasy points / the games the "
                      "team plays inside ESPN's ROS window (weeks_covered "
-                     "minus the bye when it falls inside)."),
+                     "minus the bye when it falls inside). The window ends at "
+                     f"Week {LAST_COUNTED_WEEK} (JEG-2109)."),
+        "espn_hold_note": ("espn_hold_ppg = ESPN per team game over every "
+                           f"unplayed week through Week {LAST_NFL_WEEK}. Only the "
+                           "Razzball hold reads it: Razzball's rate still covers "
+                           "that week (JEG-555, JEG-2109)."),
         "ros_weeks": f"{ros_window[0]}-{ros_window[1]}",
         "espn_note": ("espn_ros/espn_ppg = ESPN primary leg: pure ESPN read "
                       "over priced components, with missing components "

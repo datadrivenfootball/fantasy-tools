@@ -393,7 +393,7 @@
   function rawStep(model, player, metric, step) {
     const rec = playerRecord(player.key) || {};
     if (model.source === "espn") {
-      return step("What ESPN publishes", "ESPN projects total points for the rest of the season at your scoring. The bake divides that total by the team's games left in ESPN's window (bye weeks excluded; the whole window for a player ESPN lists without a team) to get points per game. That games count is not carried in the page data, so it is not shown here.",
+      return step("What ESPN publishes", "ESPN projects total points for the rest of the season at your scoring. The bake divides that total by the team's games left in ESPN's window (bye weeks excluded; the whole window for a player ESPN lists without a team) to get points per game. That games count is not carried in the page data, so it is not shown here." + (rec.espn_weeks ? ` We count ESPN's Weeks ${rec.espn_weeks}.` : ""),
         [metric("rawTotal", "ESPN rest-of-season points", scoringValue(rec.espn_ros, model), " pts")]);
     }
     if (model.source === "cbsros") {

@@ -36,7 +36,8 @@ def valid_docs() -> dict[str, dict]:
     return {
         "grid": {"v": 1, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00", "week": 14,
                  "prior_week": 13, "held": False, "stamp": None, "cells": [CELL],
-                 "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections"},
+                 "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections",
+                 "prior_note": None},
         "players": {"v": 1, "build": "tv-20261210-1430-263c06202", "fields": ["key", "name", "pos", "team"],
                     "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)] + [[2000, "Late Pick", "TE", ""]]},
         CELL: {"v": 1, "cell": CELL, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00",
@@ -68,7 +69,7 @@ class SchemaTest(unittest.TestCase):
         # Section 4's grid keys, then the Market Consensus basis and its site notice (Jeremy, 2026-12-11), then
         # DDF Value's basis (JEG-2063, Jeremy 2026-12-22).
         self.assertEqual(ps.GRID_KEYS, ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells",
-                                        "mkt_basis", "notice", "ddf_basis"])
+                                        "mkt_basis", "notice", "ddf_basis", "prior_note"])
         self.assertEqual(ps.PLAYERS_KEYS, ["v", "build", "fields", "rows"])
         self.assertEqual(ps.TABLE_KEYS, ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"])
         # Section 4's row fields in order, then Q7 A's market noise column.

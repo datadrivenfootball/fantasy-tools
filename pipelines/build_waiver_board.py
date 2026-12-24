@@ -192,7 +192,8 @@ def values_from_reference(setting: dict, today: date, fixture: Path | None = Non
     else:
         week = fresh["reference_week"] if fresh["reference_week"] is not None else fresh["current_week"]
         prior = {"available": False, "week": None, "values": {},
-                 "missing_reason": (f"the reference has no week {week - 1} DDF Value at this setting (it needs "
+                 "missing_reason": pr.get("reason") or (
+                                    f"the reference has no week {week - 1} DDF Value at this setting (it needs "
                                     f"the week history `make sync` writes, from the same build, in {history.name}/)")}
     return {
         "kind": VALUES_KIND, "version": VALUES_VERSION, "source": "value_reference",

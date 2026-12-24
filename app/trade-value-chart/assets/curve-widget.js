@@ -765,6 +765,25 @@
     return {available: true, currentWeek, priorWeek, values: got.values};
   }
 
+  // JEG-2109: why `week` shows no change from the week before, or null. The
+  // history index says where a projection's average ends at another NFL week
+  // than the week before's (build_week_history.window_changes, from the saved
+  // window labels); that change would read as player movement. `keys`: the
+  // sources that count. Names no source. Twins: build_week_history.py
+  // window_change_reason, get-values/analysis.ts.
+  function windowChangeReason(week, keys) {
+    let index;
+    try {
+      index = historyNow("index");
+    } catch (error) {
+      return null; // no history, so no prior week either
+    }
+    const changes = index?.window_changes?.[String(week)] || {};
+    const key = PIPELINE_SOURCE_KEYS.find(source => changes[source] && keys.includes(source));
+    return key ? `some projections behind the Week ${week} values end at Week ${changes[key].to}, but for Week ${week - 1} they `
+      + `ended at Week ${changes[key].from}, so a change would not be player news` : null;
+  }
+
   const mapToValues = map => {
     const out = {};
     map.forEach((value, playerKey) => { out[playerKey] = value; });
@@ -977,9 +996,12 @@
     const served = eligible.map(key => priorBySource[key].currentWeek).filter(Number.isInteger);
     const currentWeek = served.length ? Math.max(...served) : null;
     const paired = eligible.filter(key => priorBySource[key].available && priorBySource[key].currentWeek === currentWeek);
-    const priorAvailable = paired.length > 0;
-    const included = priorAvailable ? paired : [...eligible];
-    if (priorAvailable) {
+    const included = paired.length ? paired : [...eligible];
+    // JEG-2109: I keeps its sources; only the comparison is not shown. Every
+    // source's values depend on the projections in I (VP-2.2 allocation).
+    const windowChange = paired.length ? windowChangeReason(currentWeek, included) : null;
+    const priorAvailable = paired.length > 0 && !windowChange;
+    if (paired.length) {
       eligible.filter(key => !paired.includes(key)).forEach(key => {
         const prior = priorBySource[key];
         excluded.push({key, series: key, reason: `no prior week: ${prior.available
@@ -996,7 +1018,7 @@
       eligible, included, hidden,
       excluded: PIPELINE_SOURCE_KEYS.map(key => excluded.find(e => e.key === key)).filter(Boolean),
       priorAvailable,
-      priorReason: priorAvailable ? null : (eligible.length
+      priorReason: priorAvailable ? null : windowChange || (eligible.length
         ? `no source has a prior week at this setting (${eligible.map(key => `${key}: ${priorBySource[key].reason}`).join("; ")})`
         : "no source is available at this setting"),
       currentWeek: priorAvailable ? currentWeek : (currentWeek ?? weekView?.week ?? activeReferenceWeek()),
@@ -3118,6 +3140,8 @@
     if (week !== undefined && week !== null && Number(week) !== prior) {
       return unavailable(Number(week), `Week ${week} is not the week before the served Week ${served.week}`, extra);
     }
+    const windowChange = windowChangeReason(served.week, [seriesSource(source) || source, ...pipelineState.included]);
+    if (windowChange) return unavailable(prior, windowChange, extra);
     return {...weekValuesSync(source, prior, view), ...extra};
   }
   // Every history read the prior week needs (each served week's prior week,

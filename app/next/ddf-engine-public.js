@@ -7,7 +7,7 @@
  * No value math here. docs/public-data.md describes the files.
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
- *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis}
+ *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis, prior_note}
  *   data/players.json  {v, build, fields:[key, name, pos, team], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
@@ -176,7 +176,7 @@
       var ov = table && entry !== null && entry !== undefined;
       return {player_key: Number(p.key), name: p.n, pos: p.pos, team: p.team,
         values: {ddf_value: value, perceived: c ? c.perceived : null}, estimated: {}, missingReasons: {},
-        ddfTier: c ? c.tier : null, ddfPrior: c ? c.prior : null, ddfPipelineValue: base,
+        ddfTier: c ? c.tier : null, ddfPrior: c && !(GRID && GRID.prior_note) ? c.prior : null, ddfPipelineValue: base,
         valueOverride: ov ? value : null, valueOverrideSpec: ov ? entry : null,
         ddfLowConfidence: c ? c.low : false, consensus: c ? c.consensus : null, vaw: c ? c.vaw : null,
         ddfNoise: c ? c.sd : 0, perceivedNoise: c ? c.mktSd : 0};
@@ -515,7 +515,8 @@
     var prior = GRID && Number.isInteger(GRID.prior_week) ? GRID.prior_week : null;
     var week = current && Number.isInteger(current.doc.week) ? current.doc.week : (GRID ? GRID.week : null);
     var available = Object.keys(values).length > 0;
-    return Promise.resolve({available: available, reason: available ? null : "no prior week at these settings", series: "ddf_value",
+    return Promise.resolve({available: available, reason: available ? null
+      : (GRID && typeof GRID.prior_note === "string" && GRID.prior_note) || "no prior week at these settings", series: "ddf_value",
       values: values, currentValues: now, priorWeek: prior, currentWeek: week, week: prior});
   }
 

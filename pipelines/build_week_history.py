@@ -77,7 +77,7 @@ from nfl_week import content_week_start, current_nfl_week, today_ny  # noqa: E40
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
-from games_remaining import PPG_DECIMALS  # noqa: E402  (bake_players' per-game precision)
+from games_remaining import PPG_DECIMALS, window_end  # noqa: E402  (PPG_DECIMALS: bake_players' per-game precision)
 
 HISTORY_DIR = ROOT / "data" / "history"
 FIXTURE = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json"
@@ -388,6 +388,8 @@ def projection_entries_from_players(players: dict, origin: str) -> list[dict]:
             held = held_players(players, source)
             if held is not None:
                 entry["held"] = held   # not part of the fingerprint, which is the values only
+            if source == "espn" and meta.get("ros_weeks"):
+                entry["weeks_covered"] = meta["ros_weeks"]   # JEG-2109, not part of the fingerprint either
             out.append(entry)
     return out
 
@@ -641,6 +643,9 @@ def merge(docs: dict[int, dict], candidates: list[dict], content_week: int, log=
             if "held" in cand and not doc["frozen"] and have.get("held") != cand["held"]:
                 have["held"] = cand["held"]
                 log(f"holds {cand['source']} week {week}: {len(cand['held'])} player(s)")
+            if "weeks_covered" in cand and not doc["frozen"] and have.get("weeks_covered") != cand["weeks_covered"]:
+                have["weeks_covered"] = cand["weeks_covered"]
+                log(f"weeks covered {cand['source']} week {week}: {cand['weeks_covered']}")
             continue
         if doc["frozen"] and same_content_finer(have, cand):
             cand["captured_at"] = _stamp()
@@ -806,6 +811,39 @@ def kept_section_drops(entry: dict | None, served_natives: dict, universe: set[s
     return sorted(dropped, key=int)
 
 
+def window_changes(docs: dict[int, dict], served: dict) -> dict:
+    """JEG-2109: {"16": {"espn": {"from": 18, "to": 17}}}: the weeks whose saved average of a projection ends at
+    another NFL week than the week before's, by the entries' own weeks_covered. Comparing the two would show the
+    change of window as player movement, so every reader of the prior week shows no change there
+    (window_change_reason). The served week is judged by what the page serves. {} once both weeks end alike."""
+    def end(week, source):
+        rec = served.get(source) or {}
+        if rec.get("week") == week and rec.get("weeks_covered"):
+            return window_end(rec["weeks_covered"])
+        entry = (docs.get(week) or {}).get("sources", {}).get(source)
+        return window_end(entry.get("weeks_covered")) if entry else None
+
+    out: dict = {}
+    for week in sorted(docs):
+        for source in PROJECTION_FIELDS:
+            now, before = end(week, source), end(week - 1, source)
+            if now is not None and before is not None and now != before:
+                out.setdefault(str(week), {})[source] = {"from": before, "to": now}
+    return out
+
+
+def window_change_reason(index: dict | None, week: int, sources) -> str | None:
+    """Why week `week` shows no change from the week before, or None. `sources`: the ones that count. Names no
+    source: the public page prints it. Twins: curve-widget.js windowChangeReason, get-values/analysis.ts."""
+    changes = ((index or {}).get("window_changes") or {}).get(str(week)) or {}
+    for source in PROJECTION_FIELDS:
+        if source in changes and source in sources:
+            c = changes[source]
+            return (f"some projections behind the Week {week} values end at Week {c['to']}, but for Week {week - 1} they "
+                    f"ended at Week {c['from']}, so a change would not be player news")
+    return None
+
+
 def build_index(docs: dict[int, dict], fixture: dict, players: dict, content_week: int,
                 superseded: dict[int, dict] | None = None) -> dict:
     served = {}
@@ -888,6 +926,8 @@ def build_index(docs: dict[int, dict], fixture: dict, players: dict, content_wee
             if label is not None and label != rec["week"]:
                 rec["label_mismatch"] = (f"section label says Week {label}; the served inputs are "
                                          f"the saved Week {rec['week']} content")
+        if source == "espn" and rec["week"] is not None and (players.get("meta") or {}).get("ros_weeks"):
+            rec["weeks_covered"] = players["meta"]["ros_weeks"]
         served[source] = rec
     weeks = {}
     for week, doc in sorted(docs.items()):
@@ -899,7 +939,8 @@ def build_index(docs: dict[int, dict], fixture: dict, players: dict, content_wee
                             **({"pulled_at": e.get("pulled_at")} if e.get("pulled_at") else {})}
                         for s, e in sorted(doc["sources"].items())}}
     return {"schema": INDEX_SCHEMA, "season": SEASON, "content_week": content_week,
-            "fixture_built_at": fixture.get("built_at"), "weeks": weeks, "served": served}
+            "fixture_built_at": fixture.get("built_at"), "weeks": weeks, "served": served,
+            "window_changes": window_changes(docs, served)}
 
 
 SERVED_SCHEMA = "week-history-served/1"

@@ -1889,15 +1889,17 @@ def chart_snapshot(site_doc: dict, source: str) -> str | None:
     return None
 
 
-def projection_chart_grains(site_doc: dict, source: str, ident: Identity | None) -> tuple[dict, list[dict]]:
-    """Projection sections carry 8/10/12/14-team combos with one per-game native; read the 12-team ones."""
+def projection_chart_grains(site_doc: dict, source: str, ident: Identity | None,
+                            field: str = "native") -> tuple[dict, list[dict]]:
+    """Projection sections carry 8/10/12/14-team combos with one per-game native; read the 12-team ones.
+    A combo without `field` is read by its native."""
     sec = site_section(site_doc, source)
     keys = {**((site_doc or {}).get("player_keys") or {})}
     grains, unresolved = {}, []
     for s, combo in SITE_COMBO.items():
         c = (sec.get("combos") or {}).get(combo) or {}
         ck = {**keys, **(c.get("player_keys") or {})}
-        for slug, val in (c.get("native") or {}).items():
+        for slug, val in (c.get(field) or c.get("native") or {}).items():
             if val is None:
                 continue
             key = ck.get(slug)
@@ -2198,7 +2200,9 @@ def live_chart_drops(mod, rows: list[dict], site_doc: dict, ident: Identity | No
     for section in mod.GUARD_REFERENCES:
         if (site_section(site_doc, section).get("validationHold") or {}).get("restored_from"):
             return None
-        grains[section] = projection_chart_grains(site_doc, section, ident)[0]
+        # JEG-2109: the guard compares with ESPN through Week 18, which a chart whose average ends at Week 17
+        # prints as hold_native. An older chart's native is that rate.
+        grains[section] = projection_chart_grains(site_doc, section, ident, field="hold_native")[0]
         if not grains[section]:
             return None
     return mod.chart_drops(rows, refs=refs_of(grains))
