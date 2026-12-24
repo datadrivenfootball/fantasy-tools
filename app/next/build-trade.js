@@ -61,12 +61,11 @@
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    /*<private>*/// JEG-2132: use DDF.league.analystCharts() (the shared two-of-three rule, defined in ddf-league.js).
-    // Returns current chart keys from ANALYST=['cbs','usatoday','fantasypros'], or [] when fewer than two are current.
-    // Map the helper's keys to this file's row property names (usat, fp vs usatoday, fantasypros).
-    const charts2132 = (window.DDF && DDF.league && DDF.league.analystCharts) ? DDF.league.analystCharts() : [];
-    const anVals2132 = charts2132.map(k => k === 'usatoday' ? r.usat : k === 'fantasypros' ? r.fp : r.cbs);
-    r.an = anVals2132.length >= 2 && anVals2132.every(finite) ? anVals2132.reduce((a, b) => a + b, 0) / anVals2132.length : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
+    /*<private>*/// JEG-2132: analyst average over whichever charts analystCharts() returns ([] below two).
+    const CHART_PROP = {cbs: 'cbs', usatoday: 'usat', fantasypros: 'fp'};
+    const charts = DDF.league.analystCharts();
+    const anVals = charts.map(k => r[CHART_PROP[k]]);
+    r.an = anVals.every(finite) && anVals.length ? anVals.reduce((a, b) => a + b, 0) / anVals.length : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
