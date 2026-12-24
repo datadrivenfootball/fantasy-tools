@@ -19,44 +19,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 
-import public_data_schema as pds  # noqa: E402
+# Shared, so a change to the public data format needs one fixture update (a copy here went stale with JEG-2063).
+from tests.test_public_privacy import _valid_data_docs  # noqa: E402
 
 # A source name that must never appear in any file type.
 BANNED_SOURCE = "razzball"
-
-# ---------------------------------------------------------------------------
-# Minimal clean fixture helpers (mirror of test_public_privacy._make_dir)
-# ---------------------------------------------------------------------------
-
-MARKET_BASIS = json.loads((ROOT / "config" / "public_build" / "market_basis.json").read_text(encoding="utf-8"))
-BUILD = "tv-20261210-1430-263c06202"
-CELL = "ppr-12-sf0-q1w2f1-b7"
-N = 10
-
-
-def _valid_data_docs():
-    alloc = {pos: {"direct": 12, "flex": 0.5, "superflex": 0, "bench": 8.3, "lineup": 12.5, "rostered": 20.8}
-             for pos in ("QB", "RB", "WR", "TE")}
-    rows = [[1000 + i, 70.1 - i, "starter", 69.9 - i, "h", 55.4, 60.2, 3.1, i % 2, 1.2]
-            for i in range(N)]
-    return {
-        "grid": {
-            "v": 1, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
-            "week": 14, "prior_week": 13, "held": False, "stamp": None,
-            "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"],
-        },
-        "players": {
-            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team"],
-            "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)],
-        },
-        CELL: {
-            "v": 1, "cell": CELL, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
-            "week": 14, "fields": list(pds.ROW_FIELDS),
-            "alloc": alloc,
-            "bench_share": {"QB": 8.0, "RB": 7.9, "WR": 6.5, "TE": 3.4, "overall": 6.9},
-            "rows": rows,
-        },
-    }
 
 
 def _make_clean_dir(root: Path) -> None:

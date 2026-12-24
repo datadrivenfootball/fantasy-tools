@@ -331,6 +331,8 @@ class PublicBuildGateStepTest(unittest.TestCase):
 
     STEP_MARKER = "public_privacy.py dist-public"
     SYNC_MARKER = "make sync-public"
+    COMMANDS = ["make sync-public", "python3 pipelines/public_privacy.py dist-public",
+                "PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render"]
 
     def _gate_step(self, text, label):
         blk = get_step(steps(job(text, "preview-build" if "preview-build" in text else "build")),
@@ -350,10 +352,11 @@ class PublicBuildGateStepTest(unittest.TestCase):
 
     def test_step_is_blocking_in_preview_yml(self):
         blk = self._gate_step(PREVIEW, "preview.yml")
-        self.assertNotIn("continue-on-error: true", blk,
-                         "public build privacy check must block the PR gate (no continue-on-error)")
+        self.assertNotIn("continue-on-error", blk, "the step must block the PR gate")
         self.assertFalse(has_if_clause(blk), "the step must run on every PR (no if:)")
-        self.assertNotRegex(blk, r"\|\||set \+e|;\s*true|exit 0", "no command in the step may swallow a failure")
+        # Exact commands: a pipe, "|| true", "&& echo" or a commented-out line would let a failure through.
+        run = blk.split("run: |\n", 1)[1].splitlines()
+        self.assertEqual([line.strip() for line in run if line.startswith(" " * 10) and line.strip()], self.COMMANDS)
 
     def test_sync_public_runs_before_checker_in_preview(self):
         """make sync-public and the denylist checker are both in the same step block."""
