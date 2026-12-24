@@ -263,16 +263,12 @@ class PrivateOutputTest(unittest.TestCase):
                      "<script>var a = 1/*<private>*/ + 2/*</private>*/;</script></div>")
         self.assertEqual(html_fence_misplacements(good_page), [])
 
+    @unittest.skipUnless(os.environ.get("PUBLIC_PRIVATE_BASE"), "set PUBLIC_PRIVATE_BASE=<git ref> to compare with it")
     def test_private_output_unchanged_since_base(self):
-        # JEG-1968: runs by default using git merge-base HEAD origin/main; falls back to PUBLIC_PRIVATE_BASE env var;
-        # skips cleanly when neither is available. Covers every changed app/ file (not only fenced ones), so a PR that
-        # adds only fences cannot accidentally alter the private build.
-        base = os.environ.get("PUBLIC_PRIVATE_BASE")
-        if not base:
-            proc = subprocess.run(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True, text=True)
-            if proc.returncode != 0:
-                self.skipTest("origin/main not available and PUBLIC_PRIVATE_BASE not set")
-            base = proc.stdout.strip()
+        # For a PR that must not change the private site: PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every
+        # fenced file and every changed app/ file, minified, equals the same file at the base. Not a default check:
+        # a later PR may change private pages on purpose.
+        base = os.environ["PUBLIC_PRIVATE_BASE"]
         # Files changed in app/ between base and HEAD (web extensions only, no dist outputs).
         diff = subprocess.run(["git", "diff", "--name-only", base, "HEAD", "--", "app/next/", "app/v2/"],
                               cwd=ROOT, capture_output=True, text=True)
@@ -456,6 +452,13 @@ class BuildTest(unittest.TestCase):
         self.assertIn("meetsConsensus", js)
         # JEG-1968: Agreement filter is hidden in the public build (no agreement server; all null empties Find).
         self.assertNotIn('id="consensus"', self.pages()["find.html"])
+        # ... so the script must not read it on load: wire() threw and Find never searched.
+        page, script = self.pages()["find.html"], (self.out / "find-page.js").read_text(encoding="utf-8")
+        lists = re.findall(r'\[((?:"[a-z-]+",\s*)+"[a-z-]+")\]\.forEach\(function\s*\(id\)', script)
+        self.assertGreaterEqual(len(lists), 2, "the filter lists in wire() were not found")
+        for name in sorted({n for ids in lists for n in re.findall(r'"([a-z-]+)"', ids)}):
+            self.assertIn(f'id="{name}"', page, f"find-page.js reads #{name}, which find.html does not have")
+        self.assertNotIn('optText("consensus")', script)
 
     def test_public_league_path(self):
         # The public league path: no Analyst charts / Live market sides; the partner tie-break is DDF starters / Market

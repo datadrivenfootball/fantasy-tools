@@ -1484,12 +1484,21 @@
   },
   {
    "id": "find-page.constraints-agreement",
-   "find": "\"; public charts agreeing: \"",
-   "replace": "\"; Agreement: \"",
+   "find": "\"; public charts agreeing: \" + optText(\"min-charts\") + ",
+   "replace": "",
    "count": {
     "find-page.js": 1
    },
-   "decision": "spec section 2 row 28: the filter is Agreement (High / Medium / Low)"
+   "decision": "JEG-1968: the Agreement filter is not in the public find.html, so nothing may read it on load"
+  },
+  {
+   "id": "find-page.filter-list",
+   "find": "\"sort\", \"min-charts\"]",
+   "replace": "\"sort\"]",
+   "count": {
+    "find-page.js": 2
+   },
+   "decision": "JEG-1968: the Agreement filter is not in the public find.html, so nothing may read it on load"
   },
   {
    "id": "find-page.chip-agreement",
@@ -1505,7 +1514,7 @@
    "find": "\"min-charts\"",
    "replace": "\"consensus\"",
    "count": {
-    "find-page.js": 5
+    "find-page.js": 2
    },
    "decision": "spec section 3 find: #min-charts becomes #consensus"
   },
