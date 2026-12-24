@@ -34,6 +34,7 @@ SCORINGS = ("standard", "half_ppr", "ppr")
 HELD_NOTE = "razzball ppr is 40% of the mean"
 HELD_TEXT = "Razzball projects this player, but we hold its number back"
 MISSING = object()
+SENTINEL = REPO / "tests/fixtures/saved_week_holds_sentinel.json"
 
 EDGE = r"""
 const fs = require("fs");
@@ -84,16 +85,20 @@ def node(code: str, stdin, *args) -> object:
 
 
 class PickedWeek(unittest.TestCase):
+    """On the committed players, with the two players chosen from them."""
+
+    PLAYERS = REPO / "data/fixtures/current/players.json"
+
     @classmethod
     def setUpClass(cls):
-        doc = json.loads((REPO / "data/fixtures/current/players.json").read_text(encoding="utf-8"))
+        doc = json.loads(cls.PLAYERS.read_text(encoding="utf-8"))
         cls.base = [{"player_key": int(p["player_key"]), "name": p["name"], "pos": p["pos"],
                      **{f: p.get(f) for f in FIELDS.values()}, "espn_status": p.get("espn_status")}
                     for p in doc["players"] if p.get("pos") in ref.POSITIONS and p.get("name")]
         listed = [p for p in cls.base if all((p[f] or {}).get("ppr") for f in FIELDS.values())]
         top = sorted(listed, key=lambda p: -p["espn_ppg"]["ppr"])
         # Two well-valued players Razzball lists, taken off its list for the saved week; HELD is always held then.
-        cls.player, cls.held = top[0]["player_key"], top[1]["player_key"]
+        cls.player, cls.held = doc.get("player", top[0]["player_key"]), doc.get("held", top[1]["player_key"])
         # name -> (`held` saved with the week, players held now, the week asked for)
         cls.cases = {
             "unlisted, saved holds": ([cls.held], [], WEEK),
@@ -223,6 +228,12 @@ class PickedWeek(unittest.TestCase):
     def test_the_page_text_of_a_player_held_only_in_the_picked_week(self):
         self.assertEqual(widget_reason({"player_key": 5}, [5]), HELD_TEXT)
         self.assertEqual(widget_reason({"player_key": 5}, [6]), "Razzball doesn't project this player")
+
+
+class SavedSentinel(PickedWeek):
+    """The same checks on the saved case, which later data refreshes cannot change."""
+
+    PLAYERS = SENTINEL
 
 
 if __name__ == "__main__":
