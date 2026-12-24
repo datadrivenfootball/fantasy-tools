@@ -8,17 +8,21 @@
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
  *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis}
- *   data/players.json  {v, build, fields:[key, name, pos, team], rows}
+ *   data/players.json  {v, build, fields:[key, name, pos, team, status], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
  * Cell id (the answers rule): <scoring>-<teams>-sf<n>-q<n>w<n>f<n>-b<n>, RB 2 and TE 1 fixed. Settings outside the
- * grid (Q2 A, 2026-12-10) go to the server hook below; meanwhile status() is 'working' ("Working out the numbers"),
- * and no player has a value.
+ * grid (Q2 A, 2026-12-10) go to the public endpoint below; meanwhile status() is 'working' ("Working out the numbers"),
+ * and no player has a value. When no table comes, status() is 'unavailable' and its message says why (JEG-2161); site.js
+ * shows both messages where a page has a [data-ddf-values-state] element, and styles.css hides what needs values.
  *
- * Server hook (JEG-1906 builds the endpoint; stubbed here): window.DDF.publicServer
- *   cell({settings})                 Promise<a data/<cell>.json document | null>   (op=cell)
- *   agreement({cell, trades:[{give:[key], get:[key]}]})  Promise<['h'|'m'|'l'|null, ...]>   (op=agreement)
- * The stub answers null: an off-grid league then has status 'unavailable', and a trade has no Agreement band.
+ * Server: window.DDF.publicServer (docs/public-endpoint.md)
+ *   cell({settings, week, ddfBasis}, signal)  Promise<a data/<cell>.json document | null>   (op=cell, JEG-2161)
+ *       null = there are no values for this league (it is not one we price, or no address is set: then no request is made).
+ *       A rejection = the values did not load: no answer in time, a busy or failing server, or a server on another week or
+ *       DDF Value basis than data/grid.json. The page never mixes two weeks.
+ *       signal is aborted when the reader moves on or time runs out; the promise must then reject.
+ *   agreement({cell, trades:[{give:[key], get:[key]}]})  Promise<['h'|'m'|'l'|null, ...]>   (op=agreement: JEG-1993, null here)
  *
  * Storage (the same keys the site's other scripts read):
  *   localStorage ddf.v2.league-settings   {v:1, scoring, teams, roster}
@@ -27,17 +31,22 @@
  *   localStorage ddf.v2.workspaces        the saved league (read only)
  *
  * API: window.DDF.engine (tests/node/public_engine_parity_check.cjs pins the list)
- *   ready                 Promise<controls>, after the first table loaded (or the server state is known)
- *   controls()            the value-controls object (read-only use; settings go through apply)
+ *   ready                 Promise<controls>, after the first table loaded (or it is known that there is none)
+ *   leagueReady           Promise<controls>, as soon as the names, grid.json and the reader's league are in. Forms and name
+ *                         lists wait for this one: a table can take SERVER_LIMIT_MS (JEG-2161)
+ *   controls()            the value-controls object (read-only use; settings go through apply), null before leagueReady
  *   players()             page records for every priced player, cached per rebuild; player(key) one record
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
- *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice, ddfLabel, ddfText}  (mktBasis 'projections' and the
+ *   endVisit()            back to the reader's own league (saved, or their chat link's)
+ *   meta()                {buildTag, builtAt (the data's own time, ISO), asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice, ddfLabel, ddfText}  (mktBasis 'projections' and the
  *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it. ddfBasis is grid.json
  *                         ddf_basis; ddfNotice and ddfLabel are null and ddfText {} unless it is 'projections': JEG-2063 / JEG-2102,
  *                         site.js shows them)
- *   status()              {state:'ready'|'working'|'unavailable', cell, message}
+ *   status()              {state:'ready'|'working'|'unavailable', cell, message, action}  (message: the words a page shows, null
+ *                         when ready; action: {href, text}, a link to show after them, or null: League settings, only when
+ *                         the league with no values is the reader's own, not one a page link brought)
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
  *   overrides.*           all, get, set, remove, clear, count, replaceAll, session
  *   basis() / setBasis()  always {mode:'default'}; setBasis is a no-op kept for callers
@@ -51,7 +60,7 @@
  *   ddf = the value every page uses (your override when set); base = DDF Value before your override; prior = last
  *   week's DDF Value; consensus = player Agreement ('high'|'medium'|'low'); perceived = Market Consensus (null with
  *   fewer than 2 projection inputs).
- * Row (controls().getAllRows()): {player_key, name, pos, team, values:{ddf_value, perceived}, estimated:{}, missingReasons:{},
+ * Row (controls().getAllRows()): {player_key, name, pos, team, offRosterStatus, values:{ddf_value, perceived}, estimated:{}, missingReasons:{},
  *   ddfTier, ddfPrior, ddfPipelineValue, valueOverride, valueOverrideSpec, ddfLowConfidence, consensus, vaw, ddfNoise,
  *   perceivedNoise}. ddfNoise and perceivedNoise are the finder's DDF-side and market-side noise (Q7 A).
  */
@@ -70,22 +79,45 @@
   var CELL_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"];
   var AGREEMENT = {h: "high", m: "medium", l: "low"};
   var WORKING_TEXT = "Working out the numbers";
+  var FAILED_TEXT = "The player values did not load. Reload the page to try again.";
+  var SETTINGS_ACTION = {href: "settings.html", text: "Check your league settings"};
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var round1 = function (v) { return Math.round(v * 10) / 10; };
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var DEFAULT_ROSTER = {QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, BENCH: 7, K: 1, DST: 1};
   var DEFAULTS = {scoring: "ppr", teams: 12, roster: clone(DEFAULT_ROSTER)};
 
-  /* The hook JEG-1906 replaces. Until then an off-grid league has no values and a trade has no band. */
+  /* The endpoint's address: config/public_build/manifest.json addresses.values_url, empty until it is set. */
+  var VALUES_URL = "{{public.values_url}}";
+  /* A lineup is changed one spot at a time: only the one the reader stops on is asked for. Then the server has until
+     SERVER_LIMIT_MS, so a page never stays on WORKING_TEXT. */
+  var SERVER_WAIT_MS = 300, SERVER_LIMIT_MS = 15000;
+  function askCell(o, signal) {
+    if (!/^https:\/\//.test(VALUES_URL)) return Promise.resolve(null);
+    var s = o.settings, r = s.roster;
+    var q = new URLSearchParams({op: "cell", scoring: s.scoring, teams: s.teams, qb: r.QB, rb: r.RB, wr: r.WR, te: r.TE,
+      flex: r.FLEX, superflex: r.SUPERFLEX, bench: r.BENCH});
+    if (Number.isInteger(o.week)) q.set("week", o.week);
+    if (o.ddfBasis) q.set("ddf_basis", o.ddfBasis);
+    return new Promise(function (resolve) { setTimeout(resolve, SERVER_WAIT_MS); }).then(function () {
+      return fetch(VALUES_URL + "?" + q, {signal: signal, credentials: "omit"});
+    }).then(function (res) {
+      if (res.status === 400 || res.status === 422) return null;
+      if (!res.ok) throw new Error("values: HTTP " + res.status);
+      return res.json();
+    });
+  }
   if (!DDF.publicServer) {
     DDF.publicServer = {
-      cell: function () { return Promise.resolve(null); },
+      cell: askCell,
       agreement: function () { return Promise.resolve(null); }
     };
   }
 
-  function readJSON(store, key) { try { return JSON.parse(store.getItem(key) || "null"); } catch (e) { return null; } }
-  function writeJSON(store, key, value) { try { store.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  /* store: "localStorage" or "sessionStorage", by name: with storage blocked, reading the property itself throws. The page
+     then works for the visit, with the standard league. */
+  function readJSON(store, key) { try { return JSON.parse(window[store].getItem(key) || "null"); } catch (e) { return null; } }
+  function writeJSON(store, key, value) { try { window[store].setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
   function fetchJSON(name) {
     return fetch(DATA + name).then(function (res) {
       if (!res.ok) throw new Error(name + ": HTTP " + res.status);
@@ -96,8 +128,9 @@
   /* ---- data ---- */
   var GRID = null, CELLS = new Set(), NAMES = [], BY_KEY = new Map(), tables = new Map();
   var current = null;                 /* the table for the settings now in use, or null while working / unavailable */
-  var status = {state: "working", cell: null, message: WORKING_TEXT};
-  var loadSeq = 0;
+  var status = {state: "working", cell: null, message: WORKING_TEXT, action: null};
+  var loadSeq = 0, asking = null;     /* asking: the server request in flight (an AbortController), if any */
+  var loading = null;                 /* {key, done}: the table being loaded, if any; done never rejects */
 
   function validCell(doc) {
     return doc && typeof doc === "object" && Object.keys(doc).join() === CELL_KEYS.join() && Array.isArray(doc.rows)
@@ -141,7 +174,7 @@
         value = typeof entry === "number" ? entry : (base === null ? null : Math.min(100, Math.max(0, base + entry.delta)));
       }
       var ov = table && entry !== null && entry !== undefined;
-      return {player_key: Number(p.key), name: p.n, pos: p.pos, team: p.team,
+      return {player_key: Number(p.key), name: p.n, pos: p.pos, team: p.team, offRosterStatus: p.status,
         values: {ddf_value: value, perceived: c ? c.perceived : null}, estimated: {}, missingReasons: {},
         ddfTier: c ? c.tier : null, ddfPrior: c ? c.prior : null, ddfPipelineValue: base,
         valueOverride: ov ? value : null, valueOverrideSpec: ov ? entry : null,
@@ -172,8 +205,17 @@
     try { window.dispatchEvent(new CustomEvent("trade-value-rows-change")); } catch (e) { /* old browsers */ }
     listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
   }
-  function setStatus(next, cell) {
-    status = {state: next, cell: cell || null, message: next === "working" ? WORKING_TEXT : null};
+  /* Kickers and defenses are left out: they do not change which table a league needs. */
+  function noTableText() {
+    return "We do not have player values for this league setup: " + league.teams + " teams, "
+      + rosterText(Object.assign(rosterShape(), {K: 0, DST: 0})) + ".";
+  }
+  /* 'unavailable' is one of two things: a league outside the grid that has no table (noTable), or values that did not load
+     (a file, or the server's answer), where checking the league settings would not help and a reload can. */
+  function setStatus(next, cell, noTable) {
+    status = {state: next, cell: cell || null,
+      message: next === "working" ? WORKING_TEXT : next === "ready" ? null : noTable ? noTableText() : FAILED_TEXT,
+      action: noTable && !visiting() ? SETTINGS_ACTION : null};
     try { document.documentElement.setAttribute("data-ddf-values", next); } catch (e) { /* no document */ }
     try { window.dispatchEvent(new CustomEvent("ddf-values-state", {detail: clone(status)})); } catch (e) { /* old browsers */ }
   }
@@ -217,6 +259,25 @@
     Object.keys(saved.roster || {}).forEach(function (k) { attempt(function () { setRosterSpot(k, saved.roster[k]); }); });
     /* Saved position emphasis (shares) is ignored: the public site has none (Jeremy, 2026-11-30). */
   }
+  /* The reader's own league: the one saved here, or the one their chat link carries through this tab (League settings shows
+     it). A page link's league (#route?scoring=..) is someone else's: its lineup is not in the reader's League settings. */
+  function applyOwn() {
+    applySaved(readJSON("localStorage", LEAGUE_KEY));
+    var chat = chatLeague();
+    if (chat) setLeague(chat, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
+  }
+  function visiting() {
+    var used = league, lineup = function () { return JSON.stringify([league.scoring, league.teams, Object.assign(rosterShape(), {K: 0, DST: 0})]); };
+    var now = lineup();
+    applyOwn();
+    var own = lineup();
+    league = used;
+    return now !== own;
+  }
+  function endVisit() {
+    if (visiting()) { applyOwn(); if (GRID) loadTable(); }
+    return settings();
+  }
   function superflexOf(partial) {
     var n = Number(partial.superflexSlots);
     if (partial.superflexSlots !== undefined && partial.superflexSlots !== null && Number.isInteger(n) && n >= 0) return Math.min(SF_SLOTS_MAX, n);
@@ -231,11 +292,31 @@
     Object.keys(partial.roster || {}).forEach(function (k) { run(function () { setRosterSpot(k, partial.roster[k]); }); });
   }
 
+  /* The server's table for a league outside the grid, or null. It must be for the week this page's own files are for. */
+  function serverTable(s) {
+    var ask = asking = new AbortController();
+    var timer = setTimeout(function () { ask.abort(); }, SERVER_LIMIT_MS);
+    return Promise.resolve().then(function () {
+      return DDF.publicServer.cell({settings: s, week: weekOf(GRID), ddfBasis: GRID.ddf_basis || null}, ask.signal);
+    }).then(function (doc) {
+      if (!doc) return null;
+      if (!validCell(doc)) throw new Error("values: not a table");
+      if (weekOf(doc) !== weekOf(GRID)) throw new Error("values: week " + doc.week + ", not " + GRID.week);
+      return doc;
+    }).finally(function () { clearTimeout(timer); });
+  }
+  function weekOf(doc) { return Number.isInteger(doc.week) ? doc.week : null; }
+
   /* Load the table for the settings now in use. A table already loaded applies at once; otherwise the status is
-     'working' (no values) until it arrives. A late answer for settings no longer in use is dropped. */
+     'working' (no values) until it arrives. A late answer for settings no longer in use is dropped. Kickers and defenses
+     do not change a table, so a change to them keeps the table, or the load in flight. */
   function loadTable() {
-    var seq = ++loadSeq, s = settings(), id = cellIdOf(s);
-    var key = id || "server:" + JSON.stringify(s);
+    var s = settings(), id = cellIdOf(s);
+    var key = id || "server:" + JSON.stringify([s.scoring, s.teams, Object.assign(s.roster, {K: 0, DST: 0})]);
+    if (loading && loading.key === key) { changed(); return loading.done; }
+    var seq = ++loadSeq;
+    if (asking) asking.abort();
+    asking = loading = null;
     if (tables.has(key)) {
       current = tables.get(key);
       setStatus("ready", current.doc.cell);
@@ -245,10 +326,10 @@
     current = null;
     setStatus("working", id);
     changed();
-    var got = id ? fetchJSON(id + ".json") : Promise.resolve().then(function () { return DDF.publicServer.cell({settings: s}); });
-    return got.then(function (doc) {
+    var done = (id ? fetchJSON(id + ".json") : serverTable(s)).then(function (doc) {
       if (seq !== loadSeq) return false;
-      if (!validCell(doc)) { setStatus("unavailable", id); changed(); return false; }
+      loading = null;
+      if (!validCell(doc)) { setStatus("unavailable", id, !id); changed(); return false; }
       var t = indexCell(doc);
       tables.set(key, t);
       current = t;
@@ -257,12 +338,17 @@
       return true;
     }, function (e) {
       if (seq !== loadSeq) return false;
+      loading = null;
       console.error(e);
       setStatus("unavailable", id);
       changed();
       return false;
     });
+    loading = {key: key, done: done};
+    return done;
   }
+  /* Resolves when no table is being loaded, also when the league changed on the way. */
+  function settled() { return loading ? loading.done.then(settled) : Promise.resolve(); }
   function apply(partial) {
     partial = partial || {};
     setLeague(partial, function (fn) { fn(); });
@@ -308,7 +394,7 @@
   }
   /* A chat link's league (sessionStorage ddf:league) prices every page in the tab the same way, for the visit. */
   function chatLeague() {
-    var st = readJSON(sessionStorage, "ddf:league");
+    var st = readJSON("sessionStorage", "ddf:league");
     var s = st && st.settings;
     if (!s || ["standard", "half_ppr", "ppr"].indexOf(s.scoring) < 0 || !Array.isArray(s.slots) || s.slots.length !== 6) return null;
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
@@ -349,17 +435,17 @@
       try { sessionStorage.removeItem(LINK_KEY); } catch (e) { /* nothing stored */ }
       stripLinkContext();
     }
-    writeJSON(localStorage, OV_KEY, {v: 2, basis: {mode: "default"}, values: state.values, names: state.names});
+    writeJSON("localStorage", OV_KEY, {v: 2, basis: {mode: "default"}, values: state.values, names: state.names});
   }
   function push() { changed(); build(); mirror(); }
   function load() {
-    var saved = readJSON(localStorage, OV_KEY);
+    var saved = readJSON("localStorage", OV_KEY);
     state.values = {}; state.names = {}; state.session = false;
     if (saved && (saved.v === 1 || saved.v === 2) && saved.values && typeof saved.values === "object") {
       Object.keys(saved.values).forEach(function (k) { var e = normalizeEntry(saved.values[k]); if (e !== null) state.values[k] = e; });
       state.names = saved.names && typeof saved.names === "object" ? saved.names : {};
     }
-    var link = readJSON(sessionStorage, LINK_KEY);
+    var link = readJSON("sessionStorage", LINK_KEY);
     if (link && typeof link === "object") {
       state.session = true;
       if (link.ours || link.replace) state.values = {};
@@ -373,12 +459,12 @@
     try { link = VL.readValueContext(new URLSearchParams(location.hash.slice(q + 1))); } catch (e) { return false; }
     if (!link || !link.present || (link.complete && link.unread && link.unread.length)) return false;
     var sig = (link.complete ? "full:" : "") + (link.ovText || "");
-    var stored = readJSON(sessionStorage, LINK_KEY);
+    var stored = readJSON("sessionStorage", LINK_KEY);
     if (stored && stored.sig === sig) return false;
     state.session = true;
     if (link.complete) state.values = {};
     if (link.overrides) Object.keys(link.overrides).forEach(function (k) { var e = normalizeEntry(link.overrides[k]); if (e !== null) state.values[k] = e; });
-    writeJSON(sessionStorage, LINK_KEY, {sig: sig, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: sig, values: state.values, replace: true});
     return true;
   }
   var LINK_TOKEN = /(^#|&)s=/;
@@ -395,7 +481,7 @@
     });
     if (!Object.keys(values).length) return false;
     state.values = values; state.names = labels; state.session = true;
-    writeJSON(sessionStorage, LINK_KEY, {sig: "s:" + location.hash.length, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: "s:" + location.hash.length, values: state.values, replace: true});
     return true;
   }
   var overrides = {
@@ -435,7 +521,7 @@
 
   /* ---- league rosters (read only) ---- */
   function savedLeague() {
-    var data = readJSON(localStorage, WS_KEY);
+    var data = readJSON("localStorage", WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
@@ -492,7 +578,7 @@
   function meta() {
     var g = GRID || {};
     var ddfBasis = typeof g.ddf_basis === "string" ? g.ddf_basis : null, text = basisText(ddfBasis);
-    return {buildTag: g.build || null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
+    return {buildTag: g.build || null, builtAt: typeof g.as_of === "string" ? g.as_of : null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
       priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true,
       mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null,
       ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text};
@@ -584,12 +670,10 @@
     var at = {};
     (players.fields || []).forEach(function (f, i) { at[f] = i; });
     NAMES = (players.rows || []).map(function (r) {
-      return {key: String(r[at.key]), n: r[at.name], pos: r[at.pos], team: r[at.team] || ""};
+      return {key: String(r[at.key]), n: r[at.name], pos: r[at.pos], team: r[at.team] || "", status: r[at.status] || null};
     }).filter(function (p) { return POSITIONS.indexOf(p.pos) >= 0; });
     BY_KEY = new Map(NAMES.map(function (p) { return [p.key, p]; }));
-    applySaved(readJSON(localStorage, LEAGUE_KEY));
-    var chat = chatLeague();
-    if (chat) setLeague(chat, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
+    applyOwn();
     var visit = hashLeague();
     if (visit) setLeague(visit, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
     load();
@@ -601,26 +685,29 @@
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON(localStorage, LEAGUE_KEY)); loadTable(); }
+      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY)); loadTable(); }
     });
-    return loadTable().then(function () {
-      if (LINK_TOKEN.test(location.hash)) importLinked();
-      build();
-      mirror();
-      return C;
-    });
+    loadTable();
+    return C;
   }
+  applyOwn();   // before the files: an early apply() changes the reader's league, never the built-in one
   setStatus("working", null);
-  var ready = Promise.all([fetchJSON("grid.json"), fetchJSON("players.json")]).then(function (docs) { return init(docs[0], docs[1]); });
-  ready.catch(function (e) { console.error(e); });
+  var leagueReady = Promise.all([fetchJSON("grid.json"), fetchJSON("players.json")]).then(function (docs) { return init(docs[0], docs[1]); });
+  var ready = leagueReady.then(settled).then(function () {
+    if (LINK_TOKEN.test(location.hash)) importLinked();
+    build();
+    mirror();
+    return C;
+  });
+  ready.catch(function (e) { console.error(e); setStatus("unavailable", null); });
 
   DDF.engine = {
-    ready: ready,
-    controls: function () { return C; },
+    ready: ready, leagueReady: leagueReady,
+    controls: function () { return GRID ? C : null; },   // null until there are names, as in ddf-engine.js
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,
-    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, meta: meta,
+    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, endVisit: endVisit, meta: meta,
     status: function () { return clone(status); },
     league: savedLeague,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },

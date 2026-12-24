@@ -59,8 +59,8 @@ def _valid_data_docs():
             "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections",
         },
         "players": {
-            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team"],
-            "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)],
+            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team", "status"],
+            "rows": [[1000 + i, f"Player {i}", "WR", "DET", None] for i in range(N)],
         },
         CELL: {
             "v": 1, "cell": CELL, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
@@ -576,6 +576,16 @@ class PublicPrivacyImportCopy(unittest.TestCase):
         html = '<label for="pool">Paste the whole Free Agents (ESPN) or Players (Yahoo) page, or type</label>'
         self.assertEqual(self._platform_hits("waivers.html", html, False), [])
 
+    def test_ai_guide_passes_only_the_prompt_import_phrases(self):
+        # JEG-1812: ai-instructions.html is the public prompt as plain HTML, outside the #prompt-text script.
+        import html as html_lib
+        text = html_lib.escape(" Then go.\n".join(pp.AI_PROMPT_IMPORT_PHRASES), quote=False)
+        self.assertEqual(self._platform_hits("ai-instructions.html", f"<pre>{text}</pre>", False), [])
+        self.assertTrue(self._platform_hits("learn/guide.html", f"<pre>{text}</pre>", False))
+        for bad in ("Paste your league, then check it on CBS.", "Use the Yahoo rankings as a tiebreaker."):
+            with self.subTest(bad=bad):
+                self.assertEqual(len(self._platform_hits("ai-instructions.html", f"<pre>{text}\n{bad}</pre>", False)), 1)
+
     def test_phrase_in_another_file_fails(self):
         js = 'const siteWord=s=>s==="espn"?" on the ESPN page":"";\n'
         self.assertTrue(self._platform_hits("v2/trade.js", js, True))
@@ -662,7 +672,7 @@ class PublicPrivacyNonBlockingFixes(unittest.TestCase):
     def test_crash_exits_2_not_1(self):
         # Old: an exception escaped as a traceback with exit 1, the same code as "found N".
         original = pp.check_dir
-        pp.check_dir = lambda root: (_ for _ in ()).throw(RuntimeError("boom"))
+        pp.check_dir = lambda root, **kw: (_ for _ in ()).throw(RuntimeError("boom"))
         try:
             with tempfile.TemporaryDirectory() as d:
                 self.assertEqual(pp.main([d]), 2)
@@ -852,6 +862,39 @@ class PublicPrivacyCLI(unittest.TestCase):
         last_line = result.stdout.strip().splitlines()[-1]
         self.assertTrue(last_line.startswith("TOTAL ") and last_line != "TOTAL 0",
                         f"expected non-zero TOTAL, got {last_line!r}")
+
+
+class PublicPrivacyValuesAddress(unittest.TestCase):
+    """JEG-2161: the public site names its own endpoint once, in the engine file. Nothing wider passes."""
+
+    URL = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/get-values-public"
+
+    def _findings(self, name: str, text: str, url: str | None = None) -> list[list[str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, name).write_text(text, encoding="utf-8")
+            return [pp.check_dir(Path(tmp), values_url=url), pp.check_denylist_only(Path(tmp), url)]
+
+    def test_only_that_address_in_that_place(self):
+        engine, line = "ddf-engine-public.js", f'var VALUES_URL="{self.URL}";'
+        self.assertEqual(self._findings(engine, line, self.URL), [[], []])
+        other = self.URL.replace("abcdefghijklmnopqrst", "zzzzefghijklmnopqrst")
+        cases = {
+            "no address given": (engine, line, None),
+            "another file": ("site.js", line, self.URL),
+            "another project": (engine, line + f'var x="{other}";', self.URL),
+            "a longer address": (engine, f'var VALUES_URL="{self.URL}?apikey=1";', self.URL),
+            "named twice": (engine, line + line, self.URL),
+            "in a sentence": (engine, f'var x="Values from {self.URL}";', self.URL),
+        }
+        for label, (name, text, url) in cases.items():
+            with self.subTest(label):
+                full, legacy = self._findings(name, text, url)
+                self.assertTrue(full, "check_dir passed it")
+                self.assertTrue(legacy, "check_denylist_only passed it")
+
+    def test_the_command_reads_the_manifest(self):
+        self.assertEqual(pp.manifest_values_url(),
+                         json.loads((ROOT / "config/public_build/manifest.json").read_text(encoding="utf-8"))["addresses"]["values_url"])
 
 
 if __name__ == "__main__":

@@ -14,8 +14,10 @@ Steps, in order (each a pure text transform; the whole build is idempotent for t
  4. Engine swap: the <!-- ddf-engine --> marker is dropped (no engine block, no players-data island, no preloads) and
     ddf-engine.js becomes ddf-engine-public.js.
  5. Shared root-page steps from build_root_pages: links, icon, ?v=<tag> stamps, the data version shim, the build meta.
- 6. Addresses: {{public.site_url}}, {{public.tool_url}}, {{public.skill_url}} from the manifest (the bracket placeholder
+ 6. Addresses: {{public.site_url}}, {{public.tool_url}}, {{public.skill_url}}, {{public.values_url}} from the manifest (the bracket placeholder
     while null); {{public.market_notice}} is grid.json's `notice` (Jeremy, 2026-12-11), HTML-escaped.
+    {{DEFAULT_ROSTER}} in the prompts is the standard roster from config/roster.json, as on the private site.
+    Then the `derived` pages: ai-instructions.html is static HTML written from the prompt ai.html now carries (JEG-1812).
  7. Comments: HTML comments outside <script>/<style> are removed; JS and CSS (inline ones too) go through pinned esbuild
     run by npx (Q1 A); every output .js passes node --check.
  8. noindex on every page while the manifest says so, plus _headers with X-Robots-Tag.
@@ -59,7 +61,7 @@ TEXT_EXT = (".html", ".js", ".css", ".json", ".md", ".txt")
 sys.path.insert(0, str(ROOT / "pipelines"))
 from build_answers_pages import build_tag  # noqa: E402
 from build_next_preview import DATA_VERSION, LOCAL_ASSET, data_version_script  # noqa: E402
-from build_root_pages import BUILD_META, ENGINE_MARKER, ICON_BLANK, ICON_SITE, NO_REWRITE, rewrite_links  # noqa: E402
+from build_root_pages import BUILD_META, ENGINE_MARKER, ICON_BLANK, ICON_SITE, NO_REWRITE, ai_guide_html, fill_roster, rewrite_links  # noqa: E402
 from site_noindex import noindex_html  # noqa: E402
 
 
@@ -198,10 +200,13 @@ def apply_strings(text: str, rel: str, entries: list[dict], config: Path = CONFI
 # ---------- manifest ----------
 def load_manifest(path: Path = MANIFEST) -> dict:
     m = json.loads(path.read_text(encoding="utf-8"))
-    for key in ("pages", "files", "v2_files", "generated", "dist_files", "pending", "dropped", "addresses",
+    for key in ("pages", "derived", "files", "v2_files", "generated", "dist_files", "pending", "dropped", "addresses",
                 "placeholders", "noindex"):
         if key not in m:
             raise PublicBuildError(f"{path.name}: missing {key}")
+    values_url = m["addresses"].get("values_url")
+    if values_url is not None and not VALUES_URL.fullmatch(str(values_url)):
+        raise PublicBuildError(f"{path.name}: addresses.values_url must be null or a plain https address (no query)")
     shipped = shipped_files(m)
     if len(set(shipped)) != len(shipped):
         raise PublicBuildError(f"{path.name}: a file is listed twice")
@@ -211,6 +216,9 @@ def load_manifest(path: Path = MANIFEST) -> dict:
     for rel in pending_files(m):
         if rel in m["pages"]:
             raise PublicBuildError(f"{path.name}: page {rel} is pending, so it cannot ship yet")
+    for rel, src in m["derived"].items():
+        if rel not in m["pages"] or src not in m["pages"] or src in m["derived"]:
+            raise PublicBuildError(f"{path.name}: derived {rel} needs to be a page written from a sourced page, not {src}")
     for rel, sha in m.get("pinned", {}).items():
         if rel not in shipped:
             raise PublicBuildError(f"{path.name}: pinned {rel} is not shipped")
@@ -244,6 +252,8 @@ ENGINE_SCRIPT = re.compile(r'<script src="ddf-engine\.js"')
 SCRIPT_OR_STYLE = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)|(<style\b[^>]*>)(.*?)(</style>)", re.S | re.I)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 INLINE_JS_TYPE = re.compile(r'\btype="(?!text/javascript"|module")[^"]*"', re.I)
+# The public endpoint op=cell answers from (docs/public-endpoint.md). It lands inside a JS string, so it is a plain address.
+VALUES_URL = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)+")
 PLACEHOLDER = re.compile(r"\{\{public\.([a-z_]+)\}\}")
 
 
@@ -276,7 +286,19 @@ def render_placeholders(text: str, name: str, m: dict, notice: str | None) -> st
         if key not in m["placeholders"]:
             raise PublicBuildError(f"{name}: unknown placeholder {mm.group(0)}")
         return m["addresses"].get(key) or m["placeholders"][key]
-    return PLACEHOLDER.sub(sub, text)
+    return PLACEHOLDER.sub(sub, fill_roster(text))
+
+
+def guide_page(page: str, name: str) -> str:
+    """JEG-1812: the guide the short "Copy AI prompt" line links to, as static HTML, because a chatbot reads a page
+    without running its scripts. `page` is the finished public page whose prompt it carries, so there is no second copy."""
+    block = _block_re("script#prompt-text").search(page)
+    if not block or not block.group(2).strip():
+        raise PublicBuildError(f"{name}: no script#prompt-text to write the AI guide from")
+    prompt = block.group(2).strip()
+    if "{{" in prompt:
+        raise PublicBuildError(f"{name}: the prompt still has a {{{{token}}}}, which no script fills in on the static AI guide")
+    return ai_guide_html(prompt)
 
 
 def strip_html_comments(html: str) -> str:
@@ -413,7 +435,9 @@ def denylist_findings(out: Path, m: dict) -> list[str]:
             (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, Path(tmp) / rel)
             n += 1
-        proc = subprocess.run([sys.executable, str(DENYCHECK), tmp], capture_output=True, text=True, timeout=600)
+        # The one address the pages may carry that the denylist would stop: this build's own endpoint, where the engine names it.
+        allow = ["--values-url", m["addresses"]["values_url"]] if m["addresses"].get("values_url") else []
+        proc = subprocess.run([sys.executable, str(DENYCHECK), tmp, *allow], capture_output=True, text=True, timeout=600)
     # Exit 0 = clean, 1 = findings (the JEG-1907 wrapper; the legacy checker exits 0 either way), else it did not run.
     total = re.search(r"^TOTAL (\d+)", proc.stdout, re.M)
     if proc.returncode not in (0, 1) or not total:
@@ -443,6 +467,8 @@ def transform(m: dict, entries: list[dict], dist: Path, tag: str | None, notice:
     routes = public_routes(m)
     texts, raw, findings = {}, {}, []
     for rel in shipped_files(m):
+        if rel in m["derived"]:
+            continue
         src = source_path(m, rel, dist)
         if not src.exists():
             raise PublicBuildError(f"{rel}: missing at {src}")
@@ -466,7 +492,9 @@ def transform(m: dict, entries: list[dict], dist: Path, tag: str | None, notice:
     for e in entries:
         for rel in e["count"]:
             if rel not in texts:
-                findings.append(f"{e['id']}: pins {rel}, which this build does not ship")
+                findings.append(f"{e['id']}: pins {rel}, which this build does not ship from a source")
+    for rel, src in m["derived"].items():
+        texts[rel] = page_steps(guide_page(texts[src], src), rel, tag, routes)
     if findings or not strict:
         return texts, raw, findings
     texts = strip_comments(texts)
@@ -555,6 +583,8 @@ def counts_report(dist: Path = DIST, manifest: Path = MANIFEST, strings=STRINGS)
     m, entries = load_manifest(manifest), load_strings(strings)
     lines = []
     for rel in shipped_files(m):
+        if rel in m["derived"]:
+            continue
         src = source_path(m, rel, dist)
         if not src.is_file() or not rel.endswith(TEXT_EXT) or rel.endswith(".md"):
             continue

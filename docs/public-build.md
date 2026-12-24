@@ -24,7 +24,8 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
 ## What it does, in order
 
 1. **Collect** the files `config/public_build/manifest.json` lists. `pages` and `files` come from `app/next/`,
-   `v2_files` from `app/v2/`, and `generated` and `dist_files` from the built `dist/`.
+   `v2_files` from `app/v2/`, and `generated` and `dist_files` from the built `dist/`. A page in `derived` has no
+   source file (step 6).
 2. **Fences.** HTML `<!--<private>-->...<!--</private>-->` and JS/CSS `/*<private>*/.../*</private>*/` are removed.
    `<!--<public>...</public>-->` and `/*<public>...</public>*/` are unwrapped.
 3. **String table** `config/public_build/strings.json`. Blocks are applied first, then text entries, longest `find`
@@ -35,7 +36,12 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
    private hash route), the icon, `?v=<tag>`, the data version shim and the build meta.
 6. **Placeholders.** `{{public.site_url}}`, `{{public.tool_url}}` and `{{public.skill_url}}` come from the manifest's
    `addresses`. While an address is null they render as the bracket placeholder (`[public DDF tool address]`).
-   `{{public.market_notice}}` is `grid.json`'s `notice`, HTML-escaped.
+   `{{public.values_url}}` is the public endpoint's address, in `ddf-engine-public.js` only: null renders empty, and the
+   engine then makes no request. A set address must be a plain `https` one (`load_manifest` checks); the denylist reads it
+   as filler, that exact string, once, in that file only (`public_privacy.py`, `VALUES_URL_FILE`). Setting it needs the
+   deployed function and Jeremy's yes (`docs/public-endpoint.md`).
+   `{{public.market_notice}}` is `grid.json`'s `notice`, HTML-escaped. Then the manifest's `derived` pages are written:
+   `ai-instructions.html` is static HTML holding the finished prompt from the public `ai.html` (`guide_page()`).
 7. **Comments.** HTML comments outside `<script>`/`<style>` are removed. JS and CSS, inline ones included, go through
    pinned esbuild (`npx --yes esbuild@0.28.2 --minify-whitespace --legal-comments=none --charset=utf8`). Every output
    `.js` must pass `node --check`.
@@ -62,8 +68,14 @@ after.
   `count`). If the edit adds private-only text, fence it. Run `--counts` to see the actual numbers.
 - **The AI prompt** (`script#prompt-text`, `script#prompt-text-short`) is a block entry. Its `private_sha256` pins the
   private text. When the private prompt changes, re-read `config/public_build/prompts/ai-prompt*.txt` against it, then
-  pin the new sha. `private_sha256` may be a `{file: sha}` map when pages carry different private text: `connect.html`
-  has the JEG-1649 `{{DEFAULT_ROSTER}}` template, the other pages the typed default.
+  pin the new sha. `private_sha256` may be a `{file: sha}` map when pages carry different private text.
+  Never type a roster in a prompt, private or public: write `{{DEFAULT_ROSTER}}`. Both builds put the standard roster
+  from `config/roster.json` there (`build_root_pages.fill_roster()`), and a test compares every prompt with that file.
+- **The AI guide page** (`ai-instructions.html`, JEG-1812) is what the "Copy AI prompt" line links to. Chatbots read a
+  page without running its scripts, so each build writes the whole prompt into plain HTML from its own prompt: the
+  private site from `connect.html` (`build_root_pages.write_ai_guide()`), the public site from `ai.html` after its string
+  table and addresses. Never add a source file for it in `app/next/`. A `{{token}}` left in the public prompt fails the
+  build, because no script on that page could fill it in.
 - **Fence rules.**
   - Fences are balanced and never nested; a stray `<private>`/`<public>` word fails the build.
   - Never put an HTML fence inside `<script>` or `<style>` (use the JS/CSS form there).
@@ -137,6 +149,43 @@ placeholder: the text comes and goes with the data.
   pin whole tooltips with their hooks, and `ai.prompt.long` pins the prompt's sha per page. Run `--counts` after an edit.
 - The public engine reads `grid.json` `ddf_basis`; the private answers grid carries it too.
 - Tests: `tests/test_jeg2102_basis_text.py`, `tests/test_jeg2102_basis_text_render.py`.
+
+## A league with no values (JEG-2161)
+
+`data/` holds 1,728 league setups. For any other lineup (3 QB, 3 RB, an 11-man bench) the page asks the public endpoint
+(`op=cell`, spec Q2 A; `docs/public-endpoint.md`). While `addresses.values_url` is null there is nobody to ask, so the page
+says it has no values instead of showing an empty chart.
+
+- **Asking.** 300 ms after the last change to the lineup, so stepping a spot from 1 to 4 is one request; a newer lineup
+  cancels the one before. After 15 s without an answer the page stops waiting. Kickers and defenses change no table, so a
+  change to them keeps the table, or the request in flight. The request carries `grid.json`'s week and basis, and a table for another week is never shown.
+- **What does not wait.** `DDF.engine.leagueReady` (and `DDF.league.settingsReady`, after a link is decoded) resolves when
+  the names and the reader's league are in; `ready` also waits for the table, up to 15 s. Forms and name lists use the
+  first: League settings, the Values settings panel, and the player suggestions on Edit teams and Paste my league. Pages
+  that draw values use `ready`. League settings takes no change and saves nothing until its form holds the reader's league,
+  because a save from the built-in form would replace that league.
+- **Storage blocked.** Reading `localStorage` or `sessionStorage` itself throws then, so pass a store by name (`readJSON` in
+  `ddf-engine-public.js`) and read it inside a `try`. The pages work for the visit with the standard league, and League
+  settings says that changes will not carry over (`test_storage_blocked`).
+- **Which message.** The endpoint does not price the league (400, 422), or there is no address: "We do not have player
+  values for this league setup: ...". Anything else (late, failing, busy, another week or basis): "The player values did not
+  load. Reload the page to try again." The reader's settings are not the cause there, and a reload can fix it.
+- **A link's league.** A shared Learn link can carry someone else's lineup. With no values for it, the message leaves out
+  "Check your league settings", and "Trace any number" goes back to the reader's own league (`DDF.engine.endVisit()`).
+- **The QB note** (`v2/qb-pool-note.js`) says "The last starters are priced low" only while that league has values. It is
+  true then: 3 QB at 12 teams, PPR, priced the last five of 36 at 22.8 to 9.5 against 60.7 for the first (site data of
+  2026-12-16, current engine, projections basis).
+
+- **The words** are the public engine's `status()`: `message`, and `action` (a link). `working`: "Working out the numbers".
+  `unavailable`: the league setup we have no values for, with a link to League settings, or "did not load" when a file or
+  the endpoint failed.
+- **The place** is one `<p data-ddf-values-state role="status"></p>` per page, in a public fence. `site.js` fills it on the
+  engine's `ddf-values-state` event and sets `<html data-ddf-no-values>`; the working line waits 400 ms, so an ordinary
+  load does not flash it.
+- **What it replaces** is the selector list in the last public fence of `styles.css`. Hidden there: anything that would be
+  empty, or untrue without values ("No position lines up", "0.0"). A new part of a page that reads values goes in the list.
+- A page that loads the engine must have the element or be named in `NO_VALUE_PAGES`
+  (`tests/test_public_site_render.py`). Settings, Edit teams and Paste my league show no values, so they have none.
 
 ## Learnings
 

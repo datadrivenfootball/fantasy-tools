@@ -144,7 +144,8 @@ body .sitemap .footer{max-width:1040px;margin:0 auto;padding:20px 28px 28px}
 </style><style id="advance-pass">.team-page .next-label{flex:1 1 220px;font-size:15px;color:#4b5a66;margin:0}.team-page .next-top{margin:16px 0 8px;justify-content:flex-start;gap:16px}.team-page .next-top .next-label{flex:0 1 auto}.team-page .next-end{margin:32px 0 8px}@media(max-width:600px){.team-page .next-end .next-label,.team-page .next-top .next-label{flex:1 0 100%;order:-2}}</style><style id="imported-league">
 /* F01 (2026-11-06, Jeremy: "Show the imported league, mark numbers not priced"). A league from a #s= link or ddf:league shows its own names,
    settings and players; every value the engine does not price for it reads "Not priced" (JEG-1539). */
-body.league-pending .team-page{visibility:hidden}
+body.league-pending .team-page{visibility:hidden}/*<public>
+body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 .team-page .np{color:#5c6a76;font-weight:500;font-family:"Archivo",system-ui,sans-serif;font-size:14px;white-space:nowrap}
 .team-page .opp-denom{display:block;margin:8px 0;font-style:normal}
 /* R4-CX-02: the best-move (i) carries the percent's arithmetic, so it opens centred in the viewport and scrolls inside
@@ -189,7 +190,7 @@ body.league-pending .team-page{visibility:hidden}
 <section class="part" id="your-team" aria-labelledby="team-title">
 <h1 id="team-title">Your team at a glance</h1>
 <p class="muted" id="team-intro">Your starting lineup and roster, position by position, with where you are strong and where you are thin. Best eligible lineup on DDF Value at your league's settings.</p>
-<p class="notice" data-ddf-basis-notice="page" hidden></p>
+<!--<public><p data-ddf-values-state role="status"></p></public>--><p class="notice" data-ddf-basis-notice="page" hidden></p>
 <p class="np-note" id="std-roster-note" hidden></p>
 <div data-ddf-caveats="assessment"></div>
 <div class="next-step next-top"><span class="next-label" id="next-top-label">Next: pick players.</span><a class="button primary" href="explore.html">Next: pick players</a></div>
@@ -373,7 +374,7 @@ body.league-pending .team-page{visibility:hidden}
       tier.dataset.tier = o.tier;
       oppCaveat(true);
       tier.textContent = o.headline;
-      const where = o.source === 'trade' ? ' <a href="find.html">See trade ideas</a>' : o.source === 'waiver' ? ' <a href="waivers.html">See waiver pickups</a>' : '';
+      const where = o.source === 'trade' ? ' <a href="find.html">See trade ideas</a>' : o.source === 'waiver' ? ' <a href="find.html#sec-waivers">See waiver pickups</a>' : '';
       line.innerHTML = esc(o.line) + where;
       if (o.hole/*<private>*/ && !analystHeld()/*</private>*/) {
         look.innerHTML = `<b>Where to look:</b> ${esc(slotText(o.hole.slot))}. On the analyst charts your player there is about ${o.hole.gap.toFixed(1)} value below the typical player in that slot across your league. A gap is a place to look, not a move we found.`;
