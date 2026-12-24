@@ -10,6 +10,7 @@ export const SEASON = 2026;
 export const CREDITS = {
   fantasypros_ecr: "Rankings: FantasyPros consensus (fantasypros.com)",
   espn: "Auction values and ADP: ESPN Fantasy",
+  ffc_adp: "ADP: Fantasy Football Calculator (fantasyfootballcalculator.com)",
 };
 
 // FantasyPros draft cheat sheets (public HTML; robots.txt allows /nfl/rankings/,
@@ -134,4 +135,76 @@ export function parseEspn(doc, season = SEASON) {
   });
   if (rows.length < 300) throw new Error(`espn: only ${rows.length} rows`);
   return { season, rows };
+}
+
+// Fantasy Football Calculator average draft position (JEG-2156). Its help page
+// offers this service free, also for commercial use, asks for a link back, and
+// says the data updates once a day. Jeremy, 2026-12-24: use it, once a day,
+// with a credit link. 12-team drafts, the default league size.
+export const FFC_TEAMS = 12;
+export const FFC_DELAY_MS = 2000;
+const FFC_FORMATS = {
+  STD: { path: "standard", type: "Non-PPR" },
+  HALF: { path: "half-ppr", type: "Half-PPR" },
+  PPR: { path: "ppr", type: "PPR" },
+};
+export const FFC_ADP_URLS = (season) => Object.fromEntries(Object.entries(FFC_FORMATS).map(([scoring, f]) =>
+  [scoring, `https://fantasyfootballcalculator.com/api/v1/adp/${f.path}?teams=${FFC_TEAMS}&year=${season}`]));
+const FFC_POS = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", PK: "K", DEF: "DST" };
+
+// -> {season, scoring, sourceUpdatedAt, drafts, rows}. adp is the average
+// overall pick, adp_sd its spread in picks, pick_high and pick_low the earliest
+// and latest pick. Throws on another season, format or league size, or a short
+// list. The answer states no season, so its draft dates must fall in `season`.
+export function parseFfcAdp(doc, scoring, season = SEASON) {
+  const want = FFC_FORMATS[scoring];
+  if (!want) throw new Error(`ffc: unknown scoring ${scoring}`);
+  const meta = (doc && doc.meta) || {};
+  if (!doc || doc.status !== "Success") throw new Error(`ffc: status ${doc && doc.status}`);
+  if (meta.type !== want.type) throw new Error(`ffc: format ${meta.type}, expected ${want.type}`);
+  if (Number(meta.teams) !== FFC_TEAMS) throw new Error(`ffc: ${meta.teams} teams, expected ${FFC_TEAMS}`);
+  [meta.start_date, meta.end_date].forEach((d) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d)) || Number(String(d).slice(0, 4)) !== season) {
+      throw new Error(`ffc: drafts dated ${d}, expected season ${season}`);
+    }
+  });
+  const rows = [];
+  (doc.players || []).forEach((p) => {
+    const pos = FFC_POS[p.position], adp = num(p.adp);
+    if (!pos || p.player_id == null || !p.name || adp === null || adp < 1) return;
+    rows.push({
+      source: "ffc_adp",
+      credit: CREDITS.ffc_adp,
+      season,
+      scoring,
+      teams: FFC_TEAMS,
+      source_player_id: String(p.player_id),
+      player_name: p.name,
+      pos,
+      team: p.team && p.team !== "FA" ? p.team : null,
+      bye: num(p.bye),
+      adp,
+      adp_sd: num(p.stdev),
+      pick_high: num(p.high),
+      pick_low: num(p.low),
+      times_drafted: num(p.times_drafted),
+      drafts_from: meta.start_date,
+      drafts_to: meta.end_date,
+    });
+  });
+  if (rows.length < 100) throw new Error(`ffc: only ${rows.length} players`);
+  return { season, scoring, sourceUpdatedAt: `${meta.end_date}T00:00:00.000Z`, drafts: num(meta.total_drafts), rows };
+}
+
+// All three formats, or an error and nothing: get(url) -> the JSON answer.
+export async function pullFfcAdp(get, pause, season = SEASON) {
+  const rows = [], drafts = {}, stamps = [];
+  for (const [scoring, url] of Object.entries(FFC_ADP_URLS(season))) {
+    if (stamps.length) await pause(FFC_DELAY_MS);
+    const parsed = parseFfcAdp(await get(url), scoring, season);
+    drafts[scoring] = parsed.drafts;
+    stamps.push(parsed.sourceUpdatedAt);
+    rows.push(...parsed.rows);
+  }
+  return { rows, sourceUpdatedAt: stamps.sort().at(-1), detail: { drafts } };
 }
