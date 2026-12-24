@@ -367,13 +367,21 @@
     return (S.pickups ? S.pickups.results : []).filter(function (r) { return r.starterDelta !== null && gainOf(r) > 0 && !rostered.has(keyOf(r.candidate)); })
       .map(function (r) { return {row: r.candidate, starterDelta: r.starterDelta}; });
   }
+  // JEG-1867: include-kdef checkbox; shown only when waivers are on (see-waivers checked).
+  function includeKDef() { var el = $("include-kdef"); return el ? el.checked : false; }
   function renderPickups() {
     var box = $("pickup-cards"), note = $("pickup-note"), combos = $("pickup-combos");
     var on = $("see-waivers").checked && !$("sec-waivers").hidden;
+    var kdefLabel = $("kdef-label"), jumpBtn = $("jump-to-waivers");
+    if (kdefLabel) kdefLabel.hidden = !on;
+    if (jumpBtn) jumpBtn.hidden = !on;
     var gb = $("pickup-basis").value, min = +$("minimum-gain").value;
-    var picked = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, min);   // JEG-1648
+    // JEG-1867: filter K/DEF candidates from display unless the toggle is on.
+    var allResults = S.pickups ? S.pickups.results : [];
+    var filtered = DDF.find.shownPickups(allResults, includeKDef());
+    var picked = DDF.find.pickupsByBasis(filtered, gb, min);   // JEG-1648
     var pass = picked.list.map(function (e) { return e.r; });
-    var below = DDF.find.pickupsByBasis(S.pickups ? S.pickups.results : [], gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
+    var below = DDF.find.pickupsByBasis(filtered, gb, 0).list.filter(function (e) { return pass.indexOf(e.r) < 0; });
     var res = {length: picked.total};
     var B = basis();
     box.innerHTML = picked.list.map(function (e) {
@@ -456,6 +464,12 @@
     $("minimum-gain").addEventListener("change", renderPickups);
     $("see-waivers").addEventListener("change", renderPickups);
     $("pickup-basis").addEventListener("change", renderPickups);
+    // JEG-1867: K/DEF toggle and jump-to-waivers button.
+    $("include-kdef").addEventListener("change", renderPickups);
+    $("jump-to-waivers").addEventListener("click", function () {
+      var sec = $("sec-waivers");
+      if (sec) { sec.open = true; sec.scrollIntoView({behavior: "smooth", block: "start"}); }
+    });
     $("apply").addEventListener("click", function () { document.querySelector(".find-constraints").open = false; $("constraint-note").textContent = ""; run(false); });
     $("reset").addEventListener("click", function () {
       document.querySelectorAll(".size").forEach(function (x) { x.checked = S.defaultSizes.split(",").indexOf(x.value) >= 0; });
