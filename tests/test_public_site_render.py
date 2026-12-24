@@ -1,7 +1,7 @@
 """JEG-1907 (part 2): public site render crawl.
 
-Requires dist-public/ to already exist (built by ``make sync-public`` or the gate
-step in preview.yml; CI builds it before the shard runs tests).
+Requires dist-public/ to already exist (``make sync-public``). The PR gate runs this in
+preview.yml's public build step, right after building it; it is not in tests/registry.
 
 For each HTML page in config/public_build/manifest.json:
   1. Fulfill every request to a non-local origin with an empty 204 (hermetic).

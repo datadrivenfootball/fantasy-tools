@@ -399,7 +399,7 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 2. **Gate:** `tests/registry/public_build.txt`, with `run: PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_build`.
    Use the shortest shard (AGENTS.md says to default to 2, 3 or 4). `ci/local/gate_steps.py` needs no change, because
    registry tests run inside the `preview.yml` test-core step it already reads.
-3. **Render (PR-E):** `tests/test_public_site_render.py`, added to the render suite, does the browser view the way
+3. **Render (PR-E):** `tests/test_public_site_render.py`, run by the public build step in `preview.yml` (not `tests/registry`, which also runs before live deploys), does the browser view the way
    `test_answers_site.py` does it: every response body plus the DOM.
 4. **Deploy:** the receipt check in `deploy-cloudflare.sh` (section 5 A).
 5. **Endpoint:** the section 6 fixtures are scanned by `tests/test_public_endpoint_privacy.py`.
