@@ -188,6 +188,9 @@ jobs:
           # ~/ddf-runner/artifacts, which GitHub's artifact API never sees (it
           # kept returning the last GitHub-hosted scrape, 2026-11-28). Newest
           # local artifact that passes the check first; none -> GitHub API.
+          # JEG-2145: the newest file on this runner can be an older pull than
+          # Supabase's (the other runner saved since), so the check compares the
+          # numbers and both lookups try the newest 3.
           while IFS= read -r zip; do
             [ -n "$zip" ] || continue
             rm -rf /tmp/espn-artifact
@@ -202,15 +205,21 @@ jobs:
             espn_csv=/tmp/espn-artifact/espn_projections.csv
             echo "ESPN scrape CSV from the local runner artifact $local_zip"
           else
-            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=espn-projections&per_page=20" \
-              --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].workflow_run.id' || true)
-            rm -rf /tmp/espn-artifact
-            if [ -n "$run_id" ] && [ "$run_id" != "null" ] \
-               && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name espn-projections --dir /tmp/espn-artifact \
-               && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
-              espn_csv=/tmp/espn-artifact/espn_projections.csv
-            else
-              echo "::warning title=bake-players::no usable ESPN scrape CSV (run ${run_id:-none}); ESPN stays on the committed anchor"
+            tried=""
+            while IFS= read -r run_id; do
+              [ -n "$run_id" ] || continue
+              tried="$tried $run_id"
+              rm -rf /tmp/espn-artifact
+              if gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name espn-projections --dir /tmp/espn-artifact </dev/null \
+                 && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
+                espn_csv=/tmp/espn-artifact/espn_projections.csv
+                echo "ESPN scrape CSV from GitHub run $run_id"
+                break
+              fi
+            done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=espn-projections&per_page=20" \
+                       --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][:3][].workflow_run.id' || true)
+            if [ "$espn_csv" = data/inputs/espn_projections.csv ]; then
+              echo "::warning title=bake-players::no usable ESPN scrape CSV (GitHub runs tried:${tried:- none}); ESPN stays on the committed anchor"
             fi
           fi
           if ! python3 pipelines/projection_identity.py decide --force "${FORCE:-false}" \
