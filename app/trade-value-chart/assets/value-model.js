@@ -1903,17 +1903,24 @@
     Object.keys(W).forEach(function (g) { WBase[g] = W[g]; });
     var shares = setting.position_shares;
     if (shares && typeof shares === "object") {
-      [W, Wp].forEach(function (Wx) {
-        if (!Wx) return;
-        POSITION_ORDER.forEach(function (pos) {
-          if (!vpFinite(shares[pos])) return;
-          var st = Wx[vpGroupKey(pos, "starter")], be = Wx[vpGroupKey(pos, "bench")];
-          var sum = st + be;
-          if (!(sum > 0)) return;
-          Wx[vpGroupKey(pos, "starter")] = st * shares[pos] / sum;
-          Wx[vpGroupKey(pos, "bench")] = be * shares[pos] / sum;
-        });
+      // JEG-1616: W takes the reader's shares as they are. The projections keep
+      // their own split, scaled by the change the reader made to W (share / W's
+      // own share) and renormalized to 1, so a small edit is a small change.
+      var wpTotal = 0;
+      POSITION_ORDER.forEach(function (pos) {
+        var stKey = vpGroupKey(pos, "starter"), beKey = vpGroupKey(pos, "bench");
+        var sum = WBase[stKey] + WBase[beKey];
+        if (vpFinite(shares[pos]) && sum > 0) {
+          W[stKey] = WBase[stKey] * shares[pos] / sum;
+          W[beKey] = WBase[beKey] * shares[pos] / sum;
+          if (Wp) {
+            Wp[stKey] = Wp[stKey] * shares[pos] / sum;
+            Wp[beKey] = Wp[beKey] * shares[pos] / sum;
+          }
+        }
+        if (Wp) wpTotal += Wp[stKey] + Wp[beKey];
       });
+      if (Wp && wpTotal > 0) Object.keys(Wp).forEach(function (g) { Wp[g] /= wpTotal; });
     }
 
     // --- VP-5 budgets, rates, Adjusted, VORP display.

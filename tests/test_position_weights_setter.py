@@ -50,8 +50,8 @@ HELPERS = """
     return out;
   };
   // JEG-1569: the setter's defaults are DDF Value's split. On the charts-only split a projection such as ESPN starts on
-  // its own split (W_proj) and a custom share replaces it, so ESPN's other positions can rise; the anchor there is DDF
-  // Value itself (the charts' Adjusted average, on the setter's split). On the old "all" split it stays ESPN.
+  // its own split (W_proj); the anchor there is DDF Value itself. On the old "all" split it stays ESPN.
+  // JEG-1616: a custom share now scales that own split by the same change instead of replacing it.
   const chartsSplit = () => {
     const vp = c.getInspection && c.getInspection().valuePipeline;
     return !!(vp && vp.ddfSplit === 'charts');
@@ -108,6 +108,17 @@ DIRECTION = """async (combos) => {""" + HELPERS + """
     view('indexed');
     const base = espnByPos();
     const defaults = c.getDefaultPositionWeights();
+    // JEG-1616: a 0.1-point edit is a small change on DDF Value and on every projection, whichever split each is priced on.
+    const tops = () => { const m = {}; c.getAllRows().forEach(r => { if (!P.includes(r.pos)) return;
+      const vals = Object.assign({ddf: anchorValue(r, chartsSplit())}, Object.fromEntries(['espn', 'cbsros', 'razzball'].map(k => [k, r.values[k]])));
+      Object.entries(vals).forEach(([k, v]) => { if (typeof v === 'number') m[`${k} ${r.pos}`] = Math.max(m[`${k} ${r.pos}`] || 0, v); }); }); return m; };
+    const before = tops();
+    for (const pos of P) {
+      c.setPositionWeights({[pos]: defaults[pos] + 0.001});
+      const after = tops();
+      Object.keys(before).forEach(k => { if (Math.abs(after[k] - before[k]) > Math.max(0.5, 0.03 * before[k])) problems.push(`${scoring}/${teams} ${pos}+0.1pp: top ${k} jumped ${before[k]} -> ${after[k]}`); });
+      c.setPositionWeights(null);
+    }
     for (const pos of P) {
       const tag = `${scoring}/${teams} ${pos}+5pp`;
       const r = c.setPositionWeights({[pos]: defaults[pos] + 0.05});

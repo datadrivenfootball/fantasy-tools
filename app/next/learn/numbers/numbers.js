@@ -628,7 +628,11 @@
     } else {
       base = plainMean + renorm() + (Math.abs(wi.total - 1) > 5e-6 ? ' = ' + pct2(wi.base) : '');
     }
-    if (sh) {
+    if (sh && num(sh.chartShare)) {
+      /* JEG-1616: a projection keeps its own split, scaled by the reader's change to the trade charts' split. */
+      base += '; your saved position share for ' + pos + ' (' + pct2(sh.share) + ', against the trade charts’ ' + pct2(sh.chartShare) + ') scales it by the same change: ' +
+        pct2(wi.base) + ' × ' + pct2(sh.share) + ' ÷ ' + pct2(sh.chartShare) + ', ÷ ' + pct2(sh.scaledSum) + ' (the 8 scaled weights summed) = ' + pct2(wi.computed);
+    } else if (sh) {
       base += '; your saved position share for ' + pos + ' (' + pct2(sh.share) + ', starter and fill-in together) then keeps the starter-to-fill-in ratio: ' +
         pct2(wi.base) + ' × ' + pct2(sh.share) + ' ÷ (' + pct2(sh.baseStarter) + ' + ' + pct2(sh.baseBench) + ') = ' + pct2(wi.computed);
     }

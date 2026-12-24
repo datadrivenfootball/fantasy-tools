@@ -536,7 +536,13 @@ that day). JEG-1393 R4 (OP-01, OP-11).
      projection sources, and so `ddf_value_projections` (the "DDF
      (Projections)" alternate). A reader basis that mixes the two families
      averages each source's Adjusted value on its own family's split.
-   - Reader position shares (4) apply to both. Allocation, waiver lines, the
+   - Reader position shares (4) are `W`'s shares as set. `W_proj` keeps its own
+     split, scaled by the change the reader made (JEG-1616, Jeremy 2026-12-24,
+     option B there): each position's two weights are multiplied by
+     `share_p / (W[p, starter] + W[p, bench])` with `W` before shares, skipped
+     where that sum is 0, and `W_proj` is then renormalized to 1. So a small
+     edit is a small change on every source, also while DDF Value runs on the
+     projections (JEG-2063). Allocation, waiver lines, the
      pie, VORP display and Indexed scaling are unchanged; the mean-points route
      of VP-6.3 stays (the charts have no points).
    - No chart with weights: `W` as 1-5 (all sources, 3a included). No

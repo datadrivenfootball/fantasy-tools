@@ -457,12 +457,17 @@
       }
     }
     var shares = vp.setting && vp.setting.position_shares && typeof vp.setting.position_shares === 'object' ? vp.setting.position_shares : null;
-    var final = {};
+    /* JEG-1616 (VP-4.6): the projections' own split is scaled by the reader's change to the charts' split (share / the
+       charts' own share), then renormalized to 1. Every other split takes the reader's shares as they are. */
+    var charts = shares && family === 'projection' ? weightModel(vp, 'chart').base : null, ref = charts || base;
+    var final = {}, ownShare = {}, sum = 0;
     POS4.forEach(function (p) {
-      var sh = shares ? finite(shares[p]) : null, bt = base[p + '|starter'] + base[p + '|bench'];
-      ROLES.forEach(function (role) { var g = p + '|' + role; final[g] = sh !== null && bt > 0 ? base[g] * sh / bt : base[g]; });
+      var sh = shares ? finite(shares[p]) : null, bt = ref[p + '|starter'] + ref[p + '|bench'];
+      ownShare[p] = bt;
+      ROLES.forEach(function (role) { var g = p + '|' + role; final[g] = sh !== null && bt > 0 ? base[g] * sh / bt : base[g]; sum += final[g]; });
     });
-    return { means: means, total: total, base: base, two: two, shares: shares, final: final };
+    if (charts && sum > 0) Object.keys(final).forEach(function (g) { final[g] /= sum; });
+    return { means: means, total: total, base: base, two: two, shares: shares, final: final, scaled: charts ? { chartShare: ownShare, sum: sum } : null };
   }
   function weightInputs(vp, group, pos, sourceFamily) {
     var family = splitFamily(vp, sourceFamily);
@@ -481,7 +486,8 @@
       out.twoQb = { projections: M.two.projections.map(function (s) { return { source: s, label: LABELS[s] || s, share: srcs[s].weights['QB|' + role] }; }),
         qbStarter: M.two.qbStarter, qbBench: M.two.qbBench, remainder: M.two.remainder, restRaw: M.two.restRaw };
     }
-    if (sh !== null) out.shares = { share: sh, baseStarter: M.base[pos + '|starter'], baseBench: M.base[pos + '|bench'] };
+    if (sh !== null) out.shares = { share: sh, baseStarter: M.base[pos + '|starter'], baseBench: M.base[pos + '|bench'],
+      chartShare: M.scaled ? M.scaled.chartShare[pos] : null, scaledSum: M.scaled ? M.scaled.sum : null };
     return out;
   }
   /* How each filled-in player at a source got his estimate (value-model.js estimateFor: "peers" = scaled from the other
