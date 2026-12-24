@@ -9,8 +9,8 @@ value or start a rebuild. Phase is derived from the clock (Sunday -> sunday); th
 capture of a phase in a content week wins. A fault is printed as a ::error annotation and the
 exit code is 1, since this run does nothing else; check_projection_captures.py is the gate.
 
-A source whose pull was refused left no snapshot.json (JEG-2137). It is named in a ::error,
-the other source is still captured, and the exit code is 1.
+A source whose pull was refused left no snapshot.json (JEG-2137). It, or one whose snapshot
+cannot be read, is named in a ::error, the other source is still captured, and the exit code is 1.
 
 A dry run (JEG-1377) builds both sources' capture rows exactly as a write would, writes
 nothing, and exits 1 when a horizon the source must hold comes in under its row floor
@@ -76,25 +76,29 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     cbs_snap, rz_snap = a.cbs / "snapshot.json", a.razzball / "snapshot.json"
-    missing = [name for name, snap in (("cbs", cbs_snap), ("razzball", rz_snap)) if not snap.exists()]
-    for name in missing:
-        print(f"::error title=projection capture {name}::no {name} snapshot, its pull was refused or failed; "
-              "not captured this run")
     clean = rz_vintage = cbs_vintage = None
-    if "razzball" not in missing:
-        clean, review, rz_vintage = sr.build_razzball_rows(rz_snap)
-        print(f"razzball {rz_vintage}: {len(clean)} resolved rows ({len(review)} review)")
-    if "cbs" in missing:
+    lost = []
+    for name, snap in (("cbs", cbs_snap), ("razzball", rz_snap)):
+        try:
+            if not snap.exists():
+                raise FileNotFoundError("no snapshot, its pull was refused or failed")
+            if name == "cbs":
+                cbs_vintage = json.loads(snap.read_text(encoding="utf-8")).get("vintage_date")
+                print(f"cbs {cbs_vintage}")
+            else:
+                clean, review, rz_vintage = sr.build_razzball_rows(snap)
+                print(f"razzball {rz_vintage}: {len(clean)} resolved rows ({len(review)} review)")
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 -- the other source is still captured
+            lost.append(name)
+            print(f"::error title=projection capture {name}::{type(exc).__name__}: {exc}; not captured this run")
+    if "cbs" in lost:
         cbs_snap = None
-    else:
-        cbs_vintage = json.loads(cbs_snap.read_text(encoding="utf-8")).get("vintage_date")
-        print(f"cbs {cbs_vintage}")
     if a.dry_run:
         problems = plan(cbs_snap, clean, cbs_vintage, rz_vintage, None if cbs_snap is None else _cbs_registry())
         for p in problems:
             print(f"::error title=projection capture dry run::{p}")
         print("[dry-run] nothing written")
-        return 1 if problems or missing else 0
+        return 1 if problems or lost else 0
     buf = io.StringIO()
     with redirect_stdout(buf):
         if cbs_snap is not None:
@@ -103,7 +107,7 @@ def main(argv=None) -> int:
             sr.save_captures(clean, rz_vintage)
     out = buf.getvalue()
     print(out, end="")
-    return 1 if missing or "::error" in out else 0
+    return 1 if lost or "::error" in out else 0
 
 
 if __name__ == "__main__":

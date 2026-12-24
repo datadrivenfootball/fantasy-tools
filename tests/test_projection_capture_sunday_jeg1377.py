@@ -161,18 +161,24 @@ class DryRunTests(unittest.TestCase):
 class OneSourceMissingTests(unittest.TestCase):
     """JEG-2137: capture_projections_only saves the source that arrived and still fails."""
 
-    def capture(self, present, *flags):
+    def capture(self, present, *flags, unreadable=()):
         saved = []
+
+        def razzball_rows(path):
+            json.loads(path.read_text())
+            return [], [], "2026-11-01"
+
         with tempfile.TemporaryDirectory() as t, \
                 mock.patch.object(sc, "save_captures", lambda *a: saved.append("cbs")), \
                 mock.patch.object(sr, "save_captures", lambda *a: saved.append("razzball")), \
-                mock.patch.object(sr, "build_razzball_rows", lambda path: ([], [], "2026-11-01")), \
+                mock.patch.object(sr, "build_razzball_rows", razzball_rows), \
                 mock.patch.object(cap, "_cbs_registry", lambda: None), \
                 redirect_stdout(io.StringIO()) as out:
             for name in ("cbs", "razzball"):
                 (Path(t) / name).mkdir()
                 if name in present:
-                    (Path(t) / name / "snapshot.json").write_text('{"vintage_date": "2026-11-01", "rows": []}')
+                    text = '{"vintage_date": "2026-11-01", "rows": []}'
+                    (Path(t) / name / "snapshot.json").write_text(text[:20] if name in unreadable else text)
             rc = cap.main(["--cbs", f"{t}/cbs", "--razzball", f"{t}/razzball", *flags])
         return rc, saved, out.getvalue()
 
@@ -183,6 +189,13 @@ class OneSourceMissingTests(unittest.TestCase):
                 self.assertEqual((rc, saved), (1, [here]))
                 self.assertIn(f"::error title=projection capture {gone}::", out)
                 self.assertNotIn(f"::error title=projection capture {here}::", out)
+
+    def test_a_source_that_cannot_be_read_does_not_stop_the_other(self):
+        for gone, here in (("cbs", "razzball"), ("razzball", "cbs")):
+            with self.subTest(gone=gone):
+                rc, saved, out = self.capture({"cbs", "razzball"}, unreadable={gone})
+                self.assertEqual((rc, saved), (1, [here]))
+                self.assertIn(f"::error title=projection capture {gone}::", out)
 
     def test_both_or_neither(self):
         self.assertEqual(self.capture({"cbs", "razzball"})[:2], (0, ["cbs", "razzball"]))
@@ -205,13 +218,13 @@ case "$1" in
     n=$(cat "$T/tries_$src" 2>/dev/null || echo 0); echo $((n + 1)) > "$T/tries_$src"
     [ "$n" -lt "$(cat "$T/refuse_$src" 2>/dev/null || echo 0)" ] && { echo "refused $src"; exit 1; }
     mkdir -p "$3" && echo "{}" > "$3/snapshot.json" ;;
-  *capture_projections_only.py) rc=0
+  *capture_projections_only.py) rc=0; echo "$6" >> "$T/flags"; [ -f "$T/capture_fails" ] && exit 1
     for i in 3 5; do [ -f "${!i}/snapshot.json" ] && echo "$i" >> "$T/captured" || rc=1; done; exit $rc ;;
   *) echo "unexpected $1"; exit 9 ;;
 esac
 """
 
-    def run_step(self, workflow, step, refuse):
+    def run_step(self, workflow, step, refuse, *, mode="write", capture_fails=False):
         """-> (exit code, sources captured) with refuse[source] refused pulls before one succeeds."""
         jobs = yaml.safe_load((WORKFLOWS / workflow).read_text())["jobs"]
         body = next(s["run"] for j in jobs.values() for s in j["steps"] if s.get("name", "").startswith(step))
@@ -224,11 +237,15 @@ esac
                 (tmp / name).chmod(0o755)
             for source, n in refuse.items():
                 (tmp / f"refuse_{source}").write_text(str(n))
-            env = {**os.environ, "PATH": f"{t}:{os.environ['PATH']}", "T": t, "TMPDIR": t, "EVENT_MODE": "write"}
+            if capture_fails:
+                (tmp / "capture_fails").touch()
+            env = {**os.environ, "PATH": f"{t}:{os.environ['PATH']}", "T": t, "TMPDIR": t, "EVENT_MODE": mode}
             # GitHub runs a step's script with bash -e
             done = subprocess.run(["bash", "-e", "-c", body], env=env, capture_output=True, text=True, timeout=60)
             got = (tmp / "captured").read_text().split() if (tmp / "captured").exists() else []
+            flags = set((tmp / "flags").read_text().splitlines())
         self.assertNotIn("unexpected", done.stdout)
+        self.assertEqual(flags, {"" if mode == "write" else "--dry-run"}, f"{workflow}: mode {mode}")
         return done.returncode, {{"3": "cbs", "5": "razzball"}[i] for i in got}
 
     STEPS = (("projection-capture-sunday.yml", "Pull CBS and Razzball, then capture"),
@@ -244,6 +261,16 @@ esac
         for workflow, step in self.STEPS:
             with self.subTest(workflow=workflow):
                 self.assertEqual(self.run_step(workflow, step, {}), (0, {"cbs", "razzball"}))
+
+    def test_only_write_mode_writes(self):
+        for mode in ("dry", ""):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.run_step(*self.STEPS[0], {}, mode=mode)[0], 0)  # run_step checks the flag
+
+    def test_a_failed_capture_fails_the_step(self):
+        for workflow, step in self.STEPS:
+            with self.subTest(workflow=workflow):
+                self.assertEqual(self.run_step(workflow, step, {}, capture_fails=True), (1, set()))
 
     def test_a_retry_that_gets_the_refused_source_ends_green(self):
         self.assertEqual(self.run_step(*self.STEPS[0], {"cbs": 1}), (0, {"cbs", "razzball"}))
