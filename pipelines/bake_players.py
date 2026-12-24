@@ -201,10 +201,10 @@ def _resolve_team_abbr(espn_team, key, registry, team_abbr):
 
     Primary: the ESPN CSV team, normalized through _TEAM_ABBR_FIX.
     Fallback: the canonical registry's team_id -> teams-table abbreviation
-    (normalized through _STALE_TEAM_FIX) when the CSV is silent — the
-    module docstring's long-standing contract. Returns "" only when neither
-    source knows the team; the caller treats "" as unknown (no per-game
-    fields), never as a guess.
+    (normalized through _STALE_TEAM_FIX) when the CSV is silent. No code
+    here updates team_id after the insert, so the caller puts Sleeper's team
+    ahead of this fallback for every player in the NFL universe (JEG-2166).
+    Returns "" only when neither source knows the team.
     """
     team = (espn_team or "").strip().upper()
     if team:
@@ -842,8 +842,10 @@ def bake(args):
     for key, espn_row, espn_status in skill_rows:
         v = espn_row["comps"]
         pos = espn_row["pos"]
-        # Team: ESPN CSV first (variant-normalized), canonical registry
-        # fallback when the CSV is silent.
+        # Team: the ESPN CSV, then Sleeper, then the players table. The
+        # players table is last because no code in this repo updates its team_id
+        # after the insert, so it keeps the club he was released from
+        # (JEG-2166: Aaron Rodgers showed PIT with status "Free agent").
         team = _resolve_team_abbr(espn_row["team"], key, registry,
                                   team_abbr)
         # Track whether ESPN itself placed this player on a team. Free
@@ -851,13 +853,11 @@ def bake(args):
         # by a universe team's game count, matching load_espn_lists (the
         # DDF leg).  The universe team still goes on the row for display.
         espn_has_team = bool((espn_row["team"] or "").strip())
+        espn_team = team if espn_has_team else ""
         uni = universe.get(key)
-        if espn_row.get("universe_only"):
-            # Sleeper is the only source for these: its team, never the
-            # players table's (possibly stale) one; "" for a free agent.
-            team = uni["team"]
-        elif not team and uni and uni["team"]:
-            # JEG-502: a row no source places on a team takes Sleeper's.
+        if uni and (not espn_has_team or uni["roster_status"] == "free_agent"):
+            # Sleeper's team, from the same record as roster_status: "" for a
+            # free agent, also when ESPN still lists his last club.
             team = uni["team"]
 
         # ESPN-PRIMARY (2026-10-05, JEG-ECR-EXIT): the board's primary
@@ -929,13 +929,6 @@ def bake(args):
             # fixture): nothing prices him.
             row["universe_only"] = True
             row["unpriced_reason"] = nfl_universe.unpriced_reason(uni)
-            # JEG-606: Sleeper is the authoritative team for unpriced
-            # players. A player whose espn_row came from espn_zero (the
-            # comparison fixture) has team="" there; _resolve_team_abbr
-            # falls back to the registry, which can be stale. Override
-            # with the universe record's current team.
-            team = uni["team"]
-            row["team"] = team
 
         # games_remaining: the team's games inside the ESPN window (bye
         # excluded).  This is the display/Razzball value and must match
@@ -944,11 +937,11 @@ def bake(args):
         gr = games_left.get(canonical_team(team)) if team else (
             ros_window[1] - ros_window[0] + 1)
         row["games_remaining"] = gr
-        # ppg divisor: for players ESPN places on a team, same as
-        # games_remaining; for free agents (empty team in the CSV), use
-        # the window length — ESPN projects every ROS week for a teamless
-        # player.  This matches load_espn_lists in the DDF leg.
-        ppg_divisor = gr if espn_has_team else (
+        # ppg divisor: for players ESPN places on a team, that team's games;
+        # for free agents (empty team in the CSV), use the window length —
+        # ESPN projects every ROS week for a teamless player.  This matches
+        # load_espn_lists in the DDF leg.
+        ppg_divisor = games_left.get(canonical_team(espn_team)) if espn_has_team else (
             ros_window[1] - ros_window[0] + 1)
         # espn_expected_games = the count of ROS weeks where ESPN projects
         # any scoring stat for this player (JEG-535). Since JEG-702 it no
