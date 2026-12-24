@@ -10,3 +10,9 @@
 - Tests: `tests/test_merge_pr_either_gate.py` runs the real script with a fake `gh`.
 - Jeremy, 2026-12-23: "Yes, either one counts (Recommended)". After merge it needs a copy of `merge-pr.sh`
   into `~/ddf-runner/ci/local/`. PRs #2676 and #2722 edit the same file.
+
+Review follow-up, same day: GitHub's docs-only path reports green with the build
+and tests skipped, and decides from new file names only. `merge-pr.sh` now checks
+the PR's files itself (old and new names) whenever those jobs did not run. It also
+refuses on a failed `local-gate` status, on an empty Mac result, and on required
+checks from any workflow file but `preview.yml` and `v2-render-test.yml`.

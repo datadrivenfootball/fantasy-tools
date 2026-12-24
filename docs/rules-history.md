@@ -23,8 +23,8 @@ each topic.
   is retired. The rule against asking Jeremy questions from 10 PM to 6 AM
   Central is separate and still holds.
 - 2026-12-12: "I don't want to approve any merges" (Jeremy, Claude Duet chat,
-  JEG-1949). **This is the current rule.** A PR merges once the local gate is
-  green on its exact head and it has the review its risk tier requires, with
+  JEG-1949). **This is the current rule.** A PR merges once its gate is
+  green on its exact head (either gate since 2026-12-23, JEG-2101) and it has the review its risk tier requires, with
   no yes from Jeremy. This replaces the 2026-12-05 rule below.
 - 2026-12-12, retired 2026-12-23: the overnight merge ban (no merges from 10 PM to 6 AM Central) was
   kept when merge approval was dropped. `AGENTS.md` stated it, dated
