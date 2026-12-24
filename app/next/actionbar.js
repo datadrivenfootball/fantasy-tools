@@ -41,8 +41,8 @@
     if(skip){
       skip.classList.toggle('is-disabled',dis);
       skip.setAttribute('aria-disabled',String(dis));
-      if(dis){skip.removeAttribute('href');skip.setAttribute('role','link');skip.tabIndex=0}
-      else{skip.setAttribute('href',skipHref);skip.removeAttribute('role')}
+      if(dis){skip.removeAttribute('href');skip.setAttribute('role','link');skip.tabIndex=0;skip.setAttribute('aria-describedby','ddf-actionbar-sum')}
+      else{skip.setAttribute('href',skipHref);skip.removeAttribute('role');skip.removeAttribute('aria-describedby')}
     }
     bar.hidden=false;
   }

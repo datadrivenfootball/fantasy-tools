@@ -309,6 +309,8 @@ body:not(.home2) .subnav .ws-steps{flex:1 1 auto;min-width:0}
 body:not(.home2) .subnav .ctx-strip{flex:none;white-space:nowrap}
 body:not(.home2) .subnav .ws-steps :is(a,strong,span)::before{content:none!important}
 body:not(.home2) .subnav .ws-steps span{display:flex;align-items:center;padding:0 14px;min-height:44px;color:#a9cdb9;font:600 14px/1.2 Archivo,system-ui,sans-serif;border-bottom:3px solid transparent;white-space:nowrap}
+/* JEG-1764: the Optional mark inside a step; same selector weight as the step rule above, so it stays a small readable badge */
+body:not(.home2) .subnav .ws-steps .ws-opt{display:inline-block;min-height:0;padding:1px 5px;margin-left:4px;border:0;border-radius:3px;background:#eef1ec;color:#5c6a76;font-size:11px;font-weight:400;line-height:1.6;vertical-align:middle}
 @media(max-width:760px){body:not(.home2) .subnav{flex-wrap:wrap}}
 body:not(.home2) .subnav .ws-steps{flex-wrap:nowrap}
 body:not(.home2) .subnav{padding-inline:max(20px,calc((100% - 1240px)/2))}

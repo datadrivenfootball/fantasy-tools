@@ -9,11 +9,13 @@ What we guard, on the built pages (dist/, the seeded 12-team league):
   already goes to Trade & Waiver Recommendations. find.html and build.html have none.
 - The step rows on explore, partners, find and build mark Pick players and Pick trading partners Optional.
 - Skip follows Next's gate: when Next is disabled, Skip is disabled and does not navigate.
-- Phone, 375 wide: the bar stays two rows (no taller than on main: 81 px team, 81 px explore), Skip is a 44x44 tap target,
+- Phone, 375 wide: the bar stays two rows (no taller than the same bar without Skip), Skip is a 44x44 tap target,
   and Next stays on one line.
 - The real flow: skip a partner on partners.html, hold a player on explore.html, press Skip to trades, and find.html lists
   offers with neither that player given nor that team as partner (both chosen from find.html's own offers first, so the
   check can fail). With no picks, Skip lands on offers from every team.
+- In phone landscape (640 to 700 wide) Skip does not make the bar taller either.
+- The Optional marks are small readable badges: contrast at least 4.5 and under 24px tall, in a 44px step strip.
 - No sideways scroll at 390 and 1280.
 """
 from __future__ import annotations
@@ -33,8 +35,12 @@ OVERFLOW = "() => document.documentElement.scrollWidth > innerWidth + 1"
 BAR = """() => { const b = document.querySelector('.ddf-actionbar'), r = e => e ? e.getBoundingClientRect() : null;
   const s = r(b.querySelector('.ddf-actionbar__skip')), n = r(b.querySelector('.ddf-actionbar__next'));
   const out = {bar: r(b).height, skip: s && [s.width, s.height], next: n && n.height};
-  const k = b.querySelector('.ddf-actionbar__skip'); k.style.display = 'none'; out.plain = r(b).height; k.style.display = ''; return out; }"""
+  const k = b.querySelector('.ddf-actionbar__skip'); const after = k.nextSibling; k.remove(); out.plain = r(b).height; after.before(k); return out; }"""
 
+MARKS = """() => { const lum = c => { const v = c.match(/[0-9.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
+    return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  return [...document.querySelectorAll('.ws-opt')].filter(e => e.getClientRects().length).map(e => { const c = getComputedStyle(e), a = lum(c.color), b = lum(c.backgroundColor);
+    return [(Math.max(a, b) + .05) / (Math.min(a, b) + .05), e.getBoundingClientRect().height, e.closest('.ws-steps').getBoundingClientRect().height]; }); }"""
 
 class SkipToTradesTest(unittest.TestCase):
     @classmethod
@@ -123,6 +129,39 @@ class SkipToTradesTest(unittest.TestCase):
                     self.assertFalse(page.evaluate(OVERFLOW), url)
                     self.assertEqual(errors, [], url)
                     page.close()
+            finally:
+                browser.close()
+
+    def test_landscape_bar_is_not_taller(self):
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, errors = self._page(browser, base, "explore.html", width=640, height=360)
+                page.wait_for_selector(".ddf-actionbar__skip", timeout=10000)
+                page.wait_for_timeout(1500)
+                for width in (640, 667, 700):
+                    page.set_viewport_size({"width": width, "height": 360})
+                    m = page.evaluate(BAR)
+                    self.assertLessEqual(m["bar"], m["plain"] + 1, f"{width}: Skip makes the bar taller: {m}")
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def test_optional_marks_are_readable(self):
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for width in (375, 1280):
+                    for url in ("explore.html", "partners.html", "find.html", "build.html"):
+                        page, _ = self._page(browser, base, url, width=width)
+                        page.wait_for_selector(".ws-opt", state="attached", timeout=10000)
+                        marks = page.evaluate(MARKS)
+                        self.assertGreaterEqual(len(marks), 2, url)
+                        for contrast, height, strip in marks:
+                            self.assertGreaterEqual(contrast, 4.5, f"{url} {width}: {marks}")
+                            self.assertLess(height, 24, f"{url} {width}: {marks}")
+                            self.assertLessEqual(strip, 45, f"{url} {width}: {marks}")
+                        page.close()
             finally:
                 browser.close()
 
