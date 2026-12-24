@@ -28,6 +28,8 @@ FIXTURES = ROOT / "tests" / "fixtures" / "entry_paste"
 ENGINE_READY = "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls() && DDF.startFresh"
 # Event names that share the ddf: prefix but are not storage keys.
 EVENTS_ONLY = {"ddf:values-change"}
+# Written and removed in one step, to see whether the browser allows storage (settings.html, JEG-2161), so it is never left.
+PROBE_ONLY = {"ddf.v2.storage-check"}
 
 
 def source_keys() -> set[str]:
@@ -38,7 +40,7 @@ def source_keys() -> set[str]:
         keys |= set(re.findall(r"""['"](ddf:[a-zA-Z][\w-]*:?|ddf\.v2\.[\w-]+|ddf-v2-[\w-]+|ddf-recommendation)['"]""", text))
         keys |= {"ddf:" + k for k in re.findall(r"""DDF\.state\.(?:get|set|remove)\(\s*['"]([\w:-]+)['"]""", text)}
         keys |= {"ddf:" + k for k in re.findall(r"""(?:getList|setList)\(\s*['"](\w+)['"]""", text)}
-    return {k for k in keys if k not in EVENTS_ONLY}
+    return {k for k in keys if k not in EVENTS_ONLY | PROBE_ONLY}
 
 
 def setUpModule():

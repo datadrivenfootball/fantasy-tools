@@ -176,13 +176,18 @@ def saved_league(qb, teams, superflex=0):
             "roster": {"QB": qb, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": superflex, "BENCH": 7, "K": 1, "DST": 1}}
 
 
-def words(qb, teams):
+def words(qb, teams, priced=True):
     return (f"{qb * teams} QB starters are needed ({qb} QB at {teams} teams) and the NFL has 32 teams. "
-            "The last starters are priced low. This note does not change any values.")
+            f"{'The last starters are priced low. ' if priced else ''}This note does not change any values.")
 
 
 class ValuesPageNote(entry.SettingsLineTest):
     """/values.html on one built site. The two sites below run the same checks."""
+
+    priced = True   # the site has values for a 3-QB league
+
+    def words(self, qb, teams):
+        return words(qb, teams, self.priced)
 
     def watch_missing(self, page):
         page.missing = []
@@ -210,7 +215,7 @@ class ValuesPageNote(entry.SettingsLineTest):
         shown = qb * teams > 32
         if shown:
             self.assertEqual(page.evaluate(SEEN), "seen", label)
-            self.assertEqual(page.text_content(NOTE), words(qb, teams), label)
+            self.assertEqual(page.text_content(NOTE), self.words(qb, teams), label)
             self.assertEqual(page.locator(f"{NOTE}[role=status]").count(), 1, label)
         elif page.locator(NOTE).count():
             self.assertEqual(page.text_content(NOTE), "", label)
@@ -229,7 +234,7 @@ class ValuesPageNote(entry.SettingsLineTest):
                     self.settled(page, qb, teams)
                     self.assert_note(page, width, qb, teams, label)
                     if qb == 3:
-                        self.assertEqual(page.evaluate("window.__noteSaid"), [words(qb, teams)], f"{label}: said once")
+                        self.assertEqual(page.evaluate("window.__noteSaid"), [self.words(qb, teams)], f"{label}: said once")
                         got = page.evaluate(LAYOUT)
                         self.assertEqual(got["bad"], [], label)
                         self.assertGreater(got["checked"], 200, label)
@@ -266,7 +271,7 @@ class ValuesPageNote(entry.SettingsLineTest):
                 edit(lambda: page.check("#set-sf"), 2, 14)   # 2 QB and superflex at 14 teams: superflex is not a QB slot
                 self.assertEqual(page.evaluate("DDF.engine.settings().roster.SUPERFLEX"), 1)
                 self.assertTrue(page.evaluate("window.__sameLoad"), "no reload")
-                self.assertEqual(page.evaluate("window.__noteSaid"), [words(3, 12), words(3, 14), ""], f"one message per change @{width}")
+                self.assertEqual(page.evaluate("window.__noteSaid"), [self.words(3, 12), self.words(3, 14), ""], f"one message per change @{width}")
 
     def check_shared_link(self):
         """A link's league decides, not the one this browser saved, and the saved one's note is never read out first."""
@@ -281,7 +286,7 @@ class ValuesPageNote(entry.SettingsLineTest):
                 page = self.values(375, saved_league(mine, 12), f"#s={token}")
                 self.settled(page, theirs, 12)
                 self.assert_note(page, 375, theirs, 12, f"link {theirs} QB, saved {mine} QB")
-                self.assertEqual(page.evaluate("window.__noteSaid"), [words(3, 12)] if theirs == 3 else [])
+                self.assertEqual(page.evaluate("window.__noteSaid"), [self.words(3, 12)] if theirs == 3 else [])
 
     def check_imported_league(self):
         """A Sleeper league read by ID and confirmed on Settings."""
@@ -316,6 +321,8 @@ class QbPoolValuesPageTest(ValuesPageNote):
 
 class QbPoolPublicValuesPageTest(QbPoolValuesPageTest):
     """The public site, built here into a temp folder from the same dist/ (one priced league, as test_public_build does)."""
+
+    priced = False   # JEG-2161: no 3-QB values there until the endpoint's address is set, so no word on how they are priced
 
     @classmethod
     def setUpClass(cls):

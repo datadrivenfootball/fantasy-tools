@@ -292,13 +292,18 @@ class ValuesOnBothBuildsTest(Browser):
                     self.assertLessEqual(scroll, width)
 
     def test_status_is_named_only_when_known(self):
-        rows = self.baked()
+        seen = set(self.values("normal").evaluate("() => DDFValues.D.map(p => String(p.key))"))
+        rows = [{**r, "team": r["team"].replace("—", "")} for r in self.baked() if r["key"] in seen]   # the normal build writes a blank team as a dash
+        first = lambda ok: next((r for r in rows if ok(r)), None)
         kinds = {
-            "a known status": next((r for r in rows if r["status"] == "injured_reserve" and not r["inferred"]), None),
-            "a free agent still listed with a team": next((r for r in rows if r["status"] == "free_agent" and r["team"]), None),
-            "an inferred status": next((r for r in rows if r["status"] == "practice_squad" and r["inferred"]), None),
-            "an active player": next((r for r in rows if r["status"] == "active_roster"), None)}
-        self.assertTrue(kinds["a known status"] and kinds["an active player"], "vacuous: no such player in this data")
+            "a known status": first(lambda r: r["status"] == "injured_reserve" and not r["inferred"]),
+            "a free agent still listed with a team": first(lambda r: r["status"] == "free_agent" and r["team"]),
+            "a free agent with no team (JEG-2166)": first(lambda r: r["status"] == "free_agent" and not r["team"]),
+            "a team and no status, as a new signing has (JEG-2166)": first(lambda r: r["status"] is None and r["team"]),
+            "an inferred status": first(lambda r: r["status"] == "practice_squad" and r["inferred"]),
+            "an active player": first(lambda r: r["status"] == "active_roster")}
+        for kind in ("a known status", "a free agent with no team (JEG-2166)", "a team and no status, as a new signing has (JEG-2166)", "an active player"):
+            self.assertTrue(kinds[kind], f"vacuous: no priced player with {kind}")
         for build in self.bases:
             page = self.values(build)
             on_page = set(page.evaluate("() => DDFValues.D.map(p => String(p.key))"))
@@ -309,13 +314,30 @@ class ValuesOnBothBuildsTest(Browser):
                     page.evaluate("k => DDFValues.find.pick(DDFValues.D.find(p => String(p.key) === k).key)", r["key"])
                     page.wait_for_function("n => (document.getElementById('vfind-name') || {textContent: ''}).textContent.includes(n)", arg=r["name"])
                     free = r["status"] == "free_agent"
-                    named = r["status"] != "active_roster" and not r["inferred"] and not free
+                    named = r["status"] not in (None, "active_roster") and not r["inferred"] and not free
                     self.assertEqual([r["label"]] if named else [], page.locator(".vfind-rs").all_inner_texts(), r)
                     want = ["Free agent"] if free else [r["team"], r["label"]] if named else [r["team"]]
                     line = page.inner_text(".vfind-ctx").split(" · ")
                     self.assertEqual(want, line[:len(want)], r)
                     self.assertTrue(line[len(want)].startswith("WEEK"), f"nothing else before the week: {line}")
             self.assertEqual([], page.errors)
+
+    def test_the_pasted_league_is_null_when_storage_is_blocked(self):
+        """Reading either storage throws (JEG-2161): DDF.pastedLeague() and every page that asks it carry on without a league."""
+        block = ("for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k,"
+                 " {get() { throw new DOMException('denied', 'SecurityError'); }});")
+        for build, pages in (("public", ("settings.html", "connect.html", "setup.html", "teams.html", "team.html", "values.html")), ("normal", ("settings.html",))):
+            for name in pages:
+                with self.subTest(build=build, page=name):
+                    page = self.page(script=block)
+                    page.goto(f"{self.bases[build]}/{name}", wait_until="load", timeout=60000)
+                    page.wait_for_function("() => window.DDF && DDF.pastedLeague", timeout=20000)
+                    self.assertEqual([None, False], page.evaluate("[DDF.pastedLeague(), DDF.pastedReady()]"))
+                    page.wait_for_timeout(500)
+                    if build == "public":   # only the public pages promise to work without storage
+                        self.assertIsNone(page.evaluate("DDF.leagueMeta.info()"))
+                        self.assertIsNone(page.evaluate("DDF.viewAs.read()"))
+                        self.assertEqual([], page.errors)
 
     def test_a_free_agent_in_the_cards_list_has_no_team_either(self):
         for build in self.bases:

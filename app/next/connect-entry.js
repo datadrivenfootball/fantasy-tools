@@ -51,7 +51,7 @@
     var r = rows();
     if (r) return Promise.resolve(r);
     if (!DDF.engine || !DDF.engine.ready) return Promise.reject(new Error("engine"));
-    return DDF.engine.ready.then(function () { var x = rows(); if (!x) throw new Error("engine"); return x; });
+    return DDF.engine./*<private>*/ready/*</private>*//*<public>leagueReady</public>*/.then(function () { var x = rows(); if (!x) throw new Error("engine"); return x; });
   }
 
   /* ---------- the kept league ---------- */
@@ -918,7 +918,7 @@
       $("manual-names").value = manual.teams.map(function (t) { return t.name; }).join("\n");
       restoring = true; try { manualNames(); } finally { restoring = false; }
     } else manualRender();
-    if (DDF.engine && DDF.engine.ready) DDF.engine.ready.then(fillPlayerOptions).catch(function () {});
+    if (DDF.engine && DDF.engine.ready) DDF.engine./*<private>*/ready/*</private>*//*<public>leagueReady</public>*/.then(fillPlayerOptions).catch(function () {});
     if (p && p.source === "paste" && ta.value.trim()) check(false);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

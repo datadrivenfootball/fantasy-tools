@@ -33,7 +33,7 @@ const CELLS = ["ppr-12-sf0-q1w2f1-b7", "half_ppr-10-sf2-q2w3f2-b5", "standard-14
 // (emphasis, defaultEmphasis, emphasisBounds, setEmphasis), with the spec's tradeAgreement for v9's tradeConsensus, and
 // status() for the Q2 A working state.
 const CONTRACT = ["ready", "controls", "players", "player", "settings", "defaultRoster", "defaultTeams", "rosterText",
-  "isStandardRoster", "apply", "applyVisit", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
+  "isStandardRoster", "apply", "applyVisit", "endVisit", "leagueReady", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
   "setBasis", "priorWeek", "tradeAgreement", "buildHref", "PERCEIVED", "SOURCES"];
 const OVERRIDES = ["all", "get", "set", "remove", "clear", "replaceAll", "count", "session"];
 
@@ -66,7 +66,7 @@ function privateRows(cell) {
 function loadAdapter(source, dataDir, server) {
   const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
   const ctx = {
-    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout,
+    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout, clearTimeout, AbortController,
     localStorage: store(), sessionStorage: store(),
     location: { hash: "", pathname: "/values.html", search: "" },
     history: { state: null, replaceState() {} },
