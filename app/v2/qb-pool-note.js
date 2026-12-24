@@ -1,5 +1,5 @@
 // JEG-1622: shared QB pool note helper.
-// Both the Settings page (app/next/settings.html) and the Values header (app/v2/v2.js)
+// The Settings page (app/next/settings.html) and the Values page (app/next/values.html)
 // call this to get the note text. The rule lives here once.
 //
 // Returns the note string when the lineup needs more QB starters than the NFL has teams

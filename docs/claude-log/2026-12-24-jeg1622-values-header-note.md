@@ -1,51 +1,42 @@
-# JEG-1622: QB-pool note on the Values header (2026-12-24)
+## 2026-12-24 - QB pool note on the Values page (JEG-1622, PR #2773)
 
-Branch `claude/jeg-1622-values-note`. PR #2773. Option A: shared helper.
+Contract: when QB slots x teams is above 32, the Values page readers see shows the same short note Settings shows (Jeremy,
+2026-11-11: show a warning, keep values as computed). No value or engine change.
 
-## Decision
-PR #2694 recommended Option A (shared helper). The rule lives in one file
-(`app/v2/qb-pool-note.js`) that sets `window.DDFQbPoolNote(qb, teams)`. Both pages
-load it; neither duplicates the threshold (32) or the message.
+### What went wrong first
+The first version (heads `29d28d0cc` to `6b3836689`) put the note in the retired v2 shell (`app/v2/shell.html`, `v2.js`,
+`v2.css`). That shell is built only to `build/v2/index.html`, which tests open as `/v2-app.html`; no published page loads
+`v2.js`. The test and the screenshots the lead approved were of that shell, so both passed while the live page had no note.
+The independent review caught it. **The Values page readers see is `app/next/values.html`** (`ROOT_PAGES` in
+`pipelines/build_root_pages.py`). A test of a page must open its published address, not `V2_URL`.
 
-## Change
-- **New**: `app/v2/qb-pool-note.js` — `DDFQbPoolNote(qb, teams)` → note string or `""`.
-- **`app/next/settings.html`**: loads `v2/qb-pool-note.js` with `defer` before `ddf-engine.js`.
-  Deferred scripts execute in document order before DOMContentLoaded, so `DDFQbPoolNote` is defined
-  before `DDF.league.ready.then(fill)` fires form events that trigger `qbPool()`. Both sync and defer
-  pass the preload test; defer is the right choice because the inline script has nothing to call early.
-- **`app/v2/shell.html`**: adds a `<div class="v2-qb-pool-bar" id="v2QbPoolBar" hidden>` OUTSIDE
-  `v2-context-inner`, between `v2-context` and `v2-weeknote`. The note `<p id="v2QbPoolNote">` lives
-  inside this bar. Placing it outside the flex row means it cannot affect header element layout at
-  any width and is visible even when the bar collapses to the mobile summary on 375 px.
-- **`app/v2/v2.css`**: 3-line rule, same style as `v2-weeknote`: surface background, border-bottom,
-  12.5 px muted text. `[hidden]` → `display:none`.
-- **`app/v2/v2.js`**: 2 lines in `renderHeader()` toggle `v2QbPoolBar.hidden` and set
-  `v2QbPoolNote.textContent`. No value logic changed.
-- **`pipelines/build_v2_page.py`**: `qb-pool-note.js` in both the `v2_scripts` injection list
-  and the file-copy loop.
-- **`tests/test_jeg1622_qb_pool_warning.py`**: extended with:
-  - `QbPoolSettingsPreloadTest`: writes 3 QB/12 teams to `localStorage['ddf.v2.league-settings']`,
-    reloads fresh, touches nothing, and verifies the note shows via `DDF.league.ready.then(fill)`.
-    Both sync and defer load pass (deferred scripts execute in document order before `DDF.league.ready`
-    resolves); the test proves the real case, not the load-order claim.
-  - `QbPoolValuesHeaderTest`: 1280/768/375 px; note visible (non-zero box, inside viewport,
-    `elementFromPoint` returns the note, bar below `ctxBottom`); header element boxes unchanged
-    when note appears; no sideways scroll; updates without reload. 11 passes total.
+### Now
+- The v2 shell files and the script injection in `build_v2_page.py` are back as on main.
+- `app/next/values.html`: one line under the league settings chips and Customize, above Find a player, so it shows on all
+  three tabs. It uses the page's `.notice` style, like the projections notice. While empty it has no height or margin.
+- The text comes from `app/v2/qb-pool-note.js`, which Settings also uses. It ships with both sites (the copy list in
+  `build_v2_page.py`, `v2_files` in `config/public_build/manifest.json`).
+- It reads `DDF.engine.settings()` after `DDF.league.ready` and on every engine change, so it follows a saved, edited,
+  linked or imported league. Waiting for the link means a saved league's note is never read out before a link's league.
+- On a phone, the open Customize panel covers the note, as it covers everything below it; the note shows when it closes.
 
-## What failed on 29d28d0cc (old head)
-- Old `v2QbPoolNote` was inside `v2-context-inner` (flex row). At 1280 px (`flex-wrap: nowrap`)
-  the note text occupied the same row as buttons, squeezing the roster line and covering "Week 16".
-- At 375 px the bar collapses to a summary line and the note element was hidden with it.
-- `v2QbPoolBar` did not exist → `CHECK_NOTE_VISIBLE` returned `{error: 'missing elements'}`.
-- Settings timing: the previous test claimed `qb-pool-note.js` must be synchronous, which was wrong.
-  Both sync and defer work because `qbPool()` fires when `DDF.league.ready.then(fill)` triggers form
-  events, by which point all deferred scripts have already run in document order.
+### Verified (check named)
+- `tests.test_jeg1622_qb_pool_warning` (11 tests, OK). It opens `/values.html` as published, on the normal site and on a public
+  site it builds itself, at 1280, 768 and 375 px. 3 QB at 12 and 14 teams show the note: on the first screen, painted and not
+  covered. 2 QB and 1 QB at 12 teams show nothing. Every other element keeps its size and order; those below the note move
+  down by one amount. No sideways scroll, page error or 404. Also: an edit in Customize, a shared link, an imported league.
+- The same module against the sources of `main` and of `6b3836689`: 24 failures on each, all "the page has no note element",
+  in both builds. The checks also catch a gap left by the empty note, a covered note and a note off the first screen.
+- `make sync-public`, then `pipelines/public_privacy.py dist-public`: 0 findings. With `PUBLIC_BUILD_REQUIRED=1`:
+  `tests.test_public_site_render` 2 OK; `tests.test_public_build`, `test_public_build_why` and `test_public_privacy` 119 OK, 1
+  skipped (`test_private_output_unchanged_since_base` needs `PUBLIC_PRIVATE_BASE`).
+- 13 neighbouring modules, 131 tests: 4 fail, and the same 4 fail on `main` with today's data (no player has a CBS number this
+  week): 3 in `test_values_chart_fullscreen_render`, 1 in `test_values_page_engine_parity`.
+- In the public class a public build that fails to build is a skip, not a failure, unless `PUBLIC_BUILD_REQUIRED=1`: the
+  registry also runs before a live deploy of the normal site. The gate's own public step fails on it.
+- Found on the way: a Sleeper league cannot load on the public site (JEG-2157, also on main), so the public import check uses
+  a pasted league.
 
-## Verified
-- `tests/test_jeg1622_qb_pool_warning.py` (all 4 classes, 11 passes, 8 subtests): Playwright.
-- Screenshots at 1280, 768, 375 px with 3 QB at 12 teams: note in its own bar below the header.
-  Paths: `/private/tmp/claude-501/s/719506109139/scratchpad/jeg1622-fixed-{1280,768,375}px.png`
-
-## Not run
-- Full gate (`pr-gate.sh`) — needs Mac runner.
-- `make test-core` — same.
+### Claimed, not confirmed
+- The full gate on the pushed head. Nothing is merged, so the live site does not show the note yet.
+- A real screen reader. The test checks that the `role=status` text changes once per change of message.

@@ -325,7 +325,6 @@ def build_v2_html(index_html: str, shell_html: str, at_root: bool = False, posts
                   '\n  <script src="v2/ddf-state.js" defer></script>'
                   '\n  <script src="v2/trade-context.js" defer></script>'
                   '\n  <script src="v2/ddf-assist.js" defer></script>'
-                  '\n  <script src="v2/qb-pool-note.js" defer></script>'
                   '\n  <script src="v2/v2.js" defer></script>')
     html = html[:line_end] + v2_scripts + html[line_end:]
     return html
@@ -434,7 +433,7 @@ def build(dist: Path = DIST, engine_page: Path = ENGINE_PAGE, research_dir: Path
     (out_dir / "player-status.js").write_text(player_status_js(), encoding="utf-8")
     for name in ("v2.css", "namesearch.js", "source-views.js", "targets.js", "trade.js", "movers.js", "roster-paste.js", "roster-provenance-transitions.js", "workspace.js", "table-sort.js", "team-summary.js", "opportunities.js", "simplified-site.js", "simplified-site.css", "finder.js", "lineup-comparison.js", "opponent-inclusion.js", "opponent-inclusion.css", "trade-readout.js", "league.js", "modules.js",
                  "audit-core.js", "audit-pie.js", "audit-source.js", "audit-pie.css", "audit-source.css", "ddf-value-link.js", "overrides.js", "overrides.css", "inputs-status.js", "name-format.js", "ddf-state.js", "trade-context.js", "ddf-assist.js", "player-status-rule.js", "waivers.js", "waivers.css", "player-flags.js", "design-flag.js",
-                 "qb-pool-note.js",  # JEG-1622: shared QB pool note helper (also used by app/next/settings.html)
+                 "qb-pool-note.js",  # JEG-1622: the QB pool note, read by app/next/settings.html and app/next/values.html
                  "v2.js"):
         shutil.copy2(APP_V2 / name, out_dir / name)
     # JEG-1137: self-hosted Fraunces (SIL OFL 1.1, license kept beside it), read by v2.css as fonts/fraunces.woff2.
