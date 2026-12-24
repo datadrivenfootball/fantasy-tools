@@ -897,5 +897,116 @@ class PublicPrivacyValuesAddress(unittest.TestCase):
                          json.loads((ROOT / "config/public_build/manifest.json").read_text(encoding="utf-8"))["addresses"]["values_url"])
 
 
+class PublicPrivacyPrivateDomain(unittest.TestCase):
+    """JEG-2163 fix 4: the private site's bare domain is flagged in plain text and in URL form."""
+
+    def test_bare_domain_in_html_fails(self):
+        findings = _check(
+            extra_html={"about.html": "<p>Visit ddf.galleryparkholdings.com for info</p>"}
+        )
+        self.assertTrue(
+            any("galleryparkholdings" in f for f in findings),
+            f"expected bare domain finding, got {findings}",
+        )
+
+    def test_uppercase_bare_domain_fails(self):
+        findings = _check(
+            extra_html={"about.html": "<p>Visit DDF.GALLERYPARKHOLDINGS.COM for info</p>"}
+        )
+        self.assertTrue(
+            any("galleryparkholdings" in f.lower() for f in findings),
+            f"expected case-insensitive bare domain finding, got {findings}",
+        )
+
+    def test_https_url_form_fails(self):
+        findings = _check(
+            extra_html={"about.html": '<a href="https://ddf.galleryparkholdings.com">site</a>'}
+        )
+        self.assertTrue(
+            any("galleryparkholdings" in f for f in findings),
+            f"expected https URL form finding, got {findings}",
+        )
+
+    def test_unrelated_text_passes(self):
+        findings = _check(
+            extra_html={"about.html": "<p>Visit our public site for more information.</p>"}
+        )
+        self.assertFalse(
+            any("galleryparkholdings" in f for f in findings),
+            f"clean text should pass, got {findings}",
+        )
+
+
+class PublicPrivacyLaunchMode(unittest.TestCase):
+    """JEG-2163 fix 2: --launch mode fails on bracket placeholders and unset manifest addresses."""
+
+    def test_launch_fails_on_bracket_placeholder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            _make_dir(d, extra_html={"ai.html": "<p>Connect at [public DDF tool address]</p>"})
+            findings = pp.launch_findings(d)
+        self.assertTrue(
+            any("bracket placeholder" in f for f in findings),
+            f"expected bracket placeholder finding, got {findings}",
+        )
+
+    def test_launch_fails_on_unset_site_url(self):
+        with tempfile.TemporaryDirectory() as tmp_manifest, tempfile.TemporaryDirectory() as tmp_dist:
+            dist = Path(tmp_dist)
+            _make_dir(dist)
+            # Patch the manifest (kept outside the dist dir) to have unset site_url
+            manifest_data = json.loads(pp.MANIFEST.read_text(encoding="utf-8"))
+            test_manifest = dict(manifest_data)
+            test_manifest["addresses"] = {**manifest_data["addresses"], "site_url": None}
+            test_manifest_path = Path(tmp_manifest) / "manifest.json"
+            test_manifest_path.write_text(json.dumps(test_manifest), encoding="utf-8")
+            original_manifest = pp.MANIFEST
+            pp.MANIFEST = test_manifest_path
+            try:
+                findings = pp.launch_findings(dist)
+            finally:
+                pp.MANIFEST = original_manifest
+        self.assertTrue(
+            any("site_url" in f for f in findings),
+            f"expected unset site_url finding, got {findings}",
+        )
+
+    def test_launch_passes_on_clean_dir_with_all_addresses_set(self):
+        """A clean dir with all addresses set should produce no launch findings."""
+        with tempfile.TemporaryDirectory() as tmp_manifest, tempfile.TemporaryDirectory() as tmp_dist:
+            dist = Path(tmp_dist)
+            _make_dir(dist)
+            manifest_data = json.loads(pp.MANIFEST.read_text(encoding="utf-8"))
+            test_manifest = dict(manifest_data)
+            test_manifest["addresses"] = {
+                "site_url": "https://public.example.com",
+                "tool_url": "https://tool.example.com/mcp",
+                "skill_url": "https://skill.example.com",
+                "values_url": "https://values.example.com",
+            }
+            test_manifest_path = Path(tmp_manifest) / "manifest.json"
+            test_manifest_path.write_text(json.dumps(test_manifest), encoding="utf-8")
+            original_manifest = pp.MANIFEST
+            pp.MANIFEST = test_manifest_path
+            try:
+                findings = pp.launch_findings(dist)
+            finally:
+                pp.MANIFEST = original_manifest
+        self.assertEqual(findings, [], f"clean dir with addresses set should pass, got {findings}")
+
+    def test_launch_cli_flag_fails_on_placeholder(self):
+        """The --launch CLI flag causes a non-zero exit when a placeholder is in the built files."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            _make_dir(d, extra_html={"ai.html": "<p>Connect at [public site address]</p>"})
+            result = subprocess.run(
+                [sys.executable, "-m", "pipelines.public_privacy", str(d), "--launch"],
+                capture_output=True, text=True, cwd=str(ROOT),
+            )
+        self.assertNotEqual(result.returncode, 0,
+                            f"expected non-zero exit with placeholder, got 0\nstdout: {result.stdout}")
+
+
 if __name__ == "__main__":
     unittest.main()
