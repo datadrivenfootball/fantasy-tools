@@ -334,12 +334,13 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
     # ---- JEG-2161: a league with no values ----
 
     def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None,
-              endpoint=None, limit_ms: int | None = None, link: str = "", hold: str | None = None, scoring: str = "ppr"):
+              endpoint=None, limit_ms: int | None = None, link: str = "", hold: str | None = None, scoring: str = "ppr",
+              block: str | None = None):
         """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
         standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503. `endpoint` gives the built
         engine file the address VALUES_URL and is a Playwright route handler answering there; `limit_ms` shortens the
         page's wait for it. `link` is a league in the address, as a shared Learn link has it. `hold` is a data file whose
-        requests wait in `page.held`. `page.asked` lists every request that left the site."""
+        requests wait in `page.held`; `block` a script that never loads. `page.asked` lists every request that left the site."""
         cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
         people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
         best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
@@ -375,6 +376,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                        lambda route: route.fulfill(status=200, body=js, content_type="text/javascript"))
         if break_file:
             page.route(lambda url: f"/data/{break_file}" in url, lambda route: route.fulfill(status=503, body=b""))
+        if block:
+            page.route(lambda url: f"/{block}" in url, lambda route: route.abort())
         if hold:
             page.route(lambda url: f"/data/{hold}" in url, lambda route: page.held.append(route))
         page.goto(f"{self.base}/{name}" + ("#numbers/trace" + link if name == "learn.html" else ""), wait_until="load", timeout=30000)
@@ -806,6 +809,65 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         self.assertEqual(page.evaluate("n => DDF.engine.players().find(p => p.n === n).ddf", name), 99.9)
         self.assertEqual(page.evaluate("DDF.engine.settings().roster.K"), 0)
         page.context.close()
+
+    def test_storage_blocked(self):
+        """A browser that blocks site storage (reading either property throws): every page works for the visit, with the
+        standard league's values, and League settings opens and says that changes will not be kept."""
+        engine = [n for n in HTML_PAGES if "ddf-engine-public.js" in (self.pub / n).read_text(encoding="utf-8")]
+        self.assertGreater(len(engine), 9)
+        for name in engine:
+            with self.subTest(page=name):
+                context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+                self.addCleanup(context.close)
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.add_init_script("for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k,"
+                                     " {get() { throw new DOMException('denied', 'SecurityError'); }});")
+                page.route(lambda url: not url.startswith(self.base), lambda route: route.fulfill(status=204, body=b""))
+                page.goto(f"{self.base}/{name}" + ("#numbers/trace" if name == "learn.html" else ""), wait_until="load", timeout=30000)
+                page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=10000)
+                page.wait_for_timeout(500)
+                self.assertGreater(page.evaluate("DDF.engine.players().length"), 600)
+                self.assertIsNone(page.evaluate("DDF.leagueMeta.savedLeague()"))   # the Bookmark button reads it on a click
+                self.assertEqual(errors, [])
+                if name == "values.html":
+                    self.assertGreater(page.locator("#panel-chart tbody tr").count(), 10)
+                if name == "settings.html":
+                    page.route("**/team.html*", lambda route: route.fulfill(status=204, body=b""))
+                    self.assertTrue(page.evaluate(self.LEAGUE_FORM % (1, "PPR")))
+                    page.click("button[aria-label='Increase BENCH']")
+                    self.assertEqual(page.input_value("#lineup-bench"), "8")
+                    self.assertIn("blocking site storage", page.text_content("#settings-status"))
+                    self.assertEqual(page.get_attribute(self.CONTINUE, "aria-disabled"), "false")
+                    page.click(self.CONTINUE)
+                    self.assertEqual(page.evaluate("DDF.engine.settings().roster.BENCH"), 8)
+                context.close()
+
+    def test_settings_when_the_engine_script_does_not_load(self):
+        """League settings says that the league did not load; it does not stay on Loading."""
+        page = self._open("settings.html", block="ddf-engine-public.js")
+        page.wait_for_function("() => document.getElementById('gate-reason').textContent.startsWith('Your league settings did not load.')", timeout=5000)
+        page.context.close()
+
+    def test_the_locked_settings_form_is_dimmed(self):
+        """While the form holds the built-in league it is dimmed; opening it moves nothing."""
+        boxes = "() => [...document.querySelectorAll('main *')].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })"
+        dim = "() => Number(getComputedStyle(document.getElementById('editor')).opacity)"
+        for width in (1280, 375):
+            with self.subTest(width=width):
+                page = self._settings(qb=1, width=width, hold="players.json")
+                page.wait_for_function("() => document.getElementById('gate-reason').textContent === 'Loading your league settings'", timeout=5000)
+                page.wait_for_timeout(300)
+                self.assertLess(page.evaluate(dim), 0.7)
+                locked = page.evaluate(boxes)
+                for route in page.held:
+                    route.continue_()
+                page.wait_for_function(self.LEAGUE_FORM % (1, "PPR"), timeout=10000)
+                page.wait_for_timeout(300)
+                self.assertEqual(page.evaluate(dim), 1)
+                self.assertEqual(page.evaluate(boxes), locked)
+                page.context.close()
 
 
 if __name__ == "__main__":

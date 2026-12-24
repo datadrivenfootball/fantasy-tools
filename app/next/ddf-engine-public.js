@@ -114,8 +114,10 @@
     };
   }
 
-  function readJSON(store, key) { try { return JSON.parse(store.getItem(key) || "null"); } catch (e) { return null; } }
-  function writeJSON(store, key, value) { try { store.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  /* store: "localStorage" or "sessionStorage", by name: with storage blocked, reading the property itself throws. The page
+     then works for the visit, with the standard league. */
+  function readJSON(store, key) { try { return JSON.parse(window[store].getItem(key) || "null"); } catch (e) { return null; } }
+  function writeJSON(store, key, value) { try { window[store].setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
   function fetchJSON(name) {
     return fetch(DATA + name).then(function (res) {
       if (!res.ok) throw new Error(name + ": HTTP " + res.status);
@@ -260,7 +262,7 @@
   /* The reader's own league: the one saved here, or the one their chat link carries through this tab (League settings shows
      it). A page link's league (#route?scoring=..) is someone else's: its lineup is not in the reader's League settings. */
   function applyOwn() {
-    applySaved(readJSON(localStorage, LEAGUE_KEY));
+    applySaved(readJSON("localStorage", LEAGUE_KEY));
     var chat = chatLeague();
     if (chat) setLeague(chat, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
   }
@@ -392,7 +394,7 @@
   }
   /* A chat link's league (sessionStorage ddf:league) prices every page in the tab the same way, for the visit. */
   function chatLeague() {
-    var st = readJSON(sessionStorage, "ddf:league");
+    var st = readJSON("sessionStorage", "ddf:league");
     var s = st && st.settings;
     if (!s || ["standard", "half_ppr", "ppr"].indexOf(s.scoring) < 0 || !Array.isArray(s.slots) || s.slots.length !== 6) return null;
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
@@ -433,17 +435,17 @@
       try { sessionStorage.removeItem(LINK_KEY); } catch (e) { /* nothing stored */ }
       stripLinkContext();
     }
-    writeJSON(localStorage, OV_KEY, {v: 2, basis: {mode: "default"}, values: state.values, names: state.names});
+    writeJSON("localStorage", OV_KEY, {v: 2, basis: {mode: "default"}, values: state.values, names: state.names});
   }
   function push() { changed(); build(); mirror(); }
   function load() {
-    var saved = readJSON(localStorage, OV_KEY);
+    var saved = readJSON("localStorage", OV_KEY);
     state.values = {}; state.names = {}; state.session = false;
     if (saved && (saved.v === 1 || saved.v === 2) && saved.values && typeof saved.values === "object") {
       Object.keys(saved.values).forEach(function (k) { var e = normalizeEntry(saved.values[k]); if (e !== null) state.values[k] = e; });
       state.names = saved.names && typeof saved.names === "object" ? saved.names : {};
     }
-    var link = readJSON(sessionStorage, LINK_KEY);
+    var link = readJSON("sessionStorage", LINK_KEY);
     if (link && typeof link === "object") {
       state.session = true;
       if (link.ours || link.replace) state.values = {};
@@ -457,12 +459,12 @@
     try { link = VL.readValueContext(new URLSearchParams(location.hash.slice(q + 1))); } catch (e) { return false; }
     if (!link || !link.present || (link.complete && link.unread && link.unread.length)) return false;
     var sig = (link.complete ? "full:" : "") + (link.ovText || "");
-    var stored = readJSON(sessionStorage, LINK_KEY);
+    var stored = readJSON("sessionStorage", LINK_KEY);
     if (stored && stored.sig === sig) return false;
     state.session = true;
     if (link.complete) state.values = {};
     if (link.overrides) Object.keys(link.overrides).forEach(function (k) { var e = normalizeEntry(link.overrides[k]); if (e !== null) state.values[k] = e; });
-    writeJSON(sessionStorage, LINK_KEY, {sig: sig, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: sig, values: state.values, replace: true});
     return true;
   }
   var LINK_TOKEN = /(^#|&)s=/;
@@ -479,7 +481,7 @@
     });
     if (!Object.keys(values).length) return false;
     state.values = values; state.names = labels; state.session = true;
-    writeJSON(sessionStorage, LINK_KEY, {sig: "s:" + location.hash.length, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: "s:" + location.hash.length, values: state.values, replace: true});
     return true;
   }
   var overrides = {
@@ -519,7 +521,7 @@
 
   /* ---- league rosters (read only) ---- */
   function savedLeague() {
-    var data = readJSON(localStorage, WS_KEY);
+    var data = readJSON("localStorage", WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
@@ -683,7 +685,7 @@
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON(localStorage, LEAGUE_KEY)); loadTable(); }
+      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY)); loadTable(); }
     });
     loadTable();
     return C;

@@ -122,7 +122,8 @@
     return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null};
   }
   function fromSaved(ix) {
-    var data = readJSON(localStorage, WS_KEY);
+    /*<public>try { if (!localStorage) return null; } catch (e) { return null; }   // storage blocked: reading the property throws
+    </public>*/var data = readJSON(localStorage, WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; });
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;

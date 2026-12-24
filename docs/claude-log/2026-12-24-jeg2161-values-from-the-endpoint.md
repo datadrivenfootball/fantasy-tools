@@ -25,6 +25,14 @@ Independent review of 3b59c89bb asked for four changes, all in the page (the ser
 - Found on the way: Team was blank during the wait (its content is hidden until the league is ready, the message with it);
   a change made before the site files arrived was saved onto the built-in league; names asked for too early stayed empty.
 
+The re-review of b7eb758ee found one bug and one display point, both fixed:
+- **With site storage blocked, no page with values worked.** The engine now reads the saved league while its script loads, and
+  that read threw, so `DDF.engine` was never made. Reads take the store by name and are guarded, also in `ddf-league.js` and
+  `site.js` (public site only). All 11 pages that load the engine now work with the standard league. League settings says
+  "This browser is blocking site storage, so changes here will not carry over to other pages." If the engine script itself
+  does not load, it says that the league did not load instead of staying on "Loading your league settings".
+- **The locked settings form is dimmed** after the same 400 ms as its message.
+
 ### Verified (check named)
 Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell public build, headless Chromium.
 - `tests/node/public_endpoint_check.mjs`: ok. `op=cell` equals the shipped file byte for byte at 4 grid leagues; 4 leagues
@@ -34,11 +42,12 @@ Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell pu
   bases: byte-identical. 170 leagues sampled across the ranges on both bases: schema, fingerprint, linear-fit and
   source-name checks clean.
 - `tests.test_public_endpoint_privacy` against main's merge base: 6 passed; private `get-values` and `mcp` replies unchanged.
-- `tests.test_public_site_render`: 29 passed. 12 single breakages of the page code at 3b59c89bb each fail the test meant for
+- `tests.test_public_site_render`: 32 passed. 12 single breakages of the page code at 3b59c89bb each fail the test meant for
   it. Of the 9 tests added after the review, 8 fail on pages built from 3b59c89bb; `test_a_late_table_for_the_league_before`
   passes there (the guard existed) and fails with either half of the guard removed. Each of the other fixes was also removed
   on its own, and its test fails. In `test_value_pages_fill_in_after_a_late_answer` only Team fails on 3b59c89bb: the other
-  seven pages, find and waivers included, already filled in late.
+  seven pages, find and waivers included, already filled in late. The three tests added after the re-review fail on pages
+  built from b7eb758ee, and with the league guard, the `site.js` guard or the dimming removed.
 - `tests.test_public_build` at the committed head with `PUBLIC_PRIVATE_BASE` set: 32 passed, private pages equal main's.
 - `tests.test_jeg1622_qb_pool_warning` with `PUBLIC_BUILD_REQUIRED=1`: 11 passed, normal and public site.
 - `test_public_privacy`, `test_public_build_gate_bites`, `test_public_data_schema`: 103 passed. `public_privacy.py
@@ -47,6 +56,8 @@ Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell pu
   first at 60.7.
 
 ### Claimed, not confirmed
+- With storage blocked, "clear my league" (`site.js` `wipe`) still throws on its click. It has nothing to clear then, and it
+  is not on the load path, so it is unchanged. Read from the code.
 - The private site's League settings page fills its form from the same `ready`, so a save before the engine loads may
   replace a league there too. Read from the code, not reproduced, and not changed here.
 - Nothing was deployed, so response time, memory and cross-origin calls on Supabase were not measured. The page's 15 s
