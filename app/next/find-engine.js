@@ -67,8 +67,12 @@
     return {shape: shape, expected: depth ? depth.expected : null, weights: f.ui.benchWeights(),
       gate: f.CHART_KEYS.filter(function (k) { return available.has(k); }),
       analyst: analyst.length >= MIN_ANALYST ? analyst : null,
-      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })};
+      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })/*<private>*/,
+      live: Array.from(available)/*</private>*/};
   }
+  /*<private>*/// JEG-2139: a single source with no current values (a chart that is held, or finished for the season) judges nothing:
+  // its empty numbers would read as 0 and pass or fail a trade. DDF Value and the chart average are not single sources.
+  function sourceOff(ctx, v) { return Boolean(ctx.live && !v.avg && v.key.indexOf("ddf_value") !== 0 && ctx.live.indexOf(v.key) < 0); }/*</private>*/
   // The analyst charts' names, for the page's notes ("USA Today", "CBS Sports and USA Today").
   function chartNames(keys) {
     var names = (keys || []).map(function (k) {
@@ -107,9 +111,11 @@
       guardrails: {protectedPositions: [], minBackups: {QB: +minBench.QB || 0, RB: +minBench.RB || 0, WR: +minBench.WR || 0, TE: +minBench.TE || 0},
         minDdfEdge: 0, minUserLineupGain: null, minTheirLineupGain: null, shape: ctx.shape, mine: mineS, theirs: theirS, chartKeys: ctx.gate, ourKey: your.key},
       sanity: ctx.shape ? {shape: ctx.shape, mine: mineS, theirs: theirS, keepMine: true, keepTheirs: true} : null});
-    var judged = Boolean(ctx.shape && ctx.expected && (!their.avg || canAvg) && (!your.avg || canAvg));
-    // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation) or "depth".
-    var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : "depth";
+    /*<private>*/var noSource = sourceOff(ctx, your) || sourceOff(ctx, their);/*</private>*/
+    var judged = Boolean(ctx.shape && ctx.expected && (!their.avg || canAvg) && (!your.avg || canAvg)/*<private>*/ && !noSource/*</private>*/);
+    // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation), "source"
+    // (a picked single source has no current values) or "depth".
+    var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : /*<private>*/noSource ? "source" : /*</private>*/"depth";
     var fitCtx = judged ? {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: your.key, marketKey: their.key,
       chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;
     var mineW = widen(mine), theirW = widen(theirs);
@@ -292,7 +298,7 @@
 
   var shown = function (n) { return Math.abs(n) < 0.05 ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
 
-  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,
+  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, /*<private>*/sourceOff: sourceOff, /*</private>*/searchPartner: searchPartner,
     classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
     chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
 })();

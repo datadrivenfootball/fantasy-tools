@@ -290,17 +290,36 @@
       if (!shape || !expected) return null;
       // Analyst charts = the mean of the analyst charts that run (finder.js withChartAverage), when at least two of the three do.
       /*<private>*/const rows = new Map(Fd.withChartAverage([...ROWS.values()], analyst.length >= MIN_ANALYST ? analyst : []).map(r => [String(r.player_key), r]));
-      FX = {Fd, shape, expected, weights, analyst, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};/*</private>*//*<public>const rows = new Map(Fd.withChartAverage([...ROWS.values()], mkt.length >= MIN_MKT ? mkt : []).map(r => [String(r.player_key), r]));
+      FX = {Fd, shape, expected, weights, analyst, live: avail, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};/*</private>*//*<public>const rows = new Map(Fd.withChartAverage([...ROWS.values()], mkt.length >= MIN_MKT ? mkt : []).map(r => [String(r.player_key), r]));
       FX = {Fd, shape, expected, weights, mkt, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};</public>*/
     } catch (err) { console.warn('Build a Trade: no fit context', err); FX = false; }
     return FX || null;
   }
+  /*<private>*/// JEG-2139: a single source with no current values (held, or finished for the season) judges nothing: its empty
+  // numbers would read as 0 and pass or fail a trade.
+  const sourceOff = (X, id) => { const k = VALUATION_KEY[$(id).value]; return Boolean(k && k !== 'chart_avg' && !k.startsWith('ddf_value') && !X.live.has(k)); };
+  const offNote = X => {
+    const off = [...new Set(['your-valuation', 'their-valuation'].filter(id => sourceOff(X, id)).map(id => valuationLabel($(id).value)))];
+    return off.length ? `${off.join(' and ')} ${off.length > 1 ? 'have' : 'has'} no current values, so this trade can't be judged on ${off.length > 1 ? 'them' : 'it'}. Pick another valuation.` : '';
+  };
+  // JEG-2139 (Jeremy, 2026-12-24, option A): with fewer than two analyst charts current, "Their valuation" starts on Live
+  // market (FantasyCalc), the one trade chart still updating, says so, and goes back by itself. A choice the reader made
+  // (here, or carried from an offer or a chat link) is kept.
+  function startTheirValuation() {
+    const X = fitBase(), note = $('their-note');
+    const auto = Boolean(X && !S.theirChosen && X.analyst.length < MIN_ANALYST && X.live.has('fantasycalc'));
+    if (X && !S.theirChosen) $('their-valuation').value = auto ? 'FantasyCalc' : 'Market';
+    const names = X ? ANALYST.filter(k => !X.live.has(k)).map(chartName) : [];
+    note.hidden = !auto;
+    note.textContent = auto ? `Their valuation is set to Live market (FantasyCalc) because ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have no current values. It goes back to Analyst charts when at least two do.` : '';
+  }/*</private>*/
   const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k))).filter(Boolean) : []; };
   function tradeFit() {
     const X = fitBase();
     if (!X || L.me < 0 || S.partner < 0) return null;
     /*<private>*/const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';
-    if ((ourKey === 'chart_avg' || theirKey === 'chart_avg') && X.analyst.length < MIN_ANALYST) return {missing: 'Analyst charts are not available for this league this week.'};/*</private>*//*<public>const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';
+    if ((ourKey === 'chart_avg' || theirKey === 'chart_avg') && X.analyst.length < MIN_ANALYST) return {missing: 'Analyst charts are not available for this league this week.'};
+    if (offNote(X)) return {missing: offNote(X)};/*</private>*//*<public>const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';
     if ((ourKey === 'perceived' || theirKey === 'perceived') && X.mkt.length < MIN_MKT) return {missing: 'Market Consensus is not available for this league this week.'};</public>*/
     const give = rowsOf(picked('give')), get = rowsOf(picked('get'));
     try {
@@ -390,6 +409,7 @@
     if (val(f.theirValuation)) $('their-valuation').value = val(f.theirValuation);
     const pick = (id, v) => { v = valTok(v); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; };
     pick('your-valuation', P.yourValuation); pick('their-valuation', P.theirValuation);
+    /*<private>*/S.theirChosen = Boolean(val(f.theirValuation) || P.theirValuation);/*</private>*/
     $('partner').innerHTML = L.partners.map(i => `<option value="${i}"${i === S.partner ? ' selected' : ''}>${esc(L.teams[i].name)}</option>`).join('');
     for (const side of ['give', 'get']) { $('any-' + side + '-search').value = ''; $(side + '-search').value = ''; }
     render();
@@ -415,6 +435,7 @@
   }
   function render() {
     const any = S.mode === 'any', waivers = S.kind === 'waivers';
+    /*<private>*/startTheirValuation();/*</private>*/
     document.body.classList.toggle('mode-any', any); document.body.classList.toggle('mode-league', !any); document.body.classList.toggle('kind-waivers', waivers);
     document.querySelectorAll('[data-only],[data-kind]').forEach(el => { el.hidden = (el.dataset.kind && el.dataset.kind !== S.kind) || (el.dataset.only && !show(el.dataset.only)); });
     $('mode-seg').hidden = L.full;
@@ -837,7 +858,7 @@
       else return null;
     }
     /*<private>*/const analystOff = X.analyst.length < MIN_ANALYST;
-    if (ourKey === 'chart_avg' && analystOff) return null;/*</private>*//*<public>const mktOff = X.mkt.length < MIN_MKT;
+    if ((ourKey === 'chart_avg' && analystOff) || (!any && sourceOff(X, 'your-valuation'))) return null;/*</private>*//*<public>const mktOff = X.mkt.length < MIN_MKT;
     if (ourKey === 'perceived' && mktOff) return null;</public>*/
     try {
       const side = X.Fd.teamFit({roster: rowsOf(mine), leaving: rowsOf(give), arriving: rowsOf(get)},
@@ -874,6 +895,7 @@
   function sharedInputs() {
     const X = fitBase(), f = F();
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
+    /*<private>*/if (offNote(X)) return null;/*</private>*/
     const raw = keys => keys.map(k => ROWS.get(String(k))).filter(Boolean);
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
     /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
@@ -981,7 +1003,7 @@
     $('suggest-give').onclick = () => { const k = $('suggest-give').dataset.key; if (k && !S.any.give.includes(k)) S.any.give.push(k); changed(); $('any-get-search').focus(); };
     $('partner').onchange = () => { S.partner = Number($('partner').value); S.lg.get = new Set(); $('get-search').value = ''; changed(); };
     $('your-valuation').onchange = () => changed();
-    $('their-valuation').onchange = () => changed();
+    $('their-valuation').onchange = () => { /*<private>*/S.theirChosen = true;/*</private>*/ changed(); };
     $('styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; S.style = b.dataset.style; S.userStyle = true; writeMessage(); const again = $('styles').querySelector(`[data-style="${b.dataset.style}"]`); if (again) again.focus(); };
     /*<private>*/$('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
     $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };/*</private>*/

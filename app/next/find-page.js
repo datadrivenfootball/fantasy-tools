@@ -131,6 +131,7 @@
     if (!ctx) return;
     /*<private>*/S.chartTotal = ctx.gate.length;/*</private>*/
     S.ctx = ctx;
+    /*<private>*/startTheirValuation(ctx);/*</private>*/
     var list = partners(cur);
     fillPartners(list);
     fillBench(me, ctx);
@@ -145,7 +146,7 @@
     S.sig = sig;
     var token = ++S.token;
     var mine = DDF.find.rowsOf(me), opts = {your: basis().yv, their: basis().tv, sizes: sizes(), minBench: minBench(), held: held(), waivers: waiverPool()};
-    var groups = [], notes = {sanity: 0, guardrail: 0, partial: [], unjudged: false, unjudgedCharts: false, searchedTop: false};
+    var groups = [], notes = {sanity: 0, guardrail: 0, partial: [], unjudged: false, unjudgedCharts: false, /*<private>*/unjudgedSource: false, /*</private>*/ searchedTop: false};
     S.running = true;
     for (var i = 0; i < list.length; i++) {
       $("search-status").textContent = "Searching " + (i + 1) + " of " + list.length + " teams: " + list[i].name + ".";
@@ -156,6 +157,7 @@
       if (res.partial) notes.partial.push(list[i].name);
       if (!res.judged) notes.unjudged = true;
       if (res.unjudged === "charts") notes.unjudgedCharts = true;
+      /*<private>*/if (res.unjudged === "source") notes.unjudgedSource = true;/*</private>*/
       if (res.searched.mine.searched < res.searched.mine.of || res.searched.theirs.searched < res.searched.theirs.of) notes.searchedTop = true;
       var team = list[i], theirRows = DDF.find.rowsOf(list[i]);
       DDF.find.group(res.trades, opts).forEach(function (g) {
@@ -171,9 +173,19 @@
   // Option A (Jeremy 2026-11-18): one analyst chart on hold, so an analyst-chart valuation uses the other two. Said in
   // plain words wherever that valuation is picked; nothing when it is not (DDF on both sides reads no analyst chart).
   /*<private>*/var usesAnalyst = function () { var B = basis(); return B.yv === "Market" || B.tv === "Market"; };
+  // JEG-2139 (Jeremy, 2026-12-24, option A): with fewer than two analyst charts current, "Their valuation" starts on Live
+  // market (FantasyCalc), the one trade chart still updating, says so, and goes back by itself. A choice the reader made is kept.
+  function startTheirValuation(ctx) {
+    if (S.theirChosen) return;
+    S.theirAuto = !ctx.analyst && ctx.gate.indexOf("fantasycalc") >= 0;
+    $("their-valuation").value = defaults["their-valuation"] = S.theirAuto ? "FantasyCalc" : "Market";
+    updateBasisText();
+  }
   function heldNames() { return DDF.find.chartNames(S.ctx && S.ctx.analystMissing); }
   function analystNote() {
     var ctx = S.ctx, missing = ctx && ctx.analystMissing || [];
+    if (S.cur && DDF.league.myTeam() && S.theirAuto && !S.theirChosen) return "Their valuation is set to Live market (FantasyCalc) because "
+      + heldNames() + (missing.length === 1 ? " has" : " have") + " no current values. It goes back to Analyst charts when at least two do.";
     if (!S.cur || !DDF.league.myTeam() || !ctx || !ctx.analyst || !missing.length || !usesAnalyst()) return "";
     return heldNames() + (missing.length === 1 ? " is" : " are") + " on hold this week, so fit on the analyst charts uses "
       + DDF.find.chartNames(ctx.analyst) + ".";
@@ -182,6 +194,10 @@
   // The empty sections say why instead of "no offers".
   /*<private>*/function unjudgedText() {
     var missing = S.ctx && S.ctx.analystMissing || [];
+    if (S.notes && S.notes.unjudgedSource) {
+      var off = ["your-valuation", "their-valuation"].filter(function (id) { return S.ctx && DDF.find.sourceOff(S.ctx, DDF.find.valuation($(id).value)); }).map(optText);
+      return "Fit can’t be judged: " + off.filter(function (n, i) { return off.indexOf(n) === i; }).join(" and ") + (off.length > 1 && off[0] !== off[1] ? " have" : " has") + " no current values. Pick another valuation";
+    }
     if (!(S.notes && S.notes.unjudgedCharts)) return "Fit can’t be judged: this league’s lineup settings are not available";
     return "Fit can’t be judged this week: " + (missing.length ? heldNames() + (missing.length === 1 ? " is" : " are") + " on hold" : "not enough analyst charts are available");
   }/*</private>*//*<public>function unjudgedText() { return "Fit can’t be judged: this league’s lineup settings are not available"; }</public>*/
@@ -464,7 +480,7 @@
     S.defaultSizes = [].slice.call(document.querySelectorAll(".size:checked")).map(function (x) { return x.value; }).join(",");
     var rerun = function () { run(false); };
     $("your-valuation").addEventListener("change", rerun);
-    $("their-valuation").addEventListener("change", rerun);
+    $("their-valuation").addEventListener("change", function () { /*<private>*/S.theirChosen = true; /*</private>*/rerun(); });
     document.querySelectorAll(".size").forEach(function (x) {
       x.addEventListener("change", function () {
         if (!sizes().length) x.checked = true;   // at least one size
@@ -487,6 +503,7 @@
       benchInputs().forEach(function (x) { x.value = 0; });
       $("repeat").value = 20;
       saveMinCharts("0");
+      /*<private>*/S.theirChosen = false;/*</private>*/
       run(false);
     });
     $("repeat").addEventListener("change", render);

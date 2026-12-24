@@ -9,7 +9,7 @@ the page sees a hold (TradeValueCurveControls.getSourceInfo reports them unavail
   "Fit not judged", the note names USA Today and the two charts fit uses, and every Natural fit card's "Them" number
   equals tradeFit recomputed here on an average of those two charts computed in this test (not withChartAverage);
 - the same hold with DDF on both sides: no note (no analyst chart is read);
-- USA Today and FantasyPros on hold (1 of 3): fails closed: no Natural fits, every listed offer is "Fit not judged", and
+- USA Today and FantasyPros on hold (1 of 3), with the analyst charts picked by the reader (JEG-2139): fails closed: no Natural fits, every listed offer is "Fit not judged", and
   the Natural fit empty text says fit can't be judged and names both charts instead of "No offers clear the bar";
 - on 375 the page does not scroll sideways and the empty text is on screen.
 The charts held are picked from the served week (plan()): in a week that already has one on hold, the 2-of-3 case is the
@@ -138,6 +138,8 @@ def _run(viewport, overrides=None, full=True):
                 page.evaluate(SET, ["their-valuation", "Market"])
                 page.wait_for_timeout(300)
                 page.wait_for_function(READY, timeout=120000)
+                # JEG-2139: "Their valuation" now starts on FantasyCalc at 1 of 3; the reader's own pick of the analyst charts
+                # (made just above) is kept and still fails closed.
                 page.evaluate(HOLD, one_hold)
                 page.wait_for_function(READY, timeout=120000)
                 out["one"] = page.evaluate(READ)
