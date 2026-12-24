@@ -241,6 +241,46 @@ def redirect_stub(page: str) -> str:
             f"<body><p><a href=\"{target}\">This page has moved.</a></p></body></html>\n")
 
 
+# JEG-1812 (Jeremy, 2026-12-10): the AI section's Copy button puts one short line on the clipboard that sends the
+# chatbot to this page, which holds the full prompt. Built from connect.html's prompt so the two never drift.
+AI_GUIDE = "ai-instructions.html"
+ROSTER_CONFIG = ROOT / "config" / "roster.json"
+_ROSTER_ORDER = (("QB", "QB"), ("RB", "RB"), ("WR", "WR"), ("TE", "TE"), ("FLEX", "FLEX"), ("SUPERFLEX", "SUPERFLEX"),
+                 ("K", "K"), ("DEF", "DEF"))
+
+
+def roster_text(shape: dict) -> str:
+    """The standard roster in the words ddf-engine.js rosterText() uses ("1 QB, 2 RB, ..., 7 bench")."""
+    parts = [f"{shape[k]} {label}" for k, label in _ROSTER_ORDER if shape.get(k, 0) > 0]
+    return ", ".join(parts + [f"{shape.get('BENCH', 0)} bench"])
+
+
+def ai_guide_text(connect_html: str, shape: dict) -> str:
+    m = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', connect_html, re.S)
+    if not m:
+        raise SystemExit("build_root_pages: connect.html has no prompt-text block for the AI guide")
+    return m.group(1).strip().replace("{{DEFAULT_ROSTER}}", roster_text(shape))
+
+
+def ai_guide_html(text: str) -> str:
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            "<title>DDF · Guide for AI assistants</title></head><body><main>"
+            "<h1>Data Driven Football: guide for AI assistants</h1>"
+            "<p>Someone asked their AI assistant to read this page. Use the instructions below to help them.</p>"
+            '<pre style="white-space:pre-wrap;font:15px/1.5 system-ui,sans-serif">' + html_lib.escape(text, quote=False)
+            + "</pre></main></body></html>\n")
+
+
+def write_ai_guide(dist: Path, source: Path = SOURCE, roster_config: Path = ROSTER_CONFIG) -> Path:
+    import json
+    shape = json.loads(roster_config.read_text(encoding="utf-8"))["roster_shape"]
+    out = dist / AI_GUIDE
+    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), shape)),
+                   encoding="utf-8")
+    return out
+
+
 def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engine_page: Path = ENGINE_PAGE,
           root_pages=ROOT_PAGES) -> list[Path]:
     engine_html = engine_page.read_text(encoding="utf-8") if engine_page.exists() else None
@@ -266,6 +306,8 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engi
         out = dist / SLEEPER_PLAYERS
         out.write_text(json.dumps(sleeper_players(), separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         written.append(out)
+    if "connect.html" in root_pages:
+        written.append(write_ai_guide(dist, source))
     preload = engine_data_files(dist)
     for name in root_pages:
         out = dist / name
