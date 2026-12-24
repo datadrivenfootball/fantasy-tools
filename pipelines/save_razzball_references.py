@@ -182,6 +182,10 @@ def build_razzball_rows(
     pulled_at = utc_now()
 
     for row in rows:
+        # JEG-2174: an imported snapshot also holds players Razzball no longer lists, on
+        # their last number. Saving one would make him look listed again, for good.
+        if row.get("carried_from"):
+            continue
         name = str(row.get("player_name") or row.get("player") or "").strip()
         pos = str(row.get("pos") or "").strip().upper() or None
         if not name:

@@ -464,6 +464,7 @@
         espn_ppg: player.espn_ppg || null,
         rz_ppg: player.rz_ppg || null,
         rz_held: player.rz_held || null,
+        rz_carried_from: player.rz_carried_from || null,
         cbsros_ppg: player.cbsros_ppg || null,
         projectionSource: player.espn_ppg ? "ESPN" : null,
         // GAP-025: ESPN projects 0 (injured/out); not set when ESPN has no row.
