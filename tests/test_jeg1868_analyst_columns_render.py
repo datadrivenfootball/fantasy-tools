@@ -43,7 +43,7 @@ SET_CURRENT = r"""([current, settings, pins]) => {
   if (!C.__orig) { C.__orig = C.getSourceInfo; C.__rows = C.getAllRows; }
   const ALL = ['cbs', 'usatoday', 'fantasypros'], FACTOR = {cbs: 0.8, usatoday: 1.0, fantasypros: 1.3};
   const LOW_DDF = 30.0;    // pin_low: gap = (0.8+1.3)/2 * 30 - 30 = 1.5 < NOISE_FLOOR=2.0
-  const MISS_DDF = 60.0;   // pin_missing: forced non-null ddf so the missing-chart effect is visible
+  const HIGH_DDF = 100.0;
   C.getSourceInfo = o => {
     const info = C.__orig(o).filter(i => !ALL.includes(i.key));
     return info.concat(ALL.map(key => ({key, available: current.includes(key)})));
@@ -53,7 +53,7 @@ SET_CURRENT = r"""([current, settings, pins]) => {
     const pkey = String(r.player_key);
     let ddf = values.ddf_value;
     if (pins && pins.low && pkey === String(pins.low)) { ddf = LOW_DDF; values.ddf_value = LOW_DDF; }
-    if (pins && pins.missing && pkey === String(pins.missing)) { ddf = MISS_DDF; values.ddf_value = MISS_DDF; }
+    if (pins && pins.high && pkey === String(pins.high)) { ddf = HIGH_DDF; values.ddf_value = HIGH_DDF; }
     const missingKey = pins && pins.missing && pkey === String(pins.missing) ? current[0] : null;
     ALL.forEach(k => {
       const isMissing = k === missingKey;
@@ -89,21 +89,18 @@ ORACLE = r"""([league, current, pins]) => {
   const FACTOR = {cbs: 0.8, usatoday: 1.0, fantasypros: 1.3};
   const NOISE_FLOOR = window.TS ? TS.NOISE_FLOOR : 2.0;
   const LOW_DDF = 30.0;   // must match SET_CURRENT
-  const MISS_DDF = 60.0;  // must match SET_CURRENT
   const fx = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
   const rows = C.getAllRows().filter(r => ['QB', 'RB', 'WR', 'TE'].includes(r.pos));
   const byKey = new Map(rows.map(r => [String(r.player_key), r]));
   const mine = league.teams[0];
   const avgs = {}, badges = [];
-  mine.players.forEach(e => {
-    if (!e.key) return;
+  DDF.league.myTeam().players.filter(p => !p.unpriced).forEach(e => {
     const pkey = String(e.key);
     const r = byKey.get(pkey);
     if (!r) return;
     // ddf_value: use pinned constants for pin_low and pin_missing
     let ddf = r.values.ddf_value;
     if (pins && pins.low && pkey === String(pins.low)) ddf = LOW_DDF;
-    if (pins && pins.missing && pkey === String(pins.missing)) ddf = MISS_DDF;
     if (!Number.isFinite(ddf)) return;
     // first current chart is null for pin_missing player (complete=false)
     const missingKey = pins && pins.missing && pkey === String(pins.missing) ? current[0] : null;
@@ -175,7 +172,7 @@ class ExploreAnalystColumnsTest(unittest.TestCase):
         pin_missing_key = str(players[0]["key"])
         # pin_low: second-to-last player; real ddf_value replaced by 30.0 → gap=1.5 always sub-floor.
         pin_low_key = str(players[-2]["key"])
-        pins = {"low": pin_low_key, "missing": pin_missing_key}
+        pins = {"low": pin_low_key, "missing": pin_missing_key, "high": str(players[1]["key"])}
 
         def case(page, league):
             out = []
@@ -195,6 +192,7 @@ class ExploreAnalystColumnsTest(unittest.TestCase):
             self.assertEqual(actual_badges, set(oracle["badges"]),
                              f"{label}: badge set mismatch; oracle={sorted(oracle['badges'])}, "
                              f"actual={sorted(actual_badges)}")
+            self.assertIn(pins["high"], oracle["badges"], label)
             # pin_low must never be in the expected badge set (gap=1.5 < NOISE_FLOOR=2.0)
             self.assertNotIn(pin_low_key, oracle["badges"],
                              f"{label}: pin_low player (ddf=30, gap=1.5) should not reach noise floor")
