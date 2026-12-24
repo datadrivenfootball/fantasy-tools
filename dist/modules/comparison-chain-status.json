@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-24T04:43:04.431137+00:00",
+  "run_at": "2026-12-24T05:56:19.994291+00:00",
   "nfl_week": 16,
   "sources": {
-    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/QB list 31 -> 15: dropped anthony richardson, baker mayfield, bo nix, geno smith, jacoby brissett, jj mccarthy, joe milton iii, justin herbert, lamar jackson, malik willis, mason rudolph, matthew stafford, sam darnold, shedeur sanders, spencer rattler, tommy devito; added none | fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 46: dropped alvin kamara, audric estime, devin singletary, emanuel wilson, isiah pacheco, jaylen wright, jk dobbins, jonathon brooks, keaton mitchell, mike washington jr, rachaad white, raheim sanders, tyrone tracy jr, will shipley; added none | fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 48: dropped adonai mitchell, aj brown, antonio williams, brandon aiyuk, brian thomas jr, cooper kupp, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, mack hollins, malachi fields, romeo doubs, ryan flournoy, tank dell, ted hurst iii, tre tucker, treylon burks, xavier hutchinson, xavier worthy; added none | fantasycalc-full-12-qb1-section full_12_qb1/TE list 27 -> 15: dropped aj barner, cade otton, dallas goedert, dalton schultz, darren waller, mark andrews, michael mayer, mike gesicki, pat freiermuth, sam roush, tommy tremble, tyler higbee; added none)",
+    "usatoday": "HELD at stage 'review' (red, review hold): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+    "fantasycalc": "promoted 3/3",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -22,14 +22,7 @@
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {
-    "fantasycalc": [
-      "fantasycalc-full-12-qb1-section full_12_qb1/QB list 31 -> 15: dropped anthony richardson, baker mayfield, bo nix, geno smith, jacoby brissett, jj mccarthy, joe milton iii, justin herbert, lamar jackson, malik willis, mason rudolph, matthew stafford, sam darnold, shedeur sanders, spencer rattler, tommy devito; added none",
-      "fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 46: dropped alvin kamara, audric estime, devin singletary, emanuel wilson, isiah pacheco, jaylen wright, jk dobbins, jonathon brooks, keaton mitchell, mike washington jr, rachaad white, raheim sanders, tyrone tracy jr, will shipley; added none",
-      "fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 48: dropped adonai mitchell, aj brown, antonio williams, brandon aiyuk, brian thomas jr, cooper kupp, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, mack hollins, malachi fields, romeo doubs, ryan flournoy, tank dell, ted hurst iii, tre tucker, treylon burks, xavier hutchinson, xavier worthy; added none",
-      "fantasycalc-full-12-qb1-section full_12_qb1/TE list 27 -> 15: dropped aj barner, cade otton, dallas goedert, dalton schultz, darren waller, mark andrews, michael mayer, mike gesicki, pat freiermuth, sam roush, tommy tremble, tyler higbee; added none"
-    ]
-  },
+  "list_changes": {},
   "held_detail": {
     "cbs": {
       "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -60,9 +53,9 @@
       "rolled_back": 0
     },
     "usatoday": {
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-      "reason": "failed at stage 'promote'",
-      "stage": "promote",
+      "detail": "usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+      "reason": "review hold",
+      "stage": "review",
       "kept_section": {
         "present": true,
         "week_designated": "Week 12",
@@ -81,7 +74,7 @@
       "sections": [
         "fantasycalc"
       ],
-      "detail": "379/500 values match exactly across 6 columns; 121 values differ, 0 outside the movement band; 163 live players not stored, 0 stored players not live (above the list's churn line); 33 players entered or left the bottom of the list since the save (churn)",
+      "detail": "65/500 values match exactly across 6 columns; 435 values differ, 0 outside the movement band; 163 live players not stored, 0 stored players not live (above the list's churn line); 33 players entered or left the bottom of the list since the save (churn)",
       "hold_severity": "red",
       "week": 16
     },
@@ -117,14 +110,14 @@
     "usatoday": {
       "source": "usatoday",
       "status": "held",
-      "stage": "promote",
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
+      "stage": "review",
+      "detail": "usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
-      "held": false,
-      "held_reason": "failed at stage 'promote'",
-      "failed_stage": "promote",
+      "held": true,
+      "held_reason": "review hold",
+      "failed_stage": "review",
       "rolled_back": 0,
       "rolled_back_records": [],
       "kept_section": {
@@ -140,15 +133,10 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/QB list 31 -> 15: dropped anthony richardson, baker mayfield, bo nix, geno smith, jacoby brissett, jj mccarthy, joe milton iii, justin herbert, lamar jackson, malik willis, mason rudolph, matthew stafford, sam darnold, shedeur sanders, spencer rattler, tommy devito; added none | fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 46: dropped alvin kamara, audric estime, devin singletary, emanuel wilson, isiah pacheco, jaylen wright, jk dobbins, jonathon brooks, keaton mitchell, mike washington jr, rachaad white, raheim sanders, tyrone tracy jr, will shipley; added none | fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 48: dropped adonai mitchell, aj brown, antonio williams, brandon aiyuk, brian thomas jr, cooper kupp, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, mack hollins, malachi fields, romeo doubs, ryan flournoy, tank dell, ted hurst iii, tre tucker, treylon burks, xavier hutchinson, xavier worthy; added none | fantasycalc-full-12-qb1-section full_12_qb1/TE list 27 -> 15: dropped aj barner, cade otton, dallas goedert, dalton schultz, darren waller, mark andrews, michael mayer, mike gesicki, pat freiermuth, sam roush, tommy tremble, tyler higbee; added none",
+      "detail": "promoted 3/3",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": [
-        "fantasycalc-full-12-qb1-section full_12_qb1/QB list 31 -> 15: dropped anthony richardson, baker mayfield, bo nix, geno smith, jacoby brissett, jj mccarthy, joe milton iii, justin herbert, lamar jackson, malik willis, mason rudolph, matthew stafford, sam darnold, shedeur sanders, spencer rattler, tommy devito; added none",
-        "fantasycalc-full-12-qb1-section full_12_qb1/RB list 60 -> 46: dropped alvin kamara, audric estime, devin singletary, emanuel wilson, isiah pacheco, jaylen wright, jk dobbins, jonathon brooks, keaton mitchell, mike washington jr, rachaad white, raheim sanders, tyrone tracy jr, will shipley; added none",
-        "fantasycalc-full-12-qb1-section full_12_qb1/WR list 71 -> 48: dropped adonai mitchell, aj brown, antonio williams, brandon aiyuk, brian thomas jr, cooper kupp, demario douglas, elic ayomanor, germie bernard, harrison wallace, jerry jeudy, josh cameron, keon coleman, mack hollins, malachi fields, romeo doubs, ryan flournoy, tank dell, ted hurst iii, tre tucker, treylon burks, xavier hutchinson, xavier worthy; added none",
-        "fantasycalc-full-12-qb1-section full_12_qb1/TE list 27 -> 15: dropped aj barner, cade otton, dallas goedert, dalton schultz, darren waller, mark andrews, michael mayer, mike gesicki, pat freiermuth, sam roush, tommy tremble, tyler higbee; added none"
-      ]
+      "list_change_warnings": []
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -176,7 +164,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7704 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7716 values)",
       "promoted": 1,
       "sections": 1
     },
