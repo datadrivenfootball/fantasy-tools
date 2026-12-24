@@ -260,5 +260,15 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   validation (`test_week_history` "prior week identical to the served
   values") correctly refused to publish.
   Capture weeks (`capture_calendar` in the CBS ROS and Razzball savers) use
-  the same New York day; `pipelines/lib/projection_capture.py` phase and
-  due-window math is still UTC (JEG-2045).
+  the same New York day, and so do `projection_capture.capture_phase`
+  (Sunday = the New York Sunday) and `required_cells` (the current week is
+  `capture_week(now)`). The due times stay UTC clock times on the week's
+  dates, because the schedules they follow (pg_cron) run in GMT (JEG-1377).
+  JEG-2045 (2026-12-22): before JEG-2044 eight CBS and four Razzball
+  Monday-night pulls held the next week's midweek slot. Weeks 13-16 were
+  re-filed or removed (stage 1 of `tools/jeg2045_redate_captures.py`, backup
+  in `source_projection_captures_jeg2045_backup`); the seven batches of
+  weeks 7-12 (stage 2) follow once the dated `EXCEPTED_GAPS` for the slots
+  they empty (cbs week 12, razzball weeks 8 and 10: captures lost to the UTC
+  bug) are on main (Jeremy 2026-12-22, "A"). Saturday-night pulls (Sunday in UTC)
+  still hold some `sunday` slots; see the follow-up on JEG-2045.

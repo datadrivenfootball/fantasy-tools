@@ -124,9 +124,11 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
   action returns the gh token act gets as `GITHUB_TOKEN`, so main publications
   push as Jeremy. Set `DDF_USE_APP_TOKEN=1` to use the real App instead.
 
-## Code merges while CI is down
+## Code merges
 
-Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
+Since 2026-12-23 (JEG-2101) either full gate on the exact head clears a PR: this
+Mac gate, or GitHub's `preview` and `v2-render` (AGENTS.md, Review and merge).
+A Mac failure on that head blocks. A Mac gate that is still running does not.
 
 1. Push your branch and open a PR (not a draft) against main, as usual.
 2. The poller gates it automatically: `ci/local/triggers.py` starts
@@ -138,8 +140,9 @@ Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
    gates in arrival order, and exits 3 if a gate for the same PR and sha is
    already waiting or running (see "Gate lock and queue").
 3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
-   open, not a draft, mergeable, and the gate passed at its current head; then
-   it squash-merges with `--admin`, pinned to that commit, one merge at a time.
+   open, not a draft, mergeable, and either gate passed at its current head
+   with no Mac failure there; when GitHub skipped the build and tests as
+   docs-only, every file must be docs. Then it squash-merges with `--admin`, pinned to that commit, one merge at a time.
    Do not call `gh pr merge` directly.
 4. Post the gate result on the Linear ticket.
 

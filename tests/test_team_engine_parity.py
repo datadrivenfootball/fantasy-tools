@@ -63,6 +63,9 @@ ORACLE = r"""(league) => {
     const v = {...r.values}; CH.forEach(k => { if (est[k]) v[k] = 0; }); return {...r, values: v}; });
   // complete = every DDF starter has a value on that chart (a bench player without one adds nothing)
   const onChart = (t, rows, key) => t.L.starters.every(r => { const x = rows[t.rows.indexOf(r)]; return typeof x.values[key] === 'number' && isFinite(x.values[key]); });
+  const info = C.getSourceInfo();
+  const on = ['cbs', 'usatoday', 'fantasypros'].filter(k => info.some(x => x.key === k && x.available));
+  const current = on.length >= 2 ? on : [];
   const teams = league.teams.map((t, i) => {
     const got = [];
     t.players.forEach(e => {
@@ -71,7 +74,8 @@ ORACLE = r"""(league) => {
       if (r && !got.includes(r)) got.push(r);
     });
     const L = F.lineupValue(got, shape, 'ddf_value');
-    const chart = F.withChartAverage(listed(got), ['cbs', 'usatoday', 'fantasypros']);
+    // JEG-1862 (Jeremy 2026-11-18, option A): the current analyst charts, none below two of three.
+    const chart = F.withChartAverage(listed(got), current);
     const A = F.lineupValue(chart, shape, F.MARKET_KEY);
     const V = F.lineupValue(chart, shape, 'fantasycalc');
     return {i, name: t.name, rows: got, chart, L, A, V};
@@ -89,7 +93,9 @@ ORACLE = r"""(league) => {
     if (ms > 0) posTiers[p] = tierOf(score / ms);
   });
   const n = teams.length, a = Math.round(n / 3), b = Math.round(2 * n / 3);
-  const cols = {starter: t => t.L.starterValue, analystStarter: t => t.A.starterValue, roster: t => t.L.total, analystRoster: t => t.A.total};
+  // With no analyst value the two columns are not shown at all (Jeremy, 2026-12-23).
+  const cols = {starter: t => t.L.starterValue, roster: t => t.L.total};
+  if (teams.some(t => t.A.total > 0)) Object.assign(cols, {analystStarter: t => t.A.starterValue, analystRoster: t => t.A.total});
   const table = {};
   teams.forEach(t => {
     table[t.name] = {};
@@ -123,7 +129,9 @@ READ_TEAM = r"""() => {
     const td = [...tr.cells];
     const name = td[0].childNodes[0].textContent.trim();
     const cell = c => [c.querySelector('.cell > span').textContent.replace('*', '').trim(), c.querySelector('.tier').textContent.trim()];
-    table[name] = {starter: cell(td[1]), analystStarter: cell(td[2]), roster: cell(td[3]), analystRoster: cell(td[4])};
+    const heads = [...document.querySelectorAll('.team-table thead th')].filter(th => !th.hidden).map(th => th.querySelector('button').dataset.sort);
+    table[name] = {};
+    heads.slice(1).forEach((k, i) => { table[name][k] = cell(td[i + 1]); });
   });
   return {starter: num(document.getElementById('val-starter')), roster: num(document.getElementById('val-roster')), posTiers, table};
 }"""
