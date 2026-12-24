@@ -131,8 +131,7 @@
         p = byTeam[normTeam(m.team) + "|DST"] || null;
         if (p) {
           // Record the alias so a link saved before this fix (with the old source
-          // key) still resolves through byKey. Full draft-state backward compat
-          // requires draft-core.js to read keyAliases; see JEG-2131 learnings.
+          // key) still resolves: draft-app.js moves its saved keys (migrateStateKeys).
           var aliasKey = (m.source === "espn" ? "espn:" : "fp:") + m.source_player_id;
           if (aliasKey !== p.key) { byKey[aliasKey] = p; keyAliases[aliasKey] = p.key; }
         }

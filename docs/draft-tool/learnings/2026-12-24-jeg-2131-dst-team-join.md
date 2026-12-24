@@ -37,7 +37,7 @@ A saved link stores player keys in `state.picks`. Before this fix:
 - ESPN duplicate: key `espn:-16002` → still canonical after fix. **Links with
   this key still work.**
 - FP duplicate: key `fp:8030` → no longer in `bundle.players` after fix.
-  **Links with this key lose the DST pick** unless the app maps old keys.
+  Links with this key would lose the DST pick, so the app maps old keys (below).
 
 **Implemented in JEG-2131:** `draft-app.js` now calls `migrateStateKeys(state, bundle.keyAliases)`
 in `rebuild()` before `buildModel`. This maps old keys in `picks`, `overrides`,
@@ -52,20 +52,17 @@ defense. The migration is a no-op when no old keys are present.
 
 ## Before/after comparison (real data, 2026-12-24)
 
-Only ESPN rows are in the live database; no FantasyPros ECR rows yet.
+Both versions of `assemble` ran on the same rows the live page loads, ESPN and
+FantasyPros together:
 
 | | origin/main | branch |
 |---|---|---|
-| DST rows | 32 | 32 |
-| Non-DST rows | 568 | 568 |
-| keyAliases | 0 | 0 |
-
-Non-DST rows are identical. When FP ECR data is added:
-
-| | origin/main | branch |
-|---|---|---|
-| DST rows | ~64 (duplicated) | 32 |
+| Players | 1,037 | 1,005 |
+| DST rows | 64 (each defense twice) | 32 |
+| Non-DST rows | 973 | 973, all identical |
 | keyAliases | 0 | 32 |
+
+No non-DST player's ours, market or platform price changes.
 
 ## Tests added
 

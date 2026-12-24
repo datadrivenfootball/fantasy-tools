@@ -44,3 +44,6 @@ Links saved before the fix with an FP DST key (`fp:8030`) will not find the
 player after the fix (key becomes `espn:-16002`). `bundle.keyAliases` maps the
 old key to the new one. Full resolution requires a `draft-core.js` change in a
 follow-up if Jeremy has affected links. See learnings file for details.
+
+Done later on this branch: `draft-app.js` moves the old keys itself (`migrateStateKeys`), so no
+`draft-core.js` change is needed.

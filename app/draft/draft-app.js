@@ -104,10 +104,7 @@
   //
   // Collision rule: if both the old key and the new key are already present
   // in the same field, the new key's value wins and the old key entry is
-  // dropped.  For picks this means: a defense sold under its old key is
-  // treated as the same player as one sold under the new key; whichever pick
-  // comes later in the array (i.e. the entry that uses the new key, or was
-  // recorded after the alias) is kept, and the earlier duplicate is removed.
+  // dropped, wherever it sits in the list.
   // A second sale of the same defense is never created.
   //
   // The migration writes through to app.state in place and runs every time
