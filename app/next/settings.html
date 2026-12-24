@@ -136,11 +136,11 @@ if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.
   setTimeout(barSummary,400);
   sumUp();barSummary();
   /* JEG-1622 (Jeremy, 2026-11-11): warn, never change values, when the lineup needs more QB starters than the NFL has teams.
-     Threshold: QB slots x teams > 32. SUPERFLEX is not counted: it can hold any position. */
-  var NFL_TEAMS=32;
+     Threshold: QB slots x teams > 32. SUPERFLEX is not counted: it can hold any position.
+     Rule text lives in DDFQbPoolNote (app/v2/qb-pool-note.js), shared with the Values page. */
   function qbPool(){
-    var n=parseInt(document.getElementById('lineup-qb').value,10)||0,t=parseInt(document.getElementById('teams').value,10)||0,need=n*t;
-    var text=need>NFL_TEAMS?need+' QB starters are needed ('+n+' QB at '+t+' teams) and the NFL has '+NFL_TEAMS+' teams. The last starters are priced low. This note does not change any values.':'';
+    var n=parseInt(document.getElementById('lineup-qb').value,10)||0,t=parseInt(document.getElementById('teams').value,10)||0;
+    var text=window.DDFQbPoolNote?DDFQbPoolNote(n,t):'';
     /* Beside the QB box, and in the one-line summary an imported league shows instead of the form; only one is ever visible.
        Both stay in the page while empty and change only with the text, so a screen reader hears each change once. */
     ['qb-pool-note','qb-pool-sum'].forEach(function(id){var e=document.getElementById(id);if(e.textContent!==text)e.textContent=text});
@@ -190,6 +190,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')document.que
 document.addEventListener('click',function(e){document.querySelectorAll('details.info[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
 </script>
 <!-- ddf-engine -->
+<script src="v2/qb-pool-note.js" defer></script>
 <script src="v2/finder.js" defer></script>
 <script src="v2/team-summary.js" defer></script>
 <script src="ddf-engine.js" defer></script>
