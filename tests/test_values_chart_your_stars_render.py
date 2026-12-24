@@ -129,24 +129,39 @@ class YourStarsTest(unittest.TestCase):
       const b = box(st), ix = Math.max(0, Math.min(b.x + b.width, dia.x + dia.width) - Math.max(b.x, dia.x)),
             iy = Math.max(0, Math.min(b.y + b.height, dia.y + dia.height) - Math.max(b.y, dia.y));
       const cx = dia.x + dia.width / 2, cy = dia.y + dia.height / 2, sx = b.x + b.width / 2, sy = b.y + b.height / 2;
-      return {i, overlap: ix * iy / (dia.width * dia.height), dist: Math.hypot(sx - cx, sy - cy), r: b.width / 2}; }"""
+      const base = box(g.querySelector('circle')), by = base.y + base.height / 2;
+      return {i, overlap: ix * iy / (dia.width * dia.height), dist: Math.hypot(sx - cx, sy - cy), r: b.width / 2,
+              dx: Math.abs(sx - cx), baseGap: Math.abs(sy - by) - b.height / 2 - base.height / 2,
+              top: b.y, bottom: b.y + b.height, H: document.querySelector('#vchart').viewBox.baseVal.height}; }"""
 
     def test_star_and_override_diamond_both_read(self):
-        """Review finding on #1622: the star was drawn over the Override diamond on the same spot."""
+        """Review findings on #1622: the star was drawn over the Override diamond, then slid left onto another rank."""
         for w, h, mobile in ((1280, 900, False), (375, 812, True)):
             with self._page(w, h, mobile) as (page, _):
                 self._seed_league(page)
                 key = page.evaluate("DDFValues.D.filter(p => p.star)[1].key")
-                page.evaluate("k => DDF.engine.overrides.set(k, DDF.engine.player(k).ddf + 6)", key)
-                page.wait_for_function("k => DDFValues.D.some(p => p.key === k && p.ov && p.star)", arg=key, timeout=10000)
-                page.wait_for_timeout(300)
-                o = page.evaluate(self.OVR)
-                self.assertIsNotNone(o, f"{w}px: the override diamond is drawn")
-                self.assertGreaterEqual(o["i"], 0)
-                self.assertIn("overlap", o, f"{w}px: the overridden player of yours still has a DDF star ({o})")
-                self.assertLessEqual(o["overlap"], 0.1, f"{w}px: the star leaves the diamond visible ({o})")
-                self.assertLessEqual(o["dist"], 3 * o["r"], f"{w}px: the star stays next to its point ({o})")
-                self._check(page, f"{w}px with override")
+                model = page.evaluate("k => DDF.engine.player(k).ddf", key)
+                for count in ("25", "50", "All"):
+                    page.click(f'button[data-count="{count}"]')
+                    # Up, down a little, and close to the bottom edge, where the star has no room below the diamond.
+                    for value in (model + 6, model - 3, 0.5):
+                        if value == 0.5 and count != "All":
+                            continue  # ranked outside the first 50
+                        at = f"{w}px, {count} players, override {value:.1f}"
+                        page.evaluate("([k, v]) => DDF.engine.overrides.set(k, v)", [key, value])
+                        page.wait_for_function("([k, v]) => DDFValues.D.some(p => p.key === k && p.star && p.ov "
+                                               "&& Math.abs(p.ddf - v) < 0.06)", arg=[key, value], timeout=10000)
+                        page.wait_for_timeout(300)
+                        o = page.evaluate(self.OVR)
+                        self.assertIsNotNone(o, f"{at}: the override diamond is drawn")
+                        self.assertGreaterEqual(o["i"], 0)
+                        self.assertIn("overlap", o, f"{at}: the overridden player of yours still has a DDF star ({o})")
+                        self.assertLessEqual(o["dx"], 0.5, f"{at}: the star stays on its own rank ({o})")
+                        self.assertLessEqual(o["overlap"], 0.1, f"{at}: the star leaves the diamond visible ({o})")
+                        self.assertGreaterEqual(o["baseGap"], 0, f"{at}: the star is clear of the base circle ({o})")
+                        self.assertGreaterEqual(o["top"], -3, f"{at}: not cut off at the top ({o})")
+                        self.assertLessEqual(o["bottom"], o["H"] - 57, f"{at}: not cut off at the bottom ({o})")
+                    self._check(page, f"{w}px with override, {count} players")
 
     ALIGN = """() => { const mid = el => { const r = document.createRange(); r.selectNodeContents(el);
         const b = [...r.getClientRects()].filter(x => x.width > 0).pop(); return (b.top + b.bottom) / 2; };

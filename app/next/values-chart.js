@@ -107,9 +107,11 @@ function render(){
  });
  /* JEG-1760: a star on every point of yours, on every checked series, at every count and zoom. The name labels above
     are best-effort (DDF series only, dropped when they collide), so they cannot be the only mark. On an overridden DDF
-    point the star sits up and left of the Override diamond (its label is to the right), so both read. */
+    point the star keeps its own rank (same x) and sits above or below the Override diamond, clear of the base circle. */
  const SR=narrow?r+8:r+6,starD=(cx,cy)=>{let d='';for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,rr=j%2?SR*.45:SR;d+=(j?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'};
- series.forEach(([k])=>shown.forEach((o,i)=>{if(!o.p.star)return;const v=pv(o.p,k);if(v===null)return;const os=narrow?11:8,ov=k==='ddf'&&o.p.ov;svg+=`<path class="vstar" data-k="${k}" data-i="${i}" d="${starD(ov?x(i)-os-SR+2:x(i),ov?y(v)-os*.6:y(v))}" fill="#b9470f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" pointer-events="none" aria-hidden="true"/>`}));
+ const starY=(py,pb)=>{const away=pb<py?1:-1,off=(narrow?11:8)+SR-(away<0?2:0),gap=SR+r+2;if(py<0||py>BL)return py+away*off;
+  const c=[py+away*off,py-away*off,pb-away*gap].find(q=>q-SR>=-3&&q+SR<=H-58&&Math.abs(q-pb)>=gap-.01);return c===undefined?py+away*off:c};
+ series.forEach(([k])=>shown.forEach((o,i)=>{if(!o.p.star)return;const v=pv(o.p,k);if(v===null)return;const ov=k==='ddf'&&o.p.ov;svg+=`<path class="vstar" data-k="${k}" data-i="${i}" d="${starD(x(i),ov?starY(y(v),y(o.p.base)):y(v))}" fill="#b9470f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" pointer-events="none" aria-hidden="true"/>`}));
  if(!few&&!series.some(s=>s[0]==='ddf')){shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<text x="${x(i)+dx(i)}" y="${y(pv(o.p,prim)||0)-16}" text-anchor="${anchor(i)}" paint-order="stroke" stroke="#fff" stroke-width="4" font-size="${fs}" font-weight="700" fill="#142b25">${label(o.p)}</text>`})}
  shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<circle cx="${x(i)}" cy="${y(pv(o.p,prim)||0)}" r="11" fill="none" stroke="#e96528" stroke-width="3"/>`});
  if(focusIdx>=n)focusIdx=Math.max(0,n-1);
