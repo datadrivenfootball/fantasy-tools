@@ -240,10 +240,12 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     context.close()
         self.assertEqual(sorted(clicked), ["ai.html", "connect.html", "find.html", "index.html", "values.html"])
 
-    def test_copy_full_note_sits_under_the_row(self):
-        """JEG-1812: the "Copy the full prompt" note is a line under the AI band's row, never a squeezed column in it."""
+    def test_ai_band_is_never_squeezed(self):
+        """JEG-1812: the "Copy the full prompt" note is a line under the AI band's row, never a squeezed column in it,
+        and the intro text keeps a readable width. Just above the shared 900 px breakpoint (901 to about 970 px) it
+        is still 130 to 200 px wide on all four pages, so no width there is listed."""
         for page_name in ("connect.html", "find.html", "index.html", "values.html"):
-            for width in (1280, 768, 375):
+            for width in (1280, 1024, 900, 820, 768, 700, 600, 375):
                 with self.subTest(page=page_name, width=width):
                     context = self.browser.new_context(viewport={"width": width, "height": 900})
                     try:
@@ -253,9 +255,11 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                         page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
                         box = page.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
                             const note = r('.copy-full-note'), row = r('.aiband .ai-in');
-                            return {gap: note.top - row.bottom, note: note.width, row: row.width}; }""")
+                            return {gap: note.top - row.bottom, note: note.width, row: row.width,
+                                    intro: r('.aiband .ai-in > p').width}; }""")
                         self.assertGreaterEqual(box["gap"], 0, box)
                         self.assertGreater(box["note"], box["row"] / 2, box)
+                        self.assertGreaterEqual(box["intro"], 200, box)
                     finally:
                         context.close()
 
