@@ -287,6 +287,9 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             rosters = json.loads((SLEEPER_FX / "rosters.json").read_text(encoding="utf-8"))
             self.assertEqual((kept["source"], kept["leagueId"], len(kept["teams"])),
                              ("sleeper", SLEEPER_LEAGUE, len(rosters)))
+            stars = ["Josh Allen", "Patrick Mahomes", "Lamar Jackson", "Jared Goff"]   # one per fixture roster, in order
+            for team, star in zip(kept["teams"], stars):
+                self.assertIn(star, json.dumps(team["players"]), f"{team['name']}: ids were not turned into names")
             self.assertEqual(errors, [])
         finally:
             context.close()
