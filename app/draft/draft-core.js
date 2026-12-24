@@ -18,7 +18,10 @@
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
 //   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room",
 //   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
-//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
+//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js),
+//   snake (only in a snake draft, JEG-1959): {draftType: "snake", draftOrder:
+//   [team index per round-1 slot], thirdRoundReversal}; picks then run in
+//   draft order with price 0}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
 //   scoringLabel, notes}
@@ -195,6 +198,18 @@
       analystRanksPaste: "", manualTargets: {}, manualFades: {} };
   }
 
+  // Round-1 order: team indices, each team once. Anything else becomes the
+  // order of the team list.
+  function normalizeDraftOrder(order, nTeams) {
+    var list = [], seen = {};
+    for (var i = 0; i < nTeams; i += 1) list.push(i);
+    var ok = Array.isArray(order) && order.length === nTeams && order.every(function (t) {
+      if (list.indexOf(t) === -1 || seen[t]) return false;
+      return (seen[t] = true);
+    });
+    return ok ? order.slice() : list;
+  }
+
   function normalizeState(s) {
     var league = normalizeLeague(s && s.league);
     var seen = Object.create(null), picks = [];
@@ -235,26 +250,8 @@
     // board display, not the state). Picks still use [key, team, price]
     // shape with price 0; the team is set by pick order, not by the user.
     if (s && s.snake && s.snake.draftType === "snake") {
-      var sn = s.snake;
-      var nTeams = league.teams.length;
-      // draftOrder must be an exact permutation of 0..nTeams-1.
-      var rawOrder = Array.isArray(sn.draftOrder) ? sn.draftOrder : [];
-      var validOrder = rawOrder.length === nTeams;
-      if (validOrder) {
-        var seen2 = {}, counts = 0;
-        rawOrder.forEach(function (v) {
-          var vi = Math.floor(Number(v));
-          if (isFinite(vi) && vi >= 0 && vi < nTeams && !seen2[vi]) { seen2[vi] = 1; counts += 1; }
-        });
-        validOrder = counts === nTeams;
-      }
-      var defaultOrder = [];
-      for (var sni = 0; sni < nTeams; sni += 1) defaultOrder.push(sni);
-      out.snake = {
-        draftType: "snake",
-        draftOrder: validOrder ? rawOrder.map(function (v) { return Math.floor(Number(v)); }) : defaultOrder,
-        thirdRoundReversal: !!sn.thirdRoundReversal
-      };
+      out.snake = { draftType: "snake", draftOrder: normalizeDraftOrder(s.snake.draftOrder, league.teams.length),
+        thirdRoundReversal: !!s.snake.thirdRoundReversal };
     }
     return out;
   }

@@ -146,39 +146,38 @@ dialog{border:1px solid var(--border);border-radius:12px;padding:18px;max-width:
 dialog::backdrop{background:rgba(2,20,14,.5)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:12px 0}
 footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));color:var(--muted);font-size:12px}
-/* Snake draft board (JEG-1959, ?beta=snake only). */
-.snake-clock{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px}
-.snake-clock .pick-num{font:700 28px/1 var(--mono);font-variant-numeric:tabular-nums}
-.snake-clock .on-clock{font-weight:700}
-.snake-recs{list-style:none;margin:0;padding:0}
-.snake-recs li{padding:7px 0;border-bottom:1px solid var(--border)}
-.snake-recs li:last-child{border-bottom:0}
-.snake-rec{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px}
-.snake-rec .rec-name{font-weight:700}
-.snake-rec .rec-reason{color:var(--muted);font-size:var(--text-small)}
-.snake-rec.provisional .rec-reason::before{content:"Provisional · ";font-weight:600;color:var(--attention-text)}
-.still-there{font:700 10px var(--mono);border-radius:4px;padding:1px 5px;background:var(--selected);color:var(--primary-hover)}
-.gone-soon{font:700 10px var(--mono);border-radius:4px;padding:1px 5px;background:var(--attention);color:var(--attention-text)}
-/* Snake grid: rounds x teams. Scrolls horizontally on small screens. */
-.snake-grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:10px}
-.snake-grid{border-collapse:collapse;font-size:12px;min-width:100%;background:var(--surface)}
-.snake-grid th{font:600 10px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:5px 6px;border-bottom:1px solid var(--border);background:var(--neutral);white-space:nowrap;text-align:center;position:sticky;top:0}
-.snake-grid td{padding:4px 6px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);text-align:center;white-space:nowrap;font-size:11px;vertical-align:middle}
-.snake-grid td:last-child{border-right:0}
-.snake-grid tr:last-child td{border-bottom:0}
-.snake-grid .sg-round{font:600 10px var(--mono);color:var(--muted);text-align:right;padding-right:8px;white-space:nowrap}
+/* Snake draft (JEG-1959, ?beta=snake only). */
+.snake-board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media(min-width:980px){.snake-board{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}.snake-wide{grid-column:1/-1}#snake-roster{position:sticky;top:10px}}
+.snake-clock{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.snake-now{font:600 34px/1 var(--mono);font-variant-numeric:tabular-nums}
+.snake-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.snake-act button{min-height:48px}
+.snake-act kbd{margin-left:8px}
+#snake-list td.nm{min-width:104px}
+.snake-row-pick{min-height:36px;padding:4px 12px}
+.snake-there{font:600 11px var(--mono);border-radius:5px;padding:2px 6px;background:var(--selected);color:var(--primary-hover)}
+.snake-grid-wrap{overflow:auto;max-height:240px;border:1px solid var(--border);border-radius:10px;-webkit-overflow-scrolling:touch}
+.snake-grid{table-layout:fixed;font-size:12px}
+.snake-grid tbody tr{cursor:default}
+.snake-grid th,.snake-grid td{padding:4px 6px;border-right:1px solid var(--border);overflow:hidden;text-overflow:ellipsis}
+.snake-grid thead th{z-index:2}
+.snake-grid td{height:52px;vertical-align:top}
+.snake-grid .sg-round{width:44px;left:0;z-index:1}
+.snake-grid thead .sg-round{z-index:3}
 .snake-grid .sg-me{background:var(--selected)}
+.snake-grid thead .sg-me{color:var(--text)}
 .snake-grid .sg-clock{box-shadow:inset 0 0 0 2px var(--selected-border)}
-.snake-grid .sg-pick{font:500 10px var(--mono);color:var(--muted);display:block}
-.snake-grid .sg-player{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;max-width:72px}
-.snake-grid .sg-dir{font:600 10px var(--mono);color:var(--muted)}
-/* Our open roster slots in snake mode. */
-.snake-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
-.snake-slot{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:13px;background:var(--surface)}
-.snake-slot.open{color:var(--muted);border-style:dashed}
-.snake-slot .ss-slot{font:600 10px var(--mono);letter-spacing:.05em;color:var(--muted);min-width:46px}
-.snake-slot .ss-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Snake setup: draft type toggle. */
-.draft-type-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-/* Snake pick action row. */
-.snake-pick-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.snake-grid .sg-no{display:block;font:500 10px var(--mono);color:var(--muted)}
+.snake-grid .sg-name{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.snake-grid .sg-pos{font:600 10px var(--mono);color:var(--muted)}
+.snake-slot{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:14px}
+.snake-slot:last-child{border-bottom:0}
+.snake-slot .pos{min-width:44px;text-align:center}
+.snake-slot.open{color:var(--muted)}
+.snake-order{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 16px}
+.snake-order>div{display:flex;gap:8px;align-items:center;font-size:13px}
+.snake-order select{flex:1 1 0;min-width:0;width:100%}
+.snake-order button{padding:0;width:40px}
+.snake-order>div:first-child{padding-right:48px}
+@media(max-width:700px){.snake-there{display:block;width:max-content;margin-left:auto}}

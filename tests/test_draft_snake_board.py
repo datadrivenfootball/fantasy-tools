@@ -97,6 +97,13 @@ class SnakeNormalizeState(unittest.TestCase):
         result = run("return C.normalizeState(input);", state)
         self.assertEqual(result["snake"]["draftOrder"], [0, 1, 2, 3])
 
+    def test_order_must_be_team_numbers(self):
+        """An order that is not each team index once (range, text, fraction, null) is the team list's order."""
+        for bad in ([0, 1, 2, 4], [0, 1, 2, "3"], [0, 1, 2, 2.5], [0, 1, 2, -1], None, "0123", {"length": 4}):
+            state = _base_state(4, with_snake={"draftType": "snake", "draftOrder": bad})
+            self.assertEqual(run("return C.normalizeState(input).snake;", state),
+                             {"draftType": "snake", "draftOrder": [0, 1, 2, 3], "thirdRoundReversal": False}, bad)
+
     def test_third_round_reversal_true(self):
         """thirdRoundReversal=true is preserved."""
         snake = {"draftType": "snake", "draftOrder": [1, 0, 2, 3], "thirdRoundReversal": True}
