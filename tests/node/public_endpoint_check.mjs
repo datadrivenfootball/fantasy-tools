@@ -96,7 +96,8 @@ for (const id of [tables.DEFAULT_CELL, "half_ppr-10-sf1-q1w3f1-b6", "standard-14
   }
   // Every grid row the island names is in the answer (the answer lists the island's players only).
   assert.ok(body.players.length >= rows.size - 5, `${id}: ${body.players.length} players for ${rows.size} grid rows`);
-  assert.ok(mkt > 0, `${id}: some players carry Market Consensus`);
+  // Null for everyone is the designed answer with fewer than 2 current projections, so ask for it only when the grid has it.
+  if (table.rows.some((r) => r[table.fields.indexOf("mkt")] !== null)) assert.ok(mkt > 0, `${id}: some players carry Market Consensus`);
   assert.deepEqual(body.bench_share, table.bench_share, `${id}: bench share`);
   console.log(`grid parity ${id}: ${body.players.length} players, ${mkt} with Market Consensus`);
 }
@@ -110,6 +111,17 @@ for (const id of [tables.DEFAULT_CELL, "half_ppr-10-sf1-q1w3f1-b6", "standard-14
     assert.deepEqual([body.ddf_basis, body.ddf_basis_note, "ddf_sources" in body], [basis, note, false], `public basis ${basis}`);
     assert.equal(basisLine(body), note, `public line on ${basis}`);
   }
+  // A week asked for: its own sentence, since the default week may be on charts.
+  const note = (week, dflt) => publicBody({ ddf_basis: "projections", week, default_week: dflt, players: [] }, {}, { attribution: "x" }).ddf_basis_note;
+  assert.equal(note(11, 11), SITE_NOTE);
+  assert.match(note(11, 10), /^DDF Value for Week 11 is based on projections\./);
+  // Values that came without the note (a wrong or older endpoint): the public tools still never print the private line.
+  const { runTool } = await import("../../supabase/functions/mcp/tools.ts");
+  const bare = async () => ({ attribution: "x", as_of: "2026-12-23", ddf_basis: "projections", ddf_sources: ["espn", "razzball"], sources_included: ["espn", "razzball"],
+    players: [{ player_key: 1, name: "Al Pha", pos: "RB", value: 20, tier: "starter" }] });
+  const say = async (profile) => (await runTool("get_values", { scoring: "ppr", superflex: false, teams: 12 }, bare, undefined, undefined, profile)).content[0].text;
+  assert.match(await say("private"), /DDF Value basis: projections \(ESPN/);
+  assert.ok(!/basis:|ESPN|Razzball/.test(await say("public")), "the public tools fall back to saying nothing");
   console.log(`DDF Value basis ${GRID_BASIS}, as the public grid says`);
 }
 
@@ -134,6 +146,8 @@ assert.equal(base.status, 200);
 assert.equal(base.headers.get("access-control-allow-origin"), "*");
 assert.equal(base.body.attribution, "Data Driven Football values");
 const key = base.body.players[0].player_key;
+// A week the site has no values for (which weeks are saved changes through the season).
+const NO_WEEK = [3, 4, 5, 6, 7, 8].find((w) => !base.body.weeks.includes(w) && w !== base.body.week);
 const custom = { roster: { WR: 3, BENCH: 6 }, shares: { QB: 0.2, RB: 0.4, WR: 0.3, TE: 0.1 }, bso: 0.2,
   inj: "all", conf: 1.5, weeks: { regend: 13, playoffs: [14, 16], optimize: "playoffs" } };
 const valueCases = [
@@ -151,7 +165,7 @@ const valueCases = [
   ["values_err_league_basis", { scoring: "ppr", teams: 12, league: { basis: "fantasycalc" } }, 400],
   ["values_err_include_charts", { scoring: "ppr", teams: 12, include: "charts" }, 400],
   ["values_err_include_audit", { scoring: "ppr", teams: 12, include: "series,audit" }, 400],
-  ["values_err_week_unavailable", { scoring: "ppr", teams: 12, week: 3 }, 400],
+  ["values_err_week_unavailable", { scoring: "ppr", teams: 12, week: NO_WEEK }, 400],
   ["values_err_week_invalid", { scoring: "ppr", teams: 12, week: 99 }, 400],
   ["values_err_scoring", { scoring: "bogus" }, 400],
   ["values_err_teams", { teams: 7 }, 400],
@@ -225,7 +239,7 @@ record("mcp_make_state", made);
 const toolCases = [
   ["mcp_get_values", "get_values", { ...settings, limit: 25 }],
   ["mcp_get_values_wr_week", "get_values", { ...settings, position: "WR", limit: 10, week: base.body.week }],
-  ["mcp_get_values_week_unavailable", "get_values", { ...settings, week: 3 }],
+  ["mcp_get_values_week_unavailable", "get_values", { ...settings, week: NO_WEEK }],
   ["mcp_get_player_value", "get_player_value", { ...settings, names: `${names(0, 1)[0]}, ${names(5, 1)[0]}, Nobody Atall` }],
   ["mcp_trade_targets", "trade_targets", { ...settings, player_name: names(4, 1)[0] }],
   ["mcp_trade_targets_league", "trade_targets", { ...settings, league_paste: paste, my_team: 0 }],

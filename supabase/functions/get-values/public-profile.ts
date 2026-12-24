@@ -89,10 +89,15 @@ export function publicRequestError(
   return null;
 }
 
-/** What to say while DDF Value is on projections (JEG-2063): the public site's own sentence (ddf-engine-public.js basisText
- * page). It names no input and no count. null when there is nothing to say. */
-export const PUBLIC_BASIS_NOTE =
-  "DDF Value is based on projections right now. Too few weekly trade value lists are still publishing.";
+/** What to say while DDF Value is on projections (JEG-2063), null otherwise. For the site's default week it is the public
+ * site's own sentence (ddf-engine-public.js basisText page). A week asked for can be on projections while the default
+ * week is not, so there it speaks of that week only. It names no input and no count. */
+export function publicBasisNote(basis: unknown, week: number | null, defaultWeek: number | null): string | null {
+  if (basis !== "projections") return null;
+  return week === null || defaultWeek === null || week === defaultWeek
+    ? "DDF Value is based on projections right now. Too few weekly trade value lists are still publishing."
+    : `DDF Value for Week ${week} is based on projections. Too few weekly trade value lists cover that week.`;
+}
 
 /** A week with no values: the weeks there are, never what is missing. */
 export function publicWeekError(week: number | null, weeks: number[], defaultWeek: number | null): string {
@@ -170,7 +175,7 @@ export function publicBody(base: Any, pipeline: Any, extras: PublicExtras): Reco
     },
     // The same field the public grid ships (grid.json ddf_basis), and the sentence that goes with it. Never which inputs.
     ddf_basis: base.ddf_basis ?? null,
-    ddf_basis_note: base.ddf_basis === "projections" ? PUBLIC_BASIS_NOTE : null,
+    ddf_basis_note: publicBasisNote(base.ddf_basis, base.week ?? null, base.default_week ?? null),
     players,
     bench_share: benchSharePct(pipeline),
   };

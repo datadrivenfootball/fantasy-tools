@@ -1064,8 +1064,12 @@ export async function runTool(
     throw new ToolInputError(`invalid week: ${args.week}. Give a whole number from 1 to 22, or leave it out for the default week.`);
   }
   let priced: ValuesResponse | null = null;
+  // JEG-1906: on the public server basisLine must never reach the private line, which names inputs, even if the values
+  // came without the public note (an older endpoint, or a wrong DDF_PUBLIC_API_URL).
+  const publicSafe = (data: ValuesResponse): ValuesResponse =>
+    profile === "public" ? { ...data, ddf_basis_note: data.ddf_basis_note ?? null } : data;
   const weekValues: FetchValues = async (scoring, teams, superflex, league) =>
-    (priced = await fetchValues(scoring, teams, superflex, league, week));
+    (priced = publicSafe(await fetchValues(scoring, teams, superflex, league, week)));
   const charts = finderDeps?.fetchCharts;
   const analysis = finderDeps?.analysis?.fetchAnalysis;
   const weekDeps: FinderDeps | undefined = finderDeps && {

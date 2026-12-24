@@ -38,7 +38,7 @@ caller overrides him), `injury{status, label, level, body}`, `agreement` (`high`
 (last week's DDF Value, 1 dp, or null).
 
 - `ddf_basis` is `charts` or `projections`, as in the public `grid.json` (JEG-2063). On projections, `ddf_basis_note` is the
-  public site's own sentence and the AI tool prints it under the settings line; otherwise it is null. The private
+  public site's own sentence (or, for a week asked for that is not the default, one about that week) and the AI tool prints it under the settings line; otherwise it is null. The private
   `ddf_sources` never ships.
 - `attribution` is "Data Driven Football values", plus the public site's address once `DDF_PUBLIC_SITE_URL` is set.
 - Agreement and Market Consensus use the public grid's rules (`pipelines/answer_tables.cjs` `agreement`,
