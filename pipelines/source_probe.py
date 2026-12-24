@@ -842,6 +842,13 @@ def dispatch_chain(reason: str, run=None, fields=()) -> str:
     A run already in progress may have read the database before this write,
     so it does not count.
 
+    Exception: when bake_players=true is in fields, the caller is a conflict
+    handoff carrying a forced player-list rebuild.  Dispatching replaces the
+    pending run with one that carries bake_players=true -- a strict superset of
+    what the pending run would have done (same chain logic plus the forced bake).
+    Without this, a forced rebuild that loses the commit race is silently
+    dropped whenever another run happens to be waiting.  (JEG-2178)
+
     fields: extra "key=value" workflow inputs (rebuild-chain.yml's own
     conflict handoff passes attempt=N and bake_players). Each key must be a
     declared workflow_dispatch input, or the API rejects the dispatch (422)."""
@@ -850,12 +857,16 @@ def dispatch_chain(reason: str, run=None, fields=()) -> str:
     out = run(["gh", "run", "list", "--workflow", "rebuild-chain.yml", "--limit", "20",
                "--json", "status,databaseId"])
     waiting = [r for r in json.loads(out or "[]") if r.get("status") in WAITING_STATUSES]
-    if waiting:
+    bake_forced = "bake_players=true" in (fields or ())
+    if waiting and not bake_forced:
         return f"skipped: rebuild-chain run {waiting[0].get('databaseId')} is already waiting"
     argv = ["gh", "workflow", "run", "rebuild-chain.yml", "-f", f"source={reason}"]
     for field in fields:
         argv += ["-f", field]
     run(argv)
+    if waiting and bake_forced:
+        return (f"dispatched with bake_players=true: "
+                f"replaced waiting run {waiting[0].get('databaseId')}")
     return "dispatched"
 
 
