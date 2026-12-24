@@ -185,7 +185,6 @@ class ValuesPageNote(entry.SettingsLineTest):
     """/values.html on one built site. The two sites below run the same checks."""
 
     priced = True   # the site has values for a 3-QB league
-    after = "section#vfind"   # what follows the note on the page
 
     def words(self, qb, teams):
         return words(qb, teams, self.priced)
@@ -241,7 +240,7 @@ class ValuesPageNote(entry.SettingsLineTest):
                         self.assertGreater(got["checked"], 200, label)
                         self.assertEqual(got["height"], 0, f"{label}: an empty note takes no space")
                         self.assertEqual(len(got["moved"]), 1, f"{label}: everything below moves down by one amount, got {got['moved']}")
-                        self.assertEqual(got["order"], f"div.vctx | {self.after}", label)
+                        self.assertEqual(got["order"], "div.vctx | section#vfind", label)
                     page.context.close()
 
     def check_edit_without_reload(self):
@@ -265,9 +264,6 @@ class ValuesPageNote(entry.SettingsLineTest):
                 edit(lambda: page.select_option("#set-scoring", "standard"), 3, 12)   # another setting: nothing new to say
                 edit(lambda: page.select_option("#set-teams", "14"), 3, 14)
                 for tab in ("#tab-bs", "#tab-ov", "#tab-chart"):
-                    if not self.priced:   # nothing to show in them, so they are hidden; the note stays
-                        self.assertTrue(page.is_hidden(tab), tab)
-                        continue
                     page.click(tab)
                     page.evaluate("scrollTo(0, 0)")
                     self.assertEqual(page.evaluate(SEEN), "seen", f"{tab} @{width}")
@@ -327,7 +323,6 @@ class QbPoolPublicValuesPageTest(QbPoolValuesPageTest):
     """The public site, built here into a temp folder from the same dist/ (one priced league, as test_public_build does)."""
 
     priced = False   # JEG-2161: no 3-QB values there until the endpoint's address is set, so no word on how they are priced
-    after = "p"   # the public site's no-values message, [data-ddf-values-state]
 
     @classmethod
     def setUpClass(cls):

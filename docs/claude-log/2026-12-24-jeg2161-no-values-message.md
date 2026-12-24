@@ -30,6 +30,9 @@ One-cell public build (ppr-12-sf0-q1w2f1-b7) of site build tv-20261216-1951-ea03
 - Independent review (Opus agent) of 30bbb8502 asked for changes. Fixed, and the new checks fail without the fixes: Values said
   "Every value on this page is recomputed" with no values on the page; Learn's head line still named the earlier league;
   "Working out the numbers" was announced twice on a slow load; one test could fail on a slow load; the claim above.
+- Second review (of 38f57ee45): the message hid the QB pool note, which JEG-1622 requires on the public Values page at 3 QB.
+  The note and the three Values tabs now stay, and the message sits below Find a player so that page order is unchanged.
+  `tests.test_jeg1622_qb_pool_warning`: 11 passed (12 failures at 38f57ee45). The hidden "ready" line is no longer rewritten.
 
 ### Claimed, not confirmed
 - Two review points wait for the ticket's second PR, which gives these leagues values: a shared Learn link to such a league
