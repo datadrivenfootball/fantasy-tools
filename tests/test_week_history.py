@@ -704,7 +704,10 @@ def served_sources(held=None):
 def held_roots(sources=None):
     sources = sources or json.loads((ROOT / "data" / "fixtures" / "current" /
                                      "comparison-sources-data.json").read_text(encoding="utf-8"))["sources"]
-    return {k for k, v in sources.items() if isinstance(v, dict) and v.get("validationHold")}
+    # JEG-2140: only a red hold hides a source. An amber one is a label (Jeremy,
+    # 2026-10-19), so the page still shows it and it is checked here.
+    holds = {k: v["validationHold"] for k, v in sources.items() if isinstance(v, dict) and v.get("validationHold")}
+    return {k for k, hold in holds.items() if hold.get("hold_level", "red") != "amber"}
 
 
 def served_week(index, series, unmatched):
@@ -970,6 +973,18 @@ def collect(overrides=None):
         finally:
             browser.close()
     return failures
+
+
+class HeldRootsTest(unittest.TestCase):
+    def test_only_a_red_hold_counts_as_held(self):
+        """JEG-2140 (chain run of 2026-12-24): three charts and FantasyCalc were
+        red and all three projections amber, which left no saved week to check."""
+        hold = {"reason": "fidelity: publisher_vs_stored"}
+        sources = {"cbs": {"validationHold": hold},
+                   "fantasycalc": {"validationHold": dict(hold, hold_level="red")},
+                   "cbsros": {"validationHold": dict(hold, hold_level="amber")},
+                   "espn": {"combos": {}}}
+        self.assertEqual(held_roots(sources), {"cbs", "fantasycalc"})
 
 
 class DeltaRecomputeTest(unittest.TestCase):
