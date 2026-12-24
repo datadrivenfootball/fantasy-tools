@@ -335,8 +335,8 @@ class QbPoolPublicValuesPageTest(QbPoolValuesPageTest):
                 raise RuntimeError(reason)
             site = bps.build(DIST, tmp / "dist-public", cells=[CELL], cache=None, receipt=None)
         except Exception as exc:
-            # A public build that does not build fails the gate's own public step (preview.yml, JEG-1907). This module also
-            # runs before a live deploy of the normal site, which must not wait for the public one, so here it is a skip.
+            # The registry line sets PUBLIC_BUILD_REQUIRED=1 (JEG-1796), as public_build.txt does, so in the gate a public
+            # build that does not build is a failure. Run alone without it, this class is skipped.
             if required:
                 raise
             raise unittest.SkipTest(f"public site not built: {exc}") from exc

@@ -101,7 +101,7 @@
     if (i === null) return {team: info.team || null, alt: null};
     var alt = null;
     try {
-      if (r.source === "pasted") { var p = DDF.state.get("pasted", null); alt = (p && p.teams[i] && p.teams[i].pastedAs) || null; }
+      if (r.source === "pasted") { var p = DDF.pastedLeague(); alt = (p && p.teams[i] && p.teams[i].pastedAs) || null; }
       else if (r.source === "saved") { var s = DDF.leagueMeta.savedLeague(); alt = (s && s.teams[i] && s.teams[i].pastedAs) || null; }
     } catch (e) { alt = null; }
     return {team: r.names[i] || info.team || null, alt: alt};
@@ -596,9 +596,29 @@
     return way && {h3: way.querySelector("h3"), p: way.querySelector("h3 + p"), label: way.querySelector("label[for='league-ref']"),
       btn: $("get-link"), input: $("league-ref"), title: $("step1-title"), intro: $("connect-intro")};
   }
-  function applyProvider() {
+  /* JEG-1815: the one box holds a Sleeper username or a league ID or link. When the person taps another platform, the box
+     is cleared only when what they typed clearly belongs to the platform they leave, so a Sleeper username isn't looked
+     up as an ESPN league. ESPN is preselected, so anything that may belong to the platform they tap stays: a username
+     going to Sleeper, a league number going between ESPN and Yahoo. Only a person's own tap clears it (a programmatic
+     switch carries the value on purpose, e.g. a Sleeper-length ID moved to Sleeper). */
+  var lastProvider = null;
+  function belongsTo(p, value) {
+    var t = String(value || "").trim(), named = platformOf(t);
+    if (named || !t) return named === p;
+    var longId = /^\d{15,20}$/.test(t);   /* a Sleeper league ID; ESPN and Yahoo numbers are 12 digits or fewer */
+    if (p === "sleeper") return longId || !!(DDF.sleeper && DDF.sleeper.parseUsername(t));
+    return /^\d{1,12}$/.test(t);
+  }
+  function clearOnSwitch(prev, now, byPerson, value) {
+    if (!byPerson || !prev || now === prev || !belongsTo(prev, value)) return false;
+    return !belongsTo(now, value);   /* a league number fits ESPN and Yahoo alike */
+  }
+  function applyProvider(byPerson) {
     var el = wayEls(); if (!el) return;
-    var sl = provider() === "sleeper";
+    var now = provider();
+    if (clearOnSwitch(lastProvider, now, byPerson, el.input.value)) el.input.value = "";
+    lastProvider = now;
+    var sl = now === "sleeper";
     document.body.setAttribute("data-entry-provider", provider());
     var titleText = el.title.lastChild;
     if (!original) original = {h3: el.h3.textContent, p: el.p ? el.p.textContent : "", label: el.label.textContent, btn: el.btn.textContent,
@@ -823,7 +843,7 @@
   function initSleeper() {
     var el = wayEls(); if (!el || !DDF.sleeper) return;
     document.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider();   /* after the toggle's own handler */
+      if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider(e.isTrusted);   /* after the toggle's own handler */
     });
     el.btn.addEventListener("click", function () { if (provider() === "sleeper") sleeperGo(); });
     $("link-result").addEventListener("click", function (e) {
