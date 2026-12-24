@@ -49,6 +49,9 @@ jobs:
 
       # JEG-1377: three tries, 2 then 4 minutes apart. Pulls are read-only and the writer
       # keeps the first copy of each horizon, so a retry never doubles or replaces rows.
+      # JEG-2137: each source is pulled on its own and whatever arrived is captured, so one
+      # refused source never costs the other its copy. Each try pulls into a
+      # new folder, because a runner can keep /tmp from an earlier week.
       # A run that never starts is retried by the 16:20 UTC Sunday run of
       # espn-weekly-store.yml, which also goes red before kickoff if a copy is still missing.
       - name: Pull CBS and Razzball, then capture
@@ -61,10 +64,16 @@ jobs:
           set -o pipefail
           flag="--dry-run"
           [ "$EVENT_MODE" = "write" ] && flag=""
+          pull_and_capture() {
+            local rc=0 dir
+            dir=$(mktemp -d) || return 1
+            python3 pipelines/pull_cbs_ros_projections.py --out-dir "$dir/cbs" || rc=1
+            python3 pipelines/pull_razzball_ros.py --out-dir "$dir/razzball" || rc=1
+            python3 pipelines/capture_projections_only.py --cbs "$dir/cbs" --razzball "$dir/razzball" $flag || rc=1
+            return $rc
+          }
           attempt=1
-          until python3 pipelines/pull_cbs_ros_projections.py --date "$(date -u +%F)" --out-dir /tmp/cbsros_snapshot &&
-                python3 pipelines/pull_razzball_ros.py --out-dir /tmp/razzball &&
-                python3 pipelines/capture_projections_only.py --cbs /tmp/cbsros_snapshot --razzball /tmp/razzball $flag; do
+          until pull_and_capture; do
             if [ "$attempt" -ge 3 ]; then
               echo "::error title=projection capture sunday::failed after $attempt tries"; exit 1
             fi

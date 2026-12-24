@@ -35,6 +35,20 @@ READ_JS = """() => {
     why: !!document.querySelector('#build-why details.why'), partner: (DDFBuild.offerInput().partner || {}).band || null,
     overflow: Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) > innerWidth + 1};
 }"""
+# JEG-2132: report all three analyst charts as available, then re-render. pinned_documents moves the served weeks but
+# not a source's hold, and a held chart is not current. DDF.league.analystCharts() still applies the real rule.
+FORCE_ANALYST_JS = """() => {
+  const C = window.TradeValueCurveControls;
+  if (C && !C.__offerTestOrig) {
+    C.__offerTestOrig = C.getSourceInfo;
+    C.getSourceInfo = o => {
+      const base = C.__offerTestOrig(o);
+      return base.map(i => ['cbs','usatoday','fantasypros'].includes(i.key) ? Object.assign({}, i, {available: true}) : i);
+    };
+  }
+  DDF.engine.applyVisit({scoring: DDF.engine.settings().scoring});   // same settings: re-render only
+  return true;
+}"""
 
 
 def setUpModule():
@@ -68,7 +82,7 @@ class BuildOfferRenderTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.browser.close(); cls._pw.stop(); cls._serve.__exit__(None, None, None)
 
-    def check(self, path, width, seed=None, expect_ids=None):
+    def check(self, path, width, seed=None, expect_ids=None, force_analyst=False):
         ctx = self.browser.new_context(viewport={"width": width, "height": 900})
         ctx.grant_permissions(["clipboard-read", "clipboard-write"])
         page = ctx.new_page()
@@ -78,6 +92,8 @@ class BuildOfferRenderTest(unittest.TestCase):
         page.add_init_script(f"({SEED_JS})({seed!r})".replace("'", '"') if seed else f"({SEED_JS})(null)")
         page.goto(f"{self.base}{path}", wait_until="load", timeout=60000)
         page.wait_for_function(LIVE, timeout=60000)
+        if force_analyst:
+            page.evaluate(FORCE_ANALYST_JS)
         page.wait_for_selector("#styles [data-style]", timeout=20000)
         snap = page.evaluate(READ_JS)
         label = f"{path} @{width}"
@@ -113,11 +129,11 @@ class BuildOfferRenderTest(unittest.TestCase):
         keys = [x["key"] for x in p[:32]]
         mine, theirs = keys[0::2], keys[1::2]
         for width in (1440, 390):
-            snap = self.check(f"/build.html?give={near[0]['key']}&get={near[1]['key']}", width)
+            snap = self.check(f"/build.html?give={near[0]['key']}&get={near[1]['key']}", width, force_analyst=True)
             self.assertIn("Analyst charts: near even", snap["summary"])
-            snap = self.check(f"/build.html?give={lo['key']}&get={hi['key']}", width)
+            snap = self.check(f"/build.html?give={lo['key']}&get={hi['key']}", width, force_analyst=True)
             self.assertIn("ask", snap["ids"]); self.assertEqual(snap["pre"], "ask")
-            snap = self.check(f"/build.html?mode=league&give={mine[3]}&give={mine[6]}&get={theirs[2]}", width, seed=keys)
+            snap = self.check(f"/build.html?mode=league&give={mine[3]}&give={mine[6]}&get={theirs[2]}", width, seed=keys, force_analyst=True)
             self.assertIn("2-for-1 (you consolidate)", snap["summary"])
             # JEG-1558 / JEG-1561 modules on the page: the partner's roster % band reaches the offer, the Why panel shows.
             self.assertRegex(snap["summary"], r"(Their roster gets about [0-9.]+% (better|worse)|Their roster is about the same \([0-9.]+%\)|Not enough priced players)", snap["summary"])

@@ -261,7 +261,14 @@
   // chart's own number, so it never counts; the chart does not price him, which is an implied 0 (Jeremy, 2026-11-08,
   // JEG-1393 decision 4: "No price is an implied 0"). A real null (a chart that does not run) stays null. Then the
   // Analyst charts average (F.MARKET_KEY, withChartAverage) is added. DDF Value is untouched.
-  /*<private>*/function chartRows(rows) {
+  /*<private>*/// The analyst charts that are current, when at least two of the three are (Jeremy 2026-11-18, option A; the rule of
+  // find-engine.js and build-trade.js). Below two there are none: the Analyst charts average has no value.
+  function analystCharts() {
+    var C = window.TradeValueCurveControls, info = C && C.getSourceInfo ? C.getSourceInfo() : [];
+    var on = ANALYST.filter(function (k) { return info.some(function (i) { return i.key === k && i.available; }); });
+    return on.length >= 2 ? on : [];
+  }
+  function chartRows(rows) {
     var keys = ANALYST.concat([LIVE]);
     var listed = rows.map(function (r) {
       var est = r.estimated || {};
@@ -270,7 +277,7 @@
       keys.forEach(function (k) { if (est[k]) v[k] = 0; });
       return Object.assign({}, r, {values: v});
     });
-    return F().withChartAverage(listed, ANALYST);
+    return F().withChartAverage(listed, analystCharts());
   }/*</private>*//*<public>// Market Consensus rows: the engine's own `perceived` value as it is (null when it has fewer than 2 current sources).
   function perceivedRows(rows) { return rows.slice(); }</public>*/
   function lineup(team) {
@@ -338,8 +345,11 @@
 /*<private>*/      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total,
         analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete, ranks: {}, tiers: {}};/*</private>*//*<public>      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total, ranks: {}, tiers: {}};</public>*/
     });
+    /*<private>*/// JEG-1862: with no analyst average every analyst lineup sums to 0. That is no data, never a 0: null, not ranked.
+    if (!rows.some(function (r) { return r.analystRoster > 0; })) rows.forEach(function (r) { r.analystStarter = r.analystRoster = null; r.analystHeld = true; });/*</private>*/
     COLUMNS.forEach(function (c) {
       rows.forEach(function (r) {
+        if (r[c] === null) { r.ranks[c] = r.tiers[c] = null; return; }
         r.ranks[c] = 1 + rows.filter(function (o) { return o[c] > r[c]; }).length;   // ties share the better rank
         r.tiers[c] = rankTier(r.ranks[c], rows.length);
       });
@@ -444,7 +454,7 @@
     setSkipped: function (names) { setList("skip", names); },
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
-    /*<private>*/chartRows: chartRows,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
+    /*<private>*/chartRows: chartRows, analystCharts: analystCharts,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     /*<private>*/RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}/*</private>*//*<public>RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, VALUE_KEY: VALUE_KEY}</public>*/

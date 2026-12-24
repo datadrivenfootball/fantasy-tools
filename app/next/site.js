@@ -1880,23 +1880,34 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var e = sw[k] || {};
       var served = isWeek(e.served_week) ? e.served_week : null;
       var expected = isWeek(e.expected_week) ? e.expected_week : (isWeek(status.nfl_week) ? status.nfl_week : null);
-      var fresh = served !== null && expected !== null && served >= expected;
+      /* JEG-1930: a publisher that stopped for the season is final at its last week (config/source_season_end.json),
+         not stale or held; later weeks' values leave it out (nothing is carried forward). */
+      var finalWeek = e.state === 'final' && isWeek(e.final_week) ? e.final_week : null;
+      var fresh = finalWeek === null && served !== null && expected !== null && served >= expected;
       var cutoff = e.stale_after ? Date.parse(e.stale_after) : NaN;
-      var stale = !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
-      var isHeld = held.indexOf(k) >= 0 && !fresh;
+      var stale = finalWeek === null && !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
+      var isHeld = finalWeek === null && held.indexOf(k) >= 0 && !fresh;
       var reason = '';
       if(fresh) reason = '';
+      else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.';
       else if(served === null) reason = 'No week reported for this source.';
       else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
       else reason = 'Not yet published for Week ' + expected + '.';
-      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld, reason:reason, updated:e.published_at || null};
+      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld,
+        final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null};
     });
-    var fresh = rows.filter(function(r){ return r.fresh; }).length;
+    /* Fresh is counted over the sources still publishing; final ones are named apart (JEG-1930). */
+    var active = rows.filter(function(r){ return !r.final; });
+    var fresh = active.filter(function(r){ return r.fresh; }).length;
     var expectedWeek = rows.reduce(function(m, r){ return isWeek(r.expected) && r.expected > m ? r.expected : m; }, 0) || null;
-    return {state: fresh === rows.length ? 'all' : (fresh ? 'some' : 'none'), fresh:fresh, total:rows.length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
+    return {state: fresh === active.length ? 'all' : (fresh ? 'some' : 'none'), fresh:fresh, total:active.length,
+      final:rows.length - active.length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
   }
-  function dotLabel(sum){ return DOT_TEXT[sum.state] + (sum.state === 'some' ? ' (' + sum.fresh + ' of ' + sum.total + ')' : ''); }
+  function dotLabel(sum){
+    var parts = (sum.state === 'some' ? [sum.fresh + ' of ' + sum.total] : []).concat(sum.final ? [sum.final + ' final for the season'] : []);
+    return DOT_TEXT[sum.state] + (parts.length ? ' (' + parts.join(', ') + ')' : '');
+  }
   var pending = null;
   function load(){
     if(!pending) pending = fetch(STATUS_URL, {credentials:'omit'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
@@ -1946,4 +1957,45 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   document.addEventListener('ddf:link', run);/*</private>*//*<public>
   // spec section 3, one-stamp rule: no per-input status file or menu dot in the public build
   document.addEventListener('DOMContentLoaded', watchHeader);</public>*/
+})();
+
+/* ===== DDF Value basis notice (JEG-2063 / JEG-2102, Jeremy 2026-12-22 and 2026-12-23): while fewer than two trade value
+   lists are current, DDF Value averages the projection-based values. The engine's meta() owns every sentence; nothing here
+   works the basis out. Each element below is empty and hidden while the engine has no text for it.
+     [data-ddf-basis-notice]          meta().ddfNotice, the page line
+     [data-ddf-basis-notice="kind"]   meta().ddfText[kind] (kinds: basisText in ddf-engine.js); a SPAN gets a leading space
+     [data-ddf-basis-wrap]            around one of those, hidden and shown with it
+     [data-ddf-basis-alt="words"]     reads "words" while the page line shows, its own text otherwise ===== */
+(function(){
+  window.DDF = window.DDF || {};
+  function sync(root){
+    var E = window.DDF.engine, meta = {};
+    try{ meta = (E && E.meta && E.meta()) || {}; }catch(e){ meta = {}; }
+    var notice = meta.ddfNotice || null, texts = meta.ddfText || {}, all = function(q){ return Array.prototype.slice.call((root || document).querySelectorAll(q)); };
+    all('[data-ddf-basis-notice]').forEach(function(el){
+      var kind = el.getAttribute ? el.getAttribute('data-ddf-basis-notice') : '', text = kind ? texts[kind] || null : notice;
+      el.textContent = text ? (el.tagName === 'SPAN' ? ' ' : '') + text : '';
+      el.hidden = !text;
+      var wrap = el.closest ? el.closest('[data-ddf-basis-wrap]') : null;
+      if(wrap) wrap.hidden = !text;
+    });
+    all('[data-ddf-basis-alt]').forEach(function(el){
+      if(!el.getAttribute) return;
+      if(el._ddfOwn === undefined) el._ddfOwn = el.textContent;
+      el.textContent = notice ? el.getAttribute('data-ddf-basis-alt') : el._ddfOwn;
+    });
+    return notice;
+  }
+  window.DDF.syncDdfBasisNotice = sync;
+  var started = false;
+  function start(){
+    var E = window.DDF.engine;
+    if(started || !E || !E.ready || !document.querySelector('[data-ddf-basis-notice]')) return;
+    started = true;
+    E.ready.then(function(){ sync(); if(E.on) E.on(function(){ sync(); }); }, function(){});
+  }
+  /* site.js is the first deferred script: the engine exists only once every deferred script has run */
+  if(document.readyState === 'complete') start();
+  else { document.addEventListener('DOMContentLoaded', start); window.addEventListener('load', start); }
+  window.DDF.startDdfBasisNotice = start;   // learn.html loads its engine later (JEG-1762): learn-engine.js calls this then
 })();

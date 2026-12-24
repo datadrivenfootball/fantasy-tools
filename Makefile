@@ -444,6 +444,7 @@ test-unit-modules:
 	python3 -m unittest tests.test_player_identity_guard
 	python3 -m unittest tests.test_espn_ci_workflow
 	python3 -m unittest tests.test_cbsros_sync_workflow
+	python3 -m unittest tests.test_cbsros_vintage_ny_date
 	python3 -m unittest tests.test_github_actions_status
 	python3 -m unittest tests.test_check_fidelity_ordering
 	python3 -m unittest tests.test_input_lineage
@@ -966,6 +967,7 @@ test-core:
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_position_weights_setter
 	python3 -m unittest tests.test_value_overrides
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_search_players_universe
@@ -1219,6 +1221,7 @@ test-core-shard-4:
 	python3 -m unittest tests.test_bench_share_readout_matches_reference
 	python3 -m unittest tests.test_bench_budget_cut_render
 	python3 -m unittest tests.test_position_weights_setter
+	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_view_switch_hidden_defaults
 	python3 -m unittest tests.test_row_missing_reasons
 	python3 -m unittest tests.test_week_calendar
@@ -1382,8 +1385,6 @@ test-render-sweep-3:
 # JEG-1546 (2026-11-08): shard 3 hit its 60-minute timeout on the first full run (run 42536442898; 59.8 min at its
 # 25th of 31 modules, test_v2_league_tables_render alone 16.9 min while red, JEG-1584). Its tail moved here.
 test-render-sweep-4:
-	# JEG-1923: non-blocking until JEG-1930 (see test-render-extra).
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_v2_league_tables_render
 	python3 -m unittest tests.test_jeg1213_acceptance_render
 	python3 -m unittest tests.test_v2_overrides_basis_render
@@ -1400,9 +1401,6 @@ test-render-sweep-4:
 	python3 -m unittest tests.test_v2_finder_teams_render
 
 test-render-extra:
-	# JEG-1923 (Jeremy 2026-12-11, "non-blocking for now"): out of test-core until JEG-1930
-	# sets what DDF Value expects with USA Today/FantasyPros final at Week 12 on the pinned snapshot.
-	python3 -m unittest tests.test_ddf_composite_value
 	python3 -m unittest tests.test_uso_site_journey_render
 	python3 -m unittest tests.test_jeg1389_link_settings_reload_render
 	python3 -m unittest tests.test_jeg1389_switch_redraw_render

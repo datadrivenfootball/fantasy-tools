@@ -212,6 +212,7 @@ class ReviewRegressions(unittest.TestCase):
             with patch('sys.argv', ['pull', '--out-dir', str(Path(self.tmp.name) / 'cbs')]), \
                  patch.object(cbs, 'fetch', return_value='html'), \
                  patch.object(cbs, 'parse_position', side_effect=cbs_rows), \
+                 patch.object(cbs, 'ROW_FLOORS', dict.fromkeys(cbs.POSITIONS, 1)), \
                  patch.object(cbs, 'pull_weekly', return_value={'weeks': {}, 'not_offered_weeks': [], 'errors': []}):
                 self.assertEqual(0, cbs.main())
             self.assertEqual('success', self.ledger.latest(acquisition_scope('cbsros'))['result'])

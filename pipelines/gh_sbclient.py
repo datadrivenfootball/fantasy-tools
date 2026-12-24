@@ -14,13 +14,21 @@ from datetime import datetime, timezone
 import gzip
 import json
 import os
+import random
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
+
+# JEG-2047 part 2: retry budgets for GET reads cancelled by a statement timeout.
+# Applies only to HTTP 500 with Postgres error code 57014; all other errors are
+# raised immediately as before.  POST/PATCH/DELETE/RPC are never retried.
+_RETRY_DELAYS = (2.0, 5.0, 10.0)  # base seconds before each of 3 attempts
+_RETRY_JITTER = 1.0                # uniform jitter added on top (0 .. +1 s)
 
 # JEG-793: response-body bytes per (method, table or rpc/<fn>), so the
 # Supabase egress hogs can be ranked from real numbers. Counts only; no row
@@ -138,36 +146,64 @@ def _api_key():
     return key
 
 
+def _is_statement_timeout(e, err_bytes):
+    """Return True iff the HTTPError is a Postgres statement-timeout (57014)."""
+    if e.code != 500:
+        return False
+    try:
+        body = json.loads(err_bytes.decode())
+        return str(body.get("code", "")) == "57014"
+    except Exception:
+        return b"57014" in err_bytes
+
+
 def _request(method, path, body=None, params="", prefer="return=representation",
              schema=None):
-    url = _base_url() + path + params
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("apikey", _api_key())
-    req.add_header("Authorization", f"Bearer {_api_key()}")
-    req.add_header("Content-Type", "application/json")
-    # JEG-793: ask for gzip; decoded transparently below (urllib does not).
-    req.add_header("Accept-Encoding", "gzip")
-    if schema:
-        # PostgREST schema selector for non-public schemas (e.g. api.*).
-        req.add_header("Accept-Profile", schema)
-        req.add_header("Content-Profile", schema)
-    if prefer:
-        req.add_header("Prefer", prefer)
-    try:
-        resp = urllib.request.urlopen(req, timeout=60)
-        raw, wire = _decode_body(resp.read(), getattr(resp, "headers", None))
-        _count(method, path, len(raw), wire)
-        if not raw:
-            return []
+    # JEG-2047 part 2: retry GET reads cancelled by a statement timeout (57014).
+    # POST, PATCH, DELETE and RPC calls are never retried.
+    is_read = method == "GET"
+    attempts_remaining = list(_RETRY_DELAYS) if is_read else []
+
+    while True:
+        url = _base_url() + path + params
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method)
+        req.add_header("apikey", _api_key())
+        req.add_header("Authorization", f"Bearer {_api_key()}")
+        req.add_header("Content-Type", "application/json")
+        # JEG-793: ask for gzip; decoded transparently below (urllib does not).
+        req.add_header("Accept-Encoding", "gzip")
+        if schema:
+            # PostgREST schema selector for non-public schemas (e.g. api.*).
+            req.add_header("Accept-Profile", schema)
+            req.add_header("Content-Profile", schema)
+        if prefer:
+            req.add_header("Prefer", prefer)
         try:
-            return json.loads(raw.decode())
-        except json.JSONDecodeError:
-            return raw.decode()[:500]
-    except urllib.error.HTTPError as e:
-        err, wire = _decode_body(e.read(), getattr(e, "headers", None))
-        _count(method, path, len(err), wire)
-        raise SupabaseError(f"{method} {path}: HTTP {e.code} {err.decode()[:400]}")
+            resp = urllib.request.urlopen(req, timeout=60)
+            raw, wire = _decode_body(resp.read(), getattr(resp, "headers", None))
+            _count(method, path, len(raw), wire)
+            if not raw:
+                return []
+            try:
+                return json.loads(raw.decode())
+            except json.JSONDecodeError:
+                return raw.decode()[:500]
+        except urllib.error.HTTPError as e:
+            err, wire = _decode_body(e.read(), getattr(e, "headers", None))
+            _count(method, path, len(err), wire)
+            if attempts_remaining and _is_statement_timeout(e, err):
+                delay = attempts_remaining.pop(0) + random.uniform(0, _RETRY_JITTER)
+                retries_done = len(_RETRY_DELAYS) - len(attempts_remaining)
+                print(
+                    f"[sbclient-retry] 57014 on GET {_label(path)}"
+                    f" attempt={retries_done}/{len(_RETRY_DELAYS)}"
+                    f" sleeping={delay:.1f}s",
+                    file=sys.stderr,
+                )
+                time.sleep(delay)
+                continue
+            raise SupabaseError(f"{method} {path}: HTTP {e.code} {err.decode()[:400]}")
 
 
 def get(table, params="", schema=None):
@@ -187,21 +223,55 @@ def rpc(function, payload, params=""):
 
 
 def get_all(table, params="", batch=1000):
-    """Paginated read past PostgREST's 1000-row cap, with order=id enforced."""
-    rows, offset = [], 0
+    """Paginated read past PostgREST's 1000-row cap.
+
+    Uses keyset pagination (id=gt.{last_id}) when the primary sort is 'id',
+    avoiding O(N) deep-offset statement timeouts on large tables (JEG-2047).
+    Falls back to offset paging when the caller supplies a non-id primary sort
+    (e.g. order=season,week,gsis_id), where the table is expected to be small
+    and the cursor would be on the wrong column.
+    """
+    rows = []
     parts = [p for p in params.lstrip("?").split("&")
              if p and not p.startswith("limit=") and not p.startswith("offset=")]
     if not any(p.startswith("order=") for p in parts):
         parts.append("order=id")
-    base = "&".join(parts)
-    while True:
-        page = _request("GET", f"/rest/v1/{table}",
-                        params=f"?{base}&limit={batch}&offset={offset}" if base
-                        else f"?limit={batch}&offset={offset}", prefer="")
-        rows.extend(page)
-        if len(page) < batch:
-            return rows
-        offset += batch
+
+    order_val = next((p[len("order="):] for p in parts if p.startswith("order=")), "")
+    use_keyset = order_val == "id" or order_val.startswith("id,")
+
+    if use_keyset:
+        # Prepend id to select so we can read the cursor, unless already there.
+        new_parts = []
+        for p in parts:
+            if p.startswith("select="):
+                sel = p[len("select="):]
+                if sel and not (sel == "id" or sel.startswith("id,")
+                                or ",id," in sel or sel.endswith(",id")):
+                    p = "select=id," + sel
+            new_parts.append(p)
+        base = "&".join(new_parts)
+        last_id = None
+        while True:
+            keyset = f"&id=gt.{last_id}" if last_id else ""
+            page = _request("GET", f"/rest/v1/{table}",
+                            params=f"?{base}&limit={batch}{keyset}" if base
+                            else f"?limit={batch}{keyset}", prefer="")
+            rows.extend(page)
+            if len(page) < batch:
+                return rows
+            last_id = page[-1]["id"]
+    else:
+        base = "&".join(parts)
+        offset = 0
+        while True:
+            page = _request("GET", f"/rest/v1/{table}",
+                            params=f"?{base}&limit={batch}&offset={offset}" if base
+                            else f"?limit={batch}&offset={offset}", prefer="")
+            rows.extend(page)
+            if len(page) < batch:
+                return rows
+            offset += batch
 
 
 def post(table, body, params="", prefer="return=representation"):

@@ -12,6 +12,10 @@ is listed in `docs/README.md`, and every runbook in `runbooks/README.md`.
 This file wins over `HANDOFF.md`, `docs/cutover-runbook.md`, `docs/decisions.md` and any older
 review or merge text where they differ.
 
+**Draft tool exception (Jeremy, 2026-12-12, JEG-1952):** draft-tool work follows
+`docs/draft-tool/process.md`, which wins over this file where they differ (fast draft gate,
+lanes, Codex high-risk review, additive `draft_` Supabase changes, milestone grooming).
+
 ## Coordination (2026-10-31, JEG-1445)
 
 Design work so Jeremy can switch agents at any time. Every harness enforces these rules.
@@ -56,9 +60,10 @@ so main stays green.
 
 ## Review and merge
 
-- **The gate is local (2026-11-29, JEG-1749).** GitHub Actions is off. A PR is green when
-  `ci/local/pr-gate.sh` passes on its exact head. The poller starts gates on open PRs, or run
-  one by hand. PR gates use a pinned data copy with the date pinned to match, so a PR fails only
+- **Either full gate counts (2026-12-23, JEG-2101).** A PR is green when, on its exact head,
+  `ci/local/pr-gate.sh` passes on the Mac, or GitHub's `preview` and `v2-render` checks pass with
+  no other GitHub Actions workflow failing or unfinished. A Mac failure on that head blocks. The
+  poller starts Mac gates on open PRs one at a time, or run one by hand. PR gates use a pinned data copy with the date pinned to match, so a PR fails only
   for its own changes.
 - **Reds on main (JEG-1913).** Before calling a red a regression, check
   `docs/baseline-reds/registry.json` and run `python3 -m pipelines.baseline_reds --context local
@@ -79,7 +84,7 @@ so main stays green.
   `review-high-risk` review for value math, published numbers, rules files and anything else the
   high-risk floor catches. Merge with `ci/local/merge-pr.sh` (squash, pinned to the gated head).
   A merge publishes the site. Then comment the PR, head, gate receipt and review on the ticket
-  and confirm the deploy. No merges from 10 PM to 6 AM Central (2026-11-16).
+  and confirm the deploy. Merges run at any hour, overnight included (2026-12-23).
 - **Ships alone:** value math, pipeline, engine, CI or runner, migrations and rules changes. One
   PR per release, engine PRs one at a time. A value-math PR posts the before and after values on
   its ticket before merging. An Urgent fix (live numbers wrong, deploy broken) ships alone with

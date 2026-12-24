@@ -61,8 +61,11 @@
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    /*<private>*/const an = [r.cbs, r.usat, r.fp];
-    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
+    /*<private>*/// JEG-2132: analyst average over whichever charts analystCharts() returns ([] below two).
+    const CHART_PROP = {cbs: 'cbs', usatoday: 'usat', fantasypros: 'fp'};
+    const charts = DDF.league.analystCharts();
+    const anVals = charts.map(k => r[CHART_PROP[k]]);
+    r.an = anVals.every(finite) && anVals.length ? anVals.reduce((a, b) => a + b, 0) / anVals.length : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
@@ -864,10 +867,14 @@
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
     const raw = keys => keys.map(k => ROWS.get(String(k))).filter(Boolean);
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
-    /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;</public>*/
+    /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
+    // JEG-1642: the Why and the roster % judge with the same valuations as tradeFit() above (the two selects), so the
+    // badge, the check lines and the Why agree for every "Their valuation" option.
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';</public>*/
     return {trade: {mine: raw(myRosterKeys()), theirs: raw(L.teams[S.partner].keys), give: raw(picked('give')), receive: raw(picked('get'))},
       ctx: {shape: X.shape, expected: depth ? depth.expected : X.expected, weights: ui && ui.benchWeights ? ui.benchWeights() : X.weights,
-        /*<private>*/analyst, chartKeys: analyst || undefined, senderKey: 'ddf_value', partnerKey: 'chart_avg'}};/*</private>*//*<public>mkt, chartKeys: mkt || undefined, senderKey: 'ddf_value', partnerKey: 'perceived'}};</public>*/
+        /*<private>*/analyst, chartKeys: analyst || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};/*</private>*//*<public>mkt, gate: X.gate, chartKeys: mkt || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};</public>*/
   }
   function why() {
     const I = sharedInputs(), W = window.DDFWhy;

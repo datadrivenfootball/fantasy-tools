@@ -248,6 +248,147 @@ the market judge B now trails A (A - B = +3.2 +/- 0.6 in the table above), so
 B's edge rests on the truth judge and should be re-checked with the USO
 auction and real-room tendencies.
 
+## Extra backups in the auction (JEG-1990, 2026-12-23)
+
+Every backup in an auction is worth 0.5 of his price, however many we hold.
+Jeremy, 2026-12-23: "A", a lower value for extra backups in snake drafts only
+([snake.md](snake.md), "Extra backups"). This is the test that decided it:
+the auction with the snake decay, minus the auction without it, each policy
+paired by seed (300 drafts, seed 2, mean +/- standard error). Inputs are the
+JEG-1979 run's (FP 2026-09-11, Vegas 2026-09-12, ESPN and ECR pages fetched
+2026-12-23). The code for it is commit 931abfa43; the simulators were
+uncommitted scratch copies that tracked our bench counts.
+
+| Simulator, policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| Main, B (board default) | -3.9 +/- 0.5 | -7.2 +/- 0.7 | +0.2 +/- 0.1 | -24.2 +/- 2.7 | 7.6 to 21.4 |
+| Main, C | -3.4 +/- 0.5 | -6.2 +/- 0.8 | +0.2 +/- 0.1 | -24.3 +/- 2.8 | 7.2 to 19.6 |
+| Main, A | +0.1 +/- 0.4 | +3.5 +/- 0.5 | +0.2 +/- 0.1 | -2.4 +/- 2.6 | 1.9 to 1.4 |
+| Main, walk-away | -0.2 +/- 0.5 | +0.2 +/- 0.5 | 0.0 +/- 0.2 | +2.2 +/- 2.0 | 1.2 to 0.9 |
+| JEG-1979, B | -1.5 +/- 0.6 | -2.1 +/- 0.9 | 0.0 +/- 0.0 | -27.0 +/- 2.7 | 5.5 to 17.7 |
+| JEG-1979, C | -1.1 +/- 0.6 | -1.9 +/- 0.9 | +0.2 +/- 0.1 | -26.4 +/- 2.7 | 5.2 to 17.6 |
+| JEG-1979, A | -0.3 +/- 0.4 | +2.1 +/- 0.5 | 0.0 +/- 0.1 | -4.4 +/- 2.1 | 1.6 to 1.1 |
+| JEG-1979, walk-away | -0.7 +/- 0.4 | -0.2 +/- 0.4 | -0.1 +/- 0.2 | +1.8 +/- 1.6 | 1.4 to 1.4 |
+
+1. **The auction did not have the extra-QB problem.** Under B on main's
+   simulator we ended with 1.02 QBs and 1.09 TEs without the decay, and 1.64
+   and 1.85 with it.
+2. **The loss comes from RB and WR.** With the decay limited to QB and TE,
+   B moves by +0.2 +/- 0.2 on the realized judge and 0.0 on ours.
+3. **Two causes fit the runs.** Money we no longer bid on RB/WR depth goes
+   unspent. And the factor counts bodies, not quality: 37% of the sales we
+   lost only to the decay were players priced above our own worst starter in
+   the position's own slots (FLEX not counted), yet valued as deep backups.
+4. The realized judge scores the whole roster, so it credits bench players
+   in full. Realized starters alone still fall (B on main -15.6 +/- 2.1).
+
+## Cheap-end simulator and inflation re-test (JEG-1739, 2026-12-16)
+
+**Simulator changes** (`tools/draft_sim.mjs`):
+
+1. **Rival nominations follow a real auction.** Rivals used to nominate at
+   random among the three priciest players they could roster, so cheap
+   players waited for a broke endgame. Now they draw a rank in their order
+   from a mix of two exponentials: with chance 0.85 the half-life is 5.5
+   ranks (the room's next star), otherwise 46 (sleepers, fades, fillers).
+   `tools/draft_nom_calibrate.mjs` fits this by maximum likelihood to the
+   159 skill-player nominations of the USO 2026 auction, in sale order
+   (`tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt`).
+   Log-likelihood is -568.0, against -604.6 for one exponential (half-life
+   11.5). Only 34% of real nominations were in the top 3 left, the only
+   ranks the old rule could reach. One league and one season, and the fit
+   ignores the roster filter, because the paste does not say who nominated.
+2. **Rivals order the cheap end by ECR.** Both dollar curves price only
+   about 120 players, but 156 skill slots fill. Players past the curves
+   were ordered by key, i.e. at random. Now the order is market dollars,
+   then platform dollars, then FP ECR rank (`rivalOrder`;
+   `buildPrices` returns `ecrRank`).
+3. **Rival limits round to the nearest dollar,** not down. The runner-up
+   shift assumes a continuous limit, so flooring took $0.50 off every
+   rival limit.
+4. **Spend-down and room inflation under both rules.** Spend-down's factor
+   is `room + (personal - room) x share of our slots filled`. It is run as
+   `walkaway-spenddown` and `B-spenddown`, and room inflation as `B-room`.
+   Our own nominations still use the plain personal factor.
+5. **Cheap-end diagnostics.** Each policy now reports, per market price
+   band, the players sold, their mean price, their mean position in the
+   sale order and our buys (`results.<policy>.bands`).
+
+**Inputs.** These inputs were rebuilt on 2026-12-16; the files are not in the
+repo. FP projections (snapshot 2026-09-11) and Vegas season lines
+(2026-09-12) came from Supabase. ESPN 2026 values and the FP half-PPR ECR
+page (updated 9/10) were fetched the same day. Main's simulator on these
+inputs gives B means of 216.7 (ours), 160.7 (market), 220.5 (truth) and 298.6
+(realized). Ours, market and truth are within about 1 point of the
+2026-11-27 table. The realized judge moved: walk-away with room inflation
+went from -27.4 to -47.0 against B.
+
+```bash
+node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
+  --ecr-dir <dir> --actuals data/inputs/weekly_actuals_2024_2026.csv \
+  --drafts 300 --seed 2 > sim_jeg1739.json
+node tools/draft_nom_calibrate.mjs --fp fp.json --vegas vegas.json \
+  --espn espn.json --ecr-dir <dir> \
+  --paste tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt
+```
+
+**Results** (300 drafts, seed 2). Each row is the policy minus B, paired by
+seed (mean +/- standard error). "Main" is the old simulator on the same
+inputs.
+
+| Policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| Walk-away, room | -51.5 +/- 1.0 (main -60.7) | -74.4 +/- 1.0 (-88.8) | -9.7 +/- 0.9 (-7.4) | -34.8 +/- 3.6 (-47.0) | 93.0 |
+| Walk-away, personal | -0.6 +/- 0.7 (-10.5) | +4.5 +/- 0.9 (-3.4) | -4.5 +/- 0.6 (-4.9) | -12.1 +/- 3.6 (-55.5) | 1.3 |
+| Walk-away, spend-down | -7.4 +/- 1.0 | -4.2 +/- 1.1 | -7.1 +/- 1.0 | -32.1 +/- 3.9 | 3.9 |
+| A, personal | +4.1 +/- 0.6 (-7.8) | +15.2 +/- 0.9 (+2.8) | -2.9 +/- 0.4 (-4.5) | -2.2 +/- 3.1 (-39.1) | 2.0 |
+| B, room | -59.9 +/- 1.0 | -81.5 +/- 1.1 | -6.9 +/- 0.9 | -69.3 +/- 3.6 | 117.8 |
+| B, spend-down | -13.1 +/- 1.0 | -15.5 +/- 1.2 | -2.7 +/- 0.9 | -38.2 +/- 3.6 | 19.4 |
+| C, personal | +0.2 +/- 0.2 (-1.1) | +0.3 +/- 0.3 (-0.3) | -5.3 +/- 0.4 (-7.6) | -0.8 +/- 1.0 (-8.2) | 7.2 |
+
+B (personal) means per draft: 205.8 (ours), 143.5 (market), 218.4 (truth)
+and 266.5 (realized roster; 231.7 for starters). B leaves $7.2 unspent
+(main: $1.3).
+
+Inflation factor, same rule, every judge:
+
+| Contrast | Ours | Market | Truth | Realized |
+| --- | --- | --- | --- | --- |
+| Walk-away: personal - room | +50.9 +/- 1.0 | +78.9 +/- 1.1 | +5.2 +/- 1.0 | **+22.7 +/- 3.9** (main -8.5; 2026-11-27 -22.0) |
+| Walk-away: spend-down - personal | -6.8 +/- 1.0 | -8.7 +/- 1.0 | -2.6 +/- 1.1 | -20.0 +/- 3.9 |
+| B: personal - room | +59.9 +/- 1.0 | +81.5 +/- 1.1 | +6.9 +/- 0.9 | +69.3 +/- 3.6 |
+| B: spend-down - personal | -13.1 +/- 1.0 | -15.5 +/- 1.2 | -2.7 +/- 0.9 | -38.2 +/- 3.6 |
+
+The nomination change does almost all of this. With nominations alone and
+the old floor rounding, walk-away personal - room on the realized judge is
++22.4 +/- 3.7, and A - B is -7.4 +/- 3.2.
+
+What it shows:
+
+1. **Personal inflation now wins under every judge.** That holds with the
+   walk-away and with B. The realized loss on 2026-11-27 (-22.0) came from
+   the top-3 nomination rule: with room inflation we sat on cash until the
+   cheap end sold for $1.
+2. **Spend-down loses to personal everywhere.** That holds under both rules
+   and all four judges (-20.0 and -38.2 on the realized judge). Starting on
+   the room's factor leaves money for a cheap end that no longer comes last.
+   Spend-down still beats room inflation.
+3. **B against A is now split.** A beats B under the ours judge (+4.1) and
+   the market judge (+15.2). B beats A under the truth judge (+2.9 +/- 0.4).
+   The realized judge is a tie (-2.2 +/- 3.1). On 2026-11-27, B won under
+   every judge but market. No default is changed; the question is on
+   JEG-1739.
+4. **The cheap end is placed right but still priced low.** Sale positions
+   by market band match USO 2026. The mean position in the sale order is
+   0.13 / 0.29 / 0.43 / 0.63 / 0.81 from $35+ down to unpriced; USO's is
+   0.11 / 0.27 / 0.45 / 0.65 / 0.77. Prices do not match. The sim's $1-5
+   players sell for $2.58, against $4.58 in USO (1.5x their $2.99 market).
+   Unpriced players sell for $1.05, against $1.74. The +/-20% lognormal
+   noise is too narrow for cheap players. Giving rivals their own personal
+   factor was tried (20 drafts). It spent their cash but put it on $35+
+   players ($53.3), not on the cheap end ($2.62), so it was dropped. The
+   follow-up is JEG-1979.
+
 ## Worked example (hand-checked; the test matches it to the dollar)
 
 **Pricing.** 2 teams, $10 each, slots RB, WR, BN (3), min $1. Weights a 30,
@@ -350,10 +491,106 @@ auction loaded nothing changes (state, link and board are byte-identical;
 - **Use:** the hook is `DraftTendencies.hookFor(heat, key)`, passed as
   `opponentModel(..., {tendency})`. Today only the board card's
   league-history note passes it: the room's expected price (clearing) with
-  and without history. Board numbers (walk-away, push floor, buy limit),
-  `pushFloors` and `nominationPlays` do not use heat (pinned by
-  `test_board_numbers_do_not_use_heat`); feeding it into them changes
-  values and is an open decision. The note goes once the draft settles:
-  36 sales of any position (K/DEF included), or 6 at his position.
+  and without history. Board numbers (walk-away, push floor, buy limit) do
+  not use heat (pinned by `test_board_numbers_do_not_use_heat`).
+  `pushFloors` and `nominationPlays` take it per player through
+  `options.tendencyFor` (JEG-1940, decided 2026-12-11; see "Opponent flags
+  and room heat"); the board passes it once the Phase 2 wiring lands.
+  The note goes once the draft settles: 36 sales of any position (K/DEF
+  included), or 6 at his position.
 - **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
   auction results page yet.
+
+## Opponent flags and room heat (JEG-1957, JEG-1940)
+
+Decisions O1 and O2 (Jeremy, 2026-12-14, on JEG-1668) are what
+`opponentModel` already computed in Phase 0: willingness `min(max bid, room
+price x need x tendency)`, need 1 / 0.6 / 0, room price the inflated market
+blended 50/50 with the inflated platform price, clearing `min(w1, w2 + $1)`.
+The `min` with w1 only binds when the top two rivals are within $1 of each
+other (the usual case: two rivals with an open starter and enough money have
+the same willingness), since the top rival will not pay past his own limit.
+Each rival row now also carries `uncapped`, his willingness before the
+max-bid cap (the money he would need).
+
+`opponentFlags(state, key, options)` gives the four flags; `opponentBoard`
+gives them for every available player with one inflation cache and one
+scarcity per position. Nothing visible reads them yet (Phase 2 flag).
+
+| Flag | Set when |
+| --- | --- |
+| Bid | Our walk-away >= cost to win + $2, where cost to win = the top rival's limit + $1 (w1 + $1; $1 with no rival). Jeremy, 2026-12-17, option C ("Both"): Bid means we can actually buy him at a discount. The research rule compared with clearing, which flags players one rival will outbid us on (worked example P5: clearing $2, cost to win $20.75, walk-away $9: no Bid) |
+| Uncontested | At most one rival has an open starting slot for him and max bid >= his uncapped willingness |
+| Drain | Two or more rivals with an open starting slot are willing to pay over our walk-away |
+| Scarcity | Rivals with an open starting slot at his position / players left in the position's best tier still on the board > 1.0. Needs tiers (`options.tiers`, the model's `tiers`); null without |
+
+**Cheap room** (Jeremy, 2026-12-17, option C) is a separate row field, not a
+fifth flag: `cheapRoom` holds the clearing price (`min(w1, w2 + $1)`, the
+runner-up rival's limit + $1) when our walk-away >= clearing + $2, and is null
+otherwise. It is set whether or not Bid fires: P5 shows no Bid and a cheap
+room of $2. Clearing never exceeds the cost to win, so every Bid also has a
+cheap room. With no rival, walk-away is the $1 minimum (we never pay past the
+top rival's max bid + $1), so neither is set; Uncontested covers that case.
+The `bidAgainst` switch is gone: cost to win is the only Bid rule, and no
+caller used the switch. The board's display of the note is JEG-1980.
+`VisibleNumbersPinned` in `tests/test_draft_opponent_model.py` pins
+walk-away, buy limit, rule B and the engine board rows (SHA-256 of the worked
+example's rows) at their values from before the change.
+
+**Room heat in the opponent paths.** `options.tendencyFor(key)` returns the
+tendency for one player; callers pass `k => DraftTendencies.hookFor(heat, k)`.
+It wins over a single `options.tendency` and flows through `pushFloors`,
+`nominationPlays`, `opponentFlags` and `opponentBoard`. With no past auction
+loaded the hook is undefined and every output is byte-identical. Heat moves
+rival willingness, so it moves the clearing price, the classification, rule C
+and the nomination plays; it never moves walk-away, buy limit or rule B (no
+rival estimate enters them). Pinned in `tests/test_draft_opponent_model.py`,
+with a per-sale timing check (board, heat, flags for every player and the
+plays: about 5 ms median, 11 ms worst on the 12-team fixture).
+
+## Nomination suggestions (JEG-1676, `?beta=nominations`)
+
+`DraftNominations.suggest(state, options)` (`app/draft/draft-nominations.js`)
+returns the top three nominations, each labeled with its play, a one-line
+reason, the opening bid (`open`) and the most we bid (`stopAt`). It reads the
+opponent model above (`opponentBoard`, one inflation cache) and `boardRow`;
+options pass `tiers` (the model's, for Tier cliff) and `tendencyFor` (room
+heat). The page shows it in a "Nominate next" card above Inflation only with
+`?beta=nominations`; clicking a suggestion selects the player. With the flag
+off nothing is computed and the board is byte-identical (pinned in
+`tests/test_draft_nominations_render.py`).
+
+Decisions (Jeremy, 2026-12-14, on JEG-1668): N1 automatic mix, N2 buy as soon
+as a target shows Uncontested and, past a third of the room's money spent,
+drain only when it does not delay a target, N3 drain = clearing >= walk-away
++ $3 with two or more rivals with a starting need who can pay it, N4 top
+three, one per play where possible.
+
+| Play | Fires when (we can roster him; QB/RB/WR/TE only) | Pick | Stop at |
+| --- | --- | --- | --- |
+| Uncontested buy | A target (worth to our roster >= cost to win + $2, buy limit >= cost to win) with the Uncontested flag | Most worth over cost to win | Buy limit |
+| Drain | Not a target; clearing >= walk-away + $3; two or more rivals with an open starting slot and max bid >= clearing | Most clearing over walk-away | Push floor |
+| Tier cliff | Past a third; Scarcity > 1.0 at a position where we have no open starting slot; the room's clearing >= our buy limit + $1 | Second-to-last player left in the best tier by our price (the last when one is left) | Push floor |
+| Price discovery | Under a third; not a target; room-price rank in the middle half of the room's open starting slots; two or more rivals with a starting need | Most rivals needing him, then closest to the band's middle | Push floor |
+| Endgame | Every rival who can roster him has max bid <= $2; our buy limit >= that + $1 | Most worth over the winning bid | Opens at the winning bid |
+
+**Order (N1, N2).** "Early" is under a third of the room's money spent
+(every team's starting budget, ours included). Early: Uncontested buy, Drain,
+Price discovery, Endgame. From a third on: Uncontested buy, Endgame, Tier
+cliff, and Drain only when no Uncontested buy is waiting. Each play takes its
+best player not already taken, in that order; then the list fills to three
+from the same order. A player qualifying for Endgame is left to Endgame.
+
+**Readings to confirm (questions on the PR):** "can pay it" in N3 is max bid
+>= the clearing price, so a runner-up bidding his whole max bid (clearing =
+his max + $1) does not count; "early" for Price discovery is the same third
+as N2; Tier cliff skips a player the room would sell below our buy limit (he
+is a buy for us, not an overpay).
+
+**Mock auction.** `tests/test_draft_nominations.py` runs a whole auction in
+the USO XVIII room (12 teams, $200, its nomination order and the order its
+players came up) on the synthetic board, with our nominations following the
+top suggestion: drain and discovery lead under a third spent, tier cliff and
+drain next, uncontested buys from about three quarters spent, endgame last.
+Each suggestion takes under 20 ms there; board + heat + suggestions per sale
+stays under 200 ms.
