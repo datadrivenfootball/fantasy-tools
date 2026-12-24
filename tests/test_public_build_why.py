@@ -1,7 +1,7 @@
 """JEG-1968: on the public site, Build a Trade's Why follows both valuation selects, as on the private site (JEG-1642).
 
-The public Why was pinned to DDF Value for both teams, so with the default "Their valuation: Market Consensus" the badge
-and the check lines judged the partner by one value and the Why by another. For pairs of players in a seeded league and
+The public Why was pinned to the default pair (you on DDF Value, them on Market Consensus), so for the other three pairs
+the badge and check lines judged a team by one value and the Why by another. For pairs of players in a seeded league and
 every pair of valuations, the starter change the Why shows must equal the trade checks' own numbers. Needs a built dist/;
 it makes its own one-cell public build. Set JEG1968_OLD_WHY=1 to serve the pre-fix script and watch this fail.
 """
@@ -52,7 +52,7 @@ class PublicBuildWhyTest(unittest.TestCase):
             page.goto(f"{base}/build.html", wait_until="load", timeout=60000)
             keys = [p["key"] for p in page.evaluate(KEYS_JS)[:32]]
             page.close()
-            bad, seen, theirs_differ = [], 0, 0
+            bad, theirs_differ = [], 0
             for g in keys[0:16:4]:
                 for r in keys[1:16:8]:
                     page = browser.new_page()
@@ -66,16 +66,14 @@ class PublicBuildWhyTest(unittest.TestCase):
                             page.select_option("#their-valuation", their)
                             page.wait_for_timeout(250)
                             s = page.evaluate(READ_JS)
-                            if s["checks"] is None or s["why"] is None:
-                                continue
-                            seen += 1
+                            self.assertIsNotNone(s["checks"], f"{g} for {r}, {yours} / {their}: trade not judged")
+                            self.assertIsNotNone(s["why"], f"{g} for {r}, {yours} / {their}: no Why shown")
                             got[yours, their] = s["why"]
                             if s["checks"] != s["why"]:
                                 bad.append((g, r, yours, their, s))
                     page.close()
-                    theirs_differ += got.get(("DDF", "DDF")) != got.get(("DDF", "Market"))
+                    theirs_differ += got["DDF", "DDF"] != got["DDF", "Market"]
             browser.close()
-        self.assertGreater(seen, 0, "no judged trade to compare")
         self.assertEqual(bad, [], "checks and Why disagree")
         self.assertGreater(theirs_differ, 0, "changing Their valuation never changed the Why")
 
