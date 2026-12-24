@@ -1,10 +1,13 @@
-"""JEG-2163 fix 1: every public prompt and page names only tools that mcp-public really has.
+"""JEG-2163 fix 1: every public prompt names only tools that mcp-public really has.
 
-Reads the authoritative list from supabase/functions/mcp/public-text.ts (PUBLIC_TOOL_NAMES)
-and verifies that no public prompt file, nor the built public pages that embed the prompt,
-references a tool that is not in that list.
+Reads the authoritative public list from supabase/functions/mcp/public-text.ts
+(PUBLIC_TOOL_NAMES) and reads all tool names from supabase/functions/mcp/tools.ts
+(the full TOOLS array).  Any snake_case word in a public prompt file must be either a
+public tool or on the small non-tool whitelist below; if it matches a known private-only
+tool or any other unrecognised snake_case token, the test fails.
 
-Private prompts (app/next/*.html script blocks outside the public fence) are not checked here.
+Built-page checks (dist-public/) are in test_public_site_render.py, which runs with
+PUBLIC_BUILD_REQUIRED=1 in the CI pipeline that also builds the public site.
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # ---------------------------------------------------------------------------
-# Parse the authoritative public tool list from the TypeScript source
+# Parse the authoritative tool lists from TypeScript source files
 # ---------------------------------------------------------------------------
 
 def _read_public_tool_names() -> frozenset[str]:
@@ -28,52 +31,76 @@ def _read_public_tool_names() -> frozenset[str]:
     return frozenset(re.findall(r'"([a-z_]+)"', m.group(1)))
 
 
+def _read_all_tool_names() -> frozenset[str]:
+    """Extract all tool names from the TOOLS array in tools.ts."""
+    src = (ROOT / "supabase" / "functions" / "mcp" / "tools.ts").read_text(encoding="utf-8")
+    m = re.search(r'const TOOLS\s*=\s*\[(.*?)\]\s*(?:as const|;)', src, re.S)
+    if not m:
+        raise AssertionError("Could not find TOOLS array in supabase/functions/mcp/tools.ts")
+    return frozenset(re.findall(r'name:\s*"([a-z_]+)"', m.group(1)))
+
+
 PUBLIC_TOOLS = _read_public_tool_names()
+ALL_TOOLS = _read_all_tool_names()
+PRIVATE_ONLY_TOOLS = ALL_TOOLS - PUBLIC_TOOLS
 
 # ---------------------------------------------------------------------------
-# Pattern for detecting a tool name reference (function-call style: name(...) or bare name)
+# Whitelist of snake_case tokens that appear in prompts but are NOT tool names.
+# Must never include any of the public tools — the allowed set for tools comes
+# solely from PUBLIC_TOOL_NAMES.
 # ---------------------------------------------------------------------------
 
-# Matches a word that looks like a DDF tool function name (lowercase with underscores)
-# when it appears as a standalone identifier (not inside a longer word).
-_TOOL_NAME_RE = re.compile(r'\b([a-z]+(?:_[a-z]+)+)\b')
-
-# Known tool-like tokens that are not tool names and can be ignored.
-_NOT_TOOLS = frozenset({
-    "read_state", "make_state",  # always public
-    "get_values", "get_player_value", "trade_targets", "compare_trade", "explain",  # always public
-    "ddf_state", "my_team", "league_paste", "league_teams",  # parameter names, not tools
-    "half_ppr", "ppr_12", "sf0",  # format tokens
+_NOT_TOOLS: frozenset[str] = frozenset({
+    # Config file keys that appear in code examples (e.g. [mcp_servers.ddf])
+    "mcp_servers",
+    # Template variable parts that appear inside {{public.xxx}} blocks after stripping
+    # (belt-and-suspenders in case the regex strips them incompletely)
+    "site_url", "tool_url", "skill_url", "values_url",
 })
 
+# Pattern for snake_case words (at least one underscore)
+_SNAKE_RE = re.compile(r'\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b')
+# Strip {{...}} template blocks before scanning
+_TEMPLATE_RE = re.compile(r'\{\{[^}]+\}\}')
 
-def _private_tools_in_text(text: str, public_tools: frozenset[str]) -> list[str]:
-    """Return every token in ``text`` that looks like a DDF tool name but is not in ``public_tools``."""
-    # Only look at lines that could plausibly be a tool-call reference
+
+def _bad_tokens_in_text(text: str, public_tools: frozenset[str],
+                        private_only_tools: frozenset[str] | None = None) -> list[str]:
+    """Return every problematic token in ``text``.
+
+    Two checks:
+    1. Snake_case tokens (contain underscores): must be in public_tools or _NOT_TOOLS.
+    2. Private-only tool names (no underscores included): flagged as whole words
+       so that a tool removed from PUBLIC_TOOL_NAMES is caught even if it has no
+       underscore (e.g. 'explain' becomes private once dropped from PUBLIC_TOOL_NAMES).
+    """
+    if private_only_tools is None:
+        private_only_tools = PRIVATE_ONLY_TOOLS
+    cleaned = _TEMPLATE_RE.sub('', text)
     hits = []
-    for m in _TOOL_NAME_RE.finditer(text):
+    seen: set[str] = set()
+
+    # Track 1: snake_case tokens must be public or whitelisted
+    for m in _SNAKE_RE.finditer(cleaned):
         token = m.group(1)
+        if token in seen:
+            continue
+        seen.add(token)
+        if token in public_tools:
+            continue
         if token in _NOT_TOOLS:
             continue
-        # Heuristic: skip tokens that are clearly programming constructs (long, mixed, or look like CSS/JS)
-        if len(token) > 40:
+        hits.append(token)
+
+    # Track 2: private-only tool names as whole words (catches no-underscore names like 'explain')
+    for name in sorted(private_only_tools):
+        if name in seen:
             continue
-        # Check known private DDF tool names only
-        # We only flag tokens that look like they could be DDF tool names but aren't public:
-        # specifically those that start with known DDF tool prefixes and use underscores.
-        if token not in public_tools and _looks_like_ddf_tool(token):
-            hits.append(token)
+        if re.search(rf'\b{re.escape(name)}\b', cleaned):
+            seen.add(name)
+            hits.append(name)
+
     return hits
-
-
-_DDF_TOOL_PREFIXES = (
-    "get_", "find_", "trade_", "compare_", "make_", "read_", "explain",
-    "risers_", "audit_", "list_",
-)
-
-
-def _looks_like_ddf_tool(token: str) -> bool:
-    return any(token.startswith(p) for p in _DDF_TOOL_PREFIXES)
 
 
 # ---------------------------------------------------------------------------
@@ -81,59 +108,32 @@ def _looks_like_ddf_tool(token: str) -> bool:
 # ---------------------------------------------------------------------------
 
 class PublicToolNamesInPrompts(unittest.TestCase):
-    """Public prompt files must not name tools that mcp-public does not have."""
+    """Public prompt source files must not name tools that mcp-public does not have.
+
+    Mutation tests:
+    - Drop a tool from PUBLIC_TOOL_NAMES → prompts that name it now fail
+    - Add a private/unknown snake_case token to a prompt → fails immediately
+    """
 
     def _check_file(self, path: Path) -> list[str]:
         text = path.read_text(encoding="utf-8")
-        return _private_tools_in_text(text, PUBLIC_TOOLS)
+        return _bad_tokens_in_text(text, PUBLIC_TOOLS)
 
     def test_long_prompt_names_only_public_tools(self):
         path = ROOT / "config" / "public_build" / "prompts" / "ai-prompt.txt"
         hits = self._check_file(path)
         self.assertEqual(hits, [],
-                         f"{path.name} references private tools: {hits}\n"
-                         f"Public tools: {sorted(PUBLIC_TOOLS)}")
+                         f"{path.name} has unrecognised snake_case tokens: {hits}\n"
+                         f"Public tools: {sorted(PUBLIC_TOOLS)}\n"
+                         f"Whitelist: {sorted(_NOT_TOOLS)}")
 
     def test_short_prompt_names_only_public_tools(self):
         path = ROOT / "config" / "public_build" / "prompts" / "ai-prompt-short.txt"
         hits = self._check_file(path)
         self.assertEqual(hits, [],
-                         f"{path.name} references private tools: {hits}\n"
-                         f"Public tools: {sorted(PUBLIC_TOOLS)}")
-
-
-class PublicToolNamesInBuiltPages(unittest.TestCase):
-    """Built public pages (dist-public/) must not embed private tool names in their prompt blocks."""
-
-    DIST = ROOT / "dist-public"
-
-    def _prompt_text(self, html_path: Path) -> str:
-        """Extract text from script#prompt-text and script#prompt-text-short blocks."""
-        text = html_path.read_text(encoding="utf-8")
-        blocks = re.findall(r'<script[^>]+id="prompt-text(?:-short)?"[^>]*>(.*?)</script>', text, re.S)
-        return "\n".join(blocks)
-
-    @unittest.skipUnless((ROOT / "dist-public").is_dir(), "dist-public/ not built")
-    def test_built_ai_page_prompt_names_only_public_tools(self):
-        ai_html = self.DIST / "ai.html"
-        if not ai_html.exists():
-            self.skipTest("dist-public/ai.html not built")
-        prompt = self._prompt_text(ai_html)
-        hits = _private_tools_in_text(prompt, PUBLIC_TOOLS)
-        self.assertEqual(hits, [],
-                         f"dist-public/ai.html prompt references private tools: {hits}\n"
-                         f"Public tools: {sorted(PUBLIC_TOOLS)}")
-
-    @unittest.skipUnless((ROOT / "dist-public").is_dir(), "dist-public/ not built")
-    def test_built_connect_page_prompt_names_only_public_tools(self):
-        connect_html = self.DIST / "connect.html"
-        if not connect_html.exists():
-            self.skipTest("dist-public/connect.html not built")
-        prompt = self._prompt_text(connect_html)
-        hits = _private_tools_in_text(prompt, PUBLIC_TOOLS)
-        self.assertEqual(hits, [],
-                         f"dist-public/connect.html prompt references private tools: {hits}\n"
-                         f"Public tools: {sorted(PUBLIC_TOOLS)}")
+                         f"{path.name} has unrecognised snake_case tokens: {hits}\n"
+                         f"Public tools: {sorted(PUBLIC_TOOLS)}\n"
+                         f"Whitelist: {sorted(_NOT_TOOLS)}")
 
 
 if __name__ == "__main__":

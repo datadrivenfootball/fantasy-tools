@@ -938,34 +938,64 @@ class PublicPrivacyPrivateDomain(unittest.TestCase):
 
 
 class PublicPrivacyLaunchMode(unittest.TestCase):
-    """JEG-2163 fix 2: --launch mode fails on bracket placeholders and unset manifest addresses."""
+    """JEG-2163 fix 2: --launch mode fails on placeholders (read from manifest) and unset addresses."""
 
-    def test_launch_fails_on_bracket_placeholder(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp)
-            _make_dir(d, extra_html={"ai.html": "<p>Connect at [public DDF tool address]</p>"})
-            findings = pp.launch_findings(d)
+    @staticmethod
+    def _make_manifest(tmp: Path, addresses: dict | None = None,
+                       placeholders: dict | None = None) -> Path:
+        """Write a minimal manifest JSON and return its path."""
+        base_placeholders = {
+            "site_url": "[public site address]",
+            "tool_url": "[public DDF tool address]",
+            "skill_url": "[public DDF skill address]",
+            "values_url": "",
+        }
+        base_addresses = {"site_url": None, "tool_url": None, "skill_url": None, "values_url": None}
+        data = {
+            "addresses": {**base_addresses, **(addresses or {})},
+            "placeholders": {**base_placeholders, **(placeholders or {})},
+            "pages": ["index.html"],
+        }
+        p = tmp / "manifest.json"
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return p
+
+    def test_launch_fails_on_placeholder_from_manifest(self):
+        """launch_findings reads placeholder values from the manifest and fails if any appear in built files.
+
+        Mutation: change the placeholder string in the manifest → test still catches it.
+        """
+        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
+            mpath = self._make_manifest(
+                Path(tm),
+                placeholders={"tool_url": "[custom tool placeholder text]"},
+            )
+            dist = Path(td)
+            _make_dir(dist, extra_html={"ai.html": "<p>Use [custom tool placeholder text]</p>"})
+            findings = pp.launch_findings(dist, manifest_path=mpath)
         self.assertTrue(
-            any("bracket placeholder" in f for f in findings),
-            f"expected bracket placeholder finding, got {findings}",
+            any("custom tool placeholder text" in f for f in findings),
+            f"expected placeholder finding, got {findings}",
+        )
+
+    def test_launch_fails_on_standard_bracket_placeholder(self):
+        """Standard placeholder '[public DDF tool address]' from the manifest is caught."""
+        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
+            mpath = self._make_manifest(Path(tm))
+            dist = Path(td)
+            _make_dir(dist, extra_html={"ai.html": "<p>Connect at [public DDF tool address]</p>"})
+            findings = pp.launch_findings(dist, manifest_path=mpath)
+        self.assertTrue(
+            any("contains placeholder" in f for f in findings),
+            f"expected placeholder finding, got {findings}",
         )
 
     def test_launch_fails_on_unset_site_url(self):
-        with tempfile.TemporaryDirectory() as tmp_manifest, tempfile.TemporaryDirectory() as tmp_dist:
-            dist = Path(tmp_dist)
+        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
+            dist = Path(td)
             _make_dir(dist)
-            # Patch the manifest (kept outside the dist dir) to have unset site_url
-            manifest_data = json.loads(pp.MANIFEST.read_text(encoding="utf-8"))
-            test_manifest = dict(manifest_data)
-            test_manifest["addresses"] = {**manifest_data["addresses"], "site_url": None}
-            test_manifest_path = Path(tmp_manifest) / "manifest.json"
-            test_manifest_path.write_text(json.dumps(test_manifest), encoding="utf-8")
-            original_manifest = pp.MANIFEST
-            pp.MANIFEST = test_manifest_path
-            try:
-                findings = pp.launch_findings(dist)
-            finally:
-                pp.MANIFEST = original_manifest
+            mpath = self._make_manifest(Path(tm), addresses={"site_url": None})
+            findings = pp.launch_findings(dist, manifest_path=mpath)
         self.assertTrue(
             any("site_url" in f for f in findings),
             f"expected unset site_url finding, got {findings}",
@@ -973,25 +1003,16 @@ class PublicPrivacyLaunchMode(unittest.TestCase):
 
     def test_launch_passes_on_clean_dir_with_all_addresses_set(self):
         """A clean dir with all addresses set should produce no launch findings."""
-        with tempfile.TemporaryDirectory() as tmp_manifest, tempfile.TemporaryDirectory() as tmp_dist:
-            dist = Path(tmp_dist)
+        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
+            dist = Path(td)
             _make_dir(dist)
-            manifest_data = json.loads(pp.MANIFEST.read_text(encoding="utf-8"))
-            test_manifest = dict(manifest_data)
-            test_manifest["addresses"] = {
+            mpath = self._make_manifest(Path(tm), addresses={
                 "site_url": "https://public.example.com",
                 "tool_url": "https://tool.example.com/mcp",
                 "skill_url": "https://skill.example.com",
                 "values_url": "https://values.example.com",
-            }
-            test_manifest_path = Path(tmp_manifest) / "manifest.json"
-            test_manifest_path.write_text(json.dumps(test_manifest), encoding="utf-8")
-            original_manifest = pp.MANIFEST
-            pp.MANIFEST = test_manifest_path
-            try:
-                findings = pp.launch_findings(dist)
-            finally:
-                pp.MANIFEST = original_manifest
+            })
+            findings = pp.launch_findings(dist, manifest_path=mpath)
         self.assertEqual(findings, [], f"clean dir with addresses set should pass, got {findings}")
 
     def test_launch_cli_flag_fails_on_placeholder(self):

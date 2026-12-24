@@ -920,5 +920,63 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 page.context.close()
 
 
+class PublicToolNamesInBuiltPages(unittest.TestCase):
+    """JEG-2163 fix 1 (built pages): every HTML page in dist-public/ must not embed private
+    tool names in its prompt blocks or visible text.
+
+    Runs with PUBLIC_BUILD_REQUIRED=1 in preview.yml, which also runs the render crawl.
+    Fails (does not skip) when that var is set and dist-public/ is missing.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.dist = _require_public_dir()
+
+    def _prompt_text(self, html_path: Path) -> str:
+        """Extract prompt text from a built public page.
+
+        Checks script#prompt-text / script#prompt-text-short blocks (used by pages with
+        a prompt injected via strings.json), and also <pre> blocks (used by
+        ai-instructions.html, which is the prompt rendered as a standalone page).
+        """
+        text = html_path.read_text(encoding="utf-8")
+        script_blocks = re.findall(
+            r'<script[^>]+id="prompt-text(?:-short)?"[^>]*>(.*?)</script>', text, re.S
+        )
+        pre_blocks = re.findall(r'<pre[^>]*>(.*?)</pre>', text, re.S)
+        return "\n".join(script_blocks + pre_blocks)
+
+    @staticmethod
+    def _load_public_tools() -> frozenset[str]:
+        from tests.test_public_tool_names import PUBLIC_TOOLS
+        return PUBLIC_TOOLS
+
+    @staticmethod
+    def _bad_tokens(text: str, public_tools: frozenset[str]) -> list[str]:
+        from tests.test_public_tool_names import _bad_tokens_in_text
+        return _bad_tokens_in_text(text, public_tools)
+
+    def test_all_built_pages_prompt_blocks_name_only_public_tools(self) -> None:
+        """Every page's prompt blocks must not reference tools mcp-public lacks.
+
+        Mutation: add find_trades to dist-public/ai-instructions.html → this test fails.
+        """
+        public_tools = self._load_public_tools()
+        all_findings: dict[str, list[str]] = {}
+        for page in HTML_PAGES:
+            path = self.dist / page
+            if not path.exists():
+                continue
+            prompt = self._prompt_text(path)
+            if not prompt:
+                continue
+            hits = self._bad_tokens(prompt, public_tools)
+            if hits:
+                all_findings[page] = hits
+        self.assertEqual(all_findings, {},
+                         f"Built pages embed unrecognised snake_case tokens in prompt blocks:\n"
+                         + "\n".join(f"  {p}: {t}" for p, t in sorted(all_findings.items())))
+
+
 if __name__ == "__main__":
     unittest.main()

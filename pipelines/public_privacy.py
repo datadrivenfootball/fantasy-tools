@@ -1007,24 +1007,41 @@ def check_denylist_only(root: Path, values_url: str | None = None) -> list[str]:
 # Launch-mode checks (JEG-2163): placeholder text and unset manifest addresses
 # ---------------------------------------------------------------------------
 
-# Bracket placeholder pattern: "[public ...]" as rendered by the build when an address is unset.
-_BRACKET_PLACEHOLDER_RE = re.compile(r"\[public [^\]\n]+\]", re.I)
-
 # The four addresses in manifest.json that must all be set before a public launch.
 _LAUNCH_ADDRESS_KEYS = ("site_url", "tool_url", "skill_url", "values_url")
 
 
-def launch_findings(root: Path) -> list[str]:
-    """Extra checks for a pre-launch run: fail on bracket placeholders in built files and on
+def _load_placeholders(manifest_path: Path | None = None) -> list[str]:
+    """Return non-empty placeholder strings from the manifest's 'placeholders' section.
+
+    These are the literal texts the build emits when an address is unset, e.g.
+    '[public site address]'. Reading them from the manifest means a reworded placeholder
+    is still caught without changing this code.
+    """
+    path = manifest_path or MANIFEST
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return []
+    return [v for v in data.get("placeholders", {}).values() if isinstance(v, str) and v.strip()]
+
+
+def launch_findings(root: Path, manifest_path: Path | None = None) -> list[str]:
+    """Extra checks for a pre-launch run: fail on placeholder text in built files and on
     any unset address in config/public_build/manifest.json (all four must be non-null, non-empty).
+
+    Placeholder strings are read from the manifest's 'placeholders' section so a reworded
+    placeholder is still caught without changing this code (JEG-2163 fix 6).
 
     Returns a list of finding strings (empty = clean).  Skips binary files and .map files.
     """
     findings: list[str] = []
+    mpath = manifest_path or MANIFEST
 
     # 1. Check that all addresses are set in the manifest.
     try:
-        addresses = json.loads(MANIFEST.read_text(encoding="utf-8")).get("addresses", {})
+        manifest_data = json.loads(mpath.read_text(encoding="utf-8"))
+        addresses = manifest_data.get("addresses", {})
     except Exception as exc:  # noqa: BLE001
         findings.append(f"launch: cannot read manifest: {exc}")
         addresses = {}
@@ -1033,7 +1050,9 @@ def launch_findings(root: Path) -> list[str]:
         if not val:
             findings.append(f"launch: manifest addresses.{key} is unset")
 
-    # 2. Scan every text file for bracket placeholders that the build emits when an address is unset.
+    # 2. Read placeholder strings from the manifest and scan built files for them.
+    placeholders = _load_placeholders(mpath)
+
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix in {".map"}:
             continue
@@ -1042,8 +1061,9 @@ def launch_findings(root: Path) -> list[str]:
         except Exception:  # noqa: BLE001
             continue
         name = _relname(path, root)
-        for m in _BRACKET_PLACEHOLDER_RE.finditer(text):
-            findings.append(f"{name}: bracket placeholder {m.group(0)!r} at {m.start()}")
+        for ph in placeholders:
+            if ph in text:
+                findings.append(f"{name}: contains placeholder {ph!r}")
 
     return findings
 
