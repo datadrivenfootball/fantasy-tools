@@ -1076,8 +1076,8 @@
   },
   {
    "id": "find-engine.pickups-chart-keys",
-   "find": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: w.rosterSizeOf(ctx.shape),",
-   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, perceivedKeys: null, rosterSize: w.rosterSizeOf(ctx.shape),",
+   "find": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: size,",
+   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, perceivedKeys: null, rosterSize: size,",
    "count": {
     "find-engine.js": 1
    },
@@ -1429,8 +1429,8 @@
   },
   {
    "id": "find-engine.fix-export",
-   "find": "  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,\n    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, pickupsByBasis: pickupsByBasis, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,\n    chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};\n",
-   "replace": "  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, MIN_PERCEIVED: MIN_PERCEIVED, context: context, searchPartner: searchPartner,\n    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, pickupsByBasis: pickupsByBasis, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,\n    consensusOf: consensusOf, meetsConsensus: meetsConsensus, CONSENSUS_RANK: CONSENSUS_RANK};\n",
+   "find": "  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,\n    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,\n    chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};\n",
+   "replace": "  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, MIN_PERCEIVED: MIN_PERCEIVED, context: context, searchPartner: searchPartner,\n    classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,\n    consensusOf: consensusOf, meetsConsensus: meetsConsensus, CONSENSUS_RANK: CONSENSUS_RANK};\n",
    "count": {
     "find-engine.js": 1
    },
