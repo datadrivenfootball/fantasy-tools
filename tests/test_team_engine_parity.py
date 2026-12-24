@@ -104,7 +104,13 @@ ORACLE = r"""(league) => {
       table[t.name][c] = [fx(cols[c](t)), rank <= a ? 'Strong' : rank <= b ? 'Average' : 'Weak'];
     });
   });
-  const avg = new Map(F.withChartAverage(mine.rows, ['cbs', 'usatoday', 'fantasypros']).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
+  // JEG-1868: two-of-three rule; derive current charts from getSourceInfo directly (not through DDF.league.analystCharts)
+  // so the oracle does not pass by calling the same helper the page under test uses.
+  const ALL_ANALYST = ['cbs', 'usatoday', 'fantasypros'];
+  const srcInfo = window.TradeValueCurveControls && window.TradeValueCurveControls.getSourceInfo ? window.TradeValueCurveControls.getSourceInfo() : [];
+  const onAnalyst = ALL_ANALYST.filter(k => srcInfo.some(i => i.key === k && i.available));
+  const analystKeys = onAnalyst.length >= 2 ? onAnalyst : [];
+  const avg = new Map(F.withChartAverage(mine.rows, analystKeys).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
   const explore = {};
   mine.rows.forEach(r => { explore[String(r.player_key)] = [fx(r.values.ddf_value), fx(avg.get(String(r.player_key)))]; });
   const partners = {};
