@@ -11,7 +11,8 @@
  *                                   A settings-only state confirmed by hand (ddf:link source 'manual', no teams) is
  *                                   not a league here; the confirmed settings already went to the engine.
  *   2 sessionStorage ddf:pasted     connect/setup (JEG-1538): {v:1, teams:[{name, players:[{name,key,pos,..}] | count,
- *                                   unmatched}], me}
+ *                                   unmatched}], me}; read through DDF.pastedLeague() (site.js): one typed team is the
+ *                                   league only when no league is saved
  *   3 localStorage ddf.v2.workspaces the active saved league (read only; source 'saved', never copied into ddf:pasted)
  * Nothing here writes ddf:league or ddf:pasted, except setSettings() on a link league (DDF.link.update, as asked).
  *
@@ -60,7 +61,7 @@
   var CAP = 1.25, STRONG = 1.10, AVERAGE = 0.90, EDGE = 1.15;
   var POS_ROWS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"];
-  var PASTED = "ddf:pasted", WS_KEY = "ddf.v2.workspaces";
+  var WS_KEY = "ddf.v2.workspaces";
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var F = function () { return window.TradeValueFinder; };
   var listeners = [], cache = null, started = false;
@@ -111,8 +112,8 @@
       settings: st.settings || null, me: Number.isInteger(st.me) && teams[st.me] ? st.me : null, teams: teams, linkWaivers: waivers};
   }
   function fromPasted(ix) {
-    var p = DDF.state ? DDF.state.get("pasted", null) : readJSON(sessionStorage, PASTED);
-    if (!p || !Array.isArray(p.teams) || !p.teams.length) return null;
+    var p = DDF.pastedLeague ? DDF.pastedLeague() : null;   // site.js: the one rule for when the pasted league counts (JEG-1806)
+    if (!p) return null;
     var teams = p.teams.map(function (t, i) {
       var list = Array.isArray(t && t.players) ? t.players : [];
       return {index: i, name: String((t && t.name) || ("Team " + (i + 1))),

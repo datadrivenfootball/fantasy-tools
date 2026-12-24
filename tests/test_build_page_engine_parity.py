@@ -54,8 +54,11 @@ READ_JS = r"""([give, get]) => {
     'FantasyPros': r => listed(r, 'fantasypros'), 'USA Today': r => listed(r, 'usatoday'), 'Analyst charts': analyst,
     'Live market (FantasyCalc)': r => listed(r, 'fantasycalc')};
   const sum = (keys, f) => { let t = 0; for (const k of keys) { const v = f(rows.get(String(k))); if (v === null) return null; t += v; } return t; };
+  // JEG-1815 (Jeremy, 2026-12-11: A): the result is worked out from the two totals as shown (two decimals), so it always
+  // matches the screen. The totals themselves are still checked against the engine's sums.
+  const shown = v => Number(v.toFixed(2));
   const expected = {};
-  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: r - g}; });
+  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: shown(shown(r) - shown(g))}; });
   const num = t => Number(String(t).replace('−', '-').replace('+', '').trim());
   const page = {};
   document.querySelectorAll('#charts .tc-row').forEach(row => {

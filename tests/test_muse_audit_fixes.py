@@ -1,8 +1,8 @@
 """Muse site audit fixes (JEG-1796): checks that run without a browser.
 
 JEG-1802: /check.html and /trade.html are published as stubs that forward to build.html.
-JEG-1806: DDF.leagueMeta.info() counts a pasted league only at two teams or more, as setup.html does,
-          so connect.html never says "Rosters added" for one typed team and then setup says none were added.
+JEG-1806: one rule for the pasted league, DDF.pastedLeague() in site.js, asked by every reader.
+The browser side of JEG-1806, 1809, 1814 and 1815 is in tests/test_muse_audit_render.py.
 """
 from __future__ import annotations
 
@@ -28,22 +28,25 @@ class OldTradeAddressesPublished(unittest.TestCase):
             self.assertIn("location.hash", stub, name)
 
 
+RAW_PASTED_READS = {"connect-entry.js": 1, "site.js": 1}
 INFO_HARNESS = r"""
 const src = require('fs').readFileSync(process.argv[1], 'utf8');
-const start = src.indexOf('  function info(){'), end = src.indexOf('  function ageLine(');
-if (start < 0 || end < 0) throw new Error('info() not found');
-const store = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const DDF = {link: {current: () => null}, state: {get: (k, d) => k in store ? store[k] : d}};
-const DEFAULT_NAME = 'My league', savedLeague = () => null, ageDays = () => null, band = () => null;
-const info = eval('(' + src.slice(start, end).trim().replace(/^function info/, 'function') + ')');
-process.stdout.write(JSON.stringify(info()));
+const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); if (a < 0 || b < 0) throw new Error(from + ' not found'); return src.slice(a, b); };
+const {pasted, saved} = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const DDF = {link: {current: () => null}, state: {get: (k, d) => k === 'pasted' && pasted ? pasted : d}};
+const DEFAULT_NAME = 'My league', savedLeague = () => saved || null, ageDays = () => null, band = () => null;
+eval(cut('  function pastedLeague(){', '  function info(){') + cut('  function info(){', '  function ageLine(')
+  + 'process.stdout.write(JSON.stringify({info: info(), league: !!DDF.pastedLeague(), ready: DDF.pastedReady()}));');
 """
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
-class OneTypedTeamIsNotALeague(unittest.TestCase):
-    def info(self, pasted):
-        proc = subprocess.run(["node", "-e", INFO_HARNESS, str(NEXT / "site.js")], input=json.dumps({"pasted": pasted}),
+class OneRuleForThePastedLeague(unittest.TestCase):
+    SAVED = {"id": "L1", "name": "Saved League", "myTeamId": "t1", "teams": [{"id": "t1", "name": "Mine"}]}
+
+    def read(self, teams, saved=None):
+        pasted = {"v": 1, "source": "manual", "me": 0, "enteredAt": "2026-12-20", "teams": teams} if teams else None
+        proc = subprocess.run(["node", "-e", INFO_HARNESS, str(NEXT / "site.js")], input=json.dumps({"pasted": pasted, "saved": saved}),
                               capture_output=True, text=True, timeout=30)
         self.assertEqual(0, proc.returncode, proc.stderr)
         return json.loads(proc.stdout)
@@ -51,17 +54,31 @@ class OneTypedTeamIsNotALeague(unittest.TestCase):
     def team(self, name):
         return {"name": name, "players": [{"name": "Josh Allen", "key": "869"}], "unmatched": []}
 
-    def test_one_team_is_not_a_kept_league(self):
-        self.assertIsNone(self.info({"v": 1, "source": "manual", "me": None, "teams": [self.team("Alpha")]}))
+    def test_one_team_is_the_league_in_use_but_not_ready(self):
+        got = self.read([self.team("Alpha")])
+        self.assertEqual(("pasted", "2026-12-20"), (got["info"]["source"], got["info"]["enteredAt"]))
+        self.assertEqual((True, False), (got["league"], got["ready"]))
 
-    def test_two_teams_are_a_kept_league(self):
-        got = self.info({"v": 1, "source": "manual", "me": 0, "teams": [self.team("Alpha"), self.team("Bravo")]})
-        self.assertEqual("pasted", got["source"])
-        self.assertEqual("Alpha", got["team"])
+    def test_one_team_never_replaces_a_saved_league(self):
+        got = self.read([self.team("Alpha")], self.SAVED)
+        self.assertEqual(("saved", "Saved League"), (got["info"]["source"], got["info"]["name"]))
+        self.assertEqual((False, False), (got["league"], got["ready"]))
 
-    def test_setup_reads_the_same_threshold(self):
-        setup = (NEXT / "setup-entry.js").read_text(encoding="utf-8")
-        self.assertRegex(setup, r"pasted\.teams\.length > 1")
+    def test_two_teams_are_a_league_with_or_without_a_saved_one(self):
+        for saved in (None, self.SAVED):
+            got = self.read([self.team("Alpha"), self.team("Bravo")], saved)
+            self.assertEqual(("pasted", "Alpha"), (got["info"]["source"], got["info"]["team"]))
+            self.assertEqual((True, True), (got["league"], got["ready"]))
+
+    def test_nothing_pasted(self):
+        got = self.read(None)
+        self.assertEqual((None, False, False), (got["info"], got["league"], got["ready"]))
+
+    def test_no_page_script_reads_the_record_with_its_own_rule(self):
+        """A new reader must ask DDF.pastedLeague(). connect-entry.js keeps its raw read: it is the page that edits the record."""
+        raw = re.compile(r"""state\.get\(\s*['"]pasted['"]""")
+        found = {f.name: len(raw.findall(f.read_text(encoding="utf-8"))) for f in sorted(NEXT.glob("*")) if f.suffix in (".js", ".html")}
+        self.assertEqual({k: v for k, v in found.items() if v}, RAW_PASTED_READS)
 
 
 class FreshnessSaysFourCharts(unittest.TestCase):
@@ -102,22 +119,40 @@ class ZeroValueCardNamesStatus(unittest.TestCase):
                    "rosterNote({roster_status:'injured_reserve',roster_status_label:'Injured reserve'}),"
                    "rosterNote({roster_status:'practice_squad',roster_status_label:'Practice squad'}),"
                    "rosterNote({roster_status:'active_roster',roster_status_label:'Active roster'}),"
-                   "rosterNote({}),rosterNote(null)]))")
+                   "rosterNote({}),rosterNote(null),"
+                   "rosterNote({roster_status:'practice_squad',roster_status_label:'Practice squad',roster_status_inferred:true})]))")
         out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(out), ["Injured reserve", "Practice squad", None, None, None])
+        self.assertEqual(json.loads(out), ["Injured reserve", "Practice squad", None, None, None, None])
         self.assertIn("rs:rosterNote(r.row),", src)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_zero_value_replaces_comparables_with_a_note(self):
         src = (NEXT / "values-search.js").read_text(encoding="utf-8")
-        num = re.search(r"(?:const|function) num\b.*?\n", src).group(0)
-        fn = re.search(r"function isZero\(p\)\{.*?\}\n", src).group(0)
-        js = num + fn + "process.stdout.write(JSON.stringify([isZero({ddf:0}),isZero({ddf:0.04}),isZero({ddf:0.05}),isZero({ddf:12}),isZero({ddf:null})]))"
+        num = "".join(re.search(r"(?:const|function) %s\b.*?\n" % name, src).group(0) for name in ("num", "reads0"))
+        fn = re.search(r"function isZero\(p\)\{.*?\n", src).group(0)
+        # ddf is the value in use (with the reader's own override), base is DDF Value itself
+        js = num + fn + ("process.stdout.write(JSON.stringify([[0,0],[0.04,0.04],[0.05,0.05],[12,12],[null,null],[0,31],[31,0]]"
+                         ".map(([ddf,base])=>isZero({ddf,base}))))")
         out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(out), [True, True, False, False, False])
+        self.assertEqual(json.loads(out), [True, True, False, False, False, False, False])
         self.assertIn('id="vfind-zero"', src)
         self.assertIn("${zero?ZERO_NOTE:", src)
         self.assertIn('class="vfind-rs"', src)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_public_players_file_names_the_same_statuses(self):
+        """The public tables carry the status (they have no engine row): the same answer as rosterNote() on every kind of row."""
+        src = (NEXT / "values-chart.js").read_text(encoding="utf-8")
+        fn = re.search(r"function rosterNote\(row\)\{.*?\n", src).group(0)
+        js = ("const {offRosterStatus}=require(process.argv[1]);" + fn +
+              "const L={active_roster:'Active roster',practice_squad:'Practice squad',injured_reserve:'Injured reserve',"
+              "physically_unable_to_perform:'Physically unable to perform list',reserve_list:'Reserve list',free_agent:'Free agent'};"
+              "const rows=[{}];for(const k in L)for(const i of [true,false,undefined])rows.push({roster_status:k,roster_status_label:L[k],roster_status_inferred:i});"
+              "process.stdout.write(JSON.stringify(rows.map(r=>[rosterNote(r),offRosterStatus(r)])))")
+        out = subprocess.run(["node", "-e", js, str(ROOT / "pipelines" / "answer_tables.cjs")], capture_output=True, text=True, check=True).stdout
+        pairs = json.loads(out)
+        self.assertEqual([a for a, _ in pairs], [b for _, b in pairs])
+        self.assertEqual({a for a, _ in pairs if a}, {"Practice squad", "Injured reserve", "Physically unable to perform list", "Reserve list", "Free agent"})
 
 
 class ValuesShowsWhenDataWasUpdated(unittest.TestCase):
@@ -125,59 +160,48 @@ class ValuesShowsWhenDataWasUpdated(unittest.TestCase):
     Central time, so two loads that disagree can be told apart."""
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_chip_reads_the_build_tag(self):
+    def test_chip_reads_the_datas_own_time(self):
         src = (NEXT / "values-chart.js").read_text(encoding="utf-8")
-        fn = re.search(r"function updatedChip\(tag\)\{.*?\n", src).group(0)
-        js = fn + ("process.stdout.write(JSON.stringify([updatedChip('tv-20261202-0623-e5176fb3'),"
-                   "updatedChip('tv-20261210-1258-97184159'),updatedChip('tv-20261210-0005-97184159'),"
-                   "updatedChip(null),updatedChip('dev')]))")
-        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(out[0], {"text": "Data updated Dec 2, 6:23 AM", "title": "Build tv-20261202-0623-e5176fb3 (Central time)"})
-        self.assertEqual(out[1]["text"], "Data updated Dec 10, 12:58 PM")
-        self.assertEqual(out[2]["text"], "Data updated Dec 10, 12:05 AM")
-        self.assertEqual(out[3:], [None, None])
-        self.assertIn("updatedChip(m.buildTag)", src)
+        fn = re.search(r"function updatedChip\(iso\)\{.*?\n", src).group(0)
+        js = fn + ("process.stdout.write(JSON.stringify(['2026-12-02T12:23:05.119Z','2026-12-10T18:58:00+00:00','2026-12-10T06:05:00Z',"
+                   "'2026-07-04T17:00:00Z',null,'dev','2026-12-02T12:23:05'].map(updatedChip)))")
+        # The reader's own clock must not matter: run it as if in Tokyo.
+        import os
+        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True, env={**os.environ, "TZ": "Asia/Tokyo"}).stdout)
+        self.assertEqual(out, ["Data updated Dec 2, 6:23 AM", "Data updated Dec 10, 12:58 PM", "Data updated Dec 10, 12:05 AM",
+                               "Data updated Jul 4, 12:00 PM", None, None, None])   # no zone in the time: say nothing
+        self.assertIn("updatedChip(m.builtAt)", src)
+        self.assertIn("builtAt", (NEXT / "ddf-engine.js").read_text(encoding="utf-8"))
+        self.assertIn("builtAt", (NEXT / "ddf-engine-public.js").read_text(encoding="utf-8"))
         page = (NEXT / "values.html").read_text(encoding="utf-8")
         self.assertIn('<span class="vchip" id="vchip-updated" hidden></span>', page)
 
-    @unittest.skipUnless(shutil.which("git"), "git not installed")
-    def test_build_tag_time_is_central(self):
-        import os
-        import sys
-        import tempfile
-        from unittest import mock
-        sys.path.insert(0, str(ROOT / "pipelines"))
-        import sync_dashboard_artifacts as sda
-        with tempfile.TemporaryDirectory() as tmp:
-            env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
-                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
-                   "GIT_AUTHOR_DATE": "2026-12-02T12:23:05+00:00", "GIT_COMMITTER_DATE": "2026-12-02T12:23:05+00:00"}
-            subprocess.run(["git", "init", "-q", tmp], check=True, env=env)
-            subprocess.run(["git", "-C", tmp, "commit", "-q", "--allow-empty", "-m", "x"], check=True, env=env)
-            with mock.patch.object(sda, "ROOT", Path(tmp)):
-                tag = sda.build_tag()
-        # 12:23 UTC on Dec 2 is 6:23 AM Central (CST, UTC-6); the committer's own clock said UTC.
-        self.assertRegex(tag or "", r"^tv-20261202-0623-[0-9a-f]{7,}$")
-        # The live-page check computes the expected tag itself; it must use the same Central clock.
-        wf = (ROOT / ".github" / "workflows" / "live-page-synthetic.yml").read_text(encoding="utf-8")
-        self.assertIn('TZ=America/Chicago git show -s --format=%cd-%h "--date=format-local:%Y%m%d-%H%M"', wf)
 
 class SwitchingPlatformClearsTheBox(unittest.TestCase):
     """JEG-1815 item 5: on Add your league, tapping ESPN after typing a Sleeper username used to keep the username in
-    the shared box and look it up as an ESPN league. A person's own tap now clears it; a link for the new platform and a
-    programmatic switch (which moves an ID across on purpose) keep it."""
+    the shared box and look it up as an ESPN league. A person's own tap clears it only when it clearly belongs to the
+    platform being left: ESPN is preselected, so a username typed before tapping Sleeper stays."""
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_clear_rule(self):
         src = (NEXT / "connect-entry.js").read_text(encoding="utf-8")
-        plat = re.search(r"  function platformOf\(text\) \{.*?\n  \}\n", src, re.S).group(0)
-        rule = re.search(r"  function clearOnSwitch\(prev, now, byPerson, value\) \{.*?\n  \}\n", src, re.S).group(0)
-        cases = [["sleeper", "espn", True, "jeremyb"], ["sleeper", "espn", False, "jeremyb"],
-                 ["espn", "sleeper", True, "https://sleeper.com/leagues/123/team"], ["espn", "espn", True, "12345"],
-                 [None, "espn", True, "jeremyb"], ["sleeper", "espn", True, "  "], ["espn", "yahoo", True, "12345"]]
-        js = plat + rule + "process.stdout.write(JSON.stringify(" + json.dumps(cases) + ".map(c=>clearOnSwitch(...c))))"
+        sleeper = (NEXT / "sleeper-import.js").read_text(encoding="utf-8")
+        parse = re.search(r"  function parseUsername\(text\) \{.*?\n  \}\n", sleeper, re.S).group(0)
+        fns = "".join(re.search(r"  function %s\(.*?\n  \}\n" % name, src, re.S).group(0) for name in ("platformOf", "belongsTo", "clearOnSwitch"))
+        link = {"espn": "https://fantasy.espn.com/football/league?leagueId=123456", "yahoo": "https://football.fantasysports.yahoo.com/f1/848938",
+                "sleeper": "https://sleeper.com/leagues/100000000000000001/team"}
+        cases = [  # left, tapped, by the person, box, cleared
+            ("espn", "sleeper", True, "jeremyb", False), ("espn", "sleeper", True, "@jeremyb", False), ("yahoo", "sleeper", True, "jeremyb", False),
+            ("sleeper", "espn", True, "jeremyb", True), ("sleeper", "yahoo", True, "jeremyb", True), ("sleeper", "espn", False, "jeremyb", False),
+            ("espn", "sleeper", True, "12345678", True), ("espn", "sleeper", True, link["espn"], True), ("yahoo", "sleeper", True, link["yahoo"], True),
+            ("espn", "sleeper", True, "100000000000000001", False), ("sleeper", "espn", True, "100000000000000001", True),
+            ("espn", "sleeper", True, link["sleeper"], False), ("sleeper", "espn", True, link["sleeper"], True), ("sleeper", "espn", True, link["espn"], False),
+            ("espn", "yahoo", True, "12345", False), ("espn", "espn", True, "12345", False), (None, "espn", True, "jeremyb", False),
+            ("sleeper", "espn", True, "  ", False), ("sleeper", "espn", True, "my league name", False)]
+        js = ("const DDF={sleeper:{parseUsername}};" + parse + fns + "process.stdout.write(JSON.stringify(" + json.dumps([c[:4] for c in cases])
+              + ".map(c=>clearOnSwitch(...c))))")
         out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(out), [True, False, False, False, False, False, True])
+        self.assertEqual([(*c[:4], got) for c, got in zip(cases, json.loads(out))], cases)
         self.assertIn("applyProvider(e.isTrusted)", src)
         self.assertIn('if (clearOnSwitch(lastProvider, now, byPerson, el.input.value)) el.input.value = "";', src)
 

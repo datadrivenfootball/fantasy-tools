@@ -19,8 +19,8 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); };
 
   function source() {
-    var pasted = DDF.state.get("pasted", null);
-    if (pasted && Array.isArray(pasted.teams) && pasted.teams.length > 1) {
+    var pasted = DDF.pastedReady() ? DDF.pastedLeague() : null;   /* site.js: the one rule (JEG-1806) */
+    if (pasted) {
       return {kind: "pasted", rec: pasted, me: Number.isInteger(pasted.me) && pasted.teams[pasted.me] ? pasted.me : -1,
         teams: pasted.teams.map(function (t) { return {name: t.name, count: Array.isArray(t.players) ? t.players.length : Number(t.players) || 0}; })};
     }
@@ -178,7 +178,7 @@
       /* the team picked here is both the one in view and the reader's own (DDF.viewAs, site.js) */
       if (DDF.viewAs) DDF.viewAs.set(i, {own: true});
       if (src.kind === "pasted") {
-        src.rec = DDF.state.get("pasted", src.rec); src.rec.me = i; src.rec.own = i; DDF.state.set("pasted", src.rec);
+        src.rec = DDF.pastedLeague() || src.rec; src.rec.me = i; src.rec.own = i; DDF.state.set("pasted", src.rec);
         if (bridge(src.rec, prev ? {replace: true} : null) === "ask" && !DDF.state.get("bridgeKeep", false)) offerReplace(src.rec);
       }
       else if (src.kind === "link" && !DDF.viewAs && DDF.link && DDF.link.update) { try { DDF.link.update({me: i}); } catch (err) { /* the choice still shows */ } }

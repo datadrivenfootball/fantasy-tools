@@ -59,8 +59,8 @@ def _valid_data_docs():
             "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections",
         },
         "players": {
-            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team"],
-            "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)],
+            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team", "status"],
+            "rows": [[1000 + i, f"Player {i}", "WR", "DET", None] for i in range(N)],
         },
         CELL: {
             "v": 1, "cell": CELL, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
