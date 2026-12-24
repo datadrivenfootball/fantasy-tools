@@ -585,7 +585,8 @@ auction loaded nothing changes (state, link and board are byte-identical;
     or market price is unknown, the known side stands for both.
   - *Listed budgets.* When sales plus keepers come to more than the page's
     starting budgets, those budgets already had keeper costs taken out, so
-    the costs are added back.
+    the costs are added back. A team listed at $0 shows the same,
+    and it still counts in the league's size.
   - *Limits.* The rank is this season's, not the past year's, so a keeper
     whose value has since moved sits in the wrong slot. With no team count on
     the page, the past league is taken to be this league's size. Links saved
