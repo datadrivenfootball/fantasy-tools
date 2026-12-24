@@ -2024,7 +2024,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         if(el.textContent !== text.textContent) el.replaceChildren(text);   // the same words again are not announced twice
       } else if(el.textContent){
         // heard, not seen: the values themselves are back on the page
-        el.textContent = st.state === 'ready' ? READY : '';
+        var done = st.state === 'ready' ? READY : '';
+        if(el.textContent !== done) el.textContent = done;
         el.setAttribute('data-done', '');
       }
     });
