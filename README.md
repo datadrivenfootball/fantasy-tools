@@ -173,7 +173,9 @@ another harness costs no more than about 10-20 minutes.
 ## Publishing
 
 There is one publish path. Pushing to `main` runs `.github/workflows/pages.yml`,
-which runs `make validate` and deploys `dist/` to GitHub Pages.
+which runs `make validate`. The site is served by Cloudflare Pages at
+https://ddf.galleryparkholdings.com; `docs/local-runner.md` ("Who publishes the
+site") says which machine deploys it.
 
 `make validate` is the same gate locally: it checks naming drift, validates the
 reference artifacts, regenerates `dist/` from `app/` and the current fixtures,

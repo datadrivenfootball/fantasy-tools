@@ -16,14 +16,23 @@
      same way the Overrides tab does (DDF.engine.basisInfo); '' at the default. No computation. */
   function basisNote(){
     var E = window.DDF && window.DDF.engine, b = E && E.basisInfo ? E.basisInfo() : null;
-    if(!b || b.isDefault) return '';
-    if(b.fellBackToDefault) return ' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
+    /* JEG-2102: while DDF Value is on projections, "By default ... the four charts" needs its exception first */
+    var m = E && E.meta ? E.meta() : null, now = m && m.ddfText && m.ddfText.exception ? ' ' + m.ddfText.exception : '';
+    if(!b || b.isDefault) return now;
+    if(b.fellBackToDefault) return now + ' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
     var names = {cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc'};
     (b.sourceStates || []).forEach(function(s){ if(!names[s.key]) names[s.key] = s.label; });
     var nm = function(k){ return names[k] || k; };
-    if(b.mode === 'single') return ' Your current basis is ' + nm(b.source) + ' only, so the DDF Value shown here is ' + nm(b.source) + '’s adjusted value.';
+    if(b.mode === 'single') return now + ' Your current basis is ' + nm(b.source) + ' only, so the DDF Value shown here is ' + nm(b.source) + '’s adjusted value.';
     var pc = b.percents || {}, keys = Object.keys(pc).filter(function(k){ return pc[k] > 0; }).sort(function(x, y){ return pc[y] - pc[x]; });
-    return ' Your current basis is a blend (' + keys.map(function(k){ return pc[k] + '% ' + nm(k); }).join(' + ') + '), so the DDF Value shown here is that weighted average of their adjusted values.';
+    return now + ' Your current basis is a blend (' + keys.map(function(k){ return pc[k] + '% ' + nm(k); }).join(' + ') + '), so the DDF Value shown here is that weighted average of their adjusted values.';
+  }
+
+  /* JEG-2102: "projection-based" beside a verdict that DDF Value decides, while DDF Value is on projections */
+  function basisLabel(name){
+    if(!/^DDF( Value)?$/.test(String(name))) return '';
+    var E = window.DDF && window.DDF.engine, m = E && E.meta ? E.meta() : null;
+    return m && m.ddfLabel ? m.ddfLabel : '';
   }
 
   function summarize(src){
@@ -124,7 +133,7 @@
   var uid = 0;
   function render(container, data){
     if(!container) return;
-    var key = JSON.stringify(data || null);
+    var key = JSON.stringify(data || null) + '|' + basisLabel('DDF') + basisNote();
     if(container._tcKey === key) return;
     container._tcKey = key;
     var sources = (data && data.sources || []).filter(function(s){ return s && s.give && s.give.length && s.receive && s.receive.length; });
@@ -137,7 +146,7 @@
     var multi = rows.some(function(r){ return r.giveList.length > 1 || r.receiveList.length > 1; });
 
     var verdict = '<section class="tc-verdict tc-' + v.tone + '" aria-labelledby="' + id + '-v">' +
-      '<p class="tc-eyebrow">Verdict · by ' + esc(main.name) + '</p>' +
+      '<p class="tc-eyebrow">Verdict · by ' + esc(main.name) + (basisLabel(main.name) ? ' · ' + esc(basisLabel(main.name)) : '') + '</p>' +
       '<h3 class="tc-headline" id="' + id + '-v">' + (v.lead ? esc(v.lead) + ' ' : '') + '<span class="tc-big" data-tc-count="' + main.net.toFixed(4) + '">' + signed(main.net) + '</span>' + (v.tail ? ' ' + esc(v.tail) : '') + '</h3>' +
 /*<private>*/      '<p class="tc-agree">' + esc(agreement(rows)) + '</p>' +
       '<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result — same scale as the table below.</p>'/*</private>*//*<public>'<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result.</p>'</public>*/ +

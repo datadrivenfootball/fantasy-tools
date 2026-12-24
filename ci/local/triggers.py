@@ -316,6 +316,14 @@ def free_mb():
     return usage.free // (1024 * 1024)
 
 
+def gate_result(sha):
+    """First line of the head's gate result file, or "" when it has none."""
+    try:
+        return (GATES / "results" / sha).read_text().strip()
+    except OSError:
+        return ""
+
+
 def gate_tick(state):
     # REST, not `gh pr list`: GitHub search hides the flagged org's PRs, so gh pr list returns [].
     out = subprocess.run(["gh", "api", "--paginate", f"repos/{SLUG}/pulls?state=open&base=main&per_page=100",
@@ -336,9 +344,12 @@ def gate_tick(state):
     prs = [p for p in prs if p["sha"] not in baseline]
     seen = state.setdefault("gate_seen", {})
     tried = state.setdefault("gate_tried", {})  # one automatic attempt per head; reruns are manual
+    # JEG-2005: a head whose gate ended `infra` (Chromium launch abort twice) gets
+    # one more automatic gate; this table records it so it is never a loop.
+    infra_retried = state.setdefault("gate_infra_retried", {})
     now = time.time()
     heads = {p["sha"] for p in prs}
-    for table in (seen, tried):
+    for table in (seen, tried, infra_retried):
         for sha in list(table):
             if sha not in heads:
                 del table[sha]
@@ -346,6 +357,9 @@ def gate_tick(state):
     for pr in prs:
         sha = pr["sha"]
         seen.setdefault(sha, now)
+        if gate_result(sha).startswith("infra") and sha not in infra_retried:
+            ready.append((seen[sha], pr))
+            continue
         if sha in tried or (GATES / "results" / sha).exists() or now - seen[sha] < GATE_SETTLE_MIN * 60:
             continue
         ready.append((seen[sha], pr))
@@ -363,6 +377,8 @@ def gate_tick(state):
     sha = pr["sha"]
     pid = launch(["bash", str(SCRIPTS / "pr-gate.sh"), "--pr", str(pr["number"]), sha],
                  f"auto-gate-{sha[:9]}.out", {}, cwd=REPO)
+    if gate_result(sha).startswith("infra"):
+        infra_retried[sha] = now
     tried[sha] = now
     log(f"gate: started PR {pr['number']} at {sha[:9]} pid={pid}")
 

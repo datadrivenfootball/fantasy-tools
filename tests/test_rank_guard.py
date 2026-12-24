@@ -284,10 +284,14 @@ class TestEngineKeepsOrderInTransition(unittest.TestCase):
     SETTINGS = [("ppr", 12)]
     # Charts also put on a red review hold in the replay (see the subclass).
     HELD = ()
+    # The charts the scenario has on the newest week ("the rest"). One that is
+    # really late is pinned there (JEG-1700, JEG-1910: FantasyPros four weeks
+    # behind), so the replay still checks its order instead of hiding it.
+    MOVED = ("fantasycalc", "fantasypros")
 
     @classmethod
     def _overrides(cls, W):
-        overrides = W.transition_overrides()
+        overrides = W.transition_overrides(pin_newest=cls.MOVED)
         if cls.HELD:
             doc = json.loads(overrides[W.FIXTURE_ASSET])
             for key in cls.HELD:
@@ -415,7 +419,7 @@ class TestEngineKeepsOrderWithLiveHolds(TestEngineKeepsOrderInTransition):
 
     @classmethod
     def _overrides(cls, W):
-        return W.transition_overrides(fixture=cls._live_held_fixture(W))
+        return W.transition_overrides(fixture=cls._live_held_fixture(W), pin_newest=cls.MOVED)
 
     def test_the_replay_clears_the_live_holds(self):
         from tests import test_week_history as W
@@ -437,8 +441,6 @@ class TestEngineKeepsOrderWhenTheDefaultFallsBack(TestEngineKeepsOrderWithLiveHo
     value (1854 FantasyCalc and 999 FantasyPros inversions at ppr/12). A
     reader sees this view at the start of every transition and whenever they
     pick the previous week."""
-
-    MOVED = ("fantasycalc", "fantasypros")
 
     @classmethod
     def _overrides(cls, W):

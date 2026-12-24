@@ -11,6 +11,22 @@
     var s = d.toLocaleString('en-US', opt);
     return dateOnly || !withTime ? s : s + ' CT';
   }
+  /* JEG-2102: what DDF Value averages this week, from the build's own answer (answers/data/grid.json ddf_basis). Unknown
+     or unreadable: null, and the page claims neither. */
+  function loadBasis(){
+    return fetch('answers/data/grid.json', {credentials:'omit'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){ return (j && j.ddf_basis) || null; }).catch(function(){ return null; });
+  }
+  var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
+  function renderBasis(basis){
+    var on = basis === 'projections', line = document.getElementById('fresh-basis');
+    line.textContent = on ? 'Right now DDF Value uses only the projections, because too few trade charts are still publishing.' : '';
+    line.hidden = !on;
+    if(!on) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#fresh-list .fresh-item'), function(li){
+      if(CHARTS.indexOf(li.getAttribute('data-source')) >= 0) li.appendChild(el('p', 'fresh-reason', 'Not in DDF Value right now.'));
+    });
+  }
   function render(sum){
     var dot = document.getElementById('fresh-sum-dot'), t = document.getElementById('fresh-sum-t'), s = document.getElementById('fresh-sum-s');
     var list = document.getElementById('fresh-list'), checked = document.getElementById('fresh-checked');
@@ -45,6 +61,6 @@
     });
     checked.textContent = sum.runAt ? 'Status checked ' + fmt(sum.runAt, true) + '. It refreshes whenever the site data updates.' : '';
   }
-  function go(){ DDF.freshness.load().then(render); }
+  function go(){ DDF.freshness.load().then(function(sum){ render(sum); return loadBasis(); }).then(renderBasis); }
   if(window.DDF && DDF.freshness) go(); else window.addEventListener('load', go);
 })();
