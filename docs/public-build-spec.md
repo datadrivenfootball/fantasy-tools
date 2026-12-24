@@ -388,6 +388,7 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 | Numbers | no 3+ decimal numbers, except the allowlisted columns Q8 exempts |
 | Schema | exact keys and row shapes for `data/*` and `players-table-1.json` (section 4) |
 | Fingerprints | no cell column (`ddf`, `prior`, `mkt`, `vaw`, `sd`) equals any per-player source column of the same build's bundle on 40% or more of rows (answers rule) |
+| Linear-fit fingerprints (JEG-1992) | no `mkt`, `vaw`, `sd` or `mkt_sd` is, at one position, a near-exact linear transform (R^2 >= 0.9999, 10+ players) of one source column at full precision (docs/public-data.md) |
 | Files | file allowlist = the manifest; no `.md` except the sha-pinned manifesto; no comments in JS, CSS or HTML |
 | Engine | no `<!-- ddf-engine -->`, no `legacyEngine`, no engine globals (`TradeValueModel`, `ValueModel`), no fetch of `assets/` or `modules/` |
 | URLs | absolute URLs only to allowed hosts (fonts.googleapis/gstatic, the platform hosts the import scripts call, the analytics host, and the public tool address once set) Protocol-relative `//host` URLs count. `www.w3.org` passes only as an `xmlns` attribute value. |
@@ -399,7 +400,7 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 2. **Gate:** `tests/registry/public_build.txt`, with `run: PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_build`.
    Use the shortest shard (AGENTS.md says to default to 2, 3 or 4). `ci/local/gate_steps.py` needs no change, because
    registry tests run inside the `preview.yml` test-core step it already reads.
-3. **Render (PR-E):** `tests/test_public_site_render.py`, added to the render suite, does the browser view the way
+3. **Render (PR-E):** `tests/test_public_site_render.py`, run by the public build step in `preview.yml` (not `tests/registry`, which also runs before live deploys), does the browser view the way
    `test_answers_site.py` does it: every response body plus the DOM.
 4. **Deploy:** the receipt check in `deploy-cloudflare.sh` (section 5 A).
 5. **Endpoint:** the section 6 fixtures are scanned by `tests/test_public_endpoint_privacy.py`.

@@ -91,7 +91,7 @@ Each item is closed (answered by a decision and live code) or carried (still wai
    from that build.
 2. **Look at the numbers in the math inspector.** Use
    `modules/math-inspector.html` (live:
-   https://jb-barrel-droid.github.io/fantasy-tools/modules/math-inspector.html,
+   https://ddf.galleryparkholdings.com/modules/math-inspector.html,
    or `dist/modules/math-inspector.html` after `make sync`). It shows each
    source's inputs, its translation (rostered counts, waiver line, implied
    weights), the Indexed pie next to the anchor's, the VORP vs waivers and

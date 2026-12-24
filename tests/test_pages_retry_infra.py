@@ -32,7 +32,7 @@ class PagesRetryInfraTest(unittest.TestCase):
         self.assertEqual(
             sorted(re.findall(r'"([^"]+)"', m.group(1))),
             sorted(["Run actions/checkout@v4", "Browser for the render tests",
-                    "Run actions/upload-pages-artifact@v3"]))
+                    "Run actions/upload-artifact@v4"]))
         self.assertNotRegex(m.group(1), r"make|gate|validate")
 
     def test_job_scoped_permission_and_no_widening(self):

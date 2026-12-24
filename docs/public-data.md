@@ -11,7 +11,7 @@ written.
 
 | File | Keys, in order | Rows |
 |---|---|---|
-| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json` |
+| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice, ddf_basis` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json`; `ddf_basis` is `"charts"` or `"projections"`, the family DDF Value averages at the default cell (JEG-2063) |
 | `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers) |
 | `<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` |
 
@@ -36,8 +36,8 @@ buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` prior
 | `prior` | priorBlock `series.ddf_value.values` (null when that player or week has none) | full (Q8 A) |
 | `agr` | player Agreement, below | `h`, `m`, `l` |
 | `mkt` | Market Consensus, below | 1 dp |
-| `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()) | 1 dp |
-| `sd` | DDF noise, \|charts version − projections version\| / 2 (as answers) | 1 dp |
+| `vaw` | mean of the 4 charts' VORP (as `ddf-engine.js` record()); on the projections basis, the projection inputs' VORP; null under 2 inputs (JEG-1992) | 1 dp |
+| `sd` | DDF noise, \|charts version − projections version\| / 2 (as answers). JEG-2081's implied 0 is in the projections version every week, so it moves `sd` with 2+ current charts too, when `ddf` does not move | 1 dp |
 | `low` | 1 when one source is counted | 0/1 |
 | `mkt_sd` | market noise, below | 1 dp |
 
@@ -97,3 +97,39 @@ It is not in `build_root_pages.ROOT_FILES` and `build_next_preview.PUBLIC_ONLY` 
   `tests/registry/public_data.txt`.
 - Cache: `build/public-cache/<key>/`, key = `build_answers_pages.cache_key(..., profile="public", extra_code=...)`.
   Uncached run about 90 s on the Mac (71 s node with prior, the rest the check); cached about 12 s.
+
+## DDF Value basis (JEG-2063, Jeremy 2026-12-22)
+
+Under 2 current trade charts DDF Value (`ddf`) is the projections version ("Under 2 charts"; the rule is in
+`docs/methodology.md`). The tables need no new column: `ddf` already follows the engine. `grid.json` `ddf_basis` is the
+default cell's family; while it is `"projections"` the public engine's `meta().ddfNotice` is a fixed, source-free
+sentence ("trade value lists", not "trade charts", for the same scan reason as the Market Consensus notice) and site.js
+shows it in every `[data-ddf-basis-notice]` element (Values under the intro, Learn's DDF Value term). Judgment call: the
+basis is read at the default cell only; a cell whose current chart count differs from it would carry the other notice.
+`vaw` still averages the charts' value above waivers (JEG-1992 is not changed by this).
+
+## Value above waivers follows the DDF basis (JEG-1992, Jeremy 2026-12-22)
+
+Jeremy, 2026-12-22, "Yes, use projections too": `vaw` uses the same family as `ddf`. On the charts basis it is
+unchanged (the mean VORP of the four charts that have one), except that since JEG-2079 (Jeremy, 2026-12-22, "Leave them
+out") a held chart is left out, as `ddf` does. On the projections basis it is the mean
+VORP of the projections version's own inputs (`ddfByVersion.projections.sources`), the sources `ddf` averages then:
+every current, not hidden projection that prices the position, one whose list does not reach him counting 0
+(projections are never missing; lead 2026-12-22; in `ddf` too since JEG-2081, Jeremy 2026-12-22, "Count it as 0"). A projection held for
+him (Razzball's `rz_held`, JEG-555, JEG-611) is skipped, not 0, and so is one whose holds are unknown
+(docs/methodology.md, JEG-1992).
+Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22), which on the projections basis means
+fewer than 2 current projections list him or count 0 for him. On the 2026-12-16 build over 41 cells: 0 of 28,208 rows null
+(6,765 under the per-row count this replaced). `answer_tables.cjs` `valueAboveWaivers(r, pipeline.ddfBasis)`,
+`ddf-engine.js` `record()` and `value_reference.value_above_waivers` are the twins. Before it, a 1-chart week shipped
+that chart's VORP (FantasyCalc on week 15) and a 0-chart week shipped `vaw` null for everyone.
+
+The data check also fits lines (option A of the 2026-12-17 analysis): `public_data_schema.linear_fit_findings` fails a
+cell when `mkt`, `vaw`, `sd` or `mkt_sd` is, at one position, a near-exact linear transform of one source column
+(R^2 >= 0.9999 over 10 or more players both price, zeros left out). The exact-match test misses that case: a factor and
+an offset per position is all `vaw` was. `build_public_data` passes the bundle's columns at full precision
+(`source_columns(bundle, digits=None)`): rounded to 1 dp, a points-per-game list hides a transform (R^2 about 0.9996).
+`ddf` and `prior` are not fitted: DDF Value is piecewise in a source, and its thin-week risk is the accepted one (spec
+decision 1). Measured on the 2026-12-16 build (week 15, 1 current chart) over 41 cells: the old `vaw` fails it in
+every cell (R^2 0.999998 against FantasyCalc at every position); the new one passes with a highest R^2 of 0.983
+(`mkt` 0.974, `sd` 0.971). It adds about 0.02 s per cell, about 30 s over the full grid.

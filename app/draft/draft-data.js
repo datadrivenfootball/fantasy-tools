@@ -17,7 +17,7 @@
 //   {pullDate, pulledAt, sourceUpdatedAt}}, projections, vegas, vegasSource},
 //   credits: [text], players: [{key, name, pos, team, bye, proj, vegas,
 //   ecr: {STD|HALF|PPR: {rank, tier, sd}}, espn: {STD, PPR, aav}}],
-//   dropped: {unnamedProjections, vegasUnmatched}}
+//   dropped: {unnamedProjections, vegasUnmatched, vegasRejected}}
 // A player's key is his projection player_key when he has a projection,
 // else "fp:<FantasyPros id>" or "espn:<ESPN id>".
 (function (root) {
@@ -52,6 +52,16 @@
     if (x === null || x === undefined || x === "") return null;
     var v = Number(x);
     return isFinite(v) ? v : null;
+  }
+
+  // A Vegas line is a number or a decimal string. Blank, hex, exponent and
+  // other readings Number() would accept ("  " is 0, "0x10" is 16) are rejects.
+  var DECIMAL = /^\s*[+-]?\d+(\.\d+)?\s*$/;
+  function vegasLine(x) {
+    if (x === null || x === undefined || x === "") return { missing: true };
+    if (typeof x === "number") return isFinite(x) ? { v: x } : { reject: true };
+    if (typeof x === "string" && DECIMAL.test(x)) return { v: Number(x) };
+    return { reject: true };
   }
 
   function latestPulls(pulls) {
@@ -138,10 +148,12 @@
 
     // Vegas season props: one line per player and market. Two books for the
     // same market are averaged (both are Vegas; no source is mixed in).
-    var vegasRows = raw.vegas || [], vegasUnmatched = 0, sums = {};
+    var vegasRows = raw.vegas || [], vegasUnmatched = 0, vegasRejected = 0, sums = {};
     vegasRows.forEach(function (v) {
-      var line = numOrNull(v.line);
-      if (line === null) return;
+      var r = vegasLine(v.line);
+      if (r.missing) return;
+      if (r.reject) { vegasRejected += 1; return; }
+      var line = r.v;
       var p = v.player_key != null ? byKey[String(v.player_key)] : null;
       if (!p) {
         var nk = normName(v.player_name);
@@ -170,7 +182,7 @@
         projections: raw.projectionSnapshot || null, vegas: raw.vegasSnapshot || null, vegasSource: raw.vegasSource || null },
       credits: Object.keys(credits).sort(),
       players: players,
-      dropped: { unnamedProjections: droppedUnnamed, vegasUnmatched: vegasUnmatched }
+      dropped: { unnamedProjections: droppedUnnamed, vegasUnmatched: vegasUnmatched, vegasRejected: vegasRejected }
     };
   }
 
