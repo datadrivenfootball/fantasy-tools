@@ -70,23 +70,52 @@
     return st.scoringLabel + ', ' + st.teams + ' teams, roster ' + st.rosterLabel + (st.superflex ? ' (superflex)' : '');
   }
   /* ---------- formulas ---------- */
-  /*<private>*/function shownMean(p) {
-    var t = snap.charts.reduce(function (a, s) { return a + tenths(p.sources[s].adjusted); }, 0);
-    return t / (10 * snap.charts.length);
+  /*<private>*/function onProj() { return snap.family === 'projection'; }
+  /* What DDF Value averages for him: every chart on the charts basis; on the projections, his own list (learn-engine.js
+     projectionParts), where a projection that does not project him counts 0 and a held one is not counted (JEG-2102). */
+  function counted(p) {
+    return onProj() ? p.parts.filter(function (x) { return x.state === 'value' || x.state === 'zero'; })
+      : snap.charts.map(function (s) { return { source: s, value: p.sources[s] ? p.sources[s].adjusted : null }; });
+  }
+  function shownMean(p) {
+    var c = counted(p), t = c.reduce(function (a, x) { return a + tenths(x.value); }, 0);
+    return t / (10 * c.length);
   }
   function tiesOut(p) { return f1(shownMean(p)) === f1(p.ddf); }
-  function inDdf(p) { return snap.charts.every(function (s) { return p.sources[s] && num(p.sources[s].adjusted); }) && snap.basis.isDefault; }
+  function inDdf(p) { var c = counted(p); return c.length > 0 && c.every(function (x) { return num(x.value); }) && snap.basis.isDefault; }
   function formula(p) {
     if (!inDdf(p)) return f1(p.ddf) + ' (' + basisNote(p) + ')';
-    var parts = snap.charts.map(function (s) { return f1(p.sources[s].adjusted); });
+    var parts = counted(p).map(function (x) { return f1(x.value); });
     var m = trim(shownMean(p).toFixed(3));
-    return '(' + parts.join(' + ') + ') ÷ ' + snap.charts.length + ' = ' + m + (tiesOut(p) ? ' → ' + f1(p.ddf) : '; DDF Value ' + f1(p.ddf));
+    return '(' + parts.join(' + ') + ') ÷ ' + parts.length + ' = ' + m + (tiesOut(p) ? ' → ' + f1(p.ddf) : '; DDF Value ' + f1(p.ddf));
   }
   function basisNote(p) {
     if (!snap.basis.isDefault) return 'built from your value basis, ' + snap.basis.label;
     var have = p.ddfSources.map(label);
+    if (!have.length) return 'no source prices him right now';
     return 'the average of the ' + have.length + ' chart' + (have.length === 1 ? '' : 's') + ' that price him: ' + have.join(', ');
   }
+  /* Which projections do not simply add their number for him, in words: '' when every one does, and on the charts basis. */
+  function partsLine(p) {
+    if (!onProj()) return '';
+    var some = function (test) { return p.parts.filter(test).map(function (x) { return label(x.source); }); };
+    var zero = some(function (x) { return x.state === 'zero'; }), one = some(function (x) { return x.state === 'held' && !x.week; });
+    var week = some(function (x) { return x.state === 'held' && x.week; }), none = some(function (x) { return x.state === 'none'; });
+    /* An earlier week can skip a projection that does not list him, so it says what counts and not why (JEG-2102). */
+    if (snap.earlier) return [zero.length ? names(zero) + (zero.length === 1 ? ' counts' : ' each count') + ' as 0 for him.' : '',
+      none.length ? names(none) + (none.length === 1 ? ' is' : ' are') + ' not in the average for him.' : ''].filter(Boolean).join(' ');
+    return [
+      zero.length ? names(zero) + (zero.length === 1 ? ' does not project him, so it counts' : ' do not project him, so each counts') + ' as 0.' : '',
+      one.length ? 'We are holding ' + names(one) + '’s number for him, so it is not in the average.' : '',
+      week.length ? names(week) + (week.length === 1 ? ' is held this week, so it is' : ' are held this week, so they are') + ' not in the average.' : '',
+      none.length ? names(none) + (none.length === 1 ? ' has no number we can count for him, so it is' : ' have no number we can count for him, so they are') + ' not in the average.' : ''
+    ].filter(Boolean).join(' ');
+  }
+  function names(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
+  function numWord(n) { return ['no', 'one', 'two', 'three', 'four'][n] || String(n); }
+  function inputWord() { return numWord(snap.inputs.length) + ' projection' + (snap.inputs.length === 1 ? '' : 's'); }
+  /* The note under a formula: which projections count as 0 or are held, then the rounding note when it is needed. */
+  function formulaNote(p) { return [partsLine(p), inDdf(p) && !tiesOut(p) ? ROUNDING_NOTE : ''].filter(Boolean).join(' '); }
   var ROUNDING_NOTE = 'The adjusted values are shown rounded to one decimal; DDF Value averages the unrounded values.';
   function chartWord() { return snap.charts.length === 4 ? 'four' : String(snap.charts.length); }
   /* "three analyst charts and the live market, FantasyCalc" (R3-OP-07): FantasyCalc is the live market, not a published chart. */
@@ -109,14 +138,29 @@
     var notes = [];
     if (snap.overrides) notes.push('your ' + snap.overrides + ' override' + (snap.overrides === 1 ? ' is' : 's are') + ' not applied here');
     if (snap.readerBasis) notes.push('your value basis (' + snap.readerBasis + ') is not applied here');
-    return notes.length ? notes.join('; ') + ' (the model’s own value, four-chart average)' : 'no overrides (the model’s own value)';
+    return notes.length ? notes.join('; ') + (/*<private>*/onProj() ? ' (the model’s own value, average of the projections)' : /*</private>*/' (the model’s own value, four-chart average)') : 'no overrides (the model’s own value)';
   }
   function permalink(view, arg) {
     return location.href.split('#')[0] + '#numbers/' + view + (arg !== undefined && arg !== '' ? '/' + arg : '') + settingsQuery(snap.settings);
   }
   function link(view, arg) { return '#numbers/' + view + (arg !== undefined && arg !== '' ? '/' + arg : '') + state.query; }
 
-  /*<private>*/function llmText(p) {
+  /*<private>*/function llmProjections(p) {
+    var inputs = p.parts.map(function (x) {
+      var r = p.sources[x.source];
+      return label(x.source) + (x.state === 'value' ? ' projects ' + fPts(r.published) + ' points a game → adjusted ' + f1(r.adjusted)
+        : x.state === 'zero' ? (snap.earlier ? ': counts as 0' : ': does not project him, counts as 0') : x.state === 'held' ? ': held, not in the average' : ': no number, not in the average');
+    }).join('; ');
+    return 'DDF Value, ' + p.name + ' (' + p.pos + '), ' + settingsLine(snap.settings) + ', ' + snapshotLine() + '.\n' +
+      'Basis: projections, because fewer than two trade charts are publishing.\n' +
+      'Inputs: ' + inputs + '.\n' +
+      'Rule: DDF Value = mean of the adjusted projections = ' + formula(p) +
+      (inDdf(p) && !tiesOut(p) ? ' (the tool averages the unrounded adjusted values)' : '') + '. Overrides and value basis: not applied (the model’s own value).\n' +
+      'Adjusted totals per projection = value pie ' + pieText() + '.\n' +
+      'Trace: ' + permalink('trace', p.player_key);
+  }
+  function llmText(p) {
+    if (onProj()) return llmProjections(p);
     var inputs = snap.charts.map(function (s) {
       var r = p.sources[s];
       if (!r) return label(s) + ': not priced';
@@ -131,17 +175,31 @@
       'Trace: ' + permalink('trace', p.player_key);
   }
   function jsonFor(p) {
-    var srcMeta = {};
-    snap.charts.forEach(function (s) {
+    var srcMeta = {}, proj = onProj();
+    if (proj) snap.inputs.forEach(function (s) {
+      var m = snap.sources[s];
+      srcMeta[s] = { label: m.label, players_projected: m.listed, adjusted_total: m.totals.adjusted };
+    });
+    else snap.charts.forEach(function (s) {
       var m = snap.sources[s];
       srcMeta[s] = { label: m.label, players_listed: m.listed, filled_in: m.filledIn, totals: m.totals, index_factor: m.factor };
     });
     return JSON.stringify({
-      snapshot: { week: snap.meta.week, as_of: snap.meta.asOf, build: snap.meta.build, settings: snap.settings, overrides: 'not applied (model value)', basis: 'default (four trade charts, equal weight)',
-        rule: 'DDF Value = mean of the adjusted trade charts that price the player', value_pie: snap.pie },
-      player: { player_key: p.player_key, name: p.name, pos: p.pos, ddf_value: p.ddf, ddf_rank: p.rank, sources: p.sources },
+      snapshot: { week: snap.meta.week, as_of: snap.meta.asOf, build: snap.meta.build, settings: snap.settings, overrides: 'not applied (model value)', basis: proj ? 'projections (' + snap.inputs.map(label).join(', ') + ', equal weight), because fewer than two trade charts are publishing' : 'default (four trade charts, equal weight)',
+        rule: proj ? 'DDF Value = mean of the adjusted projections' + (snap.earlier ? '' : '; one that does not project the player counts as 0, a held one is left out') : 'DDF Value = mean of the adjusted trade charts that price the player', value_pie: snap.pie },
+      player: { player_key: p.player_key, name: p.name, pos: p.pos, ddf_value: p.ddf, ddf_rank: p.rank, sources: proj ? projectionSources(p) : p.sources },
       sources: srcMeta, permalink: permalink('trace', p.player_key)
     }, null, 2);
+  }
+
+  function projectionSources(p) {
+    var out = {};
+    p.parts.forEach(function (x) {
+      var r = p.sources[x.source];
+      out[x.source] = { projected_points: r ? r.published : null, adjusted: r ? r.adjusted : null, counted_as: x.value,
+        status: { value: 'averaged', zero: snap.earlier ? 'counts as 0' : 'does not project him, counts as 0', held: 'held, not averaged', none: 'not averaged' }[x.state] };
+    });
+    return out;
   }
 
   /*</private>*//* ---------- tabs ---------- */
@@ -202,39 +260,41 @@
 
   /* ---------- (a) Value pie: one player ---------- */
   function renderPie(p, animate) {
-    var parts = snap.charts.map(function (s) { return { s: s, v: p.sources[s] ? p.sources[s].adjusted : null }; });
+    var proj = onProj(), one = proj ? 'projection' : 'chart', STATE = { held: 'held', none: 'not counted' };
+    var parts = proj ? p.parts.map(function (x) { return { s: x.source, v: x.value, state: x.state }; })
+      : snap.charts.map(function (s) { return { s: s, v: p.sources[s] ? p.sources[s].adjusted : null }; });
     var sum = parts.reduce(function (a, g) { return a + (num(g.v) ? g.v : 0); }, 0);
     var R = 70, C = 2 * Math.PI * R, start = 0, GAP = 1.5;
     var segs = parts.map(function (g, i) {
       var share = num(g.v) && sum > 0 ? g.v / sum : 0;
       var len = share * C;
-      var seg = { s: g.s, i: i, share: share, len: Math.max(len - GAP, 0.1), off: -start, v: g.v };
+      var seg = { s: g.s, i: i, share: share, len: Math.max(len - GAP, 0.1), off: -start, v: g.v, state: g.state };
       start += len;
       return seg;
     });
-    var n = snap.charts.length;
+    var n = counted(p).length;
     $('pie-title').textContent = 'What makes up ' + p.name + '’s ' + f1(p.ddf);
     $('pie-chart').innerHTML = '<svg viewBox="0 0 200 200" class="nx-donut" role="img" aria-labelledby="pie-svg-title pie-svg-desc">' +
-      '<title id="pie-svg-title">Each chart’s share of ' + esc(p.name) + '’s DDF Value</title>' +
-      '<desc id="pie-svg-desc">' + esc(segs.map(function (g) { return label(g.s) + ' ' + (num(g.v) ? trim((tenths(g.v) / (10 * n)).toFixed(3)) : 'not priced') + ' (' + pct(g.share) + ')'; }).join(', ')) + '. Total ' + f1(p.ddf) + '.</desc>' +
+      '<title id="pie-svg-title">Each ' + one + '’s share of ' + esc(p.name) + '’s DDF Value</title>' +
+      '<desc id="pie-svg-desc">' + esc(segs.map(function (g) { return label(g.s) + ' ' + (num(g.v) ? trim((tenths(g.v) / (10 * n)).toFixed(3)) : STATE[g.state] || 'not priced') + (STATE[g.state] ? '' : ' (' + pct(g.share) + ')'); }).join(', ')) + '. Total ' + f1(p.ddf) + '.</desc>' +
       '<g transform="rotate(-90 100 100)">' + segs.filter(function (g) { return g.share > 0; }).map(function (g) {
         return '<circle cx="100" cy="100" r="' + R + '" fill="none" stroke="' + COLORS[g.i % COLORS.length] + '" stroke-width="36" data-len="' + g.len.toFixed(2) + '"' +
           ' stroke-dasharray="' + (animate ? '0 ' + C.toFixed(2) : g.len.toFixed(2) + ' ' + C.toFixed(2)) + '" stroke-dashoffset="' + g.off.toFixed(2) + '"></circle>';
       }).join('') + '</g>' +
       '<text x="100" y="98" text-anchor="middle" class="nx-donut-val">' + f1(p.ddf) + '</text>' +
       '<text x="100" y="120" text-anchor="middle" class="nx-donut-cap">DDF Value</text></svg>';
-    var tSum = snap.charts.reduce(function (a, s) { return a + (p.sources[s] && num(p.sources[s].adjusted) ? tenths(p.sources[s].adjusted) : 0); }, 0);
-    $('pie-table').innerHTML = '<caption class="nx-sr">' + esc(p.name) + ': each chart’s contribution to DDF Value</caption>' +
-      '<thead><tr><th scope="col">Chart</th><th scope="col">Adjusted</th><th scope="col">÷ ' + n + ' = contribution</th><th scope="col">Share</th></tr></thead><tbody>' +
+    var tSum = parts.reduce(function (a, g) { return a + (num(g.v) ? tenths(g.v) : 0); }, 0);
+    $('pie-table').innerHTML = '<caption class="nx-sr">' + esc(p.name) + ': each ' + one + '’s contribution to DDF Value</caption>' +
+      '<thead><tr><th scope="col">' + (proj ? 'Projection' : 'Chart') + '</th><th scope="col">Adjusted</th><th scope="col">÷ ' + n + ' = contribution</th><th scope="col">Share</th></tr></thead><tbody>' +
       segs.map(function (g) {
         var r = p.sources[g.s];
-        return '<tr data-src="' + g.s + '"><th scope="row"><span class="nx-sw" style="background:' + COLORS[g.i % COLORS.length] + '"></span>' + esc(label(g.s)) + estTag(r) + '</th><td class="nx-n">' + f1(g.v) + '</td><td class="nx-n">' + (num(g.v) ? trim((tenths(g.v) / (10 * n)).toFixed(3)) : DASH) + '</td><td class="nx-n">' + pct(g.share) + '</td></tr>';
+        return '<tr data-src="' + g.s + '"><th scope="row"><span class="nx-sw" style="background:' + COLORS[g.i % COLORS.length] + '"></span>' + esc(label(g.s)) + estTag(r) + '</th><td class="nx-n">' + (STATE[g.state] || f1(g.v)) + '</td><td class="nx-n">' + (num(g.v) ? trim((tenths(g.v) / (10 * n)).toFixed(3)) : DASH) + '</td><td class="nx-n">' + (STATE[g.state] ? DASH : pct(g.share)) + '</td></tr>';
       }).join('') +
-      '</tbody><tfoot><tr><th scope="row">Sum, then ÷ ' + n + ' = DDF Value</th><td class="nx-n">' + trim((tSum / 10).toFixed(1)) + '</td><td class="nx-n">' + (inDdf(p) ? trim(shownMean(p).toFixed(3)) : f1(p.ddf)) + '</td><td class="nx-n">100%</td></tr></tfoot>';
+      '</tbody><tfoot><tr><th scope="row">Sum, then ÷ ' + n + ' = DDF Value</th><td class="nx-n">' + trim((tSum / 10).toFixed(1)) + '</td><td class="nx-n">' + (inDdf(p) ? trim(shownMean(p).toFixed(3)) : f1(p.ddf)) + '</td><td class="nx-n">' + (proj && !(sum > 0) ? DASH : '100%') + '</td></tr></tfoot>';
     $('pie-formula').textContent = 'DDF Value = ' + formula(p);
-    var round = inDdf(p) && !tiesOut(p);
-    $('pie-round').textContent = round ? ROUNDING_NOTE : '';
-    $('pie-round').hidden = !round;
+    var note = formulaNote(p);
+    $('pie-round').textContent = note;
+    $('pie-round').hidden = !note;
     $('pie-trace').href = link('trace', p.player_key);
     $('pie-dd').textContent = p.name + ' is #' + p.rank + ' by DDF Value at these settings.';
     if (animate) requestAnimationFrame(function () {
@@ -351,38 +411,50 @@
       : '<li><b>Projected points</b><span>' + esc(name) + ' projects ' + esc(ex.name) + ' at ' + fPts(ex.published) + ' points a game. A projection is not indexed to another chart.</span></li>';
     explain += '<li><b>Adjusted</b><span>For your league settings: the ' + (chart ? 'published value' : 'projection') + ' minus the waiver line at his position, turned into a start-worthy part and a fill-in part (each scaled by availability and his chance of starting or filling in, so together they are his expected lineup share of it, not all of it), each paid at its group’s rate so the source’s total is the league’s value pie (' + esc(pieText()) + '). ' +
       (chart ? 'The waiver and starter lines and the parts are in the chart’s published units, so the step starts from the published value: ' + fPub(src, ex.published) + ' → ' : '') + f1(ex.adjusted) + '.' + (chart ? ' Starting from the indexed value (' + f1(ex.indexed) + ') with every line on that scale gives the same result: adjusted values do not depend on a chart’s scale, so indexing changes no DDF number.' : '') + ' The worked example below shows each step for one player.</span></li>';
-    explain += chart
+    var exF = exP ? ' ' + esc(ex.name) + ': ' + esc(formula(exP)) + '.' + (partsLine(exP) ? ' ' + esc(partsLine(exP)) : '') : '';
+    explain += onProj()
+      ? (chart ? '<li><b>DDF Value</b><span>Trade charts are not in DDF Value right now, because too few are still publishing. It is the average of the ' + inputWord() + ' (' + esc(names(snap.inputs.map(label))) + ') instead.' + exF + '</span></li>'
+        : snap.inputs.indexOf(src) >= 0 ? '<li><b>DDF Value</b><span>The average of the ' + inputWord() + ', each at its adjusted value.' + exF + '</span></li>'
+        : '<li><b>DDF Value</b><span>' + esc(name) + ' is not in DDF Value right now. It is the average of the ' + inputWord() + ' (' + esc(names(snap.inputs.map(label))) + ').' + exF + '</span></li>')
+      : chart
       ? '<li><b>DDF Value</b><span>The average of the ' + chartWord() + ' charts’ adjusted values. ' + (exP ? esc(ex.name) + ': ' + esc(formula(exP)) + '.' : '') + '</span></li>'
       : '<li><b>DDF Value</b><span>Projections are an alternate view: they are not in DDF Value, which averages the ' + chartWord() + ' trade charts.</span></li>';
     $('bu-explain').innerHTML = explain;
     $('bu-curve').innerHTML = curveSvg(model);
     renderWorked(model);
     var rows = model.rows.slice(0, state.limit);
-    var others = snap.charts.filter(function (s) { return s !== src; });
+    /* On the projections basis the comparison column is the other sources of the same kind, and goes when there are none. */
+    var others = (onProj() && !chart ? snap.inputs : snap.charts).filter(function (s) { return s !== src; });
+    var hasOthers = onProj() ? others.length > 0 : chart, otherWord = chart ? 'charts' : 'projections';
     var head = '<tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Role</th>' +
       (chart ? '<th scope="col">Published</th><th scope="col">Indexed</th>' : '<th scope="col">Projected points / game</th>') +
-      '<th scope="col">Adjusted</th>' + (chart ? '<th scope="col"><span class="nx-th2">Other charts, adjusted</span><span class="nx-th3">' + esc(others.map(label).join(' · ')) + '</span></th>' : '') + '<th scope="col">DDF Value</th></tr>' +
+      '<th scope="col">Adjusted</th>' + (hasOthers ? '<th scope="col"><span class="nx-th2">Other ' + otherWord + ', adjusted</span><span class="nx-th3">' + esc(others.map(label).join(' · ')) + '</span></th>' : '') + '<th scope="col">DDF Value</th></tr>' +
       '<tr class="nx-explain-row"><td></td><td>What each column is</td><td></td><td></td>' + (chart ? '<td>' + esc(name) + '’s own units</td><td>On one scale</td>' : '<td>' + esc(name) + '’s projection</td>') +
-      '<td>For your league</td>' + (chart ? '<td>The other charts</td>' : '') + '<td>Average of ' + chartWord() + '</td></tr>';
+      '<td>For your league</td>' + (hasOthers ? '<td>The other ' + otherWord + '</td>' : '') + '<td>Average of ' + (onProj() ? 'the ' + inputWord() : chartWord()) + '</td></tr>';
     var ROLE = { starter: 'Starter', bench: 'Bench', waiver: 'Waiver' };
     var body = rows.map(function (r) {
       var p = byKey[r.key];
-      var oth = p ? others.map(function (s) { return p.sources[s] ? f1(p.sources[s].adjusted) : DASH; }).join(' · ') : DASH;
+      var oth = p ? others.map(function (s) { return partWord(p, s) || (p.sources[s] ? f1(p.sources[s].adjusted) : DASH); }).join(' · ') : DASH;
       return '<tr data-key="' + esc(r.key) + '"><td class="nx-n nx-muted">' + r.rank + '</td><th scope="row">' + esc(r.name) + (r.estimated ? estTag(p && p.sources[src] && p.sources[src].estimated ? p.sources[src] : { estimated: true }) : '') + '</th><td>' + esc(r.pos) + '</td><td>' + esc(ROLE[r.role] || r.role || DASH) + '</td>' +
         (chart ? '<td class="nx-n">' + fPub(src, r.published) + '</td><td class="nx-n">' + f1(r.indexed) + '</td>' : '<td class="nx-n">' + fPts(r.published) + '</td>') +
-        '<td class="nx-n nx-strong">' + f1(r.adjusted) + '</td>' + (chart ? '<td class="nx-n nx-muted">' + oth + '</td>' : '') +
+        '<td class="nx-n nx-strong">' + f1(r.adjusted) + '</td>' + (hasOthers ? '<td class="nx-n nx-muted">' + oth + '</td>' : '') +
         '<td class="nx-n nx-ddf">' + (p ? '<a href="' + link('trace', p.player_key) + '" aria-label="Trace ' + esc(r.name) + '’s DDF Value ' + f1(p.ddf) + '">' + f1(p.ddf) + '</a>' : DASH) + '</td></tr>';
     }).join('');
     $('bu-table').innerHTML = '<caption class="nx-sr">' + esc(name) + ' build-up, ' + esc(settingsLine(snap.settings)) + '</caption><thead>' + head + '</thead><tbody>' + body + '</tbody>' +
       '<tfoot><tr><td></td><th scope="row">Totals, all ' + model.shown + ' players</th><td></td><td></td>' +
       (chart ? '<td class="nx-n">' + fPub(src, sumListed(model)) + '</td><td class="nx-n">' + f1(model.totals.indexed) + '</td>' : '<td></td>') +
-      '<td class="nx-n">' + f1(model.totals.adjusted) + '</td>' + (chart ? '<td></td>' : '') + '<td></td></tr></tfoot>';
+      '<td class="nx-n">' + f1(model.totals.adjusted) + '</td>' + (hasOthers ? '<td></td>' : '') + '<td></td></tr></tfoot>';
     $('bu-meta').textContent = (pos === 'ALL' ? 'Adjusted total = the value pie, ' + fInt(snap.pie) + '. ' : '') +
       model.shown + ' players, ' + model.estimatedCount + ' ' + fillCount(src, pos, model.estimatedCount) + ', marked est. Showing ' + rows.length + ' of ' + model.shown + ' in ' + name + '’s order.' + (chart ? ' The published total counts only the players ' + name + ' lists. The indexed total also counts the filled-in players, so dividing it by the published total does not give the factor: ' + factorText(src) : '') + ' A dash means the engine has no value there; it is never zero.' +
       (model.status ? statusNote(model.status, chart) : '');
     var more = $('bu-more');
     more.hidden = model.shown <= state.limit;
     more.textContent = 'Show ' + Math.min(PAGE, model.shown - state.limit) + ' more';
+  }
+  /* A projection's cell for a player it has no number for: what DDF Value does about it. */
+  function partWord(p, s) {
+    var x = p.parts ? p.parts.filter(function (y) { return y.source === s; })[0] : null;
+    return !x ? '' : x.state === 'zero' ? '0.0' : x.state === 'held' ? 'held' : x.state === 'none' ? 'not counted' : '';
   }
   /* The worked path from a source's own number to its adjusted value, one player, from the engine's own readouts
      (DDFLearnEngine.worked: getInspection's per-player parts and the source's rates). For a projection it starts at
@@ -622,7 +694,7 @@
   };
   function holdWords(status) { var code = String(status).replace(/^held:\s*/, ''); return HOLD_WORDS[code] || code; }
   function statusNote(status, chart) {
-    var out = chart ? 'DDF Value' : 'DDF Value · projections';
+    var out = chart || onProj() ? 'DDF Value' : 'DDF Value · projections';
     if (!/^held:\s*/.test(status)) return ' Left out of ' + out + ' this week: ' + status + '.';
     return ' Held this week (' + holdWords(status) + '): left out of ' + out + ', but still counted in the league allocation and the DDF weights.';
   }
@@ -710,8 +782,36 @@
       [pos + ' starter group', weightText(w.starterWeightInputs, pos, 'starter')],
       [pos + ' fill-in group', weightText(w.fillInWeightInputs, pos, 'fill-in')]
     ].filter(function (x) { return x[1]; });
-    return items.length ? '<p class="nx-hint nx-tr-inputs"><b>The same for every chart at ' + esc(pos) + ', at these settings.</b> ' +
+    return items.length ? '<p class="nx-hint nx-tr-inputs"><b>The same for every ' + (onProj() ? 'projection' : 'chart') + ' at ' + esc(pos) + ', at these settings.</b> ' +
       items.map(function (x) { return esc(x[0]) + ': ' + esc(x[1]) + '.'; }).join(' ') + '</p>' : '';
+  }
+
+  /* Trace's first two steps while DDF Value is on projections (JEG-2102): the same path, from projected points. */
+  function renderTraceProjections(p) {
+    var n = counted(p).length, listed = p.parts.filter(function (x) { return x.state === 'value'; }).length, shared = null;
+    $('tr-step1').textContent = numWord(listed).replace(/^./, function (c) { return c.toUpperCase(); }) + ' projection' + (listed === 1 ? ' gives' : 's give') + ' his points a game; adjusted fits each to your league';
+    $('tr-step2').textContent = n === 1 ? 'Only one projection counts for him' : 'Average of the ' + numWord(n) + ' values that count';
+    var WORD = snap.earlier ? { zero: 'counts as 0 for ' + p.name + '.', none: 'is not in the average for ' + p.name + '.' }
+      : { zero: 'does not project ' + p.name + ', so it counts as 0.', none: 'has no number we can count for ' + p.name + ', so it is not in the average.' };
+    $('tr-adj-body').innerHTML = '<ul class="nx-adj-lines">' + p.parts.map(function (x) {
+      var s = x.source, w = x.state === 'value' ? LE().worked(snap, s, p.player_key) : null;
+      if (!w) return '<li><b>' + esc(label(s)) + '</b> ' + esc(WORD[x.state] || (x.state === 'held' ? (x.week ? 'is held this week' : 'has a number for ' + p.name + ' that we are holding') + ', so it is not in the average.' : 'gives ' + p.name + ' an adjusted value of ' + f1(x.value) + '.')) + '</li>';
+      if (!shared) shared = w;
+      var u = function (v) { return !num(v) ? DASH : v.toFixed(2); };
+      var line = lineText(w, p.pos, u), wline = waiverText(w, p.pos, u), above = aboveText(w, u);
+      return '<li><b>' + esc(label(s)) + '</b>: projects ' + u(w.published) + ' points a game − ' + esc(p.pos) + ' waiver line ' + u(w.waiver) + (wline ? ' (' + esc(WAIVER_RULE.projection) + ': ' + esc(wline) + ')' : '') +
+        ' → ' + u(w.aboveWaivers) + ' above the waiver line (points a game' + (num(w.aboveWaiversPie) ? '; value above waivers on the value pie ' + f1(w.aboveWaiversPie) : '') +
+        (above && above.indexOf('engine’s figure') >= 0 ? '; ' + esc(above) : '') + ')' +
+        (num(w.starterLine) ? '; ' + esc(p.pos) + ' starter line ' + u(w.starterLine) + (line ? ' = ' + esc(line) : '') : '') +
+        traceParts(w, s, u) + '; adjusted = ' + esc(workedEquation(w)) +
+        ' <a href="' + link('build-up', s) + '" data-worked="' + esc(String(p.player_key)) + '">every step</a></li>';
+    }).join('') + '</ul>' + (shared ? traceInputs(shared, p.pos) : '') + '<p class="nx-hint">Starter line = the midpoint of the last starter’s and the first non-starter’s values on that projection’s list at your league’s counts, never below the waiver line. Start-worthy part = availability × above the waiver line × chance above the starter line; fill-in part = availability × above the waiver line × chance he fills in; rate = the position group’s budget (value pie × DDF weight) ÷ this projection’s total of those parts. ' +
+      'Adjusted = start-worthy part × starter rate + fill-in part × fill-in rate, in points a game. ' + partsNote() + '</p>';
+    $('tr-pub').innerHTML = '<caption class="nx-sr">' + esc(p.name) + ': projected points and adjusted value by projection</caption><thead><tr><th scope="col">Projection</th><th scope="col">Projected points / game</th><th scope="col">Adjusted</th></tr></thead><tbody>' +
+      p.parts.map(function (x) {
+        var r = p.sources[x.source];
+        return '<tr data-src="' + x.source + '"><th scope="row">' + esc(label(x.source)) + estTag(r) + '</th><td class="nx-n">' + (x.state === 'held' ? 'held' : fPts(r && r.published)) + '</td><td class="nx-n nx-strong">' + (partWord(p, x.source) || f1(x.value)) + '</td></tr>';
+      }).join('') + '</tbody>';
   }
 
   /*</private>*//* ---------- (c) Trace ---------- */
@@ -719,7 +819,11 @@
     $('tr-name').textContent = p.name + ' · ' + p.pos;
     $('tr-big').textContent = f1(p.ddf);
     $('tr-sub').textContent = 'DDF Value · #' + p.rank + ' by DDF Value · ' + settingsLine(snap.settings);
-    /*<private>*/$('tr-step1').textContent = chartWord().replace(/^./, function (c) { return c.toUpperCase(); }) + ' charts publish a value; indexed shows it on DDF Value’s scale, and adjusted fits it to your league';
+    /*<private>*/var proj = onProj();
+    $('tr-adj').querySelector('summary').textContent = 'How each ' + (proj ? 'projection' : 'chart’s published value') + ' becomes its adjusted value';
+    if (proj) renderTraceProjections(p);
+    else {
+    $('tr-step1').textContent = chartWord().replace(/^./, function (c) { return c.toUpperCase(); }) + ' charts publish a value; indexed shows it on DDF Value’s scale, and adjusted fits it to your league';
     /* How each chart's published value becomes its adjusted value, for this player (R1-CX-07 / R1-OP-07). */
     var shared = null;
     $('tr-adj-body').innerHTML = '<ul class="nx-adj-lines">' + snap.charts.map(function (s) {
@@ -737,19 +841,20 @@
         ' <a href="' + link('build-up', s) + '" data-worked="' + esc(String(p.player_key)) + '">every step</a></li>';
     }).join('') + '</ul>' + (shared ? traceInputs(shared, p.pos) : '') + '<p class="nx-hint">Starter line = the midpoint of the last starter’s and the first non-starter’s values on that chart’s list at your league’s counts, never below the waiver line. Start-worthy part = availability × above the waiver line × chance above the starter line; fill-in part = availability × above the waiver line × chance he fills in; rate = the position group’s budget (value pie × DDF weight) ÷ this chart’s total of those parts. ' +
       'Adjusted = start-worthy part × starter rate + fill-in part × fill-in rate, in each chart’s own units. Indexing multiplies a chart by one factor, which the adjustment ignores, so it changes no DDF number. ' + partsNote() + '</p>';
+    }
     Array.prototype.forEach.call($('tr-adj-body').querySelectorAll('a[data-worked]'), function (a) {
       a.addEventListener('click', function () { state.worked = a.getAttribute('data-worked'); });
     });
-    $('tr-step2').textContent = 'Average of the ' + chartWord() + ' adjusted values';
-    $('tr-pub').innerHTML = '<caption class="nx-sr">' + esc(p.name) + ': published, indexed and adjusted by chart</caption><thead><tr><th scope="col">Chart</th><th scope="col">Published</th><th scope="col" class="nx-fac">× factor</th><th scope="col">Indexed</th><th scope="col">Adjusted</th></tr></thead><tbody>' +
+    if (!proj) $('tr-step2').textContent = 'Average of the ' + chartWord() + ' adjusted values';
+    if (!proj) $('tr-pub').innerHTML = '<caption class="nx-sr">' + esc(p.name) + ': published, indexed and adjusted by chart</caption><thead><tr><th scope="col">Chart</th><th scope="col">Published</th><th scope="col" class="nx-fac">× factor</th><th scope="col">Indexed</th><th scope="col">Adjusted</th></tr></thead><tbody>' +
       snap.charts.map(function (s) {
         var r = p.sources[s];
         return '<tr data-src="' + s + '"><th scope="row">' + esc(label(s)) + estTag(r) + '</th><td class="nx-n">' + fPub(s, r && r.published) + '</td><td class="nx-n nx-muted nx-fac">' + fFactor(snap.sources[s].factor) + '</td><td class="nx-n">' + f1(r && r.indexed) + '</td><td class="nx-n nx-strong">' + f1(r && r.adjusted) + '</td></tr>';
       }).join('') + '</tbody>';
     $('tr-avg').textContent = formula(p);
-    var round = inDdf(p) && !tiesOut(p);
-    $('tr-round').textContent = round ? ROUNDING_NOTE : '';
-    $('tr-round').hidden = !round;
+    var note = formulaNote(p);
+    $('tr-round').textContent = note;
+    $('tr-round').hidden = !note;
     /*</private>*/$('tr-pin').textContent = snapshotLine() + ' · ' + settingsLine(snap.settings) + ' · ' + overridesLine();
     $('tr-ov').innerHTML = p.overrideSet ? 'Your override for ' + esc(p.name) + ' is ' + f1(p.override) + '. It replaces DDF Value on the other pages; this trace shows the model’s own value. <a href="values.html#overrides">See your overrides</a>' : '';
     $('tr-ov').hidden = !p.overrideSet;
@@ -766,8 +871,17 @@
     /*<private>*/set('published', cbs && fc && !cbs.estimated && !fc.estimated ? ' Right now CBS Sports lists ' + top.name + ' at ' + fPub('cbs', cbs.published) + ' and FantasyCalc lists him at ' + fPub('fantasycalc', fc.published) + '.' : '');
     /*</private>*/set('pie', ' (' + pieText() + ' at ' + settingsLine(snap.settings) + ')');
     /*<private>*/var vaw = top.sources && snap.inspection.rows[String(top.player_key)];
-    var vals = vaw && vaw.vorp ? snap.charts.map(function (s) { return vaw.vorp[s]; }).filter(num) : [];
-    set('vaw', vals.length === snap.charts.length ? ' (right now ' + top.name + ': ' + f1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
+    /* JEG-1992: Value above waivers follows DDF Value's basis. On the projections it is the engine's own figure
+       (ddf-engine.js record(): every current projection pricing the position, a missing one at 0, none under 2). */
+    var vawProjOn = snap.meta.ddfBasis === 'projections';
+    var vawRec = vawProjOn && window.DDF && window.DDF.engine && window.DDF.engine.player ? window.DDF.engine.player(String(top.player_key)) : null;
+    /* JEG-2079: on the charts basis a held chart is left out, as in DDF Value's charts version. */
+    var vawCharts = (vaw && vaw.ddfByVersion && vaw.ddfByVersion.charts && vaw.ddfByVersion.charts.sources) || [];
+    var vawKeys = vawProjOn ? [] : snap.charts.filter(function (s) { return vawCharts.indexOf(s) >= 0; });
+    var vals = vaw && vaw.vorp ? vawKeys.map(function (s) { return vaw.vorp[s]; }).filter(num) : [];
+    var vawFig = vawProjOn ? (vawRec && num(vawRec.vaw) ? vawRec.vaw : null)
+      : (vals.length >= 2 && vals.length === vawKeys.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null);
+    set('vaw', vawFig !== null ? ' (right now ' + top.name + ': ' + f1(vawFig) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');/*</private>*//*<public>set('vaw', num(top.vaw) ? ' (right now ' + top.name + ': ' + f1(top.vaw) + ' above waivers, DDF Value ' + f1(top.ddf) + ')' : '');</public>*/
   }
 
   /* ---------- (e) Full value logic (the engine-built explainer, framed) ---------- */
@@ -846,8 +960,12 @@
     state.query = settingsQuery(st);
     $('nx-snapshot').textContent = snapshotLine();
     $('nx-settings').textContent = settingsLine(st) + ' · ' + overridesLine();
-    /*<private>*/$('nx-method').textContent = 'DDF Value is the average of the ' + chartWord() + ' trade charts (' + chartMix() + '), each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
-    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. A chart that is held this week is left out of the average, never counted as zero.';/*</private>*//*<public>$('nx-method').textContent = 'DDF Value is a blend of expert and market signals, each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate. Values update weekly.';</public>*/
+    /*<private>*/$('nx-method').textContent = !snap.inputs.length ? 'No source is available at these settings right now, so there is no DDF Value to explain.' : 'DDF Value is the average of the ' + (onProj() ? inputWord() + ' (' + names(snap.inputs.map(label)) + ')' : chartWord() + ' trade charts (' + chartMix() + ')') + ', each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
+    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now.' + (snap.earlier ? '' : ' A projection that does not project a player counts as 0 for him. One we hold, for the week or for one player, is left out of the average') + (snap.heldInputs.length && !snap.earlier ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + (snap.earlier ? '' : '.') +
+        (snap.lateInputs.length ? ' ' + names(snap.lateInputs.map(label)) + (snap.lateInputs.length === 1 ? ' has' : ' have') + ' not posted ' + (snap.meta.week ? 'Week ' + snap.meta.week : 'this week') + ' yet, so ' + (snap.lateInputs.length === 1 ? 'it is' : 'they are') + ' left out until then.' : '')
+      : 'A chart that is held this week is left out of the average, never counted as zero.');
+    /* Source build-up opens on a source DDF Value uses, until the reader picks one. */
+    if (onProj() && !state.picked && snap.inputs.length) state.source = snap.inputs[0];/*</private>*//*<public>$('nx-method').textContent = 'DDF Value is ' + (snap.meta.ddfBasis === 'projections' ? 'based on projections right now' : 'a blend of expert and market signals') + ', each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate. Values update weekly.';</public>*/
     $('set-scoring').value = st.scoring;
     $('set-teams').value = String(st.teams);
     $('set-sf').checked = st.superflex;
@@ -863,6 +981,8 @@
     setArea('numbers');
     var r = parse();
     state.view = r.view;
+    /* These two show no numbers, but their notices say what DDF Value is built from, which only the engine knows. */
+    if ((r.view === 'glossary' || r.view === 'logic') && LE() && LE().boot) LE().boot().catch(function () {});
     if (r.view === 'glossary') { syncSubTabs(); showGlossary(r.arg); return; }
     if (r.view === 'logic') { syncSubTabs(); showLogic(r.query); $('nx-live').textContent = 'Full value logic selected.'; return; }
     syncSubTabs();
@@ -877,7 +997,7 @@
     }
     /*<private>*/if (r.view === 'build-up') {
       var known = LE().buildUpSources().map(function (s) { return s.key; });
-      if (r.arg && known.indexOf(r.arg) >= 0) state.source = r.arg;
+      if (r.arg && known.indexOf(r.arg) >= 0) { state.source = r.arg; state.picked = true; }
       else if (r.arg) { history.replaceState(null, '', link('build-up', state.source)); r = parse(); }
       var pos = r.arg2 && POSITIONS.indexOf(r.arg2.toUpperCase()) >= 0 ? r.arg2.toUpperCase() : 'ALL';
       if (pos !== state.position || state.source !== prev.source) state.limit = PAGE;

@@ -74,7 +74,8 @@ def build(dist: Path = DIST, out: Path = OUT, cells: list[str] | None = None, ca
         out.mkdir()
         write_data(dist, out, cells)
     bundle = json.loads((dist / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
-    findings = check_data_dir(out, source_columns(bundle), fingerprint_every=0 if reused else 1)
+    findings = check_data_dir(out, source_columns(bundle), fingerprint_every=0 if reused else 1,
+                              raw_columns=source_columns(bundle, digits=None))
     if findings:
         shutil.rmtree(out, ignore_errors=True)
         raise PublicDataError("public data check failed:\n  " + "\n  ".join(findings[:40]))

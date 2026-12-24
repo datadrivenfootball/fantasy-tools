@@ -39,7 +39,9 @@ TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "rows"]
 ROW_FIELDS = ["key", "ddf", "sd", "low"]
 PLAYER_KEYS = ["v", "build", "fields", "rows"]
 PLAYER_FIELDS = ["key", "name", "pos", "team"]
-GRID_KEYS = ["v", "build", "grid", "cells"]
+# ddf_basis (JEG-2102): "charts" or "projections", what DDF Value averages this week; null when unknown. Names no source.
+GRID_KEYS = ["v", "build", "grid", "cells", "ddf_basis"]
+DDF_BASES = ("charts", "projections", None)
 CELL_ID = re.compile(r"^(standard|half_ppr|ppr)-\d+-sf\d-q\dw\df\d-b\d+$")
 POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
 
@@ -83,8 +85,9 @@ def players_findings(name: str, doc) -> list[str]:
     return []
 
 
-def source_columns(bundle: dict) -> dict[str, dict[int, float]]:
-    """Every per-player numeric column in the source bundle, by player key, at 1 dp: {label: {key: value}}."""
+def source_columns(bundle: dict, digits: int | None = 1) -> dict[str, dict[int, float]]:
+    """Every per-player numeric column in the source bundle, by player key, at 1 dp: {label: {key: value}}.
+    digits=None keeps full precision (the public linear-fit fingerprint, JEG-1992)."""
     keys = bundle.get("player_keys") or {}
     cols: dict[str, dict[int, float]] = {}
 
@@ -93,7 +96,8 @@ def source_columns(bundle: dict) -> dict[str, dict[int, float]]:
             return
         named = {k: v for k, v in obj.items() if k in keys and _num(v)}
         if len(named) >= 20:
-            cols[label] = {int(keys[k]): round(float(v), 1) for k, v in named.items()}
+            cols[label] = {int(keys[k]): float(v) if digits is None else round(float(v), digits)
+                           for k, v in named.items()}
         for k, v in obj.items():
             if isinstance(v, dict):
                 walk(v, f"{label}.{k}", depth + 1)
@@ -141,6 +145,8 @@ def check_tree(root: Path, bundle: dict | None = None, fingerprint_every: int = 
         elif base == "grid":
             if not isinstance(doc, dict) or list(doc) != GRID_KEYS:
                 findings.append(f"{rel}: grid keys != {GRID_KEYS}")
+            elif doc["ddf_basis"] not in DDF_BASES:
+                findings.append(f"{rel}: ddf_basis {doc['ddf_basis']!r} not in {DDF_BASES}")
         elif CELL_ID.match(base):
             findings += table_findings(rel, doc)
             if columns and fingerprint_every and tables % fingerprint_every == 0 and isinstance(doc, dict):

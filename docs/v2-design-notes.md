@@ -567,7 +567,8 @@ cbs_adjusted` (a chart input is the chart's Adjusted values, series `<chart>_adj
   instead, `docs/methodology.md` "Published Charts On The Rows"), `Not enough players to fit an
   adjustment` / `Adjustment fit refused (order would invert)` (a `*_adjusted` identity-fallback
   cell), `Adjustment data failed to load` (every `*_adjusted` null when `getLoadStatus()` reports the
-  adjustment inputs failed), `<ESPN | CBS rest of season | Razzball> doesn't project this player`,
+  adjustment inputs failed), `<ESPN | CBS rest of season | Razzball> doesn't project this player`, `Razzball projects this player,
+  but we hold its number back: ...` with why (JEG-555's hold; JEG-2098, 2026-12-23),
   `No adjustment for this player's group`, `Missing from this build`, `Paused while it waits on
   fresh adjustment inputs`, `Not available for <scoring> / <teams> teams`, and for the three DDF
   keys "No source prices this player". A held or not-yet-published series keeps its kept section's

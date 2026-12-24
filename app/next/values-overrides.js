@@ -372,12 +372,18 @@ $('ov-import')&&$('ov-import').addEventListener('click',()=>{
 function updateBasisLabel(){
   const lbl=$('ov-basis-label');if(!lbl)return;
   const info=E()&&E().basisInfo();
+  const now=E()&&E().meta?(E().meta().ddfText||{}):{};
+  /* JEG-2102: none of the chosen sources is available, so the engine shows our method: say that, not the basis */
+  if(bMode!=='default'&&info&&info.fellBackToDefault){
+    const gone=bMode==='single'?labelOf(bSingle)+' is not available this week':'None of the chosen sources is available this week';
+    lbl.textContent=gone+', so DDF Value uses our method'+(now.page?', which is based on projections right now.':'.');return;
+  }
+  if(bMode==='default'&&now.method){lbl.textContent='DDF Value = our method, adjusted and averaged for your league. '+now.method;return}
   if(bMode==='default'){lbl.textContent='DDF Value = our method: average of four trade charts (Analyst charts: CBS Sports, USA Today, FantasyPros; Live market: FantasyCalc), adjusted and averaged for your league.';return}
   if(bMode==='single'){lbl.textContent='DDF Value = '+labelOf(bSingle)+' only: that source\'s values for your league, on the same scale.';return}
   const pct=percents();const on=bKeys().filter(k=>pct[k]!=null);
   if(on.length)lbl.textContent='DDF Value = '+on.map(k=>pct[k]+'% '+labelOf(k)).join(' + ')+'.';
   else lbl.textContent='DDF Value = your custom blend.';
-  if(info&&info.fellBackToDefault)lbl.textContent+=' None of the chosen sources is available this week; using the default.';
 }
 
 function renderBlendEditor(){

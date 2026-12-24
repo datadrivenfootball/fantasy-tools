@@ -25,9 +25,11 @@ class McpFinderLoaderTest(unittest.TestCase):
         self.assertIn("const CACHE_MAX = ", src)
         self.assertIn("if (cache.size >= CACHE_MAX) cache.delete(", src)
 
-    def test_methodology_names_ddf_value_as_chart_average(self):
+    def test_methodology_names_what_ddf_value_averages(self):
+        # JEG-2102: true on both bases (JEG-2063), so it names the charts and when the projections stand in.
         src = (MCP / "tools.ts").read_text()
-        self.assertIn("The headline value (DDF Value) is the average of the four published trade charts", src)
+        self.assertIn("The headline value (DDF Value) is the average of the published trade charts", src)
+        self.assertIn("or of the projection sources, adjusted the same way, when fewer than two charts are publishing", src)
         self.assertNotIn("Several projection sources and published trade charts are blended", src)
 
 

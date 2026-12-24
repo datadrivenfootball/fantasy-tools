@@ -105,6 +105,51 @@ DDF_VERSIONS = {"ddf_value": "blended", "ddf_value_charts": "charts", "ddf_value
 # JEG-1073 (Jeremy, 2026-10-25): DDF Value = the Adjusted trade charts, equal
 # weight; the projections version is the alternate. Reverses JEG-804.
 DDF_FAMILY = {"blended": "chart", "charts": "chart", "projections": "projection"}
+# JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): the blended DDF Value
+# averages the charts only while at least MIN_CURRENT_CHARTS are current (in I,
+# not on a red hold; the week view already left out a chart on an older week).
+# Under it, the blended version is the projections version. value-model.js
+# MIN_CURRENT_CHARTS / vpDdfBasis is the twin.
+MIN_CURRENT_CHARTS = 2
+
+
+def ddf_basis(sources: dict, inc: list, hidden: set | None = None) -> str:
+    """"charts" | "projections": the family the blended DDF Value averages.
+    With no current projection the charts stay (no all-blank fallback)."""
+    h = hidden or set()
+    current = [k for k in inc if k not in h]
+    charts = sum(1 for k in current if sources[k].family == "chart")
+    projections = sum(1 for k in current if sources[k].family == "projection")
+    return "projections" if charts < MIN_CURRENT_CHARTS and projections > 0 else "charts"
+
+
+def ddf_family(version: str, basis: str = "charts") -> str:
+    """DDF_FAMILY with JEG-2063's switch applied to the blended version."""
+    return "projection" if version == "blended" and basis == "projections" else DDF_FAMILY[version]
+
+
+def value_above_waivers(row: dict, basis: str = "charts") -> float | None:
+    """The site's Value above waivers for one run_pipeline row (answer_tables.cjs valueAboveWaivers and ddf-engine.js
+    record() are the twins). JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis.
+    On "charts", the mean VORP of the published charts DDF Value's charts version averages (JEG-2079: held
+    charts left out). On
+    "projections", the projections version's own sources: every current, not hidden projection that prices his
+    position, one whose list does not reach him counting 0 (projections are never missing; JEG-2081, "Count it as 0").
+    One held for him, or whose holds are unknown (projection_holds), is skipped.
+    Under 2 inputs it is None (the Market Consensus rule, Jeremy 2026-12-11)."""
+    vorp = row["vorp_vs_waivers"]
+    if basis == "projections":
+        keys = row["ddf"]["projections"]["sources"]
+        vals = [vorp[k] if _finite(vorp.get(k)) else 0.0 for k in keys]
+    else:
+        # JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts version's (not held) charts.
+        vals = [vorp[k] for k in PUBLISHED if k in row["ddf"]["charts"]["sources"] and _finite(vorp.get(k))]
+    total = 0.0
+    for v in vals:
+        total += v   # left to right, as the JS twins add
+    return total / len(vals) if len(vals) >= 2 else None
+
+
 DDF_COUNT_FIELD = {"ddf_value": "ddf_count", "ddf_value_charts": "ddf_charts_count",
                    "ddf_value_projections": "ddf_projections_count"}
 # JEG-1058: the fixed-pie scale a reader override lives on (spec 3.6).
@@ -286,9 +331,36 @@ class SourceInput:
     family: str                      # "projection" | "chart"
     values: dict                     # {player_key: native}; a finite native = listed
     label: str = ""
+    # A projection's players we hold back (projection_holds); None = unknown, so nobody missing from it counts as 0.
+    held: frozenset | None = None
 
     def __post_init__(self):
         self.label = self.label or self.key
+
+
+def projection_holds(source: str, players: dict | None) -> frozenset | None:
+    """value-model.js projectionHolds: ESPN and CBS rest of season have no per-player hold rule; Razzball's holds are
+    the rz_held rows of the players its values were read from (JEG-555, JEG-611: never filled, never zero). None =
+    unknown: a saved week (players None) or a bake with no rz_held row."""
+    if source in ("espn", "cbsros"):
+        return frozenset()
+    if source != "razzball" or players is None:
+        return None
+    return frozenset(k for k, p in players.items() if p.get("rz_held")) or None
+
+
+def saved_projection_holds(source: str, saved, current: SourceInput | None) -> frozenset | None:
+    """value-model.js savedProjectionHolds (JEG-2100): a saved week's holds. The entry's own `held` when it has one;
+    else a player missing then counts 0 only if he is unlisted now too, so those listed or held now stand in as held.
+    None when this week's own holds are unknown."""
+    always = projection_holds(source, None)
+    if always is not None:
+        return always
+    if current is None or current.held is None:
+        return None
+    if isinstance(saved, list):
+        return frozenset(int(k) for k in saved)
+    return frozenset(current.values) | current.held
 
 
 # ---------------------------------------------------------------------------
@@ -1368,7 +1440,8 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
         _price(d, budgets_proj if budgets_proj is not None and d["family"] == "projection" else budgets,
                pie, timing_factor)
 
-    rows = _rows(sources, details, pos_of, inc, selection, m, hidden or set(), basis)
+    basis_family = ddf_basis(sources, inc, hidden)
+    rows = _rows(sources, details, pos_of, inc, selection, m, hidden or set(), basis, basis_family)
     for i, r in rows.items():
         by_src = {k: details[k]["players"][i]["lineup_share"] for k in sources
                   if i in details[k]["players"] and details[k]["players"][i]["lineup_share"] is not None}
@@ -1415,7 +1488,7 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
     ranking = sorted(rows, key=lambda i: (rows[i]["ddf"]["blended"]["value"] is None,
                                           -(rows[i]["ddf"]["blended"]["value"] or 0.0), i))
     res = {
-        "included": inc, "degenerate": degenerate, "pie": pie,
+        "included": inc, "degenerate": degenerate, "pie": pie, "ddf_basis": basis_family,
         "starting_slots_per_team": league.starting_slots,
         "bench_share": league.bench_share, "bench_share_applied": wts["bench_share_applied"],
         "method": "expected-starts" if es is not None else "slices",
@@ -1541,7 +1614,7 @@ def _ddf(values: dict, keys: list, hidden: set | None = None) -> dict:
 
 
 def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: dict,
-          hidden: set | None = None, basis: dict | None = None) -> dict:
+          hidden: set | None = None, basis: dict | None = None, ddf_basis_family: str = "charts") -> dict:
     """VP-6.1 - 6.3: one row per player any source lists."""
     asked = normalize_basis(basis, list(sources))
     plan = None
@@ -1562,25 +1635,37 @@ def _rows(sources: dict, details: dict, pos_of: dict, inc: list, selection, m: d
             adj[key], why = row_value(src, d, i, pos, "adjusted")
             vorp[key], _ = row_value(src, d, i, pos, "vorp_display")
             if why:
-                reasons[key] = why
+                # Held is not unlisted (JEG-2098), as value-model.js rowCell says.
+                held = src.family == "projection" and i in (src.held or ())
+                reasons[key] = f"{src.label} projects this player, but we hold its number back" if held else why
             pl = d["players"].get(i)
             if pl is not None and pl["imputed"]:
                 e = d["positions"][pos]["imputation_ratios"][i]
                 est[key] = e["path"]
+        # JEG-1992, JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): the current, not hidden projections (in the
+        # selection) that price the position, do not list him and do not hold him. Each counts 0 in DDF Value's
+        # projections version, the implied 0 a chart already gets (VP-6.2); adjusted itself stays None. A held
+        # player, or a source whose holds are unknown, is skipped.
+        implied = [k for k in inc if sources[k].family == "projection" and k not in (hidden or set())
+                   and (sel is None or k in sel) and sources[k].held is not None and i not in sources[k].held
+                   and i not in details[k]["players"] and details[k]["positions"][pos]["method"] != "no_players"]
+        adj_ddf = {**adj, **{k: 0.0 for k in implied}}
         ddf = {}
-        for version, fam in DDF_FAMILY.items():
+        for version in DDF_FAMILY:
+            fam = ddf_family(version, ddf_basis_family)
             # JEG-930 (Jeremy, 2026-10-23): the charts-only version ignores the blend selection.
             keys = [k for k in inc if (fam is None or sources[k].family == fam) and (sel is None or version == "charts" or k in sel)]
-            # JEG-1073: no fallback to the other family. With no chart in I
-            # the blended DDF Value is unavailable (null).
+            # JEG-1073: no fallback to the other family while MIN_CURRENT_CHARTS
+            # charts are current; under it the blended version is the
+            # projections' (JEG-2063).
             if plan is not None and version == "blended":
                 ddf[version] = _ddf_weighted(adj, plan["keys"], plan["weights"])
             else:
-                ddf[version] = _ddf(adj, keys, hidden)
+                ddf[version] = _ddf(adj_ddf, keys, hidden)
         if not inc:
             for v in ddf.values():
                 v["reason"] = "No source available this week"
-        rows[i] = {"pos": pos, "adjusted": adj, "vorp_vs_waivers": vorp, "estimated": est,
+        rows[i] = {"pos": pos, "implied_zero": implied, "adjusted": adj, "vorp_vs_waivers": vorp, "estimated": est,
                    "reasons": reasons, "ddf": ddf, "mean_ppg": m.get(i), "indexed": {}}
     return rows
 
@@ -1747,7 +1832,7 @@ class Inputs:
             canon[key] = {
                 "player_key": key, "name": name, "pos": p["pos"],
                 "espn_ppg": p.get("espn_ppg") or None, "rz_ppg": p.get("rz_ppg") or None,
-                "cbsros_ppg": p.get("cbsros_ppg") or None,
+                "cbsros_ppg": p.get("cbsros_ppg") or None, "rz_held": p.get("rz_held") or None,
                 "espn_zero": espn_projects_zero(p),
             }
         key_of = {}
@@ -2112,7 +2197,7 @@ class Setting:
         fresh = freshness(self.inp)
         current = {k: self.natives(k) for k in SOURCES}
         view = self.week_view()
-        eligible, excluded, hidden = [], {}, set()
+        eligible, excluded, hidden, from_saved = [], {}, set(), set()
         for k in SOURCES:
             hold = section_hold(self.inp, k)
             hold_level = section_hold_level(self.inp, k)
@@ -2131,6 +2216,7 @@ class Setting:
                     current[k] = {}
                     continue
                 current[k] = dict(view["saved"][k])
+                from_saved.add(k)
             if view and served is not None:
                 # Inside a week view "older" is judged against the view's week
                 # (a weekly chart whose own label is behind it), not the
@@ -2206,16 +2292,19 @@ class Setting:
             current_week = None
         self._state = {"eligible": eligible, "included": included, "excluded": excluded,
                        "current": current, "prior": prior, "prior_shown": prior_shown,
-                       "current_week": current_week, "hidden": hidden}
+                       "current_week": current_week, "hidden": hidden, "from_saved": from_saved}
         return self._state
 
-    def _sources(self, natives: dict) -> dict:
-        return {k: SourceInput(k, FAMILY[k], dict(natives[k])) for k in SOURCES if k in natives}
+    def _sources(self, natives: dict, from_saved=SOURCES) -> dict:
+        """from_saved: the sources whose natives are a saved week's (prior_result sets the prior week's holds)."""
+        return {k: SourceInput(k, FAMILY[k], dict(natives[k]), held=projection_holds(
+                    k, None if k in from_saved else self.inp.players) if FAMILY[k] == "projection" else None)
+                for k in SOURCES if k in natives}
 
     def result(self) -> dict:
         if self._current is None:
             st = self.state()
-            self._current = run_pipeline(self.league, self._sources(st["current"]), self.pos_of,
+            self._current = run_pipeline(self.league, self._sources(st["current"], st["from_saved"]), self.pos_of,
                                          st["included"], self.selection, lineup=self.lineup,
                                          hidden=st.get("hidden"),
                                          promotion_model=self.promotion_model,
@@ -2228,7 +2317,13 @@ class Setting:
         if not st["prior"]:
             return None
         if self._prior is None:
-            self._prior = run_pipeline(self.league, self._sources({**st["prior_shown"], **st["prior"]}),
+            sources = self._sources({**st["prior_shown"], **st["prior"]}, SOURCES)
+            now = self._sources(st["current"], st["from_saved"])
+            for k, src in sources.items():
+                if src.family == "projection":
+                    entry, _why = history_entry(self.hist, k, st["current_week"] - 1)
+                    src.held = saved_projection_holds(k, (entry or {}).get("held"), now.get(k))
+            self._prior = run_pipeline(self.league, sources,
                                        self.pos_of,
                                        st["included"], self.selection, lineup=self.lineup,
                                        hidden=st.get("hidden"),
@@ -2286,6 +2381,7 @@ class Setting:
                 "included": res["included"],
                 "excluded": [{"key": k, "reason": v} for k, v in st["excluded"].items()],
                 "ddfWeights": res["ddf_weights"], "allocation": res["slot_fill"],
+                "ddfBasis": res.get("ddf_basis"),
                 **({"ddfSplit": res["ddf_split"], "ddfWeightsProjections": res["ddf_weights_projections"]}
                    if "ddf_split" in res else {}),
                 "fillSets": res["fill_sets"], "sources": srcs}
@@ -2317,7 +2413,7 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
         out["views"][view] = s.rows(view)
     out["estimated"] = {i: dict(r["estimated"]) for i, r in res["rows"].items() if r["estimated"]}
     for version, name in DDF_VERSIONS.items():
-        fam = DDF_FAMILY[name]
+        fam = ddf_family(name, res.get("ddf_basis", "charts"))
         inputs = [k for k in st["included"] if fam is None or FAMILY[k] == fam]
         # JEG-1044: under a reader basis the blended version's inputs are the
         # basis' sources in I (any family); none in I = the default.
