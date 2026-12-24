@@ -597,13 +597,14 @@ ESPN_PRIOR = """async ([keys, week]) => {
   const out = {};
   for (const k of keys) {
     const r = await c.getPriorWeek(k);
-    let changed = 0;
+    let changed = 0, shown = 0;
     c.getAllRows().forEach(row => {
       const now = row.values[k], before = r.values?.[row.player_key];
+      if (now != null) shown += 1;
       if (now != null && before != null && Math.abs(now - before) > 1e-9) changed += 1;
     });
     out[k] = {available: r.available, reason: r.reason || null, week: r.week, priorWeek: r.priorWeek,
-              n: r.values ? Object.keys(r.values).length : 0, changed, values: k === 'espn' ? r.values : null};
+              n: r.values ? Object.keys(r.values).length : 0, shown, changed, values: k === 'espn' ? r.values : null};
   }
   return out;
 }"""
@@ -625,11 +626,15 @@ ALL_WEEKS = """async (pairs) => {
 }"""
 
 
-def _saved_natives(source, week):
-    """A saved week's natives at Full PPR over the charted players."""
+def _saved_natives(source, week, index=None):
+    """A saved week's natives at Full PPR over the charted players. In a
+    transition replay the index can say a chart's week is a copy of an older
+    saved one ("replay_of", transition_overrides): the store's own natives for
+    that older week are what the page must price."""
     from tests.test_published_league_settings_engine import browser_players
     pos_of = browser_players()
-    natives = _week(week)["sources"][source]["natives"]["ppr"]
+    rec = (((index or {}).get("weeks") or {}).get(str(week)) or {}).get("sources", {}).get(source) or {}
+    natives = _week(rec.get("replay_of", week))["sources"][source]["natives"]["ppr"]
     return {int(k): float(v) for k, v in natives.items() if int(k) in pos_of}
 
 
@@ -729,6 +734,50 @@ def by_served_week(index, keys):
     return groups
 
 
+# A chart more than one week behind has no week view (the page offers the newest
+# week and the one before), so the page must leave it blank in every view it
+# offers. Run after SELF / VIEW_SELF; per tab, the players each series prices.
+SHOWN = """([keys, weeks]) => {
+  const c = window.TradeValueCurveControls;
+  const view = v => document.querySelector(`#viewModeTabs [data-view-mode=${v}]`).click();
+  const out = Object.fromEntries(keys.map(k => [k, {}]));
+  for (const week of weeks) {
+    (""" + SET_WEEK + """)(c, week);
+    for (const v of ['indexed', 'vorp', 'adj']) {
+      view(v);
+      const rows = c.getAllRows();
+      for (const k of keys) out[k][`Week ${week} ${v}`] = rows.filter(row => row.values[k] != null).length;
+    }
+  }
+  view('indexed');
+  (""" + SET_WEEK + """)(c, null);
+  return out;
+}"""
+
+
+def no_view_week(series):
+    """The week a series' chart serves when the page offers no view for it
+    (it lags by more than one week), else None."""
+    lag = lagging_week(WEEK_STATE, _base(series))
+    return lag if lag is not None and not has_view(WEEK_STATE, lag) else None
+
+
+def stale_shown(page, keys):
+    """JEG-1910: a chart with no week view cannot be compared with its served
+    week on the page; what is checked instead is that the page prices nobody
+    from it. A stale chart priced in a newer week's view is the carry-forward
+    Jeremy ruled out (2026-10-27)."""
+    if not keys:
+        return []
+    failures = []
+    for series, shown in page.evaluate(SHOWN, [keys, WEEK_STATE.get("weeks") or []]).items():
+        priced = {view: n for view, n in shown.items() if n}
+        if priced or not shown:
+            failures.append(f"{series}: still on Week {no_view_week(series)} with no week view, "
+                            f"but the page prices it ({priced or 'no view read'})")
+    return failures
+
+
 def unmatched_prior(series, res):
     """A series whose served week the index could not match has no prior
     week: the engine must say so with a reason, never price one."""
@@ -762,7 +811,7 @@ def saved_week_failures(page, index, held):
         served = (index.get("served") or {}).get(src) or {}
         if src not in H.PUBLISHED or (served.get("week") == week and served.get("version") == "superseded"):
             continue  # projections: availability only; a served kept version is SELF's check
-        native = _saved_natives(src, week)
+        native = _saved_natives(src, week, index)
         values = {int(k): v for k, v in (res["values"] or {}).items()}
         ratios = [values[k] / v for k, v in native.items() if v > 0 and k in values]
         missing = [k for k, v in native.items() if v > 0 and k not in values]
@@ -829,7 +878,7 @@ def collect(overrides=None):
             for source in sorted(set(H.PUBLISHED) & set(UNMATCHED)):
                 failures += unmatched_prior(source, prior[source]["prior"])
             for source, week in expected.items():
-                native = _saved_natives(source, week)
+                native = _saved_natives(source, week, index)
                 got = prior[source]["prior"]
                 if not got.get("available"):
                     failures.append(f"{source}: prior week unavailable ({got.get('reason')})")
@@ -885,6 +934,10 @@ def collect(overrides=None):
                     continue
                 if res["priorWeek"] != served - 1 or res["n"] == 0:
                     failures.append(f"{source}: prior week {res['priorWeek']} with {res['n']} values")
+                # JEG-1910: with no week view the row is blank (stale_shown checks
+                # it), so there is no current value to tell the prior week from.
+                if no_view_week(source) is not None and res["shown"] == 0:
+                    continue
                 if res["changed"] == 0:  # the served week passed off as the prior one
                     failures.append(f"{source}: prior week identical to the served values")
 
@@ -898,6 +951,8 @@ def collect(overrides=None):
             # The holds the page saw (a replay can clear a lagging chart's
             # hold, transition_overrides), so a served chart is checked.
             served = [k for k in served_sources(held) if k.split("_")[0] not in UNMATCHED]
+            no_view = [k for k in served if no_view_week(k) is not None]
+            served = [k for k in served if k not in no_view]
             self_results = {}
             for week, keys in by_served_week(index, served).items():
                 self_results.update(page.evaluate(SELF, [keys, week]))
@@ -909,6 +964,7 @@ def collect(overrides=None):
                     failures.append(f"{source}: {len(res['zeroOnly'])} zero-only membership differences")
                 elif res["zeroOnly"]:
                     ZERO_ONLY[source] = res["zeroOnly"]
+            failures += stale_shown(page, no_view)
             failures += [f"page error: {e}" for e in errors]
             page.close()
         finally:
@@ -1040,12 +1096,59 @@ class ReplayPremiseUnavailable(unittest.SkipTest):
     data can form it."""
 
 
+def replay_entries(source, week):
+    """{week - 1, week: (the store week it copies, entry)} for a source the
+    replay puts on `week`: its two newest saved weeks up to `week`.
+
+    A source really on `week` gets its own entries back. One that has not
+    published since an older week (JEG-1910: on 2026-12-23 USA Today and
+    FantasyPros stopped at Week 12 and CBS at Week 13, and the replay needs
+    Week 15) has nothing saved for `week`, so its last two saved weeks slide
+    forward: the label moves, the values stay, as pin_newest does. The replay
+    tests how the code handles a chart one week behind, not what that chart
+    says that week, and one source or another is usually late: skipping would
+    leave the check off for weeks."""
+    store = {int(p.stem.split("-")[1]): json.loads(p.read_text(encoding="utf-8"))["sources"]
+             for p in HISTORY.glob("week-*.json")}
+    saved = sorted(w for w in store if w <= week and source in store[w])[-2:]
+    if not saved:
+        raise AssertionError(f"transition replay: {source} has no saved week up to Week {week} in {HISTORY}")
+    return {at: (of, {**store[of][source], "week": at}) for at, of in zip((week, week - 1), reversed(saved))}
+
+
+def slide_history(index, docs, source, week):
+    """Put replay_entries(source, week) in the replay's index and week files
+    (`docs`: week -> document, filled as needed). Returns the entry on `week`."""
+    entries = replay_entries(source, week)
+    for at, (of, entry) in entries.items():
+        if of == at or str(at) not in index["weeks"]:
+            continue
+        if at not in docs:
+            docs[at] = json.loads((DIST / "assets" / "history" / f"week-{at}.json").read_text(encoding="utf-8"))
+        docs[at]["sources"][source] = entry
+        index["weeks"][str(at)]["sources"][source] = {
+            "origin": entry["origin"], "complete": entry["complete"], "fingerprint": entry["fingerprint"],
+            "replay_of": of}
+    return entries[week][1]
+
+
+def write_replay_history(overrides, dest):
+    """A replay's history as files, for the Python reference: the built
+    history with the replay's own index and week files over it."""
+    import shutil
+    shutil.copytree(DIST / "assets" / "history", dest)
+    for path, body in overrides.items():
+        if path.startswith("assets/history/"):
+            (Path(dest) / Path(path).name).write_text(body, encoding="utf-8")
+
+
 def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, fixture=None,
                          keep_holds=False, pin_newest=()):
     """JEG-1177 sentinel: replay a week transition from committed data. The
-    `lagging` charts serve their saved Week `week` (default: the week before
-    newest_week(); the served fixture carries exactly those natives and the
-    index says so) while every other source serves the newer week, as on
+    `lagging` charts serve Week `week` (default: the week before newest_week();
+    the served fixture carries exactly the natives saved for it, or the chart's
+    last saved week moved there when it is further behind, replay_entries, and
+    the index and week files say so) while every other source serves the newer week, as on
     2026-10-27 (USA Today and CBS on Week 7, the rest on Week 8). Any hold on
     a lagging chart is cleared: the replay serves its saved week, and a red
     hold would hide it from the view lists (a test that wants one adds it).
@@ -1067,7 +1170,8 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
     that really serves an older week (2026-11-24: FantasyPros still on Week 11
     at the Week 12 rollover) is pinned to the newest week the way
     tests/_served_weeks.py pins it (label moves, values stay), instead of
-    being hidden, so the replay is the scenario it names (JEG-1700)."""
+    being hidden, so the replay is the scenario it names (JEG-1700). Its saved
+    weeks slide with it, so the previous week's view can price it (JEG-1910)."""
     if week is None:
         week = newest_week(lagging) - 1
     index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
@@ -1076,9 +1180,11 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
     slug_of = {}
     for slug, key in sorted((fixture.get("player_keys") or {}).items()):
         slug_of.setdefault(int(key), slug)
-    saved = _week(week)
+    docs = {}
     for key in pin_newest:
         served = index["served"].get(key)
+        if isinstance(served, dict) and isinstance(served.get("week"), int):
+            slide_history(index, docs, key, week + 1)
         if isinstance(served, dict) and isinstance(served.get("week"), int) and served["week"] != week + 1:
             index["served"][key] = {**served, "week": week + 1, "label_week": week + 1}
             if isinstance(fixture["sources"].get(key), dict):
@@ -1109,7 +1215,7 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
         print(f"::warning title=replay skipped::{why}")  # visible in CI, not a silent skip
         raise ReplayPremiseUnavailable(why)
     for src in lagging:
-        entry = saved["sources"][src]
+        entry = slide_history(index, docs, src, week)
         index["served"][src] = {"week": week, "version": "snapshot", "fingerprint": entry["fingerprint"],
                                 "label_week": week}
         section = fixture["sources"][src]
@@ -1126,7 +1232,55 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
             for combo in combos:
                 section["combos"][combo]["native"] = dict(natives)
     return {"assets/history/index.json": json.dumps(index),
+            **{f"assets/history/week-{at}.json": json.dumps(doc) for at, doc in docs.items()},
             FIXTURE_ASSET: json.dumps(fixture, separators=(",", ":"))}
+
+
+class ReplayEntriesTest(unittest.TestCase):
+    """JEG-1910: the replay runs however far behind a lagging chart really is.
+    Hermetic: these hold when every chart is current too, so the shift stays
+    tested in a week whose own data does not need it."""
+
+    def test_a_chart_on_the_week_gets_its_own_entries(self):
+        for source in ("cbs", "usatoday"):
+            got = replay_entries(source, 8)
+            self.assertEqual({at: of for at, (of, _) in got.items()}, {7: 7, 8: 8}, source)
+            self.assertEqual(got[8][1], _week(8)["sources"][source], source)
+
+    def test_a_chart_further_behind_slides_its_last_two_weeks(self):
+        saved = {s: [int(p.stem.split("-")[1]) for p in HISTORY.glob("week-*.json")
+                     if s in json.loads(p.read_text(encoding="utf-8"))["sources"]]
+                 for s in ("cbs", "usatoday", "fantasypros")}
+        for source, weeks in saved.items():
+            before, newest = sorted(weeks)[-2:]
+            for at in (newest + 1, newest + 3):  # one week late, and several
+                got = replay_entries(source, at)
+                self.assertEqual({w: of for w, (of, _) in got.items()}, {at - 1: before, at: newest}, source)
+                for week, (of, entry) in got.items():
+                    self.assertEqual(entry["week"], week, source)
+                    self.assertEqual(entry["natives"], _week(of)["sources"][source]["natives"], source)
+
+    def test_a_chart_with_no_history_is_an_error_not_a_skip(self):
+        with self.assertRaisesRegex(AssertionError, "no saved week"):
+            replay_entries("not_a_chart", 8)
+
+    def test_a_stale_chart_the_page_prices_is_a_failure(self):
+        class Page:
+            def __init__(self, count):
+                self.count = count
+
+            def evaluate(self, _script, args):
+                keys, weeks = args
+                return {k: {f"Week {w} indexed": self.count for w in weeks} for k in keys}
+
+        kept = dict(WEEK_STATE)
+        self.addCleanup(lambda: (WEEK_STATE.clear(), WEEK_STATE.update(kept)))
+        WEEK_STATE.clear()
+        WEEK_STATE.update({"week": 16, "weeks": [16, 15], "servedWeeks": {"fantasypros": 12, "cbs": 15},
+                           "views": {"16": {"sources": ["fantasycalc"], "missing_sources": ["cbs", "fantasypros"]}}})
+        self.assertEqual((no_view_week("fantasypros_adjusted"), no_view_week("cbs")), (12, None))
+        self.assertEqual(stale_shown(Page(0), ["fantasypros"]), [])
+        self.assertIn("still on Week 12", stale_shown(Page(691), ["fantasypros"])[0])
 
 
 class WeekTransitionSentinelTest(unittest.TestCase):
@@ -1168,7 +1322,6 @@ class WeekTransitionSentinelTest(unittest.TestCase):
         """value_check compare (the chain's other gate) on the same replay:
         the page and value_reference.py price the default Week 7 view value
         for value, with the Week 6 charts out of DDF Value and named."""
-        import shutil
         from datetime import date as _date
         import value_check as vc
         overrides = transition_overrides()
@@ -1179,8 +1332,7 @@ class WeekTransitionSentinelTest(unittest.TestCase):
         engine = vc.run_engine(settings, today, overrides={k: v.encode("utf-8") for k, v in overrides.items()})
         with tempfile.TemporaryDirectory() as tmp:
             hist = Path(tmp) / "history"
-            shutil.copytree(DIST / "assets" / "history", hist)
-            (hist / "index.json").write_text(overrides["assets/history/index.json"], encoding="utf-8")
+            write_replay_history(overrides, hist)
             fixture = Path(tmp) / "fixture.json"
             fixture.write_text(overrides[FIXTURE_ASSET], encoding="utf-8")
             reference = vc.run_reference(settings, today, fixture=fixture, history=hist)
