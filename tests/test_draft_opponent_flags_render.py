@@ -101,9 +101,6 @@ class OpponentFlagsPage(unittest.TestCase):
         self.sell_one(ref_page := self.open(""))
         ref_after = board(ref_page.evaluate(BOARD_HTML))
 
-        for query in ("?beta=opponents,nominations",):
-            # ?beta=nominations is on but opponents is off-but-bundled: not applicable here.
-            pass
         for query in ("?beta=nonsense",):
             pg = self.open(query)
             self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref, query)
@@ -209,6 +206,20 @@ class OpponentFlagsPage(unittest.TestCase):
             "horizontal overflow at 375 px"
         )
 
+    def test_player_name_stays_in_view_when_scrolled_to_the_flags(self):
+        page = self.open("?beta=opponents")
+        left = page.evaluate("""() => {
+          const tw = document.querySelector('.tw.opp-on'); tw.scrollLeft = tw.scrollWidth;
+          return [tw.scrollLeft, tw.querySelector('td.nm').getBoundingClientRect().left - tw.getBoundingClientRect().left];
+        }""")
+        self.assertGreater(left[0], 0)
+        self.assertLess(abs(left[1]), 3)
+        same = page.evaluate("""() => {
+          const tr = document.querySelector('#rows tr[aria-selected=true]');
+          return getComputedStyle(tr).backgroundColor === getComputedStyle(tr.querySelector('td.nm')).backgroundColor;
+        }""")
+        self.assertTrue(same, "the pinned name cell lost the selected-row colour")
+
     def test_phone_flag_badges_visible_at_375(self):
         """Compact phone badges (.opp-phone-flags) are visible in the name cell at 375 px."""
         page = self.open("?beta=opponents", width=375)
@@ -223,6 +234,10 @@ class OpponentFlagsPage(unittest.TestCase):
         self.assertIsNotNone(key, "no row has any opponent flag set")
         badge = page.locator(f'tr[data-key="{key}"] .opp-phone-flags').first
         self.assertTrue(badge.is_visible(), f"opp-phone-flags not visible for {key} at 375px")
+        # One-letter badges carry their full word for screen readers.
+        names = badge.locator("span").evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
+        self.assertTrue(names)
+        self.assertTrue(set(names) <= {"Bid", "Uncontested", "Drain", "Scarcity"}, names)
 
 
 if __name__ == "__main__":

@@ -46,3 +46,13 @@ flag. Fix: `.replace(/[^A-Za-z0-9_-]+$/, "")` on the decoded value, matching
 ### Overlap noted
 
 - pr-overlap.sh: PR #2473 (JEG-1912, open) also touches draft-app.js.
+
+### Lead pass (2026-12-24)
+- Pinned the name column while the flag is on: the two new columns make the
+  table 254px wider than its box at 1280px (50px on main), so scrolling to the
+  flags hid the player.
+- Phone badges have accessible names; removed a ticket ID from a tooltip and a
+  dead loop from a test.
+- Checked against main, not just against another query on this branch: with the
+  flag off, the board HTML hash is identical to origin/main at 1280, 1440 and
+  375px, before and after a sale.

@@ -117,6 +117,10 @@ td.nm b{font-weight:600}
 .nom .play{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--selected);border-radius:99px;padding:2px 8px}
 /* Opponent flags (JEG-1980, ?beta=opponents only). */
 .opp-flags{white-space:nowrap}
+/* The extra columns make the table scroll sideways: keep the name in view. */
+.opp-on th:first-child,.opp-on td.nm{position:sticky;left:0;z-index:1}
+.opp-on td.nm{background:var(--surface)}
+.opp-on tr[aria-selected=true] td.nm{background:var(--selected);box-shadow:inset 3px 0 0 var(--selected-border)}
 .opp-bid,.opp-unc,.opp-drn,.opp-sca{font:700 10px var(--mono);border-radius:4px;padding:1px 5px;margin-right:2px;white-space:nowrap}
 .opp-bid{background:var(--selected);color:var(--primary-hover)}
 .opp-unc{background:var(--neutral);color:var(--muted)}

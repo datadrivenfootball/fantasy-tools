@@ -504,7 +504,7 @@
     POSITIONS.forEach(function (ps) {
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
-    h += '</div><div class="tw"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
+    h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
       '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
       (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
       '</tr></thead>' +
@@ -868,10 +868,10 @@
   function oppBadgeHtml(flags, words) {
     var f = flags || {};
     var out = "";
-    if (f.bid)         out += '<span class="opp-bid" title="Bid: our walk-away is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
-    if (f.uncontested) out += '<span class="opp-unc" title="Uncontested: at most one rival with money who needs a starter at this position">'                     + (words ? "Uncontested" : "U") + "</span>";
-    if (f.drain)       out += '<span class="opp-drn" title="Drain: two or more rivals willing to outbid our walk-away who need a starter here">'                  + (words ? "Drain"       : "D") + "</span>";
-    if (f.scarcity)    out += '<span class="opp-sca" title="Scarcity: rivals needing a starter at this position outnumber players left in the top remaining tier">' + (words ? "Scarcity"    : "S") + "</span>";
+    if (f.bid)         out += '<span class="opp-bid"' + (words ? "" : ' role="img" aria-label="Bid"') + ' title="Bid: our walk-away is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
+    if (f.uncontested) out += '<span class="opp-unc"' + (words ? "" : ' role="img" aria-label="Uncontested"') + ' title="Uncontested: at most one rival with money who needs a starter at this position">'                     + (words ? "Uncontested" : "U") + "</span>";
+    if (f.drain)       out += '<span class="opp-drn"' + (words ? "" : ' role="img" aria-label="Drain"') + ' title="Drain: two or more rivals willing to outbid our walk-away who need a starter here">'                  + (words ? "Drain"       : "D") + "</span>";
+    if (f.scarcity)    out += '<span class="opp-sca"' + (words ? "" : ' role="img" aria-label="Scarcity"') + ' title="Scarcity: rivals needing a starter at this position outnumber players left in the top remaining tier">' + (words ? "Scarcity"    : "S") + "</span>";
     return out;
   }
   // Returns the HTML cells for one row in the board table when the opponents
@@ -883,7 +883,7 @@
     var f = row ? row.flags : {};
     var clearing = row && row.clearing != null ? money(row.clearing) : "";
     var priceHtml = (row && row.cheapRoom != null)
-      ? '<span class="opp-cheap" title="Cheap room (JEG-1957): our walk-away exceeds this clearing price by $2 or more">' + clearing + "</span>"
+      ? '<span class="opp-cheap" title="Cheap room: our walk-away exceeds this clearing price by $2 or more">' + clearing + "</span>"
       : clearing;
     return '<td class="wide opp-flags">' + oppBadgeHtml(f, true) + '</td>' +
            '<td class="wide r opp-room">' + priceHtml + '</td>';
