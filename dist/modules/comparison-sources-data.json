@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-24T17:31:39.178899+00:00",
+  "built_at": "2026-12-24T19:43:43.582490+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -12607,7 +12607,16 @@
       "snapshot_id": "sha256:dbe88bdb8c8ac826174fa831d4f99d5946cf45f267aff467aab035fd119ceedc",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-24",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 16,
+        "root": "cbsros",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-24@2026-12-24T15:26:46.723163Z",
+        "since": "2026-12-24T18:53:40.641456Z",
+        "hold_level": "amber"
+      }
     },
     "espn": {
       "claimed_settings": "ESPN season fantasy projections (Mike Clay model) where priced; ECR fills the rest. Valued through our pinned starter model.",
@@ -44602,7 +44611,7 @@
         "stale": false,
         "vintage": "2026-12-24"
       },
-      "fetched_at": "2026-12-24T17:31:46Z",
+      "fetched_at": "2026-12-24T19:43:50Z",
       "kind": "model projections, valued by our model",
       "lineage": {
         "raw_built_at": "2026-12-24T15:38:26Z",
@@ -46500,7 +46509,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-24T17:31:39Z",
+      "promoted_at": "2026-12-24T19:43:43Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-24T15:14:38+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46540,7 +46549,7 @@
         "snapshot_fetched_at": "2026-12-24T15:14:38+00:00",
         "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-24T17:27:12Z",
+        "source_pulled_at": "2026-12-24T19:39:44Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 16
@@ -49106,26 +49115,26 @@
             "QB": {
               "factor": 1.0,
               "n_priced": 79,
-              "pre_total": 175.5,
-              "target_total": 175.5
+              "pre_total": 175.7,
+              "target_total": 175.7
             },
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 917.9,
-              "target_total": 917.9
+              "pre_total": 918.6,
+              "target_total": 918.6
             },
             "TE": {
               "factor": 1.0,
               "n_priced": 131,
-              "pre_total": 119.6,
-              "target_total": 119.6
+              "pre_total": 119.7,
+              "target_total": 119.7
             },
             "WR": {
               "factor": 1.0,
               "n_priced": 182,
-              "pre_total": 591.3,
-              "target_total": 591.3
+              "pre_total": 591.7,
+              "target_total": 591.7
             }
           },
           "n": 524,
@@ -49587,7 +49596,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 1.1,
-            "tank bigsby": 13.0,
+            "tank bigsby": 13.1,
             "tank dell": 6.3,
             "tanner arkin": 0.1,
             "tanner koziol": 1.2,
@@ -49718,7 +49727,7 @@
             "bryce young": 2.1,
             "brycen tremayne": 0.0,
             "bub means": 0.0,
-            "bucky irving": 10.8,
+            "bucky irving": 10.9,
             "cade klubnik": 0.0,
             "cade otton": 0.0,
             "cade stover": 0.0,
@@ -49809,13 +49818,13 @@
             "dj herman": 0.0,
             "dj moore": 7.1,
             "dj uiagalelei": 0.0,
-            "dk metcalf": 5.9,
+            "dk metcalf": 6.0,
             "dohnte meyers": 0.0,
             "dontae fleming": 0.0,
             "dontayvion wicks": 0.1,
             "donte thornton jr": 0.0,
             "drake dabney": 0.0,
-            "drake london": 15.5,
+            "drake london": 15.6,
             "drake maye": 0.0,
             "drew allar": 0.0,
             "drew sample": 0.0,
@@ -49864,7 +49873,7 @@
             "irvin charles": 0.0,
             "isaac guerendo": 0.0,
             "isaiah bond": 0.0,
-            "isaiah likely": 14.5,
+            "isaiah likely": 14.6,
             "isaiah williams": 0.0,
             "j michael sturdivant": 0.0,
             "jack endries": 0.0,
@@ -49918,7 +49927,7 @@
             "jimmy holiday": 0.0,
             "jimmy horn jr": 0.0,
             "jj mccarthy": 2.5,
-            "joe burrow": 11.3,
+            "joe burrow": 11.4,
             "joe fagnano": 0.0,
             "joe flacco": 0.0,
             "joe mixon": 0.7,
@@ -49927,7 +49936,7 @@
             "john bates": 0.0,
             "john metchie iii": 0.0,
             "johnny mundt": 0.0,
-            "jonah coleman": 25.2,
+            "jonah coleman": 25.3,
             "jonathan mingo": 0.0,
             "jonathan taylor": 29.1,
             "jonathon brooks": 0.0,
@@ -50019,7 +50028,7 @@
             "marvin harrison jr": 0.0,
             "marvin mims jr": 0.0,
             "mason taylor": 0.0,
-            "matthew golden": 15.5,
+            "matthew golden": 15.6,
             "matthew hibner": 0.0,
             "matthew stafford": 0.0,
             "max bredeson": 0.0,
@@ -50029,7 +50038,7 @@
             "michael burton": 0.0,
             "michael mayer": 0.0,
             "michael pittman": 0.0,
-            "mike evans": 15.5,
+            "mike evans": 15.6,
             "mike gesicki": 0.0,
             "mike washington jr": 1.7,
             "miles kitselman": 0.0,
@@ -50059,7 +50068,7 @@
             "parker washington": 20.4,
             "pat bryant": 5.4,
             "pat freiermuth": 0.0,
-            "patrick mahomes": 18.8,
+            "patrick mahomes": 18.9,
             "patrick ricard": 0.0,
             "payne durham": 0.0,
             "pharaoh brown": 0.0,
@@ -50081,7 +50090,7 @@
             "rico dowdle": 8.2,
             "riley leonard": 0.0,
             "riley nowakowski": 0.0,
-            "rj harvey": 12.0,
+            "rj harvey": 12.1,
             "rj maryland": 0.0,
             "robert henry": 0.0,
             "robert tonyan": 0.0,
@@ -50113,7 +50122,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 19.0,
+            "tank bigsby": 19.4,
             "tank dell": 0.0,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -50187,14 +50196,14 @@
             "QB": {
               "factor": 1.0,
               "n_priced": 79,
-              "pre_total": 429.0,
-              "target_total": 429.0
+              "pre_total": 429.1,
+              "target_total": 429.1
             },
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 1180.0,
-              "target_total": 1180.0
+              "pre_total": 1180.6,
+              "target_total": 1180.6
             },
             "TE": {
               "factor": 1.0,
@@ -50205,8 +50214,8 @@
             "WR": {
               "factor": 1.0,
               "n_priced": 182,
-              "pre_total": 783.3,
-              "target_total": 783.3
+              "pre_total": 783.4,
+              "target_total": 783.4
             }
           },
           "n": 524,
@@ -50668,7 +50677,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 1.1,
-            "tank bigsby": 13.0,
+            "tank bigsby": 13.1,
             "tank dell": 6.3,
             "tanner arkin": 0.1,
             "tanner koziol": 1.2,
@@ -50799,7 +50808,7 @@
             "bryce young": 8.9,
             "brycen tremayne": 0.0,
             "bub means": 0.0,
-            "bucky irving": 16.9,
+            "bucky irving": 17.0,
             "cade klubnik": 0.0,
             "cade otton": 1.5,
             "cade stover": 0.0,
@@ -50832,7 +50841,7 @@
             "chris olave": 26.4,
             "chris rodriguez jr": 0.5,
             "christian mccaffrey": 54.2,
-            "christian watson": 36.4,
+            "christian watson": 36.5,
             "chuba hubbard": 54.2,
             "cj daniels": 0.0,
             "cj donaldson": 0.0,
@@ -50998,7 +51007,7 @@
             "jeshaun jones": 0.0,
             "jimmy holiday": 0.0,
             "jimmy horn jr": 0.0,
-            "jj mccarthy": 9.9,
+            "jj mccarthy": 10.0,
             "joe burrow": 26.2,
             "joe fagnano": 0.0,
             "joe flacco": 0.0,
@@ -51159,7 +51168,7 @@
             "reggie gilliam": 0.0,
             "reggie virgil": 5.0,
             "rhamondre stevenson": 13.0,
-            "rico dowdle": 13.6,
+            "rico dowdle": 13.7,
             "riley leonard": 0.0,
             "riley nowakowski": 0.0,
             "rj harvey": 18.4,
@@ -51194,7 +51203,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 25.8,
+            "tank bigsby": 26.2,
             "tank dell": 0.0,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -51274,8 +51283,8 @@
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 1364.6,
-              "target_total": 1364.6
+              "pre_total": 1364.9,
+              "target_total": 1364.9
             },
             "TE": {
               "factor": 1.0,
@@ -51749,7 +51758,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 1.1,
-            "tank bigsby": 13.0,
+            "tank bigsby": 13.1,
             "tank dell": 6.3,
             "tanner arkin": 0.1,
             "tanner koziol": 1.2,
@@ -51863,7 +51872,7 @@
             "bo nix": 34.9,
             "brady cook": 0.0,
             "brady russell": 0.0,
-            "braelon allen": 18.4,
+            "braelon allen": 18.5,
             "brashard smith": 0.0,
             "brayden willis": 0.0,
             "breece hall": 25.4,
@@ -51957,7 +51966,7 @@
             "demond claiborne": 0.0,
             "denzel boston": 6.0,
             "derius davis": 0.0,
-            "derrick henry": 36.3,
+            "derrick henry": 36.2,
             "devaughn vele": 4.1,
             "deven thompkins": 0.0,
             "devin culp": 0.0,
@@ -52091,7 +52100,7 @@
             "johnny mundt": 0.0,
             "jonah coleman": 33.5,
             "jonathan mingo": 0.0,
-            "jonathan taylor": 36.3,
+            "jonathan taylor": 36.2,
             "jonathon brooks": 6.4,
             "jonnu smith": 0.0,
             "jordan addison": 7.8,
@@ -52177,7 +52186,7 @@
             "mark andrews": 3.4,
             "mark redman": 0.0,
             "marlin klein": 0.0,
-            "marshawn lloyd": 9.2,
+            "marshawn lloyd": 9.3,
             "marvin harrison jr": 0.0,
             "marvin mims jr": 0.0,
             "mason taylor": 0.0,
@@ -52275,7 +52284,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 28.8,
+            "tank bigsby": 29.1,
             "tank dell": 1.3,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -52349,26 +52358,26 @@
             "QB": {
               "factor": 1.0,
               "n_priced": 79,
-              "pre_total": 150.2,
-              "target_total": 150.2
+              "pre_total": 150.3,
+              "target_total": 150.3
             },
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 759.3,
-              "target_total": 759.3
+              "pre_total": 760.1,
+              "target_total": 760.1
             },
             "TE": {
               "factor": 1.0,
               "n_priced": 131,
-              "pre_total": 115.9,
-              "target_total": 115.9
+              "pre_total": 116.0,
+              "target_total": 116.0
             },
             "WR": {
               "factor": 1.0,
               "n_priced": 182,
-              "pre_total": 429.4,
-              "target_total": 429.4
+              "pre_total": 429.5,
+              "target_total": 429.5
             }
           },
           "n": 524,
@@ -52830,7 +52839,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 1.1,
-            "tank bigsby": 13.0,
+            "tank bigsby": 13.1,
             "tank dell": 6.3,
             "tanner arkin": 0.1,
             "tanner koziol": 1.2,
@@ -52985,13 +52994,13 @@
             "charlie jones": 0.0,
             "charlie kolar": 0.0,
             "charlie woerner": 0.0,
-            "chase brown": 26.3,
+            "chase brown": 26.4,
             "chig okonkwo": 0.0,
             "chris bell": 0.0,
             "chris blair": 0.0,
             "chris godwin": 0.0,
             "chris manhertz": 0.0,
-            "chris olave": 16.7,
+            "chris olave": 16.8,
             "chris rodriguez jr": 0.0,
             "christian mccaffrey": 49.7,
             "christian watson": 30.1,
@@ -53107,7 +53116,7 @@
             "irvin charles": 0.0,
             "isaac guerendo": 0.0,
             "isaiah bond": 0.0,
-            "isaiah likely": 15.0,
+            "isaiah likely": 15.1,
             "isaiah williams": 0.0,
             "j michael sturdivant": 0.0,
             "jack endries": 0.0,
@@ -53118,7 +53127,7 @@
             "jackson meeks": 0.0,
             "jacob cowing": 0.0,
             "jacob saylors": 0.0,
-            "jacoby brissett": 3.6,
+            "jacoby brissett": 3.7,
             "jacory croskeymerritt": 6.2,
             "jaden bradley": 0.0,
             "jahan dotson": 0.0,
@@ -53193,7 +53202,7 @@
             "josh whyle": 0.0,
             "joshua dobbs": 0.0,
             "julius chestnut": 0.0,
-            "justice hill": 3.3,
+            "justice hill": 3.4,
             "justin fields": 0.0,
             "justin herbert": 6.9,
             "justin jefferson": 24.3,
@@ -53356,7 +53365,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 14.6,
+            "tank bigsby": 15.1,
             "tank dell": 0.0,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -53391,7 +53400,7 @@
             "ty simpson": 0.0,
             "tyjae spears": 0.0,
             "tylan wallace": 0.0,
-            "tyler allgeier": 3.5,
+            "tyler allgeier": 3.6,
             "tyler badie": 0.0,
             "tyler conklin": 0.0,
             "tyler goodson": 0.0,
@@ -57760,20 +57769,20 @@
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 1212.4,
-              "target_total": 1212.4
+              "pre_total": 1213.2,
+              "target_total": 1213.2
             },
             "TE": {
               "factor": 1.0,
               "n_priced": 131,
-              "pre_total": 107.5,
-              "target_total": 107.5
+              "pre_total": 107.7,
+              "target_total": 107.7
             },
             "WR": {
               "factor": 1.0,
               "n_priced": 182,
-              "pre_total": 502.1,
-              "target_total": 502.1
+              "pre_total": 502.2,
+              "target_total": 502.2
             }
           },
           "n": 524,
@@ -58235,7 +58244,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 0.6,
-            "tank bigsby": 10.9,
+            "tank bigsby": 11.0,
             "tank dell": 4.1,
             "tanner arkin": 0.0,
             "tanner koziol": 0.7,
@@ -58304,7 +58313,7 @@
             "zay flowers": 11.4
           },
           "values": {
-            "aaron jones": 15.1,
+            "aaron jones": 15.2,
             "adam prentice": 0.0,
             "adam randall": 0.0,
             "adam trautman": 0.0,
@@ -58341,7 +58350,7 @@
             "ben sinnott": 0.0,
             "ben vansumeren": 0.0,
             "ben yurosek": 0.0,
-            "bhayshul tuten": 39.7,
+            "bhayshul tuten": 39.8,
             "bijan robinson": 59.3,
             "blake corum": 29.6,
             "blake whiteheart": 0.0,
@@ -58399,7 +58408,7 @@
             "chris olave": 17.7,
             "chris rodriguez jr": 0.4,
             "christian mccaffrey": 51.9,
-            "christian watson": 36.1,
+            "christian watson": 36.2,
             "chuba hubbard": 56.3,
             "cj daniels": 0.0,
             "cj donaldson": 0.0,
@@ -58420,7 +58429,7 @@
             "dak prescott": 28.9,
             "dallas goedert": 0.0,
             "dallen bentley": 0.0,
-            "dalton kincaid": 4.5,
+            "dalton kincaid": 4.6,
             "dalton schultz": 2.5,
             "dameon pierce": 0.0,
             "dandre swift": 21.2,
@@ -58512,7 +58521,7 @@
             "irvin charles": 0.0,
             "isaac guerendo": 0.0,
             "isaiah bond": 0.0,
-            "isaiah likely": 13.6,
+            "isaiah likely": 13.7,
             "isaiah williams": 0.0,
             "j michael sturdivant": 0.0,
             "jack endries": 0.0,
@@ -58559,7 +58568,7 @@
             "jaylen warren": 41.2,
             "jaylen wright": 0.0,
             "jelani woods": 0.0,
-            "jeremiyah love": 3.6,
+            "jeremiyah love": 3.7,
             "jeremy ruckert": 0.0,
             "jerry jeudy": 0.0,
             "jeshaun jones": 0.0,
@@ -58634,7 +58643,7 @@
             "kyle allen": 0.0,
             "kyle juszczyk": 0.0,
             "kyle mccord": 0.0,
-            "kyle monangai": 17.2,
+            "kyle monangai": 17.3,
             "kyle pitts": 1.7,
             "kyle williams": 0.0,
             "kyler murray": 1.6,
@@ -58761,7 +58770,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 28.2,
+            "tank bigsby": 28.6,
             "tank dell": 0.0,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -58841,8 +58850,8 @@
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 1471.5,
-              "target_total": 1471.5
+              "pre_total": 1471.9,
+              "target_total": 1471.9
             },
             "TE": {
               "factor": 1.0,
@@ -59316,7 +59325,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 0.6,
-            "tank bigsby": 10.9,
+            "tank bigsby": 11.0,
             "tank dell": 4.1,
             "tanner arkin": 0.0,
             "tanner koziol": 0.7,
@@ -59842,7 +59851,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 32.6,
+            "tank bigsby": 33.0,
             "tank dell": 0.0,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -59922,8 +59931,8 @@
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 1276.3,
-              "target_total": 1276.3
+              "pre_total": 1276.6,
+              "target_total": 1276.6
             },
             "TE": {
               "factor": 1.0,
@@ -60397,7 +60406,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 0.6,
-            "tank bigsby": 10.9,
+            "tank bigsby": 11.0,
             "tank dell": 4.1,
             "tanner arkin": 0.0,
             "tanner koziol": 0.7,
@@ -60639,7 +60648,7 @@
             "elijah higgins": 0.0,
             "elijah moore": 0.0,
             "elijah sarratt": 0.0,
-            "emanuel wilson": 9.8,
+            "emanuel wilson": 9.9,
             "emari demercado": 0.3,
             "emeka egbuka": 3.4,
             "eric saubert": 0.0,
@@ -60690,7 +60699,7 @@
             "jaden bradley": 0.0,
             "jahan dotson": 3.4,
             "jahdae walker": 0.0,
-            "jahmyr gibbs": 53.1,
+            "jahmyr gibbs": 53.0,
             "jake briningstool": 0.0,
             "jake browning": 0.0,
             "jakobi lane": 2.3,
@@ -60718,7 +60727,7 @@
             "jayden daniels": 25.6,
             "jaydn ott": 0.0,
             "jaylen waddle": 4.1,
-            "jaylen warren": 35.0,
+            "jaylen warren": 34.9,
             "jaylen wright": 6.6,
             "jelani woods": 0.0,
             "jeremiyah love": 9.3,
@@ -60788,7 +60797,7 @@
             "kevin coleman jr": 0.0,
             "khalil herbert": 4.5,
             "khalil shakir": 4.7,
-            "kimani vidal": 1.0,
+            "kimani vidal": 1.1,
             "kj osborn": 0.0,
             "ko kieft": 0.0,
             "konata mumpfield": 0.6,
@@ -60923,7 +60932,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 26.7,
+            "tank bigsby": 27.0,
             "tank dell": 0.8,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -61003,14 +61012,14 @@
             "RB": {
               "factor": 1.0,
               "n_priced": 132,
-              "pre_total": 909.3,
-              "target_total": 909.3
+              "pre_total": 909.9,
+              "target_total": 909.9
             },
             "TE": {
               "factor": 1.0,
               "n_priced": 131,
-              "pre_total": 90.4,
-              "target_total": 90.4
+              "pre_total": 90.5,
+              "target_total": 90.5
             },
             "WR": {
               "factor": 1.0,
@@ -61478,7 +61487,7 @@
             "stetson bennett": 0.1,
             "tahj brooks": 0.5,
             "tai felton": 0.6,
-            "tank bigsby": 10.9,
+            "tank bigsby": 11.0,
             "tank dell": 4.1,
             "tanner arkin": 0.0,
             "tanner koziol": 0.7,
@@ -61826,7 +61835,7 @@
             "jordan addison": 0.2,
             "jordan james": 0.0,
             "jordan love": 2.1,
-            "jordan mason": 7.3,
+            "jordan mason": 7.4,
             "jordan watkins": 0.0,
             "jordan whittington": 0.0,
             "jordyn tyson": 0.0,
@@ -62004,7 +62013,7 @@
             "stetson bennett": 0.0,
             "tahj brooks": 0.0,
             "tai felton": 0.0,
-            "tank bigsby": 20.4,
+            "tank bigsby": 20.9,
             "tank dell": 0.0,
             "tanner arkin": 0.0,
             "tanner koziol": 0.0,
@@ -62044,7 +62053,7 @@
             "tyler conklin": 0.0,
             "tyler goodson": 0.0,
             "tyler higbee": 0.0,
-            "tyler warren": 6.9,
+            "tyler warren": 7.0,
             "tyquan thornton": 0.0,
             "tyrell shavers": 0.0,
             "tyrod taylor": 0.0,
@@ -62076,15 +62085,15 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T15:38:44Z",
-        "raw_content_sha256": "f50dd74b8f43e5ab3f009b63a599d26028e2b6d3437dc8f3eddcbbae809dc143",
+        "raw_built_at": "2026-12-24T19:44:06Z",
+        "raw_content_sha256": "706f3154d216aca3c54a97f721e278a6699574af156f319535aa1ead872dfbea",
         "raw_vintage": "2026-12-24",
         "vintage_source": "legacy_fallback"
       },
       "method": "Razzball rest-of-season projections (published PPG columns; doubling-quirk safe), translated to the 0-70 scale with the DDF two-tier value-above-waivers method. Razzball projections only; no expert blend.",
       "method_group": "ddf-methodology",
       "provenance": "published",
-      "snapshot_id": "sha256:b1d1419f830aef428b19a22d2c986163c792bc8100ab973e5e2814af7bd259d7",
+      "snapshot_id": "sha256:c7e10c30ab91b3a14788f71370cdfa759c17957768dfb0eabcf52a25c77219e3",
       "source_url": "https://football.razzball.com/projections-qb-restofseason/",
       "vintage": "2026-12-24",
       "week_designated": "rest of season"
