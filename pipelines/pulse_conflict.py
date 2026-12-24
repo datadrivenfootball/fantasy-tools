@@ -1,119 +1,66 @@
 #!/usr/bin/env python3
-"""Exit 0 when a fidelity-pulse.json commit is chain-neutral, 1 otherwise.
+"""May a finished chain run publish beside a newer fidelity pulse? (JEG-2179)
 
-JEG-2179: A pulse commit that only updates freshness timestamps (``since``,
-``summary``) without changing which sections carry a **red** hold must not
-force a chain regeneration.  Amber-only differences are also chain-neutral:
-they label sources but do not strip them from DDF Value.
+    python3 pipelines/pulse_conflict.py <main's pulse> <this run's fixture>
 
-The comparison uses fidelity_hold.py's own logic -- pulse_holds,
-release_fidelity_holds, apply_fidelity_holds -- on a copy of this run's
-committed comparison fixture.  The comparison is symmetric:
+Every successful chain run triggers the pulse, which commits
+dist/modules/fidelity-pulse.json 3 to 27 minutes later. When another run was
+waiting, that commit lands during it, and the publish step used to drop the
+whole run for it.
 
-  base_red = {root: frozenset(sections)} for red-held sources under base pulse
-  tip_red  = {root: frozenset(sections)} for red-held sources under tip  pulse
+The run may publish when the red fidelity holds its fixture carries are exactly
+the ones main's pulse now asks for on that fixture. Red takes a source out of
+DDF Value. Amber is only a label, and a changed hold reason dispatches its own
+chain run (fidelity-pulse.yml), so amber differences do not count.
 
-  base_red == tip_red  →  chain-neutral (exit 0)
-  otherwise            →  regenerate    (exit 1)
+Comparing with what the fixture carries, not with the older pulse, also covers a
+section the run re-checked and cleared (JEG-2152): if main's pulse still lists
+it red, for any reason, the run regenerates.
 
-``sections`` comes from apply_fidelity_holds's report, which respects the
-JEG-799 measured_site / section_identity logic.  A source whose measured_site
-changed in a way that would hold/skip different fixture sections therefore
-causes regeneration.
-
-Usage:
-    python3 pipelines/pulse_conflict.py <base-json> <tip-json> <fixture-json>
-
-All three paths are ordinary files (use ``git show ref:path > tmpfile``).
-Exits 0 (chain-neutral) or 1 (different or unreadable / regenerate).
-Exits 2 on bad arguments.
+Exit 0: publish. Exit 1: regenerate, also when anything cannot be read.
 """
 from __future__ import annotations
 
-import copy
 import json
 import sys
 from pathlib import Path
 
-# fidelity_hold lives in the same pipelines/ directory; add it to sys.path
-# so its own value_check / lib.timestamps imports resolve correctly.
-_PIPELINES = str(Path(__file__).resolve().parent)
-if _PIPELINES not in sys.path:
-    sys.path.insert(0, _PIPELINES)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import fidelity_hold as fh  # noqa: E402
 
 
-def _red_root_sections(fixture_dict: dict, pulse_dict: dict) -> dict | None:
-    """Return {root: frozenset(sections)} for every red-held source under this pulse.
+def red_sections(fixture: dict) -> set[str]:
+    """Sections that carry a red fidelity hold. No level means red, as in fidelity_hold."""
+    return {name for name, section in fixture["sources"].items()
+            if isinstance(section, dict) and fh.is_fidelity_hold(section.get("validationHold"))
+            and section["validationHold"].get("hold_level", "red") != "amber"}
 
-    Applies the pulse to a deep copy of the fixture using fidelity_hold's own
-    code (pulse_holds, release_fidelity_holds, apply_fidelity_holds) so the
-    JEG-799 measured_site / section_identity logic is respected exactly.
 
-    week=None is passed to apply_fidelity_holds because the week field is only
-    stamped onto the hold, not used to decide which sections are held.
+def required_red_sections(fixture: dict, pulse: dict) -> set[str]:
+    """Sections the pulse would hold red on this fixture, by fidelity_hold's own
+    rules. No judge is passed, so a red that a re-check might clear still counts."""
+    if not isinstance(pulse["holds"], dict) or not all(isinstance(h, dict) for h in pulse["holds"].values()):
+        raise ValueError("the pulse's holds are not {source: hold}")
+    holds = fh.pulse_holds(pulse)
+    held, _ = fh.apply_fidelity_holds(fixture, holds, week=None)  # works on a copy
+    fh.release_fidelity_holds(held, holds)
+    return red_sections(held)
 
-    Returns None on any import or runtime error (fail-safe: regenerate).
-    """
+
+def main(argv: list[str]) -> int:
     try:
-        import fidelity_hold as fh  # noqa: PLC0415
-    except ImportError:
-        return None
-
-    try:
-        holds = fh.pulse_holds(pulse_dict)
-        fc = copy.deepcopy(fixture_dict)
-        # Remove stale holds that the base run applied but this pulse no longer
-        # lists (mirrors what the next chain run would do with release_fidelity_holds).
-        fh.release_fidelity_holds(fc, holds)
-        _, report = fh.apply_fidelity_holds(fc, holds, week=None)
-        return {
-            root: frozenset(r.get("sections") or ())
-            for root, r in report.items()
-            if r.get("hold_level") == "red"
-        }
-    except Exception:
-        return None
-
-
-def chain_neutral(base_path: str, tip_path: str, fixture_path: str) -> bool:
-    """True when switching from base to tip pulse would not change which fixture
-    sections carry a red hold.
-
-    Fail-safe: returns False on any read error, wrong type, or fidelity_hold
-    import failure so the chain always regenerates when unsure.
-    """
-    try:
-        base_pulse = json.loads(Path(base_path).read_bytes())
-        tip_pulse = json.loads(Path(tip_path).read_bytes())
-        fixture = json.loads(Path(fixture_path).read_bytes())
-    except Exception:
-        return False
-
-    if not all(isinstance(x, dict) for x in (base_pulse, tip_pulse, fixture)):
-        return False
-
-    base_red = _red_root_sections(fixture, base_pulse)
-    tip_red = _red_root_sections(fixture, tip_pulse)
-
-    if base_red is None or tip_red is None:
-        return False  # import or runtime error: regenerate
-
-    return base_red == tip_red
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 3:
-        print(
-            f"usage: {sys.argv[0]} <base-pulse-path> <tip-pulse-path> <fixture-path>",
-            file=sys.stderr,
-        )
-        return 2
-    equal = chain_neutral(args[0], args[1], args[2])
-    if not equal:
-        print("pulse red-hold effect changed: regenerating")
-    return 0 if equal else 1
+        pulse, fixture = (json.loads(Path(p).read_text(encoding="utf-8")) for p in argv)
+        carried, required = red_sections(fixture), required_red_sections(fixture, pulse)
+    except Exception as e:  # noqa: BLE001 - whatever cannot be compared regenerates
+        print(f"fidelity pulse: could not compare the red holds ({type(e).__name__}: {e})")
+        return 1
+    if carried != required:
+        print(f"fidelity pulse: red holds differ; this run has {sorted(carried)}, main's pulse asks for {sorted(required)}")
+        return 1
+    print(f"fidelity pulse: same red holds {sorted(carried)}; main's newer pulse does not void this run")
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main(sys.argv[1:]))

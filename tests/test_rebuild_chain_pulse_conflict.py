@@ -1,421 +1,172 @@
-"""JEG-2179: pulse_conflict.py effect-based comparison tests.
+"""JEG-2179: a pulse committed during a chain run voids the run only when the red
+fidelity holds differ.
 
-Verifies that chain_neutral() compares the red-hold *effect* on this run's
-fixture (via fidelity_hold.pulse_holds / apply_fidelity_holds /
-release_fidelity_holds) rather than raw field equality, so that timestamp-only
-pulse commits do not trigger a regeneration.
-
-All test hold records include the full set of fields present in real pulse
-commits: since, summary, identity, measured_site, stage, hold_level, reason.
-Only changes to fields that affect which sections fidelity_hold.py would hold
-red (hold_level, measured_site, scope, stage) trigger a regeneration.
-
-Replay test: 40 consecutive pulse commits from origin/main are compared and
-the publish/regen breakdown is printed.
+The hold records are real ones (pulse commits 7e6251c81 and e3fec208c,
+2026-12-24) with every field, because each pulse rewrites `since` and usually
+`summary`: a comparison of whole records never matched in 24 real pulses.
+The last class runs the workflow's own publish step against throwaway repos.
 """
-from __future__ import annotations
-
 import copy
+import io
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
-# Point at the worktree's pipelines/ so the script under test is importable.
-_WT_PIPELINES = str(Path(__file__).resolve().parent.parent / "pipelines")
-if _WT_PIPELINES not in sys.path:
-    sys.path.insert(0, _WT_PIPELINES)
-
-# Point at main's pipelines/ so fidelity_hold / value_check / lib.timestamps
-# resolve correctly (they are not changed by this PR).
-_MAIN_PIPELINES = "/Users/botcomp/code/fantasy-tools/pipelines"
-if _MAIN_PIPELINES not in sys.path:
-    sys.path.insert(1, _MAIN_PIPELINES)
-
-from pulse_conflict import chain_neutral  # noqa: E402
-
-
-# ---------------------------------------------------------------------------
-# Minimal realistic fixture with a fantasycalc section (the only SOURCE_DERIVED
-# source that is currently red on main).  Includes source_provenance so the
-# JEG-799 measured_site / section_identity logic fires correctly.
-# ---------------------------------------------------------------------------
-_FIXTURE_FC_ID = "2026-12-24T15:14:38+00:00"
-
-_FIXTURE = {
-    "sources": {
-        "fantasycalc": {
-            "source_provenance": {
-                "snapshot_fetched_at": _FIXTURE_FC_ID,
-            },
-            "fetched_at": _FIXTURE_FC_ID,
-        },
-        "espn": {
-            "source_provenance": {},
-            "espn_snapshot": "2026-12-24",
-        },
-        "razzball": {
-            "vintage": "2026-12-24",
-        },
-    }
-}
-
-
-# ---------------------------------------------------------------------------
-# Real-shaped hold records (all fields present in production pulse commits).
-# ---------------------------------------------------------------------------
-def _fc_amber(since: str = "2026-12-24T22:39:55.005893Z") -> dict:
-    """fantasycalc amber hold with real field set."""
-    return {
-        "stage": "stored_vs_chart",
-        "stages": ["stored_vs_chart"],
-        "hold_level": "amber",
-        "reason": "fidelity: stored_vs_chart",
-        "identity": "fcwk16_2026-12-24t2210_v1",
-        "measured_site": "2026-12-24T15:14:38+00:00",
-        "since": since,
-        "summary": (
-            "1128/1128 chart values equal stored bake fcwk16_2026-12-24t1514_v1; "
-            "newer stored bake fcwk16_2026-12-24t2210_v1 (week 16, saved "
-            "2026-12-24T22:10:11.378611Z) is not on the chart yet: 990 values changed"
-        ),
-    }
-
-
-def _fc_red(since: str = "2026-12-24T21:57:23.499084Z",
-             measured_site: str = _FIXTURE_FC_ID) -> dict:
-    """fantasycalc red hold with real field set."""
-    return {
-        "stage": "publisher_vs_stored",
-        "stages": ["publisher_vs_stored"],
-        "hold_level": "red",
-        "reason": "fidelity: publisher_vs_stored",
-        "identity": "fcwk16_2026-12-24t1514_v1",
-        "measured_site": measured_site,
-        "since": since,
-        "summary": (
-            "Fantasy Calc publisher values mismatch stored bake at "
-            "2026-12-24T15:14:38+00:00: 42 values differ"
-        ),
-    }
-
-
-def _espn_amber(since: str = "2026-12-24T12:02:33.876178Z") -> dict:
-    """espn amber hold with real field set."""
-    return {
-        "stage": "publisher_vs_stored",
-        "stages": ["publisher_vs_stored"],
-        "hold_level": "amber",
-        "reason": "fidelity: publisher_vs_stored",
-        "identity": "2026-12-24@2026-12-24T14:49:33.199463Z",
-        "measured_site": "2026-12-24",
-        "since": since,
-        "summary": (
-            "1929/1929 values match exactly across 3 columns; 1 publisher names "
-            "do not resolve to a canonical player"
-        ),
-    }
-
-
-def _espn_red(since: str = "2026-12-24T10:00:00.000000Z") -> dict:
-    """espn red hold."""
-    return {
-        "stage": "publisher_vs_stored",
-        "stages": ["publisher_vs_stored"],
-        "hold_level": "red",
-        "reason": "fidelity: publisher_vs_stored",
-        "identity": "2026-12-24@2026-12-24T14:49:33.199463Z",
-        "measured_site": "2026-12-24",
-        "since": since,
-        "summary": "ESPN publisher values mismatch stored",
-    }
-
-
-def _razzball_red(since: str = "2026-12-21T10:00:00.000000Z") -> dict:
-    """razzball red hold (uses vintage for section identity)."""
-    return {
-        "stage": "stored_vs_chart",
-        "stages": ["stored_vs_chart"],
-        "hold_level": "red",
-        "reason": "fidelity: stored_vs_chart",
-        "identity": "2026-12-21@2026-12-21T10:00:00.000000Z",
-        "measured_site": "2026-12-21",
-        "since": since,
-        "summary": "Razzball values not in chart",
-    }
-
-
-def _draftsharks_red(since: str = "2026-12-24T22:57:18.928700Z") -> dict:
-    """draftsharks red hold — excluded by pulse_holds (not in SOURCE_DERIVED)."""
-    return {
-        "stage": "stored_vs_chart",
-        "stages": ["stored_vs_chart"],
-        "hold_level": "red",
-        "reason": "fidelity: stored_vs_chart",
-        "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
-        "measured_site": None,
-        "since": since,
-        "summary": "Draft Sharks is not in the live chart file",
-    }
-
-
-def _make_pulse(holds: dict, holds_changed: bool = False) -> dict:
-    return {"holds": holds, "holds_changed": holds_changed,
-            "checked_at": "2026-12-24T23:00:00.000000Z"}
-
-
-def _write(d: dict) -> str:
-    """Write dict to a temp file and return its path."""
-    f = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
-    json.dump(d, f)
-    f.flush()
-    return f.name
-
-
-def _fixture_path() -> str:
-    return _write(_FIXTURE)
-
-
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
-
-
-class AmberOnlyChangeIsChainNeutralTest(unittest.TestCase):
-    """Amber hold timestamp/summary changes must not trigger regeneration."""
-
-    def _run(self, base_holds: dict, tip_holds: dict) -> bool:
-        bp = _write(_make_pulse(base_holds))
-        tp = _write(_make_pulse(tip_holds))
-        fx = _fixture_path()
-        return chain_neutral(bp, tp, fx)
-
-    def test_amber_since_change_is_neutral(self):
-        """Only since changes on an amber hold: chain-neutral."""
-        base = {"fantasycalc": _fc_amber("2026-12-24T22:39:00Z")}
-        tip = {"fantasycalc": _fc_amber("2026-12-24T22:40:00Z")}
-        self.assertTrue(self._run(base, tip))
-
-    def test_amber_summary_change_is_neutral(self):
-        """summary and since change on an amber hold: chain-neutral."""
-        base_hold = _fc_amber()
-        tip_hold = {**_fc_amber("2026-12-24T23:00:00Z"),
-                    "summary": "1200/1200 chart values equal stored bake"}
-        base = {"fantasycalc": base_hold}
-        tip = {"fantasycalc": tip_hold}
-        self.assertTrue(self._run(base, tip))
-
-    def test_amber_hold_added_is_neutral(self):
-        """New amber hold on a SOURCE_DERIVED source: chain-neutral."""
-        base = {}
-        tip = {"espn": _espn_amber()}
-        self.assertTrue(self._run(base, tip))
-
-    def test_amber_hold_removed_is_neutral(self):
-        """Amber hold cleared: chain-neutral."""
-        base = {"espn": _espn_amber()}
-        tip = {}
-        self.assertTrue(self._run(base, tip))
-
-    def test_non_source_derived_red_change_is_neutral(self):
-        """draftsharks/fantasysharks are not in SOURCE_DERIVED; their red
-        hold changes are chain-neutral (pulse_holds excludes them)."""
-        base = {"draftsharks": _draftsharks_red("2026-12-24T22:39:55Z")}
-        tip = {"draftsharks": _draftsharks_red("2026-12-24T23:00:00Z")}
-        self.assertTrue(self._run(base, tip))
-
-    def test_non_source_derived_added_is_neutral(self):
-        base = {}
-        tip = {"draftsharks": _draftsharks_red()}
-        self.assertTrue(self._run(base, tip))
-
-
-class RedHoldChangeRegeneratesTest(unittest.TestCase):
-    """Changes that alter the red-hold effect must trigger regeneration."""
-
-    def _run(self, base_holds: dict, tip_holds: dict) -> bool:
-        bp = _write(_make_pulse(base_holds))
-        tp = _write(_make_pulse(tip_holds))
-        fx = _fixture_path()
-        return chain_neutral(bp, tp, fx)
-
-    def test_red_hold_added_regenerates(self):
-        """fantasycalc goes red in tip: fixture sections now held — regenerate."""
-        base = {}
-        tip = {"fantasycalc": _fc_red()}
-        self.assertFalse(self._run(base, tip))
-
-    def test_red_hold_removed_regenerates(self):
-        """fantasycalc was red, now cleared: stale hold in fixture — regenerate."""
-        base = {"fantasycalc": _fc_red()}
-        tip = {}
-        self.assertFalse(self._run(base, tip))
-
-    def test_red_to_amber_regenerates(self):
-        """fantasycalc goes from red to amber: sections no longer held — regenerate."""
-        base = {"fantasycalc": _fc_red()}
-        tip = {"fantasycalc": _fc_amber()}
-        self.assertFalse(self._run(base, tip))
-
-    def test_amber_to_red_regenerates(self):
-        """fantasycalc goes from amber to red: sections now held — regenerate."""
-        base = {"fantasycalc": _fc_amber()}
-        tip = {"fantasycalc": _fc_red()}
-        self.assertFalse(self._run(base, tip))
-
-    def test_red_measured_site_change_regenerates(self):
-        """measured_site shifts to a newer snapshot: JEG-799 skip now fires for
-        the fixture's section (older build) — tip holds fewer sections — regenerate."""
-        # Fixture's fantasycalc section identity is _FIXTURE_FC_ID.
-        # Base measured_site == _FIXTURE_FC_ID → no JEG-799 skip → hold applies.
-        # Tip measured_site is newer → other_build=True → hold skipped by JEG-799.
-        base = {"fantasycalc": _fc_red(measured_site=_FIXTURE_FC_ID)}
-        tip = {"fantasycalc": _fc_red(measured_site="2026-12-25T10:00:00+00:00")}
-        self.assertFalse(self._run(base, tip))
-
-    def test_new_source_red_hold_regenerates(self):
-        """espn gains a red hold in tip: regenerate."""
-        base = {"fantasycalc": _fc_red()}
-        tip = {"fantasycalc": _fc_red(), "espn": _espn_red()}
-        self.assertFalse(self._run(base, tip))
-
-    def test_since_change_on_red_hold_is_neutral(self):
-        """Only since changes on a red hold: effect is identical — chain-neutral."""
-        base = {"fantasycalc": _fc_red(since="2026-12-24T21:57:23Z")}
-        tip = {"fantasycalc": _fc_red(since="2026-12-24T22:10:00Z")}
-        self.assertTrue(self._run(base, tip))
-
-
-class FailSafeTest(unittest.TestCase):
-    """Bad inputs always regenerate (fail-safe: never chain-neutral when unsure)."""
-
-    def _run(self, base_pulse, tip_pulse, fixture) -> bool:
-        bp = _write(base_pulse) if isinstance(base_pulse, dict) else base_pulse
-        tp = _write(tip_pulse) if isinstance(tip_pulse, dict) else tip_pulse
-        fx = _write(fixture) if isinstance(fixture, dict) else fixture
-        return chain_neutral(bp, tp, fx)
-
-    def test_missing_base_file(self):
-        self.assertFalse(chain_neutral("/nonexistent/base.json",
-                                       _write(_make_pulse({})), _fixture_path()))
-
-    def test_missing_tip_file(self):
-        self.assertFalse(chain_neutral(_write(_make_pulse({})),
-                                       "/nonexistent/tip.json", _fixture_path()))
-
-    def test_missing_fixture_file(self):
-        self.assertFalse(chain_neutral(_write(_make_pulse({})),
-                                       _write(_make_pulse({})),
-                                       "/nonexistent/fixture.json"))
-
-    def test_non_dict_base(self):
-        bp = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
-        bp.write("[]"); bp.flush()
-        self.assertFalse(chain_neutral(bp.name, _write(_make_pulse({})),
-                                        _fixture_path()))
-
-    def test_non_dict_fixture(self):
-        fx = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
-        fx.write("null"); fx.flush()
-        self.assertFalse(chain_neutral(_write(_make_pulse({})),
-                                        _write(_make_pulse({})), fx.name))
-
-
-class RealPulseReplayTest(unittest.TestCase):
-    """Replay 40 consecutive pulse commits from origin/main.
-
-    Verifies that the effect-based comparison matches the expected
-    publish/regen ratio (32 publish, 7 regen over 39 pairs as of 2026-12-24).
-    The test only asserts that the publish rate is well above zero; the exact
-    split is printed for visibility so a future change in the pulse cadence
-    is obvious.
-    """
-
-    @classmethod
-    def _get_pulse_shas(cls) -> list[str]:
-        try:
-            out = subprocess.check_output(
-                ["git", "log", "--format=%H", "origin/main",
-                 "--", "dist/modules/fidelity-pulse.json"],
-                cwd="/Users/botcomp/code/fantasy-tools",
-                timeout=30,
-            )
-            return out.decode().split()[:42]
-        except Exception:
-            return []
-
-    @classmethod
-    def _git_show(cls, sha: str, path: str) -> dict | None:
-        try:
-            raw = subprocess.check_output(
-                ["git", "show", f"{sha}:{path}"],
-                cwd="/Users/botcomp/code/fantasy-tools",
-                timeout=10,
-            )
-            return json.loads(raw)
-        except Exception:
-            return None
-
-    def test_replay_40_pulse_commits(self):
-        shas = self._get_pulse_shas()
-        if not shas:
-            self.skipTest("Could not read pulse history from origin/main")
-
-        # Use origin/main's current fixture for all comparisons.
-        fixture = self._git_show("origin/main",
-                                  "data/fixtures/current/comparison-sources-data.json")
-        if fixture is None:
-            self.skipTest("Could not read fixture from origin/main")
-
-        fx_path = _write(fixture)
-        pairs = list(zip(shas, shas[1:]))[:39]  # 39 consecutive pairs from 40 SHAs
-
-        publish_count = regen_count = skip_count = 0
-        regen_detail = []
-
-        for base_sha, tip_sha in pairs:
-            base_pulse = self._git_show(base_sha, "dist/modules/fidelity-pulse.json")
-            tip_pulse = self._git_show(tip_sha, "dist/modules/fidelity-pulse.json")
-            if base_pulse is None or tip_pulse is None:
-                skip_count += 1
-                continue
-
-            bp_path = _write(base_pulse)
-            tp_path = _write(tip_pulse)
-            neutral = chain_neutral(bp_path, tp_path, fx_path)
-            if neutral:
-                publish_count += 1
-            else:
-                regen_count += 1
-                # Identify what changed
-                import fidelity_hold as fh
-                base_red = {k for k, v in fh.pulse_holds(base_pulse).items()
-                            if v.get("hold_level") == "red"}
-                tip_red = {k for k, v in fh.pulse_holds(tip_pulse).items()
-                           if v.get("hold_level") == "red"}
-                regen_detail.append(
-                    f"  {base_sha[:8]}->{tip_sha[:8]}: "
-                    f"base_red={base_red} tip_red={tip_red}"
-                )
-
-        total = publish_count + regen_count
-        print(
-            f"\nPulse-commit replay (40 SHAs, {total} pairs, {skip_count} skipped): "
-            f"publish={publish_count}  regen={regen_count}"
-        )
-        for d in regen_detail:
-            print(d)
-
-        # At least 2/3 of real pulse commits should be chain-neutral.
-        # (Historically: 32/39 = 82%.)
-        if total > 0:
-            self.assertGreater(
-                publish_count / total, 0.5,
-                f"Expected most pulse pairs to be chain-neutral but got "
-                f"publish={publish_count}/{total}",
-            )
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipelines"))
+
+import fidelity_hold as fh  # noqa: E402
+import pulse_conflict as pc  # noqa: E402
+from tests.test_rebuild_chain_conflict_handoff import scenario  # noqa: E402
+from tests.test_rebuild_chain_workflow import FIXTURE, WORKFLOW  # noqa: E402
+
+PULSE = "dist/modules/fidelity-pulse.json"
+FC_SAVE = "2026-12-24T15:14:38+00:00"
+
+RAZZBALL_RED = {
+    "stage": "stored_vs_chart", "stages": ["stored_vs_chart"], "hold_level": "red",
+    "reason": "fidelity: stored_vs_chart", "identity": "2026-12-23@2026-12-24T07:34:45.633923Z",
+    "measured_site": "2026-12-23", "since": "2026-12-24T12:02:33.876178Z",
+    "summary": "1572/1572 chart values equal stored snapshot 2026-12-23 (per game, 1 decimals)"}
+CBSROS_AMBER = {
+    "stage": "publisher_vs_stored", "stages": ["publisher_vs_stored", "stored_vs_chart"], "hold_level": "amber",
+    "reason": "fidelity: publisher_vs_stored", "identity": "2026-12-24@2026-12-24T11:26:24.644857Z",
+    "measured_site": "2026-12-23", "since": "2026-12-24T07:02:15.823577Z",
+    "summary": "1062/1062 values match exactly across 3 columns"}
+FANTASYCALC_RED = {
+    "stage": "publisher_vs_stored", "stages": ["publisher_vs_stored"], "hold_level": "red",
+    "reason": "fidelity: publisher_vs_stored", "identity": "fcwk16_2026-12-24t1514_v1",
+    "measured_site": FC_SAVE, "since": "2026-12-24T21:54:10.183969Z",
+    "summary": "149/1116 values match exactly across 6 columns; 967 values differ"}
+
+SECTIONS = {
+    "razzball": {"vintage": "2026-12-23", "combos": {}, "lineage": {"raw_built_at": "2026-12-24T12:09:00+00:00"}},
+    "cbsros": {"vintage": "2026-12-23", "combos": {}},
+    "fantasycalc": {"source_provenance": {"snapshot_fetched_at": FC_SAVE}, "combos": {}}}
+
+
+def later(hold, **changes):
+    """The same hold as the next pulse writes it."""
+    return {**hold, "since": "2026-12-24T23:59:00.000000Z", "summary": "measured again", **changes}
+
+
+def built_under(holds):
+    """This run's fixture: the holds it was built with, applied by the chain's own code."""
+    return fh.apply_fidelity_holds({"sources": copy.deepcopy(SECTIONS)}, holds, 16)[0]
+
+
+def publishes(holds_then, holds_now, fixture=None):
+    with tempfile.TemporaryDirectory() as td:
+        pulse, built = Path(td) / "pulse.json", Path(td) / "fixture.json"
+        pulse.write_text(json.dumps({"holds": holds_now}), encoding="utf-8")
+        built.write_text(json.dumps(fixture or built_under(holds_then)), encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            return pc.main([str(pulse), str(built)]) == 0
+
+
+class RedHoldsDecideTest(unittest.TestCase):
+    def test_same_red_hold_measured_again_publishes(self):
+        self.assertTrue(publishes({"razzball": RAZZBALL_RED}, {"razzball": later(RAZZBALL_RED)}))
+
+    def test_amber_changes_publish(self):
+        for then, now in (({}, {"cbsros": CBSROS_AMBER}), ({"cbsros": CBSROS_AMBER}, {}),
+                          ({"cbsros": CBSROS_AMBER},
+                           {"cbsros": later(CBSROS_AMBER, stage="stored_vs_chart", reason="fidelity: stored_vs_chart")})):
+            with self.subTest(then=sorted(then), now=sorted(now)):
+                self.assertTrue(publishes(then, now))
+
+    def test_red_starts_ends_or_changes_level_regenerates(self):
+        amber = later(RAZZBALL_RED, hold_level="amber")
+        for name, then, now in (("starts", {}, {"razzball": RAZZBALL_RED}), ("ends", {"razzball": RAZZBALL_RED}, {}),
+                                ("red to amber", {"razzball": RAZZBALL_RED}, {"razzball": amber}),
+                                ("amber to red", {"razzball": amber}, {"razzball": RAZZBALL_RED}),
+                                ("another source", {"razzball": RAZZBALL_RED}, {"fantasycalc": FANTASYCALC_RED})):
+            with self.subTest(name):
+                self.assertFalse(publishes(then, now))
+
+    def test_a_hold_without_a_level_is_red(self):
+        old = {k: v for k, v in RAZZBALL_RED.items() if k != "hold_level"}
+        self.assertFalse(publishes({}, {"razzball": old}))
+        self.assertTrue(publishes({"razzball": old}, {"razzball": later(old)}))
+
+    def test_red_measured_on_another_build_publishes(self):
+        """JEG-799: this run was built from a newer save than the pulse measured."""
+        self.assertTrue(publishes({}, {"razzball": later(RAZZBALL_RED, measured_site="2026-12-22")}))
+
+    def test_red_on_a_newer_stored_save(self):
+        """JEG-1194: leaves the live chart's own save alone, holds a build from the judged save."""
+        red = later(FANTASYCALC_RED, scope=fh.SCOPE_STORED_NEWER, judged_save="2026-12-24T22:10:11+00:00")
+        self.assertTrue(publishes({}, {"fantasycalc": red}))
+        judged = {"sources": {"fantasycalc": {"source_provenance": {"snapshot_fetched_at": red["judged_save"]}}}}
+        self.assertFalse(publishes({}, {"fantasycalc": red}, judged))
+
+    def test_a_section_the_run_cleared_regenerates_while_still_listed_red(self):
+        """JEG-2152: the run re-checked a rebuilt section and cleared it. Main's pulse
+        may list it red for another reason now, so the older pulse is no guide."""
+        red = {"razzball": {**RAZZBALL_RED, "measured_built_at": "2026-12-24T11:00:00+00:00"}}
+        cleared, _ = fh.apply_fidelity_holds({"sources": copy.deepcopy(SECTIONS)}, red, 16, lambda root, built: (True, ""))
+        self.assertNotIn("validationHold", cleared["sources"]["razzball"])
+        now = later(RAZZBALL_RED, stage="publisher_vs_stored", stages=["publisher_vs_stored"])
+        self.assertFalse(publishes({}, {"razzball": now}, cleared))
+
+    def test_other_holds_and_unknown_sources_do_not_count(self):
+        built = built_under({})
+        built["sources"]["cbsros"]["validationHold"] = {"reason": "JEG-479: value check", "hold_level": "red"}
+        self.assertTrue(publishes({}, {"draftsharks": later(RAZZBALL_RED)}, built))
+
+    def test_unreadable_input_regenerates(self):
+        with tempfile.TemporaryDirectory() as td:
+            good_pulse, good_fixture = Path(td) / "p.json", Path(td) / "f.json"
+            good_pulse.write_text('{"holds": {}}')
+            good_fixture.write_text(json.dumps(built_under({})))
+            bad = Path(td) / "bad.json"
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(pc.main([str(good_pulse), str(good_fixture)]), 0)
+                self.assertEqual(pc.main([str(Path(td) / "missing"), str(good_fixture)]), 1)
+                self.assertEqual(pc.main([str(good_pulse)]), 1)
+                for text in ("", "NEW", "[]", "{}", '{"holds": null}', '{"holds": []}', '{"holds": {"razzball": "red"}}'):
+                    bad.write_text(text)
+                    self.assertEqual(pc.main([str(bad), str(good_fixture)]), 1, text)
+                    if "holds" not in text:
+                        self.assertEqual(pc.main([str(good_pulse), str(bad)]), 1, text)
+
+
+class PublishStepTest(unittest.TestCase):
+    """The workflow's own step, with the real comparison script."""
+
+    def run_step(self, holds_then, holds_now, other=None, fixture=None):
+        built = fixture if fixture is not None else json.dumps(built_under(holds_then))
+        real = str(ROOT / "pipelines" / "pulse_conflict.py")
+        script = f"import runpy\nrunpy.run_path({real!r}, run_name='__main__')\n"
+        pushed = {PULSE: json.dumps({"holds": holds_now}), **(other or {})}
+        return built, pushed, scenario(WORKFLOW, pushed, fixture=built, scripts={"pipelines/pulse_conflict.py": script})
+
+    def test_a_measurement_only_pulse_no_longer_voids_the_run(self):
+        built, pushed, r = self.run_step({"razzball": RAZZBALL_RED},
+                                         {"razzball": later(RAZZBALL_RED), "cbsros": CBSROS_AMBER})
+        self.assertEqual(r["rc"], 0, r["log"])
+        self.assertIsNone(r["dispatch"], r["log"])
+        self.assertEqual(r["remote_fixture"], built)
+        self.assertEqual(r["remote_files"][PULSE], pushed[PULSE])  # main's newer pulse stays
+        self.assertIn("pushed=true", r["outputs"])
+
+    def assert_hands_off(self, r):
+        self.assertEqual(r["rc"], 0, r["log"])
+        self.assertTrue(r["remote_head_is_other"], r["log"])
+        self.assertIn("bake_players=true", r["dispatch"])
+        self.assertIn("handoff=true", r["outputs"])
+
+    def test_a_new_red_hands_off(self):
+        self.assert_hands_off(self.run_step({}, {"razzball": RAZZBALL_RED})[2])
+
+    def test_another_input_still_hands_off(self):
+        self.assert_hands_off(self.run_step({}, {}, other={"config/x.json": "{}"})[2])
+
+    def test_an_unreadable_fixture_hands_off(self):
+        self.assert_hands_off(self.run_step({}, {}, fixture="NEW")[2])
 
 
 if __name__ == "__main__":

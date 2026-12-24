@@ -725,24 +725,17 @@ jobs:
                   dist/modules/source-import-health.json|dist/modules/github-actions.json|dist/modules/pipeline-checkpoints.json|dist/modules/monitoring-summary.json|dist/modules/ops-status.json)
                     if $ours; then keep_main+=(":(exclude)$path"); fi ;;
                   dist/modules/fidelity-pulse.json)
-                    # JEG-2179: a pulse commit that does not change which fixture
-                    # sections carry a red fidelity hold must not force a regeneration.
-                    # pulse_conflict.py uses fidelity_hold.py's own apply logic to
-                    # compare the red-hold effect of base vs tip pulse on this run's
-                    # committed fixture.  Amber-only changes are chain-neutral.
-                    # Fail-safe: pulse_conflict.py exits 1 on any read or import error.
+                    # JEG-2179: the previous run's pulse is often committed during this
+                    # one. It voids this run only when the red holds differ, or when
+                    # they cannot be compared.
                     if $ours || [ "$CHAIN_OUTCOME" = "success" ]; then
-                      _bp=$(mktemp); _tp=$(mktemp); _fx=$(mktemp)
-                      git show "$base:dist/modules/fidelity-pulse.json" > "$_bp" 2>/dev/null || :
-                      git show "$tip:dist/modules/fidelity-pulse.json" > "$_tp" 2>/dev/null || :
-                      git show "$candidate:data/fixtures/current/comparison-sources-data.json" > "$_fx" 2>/dev/null || :
-                      if python3 pipelines/pulse_conflict.py "$_bp" "$_tp" "$_fx" 2>/dev/null; then
-                        keep_main+=(":(exclude)dist/modules/fidelity-pulse.json")
+                      git show "$tip:$path" > "$pub/pulse.json" || true
+                      git show "$candidate:data/fixtures/current/comparison-sources-data.json" > "$pub/fixture.json" || true
+                      if python3 pipelines/pulse_conflict.py "$pub/pulse.json" "$pub/fixture.json"; then
+                        keep_main+=(":(exclude)$path")
                       else
-                        regen="$path"
+                        regen="$path"; break
                       fi
-                      rm -f "$_bp" "$_tp" "$_fx"
-                      [ -n "$regen" ] && break
                     fi ;;
                   data/fixtures/*|data/history/*|data/ddf-two-tier/*|data/inputs/*|config/*|dist/modules/comparison-sources-data.json|dist/modules/comparison-chain-status.json|dist/modules/input-lineage.json|dist/modules/value-check.json)
                     # A failed chain stages only status and health, so a newer
