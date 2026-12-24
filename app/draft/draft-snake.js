@@ -1,6 +1,6 @@
 // DDF draft tool, snake mode core (JEG-1959). Pure functions, no DOM, no
 // network: runs in the browser (window.DraftSnake) and under Node (require).
-// Not loaded by any page yet; wiring it into the board is a later ticket.
+// The board that calls it is in draft-app.js, behind ?beta=snake.
 //
 // Spec: docs/draft-tool/snake.md. Same opponent model as the auction board
 // (research-nominations-opponents.md, section 4): the clearing price becomes
