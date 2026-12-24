@@ -277,19 +277,22 @@
   function dollars(x) { return "$" + Math.round(x); }
   function pct(x) { return Math.round(x * 100) + "%"; }
 
-  function reason(c, afterPick, stillThere) {
+  function reason(c, afterPick, stillThere, onClock) {
     var bench = c.myNeed < 1 ? " Bench only for us." : "";
-    if (afterPick == null) return "Our last pick: " + dollars(c.value) + ", the most value left." + bench;
+    if (afterPick == null) return "Our last pick: " + dollars(c.value) + (onClock ? ", the most value left." : ", the best bet for it.") + bench;
     var line = c.pos + " drops from " + dollars(c.value) + " now to about " + dollars(c.waitValue) + " at pick " +
       afterPick + "; " + pct(c.pWait) + " chance he is gone by then";
     return line + (c.pWait < stillThere ? ", so he can wait." : ".") + bench;
   }
 
-  // rows from marketOrder; pWait: P(gone) before our pick after this one.
+  // rows from marketOrder; pWait: P(gone) before our pick after this one, over
+  // every rival pick from now. pBefore: P(gone) before our upcoming pick; null
+  // on the clock, where every player is there to take. Off the clock a player
+  // counts by the chance he reaches us (Jeremy, 2026-12-24: "A", JEG-2170).
   // me: our team {open, bench}; afterPick: our pick after this one (null = none).
   // o.slots: the league's slots, for the backup decay (none = every backup
   // gets ourBenchNeed).
-  function recommend(rows, pWait, me, afterPick, o) {
+  function recommend(rows, pWait, me, afterPick, o, pBefore) {
     var op = opts(o);
     var myNeed = function (pos) { return me ? ourNeedFactor(me, pos, op.slots, op.ourBenchNeed) : 1; };
     var byPos = {};
@@ -303,18 +306,20 @@
     rows.forEach(function (r, i) {
       var need = myNeed(r.pos);
       if (need <= 0) return;
+      var reach = pBefore ? 1 - pBefore[i] : 1;
       cands.push({ key: r.key, pos: r.pos, rank: r.rank, value: r.value, waitValue: wait[r.pos], myNeed: need,
-        pWait: pWait[i], score: need * (r.value - wait[r.pos]) });
+        pWait: pWait[i], reach: reach, score: reach * need * (r.value - wait[r.pos]) });
     });
     cands.sort(function (a, b) {
       return b.score - a.score || b.myNeed - a.myNeed || b.value - a.value || a.rank - b.rank || (a.key < b.key ? -1 : 1);
     });
-    // One per position: the best player at a position always beats the next
-    // one there (same wait-cost, same need), so a second is only a filler.
+    // One per position: the best score there. On the clock that is always the
+    // best player (same wait-cost, same need); off the clock it can be a lesser
+    // one who is likelier to reach us. A second at a position is only a filler.
     var out = [], seen = {};
     cands.forEach(function (c) { if (out.length < op.top && !seen[c.pos]) { seen[c.pos] = 1; out.push(c); } });
     cands.forEach(function (c) { if (out.length < op.top && out.indexOf(c) === -1) out.push(c); });
-    out.forEach(function (c) { c.reason = reason(c, afterPick, op.stillThere); });
+    out.forEach(function (c) { c.reason = reason(c, afterPick, op.stillThere, !pBefore); });
     return out;
   }
 
@@ -337,7 +342,13 @@
     if (input.teams) { teamsById = {}; input.teams.forEach(function (t) { teamsById[t.id] = t; }); }
     var rows = marketOrder(input.players || []);
     var gone = goneChances(rows, tl.goneWindow, teamsById, op);
-    var wait = tl.onClock ? gone : goneChances(rows, tl.waitWindow, teamsById, op);
+    // Off the clock, waiting costs what is left after both windows: the picks
+    // before ours and the picks between ours and our next one.
+    var pWait = gone.pGone;
+    if (!tl.onClock) {
+      pWait = goneChances(rows, tl.goneWindow.concat(tl.waitWindow), teamsById, op).pGone
+        .map(function (p, i) { return Math.max(p, gone.pGone[i]); });
+    }
     var out = rows.map(function (r, i) {
       return { key: r.key, pos: r.pos, rank: r.rank, availRank: r.availRank, value: r.value, sigma: gone.sigma[i],
         need: gone.need[i], base: gone.base[i], pGone: gone.pGone[i], stillThere: gone.pGone[i] < op.stillThere };
@@ -346,7 +357,7 @@
     return { now: tl.now, round: teamsN ? Math.ceil(tl.now / teamsN) : null, onClock: tl.onClock,
       ourPick: tl.ourPick, afterPick: tl.afterPick, nextPick: tl.nextPick, picksBefore: tl.goneWindow.length,
       window: tl.goneWindow, lambda: gone.lambda, logLambda: gone.logLambda, rows: out,
-      recs: tl.ourPick == null ? [] : recommend(rows, wait.pGone, teamsById && teamsById[input.me], tl.afterPick, op) };
+      recs: tl.ourPick == null ? [] : recommend(rows, pWait, teamsById && teamsById[input.me], tl.afterPick, op, tl.onClock ? null : gone.pGone) };
   }
 
   // Players for recompute from a DraftCore model: market rank and spread from
