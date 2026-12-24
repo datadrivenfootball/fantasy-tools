@@ -724,7 +724,26 @@ jobs:
                 case "$path" in
                   dist/modules/source-import-health.json|dist/modules/github-actions.json|dist/modules/pipeline-checkpoints.json|dist/modules/monitoring-summary.json|dist/modules/ops-status.json)
                     if $ours; then keep_main+=(":(exclude)$path"); fi ;;
-                  data/fixtures/*|data/history/*|data/ddf-two-tier/*|data/inputs/*|config/*|dist/modules/fidelity-pulse.json|dist/modules/comparison-sources-data.json|dist/modules/comparison-chain-status.json|dist/modules/input-lineage.json|dist/modules/value-check.json)
+                  dist/modules/fidelity-pulse.json)
+                    # JEG-2179: a pulse commit that only updates freshness/staleness
+                    # timestamps must not force a regeneration.  The chain reads only
+                    # the ``holds`` field (fidelity_hold.py pulse_holds).  When holds
+                    # are equal between base and tip, keep main's newer pulse file and
+                    # publish normally; otherwise regenerate as usual.
+                    # Fail-safe: pulse_conflict.py exits 1 on any read error.
+                    if $ours || [ "$CHAIN_OUTCOME" = "success" ]; then
+                      _bp=$(mktemp); _tp=$(mktemp)
+                      git show "$base:dist/modules/fidelity-pulse.json" > "$_bp" 2>/dev/null || :
+                      git show "$tip:dist/modules/fidelity-pulse.json" > "$_tp" 2>/dev/null || :
+                      if python3 pipelines/pulse_conflict.py "$_bp" "$_tp" 2>/dev/null; then
+                        keep_main+=(":(exclude)dist/modules/fidelity-pulse.json")
+                      else
+                        regen="$path"
+                      fi
+                      rm -f "$_bp" "$_tp"
+                      [ -n "$regen" ] && break
+                    fi ;;
+                  data/fixtures/*|data/history/*|data/ddf-two-tier/*|data/inputs/*|config/*|dist/modules/comparison-sources-data.json|dist/modules/comparison-chain-status.json|dist/modules/input-lineage.json|dist/modules/value-check.json)
                     # A failed chain stages only status and health, so a newer
                     # input says nothing about that red status (JEG-1308).
                     if $ours || [ "$CHAIN_OUTCOME" = "success" ]; then regen="$path"; break; fi ;;
