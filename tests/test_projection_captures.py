@@ -276,6 +276,14 @@ class CompletenessTests(unittest.TestCase):
         self.assertNotIn((7, "sunday", "week"), c["espn"])
         self.assertEqual(c["razzball"], {})
 
+    def test_cell_probe_follows_the_unique_key_index(self):
+        """JEG-2085: equality columns plus order must be the unique key, in key order."""
+        params = dict(kv.split("=", 1) for kv in
+                      pc._cell_params("espn", 2026, 16, "sunday", "week", 0).lstrip("?").split("&"))
+        key = pc.CONFLICT.split(",")
+        order = params["order"].split(",")
+        self.assertEqual([k for k in key if params.get(k, "").startswith("eq.")] + order, key)
+
 
 class NewYorkCalendarTests(unittest.TestCase):
     """JEG-2045: capture week, phase and due cells follow the New York calendar.
