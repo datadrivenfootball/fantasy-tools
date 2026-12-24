@@ -324,6 +324,100 @@ class AssembleBundle(unittest.TestCase):
         self.assertEqual(b["dropped"]["vegasUnmatched"], 0)
 
 
+def _dst_raw(espn_team: str = "BUF", fp_team: str = "BUF", extra_market: list | None = None) -> dict:
+    """Minimal assemble() input: two DST rows (one per source) plus one RB."""
+    market = [
+        {"source": "espn", "scoring": "STD", "source_player_id": "-16002",
+         "player_name": "Bills D/ST", "pos": "D/ST", "team": espn_team, "dollars": 3, "aav": 2.5},
+        {"source": "espn", "scoring": "PPR", "source_player_id": "-16002",
+         "player_name": "Bills D/ST", "pos": "D/ST", "team": espn_team, "dollars": 4, "aav": 2.5},
+        {"source": "fantasypros_ecr", "scoring": "HALF", "source_player_id": "8030",
+         "player_name": "Buffalo Bills", "pos": "DEF", "team": fp_team,
+         "bye": 7, "rank_overall": 10, "tier": 2, "rank_sd": 3.1},
+        {"source": "fantasypros_ecr", "scoring": "STD", "source_player_id": "8030",
+         "player_name": "Buffalo Bills", "pos": "DEF", "team": fp_team,
+         "bye": 7, "rank_overall": 10, "tier": 2, "rank_sd": 3.1},
+        # One skill player so the bundle is non-trivial.
+        {"source": "espn", "scoring": "STD", "source_player_id": "91",
+         "player_name": "Alpha Back", "pos": "RB", "team": "DET", "dollars": 57},
+        {"source": "fantasypros_ecr", "scoring": "STD", "source_player_id": "11",
+         "player_name": "Alpha Back", "pos": "RB", "team": "DET",
+         "rank_overall": 1, "tier": 1, "rank_sd": 2.0},
+    ] + (extra_market or [])
+    return {"pulls": [], "projections": [], "market": market, "vegas": []}
+
+
+class DstTeamJoin(unittest.TestCase):
+    """JEG-2131: ESPN 'Bills D/ST' and FantasyPros 'Buffalo Bills' join to one player."""
+
+    def test_dst_joins_on_team_code_produces_one_entry(self):
+        """Each team's defense appears exactly once with both its FP rank and ESPN price."""
+        b = run("return D.assemble(input);", _dst_raw())
+        dst = [p for p in b["players"] if p["pos"] == "DST"]
+        self.assertEqual(len(dst), 1, f"expected 1 DST, got {len(dst)}: {[p['name'] for p in dst]}")
+        p = dst[0]
+        # ESPN data present.
+        self.assertIn("STD", p["espn"], "ESPN STD price missing")
+        self.assertEqual(p["espn"]["STD"], 3)
+        # FantasyPros data present.
+        self.assertIn("HALF", p["ecr"], "FP ECR missing")
+        self.assertEqual(p["ecr"]["HALF"]["rank"], 10)
+        self.assertEqual(p["bye"], 7)
+
+    def test_jac_jax_normalises_to_same_team(self):
+        """FantasyPros uses JAC; ESPN uses JAX; they still join."""
+        b = run("return D.assemble(input);", _dst_raw(espn_team="JAX", fp_team="JAC"))
+        dst = [p for p in b["players"] if p["pos"] == "DST"]
+        self.assertEqual(len(dst), 1, f"JAC/JAX did not join: {[p['name'] for p in dst]}")
+        p = dst[0]
+        self.assertIn("STD", p["espn"])
+        self.assertIn("HALF", p["ecr"])
+
+    def test_dst_with_no_team_code_still_appears_once(self):
+        """A DST row with no team code is not merged with another entry; it appears on its own."""
+        raw = _dst_raw()
+        # Remove team from the FP row so name lookup fails and team lookup can't fire.
+        for m in raw["market"]:
+            if m["source"] == "fantasypros_ecr" and m["pos"] == "DEF":
+                m["team"] = None
+        b = run("return D.assemble(input);", raw)
+        dst = [p for p in b["players"] if p["pos"] == "DST"]
+        # ESPN entry (team=BUF) + FP entry (team=None) stay separate: 2 total.
+        self.assertEqual(len(dst), 2, "DST with no team should produce its own entry")
+        keys = {p["key"] for p in dst}
+        self.assertIn("espn:-16002", keys)
+        self.assertIn("fp:8030", keys)
+
+    def test_old_espn_key_resolves_via_key_alias(self):
+        """keyAliases maps the secondary source's key to the canonical key (backward compat info)."""
+        b = run("return D.assemble(input);", _dst_raw())
+        # ESPN rows are sorted first (espn < fantasypros_ecr), so the ESPN key is canonical.
+        canonical = "espn:-16002"
+        alias = "fp:8030"
+        dst_keys = {p["key"] for p in b["players"] if p["pos"] == "DST"}
+        self.assertIn(canonical, dst_keys, "canonical ESPN key must be in players")
+        self.assertNotIn(alias, dst_keys, "FP alias key must NOT appear as a separate player")
+        # keyAliases in the bundle maps old FP key -> canonical ESPN key.
+        aliases = b.get("keyAliases", {})
+        self.assertEqual(aliases.get(alias), canonical,
+                         "keyAliases must map fp:8030 -> espn:-16002 for old-link compat")
+
+    def test_non_dst_positions_unchanged(self):
+        """The fix touches only DST; QB/RB/WR/TE/K rows are identical before and after."""
+        b = run("return D.assemble(input);", _dst_raw())
+        rb = [p for p in b["players"] if p["pos"] == "RB"]
+        self.assertEqual(len(rb), 1)
+        self.assertEqual(rb[0]["name"], "Alpha Back")
+        self.assertEqual(rb[0]["espn"]["STD"], 57)
+        self.assertEqual(rb[0]["ecr"]["STD"]["rank"], 1)
+
+    def test_normteam_exported(self):
+        """D.normTeam is exported and aligns JAC and JAX to the same code."""
+        result = run("return { jac: D.normTeam('JAC'), jax: D.normTeam('JAX'), buf: D.normTeam('BUF') };", {})
+        self.assertEqual(result["jac"], result["jax"], "JAC and JAX should normalise to the same code")
+        self.assertEqual(result["buf"], "BUF")
+
+
 class CheckSale(unittest.TestCase):
     """C.checkSale and C.posInSlot, plus override round-trip through the link codec."""
 
@@ -439,3 +533,132 @@ return { many, again: C.normalizeLeague({ notes: many }).notes, few };""")
         self.assertEqual(out["many"][-1], "and 6 more not shown")
         self.assertEqual(out["again"], out["many"])
         self.assertEqual(out["few"], ["a", "b"])
+
+
+# ---------------------------------------------------------------------------
+# migrateStateKeys (JEG-2131): state key migration in draft-app.js
+# ---------------------------------------------------------------------------
+
+APP_PRELUDE = """
+const APP = require('./app/draft/draft-app.js');
+const migrate = APP.migrateStateKeys;
+const input = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
+"""
+
+
+def run_app(body: str, payload=None):
+    """Run a JS body with migrate (DraftApp.migrateStateKeys) and input."""
+    node = shutil.which("node")
+    if not node:
+        raise unittest.SkipTest("node is not installed")
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(payload, f)
+    js = APP_PRELUDE + "(async () => {" + body + "})().then(v => process.stdout.write(JSON.stringify(v)));"
+    proc = subprocess.run([node, "-e", js, f.name], capture_output=True, text=True, cwd=ROOT, timeout=120)
+    Path(f.name).unlink()
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr[-2000:])
+    return json.loads(proc.stdout)
+
+
+class MigrateStateKeys(unittest.TestCase):
+    """JEG-2131: migrateStateKeys maps old FantasyPros DST keys to canonical ESPN keys."""
+
+    def test_pick_key_migrated(self):
+        """A pick stored under the old FP key becomes the canonical ESPN key."""
+        out = run_app("""
+const state = { picks: [['fp:8030', 0, 10]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertEqual(out["picks"], [["espn:-16002", 0, 10]])
+
+    def test_pick_keeper_flag_preserved(self):
+        """The keeper flag on pick[3] survives migration."""
+        out = run_app("""
+const state = { picks: [['fp:8030', 0, 10, true]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertEqual(out["picks"], [["espn:-16002", 0, 10, True]])
+
+    def test_collision_new_key_wins_in_picks(self):
+        """If both old and new key are sold, the old-key entry is dropped (new key wins)."""
+        out = run_app("""
+// new key sold at 15, old key also 'sold' at 10
+const state = { picks: [['espn:-16002', 1, 15], ['fp:8030', 0, 10]],
+                overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        # Only the new-key entry remains; no duplicate.
+        self.assertEqual(len(out["picks"]), 1)
+        self.assertEqual(out["picks"][0][0], "espn:-16002")
+        self.assertEqual(out["picks"][0][2], 15)
+
+    def test_override_key_migrated(self):
+        """A price override stored under the old key is moved to the canonical key."""
+        out = run_app("""
+const state = { picks: [], overrides: {'fp:8030': 7.5}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["overrides"])
+        self.assertAlmostEqual(out["overrides"].get("espn:-16002"), 7.5)
+
+    def test_override_collision_new_key_wins(self):
+        """If both old and new override exist, the new key's value is kept."""
+        out = run_app("""
+const state = { picks: [], overrides: {'espn:-16002': 20, 'fp:8030': 7.5},
+                manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["overrides"])
+        self.assertAlmostEqual(out["overrides"]["espn:-16002"], 20)
+
+    def test_manual_targets_migrated(self):
+        """manualTargets key is migrated to the canonical key."""
+        out = run_app("""
+const state = { picks: [], overrides: {}, manualTargets: {'fp:8030': 1}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["manualTargets"])
+        self.assertEqual(out["manualTargets"].get("espn:-16002"), 1)
+
+    def test_manual_fades_migrated(self):
+        """manualFades key is migrated to the canonical key."""
+        out = run_app("""
+const state = { picks: [], overrides: {}, manualTargets: {}, manualFades: {'fp:8030': 1} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["manualFades"])
+        self.assertEqual(out["manualFades"].get("espn:-16002"), 1)
+
+    def test_non_alias_keys_unchanged(self):
+        """Keys that are not in keyAliases are left exactly as they are."""
+        out = run_app("""
+const state = { picks: [['espn:91', 0, 57], ['fp:8030', 1, 10]],
+                overrides: {'espn:91': 55, 'fp:8030': 8},
+                manualTargets: {'espn:91': 1}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        # espn:91 unchanged
+        self.assertEqual(out["picks"][0][0], "espn:91")
+        self.assertAlmostEqual(out["overrides"].get("espn:91"), 55)
+        self.assertEqual(out["manualTargets"].get("espn:91"), 1)
+        # fp:8030 migrated
+        migrated_pick = [p for p in out["picks"] if p[0] == "espn:-16002"]
+        self.assertEqual(len(migrated_pick), 1)
+
+    def test_no_aliases_is_noop(self):
+        """migrateStateKeys with an empty alias map changes nothing."""
+        orig = [["espn:91", 0, 57]]
+        out = run_app("""
+const state = { picks: [['espn:91', 0, 57]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {});
+return state;""")
+        self.assertEqual(out["picks"], orig)
+
+    def test_null_aliases_is_noop(self):
+        """migrateStateKeys with null/undefined alias map is a no-op."""
+        out = run_app("""
+const state = { picks: [['espn:91', 0, 57]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, null);
+return state;""")
+        self.assertEqual(out["picks"], [["espn:91", 0, 57]])

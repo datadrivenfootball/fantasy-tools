@@ -505,5 +505,123 @@ class DraftPage(unittest.TestCase):
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
 
 
+class DstKeyMigrationRender(unittest.TestCase):
+    """JEG-2131: a link saved before the DST join fix (defense under fp:8030) is correctly
+    shown as sold (once, with its cost counted) after the fix migrates the key."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            raise _render_env.unavailable("playwright is not installed")
+        cls._server = serve(ROOT)
+        cls.base = cls._server.__enter__()
+        cls._pwcm = sync_playwright()
+        cls.pw = cls._pwcm.__enter__()
+        try:
+            cls.browser = cls.pw.chromium.launch(
+                args=_render_env.HERMETIC_ARGS,
+                executable_path=_render_env.chromium_executable())
+        except Exception as exc:
+            cls._pwcm.__exit__(None, None, None)
+            cls._server.__exit__(None, None, None)
+            raise _render_env.unavailable(f"chromium could not start: {exc}")
+
+        # Generate an old-style link with fp:8030 sold at $10, using the default league.
+        # This simulates a link saved before JEG-2131 when DST appeared twice and
+        # a user could sell the FantasyPros-keyed copy.
+        import shutil
+        node = shutil.which("node")
+        if not node:
+            cls._pwcm.__exit__(None, None, None)
+            cls._server.__exit__(None, None, None)
+            raise _render_env.unavailable("node is not installed")
+        js = ("const C = require('./app/draft/draft-core.js');"
+              "(async () => {"
+              "  const league = C.defaultLeague();"
+              "  const state = C.newState(league);"
+              "  state.picks = [['fp:8030', 0, 10]];"
+              "  const token = await C.encodeState(state);"
+              "  process.stdout.write('#s=' + token);"
+              "})();")
+        import subprocess
+        proc = subprocess.run([node, "-e", js], capture_output=True, text=True, cwd=str(ROOT), timeout=30)
+        if proc.returncode != 0:
+            cls._pwcm.__exit__(None, None, None)
+            cls._server.__exit__(None, None, None)
+            raise unittest.SkipTest("could not generate old-style link: " + proc.stderr[:500])
+        cls.old_link_fragment = proc.stdout.strip()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls._pwcm.__exit__(None, None, None)
+        cls._server.__exit__(None, None, None)
+
+    def _bundle_with_dst_alias(self):
+        """Return the standard fixture bundle, plus a canonical DST player (espn:-16002)
+        and keyAliases mapping fp:8030 -> espn:-16002."""
+        import copy
+        b = bundle()
+        b = copy.deepcopy(b)
+        # Replace the first DST player with a canonical key so the migration has a target.
+        for p in b["players"]:
+            if p["pos"] == "DST":
+                p["key"] = "espn:-16002"
+                p["name"] = "Bills D/ST"
+                p["team"] = "BUF"
+                break
+        b["keyAliases"] = {"fp:8030": "espn:-16002"}
+        return b
+
+    def test_old_fp_key_link_shows_defense_sold(self):
+        """A link with fp:8030 sold opens with the defense shown as sold exactly once."""
+        b = self._bundle_with_dst_alias()
+        script = ("window.DRAFT_PREVIEW = { bundle: %s, lineup: %s, now: %s + 2 * 3600000 };"
+                  % (json.dumps(b), json.dumps(LINEUP), PULL_MS))
+        ctx = self.browser.new_context(viewport={"width": 1280, "height": 900})
+        self.addCleanup(ctx.close)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.add_init_script(script)
+        page.goto(self.base.rstrip("/") + "/" + PAGE + self.old_link_fragment)
+        page.wait_for_function(
+            "() => window.DraftApp && DraftApp.app.calc && document.querySelector('#app[data-view]')")
+        # Navigate to the board.
+        page.keyboard.press("b")
+        page.wait_for_function("() => document.querySelector('#app[data-view=\"board\"]')")
+
+        # The state must have exactly 1 pick.
+        picks = page.evaluate("DraftApp.app.state.picks")
+        self.assertEqual(len(picks), 1, f"expected 1 pick, got {picks}")
+
+        # That pick must be under the canonical ESPN key (migration happened).
+        self.assertEqual(picks[0][0], "espn:-16002",
+                         f"pick should be migrated to espn:-16002, got {picks[0][0]}")
+        self.assertEqual(picks[0][2], 10, "pick price should be $10")
+
+        # The defense is in the sold dict (not in available).
+        sold = page.evaluate("DraftApp.app.calc.derived.sold['espn:-16002']")
+        self.assertIsNotNone(sold, "espn:-16002 must appear in calc.derived.sold after migration")
+        fp_in_sold = page.evaluate("DraftApp.app.calc.derived.sold['fp:8030']")
+        self.assertIsNone(fp_in_sold, "fp:8030 must NOT appear as a separate sold entry")
+
+        # The sold defense must not appear as an available player.
+        available = page.evaluate("DraftApp.app.calc.derived.available")
+        self.assertNotIn("espn:-16002", available, "defense should not be in available after being sold")
+        self.assertNotIn("fp:8030", available, "old fp key should not appear in available")
+
+        # Total number of DST entries in the model is exactly the number in the bundle
+        # (no phantom duplicate from the old key).
+        dst_count = page.evaluate(
+            "Object.values(DraftApp.app.model.pos).filter(p => p === 'DST').length")
+        # The fixture bundle has 16 DST players, one of which got key espn:-16002.
+        self.assertEqual(dst_count, 16, f"expected 16 DSTs, got {dst_count}")
+
+        self.assertEqual(errors, [], f"page errors: {errors}")
+
+
 if __name__ == "__main__":
     unittest.main()
