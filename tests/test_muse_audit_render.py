@@ -3,8 +3,8 @@
 1. JEG-1806: one typed team, with and without a saved league. Every reader (header chip, DDF.league, "Viewing as",
    Edit teams, Add your league) names the same league, and what was typed stays stored.
 2. JEG-1809: the "Data updated" chip on Values is the data's own time in Central, on both builds.
-3. JEG-1814: Find a player names a known status on both builds, also for a free agent still listed with a team, and
-   says nothing when the status is only inferred.
+3. JEG-1814: Find a player names a known status on both builds, and says nothing when the status is only inferred. A
+   known free agent reads "Free agent" with no team, also when his row still has one.
 4. JEG-1815: switching platform keeps a Sleeper username typed while ESPN was selected, clears one going to ESPN, and
    never looks a username up as an ESPN league. Typed, pasted, loaded, and after the Back button.
 
@@ -308,12 +308,28 @@ class ValuesOnBothBuildsTest(Browser):
                         self.skipTest(f"no player on the page with {kind}")
                     page.evaluate("k => DDFValues.find.pick(DDFValues.D.find(p => String(p.key) === k).key)", r["key"])
                     page.wait_for_function("n => (document.getElementById('vfind-name') || {textContent: ''}).textContent.includes(n)", arg=r["name"])
-                    named = page.locator(".vfind-rs").all_inner_texts()
-                    known = r["status"] != "active_roster" and not r["inferred"]
-                    self.assertEqual([r["label"]] if known else [], named, r)
-                    if known and r["team"]:
-                        self.assertIn(f"{r['team']} · {r['label']}", page.inner_text(".vfind-ctx"))
+                    free = r["status"] == "free_agent"
+                    named = r["status"] != "active_roster" and not r["inferred"] and not free
+                    self.assertEqual([r["label"]] if named else [], page.locator(".vfind-rs").all_inner_texts(), r)
+                    want = ["Free agent"] if free else [r["team"], r["label"]] if named else [r["team"]]
+                    line = page.inner_text(".vfind-ctx").split(" · ")
+                    self.assertEqual(want, line[:len(want)], r)
+                    self.assertTrue(line[len(want)].startswith("WEEK"), f"nothing else before the week: {line}")
             self.assertEqual([], page.errors)
+
+    def test_a_free_agent_in_the_cards_list_has_no_team_either(self):
+        for build in self.bases:
+            with self.subTest(build=build):
+                page = self.values(build)
+                # Two players next to each other above 0.0, made free agents whose rows still have a team.
+                me, other = page.evaluate("""() => { const a = DDFValues.D.filter(p => p.team && ['QB','RB','WR','TE'].includes(p.pos) && Math.round(p.ddf * 10) > 0).sort((x, y) => y.ddf - x.ddf).slice(5, 7);
+                  a.forEach(p => { p.rs = 'Free agent' }); DDFValues.find.pick(a[0].key); return a.map(p => ({key: String(p.key), team: p.team})); }""")
+                page.click("#vfind-card [data-band='10']")
+                page.wait_for_selector("#vfind-card .vfind-self")
+                self.assertTrue(page.inner_text(".vfind-self .vfind-meta").startswith("Free agent · #"))
+                row = page.locator(f"#vfind-card .vfind-rows button[data-key='{other['key']}']")
+                self.assertTrue(row.locator(".vfind-meta").inner_text().startswith("Free agent · #"))
+                self.assertIn(", free agent, DDF Value", row.get_attribute("aria-label"))
 
 
 if __name__ == "__main__":

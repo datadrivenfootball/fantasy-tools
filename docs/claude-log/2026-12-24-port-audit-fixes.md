@@ -23,6 +23,9 @@ review of PR #2776. JEG-1810 was already in main (#2739). JEG-1812 went to its o
 - The Central-time build tag was undone. Jeremy's JEG-1809 answer (2026-12-10: A) was about the chip only.
 - No status is shown when it is inferred: the site has no approved wording for a guessed status.
 
+- A known free agent reads "Free agent" with no team on the Find a player card. 17 rows still carry a team that Sleeper's
+  identity file no longer gives; that data is a separate ticket, and the card does not repeat it.
+
 ### Verified (check named)
 
 - `tests/registry/run.py --shard 5`: 12 of 12 commands pass, with the four new files and no skips.
