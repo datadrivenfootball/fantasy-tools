@@ -13,19 +13,27 @@ values did not load. Learn kept its error on screen after going back to settings
 
 ### Verified (check named)
 One-cell public build (ppr-12-sf0-q1w2f1-b7) of site build tv-20261216-1951-ea030aadd, headless Chromium.
-- `tests.test_public_site_render`: 10 passed. The six new tests cover the message on all eight pages at 1280 and 375 px (text,
+- `tests.test_public_site_render`: 12 passed. The eight new tests cover the message on all eight pages at 1280 and 375 px (text,
   link, no sideways scroll, no banned name), a priced league showing none, working then values, files that do not load, and
-  Learn recovering. With main's page sources all six fail. Three single breakages (failed grid file not reported, Learn not
+  Learn recovering, changing QB on Values and back, and one announcement per message. With main's page sources the first
+  six fail; the other two came with the review fixes below. Three single breakages (failed grid file not reported, Learn not
   reloading, empty parts not hidden) each fail the test meant for it.
 - `tests.test_public_build`: 29 passed, 1 skipped. The skipped one, `test_private_output_unchanged_since_base`, passed in a
-  second run with `PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD)`: each fenced file's private output equals main's.
+  second run with `PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD)`: each private file's output equals main's. At the
+  first head (30bbb8502) it failed on `ddf-engine-public.js`, a file the private site never ships; the test now skips that file.
 - `pipelines/public_privacy.py dist-public`: TOTAL 0. `build_public_site.py --counts`: every count matches its pin.
 - `test_public_engine_parity`, `test_public_data_schema`, `test_public_build_why`, `test_jeg2063_ddf_projection_fallback`,
   `test_jeg2098_missing_projection_text`, `test_jeg2102_basis_text`: pass.
 - `test_public_copy_no_vorp`: one failure, "old pill back". Not from this change: the case patches `**/v2/`, but the shell
   it opens has been `/v2-app.html` since JEG-1539, so the patch is never served. It needs its own ticket.
 
+- Independent review (Opus agent) of 30bbb8502 asked for changes. Fixed, and the new checks fail without the fixes: Values said
+  "Every value on this page is recomputed" with no values on the page; Learn's head line still named the earlier league;
+  "Working out the numbers" was announced twice on a slow load; one test could fail on a slow load; the claim above.
+
 ### Claimed, not confirmed
+- Two review points wait for the ticket's second PR, which gives these leagues values: a shared Learn link to such a league
+  points the reader at their own League settings, and League settings says the last QB starters "are priced low".
 - A screen reader reads the message: the element is `role="status"`, in the page and empty before the text arrives. No screen
   reader was run.
 - The full-grid public build was not run on the Mac; GitHub's `preview` builds it.

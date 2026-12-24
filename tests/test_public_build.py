@@ -39,6 +39,7 @@ import build_public_site as bps  # noqa: E402
 DIST = ROOT / "dist"
 REQUIRED = os.environ.get("PUBLIC_BUILD_REQUIRED") == "1"
 CELL = "ppr-12-sf0-q1w2f1-b7"
+PUBLIC_ONLY = {"app/next/ddf-engine-public.js"}   # the private site never ships it (build_next_preview.PUBLIC_ONLY)
 # A made-up address of the real one's form: its host is on no allowlist and carries a banned word.
 VALUES_URL = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/get-values-public"
 # Pages that show Market Consensus (Values: Rank by, series, table, card; Learn: the glossary term; Find and Build:
@@ -274,7 +275,7 @@ class PrivateOutputTest(unittest.TestCase):
         # Files changed in app/ between base and HEAD (web extensions only, no dist outputs).
         diff = subprocess.run(["git", "diff", "--name-only", base, "HEAD", "--", "app/next/", "app/v2/"],
                               cwd=ROOT, capture_output=True, text=True)
-        changed = [l for l in diff.stdout.splitlines() if Path(l).suffix in (".html", ".js", ".css")]
+        changed = [l for l in diff.stdout.splitlines() if Path(l).suffix in (".html", ".js", ".css") and l not in PUBLIC_ONLY]
         # Also include all currently fenced files even if not changed in this PR (original coverage).
         candidates = sorted(set(changed) | set(self.files))
         old = {}
