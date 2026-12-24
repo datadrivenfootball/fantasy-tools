@@ -1,8 +1,8 @@
 {
-  "run_at": "2026-12-24T05:56:19.994291+00:00",
+  "run_at": "2026-12-24T06:22:23.406978+00:00",
   "nfl_week": 16,
   "sources": {
-    "usatoday": "HELD at stage 'review' (red, review hold): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
     "fantasycalc": "promoted 3/3",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
@@ -10,11 +10,14 @@
     "cbsros": "promoted 1/1",
     "razzball": "promoted 1/1"
   },
-  "failed": [],
-  "success": true,
-  "outcome": "published_with_holds",
+  "failed": [
+    "post_rebuild_validation"
+  ],
+  "success": false,
+  "outcome": "failed",
   "held": [
     "cbs",
+    "cbsros",
     "espn",
     "fantasycalc",
     "fantasypros",
@@ -53,9 +56,9 @@
       "rolled_back": 0
     },
     "usatoday": {
-      "detail": "usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
-      "reason": "review hold",
-      "stage": "review",
+      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
+      "reason": "failed at stage 'promote'",
+      "stage": "promote",
       "kept_section": {
         "present": true,
         "week_designated": "Week 12",
@@ -91,6 +94,19 @@
       "hold_severity": "amber",
       "week": 16
     },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1065/1065 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 23 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Blake Whiteheart, Cade Stover, Cameron Latu, E.J. Jenkins, Emari Demercado, Foster Moreau, Harris",
+      "hold_severity": "amber",
+      "week": 16
+    },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
@@ -110,14 +126,14 @@
     "usatoday": {
       "source": "usatoday",
       "status": "held",
-      "stage": "review",
-      "detail": "usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+      "stage": "promote",
+      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
-      "held": true,
-      "held_reason": "review hold",
-      "failed_stage": "review",
+      "held": false,
+      "held_reason": "failed at stage 'promote'",
+      "failed_stage": "promote",
       "rolled_back": 0,
       "rolled_back_records": [],
       "kept_section": {
@@ -348,6 +364,24 @@
   "fidelity_holds": {
     "fantasycalc": "fidelity: publisher_vs_stored",
     "espn": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
+  },
+  "post_rebuild_validation": {
+    "status": "failed",
+    "command": "make validate-data",
+    "failed_tests": [
+      "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs"
+    ],
+    "assertions": [
+      "AssertionError: Lists differ: ['no saved week to check'] != []"
+    ],
+    "breaches": [],
+    "make_targets": [
+      "data-gate"
+    ],
+    "detail": "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs\nAssertionError: Lists differ: ['no saved week to check'] != []",
+    "recorded_at": "2026-12-24T06:29:07.815971+00:00",
+    "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
