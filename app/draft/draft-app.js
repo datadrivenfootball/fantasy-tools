@@ -15,7 +15,10 @@
 (function (root) {
   "use strict";
 
-  var C = root.DraftCore, D = root.DraftData;
+  var C = root.DraftCore, D = root.DraftData, T = root.DraftTendencies, A = root.AnalystPaste;
+  // Phase 2 flags (JEG-1958): ?beta=nominations shows the nomination panel
+  // (JEG-1676). With the flag off nothing below draws or computes.
+  var F = root.DraftFlags, N = root.DraftNominations;
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -26,7 +29,11 @@
   var app = { bundle: null, lineup: null, model: null, fixedModel: false, state: null, calc: null, sel: null, bid: "",
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
-    token: null, now: null, bound: false, linkError: null, refusal: null };
+    token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
+    tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null };
+
+  // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
+  var ANALYST_THRESHOLD = 20;
 
   // ---------------------------------------------------------------- helpers
   function esc(s) {
@@ -90,15 +97,117 @@
     });
   }
 
+  // Migrate old keys (e.g. FantasyPros DST keys before the team-code join of
+  // JEG-2131) to the canonical keys that the current bundle uses.
+  //
+  // keyAliases: { oldKey: newKey } from bundle.keyAliases.
+  //
+  // Collision rule: if both the old key and the new key are already present
+  // in the same field, the new key's value wins and the old key entry is
+  // dropped, wherever it sits in the list.
+  // A second sale of the same defense is never created.
+  //
+  // The migration writes through to app.state in place and runs every time
+  // rebuild() is called, but it is a no-op when no old keys are present (the
+  // common case after a fresh draft), so there is no loop or history loss.
+  function migrateStateKeys(state, keyAliases) {
+    if (!keyAliases || !state) return;
+    var aliases = keyAliases; // { oldKey -> newKey }
+
+    // picks: [[key, team, price, ?keeper], ...]
+    // Replace old keys; if the new key is already present, drop the old entry.
+    var seenPick = Object.create(null);
+    state.picks.forEach(function (p) { seenPick[p[0]] = true; });
+    state.picks = state.picks.reduce(function (acc, p) {
+      var key = p[0], canon = aliases[key];
+      if (!canon) { acc.push(p); return acc; } // not an alias, keep as-is
+      if (seenPick[canon]) return acc; // new key already has a pick → drop the alias entry
+      // Replace the old key with the canonical key; mark the new key seen.
+      var migrated = [canon, p[1], p[2]];
+      if (p[3] !== undefined) migrated.push(p[3]);
+      seenPick[canon] = true;
+      acc.push(migrated);
+      return acc;
+    }, []);
+
+    // overrides: { key: value }
+    // Process canonical keys first so we know what already exists.
+    var newOverrides = {};
+    Object.keys(state.overrides || {}).forEach(function (k) {
+      if (!aliases[k]) newOverrides[k] = state.overrides[k]; // keep non-alias keys as-is
+    });
+    Object.keys(state.overrides || {}).forEach(function (k) {
+      var canon = aliases[k];
+      if (!canon) return; // already handled above
+      // new key wins if already present, otherwise migrate old value
+      if (newOverrides[canon] === undefined) newOverrides[canon] = state.overrides[k];
+    });
+    state.overrides = newOverrides;
+
+    // manualTargets: { key: 1 }
+    var newTargets = {};
+    Object.keys(state.manualTargets || {}).forEach(function (k) {
+      var canon = aliases[k];
+      newTargets[canon || k] = 1;
+    });
+    state.manualTargets = newTargets;
+
+    // manualFades: { key: 1 }
+    var newFades = {};
+    Object.keys(state.manualFades || {}).forEach(function (k) {
+      var canon = aliases[k];
+      newFades[canon || k] = 1;
+    });
+    state.manualFades = newFades;
+  }
+
   function rebuild() {
+    if (app.bundle && app.bundle.keyAliases && app.state) {
+      migrateStateKeys(app.state, app.bundle.keyAliases);
+    }
     if (!app.fixedModel) app.model = C.buildModel(app.bundle, app.state.league, app.state.overrides, app.lineup);
     recompute();
   }
 
+  // Returns {key: "target"|"fade"} from analyst paste + manual overrides.
+  function computeAnalystSignals() {
+    var A = root.AnalystPaste;
+    if (!A || !app.model || !app.state) return {};
+    var ours = app.model.prices.ours || {};
+    var ourKeys = Object.keys(ours).sort(function (a, b) {
+      var d = (ours[b] || 0) - (ours[a] || 0);
+      return d !== 0 ? d : (a < b ? -1 : 1);
+    });
+    var ourRank = {};
+    ourKeys.forEach(function (k, i) { ourRank[k] = i + 1; });
+    var analystRanks = {};
+    var paste = app.state.analystRanksPaste || "";
+    if (paste) {
+      var parsed = A.parsePaste(paste, app.model.players);
+      analystRanks = parsed.ranks;
+    }
+    var signals = {};
+    Object.keys(analystRanks).forEach(function (k) {
+      var our = ourRank[k], analyst = analystRanks[k];
+      if (!our) return;
+      var delta = analyst - our; // positive: analyst ranks lower, we rank higher → target
+      if (delta >= ANALYST_THRESHOLD) signals[k] = "target";
+      else if (delta <= -ANALYST_THRESHOLD) signals[k] = "fade";
+    });
+    // Manual overrides take precedence.
+    Object.keys(app.state.manualTargets || {}).forEach(function (k) { signals[k] = "target"; });
+    Object.keys(app.state.manualFades || {}).forEach(function (k) { signals[k] = "fade"; });
+    return signals;
+  }
+
   function recompute() {
     app.calc = C.board(app.state, app.model);
+    app.heat = tendHeat();
+    app.noms = nominationsOn() ? nominations() : null;
+    app.opp = opponentsOn() ? opponentBoardData() : null;
     var avail = app.calc.derived.available;
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
+    app.analystSignals = computeAnalystSignals();
   }
 
   // After any change to the draft state: recompute, redraw, time it, save.
@@ -119,12 +228,27 @@
   // address bar and localStorage, and app.saving is the newest save, so a
   // copy right after a change waits for it.
   var saveSeq = 0;
+
+  // Returns the encoded beta string for the current flags, or "" if flags are off.
+  function currentBeta() { return F && app.flags ? F.encode(app.flags) : ""; }
+
+  // The address without its fragment. `beta` follows the flags; every other
+  // query param is left exactly as it was, and so is an address with no beta.
+  function pageUrl(beta) {
+    var url = String(root.location.href).split("#")[0], at = url.indexOf("?");
+    var params = at < 0 ? [] : url.slice(at + 1).split("&");
+    var kept = params.filter(function (p) { return !/^beta(=|$)/.test(p); });
+    if (!beta && kept.length === params.length) return url;
+    if (beta) kept.push("beta=" + beta);
+    return (at < 0 ? url : url.slice(0, at)) + (kept.length ? "?" + kept.join("&") : "");
+  }
+
   function saveLink() {
     var seq = ++saveSeq;
     app.saving = C.encodeState(app.state).then(function (token) {
       if (seq !== saveSeq) return null;
       app.token = token;
-      try { root.history.replaceState(null, "", "#s=" + token); } catch (e) { /* sandboxed frame */ }
+      try { root.history.replaceState(null, "", linkUrl()); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
       return token;
     }, function () { if (seq === saveSeq) app.token = null; return null; });
@@ -138,9 +262,15 @@
   }
   app.latestSave = latestSave;
 
-  // In the review preview the page has no address of its own to share, so
-  // the link is the "#s=" part alone (paste it under Setup to reopen).
-  function linkUrl() { return (app.preview ? "" : String(root.location.href).split("#")[0]) + "#s=" + app.token; }
+  // The link carries the beta flags (JEG-1958): in the query on the site, so
+  // ?beta= has one home. In the review preview the page has no address of its
+  // own to share, so the link is the "#s=...&beta=..." part alone (paste it
+  // under Setup to reopen).
+  function linkUrl() {
+    var beta = currentBeta();
+    if (app.preview) return "#s=" + app.token + (beta ? "&beta=" + beta : "");
+    return pageUrl(beta) + "#s=" + app.token;
+  }
 
   // ---------------------------------------------------------------- actions
   function visibleKeys() {
@@ -257,15 +387,26 @@
 
   function applyLeague(league, message) {
     if (app.state.picks.length && !confirmed("league", "Loading a league clears the " + app.state.picks.length + " sales recorded so far.")) return;
-    var overrides = app.state.overrides;
+    var overrides = app.state.overrides, tend = app.state.tend;
     app.state = C.newState(league);
     app.state.overrides = overrides;
+    if (tend) app.state.tend = tend; // league history stays with a new league (JEG-1838)
     app.sel = null;
     rebuild();
     return commit(message);
   }
   function editLeague(change) {
-    change(app.state.league);
+    var league = app.state.league, before = C.normalizeLeague(league);
+    change(league);
+    var after = C.normalizeLeague(league);
+    function mark(key, oldValue, newValue) {
+      if (oldValue !== newValue) (league.provenance || (league.provenance = {}))[key] = "edited";
+    }
+    ["name", "budget", "minBid"].forEach(function (k) { mark(k, before[k], after[k]); });
+    mark("teams", before.teams.length, after.teams.length);
+    C.SLOT_KEYS.forEach(function (k) { mark("slot." + k, before.slots[k], after.slots[k]); });
+    C.SCORING_KEYS.forEach(function (k) { mark("scoring." + k, before.scoring[k], after.scoring[k]); });
+    mark("scoring." + C.TE_PREMIUM_KEY, before.scoring[C.TE_PREMIUM_KEY] || 0, after.scoring[C.TE_PREMIUM_KEY] || 0);
     app.state = C.normalizeState(app.state);
     rebuild();
     return commit();
@@ -313,6 +454,7 @@
       '<div><span>Platform now</span><b id="block-platform">' + money1(r.platformInflated) + "</b></div></div>";
     h += '<p class="small muted" style="margin-top:6px">Pre-draft: ours ' + money1(r.ours) + ", market " + money1(r.market) + ", platform " + money1(r.platform) +
       ". Ours at the room rate " + money1(r.oursInflatedRoom) + ". My max bid $" + Math.max(0, r.myMaxBid) + ", best rival max $" + r.rivalCeiling + ".</p>";
+    h += tendLineHtml(app.sel);
     h += '<div class="bidrow"><button type="button" class="step" data-act="bid-down" aria-label="Bid down">−</button>' +
       '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$" value="' + esc(app.bid) + '">' +
       '<button type="button" class="step" data-act="bid-up" aria-label="Bid up">+</button>' +
@@ -348,26 +490,34 @@
 
   function rowsHtml() {
     var keys = visibleKeys(), h = "";
+    var withOpp = opponentsOn();
+    var cols = withOpp ? 12 : 10;
     keys.forEach(function (k) {
       var r = app.calc.rows[k], p = player(k), tier = app.model.tiers[k];
+      var sig = app.analystSignals[k];
+      var tfCell = sig === "target" ? '<span class="tf-t" title="Target: we rank them higher">▲T</span>'
+        : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
-        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span></td>" +
+        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.walkAway) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
         '<td class="r num" data-f="buy">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num wide" data-f="ours">' + money(r.oursInflated) + "</td>" +
         '<td class="r num wide" data-f="market">' + money(r.marketInflated) + "</td>" +
         '<td class="r num wide" data-f="platform">' + money(r.platformInflated) + "</td>" +
+        '<td class="wide">' + tfCell + "</td>" +
         '<td class="wide">' + (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</td>" +
-        '<td class="wide src" data-f="source">' + esc(r.source) + "</td></tr>";
+        '<td class="wide src" data-f="source">' + esc(r.source) + "</td>" +
+        (withOpp ? oppFlagCells(k) : "") +
+        "</tr>";
     });
-    return h || '<tr><td colspan="9" class="muted">No players match.</td></tr>';
+    return h || '<tr><td colspan="' + cols + '" class="muted">No players match.</td></tr>';
   }
 
   function sideHtml() {
     var inf = app.calc.inflation, s = app.state, teams = app.calc.derived.teams, maxBids = app.calc.board.maxBids;
     var usingPersonal = s.ourFactor !== "room" && inf.personal != null;
-    var h = '<div class="card"><h3>Inflation</h3><div class="row between"><div><div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' +
+    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div><div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' +
       pct(usingPersonal ? inf.personal : inf.room) + '</div><div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
       '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
       '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
@@ -421,8 +571,10 @@
     POSITIONS.forEach(function (ps) {
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
-    h += '</div><div class="tw"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
-      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">Tier</th><th class="wide">Source</th></tr></thead>' +
+    h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
+      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
+      (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
+      '</tr></thead>' +
       '<tbody id="rows">' + rowsHtml() + "</tbody></table></div>";
     var shown = visibleKeys().length, all = app.calc.derived.available.length;
     if (!app.showAll && !app.q && app.pos === "ALL" && shown < all) h += '<p class="small muted" style="margin-top:8px">Showing the top ' + shown + " of " + all + ' players. <button type="button" data-act="show-all">Show all</button></p>';
@@ -431,10 +583,21 @@
   }
 
   // ----------------------------------------------------------------- values
+  function valuesFlowHtml(league) {
+    return '<section class="card stack values-flow" aria-labelledby="v-flow-title">' +
+      '<h2 id="v-flow-title">How we build auction prices</h2><ol>' +
+      '<li>Vegas season props + FantasyPros projections</li>' +
+      '<li>Stats to fantasy points (your scoring, including ' + league.scoring.rec + ' points per reception)</li>' +
+      '<li>Roster construction for ' + league.teams.length + ' teams, VORP and adjusted VORP</li>' +
+      '<li>DDF Value (expected starts)</li><li>Our price (share of spendable auction dollars)</li>' +
+      '</ol><p class="small muted">When we have neither a fantasy projection nor enough Vegas props to build one, ' +
+      'we use the market price if available. Those prices do not go through the projection-based calculation.</p></section>';
+  }
+
   function valuesHtml() {
     var m = app.model, s = app.state, st = D.staleness(app.bundle, app.now), asOf = app.bundle.asOf || {};
     var nOver = Object.keys(s.overrides).length;
-    var h = '<div class="status"><span class="tag" id="v-updated">Updated ' + esc(asOf.pullDate || "unknown") + "</span>";
+    var h = valuesFlowHtml(s.league) + '<div class="status"><span class="tag" id="v-updated">Updated ' + esc(asOf.pullDate || "unknown") + "</span>";
     if (st.stale) h += '<span class="tag warn" id="v-stale" role="status">Stale: the daily pull is more than a day old</span>';
     if (asOf.projections) h += '<span class="tag">Projections ' + esc(asOf.projections) + "</span>";
     if (asOf.vegas) h += '<span class="tag">Vegas lines ' + esc(asOf.vegas) + "</span>";
@@ -458,6 +621,7 @@
     if (!app.vAll && !q) keys = keys.slice(0, 200);
     h += '<div class="tw"><table><thead><tr><th>#</th><th>Player</th><th class="r">Ours</th><th class="r">Market</th><th class="r">Platform</th><th class="r">Spread</th>' +
       '<th>Tier</th><th>Source</th><th>DDF Value (override)</th><th class="wide">Bye</th></tr></thead><tbody id="vrows">';
+    if (q && !keys.length) h += '<tr><td colspan="10" class="muted">No players with values match this search</td></tr>';
     keys.forEach(function (k, i) {
       var p = player(k), ours = m.prices.ours[k], mkt = m.prices.market[k], plat = m.prices.platform[k];
       var spread = ours != null && mkt != null ? ours - mkt : null;
@@ -467,7 +631,8 @@
         (sold ? " · sold $" + sold[1] : "") + "</span></td>" +
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
-        "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") + "</td>" +
+        "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") +
+          (m.tePremiumMissed && m.tePremiumMissed[k] ? ' <span class="small" data-te-premium="missed" title="No projected receptions, so this price is the market price without the TE premium">· TE premium not in this price</span>' : "") + "</td>" +
         '<td><span class="stepper' + (ovr ? " ovr" : "") + '"><button type="button" data-ovr="-1" aria-label="Lower DDF Value">−</button>' +
         '<input data-ovr-input inputmode="decimal" aria-label="DDF Value for ' + esc(p.name) + '" value="' + (val == null ? "" : (Math.round(val * 10) / 10).toFixed(1)) + '">' +
         '<button type="button" data-ovr="1" aria-label="Raise DDF Value">+</button></span>' +
@@ -518,6 +683,22 @@
   }
 
   // ------------------------------------------------------------------ setup
+  function settingSourceTag(league, key) {
+    var source = league.provenance && league.provenance[key];
+    var tag = ["imported", "assumed", "default", "edited"].indexOf(source) < 0 ? ""
+      : ' <span class="small muted" data-setting-source="' + source + '">(' + source + ')</span>';
+    return tag + notInValuesTag(league, key);
+  }
+
+  // A setting that is set but that the values on screen were built without
+  // (a fixed model, or a build from before the setting existed). Only TE
+  // premium can be in that state: the build marks it applied with tePremiumMissed.
+  function notInValuesTag(league, key) {
+    if (key !== "scoring." + C.TE_PREMIUM_KEY || !league.scoring[C.TE_PREMIUM_KEY]) return "";
+    if (app.model && !app.fixedModel && app.model.tePremiumMissed) return "";
+    return ' <span class="small" style="color:var(--attention-text);font-weight:600" data-setting-source="not-in-values">(not in values yet)</span>';
+  }
+
   function setupHtml() {
     var s = app.state, lg = s.league, su = app.setup, teams = app.calc.derived.teams;
     var h = '<div class="grid2 g-wide"><div class="stack">';
@@ -539,15 +720,16 @@
     h += "</div>";
 
     h += '<div class="card stack"><h2>2. Settings</h2><div class="form">' +
-      '<label>League name<input type="text" data-lg="name" value="' + esc(lg.name) + '"></label>' +
-      '<label>Teams<input type="number" min="2" max="32" data-lg="teamCount" value="' + lg.teams.length + '"></label>' +
-      '<label>Budget per team<input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
-      '<label>Minimum bid<input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>' +
+      '<label><span>League name' + settingSourceTag(lg, "name") + '</span><input type="text" data-lg="name" value="' + esc(lg.name) + '"></label>' +
+      '<label><span>Teams' + settingSourceTag(lg, "teams") + '</span><input type="number" min="2" max="32" data-lg="teamCount" value="' + lg.teams.length + '"></label>' +
+      '<label><span>Budget per team' + settingSourceTag(lg, "budget") + '</span><input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
+      '<label><span>Minimum bid' + settingSourceTag(lg, "minBid") + '</span><input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>' +
       '<label>My team<select data-lg="me">' + lg.teams.map(function (t, i) { return '<option value="' + i + '"' + (i === s.me ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></label></div>" +
       '<h3 style="margin-top:6px">Roster slots per team</h3><div class="form">' +
-      C.SLOT_KEYS.map(function (k) { return "<label>" + k + '<input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
+      C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
       '<h3 style="margin-top:6px">Scoring (points) · ' + esc(C.scoringLabel(lg.scoring)) + '</h3><div class="form">' +
-      SCORING_FIELDS.map(function (f) { return "<label>" + f[1] + '<input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") + "</div>" +
+      SCORING_FIELDS.map(function (f) { return "<label><span>" + f[1] + settingSourceTag(lg, "scoring." + f[0]) + '</span><input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") +
+      '<label><span>TE premium (extra per TE catch)' + settingSourceTag(lg, "scoring." + C.TE_PREMIUM_KEY) + '</span><input type="number" step="any" min="-10" max="10" data-score="' + C.TE_PREMIUM_KEY + '" value="' + (lg.scoring[C.TE_PREMIUM_KEY] || 0) + '"></label>' + "</div>" +
       (lg.notes.length ? '<p class="warn" id="league-notes">Not applied to values: ' + esc(lg.notes.join("; ")) + ".</p>" : "") + "</div>";
     h += "</div><div class=\"stack\">";
 
@@ -569,14 +751,225 @@
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
       (su.linkMsg ? '<p class="' + (su.linkOk ? "note" : "warn") + '" id="link-msg" role="status">' + esc(su.linkMsg) + "</p>" : "") +
       (su.linkShown ? '<input type="text" readonly id="link-shown" aria-label="Saved link" value="' + esc(su.linkShown) + '">' : "") + "</div>";
+
+    // Section 5: analyst target/fade
+    var analystStatus = "";
+    if (typeof A !== "undefined" && A && s.analystRanksPaste) {
+      var ap = A.parsePaste(s.analystRanksPaste, app.model.players);
+      var nT = Object.keys(app.analystSignals).filter(function (k) { return app.analystSignals[k] === "target" && !s.manualTargets[k]; }).length;
+      var nF = Object.keys(app.analystSignals).filter(function (k) { return app.analystSignals[k] === "fade" && !s.manualFades[k]; }).length;
+      analystStatus = '<p class="note small" id="analyst-status">' +
+        ap.n + ' line' + (ap.n === 1 ? '' : 's') + ' read · ' + Object.keys(ap.ranks).length + ' matched · ' +
+        (ap.unmatched.length ? ap.unmatched.length + ' unmatched · ' : '') +
+        nT + ' target' + (nT === 1 ? '' : 's') + ', ' + nF + ' fade' + (nF === 1 ? '' : 's') + '</p>';
+    }
+    var tKeys = Object.keys(s.manualTargets || {});
+    var fKeys = Object.keys(s.manualFades || {});
+    h += '<div class="card stack"><h2>5. Analyst target/fade</h2>' +
+      '<p class="small muted">Paste any analyst\'s rankings as a numbered list. Where our rank is 20+ spots higher, they\'re a target; 20+ spots lower, a fade. Shown as ▲T / ▼F on the board.</p>' +
+      '<textarea id="analyst-paste" aria-label="Analyst rankings" placeholder="Paste an analyst\'s rankings here (numbered list, one player per line)">' + esc(s.analystRanksPaste || "") + "</textarea>" +
+      analystStatus +
+      (s.analystRanksPaste ? '<div class="row"><button type="button" data-act="analyst-clear">Clear</button></div>' : "") +
+      '<h3 style="margin-top:10px">Manual targets</h3>' +
+      (tKeys.length ? '<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">' + tKeys.map(function (k) {
+        var nm = (app.model.players[k] && app.model.players[k].name) || k;
+        return '<span class="chip on" style="background:var(--selected)">' + esc(nm) +
+          ' <button type="button" data-act="rm-target" data-key="' + esc(k) + '" style="border:0;background:transparent;padding:0 0 0 4px;min-height:0;cursor:pointer;font-size:14px" aria-label="Remove target">×</button></span>';
+      }).join("") + "</div>" : '<p class="small muted">None added.</p>') +
+      '<div class="row"><input type="text" id="add-target-input" placeholder="Player name" aria-label="Player to target" style="flex:1 1 160px"><button type="button" data-act="add-target">Add target</button></div>' +
+      '<h3 style="margin-top:10px">Manual fades</h3>' +
+      (fKeys.length ? '<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">' + fKeys.map(function (k) {
+        var nm = (app.model.players[k] && app.model.players[k].name) || k;
+        return '<span class="chip" style="background:var(--attention);border-color:var(--attention-text)">' + esc(nm) +
+          ' <button type="button" data-act="rm-fade" data-key="' + esc(k) + '" style="border:0;background:transparent;padding:0 0 0 4px;min-height:0;cursor:pointer;font-size:14px" aria-label="Remove fade">×</button></span>';
+      }).join("") + "</div>" : '<p class="small muted">None added.</p>') +
+      '<div class="row"><input type="text" id="add-fade-input" placeholder="Player name" aria-label="Player to fade" style="flex:1 1 160px"><button type="button" data-act="add-fade">Add fade</button></div>' +
+      "</div>";
+
+    h += tendHtml();
     h += "</div></div>";
     return h;
+  }
+
+  // ------------------------------------------------- tendencies (JEG-1838)
+  // Setup section 5: past auctions pasted here set the room's starting heat
+  // (draft-tendencies.js), which fades as this draft's sales come in. With
+  // none loaded nothing here draws and the board is unchanged.
+  function signedPct(f) { return f == null ? "–" : (f >= 1 ? "+" : "−") + Math.round(Math.abs(f - 1) * 100) + "%"; }
+  function tendHeat() {
+    if (!T || !app.state.tend || !app.state.tend.length) return null;
+    return T.heat(app.state, app.model, C);
+  }
+  // The board's players in the shape the auction paste matches against.
+  function tendPlayers() {
+    var src = app.bundle && app.bundle.players && app.bundle.players.length ? app.bundle.players
+      : Object.keys(app.model.players).map(function (k) { return app.model.players[k]; });
+    return src.filter(function (p) { return p && p.key != null; })
+      .map(function (p) { return { player_key: p.key, name: p.name, pos: p.pos === "DST" ? "DEF" : p.pos, team: p.team || "" }; });
+  }
+  function tendRead() {
+    var text = app.tend.paste;
+    if (!String(text || "").trim()) { app.tend.read = { ok: false, msg: "Paste a past auction's results page first." }; return render(); }
+    if ((app.state.tend || []).length >= T.MAX_DRAFTS) { app.tend.read = { ok: false, msg: "Up to " + T.MAX_DRAFTS + " past auctions. Remove one first." }; return render(); }
+    var label = app.tend.label.trim() || "Past auction " + ((app.state.tend || []).length + 1);
+    var r = T.readPast(text, tendPlayers(), { budget: app.state.league.budget, label: label });
+    var c = r.counts;
+    var summary = "Read " + r.used + " sales (QB " + c.QB + ", RB " + c.RB + ", WR " + c.WR + ", TE " + c.TE + ")" +
+      ". Left out: " + r.kdef + " K/DEF, " + r.keepers + " keeper" + (r.keepers === 1 ? "" : "s") + "." +
+      (r.unreadUsed ? " " + r.unreadUsed + " not on our player list counted by the position on the line." : "") +
+      (r.draft.budget !== app.state.league.budget ? " Past budget $" + Math.round(r.draft.budget) + ", put on this league's $" + app.state.league.budget + "." : "");
+    if (!r.ok) {
+      app.tend.read = { ok: false, msg: (r.used ? summary + " " : "") + "Not loaded: " + (r.errors.length ? r.errors.length + " line" + (r.errors.length === 1 ? "" : "s") + " could not be read." : "no sales found."),
+        errors: r.errors.slice(0, 6).map(function (e) { return (e.lineNo ? "line " + e.lineNo + ": " : "") + e.reason + (e.text ? " (" + e.text + ")" : ""); }) };
+      return render();
+    }
+    app.state.tend = (app.state.tend || []).concat([r.draft]);
+    app.tend.paste = ""; app.tend.label = "";
+    app.tend.read = { ok: true, msg: label + ": " + summary };
+    return commit("League history loaded: " + label + ".");
+  }
+  function tendDrop(i) {
+    var list = (app.state.tend || []).slice();
+    if (!list[i]) return;
+    var label = list[i].label;
+    list.splice(i, 1);
+    if (list.length) app.state.tend = list; else delete app.state.tend;
+    app.tend.read = null;
+    return commit("Removed " + label + " from league history.");
+  }
+  function tendHtml() {
+    var td = app.tend || { paste: "", label: "", read: null };
+    var h = '<div class="card stack" id="tend-card"><h2>6. League tendencies</h2><p class="small muted">Paste a past auction\'s results page from this league (Yahoo, ESPN or Sleeper: select all, copy, paste). ' +
+      "Each past price is compared with this season's market at the same position rank, so a past year needs no market of its own. Keepers and K/DEF are left out. " +
+      "The result is the room's starting heat by position and rank band. It fades as this draft's own sales come in (weight n / (n + 3) for n sales at the position). Optional: with none loaded the board is unchanged.</p>" +
+      '<div class="row"><input type="text" id="tend-label" placeholder="Label, e.g. 2025 auction" aria-label="Past auction label" maxlength="40" style="flex:1 1 200px" value="' + esc(td.label) + '"></div>' +
+      '<textarea id="tend-paste" aria-label="Past auction results page text" placeholder="Paste a past auction results page here">' + esc(td.paste) + "</textarea>" +
+      '<div class="row"><button type="button" data-act="tend-read">Read past auction</button></div>';
+    var rd = td.read;
+    if (rd) {
+      h += '<p class="' + (rd.ok ? "note" : "warn") + '" id="tend-msg" role="status">' + esc(rd.msg) + "</p>";
+      if (rd.errors && rd.errors.length) h += '<ul class="small warn" id="tend-errors">' + rd.errors.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul>";
+    }
+    var hx = app.heat;
+    if (!hx) {
+      if (app.state.tend && app.state.tend.length) h += '<p class="small muted" id="tend-nomarket">No market prices in this season\'s data, so league history cannot be compared yet.</p>';
+      return h + "</div>";
+    }
+    h += '<div class="row" id="tend-drafts">' + hx.drafts.map(function (d, i) {
+      var n = T.SKILL.reduce(function (t, p) { return t + d[p].length; }, 0);
+      return '<span class="chip on">' + esc(d.label) + " · " + n + ' sales <button type="button" data-tend-drop="' + i + '" aria-label="Remove ' + esc(d.label) + '">×</button></span>';
+    }).join("") + "</div>";
+    h += '<div class="tw"><table id="tend-table"><thead><tr><th>Position and rank</th><th class="r">Paid vs market</th><th class="r">Past sales</th>' +
+      '<th class="r">Prior</th><th class="r">This draft</th><th class="r">Heat now</th><th class="r">From history</th></tr></thead><tbody>';
+    T.SKILL.forEach(function (pos) {
+      var bp = hx.byPos(pos);
+      bp.bands.forEach(function (b) {
+        if (!b.n) return;
+        var per = hx.drafts.length > 1 ? ' <span class="small muted">' + b.per.map(function (e) { return esc(e.label) + " " + signedPct(e.raw); }).join(" · ") + "</span>" : "";
+        h += '<tr data-tend="' + pos + " " + b.label + '"><td>' + pos + " " + b.label + per + '</td><td class="r num ' + (b.raw > 1 + T.LINE_MIN_GAP ? "dn" : b.raw < 1 - T.LINE_MIN_GAP ? "up" : "") + '">' + signedPct(b.raw) +
+          '</td><td class="r num">' + b.n + '</td><td class="r num">' + signedPct(b.factor) + '</td><td class="r num">' +
+          (bp.n ? signedPct(bp.liveRatio) + " (" + bp.n + ")" : "–") + '</td><td class="r num"><b>×' + b.heat.toFixed(2) + '</b></td><td class="r num">' + Math.round((1 - bp.weight) * 100) + "%</td></tr>";
+      });
+    });
+    h += "</tbody></table></div>" +
+      '<p class="small muted">Paid vs market: what this league paid against this season\'s market at the same position rank. Prior: the same, shrunk toward market while past sales are few (n / (n + 4)). ' +
+      "This draft: what this room has paid against the opponent model's expected price so far, and how many sales. Heat now: the multiplier on the room's expected price for that band (within a band, a player's tier can move it further). " +
+      "From history: the share of the heat still coming from past auctions. The board card's league-history note disappears once the draft settles (" + T.SETTLED_TOTAL + " sales, or " + T.SETTLED_AT_POS + " at a position). " +
+      "Heat changes only the room's expected price; walk-away, push floor and buy limit do not use it.</p>";
+    return h + "</div>";
+  }
+  // The board card's league-history note for one player, until the draft settles.
+  function tendLineHtml(key) {
+    if (!app.heat || !key) return "";
+    var a = app.heat.at(key);
+    if (!a || !a.line) return "";
+    var es = C.engineState(app.state, app.model, app.calc.derived);
+    var withH = E().opponentModel(es, key, { tendency: T.hookFor(app.heat, key) }).clearing;
+    var without = E().opponentModel(es, key, {}).clearing;
+    var nd = app.heat.drafts.length;
+    return '<p class="small note" id="tend-line">League history (' + nd + " draft" + (nd > 1 ? "s" : "") + "): " + esc(a.label) + " went <b>" +
+      Math.round(Math.abs(a.priorRaw - 1) * 100) + "% " + (a.priorRaw > 1 ? "over" : "under") + "</b> market. Room heat ×" + a.heat.toFixed(2) + ", " +
+      Math.round(a.fromPrior * 100) + "% from league history" + (withH != null && without != null ? "; the room is expected to pay about " + money(withH) + " (" + money(without) + " without history)" : "") +
+      ". Shown until this draft sets its own pattern.</p>";
+  }
+  function E() { return root.DraftEngine; }
+
+  // -------------------------------------- nominations (JEG-1676, Phase 2)
+  // Top three nomination suggestions, each labeled with its play
+  // (draft-nominations.js). Only with ?beta=nominations.
+  function nominationsOn() { return !!(app.flags && app.flags.isOn("nominations") && N); }
+  function nominations() {
+    var es = C.engineState(app.state, app.model, app.calc.derived);
+    var opts = { tiers: app.model.tiers };
+    if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
+    return N.suggest(es, opts);
+  }
+  function nominationsHtml() {
+    if (!app.noms) return "";
+    var r = app.noms;
+    var h = '<div class="card" id="nominations"><h3>Nominate next</h3><p class="small muted num">' + Math.round(r.spentShare * 100) + "% of the room's money spent · " +
+      (r.early ? "early: drain and price discovery" : "buys first; drain only with no buy waiting") + "</p>";
+    if (!r.suggestions.length) return h + '<p class="small muted" id="nom-none">No play fits now.</p></div>';
+    h += '<ol class="noms">';
+    r.suggestions.forEach(function (x) {
+      h += '<li data-play="' + x.play + '"><button type="button" class="nom" data-nom="' + esc(x.key) + '"><span class="play">' + esc(x.label) + "</span> <b>" +
+        esc(player(x.key).name) + '</b> <span class="muted">' + esc(x.pos) + '</span> <span class="num muted">open ' + money(x.open) + " · stop " + money(x.stopAt) + "</span></button>" +
+        '<div class="small">' + esc(x.reason) + "</div></li>";
+    });
+    return h + "</ol></div>";
+  }
+
+  // ------------------------------------------------- opponents (JEG-1980, Phase 2)
+  // Board flags (Bid, Uncontested, Drain, Scarcity) and room clearing price from
+  // DraftEngine.opponentBoard, behind ?beta=opponents. With past auctions loaded,
+  // tendencyFor wires in room heat per JEG-1940.
+  function opponentsOn() { return !!(app.flags && app.flags.isOn("opponents")); }
+  function opponentBoardData() {
+    var es = C.engineState(app.state, app.model, app.calc.derived);
+    var opts = { tiers: app.model.tiers };
+    if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
+    return E().opponentBoard(es, opts);
+  }
+  // Returns the flag badge markup for a single row (used in both the wide
+  // desktop column and the compact phone line).
+  function oppBadgeHtml(flags, words) {
+    var f = flags || {};
+    var out = "";
+    if (f.bid)         out += '<span class="opp-bid"' + (words ? "" : ' role="img" aria-label="Bid"') + ' title="Bid: our walk-away is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
+    if (f.uncontested) out += '<span class="opp-unc"' + (words ? "" : ' role="img" aria-label="Uncontested"') + ' title="Uncontested: at most one rival with money who needs a starter at this position">'                     + (words ? "Uncontested" : "U") + "</span>";
+    if (f.drain)       out += '<span class="opp-drn"' + (words ? "" : ' role="img" aria-label="Drain"') + ' title="Drain: two or more rivals willing to outbid our walk-away who need a starter here">'                  + (words ? "Drain"       : "D") + "</span>";
+    if (f.scarcity)    out += '<span class="opp-sca"' + (words ? "" : ' role="img" aria-label="Scarcity"') + ' title="Scarcity: rivals needing a starter at this position outnumber players left in the top remaining tier">' + (words ? "Scarcity"    : "S") + "</span>";
+    return out;
+  }
+  // Returns the HTML cells for one row in the board table when the opponents
+  // flag is on: a wide flags column (desktop) and a wide room-price column.
+  // A cheap-room clearing price (walk-away >= clearing + $2, JEG-1957) is
+  // marked with a title.
+  function oppFlagCells(key) {
+    var row = app.opp && app.opp[key];
+    var f = row ? row.flags : {};
+    var clearing = row && row.clearing != null ? money(row.clearing) : "";
+    var priceHtml = (row && row.cheapRoom != null)
+      ? '<span class="opp-cheap" title="Cheap room: our walk-away exceeds this clearing price by $2 or more">' + clearing + "</span>"
+      : clearing;
+    return '<td class="wide opp-flags">' + oppBadgeHtml(f, true) + '</td>' +
+           '<td class="wide r opp-room">' + priceHtml + '</td>';
+  }
+  // Returns the compact phone badge line (hidden on desktop via CSS).
+  // Not aria-hidden: at <=700 px the wide column is display:none, so this is
+  // the only source of flag info for screen readers on mobile.
+  function oppPhoneBadges(key) {
+    var row = app.opp && app.opp[key];
+    var f = row ? row.flags : {};
+    var inner = oppBadgeHtml(f, false);
+    return inner ? '<span class="opp-phone-flags">' + inner + '</span>' : "";
   }
 
   // ----------------------------------------------------------------- render
   function render() {
     var main = $("app");
     if (!main) return;
+    if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
     var focusId = doc.activeElement && doc.activeElement.id;
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
@@ -621,12 +1014,16 @@
     });
   }
 
-  function openLink(text) {
+  // The link's flags replace the page's; a link that cannot be read changes
+  // nothing. keepFlags: a link without flags leaves the page's as they are.
+  function openLink(text, keepFlags) {
     return C.decodeLink(text).then(function (st) {
       if (!st || st.error) {
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
       }
+      var beta = F ? F.betaFromLink(text) : null;
+      if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
       app.state = st; app.sel = null; app.bid = ""; app.linkError = null;
       app.setup.linkMsg = "Draft restored: " + st.picks.length + " sale" + (st.picks.length === 1 ? "" : "s") + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
@@ -682,6 +1079,7 @@
     if (t.id === "help-open") return $("help").showModal();
     if (t.id === "help-close") return $("help").close();
     if (t.hasAttribute("data-buyer")) return sell(Number(t.getAttribute("data-buyer")));
+    if (t.hasAttribute("data-nom")) return select(t.getAttribute("data-nom"), true);
     if (t.hasAttribute("data-pos")) { app.pos = t.getAttribute("data-pos"); recompute(); return render(); }
     if (t.hasAttribute("data-vpos")) { app.vpos = t.getAttribute("data-vpos"); return render(); }
     if (t.hasAttribute("data-factor")) { app.state.ourFactor = t.getAttribute("data-factor"); return commit(); }
@@ -709,10 +1107,32 @@
     if (act === "read-paste") return readPaste();
     if (act === "copy-link") return copyLink();
     if (act === "open-link") return openLink($("open-link").value);
+    if (act === "tend-read") return tendRead();
+    if (t.hasAttribute("data-tend-drop")) return tendDrop(Number(t.getAttribute("data-tend-drop")));
     if (act === "reset-draft") {
       if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + " sales.")) { app.state.picks = []; app.sel = null; app.setup.msg = null; return commit("Sales cleared."); }
       return;
     }
+    if (act === "analyst-clear") { app.state.analystRanksPaste = ""; return commit(); }
+    if (act === "add-target" || act === "add-fade") {
+      var inp = $(act === "add-target" ? "add-target-input" : "add-fade-input");
+      var query = inp ? inp.value.trim().toLowerCase() : "";
+      if (!query) return;
+      var A2 = root.AnalystPaste;
+      var norm = A2 ? A2.normName(query) : query;
+      var found = null;
+      Object.keys(app.model.players).forEach(function (k) {
+        var p = app.model.players[k];
+        if (!found && p && p.name && (A2 ? A2.normName(p.name) : p.name.toLowerCase()) === norm) found = k;
+      });
+      if (!found) { found = Object.keys(app.model.players).filter(function (k) { var p = app.model.players[k]; return p && p.name && p.name.toLowerCase().indexOf(query) !== -1; })[0] || null; }
+      if (!found) return;
+      if (act === "add-target") { app.state.manualTargets[found] = 1; delete app.state.manualFades[found]; }
+      else { app.state.manualFades[found] = 1; delete app.state.manualTargets[found]; }
+      return commit();
+    }
+    if (act === "rm-target") { var rmKey = t.getAttribute("data-key"); if (rmKey) { delete app.state.manualTargets[rmKey]; return commit(); } return; }
+    if (act === "rm-fade") { var rmKey2 = t.getAttribute("data-key"); if (rmKey2) { delete app.state.manualFades[rmKey2]; return commit(); } return; }
     if (t.tagName === "TR" && t.getAttribute("data-key") && app.view === "board") return select(t.getAttribute("data-key"), false);
   }
 
@@ -724,6 +1144,9 @@
     else if (t.id === "league-ref") app.setup.ref = t.value;
     else if (t.id === "league-paste") app.setup.paste = t.value;
     else if (t.id === "open-link") app.setup.link = t.value;
+    else if (t.id === "analyst-paste") { app.state.analystRanksPaste = t.value; app.analystSignals = computeAnalystSignals(); render(); }
+    else if (t.id === "tend-paste") app.tend.paste = t.value;
+    else if (t.id === "tend-label") app.tend.label = t.value;
   }
 
   function onChange(e) {
@@ -741,7 +1164,13 @@
       return editLeague(function (lg) { if (v.trim()) lg.teams[tn].name = v.trim(); });
     }
     if (t.hasAttribute("data-slot")) return editLeague(function (lg) { lg.slots[t.getAttribute("data-slot")] = Number(v); });
-    if (t.hasAttribute("data-score")) return editLeague(function (lg) { if (isFinite(Number(v)) && v !== "") { lg.scoring[t.getAttribute("data-score")] = Number(v); lg.scoringLabel = C.scoringLabel(lg.scoring); } });
+    if (t.hasAttribute("data-score")) return editLeague(function (lg) {
+      if (!isFinite(Number(v)) || v === "") return;
+      var key = t.getAttribute("data-score");
+      // TE premium is held to -10..10 here, as normalizeLeague would otherwise drop it.
+      lg.scoring[key] = key === C.TE_PREMIUM_KEY ? Math.max(-10, Math.min(10, Number(v))) : Number(v);
+      lg.scoringLabel = C.scoringLabel(lg.scoring);
+    });
     var f = t.getAttribute("data-lg");
     if (f === "name") return editLeague(function (lg) { lg.name = v; });
     if (f === "minBid") return editLeague(function (lg) { lg.minBid = Number(v); });
@@ -784,6 +1213,7 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!app.state) return; // shortcuts read state; ignore keys until data loads (JEG-2039)
     var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (k === "?") { e.preventDefault(); return help.showModal(); }
     if (app.view === "board" && app.buyerMode) {
@@ -834,9 +1264,14 @@
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);
     doc.addEventListener("keydown", onKey);
+    // Commit analyst paste to the saved link when the textarea loses focus.
+    doc.addEventListener("focusout", function (e) {
+      if (e.target && e.target.id === "analyst-paste") saveLink();
+    });
     root.addEventListener("hashchange", function () {
       var token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
-      if (token && token[1] !== app.token) openLink(root.location.hash);
+      // Only the fragment changed, so the page's own ?beta= still applies.
+      if (token && token[1] !== app.token) openLink(root.location.hash, true);
     });
   }
 
@@ -844,6 +1279,9 @@
     var o = opts || root.DRAFT_PREVIEW || {};
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
+    // Flags in the fragment (a preview link) win over ?beta=.
+    var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
+    app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;
     bind();
     app.ready = loadData(o).then(function () { return loadState(o); }).then(function () {
       rebuild();
@@ -855,6 +1293,9 @@
   }
 
   var DraftApp = { init: init, app: app, ready: null, select: function (key) { app.sel = null; select(key, true); },
-    openLink: openLink, linkUrl: linkUrl };
+    openLink: openLink, linkUrl: linkUrl,
+    // Exposed for unit tests (JEG-2131).
+    migrateStateKeys: migrateStateKeys };
   root.DraftApp = DraftApp;
+  if (typeof module !== "undefined" && module.exports) module.exports = { migrateStateKeys: migrateStateKeys };
 })(typeof globalThis !== "undefined" ? globalThis : this);

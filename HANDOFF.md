@@ -19,6 +19,12 @@ below are history, including any "Codex reviews and merges" line.
 
 ## Resume here
 
+### Week 13 render gate during source holds (JEG-1882, Codex, 2026-12-06 CT)
+
+- Jeremy transferred the bug lane to Codex. The prior worktree at `ft-wt-1882` has generated changes from earlier runs. Continue from its committed stack in `.worktrees/jeg-1882-codex`, where that stack was merged with main at `10a7312ef`.
+- The draft on `claude/JEG-1882-hold-proof-render-tests` targets #1710's branch and includes its backlog and explainer fixes. The full local gate checks the stacked head. Rank-guard setup and the USO journey are included in the checks.
+- On a pass, confirm the rebuild chain is idle, retarget that same PR head to main, mark it ready and use `ci/local/merge-pr.sh`. Close #1710 with the merge commit and confirm the deploy before closing the five Linear issues. On a failure, stop and report options on JEG-1882.
+
 ### FantasyPros Week 12 ingest failed closed on an empty heading (JEG-1700, Claude, 2026-11-25 UTC): PR #1538
 
 - `trade-chart-ingest` (fantasypros) failed four times on 2026-11-24 (18:10 to 21:10 UTC):
@@ -52,8 +58,8 @@ below are history, including any "Codex reviews and merges" line.
   reads them in their own week view (`tests/_week_view.py`); test-only, no value change.
 - Next: independent `review-high-risk` review (it changes a gate assertion's count), green CI, Jeremy's yes, merge.
   The next hourly chain run then publishes Week 10. Evidence: `docs/claude-log/2026-11-10-jeg1614-view-invariants-lagging.md`.
-- Public site is https://datadrivenfootball.github.io/fantasy-tools/ (the repo moved to the
-  `datadrivenfootball` org; the jb-barrel-droid Pages URL returns 404).
+- Public site is https://ddf.galleryparkholdings.com/ (Cloudflare Pages).
+  GitHub Pages is retired (JEG-1748); the github.io addresses are dead.
 
 ### JEG-1128 seat-tier docs (Claude, 2026-10-31 UTC): PR #1075, waiting on the merge gate
 
@@ -167,7 +173,7 @@ below are history, including any "Codex reviews and merges" line.
   combined run.
 - Nov 3-4 acceptance (later job): GET live modules/comparison-chain-status.json,
   assets/comparison-sources-data.json, assets/history/index.json and week-8/week-9.json
-  under https://jb-barrel-droid.github.io/fantasy-tools/. Record build/run times and each
+  under https://ddf.galleryparkholdings.com/. Record build/run times and each
   source's week, date, fingerprint and populated values before/after. Check every scoring
   and league-size setting: >50% eligible league-specific DDF sources on 9 selects 9;
   ties/unknowns select 8. Inspect both week views: lagging sources absent from week 9,
@@ -942,7 +948,7 @@ safeguards in the same request belong to a different project, not this one
 ## 2. Repository, paths, branches
 
 - **Repo:** https://github.com/JB-barrel-droid/fantasy-tools (public). Site:
-  https://jb-barrel-droid.github.io/fantasy-tools/ (v2 pages under `/v2/`;
+  https://ddf.galleryparkholdings.com/ (v2 pages under `/v2/`;
   ops status `/modules/status.html`; value logic `/value-logic/`).
 - **Active branch:** `main`.
 - **Known checkouts (not all verified):**

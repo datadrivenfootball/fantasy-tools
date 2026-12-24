@@ -200,7 +200,6 @@ def transition_reference():
     """(Inputs, History, lagging keys, newest week) for the committed-data
     week transition replay (test_week_history.transition_overrides), read by
     the Python reference from a temporary copy of the served history."""
-    import shutil
     _render_env.ensure_built()
     sys.path.insert(0, str(ROOT / "pipelines"))
     from tests import test_week_history as W
@@ -216,8 +215,7 @@ def transition_reference():
     overrides = W.transition_overrides(lagging=lagging, pin_newest=tuple(k for k in served if k not in lagging))
     with tempfile.TemporaryDirectory() as tmp:
         hist = Path(tmp) / "history"
-        shutil.copytree(W.DIST / "assets" / "history", hist)
-        (hist / "index.json").write_text(overrides["assets/history/index.json"], encoding="utf-8")
+        W.write_replay_history(overrides, hist)
         fixture = Path(tmp) / "fixture.json"
         fixture.write_text(overrides[W.FIXTURE_ASSET], encoding="utf-8")
         yield R, R.Inputs.load(fixture), R.History(hist), lagging, W.newest_week(lagging), overrides

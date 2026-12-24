@@ -11,6 +11,7 @@ stub checks, so they pin the behaviour, not the wording.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -41,9 +42,15 @@ DECIDE_STUB = """import sys
 args = sys.argv[1:]
 print("decide espn_csv=" + args[args.index("--espn-csv") + 1])
 """
+# Stub gh: lists GH_FIXTURE/artifacts.json through the step's own --jq filter and
+# "downloads" GH_FIXTURE/<run id>.csv. Without a fixture every call fails.
 GH_STUB = """#!/bin/sh
 echo "$@" >> "$GH_CALLS"
-exit 1
+[ -n "$GH_FIXTURE" ] || exit 1
+case "$1" in
+  api) exec jq -r "$4" "$GH_FIXTURE/artifacts.json" ;;
+  run) mkdir -p "$9" && cp "$GH_FIXTURE/$3.csv" "$9/espn_projections.csv" ;;
+esac
 """
 
 
@@ -111,7 +118,7 @@ class DecideStepTest(unittest.TestCase):
         # Keep the test off the runner's real /tmp/espn-artifact.
         self.script = script_of(block).replace("/tmp/espn-artifact", str(self.extract))
         self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                    "DDF_RUNNER_ARTIFACTS": str(self.artifacts), "GH_CALLS": str(self.gh_calls),
+                    "DDF_RUNNER_ARTIFACTS": str(self.artifacts), "GH_CALLS": str(self.gh_calls), "GH_FIXTURE": "",
                     "GITHUB_REPOSITORY": "owner/repo", "FORCE": "false",
                     "GITHUB_STEP_SUMMARY": str(self.tmp / "summary.md")}
 
@@ -143,6 +150,44 @@ class DecideStepTest(unittest.TestCase):
         self.assertIn("decide espn_csv=data/inputs/espn_projections.csv", out.stdout)
         self.assertIn("no usable ESPN scrape CSV", out.stdout)
         self.assertIn("actions/artifacts?name=espn-projections", self.gh_calls.read_text())
+
+    # JEG-2145: GitHub's path tries its newest three main-branch artifacts.
+
+    def github_artifacts(self, *runs):
+        """Serve (run id, branch, expired, snapshot date) artifacts, newest first."""
+        fixture = self.tmp / "gh-fixture"
+        fixture.mkdir()
+        (fixture / "artifacts.json").write_text(json.dumps({"artifacts": [
+            {"expired": expired, "workflow_run": {"id": run, "head_branch": branch}}
+            for run, branch, expired, _ in runs]}))
+        for run, _, _, snapshot in runs:
+            (fixture / f"{run}.csv").write_text(
+                HEADER + f"Joe Burrow,joe burrow,QB,CIN,True,{snapshot} run {run}\n")
+        self.env["GH_FIXTURE"] = str(fixture)
+
+    def downloaded(self):
+        return [line.split()[2] for line in self.gh_calls.read_text().splitlines()
+                if line.startswith("run download")]
+
+    def test_next_newest_github_artifact_is_used_when_the_newest_fails(self):
+        self.github_artifacts((15, "claude/branch", False, "2026-12-01"), (14, "main", True, "2026-12-01"),
+                              (13, "main", False, "2026-11-30"), (12, "main", False, "2026-12-01"),
+                              (11, "main", False, "2026-12-01"))
+        out = self.run_step()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"decide espn_csv={self.extract}/espn_projections.csv", out.stdout)
+        self.assertIn("run 12", (self.extract / "espn_projections.csv").read_text())
+        self.assertEqual(self.downloaded(), ["13", "12"])  # not the branch's, not the expired one
+        self.assertNotIn("::warning", out.stdout)
+
+    def test_three_failing_github_artifacts_leave_the_anchor_with_a_warning(self):
+        self.github_artifacts(*[(run, "main", False, "2026-11-30") for run in (13, 12, 11)],
+                              (10, "main", False, "2026-12-01"))
+        out = self.run_step()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("decide espn_csv=data/inputs/espn_projections.csv", out.stdout)
+        self.assertIn("::warning title=bake-players::no usable ESPN scrape CSV (GitHub runs tried: 13 12 11)", out.stdout)
+        self.assertEqual(self.downloaded(), ["13", "12", "11"])
 
 
 if __name__ == "__main__":

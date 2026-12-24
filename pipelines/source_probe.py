@@ -48,7 +48,7 @@ Signals per source (measured 2026-10-08, docs/claude-log/2026-10-08-refresh-cade
                  own "Updated: <date> <time>" stamps + tables hash
 
 Usage:
-    source_probe.py probe [--sources a,b] [--state-file F | --supabase]
+    source_probe.py probe [--sources a,b] [--skip c] [--state-file F | --supabase]
                           [--dispatch-out F] [--dry-run]
     source_probe.py ack --source S --fingerprint FP [--state-file F | --supabase]
     source_probe.py show [--state-file F | --supabase]
@@ -770,6 +770,10 @@ def cmd_probe(args) -> int:
     state = store.load()
     now = datetime.now(timezone.utc)
     sources = [s.strip() for s in args.sources.split(",")] if args.sources else list(SOURCES)
+    skipped = {s.strip() for s in args.skip.split(",") if s.strip()}
+    if skipped - set(PROBES):
+        raise SystemExit(f"unknown source in --skip: {sorted(skipped - set(PROBES))}")
+    sources = [s for s in sources if s not in skipped]
     dispatches, results = [], []
     for src in sources:
         if src not in PROBES:
@@ -879,6 +883,8 @@ def main(argv: list[str] | None = None) -> int:
         g.add_argument("--supabase", action="store_true")
         if name == "probe":
             p.add_argument("--sources", default="")
+            p.add_argument("--skip", default="",
+                           help="comma-separated sources to leave out of --sources")
             p.add_argument("--dispatch-out", default="")
             p.add_argument("--out", default="",
                            help="write the JSON result lines here (stdout may carry other text)")

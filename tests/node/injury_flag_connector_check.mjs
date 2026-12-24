@@ -58,11 +58,17 @@ assert.equal(G.parseStatusScript("garbage"), null);
 // ---------- 2. get-values ----------
 const island = JSON.parse(readFileSync(join(dist, "index.html"), "utf8").match(/id="players-data"[^>]*>([\s\S]*?)<\/script>/)[1]).players;
 const STATUSES = [["Out", "Hamstring"], ["IR", "Knee"], ["Doubtful", null], ["Questionable", "Ankle"]];
-// Every other player with a Sleeper id and a team is flagged, in turn.
+// Every other player with a Sleeper id and a team is flagged, in turn, plus compare_trade's four named players, so
+// the check does not depend on where a week's data puts them in the order (JEG-1948).
+const COMPARE = { give: ["Christian McCaffrey", "Denzel Boston"], get: ["James Cook III", "Derrick Henry"] };
+const bare = (name) => name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, "");   // the site lists "James Cook", not "James Cook III"
+const named = new Set([...COMPARE.give, ...COMPARE.get].map(bare));
 const keyed = island.filter((p) => p.sleeper_id && p.team).sort((a, b) => a.player_key - b.player_key);
-const flaggedCopy = (asOf) => ({ source: "Sleeper", as_of: asOf, by_sleeper_id: Object.fromEntries(keyed.filter((_, i) => i % 2 === 0)
+for (const name of named) assert.ok(keyed.some((p) => bare(p.name) === name), `compare_trade player ${name} has no Sleeper id or team in dist`);
+const flaggedPlayers = keyed.filter((p, i) => i % 2 === 0 || named.has(bare(p.name)));
+const flaggedCopy = (asOf) => ({ source: "Sleeper", as_of: asOf, by_sleeper_id: Object.fromEntries(flaggedPlayers
   .map((p, i) => [String(p.sleeper_id), { team: p.team, pos: p.pos, injury_status: STATUSES[i % 4][0], injury_body_part: STATUSES[i % 4][1] }])) });
-const wantFlag = new Map(keyed.filter((_, i) => i % 2 === 0).map((p, i) => [p.player_key, STATUSES[i % 4]]));
+const wantFlag = new Map(flaggedPlayers.map((p, i) => [p.player_key, STATUSES[i % 4]]));
 
 let statusBody = null;   // null: 404
 globalThis.fetch = async (url) => {
@@ -143,7 +149,7 @@ const theirs = uso.find((t) => t.id === "9");
 const calls = [
   ["find_trades_league", { league_teams: leagueTeams, my_team: "Team 3", roster: LEAGUE_ROSTER, viable_only: false, limit: 20 }],
   ["find_trades", { mine: names(me).join("\n"), theirs: names(theirs).join("\n"), viable_only: false, limit: 20 }],
-  ["compare_trade", { give: "Christian McCaffrey, Denzel Boston", get: "James Cook III, Derrick Henry" }],
+  ["compare_trade", { give: COMPARE.give.join(", "), get: COMPARE.get.join(", ") }],
   ["trade_targets", { player_name: "Drake Maye", range_pct: 25 }],
 ];
 let tagged = 0;
@@ -158,9 +164,20 @@ for (const [name, args] of calls) {
   assert.ok(lines.every((l) => /\. A flag, not a stopper: the trade may not work as planned\.$/.test(l)), `${name}: ${lines[0]}`);
   tagged += tags.length;
 }
+// JEG-1718: trade_targets names at most 3 flagged players in its line and counts the rest; every one keeps its tag.
+{
+  const out = textOf(await tool(H.flags, "trade_targets", calls[3][1]));
+  const line = out.split("\n").find((l) => /^\s*Injury flag: /.test(l));
+  const flaggedNames = new Set((out.match(/^.+? \[(Out|IR|PUP|Suspended|Doubtful|Questionable)(, [^\]]+)?\]/gm) || [])
+    .map((s) => s.replace(/^Trade targets for /, "").replace(TAG, "")));
+  const spelled = (line.match(/ is /g) || []).length;
+  assert.ok(flaggedNames.size > 3, `trade_targets: want more than 3 flagged to test the cap, got ${flaggedNames.size}`);
+  assert.equal(spelled, 3, `trade_targets: ${line}`);
+  assert.match(line, new RegExp(`; ${flaggedNames.size - 3} more tagged above\\. A flag, not a stopper`), line);
+}
 // A flagged player's line names the status and body part the copy gave (Out, hamstring -> "is Out (hamstring)").
-const cmc = keyed.find((p) => p.name === "Christian McCaffrey");
-if (cmc && wantFlag.has(cmc.player_key)) {
+{
+  const cmc = keyed.find((p) => p.name === "Christian McCaffrey");
   const [s, body] = wantFlag.get(cmc.player_key);
   const out = textOf(await tool(H.flags, "compare_trade", calls[2][1]));
   const phrase = (s === "IR" ? "on IR" : s) + (body ? ` (${body.toLowerCase()})` : "");

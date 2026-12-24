@@ -31,7 +31,11 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const SITE_HOST = "jb-barrel-droid.github.io";
+// JEG-1995: the handler reads its site origin from DDF_SITE_ORIGIN (index.ts, JEG-1748). The harness
+// sets that variable in its Deno.env stub and serves dist/ for that host only, so the host the
+// handler fetches from and the host the harness allows come from one value.
+const SITE_ORIGIN = (process.env.DDF_SITE_ORIGIN || "https://ddf.galleryparkholdings.com").replace(/\/+$/, "");
+const SITE_HOST = new URL(SITE_ORIGIN).host;
 const SENTINEL = "jeg1258-"; // every header value the harness sends contains this; it must never be logged
 const HEADERS = {
   "x-forwarded-for": "", // set per client below
@@ -240,7 +244,8 @@ async function main() {
     try { body = readFileSync(file); } catch { return new Response("not found", { status: 404 }); }
     return new Response(body, { status: 200 });
   };
-  globalThis.Deno = { env: { get: () => undefined }, serve: (h) => { globalThis.__jeg1258Handler = h; } };
+  const env = { DDF_SITE_ORIGIN: SITE_ORIGIN };
+  globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { globalThis.__jeg1258Handler = h; } };
 
   // Output capture, from just before each module import to the end of its scenario: every function on
   // console (log, info, warn, error, debug, trace, dir, table, assert, ...) and every raw stdout/stderr

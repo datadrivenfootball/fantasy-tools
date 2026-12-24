@@ -8,8 +8,9 @@ evaluated rows, which leave out the kicker and defense lines a paste keeps in te
 as 13 rows against 16 spots showed 3 open spots.
 
 What we guard:
-- DDF.find.openSpots: every line a team holds counts (unmatched K/DEF too), and the league's largest roster caps the
-  settings' size. Full 15-player rosters against 16 spots have 0 open; a team one short has 1; one team alone uses the settings.
+- DDF.find.openSpots: every line a team holds counts (unmatched K/DEF too), and the largest roster a quarter of the
+  teams hold caps the settings' size. Full 15-player rosters against 16 spots have 0 open; a team one short has 1; one team
+  alone uses the settings; rivals a player short, or only part entered, do not close a real open spot.
 - find.html with a pasted league of full 15-player rosters (13 players + K and DEF lines kept apart): every pickup card names
   a drop, none reads "Nobody (open roster spot)".
 - DDF.find.pickupsLoosened: the asked basis and minimum when they list something; else the same basis at any gain, then Both
@@ -61,6 +62,8 @@ OPEN = r"""() => {
     over: O({teams: [T(17), T(15)]}, T(17), shape16),
     rivalOver: (() => { const ts = Array.from({length: 11}, () => T(13, 2)).concat([T(14, 2)]); return O({teams: ts}, ts[0], shape16); })(),
     myIr: (() => { const me = T(13, 2, 1), ts = [me].concat(Array.from({length: 11}, () => T(13, 2))); return O({teams: ts}, me, shape16); })(),
+    mixed: (() => { const S = [15, 15, 15, 15, 15, 16, 16, 16, 16, 14, 14, 14], ts = S.map(n => T(n - 2, 2)); return O({teams: ts}, ts[0], shape16); })(),
+    partial: (() => { const me = T(12, 2), ts = [me].concat(Array.from({length: 11}, () => T(3))); return O({teams: ts}, me, shape16); })(),
     held: (() => { const lg = DDF.league.current(); return lg ? lg.teams.slice(0, 3).map(t => [t.players.length + t.unmatched.length, t.notHeld]) : null; })()};
 }"""
 
@@ -90,6 +93,10 @@ def open_errors(page) -> list[str]:
         errors.append(f"one rival holding 16 (an unflagged IR) must not reopen a spot on a full 15: {r['rivalOver']}")
     if r["myIr"] != 1:
         errors.append(f"14 active plus 1 on IR in a 15-spot league has 1 open spot: {r['myIr']}")
+    if r["mixed"] != 1:
+        errors.append(f"four teams hold 16, so my 15 has 1 open spot though 15 is the most common roster: {r['mixed']}")
+    if r["partial"] != 2:
+        errors.append(f"rivals only part entered say nothing of the size: my 14 of 16 has 2 open spots: {r['partial']}")
     if r["held"] != [[15, 0], [16, 1], [16, 1]]:
         errors.append(f"the pasted IR player and the repeated kicker line hold no spot (lines, notHeld): {r['held']}")
     return errors
@@ -149,18 +156,18 @@ class WaiverOpenSpotsTest(unittest.TestCase):
                 for drop, text in cards:
                     self.assertTrue(drop, f"a full roster's pickup names no drop: {text}")
                     self.assertNotIn("open roster spot", text)
-                # the strictest choice: loosened when it lists nothing, and the selects and note say what is shown
+                # a bar no pickup clears (added here: the values are live, so any listed minimum can be met): loosened when it lists nothing, and the selects and note say what is shown
                 # both selects at once, one change event (one at a time, the first would be loosened before the second is set)
                 page.evaluate("() => { const b = document.querySelector('#pickup-basis'), m = document.querySelector('#minimum-gain');"
-                              " b.value = 'starter'; m.value = '5'; m.dispatchEvent(new Event('change', {bubbles: true})); }")
+                              " b.value = 'starter'; m.add(new Option('999 or more', '999')); m.value = '999'; m.dispatchEvent(new Event('change', {bubbles: true})); }")
                 shown = page.evaluate("() => [document.querySelector('#pickup-basis').value, document.querySelector('#minimum-gain').value,"
                                       " document.querySelectorAll('#pickup-cards [data-pickup]').length, document.querySelector('#pickup-note').dataset.loosened,"
                                       " document.querySelector('#pickup-note').textContent]")
                 basis, minimum, count, loosened, note = shown
-                self.assertEqual(loosened, "1", f"Starter gain at 5 or more lists nothing here, so it must be loosened: {note}")
+                self.assertEqual(loosened, "1", f"Starter gain at 999 or more lists nothing, so it must be loosened: {note}")
                 self.assertGreater(count, 0)
-                self.assertEqual([basis, minimum], ["starter", "5"], "loosening must not overwrite the reader's choice")
-                self.assertIn("Nothing met Starter gain at 5 or more, so this list shows", note)
+                self.assertEqual([basis, minimum], ["starter", "999"], "loosening must not overwrite the reader's choice")
+                self.assertIn("Nothing met Starter gain at 999 or more, so this list shows", note)
                 self.assertEqual(errors, [])
             finally:
                 browser.close()
@@ -172,15 +179,15 @@ class WaiverOpenSpotsTest(unittest.TestCase):
                 page, errors = self._page(browser, base, "waivers.html", full_paste_league(), width=390)
                 page.wait_for_function("() => DDF.waiversPage && DDF.waiversPage.last()", timeout=120000)
                 page.evaluate("() => { const b = document.querySelector('#adds-basis'), m = document.querySelector('#adds-min');"
-                              " b.value = 'starter'; m.value = '5'; m.dispatchEvent(new Event('change', {bubbles: true})); }")
+                              " b.value = 'starter'; m.add(new Option('999 or more', '999')); m.value = '999'; m.dispatchEvent(new Event('change', {bubbles: true})); }")
                 r = page.evaluate("() => [document.querySelector('#adds-basis').value, document.querySelector('#adds-min').value,"
                                   " document.querySelectorAll('#adds [data-pickup]').length, document.querySelector('#adds-note').dataset.loosened,"
                                   " document.querySelector('#adds-note').textContent,"
                                   " [...document.querySelectorAll('#adds [data-pickup]')].every(c => c.dataset.drop)]")
-                self.assertEqual(r[:2], ["starter", "5"], "loosening must not overwrite the reader's choice")
+                self.assertEqual(r[:2], ["starter", "999"], "loosening must not overwrite the reader's choice")
                 self.assertEqual(r[3], "1", r[4])
                 self.assertGreater(r[2], 0)
-                self.assertIn("Nothing met Starter gain at 5 or more, so this list shows", r[4])
+                self.assertIn("Nothing met Starter gain at 999 or more, so this list shows", r[4])
                 self.assertTrue(r[5], "a full roster's pickup on waivers.html names no drop")
                 self.assertEqual(errors, [])
             finally:
@@ -188,7 +195,7 @@ class WaiverOpenSpotsTest(unittest.TestCase):
 
     def test_guard_fails_on_drift(self):
         src = (DIST / "find-engine.js").read_text()
-        needle = "if (held.length >= 2) size = Math.min(size, usualRoster(held));"
+        needle = "if (seen !== null && seen >= mineHeld) size = Math.min(size, seen);"
         self.assertIn(needle, src)
         with serve(DIST, {"find-engine.js": src.replace(needle, "").encode()}) as base, self.sync_playwright() as pw:
             browser = _launch(pw)

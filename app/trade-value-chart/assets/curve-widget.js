@@ -463,6 +463,7 @@
         pos: player.pos,
         espn_ppg: player.espn_ppg || null,
         rz_ppg: player.rz_ppg || null,
+        rz_held: player.rz_held || null,
         cbsros_ppg: player.cbsros_ppg || null,
         projectionSource: player.espn_ppg ? "ESPN" : null,
         // GAP-025: ESPN projects 0 (injured/out); not set when ESPN has no row.
@@ -687,6 +688,8 @@
       const ppg = Number(raw);
       if (Number.isFinite(ppg)) values.set(playerKey, ppg);
     });
+    // Read off the same rows; a saved week's come from resolveWeekView and weekPipeline.
+    values.held = ValueModel.projectionHolds(key, [...canonicalByKey.values()]);
     return values;
   }
 
@@ -778,6 +781,7 @@
       if (!natives || !natives.size) return;
       sources[key] = {family: familyOf(key), status: included.includes(key) ? "included" : "excluded",
         values: mapToValues(natives), label: pipelineLabel(key)};
+      if (familyOf(key) === "projection") sources[key].held = natives.held || ValueModel.projectionHolds(key, null);
     });
     return ValueModel.runValuePipeline({
       setting: {...pipelineSetting(), ...(settingExtra || {})}, players: pipelinePlayers(), sources, included,
@@ -888,8 +892,11 @@
     PIPELINE_SOURCE_KEYS.forEach(key => {
       if (!(Number.isInteger(servedWeeks[key]) && servedWeeks[key] > week)) return;
       const got = doc ? weekNatives(key, week, index, doc) : {reason: docError || `no Week ${week} content saved`};
-      if (got.values) savedNatives[key] = got.values;
-      else missingSaved[key] = got.reason;
+      if (got.values) {
+        savedNatives[key] = got.values;
+        // JEG-2105: that week's own holds, so a player it does not list counts 0 and one we held is skipped.
+        if (familyOf(key) === "projection") got.values.held = ValueModel.savedWeekHolds(key, got.entry.held);
+      } else missingSaved[key] = got.reason;
     });
     const views = {};
     Object.entries(state.views).forEach(([w, view]) => {
@@ -906,8 +913,10 @@
   function publicWeekView() {
     if (!weekView) return null;
     const {savedNatives, missingSaved, servedWeeks, ...rest} = weekView;
+    // JEG-2063: the family DDF Value averages in this view ("charts" |
+    // "projections"; null before the pipeline has run).
     return {...rest, servedWeeks: {...servedWeeks}, missingSaved: {...missingSaved},
-      views: JSON.parse(JSON.stringify(weekView.views))};
+      views: JSON.parse(JSON.stringify(weekView.views)), ddf_basis: pipeline?.ddfBasis || null};
   }
 
   function computePipeline() {
@@ -1031,8 +1040,14 @@
         const dropped = [];
         runKeys.forEach(key => {
           const got = weekNatives(key, week, index, doc);
-          if (got.values) natives[key] = got.values;
-          else dropped.push({source: key, reason: got.reason});
+          if (got.values) {
+            natives[key] = got.values;
+            // JEG-2100: the saved week's holds, or this week's standing in for them.
+            const now = pipelineNatives[key] || currentNatives(key);
+            if (familyOf(key) === "projection") {
+              got.values.held = ValueModel.savedProjectionHolds(key, got.entry.held, {values: mapToValues(now), held: now.held});
+            }
+          } else dropped.push({source: key, reason: got.reason});
         });
         const included = pipelineState.included.filter(key => natives[key]);
         result = Object.keys(natives).length
@@ -1066,6 +1081,12 @@
       const why = pipelineState.runReasons[source];
       if (why === "missing from this build") return "Missing from this build";
       return `Not available for ${scoreLabel()} / ${teams} teams`;
+    }
+    // A number we hold back is not "doesn't project him" (JEG-2098). One held only in the saved week shown has no hold
+    // on his row now, so it reads without the why (JEG-2105).
+    if (pipelineNatives[source]?.held?.includes(Number(playerKey))) {
+      return ValueModel.projectionMissReason(source, pipelineLabel(source), canonicalByKey.get(Number(playerKey)))
+        || `${pipelineLabel(source)} projects this player, but we hold its number back`;
     }
     const row = result.rows[playerKey];
     if (!row) {
@@ -1125,6 +1146,12 @@
     ddf_value_projections: COMPOSITE_PROJECTION_INPUTS,
   };
   const COMPOSITE_VERSION_KEYS = Object.keys(COMPOSITE_VERSIONS);
+  // JEG-2063: the inputs a version averages this run. DDF Value (blended)
+  // averages the projections while fewer than ValueModel.MIN_CURRENT_CHARTS
+  // charts are current (the pipeline's ddfBasis); the other versions are fixed.
+  const versionFamily = (version, result = pipeline) =>
+    version === COMPOSITE_KEY && result?.ddfBasis === "projections"
+      ? COMPOSITE_VERSIONS.ddf_value_projections : COMPOSITE_VERSIONS[version];
   const isCompositeKey = key => COMPOSITE_VERSION_KEYS.includes(key);
   // The short names of the versions (VP-11): row.ddfByVersion keys, and
   // accepted by getCompositeInputs / getCompositeValues.
@@ -1207,7 +1234,7 @@
   // variant ignores the DDF blend selection (the blend lists projections only), so
   // it always uses every open trade chart and is never blank after a blend edit.
   function versionInputs(version) {
-    const family = COMPOSITE_VERSIONS[version];
+    const family = versionFamily(version);
     // JEG-1044: under a reader basis the blended version's inputs are the
     // basis' sources (any family); the charts-only and projections versions
     // are fixed (the projections version stays the equal-weight reference).
@@ -1221,7 +1248,7 @@
   const productLoadStatus = () => window.TradeValueProductData?.getLoadStatus?.() || {assets: {}, adjustmentsLoaded: false};
   function compositeInputsInfo(version = COMPOSITE_KEY) {
     version = compositeVersionOf(version);
-    const family = COMPOSITE_VERSIONS[version];
+    const family = versionFamily(version);
     const inputs = versionInputs(version);
     const excluded = [];
     family.forEach(key => {
@@ -1268,7 +1295,7 @@
       const name = COMPOSITE_VERSION_NAMES[version];
       let value, count, sources, reason;
       if (useRowValues) {
-        const inputs = COMPOSITE_VERSIONS[version];
+        const inputs = versionFamily(version);
         const finite = inputs.filter(k => Number.isFinite(row.values[k]));
         value = finite.length ? finite.reduce((s, k) => s + row.values[k], 0) / finite.length : null;
         count = finite.length;
@@ -1435,8 +1462,12 @@
       let value = sourceMaps.get(key)?.get(player.player_key);
       // VP-6.2: a player no source lists has no pipeline row; a chart that
       // prices his position still shows 0 for him (below rosterable depth).
+      // JEG-2063: while DDF Value is on the projections, a projection that
+      // prices the position does the same, so DDF Value is 0, not blank.
       const source = seriesSource(key);
-      if (value === undefined && !pipelineRow && source && familyOf(source) === "chart"
+      const zeroFamily = source && (familyOf(source) === "chart"
+        || (familyOf(source) === "projection" && pipeline?.ddfBasis === "projections"));
+      if (value === undefined && !pipelineRow && zeroFamily
           && pipeline?.sources?.[source]?.positions?.[player.pos]?.method !== undefined
           && pipeline.sources[source].positions[player.pos].method !== "no_players"
           && !(seriesField(key) === "indexed" && pipeline.sources[source].indexedFactor === null)) {
