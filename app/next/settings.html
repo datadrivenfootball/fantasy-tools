@@ -56,7 +56,10 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
 .team-page .info summary{width:17px;height:17px;line-height:15px}
 .team-page .info[open] span{position:fixed;top:auto;left:50%;transform:translateX(-50%);width:min(330px,85vw);white-space:normal;text-align:left;background:white;color:#12202c}
 .team-page .st-lblrow{display:flex;align-items:center;gap:8px}
-.st-optional{font-weight:400;font-size:14px;color:#4c5650}
+/*<public>
+@keyframes st-locked{to{opacity:.5}}
+#editor[inert]{animation:st-locked 0s .4s forwards}
+</public>*/.st-optional{font-weight:400;font-size:14px;color:#4c5650}
 .st-help{font-size:14px;color:#4c5650;line-height:1.4;margin:12px 0 0}
 /* JEG-1571 follow-up (Jeremy, 2026-11-08: "Show it as two different positions"): FLEX and SUPERFLEX are boxes in the grid, each with its eligibility */
 .team-page .st-slots label .st-elig{font-weight:400;font-size:12px;color:#4c5650;line-height:1.3;min-height:16px}.team-page .st-slots label .stepper{margin-top:auto;width:100%;box-sizing:border-box}.team-page .st-slots .stepper button,.team-page .st-slots .stepper input{min-height:44px}.team-page .st-slots .stepper button{min-width:44px}.team-page .st-slots .stepper input{padding-left:0;padding-right:0}@media(min-width:761px) and (max-width:1100px){.team-page .st-slots{grid-template-columns:repeat(4,minmax(0,1fr))}}.team-page .sf-info{display:inline-block}
@@ -147,7 +150,8 @@ if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.
   }
   document.getElementById('editor').addEventListener('input',qbPool);document.getElementById('editor').addEventListener('change',qbPool);
   document.addEventListener('ddf:link',function(){setTimeout(qbPool,0)});
-  setTimeout(qbPool,400);qbPool();
+  /*<public>window.addEventListener('ddf-values-state',qbPool);
+  </public>*/setTimeout(qbPool,400);qbPool();
   function ddfGate(btns,ok,reason,rid){
     var r=document.getElementById(rid);if(r)r.textContent=ok?'':reason;
     btns.forEach(function(b){
@@ -161,7 +165,7 @@ if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('a[aria-disabled="true"][data-href]');if(b){e.preventDefault();e.stopImmediatePropagation()}},true);
     function validate(){
     var why='';
-    if(!document.getElementById('scoring').value)why='Add a scoring format first';
+    /*<public>if(edForm.inert)why=edForm.dataset.wait;else </public>*/if(!document.getElementById('scoring').value)why='Add a scoring format first';
     else if(!document.getElementById('teams').value)why='Add the number of teams first';
     else{
       var starters=0;
@@ -177,7 +181,11 @@ if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.
   var edForm=document.getElementById('editor');
   edForm.addEventListener('input',validate);edForm.addEventListener('change',validate);
   document.addEventListener('ddf:link',function(){setTimeout(validate,0)});
-  setTimeout(validate,400);validate();
+  /*<public>// JEG-2161: until the reader's league is in, the form holds built-in settings: it cannot be changed or saved.
+  // The reason shows after 400 ms, so an ordinary load does not flash it.
+  edForm.inert=true;edForm.dataset.wait=' ';
+  setTimeout(function(){if(edForm.dataset.wait===' ')edForm.dataset.wait='Loading your league settings'},400);
+  </public>*/setTimeout(validate,400);validate();
   var fin=document.getElementById('finish-setup');
   fin.addEventListener('click',function(e){
     if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: no-preference)').matches)||!window.DDF||!DDF.celebrate)return;
@@ -227,7 +235,10 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     if (kd[0] !== 1 || kd[1] !== 1) out.kdef = kd;   // JEG-1632: 1 and 1 is the default and is not written
     return out;
   }
-  function save() {
+  /*<public>const NOT_KEPT = 'This browser is blocking site storage, so changes here will not carry over to other pages.';
+  function storageWorks() { try { localStorage.setItem('ddf.v2.storage-check', '1'); localStorage.removeItem('ddf.v2.storage-check'); return true; } catch (e) { return false; } }
+  </public>*/function save() {/*<public>
+    if ($('editor').inert) return false;</public>*/
     const f = form();
     if (!f.slots.every(n => Number.isInteger(n) && n >= 0 && n <= 20)) return false;
     const sfn = Number($('lineup-sf').value);
@@ -352,18 +363,20 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   let filling = false;   // fill() sets the form from the settings: not the reader's own change
   const touched = new Set();
   Object.keys(FIELD_INPUT).forEach(f => $(FIELD_INPUT[f]).addEventListener('change', () => { if (pasteOn && !filling) { touched.add(f); showPaste(); } }));
-  DDF.league.ready.then(c => {
+  /*<private>*/DDF.league.ready/*</private>*//*<public>(window.DDF && DDF.league ? DDF.league.settingsReady : Promise.reject(new Error('the league script did not run')))</public>*/.then(c => {
     const s = c ? c.settings : (function () { const e = DDF.engine.settings(), r = e.roster; return {scoring: e.scoring, teams: e.teams, superflex: r.SUPERFLEX > 0, superflexSlots: r.SUPERFLEX, slots: [r.QB, r.RB, r.WR, r.TE, r.FLEX, r.BENCH], kdef: [r.K, r.DST]}; })();
-    filling = true; try { fill(s); } finally { filling = false; }
+    /*<public>$('editor').inert = false;
+    </public>*/filling = true; try { fill(s); } finally { filling = false; }
     pasteOn = !!(c && c.source === 'pasted');
     showPaste();
     showImport(c);
     const std = DDF.engine.defaultRoster && DDF.engine.defaultRoster();
     if (std) $('std-roster-text').textContent = DDF.engine.rosterText(std);
-    if (!c) $('settings-status').innerHTML = 'No league added yet: these are the settings every page uses. <a href="connect.html">Add your league</a>';
-  }, e => console.error(e));
+    if (!c) $('settings-status').innerHTML = 'No league added yet: these are the settings every page uses. <a href="connect.html">Add your league</a>';/*<public>
+    if (!storageWorks()) $('settings-status').textContent = NOT_KEPT;</public>*/
+  }, e => /*<public>{ $('editor').dataset.wait = 'Your league settings did not load. Reload the page to try again.'; fire($('editor')); </public>*/console.error(e)/*<public>; }</public>*/);
   $('finish-setup').addEventListener('click', e => { if (!e.currentTarget.hasAttribute('aria-disabled')) save(); }, true);
-  $('editor').addEventListener('submit', e => { e.preventDefault(); $('settings-status').textContent = save() ? 'Settings saved.' : 'Check the position counts.'; });
+  $('editor').addEventListener('submit', e => { e.preventDefault(); $('settings-status').textContent = save() ? /*<public>!storageWorks() ? NOT_KEPT : </public>*/'Settings saved.' : 'Check the position counts.'; });
 })();
 </script>
 <script type="module">
@@ -373,7 +386,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   const box = document.getElementById('fit-notice');
   if (!box || !window.DDF || !DDF.league) return;
   const num = x => (Math.round(x * 100) / 100).toString();
-  DDF.league.ready.then(c => {
+  DDF.league./*<private>*/ready/*</private>*//*<public>settingsReady</public>*/.then(c => {
     const rec = c && c.source === 'pasted' ? DDF.state.get('pasted', null) : null, fit = rec && rec.fit;
     if (!fit) return;
     const lines = [];

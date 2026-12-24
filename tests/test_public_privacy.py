@@ -672,7 +672,7 @@ class PublicPrivacyNonBlockingFixes(unittest.TestCase):
     def test_crash_exits_2_not_1(self):
         # Old: an exception escaped as a traceback with exit 1, the same code as "found N".
         original = pp.check_dir
-        pp.check_dir = lambda root: (_ for _ in ()).throw(RuntimeError("boom"))
+        pp.check_dir = lambda root, **kw: (_ for _ in ()).throw(RuntimeError("boom"))
         try:
             with tempfile.TemporaryDirectory() as d:
                 self.assertEqual(pp.main([d]), 2)
@@ -862,6 +862,39 @@ class PublicPrivacyCLI(unittest.TestCase):
         last_line = result.stdout.strip().splitlines()[-1]
         self.assertTrue(last_line.startswith("TOTAL ") and last_line != "TOTAL 0",
                         f"expected non-zero TOTAL, got {last_line!r}")
+
+
+class PublicPrivacyValuesAddress(unittest.TestCase):
+    """JEG-2161: the public site names its own endpoint once, in the engine file. Nothing wider passes."""
+
+    URL = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/get-values-public"
+
+    def _findings(self, name: str, text: str, url: str | None = None) -> list[list[str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, name).write_text(text, encoding="utf-8")
+            return [pp.check_dir(Path(tmp), values_url=url), pp.check_denylist_only(Path(tmp), url)]
+
+    def test_only_that_address_in_that_place(self):
+        engine, line = "ddf-engine-public.js", f'var VALUES_URL="{self.URL}";'
+        self.assertEqual(self._findings(engine, line, self.URL), [[], []])
+        other = self.URL.replace("abcdefghijklmnopqrst", "zzzzefghijklmnopqrst")
+        cases = {
+            "no address given": (engine, line, None),
+            "another file": ("site.js", line, self.URL),
+            "another project": (engine, line + f'var x="{other}";', self.URL),
+            "a longer address": (engine, f'var VALUES_URL="{self.URL}?apikey=1";', self.URL),
+            "named twice": (engine, line + line, self.URL),
+            "in a sentence": (engine, f'var x="Values from {self.URL}";', self.URL),
+        }
+        for label, (name, text, url) in cases.items():
+            with self.subTest(label):
+                full, legacy = self._findings(name, text, url)
+                self.assertTrue(full, "check_dir passed it")
+                self.assertTrue(legacy, "check_denylist_only passed it")
+
+    def test_the_command_reads_the_manifest(self):
+        self.assertEqual(pp.manifest_values_url(),
+                         json.loads((ROOT / "config/public_build/manifest.json").read_text(encoding="utf-8"))["addresses"]["values_url"])
 
 
 if __name__ == "__main__":

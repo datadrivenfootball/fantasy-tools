@@ -44,6 +44,7 @@ import {
 import {
   publicAttribution, publicBody, publicInternalError, publicOvError, publicRequestError, publicWeekError,
 } from "./public-profile.ts";
+import { asOfOf, buildTagOf, checkPublicTable, planCell, publicCell, type PublicTable, readCellRequest } from "./public-cell.ts";
 
 /** Which answer a handler gives: the private site's (unchanged) or the public profile's (JEG-1906). */
 export type Profile = "private" | "public";
@@ -82,6 +83,8 @@ function siteOf(): Site {
 interface CachedBundle extends Bundle {
   meta: Record<string, unknown>;
   history: HistoryData | null;
+  /** The page's build tag (op=cell carries it, as the public site's own tables do). */
+  build: string | null;
   /** The site's share-link value reader (DDFValueLink), or null when the site does not publish it yet. */
   // deno-lint-ignore no-explicit-any
   valueLink: any | null;
@@ -181,6 +184,7 @@ async function loadBundle(inst: Instance): Promise<CachedBundle> {
     ValueModel,
     lineupConfig,
     history,
+    build: buildTagOf(html),
     valueLink,
     status,
     loadedAt: Date.now(),
@@ -473,6 +477,7 @@ export function createHandler(profile: Profile = "private"): (req: Request) => P
   const event = pub ? "get_values_public" : "get_values";
   const rateBuckets = new Map<string, { count: number; resetAt: number }>();
   const answerCache = new Map<string, { at: number; body: unknown; status?: number }>();
+  const cellCache = new Map<string, { at: number; table: PublicTable | null; ddfBasis: string | null }>();
 
   function checkRate(ip: string, limit = RATE_LIMIT): boolean {
     const now = Date.now();
@@ -483,6 +488,68 @@ export function createHandler(profile: Profile = "private"): (req: Request) => P
     }
     bucket.count++;
     return bucket.count <= limit;
+  }
+
+  /**
+   * op=cell (JEG-2161, public only): one league's table in the data/<cell>.json shape, priced by the path that writes the
+   * public site's own files (public-cell.ts). It is a complete table for the league asked for, or a refusal:
+   *   400  a spot, team count or scoring the pricing pipeline does not take (never the nearest league's values)
+   *   409  this endpoint is on another week, or on another DDF Value basis, than the page that asks
+   *   422  the pipeline gave no usable table for this league
+   *   503  a site file the values depend on did not load, so they could differ from the site's own
+   */
+  async function answerCell(req: Request, params: URLSearchParams, ip: string, cors: Record<string, string>): Promise<Response> {
+    const refuse = (status: number, code: string, error: string, more: Record<string, unknown> = {}) =>
+      Response.json({ error, code, ...more }, { status, headers: cors });
+    if (params.get("op") !== "cell") return refuse(400, "unknown_op", "op must be cell.");
+    if (req.method !== "GET") return refuse(405, "method_not_allowed", "op=cell is a GET request.");
+    const read = readCellRequest(params);
+    if (!read.ok) return refuse(400, "invalid_request", read.error);
+    const { cell, week, ddfBasis } = read.request;
+
+    const bundle = await loadBundle(inst);
+    const today = Deno.env.get("DDF_TODAY") || todayIso();
+    const { mapped, plan } = planCell(bundle, cell, today);
+    const notReady = () => refuse(503, "not_ready", "The values are not ready. Try again in a few minutes.");
+    if (!bundle.lineupConfig || !bundle.history || !plan.ok) return notReady();
+    if (week !== null && week !== plan.week) {
+      return refuse(409, "week_differs", `The values here are for ${plan.week === null ? "no week" : `Week ${plan.week}`}, not Week ${week}.`);
+    }
+    const key = `${leagueKey(mapped)}|wk=${plan.week}|${bundle.build}`;
+    let answer = cellCache.get(key);
+    if (!answer || Date.now() - answer.at > CACHE_TTL_MS) {
+      const settings = { op: "cell", scoring: mapped.scoring, teams: mapped.teams, superflex: mapped.setting.superflex,
+        custom: mapped.custom, week: plan.week };
+      if (!checkRate(`compute:${ip}`, COMPUTE_RATE_LIMIT)) {
+        logEvent({ event: `${event}.rate_limited`, limit: "compute", max: COMPUTE_RATE_LIMIT,
+          window_s: RATE_WINDOW_MS / 1000, ...settings });
+        return Response.json({ error: "rate limited", retry_after_seconds: 60 }, { status: 429, headers: cors });
+      }
+      const started = performance.now();
+      // The saved weeks the run reads: a later source's copy of this week, and the week before. A week the site lists
+      // but that did not load would quietly change the values (its sources, last week's column), so it is a refusal.
+      for (const w of new Set([plan.docWeek, plan.week === null ? null : plan.week - 1])) {
+        if (w === null) continue;
+        await loadHistoryDoc(inst.site, bundle, w);
+        if (bundle.history.index?.weeks?.[String(w)] && !bundle.history.docs[String(w)]) return notReady();
+      }
+      answer = { at: Date.now(), table: null, ddfBasis: null };
+      try {
+        const priced = publicCell({ bundle, build: bundle.build, asOf: asOfOf(bundle.detail) }, cell, today, true);
+        checkPublicTable(priced.table);
+        if (priced.table.rows.some((r) => r[1] > 0)) answer = { ...answer, ...priced };
+      } catch (e) {
+        console.error("get-values-public op=cell:", e);
+      }
+      if (cellCache.size >= ANSWER_CACHE_MAX) cellCache.delete(cellCache.keys().next().value as string);
+      cellCache.set(key, answer);
+      logEvent({ event: `${event}.compute`, ...settings, ms: Math.round(performance.now() - started) });
+    }
+    if (!answer.table) return refuse(422, "league_not_priced", "There are no values for this league setup.");
+    if (ddfBasis !== null && ddfBasis !== answer.ddfBasis) {
+      return refuse(409, "basis_differs", "The values here follow a different basis from the page that asked.");
+    }
+    return Response.json(answer.table, { status: 200, headers: { ...cors, "Cache-Control": "public, max-age=300" } });
   }
 
   return async (req: Request) => {
@@ -504,6 +571,10 @@ export function createHandler(profile: Profile = "private"): (req: Request) => P
   }
 
   try {
+    if (pub) {
+      const params = new URL(req.url).searchParams;
+      if (params.has("op")) return await answerCell(req, params, ip, cors);
+    }
     // Parse parameters from GET query or POST body. `league` is the normalized DDF league section
     // (roster, shares, bso, inj, conf, weeks); scoring, teams and superflex still work on their own.
     let scoring = "ppr";
@@ -519,6 +590,9 @@ export function createHandler(profile: Profile = "private"): (req: Request) => P
 
     if (req.method === "POST") {
       const body = await req.json();
+      if (pub && body?.op !== undefined) {
+        return Response.json({ error: "op goes in the address of a GET request.", code: "unknown_op" }, { status: 400, headers: cors });
+      }
       scoring = body.scoring || scoring;
       teams = Number(body.teams) || teams;
       superflex = Number(body.superflex) || 0;

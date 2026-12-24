@@ -27,7 +27,8 @@ written.
 
 `pipelines/answer_tables.cjs --profile public --prior 1` (Q4 A: the same script, grid and pipeline path as `/answers/`,
 whose output is unchanged). Per cell it runs get-values' own path (`league.ts` mapLeague, `pipeline.ts` planWeek and
-buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` priorBlock for the week before.
+buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` priorBlock for the week before. The table itself
+is made in `get-values/public-cell.ts`, which the public endpoint's `op=cell` uses too (JEG-2161).
 
 | Field | Rule | Precision |
 |---|---|---|
@@ -80,7 +81,7 @@ feeds it. `grid.json` says so: `mkt_basis: "projections"` and `notice`, a source
 `app/next/ddf-engine-public.js`. Same `window.DDF.engine` API as v9's stand-in, without position emphasis, with
 `tradeAgreement` and `status()`. `apply()` loads `data/<cell>.json` for the settings (cell id rule
 `<scoring>-<teams>-sf<n>-q<n>w<n>f<n>-b<n>`, RB 2 and TE 1). Off-grid settings call the hook
-`window.DDF.publicServer.cell({settings})` (JEG-1906 builds the endpoint; the stub answers null) with status
+`window.DDF.publicServer.cell({settings, week, ddfBasis})` (`op=cell`, `docs/public-endpoint.md`; null while no address is set) with status
 `working` ("Working out the numbers", also `data-ddf-values` on `<html>` and a `ddf-values-state` event) and no values
 meanwhile; a null answer leaves status `unavailable`. Trade Agreement comes only from `publicServer.agreement`.
 

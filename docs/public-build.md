@@ -36,6 +36,10 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
    private hash route), the icon, `?v=<tag>`, the data version shim and the build meta.
 6. **Placeholders.** `{{public.site_url}}`, `{{public.tool_url}}` and `{{public.skill_url}}` come from the manifest's
    `addresses`. While an address is null they render as the bracket placeholder (`[public DDF tool address]`).
+   `{{public.values_url}}` is the public endpoint's address, in `ddf-engine-public.js` only: null renders empty, and the
+   engine then makes no request. A set address must be a plain `https` one (`load_manifest` checks); the denylist reads it
+   as filler, that exact string, once, in that file only (`public_privacy.py`, `VALUES_URL_FILE`). Setting it needs the
+   deployed function and Jeremy's yes (`docs/public-endpoint.md`).
    `{{public.market_notice}}` is `grid.json`'s `notice`, HTML-escaped. Then the manifest's `derived` pages are written:
    `ai-instructions.html` is static HTML holding the finished prompt from the public `ai.html` (`guide_page()`).
 7. **Comments.** HTML comments outside `<script>`/`<style>` are removed. JS and CSS, inline ones included, go through
@@ -148,11 +152,33 @@ placeholder: the text comes and goes with the data.
 
 ## A league with no values (JEG-2161)
 
-`data/` holds 1,728 league setups. Any other lineup (3 QB, 3 RB, no flex, an 11-man bench) has no table until the endpoint
-answers `op=cell` (spec Q2 A), so the page says so instead of showing an empty chart.
+`data/` holds 1,728 league setups. For any other lineup (3 QB, 3 RB, an 11-man bench) the page asks the public endpoint
+(`op=cell`, spec Q2 A; `docs/public-endpoint.md`). While `addresses.values_url` is null there is nobody to ask, so the page
+says it has no values instead of showing an empty chart.
+
+- **Asking.** 300 ms after the last change to the lineup, so stepping a spot from 1 to 4 is one request; a newer lineup
+  cancels the one before. After 15 s without an answer the page stops waiting. Kickers and defenses change no table, so a
+  change to them keeps the table, or the request in flight. The request carries `grid.json`'s week and basis, and a table for another week is never shown.
+- **What does not wait.** `DDF.engine.leagueReady` (and `DDF.league.settingsReady`, after a link is decoded) resolves when
+  the names and the reader's league are in; `ready` also waits for the table, up to 15 s. Forms and name lists use the
+  first: League settings, the Values settings panel, and the player suggestions on Edit teams and Paste my league. Pages
+  that draw values use `ready`. League settings takes no change and saves nothing until its form holds the reader's league,
+  because a save from the built-in form would replace that league.
+- **Storage blocked.** Reading `localStorage` or `sessionStorage` itself throws then, so pass a store by name (`readJSON` in
+  `ddf-engine-public.js`) and read it inside a `try`. The pages work for the visit with the standard league, and League
+  settings says that changes will not carry over (`test_storage_blocked`).
+- **Which message.** The endpoint does not price the league (400, 422), or there is no address: "We do not have player
+  values for this league setup: ...". Anything else (late, failing, busy, another week or basis): "The player values did not
+  load. Reload the page to try again." The reader's settings are not the cause there, and a reload can fix it.
+- **A link's league.** A shared Learn link can carry someone else's lineup. With no values for it, the message leaves out
+  "Check your league settings", and "Trace any number" goes back to the reader's own league (`DDF.engine.endVisit()`).
+- **The QB note** (`v2/qb-pool-note.js`) says "The last starters are priced low" only while that league has values. It is
+  true then: 3 QB at 12 teams, PPR, priced the last five of 36 at 22.8 to 9.5 against 60.7 for the first (site data of
+  2026-12-16, current engine, projections basis).
 
 - **The words** are the public engine's `status()`: `message`, and `action` (a link). `working`: "Working out the numbers".
-  `unavailable`: the league setup we have no values for, with a link to League settings, or "did not load" when a file failed.
+  `unavailable`: the league setup we have no values for, with a link to League settings, or "did not load" when a file or
+  the endpoint failed.
 - **The place** is one `<p data-ddf-values-state role="status"></p>` per page, in a public fence. `site.js` fills it on the
   engine's `ddf-values-state` event and sets `<html data-ddf-no-values>`; the working line waits 400 ms, so an ordinary
   load does not flash it.

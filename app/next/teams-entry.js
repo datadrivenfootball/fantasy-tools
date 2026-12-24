@@ -362,7 +362,7 @@
       if (d) dismissLine(Number(d.getAttribute("data-dismiss")));
     });
     $("tm-undo").addEventListener("click", undoLast);
-    if (DDF.engine && DDF.engine.ready) DDF.engine.ready.then(fillOptions, function () { /* the add box says values are loading */ });
+    if (DDF.engine && DDF.engine.ready) DDF.engine./*<private>*/ready/*</private>*//*<public>leagueReady</public>*/.then(fillOptions, function () { /* the add box says values are loading */ });
     else fillOptions();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
