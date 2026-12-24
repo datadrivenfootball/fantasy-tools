@@ -12,14 +12,18 @@ Recommendations: use `trade_targets` + `compare_trade` + `get_values` instead of
 (Values: dropped `risers_fallers`) to use only the seven public tools. The private `app/next/*.html` pages
 (which carry the full private prompt behind `<private>…</private>` fences) are unchanged.
 
-New test `tests/test_public_tool_names.py`: reads `PUBLIC_TOOL_NAMES` from the TypeScript source, checks both
-source prompt files and the built `dist-public/ai.html` and `dist-public/connect.html` for private tool names.
-Registered in `tests/registry/public_tool_names.txt` (shard 2).
+Steps 5 and 6 also stopped promising an Agreement band on a trade: the public `compare_trade` does not return one.
+`get_player_value` gives a player's Agreement, and the prompts now say so.
+
+`tests/test_public_tool_names.py` (`tests/registry/public_tool_names.txt`, shard 2) allows only the names in
+`PUBLIC_TOOL_NAMES`. Any other snake_case word in a prompt fails, and so does any tool the private connector has and the
+public one lacks. `tests/test_public_site_render.py` (`PublicToolNamesInBuiltPages`) applies the same rule to the prompt
+blocks and all visible text of every built public page; preview.yml runs it after the public build.
 
 **Fix 2: launch mode for unset addresses / bracket placeholders**
 Added `--launch` flag to `pipelines/public_privacy.py`. Running `python3 pipelines/public_privacy.py dist-public --launch`
 now fails (exit 1) if any of `site_url`, `tool_url`, `skill_url`, `values_url` is null in
-`config/public_build/manifest.json`, or if any built file contains a bracket placeholder like
+`config/public_build/manifest.json`, or if any built file contains one of the manifest's `placeholders` texts, such as
 `[public DDF tool address]`. Normal PR builds (no `--launch`) keep passing with addresses unset.
 Documented as step 4 (pre-launch required step) in `docs/public-build-spec.md`.
 
@@ -40,10 +44,12 @@ catches plain-text occurrences (no protocol prefix) and uppercase variants.
 New tests in `tests/test_public_privacy.py` class `PublicPrivacyPrivateDomain`: bare domain fails,
 uppercase fails, https URL form fails, clean text passes.
 
-### Checks run
-- `python3 pipelines/build_public_site.py --dist ~/code/fantasy-tools/dist --cells ppr-12-sf0-q1w2f1-b7` — OK
-- `PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render` — 34 tests OK
-- `python3 pipelines/public_privacy.py dist-public` — TOTAL 0
-- `python3 pipelines/public_privacy.py dist-public --launch` — exit 1, 60 findings (all bracket placeholders; addresses unset in manifest, correct for a PR build)
-- `python3 -m unittest tests.test_public_privacy` — 99 tests OK
-- `python3 -m unittest tests.test_public_tool_names` — 4 tests OK
+### Verified (check named)
+- `tests.test_public_site_render` 35 OK, `tests.test_public_privacy` and `tests.test_public_tool_names` 102 OK together
+  (builder, round 2); `public_privacy.py dist-public` TOTAL 0.
+- `public_privacy.py dist-public --launch` exits 1 while the addresses are unset, as it should on a PR build.
+- Each of these made a test fail: a tool dropped from the public list; an unknown name in the long prompt; `find_trades`
+  added to the built `ai-instructions.html` or `connect.html`; `dist-public/` missing with `PUBLIC_BUILD_REQUIRED=1`.
+
+### Claimed, not confirmed
+- The launch check with real addresses: no public address exists yet.

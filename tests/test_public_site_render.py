@@ -932,19 +932,14 @@ class PublicToolNamesInBuiltPages(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.dist = _require_public_dir()
 
-    def _prompt_text(self, html_path: Path) -> str:
-        """Extract prompt text from a built public page.
-
-        Checks script#prompt-text / script#prompt-text-short blocks (used by pages with
-        a prompt injected via strings.json), and also <pre> blocks (used by
-        ai-instructions.html, which is the prompt rendered as a standalone page).
-        """
+    def _reader_text(self, html_path: Path) -> str:
+        """What a reader or a chatbot gets from a built page: its prompt blocks and all its visible text."""
         text = html_path.read_text(encoding="utf-8")
-        script_blocks = re.findall(
+        prompts = re.findall(
             r'<script[^>]+id="prompt-text(?:-short)?"[^>]*>(.*?)</script>', text, re.S
         )
-        pre_blocks = re.findall(r'<pre[^>]*>(.*?)</pre>', text, re.S)
-        return "\n".join(script_blocks + pre_blocks)
+        visible = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", text, flags=re.S)
+        return "\n".join(prompts + [re.sub(r"<[^>]+>", " ", visible)])
 
     @staticmethod
     def _load_public_tools() -> frozenset[str]:
@@ -956,8 +951,8 @@ class PublicToolNamesInBuiltPages(unittest.TestCase):
         from tests.test_public_tool_names import _bad_tokens_in_text
         return _bad_tokens_in_text(text, public_tools)
 
-    def test_all_built_pages_prompt_blocks_name_only_public_tools(self) -> None:
-        """Every page's prompt blocks must not reference tools mcp-public lacks.
+    def test_all_built_pages_name_only_public_tools(self) -> None:
+        """No page's prompt or visible text may name a tool mcp-public lacks.
 
         Mutation: add find_trades to dist-public/ai-instructions.html → this test fails.
         """
@@ -965,16 +960,12 @@ class PublicToolNamesInBuiltPages(unittest.TestCase):
         all_findings: dict[str, list[str]] = {}
         for page in HTML_PAGES:
             path = self.dist / page
-            if not path.exists():
-                continue
-            prompt = self._prompt_text(path)
-            if not prompt:
-                continue
-            hits = self._bad_tokens(prompt, public_tools)
+            self.assertTrue(path.exists(), f"dist-public/{page} was not built")
+            hits = self._bad_tokens(self._reader_text(path), public_tools)
             if hits:
                 all_findings[page] = hits
         self.assertEqual(all_findings, {},
-                         f"Built pages embed unrecognised snake_case tokens in prompt blocks:\n"
+                         f"Built pages embed unrecognised snake_case tokens:\n"
                          + "\n".join(f"  {p}: {t}" for p, t in sorted(all_findings.items())))
 
 
