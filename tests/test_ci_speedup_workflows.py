@@ -204,6 +204,15 @@ class CiSpeedupTest(unittest.TestCase):
         for name in BROWSER_WORKFLOWS:
             self.assertEqual([], browser_problems(name, read(name)))
 
+    def test_test_core_shards_install_yaml(self):
+        """JEG-2101: test-core imports ci/local/triggers.py, which needs PyYAML. The
+        Mac gate installs it; without it here every GitHub preview run was red."""
+        for name, job in (("preview.yml", "preview-shard"), ("pages.yml", "validate-shard")):
+            text = read(name)
+            block = re.split(r"\n  [a-z][\w-]*:\n", text[text.index(f"\n  {job}:\n") + len(job) + 4:])[0]
+            self.assertIn("make test-core-shard-", block, name)
+            self.assertRegex(block, r"pip install [^\n]*\bpyyaml==[0-9.]+", name)
+
     def test_real_timeouts(self):
         # JEG-1170: preview-build carries the ~45-minute budget; each test-core shard
         # and the aggregate `preview` check have their own, shorter one.

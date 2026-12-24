@@ -126,6 +126,92 @@ class CacheKeyTest(unittest.TestCase):
                 (dist / f).write_text("{}" if f.endswith("week-9.json") else "x")
 
 
+class TableTimeoutTest(unittest.TestCase):
+    def test_a_slow_build_finishes_and_a_hung_one_stops(self):
+        """JEG-2114: a full grid took 733 s on a busy Mac; the 900 s limit then killed two live deploys."""
+        import build_answers_pages as bap
+        from unittest import mock
+        self.assertGreaterEqual(bap.TABLES_TIMEOUT_S, 2 * 900)
+        self.assertLess(bap.TABLES_TIMEOUT_S, 60 * 60, "inside the 60-minute pages.yml job")
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(bap.subprocess, "run", return_value=done) as run:
+            bap.write_tables(ROOT / "dist", ROOT / "unused")
+        self.assertEqual(bap.TABLES_TIMEOUT_S, run.call_args.kwargs["timeout"])
+
+    def test_render_tests_wait_for_the_whole_sync(self):
+        """ensure_built() runs the sync, which can include the table build, so its limit has to be the longer one."""
+        import build_answers_pages as bap
+        from unittest import mock
+        self.assertGreater(_render_env.SYNC_TIMEOUT_S, bap.TABLES_TIMEOUT_S)
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(_render_env, "_built", False), mock.patch.object(_render_env.subprocess, "run", return_value=done) as run:
+            _render_env.ensure_built()
+        self.assertEqual(_render_env.SYNC_TIMEOUT_S, run.call_args.kwargs["timeout"])
+
+
+class TimeoutDropsAnswersTest(unittest.TestCase):
+    """JEG-2122 (Jeremy, 2026-12-24): when the tables run out of time, the site is published without /answers/."""
+
+    def setUp(self):
+        import tempfile
+        import build_answers_pages as bap
+        self.bap = bap
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dist, self.cache = Path(self.tmp.name) / "dist", Path(self.tmp.name) / "cache"
+        (self.dist / "assets" / "history").mkdir(parents=True)
+        for f in bap.TABLE_INPUTS:
+            (self.dist / f).write_text("{}")
+
+    def build(self, tables, tag="t1"):
+        """Build with `tables` in place of the table script; the number of times it was started."""
+        from unittest import mock
+        real, runs = subprocess.run, []
+
+        def run(cmd, *args, **kwargs):
+            if str(self.bap.TABLES) not in cmd:
+                return real(cmd, *args, **kwargs)
+            runs.append(cmd)
+            return tables(cmd, kwargs["timeout"])
+        with mock.patch.object(self.bap.subprocess, "run", side_effect=run):
+            try:
+                self.bap.build(self.dist, tag, cache=self.cache)
+            except self.bap.AnswersBuildError as exc:
+                return exc, len(runs)
+        return None, len(runs)
+
+    @staticmethod
+    def hang(cmd, timeout):
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    def test_a_timeout_is_the_error_the_sync_drops_answers_for(self):
+        error, runs = self.build(self.hang)
+        self.assertIsInstance(error, self.bap.AnswersTimeout)
+        self.assertEqual(1, runs)
+
+    def test_the_same_build_waits_once_and_a_new_build_tries_again(self):
+        import os
+        self.build(self.hang)
+        error, runs = self.build(self.hang)
+        self.assertIsInstance(error, self.bap.AnswersTimeout)
+        self.assertEqual(0, runs, "a second sync of the same build must not wait again")
+        self.assertEqual(1, self.build(self.hang, tag="t2")[1], "a new build tries again")
+        marker = next(self.cache.glob("*/timed-out"))
+        for path in self.cache.glob("*/timed-out"):
+            os.utime(path, (path.stat().st_atime, path.stat().st_mtime - self.bap.TIMEOUT_REST_S - 1))
+        self.assertTrue(marker.exists())
+        self.assertEqual(1, self.build(self.hang)[1], "an old timeout is forgotten")
+
+    def test_other_failures_are_not_remembered(self):
+        def broken(cmd, timeout):
+            return subprocess.CompletedProcess(cmd, 1, "", "boom")
+        for _ in range(2):
+            error, runs = self.build(broken)
+            self.assertNotIsInstance(error, self.bap.AnswersTimeout)
+            self.assertIn("boom", str(error))
+            self.assertEqual(1, runs)
+
+
 class PartialCacheTest(unittest.TestCase):
     def test_partial_grid_is_not_complete(self):
         import tempfile

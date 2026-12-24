@@ -8,7 +8,7 @@
 // league, included set and pie run on the week before's saved inputs, read per series as getPriorWeek
 // reads it. audit is the part of getInspection() the two Values auditing sub-tabs read.
 
-import { type Bundle, historyMatchesBuild, PIPELINE_SOURCE_KEYS, savedNatives } from "./pipeline.ts";
+import { type Bundle, historyMatchesBuild, PIPELINE_SOURCE_KEYS, savedNatives, savedProjectionHolds } from "./pipeline.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -137,7 +137,8 @@ export function priorBlock(bundle: Bundle, input: Any, result: Any, week: number
   for (const key of PIPELINE_SOURCE_KEYS) {
     if (!natives[key]) continue;
     const src = (input.sources as Any)[key];
-    sources[key] = { ...src, status: included.includes(key) ? "included" : "excluded", values: natives[key] };
+    sources[key] = { ...src, status: included.includes(key) ? "included" : "excluded", values: natives[key],
+      ...(src.family === "projection" ? { held: savedProjectionHolds(bundle, key, prior, src) } : {}) };
   }
   const run = ValueModel.runValuePipeline({ ...input, sources, included, pie: current.pie, hidden });
   const series: Record<string, PriorSeries> = {};

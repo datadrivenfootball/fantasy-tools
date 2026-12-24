@@ -162,12 +162,38 @@ assert.equal(nix.reason, "every trade chart has him at 0 this week (often an inj
 assert.match(text(r), /^Bo Nix \(QB, Team 4\): 18\.0 → 0\.0 \(-18\.0\) — every trade chart has him at 0 this week/m);
 assert.equal(r.structuredContent.risers.find((m) => m.name === "Free Agent Guy").reason, "4 of 4 trade charts up; projections 3 -> 3");
 // the market-vs-projections "buy" carries the reason first
-assert.match(text(r), /Bo Nix \(QB, Team 4\): DDF Value -18\.0, projections \+0\.0\. Every trade chart has him at 0 this week .*, so read this first: Panic the projections don't share: buy/);
+assert.match(text(r), /Bo Nix \(QB, Team 4\): trade charts -18\.0, projections \+0\.0\. Every trade chart has him at 0 this week .*, so read this first: Panic the projections don't share: buy/);
 assert.doesNotMatch(text(r), /injur(ed|y status)|is (out|injured)/, "never an injury claim");
 // get_player_value: a 0 who was not 0 last week
 r = await call("get_player_value", { names: "Bo Nix" });
 assert.match(opensWithSummary(r, "player"), /^Bo Nix \(QB\) is worth 0 DDF Value, tier starter \(was 18 in Week 10; every trade chart has him at 0 this week/);
 assert.equal(r.structuredContent.results[0].prior_value, 18);
+
+// ---------- JEG-2102: the result says what DDF Value averages this week ----------
+{
+  const say = async (extra, name = "get_values", args = { limit: 3 }) => {
+    const add = (f) => async (...a) => ({ ...(await f(...a)), ...extra });
+    const fin = { finder, fetchCharts: add(values), analysis: { fetchAnalysis: add(fetchAnalysis), modules } };
+    return (await handleRpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { scoring: "ppr", superflex: false, teams: 12, ...args } } },
+      add(values), deps, fin)).result;
+  };
+  const line = (r) => (text(r).match(/^DDF Value basis:.*$/m) || [null])[0];
+  const proj = { ddf_basis: "projections", ddf_sources: ["espn", "cbsros", "razzball"] };
+  assert.equal(line(await say(proj)), "DDF Value basis: projections (ESPN, CBS rest of season, Razzball); fewer than two trade charts are publishing.");
+  assert.equal(line(await say({ ddf_basis: "charts", ddf_sources: ["fantasycalc", "cbs"] })), "DDF Value basis: trade charts (FantasyCalc, CBS Sports).");
+  assert.equal(line(await say({ ddf_basis: "projections", ddf_sources: [] })), "DDF Value basis: projections; fewer than two trade charts are publishing.", "no empty brackets");
+  assert.equal(line(await say({})), null, "a get-values that does not say: no claim");
+  // the caller's own basis decides the value, unless none of its sources is available
+  assert.equal(line(await say({ ...proj, value_context: { basis: { mode: "single", source: "cbs" }, basis_fell_back_to_default: false } })), null);
+  assert.match(line(await say({ ...proj, value_context: { basis: { mode: "single", source: "cbs" }, basis_fell_back_to_default: true } })), /projections/);
+  // on the projections a chart's move does not explain a change in DDF Value; the charts' own series keeps its reason
+  const risers = await say(proj, "risers_fallers", { league_teams: league, my_team: "Mine", disagreements: true });
+  assert.equal(risers.structuredContent.fallers.find((m) => m.name === "Bo Nix").reason, undefined);
+  assert.match(text(risers), /Bo Nix \(QB, Team 4\): trade charts -18\.0, projections \+0\.0\. Every trade chart/);
+  const charts = await say(proj, "risers_fallers", { series: "ddf_value_charts", disagreements: false });
+  assert.match(charts.structuredContent.fallers.find((m) => m.name === "Bo Nix").reason, /^every trade chart has him at 0/);
+  assert.doesNotMatch(text(await say(proj, "get_player_value", { names: "Bo Nix" })), /trade chart has him/);
+}
 
 // ---------- trade_targets: an empty result says what to try; the team's weakest slot ----------
 r = await call("trade_targets", { player_name: "Trey McBride", position: "QB", range_pct: 5 });

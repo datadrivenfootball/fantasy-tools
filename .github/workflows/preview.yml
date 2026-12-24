@@ -140,7 +140,18 @@ jobs:
           echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Validation coverage and workflow guards
         run: python3 -m unittest tests.test_validate_shards tests.test_preview_workflow_matches_pages tests.test_deploy_gate_unconditional tests.test_ci_speedup_workflows
+      - name: Pinned data snapshot (PR gate, JEG-1923)
+        run: python3 tests/use_data_snapshot.py --apply
       - run: make sync
+      # JEG-1907 (part 2): build the public site and check it passes the denylist.
+      # Exit 1 = findings; exit 2 = build did not run. Both fail the gate. Then crawl every public page
+      # and check Build a Trade's Why. These are here and not in tests/registry: pages.yml runs the registry before a live deploy
+      # and never builds dist-public, so there they would block the private site.
+      - name: Public build privacy check (JEG-1907)
+        run: |
+          make sync-public
+          python3 pipelines/public_privacy.py dist-public
+          PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render tests.test_public_build_why
       # JEG-1170: test-core runs in the preview-shard jobs.
       - run: make validate-base
       # JEG-1485 decision A: the data checks pages.yml deploys on (parity with production).
@@ -277,9 +288,11 @@ jobs:
           key: ms-playwright-${{ runner.os }}-1.49.1
       - name: Browser for the render tests
         run: |
-          python3 -m pip install --quiet playwright==1.49.1
+          python3 -m pip install --quiet playwright==1.49.1 pyyaml==6.0.2
           bash .github/scripts/retry-browser-install.sh python3 -m playwright install --with-deps chromium
           echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Pinned data snapshot (PR gate, JEG-1923)
+        run: python3 tests/use_data_snapshot.py --apply
       - run: make reference
       - run: make sync
       - run: make test-core-shard-${{ matrix.shard }}

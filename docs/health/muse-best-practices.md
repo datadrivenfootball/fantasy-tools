@@ -149,7 +149,7 @@ Push to `main` (via `push_to_main.py` or the scheduled dashboard-push connector)
 
 **Why here:** The pipes were green while the served page showed a stale pie, a blank chart, and "Curves unavailable."
 
-**Do we do it today?** **Yes.** Check I ran: `verify_live.py` fetches `https://jb-barrel-droid.github.io/fantasy-tools/`, checks build tag and fix markers, exit 1 on mismatch; module-lane rules make it the done-gate for lanes 2–4; checkpoint C10 fetches the **live served JSON** and validates the expected content week (`build_pipeline_checkpoints.py` lines 567–633). Round 1 is documented in `docs/TRADE_DASHBOARD_QA_ROUND1.md`. **[U]** Round 2 (2026-10-01/02) is not committed to the repo — its findings survive only in the QA frameworks doc and operator memory.
+**Do we do it today?** **Yes.** Check I ran: `verify_live.py` fetches `https://ddf.galleryparkholdings.com/`, checks build tag and fix markers, exit 1 on mismatch; module-lane rules make it the done-gate for lanes 2–4; checkpoint C10 fetches the **live served JSON** and validates the expected content week (`build_pipeline_checkpoints.py` lines 567–633). Round 1 is documented in `docs/TRADE_DASHBOARD_QA_ROUND1.md`. **[U]** Round 2 (2026-10-01/02) is not committed to the repo — its findings survive only in the QA frameworks doc and operator memory.
 
 **Cost:** Adopted. Commit the round-2 notes so the findings are auditable.
 

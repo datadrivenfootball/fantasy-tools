@@ -46,6 +46,48 @@ to 8 of 2026. Wednesday noon is a day before the Thursday 12:00 CT stale flag
 is what the page says. Change a rule in `RULES` in `pipelines/source_lateness.py`
 and its test in `tests/test_source_lateness.py`.
 
+## A publisher that has stopped for the season (JEG-1930)
+
+Some trade charts stop before the NFL season ends. In 2026, USA Today and
+FantasyPros stopped after Week 12 and CBS after Week 13. Jeremy decided on
+2026-12-11 (JEG-1930, A): "Mark both final at Week 12 on the site". Such a
+source goes in `config/source_season_end.json` with its last week, the decision
+and the evidence (the Supabase max week, and the ingest's daily
+`DISCOVERY_OVERDUE`). After that:
+
+- `week_state.annotate_source_weeks` gives it state `final` (never `stale` or
+  `lagging`). The chain status lists it in `final_sources`.
+- The freshness page and the menu dot show "Final: Week N". The dot counts only
+  the sources still publishing.
+- The week views still leave it out of every later week (no stale sources and
+  no carry-forward). VP-1.2 and the engine's included set are unchanged.
+- The ingest still logs `DISCOVERY_OVERDUE` for it every day. The Mac alert
+  (`pipelines/discovery_overdue_alert.py`, JEG-1930) stays quiet for it.
+
+Add a source only once Supabase shows no new week and the web confirms that
+nothing was published. Empty the file before the next season starts, or set
+its `season`, since entries apply only to their own season.
+
+## The discovery-overdue alert (JEG-1930)
+
+A trade-chart ingest reports `DISCOVERY_OVERDUE` once a week's chart is still
+missing 2 days into the week. `pipelines/discovery_overdue_alert.py` runs after
+every ingest (`trade-chart-ingest.yml`, all three sources, FantasyPros
+included) and hourly (`source-lateness.yml`). It keeps a streak per source in
+`~/ddf-runner/state/discovery-overdue.json` on the Mac. After 2 days of
+`DISCOVERY_OVERDUE` it sends a macOS notification and a comment on the season's
+Linear issue `[discovery-overdue:<season>]` (team Jegabee, created on first
+use), once per source and week. A successful ingest clears the streak.
+**Gap (JEG-2154):** ingests run on GitHub since JEG-2083, where each run starts
+without that file, so no streak builds up and this alert cannot fire. Other
+failures, such as a blocked or unreachable source, leave it unchanged. The
+alert stays quiet for a source that is final for the season.
+
+When the alert fires, check the publisher. If the chart is out, discovery is
+missing it: dispatch `trade-chart-ingest.yml` with its url, then fix the
+discovery. If there is no chart, mark the source final as the section above
+describes.
+
 ## What to do when the issue opens
 
 - **Check silent**: the pg_cron probe job did not dispatch, or the probe
