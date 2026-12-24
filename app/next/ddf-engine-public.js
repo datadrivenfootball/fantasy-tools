@@ -31,8 +31,10 @@
  *   localStorage ddf.v2.workspaces        the saved league (read only)
  *
  * API: window.DDF.engine (tests/node/public_engine_parity_check.cjs pins the list)
- *   ready                 Promise<controls>, after the first table loaded (or the server state is known)
- *   controls()            the value-controls object (read-only use; settings go through apply)
+ *   ready                 Promise<controls>, after the first table loaded (or it is known that there is none)
+ *   leagueReady           Promise<controls>, as soon as the names, grid.json and the reader's league are in. Forms and name
+ *                         lists wait for this one: a table can take SERVER_LIMIT_MS (JEG-2161)
+ *   controls()            the value-controls object (read-only use; settings go through apply), null before leagueReady
  *   players()             page records for every priced player, cached per rebuild; player(key) one record
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
@@ -126,6 +128,7 @@
   var current = null;                 /* the table for the settings now in use, or null while working / unavailable */
   var status = {state: "working", cell: null, message: WORKING_TEXT, action: null};
   var loadSeq = 0, asking = null;     /* asking: the server request in flight (an AbortController), if any */
+  var loading = null;                 /* {key, done}: the table being loaded, if any; done never rejects */
 
   function validCell(doc) {
     return doc && typeof doc === "object" && Object.keys(doc).join() === CELL_KEYS.join() && Array.isArray(doc.rows)
@@ -304,12 +307,14 @@
 
   /* Load the table for the settings now in use. A table already loaded applies at once; otherwise the status is
      'working' (no values) until it arrives. A late answer for settings no longer in use is dropped. Kickers and defenses
-     do not change a table, so they do not ask for a new one. */
+     do not change a table, so a change to them keeps the table, or the load in flight. */
   function loadTable() {
-    var seq = ++loadSeq, s = settings(), id = cellIdOf(s);
+    var s = settings(), id = cellIdOf(s);
     var key = id || "server:" + JSON.stringify([s.scoring, s.teams, Object.assign(s.roster, {K: 0, DST: 0})]);
+    if (loading && loading.key === key) { changed(); return loading.done; }
+    var seq = ++loadSeq;
     if (asking) asking.abort();
-    asking = null;
+    asking = loading = null;
     if (tables.has(key)) {
       current = tables.get(key);
       setStatus("ready", current.doc.cell);
@@ -319,8 +324,9 @@
     current = null;
     setStatus("working", id);
     changed();
-    return (id ? fetchJSON(id + ".json") : serverTable(s)).then(function (doc) {
+    var done = (id ? fetchJSON(id + ".json") : serverTable(s)).then(function (doc) {
       if (seq !== loadSeq) return false;
+      loading = null;
       if (!validCell(doc)) { setStatus("unavailable", id, !id); changed(); return false; }
       var t = indexCell(doc);
       tables.set(key, t);
@@ -330,12 +336,17 @@
       return true;
     }, function (e) {
       if (seq !== loadSeq) return false;
+      loading = null;
       console.error(e);
       setStatus("unavailable", id);
       changed();
       return false;
     });
+    loading = {key: key, done: done};
+    return done;
   }
+  /* Resolves when no table is being loaded, also when the league changed on the way. */
+  function settled() { return loading ? loading.done.then(settled) : Promise.resolve(); }
   function apply(partial) {
     partial = partial || {};
     setLeague(partial, function (fn) { fn(); });
@@ -674,20 +685,23 @@
       if (e.key === OV_KEY && !state.session) { load(); push(); }
       if (e.key === LEAGUE_KEY) { applySaved(readJSON(localStorage, LEAGUE_KEY)); loadTable(); }
     });
-    return loadTable().then(function () {
-      if (LINK_TOKEN.test(location.hash)) importLinked();
-      build();
-      mirror();
-      return C;
-    });
+    loadTable();
+    return C;
   }
+  applyOwn();   // before the files: an early apply() changes the reader's league, never the built-in one
   setStatus("working", null);
-  var ready = Promise.all([fetchJSON("grid.json"), fetchJSON("players.json")]).then(function (docs) { return init(docs[0], docs[1]); });
+  var leagueReady = Promise.all([fetchJSON("grid.json"), fetchJSON("players.json")]).then(function (docs) { return init(docs[0], docs[1]); });
+  var ready = leagueReady.then(settled).then(function () {
+    if (LINK_TOKEN.test(location.hash)) importLinked();
+    build();
+    mirror();
+    return C;
+  });
   ready.catch(function (e) { console.error(e); setStatus("unavailable", null); });
 
   DDF.engine = {
-    ready: ready,
-    controls: function () { return C; },
+    ready: ready, leagueReady: leagueReady,
+    controls: function () { return GRID ? C : null; },   // null until there are names, as in ddf-engine.js
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,

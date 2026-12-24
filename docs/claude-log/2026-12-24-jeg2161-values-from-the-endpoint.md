@@ -14,6 +14,17 @@ live takes a function deploy and then the address, both with Jeremy's yes.
 - Review points from PR A: a shared Learn link to a league with no values does not send readers to their own settings, and
   "Trace any number" returns to their league. The QB note says "The last starters are priced low" only with values.
 
+Independent review of 3b59c89bb asked for four changes, all in the page (the server code is unchanged):
+- **League settings could replace the reader's league.** `DDF.engine.ready` waits for the table, so the form held the
+  built-in half PPR, 1 QB league for up to 15 s, and Continue saved it. A grid league's own file on a slow connection did
+  the same (saved PPR became half PPR). Now the form fills from `leagueReady`, which does not wait for a table, and it is
+  closed until then. `ready` keeps its meaning, so the pages that draw values are not drawn empty first.
+- **No player suggestions during the wait** on Edit teams and Paste my league: same cause, same signal.
+- **The late-answer guard had no test.** Now covered, for a late table and a late failure.
+- **A K or DEF change during a request asked again.** The request in flight is kept.
+- Found on the way: Team was blank during the wait (its content is hidden until the league is ready, the message with it);
+  a change made before the site files arrived was saved onto the built-in league; names asked for too early stayed empty.
+
 ### Verified (check named)
 Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell public build, headless Chromium.
 - `tests/node/public_endpoint_check.mjs`: ok. `op=cell` equals the shipped file byte for byte at 4 grid leagues; 4 leagues
@@ -23,7 +34,11 @@ Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell pu
   bases: byte-identical. 170 leagues sampled across the ranges on both bases: schema, fingerprint, linear-fit and
   source-name checks clean.
 - `tests.test_public_endpoint_privacy` against main's merge base: 6 passed; private `get-values` and `mcp` replies unchanged.
-- `tests.test_public_site_render`: 20 passed. 12 single breakages of the page code each fail the test meant for it.
+- `tests.test_public_site_render`: 29 passed. 12 single breakages of the page code at 3b59c89bb each fail the test meant for
+  it. Of the 9 tests added after the review, 8 fail on pages built from 3b59c89bb; `test_a_late_table_for_the_league_before`
+  passes there (the guard existed) and fails with either half of the guard removed. Each of the other fixes was also removed
+  on its own, and its test fails. In `test_value_pages_fill_in_after_a_late_answer` only Team fails on 3b59c89bb: the other
+  seven pages, find and waivers included, already filled in late.
 - `tests.test_public_build` at the committed head with `PUBLIC_PRIVATE_BASE` set: 32 passed, private pages equal main's.
 - `tests.test_jeg1622_qb_pool_warning` with `PUBLIC_BUILD_REQUIRED=1`: 11 passed, normal and public site.
 - `test_public_privacy`, `test_public_build_gate_bites`, `test_public_data_schema`: 103 passed. `public_privacy.py
@@ -32,6 +47,8 @@ Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell pu
   first at 60.7.
 
 ### Claimed, not confirmed
+- The private site's League settings page fills its form from the same `ready`, so a save before the engine loads may
+  replace a league there too. Read from the code, not reproduced, and not changed here.
 - Nothing was deployed, so response time, memory and cross-origin calls on Supabase were not measured. The page's 15 s
   limit is a judgement, not a measurement.
 - The rate limits are per function instance (JEG-1061), so they are a soft guard against many new leagues at once.

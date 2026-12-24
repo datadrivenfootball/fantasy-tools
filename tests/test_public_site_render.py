@@ -334,18 +334,19 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
     # ---- JEG-2161: a league with no values ----
 
     def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None,
-              endpoint=None, limit_ms: int | None = None, link: str = ""):
+              endpoint=None, limit_ms: int | None = None, link: str = "", hold: str | None = None, scoring: str = "ppr"):
         """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
         standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503. `endpoint` gives the built
         engine file the address VALUES_URL and is a Playwright route handler answering there; `limit_ms` shortens the
-        page's wait for it. `link` is a league in the address, as a shared Learn link has it. `page.asked` lists every request that left the site."""
+        page's wait for it. `link` is a league in the address, as a shared Learn link has it. `hold` is a data file whose
+        requests wait in `page.held`. `page.asked` lists every request that left the site."""
         cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
         people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
         best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
         teams = [{"id": f"t{i}", "name": f"Team {i + 1}", "entries": [
             {"key": int(k), "name": people[k][1], "pos": people[k][2]} for k in best[i::12]]} for i in range(12)]
         stored = {
-            "ddf.v2.league-settings": {"v": 1, "scoring": "ppr", "teams": 12, "roster": {
+            "ddf.v2.league-settings": {"v": 1, "scoring": scoring, "teams": 12, "roster": {
                 "QB": qb, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "BENCH": 7, "K": 1, "DST": 1}},
             "ddf.v2.workspaces": {"v": 1, "activeId": "w", "workspaces": [
                 {"id": "w", "name": "L", "myTeamId": "t0", "teams": teams}]},
@@ -357,7 +358,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                              % json.dumps(stored))
         if server:
             page.add_init_script("window.DDF = {publicServer: {cell: %s, agreement: () => Promise.resolve(null)}};" % server)
-        page.asked = []
+        page.asked, page.held = [], []
 
         def _outside(route):
             page.asked.append(route.request.url)
@@ -374,6 +375,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                        lambda route: route.fulfill(status=200, body=js, content_type="text/javascript"))
         if break_file:
             page.route(lambda url: f"/data/{break_file}" in url, lambda route: route.fulfill(status=503, body=b""))
+        if hold:
+            page.route(lambda url: f"/data/{hold}" in url, lambda route: page.held.append(route))
         page.goto(f"{self.base}/{name}" + ("#numbers/trace" + link if name == "learn.html" else ""), wait_until="load", timeout=30000)
         return page
 
@@ -629,6 +632,180 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     self.assertIn("36 QB starters are needed (3 QB at 12 teams)", note)
                     self.assertEqual(PRICED_LOW in note, priced, note)
                     page.context.close()
+
+    # ---- while a table is on its way (review of PR #2782) ----
+    SAVED = "JSON.parse(localStorage.getItem('ddf.v2.league-settings'))"
+    CONTINUE = ".ddf-actionbar__next"   # the one on screen; it clicks #finish-setup
+    LEAGUE_FORM = "() => document.getElementById('lineup-qb').value === '%s' && document.getElementById('scoring').value === '%s'"
+
+    def _settings(self, **kw):
+        """League settings, staying on the page after Continue so what was saved can be read."""
+        page = self._open("settings.html", **kw)
+        page.route("**/team.html*", lambda route: route.fulfill(status=204, body=b""))
+        return page
+
+    def _until(self, page, what, message: str):
+        """Wait until `what()` holds, letting the page's routes run."""
+        for _ in range(100):
+            if what():
+                return
+            page.wait_for_timeout(100)
+        self.fail(message)
+
+    def _saved_after_continue(self, page) -> dict:
+        """The league saved by a click on Continue. The standard PPR league is saved as no key at all."""
+        before = page.evaluate("localStorage.getItem('ddf.v2.league-settings')")
+        page.click(self.CONTINUE)
+        page.wait_for_function("was => localStorage.getItem('ddf.v2.league-settings') !== was", arg=before, timeout=5000)
+        return page.evaluate(self.SAVED) or {"scoring": "ppr", "teams": 12, "roster": {"QB": 1, "BENCH": 7}}
+
+    def _press(self, page, selector: str):
+        """A mouse click where the element is, whether or not it takes clicks."""
+        page.locator(selector).scroll_into_view_if_needed()
+        box = page.locator(selector).bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+    def test_settings_are_the_readers_while_values_load(self):
+        """The form holds the reader's league, not the built-in one, before its values arrive; Continue saves that league."""
+        for label, kw, qb in (("the endpoint is slow", {"qb": 3, "endpoint": True}, 3),
+                              ("a grid league's file is slow", {"qb": 1, "hold": f"{IN_GRID_CELL}.json"}, 1)):
+            for width in (1280, 375):
+                with self.subTest(label, width=width):
+                    held = []
+                    page = self._settings(width=width, **{**kw, **({"endpoint": held.append} if kw.get("endpoint") else {})})
+                    self._until(page, lambda: held or page.held, "nothing was asked for")
+                    self.assertEqual(page.evaluate("DDF.engine.status().state"), "working")
+                    page.wait_for_function(self.LEAGUE_FORM % (qb, "PPR"), timeout=3000)
+                    saved = self._saved_after_continue(page)
+                    self.assertEqual((saved["scoring"], saved["teams"], saved["roster"]["QB"], saved["roster"]["BENCH"]), ("ppr", 12, qb, 7))
+                    page.context.close()
+
+    def test_an_edit_while_values_load_is_kept(self):
+        """A change made during the wait is still there after the answer, and is what Continue saves."""
+        doc, _ = self._table()
+        held = []
+        page = self._settings(endpoint=held.append)
+        self._until(page, lambda: held, "nothing was asked for")
+        for _ in range(2):
+            page.click("button[aria-label='Increase BENCH']")
+        self.assertEqual(page.input_value("#lineup-bench"), "9")
+        self._reply(200, doc)(held[0])
+        page.wait_for_function("() => DDF.engine.status().state === 'ready'", timeout=10000)
+        page.wait_for_timeout(300)
+        self.assertEqual((page.input_value("#lineup-bench"), page.input_value("#lineup-qb")), ("9", "3"))
+        saved = self._saved_after_continue(page)
+        self.assertEqual((saved["scoring"], saved["roster"]["QB"], saved["roster"]["BENCH"]), ("ppr", 3, 9))
+        page.context.close()
+
+    def test_nothing_is_saved_from_an_unfilled_form(self):
+        """Before the league is in, the form takes no change and Continue saves nothing; the same when it never comes in."""
+        page = self._settings(hold="players.json")
+        page.wait_for_function("() => document.getElementById('gate-reason').textContent === 'Loading your league settings'", timeout=5000)
+        before = page.evaluate(self.SAVED)
+        self._press(page, self.CONTINUE)
+        self._press(page, "button[aria-label='Increase BENCH']")
+        page.wait_for_timeout(900)
+        self.assertEqual(page.evaluate(self.SAVED), before)
+        self.assertEqual(page.input_value("#lineup-bench"), "7")
+        self.assertTrue(page.url.endswith("/settings.html"))
+        for route in page.held:
+            route.continue_()
+        page.wait_for_function(self.LEAGUE_FORM % (3, "PPR"), timeout=10000)
+        self.assertEqual(self._saved_after_continue(page)["roster"]["QB"], 3)
+        page.context.close()
+
+        page = self._settings(break_file="grid.json")
+        page.wait_for_function("() => document.getElementById('gate-reason').textContent.startsWith('Your league settings did not load.')", timeout=5000)
+        page.wait_for_timeout(400)   # the bar slides in
+        self._press(page, self.CONTINUE)
+        page.wait_for_timeout(900)
+        self.assertEqual(page.evaluate(self.SAVED), before)
+        page.context.close()
+
+    def test_an_early_change_keeps_the_rest_of_the_league(self):
+        """A change that reaches the engine before its files (Connect's scoring choice) is saved onto the reader's league."""
+        page = self._open("connect.html", hold="players.json")
+        page.evaluate("() => { DDF.engine.apply({scoring: 'half_ppr'}); }")
+        saved = page.evaluate(self.SAVED)
+        self.assertEqual((saved["scoring"], saved["roster"]["QB"]), ("half_ppr", 3))
+        page.context.close()
+
+    def test_player_names_do_not_wait_for_values(self):
+        """Edit teams and Paste my league suggest every player while the values are on their way."""
+        names = len(json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"])
+        for name, box in (("teams.html", "#tm-options"), ("connect.html", "#player-options")):
+            with self.subTest(page=name):
+                held = []
+                page = self._open(name, endpoint=held.append)
+                self._until(page, lambda: held, "nothing was asked for")
+                page.wait_for_timeout(500)
+                self.assertEqual(page.evaluate("DDF.engine.status().state"), "working")
+                self.assertEqual(page.locator(f"{box} option").count(), names)
+                page.context.close()
+
+    def test_names_that_come_late_are_still_suggested(self):
+        """Asking for the names before their file is in does not leave the page without any."""
+        page = self._open("connect.html", hold="players.json")
+        page.evaluate("() => { document.getElementById('manual-names').value = 'A\\nB'; document.getElementById('manual-names').dispatchEvent(new Event('input', {bubbles: true}));"
+                      " document.getElementById('find-player').value = 'Josh Allen'; document.getElementById('manual-add').click(); }")
+        for route in page.held:
+            route.continue_()
+        page.wait_for_function("() => DDF.engine.status().state !== 'working'", timeout=10000)
+        page.wait_for_timeout(300)
+        self.assertGreater(page.locator("#player-options option").count(), 1000)
+        page.context.close()
+
+    def test_value_pages_fill_in_after_a_late_answer(self):
+        """Every page with values draws them when the answer comes seconds later."""
+        doc, name = self._table()
+        for page_name in VALUE_PAGES:
+            with self.subTest(page=page_name):
+                now = self._open(page_name, endpoint=self._reply(200, doc))
+                held = []
+                late = self._open(page_name, endpoint=held.append)
+                self._until(late, lambda: held, "nothing was asked for")
+                if page_name != "learn.html":   # Learn has its own working line
+                    self._wait_note(late, WORKING_TEXT)
+                self._reply(200, doc)(held[0])
+                for page in (now, late):
+                    page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
+                    page.wait_for_timeout(1500)
+                texts = [" ".join(p.evaluate("document.querySelector('main').innerText").replace("The player values are ready.", "").split())
+                         for p in (now, late)]   # that line is for screen readers, after a wait
+                self.assertEqual(texts[1], texts[0])
+                self.assertGreater(len(texts[0]), 300)
+                now.context.close()
+                late.context.close()
+
+    def test_a_late_table_for_the_league_before(self):
+        """League A's file arrives, or fails, after the reader moved to league B: B's values stay."""
+        doc, name = self._table()
+        for label, finish in (("arrives", lambda route: route.continue_()), ("fails", lambda route: route.fulfill(status=503, body=b""))):
+            with self.subTest(label):
+                page = self._open("values.html", qb=1, endpoint=self._reply(200, doc), hold=f"{IN_GRID_CELL}.json")
+                self._until(page, lambda: page.held, "league A's file was not asked for")
+                page.evaluate("() => { DDF.engine.apply({roster: {QB: 3}}); }")
+                page.wait_for_function("() => DDF.engine.status().state === 'ready'", timeout=10000)
+                finish(page.held[0])
+                page.wait_for_timeout(800)
+                self.assertEqual(page.evaluate("DDF.engine.status()")["cell"], doc["cell"])
+                self.assertEqual(page.evaluate("n => DDF.engine.players().find(p => p.n === n).ddf", name), 99.9)
+                page.context.close()
+
+    def test_kickers_changed_while_values_load(self):
+        """A K or DEF change during the wait keeps the request in flight: one request, and its answer is used."""
+        doc, name = self._table()
+        held = []
+        page = self._open("values.html", endpoint=held.append)
+        self._until(page, lambda: held, "nothing was asked for")
+        page.evaluate("() => { DDF.engine.apply({roster: {K: 0}}); DDF.engine.apply({roster: {DST: 0}}); }")
+        page.wait_for_timeout(700)
+        self.assertEqual(len(self._asked(page)), 1)
+        self._reply(200, doc)(held[0])
+        page.wait_for_function("() => DDF.engine.status().state === 'ready'", timeout=10000)
+        self.assertEqual(page.evaluate("n => DDF.engine.players().find(p => p.n === n).ddf", name), 99.9)
+        self.assertEqual(page.evaluate("DDF.engine.settings().roster.K"), 0)
+        page.context.close()
 
 
 if __name__ == "__main__":

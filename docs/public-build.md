@@ -149,8 +149,13 @@ placeholder: the text comes and goes with the data.
 says it has no values instead of showing an empty chart.
 
 - **Asking.** 300 ms after the last change to the lineup, so stepping a spot from 1 to 4 is one request; a newer lineup
-  cancels the one before. After 15 s without an answer the page stops waiting. Kickers and defenses change no table, so they
-  ask nothing. The request carries `grid.json`'s week and basis, and a table for another week is never shown.
+  cancels the one before. After 15 s without an answer the page stops waiting. Kickers and defenses change no table, so a
+  change to them keeps the table, or the request in flight. The request carries `grid.json`'s week and basis, and a table for another week is never shown.
+- **What does not wait.** `DDF.engine.leagueReady` (and `DDF.league.settingsReady`, after a link is decoded) resolves when
+  the names and the reader's league are in; `ready` also waits for the table, up to 15 s. Forms and name lists use the
+  first: League settings, the Values settings panel, and the player suggestions on Edit teams and Paste my league. Pages
+  that draw values use `ready`. League settings takes no change and saves nothing until its form holds the reader's league,
+  because a save from the built-in form would replace that league.
 - **Which message.** The endpoint does not price the league (400, 422), or there is no address: "We do not have player
   values for this league setup: ...". Anything else (late, failing, busy, another week or basis): "The player values did not
   load. Reload the page to try again." The reader's settings are not the cause there, and a reload can fix it.

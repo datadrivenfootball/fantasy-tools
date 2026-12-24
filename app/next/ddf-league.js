@@ -420,7 +420,8 @@
   function getList(key) { var v = DDF.state ? DDF.state.get(key, []) : []; return Array.isArray(v) ? v.map(String) : []; }
   function setList(key, list) { if (DDF.state) DDF.state.set(key, (list || []).map(String)); }
 
-  var ready = Promise.all([DDF.engine.ready, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(function () {
+  /*<public>// JEG-2161: settingsReady is the league and its settings, without waiting for the player values; ready waits for both.
+  </public>*/var /*<private>*/ready = Promise.all([DDF.engine.ready/*</private>*//*<public>settingsReady = Promise.all([DDF.engine.leagueReady</public>*/, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(function () {
     started = true;
     cache = null;
     applySettings();
@@ -431,10 +432,11 @@
     syncNav(cur);
     return cur;
   });
-  ready.catch(function (e) { console.error(e); });
+  /*<public>var ready = settingsReady.then(function () { return DDF.engine.ready; }).then(function () { return build(); });
+  </public>*/ready.catch(function (e) { console.error(e); });
 
   DDF.league = {
-    ready: ready,
+    ready: ready,/*<public> settingsReady: settingsReady,</public>*/
     current: function () { return started ? build() : null; },
     applySettings: applySettings,
     setSettings: setSettings,
