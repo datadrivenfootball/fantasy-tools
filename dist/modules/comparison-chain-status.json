@@ -1,8 +1,8 @@
 {
-  "run_at": "2026-12-24T05:27:28.857644+00:00",
+  "run_at": "2026-12-24T05:56:19.994291+00:00",
   "nfl_week": 16,
   "sources": {
-    "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
+    "usatoday": "HELD at stage 'review' (red, review hold): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
     "fantasycalc": "promoted 3/3",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
@@ -53,9 +53,9 @@
       "rolled_back": 0
     },
     "usatoday": {
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-      "reason": "failed at stage 'promote'",
-      "stage": "promote",
+      "detail": "usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
+      "reason": "review hold",
+      "stage": "review",
       "kept_section": {
         "present": true,
         "week_designated": "Week 12",
@@ -110,14 +110,14 @@
     "usatoday": {
       "source": "usatoday",
       "status": "held",
-      "stage": "promote",
-      "detail": "usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
+      "stage": "review",
+      "detail": "usatoday-full-12-section: verdict is 'hold', not 'ready' \u2014 refusing to promote. Failing checks: coverage:full_12/RB:fail -- candidate priced 85 < fixture 86 (dropped: joe mixon; added: none) -- live verification skipped; fill-in not applied: 1 dropped player(s) are a pipeline loss (joe mixon); 1 dropped player(s) still listed by the source but unpriced (joe mixon) -- anchor/pipeline loss, not churn. A hold means a human must review first; the chain will not override it.",
       "promoted": 0,
       "sections": 3,
       "list_change_warnings": [],
-      "held": false,
-      "held_reason": "failed at stage 'promote'",
-      "failed_stage": "promote",
+      "held": true,
+      "held_reason": "review hold",
+      "failed_stage": "review",
       "rolled_back": 0,
       "rolled_back_records": [],
       "kept_section": {
@@ -164,7 +164,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7704 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7716 values)",
       "promoted": 1,
       "sections": 1
     },
