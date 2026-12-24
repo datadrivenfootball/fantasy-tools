@@ -9,13 +9,14 @@ import unittest
 
 from tests import _render_env
 from tests._dist_server import DIST, serve
+from tests import test_entry_settings_line_render as entry
 
 SET = """([qb, teams]) => {
   const q = document.getElementById('lineup-qb'), t = document.getElementById('teams');
   t.value = String(teams); t.dispatchEvent(new Event('change', {bubbles: true}));
   q.value = String(qb); q.dispatchEvent(new Event('input', {bubbles: true}));
   const n = document.getElementById('qb-pool-note');
-  return {hidden: n.hidden, text: n.textContent, gate: document.getElementById('gate-reason').textContent, qb: q.value, teams: t.value};
+  return {hidden: !n.textContent, text: n.textContent, gate: document.getElementById('gate-reason').textContent, qb: q.value, teams: t.value};
 }"""
 
 
@@ -43,12 +44,39 @@ class QbPoolWarningTest(unittest.TestCase):
                     if shown:
                         self.assertIn(str(qb * teams), s["text"], label)
                         self.assertIn("32", s["text"], label)
-                        self.assertIn("Values are unchanged", s["text"], label)
+                        self.assertIn("does not change any values", s["text"], label)
                         self.assertEqual(s["gate"], "", f"{label}: the note must not block Continue")
                         self.assertTrue(page.is_visible("#qb-pool-note"), label)
                         self.assertLessEqual(page.evaluate("Math.max(document.body.scrollWidth, document.documentElement.scrollWidth)"), width + 1, label)
+                self.assertFalse(page.is_visible("#qb-pool-sum"), "one note at a time")
                 page.close()
             browser.close()
+
+
+class QbPoolImportTest(entry.SettingsLineTest):
+    """Review of #2694: a fully imported league shows a one-line summary and hides the form the note was in."""
+
+    def test_imported_league_sees_the_note(self):
+        rest = ["RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"] + ["BN"] * 5
+        for qbs, shown in ((3, True), (2, False)):
+            for width in (entry.PHONE, entry.DESKTOP):
+                with self.subTest(qbs=qbs, width=width):
+                    page = self.sleeper_to_settings(width, positions=["QB"] * qbs + rest)
+                    self.assertTrue(page.is_visible("#settings-summary"))
+                    self.assertTrue(page.is_hidden("#editor"))
+                    text = page.text_content("#qb-pool-sum")
+                    self.assertEqual("36 QB starters are needed" in text, shown, text)
+                    self.assertEqual(page.is_visible("#qb-pool-sum") and bool(text), shown)
+                    page.click("#settings-edit")
+                    self.assertFalse(page.is_visible("#qb-pool-sum"), "one note at a time")
+                    self.assertEqual(page.text_content("#qb-pool-note"), text)
+                    self.assert_page_ok(page)
+
+
+def load_tests(loader, tests, pattern):
+    # QbPoolImportTest borrows the Sleeper import steps; the inherited tests already run in their own module.
+    return unittest.TestSuite([QbPoolWarningTest("test_note_follows_qb_slots_times_teams"),
+                               QbPoolImportTest("test_imported_league_sees_the_note")])
 
 
 if __name__ == "__main__":

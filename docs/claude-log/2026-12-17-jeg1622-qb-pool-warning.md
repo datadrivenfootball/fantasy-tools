@@ -14,3 +14,6 @@ Never blocks Continue, never changes a value. Teams options are 8, 10, 12, 14, s
 ## Claimed, not confirmed
 - The "Values" page note from the ticket is not done: it lives in `app/v2/v2.js` (hot file). Options in the PR body.
 - Gate, `make test-core` and review were not run. Python Playwright ran from a scratch venv with `--no-sandbox` here only.
+
+2026-12-23, review of #2694: a fully imported league hides the form, so the note never
+showed there. It now also shows in the import summary (`#qb-pool-sum`), never both at once.
