@@ -119,11 +119,13 @@
     if (qm) {
       try { return decodeURIComponent(qm[1]); } catch (e) { return ""; }
     }
-    // Check &beta= (or beta= at fragment start) inside the fragment
+    // Check &beta= (or beta= at fragment start) inside the fragment.
+    // Strip trailing punctuation the way decodeLink does: the fragment may end
+    // with "." or other punctuation (e.g. a pasted link with a trailing period).
     var frag = hashIdx !== -1 ? str.slice(hashIdx) : "";
     var hm = /(?:^#|&)beta=([^&]*)/.exec(frag);
     if (hm) {
-      try { return decodeURIComponent(hm[1]); } catch (e) { return ""; }
+      try { return decodeURIComponent(hm[1]).replace(/[^A-Za-z0-9_-]+$/, ""); } catch (e) { return ""; }
     }
     return null; // beta key not present in the link
   }

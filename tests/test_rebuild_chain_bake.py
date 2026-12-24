@@ -18,8 +18,13 @@ Like tests/test_rebuild_chain_workflow.py these execute the real `run:`
 scripts against throwaway git repos, and every rule is negative-tested against
 a mutated copy of the real workflow.
 """
+import contextlib
+import csv
+import io
 import re
+import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -268,6 +273,109 @@ class CheckEspnBakeCsvTest(unittest.TestCase):
         self.assertTrue(self.mod.csv_problems(self.header, mixed, "2026-10-07"))
         self.assertTrue(self.mod.csv_problems(self.header[:-3], self.rows, "2026-10-07"))
         self.assertTrue(self.mod.csv_problems(self.header, self.rows, None))
+
+
+class CheckEspnBakeCsvNumbersTest(unittest.TestCase):
+    """JEG-2145: two pulls of one day share a date, so the check compares the numbers.
+
+    Runs the check's real main() on a real CSV file; only the Supabase client is a
+    stand-in. The Charbonnet numbers are the 2026-12-23 pair: GitHub's 21:42 UTC file
+    said 46.34, the later Mac save 31.79.
+    """
+    DATE = "2026-12-23"
+
+    def setUp(self):
+        from pipelines import check_espn_bake_csv as mod
+        self.mod = mod
+        self.header = list(mod.REQUIRED_COLUMNS)
+        self.csv_rows = [self.row(f"{pos.lower()} player{i}", pos, 10 + i / 7)
+                         for pos, n in mod.ROW_FLOORS.items() for i in range(n + 5)]
+        self.csv_rows.append(self.row("zach charbonnet", "RB", 31.79))
+        self.saved = [self.stored(r) for r in self.csv_rows]
+
+    def row(self, name, pos, ros):
+        numbers = {c: "0.0" for c in self.header if c.startswith("r_")}
+        return {**numbers, "player": name.title(), "player_norm": name, "pos": pos, "team": "SEA",
+                "has_espn_projection": "True", "eligible": "True", "r_rush_yds": "101.3",
+                "ros_half_ppr": f"{ros:.2f}", "espn_snapshot_date": self.DATE}
+
+    @staticmethod
+    def stored(row):
+        """The row as Supabase returns it: numbers as JSON numbers (0, not 0.0), no pos or team."""
+        out = {c: float(v) for c, v in row.items() if c.startswith("r_") or c == "ros_half_ppr"}
+        out = {c: int(v) if v.is_integer() else v for c, v in out.items()}
+        return {**out, "player_norm": row["player_norm"], "espn_snapshot_date": row["espn_snapshot_date"]}
+
+    def check(self):
+        """(exit code, everything printed) of the check, against a table holding self.saved."""
+        def read(table, params=""):
+            self.assertEqual(table, "espn_season_projections")
+            wanted = re.search(r"espn_snapshot_date=eq\.([\d-]+)", params)
+            rows = [r for r in self.saved if not wanted or r["espn_snapshot_date"] == wanted.group(1)]
+            return sorted(rows, key=lambda r: r["espn_snapshot_date"], reverse=True)
+
+        client = types.SimpleNamespace(get=lambda *a, **k: read(*a, **k)[:1000], get_all=read)
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "espn_projections.csv"
+            with path.open("w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, self.header)
+                writer.writeheader()
+                writer.writerows(self.csv_rows)
+            with unittest.mock.patch.dict(sys.modules, sbclient=client), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                rc = self.mod.main(["check", str(path)])
+        return rc, out.getvalue()
+
+    def test_file_with_the_saved_numbers_is_accepted(self):
+        # An older date still in the table (2026-09-29 is, live) is not compared.
+        self.saved.append({**self.saved[0], "ros_half_ppr": 1, "espn_snapshot_date": "2026-09-29"})
+        rc, out = self.check()
+        self.assertEqual(rc, 0, out)
+
+    def test_same_date_with_different_numbers_is_refused(self):
+        self.csv_rows[-1]["ros_half_ppr"] = "46.34"
+        rc, out = self.check()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("1 players' numbers differ", out)
+        self.assertIn("zach charbonnet ros_half_ppr 46.34 (Supabase 31.79)", out)
+
+    def test_a_component_alone_that_differs_is_refused(self):
+        self.csv_rows[-1]["r_rush_yds"] = "101.4"
+        rc, out = self.check()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("r_rush_yds 101.4 (Supabase 101.3)", out)
+
+    def test_players_the_save_leaves_out_are_tolerated(self):
+        # Two shapes: no player_key resolved for the name, or no projection in the row.
+        self.csv_rows += [self.row(f"unknown rookie{i}", "WR", 3.0) for i in range(self.mod.MAX_NOT_SAVED)]
+        self.csv_rows += [{**self.row(f"idle{i}", "WR", 0), "has_espn_projection": "False"} for i in range(20)]
+        rc, out = self.check()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("unknown rookie0", out)
+
+    def test_more_unsaved_players_than_the_limit_is_refused(self):
+        self.csv_rows += [self.row(f"unknown rookie{i}", "WR", 3.0) for i in range(self.mod.MAX_NOT_SAVED + 1)]
+        rc, out = self.check()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("CSV players are not in Supabase", out)
+
+    def test_file_missing_a_saved_player_is_refused(self):
+        self.csv_rows.pop()
+        rc, out = self.check()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("not in the CSV: ['zach charbonnet']", out)
+
+    def test_two_players_with_one_label_match_in_any_order(self):
+        twins = [self.row("josh johnson", "QB", 5.0), self.row("josh johnson", "WR", 8.0)]
+        self.csv_rows += twins
+        self.saved += [self.stored(r) for r in reversed(twins)]
+        rc, out = self.check()
+        self.assertEqual(rc, 0, out)
+        self.csv_rows[-1] = self.row("josh johnson", "WR", 9.0)
+        rc, out = self.check()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("josh johnson ros_half_ppr 9.0 (Supabase 8.0)", out)
 
 
 if __name__ == "__main__":

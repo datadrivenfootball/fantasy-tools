@@ -115,6 +115,22 @@ td.nm b{font-weight:600}
 .nom{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;width:100%;text-align:left;border:0;padding:4px 0;background:none;min-height:40px}
 .nom .muted{font-weight:400}
 .nom .play{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--selected);border-radius:99px;padding:2px 8px}
+/* Opponent flags (JEG-1980, ?beta=opponents only). */
+.opp-flags{white-space:nowrap}
+/* The extra columns make the table scroll sideways: keep the name in view. */
+.opp-on th:first-child,.opp-on td.nm{position:sticky;left:0;z-index:1}
+.opp-on td.nm{background:var(--surface)}
+.opp-on tr[aria-selected=true] td.nm{background:var(--selected);box-shadow:inset 3px 0 0 var(--selected-border)}
+.opp-bid,.opp-unc,.opp-drn,.opp-sca{font:700 10px var(--mono);border-radius:4px;padding:1px 5px;margin-right:2px;white-space:nowrap}
+.opp-bid{background:var(--selected);color:var(--primary-hover)}
+.opp-unc{background:var(--neutral);color:var(--muted)}
+.opp-drn{background:var(--attention);color:var(--attention-text)}
+.opp-sca{background:var(--selected);color:var(--primary-hover);font-style:italic}
+.opp-room{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.opp-cheap{font-weight:700}
+/* Phone flag badges: visible only at <=700px (the wide column is display:none there). */
+.opp-phone-flags{display:none;margin-left:4px}
+@media(max-width:700px){.opp-phone-flags{display:inline}}
 .slot{display:grid;grid-template-columns:64px 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
 .slot.open{color:var(--muted);font-style:italic}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
