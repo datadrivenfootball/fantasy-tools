@@ -13,6 +13,6 @@ deploy() { # name cron message
 }
 
 deploy "ddf-queue" "0 * * * *" \
-  "Queue run. Live dashboard: https://jb-barrel-droid.github.io/fantasy-tools/ . Do board hygiene, take back idle tickets, work up to 5 tickets in parallel per your instructions, then append your line to the CMA usage log."
+  "Queue run. Live dashboard: https://ddf.galleryparkholdings.com/ . Do board hygiene, take back idle tickets, work up to 5 tickets in parallel per your instructions, then append your line to the CMA usage log."
 deploy "ddf-weekly-usage" "0 7 * * 1" \
   "Weekly usage review. Read the last 7 days of the Linear document 'CMA usage log' and the merged PRs and closed tickets for the week. Add a dated section to the Linear document 'CMA weekly usage' in project Trade Value Chart: runs by outcome, tickets closed per run, what was delegated or outsourced and to which model, where tokens were wasted, and up to 3 concrete changes to routing, cadence or prompts, each as a needs-review ticket for Jeremy. Do not take a queue ticket."

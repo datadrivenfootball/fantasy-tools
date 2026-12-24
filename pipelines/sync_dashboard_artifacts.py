@@ -570,6 +570,8 @@ def main() -> int:
     # linked from no public page). Never replaces a live route.
     from build_next_preview import build as build_next_preview
     build_next_preview(DIST, tag)
+    # JEG-1730: the source-neutral public version at /public-preview/ (noindex, linked from no page).
+    build_next_preview(DIST, tag, source=ROOT / "app" / "public-preview", output="public-preview")
 
     # JEG-1535: redesign pages that have swapped in, at the root beside the v2 front door (the live engine injected,
     # links to pages not live yet pointed at their live routes); their /next/ copies redirect to the root.

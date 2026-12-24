@@ -65,6 +65,11 @@ BUDGET_PER_TEAM = 200.0
 
 PROJECTION = "projection"
 CHART = "chart"
+# JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): DDF Value averages the
+# trade charts only while at least this many are current (in I and not
+# hidden); under it, DDF Value is the projections version. With no current
+# projection the charts stay.
+MIN_CURRENT_CHARTS = 2
 # JEG-1058: the fixed-pie scale a reader override lives on (spec 3.6).
 OVERRIDE_MIN = 0.0
 OVERRIDE_MAX = 100.0
@@ -1137,8 +1142,15 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     # JEG-1073 (Jeremy, 2026-10-25): DDF Value = the Adjusted trade charts,
     # equal weight; the projections version is the alternate. Reverses JEG-804.
     proj_members = [s for s in inc if s not in hidden_set and family[s] == PROJECTION and (sel is None or s in sel)]
-    # No fallback to the other family: with no chart in I, DDF Value is null.
-    blended_members = [s for s in inc if s not in hidden_set and family[s] == CHART and (sel is None or s in sel)]
+    # No fallback to the other family while MIN_CURRENT_CHARTS charts are
+    # current (JEG-2063); under it DDF Value is the projections version.
+    current = [s for s in inc if s not in hidden_set]
+    n_charts = sum(1 for s in current if family[s] == CHART)
+    n_projs = sum(1 for s in current if family[s] == PROJECTION)
+    ddf_basis = "projections" if n_charts < MIN_CURRENT_CHARTS and n_projs > 0 else "charts"
+    blended_family = PROJECTION if ddf_basis == "projections" else CHART
+    blended_members = [s for s in inc if s not in hidden_set and family[s] == blended_family
+                       and (sel is None or s in sel)]
     blend_weights = None
     asked = normalize_basis(basis, list(sources))
     basis_out = None
@@ -1165,11 +1177,18 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
             adj[s], vorp[s] = a_v, v_v
             if path:
                 est[s] = path
+        # JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): in DDF Value a projection that prices the position but does
+        # not list him counts 0, the implied 0 a chart already gets (VP-6.2); a reader's weighted basis is unchanged.
+        # One held for him (source "held"), or whose holds are unknown (held None or absent), is skipped: JEG-555/611.
+        adj0 = {s: (0.0 if v is None and family[s] == PROJECTION
+                    and sources[s].get("held") is not None and k not in sources[s]["held"]
+                    and priced[s]["positions"][p]["method"] != "no_players" else v) for s, v in adj.items()}
         rows[k] = {"name": (names or {}).get(k), "pos": p, "adjusted": adj, "vorp_vs_waivers": vorp,
                    "estimated": est,
-                   "ddf_blended": ddf_version(adj, members["blended"], blend_weights),
+                   "ddf_blended": ddf_version(adj if blend_weights is not None else adj0, members["blended"],
+                                              blend_weights),
                    "ddf_charts": ddf_version(adj, members["charts"]),
-                   "ddf_projections": ddf_version(adj, members["projections"]),
+                   "ddf_projections": ddf_version(adj0, members["projections"]),
                    "mean_ppg": m.get(k)}
         shares = [(priced[s]["players"][k]["lineup_share"], priced[s]["players"][k]["start_worthy"])
                   for s in inc if k in priced[s]["players"] and priced[s]["players"][k]["lineup_share"] is not None]
@@ -1251,6 +1270,7 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     out = {
         "included": inc,
         "basis": basis_out,
+        "ddf_basis": ddf_basis,
         "hidden": [s for s in inc if s in hidden_set],
         "pie": pie,
         "starting_slots_per_team": setting.starting_slots_per_team(),

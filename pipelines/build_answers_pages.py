@@ -50,6 +50,11 @@ CODE_INPUTS = ("pipelines/answer_tables.cjs", "pipelines/answers_privacy.py", "p
 FINGERPRINT_EVERY = 1
 
 
+# A full grid takes 200 to 300 s on the Mac, and took 733 s on 2026-12-23 while other jobs shared it. At the old 900 s
+# limit two live-site deploys that day were killed while still building. 40 minutes stops a hung build, not a slow one.
+TABLES_TIMEOUT_S = 2400
+
+
 class AnswersBuildError(RuntimeError):
     pass
 
@@ -76,20 +81,23 @@ def write_tables(dist: Path, out: Path, cells: list[str] | None = None) -> None:
     cmd = [*NODE, str(TABLES), "--dist", str(dist), "--out", str(out)]
     if cells:
         cmd += ["--cells", ",".join(cells)]
-    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=900)
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=TABLES_TIMEOUT_S)
     if proc.returncode != 0:
         raise AnswersBuildError(f"answer_tables failed (rc={proc.returncode}): {proc.stderr[-1500:]}")
     print(proc.stderr.strip())
 
 
-def cache_key(dist: Path, tag: str | None, cells: list[str] | None) -> str:
+def cache_key(dist: Path, tag: str | None, cells: list[str] | None, profile: str = "",
+              extra_code: tuple[str, ...] = ()) -> str:
     # The day (the week choice falls back to the calendar when history does not match the build) and node's version
-    # are inputs too.
+    # are inputs too. JEG-1905: the public data (build_public_data.py) uses the same key with its profile and its own
+    # code files added; the answers key is unchanged (profile "" adds nothing).
     import datetime
     day = os.environ.get("TRADE_VALUE_TODAY") or datetime.date.today().isoformat()
     node = subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip() if shutil.which("node") else "-"
-    h = hashlib.sha256(f"{tag}|{','.join(cells or [])}|{day}|{node}".encode())
-    files = [dist / f for f in TABLE_INPUTS] + sorted((dist / "assets" / "history").glob("*.json")) + [ROOT / f for f in CODE_INPUTS]
+    h = hashlib.sha256(f"{tag}|{','.join(cells or [])}|{day}|{node}".encode() + (f"|{profile}".encode() if profile else b""))
+    files = ([dist / f for f in TABLE_INPUTS] + sorted((dist / "assets" / "history").glob("*.json"))
+             + [ROOT / f for f in (*CODE_INPUTS, *extra_code)])
     for path in files:
         h.update(path.name.encode())
         h.update(path.read_bytes() if path.exists() else b"-")

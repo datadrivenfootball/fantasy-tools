@@ -998,7 +998,7 @@ class SleeperTeamsFromRosters(unittest.TestCase):
 
 
 class UnappliedScoringIsListed(unittest.TestCase):
-    """TE premium and bonuses are read and listed as not applied, never dropped without a word."""
+    """Bonuses are read and listed as not applied, never dropped without a word; TE premium is applied (JEG-1838)."""
 
     @classmethod
     def setUpClass(cls):
@@ -1018,14 +1018,18 @@ class UnappliedScoringIsListed(unittest.TestCase):
 
     def test_sleeper_te_premium_and_bonus_listed(self):
         notes = self.out["sleeper"]["notes"]
-        self.assertIn("bonus_rec_te 0.5 (read, not applied)", notes)
+        self.assertFalse([n for n in notes if n.startswith("bonus_rec_te")], notes)
+        self.assertEqual(self.out["sleeper"]["scoring"]["bonus_rec_te"], 0.5)
+        self.assertEqual(self.out["sleeper"]["provenance"], {"scoring.bonus_rec_te": "imported"})
         self.assertIn("bonus_rush_yd_100 3 (read, not applied)", notes)
         self.assertFalse([n for n in notes if n.startswith(("def_", "idp_", "rec_fd"))], notes)
         self.assertEqual(self.out["sleeper"]["scoring"]["rec"], 1.0)  # the base rate is unchanged
 
     def test_espn_te_override_and_bonus_listed(self):
         notes = self.out["espn"]["notes"]
-        self.assertIn("rec for TE 1.5 (read, not applied)", notes)
+        self.assertFalse([n for n in notes if "for TE" in n], notes)
+        self.assertEqual(self.out["espn"]["scoring"]["bonus_rec_te"], 1.0)  # TE rate 1.5 less base 0.5
+        self.assertEqual(self.out["espn"]["provenance"], {"scoring.bonus_rec_te": "imported"})
         self.assertIn("ESPN stat 17 2 (read, not applied)", notes)
         self.assertFalse([n for n in notes if "stat 99" in n], notes)
         self.assertEqual(self.out["espn"]["scoring"]["rec"], 0.5)
@@ -1054,3 +1058,261 @@ class EspnOverrideOnlyWhenItDiffers(unittest.TestCase):
                 item["pointsOverrides"] = {"6": item["points"], "4": 0}
         notes = _run(f"const es={json.dumps(espn)};process.stdout.write(JSON.stringify(DL.fromEspn(es).notes))")
         self.assertEqual(notes, ["rec for WR 0 (read, not applied)"])
+
+
+# ---------------------------------------------------------------------------
+# JEG-1962: scoring-paste guard improvements
+# ---------------------------------------------------------------------------
+
+# Minimal Yahoo paste with the offense section and a 2-point label (value wrapped).
+_YAHOO_OFFENSE_WRAP = (
+    "League Name: TestLeague\nMax Teams: 10\nSalary Cap Draft Budget: $200\n"
+    "Offense  League Value  Yahoo Default Value\n"
+    "Receptions\n1\n"
+    "{label}\n"
+    "2\n"
+)
+
+# Minimal Sleeper paste with a 2-point label (value wrapped).
+_SLEEPER_WRAP = (
+    "League Name\nTestLeague\nLeague Size\n10 Teams\nDraft Type\nAuction (Linear)\n"
+    "Auction Budget\n$200\n"
+    "Scoring Settings\nPassing\nPassing Yards\t0.04\n"
+    "{label}\n"
+    "2\n"
+)
+
+
+class TwoPointGuardNonAsciiAndAbbrev(unittest.TestCase):
+    """Non-ASCII hyphens and abbreviations 2PC/2XP in a 2-point label must go
+    to unread in the Yahoo and Sleeper paste parsers (JEG-1962)."""
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    # --- Yahoo parser ---
+
+    def test_yahoo_en_dash_in_2pt_label_goes_to_unread(self):
+        # U+2013 EN DASH in "(2–Pt) Conversion"
+        label = "2–Point Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_yahoo_2pc_label_goes_to_unread(self):
+        label = "2PC Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_yahoo_2xp_label_goes_to_unread(self):
+        label = "2XP Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    # --- Sleeper parser ---
+
+    def test_sleeper_en_dash_in_2pt_label_goes_to_unread(self):
+        label = "2–Point Conversion"
+        r = self._parse(_SLEEPER_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_sleeper_2pc_label_goes_to_unread(self):
+        label = "2PC Conversion"
+        r = self._parse(_SLEEPER_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    def test_sleeper_2xp_label_goes_to_unread(self):
+        label = "2XP Conversion"
+        r = self._parse(_SLEEPER_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+    # --- existing ASCII hyphen must still work ---
+
+    def test_yahoo_ascii_hyphen_2pt_still_works(self):
+        label = "2-Point Conversion"
+        r = self._parse(_YAHOO_OFFENSE_WRAP.format(label=label))
+        self.assertIn(label, r["unread"], r)
+
+
+class EspnPasteValueFormatsAndGuard(unittest.TestCase):
+    """ESPN paste parser must parse leading-dot values, 'points' suffix, and
+    flag 2PC/2XP labels (JEG-1962)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (FIX / "espn_settings_paste-reconstructed.txt").read_text()
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    def test_leading_dot_negative_value_parsed(self):
+        # "-.5 pts" has no leading digit; the scoreM regex must handle it.
+        text = self.text.replace("Receptions (REC)\t0.5 pts", "Receptions (REC)\t-.5 pts")
+        r = self._parse(text)
+        self.assertAlmostEqual(r["league"]["scoring"]["rec"], -0.5, places=4)
+
+    def test_points_suffix_parsed(self):
+        # "0.5 points" uses the full word; pts? does not match it.
+        text = self.text.replace("Receptions (REC)\t0.5 pts", "Receptions (REC)\t0.5 points")
+        r = self._parse(text)
+        self.assertAlmostEqual(r["league"]["scoring"]["rec"], 0.5, places=4)
+
+    def test_2pc_label_goes_to_notes_and_unread(self):
+        # A "2PC" label must appear in both notes and unread, never silently dropped.
+        line = "2PC Conversion\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("2PC" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("2PC" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_real_2pt_label_goes_to_notes_and_unread(self):
+        # ESPN's real label "2pt Passing Conversion (2PC)" must land in notes+unread.
+        # The (2PC) suffix is stripped before the old check ran, so it missed "2pt".
+        line = "2pt Passing Conversion (2PC)\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("2pt" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("2pt" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_en_dash_2pt_label_goes_to_notes_and_unread(self):
+        # En dash (U+2013) in "2–Point" must be caught by the Unicode-safe predicate.
+        line = "2–Point Conversion\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("–" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("–" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_two_point_label_goes_to_notes_and_unread(self):
+        # "Two-Point (2PC)" must be caught as a 2-point label.
+        line = "Two-Point Conversion (2PC)\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("Two-Point" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("Two-Point" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+    def test_espn_nbsp_in_2pt_label_goes_to_notes_and_unread(self):
+        # "2 Point Conversion" (no-break space) must be caught as a 2-point
+        # label.  U+00A0 is normalized to ASCII space by norm(), so
+        # _is2PointConvLabel's word boundary check succeeds (JEG-2015 bug 1).
+        line = "2 Point Conversion (2PC)\t2 pts"
+        text = self.text.rstrip() + "\n" + line + "\n"
+        r = self._parse(text)
+        self.assertTrue(any("2" in u and "Point" in u for u in r["unread"]), r["unread"])
+        self.assertTrue(any("2" in n and "Point" in n for n in r["league"]["notes"]), r["league"]["notes"])
+
+
+# ---------------------------------------------------------------------------
+# JEG-2015: wrapped value (label on one line, number on the next) in ESPN paste
+# ---------------------------------------------------------------------------
+
+_ESPN_WRAPPED_VALUE = (
+    "League Name\tTest ESPN League\nTeams\t10\n"
+    "Auction Budget\t$200\n"
+    "Quarterback (QB)\t1\nRunning Back (RB)\t2\nWide Receiver (WR)\t2\n"
+    "Tight End (TE)\t1\nFlex (W/R/T)\t1\nBench\t6\nKicker (K)\t1\n"
+    "Defense/Special Teams (D/ST)\t1\n"
+    "Passing Yards (PY)\n0.04 pts\n"
+    "Passing Touchdowns (PTD)\t4 pts\n"
+    "Interceptions Thrown (INT)\t-2 pts\n"
+    "Rushing Yards (RY)\t0.1 pts\n"
+    "Rushing Touchdowns (RTD)\t6 pts\n"
+    "Receptions (REC)\t0.5 pts\n"
+    "Receiving Yards (REY)\t0.1 pts\n"
+    "Receiving Touchdowns (RETD)\t6 pts\n"
+    "Fumbles Lost\t-2 pts\n"
+)
+
+
+class EspnWrappedValue(unittest.TestCase):
+    """ESPN paste: label and value split across two lines must be paired
+    correctly, not dropped (JEG-2015 bug 2)."""
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    def test_espn_wrapped_stat_value_is_applied(self):
+        # "Passing Yards (PY)\n0.04 pts" — the value is on the next line.
+        # It must be read and applied, not silently dropped.
+        r = self._parse(_ESPN_WRAPPED_VALUE)
+        scoring = r.get("league", {}).get("scoring", {})
+        self.assertAlmostEqual(scoring.get("pass_yds"), 0.04, places=4, msg=scoring)
+        prov = r.get("league", {}).get("provenance", {})
+        self.assertEqual(prov.get("scoring.pass_yds"), "imported", prov)
+
+    def test_espn_2pt_label_wrapped_bare_number_not_applied(self):
+        # "2 Point Conversion\n2" — a 2PC label followed by a bare number.
+        # The 2PC label must NOT consume the next line as a stat value.
+        # The bare number should land in notes (not silently dropped).
+        text = (
+            "League Name\tTest ESPN League\nTeams\t10\nAuction Budget\t$200\n"
+            "Quarterback (QB)\t1\nRunning Back (RB)\t2\nWide Receiver (WR)\t2\n"
+            "Tight End (TE)\t1\nFlex (W/R/T)\t1\nBench\t6\nKicker (K)\t1\n"
+            "Defense/Special Teams (D/ST)\t1\n"
+            "Passing Yards (PY)\t0.04 pts\n"
+            "Passing Touchdowns (PTD)\t4 pts\n"
+            "Interceptions Thrown (INT)\t-2 pts\n"
+            "Rushing Yards (RY)\t0.1 pts\n"
+            "Rushing Touchdowns (RTD)\t6 pts\n"
+            "Receptions (REC)\t0.5 pts\n"
+            "Receiving Yards (REY)\t0.1 pts\n"
+            "Receiving Touchdowns (RETD)\t6 pts\n"
+            "Fumbles Lost\t-2 pts\n"
+            "2 Point Conversion (2PC)\n"
+            "2\n"
+        )
+        r = self._parse(text)
+        notes = r.get("league", {}).get("notes", [])
+        # The 2PC label must be in notes.
+        self.assertTrue(any("Point" in n for n in notes), notes)
+        # The bare "2" that follows must also appear in notes (not silently dropped).
+        self.assertTrue(any(n.strip() == "2" for n in notes), notes)
+
+
+# ---------------------------------------------------------------------------
+# JEG-1962 item 1: plural bonus and "Returned" labels must not apply scoring
+# ---------------------------------------------------------------------------
+
+_YAHOO_BONUS_WRAP = (
+    "League Name: TestLeague\nMax Teams: 10\nSalary Cap Draft Budget: $200\n"
+    "Offense  League Value  Yahoo Default Value\n"
+    "Receptions\n1\n"
+    "Rushing Yards Bonuses\n"
+    "2\n"
+)
+
+_SLEEPER_RETURNED_WRAP = (
+    "League Name\nTestLeague\nLeague Size\n10 Teams\nDraft Type\nAuction (Linear)\n"
+    "Auction Budget\n$200\n"
+    "Scoring Settings\nPassing\nPassing Yards\t0.04\n"
+    "Returned For Touchdown\n"
+    "6\n"
+)
+
+
+class BonusPluralAndReturnedGuard(unittest.TestCase):
+    """'Rushing Yards Bonuses' and 'Returned ...' labels must NOT apply base
+    stat scoring values when the value is wrapped on the next line (JEG-1962)."""
+
+    def _parse(self, text):
+        js = f"process.stdout.write(JSON.stringify(DL.parsePaste({json.dumps(text)})))"
+        return _run(js)
+
+    def test_yahoo_rushing_yards_bonuses_not_applied(self):
+        # "Rushing Yards Bonuses\n2" must NOT apply rush_yds = 2 (the wrapped value).
+        # The bonus label goes to unread; rush_yds stays at its default (not 2).
+        r = self._parse(_YAHOO_BONUS_WRAP)
+        self.assertTrue(any("Bonuses" in u for u in r["unread"]), r)
+        scoring = r.get("league", {}).get("scoring", {})
+        self.assertNotEqual(scoring.get("rush_yds"), 2, scoring)
+        prov = r.get("league", {}).get("provenance", {})
+        self.assertNotEqual(prov.get("scoring.rush_yds"), "imported", prov)
+
+    def test_sleeper_returned_label_not_applied(self):
+        # "Returned For Touchdown\n6" must NOT apply rush_tds from the wrapped value.
+        # The returned label goes to unread; rush_tds stays at its default (not from this row).
+        r = self._parse(_SLEEPER_RETURNED_WRAP)
+        self.assertTrue(any("Returned" in u for u in r["unread"]), r)
+        prov = r.get("league", {}).get("provenance", {})
+        self.assertNotEqual(prov.get("scoring.rush_tds"), "imported", prov)
