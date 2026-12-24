@@ -156,7 +156,7 @@ function makeRecorder() {
   return { sent, values: async (...a) => answer(...a), charts: async (...a) => answer(...a), analysis };
 }
 
-// get-values' own merge of the top-level fields and the league section (get-values/index.ts). It
+// get-values' own merge of the top-level fields and the league section (get-values/handler.ts). It
 // lives inside Deno.serve, so it is restated here; GET_VALUES_MERGE pins the source so a change there
 // fails this check until it is restated.
 const GET_VALUES_MERGE = [
@@ -265,7 +265,7 @@ async function runChecks(deps, opts = {}) {
 }
 
 // ---------- run ----------
-const src = readFileSync(new URL("../../supabase/functions/get-values/index.ts", import.meta.url), "utf8");
+const src = readFileSync(new URL("../../supabase/functions/get-values/handler.ts", import.meta.url), "utf8");
 for (const line of GET_VALUES_MERGE) assert.ok(src.includes(line), `get-values merge changed; restate getValuesMerge: ${line}`);
 
 const deps = { codec, siteOrigin: ORIGIN };
