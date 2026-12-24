@@ -197,9 +197,23 @@ def stored_chart_values(row: dict, ctx: dict) -> dict[str, float]:
 
 
 GUARD_SCORINGS = {"standard": "per_game_standard", "half_ppr": "per_game_half_ppr", "ppr": "per_game_ppr"}
+# The guard's reference rates: the chart section that prints them -> the players.json field the bake holds them in.
+GUARD_REFERENCES = {"espn": "espn_ppg", "cbsros": "cbsros_ppg"}
 
 
-def chart_drops(rows: list[dict], players_path=None) -> dict[int, str]:
+def chart_guard_refs(grains: dict[str, dict]) -> dict[int, dict]:
+    """The guard's references as the live chart's own ESPN and CBS sections print them (JEG-2150), in the shape
+    baked_references gives. grains = {section: {grain: {player_key: cell}}}."""
+    refs: dict[int, dict] = {}
+    for section, field in GUARD_REFERENCES.items():
+        for scoring, col in GUARD_SCORINGS.items():
+            grain = next(g for g, c in STORED_COLUMNS.items() if c == col)
+            for key, cell in grains[section].get(grain, {}).items():
+                refs.setdefault(int(key), {}).setdefault(field, {})[scoring] = cell["value"]
+    return refs
+
+
+def chart_drops(rows: list[dict], players_path=None, refs: dict | None = None) -> dict[int, str]:
     """{player_key: reason} for stored rows the chart drops by rule (JEG-807).
 
     The Razzball section is built by build_razzball_ddf_leg.py, which holds a
@@ -209,12 +223,14 @@ def chart_drops(rows: list[dict], players_path=None) -> dict[int, str]:
     purpose; counting them as "stored players not on the chart" held Razzball
     red with every served value equal (27 such rows on 2026-10-22). The same
     rule on the same references decides here. No players.json: nothing
-    exempted."""
+    exempted. `refs` replaces players.json's references (JEG-2150: the live
+    chart's own, chart_guard_refs)."""
     from pathlib import Path  # noqa: PLC0415
     import bake_players  # noqa: PLC0415  the rule, not the bake
     from build_razzball_ddf_leg import baked_references  # noqa: PLC0415
     from fidelity_pulse import PLAYERS_FIXTURE  # noqa: PLC0415
-    refs = baked_references(Path(players_path) if players_path else PLAYERS_FIXTURE)
+    if refs is None:
+        refs = baked_references(Path(players_path) if players_path else PLAYERS_FIXTURE)
     out: dict[int, str] = {}
     for row in rows:
         key = row.get("player_key")

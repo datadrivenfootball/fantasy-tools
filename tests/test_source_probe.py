@@ -10,6 +10,7 @@ import json
 import re
 import sys
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -745,6 +746,18 @@ class ProbeOutputTest(unittest.TestCase):
         for text in (stdout, written):
             rows = [json.loads(line) for line in text.splitlines() if line.strip()]
             self.assertEqual([(r["source"], r["ok"]) for r in rows], [("cbs", True)])
+
+    def test_skip_leaves_a_source_out(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            base = ["probe", "--dry-run", "--state-file", f"{d}/state.json", "--out", f"{d}/probe.jsonl"]
+            for sources in ("fantasysharks", "fantasysharks,cbs"):
+                with self.subTest(sources=sources), unittest.mock.patch.dict(sp.PROBES, {"cbs": self.chatty_probe}):
+                    self.assertEqual(sp.main(base + ["--sources", sources, "--skip", "fantasysharks"]), 0)
+                    rows = [json.loads(x) for x in Path(f"{d}/probe.jsonl").read_text(encoding="utf-8").splitlines()]
+                    self.assertEqual([r["source"] for r in rows], ["cbs"] if "cbs" in sources else [])
+            with self.assertRaises(SystemExit):
+                sp.main(base + ["--sources", "cbs", "--skip", "fantasyshark"])
 
     def test_the_workflow_reads_the_results_file_not_stdout(self):
         text = (WF / "source-probe.yml").read_text(encoding="utf-8")

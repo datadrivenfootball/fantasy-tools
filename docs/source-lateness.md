@@ -77,7 +77,9 @@ included) and hourly (`source-lateness.yml`). It keeps a streak per source in
 `~/ddf-runner/state/discovery-overdue.json` on the Mac. After 2 days of
 `DISCOVERY_OVERDUE` it sends a macOS notification and a comment on the season's
 Linear issue `[discovery-overdue:<season>]` (team Jegabee, created on first
-use), once per source and week. A successful ingest clears the streak. Other
+use), once per source and week. A successful ingest clears the streak.
+**Gap (JEG-2154):** ingests run on GitHub since JEG-2083, where each run starts
+without that file, so no streak builds up and this alert cannot fire. Other
 failures, such as a blocked or unreachable source, leave it unchanged. The
 alert stays quiet for a source that is final for the season.
 
