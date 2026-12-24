@@ -1,15 +1,16 @@
 # Local GitHub Actions Runner (DDF)
 
-**Why it exists.** The datadrivenfootball GitHub org has an active flag that
-disables GitHub Actions and GitHub Pages. While the flag is in place, Supabase
+**Why it exists.** On 2026-11-29 a flag on the datadrivenfootball GitHub org
+disabled GitHub Actions and GitHub Pages. While Actions was off, Supabase
 pg_cron jobs that dispatch workflows via `dispatch_gha_workflow()` would stall.
 This local runner replaces that path: a launchd agent polls the cron dispatch
 table and runs each workflow on this Mac using
 [act](https://github.com/nektos/act) in host mode (no Docker).
 Cloudflare Pages replaces GitHub Pages for the static site deploy.
 
-**Status.** Active while the GitHub org flag is in place.
-Revert with `ci/local/uninstall.sh` once Actions are restored.
+**Status.** Actions has worked again since about 2026-12-12. GitHub runs the
+data jobs; this Mac runs PR gates, merges and the live-site deploy, and stands by
+to take the data jobs back (see "Who runs the data jobs").
 
 **Owner.** JEG-1749 (triggers and merge flow: JEG-1754). Last updated 2026-12-01.
 
@@ -388,6 +389,42 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 - Chained runs (`gh workflow run` inside a job) start from `$HOME` with a clean
   environment, so they do not inherit the parent's artifact server or
   `GITHUB_*` files.
+
+## Who runs the data jobs
+
+GitHub does (JEG-2083; Jeremy, 2026-12-24, option A). Before that, every scheduled
+job ran on both machines. The switch is a file on this Mac, read on every poll:
+
+```sh
+touch ~/ddf-runner/data-jobs.off   # GitHub runs them (normal)
+rm ~/ddf-runner/data-jobs.off      # this Mac runs them as well (Actions is down)
+```
+
+While the file is present:
+
+| Trigger | This Mac |
+|---|---|
+| pg_cron dispatch | Runs `pages.yml` and the Fantasy Sharks probe. Logs `Left to GitHub: ...` for the rest and marks the row seen, so removing the file replays nothing. |
+| `push` | Starts `pages.yml` and `fantasysharks-supabase-sync.yml` only. |
+| `schedule` | Starts `source-lateness.yml` only. |
+| `gh workflow run` inside a job | Starts on GitHub, except the workflows this Mac keeps. |
+| PR gates, `merge-pr.sh`, `run-workflow.sh` by hand | Unchanged. |
+
+**Fantasy Sharks stays here.** The source answers GitHub's servers with 403, and
+its sync workflow has been disabled on GitHub since 2026-10-30. `source-probe.yml`
+skips it on GitHub (`--skip fantasysharks`), and this Mac probes only it. If this
+Mac is off, Fantasy Sharks stops updating.
+
+Nothing checks the stored Fantasy Sharks numbers against the publisher while the
+file is present: `fidelity-pulse.yml` does that, and on GitHub it gets the same 403.
+
+**The hourly lateness check stays here too.** GitHub started `source-lateness.yml`
+only 28 times from 2026-12-18 to 12-24, a median of 5.7 hours apart, so late-source
+alerts would come hours late. GitHub's own runs carry on as a backup.
+
+Runs already queued when the file appears still finish here. The list of kept
+workflows is in `ci/local/data-jobs.sh` and `MAC_KEEPS` in `triggers.py`; a test
+keeps them equal. Tests: `tests/test_local_runner_data_jobs_switch.py`.
 
 ## Who publishes the site
 

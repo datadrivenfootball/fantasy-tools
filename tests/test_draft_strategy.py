@@ -227,7 +227,7 @@ class Simulator(unittest.TestCase):
 
 
 SIM_CHEAPEND_JS = """
-import { simulate, POLICIES, rankDraw, spendDownFactor, rivalOrder, NOM_DRAW, BANDS } from './tools/draft_sim.mjs';
+import { simulate, POLICIES, rankDraw, spendDownFactor, rivalOrder, NOM_DRAW, BANDS, OLD_RIVAL_BIDS } from './tools/draft_sim.mjs';
 import { nominationRanks, fitMixture } from './tools/draft_nom_calibrate.mjs';
 
 // Pool: enough players for 12 teams x 13 slots = 156 slots. First few of
@@ -243,12 +243,17 @@ const source = Object.fromEntries(Object.keys(ours).map(k=>[k,'proj']));
 const prices = {players,ours,market,platform,values,source};
 
 const byName = n => POLICIES.find(p => p.name === n);
+// These drafts test the spend-down policy, so they keep the rivals it was
+// written against. This flat $3 pool has 60 RBs; rivals with a cash reserve
+// (JEG-1979) can buy the last one before we fill, which old rivals also do on
+// other seeds. SimulatorRivalBids checks spend-down fills on a real-shaped pool.
+const rivalBids = OLD_RIVAL_BIDS;
 const sdRuns = [], bsdRuns = [];
 for (let d=0;d<10;d++) {
-  sdRuns.push(simulate({prices,league,policy:byName('walkaway-spenddown'),draft:d,seed:9}));
-  bsdRuns.push(simulate({prices,league,policy:byName('B-spenddown'),draft:d,seed:9}));
+  sdRuns.push(simulate({prices,league,policy:byName('walkaway-spenddown'),draft:d,seed:9,rivalBids}));
+  bsdRuns.push(simulate({prices,league,policy:byName('B-spenddown'),draft:d,seed:9,rivalBids}));
 }
-const sdAgain = simulate({prices,league,policy:byName('walkaway-spenddown'),draft:0,seed:9});
+const sdAgain = simulate({prices,league,policy:byName('walkaway-spenddown'),draft:0,seed:9,rivalBids});
 
 // rankDraw on an even grid of u: counts per rank.
 const counts = Array(8).fill(0);
@@ -324,6 +329,91 @@ class SimulatorCheapEnd(unittest.TestCase):
             self.assertEqual(len(r["bands"]), len(self.data["bandNames"]))
             self.assertEqual(sum(b["n"] for b in r["bands"]), r["sales"])
             self.assertLessEqual(sum(b["oursN"] for b in r["bands"]), 13)
+
+
+SIM_RIVAL_BIDS_JS = """
+import { simulate, POLICIES, rivalCap, bandOf, BANDS, RIVAL_BIDS, OLD_RIVAL_BIDS } from './tools/draft_sim.mjs';
+import { salesByBand, fitScore, simBands } from './tools/draft_noise_calibrate.mjs';
+
+// A 120-player dollar curve shaped like the 2026 market (stars near $60, a
+// long $1-5 tail), then players the market leaves unpriced; the platform still
+// puts a few dollars on the first 25 of those, as ESPN does.
+const players = {}, market = {}, platform = {}, values = {}, ecrRank = {};
+const cycle = ['RB', 'WR', 'WR', 'RB', 'TE', 'WR', 'QB', 'RB', 'WR'];
+for (let i = 0; i < 260; i += 1) {
+  const k = String(1000 + i);
+  players[k] = { pos: cycle[i % cycle.length], name: k };
+  ecrRank[k] = i + 1;
+  if (i < 120) { market[k] = 1 + 60 * Math.exp(-i / 33); values[k] = market[k] - 1; }
+  if (i < 145) platform[k] = i < 120 ? market[k] : 3;
+}
+const source = Object.fromEntries(Object.keys(market).map(k => [k, 'proj']));
+const prices = { players, ours: market, market, platform, values, source, ecrRank };
+const league = {teams:12,budget:200,minBid:1,slots:{QB:1,RB:2,WR:3,TE:1,FLEX:1,K:1,DST:1,BN:5}};
+const policy = POLICIES.find(p => p.name === 'B');
+const run = rivalBids => Array.from({ length: 6 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids }));
+const before = run(OLD_RIVAL_BIDS), after = run(RIVAL_BIDS), byDefault = run(undefined);
+const bandMarket = Object.fromEntries(BANDS.map(([name], b) => {
+  const v = Object.values(market).filter(x => bandOf(x) === b);
+  return [name, v.length ? v.reduce((t, x) => t + x, 0) / v.length : 0];
+}));
+const real = salesByBand([{key:'a',price:1},{key:'b',price:3},{key:'c',price:4},{key:'d',price:6}], {c:3,d:5});
+process.stdout.write(JSON.stringify({ before: simBands(before), after: simBands(after), bandMarket, real,
+  sameDefault: JSON.stringify(after) === JSON.stringify(byDefault),
+  filled: POLICIES.map(policy => [policy.name, Array.from({ length: 6 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5 }))
+    .every(r => r.filled && r.unspent >= 0)]),
+  caps: [rivalCap(100, 5, 0) === Infinity, rivalCap(100, 5, 4), rivalCap(20, 5, 4), rivalCap(9, 5, 4), rivalCap(5, 5, 4), rivalCap(7, 1, 4)],
+  fractionalCaps: [rivalCap(100, 4, 3.75), rivalCap(20, 5, 3.75), rivalCap(9, 5, 3.75)],
+  wholeDollars: Array.from({ length: 2 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids: { ...RIVAL_BIDS, reserve: 3.75 } }))
+    .every(r => Number.isInteger(r.unspent) && r.bands.every(b => Number.isInteger(b.paid))),
+  score: fitScore({ unpriced: { meanPrice: 3 } }, { unpriced: { meanPrice: 2, se: 0.5 } }, ['unpriced']) }));
+"""
+
+
+class SimulatorRivalBids(unittest.TestCase):
+    """JEG-1979: rivals keep cash back, so the cheap end sells above market."""
+
+    @classmethod
+    def setUpClass(cls):
+        res = subprocess.run([_node(), "--input-type=module", "-e", SIM_RIVAL_BIDS_JS],
+                             capture_output=True, text=True, check=True, cwd=ROOT)
+        cls.data = json.loads(res.stdout)
+
+    def test_cheap_players_sell_above_market_by_default(self):
+        """USO 2026 paid 1.5x market for $1-5 players and $1.74 for unpriced
+        ones; without the reserve the simulator sold both below that."""
+        d = self.data
+        self.assertTrue(d["sameDefault"])
+        market = d["bandMarket"]["$1-5"]
+        self.assertLess(d["before"]["$1-5"]["meanPrice"], market)
+        self.assertGreater(d["after"]["$1-5"]["meanPrice"], 1.2 * market)
+        self.assertGreater(d["after"]["unpriced"]["meanPrice"], d["before"]["unpriced"]["meanPrice"] + 0.2)
+
+    def test_stars_do_not_get_dearer(self):
+        d = self.data
+        self.assertLessEqual(d["after"]["$35+"]["meanPrice"], d["before"]["$35+"]["meanPrice"])
+
+    def test_every_policy_still_fills_within_budget(self):
+        self.assertEqual([name for name, ok in self.data["filled"] if not ok], [])
+        self.assertEqual(len(self.data["filled"]), 8)
+
+    def test_rival_cap_keeps_the_reserve_then_spreads_what_is_left(self):
+        # $100, 5 open: keep 4 x $4 = $84. $20: $4 each. $9 and $5: an even $1.
+        # Last slot: everything.
+        self.assertEqual(self.data["caps"], [True, 84, 4, 1, 1, 7])
+
+    def test_fractional_reserve_still_bids_whole_dollars(self):
+        """Codex on PR 2740: a $3.75 calibration candidate gave an $88.75 cap,
+        so its score came from an auction with cents in it."""
+        self.assertEqual(self.data["fractionalCaps"], [88, 5, 1])
+        self.assertTrue(self.data["wholeDollars"])
+
+    def test_real_sales_by_band_and_fit_score(self):
+        real = self.data["real"]
+        self.assertEqual([real[b]["n"] for b in ("unpriced", "$1-5", "$5-15")], [2, 2, 0])
+        self.assertEqual((real["unpriced"]["meanPrice"], real["unpriced"]["se"], real["unpriced"]["atMin"]), (2, 1, 0.5))
+        self.assertEqual((real["$1-5"]["meanPrice"], real["$1-5"]["meanMarket"]), (5, 4))
+        self.assertEqual(self.data["score"], 4)
 
 
 if __name__ == "__main__":
