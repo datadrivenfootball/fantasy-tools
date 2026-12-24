@@ -431,7 +431,7 @@
       var tfCell = sig === "target" ? '<span class="tf-t" title="Target: we rank them higher">▲T</span>'
         : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
-        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span></td>" +
+        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.walkAway) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
         '<td class="r num" data-f="buy">' + bidCell(r.buyLimit) + "</td>" +
@@ -506,7 +506,7 @@
     });
     h += '</div><div class="tw"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
       '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
-      (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Cheap rm</th>' : "") +
+      (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
       '</tr></thead>' +
       '<tbody id="rows">' + rowsHtml() + "</tbody></table></div>";
     var shown = visibleKeys().length, all = app.calc.derived.available.length;
@@ -853,7 +853,7 @@
   }
 
   // ------------------------------------------------- opponents (JEG-1980, Phase 2)
-  // Board flags (Bid, Uncontested, Drain, Scarcity) and cheap-room price from
+  // Board flags (Bid, Uncontested, Drain, Scarcity) and room clearing price from
   // DraftEngine.opponentBoard, behind ?beta=opponents. With past auctions loaded,
   // tendencyFor wires in room heat per JEG-1940.
   function opponentsOn() { return !!(app.flags && app.flags.isOn("opponents")); }
@@ -863,19 +863,39 @@
     if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
     return E().opponentBoard(es, opts);
   }
+  // Returns the flag badge markup for a single row (used in both the wide
+  // desktop column and the compact phone line).
+  function oppBadgeHtml(flags, words) {
+    var f = flags || {};
+    var out = "";
+    if (f.bid)         out += '<span class="opp-bid" title="Bid: our walk-away is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
+    if (f.uncontested) out += '<span class="opp-unc" title="Uncontested: at most one rival with money who needs a starter at this position">'                     + (words ? "Uncontested" : "U") + "</span>";
+    if (f.drain)       out += '<span class="opp-drn" title="Drain: two or more rivals willing to outbid our walk-away who need a starter here">'                  + (words ? "Drain"       : "D") + "</span>";
+    if (f.scarcity)    out += '<span class="opp-sca" title="Scarcity: rivals needing a starter at this position outnumber players left in the top remaining tier">' + (words ? "Scarcity"    : "S") + "</span>";
+    return out;
+  }
   // Returns the HTML cells for one row in the board table when the opponents
-  // flag is on. Two wide cells: flag badges and the cheap-room price.
+  // flag is on: a wide flags column (desktop) and a wide room-price column.
+  // A cheap-room clearing price (walk-away >= clearing + $2, JEG-1957) is
+  // marked with a title.
   function oppFlagCells(key) {
     var row = app.opp && app.opp[key];
-    if (!row) return '<td class="wide opp-flags"></td><td class="wide r opp-cheap"></td>';
-    var f = row.flags;
-    var badges = "";
-    if (f.bid)         badges += '<span class="opp-b" title="Bid: our walk-away beats the cost to win">B</span>';
-    if (f.uncontested) badges += '<span class="opp-u" title="Uncontested: at most one rival with money">U</span>';
-    if (f.drain)       badges += '<span class="opp-d" title="Drain: two or more rivals willing to outbid us">D</span>';
-    if (f.scarcity)    badges += '<span class="opp-s" title="Scarcity: needy rivals outnumber available players">S</span>';
-    var cheap = row.cheapRoom != null ? money(row.cheapRoom) : "";
-    return '<td class="wide opp-flags">' + badges + '</td><td class="wide r opp-cheap">' + cheap + '</td>';
+    var f = row ? row.flags : {};
+    var clearing = row && row.clearing != null ? money(row.clearing) : "";
+    var priceHtml = (row && row.cheapRoom != null)
+      ? '<span class="opp-cheap" title="Cheap room (JEG-1957): our walk-away exceeds this clearing price by $2 or more">' + clearing + "</span>"
+      : clearing;
+    return '<td class="wide opp-flags">' + oppBadgeHtml(f, true) + '</td>' +
+           '<td class="wide r opp-room">' + priceHtml + '</td>';
+  }
+  // Returns the compact phone badge line (hidden on desktop via CSS).
+  // Not aria-hidden: at <=700 px the wide column is display:none, so this is
+  // the only source of flag info for screen readers on mobile.
+  function oppPhoneBadges(key) {
+    var row = app.opp && app.opp[key];
+    var f = row ? row.flags : {};
+    var inner = oppBadgeHtml(f, false);
+    return inner ? '<span class="opp-phone-flags">' + inner + '</span>' : "";
   }
 
   // ----------------------------------------------------------------- render
