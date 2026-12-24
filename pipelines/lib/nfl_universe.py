@@ -39,7 +39,12 @@ Roster status (one code per player, first match wins):
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
+
+try:
+    from .timestamps import parse_iso_timestamp  # any package path: lib.x or pipelines.lib.x
+except ImportError:  # pipelines/lib itself on sys.path (flat import)
+    from timestamps import parse_iso_timestamp
 
 UNIVERSE_POSITIONS = ("QB", "RB", "WR", "TE")
 RECENT_NEWS_DAYS = 365
@@ -162,7 +167,7 @@ def with_newer_clubs(universe: dict, base: dict, status: dict | None) -> dict:
     slot, which describe the old one. Who is in the universe, and each player's
     key, come from the base alone.
     """
-    if not status or datetime.fromisoformat(status["as_of"]) <= datetime.fromisoformat(
+    if not status or parse_iso_timestamp(status["as_of"]) <= parse_iso_timestamp(
             base["meta"]["pulled_at"]):
         return dict(universe)
     out = {}
