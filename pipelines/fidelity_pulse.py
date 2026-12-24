@@ -770,6 +770,13 @@ def measured_site_identity(site_doc: dict | None, source: str) -> str | None:
     return section_identity(site_section(site_doc, source))
 
 
+def measured_built_at(site_doc: dict | None, source: str) -> str | None:
+    """When the live projection section was built, stamped on a red hold so the hold step can tell a rebuilt section
+    of the same snapshot from the one measured here (JEG-2152, fidelity_hold.rebuilt_since)."""
+    from fidelity_hold import section_built_at  # noqa: PLC0415
+    return section_built_at(site_section(site_doc, source))
+
+
 def site_grains(doc: dict, source: str, ident: Identity | None = None) -> tuple[dict, list[dict]]:
     """{grain: {player_key: cell}} from the chart's native (1-QB) and native_superflex (2-QB) maps."""
     sec = site_section(doc, source)
@@ -2482,14 +2489,15 @@ def red_scope(stages: dict, red: list[str]) -> str | None:
 
 
 def hold_decision(result: dict, identity: str | None, held: dict | None, now: datetime,
-                   measured_site: str | None = None) -> dict | None:
+                   measured_site: str | None = None, built_at: str | None = None) -> dict | None:
     """JEG-520: a red in a holding stage holds the source; amber and unknown never do.
     JEG-726: a merely-lagging amber stage gets an amber hold (visible label,
     but the source stays in DDF Value and projection ordering).
     JEG-799: measured_site is the identity of the live page section that the
     pulse compared (snapshot_fetched_at for charts, snapshot@saved_at for
     projections).  apply_fidelity_holds uses it to skip holds that were
-    measured on a different build than the candidate."""
+    measured on a different build than the candidate.
+    JEG-2152: built_at (projections) goes on a red hold as measured_built_at."""
     red = [n for n in HOLD_STAGES if (result["stages"].get(n) or {}).get("status") == "red"]
     if red:
         first = red[0]
@@ -2498,6 +2506,8 @@ def hold_decision(result: dict, identity: str | None, held: dict | None, now: da
                 "measured_site": measured_site,
                 "since": (held or {}).get("since") if (held or {}).get("reason") == HOLD_PREFIX + first else iso(now),
                 "summary": str(result["stages"][first].get("summary") or "")[:300]}
+        if built_at:
+            hold["measured_built_at"] = built_at
         scope = red_scope(result["stages"], red)
         if scope:
             hold["scope"] = scope
@@ -2593,7 +2603,8 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     # JEG-799: the live page section's identity, so the hold step can skip
     # holds measured on a different build than the candidate.
     _ms = measured_site_identity(site_doc, source)
-    result["hold"] = hold_decision(result, identity, held, now, measured_site=_ms)
+    result["hold"] = hold_decision(result, identity, held, now, measured_site=_ms,
+                                   built_at=measured_built_at(site_doc, source))
     return result, divergences
 
 
