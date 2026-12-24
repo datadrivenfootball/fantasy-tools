@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-24T11:50:14.970924+00:00",
+  "built_at": "2026-12-24T12:08:41.635065+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -12572,7 +12572,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T11:50:25Z",
+        "raw_built_at": "2026-12-24T12:08:52Z",
         "raw_content_sha256": "26824c8d1ba71a9e83ef737cb4dbc6c8b86da33cb7588f45f9fd2f29c9f81bf5",
         "raw_vintage": "2026-12-24",
         "vintage_source": "legacy_fallback"
@@ -12580,7 +12580,7 @@
       "method": "CBS rest-of-season projections (nonppr page; half/full PPR computed as CBS fpts + 0.5/1.0 per reception, per-game = ROS/gp), translated to the 0-70 scale with the DDF two-tier value-above-waivers method. CBS projections only; no expert blend.",
       "method_group": "ddf-methodology",
       "provenance": "published",
-      "snapshot_id": "sha256:4686d7805c532622f3c92bb9e0aff041d57690dc3c100e8492d61d9b92cb1bdd",
+      "snapshot_id": "sha256:6e036b06ec33984d77650f1850a1ecc8c907f1ed436a790b2b01c0b162636564",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-24",
       "week_designated": "rest of season"
@@ -44578,10 +44578,10 @@
         "stale": false,
         "vintage": "2026-12-24"
       },
-      "fetched_at": "2026-12-24T11:50:21Z",
+      "fetched_at": "2026-12-24T12:08:47Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T11:50:19Z",
+        "raw_built_at": "2026-12-24T12:08:46Z",
         "raw_content_sha256": "1d277707058ebb190d2e88248b80bfd8643d3ad0fd98e527c3ab50e35166f09f",
         "raw_vintage": "2026-12-24",
         "vintage_source": "legacy_fallback"
@@ -44605,7 +44605,7 @@
         "root": "espn",
         "stage": "publisher_vs_stored",
         "identity": "2026-12-24@2026-12-24T09:41:17.280339Z",
-        "since": "2026-12-24T11:31:26.180556Z",
+        "since": "2026-12-24T12:02:33.876178Z",
         "hold_level": "amber"
       }
     },
@@ -46476,7 +46476,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-24T11:50:14Z",
+      "promoted_at": "2026-12-24T12:08:41Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-24T08:29:32+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46514,9 +46514,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-24T08:29:32+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/19dfe7dd97a21594/hostexecutor/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
+        "snapshot_manifest": "/Users/botcomp/.cache/act/0c7684265868d37c/hostexecutor/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-24T11:46:23Z",
+        "source_pulled_at": "2026-12-24T12:04:51Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 16
@@ -62028,7 +62028,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T11:50:33Z",
+        "raw_built_at": "2026-12-24T12:09:00Z",
         "raw_content_sha256": "b79188635966e73c3002725bb947a93f4fb4d06d7b4e5ff93acb1e1a836364f7",
         "raw_vintage": "2026-12-23",
         "vintage_source": "legacy_fallback"
@@ -62041,13 +62041,13 @@
       "vintage": "2026-12-23",
       "week_designated": "rest of season",
       "validationHold": {
-        "reason": "fidelity: publisher_vs_stored",
+        "reason": "fidelity: stored_vs_chart",
         "week": 16,
         "root": "razzball",
-        "stage": "publisher_vs_stored",
+        "stage": "stored_vs_chart",
         "identity": "2026-12-23@2026-12-24T07:34:45.633923Z",
-        "since": "2026-12-24T01:42:12.803572Z",
-        "hold_level": "amber"
+        "since": "2026-12-24T12:02:33.876178Z",
+        "hold_level": "red"
       }
     },
     "usatoday": {
