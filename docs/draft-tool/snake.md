@@ -2,9 +2,38 @@
 
 Code: [`app/draft/draft-snake.js`](../../app/draft/draft-snake.js). Tests:
 [`tests/test_draft_snake.py`](../../tests/test_draft_snake.py) with the driver
-[`tests/draft_snake_driver.js`](../../tests/draft_snake_driver.js). No page
-loads the module yet; wiring it into the board is a later JEG-1959 PR, behind
-the flag.
+[`tests/draft_snake_driver.js`](../../tests/draft_snake_driver.js). Board wiring:
+[`app/draft/draft-app.js`](../../app/draft/draft-app.js) under `?beta=snake`.
+State: `app/draft/draft-core.js` `normalizeState` holds an optional `snake` field
+(`{draftType:"snake", draftOrder:[...], thirdRoundReversal:bool}`).
+
+## Page wiring (JEG-1959 board PR)
+
+`app/draft/draft-app.js` gates all snake-only code behind `snakeOn()` (feature
+flag) and `isSnakeDraft()` (state). Auction states never see the snake field.
+
+The board calls `DraftSnake.recompute` on every `rebuild()` with:
+- `teams` from `derived.teams` with bench counts per position (`bench: {pos: n}`).
+- `slots` from `league.slots`.
+- `players` from `DraftSnake.playersFromModel(model, derived.available)`.
+- `me` / `now` from state.
+
+The result is stored as `app.snakeCalc`. The pick order (`_order`) and draft
+dimensions (`_nTeams`, `_rounds`) are attached to the result for the grid and
+record-pick handler.
+
+Spread: `σ = 1 + 0.1 × rank` (option A, Jeremy 2026-12-22).
+
+`snakeRounds()` counts total roster slots from `league.slots` to get the round
+count. Bench counts are derived per-team from `assignSlots` output.
+
+Picks use `[key, teamIndex, 0]` — price 0, team from the pick order (not user
+input). `snakeRecordPick(key)` looks up the current-clock team from `_order[now-1]`
+and pushes the pick. Undo uses the existing `undo()` function unchanged.
+
+Setup section (flag on) prepends Auction/Snake toggle buttons and, for snake
+mode, a slot selector (1–N) and a third-round reversal toggle. Changes to
+slot or reversal clear picks (order changed) and call `rebuild()`.
 
 It answers four questions for a snake draft, from the same inputs as the
 auction board and the same opponent model

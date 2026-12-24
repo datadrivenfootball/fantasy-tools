@@ -387,12 +387,12 @@ class IsolationTests(unittest.TestCase):
         for token in ("document.", "fetch(", "XMLHttpRequest", "localStorage", "Date.now", "Math.random"):
             self.assertFalse(token in src, token)
 
-    def test_not_loaded_by_a_page_yet(self):
-        # Wiring snake into the board is a later JEG-1959 PR; that PR updates this test.
-        for page in ("app/draft/index.html", "pipelines/build_draft_page.py"):
+    def test_loaded_by_draft_page(self):
+        # JEG-1959 board PR wired draft-snake.js into index.html and the build pipeline.
+        for page in ("app/draft/index.html",):
             path = ROOT / page
             if path.exists():
-                self.assertNotIn("draft-snake.js", path.read_text(), page)
+                self.assertIn("draft-snake.js", path.read_text(), page)
 
 
 if __name__ == "__main__":

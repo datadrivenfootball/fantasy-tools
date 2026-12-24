@@ -229,6 +229,33 @@
       var tend = T ? T.normalizeDrafts(s.tend) : [];
       if (tend.length) out.tend = tend;
     }
+    // Snake draft (JEG-1959): kept only when draftType is "snake", so an
+    // auction state is exactly what it was before. The field survives a link
+    // round trip whether the snake flag is on or off (the flag gates the
+    // board display, not the state). Picks still use [key, team, price]
+    // shape with price 0; the team is set by pick order, not by the user.
+    if (s && s.snake && s.snake.draftType === "snake") {
+      var sn = s.snake;
+      var nTeams = league.teams.length;
+      // draftOrder must be an exact permutation of 0..nTeams-1.
+      var rawOrder = Array.isArray(sn.draftOrder) ? sn.draftOrder : [];
+      var validOrder = rawOrder.length === nTeams;
+      if (validOrder) {
+        var seen2 = {}, counts = 0;
+        rawOrder.forEach(function (v) {
+          var vi = Math.floor(Number(v));
+          if (isFinite(vi) && vi >= 0 && vi < nTeams && !seen2[vi]) { seen2[vi] = 1; counts += 1; }
+        });
+        validOrder = counts === nTeams;
+      }
+      var defaultOrder = [];
+      for (var sni = 0; sni < nTeams; sni += 1) defaultOrder.push(sni);
+      out.snake = {
+        draftType: "snake",
+        draftOrder: validOrder ? rawOrder.map(function (v) { return Math.floor(Number(v)); }) : defaultOrder,
+        thirdRoundReversal: !!sn.thirdRoundReversal
+      };
+    }
     return out;
   }
 

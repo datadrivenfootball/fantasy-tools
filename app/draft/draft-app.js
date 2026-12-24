@@ -30,7 +30,8 @@
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
-    tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null };
+    tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
+    snakeCalc: null };
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -205,6 +206,8 @@
     app.heat = tendHeat();
     app.noms = nominationsOn() ? nominations() : null;
     app.opp = opponentsOn() ? opponentBoardData() : null;
+    // Snake: recompute only when flag is on and state is a snake draft.
+    app.snakeCalc = (snakeOn() && isSnakeDraft()) ? snakeRecompute() : null;
     var avail = app.calc.derived.available;
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
     app.analystSignals = computeAnalystSignals();
@@ -566,6 +569,8 @@
   }
 
   function boardHtml() {
+    // Snake draft: route to the snake board (or flag-off notice).
+    if (isSnakeDraft()) return snakeOn() ? snakeBoardHtml() : snakeFlagOffHtml();
     var h = statusHtml() + '<div class="board"><div class="stack"><div class="card block" id="block">' + blockHtml() + "</div><div>" +
       '<div class="filters"><input type="search" id="q" placeholder="Search player ( / )" aria-label="Search player" value="' + esc(app.q) + '">';
     POSITIONS.forEach(function (ps) {
@@ -701,7 +706,7 @@
 
   function setupHtml() {
     var s = app.state, lg = s.league, su = app.setup, teams = app.calc.derived.teams;
-    var h = '<div class="grid2 g-wide"><div class="stack">';
+    var h = '<div class="grid2 g-wide"><div class="stack">' + snakeSetupHtml();
     h += '<div class="card stack"><h2>1. Your league</h2><p class="small muted">Paste a league link or ID from Sleeper or ESPN and the tool reads teams, budgets, roster slots and scoring. Nothing is sent anywhere but the platform\'s own public address. It never asks for a password, cookie or token.</p>' +
       '<div class="row"><input type="text" id="league-ref" placeholder="League link or ID" aria-label="League link or ID" style="flex:1 1 220px" value="' + esc(su.ref) + '">' +
       '<button type="button" class="primary" data-act="fetch-league">Get league</button></div>';
@@ -965,6 +970,294 @@
     return inner ? '<span class="opp-phone-flags">' + inner + '</span>' : "";
   }
 
+  // -------------------------------------------------- snake draft (JEG-1959)
+  // Requires ?beta=snake. When the flag is off and state.snake is present,
+  // the board shows a plain message; it never renders auction prices as if
+  // picks with $0 were real auction sales.
+  function snakeOn() { return !!(app.flags && app.flags.isOn("snake")); }
+  function isSnakeDraft() { return !!(app.state && app.state.snake && app.state.snake.draftType === "snake"); }
+
+  // How many rounds in a snake draft: total slots per team.
+  function snakeRounds() {
+    var slots = app.state.league.slots;
+    return C.SLOT_KEYS.reduce(function (t, k) { return t + (slots[k] || 0); }, 0);
+  }
+
+  // Build bench counts per position for one team (players placed in BN by derive).
+  function benchCounts(team) {
+    var out = {};
+    team.roster.forEach(function (r) {
+      if (r.slot === "BN") { var pos = app.model.pos[r.key]; if (pos) out[pos] = (out[pos] || 0) + 1; }
+    });
+    return out;
+  }
+
+  // Run DraftSnake.recompute for the current state. Returns null on error.
+  function snakeRecompute() {
+    var DS = root.DraftSnake;
+    if (!DS || !app.state || !app.state.snake) return null;
+    var sn = app.state.snake, lg = app.state.league;
+    var nTeams = lg.teams.length, rounds = snakeRounds();
+    var totalPicks = nTeams * rounds;
+    var now = Math.min(app.state.picks.length + 1, totalPicks + 1);
+    var derived = app.calc.derived;
+    var teams = derived.teams.map(function (t) {
+      return { id: t.id, open: t.open, bench: benchCounts(t) };
+    });
+    var players = DS.playersFromModel(app.model, derived.available);
+    var orderSpec = { teams: nTeams, rounds: rounds, draftOrder: sn.draftOrder, thirdRoundReversal: sn.thirdRoundReversal };
+    var result = DS.recompute({
+      order: orderSpec, me: app.state.me, now: now,
+      teams: teams, slots: lg.slots, players: players
+    });
+    // Attach the full pick order and counts for the grid.
+    result._order = DS.pickOrder(nTeams, rounds, { draftOrder: sn.draftOrder, thirdRoundReversal: sn.thirdRoundReversal });
+    result._nTeams = nTeams;
+    result._rounds = rounds;
+    return result;
+  }
+
+  // Record a pick for the team on the clock (price = 0 in snake drafts).
+  function snakeRecordPick(key) {
+    var sc = app.snakeCalc;
+    if (!key || !sc) return;
+    var totalPicks = sc._nTeams * sc._rounds;
+    if (sc.now > totalPicks) { app.toast = "Draft is complete."; render(); return; }
+    var currentTeam = sc._order[sc.now - 1];
+    var name = player(key).name;
+    app.state.picks.push([key, currentTeam, 0]);
+    var next = nextAfter(key);
+    app.bid = ""; app.q = ""; app.sel = next; app.refusal = null;
+    var who = currentTeam === app.state.me ? "us" : app.calc.derived.teams[currentTeam].name;
+    return commit("Pick " + sc.now + ": " + name + " to " + who + ".");
+  }
+
+  function snakeFlagOffHtml() {
+    var beta = currentBeta() ? currentBeta() + ",snake" : "snake";
+    var url = pageUrl(beta) + (app.token ? "#s=" + app.token : "");
+    return '<div class="card stack" style="max-width:580px"><h2>Snake draft</h2>' +
+      '<p>This link contains a snake draft. The snake board requires the beta flag.</p>' +
+      '<p>Add <code>?beta=snake</code> to the address bar, or open the link below.</p>' +
+      '<p><a href="' + esc(url) + '" id="snake-enable-link">Open with snake board enabled</a></p>' +
+      '<p class="small muted">The draft state is preserved. No auction prices were recorded; picks show $0, which is not a valid auction price.</p></div>';
+  }
+
+  function snakePickStatusHtml(sc) {
+    var totalPicks = sc._nTeams * sc._rounds;
+    var done = sc.now > totalPicks;
+    var h = '<div class="card"><div class="snake-clock">';
+    if (done) {
+      h += '<span class="pick-num">Done</span><span>Draft complete — ' + totalPicks + ' picks.</span>';
+    } else {
+      var round = sc.round || Math.ceil(sc.now / sc._nTeams);
+      var pickInRound = sc.now - (round - 1) * sc._nTeams;
+      var currentTeam = sc._order[sc.now - 1];
+      var teamName = app.calc.derived.teams[currentTeam].name;
+      h += '<span class="pick-num">' + sc.now + " / " + totalPicks + '</span>';
+      h += '<span>Round ' + round + ' · Pick ' + pickInRound + '</span>';
+      h += '<span class="on-clock">' + esc(sc.onClock ? "Our pick" : "On clock: " + teamName) + '</span>';
+      if (!sc.onClock && sc.picksBefore > 0) {
+        h += '<span class="muted small">' + sc.picksBefore + " pick" + (sc.picksBefore === 1 ? "" : "s") + " before ours</span>";
+      }
+    }
+    h += '</div>';
+    if (app.toast) h += '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>";
+    h += "</div>";
+    return h;
+  }
+
+  function snakeSuggestionsHtml(sc) {
+    var h = '<div class="card"><h3>Suggestions</h3>';
+    if (!sc.recs || !sc.recs.length) {
+      h += '<p class="small muted" id="snake-no-recs">Draft complete or no players valued.</p>';
+    } else {
+      h += '<ul class="snake-recs" aria-label="Pick suggestions">';
+      sc.recs.forEach(function (r, i) {
+        var p = player(r.key), cls = sc.onClock ? "snake-rec" : "snake-rec provisional";
+        h += '<li><div class="' + cls + '" data-rec-key="' + esc(r.key) + '">' +
+          '<span class="rec-name">' + esc(p.name) + '</span> <span class="pos">' + esc(r.pos) + '</span>' +
+          ' <span class="num muted">' + money1(r.value) + '</span>' +
+          ' <span class="rec-reason">' + esc(r.reason) + '</span>' +
+          '</div></li>';
+      });
+      h += '</ul>';
+    }
+    if (!sc.onClock) h += '<p class="small muted" style="margin-top:6px">Off the clock: suggestions use the current board and may change before our pick.</p>';
+    h += "</div>";
+    return h;
+  }
+
+  function pGoneBadge(pGone, stillThere) {
+    if (pGone == null) return "";
+    var pct2 = Math.round(pGone * 100);
+    if (stillThere) return '<span class="still-there" title="80%+ chance this player is still available at our next pick">Still there</span>';
+    if (pct2 >= 60) return '<span class="gone-soon" title="' + pct2 + '% chance gone before our next pick">' + pct2 + "% gone</span>";
+    return '<span class="muted small num">' + pct2 + "% gone</span>";
+  }
+
+  function snakePlayerTableHtml(sc) {
+    var keys = visibleKeys().slice(0, app.showAll ? 10000 : ROW_LIMIT);
+    // Build a P(gone) lookup by key.
+    var pGoneByKey = {}, stillByKey = {};
+    if (sc.rows) sc.rows.forEach(function (r) { pGoneByKey[r.key] = r.pGone; stillByKey[r.key] = r.stillThere; });
+    var h = '<div class="stack">';
+    h += '<div class="filters"><input type="search" id="q" placeholder="Search player ( / )" aria-label="Search player" value="' + esc(app.q) + '">';
+    C.SLOT_KEYS.slice(0, 5).forEach(function (ps) {
+      h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + ps + "</button>";
+    });
+    h += "</div>";
+    h += '<div class="tw"><table aria-label="Available players"><thead><tr>' +
+      '<th>Player</th><th class="r">Ours</th><th class="r">Mkt rank</th><th class="r">Tier</th>' +
+      '<th>Gone?</th><th></th></tr></thead><tbody id="rows">';
+    keys.forEach(function (k) {
+      var r = app.calc.rows[k], p = player(k), tier = app.model.tiers[k];
+      var pGone = pGoneByKey[k], still = stillByKey[k];
+      var fmt = app.model.formats && app.model.formats.ecr;
+      var ecrData = p.ecr && fmt && p.ecr[fmt];
+      var ecrRank = ecrData && ecrData.rank != null ? ecrData.rank : null;
+      h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
+        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + '</span></td>' +
+        '<td class="r num">' + money1(r.ours) + '</td>' +
+        '<td class="r num">' + (ecrRank != null ? ecrRank : "<span class=\"muted\">–</span>") + '</td>' +
+        '<td>' + (tier ? '<span class="tier">T' + tier + "</span>" : "") + '</td>' +
+        '<td>' + (pGone != null ? pGoneBadge(pGone, still) : "<span class=\"muted small\">–</span>") + '</td>' +
+        '<td><button type="button" class="small" data-pick="' + esc(k) + '" aria-label="Record pick for ' + esc(p.name) + '">Pick</button></td>' +
+        '</tr>';
+    });
+    h += "</tbody></table></div>";
+    var total = app.calc.derived.available.length;
+    if (!app.showAll && !app.q && app.pos === "ALL" && keys.length < total) {
+      h += '<p class="small muted" style="margin-top:8px">Showing top ' + keys.length + " of " + total + '. <button type="button" data-act="show-all">Show all</button></p>';
+    }
+    h += "</div>";
+    return h;
+  }
+
+  function snakeGridHtml(sc) {
+    var teams = app.calc.derived.teams;
+    // Build lookup: pick number (1-based) -> playerKey
+    var pickToKey = {};
+    app.state.picks.forEach(function (p, i) { pickToKey[i + 1] = p[0]; });
+
+    var nT = sc._nTeams, nR = sc._rounds;
+    // round-1 order: columns left to right stay fixed across rounds.
+    var round1 = sc._order.slice(0, nT);
+    // Precompute: teamRoundPick[teamIdx][round(1-based)] = overall pick number.
+    var teamRoundPick = {};
+    for (var pi2 = 0; pi2 < sc._order.length; pi2 += 1) {
+      var ti = sc._order[pi2], ri = Math.floor(pi2 / nT) + 1;
+      if (!teamRoundPick[ti]) teamRoundPick[ti] = {};
+      teamRoundPick[ti][ri] = pi2 + 1;
+    }
+    var DS = root.DraftSnake;
+    var trr = app.state.snake && app.state.snake.thirdRoundReversal;
+
+    var h = '<div class="card"><h3>Draft grid</h3><div class="snake-grid-wrap">';
+    h += '<table class="snake-grid" aria-label="Snake draft rounds grid"><thead><tr><th aria-label="Round"></th>';
+    round1.forEach(function (teamIdx) {
+      var tName = teams[teamIdx].name;
+      h += '<th' + (teamIdx === app.state.me ? ' class="sg-me"' : '') + ' title="' + esc(tName) + '">' +
+        esc(tName.length > 8 ? tName.slice(0, 7) + "\u2026" : tName) + '</th>';
+    });
+    h += '</tr></thead><tbody>';
+
+    for (var r = 1; r <= nR; r += 1) {
+      var fwd = DS ? DS.forward(r, trr) : (r % 2 === 1);
+      h += '<tr><td class="sg-round">' + r + ' <span class="sg-dir" aria-hidden="true">' + (fwd ? "\u2192" : "\u2190") + '</span></td>';
+      round1.forEach(function (teamIdx) {
+        var cellPick = teamRoundPick[teamIdx] && teamRoundPick[teamIdx][r];
+        var draftedKey = cellPick ? pickToKey[cellPick] : null;
+        var dp = draftedKey ? (app.model.players[draftedKey] || {}) : null;
+        var isMine = teamIdx === app.state.me;
+        var isClock = cellPick === sc.now;
+        var cellCls = (isMine ? "sg-me" : "") + (isClock ? (isMine ? " sg-clock" : "sg-clock") : "");
+        h += '<td' + (cellCls.trim() ? ' class="' + cellCls.trim() + '"' : "") + ">" +
+          (cellPick ? '<span class="sg-pick" aria-label="Pick ' + cellPick + '">#' + cellPick + "</span>" : "") +
+          (dp ? '<span class="sg-player" title="' + esc(dp.name || "") + '">' +
+            esc((dp.name || "").length > 10 ? (dp.name || "").slice(0, 9) + "\u2026" : (dp.name || "")) + '</span>' : "") +
+          '</td>';
+      });
+      h += '</tr>';
+    }
+    h += '</tbody></table></div></div>';
+    return h;
+  }
+
+  function snakeRosterHtml() {
+    var sum = C.rosterSummary(app.state, app.model, app.calc.derived);
+    var h = '<div class="card"><h3>Our roster</h3><div class="snake-slots">';
+    sum.slots.forEach(function (x) {
+      if (x.slot === "OVER") return; // skip overflow
+      if (!x.key) {
+        h += '<div class="snake-slot open" data-slot="' + esc(x.slot) + '"><span class="ss-slot">' + esc(x.slot) + '</span><span class="muted">Open</span></div>';
+      } else {
+        h += '<div class="snake-slot" data-slot="' + esc(x.slot) + '"><span class="ss-slot">' + esc(x.slot) + '</span>' +
+          '<span class="ss-name" title="' + esc(x.name) + '">' + esc(x.name.length > 14 ? x.name.slice(0, 13) + "…" : x.name) + '</span>' +
+          '<span class="pos small">' + esc(x.pos || "") + '</span></div>';
+      }
+    });
+    h += '</div></div>';
+    return h;
+  }
+
+  function snakeBoardHtml() {
+    var sc = app.snakeCalc;
+    if (!sc) return '<p class="warn">Snake board not available.</p>';
+    var h = statusHtml();
+    h += '<div class="board">';
+    // Left column: status, suggestions, player table
+    h += '<div class="stack">';
+    h += snakePickStatusHtml(sc);
+    h += snakeSuggestionsHtml(sc);
+    h += snakePlayerTableHtml(sc);
+    h += '</div>';
+    // Right column: grid + roster
+    h += '<div class="stack side">';
+    h += snakeGridHtml(sc);
+    h += snakeRosterHtml();
+    h += '</div>';
+    h += '</div>'; // end .board
+    return h;
+  }
+
+  // Snake setup section: Auction vs Snake toggle, draft slot, reversal.
+  function snakeSetupHtml() {
+    if (!snakeOn()) return "";
+    var s = app.state, lg = s.league;
+    var isDraft = isSnakeDraft();
+    var sn = isDraft ? s.snake : null;
+    var nTeams = lg.teams.length;
+    // Current slot: position of me in draftOrder (1-based).
+    var currentSlot = 1;
+    if (sn) {
+      var idx = sn.draftOrder.indexOf(s.me);
+      if (idx >= 0) currentSlot = idx + 1;
+    }
+    var h = '<div class="card stack"><h2>0. Draft type</h2>';
+    h += '<div class="draft-type-row">';
+    h += '<button type="button"' + (!isDraft ? ' aria-pressed="true" class="primary"' : '') + ' data-act="draft-type-auction">Auction</button>';
+    h += '<button type="button"' + (isDraft ? ' aria-pressed="true" class="primary"' : '') + ' data-act="draft-type-snake">Snake</button>';
+    h += '</div>';
+    if (isDraft) {
+      h += '<div class="form" style="margin-top:10px">';
+      h += '<label><span>My draft slot (1–' + nTeams + ')</span>' +
+        '<select id="snake-slot" data-snake-slot>' +
+        (function () {
+          var opts = "";
+          for (var i = 1; i <= nTeams; i += 1) opts += '<option value="' + i + '"' + (i === currentSlot ? " selected" : "") + '>' + i + '</option>';
+          return opts;
+        })() + '</select></label>';
+      h += '<label><span>Third-round reversal</span><select data-snake-trr>' +
+        '<option value="0"' + (!sn.thirdRoundReversal ? " selected" : "") + '>Off (plain snake)</option>' +
+        '<option value="1"' + (sn.thirdRoundReversal ? " selected" : "") + '>On</option>' +
+        '</select></label>';
+      h += '</div>';
+      h += '<p class="small muted">In snake mode: picks are recorded for the team on the clock at $0. Auction prices, bids and nominations are hidden. Undo removes the last pick.</p>';
+    }
+    h += '</div>';
+    return h;
+  }
+
   // ----------------------------------------------------------------- render
   function render() {
     var main = $("app");
@@ -1080,6 +1373,27 @@
     if (t.id === "help-close") return $("help").close();
     if (t.hasAttribute("data-buyer")) return sell(Number(t.getAttribute("data-buyer")));
     if (t.hasAttribute("data-nom")) return select(t.getAttribute("data-nom"), true);
+    if (t.hasAttribute("data-pick")) return snakeRecordPick(t.getAttribute("data-pick"));
+    if (act === "draft-type-auction") { delete app.state.snake; return commit(); }
+    if (act === "draft-type-snake") {
+      if (!isSnakeDraft()) {
+        // Switch to snake draft: clear picks (they may be auction picks) and
+        // set up a default draftOrder with our team at slot 1.
+        if (app.state.picks.length && !confirmed("snake-type", "Switching to snake clears the " + app.state.picks.length + " picks recorded so far.")) return;
+        app.state.picks = [];
+        var nT2 = app.state.league.teams.length;
+        var ord2 = [];
+        for (var i2 = 0; i2 < nT2; i2 += 1) ord2.push(i2);
+        // Put me at position 0 (slot 1).
+        ord2.splice(ord2.indexOf(app.state.me), 1);
+        ord2.unshift(app.state.me);
+        app.state.snake = { draftType: "snake", draftOrder: ord2, thirdRoundReversal: false };
+        app.state = C.normalizeState(app.state);
+        rebuild();
+        return commit("Switched to snake draft.");
+      }
+      return;
+    }
     if (t.hasAttribute("data-pos")) { app.pos = t.getAttribute("data-pos"); recompute(); return render(); }
     if (t.hasAttribute("data-vpos")) { app.vpos = t.getAttribute("data-vpos"); return render(); }
     if (t.hasAttribute("data-factor")) { app.state.ourFactor = t.getAttribute("data-factor"); return commit(); }
@@ -1151,6 +1465,35 @@
 
   function onChange(e) {
     var t = e.target, v = t.value;
+    // Snake setup: slot selector changes the draftOrder so our team is at the
+    // chosen position; other teams keep their relative order.
+    if (t.hasAttribute("data-snake-slot")) {
+      var newSlot = Math.min(Math.max(1, Math.floor(Number(v))), app.state.league.teams.length);
+      if (isSnakeDraft() && app.state.snake) {
+        var sn2 = app.state.snake, old = sn2.draftOrder.slice();
+        var meIdx = old.indexOf(app.state.me);
+        if (meIdx >= 0 && meIdx !== newSlot - 1) {
+          old.splice(meIdx, 1);
+          old.splice(newSlot - 1, 0, app.state.me);
+          app.state.snake = C.normalizeState(app.state).snake;
+          app.state.snake.draftOrder = old;
+          app.state.picks = []; // order changed: clear picks
+          rebuild();
+          return commit("Draft slot set to " + newSlot + ".");
+        }
+      }
+      return;
+    }
+    if (t.hasAttribute("data-snake-trr")) {
+      if (isSnakeDraft() && app.state.snake) {
+        app.state.snake.thirdRoundReversal = v === "1";
+        app.state.picks = []; // reversal change invalidates recorded picks
+        app.state = C.normalizeState(app.state);
+        rebuild();
+        return commit("Third-round reversal " + (v === "1" ? "on" : "off") + ".");
+      }
+      return;
+    }
     if (t.hasAttribute("data-ovr-input")) {
       var key = t.closest("tr").getAttribute("data-key");
       return v.trim() === "" || !isFinite(Number(v)) ? setOverride(key, null) : setOverride(key, Number(v));
@@ -1246,6 +1589,12 @@
     if (k === "Home") { e.preventDefault(); return move(-100000); }
     if (k === "End") { e.preventDefault(); return move(100000); }
     if (k === "/") { e.preventDefault(); var q = $("q"); if (q) { q.focus(); q.select(); } return; }
+    // Snake-only shortcuts: Enter records the current pick; U undoes.
+    if (isSnakeDraft() && snakeOn()) {
+      if (k === "Enter" && app.sel) { e.preventDefault(); return snakeRecordPick(app.sel); }
+      if (lower === "u") { e.preventDefault(); return undo(); }
+      return; // suppress auction-only shortcuts in snake mode
+    }
     if (/^\d$/.test(k)) { e.preventDefault(); return setBid(app.bid + k); }
     if (k === "Backspace") { e.preventDefault(); return setBid(app.bid.slice(0, -1)); }
     if (k === "+" || k === "=") { e.preventDefault(); return stepBid(1); }
