@@ -288,7 +288,7 @@ class GuardListLagTests(unittest.TestCase):
             with mock.patch.object(self.fp, "PLAYERS_FIXTURE", path):
                 st, _ = self.fp.stage_projection_chart(
                     "razzball", razzball, site_doc, None, None, Ident(),
-                    self.fp.parse_ts("2026-12-24T12:02:33Z"), "2026-12-23", rows,
+                    self.fp.parse_ts("2026-12-24T12:02:33Z"), site_doc["sources"]["razzball"]["vintage"], rows,
                     verified_keys={r["player_key"] for r in rows})
         hold = self.fp.hold_decision({"stages": {"stored_vs_chart": st}}, "2026-12-23", None,
                                      self.fp.parse_ts("2026-12-24T12:02:33Z"))
@@ -301,9 +301,11 @@ class GuardListLagTests(unittest.TestCase):
         st, hold = self.judge(self.chart["before"], "after")
         self.assertEqual("amber", st["status"], st["summary"])
         self.assertIsNone(hold)
-        self.assertEqual({"lifted": self.LIFTED, "newly_held": self.NEWLY_HELD}, st["guard_lag"])
+        self.assertEqual({"lifted": self.LIFTED, "newly_held": self.NEWLY_HELD, "held_on_chart": []},
+                         st["guard_lag"])
         self.assertEqual((0, 0, 0), tuple(st["counts"][k] for k in ("mismatched", "missing_on_chart", "extra_on_chart")))
         self.assertIn("behind until the next update", st["summary"])
+        self.assertIn("hides no values", st["summary"])
 
     def test_a_chart_judged_by_its_own_build_is_green(self):
         for when in ("before", "after"):
@@ -318,7 +320,8 @@ class GuardListLagTests(unittest.TestCase):
         st, hold = self.judge(self.chart["before"], "after")
         self.assertEqual("amber", st["status"], st["summary"])
         self.assertIsNone(hold)
-        self.assertEqual({"lifted": [], "newly_held": self.NEWLY_HELD}, st["guard_lag"])
+        self.assertEqual({"lifted": [], "newly_held": self.NEWLY_HELD, "held_on_chart": []},
+                         st["guard_lag"])
 
     def test_a_missing_player_nobody_held_stays_red_during_the_lag(self):
         for native in self.native(self.chart["before"]):
@@ -349,11 +352,31 @@ class GuardListLagTests(unittest.TestCase):
         self.assertEqual(2, st["counts"]["missing_on_chart"])
         self.assertIsNone(st["guard_lag"])
 
-    def test_a_newly_held_player_still_on_the_chart_after_the_rebuild_is_red(self):
-        st, hold = self.judge(self.rebuilt(self.NEWLY_HELD), "after")
-        self.assertEqual(("red", "red"), (st["status"], hold), st["summary"])
-        self.assertEqual((0, 3), (st["counts"]["missing_on_chart"], st["counts"]["extra_on_chart"]))
-        self.assertIsNone(st["guard_lag"])
+    def assert_held_on_chart_is_amber_only(self, site_doc, players, keys):
+        st, hold = self.judge(site_doc, players)
+        self.assertEqual(("amber", None), (st["status"], hold), st["summary"])
+        self.assertEqual({"lifted": [], "newly_held": [], "held_on_chart": keys}, st["guard_lag"])
+        self.assertEqual(0, st["counts"]["extra_on_chart"])
+        self.assertIn("hides no values", st["summary"])
+
+    def test_a_kept_section_beside_newer_reference_sections_is_amber(self):
+        """The chain keeps the old Razzball section when only that leg fails (9d304009a beside 844e79208)."""
+        self.data["stored"] = [r for r in self.data["stored"] if r[0] not in self.LIFTED]
+        for source in ("espn", "cbsros"):
+            self.chart["before"]["sources"][source] = self.chart["rebuilt"]["sources"][source]
+        self.assert_held_on_chart_is_amber_only(self.chart["before"], "rebuilt", self.NEWLY_HELD)
+
+    def test_a_printed_rate_rounded_across_the_line_is_amber(self):
+        """KaVontae Turpin on f6dd05caa: 1.9 is 60.03% of ESPN's 3.165 (kept) but 59.9% of the printed 3.17 (held).
+        Main's next rates, 1% higher, hold him too."""
+        chart, now = self.chart["turpin"], self.data["players"]["turpin"]
+        self.data["stored"] = [[key, name, pos, *(native[self.slug[key]] for native in self.native(chart))]
+                               for key, name, pos in ((217, "Bijan Robinson", "RB"), (4542, "KaVontae Turpin", "WR"))]
+        st, hold = self.judge(chart, "turpin")
+        self.assertEqual(("green", None), (st["status"], hold), st["summary"])
+        turpin = next(p for p in now["players"] if p["player_key"] == 4542)
+        turpin["espn_ppg"] = {scoring: rate * 1.01 for scoring, rate in turpin["espn_ppg"].items()}
+        self.assert_held_on_chart_is_amber_only(chart, "turpin", [4542])
 
     def test_without_the_chart_own_rates_nothing_more_is_explained(self):
         for source, spoil in (("espn", lambda s: s.pop("combos")),

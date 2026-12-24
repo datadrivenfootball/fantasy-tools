@@ -2202,30 +2202,29 @@ def split_guard_lag(cmp: dict, left: dict, right: dict, now_held: dict[int, str]
     """JEG-2150: separate a hold list that moved after the live chart was built from a chart that is wrong.
 
     now_held = the guard on main's players.json, chart_held = on the live chart's own rates. Moves the explained
-    absences to cmp['dropped_by_rule'], and returns {"lifted": [...], "newly_held": [...]}, the lag:
+    absences to cmp['dropped_by_rule'], and returns {"lifted", "newly_held", "held_on_chart"}, all amber only:
       off the chart, held by either list       explained; held only by the chart's own = lifted since (lag)
       off the chart, held by neither           stays in cmp['missing'] (red)
       on the chart, held only by main's        newly held since (lag)
-      on the chart, held by both               the chart ignores a hold of its own build: cmp['extra'] (red)
-    A rebuilt chart prints main's rates, so both lists agree and a leftover difference is red. A player whose
-    chart value differs from the stored one is a mismatch, never judged here. chart_held None = no evidence of the
-    chart's own list: main's decides alone and no lag is claimed."""
+      on the chart, held by both               held_on_chart: never red, the printed rates cannot prove it
+    held_on_chart is not a fault by itself: ESPN's printed rate is rounded to 2 decimals, which moves a player across
+    the 60% line, and the chain can keep an older Razzball section beside newer ESPN and CBS ones. A rebuilt chart
+    prints main's rates, so an absence neither list explains is red. A player whose chart value differs from the
+    stored one is a mismatch, never judged here. chart_held None = no evidence of the chart's own list: main's
+    decides alone and no lag is claimed."""
     exempt_chart_drops(cmp, {**(chart_held or {}), **now_held})
     if chart_held is None:
-        return {"lifted": [], "newly_held": []}
+        return {"lifted": [], "newly_held": [], "held_on_chart": []}
     lifted = [m for m in cmp["dropped_by_rule"] if m["player_key"] not in now_held]
     differs = {m["player_key"] for m in cmp["mismatches"]}
-    newly_held = []
+    newly_held, held_on_chart = [], []
     for grain, cells in right.items():
         stored = left.get(grain, {})
         for key in sorted((now_held.keys() & cells.keys() & stored.keys()) - differs):
             item = {"type": "extra", "grain": grain, "player_key": key, "name": stored[key].get("name"),
                     "pos": stored[key].get("pos"), "left": None, "right": cells[key]["value"]}
-            if key in chart_held:
-                cmp["extra"].append(dict(item, reason=now_held[key]))
-            else:
-                newly_held.append(item)
-    return {"lifted": lifted, "newly_held": newly_held}
+            (held_on_chart if key in chart_held else newly_held).append(item)
+    return {"lifted": lifted, "newly_held": newly_held, "held_on_chart": held_on_chart}
 
 
 def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now, latest, latest_rows,
@@ -2262,7 +2261,7 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     drops_of = getattr(mod, "chart_drops", None)
     now_held = drops_of(rows) if callable(drops_of) else {}
     lag = split_guard_lag(cmp, left, right, now_held, live_chart_drops(mod, rows, site_doc, ident))
-    dropped, held_on_chart = cmp["dropped_by_rule"], [m for m in cmp["extra"] if m.get("reason")]
+    dropped = cmp["dropped_by_rule"]
     outside = split_universe(cmp, "missing", chart_universe(site_doc))
     n_bad = problem_count(cmp)
     status = "red" if n_bad or unresolved else "green"
@@ -2303,19 +2302,21 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     elif n_bad:
         reasons.append(f"{len(cmp['mismatches'])} chart values differ from the stored snapshot, "
                        f"{players(cmp['missing'])} stored players not on the chart, "
-                       f"{players(cmp['extra']) - players(held_on_chart)} chart players not stored")
-    if held_on_chart:
-        reasons.append(f"{players(held_on_chart)} players are on the chart although its own rates hold them "
-                       f"(missed-games guard, JEG-555): {player_names(held_on_chart)}")
+                       f"{players(cmp['extra'])} chart players not stored")
     guard_lag = {k: sorted({m["player_key"] for m in v}) for k, v in lag.items()} if any(lag.values()) else None
     if guard_lag:
         status = worst(status, "amber")
-        reasons.append("the missed-games guard's hold list changed after the live chart was built; the chart is behind "
-                       "until the next update"
-                       + (f"; no longer held, not on the chart yet: {player_names(lag['lifted'])}"
-                          if lag["lifted"] else "")
-                       + (f"; newly held, still on the chart: {player_names(lag['newly_held'])}"
-                          if lag["newly_held"] else ""))
+        if lag["lifted"] or lag["newly_held"]:
+            reasons.append("the missed-games guard's hold list changed after the live chart was built; the chart is "
+                           "behind until the next update"
+                           + (f"; no longer held, not on the chart yet: {player_names(lag['lifted'])}"
+                              if lag["lifted"] else "")
+                           + (f"; newly held, still on the chart: {player_names(lag['newly_held'])}"
+                              if lag["newly_held"] else ""))
+        if lag["held_on_chart"]:
+            reasons.append("on the chart although the rates printed there would hold them (rounding, or sections from "
+                           f"different builds): {player_names(lag['held_on_chart'])}")
+        reasons.append("the hold list difference is a note only and hides no values")
     if unresolved:
         reasons.append(f"{len(unresolved)} chart names have no player key")
     if outside:

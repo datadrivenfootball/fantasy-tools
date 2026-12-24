@@ -158,9 +158,13 @@ chart itself prints.
 | Not on the chart | yes | no | explained |
 | Not on the chart | no | no | red: missing |
 | On the chart, value equal | yes | no | amber: newly held |
-| On the chart, value equal | yes | yes | red: the chart ignores its own hold |
+| On the chart, value equal | yes | yes | amber: never red by itself |
 
-After the next update both rate sets agree, so a leftover difference is red.
+After the next update both rate sets agree, so a player still missing is red.
+The amber cases are a note only and hide no values. The last row stays amber
+because the printed rates cannot prove a fault: ESPN's is rounded to two
+decimals, and the chain can keep an older Razzball section beside newer ESPN
+and CBS ones.
 If the chart's ESPN or CBS section is absent or restored from an older chart,
 only `main`'s list counts.
 
