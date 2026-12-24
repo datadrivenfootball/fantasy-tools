@@ -1720,7 +1720,7 @@
   },
   {
    "id": "team.caption",
-   "find": "Every team in the league with starter and roster value on DDF and on the analyst charts; select a row to see that team",
+   "find": "Every team in the league with starter and roster value on DDF<span class=\"analyst-only\"> and on the analyst charts</span>; select a row to see that team",
    "replace": "Every team in the league with starter and roster value on DDF; select a row to see that team",
    "count": {
     "team.html": 1
@@ -1729,7 +1729,7 @@
   },
   {
    "id": "team.th-starter-analyst",
-   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that does not run this week leaves the player out of this column.</span></details></th>",
+   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th>",
    "replace": "",
    "count": {
     "team.html": 1
@@ -1765,7 +1765,7 @@
   },
   {
    "id": "team.rank-line",
-   "find": " in starter value on DDF, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts. The bars below",
+   "find": " in starter value on DDF${row.analystHeld ? '' : `, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts`}. The bars below",
    "replace": " in starter value on DDF. The bars below",
    "count": {
     "team.html": 1
@@ -1828,7 +1828,7 @@
   },
   {
    "id": "team.overview-ranks",
-   "find": " in starter value on DDF (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts).",
+   "find": " in starter value on DDF${r.analystHeld ? '' : ` (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts)`}.",
    "replace": " in starter value on DDF.",
    "count": {
     "team.html": 1
