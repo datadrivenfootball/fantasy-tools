@@ -240,8 +240,8 @@ class Round3Test(unittest.TestCase):
         self.assertIn("this window's own bye share", TEMPLATE)
 
     def test_methodology_live_links_use_the_current_host(self):
-        self.assertNotIn("jb-barrel-droid.github.io", METHODOLOGY)
-        self.assertIn("https://datadrivenfootball.github.io/fantasy-tools/modules/math-inspector.html", METHODOLOGY)
+        self.assertNotIn("github.io", METHODOLOGY)
+        self.assertIn("https://ddf.galleryparkholdings.com/modules/math-inspector.html", METHODOLOGY)
 
 
 class Round4Test(unittest.TestCase):

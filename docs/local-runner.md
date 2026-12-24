@@ -368,6 +368,19 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
   environment, so they do not inherit the parent's artifact server or
   `GITHUB_*` files.
 
+## Who publishes the site
+
+GitHub Pages is retired (JEG-1748, Jeremy 2026-12-23). The only published copy is
+https://ddf.galleryparkholdings.com, on the Cloudflare Pages project `ddf`.
+
+The repo variable `DDF_DEPLOY_OWNER` says which machine publishes:
+
+- unset or `mac`: this Mac publishes (`deploy-cloudflare.sh`). `pages.yml` on
+  GitHub still builds and checks every commit, but publishes nothing.
+- `github`: `pages.yml` publishes. Stop the Mac's own deploys in the same change;
+  this variable does not stop them. GitHub needs the repo secrets
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first.
+
 ## Reverting when the flag lifts
 
 1. `ci/local/uninstall.sh` – unloads and removes the launchd plist. This also
