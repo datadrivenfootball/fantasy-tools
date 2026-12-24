@@ -20,6 +20,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STATE_DIR="${HOME}/Library/Application Support/ddf-runner"
 STATE_FILE="${STATE_DIR}/last_runid"
 LOG_DIR="${HOME}/Library/Logs/ddf-runner"
+# shellcheck source=ci/local/data-jobs.sh
+source "${SCRIPT_DIR}/data-jobs.sh"
 mkdir -p "${STATE_DIR}" "${LOG_DIR}"
 
 DRY_RUN=0
@@ -142,6 +144,15 @@ else:
     NEW_MAX="${runid}"
     continue
   fi
+
+  # Data jobs off (JEG-2083): GitHub got this dispatch too and runs it. The row
+  # still counts as seen, so turning the switch back on replays nothing.
+  if ! RUN_INPUTS="$(mac_dispatch_inputs "${WORKFLOW_FILE}" "${INPUTS_JSON}")"; then
+    log "Left to GitHub: ${WORKFLOW_FILE} inputs=${INPUTS_JSON} (runid=${runid})"
+    NEW_MAX="${runid}"
+    continue
+  fi
+  INPUTS_JSON="${RUN_INPUTS}"
 
   if [ "${DRY_RUN}" -eq 1 ]; then
     echo "[dry-run] runid=${runid} → ${WORKFLOW_FILE} inputs=${INPUTS_JSON}"
