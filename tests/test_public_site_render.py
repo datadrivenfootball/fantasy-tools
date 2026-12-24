@@ -27,6 +27,7 @@ gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -45,6 +46,8 @@ import public_privacy as pp  # noqa: E402
 import build_public_site as bps  # noqa: E402
 
 DIST_PUBLIC = ROOT / "dist-public"
+SLEEPER_FX = ROOT / "tests" / "fixtures" / "sleeper"
+SLEEPER_LEAGUE = "100000000000000001"
 MANIFEST = bps.load_manifest()
 HTML_PAGES = MANIFEST["pages"]  # ["index.html", "values.html", ...]
 
@@ -288,6 +291,64 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             failures.append("privacy findings in rendered text:\n  " + "\n  ".join(all_privacy))
 
         self.assertFalse(failures, "\n\n".join(failures))
+
+    def test_sleeper_league_imports(self):
+        """JEG-2157: a Sleeper league ID loads on the public connect page (Sleeper faked).
+
+        sleeper-import.js turns Sleeper's player ids into names with sleeper-players.json, read only when a league is
+        imported, so the page crawl cannot see that file missing.
+        """
+        answers = {f"league/{SLEEPER_LEAGUE}": "league.json", f"league/{SLEEPER_LEAGUE}/users": "users.json",
+                   f"league/{SLEEPER_LEAGUE}/rosters": "rosters.json", "state/nfl": "state.json"}
+        broken: list[str] = []
+        errors: list[str] = []
+        context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+        try:
+            page = context.new_page()
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            page.on("response", lambda r: broken.append(f"HTTP {r.status} {r.url.replace(self.base, '')}")
+                    if r.url.startswith(self.base) and r.status >= 400 else None)
+
+            def _external(route):
+                url = route.request.url
+                name = answers.get(url.split("/v1/", 1)[1]) if url.startswith("https://api.sleeper.app/v1/") else None
+                if name is None:
+                    return route.fulfill(status=204, body=b"")
+                route.fulfill(status=200, body=(SLEEPER_FX / name).read_text(encoding="utf-8"),
+                              content_type="application/json", headers={"Access-Control-Allow-Origin": "*"})
+
+            page.route(lambda url: not url.startswith(self.base), _external)
+            page.goto(f"{self.base}/connect.html", wait_until="load", timeout=30000)
+            page.wait_for_function("() => window.DDF && DDF.sleeper && DDF.leaguePaste", timeout=30000)
+            page.click("[data-provider=sleeper]")
+            page.fill("#league-ref", SLEEPER_LEAGUE)
+            page.click("#get-link")
+            page.wait_for_function(
+                "() => !document.getElementById('recognized').hidden"
+                " || document.getElementById('link-result').classList.contains('is-error')", timeout=30000)
+            self.assertEqual(broken, [], "a file the import reads is not in dist-public")
+            self.assertTrue(page.is_visible("#recognized"), page.text_content("#link-result"))
+            self.assertEqual(page.text_content("#recognition-title"), "Here's what we read from Sleeper")
+            kept = page.evaluate("JSON.parse(sessionStorage.getItem('ddf:pasted'))")
+            rosters = json.loads((SLEEPER_FX / "rosters.json").read_text(encoding="utf-8"))
+            self.assertEqual((kept["source"], kept["leagueId"], len(kept["teams"])),
+                             ("sleeper", SLEEPER_LEAGUE, len(rosters)))
+            stars = ["Josh Allen", "Patrick Mahomes", "Lamar Jackson", "Jared Goff"]   # one per fixture roster, in order
+            for team, star in zip(kept["teams"], stars):
+                self.assertIn(star, json.dumps(team["players"]), f"{team['name']}: ids were not turned into names")
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
+
+    def test_sleeper_players_file_is_names_only(self):
+        """The id table carries name, position and team for each player and no value."""
+        data = json.loads((self.pub / "sleeper-players.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(data), {"v", "pulled_at", "p"})
+        self.assertGreater(len(data["p"]), 1000)
+        odd = {k: v for k, v in data["p"].items()
+               if not (k.isalnum() and len(v) == 3 and all(isinstance(x, str) for x in v) and v[0]
+                       and re.fullmatch(r"[A-Z/]{0,5}", v[1]) and re.fullmatch(r"[A-Z]{0,3}", v[2]))}
+        self.assertEqual(odd, {})
 
 
 if __name__ == "__main__":

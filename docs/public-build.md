@@ -98,7 +98,9 @@ is in the source-name scan. A file a future lane adds goes in `pending` until it
 non-empty the build is not launch-ready and the receipt lists it.
 
 `404.html` ships from `dist/` (`dist_files`, built from `app/trade-value-chart/404.html`). The how-to slides ship one
-by one from `dist/assets/howto/slides/`; the rest of `dist/assets/` stays dropped, child by child.
+by one from `dist/assets/howto/slides/`; the rest of `dist/assets/` stays dropped, child by child. `sleeper-players.json`
+(Sleeper player id to name, position and team, written by `build_root_pages.py`) also ships from `dist/`:
+`sleeper-import.js` reads it when a Sleeper league is imported (JEG-2157).
 
 **The public league path** is a fence set in `ddf-league.js`, not a variant file: most of the file is league
 resolution shared with the private site. Public side: no Analyst charts / Live market keys or `chartRows`
