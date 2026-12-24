@@ -38,8 +38,9 @@ def valid_docs() -> dict[str, dict]:
                  "prior_week": 13, "held": False, "stamp": None, "cells": [CELL],
                  "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections",
                  "prior_note": None},
-        "players": {"v": 1, "build": "tv-20261210-1430-263c06202", "fields": ["key", "name", "pos", "team"],
-                    "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)] + [[2000, "Late Pick", "TE", ""]]},
+        "players": {"v": 1, "build": "tv-20261210-1430-263c06202", "fields": ["key", "name", "pos", "team", "status"],
+                    "rows": [[1000 + i, f"Player {i}", "WR", "DET", "Injured reserve" if i == 3 else None] for i in range(N)]
+                    + [[2000, "Late Pick", "TE", "", "Free agent"]]},
         CELL: {"v": 1, "cell": CELL, "build": "tv-20261210-1430-263c06202", "as_of": "2026-12-10T18:58:01+00:00",
                "week": 14, "fields": list(ps.ROW_FIELDS), "alloc": alloc,
                "bench_share": {"QB": 8.0, "RB": 7.9, "WR": 6.5, "TE": 3.4, "overall": 6.9}, "rows": rows},
@@ -71,6 +72,8 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(ps.GRID_KEYS, ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells",
                                         "mkt_basis", "notice", "ddf_basis", "prior_note"])
         self.assertEqual(ps.PLAYERS_KEYS, ["v", "build", "fields", "rows"])
+        # Section 4's player fields, then the roster status a card may name (JEG-1814).
+        self.assertEqual(ps.PLAYER_FIELDS, ["key", "name", "pos", "team", "status"])
         self.assertEqual(ps.TABLE_KEYS, ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"])
         # Section 4's row fields in order, then Q7 A's market noise column.
         self.assertEqual(ps.ROW_FIELDS[:9], ["key", "ddf", "tier", "prior", "agr", "mkt", "vaw", "sd", "low"])
@@ -88,6 +91,8 @@ class SchemaTest(unittest.TestCase):
             "row length": lambda d: d[CELL]["rows"][0].append(4),
             "key order": lambda d: d.__setitem__("grid", dict(reversed(list(d["grid"].items())))),
             "player field": lambda d: d["players"].update(fields=["key", "name", "pos", "team", "source"]),
+            "player status": lambda d: d["players"]["rows"][0].__setitem__(4, "Practice squad (inferred)"),
+            "player without status": lambda d: d["players"]["rows"][0].pop(),
             "agreement value": lambda d: d[CELL]["rows"][0].__setitem__(4, "high"),
             "market basis": lambda d: d["grid"].update(mkt_basis="charts"),
             "ddf basis": lambda d: d["grid"].update(ddf_basis="blend"),

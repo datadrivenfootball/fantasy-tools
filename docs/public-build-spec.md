@@ -242,7 +242,7 @@ connector (MCP loads `/v2/finder.js`) behave exactly as now.
 | File | Keys (exact, in order) | Row fields (exact) |
 |---|---|---|
 | `data/grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice` | (`held` is a bool: the whole set is last week's; `stamp` is the one freshness line; `mkt_basis` and `notice` added 2026-12-11, see Market Consensus) |
-| `data/players.json` | `v, build, fields, rows` | `key, name, pos, team` (as answers) |
+| `data/players.json` | `v, build, fields, rows` | `key, name, pos, team` (as answers), `status` (roster status label or null, added for JEG-1814, see `docs/public-data.md`) |
 | `data/<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` (`mkt_sd` is Q7 A's market noise, added in PR B) |
 
 Field notes:

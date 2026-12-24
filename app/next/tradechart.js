@@ -37,7 +37,10 @@
 
   function summarize(src){
     var give = sum(src.give), receive = sum(src.receive);
-    return {name: src.name, giveList: src.give, receiveList: src.receive, give: give, receive: receive, net: receive - give};
+    /* JEG-1815 (Jeremy's A, 2026-12-11): the result is worked out from the two totals as shown (two decimals), so it
+       always matches the screen; the unrounded difference could disagree with them by 0.01. */
+    var shown = function(v){ return Number(v.toFixed(2)); };
+    return {name: src.name, giveList: src.give, receiveList: src.receive, give: give, receive: receive, net: shown(shown(receive) - shown(give))};
   }
 
   /* Waterfall steps: from 0 down by each give, up by each receive, then a solid result bar from 0. */

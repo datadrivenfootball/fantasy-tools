@@ -8,7 +8,7 @@
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
  *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis, prior_note}
- *   data/players.json  {v, build, fields:[key, name, pos, team], rows}
+ *   data/players.json  {v, build, fields:[key, name, pos, team, status], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
  * Cell id (the answers rule): <scoring>-<teams>-sf<n>-q<n>w<n>f<n>-b<n>, RB 2 and TE 1 fixed. Settings outside the
@@ -40,7 +40,7 @@
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
  *   endVisit()            back to the reader's own league (saved, or their chat link's)
- *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice, ddfLabel, ddfText}  (mktBasis 'projections' and the
+ *   meta()                {buildTag, builtAt (the data's own time, ISO), asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice, ddfLabel, ddfText}  (mktBasis 'projections' and the
  *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it. ddfBasis is grid.json
  *                         ddf_basis; ddfNotice and ddfLabel are null and ddfText {} unless it is 'projections': JEG-2063 / JEG-2102,
  *                         site.js shows them)
@@ -60,7 +60,7 @@
  *   ddf = the value every page uses (your override when set); base = DDF Value before your override; prior = last
  *   week's DDF Value; consensus = player Agreement ('high'|'medium'|'low'); perceived = Market Consensus (null with
  *   fewer than 2 projection inputs).
- * Row (controls().getAllRows()): {player_key, name, pos, team, values:{ddf_value, perceived}, estimated:{}, missingReasons:{},
+ * Row (controls().getAllRows()): {player_key, name, pos, team, offRosterStatus, values:{ddf_value, perceived}, estimated:{}, missingReasons:{},
  *   ddfTier, ddfPrior, ddfPipelineValue, valueOverride, valueOverrideSpec, ddfLowConfidence, consensus, vaw, ddfNoise,
  *   perceivedNoise}. ddfNoise and perceivedNoise are the finder's DDF-side and market-side noise (Q7 A).
  */
@@ -174,7 +174,7 @@
         value = typeof entry === "number" ? entry : (base === null ? null : Math.min(100, Math.max(0, base + entry.delta)));
       }
       var ov = table && entry !== null && entry !== undefined;
-      return {player_key: Number(p.key), name: p.n, pos: p.pos, team: p.team,
+      return {player_key: Number(p.key), name: p.n, pos: p.pos, team: p.team, offRosterStatus: p.status,
         values: {ddf_value: value, perceived: c ? c.perceived : null}, estimated: {}, missingReasons: {},
         ddfTier: c ? c.tier : null, ddfPrior: c && !(GRID && GRID.prior_note) ? c.prior : null, ddfPipelineValue: base,
         valueOverride: ov ? value : null, valueOverrideSpec: ov ? entry : null,
@@ -579,7 +579,7 @@
   function meta() {
     var g = GRID || {};
     var ddfBasis = typeof g.ddf_basis === "string" ? g.ddf_basis : null, text = basisText(ddfBasis);
-    return {buildTag: g.build || null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
+    return {buildTag: g.build || null, builtAt: typeof g.as_of === "string" ? g.as_of : null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
       priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true,
       mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null,
       ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text};
@@ -671,7 +671,7 @@
     var at = {};
     (players.fields || []).forEach(function (f, i) { at[f] = i; });
     NAMES = (players.rows || []).map(function (r) {
-      return {key: String(r[at.key]), n: r[at.name], pos: r[at.pos], team: r[at.team] || ""};
+      return {key: String(r[at.key]), n: r[at.name], pos: r[at.pos], team: r[at.team] || "", status: r[at.status] || null};
     }).filter(function (p) { return POSITIONS.indexOf(p.pos) >= 0; });
     BY_KEY = new Map(NAMES.map(function (p) { return [p.key, p]; }));
     applyOwn();
