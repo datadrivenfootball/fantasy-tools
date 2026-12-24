@@ -5,7 +5,8 @@ family: it must show a plain em dash and a short plain-English note, never a mad
 projections (JEG-804) then; since JEG-1073 (Jeremy, 2026-10-25: "Keep adj trade chart avg as the main ddf and
 projections as an alt") it is the four trade charts, so the premise here is every trade chart held (the pinned CBS hold
 plus USA Today, FantasyPros and FantasyCalc). The projections alternate gets its own check: holding all three projections
-empties ddf_value_projections only, and DDF Value keeps its numbers.
+empties ddf_value_projections only, and DDF Value keeps its numbers. Since JEG-2063 (Jeremy, 2026-12-22) DDF Value falls
+back to the projections under 2 current charts, so the all-paused premise holds the three projections as well.
 
 Headless against a temp copy of dist/ with the pinned fixture (tests/_holds.py) plus the extra holds:
 
@@ -38,6 +39,9 @@ V2_JS = ROOT / "app" / "v2" / "v2.js"
 PROJECTIONS = ("espn", "cbsros", "razzball")
 CHARTS = ("usatoday", "fantasypros", "fantasycalc", "cbs")   # cbs is held by the pinned fixture already
 NOTE = "Every trade chart source is paused this week"
+# JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): with every trade chart held and a projection current, DDF Value is
+# the projections version, so "nothing to blend" now needs the projections held too (then the charts stay its inputs).
+ALL_HELD = ("usatoday", "fantasypros", "fantasycalc") + PROJECTIONS
 
 
 def setUpModule():
@@ -45,7 +49,7 @@ def setUpModule():
 
 
 @contextlib.contextmanager
-def _served(extra_held=("usatoday", "fantasypros", "fantasycalc")):
+def _served(extra_held=ALL_HELD):
     with tempfile.TemporaryDirectory() as tmp:
         dist = Path(tmp) / "dist"
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
@@ -68,7 +72,7 @@ def _served(extra_held=("usatoday", "fantasypros", "fantasycalc")):
                 server.shutdown()
 
 
-def read_page(v2_js=None, extra_held=("usatoday", "fantasypros", "fantasycalc")) -> dict:
+def read_page(v2_js=None, extra_held=ALL_HELD) -> dict:
     try:
         from playwright.sync_api import Error as PlaywrightError
         from playwright.sync_api import sync_playwright
@@ -106,8 +110,10 @@ def read_page(v2_js=None, extra_held=("usatoday", "fantasypros", "fantasycalc"))
 
 def problems(got) -> list[str]:
     errors = list(got["errors"])
-    if got["series"] or sorted(got["inputs"]) != sorted(CHARTS):
-        errors.append(f"premise: expected the four trade charts held, none blended: inputs {got['inputs']}, series {got['series']}")
+    # The fixture holds all four charts. A chart on an older week is not in the week view at all, so the inputs are the
+    # current ones (all four, or fewer late in the season), and none of them may be blended.
+    if got["series"] or not got["inputs"] or not set(got["inputs"]) <= set(CHARTS):
+        errors.append(f"premise: expected only held trade charts, none blended: inputs {got['inputs']}, series {got['series']}")
     if got["rows"] or not got["empty_shown"]:
         errors.append(f"default view must list no player (rows {got['rows']}, empty state shown {got['empty_shown']})")
     if NOTE not in got["empty_text"]:

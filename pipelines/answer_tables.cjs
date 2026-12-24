@@ -54,7 +54,10 @@ const PUBLIC_TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "all
 const PUBLIC_ROW_FIELDS = ["key", "ddf", "tier", "prior", "agr", "mkt", "vaw", "sd", "low", "mkt_sd"];
 // mkt_basis and notice: Jeremy 2026-12-11 (Market Consensus from projections, the switch said on the site), after the
 // section 4 keys.
-const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice"];
+// ddf_basis: JEG-2063 (Jeremy 2026-12-22, "Under 2 charts"), the family DDF Value averages at the default cell ("charts" or
+// "projections"); the public engine shows its own notice while it is "projections".
+const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice",
+  "ddf_basis"];
 const ALLOC_FIELDS = ["direct", "flex", "superflex", "bench", "lineup", "rostered"];
 const BENCH_SHARE_KEYS = ["QB", "RB", "WR", "TE", "overall"];
 const TIERS = new Set(["starter", "bench", "waiver", null]);
@@ -164,9 +167,9 @@ function agreement(r) {
 }
 
 // Market Consensus (Jeremy, 2026-12-11: "use the projection sources instead of the trade value chart avg"): the mean of
-// the projection sources' league-adjusted values at the cell, the same inputs as the projections version of DDF Value
-// (ddfByVersion.projections.sources). Only sources in this week's run count (the week rule DDF uses leaves out a source
-// on an older week); listed only. Fewer than 2 inputs: null, because one source's value would ship as it is.
+// the projection sources' league-adjusted values at the cell, over the projections version of DDF Value's sources
+// (ddfByVersion.projections.sources) that list him: unlike DDF Value (JEG-2081) an unlisted one is skipped, not 0.
+// Only sources in this week's run count (the week rule DDF uses leaves out a source on an older week). Fewer than 2 inputs: null, because one source's value would ship as it is.
 function projectionInputs(r, included) {
   const proj = (r.ddfByVersion && r.ddfByVersion.projections) || {};
   const est = r.estimated || {}, adjusted = r.adjusted || {};
@@ -187,10 +190,28 @@ function marketNoise(r, included) {
 }
 
 // Value above waivers: the mean of the charts' VORP values (ddf-engine.js record(), from the inspection's vorp).
-function valueAboveWaivers(r) {
+// JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): it follows DDF Value's basis (the pipeline's ddfBasis,
+// JEG-2063). On "charts" it is unchanged: the four charts' VORP, any that has one. On "projections" it is the mean of
+// the VORP of the projections version's own inputs (current, not hidden, pricing him), the sources DDF Value averages.
+// Fewer than 2 inputs: null, so no cell ships one source's column (the Market Consensus rule, Jeremy 2026-12-11; lead's
+// pick for JEG-1992, 2026-12-22).
+// Projections are never missing (Jeremy's standing rule; lead, 2026-12-22): a current, not hidden projection that
+// prices the player's position but does not list him counts 0. Since JEG-2081 (Jeremy, 2026-12-22, "Count it as 0")
+// DDF Value's projections version counts that 0 too, so its own per-row sources are exactly these inputs.
+// One whose number for him we hold back (Razzball's rz_held, JEG-555, JEG-611: "never filled, never zero") is skipped:
+// out of the sum and the count. So is one whose holds are unknown (value-model.js projectionHolds).
+function valueAboveWaivers(r, ddfBasis = "charts") {
   const vorp = r.vorp || {};
-  const vals = CHART_KEYS.map((k) => vorp[k]).filter(finite);
-  return vals.length ? mean(vals) : null;
+  if (ddfBasis !== "projections") {
+    // JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts DDF Value's charts version averages (in the week
+    // view, not on a red hold, a validation hold or a divergence exclusion), in CHART_KEYS order, so the sum is the
+    // same as before when nothing is held.
+    const charts = (r.ddfByVersion && r.ddfByVersion.charts && r.ddfByVersion.charts.sources) || [];
+    const vals = CHART_KEYS.filter((k) => charts.includes(k)).map((k) => vorp[k]).filter(finite);
+    return vals.length < 2 ? null : mean(vals);
+  }
+  const keys = (r.ddfByVersion && r.ddfByVersion.projections && r.ddfByVersion.projections.sources) || [];
+  return keys.length < 2 ? null : mean(keys.map((k) => (finite(vorp[k]) ? vorp[k] : 0)));
 }
 
 function allocOf(pipeline) {
@@ -209,9 +230,14 @@ function benchShareOf(pipeline) {
   return Object.fromEntries(BENCH_SHARE_KEYS.map((k) => [k, finite(b[k]) ? round1(b[k] * 100) : null]));
 }
 
-function publicTable(loaded, c, today, withPrior) {
+function publicTable(loaded, c, today, withPrior, expectDdfBasis = null) {
   const { bundle } = loaded;
   const { mapped, plan, input, pipeline } = runCell(loaded, c, today);
+  // JEG-2063: grid.json carries one ddf_basis (the default cell's) and the public notice reads it, so every cell
+  // must be on that same basis or the notice would be wrong for it.
+  if (expectDdfBasis !== null && (pipeline.ddfBasis || "charts") !== expectDdfBasis) {
+    throw new Error(`${c.id || JSON.stringify(c)}: ddf_basis ${pipeline.ddfBasis} != grid ${expectDdfBasis}`);
+  }
   let prior = {};
   if (withPrior) {
     const block = priorBlock(bundle, input, pipeline, plan.week, plan.served || {}, mapped.scoring);
@@ -227,8 +253,8 @@ function publicTable(loaded, c, today, withPrior) {
     const chartsV = round1(v.charts && v.charts.value), projs = round1(v.projections && v.projections.value);
     const sd = chartsV !== null && projs !== null ? round1(Math.abs(chartsV - projs) / 2) : null;
     rows.push([Number(pk), blend.value, r.tier === undefined ? null : r.tier, finite(prior[pk]) ? prior[pk] : null,
-      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r)), sd, blend.count === 1 ? 1 : 0,
-      round1(marketNoise(r, included))]);
+      agreement(r), round1(marketConsensus(r, included)), round1(valueAboveWaivers(r, pipeline.ddfBasis)), sd,
+      blend.count === 1 ? 1 : 0, round1(marketNoise(r, included))]);
   }
   rows.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   return { v: SCHEMA, cell: cellId(c), build: loaded.build, as_of: loaded.asOf, week: weekOf(plan), fields: PUBLIC_ROW_FIELDS,
@@ -259,9 +285,10 @@ function publicGrid(loaded, cells, today) {
   const def = publicTable(loaded, parseCell(DEFAULT_CELL), today, false);
   const calendar = contentWeekForDay(today.slice(0, 10));
   const week = def.week;
+  const ddfBasis = runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || "charts";
   return { v: SCHEMA, build: loaded.build, as_of: loaded.asOf, week, prior_week: Number.isInteger(week) ? week - 1 : null,
     held: Number.isInteger(week) && Number.isInteger(calendar) && week < calendar, stamp: null, cells,
-    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice };
+    mkt_basis: MARKET_BASIS.basis, notice: MARKET_BASIS.notice, ddf_basis: ddfBasis };
 }
 const DEFAULT_CELL = "ppr-12-sf0-q1w2f1-b7";
 
@@ -308,8 +335,9 @@ function parseArgs(argv) {
 function runCells(distDir, outDir, cellIds, today, profile = "answers", withPrior = false) {
   const loaded = loadBundle(distDir);
   const keys = [];
+  const gridBasis = profile === "public" ? runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || "charts" : null;
   for (const id of cellIds) {
-    const t = profile === "public" ? publicTable(loaded, parseCell(id), today, withPrior) : table(loaded, parseCell(id), today);
+    const t = profile === "public" ? publicTable(loaded, parseCell(id), today, withPrior, gridBasis) : table(loaded, parseCell(id), today);
     (profile === "public" ? checkPublicTable : checkTable)(t);
     t.rows.forEach((r) => keys.push(r[0]));
     writeFileSync(join(outDir, `${t.cell}.json`), JSON.stringify(t));
@@ -354,7 +382,9 @@ async function main() {
   checkPlayers(p);
   writeFileSync(join(outDir, "players.json"), JSON.stringify(p));
   const grid = profile === "public" ? publicGrid(loaded, cells, today)
-    : { v: SCHEMA, build: loaded.build, grid: GRID, cells: cells.length };
+    // JEG-2102: the family DDF Value averages at the default cell, for the notice on /answers/ and the freshness page.
+    : { v: SCHEMA, build: loaded.build, grid: GRID, cells: cells.length,
+        ddf_basis: runCell(loaded, parseCell(DEFAULT_CELL), today).pipeline.ddfBasis || null };
   if (profile === "public" && Object.keys(grid).join() !== PUBLIC_GRID_KEYS.join()) throw new Error("public grid keys changed");
   writeFileSync(join(outDir, "grid.json"), JSON.stringify(grid));
   process.stderr.write(`answer_tables${profile === "public" ? " (public" + (withPrior ? ", prior" : "") + ")" : ""}: ` +
@@ -364,7 +394,7 @@ async function main() {
 
 module.exports = { GRID, ROW_FIELDS, TABLE_KEYS, PLAYER_FIELDS, PUBLIC_TABLE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_GRID_KEYS,
   ALLOC_FIELDS, BENCH_SHARE_KEYS, DEFAULT_CELL, cellId, parseCell, allCells, agreement, marketConsensus, marketNoise, MARKET_BASIS,
-  loadBundle, publicTable, runCell };
+  loadBundle, publicTable, runCell, valueAboveWaivers };
 if (!isMainThread) {
   parentPort.postMessage(runCells(workerData.distDir, workerData.outDir, workerData.cells, workerData.today,
     workerData.profile, workerData.withPrior));

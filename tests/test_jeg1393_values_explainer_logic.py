@@ -240,8 +240,8 @@ class Round3Test(unittest.TestCase):
         self.assertIn("this window's own bye share", TEMPLATE)
 
     def test_methodology_live_links_use_the_current_host(self):
-        self.assertNotIn("jb-barrel-droid.github.io", METHODOLOGY)
-        self.assertIn("https://datadrivenfootball.github.io/fantasy-tools/modules/math-inspector.html", METHODOLOGY)
+        self.assertNotIn("github.io", METHODOLOGY)
+        self.assertIn("https://ddf.galleryparkholdings.com/modules/math-inspector.html", METHODOLOGY)
 
 
 class Round4Test(unittest.TestCase):
@@ -317,8 +317,9 @@ class Round4Test(unittest.TestCase):
 
     def test_held_reason_in_plain_words(self):
         self.assertIn('"held: fidelity: scrape_validity": "its latest scrape failed validation"', TEMPLATE)
-        self.assertIn("(projections never feed DDF Value), but still counted in the league allocation and the DDF weights",
-                      TEMPLATE)
+        # JEG-2102: "projections never feed DDF Value" is false while DDF Value is on projections, so it is dropped then.
+        self.assertIn('${ON_PROJ ? "" : " (projections never feed DDF Value)"}, but still counted in the league allocation'
+                      " and the DDF weights", TEMPLATE)
         self.assertNotIn("hidden: ${esc(hiddenReason(src)", TEMPLATE)
 
     def test_methodology_marks_vp4_fixed_share_and_phi(self):

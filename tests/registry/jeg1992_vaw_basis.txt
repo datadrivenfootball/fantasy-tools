@@ -1,0 +1,5 @@
+# JEG-1992: Value above waivers follows DDF Value's basis (charts at 2+ current charts, the projections' inputs under
+# 2); both JS engines = the Python reference, the pre-change engines byte-equal on the charts basis; the public data
+# check's linear-fit fingerprint on the tracked source fixture. Node, no dist. About 2 s.
+shard: 2
+run: python3 -m unittest tests.test_jeg1992_vaw_basis

@@ -130,6 +130,8 @@ function selfHTML(me,rk,own){
  const r=rk.get(me.key)||{};
  return `<li class="vfind-self" aria-label="${esc(me.n)}, the player you searched, DDF Value ${f1(me.ddf)}"><span class="vfind-who"><span class="vfind-pn">${esc(me.n)}</span><span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own)}<span class="vfind-meta">${esc([me.team||'Free agent','#'+r.rank,me.pos+r.posRank].join(' · '))} · you searched</span></span><span class="vfind-num">${f1(me.ddf)}</span><span class="vfind-gap">—</span></li>`;
 }
+/* JEG-2102: "projection-based" under DDF Value while DDF Value is on projections (engine meta().ddfLabel) */
+function basisLabel(){const E=window.DDF&&window.DDF.engine,m=E&&E.meta?E.meta():null;return(m&&m.ddfLabel)||''}
 function shownList(c){
  if(st.all||c.list.length<=SHOW)return{rows:c.list,cut:false};
  const near=c.list.slice().sort((a,b)=>Math.abs(a.ddf-c.me.ddf)-Math.abs(b.ddf-c.me.ddf)||b.ddf-a.ddf).slice(0,SHOW);
@@ -148,7 +150,7 @@ function render(){
  const scopeName={all:'all positions',same:me.pos+' only',other:'other positions'}[st.scope];
  const empty=!c.list.length?`<p class="vfind-empty">No ${st.scope==='same'?me.pos+'s':st.scope==='other'?'players at other positions':'other players'} are within ±${st.band} points of his ${f1(me.ddf)}.${st.band<BANDS[BANDS.length-1]?' Widen the band to see more.':''}</p>`:'';
  card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(me.team||'Free agent')} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
-<dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)})</small>`:''}</div><div><dt>Rank</dt><dd>#${r.rank}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${esc(me.pos)}${r.posRank}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists him':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
+<dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)}${basisLabel()?', '+basisLabel():''})</small>`:basisLabel()?`<small>${basisLabel()}</small>`:''}</div><div><dt>Rank</dt><dd>#${r.rank}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${esc(me.pos)}${r.posRank}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists him':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
 <h3 class="vfind-h3" id="vfind-comp-h">Comparably valued</h3>
 <p class="vfind-basis" id="vfind-basis">Players within ±${st.band} DDF Value points of his ${f1(me.ddf)} (${f1(Math.max(0,c.lo))} to ${f1(c.hi)}), at your league settings. DDF Value runs from 0 to 100. Gap is each player’s DDF Value minus his.</p>
 <div class="vfind-ctrls">${seg('band','Band',BANDS.map(b=>[b,'±'+b,'Within plus or minus '+b+' points']),st.band)}${seg('scope','Show',[['all','All '+c.counts.all],['same',esc(me.pos)+' '+c.counts.same],['other','Other '+c.counts.other,'Other positions '+c.counts.other]],st.scope)}</div>

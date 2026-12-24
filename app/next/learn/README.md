@@ -57,7 +57,7 @@ horizontal rules, and pipe tables. Raw HTML is escaped, not rendered.
 - `posts/manifesto.md`: verbatim from the fantasy-tools repo's
   `docs/manifesto-mirror.md` (mirror of Jeremy's manifesto Google Doc,
   mirrored 2026-10-10), which is the text rendered at
-  https://datadrivenfootball.github.io/fantasy-tools/#writing/manifesto
+  https://ddf.galleryparkholdings.com/#writing/manifesto
   (checked word for word on 2026-11-05). Date 2026-10-07 is the date the
   manifesto was stated (`docs/manifesto.md`).
 
