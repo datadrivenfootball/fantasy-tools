@@ -6,6 +6,8 @@ does, and it can be hidden. So only one of those two screens should show at a ti
 
 What we guard (values.html, desktop): with no league, the More menu offers Waivers, and no header, menu or footer link to
 find.html shows. With a pasted league, it is the other way round. Drift: putting Waivers back in the league menu is caught.
+JEG-1869: Pick trading partners links to waiver pickups on find.html with a league, and to Waivers without one. That link lands on
+the pickups section even when waiver pickups were switched off earlier in the visit.
 """
 from __future__ import annotations
 
@@ -70,6 +72,41 @@ class WaiversOneScreenTest(unittest.TestCase):
                     found = link_errors(page, loaded)
                     self.assertEqual(found, [], path + ": " + "\n".join(found))
                     self.assertEqual(errors, [])
+                    page.close()
+            finally:
+                browser.close()
+
+    def test_partners_link_follows_the_league(self):
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for league, want in ((None, ["waivers.html", "Review available players"]), (seeded_league(), ["find.html#sec-waivers", "See waiver pickups"])):
+                    page, errors = self._page(browser, base, league, "partners.html")
+                    page.wait_for_function("() => document.querySelector(DDF.league.current() ? '.pt-row' : '#no-league:not([hidden])')", timeout=60000)
+                    self.assertEqual(page.evaluate("() => { const a = document.querySelector('#waivers-link'); return [a.getAttribute('href'), a.textContent]; }"), want)
+                    self.assertEqual(errors, [])
+                    page.close()
+            finally:
+                browser.close()
+
+    def test_pickups_link_shows_the_section_when_switched_off(self):
+        ready = "() => window.DDF && DDF.findPage && DDF.findPage.state.pickups && !document.querySelector('#sec-natural').hidden"
+        state = """() => { const s = document.querySelector('#sec-waivers'), t = s.getBoundingClientRect().top;
+          return {rendered: s.getClientRects().length > 0, checked: document.querySelector('#see-waivers').checked, inView: t >= -5 && t < innerHeight}; }"""
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for path, shown in (("find.html#sec-waivers", True), ("find.html", False)):   # a plain visit keeps the switch off
+                    page = browser.new_page(viewport={"width": 390, "height": 900})
+                    page.route(lambda u: not u.startswith(base), lambda r: r.abort())
+                    page.add_init_script(seed_script(seeded_league()))
+                    page.add_init_script("sessionStorage.setItem('ddf:waivers', '0')")
+                    page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=60000)
+                    page.wait_for_function(ready, timeout=120000)
+                    if shown:
+                        page.wait_for_function(f"() => ({state})().inView", timeout=15000)
+                    s = page.evaluate(state)
+                    self.assertEqual([s["rendered"], s["checked"]], [shown, shown], path)
                     page.close()
             finally:
                 browser.close()
