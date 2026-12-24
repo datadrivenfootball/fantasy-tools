@@ -590,7 +590,7 @@
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
-      if (settings) applyHere(C, settings);
+      if (settings) applyHere(C, settings);/*<public> else { appliedKey = null; E.endVisit(); }</public>*/
       /*<private>*/var snap = snapshot();
       snap.readerBasis = readerBasisLabel(E);
       return snap;/*</private>*//*<public>return whenReady(E).then(function () {
