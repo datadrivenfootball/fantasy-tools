@@ -80,6 +80,7 @@
       var E = engine();
       if (!E) throw new Error('engine missing');
       pendingRebuild.splice(0).forEach(function (fn) { if (E.on) E.on(fn); });
+      if (window.DDF.startDdfBasisNotice) window.DDF.startDdfBasisNotice();   // site.js looked for the engine before it was here
       return E;
     });
     return booting;

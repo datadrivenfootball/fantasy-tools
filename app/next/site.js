@@ -1997,4 +1997,5 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /* site.js is the first deferred script: the engine exists only once every deferred script has run */
   if(document.readyState === 'complete') start();
   else { document.addEventListener('DOMContentLoaded', start); window.addEventListener('load', start); }
+  window.DDF.startDdfBasisNotice = start;   // learn.html loads its engine later (JEG-1762): learn-engine.js calls this then
 })();
