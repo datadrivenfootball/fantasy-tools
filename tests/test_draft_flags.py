@@ -6,6 +6,7 @@ Gates:
 - defaults: empty or absent `beta` value gives an all-off flag set.
 - encode/decode round trip: flags -> string -> flags -> same isOn results.
 - empty/absent beta: no crash, no flags on.
+- betaFromLink: extracts beta from ?beta=, &beta= in fragment, or null when absent.
 """
 from __future__ import annotations
 
@@ -184,6 +185,105 @@ class EncodeDecodeRoundTrip(unittest.TestCase):
             };
         """)
         self.assertEqual(result["original"], result["decoded"])
+
+
+class BetaFromLink(unittest.TestCase):
+    """JEG-1958 W3: betaFromLink extracts the raw beta value from various link formats."""
+
+    def test_query_param_full_url(self):
+        result = run(r"""
+            return F.betaFromLink('https://example.com/draft/?beta=nominations&foo=1');
+        """)
+        self.assertEqual(result, "nominations")
+
+    def test_fragment_beta_after_token(self):
+        result = run(r"""
+            return F.betaFromLink('#s=SOMETOKEN+AB&beta=opponents');
+        """)
+        self.assertEqual(result, "opponents")
+
+    def test_fragment_beta_multiple_flags(self):
+        result = run(r"""
+            return F.betaFromLink('#s=SOMETOKEN+AB&beta=nominations%2Copponents');
+        """)
+        self.assertEqual(result, "nominations,opponents")
+
+    def test_absent_beta_returns_null(self):
+        result = run(r"""
+            return F.betaFromLink('#s=SOMETOKEN+AB');
+        """)
+        self.assertIsNone(result)
+
+    def test_absent_beta_bare_hash_returns_null(self):
+        result = run(r"""
+            return F.betaFromLink('#s=SOMETOKEN+AB&other=val');
+        """)
+        self.assertIsNone(result)
+
+    def test_query_wins_over_fragment(self):
+        # ?beta= in query takes precedence over &beta= in fragment
+        result = run(r"""
+            return F.betaFromLink('https://example.com/?beta=snake#s=TOKEN+AB&beta=nominations');
+        """)
+        self.assertEqual(result, "snake")
+
+    def test_unknown_flag_name_in_link(self):
+        # betaFromLink returns the raw string; fromQuery filters unknowns
+        raw = run(r"""
+            return F.betaFromLink('https://example.com/?beta=xyzzy');
+        """)
+        self.assertEqual(raw, "xyzzy")
+        decoded = run(r"""
+            var raw = F.betaFromLink('https://example.com/?beta=xyzzy');
+            var flags = F.fromQuery(raw);
+            return { on: Array.from(flags.on), unknowns: flags.unknowns };
+        """)
+        self.assertEqual(decoded["on"], [])
+        self.assertEqual(decoded["unknowns"], ["xyzzy"])
+
+    def test_xss_value_not_carried_through_fromquery(self):
+        # XSS-style value should end up in unknowns and not in on
+        result = run(r"""
+            var raw = F.betaFromLink('https://example.com/?beta=%3Cscript%3E');
+            var flags = F.fromQuery(raw);
+            return { on: Array.from(flags.on), unknowns: flags.unknowns };
+        """)
+        self.assertEqual(result["on"], [])
+        # The decoded value is in unknowns but never echoed into links
+        self.assertIn("<script>", result["unknowns"])
+
+    def test_empty_text_returns_null(self):
+        result = run(r"""
+            return F.betaFromLink('');
+        """)
+        self.assertIsNone(result)
+
+    def test_flags_off_encode_gives_empty_string_no_beta(self):
+        # When flags are off, encode() returns '' and no beta param should appear in links.
+        result = run(r"""
+            var flags = F.fromQuery(null);
+            return { encoded: F.encode(flags), on: Array.from(flags.on) };
+        """)
+        self.assertEqual(result["encoded"], "")
+        self.assertEqual(result["on"], [])
+
+    def test_link_flags_round_trip(self):
+        # Simulate: encode flags -> build a link fragment -> betaFromLink -> fromQuery -> same flags.
+        result = run(r"""
+            var original = F.fromQuery('nominations,opponents');
+            var encoded = F.encode(original);
+            var fragment = '#s=FAKETOKEN+AB&beta=' + encoded;
+            var raw = F.betaFromLink(fragment);
+            var restored = F.fromQuery(raw);
+            return {
+              nominations: restored.isOn('nominations'),
+              opponents: restored.isOn('opponents'),
+              snake: restored.isOn('snake')
+            };
+        """)
+        self.assertTrue(result["nominations"])
+        self.assertTrue(result["opponents"])
+        self.assertFalse(result["snake"])
 
 
 if __name__ == '__main__':

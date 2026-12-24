@@ -265,19 +265,29 @@ class PrivateOutputTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("PUBLIC_PRIVATE_BASE"), "set PUBLIC_PRIVATE_BASE=<git ref> to compare with it")
     def test_private_output_unchanged_since_base(self):
-        # For a PR that only fences (JEG-1908): PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every fenced file,
-        # minified, equals the same file at the base. Not a default check: a later PR may change private code on purpose.
+        # For a PR that must not change the private site: PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every
+        # fenced file and every changed app/ file, minified, equals the same file at the base. Not a default check:
+        # a later PR may change private pages on purpose.
         base = os.environ["PUBLIC_PRIVATE_BASE"]
+        # Files changed in app/ between base and HEAD (web extensions only, no dist outputs).
+        diff = subprocess.run(["git", "diff", "--name-only", base, "HEAD", "--", "app/next/", "app/v2/"],
+                              cwd=ROOT, capture_output=True, text=True)
+        changed = [l for l in diff.stdout.splitlines() if Path(l).suffix in (".html", ".js", ".css")]
+        # Also include all currently fenced files even if not changed in this PR (original coverage).
+        candidates = sorted(set(changed) | set(self.files))
         old = {}
-        for rel in self.files:
+        for rel in candidates:
             proc = subprocess.run(["git", "show", f"{base}:{rel}"], cwd=ROOT, capture_output=True, text=True)
             if proc.returncode == 0:
                 old[f"base/{rel}"] = proc.stdout
-        self.assertTrue(old, f"no fenced file exists at {base}")
+        if not old:
+            self.skipTest(f"no app/ file exists at {base}")
         for key, text in minified(old).items():
             rel = key[len("base/"):]
             with self.subTest(rel):
-                self.assertEqual(self.min[f"raw/{rel}"], text, f"{rel}: private output differs from {base}")
+                private_text = bps.apply_fences(self.raw.get(rel, (ROOT / rel).read_text(encoding="utf-8")), rel, public=False)
+                curr = minified({f"private/{rel}": private_text})[f"private/{rel}"]
+                self.assertEqual(curr, text, f"{rel}: private output differs from {base}")
 
 
 class StringTableTest(unittest.TestCase):
@@ -440,7 +450,15 @@ class BuildTest(unittest.TestCase):
         for gone in ("min-charts", "analyst-note", "chartAgreement", "meetsChartMin", "chartNames"):
             self.assertNotIn(gone, js)
         self.assertIn("meetsConsensus", js)
-        self.assertIn('id="consensus"', self.pages()["find.html"])
+        # JEG-1968: Agreement filter is hidden in the public build (no agreement server; all null empties Find).
+        self.assertNotIn('id="consensus"', self.pages()["find.html"])
+        # ... so the script must not read it on load: wire() threw and Find never searched.
+        page, script = self.pages()["find.html"], (self.out / "find-page.js").read_text(encoding="utf-8")
+        lists = re.findall(r'\[((?:"[a-z-]+",\s*)+"[a-z-]+")\]\.forEach\(function\s*\(id\)', script)
+        self.assertGreaterEqual(len(lists), 2, "the filter lists in wire() were not found")
+        for name in sorted({n for ids in lists for n in re.findall(r'"([a-z-]+)"', ids)}):
+            self.assertIn(f'id="{name}"', page, f"find-page.js reads #{name}, which find.html does not have")
+        self.assertNotIn('optText("consensus")', script)
 
     def test_public_league_path(self):
         # The public league path: no Analyst charts / Live market sides; the partner tie-break is DDF starters / Market

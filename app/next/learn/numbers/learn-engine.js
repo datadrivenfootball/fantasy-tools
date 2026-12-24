@@ -10,6 +10,7 @@
   'use strict';
 
   /*<private>*/var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
+  var PROJECTIONS = ['espn', 'cbsros', 'razzball'];
   var LABELS = {
     cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc',
     espn: 'ESPN', cbsros: 'CBS rest of season', razzball: 'Razzball'
@@ -79,6 +80,7 @@
       var E = engine();
       if (!E) throw new Error('engine missing');
       pendingRebuild.splice(0).forEach(function (fn) { if (E.on) E.on(fn); });
+      if (window.DDF.startDdfBasisNotice) window.DDF.startDdfBasisNotice();   // site.js looked for the engine before it was here
       return E;
     });
     return booting;
@@ -105,6 +107,22 @@
     return e && e[pk] ? e[pk].path || null : null;
   }
 
+  /* JEG-2102: what each projection gives one player in DDF Value, read from the engine's own list of the sources it
+     averaged for him (ddfByVersion.blended.sources), so the shown sum has the engine's divisor.
+       value  averaged at its adjusted value
+       zero   averaged as 0: it prices his position but does not project him (JEG-2081)
+       held   not averaged: held for the week, or our hold on this one number (rz_held)
+       none   not averaged for another reason (it does not price the position, or whether he is held is unknown) */
+  function projectionParts(inputs, heldInputs, averaged, sources, row, earlier) {
+    return PROJECTIONS.filter(function (s) { return inputs.indexOf(s) >= 0 || heldInputs.indexOf(s) >= 0; }).map(function (s) {
+      var adj = sources[s] ? sources[s].adjusted : null;
+      if (heldInputs.indexOf(s) >= 0) return { source: s, state: 'held', value: null, week: true };
+      if (averaged.indexOf(s) >= 0) return adj === null ? { source: s, state: 'zero', value: 0 } : { source: s, state: 'value', value: adj };
+      if (s === 'razzball' && row.rz_held && !earlier) return { source: s, state: 'held', value: null, week: false };
+      return { source: s, state: 'none', value: null };
+    });
+  }
+
   /* ---- snapshot of the engine's current build ---- */
   function snapshot() {
     var E = engine();
@@ -117,9 +135,19 @@
     var comp = C.getCompositeInputs ? C.getCompositeInputs() : null;
     var rows = C.getAllRows();
 
-    /* Charts in the DDF Value this week (a held chart is left out, never counted as zero). */
-    var inputs = (comp && comp.inputs) || CHARTS;
-    var charts = CHARTS.filter(function (k) { return inputs.indexOf(k) >= 0; });
+    /* What DDF Value averages this week, from the engine: the trade charts, or the projections while too few charts are
+       current (JEG-2102). `inputs` leaves a held source out, never counts it as zero (getCompositeInputs().series);
+       `heldInputs` names the held projections. `charts` is the charts publishing now, on either basis. */
+    var family = meta.ddfBasis === 'projections' ? 'projection' : 'chart';
+    var FAMILY = family === 'projection' ? PROJECTIONS : CHARTS;
+    var SOURCES = family === 'projection' ? PROJECTIONS.concat(CHARTS) : CHARTS;
+    var used = (comp && (comp.series || comp.inputs)) || FAMILY, held = (comp && comp.held) || [];
+    var inputs = FAMILY.filter(function (k) { return used.indexOf(k) >= 0; });
+    var heldInputs = family === 'projection' ? PROJECTIONS.filter(function (k) { return inputs.indexOf(k) < 0 && (held.indexOf(k) >= 0 || ((comp && comp.inputs) || []).indexOf(k) >= 0); }) : [];
+    /* Projections left out because they have not posted this week yet (nothing is carried forward). */
+    var lateInputs = family === 'projection' && !meta.earlierWeek ? ((comp && comp.excluded) || []).filter(function (e) { return e.notPublished && PROJECTIONS.indexOf(e.key) >= 0; }).map(function (e) { return e.key; }) : [];
+    var chartComp = family === 'projection' && C.getCompositeInputs ? C.getCompositeInputs('ddf_value_charts') : null;
+    var charts = family === 'chart' ? inputs : CHARTS.filter(function (k) { return chartComp && (chartComp.series || []).indexOf(k) >= 0; });
 
     var factor = {}, factorTotals = {};
     var players = [];
@@ -133,13 +161,13 @@
       if (ddf === null) return;
       var irow = (ins.rows && ins.rows[pk]) || {};
       var sources = {};
-      CHARTS.forEach(function (s) {
+      SOURCES.forEach(function (s) {
         var p = ins.players && ins.players[s] && ins.players[s][pk];
         /* Indexed and adjusted come from the engine's row: a chart that does not list a player can still carry a
            real 0 there, and DDF Value averages it. Only the published value is missing (null) then. */
         var idx = finite(irow.indexed && irow.indexed[s]), adj = finite(irow.adjusted && irow.adjusted[s]);
         if (!p && idx === null && adj === null) { sources[s] = null; return; }
-        if (factor[s] === undefined) {
+        if (factor[s] === undefined && CHARTS.indexOf(s) >= 0) {
           var pm = C.getPublishedMath(row.player_key, s);
           factor[s] = pm ? finite(pm.factor) : null;
           /* The factor's own two totals, over the same players (the ones the chart lists; estimates excluded). */
@@ -155,6 +183,7 @@
         player_key: row.player_key, name: row.name, pos: row.pos, team: row.team || '',
         ddf: ddf, tier: row.ddfTier || null,
         ddfSources: (blended.sources || []).slice(),
+        parts: family === 'projection' ? projectionParts(inputs, heldInputs, blended.sources || [], sources, row, !!meta.earlierWeek) : null,
         override: overridden ? finite(row.values && row.values.ddf_value) : null,
         overrideSet: overridden,
         sources: sources
@@ -168,7 +197,7 @@
     var perSlot = pie !== null && settings.teams && startSlots ? pie / (settings.teams * startSlots) : null;
 
     var srcMeta = {};
-    CHARTS.forEach(function (s) {
+    SOURCES.forEach(function (s) {
       var ps = (ins.players && ins.players[s]) || {};
       var keys = Object.keys(ps);
       var totals = { published: 0, indexed: 0, adjusted: 0 };
@@ -183,16 +212,17 @@
       srcMeta[s] = {
         key: s, label: LABELS[s], players: keys.length, listed: keys.length - filled, filledIn: filled,
         totals: totals, factor: factor[s] === undefined ? null : factor[s], factorTotals: factorTotals[s] || null,
-        inDdf: charts.indexOf(s) >= 0, excludedReason: excluded ? excluded.reason : null
+        inDdf: inputs.indexOf(s) >= 0, excludedReason: excluded ? excluded.reason : null
       };
     });
 
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
+        ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
       pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
       startSlots: startSlots,
-      charts: charts,
+      family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
       sources: srcMeta,
       players: players,
@@ -504,7 +534,7 @@
     players.forEach(function (p, i) { p.rank = i + 1; });
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, ddfBasis: meta.ddfBasis || null },
       players: players,
       overrides: players.filter(function (p) { return p.overrideSet; }).length
     };

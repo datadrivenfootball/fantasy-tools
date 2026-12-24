@@ -160,12 +160,27 @@
   // address bar and localStorage, and app.saving is the newest save, so a
   // copy right after a change waits for it.
   var saveSeq = 0;
+
+  // Returns the encoded beta string for the current flags, or "" if flags are off.
+  function currentBeta() { return F && app.flags ? F.encode(app.flags) : ""; }
+
+  // The address without its fragment. `beta` follows the flags; every other
+  // query param is left exactly as it was, and so is an address with no beta.
+  function pageUrl(beta) {
+    var url = String(root.location.href).split("#")[0], at = url.indexOf("?");
+    var params = at < 0 ? [] : url.slice(at + 1).split("&");
+    var kept = params.filter(function (p) { return !/^beta(=|$)/.test(p); });
+    if (!beta && kept.length === params.length) return url;
+    if (beta) kept.push("beta=" + beta);
+    return (at < 0 ? url : url.slice(0, at)) + (kept.length ? "?" + kept.join("&") : "");
+  }
+
   function saveLink() {
     var seq = ++saveSeq;
     app.saving = C.encodeState(app.state).then(function (token) {
       if (seq !== saveSeq) return null;
       app.token = token;
-      try { root.history.replaceState(null, "", "#s=" + token); } catch (e) { /* sandboxed frame */ }
+      try { root.history.replaceState(null, "", linkUrl()); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
       return token;
     }, function () { if (seq === saveSeq) app.token = null; return null; });
@@ -179,9 +194,15 @@
   }
   app.latestSave = latestSave;
 
-  // In the review preview the page has no address of its own to share, so
-  // the link is the "#s=" part alone (paste it under Setup to reopen).
-  function linkUrl() { return (app.preview ? "" : String(root.location.href).split("#")[0]) + "#s=" + app.token; }
+  // The link carries the beta flags (JEG-1958): in the query on the site, so
+  // ?beta= has one home. In the review preview the page has no address of its
+  // own to share, so the link is the "#s=...&beta=..." part alone (paste it
+  // under Setup to reopen).
+  function linkUrl() {
+    var beta = currentBeta();
+    if (app.preview) return "#s=" + app.token + (beta ? "&beta=" + beta : "");
+    return pageUrl(beta) + "#s=" + app.token;
+  }
 
   // ---------------------------------------------------------------- actions
   function visibleKeys() {
@@ -873,12 +894,16 @@
     });
   }
 
-  function openLink(text) {
+  // The link's flags replace the page's; a link that cannot be read changes
+  // nothing. keepFlags: a link without flags leaves the page's as they are.
+  function openLink(text, keepFlags) {
     return C.decodeLink(text).then(function (st) {
       if (!st || st.error) {
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
       }
+      var beta = F ? F.betaFromLink(text) : null;
+      if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
       app.state = st; app.sel = null; app.bid = ""; app.linkError = null;
       app.setup.linkMsg = "Draft restored: " + st.picks.length + " sale" + (st.picks.length === 1 ? "" : "s") + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
@@ -1125,7 +1150,8 @@
     });
     root.addEventListener("hashchange", function () {
       var token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
-      if (token && token[1] !== app.token) openLink(root.location.hash);
+      // Only the fragment changed, so the page's own ?beta= still applies.
+      if (token && token[1] !== app.token) openLink(root.location.hash, true);
     });
   }
 
@@ -1133,7 +1159,9 @@
     var o = opts || root.DRAFT_PREVIEW || {};
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
-    app.flags = F && root.location ? F.fromQuery(new URLSearchParams(root.location.search).get("beta")) : null;
+    // Flags in the fragment (a preview link) win over ?beta=.
+    var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
+    app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;
     bind();
     app.ready = loadData(o).then(function () { return loadState(o); }).then(function () {
       rebuild();

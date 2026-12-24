@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Draft-only gate helper (JEG-1955).
 
-A PR is draft-only when every changed path matches at least one of:
+A PR is draft-only when it changes at least one draft path and nothing outside
+the draft and support paths.
+
+Draft paths:
   app/draft/**           any file under app/draft/
   docs/draft-tool/**     any file under docs/draft-tool/
   tests/test_draft_*     files in tests/ starting with test_draft_
   tests/draft_*          files in tests/ starting with draft_
   tools/draft_*          files in tools/ starting with draft_
+Support paths, accepted only next to a draft path (Jeremy, 2026-12-23):
+  docs/claude-log/**     session logs
+  tests/registry/draft_* registry entries for draft suites
 
 A draft-only PR runs the draft-lane gate (~5 min) instead of the full gate.
 
@@ -29,22 +35,31 @@ DRAFT_PREFIXES: tuple[str, ...] = (
     "tools/draft_",
 )
 
+# Accepted alongside a draft path, never on their own: a log-only PR says
+# nothing about the draft tool, so it takes the full gate.
+SUPPORT_PREFIXES: tuple[str, ...] = (
+    "docs/claude-log/",
+    "tests/registry/draft_",
+)
+
+# A malformed or duplicate entry stops every shard on main, so the draft gate
+# checks the whole registry, not only the draft entries it runs.
+REGISTRY_CHECK = (
+    "python3 -c \"import sys; sys.path.insert(0, 'tests/registry'); import run; "
+    "run.check_duplicates(run.load_entries(run.REGISTRY_DIR), run.MAKEFILE)\""
+)
+
 
 def is_draft_only(changed: list[str]) -> bool:
-    """Return True when every path in `changed` matches a draft-lane prefix.
+    """Return True when `changed` has a draft path and only draft or support paths.
 
     An empty list returns False: a PR with no changed files is not a valid
     draft-only gate candidate.
     """
-    if not changed:
+    paths = [p for p in (raw.strip() for raw in changed) if p]
+    if not any(p.startswith(DRAFT_PREFIXES) for p in paths):
         return False
-    for raw in changed:
-        path = raw.strip()
-        if not path:
-            continue
-        if not any(path.startswith(p) for p in DRAFT_PREFIXES):
-            return False
-    return True
+    return all(p.startswith(DRAFT_PREFIXES + SUPPORT_PREFIXES) for p in paths)
 
 
 def _registry_run_lines(repo: Path) -> tuple[list[str], list[str]]:
@@ -70,13 +85,15 @@ def draft_steps(repo: Path) -> list[dict]:
     """Return the ordered step list for the draft gate.
 
     Order follows the ticket (JEG-1955):
-    1. Draft test suites (all draft_*.txt entries except draft_publish.txt).
-    2. dist/draft/ build  (pipelines/build_draft_page.py).
-    3. Page render test   (draft_publish.txt).
+    1. Registry check      (every entry parses, none repeats a Makefile command).
+    2. Draft test suites   (all draft_*.txt entries except draft_publish.txt).
+    3. dist/draft/ build   (pipelines/build_draft_page.py).
+    4. Page render test    (draft_publish.txt).
     """
     non_publish, publish = _registry_run_lines(repo)
 
-    steps: list[dict] = []
+    steps: list[dict] = [{"check": "draft-lane", "name": "registry check",
+                          "run": REGISTRY_CHECK, "env": {}, "blocking": True}]
     for run in non_publish:
         steps.append({"check": "draft-lane", "name": run, "run": run,
                       "env": {}, "blocking": True})

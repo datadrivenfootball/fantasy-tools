@@ -181,13 +181,34 @@ in `~/ddf-runner/gates/results/main-<main sha>-<snapshot tree>-tests.json`.
 The rule takes effect for PR gates once this change is merged and installed in
 `~/ddf-runner/ci/local/`.
 
+**Chromium launch abort is INFRA (JEG-2005; Jeremy, 2026-12-22, option A):**
+On 2026-12-17 gates started together failed 24 PR heads because headless
+Chromium aborted at launch (`FATAL:mach_port_rendezvous.cc` /
+`bootstrap_check_in`). When a **blocking** step fails and its own log contains
+`mach_port_rendezvous` or `bootstrap_check_in`, `pr-gate.sh` prints `INFRA`,
+waits `DDF_GATE_INFRA_RETRY_DELAY_S` seconds (default 30) and runs that step
+once more. If the retry passes, the gate goes on as normal. If it fails without
+the abort, that is an ordinary `FAIL`. If it aborts again, the step is INFRA:
+when no step really failed, the gate writes a result file starting `infra <sha>`,
+posts the `local-gate` status as `error`, comments `INFRA` on the PR and exits 4.
+A real failure in any step still wins, and the result is `failed`. Result file
+words are now `passed`, `failed` and `infra`; `merge-pr.sh` merges only on
+`passed` and refuses `infra` with a re-gate command. The poller
+(`triggers.py`) gates an `infra` head automatically **once more** (state key
+`gate_infra_retried`); after that it needs a manual re-gate or a new push.
+Non-blocking steps are never retried. Tests:
+`tests/test_local_gate_infra_retry.py` (real `pr-gate.sh` and `merge-pr.sh`
+with a temp HOME, fake `gh` and a fake gate venv python; no browser). Takes
+effect once `pr-gate.sh`, `merge-pr.sh` and `triggers.py` are installed in
+`~/ddf-runner/ci/local/` (copy then rename).
+
 ## Draft fast gate (JEG-1955)
 
 A PR that touches **only** draft-lane paths runs a 5-minute draft gate instead
 of the full 80-minute gate. The gate posts the same `local-gate` commit status
 and a PR comment, but with a `draft-lane` result.
 
-**Draft-lane paths** (every changed path must match at least one):
+**Draft-lane paths** (the PR must change at least one):
 
 | Pattern | Examples |
 |---|---|
@@ -197,13 +218,19 @@ and a PR comment, but with a `draft-lane` result.
 | `tests/draft_*` | `tests/draft_app_fixture.py` |
 | `tools/draft_*` | `tools/draft_values.mjs` |
 
+**Support paths**, accepted only next to a draft-lane path (Jeremy, 2026-12-23):
+`docs/claude-log/**` and `tests/registry/draft_*`. A PR with only support paths
+takes the full gate.
+
 Any path outside these patterns falls back to the full gate automatically.
 
 **What the draft gate runs** (in order):
 
-1. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
-2. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
-3. Page render test (`tests/registry/draft_publish.txt`).
+1. Registry check: every `tests/registry/*.txt` entry parses and none repeats a
+   Makefile command. A bad entry would stop every shard on main.
+2. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
+3. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
+4. Page render test (`tests/registry/draft_publish.txt`).
 
 The draft gate result file starts `passed draft-lane …`. `merge-pr.sh` accepts
 it only after re-checking that the PR's current file list is still draft-only.
@@ -361,6 +388,19 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 - Chained runs (`gh workflow run` inside a job) start from `$HOME` with a clean
   environment, so they do not inherit the parent's artifact server or
   `GITHUB_*` files.
+
+## Who publishes the site
+
+GitHub Pages is retired (JEG-1748, Jeremy 2026-12-23). The only published copy is
+https://ddf.galleryparkholdings.com, on the Cloudflare Pages project `ddf`.
+
+The repo variable `DDF_DEPLOY_OWNER` says which machine publishes:
+
+- unset or `mac`: this Mac publishes (`deploy-cloudflare.sh`). `pages.yml` on
+  GitHub still builds and checks every commit, but publishes nothing.
+- `github`: `pages.yml` publishes. Stop the Mac's own deploys in the same change;
+  this variable does not stop them. GitHub needs the repo secrets
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first.
 
 ## Reverting when the flag lifts
 

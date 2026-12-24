@@ -1,5 +1,12 @@
 name: Deploy dashboard
 
+# Publishes dist/ to Cloudflare Pages (project `ddf`), which serves
+# https://ddf.galleryparkholdings.com. GitHub Pages is retired (JEG-1748): the
+# site has one address and one copy.
+# Only one machine may publish. The repo variable DDF_DEPLOY_OWNER picks it:
+# "github" makes this workflow publish; anything else (or unset) leaves
+# publishing to the Mac (ci/local/deploy-cloudflare.sh) and this run only checks.
+
 on:
   push:
     branches: [main]
@@ -15,8 +22,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # A running deploy always finishes; GitHub keeps only the newest pending run,
 # which deploys next. cancel-in-progress: true starved the site on 2026-10-09:
@@ -39,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
-      artifact-name: github-pages-${{ github.sha }}-${{ github.run_attempt }}
+      artifact-name: ddf-site-${{ github.sha }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -115,11 +120,16 @@ jobs:
           # Every harness in this step blocks (2026-10-08): the bench-share
           # readout and the input sweep used to print and pass.
           if [ $rc -ne 0 ] || [ $rc2 -ne 0 ] || [ $rc3 -ne 0 ]; then exit 1; fi
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
-          name: github-pages-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist
+          name: ddf-site-${{ github.sha }}-${{ github.run_attempt }}
+          # functions/ serves /arc/; wrangler reads it from the working directory.
+          path: |
+            dist
+            functions
+          include-hidden-files: true  # dist/.well-known
+          if-no-files-found: error
+          retention-days: 7
 
   # Each runner builds its own test inputs, as preview.yml does. Shard output
   # never replaces the built and rendered artifact uploaded above.
@@ -165,9 +175,6 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # A skipped, cancelled or failed build (validate-base + data-gate) must
       # never publish. JEG-1485 decision A (Jeremy, 2026-11-08): an automated
@@ -193,10 +200,33 @@ jobs:
               fi ;;
             *) [ "$SHARD_RESULT" = "success" ] ;;
           esac
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
         with:
-          artifact_name: ${{ needs.build.outputs.artifact-name }}
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: .
+      - name: Publish to ddf.galleryparkholdings.com (Cloudflare Pages)
+        env:
+          DEPLOY_OWNER: ${{ vars.DDF_DEPLOY_OWNER }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "$DEPLOY_OWNER" != "github" ]; then
+            echo "::notice title=Checked, not published::DDF_DEPLOY_OWNER is not 'github', so the Mac publishes the site (ci/local/deploy-cloudflare.sh)."
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error title=Site not published::only main may publish, not $GITHUB_REF."
+            exit 1
+          fi
+          if [ ! -f dist/index.html ] || [ ! -d functions/arc ]; then
+            echo "::error title=Site not published::the build artifact is missing dist/ or functions/arc (which serves /arc/)."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error title=Site not published::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing from the repo secrets."
+            exit 1
+          fi
+          npx --yes wrangler@3 pages deploy dist --project-name ddf --branch main
 
   # JEG-1629: one bounded retry when the build job failed only on an
   # infrastructure step (checkout, browser install, artifact upload), e.g.
@@ -238,7 +268,7 @@ jobs:
           failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
             --jq '[.jobs[] | select(.name == "build") | .steps[] | select(.conclusion == "failure") | .name]')
           echo "failed build steps: $failed"
-          allowed='["Run actions/checkout@v4","Browser for the render tests","Run actions/upload-pages-artifact@v3"]'
+          allowed='["Run actions/checkout@v4","Browser for the render tests","Run actions/upload-artifact@v4"]'
           if ! jq -en --argjson failed "$failed" --argjson allowed "$allowed" \
               '($failed | length) > 0 and ($failed | all(. as $s | $allowed | index($s)))' >/dev/null; then
             echo "Not an infrastructure-only failure; no retry."
