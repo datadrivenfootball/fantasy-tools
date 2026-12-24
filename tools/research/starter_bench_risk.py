@@ -98,7 +98,7 @@ def compute_risk_table(scoring: str = "ppr", teams: int = 12) -> dict:
 
         # For each rank index, average the components
         max_players = min(len(c[2]["players"]) for c in src_components) if src_components else 0
-        pie = es.PIE_PER_STARTING_SLOT * teams * es._starters_per_team()
+        pie = es._pie(teams, es._starters_per_team())  # run_setting's own default basis
 
         for i in range(max_players):
             # Average across sources

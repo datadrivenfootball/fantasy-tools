@@ -93,7 +93,10 @@ projection uses the market; Vegas lines equal to the projection price exactly
 like the projection alone (max difference 0); a stale or rejected snapshot
 falls back to the projection.
 
-Overrides replace a player's DDF Value after the build.
+Overrides replace a player's DDF Value after the build. A saved draft marks
+its overrides' unit with `pie: "per_team"`; one saved before the $200-per-team
+pie (JEG-1745) has no mark, and `draft-core.js` scales its overrides by
+200 / (28 x starters) once, on load.
 
 ### Dollars and snake rank
 

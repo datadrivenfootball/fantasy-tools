@@ -303,6 +303,12 @@ class EngineDefault(unittest.TestCase):
                          ["pie"], 300.0)
         self.assertEqual(self.run_engine("--pie", "123")["pie"], 123.0)
 
+    def test_a_null_budget_is_the_default_in_the_js_engine_and_the_spec_reference(self):
+        null = {**DEFAULT, "budget_per_team": None}
+        self.assertEqual(self.run_engine("--setting", json.dumps(null))["pie"], 400.0)
+        setting = {**copy.deepcopy(self.base["setting"]), **null}
+        self.assertEqual(vp.Setting.from_fixture(setting).pie(), 400.0)
+
     def test_matches_the_python_references_on_the_variants(self):
         inp = we.fixture_inputs(self.base)
         for name in ("variant_expected_starts", "variant_fractional_seats"):
@@ -334,6 +340,11 @@ class LiveDefault(unittest.TestCase):
             s = vr.Setting(self.inp, scoring, teams, sf, hist=self.hist, **kw)
             out.append((s, s.result(), s.state()))
         return out
+
+    def test_a_null_budget_is_the_default_in_the_python_reference(self):
+        spec = {"scoring": "ppr", "teams": 12, "superflex": 0}
+        null = vr.compute(self.inp, {**spec, "budget_per_team": None}, views=("indexed",))
+        self.assertEqual(null["views"], vr.compute(self.inp, spec, views=("indexed",))["views"])
 
     def test_every_source_and_ddf_sum_to_budget_times_teams(self):
         for sf in (0, 1):

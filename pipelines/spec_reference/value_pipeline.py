@@ -120,7 +120,8 @@ class Setting:
                    league_reserve=tuple(s.get("league_reserve") or ()),
                    seat_sigma=s.get("seat_sigma"),
                    pie_basis=s.get("pie_basis") or DEFAULT_PIE_BASIS,
-                   budget_per_team=float(s.get("budget_per_team", BUDGET_PER_TEAM)))
+                   budget_per_team=float(BUDGET_PER_TEAM if s.get("budget_per_team") is None
+                                         else s["budget_per_team"]))
 
     def starting_slots_per_team(self) -> int:
         return sum(int(self.slots.get(p, 0)) for p in POSITIONS) + self.flex + self.superflex

@@ -16,7 +16,8 @@
 //      wrapper and check; format version 2 = a draft-tool state).
 //
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
-//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room",
+//   price]], overrides: {playerKey: DDF Value}, pie: "per_team" (the unit the
+//   overrides are in, JEG-1745), ourFactor: "personal"|"room",
 //   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
 //   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
@@ -190,8 +191,19 @@
   }
 
   // ------------------------------------------------------------------ state
+  // DDF Value's total is $200 per team (JEG-1745). States saved before that
+  // carry no `pie` and hold overrides in the old unit, 28 per starting slot, so
+  // they are scaled once on load; otherwise the overridden players would move
+  // against everyone else.
+  var PIE_UNIT = "per_team";
+  function overrideScale(s, league) {
+    if (s && s.pie === PIE_UNIT) return 1;
+    var starters = SKILL.concat(["FLEX", "SUPERFLEX"]).reduce(function (n, k) { return n + (league.slots[k] || 0); }, 0);
+    return starters > 0 ? 200 / (28 * starters) : 1;
+  }
+
   function newState(league) {
-    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, ourFactor: "personal",
+    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, pie: PIE_UNIT, ourFactor: "personal",
       analystRanksPaste: "", manualTargets: {}, manualFades: {} };
   }
 
@@ -205,10 +217,10 @@
       var override = p[3] === true || p[3] === 1;
       seen[key] = 1; picks.push(override ? [key, team, price, true] : [key, team, price]);
     });
-    var overrides = {};
+    var overrides = {}, scale = overrideScale(s, league);
     Object.keys((s && s.overrides) || {}).sort().forEach(function (k) {
       var v = Number(s.overrides[k]);
-      if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.round(v * 10) / 10;
+      if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.min(200, Math.round(v * scale * 10) / 10);
     });
     // Normalize manual targets/fades: keys must be non-empty strings.
     function normKeySet(src) {
@@ -217,7 +229,7 @@
       return out;
     }
     var out = { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
-      overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal",
+      overrides: overrides, pie: PIE_UNIT, ourFactor: s && s.ourFactor === "room" ? "room" : "personal",
       analystRanksPaste: String((s && s.analystRanksPaste) || ""),
       manualTargets: normKeySet(s && s.manualTargets),
       manualFades: normKeySet(s && s.manualFades) };

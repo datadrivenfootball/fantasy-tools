@@ -2138,7 +2138,8 @@ class Setting:
             league_rostered=tuple(league_rostered) if league_rostered is not None else None,
             bench_level=bench_level, league_reserve=tuple(league_reserve or ()),
             ddf_split=resolve_ddf_split(ddf_split),
-            pie_basis=pie_basis, budget_per_team=float(budget_per_team))
+            pie_basis=pie_basis,
+            budget_per_team=BUDGET_PER_TEAM if budget_per_team is None else float(budget_per_team))
         self.pos_of = {k: p["pos"] for k, p in inp.players.items()}
         self._current = None
         self._prior = None
