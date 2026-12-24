@@ -38,6 +38,23 @@ pulse dispatches the chain. The chain's completion re-runs the pulse, which
 sees the same holds, so the cycle stops there. A hold lasts while the pulse
 reports it.
 
+**A hold and the build it lands on (JEG-2152).** The pulse measures the live
+page, and the chain applies its holds to the build that replaces it.
+
+- A build from another save (snapshot date, or a chart's fetch time) is not
+  held by that measurement.
+- A build from the same save is held. One exception: `stored_vs_chart` is the
+  only red, and the projection section was built later than the measured one
+  (`lineage.raw_built_at` against the hold's `measured_built_at`). Then
+  `fidelity_hold.judge_section` runs the pulse's own `stored_vs_chart` check on
+  the new section. It is held unless every compared value equals the stored one
+  and no player is missing or extra.
+- It also stays held when a stamp is missing or unreadable, the section was
+  kept or restored (same or older stamp), or the check cannot read the stored
+  rows. Published charts carry no such stamp, so they always hold by save.
+- Every other red judges the save itself, which a rebuild repeats, so it holds
+  by save.
+
 **What the pulse checks while a source is held.**
 
 - `stored_vs_chart` is n/a, because the chart shows the kept section. The

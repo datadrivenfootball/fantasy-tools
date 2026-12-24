@@ -32,7 +32,7 @@ A held section in the fixture carries `validationHold: {reason, ...}`; a reason 
 
 ## 3. Release
 
-Nothing is released by hand. A fidelity hold lasts while the latest pulse lists it; the next chain run drops it when the pulse is clear (`pipelines/fidelity_hold.py`). A value-check hold is released by the next agreeing `value_check` (`release_holds`). A review or snapshot hold clears when the next chain run's candidate passes. So: fix the cause, re-run the producer, dispatch the chain ([run-the-chain.md](run-the-chain.md)), then repeat step 1.
+Nothing is released by hand. A fidelity hold lasts while the latest pulse lists it; the next chain run drops it when the pulse is clear (`pipelines/fidelity_hold.py`). A value-check hold is released by the next agreeing `value_check` (`release_holds`). A review or snapshot hold clears when the next chain run's candidate passes. A `stored_vs_chart` hold is checked again on a rebuilt ESPN, CBS rest-of-season or Razzball section; the chain log line `fidelity hold: <source> was rebuilt at ...` says whether it was dropped and why (JEG-2152). So: fix the cause, re-run the producer, dispatch the chain ([run-the-chain.md](run-the-chain.md)), then repeat step 1.
 
 If a source stays held more than a week, the red `rebuild_chain_source_held_stale` fires. Whether to keep waiting or drop the source is Jeremy's decision, not a bypass.
 

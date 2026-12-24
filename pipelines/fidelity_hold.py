@@ -29,6 +29,11 @@ A hold lasts while the pulse reports it: a section whose fidelity hold the
 latest pulse no longer lists is released (its validationHold removed).
 JEG-479 holds (no "fidelity: " reason) are never touched here, and
 value_check.release_holds leaves fidelity holds alone.
+
+The pulse measures the live page, this step holds the build that replaces it.
+When the only red is stored_vs_chart and the projection section was rebuilt
+since, the same check runs on the rebuilt section and decides (JEG-2152,
+judge_section). Every other red, and any doubt, holds by snapshot date.
 """
 from __future__ import annotations
 
@@ -108,6 +113,55 @@ def section_identity(section: dict) -> str | None:
 _candidate_identity = section_identity
 
 
+def section_built_at(section: dict) -> str | None:
+    """When a projection section was built (JEG-2152). The pulse stamps a red
+    hold with measured_built_at = this value read off the live page. Published
+    charts carry none, so their holds always apply by date. The page's own
+    built_at cannot stand in: a chain stamps it before it builds the
+    sections (12:08:41 against 12:09:00 on 2026-12-24)."""
+    return ((section or {}).get("lineage") or {}).get("raw_built_at")
+
+
+def rebuilt_since(hold: dict, section: dict) -> bool:
+    """True only when a red says nothing certain about this section: the chart
+    comparison is its sole reason and the section was built later than the one
+    it measured. The other reasons judge the save, which a rebuild repeats. A
+    missing or unreadable stamp, or a kept or restored section (same or older
+    stamp), is False, so the hold applies."""
+    if hold.get("hold_level", "red") != "red" or hold.get("stages") != ["stored_vs_chart"]:
+        return False
+    try:
+        return (parse_iso_timestamp(section_built_at(section))
+                > parse_iso_timestamp(hold.get("measured_built_at")))
+    except (TypeError, ValueError):
+        return False
+
+
+def judge_section(source: str, fixture: dict, store=None, ident=None) -> tuple[bool, str]:
+    """(clean, why): the pulse's own stored_vs_chart check on the fixture being
+    built (JEG-2152). Reads Supabase only. Stricter than the pulse: clean means
+    values were compared and none differs, no player is missing or extra. An
+    amber the pulse grants a live page for re-saved or superseded rows is not
+    clean here, and neither is a check that could not run."""
+    try:
+        import fidelity_pulse as fp  # noqa: PLC0415
+        store = store or fp.SupabaseStore()
+        ident = ident or fp.Identity.load(store.players())
+        mod = fp.projection_module(source)
+        latest = store.latest_snapshot(mod)
+        rows = fp.dedupe_snapshot(store.snapshot_rows(mod, latest), mod) if latest else []
+        result, _ = fp.stage_projection_chart(source, mod, fixture, None, store, ident, fp.utcnow(), latest, rows)
+    except Exception as e:  # noqa: BLE001 - a check that cannot run releases nothing
+        return False, f"the check did not run: {type(e).__name__}: {str(e)[:200]}"
+    counts = result.get("counts") or {}
+    if not counts.get("compared"):
+        return False, f"nothing was compared: {result['summary'][:200]}"
+    faults = {k: counts.get(k) for k in ("mismatched", "missing_on_chart", "extra_on_chart", "unresolved_names")}
+    clean = result["status"] in ("green", "amber") and all(v == 0 for v in faults.values())
+    return clean, (f"{result['status']}, {counts.get('matched')}/{counts['compared']} values equal the stored snapshot, "
+                   + ", ".join(f"{k} {v}" for k, v in faults.items()))
+
+
 def later_save(candidate_id: str, judged: str) -> bool:
     """True only when a section identity is clearly from a save after the one
     a hold judged: both timestamps (a chart's pulled_at) or both dates (a
@@ -127,7 +181,7 @@ def later_save(candidate_id: str, judged: str) -> bool:
         return False
 
 
-def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None) -> tuple[dict, dict]:
+def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=None) -> tuple[dict, dict]:
     """Return (fixture with holds applied, {root: {sections}}).
 
     JEG-569 part 2 (Jeremy, 2026-10-12): a held source is grayed out on the
@@ -145,7 +199,11 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None) -> tuple[
     than the live chart, so the match is reversed: it holds a candidate built
     from that save (or any save not clearly later than its judged_save) and
     skips the live chart's own section and a build from a later save, such
-    as a fixed re-ingest."""
+    as a fixed re-ingest.
+
+    JEG-2152: judge(root, fixture) -> (clean, why) checks a section of the same
+    save that was rebuilt since the measurement (rebuilt_since); clean skips
+    the hold. Without a judge the hold applies."""
     out = copy.deepcopy(fixture)
     sources = out.setdefault("sources", {})
     report = {}
@@ -173,6 +231,8 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None) -> tuple[
                             judged and other_build and later_save(candidate_id, str(judged)))
                     else:
                         skip = other_build
+                        if candidate_id == measured and sec == root and judge and rebuilt_since(hold, target):
+                            skip = judge(root, fixture)[0]
                     if skip:
                         # JEG-807 (2026-10-22): the skip must not leave an
                         # older fidelity hold on the candidate. The 04:08Z
@@ -264,8 +324,18 @@ def cmd_apply(args) -> int:
         print(f"fidelity hold: released {sec} (the pulse no longer holds it)")
     from nfl_week import current_nfl_week, today_ny  # noqa: PLC0415
     week = args.week or current_nfl_week(today_ny())
-    held, report = apply_fidelity_holds(fixture, holds, week)
-    if released or report:
+    rechecked = []
+
+    def judge(root: str, built: dict) -> tuple[bool, str]:
+        clean, why = judge_section(root, built)
+        rechecked.append(root)
+        print(f"fidelity hold: {root} was rebuilt at {section_built_at(built['sources'][root])}, after the chart the "
+              f"pulse measured ({holds[root]['measured_built_at']}); checked again, "
+              f"{'the hold is not applied' if clean else 'still held'}: {why}")
+        return clean, why
+
+    held, report = apply_fidelity_holds(fixture, holds, week, judge)
+    if released or report or rechecked:
         fixture_path.write_text(json.dumps(held, indent=2) + "\n", encoding="utf-8")
     if report:
         try:
