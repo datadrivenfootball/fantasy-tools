@@ -1,82 +1,249 @@
-"""JEG-1577 (Jeremy, 2026-11-08): Explore (Pick players) applies "no price is an implied 0" to its ANALYST average.
+"""JEG-1577 (Jeremy, 2026-11-08, "no price is an implied 0"): Pick players and Build a Trade count a fill-in estimate as 0.
 
-A chart's fill-in estimate (row.estimated[k]) is not that chart's own number, so on explore.html it counts as 0 in the
-analyst average, as on Team and Trading Partners (DDF.league.chartRows). A real null stays a dash. Also, the Learn glossary
-"Value above waivers" must not say top starters always have a higher DDF Value (false for most TE starters).
+When a current analyst chart does not price a player, the engine fills in an estimate (row.estimated[k]). That estimate
+is not the chart's own number, so the chart counts 0 in his analyst average, as Team and Trading Partners already do.
+The average still needs two of the three charts current (JEG-1868, JEG-2132).
+
+Every case patches only the inputs: the chart numbers and estimate marks on the engine rows, and which charts
+getSourceInfo reports as current. DDF.league.analystCharts and chartRows run for real. The expected averages are worked
+out here in Python. A chart that is not current keeps a large number (HELD), so any use of it shows.
+- one current chart estimated: that chart counts 0; all current charts estimated: 0.0, not a dash;
+- a real price is unchanged; an estimate only on a chart that is not current changes nothing;
+- a current chart with no value and no estimate (a real null) stays a dash; below two current charts, all dashes;
+- the same player reads the same on Pick players and Build a Trade, and Team's ROSTER ANALYST is the sum of those;
+- the analyst premium tag follows the average with the 0;
+- the offer message still goes by what the charts list: "not every player listed", and no "add-in" for a player only
+  because a chart leaves him out; the trade chart shows Analyst charts with the zero line.
+Also: Learn's "Value above waivers" must not say top starters always have a higher DDF Value (false for most TE starters).
 """
 from __future__ import annotations
 
-import re
 import unittest
+from decimal import ROUND_HALF_UP, Decimal
 
 from tests import _render_env
 from tests._dist_server import DIST, serve
-from tests.test_team_engine_parity import READY, _browser, seed_script, seeded_league
+from tests.test_team_engine_parity import APPLY, READY, SETTINGS as PARITY_SETTINGS, _browser, seed_script, seeded_league
 
-# The pinned data may have no weekly analyst charts (off-week), so every row gets synthetic CBS / USA Today / FantasyPros
-# values, and every third row has its CBS value marked as a fill-in estimate. Installed before the engine publishes rows.
-SYNTHETIC = r"""(() => {
-  let C; const AN = ['cbs', 'usatoday', 'fantasypros'];
-  const wrap = c => { const g = c.getAllRows; c.getAllRows = function () { return g.apply(this, arguments).map((r, i) => {
-    const v = {...r.values, cbs: 10 + (i % 7), usatoday: 12 + (i % 5), fantasypros: 14 + (i % 3)};
-    const est = i % 3 === 0 ? {...(r.estimated || {}), cbs: 'Estimated: no chart lists him'} : (r.estimated || {});
-    return {...r, values: v, estimated: est}; }); }; return c; };
-  Object.defineProperty(window, 'TradeValueCurveControls', {configurable: true, get() { return C; }, set(c) { C = c && c.getAllRows ? wrap(c) : c; }});
-})();"""
+ROOT = DIST.parent
+SETTINGS = {"scoring": "ppr", "teams": 12, "superflex": False}
+ALL = ["cbs", "usatoday", "fantasypros"]
+TWO = ["cbs", "fantasypros"]
+FACTOR = {"cbs": 0.8, "usatoday": 1.0, "fantasypros": 1.3}
+HELD = 999.0
+NOISE_FLOOR = 2.0   # team-summary.js NOISE_FLOOR: the smallest gap that earns the analyst premium tag
+ZERO_LINE = "A chart that doesn’t price a player counts him at zero."
 
-READ = r"""() => {
-  const C = window.TradeValueCurveControls, F = window.TradeValueFinder, AN = ['cbs', 'usatoday', 'fantasypros'];
-  const byKey = new Map(C.getAllRows().map(r => [String(r.player_key), r]));
-  const fx = v => typeof v === 'number' && isFinite(v) ? v.toFixed(1) : '—';
-  const out = [];
-  document.querySelectorAll('#roster-rows .prow').forEach(tr => {
-    const r = byKey.get(tr.dataset.key); if (!r) return;
-    const est = AN.some(k => (r.estimated || {})[k]);
-    const v = {...r.values}; AN.forEach(k => { if ((r.estimated || {})[k]) v[k] = 0; });
-    out.push({name: r.name, est, shown: tr.querySelector('.mkt').textContent.replace('▲', '').trim(),
-      zero: fx(F.withChartAverage([{...r, values: v}], AN)[0].values[F.MARKET_KEY]),
-      raw: fx(F.withChartAverage([r], AN)[0].values[F.MARKET_KEY])});
+# cases: {player key: {ddf, est: [charts], none: [charts]}}; every other row gets ddf_value x FACTOR on each chart.
+PATCH = r"""([current, cases, factor, held, settings]) => {
+  const C = window.TradeValueCurveControls, ALL = Object.keys(factor);
+  if (!C.__rows1577) { C.__rows1577 = C.getAllRows; C.__info1577 = C.getSourceInfo; }
+  C.getSourceInfo = o => C.__info1577(o).filter(i => !ALL.includes(i.key))
+    .concat(ALL.map(key => ({key, available: current.includes(key)})));
+  C.getAllRows = o => C.__rows1577(o).map(r => {
+    const c = cases[String(r.player_key)] || {}, values = {...r.values}, estimated = {...(r.estimated || {})};
+    if (c.ddf !== undefined) values.ddf_value = c.ddf;
+    ALL.forEach(k => {
+      values[k] = (c.none || []).includes(k) ? null : current.includes(k) ? values.ddf_value * factor[k] : held;
+      delete estimated[k];
+      if ((c.est || []).includes(k)) estimated[k] = 'Estimated: this chart does not list him';
+    });
+    return {...r, values, estimated};
   });
-  return out;
+  DDF.engine.applyVisit(settings);
 }"""
 
+NOTE = "() => { const n = document.getElementById('zero-note'); return n && n.getClientRects().length ? n.textContent.trim() : ''; }"
+READ_EXPLORE = r"""() => Object.fromEntries([...document.querySelectorAll('#roster-rows tr.prow')].map(tr => [tr.dataset.key,
+  {an: tr.querySelector('td.mkt').childNodes[0].textContent.trim(), premium: !!tr.querySelector('.prem')}]))"""
+READ_BUILD = r"""() => Object.fromEntries(['give', 'get'].map(side => [side, Object.fromEntries(
+  [...document.querySelectorAll('#' + side + '-picker tr[data-key]')].map(tr => [tr.dataset.key, tr.querySelectorAll('td.number')[1].textContent.trim()]))]))"""
+READ_TEAM = r"""() => { const heads = [...document.querySelectorAll('.team-table thead th')].filter(th => !th.hidden)
+    .map(th => th.querySelector('button').dataset.sort), i = heads.indexOf('analystRoster');
+  const tr = [...document.querySelectorAll('#league-rows tr[data-team]')].find(x => x.cells[0].childNodes[0].textContent.trim() === 'My Squad');
+  return i < 0 || !tr ? null : Number(tr.cells[i].querySelector('.cell > span').textContent.replace('*', '').trim()); }"""
+DDF_VALUES = "() => Object.fromEntries(TradeValueCurveControls.getAllRows().map(r => [String(r.player_key), r.values.ddf_value]))"
+OFFER = r"""() => ({shape: document.getElementById('offer-shape').textContent, message: document.getElementById('message').value,
+  options: [...document.querySelectorAll('#styles button')].map(b => b.textContent), charts: document.getElementById('charts').textContent})"""
 
-class ExploreAnalystZeroTest(unittest.TestCase):
-    def test_estimate_counts_as_zero(self):
+
+def my_keys(league: dict) -> list[str]:
+    return [str(p["key"]) for p in league["teams"][league["me"]]["players"] if p.get("key")]
+
+
+def cases_for(keys: list[str], current: list[str]) -> dict:
+    """One player per case, on fixed DDF Values, so nothing depends on the week's data."""
+    off = [k for k in ALL if k not in current]
+    return {
+        keys[0]: {"ddf": 50.0, "est": [current[0]]},                 # one current chart does not price him
+        keys[1]: {"ddf": 70.0},                                      # priced by every current chart
+        keys[2]: {"ddf": 40.0, "est": list(current)},                # no current chart prices him
+        keys[3]: {"ddf": 30.0, "none": [current[0]]},                # a real null
+        keys[4]: {"ddf": 45.0, "est": off},                          # an estimate only on a chart that is not current
+    }
+
+
+def average(case: dict, current: list[str], ddf: float) -> float | None:
+    if len(current) < 2 or any(k in case.get("none", []) for k in current):
+        return None
+    return sum(0.0 if k in case.get("est", []) else ddf * FACTOR[k] for k in current) / len(current)
+
+
+def show(value: float | None, digits: int) -> str:
+    # Half up, as the pages' toFixed does on an exact tie.
+    return "—" if value is None else str(Decimal(value).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP))
+
+
+class PageCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _render_env.ensure_built()
         try:
             from playwright.sync_api import sync_playwright
         except Exception as exc:  # noqa: BLE001
             raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
-        if not (DIST / "explore.html").exists():
-            raise _render_env.unavailable("dist explore page is not built")
-        with serve(DIST) as base, sync_playwright() as pw:
-            browser = _browser(pw)
-            try:
-                rows = []
-                league = seeded_league()
-                for me in (0, 5):  # two rosters, each with estimated players (every third engine row)
-                    page = browser.new_page(viewport={"width": 1440, "height": 900})
-                    page.route(lambda u: not u.startswith(base), lambda route: route.abort())
-                    page.add_init_script(SYNTHETIC)
-                    page.add_init_script(seed_script({**league, "me": me}))
-                    page.goto(f"{base}/explore.html", wait_until="networkidle", timeout=60000)
-                    page.wait_for_function(READY, timeout=30000)
-                    page.wait_for_selector("#roster-rows .prow", timeout=30000)
-                    rows += page.evaluate(READ)
-                    page.close()
-            finally:
-                browser.close()
-        est = [r for r in rows if r["est"]]
-        self.assertTrue(est, "fixture has no estimated player on my roster: the implied-0 case is not exercised")
-        bad = [f"{r['name']}: shown {r['shown']} want {r['zero']} (raw {r['raw']})" for r in rows if r["shown"] != r["zero"]]
-        self.assertEqual(bad, [], "\n".join(bad[:10]))
-        self.assertTrue(any(r["zero"] != r["raw"] for r in est), "estimates do not move any average")
+        if not all((DIST / p).exists() for p in ("explore.html", "build.html", "team.html")):
+            raise _render_env.unavailable("dist workspace pages are not built")
+        cls.league = seeded_league()
+        cls.keys = my_keys(cls.league)
+        cls.server = serve(DIST)
+        cls.base = cls.server.__enter__()
+        cls.addClassCleanup(cls.server.__exit__, None, None, None)
+        cls.playwright = sync_playwright()
+        cls.browser = _browser(cls.playwright.__enter__())
+        cls.addClassCleanup(cls.playwright.__exit__, None, None, None)
+        cls.addClassCleanup(cls.browser.close)
 
-    def test_glossary_vaw_clause_true_everywhere(self):
-        html = (DIST / "learn.html").read_text(encoding="utf-8")
-        m = re.search(r'id="g-value-above-waivers".*?</dd>', html, re.S)
-        self.assertIsNotNone(m)
-        self.assertNotIn("top starters have a higher DDF Value than value above waivers", m.group(0))
+    def open(self, name: str, ready: str = READY, width: int = 1440):
+        page = self.browser.new_page(viewport={"width": width, "height": 900})
+        self.addCleanup(page.close)
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        self.addCleanup(lambda: self.assertEqual(errors, [], name))
+        page.route(lambda u: not u.startswith(self.base), lambda route: route.abort())
+        page.add_init_script(seed_script(self.league))
+        page.goto(f"{self.base}/{name}", wait_until="load", timeout=60000)
+        page.wait_for_function(ready, timeout=60000)
+        return page
+
+    def patch(self, page, current: list[str], cases: dict) -> dict:
+        page.evaluate(PATCH, [current, cases, FACTOR, HELD, SETTINGS])
+        page.wait_for_timeout(300)
+        return page.evaluate(DDF_VALUES)
+
+    def open_build(self, width: int = 1440):
+        page = self.open("build.html", "() => document.body.classList.contains('build-live')", width)
+        page.wait_for_function("() => document.querySelectorAll('#give-picker tr[data-key]').length > 0", timeout=30000)
+        return page
+
+
+class AnalystZeroTest(PageCase):
+    def test_pick_players_and_build_a_trade_count_an_estimate_as_zero(self):
+        explore, build, team = self.open("explore.html"), self.open_build(), self.open("team.html")
+        for current in (TWO, ALL):
+            with self.subTest(current=current):
+                cases = cases_for(self.keys, current)
+                ddf = self.patch(explore, current, cases)
+                want = lambda key: average(cases.get(key, {}), current, ddf[key])
+                picks = explore.evaluate(READ_EXPLORE)
+                self.assertTrue(set(cases) <= set(picks), "a case player is not on Pick players")
+                self.assertEqual({k: c["an"] for k, c in picks.items()}, {k: show(want(k), 1) for k in picks})
+                self.assertEqual({k for k, c in picks.items() if c["premium"]},
+                                 {k for k in picks if want(k) is not None and want(k) - ddf[k] >= NOISE_FLOOR})
+                self.assertEqual(explore.evaluate(NOTE), ZERO_LINE)
+
+                self.patch(build, current, cases)
+                sides = build.evaluate(READ_BUILD)
+                self.assertTrue(set(cases) <= set(sides["give"]), "a case player is not on Build a Trade")
+                self.assertEqual(set(sides["give"]), set(picks), "the two pages list different players for my team")
+                self.assertTrue(sides["get"])
+                for side, cells in sides.items():
+                    self.assertEqual(cells, {k: show(want(k), 2) for k in cells}, side)
+                self.assertEqual(build.evaluate(NOTE), ZERO_LINE)
+
+                self.patch(team, current, cases)
+                self.assertAlmostEqual(team.evaluate(READ_TEAM), sum(want(k) or 0.0 for k in picks), delta=0.051)
+
+        # The cases themselves, so a wrong average() above cannot hide: two charts, 0.8 (estimated) and 1.3 of DDF Value.
+        cases = cases_for(self.keys, TWO)
+        self.assertEqual([show(average(cases[k], TWO, cases[k]["ddf"]), 1) for k in self.keys[:5]],
+                         ["32.5", "73.5", "0.0", "—", "47.3"])
+
+    def test_below_two_current_charts_is_a_dash(self):
+        explore, build = self.open("explore.html"), self.open_build()
+        for current in ([], ["cbs"]):
+            with self.subTest(current=current):
+                cases = {self.keys[0]: {"ddf": 50.0, "est": ["cbs"]}, self.keys[1]: {"ddf": 60.0, "est": ["usatoday"]}}
+                self.patch(explore, current, cases)
+                picks = explore.evaluate(READ_EXPLORE)
+                self.assertTrue(set(cases) <= set(picks))
+                self.assertEqual({(c["an"], c["premium"]) for c in picks.values()}, {("—", False)})
+                self.assertEqual(explore.evaluate(NOTE), "", "nothing counts as zero when every cell is a dash")
+                self.patch(build, current, cases)
+                sides = build.evaluate(READ_BUILD)
+                self.assertTrue(sides["give"] and sides["get"])
+                self.assertEqual({v for cells in sides.values() for v in cells.values()}, {"—"})
+                self.assertEqual(build.evaluate(NOTE), "")
+
+    def test_offer_message_goes_by_what_the_charts_list(self):
+        build = self.open_build()
+        self.patch(build, TWO, cases_for(self.keys, TWO))
+        for key in (self.keys[1], self.keys[2]):   # a priced player and one no current chart prices (average 0.0)
+            build.click(f'#give-picker tr[data-key="{key}"] button')
+        build.click("#get-picker tr[data-key] button")
+        got = build.evaluate(OFFER)
+        self.assertIn("Analyst charts: not every player listed", got["shape"])
+        self.assertNotIn("add-in", got["shape"] + got["message"] + " ".join(got["options"]))
+        self.assertIn("Analyst charts: a chart that doesn’t price a player counts him at zero.", got["charts"])
+        # Without him every player is listed: the trade chart drops the line and the message reads the charts again.
+        build.click(f'#give-picker tr[data-key="{self.keys[2]}"] button')
+        got = build.evaluate(OFFER)
+        self.assertNotIn("not every player listed", got["shape"])
+        self.assertNotIn("counts him at zero", got["charts"])
+
+    def test_zero_line_fits_a_phone(self):
+        for page in (self.open("explore.html", width=390), self.open_build(width=390)):
+            self.patch(page, TWO, cases_for(self.keys, TWO))
+            self.assertEqual(page.evaluate(NOTE), ZERO_LINE)
+            box = page.evaluate("() => { const r = document.getElementById('zero-note').getBoundingClientRect(); return [r.left, r.right]; }")
+            self.assertGreaterEqual(box[0], 0)
+            self.assertLessEqual(box[1], 390)
+            self.assertLessEqual(page.evaluate("() => document.documentElement.scrollWidth"), 390)
+
+
+# {position: [DDF Value / value above waivers for the best three starters, the last three, the bench; how many players from
+# the top have a DDF Value above it]}. Under 0.5 above waivers is noise.
+RELATIVE = r"""() => Object.fromEntries(TradeValueCurveControls.getAdjustmentWeights().allocation.map(a => {
+  const list = DDF.engine.players().filter(r => r.pos === a.pos && Number.isFinite(r.vaw)).sort((x, y) => y.ddf - x.ddf);
+  const ratio = x => { const v = x.filter(r => r.vaw > 0.5); return v.reduce((t, r) => t + r.ddf, 0) / v.reduce((t, r) => t + r.vaw, 0); };
+  const start = list.slice(0, a.lineup), bench = list.slice(a.lineup, a.rostered);
+  return [a.pos, {best: ratio(start.slice(0, 3)), last: ratio(start.slice(-3)), bench: ratio(bench),
+    below: bench.filter(r => r.ddf <= r.vaw).length / bench.length}]; }))"""
+
+
+class GlossaryTest(PageCase):
+    """The clause as worded, and that it holds at every position on the built data at all 12 settings."""
+
+    CLAUSE = ("So the better he ranks at his position, the higher his DDF Value is relative to his value above waivers: "
+              "usually above it for the best starters, and below it for most bench players")
+
+    def test_value_above_waivers_clause(self):
+        for path in ("app/next/learn.html", "app/public-preview/learn.html", "config/public_build/strings.json"):
+            text = (ROOT / path).read_text(encoding="utf-8")
+            self.assertNotIn("top starters have a higher DDF Value than value above waivers", text, path)
+            self.assertIn(self.CLAUSE, text, path)
+
+    def test_clause_holds_at_every_position(self):
+        page, seen = self.open("explore.html"), 0
+        for scoring, teams, sf in PARITY_SETTINGS:
+            page.evaluate(APPLY, [scoring, teams, sf])
+            for pos, r in page.evaluate(RELATIVE).items():
+                seen += 1
+                with self.subTest(setting=(scoring, teams, sf), pos=pos):
+                    self.assertGreater(r["best"], r["last"])
+                    self.assertGreater(r["last"], r["bench"])
+                    self.assertGreater(r["below"], 0.5)
+        self.assertEqual(seen, 48)
 
 
 if __name__ == "__main__":
