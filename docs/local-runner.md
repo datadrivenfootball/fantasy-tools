@@ -187,7 +187,7 @@ A PR that touches **only** draft-lane paths runs a 5-minute draft gate instead
 of the full 80-minute gate. The gate posts the same `local-gate` commit status
 and a PR comment, but with a `draft-lane` result.
 
-**Draft-lane paths** (every changed path must match at least one):
+**Draft-lane paths** (the PR must change at least one):
 
 | Pattern | Examples |
 |---|---|
@@ -197,13 +197,19 @@ and a PR comment, but with a `draft-lane` result.
 | `tests/draft_*` | `tests/draft_app_fixture.py` |
 | `tools/draft_*` | `tools/draft_values.mjs` |
 
+**Support paths**, accepted only next to a draft-lane path (Jeremy, 2026-12-23):
+`docs/claude-log/**` and `tests/registry/draft_*`. A PR with only support paths
+takes the full gate.
+
 Any path outside these patterns falls back to the full gate automatically.
 
 **What the draft gate runs** (in order):
 
-1. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
-2. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
-3. Page render test (`tests/registry/draft_publish.txt`).
+1. Registry check: every `tests/registry/*.txt` entry parses and none repeats a
+   Makefile command. A bad entry would stop every shard on main.
+2. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
+3. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
+4. Page render test (`tests/registry/draft_publish.txt`).
 
 The draft gate result file starts `passed draft-lane …`. `merge-pr.sh` accepts
 it only after re-checking that the PR's current file list is still draft-only.
