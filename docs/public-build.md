@@ -24,7 +24,8 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
 ## What it does, in order
 
 1. **Collect** the files `config/public_build/manifest.json` lists. `pages` and `files` come from `app/next/`,
-   `v2_files` from `app/v2/`, and `generated` and `dist_files` from the built `dist/`.
+   `v2_files` from `app/v2/`, and `generated` and `dist_files` from the built `dist/`. A page in `derived` has no
+   source file (step 6).
 2. **Fences.** HTML `<!--<private>-->...<!--</private>-->` and JS/CSS `/*<private>*/.../*</private>*/` are removed.
    `<!--<public>...</public>-->` and `/*<public>...</public>*/` are unwrapped.
 3. **String table** `config/public_build/strings.json`. Blocks are applied first, then text entries, longest `find`
@@ -35,7 +36,8 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
    private hash route), the icon, `?v=<tag>`, the data version shim and the build meta.
 6. **Placeholders.** `{{public.site_url}}`, `{{public.tool_url}}` and `{{public.skill_url}}` come from the manifest's
    `addresses`. While an address is null they render as the bracket placeholder (`[public DDF tool address]`).
-   `{{public.market_notice}}` is `grid.json`'s `notice`, HTML-escaped.
+   `{{public.market_notice}}` is `grid.json`'s `notice`, HTML-escaped. Then the manifest's `derived` pages are written:
+   `ai-instructions.html` is static HTML holding the finished prompt from the public `ai.html` (`guide_page()`).
 7. **Comments.** HTML comments outside `<script>`/`<style>` are removed. JS and CSS, inline ones included, go through
    pinned esbuild (`npx --yes esbuild@0.28.2 --minify-whitespace --legal-comments=none --charset=utf8`). Every output
    `.js` must pass `node --check`.
@@ -64,6 +66,11 @@ after.
   private text. When the private prompt changes, re-read `config/public_build/prompts/ai-prompt*.txt` against it, then
   pin the new sha. `private_sha256` may be a `{file: sha}` map when pages carry different private text: `connect.html`
   has the JEG-1649 `{{DEFAULT_ROSTER}}` template, the other pages the typed default.
+- **The AI guide page** (`ai-instructions.html`, JEG-1812) is what the "Copy AI prompt" line links to. Chatbots read a
+  page without running its scripts, so each build writes the whole prompt into plain HTML from its own prompt: the
+  private site from `connect.html` (`build_root_pages.write_ai_guide()`), the public site from `ai.html` after its string
+  table and addresses. Never add a source file for it in `app/next/`. A `{{token}}` left in the public prompt fails the
+  build, because no script on that page could fill it in.
 - **Fence rules.**
   - Fences are balanced and never nested; a stray `<private>`/`<public>` word fails the build.
   - Never put an HTML fence inside `<script>` or `<style>` (use the JS/CSS form there).

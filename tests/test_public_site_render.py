@@ -20,6 +20,8 @@ For each HTML page in config/public_build/manifest.json:
 
 All four categories are collected before asserting, so none can hide another.
 
+Also clicks every "Copy AI prompt" button and opens the address it copies (JEG-1812).
+
 Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1 (the
 gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
@@ -209,6 +211,31 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     self.assertEqual(self._crawl_page("clean.html"), ([], [], [], []))
                 finally:
                     del self.base
+
+    def test_copy_ai_prompt_address_opens(self):
+        """JEG-1812: every "Copy AI prompt" button copies an address that opens and carries the prompt without scripts."""
+        clicked = []
+        for page_name in HTML_PAGES:
+            if 'id="copy-ai-line"' not in (self.pub / page_name).read_text(encoding="utf-8"):
+                continue
+            clicked.append(page_name)
+            with self.subTest(page=page_name):
+                context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+                try:
+                    page = context.new_page()
+                    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.base)
+                               else route.fulfill(status=204, body=b""))
+                    page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                    page.evaluate("() => { window.__copied = null; DDF.copyText = t => { window.__copied = t; }; }")
+                    page.locator("#copy-ai-line").click()
+                    url = re.search(r"https?://\S+", page.evaluate("() => window.__copied")).group(0)
+                    self.assertEqual(url, f"{self.base}/ai-instructions.html")
+                    answer = context.request.get(url)
+                    self.assertEqual(answer.status, 200)
+                    self.assertIn("STEP 0 - CONNECT THE DDF TOOL", bps.SCRIPT_OR_STYLE.sub("", answer.text()))
+                finally:
+                    context.close()
+        self.assertEqual(sorted(clicked), ["ai.html", "connect.html", "find.html", "index.html", "values.html"])
 
     def test_all_pages_pass(self):
         """Every public HTML page loads without errors, broken assets, or banned text."""

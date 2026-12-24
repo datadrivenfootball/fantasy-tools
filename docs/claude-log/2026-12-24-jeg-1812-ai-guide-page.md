@@ -2,20 +2,23 @@
 
 Jeremy, by voice, 2026-12-10: "Is there a way we can make it so when you tell it to copy that link, it copies something short that's just directing the link to an open page that has everything we want the AI to go read?"
 
-Ported from origin/claude/project-thread-6h6y1m commit 1c0386c36 to a fresh branch against main.
+Ported from origin/claude/project-thread-6h6y1m commit 1c0386c36 to a fresh branch against main, then extended to the public build.
 
 ## Changes
 
 - `app/next/ai.html`, `connect.html`, `find.html`, `index.html`, `values.html`: "Copy AI prompt" button id changed to `copy-ai-line`; fallback "Chatbot can't open links? Copy the full prompt instead." line added under it (`copy-full` button keeps id `copy-prompt`).
 - `app/next/site.js`: `window.DDF.aiGuideLine()` builds the short clipboard line; click handler on `#copy-ai-line` calls it.
 - `app/next/styles.css`: `.copy-full` and `.copy-full-note` styles.
-- `pipelines/build_root_pages.py`: `roster_text()`, `ai_guide_text()`, `ai_guide_html()`, `write_ai_guide()` functions; `build()` calls `write_ai_guide()` when `connect.html` is a root page.
+- Private build, `pipelines/build_root_pages.py`: `write_ai_guide()` writes `dist/ai-instructions.html` as static HTML from connect.html's prompt, with the roster from `config/roster.json`.
+- Public build, `pipelines/build_public_site.py`: `guide_page()` writes `dist-public/ai-instructions.html` as static HTML from the public `ai.html` prompt, after its string table and addresses. The page is listed in the manifest's `pages`, with its source page in the new `derived` map. `strings.json` is unchanged from main.
+- An earlier commit on this branch had a hand-kept `app/next/ai-instructions.html` that filled the page with a script. A reader that runs no scripts got 27 words of it, and it was a second copy of the prompt. It is removed.
 
-## Test file
+## Tests
 
-`tests/test_muse_ai_guide.py` — 5 cases matching `AiCopyPointsToGuidePage` from the original test, pulled out separately to avoid a cross-PR dependency on PR A's `test_muse_audit_fixes.py`.
+- `tests/test_muse_ai_guide.py`, in the gate through `tests/registry/jeg1812_ai_guide.txt` (it was in no gate list before): both builds' guides hold their own whole prompt without scripts, no `{{token}}` left, no hand-kept copy, the five copy sections and the copied line.
+- `tests/test_public_build.py` `test_ai_guide_reads_without_scripts`: the same on the built `dist/` and public site.
+- `tests/test_public_site_render.py` `test_copy_ai_prompt_address_opens`: clicks each of the five buttons on `dist-public/` and opens the copied address.
 
-## Adaptation notes
+## Open
 
-- Original commit used `import html`; main already has `import html as html_lib`, so `ai_guide_html()` uses `html_lib.escape()`.
-- `config/roster.json` is not in this branch per the brief ("never touch config/public_build"); `write_ai_guide()` reads it at runtime from the main repo root.
+- The public guide shows `[public DDF tool address]` where the connector address goes, as public `ai.html` does, until `config/public_build/manifest.json` `addresses.tool_url` is set.
