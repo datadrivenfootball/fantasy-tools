@@ -16,13 +16,14 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
 import urllib.error
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -70,7 +71,8 @@ def _scrape_step_body() -> str:
     return m.group(1)
 
 
-def _run_puller(out_dir: Path, pages: dict[str, str]) -> Path:
+def _puller_result(out_dir: Path, pages: dict[str, str]) -> tuple[int, str]:
+    """main()'s exit code and stderr, with these pages served instead of CBS's."""
     def fake_fetch(url: str) -> str:
         for pos, html in pages.items():
             if f"/{pos}/" in url:
@@ -78,10 +80,17 @@ def _run_puller(out_dir: Path, pages: dict[str, str]) -> Path:
         raise AssertionError(f"unexpected url {url}")
 
     argv = ["pull_cbs_ros_projections.py", "--date", "2026-10-07", "--out-dir", str(out_dir)]
+    err = io.StringIO()
     with mock.patch.object(puller, "fetch", fake_fetch), mock.patch.object(sys, "argv", argv), \
-            redirect_stdout(io.StringIO()):
+            mock.patch.dict(os.environ, CONTENT_OBSERVATION_LEDGER=str(out_dir / "ledger.sqlite")), \
+            redirect_stdout(io.StringIO()), redirect_stderr(err):
         rc = puller.main()
-    assert rc == 0
+    return rc, err.getvalue()
+
+
+def _run_puller(out_dir: Path, pages: dict[str, str]) -> Path:
+    rc, err = _puller_result(out_dir, pages)
+    assert rc == 0, err
     return out_dir / "snapshot.json"
 
 
@@ -89,7 +98,7 @@ class WorkflowReadsRealSnapshot(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        pages = {p: _page(p, 5) for p in puller.POSITIONS}
+        pages = {p: _page(p, puller.ROW_FLOORS[p]) for p in puller.POSITIONS}
         self.snapshot = _run_puller(Path(self.tmp.name), pages)
         self.n_rows = len(json.loads(self.snapshot.read_text(encoding="utf-8"))["rows"])
 
@@ -167,12 +176,12 @@ class FetchRetry(unittest.TestCase):
 
 class EmptyPageFailsClosed(unittest.TestCase):
     def test_one_empty_position_page_fails(self):
-        pages = {p: _page(p, 5) for p in puller.POSITIONS}
+        pages = {p: _page(p, puller.ROW_FLOORS[p]) for p in puller.POSITIONS}
         pages["TE"] = "<html>layout changed</html>"
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(SystemExit) as ctx:
-                _run_puller(Path(tmp), pages)
-            self.assertIn("TE", str(ctx.exception))
+            rc, err = _puller_result(Path(tmp), pages)
+            self.assertEqual(rc, 1)
+            self.assertIn("TE: only 0 players", err)
             self.assertFalse((Path(tmp) / "snapshot.json").exists())
 
 

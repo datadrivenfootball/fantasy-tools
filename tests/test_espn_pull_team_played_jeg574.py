@@ -121,6 +121,9 @@ class PullMainPerTeamWindowTest(unittest.TestCase):
                 "META": d / "hidden" / "meta.json",
                 "SIDECAR": d / "hidden" / "side.json",
                 "WEEKLY_OUT": None, "FORCE": True,
+                # JEG-2104: bypass per-position floors; this test uses stand-in
+                # data with RB only and tests the per-team window logic, not floors.
+                "ESPN_ROW_FLOORS": {},
             }
             with mock.patch.multiple(pull, **patches), \
                  mock.patch.object(pull, "fetch_position", fetch), \
