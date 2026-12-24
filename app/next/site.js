@@ -81,23 +81,41 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
       if(/^#s=/.test(location.hash) || sessionStorage.getItem('ddf:league')) return true;
-      /* JEG-1539: the same leagues DDF.league reads, so pages without ddf-league.js (Home, Values, Learn, Build a Trade) show the same nav. */
-      var pasted = JSON.parse(sessionStorage.getItem('ddf:pasted') || 'null');
-      if(pasted && Array.isArray(pasted.teams) && pasted.teams.length) return true;
-      var saved = JSON.parse(localStorage.getItem('ddf.v2.workspaces') || 'null');
-      if(!saved || saved.v !== 1 || !Array.isArray(saved.workspaces)) return false;
-      /* The active saved league only, as DDF.engine.league() reads it. */
-      var ws = saved.workspaces.filter(function(w){ return w && w.id === saved.activeId; })[0] || saved.workspaces[0];
-      return !!(ws && Array.isArray(ws.teams) && ws.teams.length);
+      return ownTeams();
     }
     catch(e){ return false; }
+  }
+  /* JEG-1765: a league with teams, as DDF.league.current() reads it. Confirming League settings with no rosters stores a
+     ddf:league with settings only: the nav above counts it, but Trade & Waiver Recommendations has nothing to show for it. */
+  function leagueHasTeams(){
+    if(window.DDF && DDF.leagueKnown === true) return true;
+    try{
+      var raw = sessionStorage.getItem('ddf:league'), st = JSON.parse(raw || 'null');
+      if(!raw && /^#s=/.test(location.hash)) return true;   /* a chat link not read yet; ddf:link applies this again */
+      var teams = st && Array.isArray(st.teams) ? st.teams : [], info = JSON.parse(sessionStorage.getItem('ddf:link') || 'null');
+      if(teams.length && !(info && info.source === 'manual' && !teams.some(function(t){ return t && Array.isArray(t.players) && t.players.length; }))) return true;
+      return ownTeams();
+    }
+    catch(e){ return false; }
+  }
+  function ownTeams(){
+    /* JEG-1539: the same leagues DDF.league reads, so pages without ddf-league.js (Home, Values, Learn, Build a Trade) show the same nav. */
+    var pasted = JSON.parse(sessionStorage.getItem('ddf:pasted') || 'null');
+    if(pasted && Array.isArray(pasted.teams) && pasted.teams.length) return true;
+    var saved = JSON.parse(localStorage.getItem('ddf.v2.workspaces') || 'null');
+    if(!saved || saved.v !== 1 || !Array.isArray(saved.workspaces)) return false;
+    /* The active saved league only, as DDF.engine.league() reads it. */
+    var ws = saved.workspaces.filter(function(w){ return w && w.id === saved.activeId; })[0] || saved.workspaces[0];
+    return !!(ws && Array.isArray(ws.teams) && ws.teams.length);
   }
   var PRE = [['index.html','Home'],['connect.html','Add your league'],['build.html?mode=any','Quick trade check'],['values.html','Values'],['ai.html','Use with AI'],['learn.html','Learn']];
   /* The home page asks for one thing, so its nav stays short: Values, Learn and the green Get started. */
   var PRE_HOME = [['values.html','Values'],['learn.html','Learn']];
   /* Pick players and Pick trading partners are settings along the way: they live in the step row, not the top nav (Jeremy, 2026-11-06). */
   var POST = [['team.html','Team'],['find.html','Trade &amp; Waiver Recommendations'],['build.html','Build a Trade'],['values.html','Values']];
-  var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
+  /* JEG-1765 (Jeremy, 2026-11-30): one of Waivers / Trade & Waiver Recommendations at a time. Before a league, Waivers;
+     with one, Trade & Waiver Recommendations covers it, so apply() hides Waivers (the page still answers its address). */
+  var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['waivers.html','Waivers'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
   var MENU_POST = [['index.html','Home'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['waivers.html','Waivers'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Paste my league'],['setup.html','Your team'],['settings.html','League settings'],['teams.html','Edit teams']];
   var PAGE_ALIAS = {'waivers.html':'find.html','check.html':'build.html','trade.html':'build.html','compare.html':'build.html'};
   function file(){ var f = location.pathname.split('/').pop() || 'index.html'; return PAGE_ALIAS[f] || f; }
@@ -180,6 +198,11 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var hero = document.querySelector('.hero2 .cta2'), quick = document.querySelector('.hero2 .quickcheck');
     if(hero){ hero.textContent = loaded ? 'Open your team →' : 'Get started →'; hero.setAttribute('href', loaded ? 'team.html' : 'connect.html'); }
     if(quick) quick.hidden = loaded;
+    /* JEG-1765: the page links in headers, menus and footers (static sitemaps too) switch on a league that has teams. An inline display
+       too: styles.css gives .sitemap a display:block, which beats the hidden attribute. */
+    var teams = leagueHasTeams();
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="waivers.html"], footer a[href="waivers.html"], .menu a[href="waivers.html"]')).forEach(function(a){ a.hidden = teams; a.style.display = teams ? 'none' : ''; });
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="find.html"], footer a[href="find.html"], .menu a[href="find.html"]')).forEach(function(a){ a.hidden = !teams; a.style.display = teams ? '' : 'none'; });
   }
   window.DDF = window.DDF || {};
   window.DDF.refreshNav = apply;
