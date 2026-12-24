@@ -11,6 +11,7 @@ Ported from origin/claude/project-thread-6h6y1m commit 1c0386c36 to a fresh bran
 - `app/next/styles.css`: `.copy-full` and `.copy-full-note` styles.
 - Private build, `pipelines/build_root_pages.py`: `write_ai_guide()` writes `dist/ai-instructions.html` as static HTML from connect.html's prompt, with the roster from `config/roster.json`.
 - Public build, `pipelines/build_public_site.py`: `guide_page()` writes `dist-public/ai-instructions.html` as static HTML from the public `ai.html` prompt, after its string table and addresses. The page is listed in the manifest's `pages`, with its source page in the new `derived` map. `strings.json` is unchanged from main.
+- `pipelines/public_privacy.py`: the two league-paste phrases already allowed inside `#prompt-text` are also allowed, as exact phrases, on `ai-instructions.html` only (`IMPORT_COPY_ALLOWLIST`). Without this the gate's scan reports 7 platform names on the page. Any other platform name there, or one next to a value term, still fails.
 - An earlier commit on this branch had a hand-kept `app/next/ai-instructions.html` that filled the page with a script. A reader that runs no scripts got 27 words of it, and it was a second copy of the prompt. It is removed.
 
 ## Tests
@@ -18,6 +19,7 @@ Ported from origin/claude/project-thread-6h6y1m commit 1c0386c36 to a fresh bran
 - `tests/test_muse_ai_guide.py`, in the gate through `tests/registry/jeg1812_ai_guide.txt` (it was in no gate list before): both builds' guides hold their own whole prompt without scripts, no `{{token}}` left, no hand-kept copy, the five copy sections and the copied line.
 - `tests/test_public_build.py` `test_ai_guide_reads_without_scripts`: the same on the built `dist/` and public site.
 - `tests/test_public_site_render.py` `test_copy_ai_prompt_address_opens`: clicks each of the five buttons on `dist-public/` and opens the copied address.
+- `tests/test_public_privacy.py` `test_ai_guide_passes_only_the_prompt_import_phrases`.
 
 ## Open
 

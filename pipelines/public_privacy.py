@@ -466,6 +466,15 @@ VOID_TAGS: frozenset[str] = frozenset({"area", "base", "br", "col", "embed", "hr
                                        "param", "source", "track", "wbr"})
 NEVER_BLOCK_TAGS: frozenset[str] = frozenset({"html", "head", "body"})
 
+# The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names pass only in
+# these exact import phrases (review 2026-12-14: a line merely containing "league" or "paste" no longer counts).
+AI_PROMPT_RE = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']?prompt-text\b[^>]*>(.*?)</script\s*>""", re.I | re.S)
+AI_PROMPT_IMPORT_PHRASES: tuple[str, ...] = (
+    "Tell me where it lives: ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID ; "
+    "Yahoo football.fantasysports.yahoo.com/f1/YOURID/starters ; Sleeper: just my username.",
+    "ask me to paste the available players (ESPN Free Agents page, Yahoo Players page)",
+)
+
 # JEG-1907, lead decision 2026-12-14: league-connection and paste-instruction copy outside the import files
 # that may name a platform.  Exact relative path plus exact phrase (as shipped); never a pattern.  A platform
 # name passes only inside one of these phrases, and never next to a value term.
@@ -474,6 +483,8 @@ IMPORT_COPY_ALLOWLIST: dict[str, tuple[str, ...]] = {
     "v2/waivers.js": ('{espn:"ESPN",yahoo:"Yahoo",sleeper:"Sleeper"}',),
     "v2/finder.js": (" on the ESPN page", " on the Yahoo page"),
     "waivers.html": ("Paste the whole Free Agents (ESPN) or Players (Yahoo) page",),
+    # JEG-1812: the same prompt as plain HTML, for a chatbot that runs no scripts; the same two phrases, nothing else.
+    "ai-instructions.html": AI_PROMPT_IMPORT_PHRASES,
 }
 
 # JEG-1907, lead decision 2026-12-14: the user's own league data read by the import scripts (season points
@@ -487,15 +498,6 @@ OWN_LEAGUE_DATA_ALLOWLIST: dict[str, tuple[str, ...]] = {
         "derived:sleeper:league.settings.playoff_week_start-1",
     ),
 }
-
-# The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names pass only in
-# these exact import phrases (review 2026-12-14: a line merely containing "league" or "paste" no longer counts).
-AI_PROMPT_RE = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']?prompt-text\b[^>]*>(.*?)</script\s*>""", re.I | re.S)
-AI_PROMPT_IMPORT_PHRASES: tuple[str, ...] = (
-    "Tell me where it lives: ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID ; "
-    "Yahoo football.fantasysports.yahoo.com/f1/YOURID/starters ; Sleeper: just my username.",
-    "ask me to paste the available players (ESPN Free Agents page, Yahoo Players page)",
-)
 
 # "Next to a value": a platform name within VALUE_PROXIMITY chars (same text run, across tags and table
 # cells) of these terms is always a hit, in any file, including the import files, blocks and the prompt.
