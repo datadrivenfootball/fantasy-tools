@@ -406,7 +406,7 @@ While the file is present:
 |---|---|
 | pg_cron dispatch | Runs `pages.yml` and the Fantasy Sharks probe. Logs `Left to GitHub: ...` for the rest and marks the row seen, so removing the file replays nothing. |
 | `push` | Starts `pages.yml` and `fantasysharks-supabase-sync.yml` only. |
-| `schedule` | Starts nothing. |
+| `schedule` | Starts `source-lateness.yml` only. |
 | `gh workflow run` inside a job | Starts on GitHub, except the workflows this Mac keeps. |
 | PR gates, `merge-pr.sh`, `run-workflow.sh` by hand | Unchanged. |
 
@@ -414,6 +414,13 @@ While the file is present:
 its sync workflow has been disabled on GitHub since 2026-10-30. `source-probe.yml`
 skips it on GitHub (`--skip fantasysharks`), and this Mac probes only it. If this
 Mac is off, Fantasy Sharks stops updating.
+
+Nothing checks the stored Fantasy Sharks numbers against the publisher while the
+file is present: `fidelity-pulse.yml` does that, and on GitHub it gets the same 403.
+
+**The hourly lateness check stays here too.** GitHub started `source-lateness.yml`
+only 28 times from 2026-12-18 to 12-24, a median of 5.7 hours apart, so late-source
+alerts would come hours late. GitHub's own runs carry on as a backup.
 
 Runs already queued when the file appears still finish here. The list of kept
 workflows is in `ci/local/data-jobs.sh` and `MAC_KEEPS` in `triggers.py`; a test

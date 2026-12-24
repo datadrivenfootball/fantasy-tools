@@ -22,7 +22,7 @@ other triggers. Jeremy, 2026-11-30: "get more feature parity to GitHub".
   pull_request checks on open and push, not on old heads).
   Touch ~/ddf-runner/auto-gate.off to pause automatic gates.
 - data jobs: with ~/ddf-runner/data-jobs.off present GitHub runs the data jobs
-  (JEG-2083), so pushes start only MAC_KEEPS here and schedules start nothing.
+  (JEG-2083), so pushes start only MAC_KEEPS here and schedules MAC_KEEPS_SCHEDULED.
 
 Usage: triggers.py tick [--pgcron a.yml,b.yml]
 State: ~/Library/Application Support/ddf-runner/triggers.json
@@ -59,6 +59,8 @@ GATE_MIN_FREE_MB = 4096
 SCHEDULE_CATCHUP_MIN = 15
 # Same list as mac_keeps in data-jobs.sh: what this Mac runs while data jobs are off.
 MAC_KEEPS = ("pages.yml", "fantasysharks-supabase-sync.yml")
+# GitHub starts this hourly watchdog only every 5 to 6 hours (28 runs, Dec 18-24).
+MAC_KEEPS_SCHEDULED = ("source-lateness.yml",)
 BOT_EMAILS = ("41898282+github-actions[bot]@users.noreply.github.com", "github-actions[bot]@users.noreply.github.com")
 CLEAN_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -296,8 +298,6 @@ def schedule_tick(state, pgcron):
     now = dt.datetime.now(dt.timezone.utc).replace(second=0, microsecond=0)
     last_text = state.get("schedule_last")
     state["schedule_last"] = now.isoformat()
-    if data_jobs_off():
-        return  # GitHub's own scheduler runs these
     if pgcron is None:
         log("schedule: pg_cron list unavailable; skipping schedules this minute")
         return
@@ -315,6 +315,8 @@ def schedule_tick(state, pgcron):
         crons, present = trigger_of(doc, "schedule")
         if not present or name in pgcron or not isinstance(crons, list):
             continue
+        if data_jobs_off() and name not in MAC_KEEPS_SCHEDULED:
+            continue  # GitHub's own scheduler runs it
         for item in crons:
             expr = str(item.get("cron", "")) if isinstance(item, dict) else ""
             if expr and any(cron_matches(expr, m) for m in minutes):

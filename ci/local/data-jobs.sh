@@ -9,6 +9,7 @@
 #   pages.yml                          the live-site deploy
 #   fantasysharks-supabase-sync.yml    the source answers GitHub's servers with 403
 #   source-probe.yml, fantasysharks only, which starts that sync
+#   source-lateness.yml, hourly        triggers.py; GitHub starts it every 5-6 hours
 
 data_jobs_off() { [ -e "${DDF_RUNNER_HOME:-${HOME}/ddf-runner}/data-jobs.off" ]; }
 
@@ -31,7 +32,7 @@ mac_dispatch_inputs() {
   python3 - "$2" <<'PY'
 import json, sys
 inputs = json.loads(sys.argv[1])
-sources = [s.strip() for s in inputs.get("sources", "").split(",") if s.strip()]
+sources = [s.strip() for s in (inputs.get("sources") or "").split(",") if s.strip()]
 if sources and "fantasysharks" not in sources:
     sys.exit(1)
 print(json.dumps({**inputs, "sources": "fantasysharks"}))

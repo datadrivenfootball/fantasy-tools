@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = ROOT / "ci" / "local"
 sys.path.insert(0, str(LOCAL))
@@ -95,8 +97,11 @@ class Poller(Sandbox):
 
     def test_off_blank_sources_means_all_so_sharks_still_runs(self):
         self.off()
-        out = self.run_script("bash", "-c", f'source "{self.local}/data-jobs.sh"; mac_dispatch_inputs source-probe.yml "{{}}"')
-        self.assertEqual(json.loads(out), {"sources": "fantasysharks"})
+        for inputs in ("{}", '{"sources": ""}', '{"sources": null}'):
+            with self.subTest(inputs=inputs):
+                out = self.run_script("bash", "-c", 'source "$0"; mac_dispatch_inputs source-probe.yml "$1"',
+                                      self.local / "data-jobs.sh", inputs)
+                self.assertEqual(json.loads(out), {"sources": "fantasysharks"})
 
 
 class Shim(Sandbox):
@@ -127,6 +132,7 @@ class Shim(Sandbox):
 class Triggers(Sandbox):
     DOCS = {"pages.yml": {"on": {"push": {"branches": ["main"]}}},
             "v2-render-test.yml": {"on": {"push": {"branches": ["main"]}}},
+            "full-suite.yml": {"on": {"schedule": [{"cron": "* * * * *"}]}},
             "source-lateness.yml": {"on": {"schedule": [{"cron": "* * * * *"}]}}}
 
     def setUp(self):
@@ -157,7 +163,7 @@ class Triggers(Sandbox):
     def test_switch_absent_starts_everything(self):
         self.push()
         self.schedule()
-        self.assertEqual(sorted(self.started), ["pages.yml", "source-lateness.yml", "v2-render-test.yml"])
+        self.assertEqual(sorted(self.started), ["full-suite.yml", "pages.yml", "source-lateness.yml", "v2-render-test.yml"])
 
     def test_off_starts_only_the_deploy(self):
         self.off()
@@ -165,22 +171,30 @@ class Triggers(Sandbox):
         self.assertEqual(self.started, ["pages.yml"])
         self.assertEqual(state["pending"], {})
 
-    def test_off_schedules_start_nothing_and_do_not_catch_up_later(self):
+    def test_off_schedules_start_only_the_hourly_lateness_check(self):
         self.off()
         state = self.schedule()
-        self.assertEqual(self.started, [])
+        self.assertEqual(self.started, ["source-lateness.yml"])
         self.assertNotEqual(state["schedule_last"], "2026-12-24T00:00:00+00:00")
 
 
-class OneRule(unittest.TestCase):
+class OneRule(Sandbox):
     def test_shell_and_python_keep_the_same_workflows(self):
         text = (LOCAL / "data-jobs.sh").read_text()
         case = re.search(r"^    (\S+\.yml(?:\|\S+\.yml)*)\) return 0", text, re.M).group(1)
         self.assertEqual(tuple(case.split("|")), triggers.MAC_KEEPS)
 
     def test_github_leaves_fantasy_sharks_to_the_mac(self):
-        text = (ROOT / ".github/workflows/source-probe.yml").read_text()
-        self.assertIn('[ "${ACT:-}" = "true" ] || args="$args --skip fantasysharks"', text)
+        steps = yaml.safe_load((ROOT / ".github/workflows/source-probe.yml").read_text())["jobs"]["probe"]["steps"]
+        step = next(s["run"] for s in steps if s.get("name") == "Probe sources")
+        self.script(self.bin / "python3", f'[ "$1" = - ] || echo "$*" >> "{self.calls}"')
+        for act, skipped in (("", True), ("true", False)):
+            with self.subTest(act=act):
+                self.calls.write_text("")
+                self.run_script("env", f"ACT={act}", "SOURCES=draftsharks,fantasysharks", "DRY=false", "bash", "-c", step)
+                call = self.calls.read_text()
+                self.assertIn("probe --sources draftsharks,fantasysharks", call)
+                self.assertEqual("--skip fantasysharks" in call, skipped)
 
 
 if __name__ == "__main__":
