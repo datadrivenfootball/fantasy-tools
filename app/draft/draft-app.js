@@ -828,6 +828,7 @@
   function render() {
     var main = $("app");
     if (!main) return;
+    if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
     var focusId = doc.activeElement && doc.activeElement.id;
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
@@ -1067,6 +1068,7 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!app.state) return; // shortcuts read state; ignore keys until data loads (JEG-2039)
     var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (k === "?") { e.preventDefault(); return help.showModal(); }
     if (app.view === "board" && app.buyerMode) {
