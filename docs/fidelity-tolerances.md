@@ -144,6 +144,30 @@ set. CBS rest of season and Razzball keep the plain rule above. Their
 changes come in daily batches, and the probe's own 4-hourly ingest covers
 them.
 
+### The missed-games guard's hold list moved after the chart was built (stage 2, JEG-2150)
+
+The guard (JEG-555) leaves a player off the Razzball chart by comparing his
+rate with ESPN's and CBS's in `players.json`. Between a data update and its
+deploy, `main` has a newer `players.json` than the live chart. The pulse runs
+the same rule twice: on `main`'s rates and on the ESPN and CBS rates the live
+chart itself prints.
+
+| Player | Held by main's rates | Held by the chart's own rates | Result |
+|---|---|---|---|
+| Not on the chart | either way | yes | explained; amber if main no longer holds him |
+| Not on the chart | yes | no | explained |
+| Not on the chart | no | no | red: missing |
+| On the chart, value equal | yes | no | amber: newly held |
+| On the chart, value equal | yes | yes | amber: never red by itself |
+
+After the next update both rate sets agree, so a player still missing is red.
+The amber cases are a note only and hide no values. The last row stays amber
+because the printed rates cannot prove a fault: ESPN's is rounded to two
+decimals, and the chain can keep an older Razzball section beside newer ESPN
+and CBS ones.
+If the chart's ESPN or CBS section is absent or restored from an older chart,
+only `main`'s list counts.
+
 ### Same-day re-save after the chart was built (stage 2)
 
 A snapshot date can be re-saved in place after the chart was built from it.
