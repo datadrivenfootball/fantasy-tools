@@ -48,6 +48,12 @@
     var u = String(p || "").toUpperCase();
     return u === "DEF" || u === "D/ST" ? "DST" : u;
   }
+  // FantasyPros uses JAC; ESPN and the NFL standard use JAX. All other codes
+  // match between sources in draft_market_latest (2026 season, verified JEG-2131).
+  function normTeam(t) {
+    var u = String(t || "").toUpperCase();
+    return u === "JAC" ? "JAX" : u;
+  }
   function numOrNull(x) {
     if (x === null || x === undefined || x === "") return null;
     var v = Number(x);
@@ -85,11 +91,16 @@
       if (f[3]) names[f[3]] = { name: f[0], pos: f[1], team: f[2] };
     });
 
-    var players = [], byKey = {}, byName = {};
+    var players = [], byKey = {}, byName = {}, byTeam = {}, keyAliases = {};
     function add(p) {
       players.push(p); byKey[p.key] = p;
       var nk = normName(p.name) + "|" + p.pos;
       if (!byName[nk]) byName[nk] = p;
+      // Index DST players by team code so the second source finds the first.
+      if (p.pos === "DST" && p.team) {
+        var tk = normTeam(p.team) + "|DST";
+        if (!byTeam[tk]) byTeam[tk] = p;
+      }
       return p;
     }
     function blank(key, name, pos, team) {
@@ -114,6 +125,17 @@
       var pos = normPos(m.pos);
       if (SKILL.concat(["K", "DST"]).indexOf(pos) === -1) return;
       var p = byName[normName(m.player_name) + "|" + pos];
+      // DST: when names differ (ESPN "Bills D/ST" vs FP "Buffalo Bills"), join on
+      // team code instead. FantasyPros uses JAC; ESPN uses JAX; normTeam aligns them.
+      if (!p && pos === "DST" && m.team) {
+        p = byTeam[normTeam(m.team) + "|DST"] || null;
+        if (p) {
+          // Record the alias so a link saved before this fix (with the old source
+          // key) still resolves: draft-app.js moves its saved keys (migrateStateKeys).
+          var aliasKey = (m.source === "espn" ? "espn:" : "fp:") + m.source_player_id;
+          if (aliasKey !== p.key) { byKey[aliasKey] = p; keyAliases[aliasKey] = p.key; }
+        }
+      }
       if (!p) {
         var prefix = m.source === "espn" ? "espn:" : "fp:";
         // The same player from the other source joins on name and position.
@@ -182,6 +204,7 @@
         projections: raw.projectionSnapshot || null, vegas: raw.vegasSnapshot || null, vegasSource: raw.vegasSource || null },
       credits: Object.keys(credits).sort(),
       players: players,
+      keyAliases: keyAliases,
       dropped: { unnamedProjections: droppedUnnamed, vegasUnmatched: vegasUnmatched, vegasRejected: vegasRejected }
     };
   }
@@ -244,8 +267,8 @@
     });
   }
 
-  var DraftData = { CONFIG: CONFIG, STALE_HOURS: STALE_HOURS, normName: normName, assemble: assemble,
-    staleness: staleness, loadSupabase: loadSupabase };
+  var DraftData = { CONFIG: CONFIG, STALE_HOURS: STALE_HOURS, normName: normName, normTeam: normTeam,
+    assemble: assemble, staleness: staleness, loadSupabase: loadSupabase };
   root.DraftData = DraftData;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftData;
 })(typeof globalThis !== "undefined" ? globalThis : this);
