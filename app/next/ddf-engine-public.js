@@ -508,7 +508,7 @@
       label: "projection-based",
       exception: "Right now it is based on projections.",
       method: "Right now our method uses projections.",
-      movers: "Both weeks use projections, so last week’s number can differ from the one shown here then.",
+      movers: "Last week’s numbers here use projections too, so they can differ from what the site showed last week.",
       assumes: "DDF Value uses projections right now.",
       learn: "DDF Value is based on projections right now."
     };

@@ -525,9 +525,9 @@
   /* JEG-2102 (Jeremy, 2026-12-23: "site needs to make it clear throughout that DDF is based on projections at this point
      in the season"): every sentence the site shows about it, in one place. {} on the charts basis, so nothing shows.
      Pages take one by kind: <p data-ddf-basis-notice="page" hidden> (site.js), or meta().ddfText from a script.
-       About the value shown (absent while a reader's own basis decides it): page, label, buysell, movers, assumes.
+       About the value shown (absent while a reader's own basis decides it): page, label, buysell, movers, assumes, same.
        About our method (the exception after a sentence that says "four trade charts"): exception, method, pie, weights,
-       nochart, same, missing, basis, learn. On an unknown basis only exception and method, worded to be true on both. */
+       nochart, missing, basis, learn. On an unknown basis only exception and method, worded to be true on both. */
   var PROJECTION_NAMES = {espn: "ESPN", cbsros: "CBS rest of season", razzball: "Razzball"};
   var CHART_NAMES = {cbs: "CBS Sports", usatoday: "USA Today", fantasypros: "FantasyPros", fantasycalc: "FantasyCalc"};
   function listed(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
@@ -549,18 +549,18 @@
       pie: "Right now it splits across the projections instead" + why,
       weights: "Right now DDF Value uses the projections’ weights" + why,
       nochart: "Right now no trade chart is in DDF Value" + why,
-      same: "Right now DDF Value uses projections too, so the two are the same.",
-      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him, and one we hold is left out.",
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him. If we hold a projection back, it is left out of the average.",
       basis: "Right now the default is the average of " + named + " instead" + why,
       learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
     };
     if (earlier) delete text.missing;
     if (readerBasis) return text;
+    text.same = "Right now DDF Value uses projections too, so the two are the same.";
     text.page = "DDF Value is based on projections right now. Too few trade charts are still publishing.";
     text.label = "projection-based";
     text.buysell = charts.length ? "Right now this compares projections (DDF Value) with the trade charts still publishing: " + listed(charts) + "."
       : "DDF Value is based on projections right now, and no trade chart is still publishing to compare it with.";
-    text.movers = "Both weeks use projections, so last week’s number can differ from the one shown here then.";
+    text.movers = "Last week’s numbers here use projections too, so they can differ from what the site showed last week.";
     text.assumes = "DDF Value uses projections right now, so the chart estimates described here do not affect it.";
     return text;
   }

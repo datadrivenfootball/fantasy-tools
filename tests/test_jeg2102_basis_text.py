@@ -33,8 +33,8 @@ NEXT = REPO / "app" / "next"
 PRIVATE_ENGINE = NEXT / "ddf-engine.js"
 SITE_JS = NEXT / "site.js"
 PAGE_LINE = "DDF Value is based on projections right now. Too few trade charts are still publishing."
-SHOWN = ("page", "label", "buysell", "movers", "assumes")          # about the value shown: gone on a reader's basis
-METHOD = ("exception", "method", "pie", "weights", "nochart", "same", "missing", "basis", "learn")
+SHOWN = ("page", "label", "buysell", "movers", "assumes", "same")  # about the value shown: gone on a reader's basis
+METHOD = ("exception", "method", "pie", "weights", "nochart", "missing", "basis", "learn")
 BOTH = "of the projections when fewer than two charts are publishing"
 
 META = r"""
