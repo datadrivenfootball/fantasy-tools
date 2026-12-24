@@ -19,7 +19,8 @@
 //   3. Still there: P(gone) under DEFAULTS.stillThere (0.2).
 //   4. Recommendation: our value (DDF draft dollars, the board's ours price)
 //      minus the expected best value left at his position at our next pick
-//      (wait-cost), times our need for him. Top three, one per position.
+//      (wait-cost), times our need for him (DraftEngine.ourNeedFactor: later
+//      backups at a position count for less). Top three, one per position.
 (function (root) {
   "use strict";
 
@@ -243,10 +244,12 @@
   }
 
   // rows from marketOrder; pWait: P(gone) before our pick after this one.
-  // me: our team {open}; afterPick: our pick after this one (null = none).
+  // me: our team {open, bench}; afterPick: our pick after this one (null = none).
+  // o.slots: the league's slots, for the backup decay (none = every backup
+  // gets ourBenchNeed).
   function recommend(rows, pWait, me, afterPick, o) {
     var op = opts(o);
-    var myNeed = function (pos) { return me ? E.needFactor(me, pos, { benchNeed: op.ourBenchNeed }) : 1; };
+    var myNeed = function (pos) { return me ? E.ourNeedFactor(me, pos, op.slots, op.ourBenchNeed) : 1; };
     var byPos = {};
     rows.forEach(function (r, i) { (byPos[r.pos] = byPos[r.pos] || []).push({ key: r.key, value: r.value, p: pWait[i], rank: r.rank }); });
     var wait = {};
@@ -276,13 +279,15 @@
   // ------------------------------------------------------------ one call per pick
   // input = {order: [team index per pick] or {teams, rounds, draftOrder,
   //   thirdRoundReversal}, me: team index, now: pick on the clock (1-based),
-  //   teams: [{id, open: per-slot counts}] (engine shape; optional),
+  //   teams: [{id, open: per-slot counts, bench: {pos: n}}] (engine shape;
+  //   optional), slots: the league's slots (with our bench counts, our later
+  //   backups at a position lose need: DraftEngine.ourNeedFactor),
   //   players: [{key, pos, rank, sd, value}] still available, options}
   // -> {now, round, onClock, ourPick, afterPick, nextPick, picksBefore,
   //    window, rows: [{key, pos, rank, availRank, value, sigma, need, base,
   //    pGone, stillThere}] in market order, recs: top three, lambda, logLambda}
   function recompute(input) {
-    var op = opts(input.options);
+    var op = Object.assign(opts(input.options), input.slots ? { slots: input.slots } : null);
     var order = Array.isArray(input.order) ? input.order
       : pickOrder(input.order.teams, input.order.rounds, Object.assign({}, op, input.order));
     var tl = timeline(order, input.me, input.now);

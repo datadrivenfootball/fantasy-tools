@@ -496,6 +496,8 @@
   // open is per-slot counts {QB, RB, WR, TE, FLEX, SUPERFLEX, K, DST, BN}
   // (a plain count cannot tell K/DST slots from valued ones, so it is
   // refused). Any other key (IR, taxi) is not a draft slot and is ignored.
+  // A team may also carry bench: {pos: players of his held in BN slots}. Only
+  // ours is read (ourNeedFactor); without it every backup counts as the first.
   // prices are pre-draft league dollars.
   var ROSTER_SLOTS = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, ["FLEX", "SUPERFLEX", "BN"]);
   function openSlots(open) {
@@ -579,7 +581,8 @@
   //     outside our priced pool but we have a slot; 0 when we have no slot.
   //   buyLimit: what he is worth to our roster as it stands: walk-away when
   //     he fills an open starting slot, half his inflated price
-  //     (benchStuckFactor) when only the bench fits, 0 with no slot or no price.
+  //     (benchStuckFactor) when only the bench fits, less from the second
+  //     backup at his position (ourNeedFactor), 0 with no slot or no price.
   //   pushFloor (rule B, Jeremy 2026-11-27: "Roster value (Recommended)"):
   //     the buy limit capped at the best rival max bid - $1 (above that no
   //     rival can top us, so the bid is a purchase, not a push); null below
@@ -614,7 +617,7 @@
       var own = oursInfl != null ? Math.floor(oursInfl + EPS) : minBid;
       walkAway = Math.max(minBid, Math.min(myMax, own, rivalCeiling + minBid));
     }
-    var myNeed = canRoster(me, pos) ? needFactor(me, pos, { benchNeed: OPPONENT_DEFAULTS.benchStuckFactor }) : 0;
+    var myNeed = canRoster(me, pos) ? ourNeedFactor(me, pos, league.slots, OPPONENT_DEFAULTS.benchStuckFactor) : 0;
     var rosterVal = oursInfl == null ? 0 : oursInfl * myNeed;
     var buyLimit = Math.max(0, Math.min(walkAway, Math.floor(rosterVal + EPS)));
     var pushFloor = null;
@@ -666,7 +669,7 @@
     benchNeed: 0.6,        // need factor when only a bench slot fits him
     sigma: 0.2,            // relative spread of a rival's limit around the estimate
     platformBlend: 0.5,    // room price = market x (1 - blend) + platform x blend
-    benchStuckFactor: 0.5, // our value of a bench-only player, share of his price
+    benchStuckFactor: 0.5, // our value of a first backup, share of his price (later ones: ourNeedFactor)
     targetMargin: 2,       // $ over the cost to win that makes him a target (and Bid)
     drainWeight: 0.5,      // what a rival dollar drained is worth to us (candidate C)
     stuckAllowance: 1      // most expected $ loss we accept on one push (candidate C)
@@ -682,6 +685,43 @@
     if (SKILL_POSITIONS.indexOf(pos) !== -1 && has("SUPERFLEX")) return 1;
     if (has("BN")) return (opts || OPPONENT_DEFAULTS).benchNeed;
     return 0;
+  }
+
+  // Weekly chance a starter is out, byes aside (JEG-1990). ASSUMPTIONS from
+  // docs/research/jeg1990-backup-bench-value.md, not fitted to injury data.
+  // DST is the value behind that note's factor table; its text omits it.
+  var WEEKLY_OUT_CHANCE = { QB: 0.06, RB: 0.14, WR: 0.10, TE: 0.10, K: 0.02, DST: 0.05 };
+  var BYE_CHANCE = 1 / SEASON_GAMES;
+
+  // P(X >= k), X ~ Binomial(n, q).
+  function binomTail(n, k, q) {
+    var term = Math.pow(1 - q, n), below = 0;
+    for (var i = 0; i < k; i += 1) { below += term; term *= (n - i) / (i + 1) * q / (1 - q); }
+    return 1 - below;
+  }
+
+  // Weekly start chance of the k-th backup at pos relative to the first
+  // (Jeremy, 2026-12-18: "A"). He starts when at least k of the s starters
+  // he covers and the k - 1 backups ahead of him are out. s = the league's
+  // slots at pos, plus FLEX for RB/WR/TE, plus SUPERFLEX for QB (the note's
+  // reading). A league with no such slot counts as one.
+  function backupStartShare(slots, pos, k) {
+    if (k <= 1) return 1;
+    var n = function (x) { return Math.max(0, Math.floor(Number(slots[x]) || 0)); };
+    var s = n(pos);
+    if (pos === "RB" || pos === "WR" || pos === "TE") s += n("FLEX");
+    if (pos === "QB") s += n("SUPERFLEX");
+    s = Math.max(1, s);
+    var q = (WEEKLY_OUT_CHANCE[pos] || 0) + BYE_CHANCE;
+    return Math.max(0, binomTail(s + k - 1, k, q) / binomTail(s, 1, q));
+  }
+
+  // needFactor for our own team: the bench factor falls with the backups we
+  // already hold at pos (team.bench). Rivals keep needFactor. Without
+  // team.bench or the league's slots, every backup gets benchNeed.
+  function ourNeedFactor(team, pos, slots, benchNeed) {
+    var held = team.bench && slots ? Math.max(0, Math.floor(Number(team.bench[pos]) || 0)) : 0;
+    return needFactor(team, pos, { benchNeed: held ? benchNeed * backupStartShare(slots, pos, held + 1) : benchNeed });
   }
 
   function normCdf(z) { return 0.5 * (1 + ValueModel.esErf(z / Math.SQRT2)); }
@@ -735,12 +775,12 @@
   }
 
   // Our value of him to our roster as it stands: his inflated price when he
-  // starts for us, benchStuckFactor of it when only the bench fits, 0 when
-  // nothing fits.
+  // starts for us, benchStuckFactor of it when only the bench fits (less from
+  // the second backup at his position, ourNeedFactor), 0 when nothing fits.
   function rosterValue(state, key, model, cache) {
     var me = teamById(state, state.me);
     var row = boardRow(state, key, cache);
-    var need = needFactor(me, state.pos[key], { benchNeed: model.opts.benchStuckFactor });
+    var need = ourNeedFactor(me, state.pos[key], state.league.slots, model.opts.benchStuckFactor);
     var v = row.oursInflated == null ? 0 : row.oursInflated * need;
     return { value: v, buyLimit: Math.max(0, Math.min(row.walkAway, Math.floor(v + EPS))), row: row };
   }
@@ -959,6 +999,9 @@
     boardCache: boardCache,
     OPPONENT_DEFAULTS: OPPONENT_DEFAULTS,
     needFactor: needFactor,
+    WEEKLY_OUT_CHANCE: WEEKLY_OUT_CHANCE,
+    backupStartShare: backupStartShare,
+    ourNeedFactor: ourNeedFactor,
     opponentModel: opponentModel,
     rosterValue: rosterValue,
     pushFloors: pushFloors,

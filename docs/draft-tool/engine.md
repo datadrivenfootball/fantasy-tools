@@ -153,7 +153,25 @@ winner pays; above the top rival's limit, we win instead.
 | w1, w2 | The highest and second-highest rival limits |
 | Clearing price | `min(w1, w2 + $1)`: what the winner pays if we stay out |
 | Cost to win | `w1 + $1`: what we pay if we want him |
-| Roster value | Our inflated price if he starts for us; half of it if he only fits the bench; 0 if nothing fits |
+| Roster value | Our inflated price if he starts for us; half of it if he only fits the bench as our first backup there, less for later backups (below); 0 if nothing fits |
+
+**Extra backups** (`ourNeedFactor`, JEG-1990; Jeremy, 2026-12-18: "A"). Our
+k-th backup at a position is worth `0.5 x P(X >= k) / P(X1 >= 1)` of his
+price: his weekly start chance relative to the first backup, who keeps 0.5.
+
+- `X ~ Binomial(s + k - 1, q)` and `X1 ~ Binomial(s, q)`. `s` is the starters
+  he covers: the league's slots at his position, plus FLEX for RB/WR/TE, plus
+  SUPERFLEX for QB. `q` is his weekly out chance plus 1/17 for the bye.
+- `WEEKLY_OUT_CHANCE` holds the out chances: QB 6%, RB 14%, WR 10%, TE 10%,
+  K 2%, DST 5%. They are assumptions from
+  `docs/research/jeg1990-backup-bench-value.md` (branch
+  `claude/jeg-1990-backup-bench-research`), not fitted to data.
+- `k` is 1 plus our players at that position in BN slots, which
+  `DraftCore.engineState` passes as `teams[i].bench`. Without `bench` every
+  backup counts as the first.
+- Default league (QB, 2 RB, 2 WR, TE, FLEX), second backup: QB 0.059,
+  RB 0.184, WR 0.150, TE 0.116. Third: 0.007, 0.059, 0.038, 0.024.
+- Rivals keep a flat 0.6, however many backups they hold.
 
 **Targets, fades and neutral players** (`pushFloors`):
 
@@ -247,6 +265,37 @@ shape; the truth world assumes ours and market are equally accurate. Under
 the market judge B now trails A (A - B = +3.2 +/- 0.6 in the table above), so
 B's edge rests on the truth judge and should be re-checked with the USO
 auction and real-room tendencies.
+
+## Extra-backup decay in the auction (JEG-1990, 2026-12-23)
+
+Before and after `ourNeedFactor`, each policy against itself, paired by seed
+(300 drafts, seed 2, mean +/- standard error). Inputs are the JEG-1979 run's
+(FP 2026-09-11, Vegas 2026-09-12, ESPN and ECR pages fetched 2026-12-23).
+The simulators were scratch copies patched to track our bench counts; the
+committed simulator passes none, so it still runs the old rule.
+
+| Simulator, policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| Main, B (board default) | -3.9 +/- 0.5 | -7.2 +/- 0.7 | +0.2 +/- 0.1 | -24.2 +/- 2.7 | 7.6 to 21.4 |
+| Main, C | -3.4 +/- 0.5 | -6.2 +/- 0.8 | +0.2 +/- 0.1 | -24.3 +/- 2.8 | 7.2 to 19.6 |
+| Main, A | +0.1 +/- 0.4 | +3.5 +/- 0.5 | +0.2 +/- 0.1 | -2.4 +/- 2.6 | 1.9 to 1.4 |
+| Main, walk-away | -0.2 +/- 0.5 | +0.2 +/- 0.5 | 0.0 +/- 0.2 | +2.2 +/- 2.0 | 1.2 to 0.9 |
+| JEG-1979, B | -1.5 +/- 0.6 | -2.1 +/- 0.9 | 0.0 +/- 0.0 | -27.0 +/- 2.7 | 5.5 to 17.7 |
+| JEG-1979, C | -1.1 +/- 0.6 | -1.9 +/- 0.9 | +0.2 +/- 0.1 | -26.4 +/- 2.7 | 5.2 to 17.6 |
+| JEG-1979, A | -0.3 +/- 0.4 | +2.1 +/- 0.5 | 0.0 +/- 0.1 | -4.4 +/- 2.1 | 1.6 to 1.1 |
+| JEG-1979, walk-away | -0.7 +/- 0.4 | -0.2 +/- 0.4 | -0.1 +/- 0.2 | +1.8 +/- 1.6 | 1.4 to 1.4 |
+
+1. **The auction did not have the extra-QB problem.** Under B on main's
+   simulator we ended with 1.02 QBs and 1.09 TEs before the change, and 1.64
+   and 1.85 after it.
+2. **The loss comes from RB and WR.** With the decay limited to QB and TE,
+   B moves by +0.2 +/- 0.2 on the realized judge and 0.0 on ours.
+3. **Two causes fit the runs.** Money we no longer bid on RB/WR depth goes
+   unspent. And the factor counts bodies, not quality: 37% of the sales we
+   lost only to the decay were players priced above our own worst starter in
+   the position's own slots (FLEX not counted), yet valued as deep backups.
+4. The realized judge scores the whole roster, so it credits bench players
+   in full. Realized starters alone still fall (B on main -15.6 +/- 2.1).
 
 ## Cheap-end simulator and inflation re-test (JEG-1739, 2026-12-16)
 

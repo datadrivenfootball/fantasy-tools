@@ -81,8 +81,11 @@ to the one after (independent chances):
 
 Score = `our need x (value - E[pos])`, where value is the board's ours price
 (DDF draft dollars, `model.prices.ours`) and our need is 1 for an open starting
-slot, 0.5 bench only (`benchStuckFactor`, as in the auction `rosterValue`),
-0 for no slot (never suggested). After our last pick, E = 0: best value left.
+slot, 0.5 for our first bench-only player at a position and less for later
+ones (`DraftEngine.ourNeedFactor`, as in the auction `rosterValue`; engine.md
+"Extra backups"), 0 for no slot (never suggested). The decay needs
+`input.slots` (the league's slots) and our team's `bench` counts from
+`DraftCore.engineState`; without either, every backup gets 0.5. After our last pick, E = 0: best value left.
 
 Top three, **one per position**: the best player at a position always beats
 the next one there (same wait-cost, same need), so a second player at a
@@ -102,7 +105,7 @@ need. Off the clock the suggestions use the current board and are provisional
 | Spread | `1 + 0.1 x market rank` picks | Widens with rank as the ticket asks; a starting guess (about 11 picks either way at rank 100), not yet fitted to real drafts. Open question below |
 | Still-there threshold | P(gone) < 0.2 | 80% sure he comes back; a looser flag invites losing a target |
 | Rival need factors | 1 / 0.6 / 0 | Same as the auction opponent model (`OPPONENT_DEFAULTS.benchNeed`) |
-| Our bench need | 0.5 | Same as the auction `rosterValue` (`benchStuckFactor`) |
+| Our bench need | 0.5, less from the 2nd backup | Same as the auction `rosterValue` (`ourNeedFactor`) |
 | Total chance | Scaled to the window's picks | The window takes exactly `m` players; need only shifts who |
 | Suggestions | Top 3, one per position | A second player at a position is dominated |
 | Unranked players | After the ranked ones, by our value | No market signal: assume the room takes them last |
