@@ -3,21 +3,17 @@
 3 QB at 12 teams needs 36 and at 14 teams 42: the note shows with the count. 1 QB at 14, 2 QB at 14 (28) and
 3 QB at 10 (30) show nothing. SUPERFLEX is not counted. The note never blocks Continue and never changes a value.
 
-Values page (JEG-1622 part 2, PR #2694 Option A): the same rule and wording appears below the roster line in
-the Values header. It shows/hides without a reload when settings change.
+Values page (JEG-1622 part 2, PR #2694 Option A): the same rule and wording appears in a full-width bar just
+below the context header, outside .v2-context-inner, so it never affects header element layout. It shows/hides
+without a reload when settings change.
 """
 from __future__ import annotations
 
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
 from tests import _render_env
-from tests._dist_server import DIST, V2_SHELL_PAGE, V2_URL, serve
+from tests._dist_server import DIST, V2_URL, serve
 from tests import test_entry_settings_line_render as entry
-
-ROOT = Path(__file__).resolve().parents[1]
 
 SET = """([qb, teams]) => {
   const q = document.getElementById('lineup-qb'), t = document.getElementById('teams');
@@ -27,16 +23,65 @@ SET = """([qb, teams]) => {
   return {hidden: !n.textContent, text: n.textContent, gate: document.getElementById('gate-reason').textContent, qb: q.value, teams: t.value};
 }"""
 
-# Apply league settings on the Values page and return the state of the QB pool note.
+# Apply league settings on the Values page and return the state of the QB pool note bar.
 # Uses applyLinkLeague so the same leagueChange path as a user clicking Apply runs.
 SET_VALUES = """([qb, teams]) => {
   const params = new URLSearchParams();
   params.set('teams', String(teams));
   params.set('roster', 'QB' + qb + '.RB2.WR2.TE1.FLEX1.BN7');
   window.TradeValueV2.applyLinkLeague(params);
+  const bar = document.getElementById('v2QbPoolBar');
   const el = document.getElementById('v2QbPoolNote');
-  return {hidden: el.hidden, text: el.textContent};
+  return {barHidden: bar ? bar.hidden : true, text: el ? el.textContent : ''};
 }"""
+
+# Record bounding boxes of all named elements inside the context bar.
+RECORD_CTX_BOXES = """() => {
+  const ctx = document.getElementById('v2Context');
+  const result = {};
+  ctx.querySelectorAll('[id]').forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 || r.height > 0)  // skip truly invisible elements
+      result[el.id] = {top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height)};
+  });
+  return result;
+}"""
+
+# Full visibility check for the note bar: non-zero box, inside viewport, not covered.
+CHECK_NOTE_VISIBLE = """() => {
+  const bar = document.getElementById('v2QbPoolBar');
+  const el = document.getElementById('v2QbPoolNote');
+  if (!bar || !el) return {error: 'missing elements'};
+  if (bar.hidden) return {error: 'bar is hidden'};
+  const noteRect = el.getBoundingClientRect();
+  if (noteRect.width === 0 || noteRect.height === 0)
+    return {error: 'note has zero size', w: noteRect.width, h: noteRect.height};
+  if (noteRect.right > window.innerWidth + 1)
+    return {error: 'note overflows viewport', right: noteRect.right, vw: window.innerWidth};
+  // elementFromPoint at the centre of the note must return the note (or a descendant)
+  const cx = Math.round((noteRect.left + noteRect.right) / 2);
+  const cy = Math.round((noteRect.top + noteRect.bottom) / 2);
+  const hit = document.elementFromPoint(cx, cy);
+  if (!el.contains(hit) && hit !== el)
+    return {error: 'note is covered', hitId: hit && hit.id, hitClass: hit && hit.className};
+  // Note bar must sit below the context bar
+  const ctxRect = document.getElementById('v2Context').getBoundingClientRect();
+  if (bar.getBoundingClientRect().top < ctxRect.bottom - 1)
+    return {error: 'note bar overlaps context bar', barTop: bar.getBoundingClientRect().top, ctxBottom: ctxRect.bottom};
+  return {ok: true, w: Math.round(noteRect.width), h: Math.round(noteRect.height)};
+}"""
+
+
+def _boxes_same(before, after, label):
+    """Return list of elements whose boxes changed, for assertion messages."""
+    changed = []
+    for eid, brect in before.items():
+        arect = after.get(eid)
+        if arect is None:
+            changed.append(f"{eid}: disappeared")
+        elif arect != brect:
+            changed.append(f"{eid}: before={brect} after={arect}")
+    return changed
 
 
 def setUpModule():
@@ -92,74 +137,115 @@ class QbPoolImportTest(entry.SettingsLineTest):
                     self.assert_page_ok(page)
 
 
-class QbPoolValuesHeaderTest(unittest.TestCase):
-    """JEG-1622 Values page: the QB pool note appears in the header below the roster line."""
+class QbPoolSettingsPreloadTest(unittest.TestCase):
+    """JEG-1622: qb-pool-note.js must load synchronously so DDFQbPoolNote is defined before qbPool() runs.
 
-    @classmethod
-    def _serve(cls):
-        """Serve a temporary dist copy with the v2 shell at V2_URL."""
-        if not (DIST / "index.html").exists():
-            raise _render_env.unavailable("dist/index.html is not built")
-        if not V2_SHELL_PAGE.exists():
-            raise _render_env.unavailable("build/v2/index.html is not built")
-        tmp = tempfile.mkdtemp()
-        dist = Path(tmp) / "dist"
-        shutil.copytree(DIST, dist)
-        shutil.copy(V2_SHELL_PAGE, dist / V2_URL)
-        return tmp, dist
+    If the script is deferred, the first call to qbPool() (which fires immediately in the inline script) would
+    find window.DDFQbPoolNote undefined and show nothing, even when the form already has 3 QB set.
+    This test verifies that DDFQbPoolNote is defined immediately after page load (before any 400ms timer fires).
+    """
+
+    def test_ddfqbpoolnote_defined_on_load(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        with serve(DIST) as base, sync_playwright() as pw:
+            browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable(pw))
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.goto(f"{base}/settings.html", wait_until="domcontentloaded", timeout=60000)
+            # DDFQbPoolNote must be defined right after DOMContentLoaded (synchronous script),
+            # not only after a 400ms timeout (which would indicate deferred loading).
+            defined = page.evaluate("() => typeof window.DDFQbPoolNote === 'function'")
+            self.assertTrue(defined, "DDFQbPoolNote must be defined synchronously by DOMContentLoaded "
+                                     "(qb-pool-note.js must not be deferred in settings.html)")
+            # Also verify note text is generated correctly when form is set programmatically
+            page.wait_for_selector("#qb-pool-note", state="attached")
+            text = page.evaluate("""() => {
+              const q = document.getElementById('lineup-qb'), t = document.getElementById('teams');
+              q.value = '3'; t.value = '12';
+              q.dispatchEvent(new Event('input', {bubbles: true}));
+              return document.getElementById('qb-pool-note').textContent;
+            }""")
+            self.assertIn("36 QB starters are needed", text, "note must show when qbPool() runs with DDFQbPoolNote defined")
+            browser.close()
+
+
+class QbPoolValuesHeaderTest(unittest.TestCase):
+    """JEG-1622 Values page: the QB pool note bar appears below the context header, not inside the flex row."""
+
+    def _load_values_page(self, page, base):
+        page.goto(f"{base}/{V2_URL}#player-values", wait_until="networkidle", timeout=60000)
+        page.wait_for_function(
+            "() => window.TradeValueV2 && window.TradeValueV2.view && window.TradeValueV2.view()",
+            timeout=20000)
+        page.wait_for_selector("#v2QbPoolBar", state="attached", timeout=10000)
 
     def test_values_header_note(self):
         try:
             from playwright.sync_api import sync_playwright
         except Exception as exc:
             raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
-        import http.server, socketserver, threading, functools
-        tmp, dist = self._serve()
-        try:
-            class Quiet(http.server.SimpleHTTPRequestHandler):
-                def log_message(self, fmt, *args):
-                    pass
-            handler = functools.partial(Quiet, directory=str(dist))
-            with socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler) as server:
-                server.daemon_threads = True
-                threading.Thread(target=server.serve_forever, daemon=True).start()
-                base = f"http://127.0.0.1:{server.server_address[1]}"
-                try:
-                    with sync_playwright() as pw:
-                        browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable(pw))
-                        for width in (1280, 375):
-                            page = browser.new_page(viewport={"width": width, "height": 900})
-                            page.goto(f"{base}/{V2_URL}#player-values", wait_until="networkidle", timeout=60000)
-                            page.wait_for_function("() => window.TradeValueV2 && window.TradeValueV2.view && window.TradeValueV2.view()", timeout=20000)
-                            page.wait_for_selector("#v2QbPoolNote", state="attached", timeout=10000)
-                            errors = []
-                            page.on("pageerror", lambda e: errors.append(str(e)))
-                            for qb, teams, shown in [(1, 12, False), (1, 14, False), (2, 12, False), (3, 12, True), (3, 14, True)]:
-                                s = page.evaluate(SET_VALUES, [qb, teams])
-                                label = f"{qb} QB at {teams} teams @{width}"
-                                self.assertEqual(not s["hidden"], shown, label)
-                                if shown:
-                                    self.assertIn(str(qb * teams), s["text"], label)
-                                    self.assertIn("32", s["text"], label)
-                                    self.assertIn("does not change any values", s["text"], label)
-                                    self.assertLessEqual(
-                                        page.evaluate("Math.max(document.body.scrollWidth, document.documentElement.scrollWidth)"),
-                                        width + 1, f"{label}: no overflow")
-                                else:
-                                    self.assertEqual(s["text"], "", label)
-                            self.assertEqual(errors, [], f"@{width}: page errors: {errors}")
-                            page.close()
-                        browser.close()
-                finally:
-                    server.shutdown()
-        finally:
-            shutil.rmtree(tmp)
+        with serve(DIST) as base, sync_playwright() as pw:
+            browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable(pw))
+            errors = []
+            for width in (1280, 768, 375):
+                page = browser.new_page(viewport={"width": width, "height": 900})
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                self._load_values_page(page, base)
+
+                # --- Hidden cases ---
+                for qb, teams in [(1, 12), (2, 12)]:
+                    s = page.evaluate(SET_VALUES, [qb, teams])
+                    label = f"{qb} QB/{teams} teams @{width}"
+                    self.assertTrue(s["barHidden"], f"{label}: bar should be hidden")
+                    self.assertEqual(s["text"], "", f"{label}: text should be empty")
+
+                # --- Measure header boxes with note hidden (baseline) ---
+                boxes_before = page.evaluate(RECORD_CTX_BOXES)
+
+                # --- Shown: 3 QB at 12 teams ---
+                s = page.evaluate(SET_VALUES, [3, 12])
+                label = f"3 QB/12 teams @{width}"
+                self.assertFalse(s["barHidden"], f"{label}: bar should be visible")
+                self.assertIn("36", s["text"], label)
+                self.assertIn("32", s["text"], label)
+                self.assertIn("does not change any values", s["text"], label)
+
+                # Visibility: non-zero box, inside viewport, not covered, below context bar
+                result = page.evaluate(CHECK_NOTE_VISIBLE)
+                self.assertNotIn("error", result, f"{label}: {result}")
+
+                # Header bar element boxes must be unchanged (note bar must not affect them)
+                boxes_after = page.evaluate(RECORD_CTX_BOXES)
+                changed = _boxes_same(boxes_before, boxes_after, label)
+                self.assertEqual(changed, [], f"{label}: context bar elements changed when note appeared: {changed}")
+
+                # No sideways scroll
+                scroll_w = page.evaluate("Math.max(document.body.scrollWidth, document.documentElement.scrollWidth)")
+                self.assertLessEqual(scroll_w, width + 1, f"{label}: sideways scroll ({scroll_w} > {width})")
+
+                # --- Shown: 3 QB at 14 teams ---
+                s = page.evaluate(SET_VALUES, [3, 14])
+                label2 = f"3 QB/14 teams @{width}"
+                self.assertFalse(s["barHidden"], f"{label2}: bar should be visible")
+                self.assertIn("42", s["text"], label2)
+
+                # --- Updates without reload: switch back to 2 QB ---
+                s = page.evaluate(SET_VALUES, [2, 12])
+                self.assertTrue(s["barHidden"], f"@{width}: bar should hide when switching to 2 QB/12 teams (no reload)")
+
+                page.close()
+
+            self.assertEqual(errors, [], f"Page errors: {errors}")
+            browser.close()
 
 
 def load_tests(loader, tests, pattern):
     # QbPoolImportTest borrows the Sleeper import steps; the inherited tests already run in their own module.
     return unittest.TestSuite([QbPoolWarningTest("test_note_follows_qb_slots_times_teams"),
                                QbPoolImportTest("test_imported_league_sees_the_note"),
+                               QbPoolSettingsPreloadTest("test_ddfqbpoolnote_defined_on_load"),
                                QbPoolValuesHeaderTest("test_values_header_note")])
 
 

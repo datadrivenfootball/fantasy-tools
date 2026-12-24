@@ -91,8 +91,6 @@
         <strong id="v2LeagueName">—</strong>
         <span class="v2-meta v2-ctx-roster" id="v2RosterLine">—</span>
       </div>
-      <!-- JEG-1622: QB pool note; shown only when QB slots × teams > 32. -->
-      <p class="v2-meta v2-ctx-qb-pool" id="v2QbPoolNote" role="status" hidden></p>
       <button type="button" class="v2-btn v2-btn-primary v2-btn-sm" id="v2EditLeague" aria-haspopup="dialog">Edit league</button>
       <div class="v2-ctx-basis">
         <b class="v2-sr" id="v2ShowingLabel">On the chart:</b>
@@ -124,6 +122,11 @@
         </div>
       </div>
     </div>
+  </div>
+  <!-- JEG-1622: QB pool note; full-width bar below the context header, outside the flex row so it
+       never affects header element sizing at any width and is visible even when the bar is collapsed on mobile. -->
+  <div class="v2-qb-pool-bar" id="v2QbPoolBar" hidden>
+    <p class="v2-wrap v2-qb-pool-text" id="v2QbPoolNote" role="status"></p>
   </div>
   <div class="v2-weeknote" id="v2WeekNoteBar" hidden>
     <p class="v2-wrap v2-weeknote-text" id="v2WeekNote" role="status"></p>
