@@ -61,8 +61,13 @@
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    /*<private>*/const an = [r.cbs, r.usat, r.fp];
-    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
+    /*<private>*/// The same analyst average as Pick players and Team (DDF.league.chartRows): the current charts, at least two of
+    // three (JEG-2132), a chart's fill-in estimate counting 0 (JEG-1577). null when a current chart has no value at all.
+    const an = r.row ? DDF.league.chartRows([r.row])[0].values[F().MARKET_KEY] : null;
+    r.an = finite(an) ? an : null;
+    // anListed: the same average, but null when a current chart does not list him. Only the offer message reads it: "not
+    // every player listed", "The charts favor you" and "as an add-in" say what the charts list, not an implied 0.
+    r.anListed = DDF.league.analystCharts().some(k => (r.est || {})[k]) ? null : r.an;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
@@ -400,7 +405,7 @@
     return `${L.entered} of ${L.want} rosters entered` + (missing ? ` · <a href="connect.html">${missing} ${missing === 1 ? 'team' : 'teams'} missing, add ${missing === 1 ? 'it' : 'them'}</a>` : '');
   }
   function sellSuggestion() {
-    /* With your roster: the player the analyst charts price furthest above DDF Value (the Values page's Sell side). */
+    /* With your roster: the player the analyst charts price furthest above DDF Value (Pick players' analyst premium). */
     if (L.me < 0) return null;
     const mine = myRosterKeys().map(rec).filter(p => finite(p.ddf) && finite(p.an) && p.an > p.ddf);
     return mine.sort((a, b) => (b.an - b.ddf) - (a.an - a.ddf))[0] || null;
@@ -437,6 +442,7 @@
     if (any) { renderPick('give'); renderPick('get'); }
     else if (L.available) {
       renderChooser('give'); renderChooser('get');
+      /*<private>*/$('zero-note').hidden = !DDF.league.analystCharts().length;/*</private>*/
       $('get-title').textContent = partnerName() + ' · Pick players'; $('get-region').setAttribute('aria-label', partnerName() + ' players');
       if (L.full) { renderOutside('give'); renderOutside('get'); }
     }
@@ -496,7 +502,8 @@
     const query = $(side + '-outside-search').value, found = search(query, new Set(rosterKeys(side).concat(rosterKeys(side === 'give' ? 'get' : 'give'))));
     $(side + '-outside-results').innerHTML = found.map(p => matchRow(p, 'Include')).join('') || (query.trim() ? '<li class="pick-count">No players match.</li>' : '');
   }
-  /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values). */
+  /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values); Analyst
+     charts counts a chart that does not list a player at 0 (r.an), as in the picker's column. */
   /*<private>*/const SOURCES = [
     ['DDF', 'DDF Value', p => p.ddf], ['CBS Sports', 'CBS Sports', p => p.cbs], ['FantasyPros', 'FantasyPros', p => p.fp], ['USA Today', 'USA Today', p => p.usat],
     ['Market', 'Analyst charts', p => p.an], ['FantasyCalc', 'Live market (FantasyCalc)', p => p.fc]
@@ -519,8 +526,10 @@
   }
   function renderCharts() {
     const {sources, missing, main} = tradeSources();
+    /*<private>*/const zeroText = sources.some(s => s.id === 'Market') && picked('give').concat(picked('get')).some(k => rec(k).anListed === null)
+      ? 'Analyst charts: a chart that doesn’t price a player counts him at zero. ' : '';/*</private>*/
     window.DDF_TC.render($('charts'), {sources, mainSourceIndex: main,
-      note: missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : '',
+      note: /*<private>*/zeroText + (/*</private>*/missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : ''/*<private>*/)/*</private>*/,
       emptyText: 'None of the sources has a value for every player in this trade yet, so there is no chart to draw.'});
   }
 
@@ -882,7 +891,7 @@
     const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
     const league = S.mode === 'league' && L.available;
     const mine = league ? lineupStarters(myRosterKeys()) : null, theirs = league && S.partner >= 0 ? lineupStarters(L.teams[S.partner].keys) : null;
-    const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };
+    /*<private>*/const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.anListed, starter: starters ? starters.has(k) : null}; };/*</private>*//*<public>const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };</public>*/
     const give = picked('give'), get = picked('get');
     const fit = league && S.fit ? {usStarter: S.fit.us.starterDelta, themStarter: S.fit.them.starterDelta, themNeed: S.fit.them.towardAt || []} : null;
     /*<private>*/const shopText = (() => {

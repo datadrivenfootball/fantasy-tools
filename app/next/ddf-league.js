@@ -463,7 +463,7 @@
     setSkipped: function (names) { setList("skip", names); },
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
-    /*<private>*/chartRows: chartRows,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
+    /*<private>*/chartRows: chartRows, analystCharts: analystCharts,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     /*<private>*/RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}/*</private>*//*<public>RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, VALUE_KEY: VALUE_KEY}</public>*/

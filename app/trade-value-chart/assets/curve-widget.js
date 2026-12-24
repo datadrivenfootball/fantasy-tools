@@ -688,7 +688,7 @@
       const ppg = Number(raw);
       if (Number.isFinite(ppg)) values.set(playerKey, ppg);
     });
-    // Read off the same rows; a saved week's come from weekPipeline.
+    // Read off the same rows; a saved week's come from resolveWeekView and weekPipeline.
     values.held = ValueModel.projectionHolds(key, [...canonicalByKey.values()]);
     return values;
   }
@@ -892,8 +892,11 @@
     PIPELINE_SOURCE_KEYS.forEach(key => {
       if (!(Number.isInteger(servedWeeks[key]) && servedWeeks[key] > week)) return;
       const got = doc ? weekNatives(key, week, index, doc) : {reason: docError || `no Week ${week} content saved`};
-      if (got.values) savedNatives[key] = got.values;
-      else missingSaved[key] = got.reason;
+      if (got.values) {
+        savedNatives[key] = got.values;
+        // JEG-2105: that week's own holds, so a player it does not list counts 0 and one we held is skipped.
+        if (familyOf(key) === "projection") got.values.held = ValueModel.savedWeekHolds(key, got.entry.held);
+      } else missingSaved[key] = got.reason;
     });
     const views = {};
     Object.entries(state.views).forEach(([w, view]) => {
@@ -1079,10 +1082,11 @@
       if (why === "missing from this build") return "Missing from this build";
       return `Not available for ${scoreLabel()} / ${teams} teams`;
     }
-    // A number we hold back is not "doesn't project him" (JEG-2098). A saved week's natives carry no holds.
+    // A number we hold back is not "doesn't project him" (JEG-2098). One held only in the saved week shown has no hold
+    // on his row now, so it reads without the why (JEG-2105).
     if (pipelineNatives[source]?.held?.includes(Number(playerKey))) {
-      const why = ValueModel.projectionMissReason(source, pipelineLabel(source), canonicalByKey.get(Number(playerKey)));
-      if (why) return why;
+      return ValueModel.projectionMissReason(source, pipelineLabel(source), canonicalByKey.get(Number(playerKey)))
+        || `${pipelineLabel(source)} projects this player, but we hold its number back`;
     }
     const row = result.rows[playerKey];
     if (!row) {

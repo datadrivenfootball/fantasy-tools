@@ -157,8 +157,10 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
         return []
     age = "unknown" if last_ok is None else f"{int((now - last_ok).total_seconds() // 3600)} h"
     error_code = check.get("reason") or check.get("error_code") or ""
-    # Pull anchor/latest from the error_code if present
-    # (format: STALE_FALLBACK_ESPN:anchor=YYYY-MM-DD,latest=YYYY-MM-DD,days=N)
+    # Pull anchor/latest from the error_code if present.
+    # Formats:
+    #   STALE_FALLBACK_ESPN:anchor=YYYY-MM-DD,latest=YYYY-MM-DD,days=N  (older date)
+    #   STALE_FALLBACK_ESPN:anchor=YYYY-MM-DD,numbers_differ=true        (same date, different numbers)
     extra = ""
     if "anchor=" in error_code:
         extra = f"\nLast recorded: `{error_code}`"
@@ -166,7 +168,8 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
         "stale-bake-fallback-espn",
         "ESPN bake has used a stale committed anchor for over 24 h",
         f"For **{age}**, `rebuild-chain.yml` has baked `players.json` from an ESPN CSV "
-        f"older than Supabase's latest ESPN snapshot (alert threshold {stale_hours} h).\n\n"
+        f"that is not current — either older than Supabase's latest snapshot, or same-date "
+        f"but with different numbers (alert threshold {stale_hours} h).\n\n"
         f"Last ok: {_fmt(last_ok)}.{extra}\n\n"
         "Causes seen: the chain could not find the newest scrape's CSV (JEG-1780: the "
         "local-runner artifact lookup), the scrape failed (`espn-supabase-sync.yml`), "

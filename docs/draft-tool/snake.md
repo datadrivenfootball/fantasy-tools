@@ -13,13 +13,14 @@ section 4): the clearing price becomes the chance a player is gone before our
 next pick, and Uncontested becomes "will still be there next pick".
 
 Every function is pure and runs client side. One call per pick:
-`DraftSnake.recompute({order, me, now, teams, players, options})`.
+`DraftSnake.recompute({order, me, now, teams, slots, players, options})`.
 
 | Input | Meaning |
 | --- | --- |
 | `order` | `{teams, rounds, draftOrder, thirdRoundReversal}`, or an explicit list of team indices per pick (traded picks, imported orders) |
 | `me`, `now` | Our team index; the overall pick on the clock (1-based) |
-| `teams` | `[{id, open}]`, open slots per type, the engine's shape (`DraftCore.derive` or `assignSlots` gives them) |
+| `teams` | `[{id, open, bench}]`: open slots per type, the engine's shape (`DraftCore.derive` or `assignSlots` gives them); `bench` is `{pos: players in BN slots}`, read for our team only |
+| `slots` | The league's slots per team, for the extra-backup decay |
 | `players` | Available players `{key, pos, rank, sd, value}`; `playersFromModel(model, keys)` fills them from a DraftCore model |
 
 ## 1. Pick order
@@ -81,8 +82,8 @@ to the one after (independent chances):
 
 Score = `our need x (value - E[pos])`, where value is the board's ours price
 (DDF draft dollars, `model.prices.ours`) and our need is 1 for an open starting
-slot, 0.5 bench only (`benchStuckFactor`, as in the auction `rosterValue`),
-0 for no slot (never suggested). After our last pick, E = 0: best value left.
+slot, 0.5 for our first bench-only player at a position and less for later
+ones (Extra backups, below), 0 for no slot (never suggested). After our last pick, E = 0: best value left.
 
 Top three, **one per position**: the best player at a position always beats
 the next one there (same wait-cost, same need), so a second player at a
@@ -95,6 +96,53 @@ under the still-there threshold and "Bench only for us." for a bench-only
 need. Off the clock the suggestions use the current board and are provisional
 (`onClock: false`); the board will change before our pick.
 
+### Extra backups
+
+`ourNeedFactor` (JEG-1990). Jeremy, 2026-12-18: "A", each extra backup counts
+for less. Jeremy, 2026-12-23: "A", in snake drafts only; auctions keep 0.5
+for every backup (engine.md, "Extra backups in the auction").
+
+Our k-th backup at a position needs `0.5 x P(X >= k) / P(X1 >= 1)`: his weekly
+start chance relative to the first backup, who keeps 0.5.
+
+- `X ~ Binomial(s + k - 1, q)` and `X1 ~ Binomial(s, q)`. `s` is the starters
+  he covers: the league's slots at his position, plus FLEX for RB/WR/TE, plus
+  SUPERFLEX for QB. `q` is his weekly out chance plus 1/17 for the bye.
+- `WEEKLY_OUT_CHANCE`: QB 6%, RB 14%, WR 10%, TE 10%, K 2%, DST 5%. These are
+  assumptions from `docs/research/jeg1990-backup-bench-value.md` (branch
+  `claude/jeg-1990-backup-bench-research`), not fitted to data.
+- Default league, second backup: QB 0.059, RB 0.184, WR 0.150, TE 0.116.
+  Third: 0.007, 0.059, 0.038, 0.024.
+- Rivals keep a flat 0.6, so P(gone) does not change.
+
+**Page wiring (JEG-1959) must pass both** `slots` and our team's `bench`
+counts (roster entries `DraftCore.derive` put in BN). `DraftCore.engineState`
+does not pass `bench`. If either is missing, every backup silently gets 0.5.
+
+**Mock drafts on real 2026 inputs** (2026-12-23), after minus before, paired by
+seat and rival seed, 132 drafts per grid, mean +/- standard error. We take the
+top suggestion; rivals take the best market rank with noise. The research grid
+is 10 and 12 teams, 2 WR, bench 6 and 7; the auction-league grid is 12 teams,
+3 WR, bench 5.
+
+| Measure | Research grid | Auction-league grid |
+| --- | --- | --- |
+| QBs per roster | 2.39 to 2.12 (most 6 to 3) | 1.78 to 1.80 (most 4 to 2) |
+| TEs per roster | 2.01 to 2.30 | 1.66 to 2.07 |
+| Our picks changed | 19.5% | 12.6% |
+| Starters, ours $ | +0.05 +/- 0.02 | +0.24 +/- 0.09 |
+| Season lineup, projected points | +16.7 +/- 1.9 (+1.1%) | +17.7 +/- 2.2 (+1.1%) |
+| Weekly lineup, actual points, weeks 1-11 | +9.6 +/- 2.4 (+0.9%) | +11.7 +/- 2.9 (+1.1%) |
+| Realized value, whole roster | **-14.5 +/- 1.6 (-6.1%)** | **-3.8 +/- 1.1 (-1.6%)** |
+| Realized value, starters | **-3.9 +/- 1.0 (-2.0%)** | +0.5 +/- 0.5 (+0.2%) |
+
+The result is mixed. The weekly lineups improve; the realized value of the
+roster falls. The season judge draws injuries from the same out chances the
+rule uses, so it leans toward the rule. The weekly judge starts the highest
+projected players who have a row that week and does not use those chances. The
+realized-roster judge credits every bench player in full. All drafts share one
+2026 season, so the standard errors understate the uncertainty.
+
 ## Defaults chosen
 
 | Choice | Default | Why |
@@ -102,7 +150,7 @@ need. Off the clock the suggestions use the current board and are provisional
 | Spread | `1 + 0.1 x market rank` picks | Widens with rank as the ticket asks; a starting guess (about 11 picks either way at rank 100), not yet fitted to real drafts. Open question below |
 | Still-there threshold | P(gone) < 0.2 | 80% sure he comes back; a looser flag invites losing a target |
 | Rival need factors | 1 / 0.6 / 0 | Same as the auction opponent model (`OPPONENT_DEFAULTS.benchNeed`) |
-| Our bench need | 0.5 | Same as the auction `rosterValue` (`benchStuckFactor`) |
+| Our bench need | 0.5, less from the 2nd backup | First backup as in the auction `rosterValue`; the decay is snake only (Jeremy, 2026-12-23) |
 | Total chance | Scaled to the window's picks | The window takes exactly `m` players; need only shifts who |
 | Suggestions | Top 3, one per position | A second player at a position is dominated |
 | Unranked players | After the ranked ones, by our value | No market signal: assume the room takes them last |
