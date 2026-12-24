@@ -32,8 +32,8 @@ OFFERS = "() => [...document.querySelectorAll('[data-offer]')].map(o => [o.datas
 OVERFLOW = "() => document.documentElement.scrollWidth > innerWidth + 1"
 BAR = """() => { const b = document.querySelector('.ddf-actionbar'), r = e => e ? e.getBoundingClientRect() : null;
   const s = r(b.querySelector('.ddf-actionbar__skip')), n = r(b.querySelector('.ddf-actionbar__next'));
-  return {bar: r(b).height, skip: s && [s.width, s.height], next: n && n.height}; }"""
-MAIN_BAR_375 = {"team.html": 81, "explore.html": 81}
+  const out = {bar: r(b).height, skip: s && [s.width, s.height], next: n && n.height};
+  const k = b.querySelector('.ddf-actionbar__skip'); k.style.display = 'none'; out.plain = r(b).height; k.style.display = ''; return out; }"""
 
 
 class SkipToTradesTest(unittest.TestCase):
@@ -111,12 +111,13 @@ class SkipToTradesTest(unittest.TestCase):
         with serve(DIST) as base, self.sync_playwright() as pw:
             browser = _launch(pw)
             try:
-                for url, main_h in MAIN_BAR_375.items():
+                for url in ("team.html", "explore.html"):
                     page, errors = self._page(browser, base, url, width=375, height=812)
                     page.wait_for_selector(".ddf-actionbar.is-ready, .ddf-actionbar", timeout=10000)
                     page.wait_for_timeout(1500)
                     m = page.evaluate(BAR)
-                    self.assertLessEqual(m["bar"], main_h + 1, f"{url}: the bar grew past main's {main_h}px: {m}")
+                    # against the same bar without Skip, in the same font: a wide fallback font wraps the summary with or without it
+                    self.assertLessEqual(m["bar"], m["plain"] + 1, f"{url}: Skip makes the bar taller: {m}")
                     self.assertGreaterEqual(min(m["skip"]), 44, f"{url}: Skip is under the 44px tap target: {m}")
                     self.assertLessEqual(m["next"], 46, f"{url}: Next wraps beside Skip: {m}")
                     self.assertFalse(page.evaluate(OVERFLOW), url)
