@@ -104,7 +104,7 @@ const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1 };
 // the rivals are down to a $1-2 max bid when most $1-5 players come up, and
 // no noise can lift a bid past that. reserve 4 is fitted to the unpriced,
 // $1-5 and $5-15 bands of the USO 2026 auction (109 sales) by
-// tools/draft_noise_calibrate.mjs, 2026-12-23; 3.75 fits equally well. With
+// tools/draft_noise_calibrate.mjs, 2026-12-23; 3.75 fits about as well. With
 // the reserve in place a dollarSd of 1.5 fits no better, so it stays 0.
 // One league, one season.
 export const OLD_RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 0 }; // before JEG-1979
@@ -179,9 +179,11 @@ function runnerUpShift(n) {
 // The most a rival lets himself bid: he keeps `reserve` dollars for each other
 // open slot. Once he is short of that he spreads what is left evenly over his
 // open slots. reserve 0 leaves only the league's max bid.
+// Whole dollars only, so a fractional reserve (a calibration candidate) can't
+// put cents into bids and budgets.
 export function rivalCap(budgetLeft, open, reserve) {
   if (!reserve) return Infinity;
-  return Math.max(budgetLeft - reserve * (open - 1), Math.floor(budgetLeft / open));
+  return Math.max(Math.floor(budgetLeft - reserve * (open - 1)), Math.floor(budgetLeft / open));
 }
 
 function slotFor(open, pos) {

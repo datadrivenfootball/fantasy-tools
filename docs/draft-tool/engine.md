@@ -366,7 +366,7 @@ three of them at $6 or less.
 
 **Change** (`RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
 each other open slot (`reserve: 4`). When he is short of that, he spreads what
-is left evenly (`rivalCap`). The lognormal +/-20% is unchanged. `--rivals old`
+is left evenly (`rivalCap`, whole dollars only). The lognormal +/-20% is unchanged. `--rivals old`
 runs the previous behavior (identical to main's simulator on 32 drafts).
 
 **Fit** (`tools/draft_noise_calibrate.mjs`, policy B, 40 drafts, seed 101).
@@ -380,10 +380,10 @@ error. The $15+ bands (50 sales) are never scored.
 | Dollar noise only, SD $3 | 25.3 | $1.04 | $2.93 | $9.21 |
 | Dollar noise only, SD $6 (unpriced $0) | 21.5 | $1.05 | $3.18 | $9.72 |
 | Reserve $3 | 4.8 | $1.48 | $3.98 | $8.78 |
-| Reserve $3.75 | 2.1 | $1.60 | $4.65 | $8.75 |
+| Reserve $3.75 | 2.2 | $1.62 | $4.66 | $8.67 |
 | **Reserve $4** | **2.1** | $1.66 | $4.83 | $8.69 |
 | Reserve $4 + dollar noise SD $1.5 | 2.6 | $1.69 | $4.99 | $8.62 |
-| Reserve $4.50 | 4.3 | $1.80 | $5.31 | $8.51 |
+| Reserve $4.50 | 4.2 | $1.77 | $5.31 | $8.54 |
 
 The dollar noise in those rows was not applied to players with no price. A
 separate $1 SD for them moved the unpriced band to $1.18 at most. It was
@@ -421,7 +421,7 @@ What it shows:
 1. **A no longer wins.** B beats A on the truth and realized judges, ours is
    a tie, and A keeps the market judge. The default stays B with personal
    inflation (Jeremy, 2026-12-22). At reserves of $3, $3.75 and $5 (100
-   drafts each) B also wins truth (3.8 to 4.9) and realized (18.7 to 32.8),
+   drafts each) B also wins truth (3.6 to 4.9) and realized (18.7 to 32.8),
    and A wins market (5.1 to 13.7).
 2. **Personal inflation still beats room inflation under B** on all four
    judges (+35.0, +47.2, +10.6, +39.6). Under the plain walk-away the realized

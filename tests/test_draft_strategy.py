@@ -363,6 +363,9 @@ process.stdout.write(JSON.stringify({ before: simBands(before), after: simBands(
   filled: POLICIES.map(policy => [policy.name, Array.from({ length: 6 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5 }))
     .every(r => r.filled && r.unspent >= 0)]),
   caps: [rivalCap(100, 5, 0) === Infinity, rivalCap(100, 5, 4), rivalCap(20, 5, 4), rivalCap(9, 5, 4), rivalCap(5, 5, 4), rivalCap(7, 1, 4)],
+  fractionalCaps: [rivalCap(100, 4, 3.75), rivalCap(20, 5, 3.75), rivalCap(9, 5, 3.75)],
+  wholeDollars: Array.from({ length: 2 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids: { ...RIVAL_BIDS, reserve: 3.75 } }))
+    .every(r => Number.isInteger(r.unspent) && r.bands.every(b => Number.isInteger(b.paid))),
   score: fitScore({ unpriced: { meanPrice: 3 } }, { unpriced: { meanPrice: 2, se: 0.5 } }, ['unpriced']) }));
 """
 
@@ -398,6 +401,12 @@ class SimulatorRivalBids(unittest.TestCase):
         # $100, 5 open: keep 4 x $4 = $84. $20: $4 each. $9 and $5: an even $1.
         # Last slot: everything.
         self.assertEqual(self.data["caps"], [True, 84, 4, 1, 1, 7])
+
+    def test_fractional_reserve_still_bids_whole_dollars(self):
+        """Codex on PR 2740: a $3.75 calibration candidate gave an $88.75 cap,
+        so its score came from an auction with cents in it."""
+        self.assertEqual(self.data["fractionalCaps"], [88, 5, 1])
+        self.assertTrue(self.data["wholeDollars"])
 
     def test_real_sales_by_band_and_fit_score(self):
         real = self.data["real"]
