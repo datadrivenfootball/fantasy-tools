@@ -45,6 +45,8 @@ import build_v2_page  # noqa: E402
 
 from tests.test_published_league_settings_render import _chromium_executable  # noqa: E402
 from tests import _render_env  # noqa: E402
+from tests._holds import pin_holds_in_dist  # noqa: E402
+from tests._served_weeks import pin_served_weeks_in_dist  # noqa: E402
 
 
 def setUpModule():
@@ -111,6 +113,10 @@ def _built_dist():
     with tempfile.TemporaryDirectory() as tmp:
         dist = Path(tmp) / "dist"
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
+        # JEG-1882: the pinned holds, then every source on the newest served week (tests/_holds.py,
+        # tests/_served_weeks.py), so the day's fidelity holds or a week transition can't change the table's charts.
+        pin_holds_in_dist(dist)
+        pin_served_weeks_in_dist(dist)
         build_v2_page.build(dist)
 
         class QuietHandler(http.server.SimpleHTTPRequestHandler):

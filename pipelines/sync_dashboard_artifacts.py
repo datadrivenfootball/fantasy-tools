@@ -570,6 +570,8 @@ def main() -> int:
     # linked from no public page). Never replaces a live route.
     from build_next_preview import build as build_next_preview
     build_next_preview(DIST, tag)
+    # JEG-1730: the source-neutral public version at /public-preview/ (noindex, linked from no page).
+    build_next_preview(DIST, tag, source=ROOT / "app" / "public-preview", output="public-preview")
 
     # JEG-1535: redesign pages that have swapped in, at the root beside the v2 front door (the live engine injected,
     # links to pages not live yet pointed at their live routes); their /next/ copies redirect to the root.
@@ -595,8 +597,8 @@ def main() -> int:
 
     # JEG-1543: the answers version (/answers/, noindex, linked from no public page): DDF outputs only, from the
     # pre-built grid of answer tables, checked by the privacy check. It never stops the full site: on any failure
-    # (a privacy finding, or node that cannot run the edge function's .ts modules) dist/answers is removed, so nothing
-    # unchecked is published, and tests/test_answers_site.py fails in CI where the tree is required.
+    # (a privacy finding, a table build that runs out of time, or node that cannot run the edge function's .ts modules)
+    # dist/answers is removed, so nothing unchecked is published, and tests/test_answers_site.py fails in CI where the tree is required.
     from build_answers_pages import AnswersBuildError, build as build_answers_pages, node_ready
     reason = node_ready()
     if reason is None:

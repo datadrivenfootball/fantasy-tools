@@ -356,7 +356,14 @@ def extract() -> dict:
         def log_message(self, *a):
             pass
 
-    srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST)))
+    # JEG-1866: a threaded server with a 128 listen backlog. The page loads dozens of scripts at once; a single-threaded
+    # TCPServer with the default backlog of 5 resets some of those connections on a busy machine, a script never loads,
+    # isReady() never turns true and the build fails after 120 s (seen in the local gate's `make sync`).
+    class Server(socketserver.ThreadingTCPServer):
+        request_queue_size = 128
+        daemon_threads = True
+
+    srv = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST)))
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     script = (APP / "extract.js").read_text()
@@ -416,7 +423,7 @@ def trim_pipeline(vp: dict, full: bool = True) -> dict:
                                        "estimates": {pk: trim_estimate(e) for pk, e in (pp.get("estimates") or {}).items()}}
         sources[k] = row
     return {f: vp.get(f) for f in ("version", "pie", "benchShare", "benchShareApplied", "included", "excluded",
-                                   "degenerate", "ddfWeights", "allocation", "allocationMix",
+                                   "degenerate", "ddfBasis", "ddfWeights", "allocation", "allocationMix",
                                    "allocationExpected", "seatSigma", "lineup", "chartSigma")} | {"sources": sources}
 
 

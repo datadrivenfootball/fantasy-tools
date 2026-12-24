@@ -23,6 +23,7 @@ import {
 } from "./viability.ts";
 import { kdefLine, LeagueInputError, MAX_TEAMS, MIN_TEAMS, nearestTeams, type LeagueRead, parseSlots, partnerIndex, readLeague, type Roster, shapeFromRoster, stateTeams } from "./league.ts";
 import { askedWeek, type WeekFields, weekProp, withWeek } from "./week.ts";
+import { PUBLIC_EXPLAIN_TOPICS, PUBLIC_EXPLANATIONS, PUBLIC_TOOL_NAMES } from "./public-text.ts";
 import { type InjuryFlag, injuryLine, injuryMap, injuryTag, withoutInjury } from "./injury.ts";
 import {
   type AnalysisDeps,
@@ -46,7 +47,13 @@ export interface PlayerValue {
   tier: string;
   /** Injury flag from get-values (display only; absent for a healthy player or when the status copy is stale). */
   injury?: InjuryFlag;
+  /** JEG-1906, get-values-public only: Agreement (high, medium, low) and Market Consensus (null when too few inputs). */
+  agreement?: string;
+  market_consensus?: number | null;
 }
+
+/** JEG-1906: which server a tool answers for. "public" is mcp-public: DDF fields only, no input named. */
+export type Profile = "private" | "public";
 
 // JEG-1179: every answer carries the week it was priced on (WeekFields: week, default_week, weeks,
 // missing_sources); sources_included lists the sources priced on that week.
@@ -57,6 +64,13 @@ export interface ValuesResponse extends WeekFields {
   players: PlayerValue[];
   sources_included: string[];
   sources_excluded: Array<{ key: string; reason: string }>;
+  /** What DDF Value averages this week (JEG-2102): "charts" or "projections"; absent or null when get-values does not say. */
+  ddf_basis?: string | null;
+  /** get-values-public only: the sentence to print, or null. It replaces the private line, which names inputs. */
+  ddf_basis_note?: string | null;
+  /** The sources averaged into the values sent (the caller's own basis included). */
+  ddf_sources?: string[];
+  value_context?: { basis?: unknown; basis_fell_back_to_default?: boolean };
 }
 
 export type FetchValues = (
@@ -229,7 +243,7 @@ export const TOOLS = [
   {
     name: "get_values",
     description:
-      "Current fantasy football trade values for the user's league settings, from Data Driven Football. DDF Value is the average of the four adjusted trade charts (value above waivers). Returns name, position, value and tier, best first. Values have no fixed maximum.",
+      "Current fantasy football trade values for the user's league settings, from Data Driven Football. DDF Value is the average of the adjusted trade charts, or of the projections when fewer than two charts are publishing (value above waivers). The tool result says which one is in use. Returns name, position, value and tier, best first. Values have no fixed maximum.",
     inputSchema: {
       type: "object",
       properties: {
@@ -373,7 +387,7 @@ export const TOOLS = [
   {
     name: "risers_fallers",
     description:
-      "Who gained and lost value since last week, as the site's Risers & fallers shows it: one series at a time (DDF Value by default), Week N-1 to the week served now, both priced for the user's league. Also lists where the market (DDF Value) and the projections (DDF Value (projections)) disagree: one moved 2.5 points or more while the other moved 1.0 or less. A big move or a drop to 0 carries a reason from the trade charts and projections. With the league (or a state that saved it) each player is marked yours, the team that has him, or free agent.",
+      "Who gained and lost value since last week, as the site's Risers & fallers shows it: one series at a time (DDF Value by default), Week N-1 to the week served now, both priced for the user's league. Also lists where the market (the trade charts' average) and the projections (DDF Value (projections)) disagree: one moved 2.5 points or more while the other moved 1.0 or less. A big move or a drop to 0 carries a reason from the trade charts and projections. With the league (or a state that saved it) each player is marked yours, the team that has him, or free agent.",
     inputSchema: {
       type: "object",
       properties: {
@@ -550,6 +564,21 @@ function position(args: Record<string, unknown>): string {
   return pos;
 }
 
+// One line saying what DDF Value averages right now (JEG-2102). None when get-values does not say, or when the caller's
+// own basis decides it (unless none of its sources is available and the default is shown).
+const FAMILY_NAMES: Record<string, string> = { espn: "ESPN", cbsros: "CBS rest of season", razzball: "Razzball",
+  fantasycalc: "FantasyCalc", usatoday: "USA Today", fantasypros: "FantasyPros", cbs: "CBS Sports" };
+export function basisLine(data: ValuesResponse): string | null {
+  if (data.ddf_basis_note !== undefined) return data.ddf_basis_note;
+  if (data.value_context?.basis && !data.value_context.basis_fell_back_to_default) return null;
+  const names = (data.ddf_sources ?? []).map((k) => FAMILY_NAMES[k] ?? k).join(", ");
+  const listed = names ? ` (${names})` : "";
+  if (data.ddf_basis === "projections") {
+    return `DDF Value basis: projections${listed}; fewer than two trade charts are publishing.`;
+  }
+  return data.ddf_basis === "charts" ? `DDF Value basis: trade charts${listed}.` : null;
+}
+
 function header(data: ValuesResponse, s: { scoring: string; teams: number; superflex: number; league?: Record<string, unknown> }): string[] {
   const bits = [s.scoring, `${s.teams} teams`];
   if (s.superflex) bits.push("superflex");
@@ -565,10 +594,12 @@ function header(data: ValuesResponse, s: { scoring: string; teams: number; super
       .map((k) => `${k} ${Number(shares[k]).toFixed(2)}`);
     if (parts.length) bits.push(`shares ${parts.join(" ")}`);
   }
+  const basis = basisLine(data);
   return [
     data.attribution,
     `As of: ${data.as_of || "unknown"}`,
     `Settings: ${bits.join(", ")}`,
+    ...(basis ? [basis] : []),
   ];
 }
 
@@ -1024,14 +1055,21 @@ export async function runTool(
   fetchValues: FetchValues,
   deps?: Deps,
   finderDeps?: FinderDeps,
+  profile: Profile = "private",
 ): Promise<ToolResult> {
+  // JEG-1906: the public server runs its own tools only (public-text.ts PUBLIC_TOOL_NAMES).
+  if (profile === "public" && !PUBLIC_TOOL_NAMES.includes(name)) throw new ToolInputError(`unknown tool: ${name}`);
   const week = askedWeek(args);
   if (Number.isNaN(week)) {
     throw new ToolInputError(`invalid week: ${args.week}. Give a whole number from 1 to 22, or leave it out for the default week.`);
   }
   let priced: ValuesResponse | null = null;
+  // JEG-1906: on the public server basisLine must never reach the private line, which names inputs, even if the values
+  // came without the public note (an older endpoint, or a wrong DDF_PUBLIC_API_URL).
+  const publicSafe = (data: ValuesResponse): ValuesResponse =>
+    profile === "public" ? { ...data, ddf_basis_note: data.ddf_basis_note ?? null } : data;
   const weekValues: FetchValues = async (scoring, teams, superflex, league) =>
-    (priced = await fetchValues(scoring, teams, superflex, league, week));
+    (priced = publicSafe(await fetchValues(scoring, teams, superflex, league, week)));
   const charts = finderDeps?.fetchCharts;
   const analysis = finderDeps?.analysis?.fetchAnalysis;
   const weekDeps: FinderDeps | undefined = finderDeps && {
@@ -1049,8 +1087,8 @@ export async function runTool(
       },
     } : {}),
   };
-  const result = await runPricedTool(name, args, weekValues, deps, weekDeps);
-  return withWeek(result, priced, week);
+  const result = await runPricedTool(name, args, weekValues, deps, weekDeps, profile);
+  return withWeek(result, priced, week, profile);
 }
 
 async function runPricedTool(
@@ -1059,7 +1097,9 @@ async function runPricedTool(
   fetchValues: FetchValues,
   deps?: Deps,
   finderDeps?: FinderDeps,
+  profile: Profile = "private",
 ): Promise<ToolResult> {
+  const pub = profile === "public";
   if (name === "read_state") return await readState(args, fetchValues, deps);
   if (name === "make_state") return await makeState(args, fetchValues, deps);
   if (name === "find_trades") return await findTradesHandler(args, fetchValues, deps, finderDeps);
@@ -1070,7 +1110,7 @@ async function runPricedTool(
   args = prepared.args;
   if (name === "explain") {
     const dummy = { scoring: "ppr", teams: 12, superflex: 0 };
-    const out = explain(String(args.topic ?? ""));
+    const out = pub ? explainPublic(String(args.topic ?? "")) : explain(String(args.topic ?? ""));
     const first = String(out.structuredContent?.text ?? "").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
     return finish(out, { prepared, deps, settings: dummy, view: "targets", bare: true, summary: first });
   }
@@ -1082,6 +1122,7 @@ async function runPricedTool(
     const pos = position(args);
     const limit = parseBounded(args.limit, "limit", 50, 1, 200);
     const data = await fetchValues(s.scoring, s.teams, s.superflex, s.league);
+    if (pub) return publicValues(data, s, pos, limit, prepared, deps);
     const players = data.players.filter((p) => pos === "all" || p.pos === pos).slice(0, limit)
       .map((p) => ({ name: p.name, pos: p.pos, value: p.value, tier: p.tier }));
     const text = [
@@ -1111,7 +1152,8 @@ async function runPricedTool(
     // A player at 0 who was not at 0 last week: a reason from what get-values has (the trade charts, projections).
     const zeros = results.filter((r) => r.player && r.player.value <= ZERO);
     const reasons = new Map<number, { before: number; reason: string; week: number | null }>();
-    if (zeros.length && finderDeps?.analysis?.fetchAnalysis) {
+    // The reason names trade charts (inputs): never on the public profile, even if finderDeps is passed later.
+    if (!pub && zeros.length && finderDeps?.analysis?.fetchAnalysis) {
       try {
         const prior = await finderDeps.analysis.fetchAnalysis(s.scoring, s.teams, s.superflex, s.league, null, ["series", "prior"]);
         const rows = new Map(pageRows(prior).map((r) => [r.player_key, r]));
@@ -1120,7 +1162,7 @@ async function runPricedTool(
           const before = was[String(z.player!.player_key)];
           const row = rows.get(z.player!.player_key);
           if (!(before > ZERO) || !row) continue;
-          reasons.set(z.player!.player_key, { before: round1(before), reason: moveReason(prior, row, before, z.player!.value) ?? "", week: prior.prior?.prior_week ?? null });
+          reasons.set(z.player!.player_key, { before: round1(before), reason: data.ddf_basis === "projections" ? "" : moveReason(prior, row, before, z.player!.value) ?? "", week: prior.prior?.prior_week ?? null });
         }
       } catch (e) {
         console.error("get_player_value: prior week unavailable:", String((e as Error)?.message ?? e));
@@ -1130,7 +1172,8 @@ async function runPricedTool(
       if (!r.player) return r.note || `${r.input}: NOT FOUND`;
       const why = reasons.get(r.player.player_key);
       const was = why ? ` (was ${why.before}${why.week ? ` in Week ${why.week}` : " last week"}${why.reason ? `; ${why.reason}` : ""})` : "";
-      return `${r.player.name} (${r.player.pos}): value ${r.player.value}, tier ${r.player.tier}${was}${r.note ? ` — ${r.note}` : ""}`;
+      const own = pub ? publicFields(r.player) : "";
+      return `${r.player.name} (${r.player.pos}): value ${r.player.value}, tier ${r.player.tier}${own}${was}${r.note ? ` — ${r.note}` : ""}`;
     };
     const text = [...header(data, s), "", ...results.map(lineOf)].join("\n");
     const found = results.filter((r) => r.player);
@@ -1203,7 +1246,7 @@ async function runPricedTool(
       ...(targets.length
         ? ["Player | Pos | Value | Tier | Diff", ...targets.map((t) => `${t.name}${injuryTag(t)} | ${t.pos} | ${t.value} | ${t.tier} | ${t.diff >= 0 ? "+" : ""}${t.diff.toFixed(1)}`)]
         : ["  none in range"]),
-      ...[injuryLine([player, ...targets])].filter((x): x is string => Boolean(x)),
+      ...[injuryLine([player, ...targets], 3)].filter((x): x is string => Boolean(x)),
     ].join("\n");
     return finish(ok(text, { as_of: data.as_of, setting: data.setting, player, targets, ...(nearest ? { nearest } : {}) }), {
       prepared, deps, settings: s, view: "targets", work: { target: entry(String(args.player_name), player) }, summary,
@@ -1220,6 +1263,8 @@ async function runPricedTool(
       throw new ToolInputError("give and get each need at least one name (what the user gives, what the user gets).");
     }
     const bySource = parseBool(args.by_source, "by_source", false);
+    // JEG-1906: the per-series breakdown names the inputs, so the public server has none.
+    if (pub && bySource) throw new ToolInputError("That breakdown is not available here: the comparison is by DDF Value.");
     const data: AnalysisResponse = bySource
       ? await analysisData(finderDeps?.analysis, "trade", s, ["series"])
       : await fetchValues(s.scoring, s.teams, s.superflex, s.league);
@@ -1281,7 +1326,7 @@ async function runPricedTool(
       fmt(b.matched),
       ...(hurt ? [hurt] : []),
       "",
-      `Verdict: DDF Value sum${lineup ? "; the lineup line above is your starting lineup's change" : ", not lineup-aware (give your roster for the lineup change)"} (a gap under 2 points counts as roughly even, a rule of thumb). The site's Compare a trade shows the per-chart breakdown; open the link below.`,
+      `Verdict: DDF Value sum${lineup ? "; the lineup line above is your starting lineup's change" : ", not lineup-aware (give your roster for the lineup change)"} (a gap under 2 points counts as roughly even, a rule of thumb). ${pub ? "Open the link below to keep working on the site." : "The site's Compare a trade shows the per-chart breakdown; open the link below."}`,
     ].join("\n");
     // Every name matched (stopOnUnresolved), so not_found stays empty; kept for the reply's shape.
     const pack = (rows: PlayerValue[]) => ({
@@ -1612,10 +1657,12 @@ async function risersFallersHandler(args: Record<string, unknown>, deps?: Deps, 
   // Connector walkthrough 2026-11-21: with the league, each row says who has the player.
   const owner = hasLeagueInput(args) ? ownersOf(leagueOf(args, data.players, deps), data.players) : null;
   const rowByKey = new Map(rows.map((r) => [r.player_key, r]));
-  // A reason for a drop to 0 or a big move, on the DDF Value series (the trade charts' average).
+  // A reason for a drop to 0 or a big move, on the trade charts' average: DDF Value too, unless it is on the projections
+  // (JEG-2102), which a chart's move does not explain.
+  const chartsSeries = series === "ddf_value_charts" || (series === "ddf_value" && data.ddf_basis !== "projections");
   const reasonFor = (key: number, before: number, now: number) => {
     const row = rowByKey.get(key);
-    return row && (series === "ddf_value" || series === "ddf_value_charts") ? moveReason(data, row, before, now, M.MOVE ?? 2.5) : null;
+    return row && chartsSeries ? moveReason(data, row, before, now, M.MOVE ?? 2.5) : null;
   };
   // deno-lint-ignore no-explicit-any
   const tagged = (m: any) => {
@@ -1666,7 +1713,7 @@ async function risersFallersHandler(args: Record<string, unknown>, deps?: Deps, 
     text.push("");
     if (d.available) {
       const dl = (x: ReturnType<typeof taggedD>) =>
-        `${x.name} (${x.pos}${x.owner ? `, ${x.owner}` : ""}): DDF Value ${fmtNet(x.market_delta)}, projections ${fmtNet(x.projections_delta)}. ${x.reason ? `${x.reason[0].toUpperCase()}${x.reason.slice(1)}, so read this first: ` : ""}${x.read}`;
+        `${x.name} (${x.pos}${x.owner ? `, ${x.owner}` : ""}): trade charts ${fmtNet(x.market_delta)}, projections ${fmtNet(x.projections_delta)}. ${x.reason ? `${x.reason[0].toUpperCase()}${x.reason.slice(1)}, so read this first: ` : ""}${x.read}`;
       text.push(`Market vs projections, Week ${d.priorWeek} → Week ${d.currentWeek} (one moved ${M.MOVE}+ and the other ${M.QUIET.toFixed(1)} or less; ${d.compared} compared):`);
       text.push(`Market moved (${d.market.length}):`, ...(disagreements.market.length ? disagreements.market.map(dl) : ["  none"]));
       text.push(`Projections moved (${d.projections.length}):`, ...(disagreements.projections.length ? disagreements.projections.map(dl) : ["  none"]));
@@ -2173,7 +2220,7 @@ async function findTradesLeagueHandler(
 
 const EXPLANATIONS: Record<string, string> = {
   methodology:
-    "Values are 'value above waivers': how much more a player is expected to produce than a freely available replacement at the same position, in the user's league (scoring, team count, superflex). The headline value (DDF Value) is the average of the four published trade charts, each adjusted to the user's league (position and bench weighting); the projection sources are an alternate version. A stale or held source is left out of the average rather than counted as zero. Full method: the site's methodology pages.",
+    "Values are 'value above waivers': how much more a player is expected to produce than a freely available replacement at the same position, in the user's league (scoring, team count, superflex). The headline value (DDF Value) is the average of the published trade charts, each adjusted to the user's league (position and bench weighting), or of the projection sources, adjusted the same way, when fewer than two charts are publishing. The tool result says which one is in use. A stale or held source is left out of the average rather than counted as zero. Full method: the site's methodology pages.",
   sources:
     "Projection sources: ESPN, CBS rest-of-season, Razzball. Published trade charts: FantasyCalc, USA Today, FantasyPros, CBS. The get_values response lists which sources are included and excluded for the current week.",
   value_scale:
@@ -2192,6 +2239,44 @@ function explain(topic: string): ToolResult {
   const text = EXPLANATIONS[topic];
   if (!text) throw new ToolInputError(`unknown topic: ${topic}. Must be one of: ${EXPLAIN_TOPICS.join(", ")}`);
   return ok(`Data Driven Football\n\n${text}`, { topic, text });
+}
+
+// ---------- JEG-1906: the public server's own answers (public-text.ts) ----------
+
+function explainPublic(topic: string): ToolResult {
+  const text = PUBLIC_EXPLANATIONS[topic];
+  if (!text) throw new ToolInputError(`unknown topic. Must be one of: ${PUBLIC_EXPLAIN_TOPICS.join(", ")}`);
+  return ok(`Data Driven Football values\n\n${text}`, { topic, text });
+}
+
+const word = (s: string | undefined) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "-");
+const marketText = (v: number | null | undefined) => (typeof v === "number" ? String(v) : "-");
+
+/** ", Agreement High, Market Consensus 41.2" after a player's value and tier (public get_player_value). */
+function publicFields(p: PlayerValue): string {
+  return `, Agreement ${word(p.agreement)}, Market Consensus ${marketText(p.market_consensus)}`;
+}
+
+/** get_values on the public server: DDF Value, tier, Agreement and Market Consensus; no input listed. */
+function publicValues(
+  data: ValuesResponse, s: Settings, pos: string, limit: number, prepared: Prepared, deps?: Deps,
+): ToolResult {
+  const players = data.players.filter((p) => pos === "all" || p.pos === pos).slice(0, limit)
+    .map((p) => ({ name: p.name, pos: p.pos, value: p.value, tier: p.tier, agreement: p.agreement ?? null,
+      market_consensus: p.market_consensus ?? null, ...(p.injury ? { injury: p.injury } : {}) }));
+  const text = [
+    ...header(data, s),
+    `${players.length} players, best first.`,
+    "Player | Pos | DDF Value | Tier | Agreement | Market Consensus",
+    ...players.map((p) => `${p.name}${injuryTag(p)} | ${p.pos} | ${p.value} | ${p.tier} | ${word(p.agreement ?? undefined)} | ${marketText(p.market_consensus)}`),
+  ].join("\n");
+  const label = pos === "all" ? "players" : `${pos}s`;
+  const summary = players.length
+    ? `Top ${label} by DDF Value: ${players.slice(0, 3).map((p) => `${p.name} ${p.value}`).join(", ")} (${players.length} shown).`
+    : `No ${label} are priced for these settings.`;
+  return finish(ok(text, { as_of: data.as_of, setting: data.setting, players }), {
+    prepared, deps, settings: s, view: "targets", summary,
+  });
 }
 
 // ---------- state tools (JEG-1027) ----------

@@ -1150,6 +1150,16 @@ Jeremy, 2026-10-31 10:42 UTC, "A": during a crunch, Codex gives the one independ
 
 Jeremy, 2026-10-31 10:35 UTC: "We will act as though the site is for private consumption for now". Source terms are judged against private use until he says the site's status changed: a ban on automated collection still rules a source out, a ban on redistribution alone doesn't. On JEG-612 this makes 4for4 viable (a puller needs its own ticket and his go); PFF, RotoWire and Establish The Run stay out.
 
+## JEG-1913: failures that also fail on main do not block PRs
+
+Jeremy, 2026-12-10 06:43 AM CT, answering "When a test already fails on main, should it still block other pull requests?" with option 1 (don't block; the failure goes on the fix-main ticket): "Go with your recommendation."
+
+A blocking gate step that fails does not block the PR when every failing test (a) has an open entry in `docs/baseline-reds/registry.json` for the `local` context, and (b) also fails on the current `origin/main` head. Both conditions must hold. A failure that passes on main, or that lacks a registry entry, still blocks. The gate marks such steps INHERITED rather than FAIL. `ci/local/merge-pr.sh` accepts a `passed; N inherited from main …` result. AGENTS.md and `docs/local-runner.md` document the rule.
+
 ## JEG-1403: the trade finder lists a trade when one chart has the other side even
 
 Jeremy, on JEG-1403: "I'd still want to see for even one trade chart and then we can use filters". The finder's search (pair finder, league page, and the MCP find-trades tool, which loads the published `finder.js`) lists a package you win on DDF Value when at least one available trade chart prices it as even or better for the other team (`SEARCH_MIN_CHARTS` = 1 in `app/v2/finder.js`). It was 3 of 4 (`MIN_CHARTS`). Narrowing is the filters' job, such as the league page's Min charts fair. `MIN_CHARTS` stays 3 for the Trade chart average, and Compare's `MIN_DEAL_CHARTS` stays 3. This is a gate change, not a value change: no chart value, DDF Value or projection moves. Why: after the 2026-10-30 rebuild, no JSN package on the USO journey league passed the 3-chart gate.
+
+## JEG-1952: the draft tool's development process
+
+Jeremy, 2026-12-12 to 2026-12-14, six rounds of multiple choice, quoted on JEG-1952. The draft tool stays in this repo and has its own rulebook (`docs/draft-tool/process.md`, `app/draft/CLAUDE.md`), which wins over `AGENTS.md` for draft work. Claude runs the Draft Tool queue end to end; Jeremy answers only product and method questions, through a Sunday digest. "Finish in 1 month": all phases ship by 2027-01-14, in four weekly milestones. Draft-only PRs merge on a draft gate of about 5 minutes once that lane lands. Small PRs go off main, and unfinished features hide behind flags. Codex gives the independent high-risk review. Claude may apply additive `draft_` migrations and deploy `draft-pull` after high-risk review, straight to production with rollback files. Pulls run weekly January to May and daily June to December. All state stays in links through August 2027. Claude uses existing credentials and never creates or rotates them. The local runner is permanent. Not taken: splitting into its own repo, phase branches, the full gate on every draft PR, and an August 2027 target.

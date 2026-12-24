@@ -33,6 +33,11 @@ _built = False
 HERMETIC_ARGS = ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"]
 
 
+# The sync reuses cached answer tables. Without them it builds them (up to 40 minutes, TABLES_TIMEOUT_S
+# in build_answers_pages.py). The old 600 s limit failed render tests and deploys on a busy Mac (JEG-2114).
+SYNC_TIMEOUT_S = 3000
+
+
 def required() -> bool:
     return os.environ.get("RENDER_TESTS_REQUIRED", "").strip() not in ("", "0", "false")
 
@@ -50,13 +55,13 @@ def unavailable(reason: str) -> Exception:
 def ensure_built() -> None:
     """Build app/ and dist/ from the committed fixtures (same as `make sync`).
 
-    Once per process. The sync is deterministic and takes about a second."""
+    Once per process. The sync is deterministic."""
     global _built
     if _built:
         return
     proc = subprocess.run(
         [sys.executable, str(SYNC)], cwd=str(ROOT),
-        capture_output=True, text=True, timeout=600,
+        capture_output=True, text=True, timeout=SYNC_TIMEOUT_S,
     )
     if proc.returncode != 0:
         raise RuntimeError(

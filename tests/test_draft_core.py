@@ -295,7 +295,7 @@ class AssembleBundle(unittest.TestCase):
         self.assertEqual(by["Gamma End"]["key"], "3")
         self.assertEqual(by["Gamma End"]["proj"]["rec_yds"], 900)
         self.assertIsNone(by["Delta End"]["proj"])
-        self.assertEqual(b["dropped"], {"unnamedProjections": 1, "vegasUnmatched": 1})
+        self.assertEqual(b["dropped"], {"unnamedProjections": 1, "vegasUnmatched": 1, "vegasRejected": 0})
         self.assertEqual(by["Zeta Kicker"]["pos"], "K")
         # a row from the public view carries its own name (no name table needed)
         self.assertEqual(by["Eta Passer"]["key"], "5")
@@ -304,6 +304,24 @@ class AssembleBundle(unittest.TestCase):
         self.assertEqual(b["asOf"]["pullDate"], "2026-11-27")
         self.assertEqual(b["asOf"]["sources"]["espn"]["pullDate"], "2026-11-28")
         self.assertEqual(b["credits"], ["ESPN", "Rankings: FantasyPros"])
+
+
+    def test_vegas_lines_must_be_decimal_strings(self):
+        """JEG-1766: "  " was 0 and "0x10" was 16. Only decimal strings and numbers price; the rest are counted."""
+        cases = [("  ", None), ("0x10", None), ("1e3", None), ("-3.5", -3.5), ("+7", 7.0), ("45", 45.0), (12.5, 12.5)]
+        rows = [{"player_name": "Alpha Back", "market": "m%d" % i, "line": line} for i, (line, _) in enumerate(cases)]
+        rows.append({"player_name": "Alpha Back", "market": "m_blank", "line": ""})   # missing, not a reject
+        rows.append({"player_name": "Alpha Back", "market": "m_null", "line": None})  # missing, not a reject
+        raw = {"pulls": [{"pull_date": "2026-11-27", "source": "espn", "season": 2026, "status": "ok", "pulled_at": "2026-11-27T11:15:00+00:00"}],
+               "names": ["Alpha Back|RB|DET|1"],
+               "projections": [{"player_key": 1, "position": "RB", "team": "DET", "rushing_yards": 1200}],
+               "market": [], "vegas": rows}
+        b = run("return D.assemble(input);", raw)
+        alpha = [p for p in b["players"] if p["name"] == "Alpha Back"][0]
+        want = {"m%d" % i: v for i, (_, v) in enumerate(cases) if v is not None}
+        self.assertEqual(alpha["vegas"], want)
+        self.assertEqual(b["dropped"]["vegasRejected"], 3)
+        self.assertEqual(b["dropped"]["vegasUnmatched"], 0)
 
 
 class CheckSale(unittest.TestCase):

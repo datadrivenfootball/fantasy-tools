@@ -1,0 +1,3 @@
+# The live deploy retries a dropped Cloudflare upload, and never uploads after a failed check.
+shard: 2
+run: python3 -m unittest tests.test_local_runner_deploy_upload_retry

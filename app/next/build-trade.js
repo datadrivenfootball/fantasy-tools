@@ -22,9 +22,9 @@
   const E = () => window.DDF && window.DDF.engine;
   const F = () => window.TradeValueFinder;
   const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
-  const ANALYST = ['cbs', 'usatoday', 'fantasypros'];
+  /*<private>*/const ANALYST = ['cbs', 'usatoday', 'fantasypros'];/*</private>*//*<public>const MKT_KEYS = ['perceived'];</public>*/
   // Two of the three are enough for the analyst-chart average (Jeremy 2026-11-18, option A; same rule as find-engine.js).
-  const MIN_ANALYST = 2;
+  /*<private>*/const MIN_ANALYST = 2;/*</private>*//*<public>const MIN_MKT = 1;</public>*/
   const SCORING_LABEL = {standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR'};
   const LIVE_CANDS = 'ddf.v2.waiverCandidates';   // the live Waivers tab's available players (v2/waivers.js)
 
@@ -45,10 +45,10 @@
     RC = new Map(); INS = null; FX = null;
   }
   function normName(n) { return String(n || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim(); }
-  function inspection() {
+  /*<private>*/function inspection() {
     if (INS === null) { try { INS = C.getInspection ? C.getInspection() : false; } catch (e) { INS = false; } }
     return INS || null;
-  }
+  }/*</private>*/
   function rec(key) {
     key = String(key);
     if (RC.has(key)) return RC.get(key);
@@ -57,12 +57,17 @@
     else {
       const p = E().player(key), row = ROWS.get(key);
       if (p) r = Object.assign({}, p);
-      else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, cbs: null, usat: null, fp: null, fc: null, espn: null, cbsros: null, razzball: null};
+      /*<private>*/else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, cbs: null, usat: null, fp: null, fc: null, espn: null, cbsros: null, razzball: null};/*</private>*//*<public>else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, perceived: null};</public>*/
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    const an = [r.cbs, r.usat, r.fp];
-    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;
+    /*<private>*/// The same analyst average as Pick players and Team (DDF.league.chartRows): the current charts, at least two of
+    // three (JEG-2132), a chart's fill-in estimate counting 0 (JEG-1577). null when a current chart has no value at all.
+    const an = r.row ? DDF.league.chartRows([r.row])[0].values[F().MARKET_KEY] : null;
+    r.an = finite(an) ? an : null;
+    // anListed: the same average, but null when a current chart does not list him. Only the offer message reads it: "not
+    // every player listed", "The charts favor you" and "as an add-in" say what the charts list, not an implied 0.
+    r.anListed = DDF.league.analystCharts().some(k => (r.est || {})[k]) ? null : r.an;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
@@ -258,9 +263,10 @@
   }
 
   /* ---------- fit (league mode and waivers) ---------- */
-  const VALUATION_KEY = {'DDF': 'ddf_value', 'DDF (Projection based)': 'ddf_value_projections', 'Market': 'chart_avg', 'CBS Sports': 'cbs', 'USA Today': 'usatoday',
+  /*<private>*/const VALUATION_KEY = {'DDF': 'ddf_value', 'DDF (Projection based)': 'ddf_value_projections', 'Market': 'chart_avg', 'CBS Sports': 'cbs', 'USA Today': 'usatoday',
     'FantasyPros': 'fantasypros', 'FantasyCalc': 'fantasycalc', 'ESPN projections': 'espn', 'CBS rest-of-season projections': 'cbsros', 'Razzball projections': 'razzball'};
-  const VALUATION_LABEL = {'Market': 'Analyst charts', 'FantasyCalc': 'Live market (FantasyCalc)', 'DDF': 'DDF Value', 'DDF (Projection based)': 'DDF Value (projections)'};
+  const VALUATION_LABEL = {'Market': 'Analyst charts', 'FantasyCalc': 'Live market (FantasyCalc)', 'DDF': 'DDF Value', 'DDF (Projection based)': 'DDF Value (projections)'};/*</private>*//*<public>const VALUATION_KEY = {'DDF': 'ddf_value', 'Market': 'perceived'};
+  const VALUATION_LABEL = {'Market': 'Market Consensus', 'DDF': 'DDF Value'};</public>*/
   const valuationLabel = v => VALUATION_LABEL[v] || v;
   function fitBase() {
     if (FX !== null) return FX || null;
@@ -271,7 +277,7 @@
       const shape = C.getRosterShape();
       const expected = Fd.expectedDepth(C.getAdjustmentWeights().allocation, C.getState().teams);
       const info = C.getSourceInfo ? C.getSourceInfo() : [], avail = new Set(info.filter(i => i.available).map(i => i.key));
-      const analyst = ANALYST.filter(k => avail.has(k));
+      /*<private>*/const analyst = ANALYST.filter(k => avail.has(k));/*</private>*//*<public>const mkt = MKT_KEYS.filter(k => avail.has(k));</public>*/
       const market = Fd.CHART_KEYS.filter(k => avail.has(k));
       const readout = C.getBenchShareReadout ? C.getBenchShareReadout() : null;
       const overall = readout && finite(readout.overall) ? readout.overall : (C.getBenchShare ? C.getBenchShare() : null);
@@ -280,8 +286,9 @@
       ['QB', 'RB', 'WR', 'TE'].forEach(pos => { if (readout && finite(readout[pos])) weights[pos] = readout[pos]; });
       if (!shape || !expected) return null;
       // Analyst charts = the mean of the analyst charts that run (finder.js withChartAverage), when at least two of the three do.
-      const rows = new Map(Fd.withChartAverage([...ROWS.values()], analyst.length >= MIN_ANALYST ? analyst : []).map(r => [String(r.player_key), r]));
-      FX = {Fd, shape, expected, weights, analyst, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};
+      /*<private>*/const rows = new Map(Fd.withChartAverage([...ROWS.values()], analyst.length >= MIN_ANALYST ? analyst : []).map(r => [String(r.player_key), r]));
+      FX = {Fd, shape, expected, weights, analyst, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};/*</private>*//*<public>const rows = new Map(Fd.withChartAverage([...ROWS.values()], mkt.length >= MIN_MKT ? mkt : []).map(r => [String(r.player_key), r]));
+      FX = {Fd, shape, expected, weights, mkt, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};</public>*/
     } catch (err) { console.warn('Build a Trade: no fit context', err); FX = false; }
     return FX || null;
   }
@@ -289,12 +296,13 @@
   function tradeFit() {
     const X = fitBase();
     if (!X || L.me < 0 || S.partner < 0) return null;
-    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';
-    if ((ourKey === 'chart_avg' || theirKey === 'chart_avg') && X.analyst.length < MIN_ANALYST) return {missing: 'Analyst charts are not available for this league this week.'};
+    /*<private>*/const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';
+    if ((ourKey === 'chart_avg' || theirKey === 'chart_avg') && X.analyst.length < MIN_ANALYST) return {missing: 'Analyst charts are not available for this league this week.'};/*</private>*//*<public>const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';
+    if ((ourKey === 'perceived' || theirKey === 'perceived') && X.mkt.length < MIN_MKT) return {missing: 'Market Consensus is not available for this league this week.'};</public>*/
     const give = rowsOf(picked('give')), get = rowsOf(picked('get'));
     try {
       const fit = X.Fd.tradeFit({mine: {roster: rowsOf(myRosterKeys()), leaving: give, arriving: get}, theirs: {roster: rowsOf(L.teams[S.partner].keys), leaving: get, arriving: give}},
-        {shape: X.shape, expected: X.expected, weights: X.weights, ourKey, marketKey: theirKey, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, gateKeys: X.gate, z: X.Fd.FIT_Z});
+        /*<private>*/{shape: X.shape, expected: X.expected, weights: X.weights, ourKey, marketKey: theirKey, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, gateKeys: X.gate, z: X.Fd.FIT_Z});/*</private>*//*<public>{shape: X.shape, expected: X.expected, weights: X.weights, ourKey, marketKey: theirKey, chartKeys: X.mkt.length ? X.mkt : X.market || undefined, gateKeys: X.gate, z: X.Fd.FIT_Z});</public>*/
       return fit ? {fit, ourKey, theirKey} : null;
     } catch (err) { console.warn('Build a Trade: trade checks not run', err); return null; }
   }
@@ -307,12 +315,12 @@
     // "Trade checks pass" holds exactly when every blocking row is ✓; their projection-based value is a caution (!).
     const {fit} = t, yl = valuationLabel($('your-valuation').value), tl = valuationLabel($('their-valuation').value);
     const mark = ok => ok === true ? '✓' : ok === false ? '✕' : '!';
-    const coverage = ANALYST.filter(k => picked('give').concat(picked('get')).every(key => finite(chartListed(rec(key), k)))).length;
+    /*<private>*/const coverage = ANALYST.filter(k => picked('give').concat(picked('get')).every(key => finite(chartListed(rec(key), k)))).length;/*</private>*/
     const lines = F().naturalChecks(fit, {you: yl, them: tl}).map(r => `<p data-check="${r.key}">${mark(r.ok)} ${esc(r.text)}</p>`)
-      .concat([`<p data-check="coverage">• Their analyst-charts coverage: ${coverage} of 3 charts</p>`]);
+      /*<private>*/.concat([`<p data-check="coverage">• Their analyst-charts coverage: ${coverage} of 3 charts</p>`])/*</private>*/;
     return {pass: Boolean(fit.natural && fit.natural.ok), html: lines.join(''), fit};
   }
-  const chartListed = (p, k) => k === 'cbs' ? p.cbs : k === 'usatoday' ? p.usat : k === 'fantasypros' ? p.fp : k === 'fantasycalc' ? p.fc : null;
+  /*<private>*/const chartListed = (p, k) => k === 'cbs' ? p.cbs : k === 'usatoday' ? p.usat : k === 'fantasypros' ? p.fp : k === 'fantasycalc' ? p.fc : null;/*</private>*/
 
   /* ---------- init ---------- */
   function init() {
@@ -368,13 +376,13 @@
       if (S.wv.add && ROWS.has(S.wv.add) && !AR.includes(S.wv.add) && !W.players.includes(S.wv.add)) W.players = W.players.concat([S.wv.add]);
     }
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
-    const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');
+    /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
     $('constraints').textContent = P.constraints ? relabel(P.constraints) : defaultConstraints;
     $('constraints-note').textContent = P.constraints ? 'Carried constraints: ' + relabel(P.constraints) : 'Default search constraints shown.';
     /* Option values keep the old tokens ('Market' = Analyst charts, 'FantasyCalc' = Live market); old links and the new labels both load. */
-    const VAL_ALIAS = {'analyst charts': 'Market', 'analyst': 'Market', 'market': 'Market', 'live market': 'FantasyCalc', 'live market (fantasycalc)': 'FantasyCalc', 'fantasycalc': 'FantasyCalc', 'ddf': 'DDF', 'ddf value': 'DDF'};
+    /*<private>*/const VAL_ALIAS = {'analyst charts': 'Market', 'analyst': 'Market', 'market': 'Market', 'live market': 'FantasyCalc', 'live market (fantasycalc)': 'FantasyCalc', 'fantasycalc': 'FantasyCalc', 'ddf': 'DDF', 'ddf value': 'DDF'};/*</private>*//*<public>const VAL_ALIAS = {'market consensus': 'Market', 'market': 'Market', 'ddf': 'DDF', 'ddf value': 'DDF'};</public>*/
     const valTok = v => typeof v === 'string' && VAL_ALIAS[v.trim().toLowerCase()] || v;
-    const f = st && st.filters || {}, val = v => v === 'market' || v === 'analyst' ? 'Market' : v === 'fantasycalc' || v === 'live' ? 'FantasyCalc' : v === 'ddf' ? 'DDF' : null;
+    const f = st && st.filters || {}, /*<private>*/val = v => v === 'market' || v === 'analyst' ? 'Market' : v === 'fantasycalc' || v === 'live' ? 'FantasyCalc' : v === 'ddf' ? 'DDF' : null;/*</private>*//*<public>val = v => v === 'market' ? 'Market' : v === 'ddf' ? 'DDF' : null;</public>*/
     if (val(f.yourValuation)) $('your-valuation').value = val(f.yourValuation);
     if (val(f.theirValuation)) $('their-valuation').value = val(f.theirValuation);
     const pick = (id, v) => { v = valTok(v); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; };
@@ -397,7 +405,7 @@
     return `${L.entered} of ${L.want} rosters entered` + (missing ? ` · <a href="connect.html">${missing} ${missing === 1 ? 'team' : 'teams'} missing, add ${missing === 1 ? 'it' : 'them'}</a>` : '');
   }
   function sellSuggestion() {
-    /* With your roster: the player the analyst charts price furthest above DDF Value (the Values page's Sell side). */
+    /* With your roster: the player the analyst charts price furthest above DDF Value (Pick players' analyst premium). */
     if (L.me < 0) return null;
     const mine = myRosterKeys().map(rec).filter(p => finite(p.ddf) && finite(p.an) && p.an > p.ddf);
     return mine.sort((a, b) => (b.an - b.ddf) - (a.an - a.ddf))[0] || null;
@@ -434,6 +442,7 @@
     if (any) { renderPick('give'); renderPick('get'); }
     else if (L.available) {
       renderChooser('give'); renderChooser('get');
+      /*<private>*/$('zero-note').hidden = !DDF.league.analystCharts().length;/*</private>*/
       $('get-title').textContent = partnerName() + ' · Pick players'; $('get-region').setAttribute('aria-label', partnerName() + ' players');
       if (L.full) { renderOutside('give'); renderOutside('get'); }
     }
@@ -486,20 +495,22 @@
     const fr = injNow();
     $(side + '-picker').innerHTML = order.map((k, n) => {
       const i = indexOf.get(k), p = rec(k), chosen = S.lg[side].has(k);
-      return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td class="number">${fmt(p.an)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;
+      /*<private>*/return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td class="number">${fmt(p.an)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;/*</private>*//*<public>return `<tr class="${chosen ? 'selected' : ''}${chosen && n === pinned.length - 1 ? ' pin-last' : ''}" data-key="${esc(k)}" ${chosen || normName(p.n).includes(query) ? '' : 'hidden'}><td>${esc(p.n)}${injChip(k, fr)}${isExtra(side, k) ? '<small class="outside-tag">Added from any player</small>' : ''}</td><td>${esc(p.pos)}</td><td class="number">${fmt(p.ddf)}</td><td><button type="button" data-side="${side}" data-index="${i}" aria-pressed="${chosen}" aria-label="${chosen ? 'Remove' : 'Add'} ${esc(p.n)}"><span class="b-full">${chosen ? 'Remove' : 'Add'}</span><span class="b-short" aria-hidden="true">${chosen ? '−' : '+'}</span></button></td></tr>`;</public>*/
     }).join('') || '<tr><td colspan="5">No players on this roster yet.</td></tr>';
   }
   function renderOutside(side) {
     const query = $(side + '-outside-search').value, found = search(query, new Set(rosterKeys(side).concat(rosterKeys(side === 'give' ? 'get' : 'give'))));
     $(side + '-outside-results').innerHTML = found.map(p => matchRow(p, 'Include')).join('') || (query.trim() ? '<li class="pick-count">No players match.</li>' : '');
   }
-  /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values). */
-  const SOURCES = [
+  /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values); Analyst
+     charts counts a chart that does not list a player at 0 (r.an), as in the picker's column. */
+  /*<private>*/const SOURCES = [
     ['DDF', 'DDF Value', p => p.ddf], ['CBS Sports', 'CBS Sports', p => p.cbs], ['FantasyPros', 'FantasyPros', p => p.fp], ['USA Today', 'USA Today', p => p.usat],
     ['Market', 'Analyst charts', p => p.an], ['FantasyCalc', 'Live market (FantasyCalc)', p => p.fc]
   ];
   const EXTRA_SOURCES = {'DDF (Projection based)': ['DDF Value (projections)', p => p.proj], 'ESPN projections': ['ESPN projections', p => p.espn],
-    'CBS rest-of-season projections': ['CBS rest-of-season projections', p => p.cbsros], 'Razzball projections': ['Razzball projections', p => p.razzball]};
+    'CBS rest-of-season projections': ['CBS rest-of-season projections', p => p.cbsros], 'Razzball projections': ['Razzball projections', p => p.razzball]};/*</private>*//*<public>const SOURCES = [['DDF', 'DDF Value', p => p.ddf]];
+  const EXTRA_SOURCES = {};</public>*/
   function tradeSources() {
     const yv = S.mode === 'league' ? $('your-valuation').value : 'DDF';
     const list = SOURCES.slice();
@@ -515,8 +526,10 @@
   }
   function renderCharts() {
     const {sources, missing, main} = tradeSources();
+    /*<private>*/const zeroText = sources.some(s => s.id === 'Market') && picked('give').concat(picked('get')).some(k => rec(k).anListed === null)
+      ? 'Analyst charts: a chart that doesn’t price a player counts him at zero. ' : '';/*</private>*/
     window.DDF_TC.render($('charts'), {sources, mainSourceIndex: main,
-      note: missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : '',
+      note: /*<private>*/zeroText + (/*</private>*/missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : ''/*<private>*/)/*</private>*/,
       emptyText: 'None of the sources has a value for every player in this trade yet, so there is no chart to draw.'});
   }
 
@@ -715,7 +728,7 @@
      pct = (value they RECEIVE - value they SEND) / value they SEND x 100. "Even" band: |pct| <= 1%. Ranked by pct.
      "Works against you (they give up X% more)" states the other direction, so X = upPct = (SEND - RECEIVE) / RECEIVE x 100
      (CBS 58 sent for 47 received: 19% less than they send, 23% more than they receive; JEG-1393 R3-CX-01). */
-  const CHARTS = [['cbs', 'CBS Sports'], ['usatoday', 'USA Today'], ['fantasypros', 'FantasyPros'], ['fantasycalc', 'FantasyCalc']];
+  /*<private>*/const CHARTS = [['cbs', 'CBS Sports'], ['usatoday', 'USA Today'], ['fantasypros', 'FantasyPros'], ['fantasycalc', 'FantasyCalc']];
   const chartName = k => (CHARTS.find(c => c[0] === k) || [])[1] || '';
   const chartGroup = k => k === 'fantasycalc' ? 'live' : 'analyst', CHART_GROUPS = [['analyst', 'Analyst charts'], ['live', 'Live market']];
   const chartFull = k => k === 'fantasycalc' ? 'Live market (' + chartName(k) + ')' : chartName(k);
@@ -791,7 +804,7 @@
     const line = e.status === 'even' ? 'you get about even value' : pct <= PCT_CAP ? `you get about ${pct}% more value than you give` : 'you get a lot more value than you give';
     const src = chartSrc(e.k);
     return {k: e.k, status: e.status, text: `${src[0].toUpperCase() + src.slice(1)} ${e.k === 'fantasycalc' ? 'show' : 'shows'} ${line} (${nums}).`};
-  }
+  }/*</private>*//*<public>function renderChartPick() {}</public>*/
 
   /* ---------- the starting lineup before and after (Jeremy, 2026-11-21/22: layout A "Changes first") ----------
      Who starts is lineupValue's best lineup under the league's slots, as teamFit reads it: the trade checks' own
@@ -820,11 +833,12 @@
       if (t && t.missing) them.note = t.missing;
       else return null;
     }
-    const analystOff = X.analyst.length < MIN_ANALYST;
-    if (ourKey === 'chart_avg' && analystOff) return null;
+    /*<private>*/const analystOff = X.analyst.length < MIN_ANALYST;
+    if (ourKey === 'chart_avg' && analystOff) return null;/*</private>*//*<public>const mktOff = X.mkt.length < MIN_MKT;
+    if (ourKey === 'perceived' && mktOff) return null;</public>*/
     try {
       const side = X.Fd.teamFit({roster: rowsOf(mine), leaving: rowsOf(give), arriving: rowsOf(get)},
-        {shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, z: X.Fd.FIT_Z}, ourKey);
+        /*<private>*/{shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.analyst.length ? X.analyst : X.market || undefined, z: X.Fd.FIT_Z}, ourKey);/*</private>*//*<public>{shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.mkt.length ? X.mkt : X.market || undefined, z: X.Fd.FIT_Z}, ourKey);</public>*/
       you.lineup = W.lineupTable(side, X.shape, set(get), {who: 'you'});
     } catch (err) { console.warn('Build a Trade: no lineup', err); return null; }
     if (any) return {sides: [you, Object.assign(them, {title: 'Their lineup', sumTitle: 'Their starters', basis: '', note: 'Pick a team in My league to see their lineup too.'})]};
@@ -859,10 +873,14 @@
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
     const raw = keys => keys.map(k => ROWS.get(String(k))).filter(Boolean);
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
-    const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
+    /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
+    // JEG-1642: the Why and the roster % judge with the same valuations as tradeFit() above (the two selects), so the
+    // badge, the check lines and the Why agree for every "Their valuation" option.
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';</public>*/
     return {trade: {mine: raw(myRosterKeys()), theirs: raw(L.teams[S.partner].keys), give: raw(picked('give')), receive: raw(picked('get'))},
       ctx: {shape: X.shape, expected: depth ? depth.expected : X.expected, weights: ui && ui.benchWeights ? ui.benchWeights() : X.weights,
-        analyst, chartKeys: analyst || undefined, senderKey: 'ddf_value', partnerKey: 'chart_avg'}};
+        /*<private>*/analyst, chartKeys: analyst || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};/*</private>*//*<public>mkt, gate: X.gate, chartKeys: mkt || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};</public>*/
   }
   function why() {
     const I = sharedInputs(), W = window.DDFWhy;
@@ -873,16 +891,16 @@
     const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
     const league = S.mode === 'league' && L.available;
     const mine = league ? lineupStarters(myRosterKeys()) : null, theirs = league && S.partner >= 0 ? lineupStarters(L.teams[S.partner].keys) : null;
-    const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };
+    /*<private>*/const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.anListed, starter: starters ? starters.has(k) : null}; };/*</private>*//*<public>const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };</public>*/
     const give = picked('give'), get = picked('get');
     const fit = league && S.fit ? {usStarter: S.fit.us.starterDelta, themStarter: S.fit.them.starterDelta, themNeed: S.fit.them.towardAt || []} : null;
-    const shopText = (() => {
+    /*<private>*/const shopText = (() => {
       if (!userChart || get.length) return '';
       const vs = give.map(k => cval(userChart, k));
       if (!vs.length || vs.some(v => v === null)) return '';
       return ` By ${chartSrc(userChart)} ${give.length > 1 ? "they're" : "he's"} about ${cfmt(userChart, csum(vs))}${give.length > 1 ? ' together' : ''}, so I'm looking for something close.`;
     })();
-    const pickedClaim = claimFor(userChart);
+    const pickedClaim = claimFor(userChart);/*</private>*//*<public>const shopText = '', pickedClaim = null;</public>*/
     // JEG-1558: each roster's % change (DDFOpportunity.rosterImprovementPct, ddf-opportunity.js) when that module is on
     // the page; not computed here. Without it the message says nothing about roster %.
     const shared = sharedInputs();
@@ -897,7 +915,7 @@
     return {give: give.map(k => player(k, mine)), get: get.map(k => player(k, theirs)), league, fit,
       // The value option cites the reader's chart; with none picked, the best chart for the pitch; after an explicit
       // None, no chart (and so no value option). Other pitches cite only a chart the reader picked.
-      claim: S.chartUser === 'none' ? null : userChart ? pickedClaim : claimFor(chartRank().best), pickedClaim, shopText,
+      /*<private>*/claim: S.chartUser === 'none' ? null : userChart ? pickedClaim : claimFor(chartRank().best), pickedClaim, shopText,/*</private>*//*<public>claim: null, pickedClaim, shopText,</public>*/
       rationale: fillsText ? {text: fillsText.trim()} : null, partner: pct('partner'), sender: pct('sender')};
   }
   let OFFER = null;
@@ -907,10 +925,10 @@
     // "Offer with the numbers" cites a chart: with none picked it uses the best one for the pitch, and the picker says so.
     // The picker shows the chart the message cites: the reader's pick, else (value option on) the best chart, re-picked
     // on every render so a trade change never leaves a stale chart; nothing after an explicit None.
-    const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
+    /*<private>*/const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
     const auto = !userChart && S.chartUser !== 'none' && S.style === 'value' ? (offerInput().claim || {}).k || '' : '';
     const want = userChart || auto;
-    if (want !== S.chart) { S.chart = want; $('ref-chart').value = S.chart; chartLive(); }
+    if (want !== S.chart) { S.chart = want; $('ref-chart').value = S.chart; chartLive(); }/*</private>*/
     $('offer-shape').textContent = OFFER.summary;
     $('styles').innerHTML = OFFER.options.map(o => `<button type="button" data-style="${o.id}" aria-pressed="${o.id === S.style}"><span class="style-label">${esc(o.label)}</span><small>${esc(o.hint)}</small></button>`).join('');
   }
@@ -939,11 +957,18 @@
       $(side + '-picker').onclick = e => {
         const b = e.target.closest('button[data-index]'); if (!b) return;
         const k = rosterKeys(side)[Number(b.dataset.index)];
-        if (S.lg[side].has(k)) S.lg[side].delete(k); else S.lg[side].add(k);
+        const removed = S.lg[side].has(k);
+        if (removed) S.lg[side].delete(k); else S.lg[side].add(k);
         changed();
         const again = $(side + '-picker').querySelector(`button[data-index="${b.dataset.index}"]`);
         if (again) again.focus({preventScroll: true});
-        $(side + '-picker').closest('.player-scroll').scrollTop = 0;
+        const box = $(side + '-picker').closest('.player-scroll');
+        box.scrollTop = 0;
+        // A keyboard deselect (detail 0) sends the focused row back to its roster place, often below the fold: centre it.
+        if (again && removed && e.detail === 0) {
+          const row = again.closest('tr').getBoundingClientRect(), view = box.getBoundingClientRect();
+          box.scrollTop += row.top - view.top - (box.clientHeight - row.height) / 2;
+        }
       };
       const toggle = document.querySelector(`[aria-controls="${side}-outside"]`);
       toggle.onclick = () => { const panel = $(side + '-outside'), open = panel.hidden; panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); if (open) $(side + '-outside-search').focus(); };
@@ -955,8 +980,8 @@
     $('your-valuation').onchange = () => changed();
     $('their-valuation').onchange = () => changed();
     $('styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; S.style = b.dataset.style; S.userStyle = true; writeMessage(); const again = $('styles').querySelector(`[data-style="${b.dataset.style}"]`); if (again) again.focus(); };
-    $('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
-    $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };
+    /*<private>*/$('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
+    $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };/*</private>*/
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.info[open]').forEach(d => { d.open = false; d.querySelector('summary').focus(); }); });
     document.addEventListener('click', e => { document.querySelectorAll('details.info[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
     $('message').oninput = () => { S.dirty = true; }; $('regenerate').onclick = writeMessage;
@@ -1069,5 +1094,5 @@
     if (window.DDF && DDF.link && DDF.link.ready) DDF.link.ready.then(r => { if (r && r.source === 'link' && !r.error) { init(); requestAnimationFrame(scrollToChartsIfLinked); } });
   }).catch(err => { console.error(err); $('build-status').textContent = 'The value engine did not load. Reload the page to try again.'; });
 
-  window.DDFBuild = {state: () => S, picked, rec, tradeSources, chartEval, gainFor, league: () => L, offer: () => OFFER, offerInput, lineupSides};
+  window.DDFBuild = {state: () => S, picked, rec, /*<private>*/tradeSources, chartEval, gainFor/*</private>*//*<public>tradeSources, gainFor</public>*/, league: () => L, offer: () => OFFER, offerInput, lineupSides};
 })();

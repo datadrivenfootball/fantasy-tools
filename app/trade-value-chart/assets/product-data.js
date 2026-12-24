@@ -292,6 +292,8 @@
         // reads it.
         espn_ros: player.espn_ros || null,
         rz_ppg: player.rz_ppg || null,
+        // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null.
+        rz_held: player.rz_held || null,
         cbsros_ppg: player.cbsros_ppg || null,
         ecr_ppg: player.ecr_ppg || null,
         blend_ppg: player.blend_ppg || null,

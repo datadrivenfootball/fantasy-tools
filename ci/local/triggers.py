@@ -21,6 +21,8 @@ other triggers. Jeremy, 2026-11-30: "get more feature parity to GitHub".
   Heads already open when automatic gating began are not gated (GitHub runs
   pull_request checks on open and push, not on old heads).
   Touch ~/ddf-runner/auto-gate.off to pause automatic gates.
+- data jobs: with ~/ddf-runner/data-jobs.off present GitHub runs the data jobs
+  (JEG-2083), so pushes start only MAC_KEEPS here and schedules MAC_KEEPS_SCHEDULED.
 
 Usage: triggers.py tick [--pgcron a.yml,b.yml]
 State: ~/Library/Application Support/ddf-runner/triggers.json
@@ -55,6 +57,10 @@ MIN_INTERVAL_MIN = {"pages.yml": 30, "v2-render-test.yml": 120}
 GATE_SETTLE_MIN = 10
 GATE_MIN_FREE_MB = 4096
 SCHEDULE_CATCHUP_MIN = 15
+# Same list as mac_keeps in data-jobs.sh: what this Mac runs while data jobs are off.
+MAC_KEEPS = ("pages.yml", "fantasysharks-supabase-sync.yml")
+# GitHub starts this hourly watchdog only every 5 to 6 hours (28 runs, Dec 18-24).
+MAC_KEEPS_SCHEDULED = ("source-lateness.yml",)
 BOT_EMAILS = ("41898282+github-actions[bot]@users.noreply.github.com", "github-actions[bot]@users.noreply.github.com")
 CLEAN_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -104,6 +110,10 @@ class DirLock:
 
     def __exit__(self, *exc):
         shutil.rmtree(self.path, ignore_errors=True)
+
+
+def data_jobs_off():
+    return (RUNNER / "data-jobs.off").exists()
 
 
 def running(workflow):
@@ -216,6 +226,8 @@ def push_tick(state):
         for name, trigger in candidates:
             if not paths_selected(trigger, changed):
                 continue
+            if data_jobs_off() and name not in MAC_KEEPS:
+                continue  # GitHub runs it
             key = f"{name}@{branch}"
             entry = pending.setdefault(key, {"workflow": name, "branch": branch, "before": old or ""})
             entry["urgent"] = entry.get("urgent", False) or human
@@ -229,6 +241,10 @@ def run_pending(state, heads):
     now = time.time()
     for key, entry in list(pending.items()):
         workflow, branch = entry["workflow"], entry["branch"]
+        if data_jobs_off() and workflow not in MAC_KEEPS:
+            log(f"push: {workflow} on {branch} was queued before data jobs went off; left to GitHub")
+            del pending[key]
+            continue
         sha = heads.get(branch)
         if not sha:
             log(f"push: {branch} was deleted; dropping pending {workflow}")
@@ -299,6 +315,8 @@ def schedule_tick(state, pgcron):
         crons, present = trigger_of(doc, "schedule")
         if not present or name in pgcron or not isinstance(crons, list):
             continue
+        if data_jobs_off() and name not in MAC_KEEPS_SCHEDULED:
+            continue  # GitHub's own scheduler runs it
         for item in crons:
             expr = str(item.get("cron", "")) if isinstance(item, dict) else ""
             if expr and any(cron_matches(expr, m) for m in minutes):
@@ -314,6 +332,14 @@ def schedule_tick(state, pgcron):
 def free_mb():
     usage = shutil.disk_usage(HOME)
     return usage.free // (1024 * 1024)
+
+
+def gate_result(sha):
+    """First line of the head's gate result file, or "" when it has none."""
+    try:
+        return (GATES / "results" / sha).read_text().strip()
+    except OSError:
+        return ""
 
 
 def gate_tick(state):
@@ -336,9 +362,12 @@ def gate_tick(state):
     prs = [p for p in prs if p["sha"] not in baseline]
     seen = state.setdefault("gate_seen", {})
     tried = state.setdefault("gate_tried", {})  # one automatic attempt per head; reruns are manual
+    # JEG-2005: a head whose gate ended `infra` (Chromium launch abort twice) gets
+    # one more automatic gate; this table records it so it is never a loop.
+    infra_retried = state.setdefault("gate_infra_retried", {})
     now = time.time()
     heads = {p["sha"] for p in prs}
-    for table in (seen, tried):
+    for table in (seen, tried, infra_retried):
         for sha in list(table):
             if sha not in heads:
                 del table[sha]
@@ -346,6 +375,9 @@ def gate_tick(state):
     for pr in prs:
         sha = pr["sha"]
         seen.setdefault(sha, now)
+        if gate_result(sha).startswith("infra") and sha not in infra_retried:
+            ready.append((seen[sha], pr))
+            continue
         if sha in tried or (GATES / "results" / sha).exists() or now - seen[sha] < GATE_SETTLE_MIN * 60:
             continue
         ready.append((seen[sha], pr))
@@ -363,6 +395,8 @@ def gate_tick(state):
     sha = pr["sha"]
     pid = launch(["bash", str(SCRIPTS / "pr-gate.sh"), "--pr", str(pr["number"]), sha],
                  f"auto-gate-{sha[:9]}.out", {}, cwd=REPO)
+    if gate_result(sha).startswith("infra"):
+        infra_retried[sha] = now
     tried[sha] = now
     log(f"gate: started PR {pr['number']} at {sha[:9]} pid={pid}")
 

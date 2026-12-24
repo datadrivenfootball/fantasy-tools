@@ -164,6 +164,24 @@ jobs:
           print("recorded ok=%s" % ok)
           PY
 
+      # JEG-1930 (Jeremy 2026-12-11, A: "add a Mac alert after 2 days of missed articles"):
+      # every source, FantasyPros included, updates the Mac's streak file; after 2 days of
+      # DISCOVERY_OVERDUE it sends a macOS notification and a Linear comment, once per
+      # source-week, quiet for a source final for the season (config/source_season_end.json).
+      - name: Discovery overdue alert (JEG-1930)
+        if: always() && steps.cfg.outputs.run == 'true' && steps.cfg.outputs.mode == 'write'
+        continue-on-error: true
+        env:
+          LINEAR_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.LINEAR_API_KEY || '' }}
+          OK: ${{ steps.ingest.outcome == 'success' }}
+          ERROR_CODE: ${{ steps.ingest.outputs.error_code }}
+          EVENT_WEEK: ${{ github.event.inputs.week }}
+          SUPABASE_BYTES_CALLER: trade-chart-ingest:discovery-alert
+        run: |
+          alert=""
+          [ "${{ github.ref }}" = "refs/heads/main" ] && alert="--alert"
+          python3 pipelines/discovery_overdue_alert.py record --source ${{ matrix.source }} --ok "$OK" --code "$ERROR_CODE" --week "$EVENT_WEEK" $alert
+
       # Refresh cadence (source-probe.yml, pipelines/source_probe.py): acknowledge
       # the probe fingerprint this run was dispatched for, so the probe stops
       # re-dispatching it, and run the rebuild chain when the content is new.
