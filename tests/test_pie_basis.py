@@ -346,8 +346,13 @@ class LiveDefault(unittest.TestCase):
                     for src in st["included"]:
                         tot = math.fsum(row["adjusted"].get(src) or 0.0 for row in r["rows"].values())
                         self.assertAlmostEqual(tot, target, 6, f"{tag} {src}")
-                    ddf = math.fsum(row["ddf"]["blended"]["value"] for row in r["rows"].values()
-                                    if row["ddf"]["blended"]["value"] is not None)
+                    # On the projections basis (JEG-2063) a projection held for a player is skipped, not
+                    # counted 0 (JEG-2081), so his mean runs over fewer sources and the plain total sits a
+                    # little above the pie. Putting each skipped source back as 0 gives the pie exactly.
+                    used = [row["ddf"]["blended"] for row in r["rows"].values()
+                            if row["ddf"]["blended"]["value"] is not None]
+                    full = max(len(d_["sources"]) for d_ in used) if r["ddf_basis"] == "projections" else None
+                    ddf = math.fsum(d_["value"] * (len(d_["sources"]) / full if full else 1.0) for d_ in used)
                     self.assertAlmostEqual(ddf, target, 6, tag)
                     ratio = target / d["pie"]
                     for key, row in r["rows"].items():

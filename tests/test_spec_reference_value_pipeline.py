@@ -253,9 +253,15 @@ class LiveDump(unittest.TestCase):
                     self.assertEqual(v is None, bv is None)
                     if v is not None:
                         self.assertAlmostEqual(v, bv * ratio, 9, f"{sid} {src} {k}")
-            ddf = sum(r["ddf"]["blended"]["value"] for r in s["rows"].values()
-                      if r["ddf"]["blended"]["value"] is not None)
+            # On the projections basis (JEG-2063) a projection held for a player is skipped, not counted 0
+            # (JEG-2081); putting it back as 0 gives the pie exactly. Every DDF Value scales by the factor.
+            used = {k: r["ddf"]["blended"] for k, r in s["rows"].items() if r["ddf"]["blended"]["value"] is not None}
+            projections = any(set(d["sources"]) & set(pl.PROJECTIONS) for d in used.values())
+            full = max(d["count"] for d in used.values())
+            ddf = sum(d["value"] * (d["count"] / full if projections else 1.0) for d in used.values())
             self.assertAlmostEqual(ddf, 2400.0, 6, sid)
+            for k, d in used.items():
+                self.assertAlmostEqual(d["value"], b["rows"][k]["ddf"]["blended"]["value"] * ratio, 9, f"{sid} {k}")
 
     def test_every_projection_held_is_a_degenerate_week(self):
         # Chain run 573 (2026-10-17, JEG-chain573): the fidelity pulse held
