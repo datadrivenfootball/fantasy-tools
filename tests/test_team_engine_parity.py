@@ -104,7 +104,8 @@ ORACLE = r"""(league) => {
       table[t.name][c] = [fx(cols[c](t)), rank <= a ? 'Strong' : rank <= b ? 'Average' : 'Weak'];
     });
   });
-  const avg = new Map(F.withChartAverage(mine.rows, ['cbs', 'usatoday', 'fantasypros']).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
+  // JEG-1868: two-of-three rule; analystCharts() returns [] when fewer than two are current, matching explore.html.
+  const avg = new Map(F.withChartAverage(mine.rows, DDF.league.analystCharts()).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
   const explore = {};
   mine.rows.forEach(r => { explore[String(r.player_key)] = [fx(r.values.ddf_value), fx(avg.get(String(r.player_key)))]; });
   const partners = {};
