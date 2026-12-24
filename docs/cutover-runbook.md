@@ -105,7 +105,7 @@ description, a historical handoff or a planned action.
   recommendations, picks and worker completion do not grant approval.
   GitHub settings changes are never made by any agent. Write a paste-ready print and give it to Jeremy, who pastes it into his PSpice himself. This holds even when PSpice is the acting coordinator. Do not restart disabled/retired routines,
   including JEG-1173 schedules, without his specific yes.
-- [ ] Approval asks (only for work outside the low-risk auto-merge class) name the PR numbers and are never sent 10 PM to 6 AM Central; an Urgent fix waits for 6 AM if it arises overnight. The 6 AM and 4 PM windows are retired (Jeremy, 2026-11-15 and 2026-11-16).
+- [ ] Approval asks (only for work outside the low-risk auto-merge class) name the PR numbers and are never sent 10 PM to 6 AM Central. That limits questions to Jeremy, not merges: a PR that needs no yes merges at any hour (Jeremy, 2026-12-23). The 6 AM and 4 PM windows are retired (Jeremy, 2026-11-15 and 2026-11-16).
 - [ ] Ask Jeremy only real decisions, one at a time, multiple choice with A
   the recommendation and enough context to decide. Check prior answers first.
   Use `needs-jeremy`/In Review for a blocked decision, with the actual question.
@@ -185,14 +185,14 @@ the batch cap of 7 and the per-batch deploy yes are retired for everything
 that rule covers. The 2026-10-31 history is in `docs/claude-log`.
 
 - **PSpice:** while Claude is out, merge a low-risk PR once the independent
-  review APPROVE and CI are green on its exact head, never 10 PM to 6 AM
-  Central, with no per-PR yes and no separate yes for its automatic Pages
+  review APPROVE and CI are green on its exact head, at any hour,
+  with no per-PR yes and no separate yes for its automatic Pages
   deploy. After each such merge confirm the CI run and deploy on main and
   report on the ticket. Everything else (value math, pipeline, CI/infra,
   migrations, merge-rule PRs, anything high-risk) needs Jeremy's named yes in
   one multiple-choice question, A recommended, and ships alone; engine PRs stay
   one at a time. Urgent work ships alone with normal gates.
-- **Muse:** same rule and overnight restriction as PSpice, obtaining the
+- **Muse:** same rule as PSpice, obtaining the
   independent Codex receipt through PSpice if needed. Merge only through
   GitHub API as `jkb-bur-bot`, with visible Muse attribution,
   `<!-- author: muse -->` and recommend wording in merge comments. A Muse

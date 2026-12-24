@@ -92,6 +92,8 @@ td.walk{font:600 16px var(--mono)}
 td.nm{white-space:normal;min-width:130px}
 td.nm b{font-weight:600}
 .zero{color:var(--muted)}
+.tf-t{color:var(--primary-hover);font:700 11px var(--mono);white-space:nowrap}
+.tf-f{color:var(--attention-text);font:700 11px var(--mono);white-space:nowrap}
 @media(max-width:700px){.wide{display:none}td,th{padding:7px 6px}}
 
 .mb{display:grid;grid-template-columns:minmax(70px,1.2fr) 2fr 56px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
@@ -106,6 +108,13 @@ td.nm b{font-weight:600}
 .kpi span{display:block;font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .cliff{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px}
 .cliff:last-child{border-bottom:0}
+/* Nomination suggestions (JEG-1676, ?beta=nominations only). */
+.noms{list-style:none;margin:0;padding:0}
+.noms li{padding:6px 0;border-bottom:1px solid var(--border)}
+.noms li:last-child{border-bottom:0}
+.nom{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;width:100%;text-align:left;border:0;padding:4px 0;background:none;min-height:40px}
+.nom .muted{font-weight:400}
+.nom .play{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--selected);border-radius:99px;padding:2px 8px}
 .slot{display:grid;grid-template-columns:64px 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
 .slot.open{color:var(--muted);font-style:italic}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}

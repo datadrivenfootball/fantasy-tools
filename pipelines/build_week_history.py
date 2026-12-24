@@ -18,7 +18,8 @@ What an entry holds (one source, one content week):
     cbsros_ppg, rz_ppg), rounded to PPG_DECIMALS as pipelines/bake_players.py
     does.
     Origin: players.json (what the page served) or the Supabase projection
-    tables.
+    tables. Razzball's entry from players.json also lists the players the bake
+    held back (`held`, JEG-2100), so a prior week can tell held from unlisted.
 
 Week coding (docs/week-coding-rules.md): an entry's week comes from its
 CONTENT, never from the request or a label:
@@ -251,6 +252,9 @@ def validate_week_doc(doc: dict, expected_week: int | None = None) -> None:
                 int(k)
                 if not (isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)):
                     raise HistoryError(f"{source}: ppg {k} must be [standard, half_ppr, ppr]")
+            held = entry.get("held", [])
+            if not (isinstance(held, list) and all(isinstance(k, int) and str(k) not in entry["ppg"] for k in held)):
+                raise HistoryError(f"{source}: held must list player keys with no ppg")
         else:
             raise HistoryError(f"{source}: unknown kind {entry.get('kind')!r}")
         if entry.get("fingerprint") != fingerprint(entry):
@@ -349,6 +353,15 @@ def projection_entry(source: str, ppg: dict, snapshot_date: str, origin: str, or
     return entry
 
 
+def held_players(players: dict, source: str) -> list[int] | None:
+    """JEG-2100: the players `source` prices but the bake holds back (Razzball's rz_held, JEG-555, JEG-611), so the
+    week can tell held from unlisted when it is priced as a prior week. None = not known (a players.json from before
+    the bake counted its holds) or a source with no per-player hold; then the entry says nothing."""
+    if source != "razzball" or "n_rz_held" not in (players.get("meta") or {}):
+        return None
+    return sorted(int(p["player_key"]) for p in players.get("players") or [] if p.get("rz_held"))
+
+
 def projection_entries_from_players(players: dict, origin: str) -> list[dict]:
     meta = players.get("meta") or {}
     out = []
@@ -371,7 +384,11 @@ def projection_entries_from_players(players: dict, origin: str) -> list[dict]:
             if all(isinstance(x, (int, float)) and x == x for x in vals):
                 ppg[str(int(p["player_key"]))] = [float(x) for x in vals]
         if ppg:
-            out.append(projection_entry(source, ppg, str(snap), origin, "players.json"))
+            entry = projection_entry(source, ppg, str(snap), origin, "players.json")
+            held = held_players(players, source)
+            if held is not None:
+                entry["held"] = held   # not part of the fingerprint, which is the values only
+            out.append(entry)
     return out
 
 
@@ -404,31 +421,45 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     import sbclient  # the CI shim (pipelines/gh_sbclient.py) or Muse's client
 
     def paged(table, select, order, schema=None):
-        rows, offset = [], 0
+        # Keyset pagination on `id` (UUID primary key) avoids deep-offset
+        # statement timeouts (JEG-2047). Requires the primary sort to be `id`
+        # so that id=gt.{last_id} pages are contiguous in sorted order.
+        if not (order == "id" or order.startswith("id,")):
+            raise ValueError(
+                f"paged() keyset pagination requires order starting with 'id', got {order!r}. "
+                "Use order='id' or order='id,<secondary>' (JEG-2047)."
+            )
+        select_with_id = select if select.startswith("id,") or ",id," in select or select.endswith(",id") else "id," + select
+        rows = []
+        last_id = None
         while True:
-            page = sbclient.get(table, f"?select={select}&order={order}&limit=1000&offset={offset}",
-                                schema=schema) if schema else \
-                sbclient.get(table, f"?select={select}&order={order}&limit=1000&offset={offset}")
+            keyset = f"&id=gt.{last_id}" if last_id else ""
+            qs = f"?select={select_with_id}&order={order}&limit=1000{keyset}"
+            page = sbclient.get(table, qs, schema=schema) if schema else sbclient.get(table, qs)
             rows.extend(page)
             if len(page) < 1000:
                 return rows
-            offset += 1000
+            last_id = page[-1]["id"]
 
     # Every saved version (HISTORY-WEEK-CAPTURE): the ingests write each
     # revision as an immutable bake, so reading the base tables (not the
     # latest-pull view) recovers a version replaced between two chain runs.
-    cols = "source,season,week,scoring,player_key,native_value,source_content_date,pulled_at,bake_id,qb_slots,league_teams,variant"
+    # id included so keyset pagination can read page[-1]["id"] (JEG-2047).
+    cols = "id,source,season,week,scoring,player_key,native_value,source_content_date,pulled_at,bake_id,qb_slots,league_teams,variant"
     grain = f"&season=eq.{SEASON}&league_teams=eq.12&qb_slots=eq.1&variant=eq.as_published"
 
     def published_rows(table, source_filter):
-        rows, offset = [], 0
+        # Keyset pagination on `id` to avoid deep-offset timeouts (JEG-2047).
+        rows = []
+        last_id = None
         while True:
+            keyset = f"&id=gt.{last_id}" if last_id else ""
             page = sbclient.get(table, f"?select={cols}&{source_filter}{grain}"
-                                       f"&order=id&limit=1000&offset={offset}")
+                                       f"&order=id&limit=1000{keyset}")
             rows.extend(page)
             if len(page) < 1000:
                 return rows
-            offset += 1000
+            last_id = page[-1]["id"]
 
     published = (published_rows("source_trade_values", "source=in.(fantasycalc,fantasypros,usatoday)")
                  + published_rows("cbs_trade_values", "source=eq.cbs"))
@@ -605,6 +636,11 @@ def merge(docs: dict[int, dict], candidates: list[dict], content_week: int, log=
             log(f"add {cand['source']} week {week}{' (late, frozen week)' if doc['frozen'] else ''}")
             continue
         if have["fingerprint"] == cand["fingerprint"]:
+            # JEG-2100: the same values, but the holds can be new or changed (a held player has no value). An open
+            # week takes the latest; a frozen week is never edited.
+            if "held" in cand and not doc["frozen"] and have.get("held") != cand["held"]:
+                have["held"] = cand["held"]
+                log(f"holds {cand['source']} week {week}: {len(cand['held'])} player(s)")
             continue
         if doc["frozen"] and same_content_finer(have, cand):
             cand["captured_at"] = _stamp()

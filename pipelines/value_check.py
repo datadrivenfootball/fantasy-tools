@@ -82,7 +82,7 @@ ROOT_OF = {series: root for root, d in SOURCE_DERIVED.items() for series in d["s
 DIAG_ROOT = {**{f"{s}_estimated": s for s in ref.PUBLISHED},
              **{f"{s}_weights": s for s in ref.SOURCES}}
 # League-level comparisons: no single source to blame.
-COMPOSITE_SERIES = ("ddf_inputs", "ddf_weights", "allocation", "pie")
+COMPOSITE_SERIES = ("ddf_inputs", "ddf_basis", "ddf_weights", "allocation", "pie")
 WEIGHT_TOL = 1e-4   # VP-12: 1e-4 on weights
 
 
@@ -488,6 +488,10 @@ def _diff_pipeline(rep: _Report, sid: str, e: dict, r: dict, tol: float) -> None
                 [{"kind": "presence", "detail": "engine reports no valuePipeline diagnostics"}], 0.0)
         return
     _num_map(rep, "pie", sid, {"pie": ep.get("pie")}, {"pie": rp.get("pie")}, tol)
+    # JEG-2063: the family DDF Value averages (charts, or projections under MIN_CURRENT_CHARTS current charts).
+    if ep.get("ddfBasis") is not None or rp.get("ddfBasis") is not None:
+        rep.add("ddf_basis", sid, None, 1, [] if ep.get("ddfBasis") == rp.get("ddfBasis") else
+                [{"kind": "exact", "engine": ep.get("ddfBasis"), "reference": rp.get("ddfBasis")}], 0.0)
     _num_map(rep, "ddf_weights", sid, ep.get("ddfWeights"), rp.get("ddfWeights"), WEIGHT_TOL)
     alloc_m, n = [], 0
     for p in ref.POSITIONS:

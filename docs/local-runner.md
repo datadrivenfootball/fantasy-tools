@@ -124,9 +124,11 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
   action returns the gh token act gets as `GITHUB_TOKEN`, so main publications
   push as Jeremy. Set `DDF_USE_APP_TOKEN=1` to use the real App instead.
 
-## Code merges while CI is down
+## Code merges
 
-Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
+Since 2026-12-23 (JEG-2101) either full gate on the exact head clears a PR: this
+Mac gate, or GitHub's `preview` and `v2-render` (AGENTS.md, Review and merge).
+A Mac failure on that head blocks. A Mac gate that is still running does not.
 
 1. Push your branch and open a PR (not a draft) against main, as usual.
 2. The poller gates it automatically: `ci/local/triggers.py` starts
@@ -134,10 +136,13 @@ Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
    has not moved for 10 minutes, one gate at a time (about 70 minutes each).
    The PR gets a `local-gate` commit status (pending, then success or failure)
    and a comment with every step's result. To gate by hand instead:
-   `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It waits for any running gate.
+   `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It queues behind earlier
+   gates in arrival order, and exits 3 if a gate for the same PR and sha is
+   already waiting or running (see "Gate lock and queue").
 3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
-   open, not a draft, mergeable, and the gate passed at its current head; then
-   it squash-merges with `--admin`, pinned to that commit, one merge at a time.
+   open, not a draft, mergeable, and either gate passed at its current head
+   with no Mac failure there; when GitHub skipped the build and tests as
+   docs-only, every file must be docs. Then it squash-merges with `--admin`, pinned to that commit, one merge at a time.
    Do not call `gh pr merge` directly.
 4. Post the gate result on the Linear ticket.
 
@@ -175,6 +180,64 @@ main" means main's code fails on the same data. Per-test main results are cached
 in `~/ddf-runner/gates/results/main-<main sha>-<snapshot tree>-tests.json`.
 The rule takes effect for PR gates once this change is merged and installed in
 `~/ddf-runner/ci/local/`.
+
+**Chromium launch abort is INFRA (JEG-2005; Jeremy, 2026-12-22, option A):**
+On 2026-12-17 gates started together failed 24 PR heads because headless
+Chromium aborted at launch (`FATAL:mach_port_rendezvous.cc` /
+`bootstrap_check_in`). When a **blocking** step fails and its own log contains
+`mach_port_rendezvous` or `bootstrap_check_in`, `pr-gate.sh` prints `INFRA`,
+waits `DDF_GATE_INFRA_RETRY_DELAY_S` seconds (default 30) and runs that step
+once more. If the retry passes, the gate goes on as normal. If it fails without
+the abort, that is an ordinary `FAIL`. If it aborts again, the step is INFRA:
+when no step really failed, the gate writes a result file starting `infra <sha>`,
+posts the `local-gate` status as `error`, comments `INFRA` on the PR and exits 4.
+A real failure in any step still wins, and the result is `failed`. Result file
+words are now `passed`, `failed` and `infra`; `merge-pr.sh` merges only on
+`passed` and refuses `infra` with a re-gate command. The poller
+(`triggers.py`) gates an `infra` head automatically **once more** (state key
+`gate_infra_retried`); after that it needs a manual re-gate or a new push.
+Non-blocking steps are never retried. Tests:
+`tests/test_local_gate_infra_retry.py` (real `pr-gate.sh` and `merge-pr.sh`
+with a temp HOME, fake `gh` and a fake gate venv python; no browser). Takes
+effect once `pr-gate.sh`, `merge-pr.sh` and `triggers.py` are installed in
+`~/ddf-runner/ci/local/` (copy then rename).
+
+## Draft fast gate (JEG-1955)
+
+A PR that touches **only** draft-lane paths runs a 5-minute draft gate instead
+of the full 80-minute gate. The gate posts the same `local-gate` commit status
+and a PR comment, but with a `draft-lane` result.
+
+**Draft-lane paths** (the PR must change at least one):
+
+| Pattern | Examples |
+|---|---|
+| `app/draft/**` | `app/draft/index.html`, `app/draft/draft-core.js` |
+| `docs/draft-tool/**` | `docs/draft-tool/process.md` |
+| `tests/test_draft_*` | `tests/test_draft_core.py` |
+| `tests/draft_*` | `tests/draft_app_fixture.py` |
+| `tools/draft_*` | `tools/draft_values.mjs` |
+
+**Support paths**, accepted only next to a draft-lane path (Jeremy, 2026-12-23):
+`docs/claude-log/**` and `tests/registry/draft_*`. A PR with only support paths
+takes the full gate.
+
+Any path outside these patterns falls back to the full gate automatically.
+
+**What the draft gate runs** (in order):
+
+1. Registry check: every `tests/registry/*.txt` entry parses and none repeats a
+   Makefile command. A bad entry would stop every shard on main.
+2. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
+3. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
+4. Page render test (`tests/registry/draft_publish.txt`).
+
+The draft gate result file starts `passed draft-lane …`. `merge-pr.sh` accepts
+it only after re-checking that the PR's current file list is still draft-only.
+If a force-push added non-draft paths since the gate ran, `merge-pr.sh` refuses
+and prints the command to run a full gate.
+
+The path rule is pinned in `tests/registry/draft_fast_gate_paths.txt`.
 
 ## Avoiding merge conflicts
 
@@ -236,7 +299,9 @@ lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
   with `ls ~/ddf-runner/locks/run-queue.d`.
 - **Dead waiters are skipped.** A ticket whose pid is gone, or whose pid now
   belongs to a different process (start time differs, as after a reboot), is
-  deleted by the head waiter. A run's EXIT trap removes its own ticket.
+  deleted by the head waiter. A run's EXIT trap removes its own ticket. The
+  head waiter also removes stale `.new.<pid>` temp files left by SIGKILLed
+  waiters (JEG-2036); live pids' temp files are never touched.
 - **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
   when it has had no `pid` for 2 minutes. Only the head does this, so two
   waiters never race to clear and retake it.
@@ -250,6 +315,37 @@ lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
 - Runs already waiting under the old script keep the old first-to-poll loop
   until they finish, so for a short while after an install one of them can
   still start out of order.
+
+## Gate lock and queue (JEG-2017)
+
+PR gates run one at a time under `~/ddf-runner/gates/gate.lock.d` (with a `pid`
+file), separate from the run lock above.
+
+- **Arrival order.** Waiters used to poll `mkdir gate.lock.d` every 15 s, so
+  whichever polled first won: on 2026-12-20/21 gates queued for 7 hours were
+  passed again and again by gates queued minutes earlier. `pr-gate.sh` now
+  sources `run-lock.sh` and points it at its own queue, `gates/gate-queue.d`,
+  so the run-lock rules above (oldest live ticket wins, dead tickets skipped,
+  only the head clears a stale holder, release checks the owner) apply to
+  gates too. See the queue with `ls ~/ddf-runner/gates/gate-queue.d`. Polls
+  every 15 s (`DDF_GATE_LOCK_POLL_S`).
+- **One gate per PR and sha.** A gate claims `gates/gate-claims.d/pr<N>-<sha>`
+  (owner pid and start time) before it queues. A second submission for the
+  same PR and sha, while the first is waiting or running, prints the owner's
+  pid and exits 3 without queueing. A claim whose owner is gone is taken over.
+  The same sha under another PR number, or with no `--pr`, is a separate gate.
+- **Installing a new `pr-gate.sh`.** Copy then rename (as `install.sh` does),
+  never edit in place: a waiting gate is a bash process reading the old file.
+  Waiters from an older `pr-gate.sh` still loop on `mkdir gate.lock.d`. They
+  share the lock, so the same `mkdir` excludes them, but they hold no ticket
+  and can still jump the queue until each has run. One narrow race remains
+  while they exist: if a holder dies and an old waiter and the new head clear
+  its stale lock at the same moment, one can delete the lock the other just
+  took, and two gates run at once. Avoid it by re-queueing the old waiters
+  (kill and resubmit oldest first) or letting them drain before relying on
+  the new order.
+- Tests: `tests/test_local_runner_gate_queue.py` (real `pr-gate.sh`, temp HOME
+  and repo, fake `gh` and python).
 
 ## GitHub token for runner jobs
 
@@ -292,6 +388,19 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 - Chained runs (`gh workflow run` inside a job) start from `$HOME` with a clean
   environment, so they do not inherit the parent's artifact server or
   `GITHUB_*` files.
+
+## Who publishes the site
+
+GitHub Pages is retired (JEG-1748, Jeremy 2026-12-23). The only published copy is
+https://ddf.galleryparkholdings.com, on the Cloudflare Pages project `ddf`.
+
+The repo variable `DDF_DEPLOY_OWNER` says which machine publishes:
+
+- unset or `mac`: this Mac publishes (`deploy-cloudflare.sh`). `pages.yml` on
+  GitHub still builds and checks every commit, but publishes nothing.
+- `github`: `pages.yml` publishes. Stop the Mac's own deploys in the same change;
+  this variable does not stop them. GitHub needs the repo secrets
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first.
 
 ## Reverting when the flag lifts
 

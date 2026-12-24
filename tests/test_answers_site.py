@@ -126,6 +126,29 @@ class CacheKeyTest(unittest.TestCase):
                 (dist / f).write_text("{}" if f.endswith("week-9.json") else "x")
 
 
+class TableTimeoutTest(unittest.TestCase):
+    def test_a_slow_build_finishes_and_a_hung_one_stops(self):
+        """JEG-2114: a full grid took 733 s on a busy Mac; the 900 s limit then killed two live deploys."""
+        import build_answers_pages as bap
+        from unittest import mock
+        self.assertGreaterEqual(bap.TABLES_TIMEOUT_S, 2 * 900)
+        self.assertLess(bap.TABLES_TIMEOUT_S, 60 * 60, "inside the 60-minute pages.yml job")
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(bap.subprocess, "run", return_value=done) as run:
+            bap.write_tables(ROOT / "dist", ROOT / "unused")
+        self.assertEqual(bap.TABLES_TIMEOUT_S, run.call_args.kwargs["timeout"])
+
+    def test_render_tests_wait_for_the_whole_sync(self):
+        """ensure_built() runs the sync, which can include the table build, so its limit has to be the longer one."""
+        import build_answers_pages as bap
+        from unittest import mock
+        self.assertGreater(_render_env.SYNC_TIMEOUT_S, bap.TABLES_TIMEOUT_S)
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(_render_env, "_built", False), mock.patch.object(_render_env.subprocess, "run", return_value=done) as run:
+            _render_env.ensure_built()
+        self.assertEqual(_render_env.SYNC_TIMEOUT_S, run.call_args.kwargs["timeout"])
+
+
 class PartialCacheTest(unittest.TestCase):
     def test_partial_grid_is_not_complete(self):
         import tempfile

@@ -8,11 +8,11 @@
    "selector": "script#prompt-text",
    "replace_file": "prompts/ai-prompt.txt",
    "private_sha256": {
-    "index.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
-    "values.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
-    "find.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c",
-    "connect.html": "426219e709b8586c384200071bc231389d13b5f20b884589713575cab46fac03",
-    "ai.html": "5a4a0ef0c7db5ed695be667564cb4ae5ebcf1af951b9e29527d918aa76f2a11c"
+    "index.html": "bfd96ce2d2cde237ec3cbdd9ea7712476203b8af7a085eaeba6e9e9878b42fb6",
+    "values.html": "bfd96ce2d2cde237ec3cbdd9ea7712476203b8af7a085eaeba6e9e9878b42fb6",
+    "find.html": "bfd96ce2d2cde237ec3cbdd9ea7712476203b8af7a085eaeba6e9e9878b42fb6",
+    "connect.html": "63782250bc77dd13ce6cc8626ca26811f6ad9935e45c83d162e5542af0f20c26",
+    "ai.html": "bfd96ce2d2cde237ec3cbdd9ea7712476203b8af7a085eaeba6e9e9878b42fb6"
    },
    "count": {
     "index.html": 1,
@@ -164,7 +164,7 @@
   },
   {
    "id": "analytics.hosts",
-   "find": "var HOSTS = ['ddf.galleryparkholdings.com', 'datadrivenfootball.github.io'];",
+   "find": "var HOSTS = ['ddf.galleryparkholdings.com'];",
    "replace": "var HOSTS = [];",
    "count": {
     "analytics.js": 1
@@ -1068,16 +1068,16 @@
   {
    "id": "find-engine.chart-keys-analyst",
    "find": "      chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
-   "replace": "      perceivedKeys: undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
+   "replace": "      chartKeys: ctx.gate, gateKeys: ctx.gate, z: f.FIT_Z} : null;",
    "count": {
     "find-engine.js": 1
    },
-   "decision": "section 3 removal: ctx.analyst in fitCtx; C2 2026-12-11"
+   "decision": "section 3 removal: ctx.analyst in fitCtx; JEG-1968: public passes chartKeys explicitly (ctx.gate); C2 2026-12-11"
   },
   {
    "id": "find-engine.pickups-chart-keys",
    "find": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: w.rosterSizeOf(ctx.shape),",
-   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, perceivedKeys: null, rosterSize: w.rosterSizeOf(ctx.shape),",
+   "replace": "    var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.gate, rosterSize: w.rosterSizeOf(ctx.shape),",
    "count": {
     "find-engine.js": 1
    },
@@ -1113,7 +1113,7 @@
   {
    "id": "ddf-why.pct-chart-keys",
    "find": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, chartKeys: ctx.analyst || undefined});",
-   "replace": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, perceivedKeys: ctx.mkt || undefined});",
+   "replace": "      var octx = Object.assign({}, ctx, {senderKey: k.our, partnerKey: k.market, chartKeys: ctx.gate});",
    "count": {
     "ddf-why.js": 1
    },
@@ -1185,7 +1185,7 @@
   {
    "id": "ddf-why.explain-chart-keys",
    "find": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
-   "replace": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, perceivedKeys: ctx.mkt || undefined, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
+   "replace": "      {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: k.our, marketKey: k.market, chartKeys: ctx.gate, gateKeys: ctx.gate || undefined, z: f.FIT_Z});",
    "count": {
     "ddf-why.js": 1
    },
@@ -1193,7 +1193,7 @@
   },
   {
    "id": "tradechart.rm-basis-note",
-   "find": "\n  /* R7-CX-03: the reader's value basis (Values > Overrides, \"What DDF Value is built from\"), read from the engine the\n     same way the Overrides tab does (DDF.engine.basisInfo); '' at the default. No computation. */\n  function basisNote(){\n    var E = window.DDF && window.DDF.engine, b = E && E.basisInfo ? E.basisInfo() : null;\n    if(!b || b.isDefault) return '';\n    if(b.fellBackToDefault) return ' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';\n    var names = {cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc'};\n    (b.sourceStates || []).forEach(function(s){ if(!names[s.key]) names[s.key] = s.label; });\n    var nm = function(k){ return names[k] || k; };\n    if(b.mode === 'single') return ' Your current basis is ' + nm(b.source) + ' only, so the DDF Value shown here is ' + nm(b.source) + '’s adjusted value.';\n    var pc = b.percents || {}, keys = Object.keys(pc).filter(function(k){ return pc[k] > 0; }).sort(function(x, y){ return pc[y] - pc[x]; });\n    return ' Your current basis is a blend (' + keys.map(function(k){ return pc[k] + '% ' + nm(k); }).join(' + ') + '), so the DDF Value shown here is that weighted average of their adjusted values.';\n  }\n",
+   "find": "\n  /* R7-CX-03: the reader's value basis (Values > Overrides, \"What DDF Value is built from\"), read from the engine the\n     same way the Overrides tab does (DDF.engine.basisInfo); '' at the default. No computation. */\n  function basisNote(){\n    var E = window.DDF && window.DDF.engine, b = E && E.basisInfo ? E.basisInfo() : null;\n    /* JEG-2102: while DDF Value is on projections, \"By default ... the four charts\" needs its exception first */\n    var m = E && E.meta ? E.meta() : null, now = m && m.ddfText && m.ddfText.exception ? ' ' + m.ddfText.exception : '';\n    if(!b || b.isDefault) return now;\n    if(b.fellBackToDefault) return now + ' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';\n    var names = {cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc'};\n    (b.sourceStates || []).forEach(function(s){ if(!names[s.key]) names[s.key] = s.label; });\n    var nm = function(k){ return names[k] || k; };\n    if(b.mode === 'single') return now + ' Your current basis is ' + nm(b.source) + ' only, so the DDF Value shown here is ' + nm(b.source) + '’s adjusted value.';\n    var pc = b.percents || {}, keys = Object.keys(pc).filter(function(k){ return pc[k] > 0; }).sort(function(x, y){ return pc[y] - pc[x]; });\n    return now + ' Your current basis is a blend (' + keys.map(function(k){ return pc[k] + '% ' + nm(k); }).join(' + ') + '), so the DDF Value shown here is that weighted average of their adjusted values.';\n  }\n",
    "replace": "  function basisNote(){ return ''; }\n",
    "count": {
     "tradechart.js": 1
@@ -1328,7 +1328,7 @@
   },
   {
    "id": "find.your-valuation-tooltip",
-   "find": "<span role=\"note\">Which values to judge your side of an offer with. DDF is our blended value: the average of four trade charts, adjusted to your league. DDF (Projection based) builds value from projected points instead. Analyst charts is the average of the CBS Sports, USA Today and FantasyPros published values (analysts' trade charts). Live market (FantasyCalc) reflects live market activity: what people actually pay in trades. You can also pick a single analyst chart or a projection source. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
+   "find": "<span role=\"note\">Which values to judge your side of an offer with. DDF is our blended value: the average of four trade charts, adjusted to your league.<span data-ddf-basis-notice=\"exception\" hidden></span> DDF (Projection based) builds value from projected points instead.<span data-ddf-basis-notice=\"same\" hidden></span> Analyst charts is the average of the CBS Sports, USA Today and FantasyPros published values (analysts' trade charts). Live market (FantasyCalc) reflects live market activity: what people actually pay in trades. You can also pick a single analyst chart or a projection source. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
    "replace": "<span role=\"note\">Which values to judge your side of an offer with. DDF is our value, adjusted to your league. {{public.market_notice}} Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
    "count": {
     "find.html": 1
@@ -1347,7 +1347,7 @@
   },
   {
    "id": "find.their-valuation-tooltip",
-   "find": "<span role=\"note\">Which values to judge their side with. Analyst charts is the average of the CBS Sports, USA Today and FantasyPros published values (analysts' trade charts). Live market (FantasyCalc) reflects live market activity: what people actually pay in trades. DDF is our blended value. DDF (Projection based) builds value from projected points. You can also pick a single analyst chart or a projection source. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
+   "find": "<span role=\"note\">Which values to judge their side with. Analyst charts is the average of the CBS Sports, USA Today and FantasyPros published values (analysts' trade charts). Live market (FantasyCalc) reflects live market activity: what people actually pay in trades. DDF is our blended value. DDF (Projection based) builds value from projected points.<span data-ddf-basis-notice=\"same\" hidden></span> You can also pick a single analyst chart or a projection source. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
    "replace": "<span role=\"note\">Which values to judge their side with. {{public.market_notice}} DDF is our value. Think a player is worth more or less? <a href=\"values.html#overrides\">Set your own value</a>.</span>",
    "count": {
     "find.html": 1
@@ -1375,12 +1375,12 @@
   },
   {
    "id": "find.min-charts-filter",
-   "find": "<label for=\"min-charts\">Public charts agree</label><details class=\"info\"><summary aria-label=\"About Public charts agree\">&#9432;</summary><span role=\"note\" id=\"min-charts-note\">Keeps offers where at least this many public trade charts rate the trade even or better for them.</span></details></span><select id=\"min-charts\"><option value=\"0\" selected>Any</option><option value=\"2\">2 or more</option><option value=\"3\">3 or more</option><option value=\"4\">4 of 4</option></select></div>",
-   "replace": "<label for=\"consensus\">Agreement</label><details class=\"info\"><summary aria-label=\"About Agreement\">&#9432;</summary><span role=\"note\" id=\"consensus-note\">How fair the offer looks to the other manager.</span></details></span><select id=\"consensus\"><option value=\"\" selected>Any</option><option value=\"high\">High</option><option value=\"medium\">Medium</option><option value=\"low\">Low</option></select></div>",
+   "find": "<div class=\"ff\"><span class=\"ffl\"><label for=\"min-charts\">Public charts agree</label><details class=\"info\"><summary aria-label=\"About Public charts agree\">&#9432;</summary><span role=\"note\" id=\"min-charts-note\">Keeps offers where at least this many public trade charts rate the trade even or better for them.</span></details></span><select id=\"min-charts\"><option value=\"0\" selected>Any</option><option value=\"2\">2 or more</option><option value=\"3\">3 or more</option><option value=\"4\">4 of 4</option></select></div>",
+   "replace": "",
    "count": {
     "find.html": 1
    },
-   "decision": "section 3 removal: 'Public charts agree', 'trade charts' in min-charts filter; C2 2026-12-11"
+   "decision": "JEG-1968: Agreement filter hidden in public build (no agreement server; every offer's Agreement is null, selecting any non-Any option empties Find). section 3 removal: 'Public charts agree', 'trade charts' in min-charts filter; C2 2026-12-11"
   },
   {
    "id": "find.rm-charts-link-css",
@@ -1484,12 +1484,21 @@
   },
   {
    "id": "find-page.constraints-agreement",
-   "find": "\"; public charts agreeing: \"",
-   "replace": "\"; Agreement: \"",
+   "find": "\"; public charts agreeing: \" + optText(\"min-charts\") + ",
+   "replace": "",
    "count": {
     "find-page.js": 1
    },
-   "decision": "spec section 2 row 28: the filter is Agreement (High / Medium / Low)"
+   "decision": "JEG-1968: the Agreement filter is not in the public find.html, so nothing may read it on load"
+  },
+  {
+   "id": "find-page.filter-list",
+   "find": "\"sort\", \"min-charts\"]",
+   "replace": "\"sort\"]",
+   "count": {
+    "find-page.js": 2
+   },
+   "decision": "JEG-1968: the Agreement filter is not in the public find.html, so nothing may read it on load"
   },
   {
    "id": "find-page.chip-agreement",
@@ -1505,7 +1514,7 @@
    "find": "\"min-charts\"",
    "replace": "\"consensus\"",
    "count": {
-    "find-page.js": 5
+    "find-page.js": 2
    },
    "decision": "spec section 3 find: #min-charts becomes #consensus"
   },
@@ -1720,7 +1729,7 @@
   },
   {
    "id": "team.caption",
-   "find": "Every team in the league with starter and roster value on DDF and on the analyst charts; select a row to see that team",
+   "find": "Every team in the league with starter and roster value on DDF<span class=\"analyst-only\"> and on the analyst charts</span>; select a row to see that team",
    "replace": "Every team in the league with starter and roster value on DDF; select a row to see that team",
    "count": {
     "team.html": 1
@@ -1729,7 +1738,7 @@
   },
   {
    "id": "team.th-starter-analyst",
-   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that does not run this week leaves the player out of this column.</span></details></th>",
+   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th>",
    "replace": "",
    "count": {
     "team.html": 1
@@ -1765,7 +1774,7 @@
   },
   {
    "id": "team.rank-line",
-   "find": " in starter value on DDF, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts. The bars below",
+   "find": " in starter value on DDF${row.analystHeld ? '' : `, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts`}. The bars below",
    "replace": " in starter value on DDF. The bars below",
    "count": {
     "team.html": 1
@@ -1828,7 +1837,7 @@
   },
   {
    "id": "team.overview-ranks",
-   "find": " in starter value on DDF (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts).",
+   "find": " in starter value on DDF${r.analystHeld ? '' : ` (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts)`}.",
    "replace": " in starter value on DDF.",
    "count": {
     "team.html": 1

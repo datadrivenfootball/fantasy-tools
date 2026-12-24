@@ -10,6 +10,7 @@
   'use strict';
 
   /*<private>*/var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
+  var PROJECTIONS = ['espn', 'cbsros', 'razzball'];
   var LABELS = {
     cbs: 'CBS Sports', usatoday: 'USA Today', fantasypros: 'FantasyPros', fantasycalc: 'FantasyCalc',
     espn: 'ESPN', cbsros: 'CBS rest of season', razzball: 'Razzball'
@@ -19,6 +20,71 @@
   var finite = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
 
   function engine() { return window.DDF && window.DDF.engine ? window.DDF.engine : null; }
+
+  /* ---- the engine, started on demand (JEG-1762) ----
+     learn.html keeps the engine (its hidden page, scripts and data islands, as build_root_pages.py injects it) in
+     <template id="learn-engine"> so the Writing tab loads without it. boot() puts it into the page once and runs its
+     scripts in document order: the external ones are all requested at once and run in order (async = false), and an
+     inline script runs once every external script before it has run. That is the order those inline scripts relied
+     on when the parser ran them (some wait for DOMContentLoaded, i.e. for the deferred engine scripts, before reading
+     window.TradeValueProductData). Its data files are fetched up front (see below), so they download in parallel too.
+     A page without the template (the engine already in the page) boots at once. */
+  var booting = null, pendingRebuild = [];
+  function runScript(old) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      Array.prototype.forEach.call(old.attributes, function (a) { if (a.name !== 'type') s.setAttribute(a.name, a.value); });
+      if (old.src) {
+        s.async = false;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { reject(new Error('could not load ' + old.getAttribute('src'))); };
+      } else {
+        s.text = old.text;
+      }
+      old.replaceWith(s);
+      if (!old.src) resolve();
+    });
+  }
+  function boot() {
+    if (booting) return booting;
+    var tpl = document.getElementById('learn-engine');
+    if (!tpl || !tpl.content) {
+      booting = Promise.resolve();
+    } else {
+      var frag = document.importNode(tpl.content, true);
+      var js = Array.prototype.filter.call(frag.querySelectorAll('script'), function (s) {
+        var t = (s.getAttribute('type') || '').trim().toLowerCase();
+        return !t || t === 'text/javascript' || t === 'application/javascript';
+      });
+      js.forEach(function (s) { s.setAttribute('type', 'text/x-learn-engine'); });   // inert until run below
+      /* The engine data preloads the builder puts beside the engine become plain fetches, started once the fetch-share
+         shim has run (below): the engine's own fetches of the same URLs reuse them, so the data still downloads in
+         parallel with the scripts, and Chrome does not report a preload the slow engine reads more than a few seconds
+         later (on a throttled phone it did, four times). */
+      var data = Array.prototype.map.call(frag.querySelectorAll('link[rel="preload"][as="fetch"]'), function (l) {
+        var href = l.getAttribute('href');
+        l.remove();
+        return href;
+      });
+      tpl.replaceWith(frag);
+      var before = [];   // every script so far, in order
+      js.forEach(function (s) {
+        if (s.src) before.push(runScript(s));
+        else if (!before.length) before.push(runScript(s));   // nothing before it (the fetch-share shim): run it now
+        else before.push(Promise.all(before.slice()).then(function () { return runScript(s); }));
+      });
+      data.forEach(function (href) { window.fetch(href).catch(function () {}); });
+      booting = Promise.all(before);
+    }
+    booting = booting.then(function () {
+      var E = engine();
+      if (!E) throw new Error('engine missing');
+      pendingRebuild.splice(0).forEach(function (fn) { if (E.on) E.on(fn); });
+      if (window.DDF.startDdfBasisNotice) window.DDF.startDdfBasisNotice();   // site.js looked for the engine before it was here
+      return E;
+    });
+    return booting;
+  }
 
   /* ---- settings ---- */
   function rosterLabel(r) {
@@ -41,6 +107,22 @@
     return e && e[pk] ? e[pk].path || null : null;
   }
 
+  /* JEG-2102: what each projection gives one player in DDF Value, read from the engine's own list of the sources it
+     averaged for him (ddfByVersion.blended.sources), so the shown sum has the engine's divisor.
+       value  averaged at its adjusted value
+       zero   averaged as 0: it prices his position but does not project him (JEG-2081)
+       held   not averaged: held for the week, or our hold on this one number (rz_held)
+       none   not averaged for another reason (it does not price the position, or whether he is held is unknown) */
+  function projectionParts(inputs, heldInputs, averaged, sources, row, earlier) {
+    return PROJECTIONS.filter(function (s) { return inputs.indexOf(s) >= 0 || heldInputs.indexOf(s) >= 0; }).map(function (s) {
+      var adj = sources[s] ? sources[s].adjusted : null;
+      if (heldInputs.indexOf(s) >= 0) return { source: s, state: 'held', value: null, week: true };
+      if (averaged.indexOf(s) >= 0) return adj === null ? { source: s, state: 'zero', value: 0 } : { source: s, state: 'value', value: adj };
+      if (s === 'razzball' && row.rz_held && !earlier) return { source: s, state: 'held', value: null, week: false };
+      return { source: s, state: 'none', value: null };
+    });
+  }
+
   /* ---- snapshot of the engine's current build ---- */
   function snapshot() {
     var E = engine();
@@ -53,9 +135,19 @@
     var comp = C.getCompositeInputs ? C.getCompositeInputs() : null;
     var rows = C.getAllRows();
 
-    /* Charts in the DDF Value this week (a held chart is left out, never counted as zero). */
-    var inputs = (comp && comp.inputs) || CHARTS;
-    var charts = CHARTS.filter(function (k) { return inputs.indexOf(k) >= 0; });
+    /* What DDF Value averages this week, from the engine: the trade charts, or the projections while too few charts are
+       current (JEG-2102). `inputs` leaves a held source out, never counts it as zero (getCompositeInputs().series);
+       `heldInputs` names the held projections. `charts` is the charts publishing now, on either basis. */
+    var family = meta.ddfBasis === 'projections' ? 'projection' : 'chart';
+    var FAMILY = family === 'projection' ? PROJECTIONS : CHARTS;
+    var SOURCES = family === 'projection' ? PROJECTIONS.concat(CHARTS) : CHARTS;
+    var used = (comp && (comp.series || comp.inputs)) || FAMILY, held = (comp && comp.held) || [];
+    var inputs = FAMILY.filter(function (k) { return used.indexOf(k) >= 0; });
+    var heldInputs = family === 'projection' ? PROJECTIONS.filter(function (k) { return inputs.indexOf(k) < 0 && (held.indexOf(k) >= 0 || ((comp && comp.inputs) || []).indexOf(k) >= 0); }) : [];
+    /* Projections left out because they have not posted this week yet (nothing is carried forward). */
+    var lateInputs = family === 'projection' && !meta.earlierWeek ? ((comp && comp.excluded) || []).filter(function (e) { return e.notPublished && PROJECTIONS.indexOf(e.key) >= 0; }).map(function (e) { return e.key; }) : [];
+    var chartComp = family === 'projection' && C.getCompositeInputs ? C.getCompositeInputs('ddf_value_charts') : null;
+    var charts = family === 'chart' ? inputs : CHARTS.filter(function (k) { return chartComp && (chartComp.series || []).indexOf(k) >= 0; });
 
     var factor = {}, factorTotals = {};
     var players = [];
@@ -69,13 +161,13 @@
       if (ddf === null) return;
       var irow = (ins.rows && ins.rows[pk]) || {};
       var sources = {};
-      CHARTS.forEach(function (s) {
+      SOURCES.forEach(function (s) {
         var p = ins.players && ins.players[s] && ins.players[s][pk];
         /* Indexed and adjusted come from the engine's row: a chart that does not list a player can still carry a
            real 0 there, and DDF Value averages it. Only the published value is missing (null) then. */
         var idx = finite(irow.indexed && irow.indexed[s]), adj = finite(irow.adjusted && irow.adjusted[s]);
         if (!p && idx === null && adj === null) { sources[s] = null; return; }
-        if (factor[s] === undefined) {
+        if (factor[s] === undefined && CHARTS.indexOf(s) >= 0) {
           var pm = C.getPublishedMath(row.player_key, s);
           factor[s] = pm ? finite(pm.factor) : null;
           /* The factor's own two totals, over the same players (the ones the chart lists; estimates excluded). */
@@ -91,6 +183,7 @@
         player_key: row.player_key, name: row.name, pos: row.pos, team: row.team || '',
         ddf: ddf, tier: row.ddfTier || null,
         ddfSources: (blended.sources || []).slice(),
+        parts: family === 'projection' ? projectionParts(inputs, heldInputs, blended.sources || [], sources, row, !!meta.earlierWeek) : null,
         override: overridden ? finite(row.values && row.values.ddf_value) : null,
         overrideSet: overridden,
         sources: sources
@@ -104,7 +197,7 @@
     var perSlot = pie !== null && settings.teams && startSlots ? pie / (settings.teams * startSlots) : null;
 
     var srcMeta = {};
-    CHARTS.forEach(function (s) {
+    SOURCES.forEach(function (s) {
       var ps = (ins.players && ins.players[s]) || {};
       var keys = Object.keys(ps);
       var totals = { published: 0, indexed: 0, adjusted: 0 };
@@ -119,16 +212,17 @@
       srcMeta[s] = {
         key: s, label: LABELS[s], players: keys.length, listed: keys.length - filled, filledIn: filled,
         totals: totals, factor: factor[s] === undefined ? null : factor[s], factorTotals: factorTotals[s] || null,
-        inDdf: charts.indexOf(s) >= 0, excludedReason: excluded ? excluded.reason : null
+        inDdf: inputs.indexOf(s) >= 0, excludedReason: excluded ? excluded.reason : null
       };
     });
 
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
+        ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
       pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
       startSlots: startSlots,
-      charts: charts,
+      family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
       sources: srcMeta,
       players: players,
@@ -440,7 +534,7 @@
     players.forEach(function (p, i) { p.rank = i + 1; });
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, ddfBasis: meta.ddfBasis || null },
       players: players,
       overrides: players.filter(function (p) { return p.overrideSet; }).length
     };
@@ -490,11 +584,10 @@
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
   function load(settings) {
-    var E = engine();
-    if (!E) return Promise.reject(new Error('engine missing'));
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return E.ready.then(function (C) {
+    </public>*/return boot().then(function (E) { return E.ready; }).then(function (C) {
+      var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
       if (settings) applyHere(C, settings);
@@ -511,9 +604,11 @@
   window.DDFLearnEngine = {
     /*<private>*/CHARTS: CHARTS, LABELS: LABELS, /*</private>*/SCORING_LABEL: SCORING_LABEL,
     load: load, snapshot: snapshot, /*<private>*/health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,/*</private>*/
-    rosterLabel: rosterLabel, onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); }/*</private>*//*<public>function (fn) {
+    rosterLabel: rosterLabel, boot: boot,
+    onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); else pendingRebuild.push(fn); }/*</private>*//*<public>function (fn) {
+      var settled = function () { var E = engine(); if (!pending && !(E.status && E.status().state === 'working')) fn(); };
       var E = engine();
-      if (E && E.on) E.on(function () { if (!pending && !(E.status && E.status().state === 'working')) fn(); });
+      if (E && E.on) E.on(settled); else pendingRebuild.push(settled);
     }</public>*/
   };
 })();
