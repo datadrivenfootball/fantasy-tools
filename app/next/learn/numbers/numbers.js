@@ -948,7 +948,9 @@
     }, function (err) {
       setBusy(false);
       console.warn('Numbers: ', err);
-      $('nx-error').hidden = false;
+      /*<private>*/$('nx-error').hidden = false;/*</private>*//*<public>// no values for the league: site.js's message says so (JEG-2161), and going back to settings that worked loads again
+      loadedQuery = '';
+      $('nx-error').hidden = !!(window.DDF.engine && window.DDF.engine.status().state === 'unavailable');</public>*/
       throw err;
     });
     loading = { key: key, p: p };

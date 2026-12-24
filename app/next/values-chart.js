@@ -34,7 +34,7 @@ function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings
  SLOTS.forEach(([k])=>{const i=$('slot-'+k);if(i&&document.activeElement!==i)i.value=st.roster[k]});
  $('star-legend').hidden=!D.some(p=>p.star)}
 function applySetting(partial,what){const e=E();if(!e||!e.controls())return;
- try{e.apply(partial);$('set-status').textContent=what+' updated. Every value on this page is recomputed.'}catch(err){$('set-status').textContent='That setting was not accepted.'}}
+ try{e.apply(partial);$('set-status').textContent=what+/*<private>*/' updated. Every value on this page is recomputed.'/*</private>*//*<public>' updated.'</public>*/}catch(err){$('set-status').textContent='That setting was not accepted.'}}
 $('set-scoring').addEventListener('change',()=>applySetting({scoring:$('set-scoring').value},'Scoring'));
 $('set-teams').addEventListener('change',()=>applySetting({teams:+$('set-teams').value},'Teams'));
 $('set-sf').addEventListener('change',()=>applySetting({superflex:$('set-sf').checked},'Superflex'));

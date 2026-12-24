@@ -20,6 +20,9 @@ For each HTML page in config/public_build/manifest.json:
 
 All four categories are collected before asserting, so none can hide another.
 
+JEG-2161 adds the league the public site has no values for (3 QB): every page that shows values says so, and shows none of
+the empty lists or untrue lines it had in their place.
+
 Skipped when dist-public/ is absent or Playwright is unavailable; PUBLIC_BUILD_REQUIRED=1 (the
 gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
@@ -48,6 +51,22 @@ SLEEPER_FX = ROOT / "tests" / "fixtures" / "sleeper"
 SLEEPER_LEAGUE = "100000000000000001"
 MANIFEST = bps.load_manifest()
 HTML_PAGES = MANIFEST["pages"]  # ["index.html", "values.html", ...]
+
+# JEG-2161. Each page that shows player values, with words it showed (or a part it left empty) for a league with no values.
+VALUE_PAGES = {
+    "values.html": "Player rank", "find.html": "rosters are not populated", "build.html": "No player added yet",
+    "team.html": "0.0", "explore.html": "Add your league first", "partners.html": "No clear match yet",
+    "waivers.html": "No available players entered", "learn.html": "could not be loaded",
+}
+# These load the engine for player names or settings and show no value. compare.html only forwards to values.html.
+NO_VALUE_PAGES = {"settings.html", "connect.html", "teams.html", "compare.html"}
+IN_GRID_CELL = "ppr-12-sf0-q1w2f1-b7"
+NO_TABLE_TEXT = ("We do not have player values for this league setup: 12 teams, 3 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 7 bench. "
+                 "Check your league settings")
+FAILED_TEXT = "The player values did not load. Reload the page to try again."
+WORKING_TEXT = "Working out the numbers"
+READY_TEXT = "The player values are ready."   # heard, not seen
+NOTE = "[data-ddf-values-state]"
 
 # External hosts the public site is allowed to contact.  Taken verbatim from
 # pipelines/public_privacy.py ALLOWED_HOSTS (the checker uses the same set).
@@ -303,6 +322,148 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                if not (k.isalnum() and len(v) == 3 and all(isinstance(x, str) for x in v) and v[0]
                        and re.fullmatch(r"[A-Z/]{0,5}", v[1]) and re.fullmatch(r"[A-Z]{0,3}", v[2]))}
         self.assertEqual(odd, {})
+
+    # ---- JEG-2161: a league with no values ----
+
+    def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None):
+        """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
+        standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503."""
+        cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
+        people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
+        best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
+        teams = [{"id": f"t{i}", "name": f"Team {i + 1}", "entries": [
+            {"key": int(k), "name": people[k][1], "pos": people[k][2]} for k in best[i::12]]} for i in range(12)]
+        stored = {
+            "ddf.v2.league-settings": {"v": 1, "scoring": "ppr", "teams": 12, "roster": {
+                "QB": qb, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "BENCH": 7, "K": 1, "DST": 1}},
+            "ddf.v2.workspaces": {"v": 1, "activeId": "w", "workspaces": [
+                {"id": "w", "name": "L", "myTeamId": "t0", "teams": teams}]},
+        }
+        context = self.browser.new_context(viewport={"width": width, "height": 900})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.add_init_script("Object.entries(%s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));"
+                             % json.dumps(stored))
+        if server:
+            page.add_init_script("window.DDF = {publicServer: {cell: %s, agreement: () => Promise.resolve(null)}};" % server)
+        page.route(lambda url: not url.startswith(self.base), lambda route: route.fulfill(status=204, body=b""))
+        if break_file:
+            page.route(lambda url: f"/data/{break_file}" in url, lambda route: route.fulfill(status=503, body=b""))
+        page.goto(f"{self.base}/{name}" + ("#numbers/trace" if name == "learn.html" else ""), wait_until="load", timeout=30000)
+        return page
+
+    def _wait_note(self, page, text: str):
+        """Wait for the message, then return it as it reads on the page."""
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        try:
+            page.wait_for_function(
+                "([q, t]) => { const e = document.querySelector(q); return e && e.textContent.trim() === t; }",
+                arg=[NOTE, text], timeout=10000)
+        except PlaywrightTimeout:
+            self.fail(f"{page.url}: no message {text!r}; it has {page.locator(NOTE).all_text_contents()}")
+        self.assertTrue(page.is_visible(NOTE), page.url)
+
+    def test_every_value_page_has_a_message_place(self):
+        """A page that loads the engine either has the message element, empty and announced, or shows no value."""
+        engine = {n for n in HTML_PAGES if "ddf-engine-public.js" in (self.pub / n).read_text(encoding="utf-8")}
+        self.assertEqual(engine - NO_VALUE_PAGES, set(VALUE_PAGES))
+        for name in VALUE_PAGES:
+            html = (self.pub / name).read_text(encoding="utf-8")
+            self.assertEqual(len(re.findall(r'<p data-ddf-values-state(?:="unavailable")? role="status"></p>', html)), 1, name)
+
+    def test_no_values_message(self):
+        """A 3-QB league the server does not answer for: every value page says so and drops what it cannot fill."""
+        for name, gone in VALUE_PAGES.items():
+            for width in (1280, 375):
+                with self.subTest(page=name, width=width):
+                    page = self._open(name, width=width)
+                    self._wait_note(page, NO_TABLE_TEXT)
+                    self.assertEqual(page.get_attribute(f"{NOTE} a", "href"), "settings.html")
+                    text = page.inner_text("body")
+                    self.assertNotIn(gone.lower(), text.lower())
+                    self.assertEqual(pp.banned_findings(f"render:{name}", _UI_COUNTER_RE.sub("", page.inner_text("main"))), [])
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0, "scrolls sideways")
+                    page.context.close()
+
+    def test_priced_league_shows_no_message(self):
+        """The same league with 1 QB is in the grid: values, no message, nothing hidden."""
+        for name in VALUE_PAGES:
+            with self.subTest(page=name):
+                page = self._open(name, qb=1)
+                page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
+                page.wait_for_timeout(500)   # past the wait before the working line
+                self.assertIn(page.text_content(NOTE), ("", READY_TEXT))   # a load slower than 400 ms showed the working line
+                self.assertLessEqual(page.evaluate("q => document.querySelector(q).getBoundingClientRect().height", NOTE), 1)
+                self.assertFalse(page.evaluate("document.documentElement.hasAttribute('data-ddf-no-values')"))
+                page.context.close()
+
+    def test_working_then_values(self):
+        """The working line shows while the server has not answered, then its values replace the line, which says so once."""
+        cell = (self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8")
+        server = "() => new Promise(done => { window.answerCell = () => done(%s); })" % cell
+        page = self._open("values.html", server=server)
+        self._wait_note(page, WORKING_TEXT)
+        self.assertFalse(page.is_visible("#panel-chart"))
+        page.evaluate("answerCell()")
+        page.wait_for_selector("#panel-chart", state="visible", timeout=10000)
+        page.wait_for_function("() => document.querySelectorAll('#panel-chart tbody tr').length > 20", timeout=10000)
+        self.assertGreater(page.evaluate("document.querySelector('#vchart').getBoundingClientRect().width"), 300)
+        self.assertEqual(page.text_content(NOTE), READY_TEXT)
+        self.assertLessEqual(page.evaluate("q => document.querySelector(q).getBoundingClientRect().width", NOTE), 1)
+        page.context.close()
+
+    def test_changing_settings_on_values(self):
+        """Values, Customize: to 3 QB and back. Nothing claims new values while there are none, and they return."""
+        page = self._open("values.html", qb=1)
+        page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
+        slot = "() => { const i = document.getElementById('slot-QB'); i.value = %d; i.dispatchEvent(new Event('input', {bubbles: true})); }"
+        page.evaluate(slot % 3)
+        self._wait_note(page, NO_TABLE_TEXT)
+        self.assertEqual(page.text_content("#set-status"), "QB slots updated.")
+        page.evaluate(slot % 1)
+        page.wait_for_selector("#panel-chart", state="visible", timeout=10000)
+        page.wait_for_function("() => document.querySelectorAll('#panel-chart tbody tr').length > 20", timeout=10000)
+        page.context.close()
+
+    def test_a_message_is_announced_once(self):
+        """The engine reports 'working' again when it moves from the grid file to the league's own; the words change once."""
+        page = self._open("values.html", server="() => new Promise(() => {})")
+        self._wait_note(page, WORKING_TEXT)
+        writes = page.evaluate("""q => new Promise(done => {
+            const el = document.querySelector(q); let n = 0;
+            new MutationObserver(list => { n += list.length; }).observe(el, {childList: true, characterData: true, subtree: true});
+            window.dispatchEvent(new CustomEvent('ddf-values-state', {detail: DDF.engine.status()}));
+            setTimeout(() => done(n), 800); })""", NOTE)
+        self.assertEqual(writes, 0)
+        page.context.close()
+
+    def test_values_that_do_not_load(self):
+        """A failed file or server is not blamed on the league, unless no table exists for the league."""
+        for name in ("values.html", "learn.html"):
+            for broken in ("grid.json", f"{IN_GRID_CELL}.json"):
+                with self.subTest(page=name, broken=broken):
+                    page = self._open(name, qb=1, break_file=broken)
+                    self._wait_note(page, FAILED_TEXT)
+                    page.context.close()
+        page = self._open("values.html", server="() => Promise.reject(new Error('down'))")
+        self._wait_note(page, NO_TABLE_TEXT)
+        page.context.close()
+
+    def test_learn_recovers_from_a_league_with_no_values(self):
+        """Learn: a link to a league with no values, then back to the priced one, shows its numbers again."""
+        page = self._open("learn.html", qb=1)
+        page.wait_for_function("() => document.getElementById('tr-name').textContent", timeout=15000)
+        priced = page.evaluate("location.hash")
+        self.assertIn("QB1", priced)
+        page.evaluate("h => { location.hash = h; }", priced.replace("QB1", "QB3"))
+        self._wait_note(page, NO_TABLE_TEXT)
+        self.assertFalse(page.is_visible("#nx-view-trace"))
+        self.assertFalse(page.is_visible(".nx-snap"), "the head line names the league before this one")
+        page.evaluate("h => { location.hash = h; }", priced)
+        page.wait_for_selector("#nx-view-trace", state="visible", timeout=10000)
+        self.assertFalse(page.is_visible("#nx-error"))
+        self.assertTrue(page.text_content("#tr-big").strip())
+        page.context.close()
 
 
 if __name__ == "__main__":

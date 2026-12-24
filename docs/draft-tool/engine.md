@@ -562,14 +562,37 @@ auction loaded nothing changes (state, link and board are byte-identical;
 `tests/test_draft_tendencies.py`, `tests/test_draft_tendencies_render.py`).
 
 - **Read:** a past results page (Yahoo, ESPN, Sleeper) through
-  `auction-paste.js`. Keepers and K/DEF are left out; a player the list does
-  not know counts by the position on his line. Saved in the link as each
-  position's prices (`state.tend`), at most 5 drafts.
+  `auction-paste.js`. Keeper and K/DEF prices are left out; a player the list
+  does not know counts by the position on his line. Saved in the link as each
+  position's prices (`state.tend`), at most 5 drafts. An auction with keepers
+  also saves `keep: [[player key, cost]]` and, when the page lists them,
+  `teams`; one without has the old shape.
 - **Prior:** each past price against this season's market price at the same
   position rank, grouped in bands (QB/TE 1-3, 4-6, 7-12, 13+; RB/WR 1-6,
   7-12, 13-24, 25+). raw = paid / market; f = 1 + (raw - 1) x n / (n + 4).
   Prices beyond the end of the market list are left out. Past prices are put
   on this league's budget (x budget / past budget).
+- **Keepers (JEG-2147):**
+  - *Rank slot.* A keeper holds the slot this season's market ranks him at,
+    and the sales fill the slots left open: with the top three RBs kept, the
+    first RB sold is compared with the market's RB4. His cost never sets his
+    rank. A keeper with no market price this season holds no slot.
+  - *Money.* The budget scale is also multiplied by (1 - the kept players'
+    market value / this league's total budget) / (1 - keeper costs / the past
+    league's total budget). Keepers at market cost change nothing. Bargain
+    keepers leave the room extra money; that is taken out, because the
+    opponent model already inflates prices for money left. If a keeper's cost
+    or market price is unknown, the known side stands for both.
+  - *Listed budgets.* When sales plus keepers come to more than the page's
+    starting budgets, those budgets already had keeper costs taken out, so
+    the costs are added back. A team listed at $0 shows the same,
+    and it still counts in the league's size.
+  - *Limits.* The rank is this season's, not the past year's, so a keeper
+    whose value has since moved sits in the wrong slot. With no team count on
+    the page, the past league is taken to be this league's size. Links saved
+    before this change hold no keepers and read as they did: paste the
+    auction again to correct them. No real keeper page has been read yet, so
+    the platforms' keeper marks and budget column are unconfirmed.
 - **Heat:** this draft's sales against the opponent model's clearing price
   just before each sale, with no tendency in it (no compounding). Position
   layer hp = f + (ratio - f) x n / (n + 3); tier layer on top with the

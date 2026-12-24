@@ -43,13 +43,14 @@ def _run_health(rows, now_iso, *, expect_ok=True):
 
 
 def _ok_rows(*, now_iso, age_hours=1):
-    """Generate two ok rows whose pulled_at is age_hours before now_iso."""
+    """Generate an ok row per source, each pulled age_hours before now_iso."""
     from datetime import datetime, timezone, timedelta
     now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
     pulled_at = (now - timedelta(hours=age_hours)).isoformat()
     return [
         {"source": "fantasypros_ecr", "status": "ok", "rows": 100, "pulled_at": pulled_at},
         {"source": "espn", "status": "ok", "rows": 200, "pulled_at": pulled_at},
+        {"source": "ffc_adp", "status": "ok", "rows": 1, "pulled_at": pulled_at},
     ]
 
 
@@ -169,6 +170,13 @@ class TestHealthMissingSource(unittest.TestCase):
         self.assertIn("FAIL", out)
         self.assertIn("fantasypros_ecr", out)
         self.assertIn("missing", out)
+
+    def test_missing_adp_exits_nonzero(self):
+        # JEG-2156: ADP is watched like the other two.
+        rows = _ok_rows(now_iso="2026-07-01T12:00:00Z")[:2]
+        out, code = _run_health(rows, "2026-07-01T12:00:00Z")
+        self.assertNotEqual(code, 0)
+        self.assertIn("ffc_adp missing", out)
 
     def test_no_rows_at_all_exits_nonzero(self):
         out, code = _run_health([], "2026-07-01T12:00:00Z")
