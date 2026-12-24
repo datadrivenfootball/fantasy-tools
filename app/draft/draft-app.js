@@ -1233,11 +1233,22 @@
     return h + "</ol>" + (rec.onClock ? "" : '<p class="small muted">These can change before our pick.</p>') + "</div>";
   }
 
+  // The league's ADP format when the pull has it, else null: no column.
+  function snakeAdp() {
+    var fmt = app.model.formats && app.model.formats.ecr;
+    return app.bundle && app.bundle.adp && app.bundle.adp[fmt] ? fmt : null;
+  }
+  function snakeAdpNote(fmt) {
+    var a = app.bundle.adp[fmt];
+    return " ADP is the average pick in " + (a.teams ? a.teams + "-team " : "") + { STD: "Standard", HALF: "Half PPR", PPR: "PPR" }[fmt] + " drafts" +
+      (a.to ? " through " + esc(a.to) : "") + ', from <a href="https://fantasyfootballcalculator.com" target="_blank" rel="noopener">Fantasy Football Calculator</a>.';
+  }
+
   function snakeRowsHtml() {
     var sc = app.snakeCalc, rec = sc && sc.rec, keys = visibleKeys(), byKey = {};
     if (!rec) return "";
     rec.rows.forEach(function (r) { byKey[r.key] = r; });
-    var teamName = sc.done ? "" : snakeTeam(sc.order[sc.now - 1]);
+    var teamName = sc.done ? "" : snakeTeam(sc.order[sc.now - 1]), fmt = snakeAdp();
     return keys.map(function (k) {
       var p = player(k), r = byKey[k], tier = app.model.tiers[k], rank = snakeRank(k), sig = app.analystSignals[k];
       return '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
@@ -1245,23 +1256,24 @@
         (sig === "target" ? ' <span class="tf-t" title="Target: we rank them higher">▲T</span>' : sig === "fade" ? ' <span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "") + "</td>" +
         '<td class="r num" data-f="ours">' + money1(app.model.prices.ours[k]) + "</td>" +
         '<td class="r num wide" data-f="rank">' + (rank == null ? "–" : rank) + "</td>" +
+        (fmt ? '<td class="r num wide" data-f="adp">' + (p.adp && p.adp[fmt] != null ? p.adp[fmt].toFixed(1) : "–") + "</td>" : "") +
         '<td class="wide">' + (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</td>" +
         '<td class="r num" data-f="gone">' + (!r || !rec.nextPick ? "–" : (r.stillThere ? '<span class="snake-there">Likely there</span> ' : "") + Math.round(r.pGone * 100) + "%") + "</td>" +
         '<td class="r">' + (sc.done ? "" : '<button type="button" class="snake-row-pick" data-pick="' + esc(k) + '" aria-label="Pick ' + esc(p.name) + " for " + esc(teamName) + '">Pick</button>') + "</td></tr>";
-    }).join("") || '<tr><td colspan="6" class="muted">No players match.</td></tr>';
+    }).join("") || '<tr><td colspan="' + (fmt ? 7 : 6) + '" class="muted">No players match.</td></tr>';
   }
 
   function snakeListHtml(sc) {
-    var rec = sc.rec, h = '<div><div class="filters"><input type="search" id="q" placeholder="Search player ( / )" aria-label="Search player" value="' + esc(app.q) + '">';
+    var rec = sc.rec, fmt = snakeAdp(), h = '<div><div class="filters"><input type="search" id="q" placeholder="Search player ( / )" aria-label="Search player" value="' + esc(app.q) + '">';
     POSITIONS.forEach(function (ps) {
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" aria-pressed="' + (app.pos === ps) + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
-    h += '</div><div class="tw"><table id="snake-list"><thead><tr><th>Player</th><th class="r">Ours</th><th class="r wide">Rank</th><th class="wide">Tier</th><th class="r" id="snake-gone-by">' +
+    h += '</div><div class="tw"><table id="snake-list"><thead><tr><th>Player</th><th class="r">Ours</th><th class="r wide">Rank</th>' + (fmt ? '<th class="r wide">ADP</th>' : "") + '<th class="wide">Tier</th><th class="r" id="snake-gone-by">' +
       (rec.nextPick ? "Gone by " + pickLabel(rec.nextPick) : "Gone") + '</th><th></th></tr></thead><tbody id="rows">' + rowsHtml() + "</tbody></table></div>";
     var shown = visibleKeys().length, all = app.calc.derived.available.length;
     h += '<p class="small muted" style="margin-top:8px">';
     if (!app.showAll && !app.q && app.pos === "ALL" && shown < all) h += "Showing the top " + shown + " of " + all + ' players. <button type="button" data-act="show-all">Show all</button> ';
-    return h + "Ours is our value before the draft; it does not move. Rank is the FantasyPros consensus. Gone is the chance another team takes him before our next pick.</p></div>";
+    return h + "Ours is our value before the draft; it does not move. Rank is the FantasyPros consensus." + (fmt ? snakeAdpNote(fmt) : "") + " Gone is the chance another team takes him before our next pick.</p></div>";
   }
 
   // Rounds down, teams across in round-1 order, so each team keeps its column.
