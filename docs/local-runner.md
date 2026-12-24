@@ -124,9 +124,11 @@ token mints but cannot read or push. Jeremy chose a temporary bypass on
   action returns the gh token act gets as `GITHUB_TOKEN`, so main publications
   push as Jeremy. Set `DDF_USE_APP_TOKEN=1` to use the real App instead.
 
-## Code merges while CI is down
+## Code merges
 
-Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
+Since 2026-12-23 (JEG-2101) either full gate on the exact head clears a PR: this
+Mac gate, or GitHub's `preview` and `v2-render` (AGENTS.md, Review and merge).
+A Mac failure on that head blocks. A Mac gate that is still running does not.
 
 1. Push your branch and open a PR (not a draft) against main, as usual.
 2. The poller gates it automatically: `ci/local/triggers.py` starts
@@ -138,8 +140,9 @@ Jeremy, 2026-11-29: "Local gate is enough." Until GitHub Actions is back:
    gates in arrival order, and exits 3 if a gate for the same PR and sha is
    already waiting or running (see "Gate lock and queue").
 3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
-   open, not a draft, mergeable, and the gate passed at its current head; then
-   it squash-merges with `--admin`, pinned to that commit, one merge at a time.
+   open, not a draft, mergeable, and either gate passed at its current head
+   with no Mac failure there; when GitHub skipped the build and tests as
+   docs-only, every file must be docs. Then it squash-merges with `--admin`, pinned to that commit, one merge at a time.
    Do not call `gh pr merge` directly.
 4. Post the gate result on the Linear ticket.
 
@@ -184,7 +187,7 @@ A PR that touches **only** draft-lane paths runs a 5-minute draft gate instead
 of the full 80-minute gate. The gate posts the same `local-gate` commit status
 and a PR comment, but with a `draft-lane` result.
 
-**Draft-lane paths** (every changed path must match at least one):
+**Draft-lane paths** (the PR must change at least one):
 
 | Pattern | Examples |
 |---|---|
@@ -194,13 +197,19 @@ and a PR comment, but with a `draft-lane` result.
 | `tests/draft_*` | `tests/draft_app_fixture.py` |
 | `tools/draft_*` | `tools/draft_values.mjs` |
 
+**Support paths**, accepted only next to a draft-lane path (Jeremy, 2026-12-23):
+`docs/claude-log/**` and `tests/registry/draft_*`. A PR with only support paths
+takes the full gate.
+
 Any path outside these patterns falls back to the full gate automatically.
 
 **What the draft gate runs** (in order):
 
-1. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
-2. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
-3. Page render test (`tests/registry/draft_publish.txt`).
+1. Registry check: every `tests/registry/*.txt` entry parses and none repeats a
+   Makefile command. A bad entry would stop every shard on main.
+2. All draft test suites from `tests/registry/draft_*.txt` (except the render test).
+3. `python3 pipelines/build_draft_page.py` — builds `dist/draft/` in the gate worktree.
+4. Page render test (`tests/registry/draft_publish.txt`).
 
 The draft gate result file starts `passed draft-lane …`. `merge-pr.sh` accepts
 it only after re-checking that the PR's current file list is still draft-only.
@@ -358,6 +367,19 @@ Before each run, if under 2 GB is free, it cleans aggressively; if still under
 - Chained runs (`gh workflow run` inside a job) start from `$HOME` with a clean
   environment, so they do not inherit the parent's artifact server or
   `GITHUB_*` files.
+
+## Who publishes the site
+
+GitHub Pages is retired (JEG-1748, Jeremy 2026-12-23). The only published copy is
+https://ddf.galleryparkholdings.com, on the Cloudflare Pages project `ddf`.
+
+The repo variable `DDF_DEPLOY_OWNER` says which machine publishes:
+
+- unset or `mac`: this Mac publishes (`deploy-cloudflare.sh`). `pages.yml` on
+  GitHub still builds and checks every commit, but publishes nothing.
+- `github`: `pages.yml` publishes. Stop the Mac's own deploys in the same change;
+  this variable does not stop them. GitHub needs the repo secrets
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first.
 
 ## Reverting when the flag lifts
 

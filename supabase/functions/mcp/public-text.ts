@@ -17,7 +17,8 @@ export const PUBLIC_EXPLANATIONS: Record<string, string> = {
     "from value above waivers: how much better a player is than the best one the league could pick up for free at his " +
     "position. DDF Value is the mean of the adjusted inputs: players good enough to start at their position, given roster " +
     "sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. A player " +
-    "the league leaves on the waiver wire is worth about 0. Full method: the site's Learn page.",
+    "the league leaves on the waiver wire is worth about 0. In weeks when too few weekly trade value lists publish, DDF " +
+    "Value is based on projections, and the result says so. Full method: the site's Learn page.",
   value_scale:
     "Value is points above a replacement-level player in that league. There is no fixed maximum: read values against each other, with the top of the list setting the scale. Players the league leaves on the waiver wire are worth about 0, and a value near 0 means replacement level in that league, not worthless. Always quote the value the tool returned.",
   scoring_formats:
@@ -48,4 +49,5 @@ export const PUBLIC_INSTRUCTIONS =
   "If the user pastes a ```ddf-state block or a site link, call read_state first and continue from that work. " +
   "When the user wants to carry your work to the site (a trade, rosters, a player to target), call make_state and give them the block or link. " +
   "Each player carries Agreement (High, Medium or Low: how settled his value is this week) and Market Consensus (empty when too few values are available). " +
+  "In weeks when too few weekly trade value lists publish, DDF Value is based on projections and the result says so: tell the user. " +
   "If a name comes back ambiguous or not found, ask which player was meant instead of guessing.";

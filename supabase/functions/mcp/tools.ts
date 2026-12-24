@@ -64,6 +64,13 @@ export interface ValuesResponse extends WeekFields {
   players: PlayerValue[];
   sources_included: string[];
   sources_excluded: Array<{ key: string; reason: string }>;
+  /** What DDF Value averages this week (JEG-2102): "charts" or "projections"; absent or null when get-values does not say. */
+  ddf_basis?: string | null;
+  /** get-values-public only: the sentence to print, or null. It replaces the private line, which names inputs. */
+  ddf_basis_note?: string | null;
+  /** The sources averaged into the values sent (the caller's own basis included). */
+  ddf_sources?: string[];
+  value_context?: { basis?: unknown; basis_fell_back_to_default?: boolean };
 }
 
 export type FetchValues = (
@@ -236,7 +243,7 @@ export const TOOLS = [
   {
     name: "get_values",
     description:
-      "Current fantasy football trade values for the user's league settings, from Data Driven Football. DDF Value is the average of the four adjusted trade charts (value above waivers). Returns name, position, value and tier, best first. Values have no fixed maximum.",
+      "Current fantasy football trade values for the user's league settings, from Data Driven Football. DDF Value is the average of the adjusted trade charts, or of the projections when fewer than two charts are publishing (value above waivers). The tool result says which one is in use. Returns name, position, value and tier, best first. Values have no fixed maximum.",
     inputSchema: {
       type: "object",
       properties: {
@@ -380,7 +387,7 @@ export const TOOLS = [
   {
     name: "risers_fallers",
     description:
-      "Who gained and lost value since last week, as the site's Risers & fallers shows it: one series at a time (DDF Value by default), Week N-1 to the week served now, both priced for the user's league. Also lists where the market (DDF Value) and the projections (DDF Value (projections)) disagree: one moved 2.5 points or more while the other moved 1.0 or less. A big move or a drop to 0 carries a reason from the trade charts and projections. With the league (or a state that saved it) each player is marked yours, the team that has him, or free agent.",
+      "Who gained and lost value since last week, as the site's Risers & fallers shows it: one series at a time (DDF Value by default), Week N-1 to the week served now, both priced for the user's league. Also lists where the market (the trade charts' average) and the projections (DDF Value (projections)) disagree: one moved 2.5 points or more while the other moved 1.0 or less. A big move or a drop to 0 carries a reason from the trade charts and projections. With the league (or a state that saved it) each player is marked yours, the team that has him, or free agent.",
     inputSchema: {
       type: "object",
       properties: {
@@ -557,6 +564,21 @@ function position(args: Record<string, unknown>): string {
   return pos;
 }
 
+// One line saying what DDF Value averages right now (JEG-2102). None when get-values does not say, or when the caller's
+// own basis decides it (unless none of its sources is available and the default is shown).
+const FAMILY_NAMES: Record<string, string> = { espn: "ESPN", cbsros: "CBS rest of season", razzball: "Razzball",
+  fantasycalc: "FantasyCalc", usatoday: "USA Today", fantasypros: "FantasyPros", cbs: "CBS Sports" };
+export function basisLine(data: ValuesResponse): string | null {
+  if (data.ddf_basis_note !== undefined) return data.ddf_basis_note;
+  if (data.value_context?.basis && !data.value_context.basis_fell_back_to_default) return null;
+  const names = (data.ddf_sources ?? []).map((k) => FAMILY_NAMES[k] ?? k).join(", ");
+  const listed = names ? ` (${names})` : "";
+  if (data.ddf_basis === "projections") {
+    return `DDF Value basis: projections${listed}; fewer than two trade charts are publishing.`;
+  }
+  return data.ddf_basis === "charts" ? `DDF Value basis: trade charts${listed}.` : null;
+}
+
 function header(data: ValuesResponse, s: { scoring: string; teams: number; superflex: number; league?: Record<string, unknown> }): string[] {
   const bits = [s.scoring, `${s.teams} teams`];
   if (s.superflex) bits.push("superflex");
@@ -572,10 +594,12 @@ function header(data: ValuesResponse, s: { scoring: string; teams: number; super
       .map((k) => `${k} ${Number(shares[k]).toFixed(2)}`);
     if (parts.length) bits.push(`shares ${parts.join(" ")}`);
   }
+  const basis = basisLine(data);
   return [
     data.attribution,
     `As of: ${data.as_of || "unknown"}`,
     `Settings: ${bits.join(", ")}`,
+    ...(basis ? [basis] : []),
   ];
 }
 
@@ -1134,7 +1158,7 @@ async function runPricedTool(
           const before = was[String(z.player!.player_key)];
           const row = rows.get(z.player!.player_key);
           if (!(before > ZERO) || !row) continue;
-          reasons.set(z.player!.player_key, { before: round1(before), reason: moveReason(prior, row, before, z.player!.value) ?? "", week: prior.prior?.prior_week ?? null });
+          reasons.set(z.player!.player_key, { before: round1(before), reason: data.ddf_basis === "projections" ? "" : moveReason(prior, row, before, z.player!.value) ?? "", week: prior.prior?.prior_week ?? null });
         }
       } catch (e) {
         console.error("get_player_value: prior week unavailable:", String((e as Error)?.message ?? e));
@@ -1629,10 +1653,12 @@ async function risersFallersHandler(args: Record<string, unknown>, deps?: Deps, 
   // Connector walkthrough 2026-11-21: with the league, each row says who has the player.
   const owner = hasLeagueInput(args) ? ownersOf(leagueOf(args, data.players, deps), data.players) : null;
   const rowByKey = new Map(rows.map((r) => [r.player_key, r]));
-  // A reason for a drop to 0 or a big move, on the DDF Value series (the trade charts' average).
+  // A reason for a drop to 0 or a big move, on the trade charts' average: DDF Value too, unless it is on the projections
+  // (JEG-2102), which a chart's move does not explain.
+  const chartsSeries = series === "ddf_value_charts" || (series === "ddf_value" && data.ddf_basis !== "projections");
   const reasonFor = (key: number, before: number, now: number) => {
     const row = rowByKey.get(key);
-    return row && (series === "ddf_value" || series === "ddf_value_charts") ? moveReason(data, row, before, now, M.MOVE ?? 2.5) : null;
+    return row && chartsSeries ? moveReason(data, row, before, now, M.MOVE ?? 2.5) : null;
   };
   // deno-lint-ignore no-explicit-any
   const tagged = (m: any) => {
@@ -1683,7 +1709,7 @@ async function risersFallersHandler(args: Record<string, unknown>, deps?: Deps, 
     text.push("");
     if (d.available) {
       const dl = (x: ReturnType<typeof taggedD>) =>
-        `${x.name} (${x.pos}${x.owner ? `, ${x.owner}` : ""}): DDF Value ${fmtNet(x.market_delta)}, projections ${fmtNet(x.projections_delta)}. ${x.reason ? `${x.reason[0].toUpperCase()}${x.reason.slice(1)}, so read this first: ` : ""}${x.read}`;
+        `${x.name} (${x.pos}${x.owner ? `, ${x.owner}` : ""}): trade charts ${fmtNet(x.market_delta)}, projections ${fmtNet(x.projections_delta)}. ${x.reason ? `${x.reason[0].toUpperCase()}${x.reason.slice(1)}, so read this first: ` : ""}${x.read}`;
       text.push(`Market vs projections, Week ${d.priorWeek} → Week ${d.currentWeek} (one moved ${M.MOVE}+ and the other ${M.QUIET.toFixed(1)} or less; ${d.compared} compared):`);
       text.push(`Market moved (${d.market.length}):`, ...(disagreements.market.length ? disagreements.market.map(dl) : ["  none"]));
       text.push(`Projections moved (${d.projections.length}):`, ...(disagreements.projections.length ? disagreements.projections.map(dl) : ["  none"]));
@@ -2190,7 +2216,7 @@ async function findTradesLeagueHandler(
 
 const EXPLANATIONS: Record<string, string> = {
   methodology:
-    "Values are 'value above waivers': how much more a player is expected to produce than a freely available replacement at the same position, in the user's league (scoring, team count, superflex). The headline value (DDF Value) is the average of the four published trade charts, each adjusted to the user's league (position and bench weighting); the projection sources are an alternate version. A stale or held source is left out of the average rather than counted as zero. Full method: the site's methodology pages.",
+    "Values are 'value above waivers': how much more a player is expected to produce than a freely available replacement at the same position, in the user's league (scoring, team count, superflex). The headline value (DDF Value) is the average of the published trade charts, each adjusted to the user's league (position and bench weighting), or of the projection sources, adjusted the same way, when fewer than two charts are publishing. The tool result says which one is in use. A stale or held source is left out of the average rather than counted as zero. Full method: the site's methodology pages.",
   sources:
     "Projection sources: ESPN, CBS rest-of-season, Razzball. Published trade charts: FantasyCalc, USA Today, FantasyPros, CBS. The get_values response lists which sources are included and excluded for the current week.",
   value_scale:

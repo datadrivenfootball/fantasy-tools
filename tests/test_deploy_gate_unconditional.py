@@ -12,6 +12,7 @@ was still present and the rendered gate was missing, and PASSES after the fix.
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -59,11 +60,14 @@ def has_if_clause(step_block):
     return False
 
 
-ARTIFACT_NAME = "github-pages-${{ github.sha }}-${{ github.run_attempt }}"
+ARTIFACT_NAME = "ddf-site-${{ github.sha }}-${{ github.run_attempt }}"
 # JEG-1485 decision A (Jeremy, 2026-11-08): the build (validate-base + data-gate)
 # must pass for every deploy; the test-core matrix must also pass unless the head
 # commit is an automated data commit ("Automated ...").
 SUCCESS_GUARD = '[ "$BUILD_RESULT" = "success" ]'''
+PUBLISH_COMMAND = "wrangler@3 pages deploy dist --project-name ddf --branch main"
+UPLOAD_PATHS = "          path: |\n            dist\n            functions\n"
+OWNER_GUARD = 'if [ "$DEPLOY_OWNER" != "github" ]; then'
 CODE_GUARD = '*) [ "$SHARD_RESULT" = "success" ] ;;'
 
 
@@ -104,17 +108,21 @@ def pages_problems(text):
             if command not in gate:
                 problems.append(f"rendered gate must keep blocking harness: {command}")
     build_blocks = steps(build)
-    uploads = [b for b in build_blocks if "uses: actions/upload-pages-artifact@" in b]
+    uploads = [b for b in build_blocks if "uses: actions/upload-artifact@" in b]
     if len(uploads) != 1 or uploads[0] != build_blocks[-1]:
         problems.append("build must upload exactly once, after all checks, as its last step")
-    elif (setting(uploads[0], "path") != "dist" or setting(uploads[0], "name") != ARTIFACT_NAME):
+    elif (UPLOAD_PATHS not in uploads[0] or setting(uploads[0], "name") != ARTIFACT_NAME):
         problems.append("upload must contain the build dist under its exact artifact name")
+    elif "          include-hidden-files: true" not in uploads[0]:
+        problems.append("upload must include dist/.well-known")
     if not re.search(r"^    outputs:\n      artifact-name: " + re.escape(ARTIFACT_NAME) + "$", build, re.M):
         problems.append("build must expose its uploaded artifact name for partial reruns")
-    if text.count("uses: actions/upload-pages-artifact@") != 1:
+    if text.count("uses: actions/upload-artifact@") != 1:
         problems.append("only build may upload the publication artifact")
-    if text.count("uses: actions/deploy-pages@") != 1:
+    if text.count(PUBLISH_COMMAND + "\n") != 1 or len(re.findall(r"wrangler\S*\s+(?:pages\s+)?(?:deploy|publish)", text)) != 1:
         problems.append("only deploy may publish")
+    if re.search(r"deploy-pages|configure-pages|upload-pages-artifact|pages: write", text):
+        problems.append("GitHub Pages is retired")
     if setting(deploy, "needs") != "[build, validate-shard]":
         problems.append("deploy must need build and the full shard matrix")
     if setting(deploy, "if") != "always()":
@@ -122,19 +130,24 @@ def pages_problems(text):
     if "continue-on-error" in deploy:
         problems.append("deploy must block on any failed check")
     deploy_blocks = steps(deploy)
-    if len(deploy_blocks) != 2 or SUCCESS_GUARD not in deploy_blocks[0] or CODE_GUARD not in deploy_blocks[0]:
+    if len(deploy_blocks) != 3 or SUCCESS_GUARD not in deploy_blocks[0] or CODE_GUARD not in deploy_blocks[0]:
         problems.append("deploy must check success first and then publish without rebuilding")
     else:
-        guard, publish = deploy_blocks
+        guard, download, publish = deploy_blocks
         for binding in ("BUILD_RESULT: ${{ needs.build.result }}",
                         "SHARD_RESULT: ${{ needs.validate-shard.result }}",
                         "HEAD_MESSAGE: ${{ github.event.head_commit.message }}",
                         "HEAD_AUTHOR: ${{ github.event.head_commit.author.name }}"):
             if binding not in guard:
                 problems.append("deploy must check the actual build and matrix results")
-        if "uses: actions/deploy-pages@v4" not in publish:
+        if PUBLISH_COMMAND not in publish:
             problems.append("deploy must publish after its success guard")
-        if setting(publish, "artifact_name") != "${{ needs.build.outputs.artifact-name }}":
+        if (OWNER_GUARD not in publish
+                or setting(publish, "DEPLOY_OWNER") != "${{ vars.DDF_DEPLOY_OWNER }}"):
+            problems.append("deploy must publish only when GitHub owns the deploy")
+        if "uses: actions/download-artifact@v4" not in download or setting(download, "path") != ".":
+            problems.append("deploy must publish the downloaded build")
+        if setting(download, "name") != "${{ needs.build.outputs.artifact-name }}":
             problems.append("deploy must consume the successful build's exact artifact name")
         for block in deploy_blocks:
             if has_if_clause(block):
@@ -201,7 +214,9 @@ class PagesParallelValidationTest(unittest.TestCase):
                                    ("SHARD_RESULT: ${{ needs.validate-shard.result }}", "SHARD_RESULT: success", "actual build and matrix"),
                                    (CODE_GUARD, "*) true ;;", "check success first"),
                                    ("      - run: make data-gate\n", "", "blocking make data-gate"),
-                                   ("        uses: actions/deploy-pages@v4", "        if: always()\n        uses: actions/deploy-pages@v4", "bypass the success guard")):
+                                   ("      - name: Publish to ddf", "      - if: always()\n        name: Publish to ddf", "bypass the success guard"),
+                                   (OWNER_GUARD, "if false; then", "only when GitHub owns"),
+                                   ("  contents: read\n", "  contents: read\n  pages: write\n", "GitHub Pages is retired")):
             with self.subTest(fragment=fragment):
                 self.assertCaught(PAGES.replace(old, new, 1), fragment)
 
@@ -225,19 +240,53 @@ class PagesParallelValidationTest(unittest.TestCase):
                         self.assertEqual(result.returncode == 0,
                                          build == "success" and (shard == "success" or data_commit))
 
+    def test_actual_publish_step_only_deploys_main_when_github_owns_it(self):
+        publish = steps(job(PAGES, "deploy"))[2].split("        run: |\n", 1)[1]
+        script = "\n".join(line[10:] for line in publish.splitlines())
+        good = {"DEPLOY_OWNER": "github", "GITHUB_REF": "refs/heads/main",
+                "CLOUDFLARE_API_TOKEN": "t", "CLOUDFLARE_ACCOUNT_ID": "a"}
+        cases = [({}, (), 0, True),
+                 ({"DEPLOY_OWNER": ""}, (), 0, False),
+                 ({"DEPLOY_OWNER": "mac"}, (), 0, False),
+                 ({"GITHUB_REF": "refs/heads/some-branch"}, (), 1, False),
+                 ({"CLOUDFLARE_API_TOKEN": ""}, (), 1, False),
+                 ({"CLOUDFLARE_ACCOUNT_ID": ""}, (), 1, False),
+                 ({}, ("functions/arc",), 1, False),
+                 ({}, ("dist/index.html",), 1, False)]
+        for change, missing, code, published in cases:
+            with self.subTest(change=change, missing=missing), tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                for name in ("bin", "dist", "functions"):
+                    (tmp / name).mkdir()
+                if "dist/index.html" not in missing:
+                    (tmp / "dist/index.html").write_text("x")
+                if "functions/arc" not in missing:
+                    (tmp / "functions/arc").mkdir()
+                npx = tmp / "bin/npx"
+                npx.write_text("#!/bin/sh\necho \"$@\" > called\n")
+                npx.chmod(0o755)
+                result = subprocess.run(["bash", "-e", "-c", script], cwd=tmp, capture_output=True, text=True,
+                                        env={**os.environ, **good, **change, "PATH": f"{tmp}/bin:{os.environ['PATH']}"})
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertEqual((tmp / "called").exists(), published)
+
     def test_artifact_must_come_from_the_rendered_build(self):
-        upload = get_step(steps(job(PAGES, "build")), "uses: actions/upload-pages-artifact@")
+        upload = get_step(steps(job(PAGES, "build")), "uses: actions/upload-artifact@")
         gate = get_step(steps(job(PAGES, "build")), "tests/rendered_gate/gate.mjs")
         # Move the upload before the rendered gate: the published bytes were never gated.
         mutated = PAGES.replace(upload, "", 1).replace(gate, upload + "\n" + gate, 1)
         self.assertCaught(mutated, "after all checks")
-        for old, new, fragment in (("          path: dist", "          path: output", "build dist"),
+        for old, new, fragment in (("            dist\n            functions\n", "            output\n            functions\n", "build dist"),
+                                   ("            functions\n", "", "build dist"),
+                                   ("          include-hidden-files: true", "          include-hidden-files: false", "well-known"),
+                                   (PUBLISH_COMMAND, PUBLISH_COMMAND + " || true", "only deploy may publish"),
+                                   (PUBLISH_COMMAND, PUBLISH_COMMAND + "\n          wrangler pages deploy dist", "only deploy may publish"),
                                    ("          name: " + ARTIFACT_NAME, "          name: other", "exact artifact name"),
                                    ("      artifact-name: " + ARTIFACT_NAME, "      artifact-name: other", "partial reruns"),
-                                   ("artifact_name: ${{ needs.build.outputs.artifact-name }}", "artifact_name: github-pages", "successful build's exact artifact name")):
+                                   ("name: ${{ needs.build.outputs.artifact-name }}", "name: other", "successful build's exact artifact name")):
             with self.subTest(fragment=fragment):
                 self.assertCaught(PAGES.replace(old, new, 1), fragment)
-        self.assertCaught(PAGES.replace("      - id: deployment\n", "      - run: make sync\n      - id: deployment\n", 1), "without rebuilding")
+        self.assertCaught(PAGES.replace("      - name: Publish to ddf", "      - run: make sync\n      - name: Publish to ddf", 1), "without rebuilding")
         self.assertCaught(PAGES.replace("      - run: make reference\n", upload + "\n      - run: make reference\n", 1), "only build may upload")
 
     def test_path_filter_and_old_step_if_syntax_are_caught(self):

@@ -65,6 +65,10 @@ const askValues = async (body) => {
 
 // ---- 1. grid parity ----
 const loaded = tables.loadBundle(dist);
+// JEG-2063: the endpoint says what DDF Value is based on, as the public grid does, in the public site's own sentence.
+const GRID_BASIS = tables.runCell(loaded, tables.parseCell(tables.DEFAULT_CELL), TODAY).pipeline.ddfBasis || "charts";   // grid.json ddf_basis
+const SITE_NOTE = JSON.parse(/^\s+page: ("DDF Value is based on projections.*"),$/m
+  .exec(readFileSync(join(ROOT, "app/next/ddf-engine-public.js"), "utf8"))[1]);
 const leagueOf = (c) => ({ scoring: c.scoring, teams: c.teams,
   roster: { QB: c.qb, RB: 2, WR: c.wr, TE: 1, FLEX: c.flex, SUPERFLEX: c.sf, BENCH: c.bench } });
 const WORD = { h: "high", m: "medium", l: "low" };
@@ -76,6 +80,8 @@ for (const id of [tables.DEFAULT_CELL, "half_ppr-10-sf1-q1w3f1-b6", "standard-14
   const { status, body } = await askValues({ scoring: c.scoring, teams: c.teams, league: leagueOf(c), include: "prior" });
   assert.equal(status, 200, `${id}: ${JSON.stringify(body).slice(0, 200)}`);
   assert.equal(body.week, table.week, `${id}: week`);
+  assert.equal(body.ddf_basis, GRID_BASIS, `${id}: DDF Value basis`);
+  assert.equal(body.ddf_basis_note, GRID_BASIS === "projections" ? SITE_NOTE : null, `${id}: the site's own sentence`);
   assert.ok(body.players.length > 100, `${id}: priced players`);
   let mkt = 0;
   for (const p of body.players) {
@@ -93,6 +99,18 @@ for (const id of [tables.DEFAULT_CELL, "half_ppr-10-sf1-q1w3f1-b6", "standard-14
   assert.ok(mkt > 0, `${id}: some players carry Market Consensus`);
   assert.deepEqual(body.bench_share, table.bench_share, `${id}: bench share`);
   console.log(`grid parity ${id}: ${body.players.length} players, ${mkt} with Market Consensus`);
+}
+
+// Both bases, whichever one this week's data is on: the note is there on projections only, and the AI tool prints it.
+{
+  const { publicBody } = await import("../../supabase/functions/get-values/public-profile.ts");
+  const { basisLine } = await import("../../supabase/functions/mcp/tools.ts");
+  for (const [basis, note] of [["projections", SITE_NOTE], ["charts", null], [null, null]]) {
+    const body = publicBody({ ddf_basis: basis, ddf_sources: ["espn"], players: [] }, {}, { attribution: "x" });
+    assert.deepEqual([body.ddf_basis, body.ddf_basis_note, "ddf_sources" in body], [basis, note, false], `public basis ${basis}`);
+    assert.equal(basisLine(body), note, `public line on ${basis}`);
+  }
+  console.log(`DDF Value basis ${GRID_BASIS}, as the public grid says`);
 }
 
 // ---- 2. replies ----
@@ -226,6 +244,11 @@ for (const [file, name, a] of toolCases) {
   const reply = await rpc("tools/call", { name, arguments: a });
   const expectError = /not_public|by_source|private_topic|unavailable/.test(file);
   assert.equal(Boolean(reply.result?.isError), expectError, `${file}: ${JSON.stringify(reply).slice(0, 400)}`);
+  if (["mcp_get_values", "mcp_get_player_value", "mcp_trade_targets", "mcp_compare_trade"].includes(file)) {
+    const text = reply.result.content[0].text;
+    assert.equal(text.includes(SITE_NOTE), GRID_BASIS === "projections", `${file}: says it is based on projections`);
+    assert.ok(!text.includes("DDF Value basis:"), `${file}: the private line stays out`);
+  }
   record(file, reply);
 }
 

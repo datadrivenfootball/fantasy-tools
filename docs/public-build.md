@@ -112,6 +112,30 @@ and make it clear we switched on site". `config/public_build/market_basis.json` 
 
 The test checks every one.
 
+## DDF Value basis notice (JEG-2063, JEG-2102)
+
+Under 2 current trade charts DDF Value averages the projections ("Under 2 charts", Jeremy 2026-12-22), and the site says
+so on every page that shows or explains it ("site needs to make it clear throughout", Jeremy 2026-12-23). It is not a
+placeholder: the text comes and goes with the data.
+
+- **One source.** Each engine's `meta()` owns every sentence: `ddfNotice` (the page line), `ddfLabel` (the short tag) and
+  `ddfText` by kind (`basisText()`). All empty on the charts basis. A page never works the basis out: it puts
+  `<p class="notice" data-ddf-basis-notice="page" hidden></p>` (or a `<span>` of another kind) where the sentence goes and
+  `site.js` fills or hides it; scripts read `meta().ddfText`. To add a line, add a hook; to change wording, change
+  `basisText()` in both engines. The public copy names no source and never says "chart".
+- **What it says when.** A reader's own basis hides the lines about the value shown and keeps those about our method. If
+  every source of his basis has stopped, the engine shows our method, so the lines are back. With no week view (the
+  history index did not load) the pipeline still knows the basis. Unknown: neither is claimed. An earlier week picked by
+  the reader (`meta().earlierWeek`): nothing about why a projection is missing, because that view can skip one.
+- **Text that cannot follow the live basis** (AI prompt, `llms.txt`, the skill, the connector's descriptions, the
+  freshness intro) is worded to be true on both. The connector's answers do say which basis is live.
+- **Learn** lists what DDF Value averaged for each player, from `ddfByVersion.blended.sources`: a projection that does not
+  project him shows 0 and counts, a held one shows held and does not.
+- **Pins.** `tradechart.rm-basis-note` pins the whole `basisNote()` function, the two `find.*-valuation-tooltip` entries
+  pin whole tooltips with their hooks, and `ai.prompt.long` pins the prompt's sha per page. Run `--counts` after an edit.
+- The public engine reads `grid.json` `ddf_basis`; the private answers grid carries it too.
+- Tests: `tests/test_jeg2102_basis_text.py`, `tests/test_jeg2102_basis_text_render.py`.
+
 ## Learnings
 
 - esbuild's plain printer keeps comments inside object literals, arrays and call arguments. Only

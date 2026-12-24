@@ -7,7 +7,7 @@
  * No value math here. docs/public-data.md describes the files.
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
- *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice}
+ *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis}
  *   data/players.json  {v, build, fields:[key, name, pos, team], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
@@ -33,8 +33,10 @@
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
- *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice}  (mktBasis 'projections' and the
- *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it)
+ *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice, ddfLabel, ddfText}  (mktBasis 'projections' and the
+ *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it. ddfBasis is grid.json
+ *                         ddf_basis; ddfNotice and ddfLabel are null and ddfText {} unless it is 'projections': JEG-2063 / JEG-2102,
+ *                         site.js shows them)
  *   status()              {state:'ready'|'working'|'unavailable', cell, message}
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
  *   overrides.*           all, get, set, remove, clear, count, replaceAll, session
@@ -489,9 +491,27 @@
   }
   function meta() {
     var g = GRID || {};
+    var ddfBasis = typeof g.ddf_basis === "string" ? g.ddf_basis : null, text = basisText(ddfBasis);
     return {buildTag: g.build || null, asOf: typeof g.as_of === "string" ? g.as_of.slice(0, 10) : null, week: Number.isInteger(g.week) ? g.week : null,
       priorWeek: Number.isInteger(g.prior_week) ? g.prior_week : null, stamp: g.stamp || null, held: g.held === true,
-      mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null};
+      mktBasis: typeof g.mkt_basis === "string" ? g.mkt_basis : null, notice: typeof g.notice === "string" ? g.notice : null,
+      ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text};
+  }
+  /* JEG-2063 / JEG-2102 (Jeremy, 2026-12-22 and 2026-12-23): what the site says while DDF Value is on projections
+     (grid.json ddf_basis), {} otherwise. The kinds are ddf-engine.js basisText's; this copy names no source. The public
+     build has no reader's own basis. */
+  function basisText(ddfBasis) {
+    if (ddfBasis === null) return {exception: "It can be based on projections in some weeks."};
+    if (ddfBasis !== "projections") return {};
+    return {
+      page: "DDF Value is based on projections right now. Too few weekly trade value lists are still publishing.",
+      label: "projection-based",
+      exception: "Right now it is based on projections.",
+      method: "Right now our method uses projections.",
+      movers: "Last week’s numbers here use projections too, so they can differ from what the site showed last week.",
+      assumes: "DDF Value uses projections right now.",
+      learn: "DDF Value is based on projections right now."
+    };
   }
 
   /* ---- value controls (the subset of the engine's controls the pages and v2 scripts call) ---- */

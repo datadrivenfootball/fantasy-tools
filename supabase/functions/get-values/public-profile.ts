@@ -89,6 +89,11 @@ export function publicRequestError(
   return null;
 }
 
+/** What to say while DDF Value is on projections (JEG-2063): the public site's own sentence (ddf-engine-public.js basisText
+ * page). It names no input and no count. null when there is nothing to say. */
+export const PUBLIC_BASIS_NOTE =
+  "DDF Value is based on projections right now. Too few weekly trade value lists are still publishing.";
+
 /** A week with no values: the weeks there are, never what is missing. */
 export function publicWeekError(week: number | null, weeks: number[], defaultWeek: number | null): string {
   const list = weeks.length ? weeks.join(", ") : "none";
@@ -163,6 +168,9 @@ export function publicBody(base: Any, pipeline: Any, extras: PublicExtras): Reco
       overrides_applied: vc.overrides_applied ?? 0,
       overrides_not_priced: vc.overrides_not_priced ?? [],
     },
+    // The same field the public grid ships (grid.json ddf_basis), and the sentence that goes with it. Never which inputs.
+    ddf_basis: base.ddf_basis ?? null,
+    ddf_basis_note: base.ddf_basis === "projections" ? PUBLIC_BASIS_NOTE : null,
     players,
     bench_share: benchSharePct(pipeline),
   };

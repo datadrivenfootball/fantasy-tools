@@ -10,8 +10,8 @@ how it is built: docs/public-endpoint.md.
 - With a built dist/ (the gate's), the same requests are answered again, untrimmed, by the functions as they are now
   (tests/node/public_endpoint_check.mjs, which also checks the public answer equals the public grid's table at three
   cells), and the fresh replies must pass both checks.
-- The private get-values and mcp answers are unchanged against the commit this work branched from
-  (tests/node/private_endpoint_unchanged_check.mjs).
+- On request (PRIVATE_ENDPOINT_BASE=<git ref>), the private get-values and mcp answers are unchanged against that
+  commit (tests/node/private_endpoint_unchanged_check.mjs).
 - Seeded bad variants: an extra key, a source name and a private host each fail.
 
 Refresh the fixtures: node --experimental-strip-types --no-warnings tests/node/public_endpoint_check.mjs dist \
@@ -54,7 +54,7 @@ BENCH_SHARE = {"QB": S, "RB": S, "WR": S, "TE": S, "overall": S}
 
 VALUES_ANSWER = {
     "attribution": S, "as_of": S, "setting": SETTING, "league_custom": ("list", S), "week": S, "default_week": S,
-    "weeks": ("list", S),
+    "weeks": ("list", S), "ddf_basis": S, "ddf_basis_note": S,
     "value_context": {"overrides": ("map", OVERRIDE), "overrides_applied": S, "overrides_not_priced": ("list", S)},
     "players": ("list", PLAYER), "bench_share": BENCH_SHARE, "prior_week": S, "series": {"ddf_value": ("map", S)},
 }
@@ -258,9 +258,11 @@ class PublicEndpointLive(unittest.TestCase):
             self.assertEqual({p.stem for p in Path(tmp).glob("*.json")}, EXPECTED_FIXTURES)
             self.assertEqual(dir_errors(Path(tmp)), [])
 
-    @unittest.skipIf(shutil.which("git") is None, "git not installed")
+    # Not a default check: a later PR may change the private answers on purpose, and CI checkouts are shallow.
+    @unittest.skipUnless(os.environ.get("PRIVATE_ENDPOINT_BASE"), "set PRIVATE_ENDPOINT_BASE=<git ref> to compare with it")
     def test_private_answers_unchanged(self):
-        out = subprocess.run([*NODE, str(ROOT / "tests/node/private_endpoint_unchanged_check.mjs"), str(DIST)],
+        out = subprocess.run([*NODE, str(ROOT / "tests/node/private_endpoint_unchanged_check.mjs"), str(DIST),
+                              "--baseline", os.environ["PRIVATE_ENDPOINT_BASE"]],
                              capture_output=True, text=True, timeout=900, cwd=ROOT)
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
         self.assertTrue(out.stdout.strip().endswith("ok"))

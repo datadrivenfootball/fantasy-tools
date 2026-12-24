@@ -10,7 +10,7 @@ type Json = any;
 
 const DESCRIPTIONS: Record<string, string> = {
   get_values:
-    "Current fantasy football trade values for the user's league settings: Data Driven Football values. DDF Value is value above waivers, priced for the league. Returns name, position, DDF Value, tier, Agreement (High, Medium or Low: how settled the player's value is this week) and Market Consensus, best first. Values have no fixed maximum.",
+    "Current fantasy football trade values for the user's league settings: Data Driven Football values. DDF Value is value above waivers, priced for the league; the result says when it is based on projections. Returns name, position, DDF Value, tier, Agreement (High, Medium or Low: how settled the player's value is this week) and Market Consensus, best first. Values have no fixed maximum.",
   get_player_value:
     "Look up one or more players by name and return their Data Driven Football values: DDF Value, tier, Agreement and Market Consensus. Partial names work. A name that fits more than one player is reported as ambiguous instead of guessed. Typos and missing hyphens are matched when only one player is close.",
   compare_trade:

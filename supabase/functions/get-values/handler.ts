@@ -251,6 +251,17 @@ async function addAnalysis(
 const CHART_KEYS = ["usatoday", "fantasycalc", "fantasypros", "cbs"];
 
 // Format pipeline output for the API response.
+// The sources in DDF Value on any row, in the pipeline's order.
+// deno-lint-ignore no-explicit-any
+function averagedSources(pipeline: any): string[] {
+  const used = new Set<string>();
+  // deno-lint-ignore no-explicit-any
+  for (const row of Object.values(pipeline.rows || {}) as any[]) {
+    for (const k of row.ddfByVersion?.blended?.sources ?? []) used.add(k);
+  }
+  return Object.keys(pipeline.sources || {}).filter((k) => used.has(k));
+}
+
 function formatResponse(
   // deno-lint-ignore no-explicit-any
   pipeline: any,
@@ -371,6 +382,10 @@ function formatResponse(
       overrides_applied: own.applied.length,
       overrides_not_priced: own.not_priced.map(Number),
     },
+    // JEG-2102: what our own method averages this week, "charts" or "projections" (null on an engine that does not say),
+    // and the sources averaged into `players`, whatever basis applies. A source counted as 0 for a player is one of them.
+    ddf_basis: typeof pipeline.ddfBasis === "string" ? pipeline.ddfBasis : null,
+    ddf_sources: averagedSources(pipeline),
     players: values,
     ...(injuries ? { injury_source: injuries.source } : {}),
     ...(benchShare ? { bench_share: benchShare } : {}),

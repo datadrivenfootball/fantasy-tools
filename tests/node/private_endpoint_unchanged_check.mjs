@@ -3,10 +3,11 @@
 // supabase/functions/mcp into a temp dir) and as they are now, on the same built dist/ and the same requests, and
 // compares status, headers and body text.
 //
-// The baseline is the commit JEG-1906 branched from. If you change the private answer on purpose later, move
-// BASELINE to your branch's merge base (or pass --baseline <ref>), so this check guards the next refactor.
+// For a PR that must leave the private answers alone. Not a gate check: a later PR may change them on purpose, and a
+// shallow checkout has no older commit to compare with. Run it with --baseline $(git merge-base origin/main HEAD), or
+// through tests/test_public_endpoint_privacy.py with PRIVATE_ENDPOINT_BASE=<ref>.
 //
-// Usage: node --experimental-strip-types --no-warnings tests/node/private_endpoint_unchanged_check.mjs <dist> [--baseline <ref>]
+// Usage: node --experimental-strip-types --no-warnings tests/node/private_endpoint_unchanged_check.mjs <dist> --baseline <ref>
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -15,11 +16,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const BASELINE = "74440ff25263dfa8084b95d3c079fd8678b74519";
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const args = process.argv.slice(2);
 const at = args.indexOf("--baseline");
-const ref = at >= 0 ? args[at + 1] : BASELINE;
+const ref = at >= 0 ? args[at + 1] : null;
+assert.ok(ref, "pass --baseline <ref>, for example $(git merge-base origin/main HEAD)");
 const dist = resolve(args.filter((_, i) => at < 0 || (i !== at && i !== at + 1))[0] || "dist");
 
 const work = mkdtempSync(join(tmpdir(), "jeg1906-baseline-"));

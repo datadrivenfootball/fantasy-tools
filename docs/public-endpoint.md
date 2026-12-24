@@ -27,7 +27,8 @@ public one until someone adds it to `publicBody()` and to the test's allowlist.
 ## get-values-public
 
 Reply (success), every key: `attribution`, `as_of`, `setting{scoring, teams, superflex}`, `league_custom`, `week`,
-`default_week`, `weeks`, `value_context{overrides, overrides_applied, overrides_not_priced}`, `players[]`,
+`default_week`, `weeks`, `value_context{overrides, overrides_applied, overrides_not_priced}`, `ddf_basis`,
+`ddf_basis_note`, `players[]`,
 `bench_share{QB, RB, WR, TE, overall}`, and with `include=prior` `prior_week`, with `include=series`
 `series{ddf_value{<player_key>: value}}`.
 
@@ -36,6 +37,9 @@ caller overrides him), `injury{status, label, level, body}`, `agreement` (`high`
 `market_consensus` (1 dp, null with fewer than 2 current projection inputs), and with `include=prior` `prior`
 (last week's DDF Value, 1 dp, or null).
 
+- `ddf_basis` is `charts` or `projections`, as in the public `grid.json` (JEG-2063). On projections, `ddf_basis_note` is the
+  public site's own sentence and the AI tool prints it under the settings line; otherwise it is null. The private
+  `ddf_sources` never ships.
 - `attribution` is "Data Driven Football values", plus the public site's address once `DDF_PUBLIC_SITE_URL` is set.
 - Agreement and Market Consensus use the public grid's rules (`pipelines/answer_tables.cjs` `agreement`,
   `marketConsensus`; `docs/public-data.md`). The node check holds the endpoint equal to `publicTable` at three cells:
@@ -86,10 +90,9 @@ until the finder follow-up ships.
     depth; `tools/list` must be exactly the public tools with only the public argument names);
   - with a built `dist/` (or `DDF_DIST`), `tests/node/public_endpoint_check.mjs` answers the same requests again,
     untrimmed, checks grid parity and the public address, and the fresh replies pass both checks;
-  - `tests/node/private_endpoint_unchanged_check.mjs` runs `get-values` and `mcp` as they were at the commit this
-    work branched from (`git archive` into a temp dir) and as they are now, on the same dist and requests, and
-    requires identical status, headers and body bytes (22 get-values requests, 14 MCP calls). If you change the
-    private answer on purpose, move its `BASELINE` to your branch's merge base.
+  - `tests/node/private_endpoint_unchanged_check.mjs` runs `get-values` and `mcp` as they were at a commit you name and
+    as they are now, on the same requests, and compares every byte. It is for a PR that must leave the private answers
+    alone, so the gate does not run it: `PRIVATE_ENDPOINT_BASE=$(git merge-base origin/main HEAD)`.
   - seeded bad variants (an extra key, a source name, a private host, a platform next to a value) each fail.
 - Refresh the fixtures: `node --experimental-strip-types --no-warnings tests/node/public_endpoint_check.mjs dist --out
   tests/fixtures/public_endpoint --trim 40`.
