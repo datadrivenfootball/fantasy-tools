@@ -51,11 +51,12 @@ works here. Where user-level rules differ, the repo rules in `AGENTS.md` win.
 - Linear is the queue and the record (team Jegabee). Claim the ticket, then
   comment at start, at merge and at done. Done means merged and checked on the
   live site.
-- GitHub holds the code and the PRs only. Actions are off, and checks run on
-  the Mac mini:
-  - Gate a PR: `bash ~/ddf-runner/ci/local/pr-gate.sh --pr N <sha>`
+- Checks run on GitHub and on the Mac mini, and either full gate on the exact
+  head is enough (AGENTS.md, Review and merge):
+  - GitHub: `preview` and `v2-render`, started by every push to a ready PR
+  - Gate a PR on the Mac: `bash ~/ddf-runner/ci/local/pr-gate.sh --pr N <sha>`
   - Merge: `bash ~/ddf-runner/ci/local/merge-pr.sh N`
-  - The gate log is the receipt and names the exact head.
+  - The receipt is the Mac gate log or the GitHub check runs on the exact head.
 - Merges need no yes from Jeremy. A PR merges once the gate is green on its
   exact head and it has the review its risk tier requires; value math,
   published numbers and rules files need the independent high-risk review.
