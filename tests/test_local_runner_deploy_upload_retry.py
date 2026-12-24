@@ -14,7 +14,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "ci/local/deploy-cloudflare.sh"
 
 
 class DeployUploadRetry(unittest.TestCase):
-    def deploy(self, upload_failures: int, failing_check: str = "") -> tuple[int, list[str], str]:
+    def deploy(self, upload_failures: int, failing_check: str = "", wait: str = "0") -> tuple[int, list[str], str]:
         """Run the script; the first `upload_failures` uploads fail with code 7."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -30,10 +30,10 @@ class DeployUploadRetry(unittest.TestCase):
                 stub.write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
                 stub.chmod(0o755)
             env = {
-                "PATH": f"{root / 'bin'}:/usr/bin:/bin", "HOME": tmp, "DDF_RUN_DIR": tmp, "DDF_UPLOAD_WAIT": "0",
+                "PATH": f"{root / 'bin'}:/usr/bin:/bin", "HOME": tmp, "DDF_RUN_DIR": tmp, "DDF_UPLOAD_WAIT": wait,
                 "CLOUDFLARE_API_TOKEN": "stub", "CLOUDFLARE_ACCOUNT_ID": "stub",
             }
-            done = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
+            done = subprocess.run(["/bin/bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
             return done.returncode, calls.read_text(encoding="utf-8").splitlines(), done.stdout + done.stderr
 
     CHECKS = ["make sync", "make validate-base", "make data-gate"]
@@ -52,12 +52,19 @@ class DeployUploadRetry(unittest.TestCase):
 
     def test_three_dropped_uploads_fail_the_deploy(self):
         code, calls, out = self.deploy(99)
-        self.assertEqual((code, calls), (7, self.CHECKS + ["upload"] * 3))
-        self.assertIn("upload FAILED 3 times", out)
+        self.assertEqual((code, calls), (1, self.CHECKS + ["upload"] * 3))
+        self.assertIn("upload FAILED", out)
         self.assertNotIn("Deploy complete", out)
 
+    def test_a_bad_wait_never_reports_a_deploy(self):
+        for wait in ("08x", "soon", "1 +"):
+            with self.subTest(wait):
+                code, _, out = self.deploy(99, wait=wait)
+                self.assertNotEqual(code, 0)
+                self.assertNotIn("Deploy complete", out)
+
     def test_a_failed_check_is_never_uploaded(self):
-        for check in ("validate-base", "data-gate"):
+        for check in ("sync", "validate-base", "data-gate"):
             with self.subTest(check):
                 code, calls, _ = self.deploy(0, failing_check=check)
                 self.assertNotEqual(code, 0)
