@@ -22,9 +22,10 @@ blocks and all visible text of every built public page; preview.yml runs it afte
 
 **Fix 2: launch check**
 `python3 pipelines/public_privacy.py dist-public --launch`, a required step before a public deploy
-(`docs/public-build-spec.md`). It fails while any of the four addresses is unset, is not a plain https address or is not
-in the built files, while a placeholder is left in any form, and when noindex does not match the manifest. The first
-version passed a build made before `values_url` was set, because that placeholder is empty (independent review).
+(`docs/public-build-spec.md`). It fails while any of the four addresses is unset, is not a plain https address, is the private site or is not
+where the build writes it, while a placeholder is left in any form, and when noindex does not match the manifest. The first
+versions passed some stale builds: first one with no `values_url` (its placeholder is empty), then one whose address was
+shortened later (independent review, two rounds).
 PR builds do not use the flag.
 
 **Fix 3: no-tools step uses site_url placeholder**
@@ -42,7 +43,7 @@ New tests in `tests/test_public_privacy.py` class `PublicPrivacyPrivateDomain`: 
 uppercase fails, https URL form fails, clean text passes.
 
 ### Verified (check named)
-- After the review fixes: `tests.test_public_tool_names` and `tests.test_public_privacy` 106 OK; `test_public_site_render`
+- After the review fixes: `tests.test_public_tool_names` and `tests.test_public_privacy` 109 OK; `test_public_site_render`
   35 OK; a real build fails `--launch` on all four addresses when they are set only afterwards, and passes with them in.
 - Five more breakages each made a test fail: three launch keys dropped; the built-files check off; the address-format
   check off; a bare `connect.html` in either prompt.

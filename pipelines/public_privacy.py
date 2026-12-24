@@ -1007,9 +1007,16 @@ def check_denylist_only(root: Path, values_url: str | None = None) -> list[str]:
 # Launch check (JEG-2163): run by hand before a public deploy, never on a PR build
 # ---------------------------------------------------------------------------
 
-LAUNCH_ADDRESSES = ("site_url", "tool_url", "skill_url", "values_url")
 # A plain https address with a dotted host and no trailing slash: pages append "/connect.html" to site_url.
 LAUNCH_ADDRESS = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)*")
+# Where the build writes each address, so one that is stale, cut short or in the wrong field is not taken for it.
+LAUNCH_PLACES = {
+    "site_url": ("ai-instructions.html", "{}/connect.html"),
+    "tool_url": ("ai-instructions.html", "{}"),
+    "skill_url": ("ai-instructions.html", "{}"),
+    "values_url": (VALUES_URL_FILE, '"{}"'),
+}
+PRIVATE_HOST = re.compile(r"https://ddf\.galleryparkholdings\.com(?![\w.-])")
 ANY_PLACEHOLDER = re.compile(r"\[public [^\]\n]{1,60} address\]", re.I)
 ROBOTS_NOINDEX = 'name="robots" content="noindex'
 
@@ -1020,33 +1027,31 @@ def _plain_forms(raw: str) -> str:
     return "\n".join(" ".join(t.split()) for t in (raw, text, re.sub(r"<[^>]+>", "", text)))
 
 
-def _is_built(url: str, addresses, files: dict[str, str]) -> bool:
-    """Whether a built file has `url` itself, not only a longer address that starts with it (the skill on the site)."""
-    longer = [re.escape(u) for u in addresses if u and u != url and u.startswith(url)]
-    skip = f"(?!{'|'.join(u[len(re.escape(url)):] for u in longer)})" if longer else ""
-    return any(re.search(re.escape(url) + r"(?![\w.-])" + skip, text) for text in files.values())
-
-
 def launch_findings(root: Path, manifest_path: Path | None = None) -> list[str]:
-    """What must be true before `root` goes public. Every address in the manifest is real and is in the built files, so
-    a build made before it was set fails; no placeholder is left; and the noindex switch matches the manifest."""
+    """What must be true before `root` goes public. Every address in the manifest is real and stands where the build
+    writes it, so a build made before it was set or changed fails; no placeholder is left; and the noindex switch
+    matches the manifest."""
     m = json.loads((manifest_path or MANIFEST).read_text(encoding="utf-8"))
     files = {_relname(p, root): p.read_text(encoding="utf-8", errors="ignore")
              for p in sorted(root.rglob("*")) if p.is_file()}
     findings: list[str] = []
-    for key in LAUNCH_ADDRESSES:
+    for key, (place, form) in LAUNCH_PLACES.items():
         url = m["addresses"].get(key)
         if not url:
             findings.append(f"launch: addresses.{key} is unset")
         elif not LAUNCH_ADDRESS.fullmatch(str(url)):
             findings.append(f"launch: addresses.{key} is not a plain https address without a trailing slash: {url!r}")
-        elif not _is_built(url, m["addresses"].values(), files):
-            findings.append(f"launch: addresses.{key} ({url}) is in no built file; build again")
+        elif PRIVATE_HOST.match(url):
+            findings.append(f"launch: addresses.{key} is the private site: {url}")
+        elif not re.search(re.escape(form.format(url)) + r"(?![\w./-])", files.get(place, "")):
+            findings.append(f"launch: addresses.{key} ({url}) is not in {place}; build again")
     worded = {" ".join(v.split()) for v in m["placeholders"].values() if v.strip()}
     for name, raw in files.items():
         plain = _plain_forms(raw)
         for text in sorted({v for v in worded if v in plain} | set(ANY_PLACEHOLDER.findall(plain))):
             findings.append(f"{name}: placeholder {text!r} is left")
+        if name == "404.html" and not m["noindex"]:
+            continue   # its source asks not to be indexed whatever the switch says
         if name.endswith(".html") and (ROBOTS_NOINDEX in raw) != bool(m["noindex"]):
             findings.append(f"{name}: noindex does not match the manifest ({m['noindex']})")
     if ("X-Robots-Tag: noindex" in files.get("_headers", "")) != bool(m["noindex"]):

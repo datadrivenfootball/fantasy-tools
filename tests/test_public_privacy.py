@@ -951,8 +951,10 @@ class PublicPrivacyLaunchMode(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "dist-public"
             root.mkdir()
-            (root / "ai.html").write_text(f"{self.ROBOTS}<p>{built['site_url']}/connect.html {built['tool_url']} "
+            (root / "ai-instructions.html").write_text(f"{self.ROBOTS}<p>{built['site_url']}/connect.html {built['tool_url']} "
                                           f"{built['skill_url']}</p>{extra}", encoding="utf-8")
+            links = "".join(f'<a href="{built[k]}">x</a>' for k in ("site_url", "tool_url", "skill_url"))
+            (root / "index.html").write_text(self.ROBOTS + links, encoding="utf-8")
             (root / "ddf-engine-public.js").write_text(f'var VALUES_URL = "{built["values_url"]}";', encoding="utf-8")
             (root / "_headers").write_text("/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
             for name, text in (files or {}).items():
@@ -980,10 +982,32 @@ class PublicPrivacyLaunchMode(unittest.TestCase):
 
     def test_build_made_before_the_address_was_set_fails(self):
         for key in self.ADDRESSES:
-            for old in ("", self.ADDRESSES[key] + "-old"):
+            for old in ("", self.ADDRESSES[key] + "-old", self.ADDRESSES[key] + "/v1"):
                 with self.subTest(key=key, old=old):
-                    self.assertTrue(any(f"addresses.{key} " in f and "in no built file" in f
+                    self.assertTrue(any(f"addresses.{key} " in f and "build again" in f
                                         for f in self._launch(built={key: old})))
+
+    def test_address_in_the_wrong_field_fails(self):
+        """A values address that is really another public address: the pages have it, the engine file does not."""
+        for wrong in ("tool_url", "skill_url", "site_url"):
+            with self.subTest(wrong=wrong):
+                found = self._launch({"values_url": self.ADDRESSES[wrong]}, {"values_url": ""})
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("addresses.values_url", found[0])
+
+    def test_private_site_is_refused_in_every_field(self):
+        for key in self.ADDRESSES:
+            with self.subTest(key=key):
+                url = {key: "https://ddf.galleryparkholdings.com/get-values"}
+                self.assertEqual(self._launch(url, url), [f"launch: addresses.{key} is the private site: {url[key]}"])
+
+    def test_addresses_that_overlap_pass(self):
+        """One host for everything, and an address that starts like the site's connect page or like another address."""
+        site = "https://public.example.com"
+        for tool, values in (("/connect", "/c"), ("/mcp", "/mcp/values"), ("/api/tool", "/api")):
+            with self.subTest(tool=tool, values=values):
+                urls = {"site_url": site, "tool_url": site + tool, "values_url": site + values}
+                self.assertEqual(self._launch(urls, urls), [])
 
     def test_placeholder_fails_however_it_is_written(self):
         for text in ("[public DDF tool address]", "&#91;public DDF tool address&#93;", "[public <b>DDF</b> tool address]",
@@ -994,10 +1018,13 @@ class PublicPrivacyLaunchMode(unittest.TestCase):
 
     def test_reworded_placeholder_fails(self):
         found = self._launch(extra="<p>[set me]</p>", placeholders={"tool_url": "[set me]"})
-        self.assertEqual(found, ["ai.html: placeholder '[set me]' is left"])
+        self.assertEqual(found, ["ai-instructions.html: placeholder '[set me]' is left"])
 
     def test_noindex_must_match_the_manifest(self):
-        self.assertEqual(len(self._launch(noindex=False)), 2)   # the page and _headers
+        self.assertEqual(len(self._launch(noindex=False)), 3)   # both pages and _headers
+        missing = {"404.html": self.ROBOTS}   # its source always has the tag
+        self.assertEqual(self._launch(files=missing), [])
+        self.assertFalse(any("404.html" in f for f in self._launch(noindex=False, files=missing)))
         self.assertEqual(len(self._launch(files={"learn.html": "<p>no robots tag</p>"})), 1)
 
     def test_cli_flag_runs_the_launch_check(self):
