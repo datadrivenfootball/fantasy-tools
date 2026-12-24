@@ -1031,6 +1031,9 @@
     $("v2RosterLine").textContent = `${r.QB} QB · ${r.RB} RB · ${r.WR} WR · ${r.TE} TE · ${r.FLEX} FLEX · `
       + `${r.SUPERFLEX ? `${r.SUPERFLEX} SUPERFLEX · ` : ""}`
       + `${r.K ? `${r.K} K · ` : ""}${r.DST ? `${r.DST} DEF · ` : ""}${r.BENCH} BN`;
+    // JEG-1622: QB pool note; rule text from the shared helper (app/v2/qb-pool-note.js).
+    const qbPoolEl = $("v2QbPoolNote");
+    if (qbPoolEl) { const note = window.DDFQbPoolNote ? window.DDFQbPoolNote(r.QB, s.teams) : ""; qbPoolEl.textContent = note; qbPoolEl.hidden = !note; }
     const older = view.active.some(key => view.infoByKey[key]?.stale);
     // JEG-463: the header chip summarizes root sources only; pipeline trouble shows as "not updating".
     const roots = rootFreshness();

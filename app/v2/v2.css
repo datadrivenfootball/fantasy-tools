@@ -178,6 +178,9 @@ body.v2 > :not(.v2-app):not(script):not(.legacy-engine) { display: none !importa
 .v2-ctx-basis > #v2ShowingText { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .v2-ctx-basis .v2-showing-legend { flex: 1 1 0; min-width: 0; overflow: hidden; flex-wrap: nowrap; }
 .v2-ctx-basis.is-off { display: none; }
+/* JEG-1622: QB pool note; full-width row below the basis line; hidden when empty. */
+.v2-context-inner > .v2-ctx-qb-pool { order: 11; flex: 1 1 100%; margin: 0; padding: 0; }
+.v2-ctx-qb-pool[hidden] { display: none; }
 .v2-context .v2-ctx-freshness { order: 1; flex: 0 1 auto; min-width: 0; color: var(--v2-ink); margin-left: auto; justify-content: flex-start; text-align: left; }
 .v2-ctx-freshness #v2FreshnessLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .v2-ctx-freshness .v2-dot { background: var(--v2-positive-strong, var(--v2-action)); }
