@@ -276,6 +276,21 @@ class ValuesOnBothBuildsTest(Browser):
         page = self.values("public", tz="Asia/Tokyo")
         self.assertEqual(central(grid["as_of"]), page.inner_text("#vchip-updated"))
 
+    def test_the_chip_leaves_the_customize_menu_on_screen(self):
+        """The longer chip row pushed Customize to the left at tablet widths and its menu opened off the screen."""
+        for build in self.bases:
+            for width in (375, 768, 900, 1024, 1280):
+                with self.subTest(build=build, width=width):
+                    page = self.values(build, width=width)
+                    page.evaluate("document.getElementById('vchip-sf').hidden = false")   # the longest row: superflex
+                    self.assertTrue(page.is_visible("#vchip-updated"))
+                    page.click(".values-more > summary")
+                    left, right, scroll = page.evaluate("""() => { const b = document.querySelector('.values-more .menu-panel').getBoundingClientRect();
+                      return [b.left, b.right, document.documentElement.scrollWidth]; }""")
+                    self.assertGreaterEqual(left, 0)
+                    self.assertLessEqual(right, width)
+                    self.assertLessEqual(scroll, width)
+
     def test_status_is_named_only_when_known(self):
         rows = self.baked()
         kinds = {

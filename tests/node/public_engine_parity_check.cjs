@@ -161,8 +161,9 @@ async function main() {
     const rec = E.players()[0];
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
     const m = E.meta();
-    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
-      "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // the last two: JEG-2102
+    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "builtAt", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
+      "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // builtAt: JEG-1809; the last two: JEG-2102
+    if (typeof m.builtAt !== "string" || !/T.*(Z|[+-]\d\d:\d\d)$/.test(m.builtAt) || m.builtAt.slice(0, 10) !== m.asOf) fail(`meta builtAt ${m.builtAt} asOf ${m.asOf}`);
     const basis = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "public_build", "market_basis.json"), "utf8"));
     if (m.mktBasis !== "projections" || m.notice !== basis.notice) fail(`meta basis/notice ${m.mktBasis} ${m.notice}`);
     // JEG-2063: DDF Value's basis follows the grid, and its notice shows only on "projections".

@@ -10,6 +10,8 @@
 .values-page .screen-tabs button[role=tab][aria-selected=true]{color:var(--green);border-bottom-color:var(--green);background:none}
 .values-page .screen-tabs button[role=tab]:focus-visible{outline:3px solid #176c4d;outline-offset:-3px}
 .vctx{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;margin:0 0 6px}.vctx .vchips{margin:0}.vctx .values-more{margin:0}
+/* JEG-1809: a longer chip row wraps inside its own space, so Customize stays at the right and its menu on the screen */
+@media(min-width:761px){.vctx .vchips{flex:1 1 0;min-width:0}}
 [role=tabpanel][hidden]{display:none}[role=tabpanel]:focus-visible{outline:3px solid #176c4d;outline-offset:4px}
 .bs-h{margin:18px 0 4px;font-size:clamp(26px,3.2vw,34px)}.bs-sub{margin:0 0 18px;color:#5c6a76;max-width:70ch}
 .bs-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
