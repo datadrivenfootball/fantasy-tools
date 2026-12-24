@@ -135,8 +135,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-1.49.1
-      # The render tests required, and playwright-core for the JEG-103/JEG-135
-      # harness tests (it uses the browser the python install puts in the cache).
+      # The render tests are required here, as in the PR shards.
       - name: Browser for the render tests
         run: |
           python3 -m pip install --quiet playwright==1.49.1 pyyaml==6.0.2

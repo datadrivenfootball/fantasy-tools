@@ -258,8 +258,15 @@ def check_full_suite(text):
             problems.append(f"the {name} job must keep job-level continue-on-error")
     # JEG-1882: test-core's one live-data run; everywhere else it reads the pinned snapshot.
     live = job(text, "test-core-live") or ""
-    if "python3 tests/run_suite.py test-core\n" not in live or "use_data_snapshot" in live:
+    code = "".join(line for line in live.splitlines(True) if not line.lstrip().startswith("#"))
+    required = ("          python3 tests/run_suite.py test-core\n", "          make reference\n          make sync\n",
+                "        shard: [1, 2, 3, 4, 5]\n", "          RUN_SUITE_SHARD_COUNT: 5\n",
+                "          RUN_SUITE_SHARD_INDEX: ${{ matrix.shard }}\n", "      fail-fast: false\n")
+    if (any(line not in code for line in required) or re.search(r"^\s+(- )?if:", code, re.M)
+            or re.search(r"use_data_snapshot|DDF_NOW|permissions:", code)):
         problems.append("full-suite.yml must run test-core on live data (test-core-live)")
+    if re.search(r":\s*write\b", text):
+        problems.append("full-suite.yml must stay read-only")
     return problems
 
 
@@ -345,9 +352,19 @@ class PreviewMatchesPagesTest(unittest.TestCase):
     def test_test_core_keeps_one_live_data_run(self):
         run = "          python3 tests/run_suite.py test-core\n"
         self.assertEqual(FULL_SUITE.count(run), 1)
-        for mutated in (FULL_SUITE.replace(run, "          true\n"),
-                        FULL_SUITE.replace(run, f"          {SNAPSHOT_COMMAND}\n" + run)):
-            self.assertTrue(any("test-core on live data" in p for p in check_full_suite(mutated)))
+        at = FULL_SUITE.index("\n  test-core-live:\n")
+        head, live = FULL_SUITE[:at], FULL_SUITE[at:]
+        for old, new in ((run, "          true\n"), (run, f"          {SNAPSHOT_COMMAND}\n" + run),
+                         (run, "          # python3 tests/run_suite.py test-core\n"),
+                         ("[1, 2, 3, 4, 5]", "[1, 2, 3, 4]"), ("SHARD_COUNT: 5", "SHARD_COUNT: 6"),
+                         ("          RUN_SUITE_SHARD_INDEX: ${{ matrix.shard }}\n", ""),
+                         ("          make sync\n", ""), ("      fail-fast: false\n", ""),
+                         ("    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    if: false\n"),
+                         (run, "          export DDF_NOW=2026-12-06\n" + run)):
+            with self.subTest(old=old, new=new):
+                self.assertIn(old, live)
+                self.assertTrue(any("test-core on live data" in p for p in check_full_suite(head + live.replace(old, new, 1))))
+        self.assertTrue(any("read-only" in p for p in check_full_suite(FULL_SUITE.replace("contents: read", "contents: write"))))
 
     def test_the_deploy_job_applying_the_snapshot_is_caught(self):
         step = "      - uses: actions/download-artifact@v4\n"
