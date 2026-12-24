@@ -52,6 +52,18 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 BASE = "https://www.cbssports.com/fantasy/football/stats/{pos}/2026/restofseason/projections/nonppr/"
 POSITIONS = ["QB", "RB", "WR", "TE"]
+
+# Minimum players per position before the puller refuses to publish the page.
+# From 76 saved dates (2026-10-01 – 2026-12-23): QB low 65, RB low 97,
+# WR low 100, TE low 97.  Floors are set well below every observed low.
+ROW_FLOORS = {"QB": 55, "RB": 85, "WR": 85, "TE": 85}
+
+
+class PullError(RuntimeError):
+    """Raised when a CBS ROS page fails a sanity check."""
+    def __init__(self, msg: str, code: str = "SOURCE_LAYOUT"):
+        super().__init__(msg)
+        self.code = code
 # JEG-944: CBS also publishes per-week projections. Checked 2026-10-23: only the
 # current week and the next week are real; a later week's URL answers 200 with
 # the CURRENT week's page, titled "Week <current> Proj". So a page counts only
@@ -288,24 +300,36 @@ def main() -> int:
     all_review: list[dict] = []
     page_urls = {}
     page_counts: dict[str, int] = {}
-    for pos in POSITIONS:
-        url = BASE.format(pos=pos)
-        page_urls[pos] = url
-        print(f"  fetching {pos} ...", flush=True)
-        html = fetch(url)
-        rows, review = parse_position(pos, html)
-        print(f"    {len(rows)} players, {len(review)} review rows")
-        page_counts[pos] = len(rows)
-        all_rows.extend(rows)
-        all_review.extend(review)
+    try:
+        for pos in POSITIONS:
+            url = BASE.format(pos=pos)
+            page_urls[pos] = url
+            print(f"  fetching {pos} ...", flush=True)
+            html = fetch(url)
+            rows, review = parse_position(pos, html)
+            print(f"    {len(rows)} players, {len(review)} review rows")
+            page_counts[pos] = len(rows)
+            if len(rows) < ROW_FLOORS[pos]:
+                raise PullError(
+                    f"{pos}: only {len(rows)} players (floor {ROW_FLOORS[pos]}); "
+                    "refusing a truncated pull",
+                    "SOURCE_TRUNCATED",
+                )
+            all_rows.extend(rows)
+            all_review.extend(review)
 
-    if not all_rows:
-        raise SystemExit("Fail closed: no players parsed from any CBS page.")
-    # A position page that parses to nothing is a page change or a block, not
-    # an empty position: publishing the other three would silently drop it.
-    empty = [p for p in POSITIONS if not page_counts.get(p)]
-    if empty:
-        raise SystemExit(f"Fail closed: no players parsed for {', '.join(empty)}.")
+        if not all_rows:
+            raise PullError("no players parsed from any CBS page.", "SOURCE_TRUNCATED")
+        # A position page that parses to nothing is a page change or a block, not
+        # an empty position: publishing the other three would silently drop it.
+        empty = [p for p in POSITIONS if not page_counts.get(p)]
+        if empty:
+            raise PullError(
+                f"no players parsed for {', '.join(empty)}.", "SOURCE_TRUNCATED"
+            )
+    except PullError as e:
+        print(f"CBS ROS PULL FAILED [{e.code}]: {e}", file=sys.stderr, flush=True)
+        return 1
 
     snapshot = {
         "schema": "trade-value-cbsros-snapshot-v1",
