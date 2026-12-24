@@ -13,7 +13,8 @@
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
  * Cell id (the answers rule): <scoring>-<teams>-sf<n>-q<n>w<n>f<n>-b<n>, RB 2 and TE 1 fixed. Settings outside the
  * grid (Q2 A, 2026-12-10) go to the server hook below; meanwhile status() is 'working' ("Working out the numbers"),
- * and no player has a value.
+ * and no player has a value. When no table comes, status() is 'unavailable' and its message says why (JEG-2161); site.js
+ * shows both messages where a page has a [data-ddf-values-state] element, and styles.css hides what needs values.
  *
  * Server hook (JEG-1906 builds the endpoint; stubbed here): window.DDF.publicServer
  *   cell({settings})                 Promise<a data/<cell>.json document | null>   (op=cell)
@@ -37,7 +38,8 @@
  *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it. ddfBasis is grid.json
  *                         ddf_basis; ddfNotice and ddfLabel are null and ddfText {} unless it is 'projections': JEG-2063 / JEG-2102,
  *                         site.js shows them)
- *   status()              {state:'ready'|'working'|'unavailable', cell, message}
+ *   status()              {state:'ready'|'working'|'unavailable', cell, message, action}  (message: the words a page shows, null
+ *                         when ready; action: {href, text}, a link to show after them, or null)
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
  *   overrides.*           all, get, set, remove, clear, count, replaceAll, session
  *   basis() / setBasis()  always {mode:'default'}; setBasis is a no-op kept for callers
@@ -70,6 +72,8 @@
   var CELL_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"];
   var AGREEMENT = {h: "high", m: "medium", l: "low"};
   var WORKING_TEXT = "Working out the numbers";
+  var FAILED_TEXT = "The player values did not load. Reload the page to try again.";
+  var SETTINGS_ACTION = {href: "settings.html", text: "Check your league settings"};
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var round1 = function (v) { return Math.round(v * 10) / 10; };
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
@@ -96,7 +100,7 @@
   /* ---- data ---- */
   var GRID = null, CELLS = new Set(), NAMES = [], BY_KEY = new Map(), tables = new Map();
   var current = null;                 /* the table for the settings now in use, or null while working / unavailable */
-  var status = {state: "working", cell: null, message: WORKING_TEXT};
+  var status = {state: "working", cell: null, message: WORKING_TEXT, action: null};
   var loadSeq = 0;
 
   function validCell(doc) {
@@ -172,8 +176,16 @@
     try { window.dispatchEvent(new CustomEvent("trade-value-rows-change")); } catch (e) { /* old browsers */ }
     listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
   }
-  function setStatus(next, cell) {
-    status = {state: next, cell: cell || null, message: next === "working" ? WORKING_TEXT : null};
+  /* Kickers and defenses are left out: they do not change which table a league needs. */
+  function noTableText() {
+    return "We do not have player values for this league setup: " + league.teams + " teams, "
+      + rosterText(Object.assign(rosterShape(), {K: 0, DST: 0})) + ".";
+  }
+  /* 'unavailable' is one of two things: a league outside the grid with no table for it, or a file that did not load. */
+  function setStatus(next, cell, noTable) {
+    status = {state: next, cell: cell || null,
+      message: next === "working" ? WORKING_TEXT : next === "ready" ? null : noTable ? noTableText() : FAILED_TEXT,
+      action: noTable ? SETTINGS_ACTION : null};
     try { document.documentElement.setAttribute("data-ddf-values", next); } catch (e) { /* no document */ }
     try { window.dispatchEvent(new CustomEvent("ddf-values-state", {detail: clone(status)})); } catch (e) { /* old browsers */ }
   }
@@ -248,7 +260,7 @@
     var got = id ? fetchJSON(id + ".json") : Promise.resolve().then(function () { return DDF.publicServer.cell({settings: s}); });
     return got.then(function (doc) {
       if (seq !== loadSeq) return false;
-      if (!validCell(doc)) { setStatus("unavailable", id); changed(); return false; }
+      if (!validCell(doc)) { setStatus("unavailable", id, !id); changed(); return false; }
       var t = indexCell(doc);
       tables.set(key, t);
       current = t;
@@ -258,7 +270,7 @@
     }, function (e) {
       if (seq !== loadSeq) return false;
       console.error(e);
-      setStatus("unavailable", id);
+      setStatus("unavailable", id, !id);
       changed();
       return false;
     });
@@ -612,7 +624,7 @@
   }
   setStatus("working", null);
   var ready = Promise.all([fetchJSON("grid.json"), fetchJSON("players.json")]).then(function (docs) { return init(docs[0], docs[1]); });
-  ready.catch(function (e) { console.error(e); });
+  ready.catch(function (e) { console.error(e); setStatus("unavailable", null); });
 
   DDF.engine = {
     ready: ready,
