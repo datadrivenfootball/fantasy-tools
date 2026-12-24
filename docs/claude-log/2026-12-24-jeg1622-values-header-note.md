@@ -9,9 +9,10 @@ load it; neither duplicates the threshold (32) or the message.
 
 ## Change
 - **New**: `app/v2/qb-pool-note.js` — `DDFQbPoolNote(qb, teams)` → note string or `""`.
-- **`app/next/settings.html`**: loads `v2/qb-pool-note.js` **synchronously** (no defer), placed
-  before the inline script block so `DDFQbPoolNote` is defined when `qbPool()` first fires. If it
-  were deferred, the first call on page load would find the helper undefined and show nothing.
+- **`app/next/settings.html`**: loads `v2/qb-pool-note.js` with `defer` before `ddf-engine.js`.
+  Deferred scripts execute in document order before DOMContentLoaded, so `DDFQbPoolNote` is defined
+  before `DDF.league.ready.then(fill)` fires form events that trigger `qbPool()`. Both sync and defer
+  pass the preload test; defer is the right choice because the inline script has nothing to call early.
 - **`app/v2/shell.html`**: adds a `<div class="v2-qb-pool-bar" id="v2QbPoolBar" hidden>` OUTSIDE
   `v2-context-inner`, between `v2-context` and `v2-weeknote`. The note `<p id="v2QbPoolNote">` lives
   inside this bar. Placing it outside the flex row means it cannot affect header element layout at
@@ -23,8 +24,10 @@ load it; neither duplicates the threshold (32) or the message.
 - **`pipelines/build_v2_page.py`**: `qb-pool-note.js` in both the `v2_scripts` injection list
   and the file-copy loop.
 - **`tests/test_jeg1622_qb_pool_warning.py`**: extended with:
-  - `QbPoolSettingsPreloadTest`: checks `DDFQbPoolNote` is defined synchronously by DOMContentLoaded
-    (proves deferred load would break first-paint note).
+  - `QbPoolSettingsPreloadTest`: writes 3 QB/12 teams to `localStorage['ddf.v2.league-settings']`,
+    reloads fresh, touches nothing, and verifies the note shows via `DDF.league.ready.then(fill)`.
+    Both sync and defer load pass (deferred scripts execute in document order before `DDF.league.ready`
+    resolves); the test proves the real case, not the load-order claim.
   - `QbPoolValuesHeaderTest`: 1280/768/375 px; note visible (non-zero box, inside viewport,
     `elementFromPoint` returns the note, bar below `ctxBottom`); header element boxes unchanged
     when note appears; no sideways scroll; updates without reload. 11 passes total.
@@ -34,8 +37,9 @@ load it; neither duplicates the threshold (32) or the message.
   the note text occupied the same row as buttons, squeezing the roster line and covering "Week 16".
 - At 375 px the bar collapses to a summary line and the note element was hidden with it.
 - `v2QbPoolBar` did not exist → `CHECK_NOTE_VISIBLE` returned `{error: 'missing elements'}`.
-- Settings timing: `qb-pool-note.js` was `defer`; `qbPool()` on first call found `DDFQbPoolNote`
-  undefined and showed nothing on a page already open with 3 QB set.
+- Settings timing: the previous test claimed `qb-pool-note.js` must be synchronous, which was wrong.
+  Both sync and defer work because `qbPool()` fires when `DDF.league.ready.then(fill)` triggers form
+  events, by which point all deferred scripts have already run in document order.
 
 ## Verified
 - `tests/test_jeg1622_qb_pool_warning.py` (all 4 classes, 11 passes, 8 subtests): Playwright.

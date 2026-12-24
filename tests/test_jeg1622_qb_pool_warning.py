@@ -138,36 +138,37 @@ class QbPoolImportTest(entry.SettingsLineTest):
 
 
 class QbPoolSettingsPreloadTest(unittest.TestCase):
-    """JEG-1622: qb-pool-note.js must load synchronously so DDFQbPoolNote is defined before qbPool() runs.
+    """JEG-1622: when settings.html opens with a saved 3-QB league, the note shows without any user action.
 
-    If the script is deferred, the first call to qbPool() (which fires immediately in the inline script) would
-    find window.DDFQbPoolNote undefined and show nothing, even when the form already has 3 QB set.
-    This test verifies that DDFQbPoolNote is defined immediately after page load (before any 400ms timer fires).
+    The note is filled by qbPool(), which runs when DDF.league.ready resolves and fill() fires form events.
+    By that point all deferred scripts have executed in document order, so DDFQbPoolNote is defined regardless
+    of whether qb-pool-note.js was loaded with defer or synchronously; both pass.
     """
 
-    def test_ddfqbpoolnote_defined_on_load(self):
+    def test_note_shows_with_saved_3qb_no_interaction(self):
+        """Note shows on fresh load when 3 QB at 12 teams is saved to localStorage; hidden for 2 QB."""
         try:
             from playwright.sync_api import sync_playwright
         except Exception as exc:
             raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
         with serve(DIST) as base, sync_playwright() as pw:
             browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable(pw))
-            page = browser.new_page(viewport={"width": 1280, "height": 900})
-            page.goto(f"{base}/settings.html", wait_until="domcontentloaded", timeout=60000)
-            # DDFQbPoolNote must be defined right after DOMContentLoaded (synchronous script),
-            # not only after a 400ms timeout (which would indicate deferred loading).
-            defined = page.evaluate("() => typeof window.DDFQbPoolNote === 'function'")
-            self.assertTrue(defined, "DDFQbPoolNote must be defined synchronously by DOMContentLoaded "
-                                     "(qb-pool-note.js must not be deferred in settings.html)")
-            # Also verify note text is generated correctly when form is set programmatically
-            page.wait_for_selector("#qb-pool-note", state="attached")
-            text = page.evaluate("""() => {
-              const q = document.getElementById('lineup-qb'), t = document.getElementById('teams');
-              q.value = '3'; t.value = '12';
-              q.dispatchEvent(new Event('input', {bubbles: true}));
-              return document.getElementById('qb-pool-note').textContent;
-            }""")
-            self.assertIn("36 QB starters are needed", text, "note must show when qbPool() runs with DDFQbPoolNote defined")
+            for roster_qbs, expected_shown in [(3, True), (2, False)]:
+                page = browser.new_page(viewport={"width": 1280, "height": 900})
+                # Navigate first to set localStorage for this origin
+                page.goto(f"{base}/settings.html", wait_until="domcontentloaded", timeout=30000)
+                roster = {"QB": roster_qbs, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "BENCH": 7, "SUPERFLEX": 0, "K": 1, "DST": 1}
+                import json
+                page.evaluate(f"() => {{ localStorage.setItem('ddf.v2.league-settings', {json.dumps(json.dumps({'v': 1, 'scoring': 'ppr', 'teams': 12, 'roster': roster}))}); }}")
+                # Reload fresh — no user interaction at all
+                page.goto(f"{base}/settings.html", wait_until="load", timeout=60000)
+                page.wait_for_selector("#qb-pool-note", state="attached")
+                # Wait for DDF.league.ready → fill() → form events → qbPool() to update the note
+                page.wait_for_function(f"() => document.getElementById('lineup-qb').value === '{roster_qbs}'", timeout=15000)
+                note_text = page.text_content("#qb-pool-note")
+                label = f"{roster_qbs} QB/12 teams (saved)"
+                self.assertEqual("36 QB starters are needed" in note_text, expected_shown, f"{label}: note_text={note_text!r}")
+                page.close()
             browser.close()
 
 

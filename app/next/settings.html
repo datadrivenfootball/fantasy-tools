@@ -87,8 +87,7 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
 <p id="settings-status" class="notice" role="status"></p>
 <div class="row st-actions"><a class="button" href="setup.html">Back</a><a class="button primary" id="finish-setup" href="team.html" data-sticky-next data-back-href="setup.html" data-back-label="Back" data-next-label="Looks right, continue">Looks right, continue &rarr;</a><span id="gate-reason" class="gate-reason" role="status"></span></div>
 </form></section>
-<!-- JEG-1622: load synchronously (no defer) so DDFQbPoolNote is defined before the inline script below calls qbPool(). -->
-</main><footer class="st-foot">Data Driven Football</footer><script src="site.js"></script><script src="v2/qb-pool-note.js"></script><script>
+</main><footer class="st-foot">Data Driven Football</footer><script src="site.js"></script><script>
 const more=document.querySelector('.morewrap'),moreButton=more?.querySelector('button');
 if(moreButton)document.addEventListener('click',()=>moreButton.setAttribute('aria-expanded',String(more.classList.contains('open'))));
 if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.classList.contains('open')){more.classList.remove('open');moreButton.setAttribute('aria-expanded','false');moreButton.focus();}});
@@ -191,6 +190,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')document.que
 document.addEventListener('click',function(e){document.querySelectorAll('details.info[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
 </script>
 <!-- ddf-engine -->
+<script src="v2/qb-pool-note.js" defer></script>
 <script src="v2/finder.js" defer></script>
 <script src="v2/team-summary.js" defer></script>
 <script src="ddf-engine.js" defer></script>
