@@ -1,23 +1,38 @@
-# Ported audit fixes (JEG-1796) — 2026-12-24
+## 2026-12-24 - Muse audit fixes ported, then the review findings (JEG-1796)
 
-Old branch: `origin/claude/project-thread-6h6y1m` (1,548 commits behind main when ported).
+Contract: port the unmerged audit fixes from `origin/claude/project-thread-6h6y1m`, then fix every finding of the independent
+review of PR #2776. JEG-1810 was already in main (#2739). JEG-1812 went to its own PR.
 
-## Changes ported to PR A (claude/jeg-1796-audit-fixes)
+### What to know next time
 
-- **JEG-1806** (`app/next/site.js`): one typed team no longer counts as a kept league; `pasted.teams.length > 1` guards the info() branch.
-- **JEG-1807** (`app/next/values-chart.js`): Inspect on a riser/faller outside the top-N chart switches to All before opening the card.
-- **JEG-1802** (`pipelines/build_root_pages.py`): `check.html` and `trade.html` stubs added to `ROOT_FILES` so old links get published and forward to `build.html`. (`app/trade-value-chart/404.html`): inline script adapts home link for GitHub Pages vs Cloudflare.
-- **JEG-1805** (`app/next/values.html`): FantasyCalc methodology line shortened; 0.0/dash legend changed from prose to a two-item `<ul class="vlegend-zero">`.
-- **JEG-1814** (`app/next/values-chart.js`, `app/next/values-search.js`): `rosterNote()` function added; off-roster status shown on Find a player card; 0.0 value replaces comparables list with explanatory note.
-- **JEG-1809** (`app/next/values.html`, `app/next/values-chart.js`, `pipelines/sync_dashboard_artifacts.py`, `.github/workflows/live-page-synthetic.yml`): `updatedChip()` function + `vchip-updated` span show "Data updated Mon D, h:mm AM/PM"; `build_tag()` now uses `format-local` with `TZ=America/Chicago`.
-- **JEG-1815** (`app/next/build-trade.js`, `app/next/connect-entry.js`, `app/next/connect.html`, `app/next/tradechart.js`): one-sided trade prefill names the side; switching platform clears the league box; Sleeper Next reads "Enter your Sleeper username"; trade check result uses shown two-decimal totals.
+- **One rule for the typed or pasted league**: `DDF.pastedLeague()` (site.js). Two teams or more: it is the league. One typed
+  team: only when no league is saved. `DDF.pastedReady()` adds "two teams", for moving on from Add your league. Only
+  connect-entry.js, which edits the record, may read `ddf:pasted` itself; test_muse_audit_fixes.py fails on a new raw read.
+- **"Data updated" is `meta().builtAt`** (the snapshot's `built_at`, the public grid's `as_of`), not the build tag. The build
+  tag's time is the code commit's and moves with no new data.
+- **`roster_status_inferred` means a guess.** 183 of 184 "Practice squad" rows had it. Never name such a status.
+- **The public players file has a `status` field.** A new field there must go in `PLAYER_FIELDS` in public_data_schema.py:
+  the linear-fit fingerprint finds each player's position from rows of that length and checks nothing when it differs.
+- **Two render tests at once in one worktree fail**: each runs the sync first, and the second deletes `dist/` under the first.
 
-## Dropped
+- **Test Values at tablet widths.** The new chip pushed Customize to the left between 761 and about 1020 px and its menu opened
+  off the screen. 375 and 1280 both looked fine.
 
-- **JEG-1810** (`8417b23f9`): freshness four-charts lede already in main (merged via JEG-2102 / #2739). The `FreshnessSaysFourCharts` test class was kept since it passes on main.
-- **JEG-1812** (`1c0386c36`): AI guide page — moved to separate PR B (claude/jeg-1812-ai-guide-page).
+### Decisions
 
-## Adaptation notes
+- The Central-time build tag was undone. Jeremy's JEG-1809 answer (2026-12-10: A) was about the chip only.
+- No status is shown when it is inferred: the site has no approved wording for a guessed status.
 
-- 404.html: main's href was `/` not `/fantasy-tools/`; script inverted to set `/fantasy-tools/` on GitHub Pages paths. Test updated to match.
-- values.html: main has `<!--<private>-->` tags and other post-Dec-10 additions; only the specific methodology text and chip span were changed.
+### Verified (check named)
+
+- `tests/registry/run.py --shard 5`: 12 of 12 commands pass, with the four new files and no skips.
+- `tests.test_jeg1622_qb_pool_warning` with `PUBLIC_BUILD_REQUIRED=1`: 11 pass.
+- 36 related test files, 462 tests: one old failure (`test_card_gap_label_names_its_charts`, the same on main's code with the
+  same data). The rest were fixed and rerun.
+- `public_privacy.py dist-public`: 0 findings.
+- `tests.test_muse_audit_render` against the previous head 72c29d305: fails on every finding it covers.
+
+### Claimed, not confirmed
+
+- The full gate (`ci/local/pr-gate.sh`) has not run on this head.
+- Import was tested against recorded Sleeper answers, not the live Sleeper API.
