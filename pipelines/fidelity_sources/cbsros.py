@@ -141,7 +141,7 @@ def parse_position_page(pos: str, html: str) -> tuple[list[fp.PubRow], list[str]
             base = Decimal(fpts)
             values["half|1"] = str(base + Decimal("0.5") * rec)
             values["full|1"] = str(base + rec)
-        rows.append(fp.PubRow(name, pos, team, values))
+        rows.append(fp.PubRow(name, pos, team, values, gp))
 
     if bad_cells:
         notes.append(f"{pos}: {len(bad_cells)} player cells not in the '<short> POS TEAM <name> POS TEAM' "
