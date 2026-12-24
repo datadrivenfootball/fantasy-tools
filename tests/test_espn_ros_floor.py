@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,6 +46,7 @@ class PullRefusesShortPositionTest(unittest.TestCase):
                        "SIDECAR": d / "hidden" / "side.json", "WEEKLY_OUT": None, "FORCE": True, "ESPN_ROW_FLOORS": floors}
             err = io.StringIO()
             with mock.patch.multiple(pull, **patches), \
+                 mock.patch.dict(os.environ, CONTENT_OBSERVATION_LEDGER=str(d / "ledger.sqlite")), \
                  mock.patch.object(pull, "fetch_position", fetch), \
                  mock.patch.object(pull, "load_team_map", lambda problems: dict(TEAMS)), \
                  mock.patch.object(pull, "canonical_registry", lambda problems: None), \
