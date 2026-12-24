@@ -12,8 +12,9 @@ Pinned here, each with the broken state it names:
   1. The chain holds Razzball when the values it would serve (section natives,
      players.json rz_ppg) are not the values of the snapshot their id names:
      a stale bake / section stamped with the new id never publishes.
-  2. One snapshot date = one save: the import drops rows from an earlier
-     save of the date (players the publisher dropped since).
+  2. One snapshot date = one save: the newest save alone decides who is
+     listed and at what number. A player only an earlier save has keeps that
+     number for 3 days, marked carried_from (JEG-2174).
   3. The saver stamps `_written_at` on every write and checks its own save
      landed whole, not that the date holds nothing else.
   4. The pulse reads a row's write time from the save, and ignores
@@ -152,7 +153,7 @@ class OneSnapshotDateIsOneSave(unittest.TestCase):
         legacy = [{"player_key": 1}, {"player_key": 2}]
         self.assertEqual((legacy, []), latest_save_rows(legacy))
 
-    def test_import_drops_rows_left_from_an_earlier_save_of_the_date(self):
+    def test_the_newest_save_decides_who_is_listed(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         saver.fetch_players = lambda: PLAYERS
@@ -168,14 +169,23 @@ class OneSnapshotDateIsOneSave(unittest.TestCase):
                                  setattr(importer, "fetch_player_names", saved[1]),
                                  setattr(importer, "fetch_player_positions", saved[2]),
                                  setattr(importer, "fixture_pos_team", saved[3])))
-        importer.fetch_supabase_rows = lambda table, params: [allen, gibbs]
+        # Allen is only in the earlier save, at an old number; Gibbs is in both, and yesterday's save has him too.
+        yesterday = dict(gibbs, razzball_snapshot_date="2026-09-30", source_content_date="2026-09-30",
+                         pulled_at="2026-09-30T19:26:52+00:00", per_game_ppr=1.0)
+        importer.fetch_supabase_rows = lambda table, params: (
+            [yesterday] if "=lt." in params else [allen, dict(gibbs, per_game_ppr=2.0, pulled_at=allen["pulled_at"]), gibbs])
         importer.fetch_player_names = lambda keys: {869: "Josh Allen", 2227: "Jahmyr Gibbs"}
         importer.fetch_player_positions = lambda keys: {869: "QB", 2227: "RB"}
         importer.fixture_pos_team = lambda: {869: ("QB", "BUF"), 2227: ("RB", "DET")}
         result = importer.import_source("razzball", output_dir=Path(tmp.name) / "sources")
         snap = json.loads(result["snapshot_path"].read_text(encoding="utf-8"))
-        self.assertEqual(["Jahmyr Gibbs"], [r["player_name"] for r in snap["rows"]])
-        self.assertEqual([869], [r["player_key"] for r in snap["superseded_rows"]])
+        listed = [r for r in snap["rows"] if not r.get("carried_from")]
+        self.assertEqual([("Jahmyr Gibbs", 22.0)], [(r["player_name"], r["rz_ppr_ppg"]) for r in listed])
+        self.assertEqual(1, snap["row_count"])
+        self.assertEqual([869, 2227], [r["player_key"] for r in snap["superseded_rows"]])
+        # JEG-2174: a same-day drop keeps his number for now, and the row says so.
+        self.assertEqual([("Josh Allen", 21.6, "2026-10-01")],
+                         [(r["player_name"], r["rz_ppr_ppg"], r["carried_from"]) for r in snap["rows"] if r not in listed])
 
 
 class ImportHealthCountsTheNewestSave(unittest.TestCase):
