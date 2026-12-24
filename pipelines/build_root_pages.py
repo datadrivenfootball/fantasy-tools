@@ -20,6 +20,7 @@ ROOT_PAGES (and the <!-- ddf-engine --> marker when it needs numbers) plus the f
 from __future__ import annotations
 
 import html as html_lib
+import json
 import re
 import shutil
 import sys
@@ -206,7 +207,7 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
     engine = name in ENGINE_PAGES or ENGINE_MARKER in html
     engine_links = preload_links(preload) if engine and preload else ""
     links = "" if name in LAZY_ENGINE_PAGES else engine_links
-    html = rewrite_links(html, root_pages)
+    html = fill_roster(rewrite_links(html, root_pages))
     html = html.replace(ICON_BLANK, ICON_SITE)
     if tag:
         html = LOCAL_ASSET.sub(lambda m: f"{m.group(1)}{m.group(2)}?v={tag}{m.group(3)}", html)
@@ -244,6 +245,52 @@ def redirect_stub(page: str) -> str:
             f"<body><p><a href=\"{target}\">This page has moved.</a></p></body></html>\n")
 
 
+# JEG-1812 (Jeremy, 2026-12-10): the AI section's Copy button puts one short line on the clipboard that sends the
+# chatbot to this page, which holds the full prompt. Built from connect.html's prompt so the two never drift.
+AI_GUIDE = "ai-instructions.html"
+ROSTER_CONFIG = ROOT / "config" / "roster.json"
+ROSTER_TOKEN = "{{DEFAULT_ROSTER}}"
+_ROSTER_ORDER = (("QB", "QB"), ("RB", "RB"), ("WR", "WR"), ("TE", "TE"), ("FLEX", "FLEX"), ("SUPERFLEX", "SUPERFLEX"),
+                 ("K", "K"), ("DEF", "DEF"))
+
+
+def roster_text(shape: dict) -> str:
+    """The standard roster in the words ddf-engine.js rosterText() uses ("1 QB, 2 RB, ..., 7 bench")."""
+    parts = [f"{shape[k]} {label}" for k, label in _ROSTER_ORDER if shape.get(k, 0) > 0]
+    return ", ".join(parts + [f"{shape.get('BENCH', 0)} bench"])
+
+
+def fill_roster(text: str, roster_config: Path = ROSTER_CONFIG) -> str:
+    """Every AI prompt says {{DEFAULT_ROSTER}}; both builds put config/roster.json's standard roster there (JEG-1812)."""
+    if ROSTER_TOKEN not in text:
+        return text
+    return text.replace(ROSTER_TOKEN, roster_text(json.loads(roster_config.read_text(encoding="utf-8"))["roster_shape"]))
+
+
+def ai_guide_text(connect_html: str, roster_config: Path = ROSTER_CONFIG) -> str:
+    m = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', connect_html, re.S)
+    if not m:
+        raise SystemExit("build_root_pages: connect.html has no prompt-text block for the AI guide")
+    return fill_roster(m.group(1).strip(), roster_config)
+
+
+def ai_guide_html(text: str) -> str:
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            "<title>DDF · Guide for AI assistants</title></head><body><main>"
+            "<h1>Data Driven Football: guide for AI assistants</h1>"
+            "<p>Someone asked their AI assistant to read this page. Use the instructions below to help them.</p>"
+            '<pre style="white-space:pre-wrap;font:15px/1.5 system-ui,sans-serif">' + html_lib.escape(text, quote=False)
+            + "</pre></main></body></html>\n")
+
+
+def write_ai_guide(dist: Path, source: Path = SOURCE, roster_config: Path = ROSTER_CONFIG) -> Path:
+    out = dist / AI_GUIDE
+    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), roster_config)),
+                   encoding="utf-8")
+    return out
+
+
 def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engine_page: Path = ENGINE_PAGE,
           root_pages=ROOT_PAGES) -> list[Path]:
     engine_html = engine_page.read_text(encoding="utf-8") if engine_page.exists() else None
@@ -269,6 +316,8 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engi
         out = dist / SLEEPER_PLAYERS
         out.write_text(json.dumps(sleeper_players(), separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         written.append(out)
+    if "connect.html" in root_pages:
+        written.append(write_ai_guide(dist, source))
     preload = engine_data_files(dist)
     for name in root_pages:
         out = dist / name
