@@ -11,7 +11,9 @@ whole run for it.
 The run may publish when the red fidelity holds its fixture carries are exactly
 the ones main's pulse now asks for on that fixture. Red takes a source out of
 DDF Value. Amber is only a label, and a changed hold reason dispatches its own
-chain run (fidelity-pulse.yml), so amber differences do not count.
+chain run (fidelity-pulse.yml), so amber differences do not count. A section
+that the chain or the value check holds red is out either way: the pulse's red
+does not replace that hold (JEG-2182), so it counts on neither side.
 
 Comparing with what the fixture carries, not with the older pulse, also covers a
 section the run re-checked and cleared (JEG-2152): if main's pulse still lists

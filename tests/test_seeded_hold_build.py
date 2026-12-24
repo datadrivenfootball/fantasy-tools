@@ -53,7 +53,11 @@ def seeded_build() -> tuple[dict, dict]:
     # re-bake). The seeds are added on top; the direct test_static_export run
     # already skips the real holds (tests/_holds.py).
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    held, report = fh.apply_fidelity_holds(fixture, HOLDS, 5)
+    # The seed stands in for the seeded sources' own hold: a chain hold would stay over it (JEG-2182).
+    seeded = copy.deepcopy(fixture)
+    for root in HOLDS:
+        seeded["sources"][root].pop("validationHold", None)
+    held, report = fh.apply_fidelity_holds(seeded, HOLDS, 5)
     return fixture, held
 
 

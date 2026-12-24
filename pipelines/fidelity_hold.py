@@ -30,6 +30,12 @@ latest pulse no longer lists is released (its validationHold removed).
 JEG-479 holds (no "fidelity: " reason) are never touched here, and
 value_check.release_holds leaves fidelity holds alone.
 
+The strictest hold on a section stands, whoever set it (JEG-2182). This step
+runs last, after the chain ("chain hold: ") and the value check have decided
+their own holds for this run, so it only has to leave a hold of theirs in
+place unless the pulse's is stricter. They write red holds only, so nothing of
+theirs is ever covered by a fidelity hold, and a later release loses nothing.
+
 The pulse measures the live page, this step holds the build that replaces it.
 When the only red is stored_vs_chart and the projection section was rebuilt
 since, the same check runs on the rebuilt section and decides (JEG-2152,
@@ -65,6 +71,17 @@ SCOPE_STORED_NEWER = "stored_newer_than_site"
 
 def is_fidelity_hold(hold) -> bool:
     return isinstance(hold, dict) and str(hold.get("reason") or "").startswith(HOLD_PREFIX)
+
+
+def is_red(hold) -> bool:
+    """Red takes the source out of DDF Value; only an explicit amber is a label."""
+    return not isinstance(hold, dict) or (hold.get("hold_level") or "red") != "amber"
+
+
+def outranks(standing, hold: dict) -> bool:
+    """True when another owner's hold on a section stays against this fidelity hold (JEG-2182).
+    An equal one stays too: its owner may not run next time, the pulse's is asked for again."""
+    return bool(standing) and not is_fidelity_hold(standing) and (is_red(standing) or not is_red(hold))
 
 
 def pulse_holds(pulse: dict | None) -> dict:
@@ -203,7 +220,10 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=Non
 
     JEG-2152: judge(root, fixture) -> (clean, why) checks a section of the same
     save that was rebuilt since the measurement (rebuilt_since); clean skips
-    the hold. Without a judge the hold applies."""
+    the hold. Without a judge the hold applies.
+
+    JEG-2182: a hold of another owner that is at least as strict stays. The
+    report lists it under "standing" ({section: hold}), not in "sections"."""
     out = copy.deepcopy(fixture)
     sources = out.setdefault("sources", {})
     report = {}
@@ -213,6 +233,7 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=Non
         measured = hold.get("measured_site")
         applied_sections = []
         skipped_sections = []
+        standing = {}
         for sec in sections:
             target = sources.get(sec)
             if isinstance(target, dict):
@@ -244,6 +265,9 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=Non
                             del target["validationHold"]
                         skipped_sections.append(sec)
                         continue
+                if outranks(target.get("validationHold"), hold):
+                    standing[sec] = target["validationHold"]
+                    continue
                 # Keep combos intact so the engine can compute with them.
                 target.pop("validationHold", None)
                 target["validationHold"] = {
@@ -252,11 +276,12 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=Non
                     "since": hold.get("since"),
                     "hold_level": hold_level}
                 applied_sections.append(sec)
-        if measured is not None and not applied_sections:
+        if measured is not None and not applied_sections and not standing:
             # Nothing on this build carries the hold: it is not held.
             continue
-        report[root] = {"sections": applied_sections if measured is not None else sections,
+        report[root] = {"sections": applied_sections if measured is not None or standing else sections,
                         "skipped": skipped_sections,
+                        "standing": standing,
                         "hold_level": hold_level,
                         "reason": hold.get("reason"), "summary": hold.get("summary")}
     return out, report
@@ -281,6 +306,17 @@ def update_chain_status(status: dict, report: dict, week: int | None) -> dict:
     detail = dict(status.get("held_detail") or {})
     for root, r in report.items():
         held.add(root)
+        if r["standing"]:
+            # JEG-2182: another owner's hold is the one in force, so its reason stays. The chain's severity is the age
+            # of the kept section (per-source-promotion-001), so an amber pulse leaves it and a red one raises it.
+            hold = next(iter(r["standing"].values()))
+            hold = hold if isinstance(hold, dict) else {"reason": str(hold)}
+            detail[root] = dict(detail.get(root) or {
+                "reason": hold.get("reason"), "held_series": vc.derived_series(root), "sections": sorted(r["standing"]),
+                "hold_severity": "red" if is_red(hold) else "amber", "week": hold.get("week")})
+            if r["hold_level"] != "amber":
+                detail[root]["hold_severity"] = "red"
+            continue
         # JEG-807 (2026-10-22): the severity is the pulse's hold_level. This
         # used to say "amber" for every fidelity hold while the fixture carried
         # hold_level "red" (hidden from DDF Value), so the status page said
@@ -289,7 +325,7 @@ def update_chain_status(status: dict, report: dict, week: int | None) -> dict:
                         "detail": r["summary"], "hold_severity": r.get("hold_level") or "red", "week": week}
     status["held"] = sorted(held)
     status["held_detail"] = detail
-    status["fidelity_holds"] = {root: r["reason"] for root, r in report.items()}
+    status["fidelity_holds"] = {root: r["reason"] for root, r in report.items() if not r["standing"]}
     severities = [d.get("hold_severity") for d in detail.values() if d.get("hold_severity")]
     status["hold_severity"] = ("red" if "red" in severities else "amber") if severities else "none"
     for key in ("status", "outcome"):
@@ -345,6 +381,11 @@ def cmd_apply(args) -> int:
         vc.STATUS.parent.mkdir(parents=True, exist_ok=True)
         vc.STATUS.write_text(json.dumps(update_chain_status(status, report, week), indent=2) + "\n", encoding="utf-8")
     for root, r in report.items():
+        for sec, hold in r["standing"].items():
+            print(f"fidelity hold: {sec} keeps its hold ({hold.get('reason') if isinstance(hold, dict) else hold}); "
+                  f"the pulse's {r['hold_level']} {r['reason']} is not stricter")
+        if not r["sections"]:
+            continue
         # An amber hold is a label: the values stay (Jeremy, 2026-10-19; JEG-2149).
         effect = ("labelled, values kept (amber)" if r["hold_level"] == "amber"
                   else "held, values stripped (no computation on old data)")
