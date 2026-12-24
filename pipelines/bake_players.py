@@ -95,6 +95,7 @@ from preseason_ecr import (  # noqa: E402
 sys.path.insert(0, str(ROOT / "pipelines"))
 import projection_identity  # noqa: E402
 import nfl_universe  # noqa: E402
+from pull_player_status import check_snapshot  # noqa: E402
 
 SKILL_BIN = os.environ.get(
     "SUPABASE_FOOTBALL_SIGNAL_BIN",
@@ -503,6 +504,8 @@ ESPN_ABSENT_REASON = "not on ESPN's list"
 # JEG-502 (Jeremy GL-20, 2026-10-09): every active NFL QB/RB/WR/TE gets a row,
 # priced or not. Definition and roster statuses: pipelines/lib/nfl_universe.py.
 IDENTITY_BASE = ROOT / "data" / "inputs" / "sleeper_identity_base.json"
+# JEG-2166: Sleeper's clubs, pulled twice a day; the identity base is Tue + Thu.
+PLAYER_STATUS = ROOT / "data" / "inputs" / "player_status.json"
 ROSTER_FIELDS = ("roster_status", "roster_status_label", "injury_status",
                  "depth_chart_position", "depth_chart_order", "sleeper_id")
 
@@ -518,6 +521,22 @@ def load_identity_base(path=None):
         raise SystemExit(f"FAIL-CLOSED: identity base {path} has schema "
                          f"{base.get('schema')!r} or no players")
     return base
+
+
+def load_player_status(path):
+    """player_status.json, or None (said in the log) when it is missing or
+    fails its own check: the identity base then stands alone."""
+    if not path:
+        return None
+    try:
+        status = json.loads(Path(path).read_text(encoding="utf-8"))
+        problems = check_snapshot(status)
+    except (OSError, ValueError) as e:
+        problems = [f"{type(e).__name__}: {e}"]
+    if problems:
+        print(f"player status WARNING: {path} not used: {'; '.join(problems)}")
+        return None
+    return status
 
 
 def nfl_universe_keys(base, registry):
@@ -832,10 +851,12 @@ def bake(args):
     # fully loaded and a reason elsewhere (row.missingReasons).
     identity_base = load_identity_base(getattr(args, "identity_base", None))
     universe, universe_unkeyed = nfl_universe_keys(identity_base, registry)
+    clubs = nfl_universe.with_newer_clubs(
+        universe, identity_base, load_player_status(getattr(args, "player_status", None)))
     have = {k for k, _r, _s in skill_rows}
     skill_rows += [(k, {"comps": {}, "pos": (registry.by_key.get(k) or {}).get("position") or u["pos"],
                         "team": u["team"], "universe_only": True}, "absent")
-                   for k, u in sorted(universe.items()) if k not in have]
+                   for k, u in sorted(clubs.items()) if k not in have]
 
     players = []
     n_unplaceable = 0
@@ -854,10 +875,11 @@ def bake(args):
         # DDF leg).  The universe team still goes on the row for display.
         espn_has_team = bool((espn_row["team"] or "").strip())
         espn_team = team if espn_has_team else ""
-        uni = universe.get(key)
-        if uni and (not espn_has_team or uni["roster_status"] == "free_agent"):
-            # Sleeper's team, from the same record as roster_status: "" for a
-            # free agent, also when ESPN still lists his last club.
+        uni = clubs.get(key)
+        if uni and (not espn_has_team or universe[key]["roster_status"] == "free_agent"):
+            # Sleeper's team, from the newer of its two files and the same
+            # record as roster_status: "" when neither has a club for him,
+            # also when ESPN still lists his last one.
             team = uni["team"]
 
         # ESPN-PRIMARY (2026-10-05, JEG-ECR-EXIT): the board's primary
@@ -1327,6 +1349,9 @@ def main():
     ap.add_argument("--identity-base", default=str(IDENTITY_BASE),
                     help="Sleeper identity base (JEG-502: the active NFL "
                          "universe every row set must cover)")
+    ap.add_argument("--player-status", default=str(PLAYER_STATUS),
+                    help="Sleeper's twice-daily club and injury file; its club "
+                         "is used when it is newer than the identity base")
     ap.add_argument("--raw-sources-dir", default=str(RAW_SOURCES_DIR),
                     help="where the imported published-chart snapshots live "
                          "(GAP-UNIVERSE-CHART-ONLY: every player they price "

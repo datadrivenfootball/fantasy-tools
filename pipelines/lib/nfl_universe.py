@@ -32,11 +32,14 @@ Roster status (one code per player, first match wins):
                    (suspended, non-football injury, exempt)
   active_roster    on a team, status Active, with a depth-chart slot
   free_agent       no team (rule 2)
+  (none)           player_status.json, pulled after the base, has him on
+                   another club (with_newer_clubs): the club is known, his
+                   place on its roster is not
 """
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 UNIVERSE_POSITIONS = ("QB", "RB", "WR", "TE")
 RECENT_NEWS_DAYS = 365
@@ -148,6 +151,32 @@ def active_universe(base: dict) -> dict[str, dict]:
     return out
 
 
+def with_newer_clubs(universe: dict, base: dict, status: dict | None) -> dict:
+    """The universe's records, on the club player_status.json gives when it is newer.
+
+    The base is pulled Tuesday and Thursday, player_status.json twice a day,
+    both from Sleeper /players/nfl (JEG-2166: Darius Slayton signed with MIN and
+    was still a free agent in the base). The status file holds only players on a
+    club, so a player missing from it proves nothing and keeps the base's club
+    and status. A player on a new club drops the base's roster status and depth
+    slot, which describe the old one. Who is in the universe, and each player's
+    key, come from the base alone.
+    """
+    if not status or datetime.fromisoformat(status["as_of"]) <= datetime.fromisoformat(
+            base["meta"]["pulled_at"]):
+        return dict(universe)
+    out = {}
+    for key, rec in universe.items():
+        entry = status["by_sleeper_id"].get(rec["sleeper_id"]) or {}
+        club = board_team(entry.get("team"))
+        if club and club != rec["team"]:
+            rec = {**rec, "team": club, "roster_status": None, "roster_status_label": None,
+                   "roster_status_inferred": False, "injury_status": entry.get("injury_status"),
+                   "depth_chart_position": None, "depth_chart_order": None}
+        out[key] = rec
+    return out
+
+
 def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
     """{sleeper_id: player_key}.
 
@@ -175,6 +204,8 @@ def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
 
 def unpriced_reason(rec: dict) -> str:
     """Why a universe player has a row but no source prices him."""
+    if not rec["roster_status_label"]:
+        return "No chart or projection prices this player."
     where = f" ({rec['team']})" if rec.get("team") else ""
     return f"{rec['roster_status_label']}{where}. No chart or projection prices this player."
 
@@ -182,11 +213,13 @@ def unpriced_reason(rec: dict) -> str:
 def summary(players: list[dict], base: dict, unkeyed: list[dict] | None = None) -> dict:
     """meta.universe counts for players.json and the fidelity pulse."""
     by_status = {code: 0 for code in STATUS_ORDER}
-    n_unknown = 0
+    n_unknown = n_new_club = 0
     for p in players:
         code = p.get("roster_status")
         if code in by_status:
             by_status[code] += 1
+        elif p.get("sleeper_id"):  # in the universe, on a club newer than the base
+            n_new_club += 1
         else:
             n_unknown += 1
     return {
@@ -196,6 +229,7 @@ def summary(players: list[dict], base: dict, unkeyed: list[dict] | None = None) 
         "n_nfl_active": sum(by_status.values()),
         "by_roster_status": by_status,
         "n_not_in_nfl_active": n_unknown,
+        "n_new_club_since_identity_pull": n_new_club,
         "n_practice_squad_inferred": sum(1 for p in players if p.get("roster_status_inferred")),
         "n_universe_only": sum(1 for p in players if p.get("universe_only")),
         # Universe players with no players-table row yet (no row this bake).
