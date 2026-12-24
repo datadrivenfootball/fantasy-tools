@@ -26,7 +26,9 @@ GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cell
 MARKET_BASES = frozenset({"projections"})
 DDF_BASES = frozenset({"charts", "projections"})
 PLAYERS_KEYS = ["v", "build", "fields", "rows"]
-PLAYER_FIELDS = ["key", "name", "pos", "team"]
+# Then status (JEG-1814): the roster status a card may name, or null for an active or unknown one. Never an inferred one.
+PLAYER_FIELDS = ["key", "name", "pos", "team", "status"]
+PLAYER_STATUSES = frozenset({"Practice squad", "Injured reserve", "Physically unable to perform list", "Reserve list", "Free agent"})
 TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"]
 # Section 4's row fields, then Q7 A's market noise column (docs/public-data.md, "Market noise").
 ROW_FIELDS = ["key", "ddf", "tier", "prior", "agr", "mkt", "vaw", "sd", "low", "mkt_sd"]
@@ -106,8 +108,9 @@ def players_findings(name: str, doc) -> list[str]:
     if doc["fields"] != PLAYER_FIELDS:
         return [f"{name}: fields {doc['fields']} != {PLAYER_FIELDS}"]
     for r in doc["rows"]:
-        if not (isinstance(r, list) and len(r) == 4 and isinstance(r[0], int) and not isinstance(r[0], bool)
-                and isinstance(r[1], str) and r[2] in POSITIONS and isinstance(r[3], str)):
+        if not (isinstance(r, list) and len(r) == 5 and isinstance(r[0], int) and not isinstance(r[0], bool)
+                and isinstance(r[1], str) and r[2] in POSITIONS and isinstance(r[3], str)
+                and (r[4] is None or r[4] in PLAYER_STATUSES)):
             return [f"{name}: bad player row {r!r}"]
     return out
 
@@ -306,7 +309,7 @@ def check_data_dir(data: Path, columns: dict[str, dict[int, float]] | None = Non
     listed = set(cells)
     index = column_index(columns) if columns and fingerprint_every else None
     fit_columns = raw_columns if raw_columns is not None else columns
-    pos_of = {r[0]: r[2] for r in players.get("rows", []) if isinstance(r, list) and len(r) == 4} \
+    pos_of = {r[0]: r[2] for r in players.get("rows", []) if isinstance(r, list) and len(r) == len(PLAYER_FIELDS)} \
         if isinstance(players, dict) else {}
     fit_index = linear_index(fit_columns, pos_of) if fit_columns and fingerprint_every else None
     for n, (base, doc) in enumerate(sorted(docs.items())):

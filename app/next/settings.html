@@ -254,7 +254,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     SUPERFLEX: 'lineup-sf', K: 'lineup-k', DST: 'lineup-def', BENCH: 'lineup-bench'};
   const LP = () => DDF.leaguePaste;
   let pasteOn = false;
-  function pastedRecord() { const p = DDF.state.get('pasted', null); return p && p.pasteSettings && LP() ? p : null; }
+  function pastedRecord() { const p = DDF.pastedLeague(); return p && p.pasteSettings && LP() ? p : null; }
   function formValues() { const v = {}; Object.keys(FIELD_INPUT).forEach(f => { v[f] = Number($(FIELD_INPUT[f]).value); }); return v; }
   function standardValues() {
     const r = (DDF.engine.defaultRoster && DDF.engine.defaultRoster()) || {}, v = Object.assign({}, r);
@@ -335,7 +335,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     return parts.map(t => t.replace(/ /g, '\u00a0')).join(' \u00b7 ');   // "5 bench" never splits across lines
   }
   function showImport(c) {
-    const rec = DDF.state.get('pasted', null), name = rec && IMPORT_NAME[rec.source];
+    const rec = DDF.pastedLeague(), name = rec && IMPORT_NAME[rec.source];
     if (!(c && c.source === 'pasted' && name && rec.importSettings)) return;
     const fields = importedFields(rec.importSettings);
     importOn = {name, fields};
@@ -387,7 +387,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   if (!box || !window.DDF || !DDF.league) return;
   const num = x => (Math.round(x * 100) / 100).toString();
   DDF.league./*<private>*/ready/*</private>*//*<public>settingsReady</public>*/.then(c => {
-    const rec = c && c.source === 'pasted' ? DDF.state.get('pasted', null) : null, fit = rec && rec.fit;
+    const rec = c && c.source === 'pasted' ? DDF.pastedLeague() : null, fit = rec && rec.fit;
     if (!fit) return;
     const lines = [];
     if (fit.teams && fit.usedTeams) lines.push('Your league has ' + fit.teams + ' teams. Values are for 8, 10, 12 or 14 teams, so we use ' + fit.usedTeams
