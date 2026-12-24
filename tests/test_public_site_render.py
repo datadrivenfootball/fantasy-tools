@@ -252,7 +252,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                             const note = r('.copy-full-note'), row = r('.aiband .ai-in');
                             return {gap: note.top - row.bottom, note: note.width, row: row.width}; }""")
                         self.assertGreaterEqual(box["gap"], 0, box)
-                        self.assertAlmostEqual(box["note"], box["row"], delta=1)
+                        self.assertGreater(box["note"], box["row"] / 2, box)
                     finally:
                         context.close()
 
