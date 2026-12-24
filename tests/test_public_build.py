@@ -16,6 +16,7 @@ Checks on a real build (need a built dist/; skipped without one unless PUBLIC_BU
 - the source-name scan (tools/public_preview_denycheck.py) finds nothing outside the files a later lane still owns;
 - the Market Consensus notice (Jeremy, 2026-12-11) from grid.json is on every page that shows Market Consensus;
 - Find and Build offer DDF and Market Consensus only, with no chart picker, chart counts or per-source column;
+- the AI guide page (JEG-1812) holds its build's whole prompt in plain HTML, on dist/ and on the public build;
 - the public league path (ddf-league.js) ranks partners on Market Consensus, with no per-chart sides (node, stub rows).
 """
 from __future__ import annotations
@@ -341,6 +342,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(bps.pending_files(m), [], "every lane has shipped (JEG-1908 C3)")
         for page in m["pages"]:
             self.assertTrue(page.endswith(".html"))
+        self.assertEqual(m["derived"], {"ai-instructions.html": "ai.html"})
         self.assertTrue(m["noindex"])
         for rel in bps.shipped_files(m):
             self.assertFalse(rel.endswith(".md") and rel not in m["pinned"], rel)
@@ -395,6 +397,32 @@ class BuildTest(unittest.TestCase):
 
     def test_allowlist_engine_links_placeholders_noindex(self):
         self.assertEqual(bps.structure_findings(self.out, self.manifest), [])
+
+    def test_ai_guide_reads_without_scripts(self):
+        """JEG-1812: a chatbot that runs no scripts gets the whole prompt, on the private and the public site."""
+        import html as html_lib
+        for site, source in ((DIST, "connect.html"), (self.out, "ai.html")):
+            with self.subTest(site=site.name):
+                guide = (site / "ai-instructions.html").read_text(encoding="utf-8")
+                page = (site / source).read_text(encoding="utf-8")
+                prompt = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', page, re.S).group(1).strip()
+                text = html_lib.unescape(re.sub(r"<[^>]+>", "", bps.SCRIPT_OR_STYLE.sub("", guide)))
+                self.assertIn(prompt.splitlines()[0], text)
+                self.assertIn(prompt.splitlines()[-1], text)
+                self.assertIn(prompt, text)
+                self.assertNotIn("{{", guide)
+                self.assertNotIn("}}", text)   # the page's version script holds a plain "}}"
+
+    def test_prompts_state_the_config_roster(self):
+        """JEG-1812: every AI prompt on the two built sites, and both guides, name the roster in config/roster.json."""
+        from tests.test_muse_ai_guide import AI_PAGES, PROMPT_IDS, prompt_of, stated_rosters, config_roster
+        for site in (DIST, self.out):
+            texts = {(name, ident): prompt_of((site / name).read_text(encoding="utf-8"), ident)
+                     for name in AI_PAGES for ident in PROMPT_IDS}
+            texts["ai-instructions.html", ""] = (site / "ai-instructions.html").read_text(encoding="utf-8")
+            for where, text in texts.items():
+                with self.subTest(site=site.name, where=where):
+                    self.assertEqual(stated_rosters(text), [config_roster()])
 
     def test_no_engine_or_islands(self):
         for rel, text in self.pages().items():

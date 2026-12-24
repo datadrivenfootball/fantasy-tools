@@ -20,6 +20,8 @@ For each HTML page in config/public_build/manifest.json:
 
 All four categories are collected before asserting, so none can hide another.
 
+Also clicks every "Copy AI prompt" button and opens the address it copies (JEG-1812).
+
 JEG-2161 adds the league the public site has no values for (3 QB): every page that shows values says so, and shows none of
 the empty lists or untrue lines it had in their place. With an endpoint address (a test one, faked here) the same league
 shows the endpoint's values, and an answer that is late, failing or for another week ends in a message, never in values.
@@ -239,6 +241,54 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                     self.assertEqual(self._crawl_page("clean.html"), ([], [], [], []))
                 finally:
                     del self.base
+
+    def test_copy_ai_prompt_address_opens(self):
+        """JEG-1812: every "Copy AI prompt" button copies an address that opens and carries the prompt without scripts."""
+        clicked = []
+        for page_name in HTML_PAGES:
+            if 'id="copy-ai-line"' not in (self.pub / page_name).read_text(encoding="utf-8"):
+                continue
+            clicked.append(page_name)
+            with self.subTest(page=page_name):
+                context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+                try:
+                    page = context.new_page()
+                    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.base)
+                               else route.fulfill(status=204, body=b""))
+                    page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                    page.evaluate("() => { window.__copied = null; DDF.copyText = t => { window.__copied = t; }; }")
+                    page.locator("#copy-ai-line").click()
+                    url = re.search(r"https?://\S+", page.evaluate("() => window.__copied")).group(0)
+                    self.assertEqual(url, f"{self.base}/ai-instructions.html")
+                    answer = context.request.get(url)
+                    self.assertEqual(answer.status, 200)
+                    self.assertIn("STEP 0 - CONNECT THE DDF TOOL", bps.SCRIPT_OR_STYLE.sub("", answer.text()))
+                finally:
+                    context.close()
+        self.assertEqual(sorted(clicked), ["ai.html", "connect.html", "find.html", "index.html", "values.html"])
+
+    def test_ai_band_is_never_squeezed(self):
+        """JEG-1812: the "Copy the full prompt" note is a line under the AI band's row, never a squeezed column in it,
+        and the intro text keeps a readable width. Just above the shared 900 px breakpoint (901 to about 970 px) it
+        is still 130 to 200 px wide on all four pages, so no width there is listed."""
+        for page_name in ("connect.html", "find.html", "index.html", "values.html"):
+            for width in (1280, 1024, 900, 820, 768, 700, 600, 375):
+                with self.subTest(page=page_name, width=width):
+                    context = self.browser.new_context(viewport={"width": width, "height": 900})
+                    try:
+                        page = context.new_page()
+                        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.base)
+                                   else route.fulfill(status=204, body=b""))
+                        page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                        box = page.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                            const note = r('.copy-full-note'), row = r('.aiband .ai-in');
+                            return {gap: note.top - row.bottom, note: note.width, row: row.width,
+                                    intro: r('.aiband .ai-in > p').width}; }""")
+                        self.assertGreaterEqual(box["gap"], 0, box)
+                        self.assertGreater(box["note"], box["row"] / 2, box)
+                        self.assertGreaterEqual(box["intro"], 200, box)
+                    finally:
+                        context.close()
 
     def test_all_pages_pass(self):
         """Every public HTML page loads without errors, broken assets, or banned text."""

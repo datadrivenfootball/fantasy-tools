@@ -2,9 +2,50 @@
 
 Code: [`app/draft/draft-snake.js`](../../app/draft/draft-snake.js). Tests:
 [`tests/test_draft_snake.py`](../../tests/test_draft_snake.py) with the driver
-[`tests/draft_snake_driver.js`](../../tests/draft_snake_driver.js). No page
-loads the module yet; wiring it into the board is a later JEG-1959 PR, behind
-the flag.
+[`tests/draft_snake_driver.js`](../../tests/draft_snake_driver.js). Board wiring:
+[`app/draft/draft-app.js`](../../app/draft/draft-app.js) under `?beta=snake`.
+State: `snake` in `app/draft/draft-core.js` `normalizeState`.
+
+## The board (`?beta=snake`)
+
+**State.** `state.snake = {draftType: "snake", draftOrder, thirdRoundReversal}`,
+present only in a snake draft, so auction states and links are unchanged.
+`draftOrder` lists team indices by round-1 slot; anything that is not each team
+once becomes the team list's order. Picks are `[key, team, 0]` in draft order:
+pick n is entry n - 1, and its team is the order's team for pick n.
+
+**Rules.** They follow the state, not the flag, so they also hold with it off.
+
+| Change | What happens |
+| --- | --- |
+| Auction to snake, snake to auction | Asks, then clears the picks or sales. No picks: no question |
+| Our slot, the round-1 order, reversal | Picks stay if each still belongs to its team (reversal while only rounds 1 and 2 are drafted, or slots that have not picked). Otherwise Setup asks, with buttons to clear the picks or keep them |
+| Number of teams | Asks, then clears the picks. The order stays: removed teams leave it, new teams go last |
+| Load a league (link or paste) | Asks, then clears the picks. It stays a snake draft with the same reversal. The same team names in the same order keep the draft order and our team; other teams reset the order to the league's list, and the page says so |
+| My team | Picks and order stay with their teams; our column, roster and suggestions move |
+| Roster slots | Picks stay. With more picks than slots the draft reads as done, says how many are extra, and still shows them all |
+| A link whose picks clash with its order | No suggestions and no picking. The board names the first clash; fix the order (picks stay) or clear from there on. Picks are never moved to another team |
+| A snake link with the flag off | The board is a notice with a button that turns the flag on. The other screens work in snake wording. No picks or auction keys |
+
+**Suggestions.** `snakeRecompute` calls `DraftSnake.recompute` once per redraw
+and must pass `slots` and each team's `bench` counts (see Extra backups). Off
+the clock, each suggestion also shows the chance he goes before our pick: the
+recommendation does not take it into account (Known limits).
+
+**"Ours"** is `model.prices.ours`, the pre-draft value, in the list, the pick
+card, the suggestions and Values. The auction board's `calc.rows[k].ours` and
+its inflated prices read $0 picks as money still in the room, so the snake
+board does not use them. The list runs by ours, then market rank.
+
+**Auction parts.** Nominations, opponent flags and league-history heat do not
+run. Budgets, bids, prices paid and inflation are not shown. League history
+stays in the state for a later auction.
+
+**Keys.** Enter picks the selected player for the team on the clock; on a
+focused button it only presses the button. A held Enter and the second click of
+a double-click do nothing. U undoes. Auction keys do nothing.
+
+## The math
 
 It answers four questions for a snake draft, from the same inputs as the
 auction board and the same opponent model
@@ -115,9 +156,10 @@ start chance relative to the first backup, who keeps 0.5.
   Third: 0.007, 0.059, 0.038, 0.024.
 - Rivals keep a flat 0.6, so P(gone) does not change.
 
-**Page wiring (JEG-1959) must pass both** `slots` and our team's `bench`
-counts (roster entries `DraftCore.derive` put in BN). `DraftCore.engineState`
-does not pass `bench`. If either is missing, every backup silently gets 0.5.
+The page must pass both `slots` and our team's `bench` counts (roster entries
+`DraftCore.derive` put in BN). `DraftCore.engineState` does not pass `bench`. If
+either is missing, every backup silently gets 0.5; `test_draft_snake_board_render`
+fails if either is dropped.
 
 **Mock drafts on real 2026 inputs** (2026-12-23), after minus before, paired by
 seat and rival seed, 132 drafts per grid, mean +/- standard error. We take the
@@ -147,7 +189,7 @@ realized-roster judge credits every bench player in full. All drafts share one
 
 | Choice | Default | Why |
 | --- | --- | --- |
-| Spread | `1 + 0.1 x market rank` picks | Widens with rank as the ticket asks; a starting guess (about 11 picks either way at rank 100), not yet fitted to real drafts. Open question below |
+| Spread | `1 + 0.1 x market rank` picks | Widens with rank as the ticket asks; about 11 picks either way at rank 100; not yet fitted to real drafts. Jeremy, 2026-12-22: "A" |
 | Still-there threshold | P(gone) < 0.2 | 80% sure he comes back; a looser flag invites losing a target |
 | Rival need factors | 1 / 0.6 / 0 | Same as the auction opponent model (`OPPONENT_DEFAULTS.benchNeed`) |
 | Our bench need | 0.5, less from the 2nd backup | First backup as in the auction `rosterValue`; the decay is snake only (Jeremy, 2026-12-23) |
@@ -221,18 +263,10 @@ the driver collects that garbage before timing.
   a real window, one QB going makes a second QB less likely.
 - **Needs fixed over the window.** A rival picking twice at the turn keeps the
   same needs for his second pick.
-- **Bench value does not shrink.** Our third backup QB scores the same 0.5
-  need as the first; the auction `rosterValue` has the same rule. On the
-  synthetic bundle (which values QBs far above their market rank) the mock
-  draft takes QBs for the bench in the middle rounds. Worth a look when
-  wiring the board.
-- **Off the clock** the suggestions use today's board; they are provisional.
-- **No ADP.** The pull has ECR rank and its expert spread (`ecr.sd`), not
-  draft ADP. The spread is not yet fitted to real snake drafts; a backtest
-  against imported Sleeper or ESPN drafts should set the slope.
-
-## Open question for Jeremy (JEG-1959)
-
-Which spread sets P(gone)? A) rank-based `1 + 0.1 x rank` (built, default).
-B) the pull's ECR expert sd (`options.spread = "ecr"`, built). C) fit the
-slope to past snake drafts first (needs imported drafts).
+- **Rivals' bench need is flat.** A rival's third backup QB counts 0.6, the same
+  as his first. Our own later backups count for less (Extra backups).
+- **Off the clock** the suggestions use today's board, so they can name a player
+  who is almost sure to be gone before our pick. The board prints that chance
+  beside each one.
+- **Kickers and defenses have no value of ours.** They score 0, so they are
+  suggested only when nothing with a value fits, in market rank order.

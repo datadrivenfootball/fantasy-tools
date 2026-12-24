@@ -576,6 +576,16 @@ class PublicPrivacyImportCopy(unittest.TestCase):
         html = '<label for="pool">Paste the whole Free Agents (ESPN) or Players (Yahoo) page, or type</label>'
         self.assertEqual(self._platform_hits("waivers.html", html, False), [])
 
+    def test_ai_guide_passes_only_the_prompt_import_phrases(self):
+        # JEG-1812: ai-instructions.html is the public prompt as plain HTML, outside the #prompt-text script.
+        import html as html_lib
+        text = html_lib.escape(" Then go.\n".join(pp.AI_PROMPT_IMPORT_PHRASES), quote=False)
+        self.assertEqual(self._platform_hits("ai-instructions.html", f"<pre>{text}</pre>", False), [])
+        self.assertTrue(self._platform_hits("learn/guide.html", f"<pre>{text}</pre>", False))
+        for bad in ("Paste your league, then check it on CBS.", "Use the Yahoo rankings as a tiebreaker."):
+            with self.subTest(bad=bad):
+                self.assertEqual(len(self._platform_hits("ai-instructions.html", f"<pre>{text}\n{bad}</pre>", False)), 1)
+
     def test_phrase_in_another_file_fails(self):
         js = 'const siteWord=s=>s==="espn"?" on the ESPN page":"";\n'
         self.assertTrue(self._platform_hits("v2/trade.js", js, True))
