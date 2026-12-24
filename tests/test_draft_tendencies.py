@@ -11,6 +11,7 @@ Gates covered here:
   paste (a regex, not auction-paste.js) and the board's market curve;
 - the fade: with no sale the heat is the prior; each sale at the position moves it by n / (n + 3); sales paid exactly
   at the expected price pull it back to 1 (no compounding); settled after 6 at the position;
+- keepers (JEG-2147): the top three RBs kept in a room that pays market reads as market, not as underpaying;
 - no paste: state, link and board are exactly what they are without the tendencies module.
 
 Fixtures: Yahoo is real (tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt). No real ESPN or Sleeper auction
@@ -282,6 +283,134 @@ return JSON.stringify(C.board(C.normalizeState(st), model).board) === JSON.strin
 """)
         self.assertTrue(r)
 
+
+# A Yahoo-style results page for a room that pays this season's market price, to the dollar, for everyone it
+# auctions, with some players kept. kept: {position: {this season's market rank: keeper cost}}.
+KEEPER_JS = r"""
+const league = C.defaultLeague();
+const mc = T.marketCurves(model);
+const at = (pos, rank) => Object.keys(mc.rank).find(k => model.pos[k] === pos && mc.rank[k] === rank);
+const letters = n => String.fromCharCode(97 + Math.floor(n / 26)) + String.fromCharCode(97 + n % 26);
+const nameOf = (pos, rank) => 'Tester ' + { QB: 'Quill', RB: 'Rovan', WR: 'Wexler', TE: 'Tamsin' }[pos] + letters(rank);
+const players = [];
+T.SKILL.forEach(pos => mc.curve[pos].forEach((m, i) => { const k = at(pos, i + 1); players.push({ player_key: k, name: nameOf(pos, i + 1), pos, team: 'DET' }); }));
+function page(kept, opts) {
+  const o = opts || {}, lines = ['Draft Results'];
+  T.SKILL.forEach(pos => mc.curve[pos].forEach((m, i) => {
+    const cost = (kept[pos] || {})[i + 1];
+    lines.push('1.\t' + nameOf(pos, i + 1) + ' (Det - ' + pos + ')' + (cost == null ? '' : ' K') + '\t$' + (cost == null ? Math.round(m) : cost) + '\tSome Team');
+  }));
+  (o.extra || []).forEach(l => lines.push(l));
+  if (o.budgets) { lines.push('Nomination Order\tTeam\tStarting Budget'); o.budgets.forEach((b, i) => lines.push((i + 1) + '\tTeam ' + 'ABCDEFGHIJKL'[i] + '\t$' + b)); }
+  return lines.join('\n');
+}
+const read = (kept, opts) => T.readPast(page(kept, opts), players, { budget: 200, label: 'Keeper league' });
+const priorOf = d => T.prior(T.normalizeDrafts([d]), model, league);
+const topThree = f => ({ 1: f(mc.curve.RB[0]), 2: f(mc.curve.RB[1]), 3: f(mc.curve.RB[2]) });
+"""
+
+
+class KeepersHoldTheirRankSlot(unittest.TestCase):
+    """JEG-2147: a keeper takes the slot this season's market ranks him at, and the money is what keepers left."""
+
+    def test_top_three_rbs_kept_in_a_room_that_pays_market_reads_as_market(self):
+        r = run(KEEPER_JS + """
+const got = read({ RB: topThree(Math.round) });
+return { ok: got.ok, errors: got.errors, keepers: got.keepers, n: got.counts.RB, bands: priorOf(got.draft).bands.RB, curve: mc.curve.RB };
+""")
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(r["keepers"], 3)
+        self.assertEqual(r["n"], len(r["curve"]) - 3)
+        # the first auctioned RB is the market's RB4: the top band holds 3 sales, set beside RB4 to RB6
+        self.assertEqual([b["n"] for b in r["bands"]], [3, 6, 12, len(r["curve"]) - 24])
+        self.assertAlmostEqual(r["bands"][0]["market"], sum(r["curve"][3:6]), places=9)
+        for b in r["bands"][:3]:
+            with self.subTest(band=b["label"]):
+                self.assertAlmostEqual(b["raw"], 1.0, delta=0.02)  # whole-dollar rounding only
+
+    def test_the_slot_comes_from_the_market_rank_not_the_keeper_cost(self):
+        r = run(KEEPER_JS + """
+const n = kept => priorOf(read({ RB: kept }).draft).bands.RB.map(b => [b.n, b.market]);
+return { cheap: n({ 2: 1, 9: 1 }), dear: n({ 2: 90, 9: 90 }), curve: mc.curve.RB };
+""")
+        self.assertEqual(r["cheap"], r["dear"])
+        c = r["curve"]
+        self.assertEqual([x[0] for x in r["cheap"]], [5, 5, 12, len(c) - 24])
+        self.assertAlmostEqual(r["cheap"][0][1], sum(c[:6]) - c[1], places=9)
+        self.assertAlmostEqual(r["cheap"][1][1], sum(c[6:12]) - c[8], places=9)
+
+    def test_budget_scale_uses_the_money_left_after_keepers(self):
+        # Top three RBs kept at $10 each: the room had 2400 - 30 left for a pool the market prices at 2400 less
+        # those three. The extra cash is taken out, so only spending beyond it reads as overpaying.
+        r = run(KEEPER_JS + """
+const d = read({ RB: topThree(() => 10) }).draft;
+const twice = Object.assign({}, d, { budget: 400, keep: d.keep.map(k => [k[0], 20]) });
+T.SKILL.forEach(p => { twice[p] = d[p].map(x => 2 * x); });
+const small = Object.assign({}, d, { teams: 10 });
+return { rb: d.RB, qb: priorOf(d).bands.QB[0], qbTwice: priorOf(twice).bands.QB[0], qbSmall: priorOf(small).bands.QB[0], qbPaid: d.QB, curve: mc.curve.RB };
+""")
+        worth = sum(r["curve"][:3])
+        paid = sum(r["qbPaid"][:3])
+        self.assertAlmostEqual(r["qb"]["paid"], paid * (1 - worth / 2400) / (1 - 30 / 2400), places=9)
+        # everything doubled (budget, prices, keeper costs) is the same room
+        self.assertAlmostEqual(r["qbTwice"]["paid"], r["qb"]["paid"], places=9)
+        # costs are a league total: a 10-team past league's keepers used a bigger share of its $2000
+        self.assertAlmostEqual(r["qbSmall"]["paid"], paid * (1 - worth / 2400) / (1 - 30 / 2000), places=9)
+
+    def test_unknown_player_or_cost(self):
+        r = run(KEEPER_JS + """
+const plain = read({}).draft;
+const stranger = read({}, { extra: ['1.\\tZebulon Quist (Mia - RB) K\\t$40\\tSome Team'] });
+const known = [at('RB', 1), Math.round(mc.curve.RB[0])];
+const base = read({ RB: { 1: 5 } }).draft;
+const noCost = Object.assign({}, base, { keep: [[base.keep[0][0], null]] });
+const raws = d => T.SKILL.map(p => priorOf(d).bands[p].map(b => [b.n, b.paid]));
+return { ok: stranger.ok, keepers: stranger.keepers, keep: stranger.draft.keep, plain: raws(plain), stranger: raws(stranger.draft),
+  noCost: priorOf(noCost).bands.QB[0].paid, qb: base.QB, rb: priorOf(noCost).bands.RB[0].n };
+""")
+        # a keeper the list does not know: no slot, and his cost stands for his worth, so nothing moves
+        self.assertTrue(r["ok"])
+        self.assertEqual((r["keepers"], r["keep"]), (1, [["", 40]]))
+        for p, q in zip(r["plain"], r["stranger"]):
+            for a, b in zip(p, q):
+                self.assertEqual(a[0], b[0])
+                self.assertAlmostEqual(a[1], b[1], places=9)
+        # an unknown cost: he keeps his slot and his market price stands for the cost
+        self.assertEqual(r["rb"], 5)
+        self.assertAlmostEqual(r["noCost"], sum(r["qb"][:3]), places=9)
+
+    def test_listed_budgets_with_keeper_costs_already_taken_out(self):
+        r = run(KEEPER_JS + """
+const kept = { RB: topThree(Math.round) };
+const full = read(kept), cost = full.draft.keep.reduce((t, k) => t + k[1], 0);
+const gross = read(kept, { budgets: Array(12).fill(200) });
+const net = read(kept, { budgets: Array(12).fill(200).map((b, i) => i < 3 ? b - full.draft.keep[i][1] : b) });
+return { cost, gross: [gross.ok, gross.draft.budget, gross.draft.teams], net: [net.ok, net.draft.budget, net.draft.teams] };
+""")
+        self.assertEqual(r["gross"], [True, 200, 12])
+        self.assertEqual(r["net"], [True, 200, 12])
+
+    def test_keepers_survive_the_link_and_old_links_load_unchanged(self):
+        r = run(KEEPER_JS + """
+const kept = {}; T.SKILL.forEach(p => { kept[p] = {}; for (let i = 1; i <= 6; i += 1) kept[p][i] = 7; });
+const d = read(kept, { budgets: Array(12).fill(200) }).draft;
+const st = C.newState(league); st.tend = [d];
+const tok = await C.encodeState(st);
+const back = await C.decodeLink('#s=' + tok);
+const old = { label: 'old', budget: 200, QB: [30, 9], RB: [70, 60], WR: [], TE: [4] };
+const junk = Object.assign({}, old, { teams: 12, keep: ['x', null, [], ['', null], ['5'], ['5', 9], ['6', -2], ['7', 'abc'], ['8', '3.9']] });
+return { back: back.tend[0], d, same: JSON.stringify(priorOf(back.tend[0])) === JSON.stringify(priorOf(d)), len: tok.length,
+  old: JSON.stringify(T.normalizeDraft(old)) === JSON.stringify(old), emptyKeep: JSON.stringify(T.normalizeDraft(Object.assign({ keep: [], teams: 12 }, old))) === JSON.stringify(old),
+  junk: T.normalizeDraft(junk).keep, uso: Object.keys(uso.draft) };
+""")
+        self.assertEqual(len(r["d"]["keep"]), 24)
+        self.assertEqual(r["back"], r["d"])
+        self.assertTrue(r["same"])
+        self.assertLess(r["len"], 2000)
+        self.assertTrue(r["old"])
+        self.assertTrue(r["emptyKeep"])
+        self.assertEqual(r["junk"], [["5", None], ["6", None], ["7", None], ["8", 3]])
+        self.assertEqual(r["uso"], ["label", "budget", "QB", "RB", "WR", "TE"])  # no keepers: the old shape
 
 class NoPasteIsUnchanged(unittest.TestCase):
     def test_state_link_and_board_are_byte_identical(self):
