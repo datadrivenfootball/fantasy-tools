@@ -30,7 +30,7 @@
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
-    tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null };
+    tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null };
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -137,6 +137,7 @@
     app.calc = C.board(app.state, app.model);
     app.heat = tendHeat();
     app.noms = nominationsOn() ? nominations() : null;
+    app.opp = opponentsOn() ? opponentBoardData() : null;
     var avail = app.calc.derived.available;
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
     app.analystSignals = computeAnalystSignals();
@@ -422,6 +423,8 @@
 
   function rowsHtml() {
     var keys = visibleKeys(), h = "";
+    var withOpp = opponentsOn();
+    var cols = withOpp ? 12 : 10;
     keys.forEach(function (k) {
       var r = app.calc.rows[k], p = player(k), tier = app.model.tiers[k];
       var sig = app.analystSignals[k];
@@ -437,9 +440,11 @@
         '<td class="r num wide" data-f="platform">' + money(r.platformInflated) + "</td>" +
         '<td class="wide">' + tfCell + "</td>" +
         '<td class="wide">' + (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</td>" +
-        '<td class="wide src" data-f="source">' + esc(r.source) + "</td></tr>";
+        '<td class="wide src" data-f="source">' + esc(r.source) + "</td>" +
+        (withOpp ? oppFlagCells(k) : "") +
+        "</tr>";
     });
-    return h || '<tr><td colspan="10" class="muted">No players match.</td></tr>';
+    return h || '<tr><td colspan="' + cols + '" class="muted">No players match.</td></tr>';
   }
 
   function sideHtml() {
@@ -500,7 +505,9 @@
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
     h += '</div><div class="tw"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
-      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th></tr></thead>' +
+      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
+      (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Cheap rm</th>' : "") +
+      '</tr></thead>' +
       '<tbody id="rows">' + rowsHtml() + "</tbody></table></div>";
     var shown = visibleKeys().length, all = app.calc.derived.available.length;
     if (!app.showAll && !app.q && app.pos === "ALL" && shown < all) h += '<p class="small muted" style="margin-top:8px">Showing the top ' + shown + " of " + all + ' players. <button type="button" data-act="show-all">Show all</button></p>';
@@ -843,6 +850,32 @@
         '<div class="small">' + esc(x.reason) + "</div></li>";
     });
     return h + "</ol></div>";
+  }
+
+  // ------------------------------------------------- opponents (JEG-1980, Phase 2)
+  // Board flags (Bid, Uncontested, Drain, Scarcity) and cheap-room price from
+  // DraftEngine.opponentBoard, behind ?beta=opponents. With past auctions loaded,
+  // tendencyFor wires in room heat per JEG-1940.
+  function opponentsOn() { return !!(app.flags && app.flags.isOn("opponents")); }
+  function opponentBoardData() {
+    var es = C.engineState(app.state, app.model, app.calc.derived);
+    var opts = { tiers: app.model.tiers };
+    if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
+    return E().opponentBoard(es, opts);
+  }
+  // Returns the HTML cells for one row in the board table when the opponents
+  // flag is on. Two wide cells: flag badges and the cheap-room price.
+  function oppFlagCells(key) {
+    var row = app.opp && app.opp[key];
+    if (!row) return '<td class="wide opp-flags"></td><td class="wide r opp-cheap"></td>';
+    var f = row.flags;
+    var badges = "";
+    if (f.bid)         badges += '<span class="opp-b" title="Bid: our walk-away beats the cost to win">B</span>';
+    if (f.uncontested) badges += '<span class="opp-u" title="Uncontested: at most one rival with money">U</span>';
+    if (f.drain)       badges += '<span class="opp-d" title="Drain: two or more rivals willing to outbid us">D</span>';
+    if (f.scarcity)    badges += '<span class="opp-s" title="Scarcity: needy rivals outnumber available players">S</span>';
+    var cheap = row.cheapRoom != null ? money(row.cheapRoom) : "";
+    return '<td class="wide opp-flags">' + badges + '</td><td class="wide r opp-cheap">' + cheap + '</td>';
   }
 
   // ----------------------------------------------------------------- render
