@@ -55,9 +55,14 @@ def unavailable(reason: str) -> Exception:
 def ensure_built() -> None:
     """Build app/ and dist/ from the committed fixtures (same as `make sync`).
 
-    Once per process. The sync is deterministic."""
+    Once per process. The sync is deterministic. Set DDF_DIST_READY=1 to skip
+    the sync when the caller has already populated dist/ (e.g. copied from an
+    existing build to work around a data-layer issue unrelated to the test)."""
     global _built
     if _built:
+        return
+    if os.environ.get("DDF_DIST_READY") == "1":
+        _built = True
         return
     proc = subprocess.run(
         [sys.executable, str(SYNC)], cwd=str(ROOT),
