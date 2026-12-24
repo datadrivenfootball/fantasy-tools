@@ -151,7 +151,7 @@ def judge_section(source: str, fixture: dict, store=None, ident=None) -> tuple[b
         latest = store.latest_snapshot(mod)
         rows = fp.dedupe_snapshot(store.snapshot_rows(mod, latest), mod) if latest else []
         result, _ = fp.stage_projection_chart(source, mod, fixture, None, store, ident, fp.utcnow(), latest, rows)
-    except Exception as e:  # noqa: BLE001 - a check that cannot run releases nothing
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - a check that cannot run releases nothing
         return False, f"the check did not run: {type(e).__name__}: {str(e)[:200]}"
     counts = result.get("counts") or {}
     if not counts.get("compared"):

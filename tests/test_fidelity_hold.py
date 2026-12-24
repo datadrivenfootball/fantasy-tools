@@ -987,7 +987,7 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
 
             def latest_snapshot(self, _mod):
                 outer.reads += 1
-                if isinstance(outer.latest, Exception):
+                if isinstance(outer.latest, BaseException):
                     raise outer.latest
                 return outer.latest
 
@@ -1057,10 +1057,12 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
                 self.assert_held_without_a_check()
 
     def test_a_check_that_cannot_run_holds(self):
-        self.latest = OSError("no network")
-        level, log = self.apply()
-        self.assertEqual("red", level)
-        self.assertIn("the check did not run: OSError", log)
+        for error in (OSError("no network"), SystemExit("no credentials")):  # an exit would leave every source unheld
+            with self.subTest(error=type(error).__name__):
+                self.latest = error
+                level, log = self.apply()
+                self.assertEqual("red", level)
+                self.assertIn(f"the check did not run: {type(error).__name__}", log)
 
     def test_nothing_to_compare_holds(self):
         rows = self.saved["2026-12-23"]

@@ -48,7 +48,8 @@ page, and the chain applies its holds to the build that replaces it.
   (`lineage.raw_built_at` against the hold's `measured_built_at`). Then
   `fidelity_hold.judge_section` runs the pulse's own `stored_vs_chart` check on
   the new section. It is held unless every compared value equals the stored one
-  and no player is missing or extra.
+  and no player is missing or extra. As in the pulse, a missing player who is
+  also absent from the page's own player list is excepted (amber).
 - It also stays held when a stamp is missing or unreadable, the section was
   kept or restored (same or older stamp), or the check cannot read the stored
   rows. Published charts carry no such stamp, so they always hold by save.
