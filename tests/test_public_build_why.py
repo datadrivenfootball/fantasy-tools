@@ -3,7 +3,7 @@
 The public Why was pinned to the default pair (you on DDF Value, them on Market Consensus), so for the other three pairs
 the badge and check lines judged a team by one value and the Why by another. For pairs of players in a seeded league and
 every pair of valuations, the starter change the Why shows must equal the trade checks' own numbers. Needs a built dist/;
-it makes its own one-cell public build. Set JEG1968_OLD_WHY=1 to serve the pre-fix script and watch this fail.
+it makes its own one-cell public build. The PR gate runs it in preview.yml's public build step, not tests/registry. Set JEG1968_OLD_WHY=1 to serve the pre-fix script and watch this fail.
 """
 from __future__ import annotations
 
