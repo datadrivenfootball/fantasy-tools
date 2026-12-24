@@ -35,6 +35,10 @@ ENGINE_SCRIPTS = ("ddf-engine.js", "assets/value-model.js", "assets/consolidatio
 # Same-origin bytes (decoded) the Writing tab may request besides learn.html itself, by the time its text is shown.
 # 2026-11-30 after the fix: about 330 KB (site.js 119 KB, numbers.js 78 KB, audit-pie.js 51 KB, ...). Before: 1.9 MB.
 WRITING_BYTES_BUDGET = 450_000
+# The status file every page reads is data, not page weight: each hourly chain run rewrites it with that run's messages
+# (11 to 18 KB on 2026-12-23), so inside the budget it failed PRs that changed nothing here. It has its own limit.
+STATUS_FILE = "/modules/comparison-chain-status.json"
+STATUS_BYTES_BUDGET = 40_000
 # learn.html up to the engine template (head, the Writing and Numbers markup, the Writing script): about 53 KB.
 HTML_BEFORE_ENGINE_BUDGET = 90_000
 
@@ -107,7 +111,9 @@ class LearnLoadTest(unittest.TestCase):
                 local = [(p, n) for p, n, t in first["res"] if not p.startswith("http") and t <= first["at"]["t"]]
                 engine_hits = [p for p, _ in local if p.startswith("/assets/") or p.endswith("/ddf-engine.js")]
                 self.assertEqual(engine_hits, [], "engine files requested before the Writing text was shown")
-                total = sum(n for _, n in local)
+                status = sum(n for p, n in local if p == STATUS_FILE)
+                self.assertLessEqual(status, STATUS_BYTES_BUDGET, f"{STATUS_FILE} is {status} bytes")
+                total = sum(n for _, n in local) - status
                 self.assertLessEqual(total, WRITING_BYTES_BUDGET, f"Writing tab requested {total} bytes: {local}")
 
                 # Jeremy, 2026-11-30 (B): with no tab interaction, the engine and the numbers load in the background.
