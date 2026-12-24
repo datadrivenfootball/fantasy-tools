@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-24T06:22:23.406978+00:00",
+  "run_at": "2026-12-24T07:27:58.048855+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
@@ -77,7 +77,7 @@
       "sections": [
         "fantasycalc"
       ],
-      "detail": "65/500 values match exactly across 6 columns; 435 values differ, 0 outside the movement band; 163 live players not stored, 0 stored players not live (above the list's churn line); 33 players entered or left the bottom of the list since the save (churn)",
+      "detail": "67/500 values match exactly across 6 columns; 433 values differ, 0 outside the movement band; 163 live players not stored, 0 stored players not live (above the list's churn line); 33 players entered or left the bottom of the list since the save (churn)",
       "hold_severity": "red",
       "week": 16
     },
@@ -103,7 +103,7 @@
       "sections": [
         "cbsros"
       ],
-      "detail": "1065/1065 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 23 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Blake Whiteheart, Cade Stover, Cameron Latu, E.J. Jenkins, Emari Demercado, Foster Moreau, Harris",
+      "detail": "1062/1062 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 25 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Andrew Ogletree, Cameron Latu, E.J. Jenkins, Emari Demercado, Hayden Rucci, Ian Thomas, Jack Stol",
       "hold_severity": "amber",
       "week": 16
     },
@@ -180,7 +180,7 @@
       "source": "espn",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7716 values)",
+      "detail": "snapshot None -> 12 DDF legs -> section; review passed (7704 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -378,10 +378,10 @@
     ],
     "breaches": [],
     "make_targets": [
-      "data-gate"
+      "Makefile:741: data-gate"
     ],
     "detail": "FAIL tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs\nAssertionError: Lists differ: ['no saved week to check'] != []",
-    "recorded_at": "2026-12-24T06:29:07.815971+00:00",
+    "recorded_at": "2026-12-24T07:42:09.695083+00:00",
     "breach_artifact": "output/post-rebuild-validation-breaches.json"
   }
 }
