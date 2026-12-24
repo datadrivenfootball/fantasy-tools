@@ -55,6 +55,11 @@ Site build tv-20261216-1951-ea030aadd with the current engine files, one-cell pu
 - QB note: 3 QB at 12 teams, PPR, projections basis: the last five of 36 starters at 22.8, 20.5, 14.5, 12.5 and 9.5; the
   first at 60.7.
 
+- GitHub's shard 5 failed at `3bce97e29`: `test_edit_league` requires every storage key to be cleared or kept by Start fresh, and
+  League settings' storage check writes and removes `ddf.v2.storage-check`. The test now lists it as a probe. `test_edit_league`: 9 passed.
+- The rest of shard 5 passed on the Mac. `test_search_players_universe` passes on the gate's frozen data and fails on today's: with
+  only projections current, an unlisted player counts 0 (JEG-2081), where the test expects none. Main does the same.
+
 ### Claimed, not confirmed
 - With storage blocked, "clear my league" (`site.js` `wipe`) still throws on its click. It has nothing to clear then, and it
   is not on the load path, so it is unchanged. Read from the code.
