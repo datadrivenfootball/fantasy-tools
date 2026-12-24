@@ -37,18 +37,39 @@ A saved link stores player keys in `state.picks`. Before this fix:
 - ESPN duplicate: key `espn:-16002` → still canonical after fix. **Links with
   this key still work.**
 - FP duplicate: key `fp:8030` → no longer in `bundle.players` after fix.
-  **Links with this key lose the DST pick** unless `draft-core.js` reads
-  `bundle.keyAliases` during `normalizeState`.
+  **Links with this key lose the DST pick** unless the app maps old keys.
 
-Practical risk: the tool has not been used for real drafts (data is 2026
-pre-season; the tool went live November 2026 for 2027 prep). The bundle now
-exposes `keyAliases` so a future `draft-core.js` change can resolve old keys.
-If Jeremy has a link with an FP DST key, the defense will silently reappear as
-unsold. Fix would be: in `normalizeState`, map `state.picks` through
-`bundle.keyAliases` before normalization. That change is left for a follow-up
-ticket if needed (requires editing `draft-core.js`, outside this lane).
+**Implemented in JEG-2131:** `draft-app.js` now calls `migrateStateKeys(state, bundle.keyAliases)`
+in `rebuild()` before `buildModel`. This maps old keys in `picks`, `overrides`,
+`manualTargets`, and `manualFades` to their canonical equivalents. The function
+is a pure function exported at `DraftApp.migrateStateKeys` and via
+`module.exports` for Node.js unit testing.
 
-## Tests added (`tests/test_draft_core.py::DstTeamJoin`)
+**Collision rule:** if both old and new key are present in the same field, the
+new key's value wins and the old-key entry is dropped. For picks: whichever
+entry uses the new (canonical) key is kept. This prevents two sales of one
+defense. The migration is a no-op when no old keys are present.
+
+## Before/after comparison (real data, 2026-12-24)
+
+Only ESPN rows are in the live database; no FantasyPros ECR rows yet.
+
+| | origin/main | branch |
+|---|---|---|
+| DST rows | 32 | 32 |
+| Non-DST rows | 568 | 568 |
+| keyAliases | 0 | 0 |
+
+Non-DST rows are identical. When FP ECR data is added:
+
+| | origin/main | branch |
+|---|---|---|
+| DST rows | ~64 (duplicated) | 32 |
+| keyAliases | 0 | 32 |
+
+## Tests added
+
+### `tests/test_draft_core.py::DstTeamJoin` (from prior commit)
 
 | Test | What it checks |
 |------|----------------|
@@ -58,3 +79,15 @@ ticket if needed (requires editing `draft-core.js`, outside this lane).
 | `test_old_espn_key_resolves_via_key_alias` | `keyAliases` maps fp:8030 → espn:-16002 |
 | `test_non_dst_positions_unchanged` | RB/QB rows identical before and after |
 | `test_normteam_exported` | `D.normTeam` is exported and aligns JAC with JAX |
+
+### `tests/test_draft_core.py::MigrateStateKeys` (JEG-2131, this commit)
+
+10 unit tests for `DraftApp.migrateStateKeys`: picks (with and without keeper flag),
+collision rule in picks, overrides (migration and collision), manualTargets,
+manualFades, non-alias keys unchanged, noop with empty aliases, noop with null.
+
+### `tests/test_draft_app_render.py::DstKeyMigrationRender` (JEG-2131, this commit)
+
+Chromium render test: opens a link made before the fix (defense under `fp:8030`),
+verifies the defense shows sold exactly once under `espn:-16002`, its cost is
+counted, it is absent from available, and no phantom `fp:8030` appears in sold.

@@ -97,7 +97,77 @@
     });
   }
 
+  // Migrate old keys (e.g. FantasyPros DST keys before the team-code join of
+  // JEG-2131) to the canonical keys that the current bundle uses.
+  //
+  // keyAliases: { oldKey: newKey } from bundle.keyAliases.
+  //
+  // Collision rule: if both the old key and the new key are already present
+  // in the same field, the new key's value wins and the old key entry is
+  // dropped.  For picks this means: a defense sold under its old key is
+  // treated as the same player as one sold under the new key; whichever pick
+  // comes later in the array (i.e. the entry that uses the new key, or was
+  // recorded after the alias) is kept, and the earlier duplicate is removed.
+  // A second sale of the same defense is never created.
+  //
+  // The migration writes through to app.state in place and runs every time
+  // rebuild() is called, but it is a no-op when no old keys are present (the
+  // common case after a fresh draft), so there is no loop or history loss.
+  function migrateStateKeys(state, keyAliases) {
+    if (!keyAliases || !state) return;
+    var aliases = keyAliases; // { oldKey -> newKey }
+
+    // picks: [[key, team, price, ?keeper], ...]
+    // Replace old keys; if the new key is already present, drop the old entry.
+    var seenPick = Object.create(null);
+    state.picks.forEach(function (p) { seenPick[p[0]] = true; });
+    state.picks = state.picks.reduce(function (acc, p) {
+      var key = p[0], canon = aliases[key];
+      if (!canon) { acc.push(p); return acc; } // not an alias, keep as-is
+      if (seenPick[canon]) return acc; // new key already has a pick → drop the alias entry
+      // Replace the old key with the canonical key; mark the new key seen.
+      var migrated = [canon, p[1], p[2]];
+      if (p[3] !== undefined) migrated.push(p[3]);
+      seenPick[canon] = true;
+      acc.push(migrated);
+      return acc;
+    }, []);
+
+    // overrides: { key: value }
+    // Process canonical keys first so we know what already exists.
+    var newOverrides = {};
+    Object.keys(state.overrides || {}).forEach(function (k) {
+      if (!aliases[k]) newOverrides[k] = state.overrides[k]; // keep non-alias keys as-is
+    });
+    Object.keys(state.overrides || {}).forEach(function (k) {
+      var canon = aliases[k];
+      if (!canon) return; // already handled above
+      // new key wins if already present, otherwise migrate old value
+      if (newOverrides[canon] === undefined) newOverrides[canon] = state.overrides[k];
+    });
+    state.overrides = newOverrides;
+
+    // manualTargets: { key: 1 }
+    var newTargets = {};
+    Object.keys(state.manualTargets || {}).forEach(function (k) {
+      var canon = aliases[k];
+      newTargets[canon || k] = 1;
+    });
+    state.manualTargets = newTargets;
+
+    // manualFades: { key: 1 }
+    var newFades = {};
+    Object.keys(state.manualFades || {}).forEach(function (k) {
+      var canon = aliases[k];
+      newFades[canon || k] = 1;
+    });
+    state.manualFades = newFades;
+  }
+
   function rebuild() {
+    if (app.bundle && app.bundle.keyAliases && app.state) {
+      migrateStateKeys(app.state, app.bundle.keyAliases);
+    }
     if (!app.fixedModel) app.model = C.buildModel(app.bundle, app.state.league, app.state.overrides, app.lineup);
     recompute();
   }
@@ -1226,6 +1296,9 @@
   }
 
   var DraftApp = { init: init, app: app, ready: null, select: function (key) { app.sel = null; select(key, true); },
-    openLink: openLink, linkUrl: linkUrl };
+    openLink: openLink, linkUrl: linkUrl,
+    // Exposed for unit tests (JEG-2131).
+    migrateStateKeys: migrateStateKeys };
   root.DraftApp = DraftApp;
+  if (typeof module !== "undefined" && module.exports) module.exports = { migrateStateKeys: migrateStateKeys };
 })(typeof globalThis !== "undefined" ? globalThis : this);

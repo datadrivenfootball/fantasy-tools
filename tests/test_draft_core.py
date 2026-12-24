@@ -533,3 +533,132 @@ return { many, again: C.normalizeLeague({ notes: many }).notes, few };""")
         self.assertEqual(out["many"][-1], "and 6 more not shown")
         self.assertEqual(out["again"], out["many"])
         self.assertEqual(out["few"], ["a", "b"])
+
+
+# ---------------------------------------------------------------------------
+# migrateStateKeys (JEG-2131): state key migration in draft-app.js
+# ---------------------------------------------------------------------------
+
+APP_PRELUDE = """
+const APP = require('./app/draft/draft-app.js');
+const migrate = APP.migrateStateKeys;
+const input = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
+"""
+
+
+def run_app(body: str, payload=None):
+    """Run a JS body with migrate (DraftApp.migrateStateKeys) and input."""
+    node = shutil.which("node")
+    if not node:
+        raise unittest.SkipTest("node is not installed")
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(payload, f)
+    js = APP_PRELUDE + "(async () => {" + body + "})().then(v => process.stdout.write(JSON.stringify(v)));"
+    proc = subprocess.run([node, "-e", js, f.name], capture_output=True, text=True, cwd=ROOT, timeout=120)
+    Path(f.name).unlink()
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr[-2000:])
+    return json.loads(proc.stdout)
+
+
+class MigrateStateKeys(unittest.TestCase):
+    """JEG-2131: migrateStateKeys maps old FantasyPros DST keys to canonical ESPN keys."""
+
+    def test_pick_key_migrated(self):
+        """A pick stored under the old FP key becomes the canonical ESPN key."""
+        out = run_app("""
+const state = { picks: [['fp:8030', 0, 10]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertEqual(out["picks"], [["espn:-16002", 0, 10]])
+
+    def test_pick_keeper_flag_preserved(self):
+        """The keeper flag on pick[3] survives migration."""
+        out = run_app("""
+const state = { picks: [['fp:8030', 0, 10, true]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertEqual(out["picks"], [["espn:-16002", 0, 10, True]])
+
+    def test_collision_new_key_wins_in_picks(self):
+        """If both old and new key are sold, the old-key entry is dropped (new key wins)."""
+        out = run_app("""
+// new key sold at 15, old key also 'sold' at 10
+const state = { picks: [['espn:-16002', 1, 15], ['fp:8030', 0, 10]],
+                overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        # Only the new-key entry remains; no duplicate.
+        self.assertEqual(len(out["picks"]), 1)
+        self.assertEqual(out["picks"][0][0], "espn:-16002")
+        self.assertEqual(out["picks"][0][2], 15)
+
+    def test_override_key_migrated(self):
+        """A price override stored under the old key is moved to the canonical key."""
+        out = run_app("""
+const state = { picks: [], overrides: {'fp:8030': 7.5}, manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["overrides"])
+        self.assertAlmostEqual(out["overrides"].get("espn:-16002"), 7.5)
+
+    def test_override_collision_new_key_wins(self):
+        """If both old and new override exist, the new key's value is kept."""
+        out = run_app("""
+const state = { picks: [], overrides: {'espn:-16002': 20, 'fp:8030': 7.5},
+                manualTargets: {}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["overrides"])
+        self.assertAlmostEqual(out["overrides"]["espn:-16002"], 20)
+
+    def test_manual_targets_migrated(self):
+        """manualTargets key is migrated to the canonical key."""
+        out = run_app("""
+const state = { picks: [], overrides: {}, manualTargets: {'fp:8030': 1}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["manualTargets"])
+        self.assertEqual(out["manualTargets"].get("espn:-16002"), 1)
+
+    def test_manual_fades_migrated(self):
+        """manualFades key is migrated to the canonical key."""
+        out = run_app("""
+const state = { picks: [], overrides: {}, manualTargets: {}, manualFades: {'fp:8030': 1} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        self.assertNotIn("fp:8030", out["manualFades"])
+        self.assertEqual(out["manualFades"].get("espn:-16002"), 1)
+
+    def test_non_alias_keys_unchanged(self):
+        """Keys that are not in keyAliases are left exactly as they are."""
+        out = run_app("""
+const state = { picks: [['espn:91', 0, 57], ['fp:8030', 1, 10]],
+                overrides: {'espn:91': 55, 'fp:8030': 8},
+                manualTargets: {'espn:91': 1}, manualFades: {} };
+migrate(state, {'fp:8030': 'espn:-16002'});
+return state;""")
+        # espn:91 unchanged
+        self.assertEqual(out["picks"][0][0], "espn:91")
+        self.assertAlmostEqual(out["overrides"].get("espn:91"), 55)
+        self.assertEqual(out["manualTargets"].get("espn:91"), 1)
+        # fp:8030 migrated
+        migrated_pick = [p for p in out["picks"] if p[0] == "espn:-16002"]
+        self.assertEqual(len(migrated_pick), 1)
+
+    def test_no_aliases_is_noop(self):
+        """migrateStateKeys with an empty alias map changes nothing."""
+        orig = [["espn:91", 0, 57]]
+        out = run_app("""
+const state = { picks: [['espn:91', 0, 57]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, {});
+return state;""")
+        self.assertEqual(out["picks"], orig)
+
+    def test_null_aliases_is_noop(self):
+        """migrateStateKeys with null/undefined alias map is a no-op."""
+        out = run_app("""
+const state = { picks: [['espn:91', 0, 57]], overrides: {}, manualTargets: {}, manualFades: {} };
+migrate(state, null);
+return state;""")
+        self.assertEqual(out["picks"], [["espn:91", 0, 57]])
