@@ -247,5 +247,111 @@ class NoFalseAlarmTest(unittest.TestCase):
         self.assertTrue(rbsf.build_payload("2026-11-28", None, OWNER)["p_ok"])
 
 
+# =====================================================================
+# JEG-2146: same-date refusal counts as stale when numbers differ
+# =====================================================================
+
+class SameDateNumbersDifferTest(unittest.TestCase):
+    """When the ESPN file is refused because numbers differ (same date),
+    the committed CSV must show as stale, not green.
+
+    The first test (test_same_date_numbers_differ_is_stale) fails on the old
+    code because build_payload("2026-12-02", "2026-12-02", owner) returned
+    ok=True unconditionally when days == 0.
+    """
+
+    DATE = "2026-12-02"
+
+    # --- build_payload ---
+
+    def test_same_date_numbers_differ_is_stale(self):
+        # numbers_ok=False → stale even though the date is current
+        p = rbsf.build_payload(self.DATE, self.DATE, OWNER, numbers_ok=False)
+        self.assertFalse(p["p_ok"])
+        self.assertIn("STALE_FALLBACK_ESPN", p["p_error_code"])
+        self.assertIn("numbers_differ=true", p["p_error_code"])
+
+    def test_same_date_matching_numbers_stays_green(self):
+        # numbers_ok=True → not stale
+        p = rbsf.build_payload(self.DATE, self.DATE, OWNER, numbers_ok=True)
+        self.assertTrue(p["p_ok"])
+        self.assertIsNone(p["p_error_code"])
+
+    def test_same_date_supabase_failure_stays_green(self):
+        # numbers_ok=None (Supabase unreachable) → no false alarm
+        p = rbsf.build_payload(self.DATE, self.DATE, OWNER, numbers_ok=None)
+        self.assertTrue(p["p_ok"])
+
+    def test_older_date_still_stale_regardless_of_numbers(self):
+        # Date comparison takes priority; numbers_ok is not consulted when
+        # dates already differ.
+        p = rbsf.build_payload("2026-11-28", self.DATE, OWNER, numbers_ok=True)
+        self.assertFalse(p["p_ok"])
+        self.assertIn("days=4", p["p_error_code"])
+
+    # --- stale_fallback_entry ---
+
+    def test_stale_entry_same_date_numbers_differ(self):
+        entry = rbsf.stale_fallback_entry(self.DATE, self.DATE, numbers_ok=False)
+        self.assertIsNotNone(entry)
+        self.assertTrue(entry.get("numbers_differ"))
+        self.assertEqual(entry["days_stale"], 0)
+        self.assertEqual(entry["source"], "espn")
+
+    def test_stale_entry_same_date_matching_numbers(self):
+        entry = rbsf.stale_fallback_entry(self.DATE, self.DATE, numbers_ok=True)
+        self.assertIsNone(entry)
+
+    def test_stale_entry_same_date_supabase_failure(self):
+        entry = rbsf.stale_fallback_entry(self.DATE, self.DATE, numbers_ok=None)
+        self.assertIsNone(entry)
+
+    # --- _numbers_match integration via main() ---
+
+    def _make_saved(self, ros_half_ppr="25.0"):
+        """Supabase-style row that _supabase_rows_for_date returns."""
+        return [{"player_norm": "test player", "ros_half_ppr": float(ros_half_ppr),
+                 "r_pass_yds": 300.0, "r_pass_tds": 2.0, "r_rush_yds": 10.0,
+                 "r_rush_tds": 0.0, "r_receptions": 0.0, "r_rec_yds": 0.0,
+                 "r_rec_tds": 0.0}]
+
+    def _record(self, csv_text, latest, saved_rows):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "espn.csv"
+            path.write_text(csv_text, encoding="utf-8")
+            sent = []
+            fake = mock.Mock(rpc=lambda name, payload: sent.append(payload),
+                             get_all=lambda table, query: saved_rows)
+            with mock.patch.object(rbsf, "_supabase_latest", return_value=latest), \
+                    mock.patch.dict(sys.modules, {"gh_sbclient": fake}):
+                rc = rbsf.main(["--owner", OWNER, "--chain-outcome", "success",
+                                 "--espn-csv", str(path)])
+            return rc, sent
+
+    def test_same_date_numbers_differ_records_not_ok(self):
+        # CSV has ros_half_ppr=25.0 but Supabase has 30.0 → numbers differ → not ok
+        saved = self._make_saved(ros_half_ppr="30.0")
+        rc, sent = self._record(_make_csv(self.DATE), self.DATE, saved)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(sent), 1)
+        self.assertFalse(sent[0]["p_ok"])
+        self.assertIn("numbers_differ=true", sent[0]["p_error_code"])
+
+    def test_same_date_numbers_match_records_ok(self):
+        # CSV and Supabase both have ros_half_ppr=25.0 → numbers match → ok
+        saved = self._make_saved(ros_half_ppr="25.0")
+        rc, sent = self._record(_make_csv(self.DATE), self.DATE, saved)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0]["p_ok"])
+
+    def test_recovery_clears_when_numbers_match(self):
+        # After a fix that makes numbers match, the check returns to ok.
+        saved = self._make_saved(ros_half_ppr="25.0")
+        _, sent = self._record(_make_csv(self.DATE), self.DATE, saved)
+        self.assertTrue(sent[0]["p_ok"])
+        self.assertIsNone(sent[0]["p_error_code"])
+
+
 if __name__ == "__main__":
     unittest.main()
