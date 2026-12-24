@@ -147,21 +147,6 @@ jobs:
           [ "${GITHUB_REF}" = "refs/heads/main" ] && flag="--write"
           PYTHONPATH=/tmp/gh_shim python3 pipelines/sync_sleeper_players.py $flag
 
-      # JEG-2149: nothing refreshed players.position, so Qadir Ismail stayed WR after
-      # moving to TE. Warns when the NFL roster and Sleeper agree, by id, on another
-      # position. Dry run until Jeremy approves the write: it writes only on main and
-      # only while the repository variable PLAYERS_POSITION_SYNC is "write".
-      - name: Check players.position against the NFL roster and Sleeper (JEG-2149)
-        env:
-          SUPABASE_BYTES_CALLER: sleeper-identity-refresh:check-players-position-against-the-nfl-roster-and-sleeper-jeg-2149
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          PLAYERS_POSITION_SYNC: ${{ vars.PLAYERS_POSITION_SYNC }}
-        run: |
-          flag=""
-          [ "${GITHUB_REF}" = "refs/heads/main" ] && [ "${PLAYERS_POSITION_SYNC}" = "write" ] && flag="--write"
-          PYTHONPATH=/tmp/gh_shim python3 pipelines/sync_players_position.py $flag
-
       # JEG-1354: players.active was set once by the archived nflverse loader and
       # never refreshed (false for 857 of 1,517 skill rows on 2026-10-29). This
       # sets it from the active NFL universe, ids first (pipelines/sync_players_active.py).
