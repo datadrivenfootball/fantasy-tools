@@ -109,6 +109,16 @@ class Rendered(unittest.TestCase):
                 text = page.evaluate("document.body.innerText")
                 self.assertNotIn("based on projections right now", text)
 
+    def test_learn_links_that_show_no_numbers(self):
+        """Opened directly, the glossary and Full value logic start the engine too (JEG-1762 loads it on demand)."""
+        for view in ("glossary/ddf-value", "logic"):
+            with self.subTest(view):
+                page = self.open(f"learn.html#numbers/{view}", "projections")
+                self.assertTrue(page.is_visible('[data-ddf-basis-notice="learn"]'))
+                if view != "logic":
+                    self.assertTrue(page.is_visible("#g-ddf-value [data-ddf-basis-notice]"))
+                self.assertEqual(self.errors, [])
+
     def test_no_week_view_still_says_it(self):
         page = self.open("values.html", "nohistory")
         basis = page.evaluate("DDF.engine.meta().ddfBasis")

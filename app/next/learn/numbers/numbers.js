@@ -981,6 +981,8 @@
     setArea('numbers');
     var r = parse();
     state.view = r.view;
+    /* These two show no numbers, but their notices say what DDF Value is built from, which only the engine knows. */
+    if ((r.view === 'glossary' || r.view === 'logic') && LE() && LE().boot) LE().boot().catch(function () {});
     if (r.view === 'glossary') { syncSubTabs(); showGlossary(r.arg); return; }
     if (r.view === 'logic') { syncSubTabs(); showLogic(r.query); $('nx-live').textContent = 'Full value logic selected.'; return; }
     syncSubTabs();
