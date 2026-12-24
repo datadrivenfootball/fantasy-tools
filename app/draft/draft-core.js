@@ -279,8 +279,7 @@
 
   function engineState(state, model, derived) {
     return { league: model.league, me: state.me, ourFactor: state.ourFactor,
-      teams: derived.teams.map(function (t) { return { id: t.id, budgetLeft: t.budgetLeft, open: t.open,
-        bench: t.roster.reduce(function (n, r) { if (r.slot === "BN") n[model.pos[r.key]] = (n[model.pos[r.key]] || 0) + 1; return n; }, {}) }; }),
+      teams: derived.teams.map(function (t) { return { id: t.id, budgetLeft: t.budgetLeft, open: t.open }; }),
       available: derived.available, pos: model.pos, prices: model.prices };
   }
 
