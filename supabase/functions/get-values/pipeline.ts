@@ -171,6 +171,14 @@ export function projectionHolds(bundle: Bundle, key: string, rows: Bundle["playe
   return typeof rule === "function" ? rule(key, rows) : null;
 }
 
+/** JEG-2105: the holds of a source priced on its saved copy of the week asked for (value-model.js savedWeekHolds). An
+ * older published model has no such rule: unknown, as before. */
+export function savedWeekHolds(bundle: Bundle, key: string, week: number): number[] | null {
+  const rule = (bundle.ValueModel as Any).savedWeekHolds;
+  if (typeof rule !== "function") return projectionHolds(bundle, key, null);
+  return rule(key, (bundle.history?.docs?.[String(week)]?.sources?.[key] as Any)?.held);
+}
+
 /** JEG-2100: a saved week's holds for the prior run (value-model.js savedProjectionHolds); current: the source as this
  * week prices it. An older published model has no such rule: unknown, as before. */
 export function savedProjectionHolds(bundle: Bundle, key: string, week: number, current: Any): number[] | null {
@@ -408,7 +416,7 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
     if (!f.section) continue;
 
     let values = currentNatives(bundle, key, scoring, superflexValues);
-    let heldFrom: Bundle["players"] | null = bundle.players;
+    let onSavedCopy = false;
     const served = view ? plan.served[key] : null;
     let olderWeek: boolean;
     if (view && Number.isInteger(served)) {
@@ -417,7 +425,7 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
         if (served! < week!) continue;
         if (!saved[key]) continue;
         values = saved[key];
-        heldFrom = null;
+        onSavedCopy = true;
       }
       // Inside a week view "older" is judged against the view's week (compositeKeyOlderWeek).
       const label = WEEKED_SOURCES.has(key) ? sourceVintage(f.section).week : null;
@@ -431,7 +439,8 @@ export function buildPipelineInput(bundle: Bundle, m: LeagueInputs, plan: Extrac
     if (Object.keys(values).length === 0) continue;
 
     sources[key] = { family, status: "included", values, label: key,
-      ...(family === "projection" ? { held: projectionHolds(bundle, key, heldFrom) } : {}) };
+      ...(family === "projection"
+        ? { held: onSavedCopy ? savedWeekHolds(bundle, key, week!) : projectionHolds(bundle, key, bundle.players) } : {}) };
     included.push(key);
 
     // Mark as hidden if red-held, validation-held, or divergence-excluded.
