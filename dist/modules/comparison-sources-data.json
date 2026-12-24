@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-24T10:04:16.991160+00:00",
+  "built_at": "2026-12-24T10:32:02.652401+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -12620,8 +12620,8 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T10:04:27Z",
-        "raw_content_sha256": "7132a32aa7aa1f169e83b36f501a5567a99861475b8ec849299859a81545f80d",
+        "raw_built_at": "2026-12-24T10:32:11Z",
+        "raw_content_sha256": "af194b8f1ee548552104fcd761263442986bb0aaf8ee0e491a071683fc3d02eb",
         "raw_vintage": "2026-12-23",
         "vintage_source": "legacy_fallback"
       },
@@ -44635,11 +44635,11 @@
         "stale": false,
         "vintage": "2026-12-24"
       },
-      "fetched_at": "2026-12-24T10:04:23Z",
+      "fetched_at": "2026-12-24T10:32:08Z",
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T10:04:21Z",
-        "raw_content_sha256": "1d277707058ebb190d2e88248b80bfd8643d3ad0fd98e527c3ab50e35166f09f",
+        "raw_built_at": "2026-12-24T10:32:06Z",
+        "raw_content_sha256": "9ddaba900f786af5a36eafd9882295a19bb3bef68528913f8d3719d544f24263",
         "raw_vintage": "2026-12-24",
         "vintage_source": "legacy_fallback"
       },
@@ -46524,7 +46524,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-24T10:04:16Z",
+      "promoted_at": "2026-12-24T10:32:02Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-24T08:29:32+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46562,9 +46562,9 @@
         "content_vintage_derived_from": "week column (source_content_date is NULL by design for this source; a weekly snapshot, not a dated publication)",
         "note": "content_vintage is immutable source provenance. source_pulled_at, snapshot_fetched_at, and generated_at are processing/acquisition times.",
         "snapshot_fetched_at": "2026-12-24T08:29:32+00:00",
-        "snapshot_manifest": "/Users/botcomp/.cache/act/d11adae68774a8aa/hostexecutor/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
+        "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-24T10:00:00Z",
+        "source_pulled_at": "2026-12-24T10:28:52Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 16
@@ -62100,7 +62100,7 @@
       },
       "kind": "model projections, valued by our model",
       "lineage": {
-        "raw_built_at": "2026-12-24T10:04:36Z",
+        "raw_built_at": "2026-12-24T10:32:19Z",
         "raw_content_sha256": "063cbe9bb441e00d6d7ce8f067d635105556fba0b1e867640d856f0a023c954b",
         "raw_vintage": "2026-12-23",
         "vintage_source": "legacy_fallback"
@@ -64823,9 +64823,9 @@
       "update_cadence": "weekly",
       "url": "https://www.usatoday.com/story/sports/fantasy/football/2026/11/25/fantasy-football-trade-charts-week-12-rest-of-season-rankings/92954546007/",
       "validationHold": {
-        "reason": "chain hold: review hold",
+        "reason": "chain hold: failed at stage 'promote'",
         "root": "usatoday",
-        "stage": "review",
+        "stage": "promote",
         "week": 16
       },
       "value_provenance": "mixed",
