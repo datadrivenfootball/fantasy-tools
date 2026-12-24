@@ -246,7 +246,7 @@ def load_tests(loader, tests, pattern):
     # QbPoolImportTest borrows the Sleeper import steps; the inherited tests already run in their own module.
     return unittest.TestSuite([QbPoolWarningTest("test_note_follows_qb_slots_times_teams"),
                                QbPoolImportTest("test_imported_league_sees_the_note"),
-                               QbPoolSettingsPreloadTest("test_ddfqbpoolnote_defined_on_load"),
+                               QbPoolSettingsPreloadTest("test_note_shows_with_saved_3qb_no_interaction"),
                                QbPoolValuesHeaderTest("test_values_header_note")])
 
 
