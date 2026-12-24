@@ -169,7 +169,8 @@ RULES = {
     "publisher_vs_stored": "red on any publisher player missing from the stored bake, stored player not on the "
                            "publisher page, value mismatch, page week != stored week, or a different article; "
                            f"amber when the publisher revised the page after the save and less than {GRACE_HOURS} h ago, "
-                           "or when publisher names do not resolve to a canonical player",
+                           "or when publisher names do not resolve to a canonical player (a projection source's "
+                           "conflicts in config/reviewed_position_exceptions.json are listed, not amber)",
     "fantasycalc": "FantasyCalc is a live crowd feed with no versioned snapshot, so values that moved since the save "
                    "are amber and listed (players outside the max("
                    f"{FC_DRIFT_REL:.0%}, {FC_DRIFT_ABS} points) band by name). Red: more than {FC_SYSTEMIC_SHARE:.0%} of values "
@@ -2063,6 +2064,8 @@ def stage_projection_publisher(source, mod, pub, rows, snapshot, saved_at, ident
         return stage("red", f"no stored {LABEL[source]} rows"), {}
     stored_ident = StoredRowIdentity(ident, rows)
     left, unresolved = publisher_grains(pub.get("rows") or [], stored_ident)
+    import reviewed_positions  # noqa: PLC0415
+    unresolved, reviewed = reviewed_positions.split(source, unresolved, ident.reg)
     right = projection_grains(rows, mod.stored_publisher_values, ident=ident)
     cmp = compare(left, right, printed=True)
     outside = split_universe(cmp, "missing", universe)
@@ -2125,6 +2128,9 @@ def stage_projection_publisher(source, mod, pub, rows, snapshot, saved_at, ident
     if unresolved:
         status = worst(status, "amber")
         reasons.append(f"{len(unresolved)} publisher names do not resolve to a canonical player")
+    if reviewed:
+        reasons.append(f"{len(reviewed)} not stored, reviewed: the publisher lists them at a position we don't use "
+                       f"({', '.join(u['name'] for u in reviewed[:5])})")
     if negligible:
         status = worst(status, "amber")
         reasons.append(f"{players(negligible)} publisher players not stored whose printed values are at most one "
@@ -2141,14 +2147,15 @@ def stage_projection_publisher(source, mod, pub, rows, snapshot, saved_at, ident
               "stored_players": len({k for g in right.values() for k in g}),
               "compared": cmp["compared"], "matched": cmp["matched"], "mismatched": len(cmp["mismatches"]),
               "missing_in_stored": players(cmp["missing"]), "extra_in_stored": players(cmp["extra"]),
-              "outside_universe": len(outside), "list_churn": players(churn), "unresolved_names": len(unresolved)}
+              "outside_universe": len(outside), "list_churn": players(churn), "unresolved_names": len(unresolved),
+              "reviewed_positions": len(reviewed)}
     summary = (f"{cmp['matched']}/{cmp['compared']} values match exactly across {len(cmp['grains'])} columns"
                + (f"; {'; '.join(reasons)}" if reasons else ""))
     return stage(status, summary, counts=counts, url=pub.get("url"), publisher_vintage=vintage,
                  stored_snapshot=snapshot, stored_saved_at=iso(saved_at), grains=cmp["grains"],
                  publisher_version=(version[0] or None) if n_bad else None, resync=resync,
                  examples=worst_examples(cmp), outside_universe=outside[:EXAMPLES * 3],
-                 unresolved=unresolved[:EXAMPLES]), dict(cmp, left_grains=left, right_grains=right)
+                 unresolved=unresolved[:EXAMPLES], reviewed_positions=reviewed[:EXAMPLES]), dict(cmp, left_grains=left, right_grains=right)
 
 
 def verified_keys(cmp: dict) -> set[int] | None:
@@ -2713,7 +2720,8 @@ def history_rows(doc: dict, divergences: dict, ident: Identity | None = None) ->
             "scoring_format": "all", "exit_code": {"green": 0, "amber": 1, "red": 2}.get(r["status"], 1),
             "n_compared": compared, "n_diverged": diverged, "n_blocked": blocked,
             "checks": {k: {kk: vv for kk, vv in v.items()
-                           if kk not in ("examples", "unresolved", "grains", "outside_universe")}
+                           if kk not in ("examples", "unresolved", "reviewed_positions", "grains",
+                                         "outside_universe")}
                        for k, v in stages.items()} | {"hold": r.get("hold")},
             "started_at": finished, "finished_at": finished})
         ranked = sorted(divergences.get(r["source"], []),
