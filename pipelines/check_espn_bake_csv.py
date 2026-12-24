@@ -38,7 +38,7 @@ def csv_problems(header, rows, db_vintage):
         problems.append(f"only {len(rows)} rows (floor {MIN_ROWS})")
     for pos, floor in ROW_FLOORS.items():
         n = sum(1 for r in rows if (r.get("pos") or "").strip() == pos)
-        if n > 0 and n < floor:
+        if n < floor:
             problems.append(f"{pos}: only {n} rows (floor {floor})")
     dates = {(r.get("espn_snapshot_date") or "").strip() for r in rows}
     if len(dates) != 1 or "" in dates:

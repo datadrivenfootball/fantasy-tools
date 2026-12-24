@@ -21,6 +21,7 @@ a mutated copy of the real workflow.
 import re
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from tests.test_rebuild_chain_workflow import (
@@ -247,6 +248,10 @@ class CheckEspnBakeCsvTest(unittest.TestCase):
         self.header = list(mod.REQUIRED_COLUMNS)
         self.rows = [{**{c: "1" for c in self.header}, "eligible": "True",
                       "espn_snapshot_date": "2026-10-07"} for _ in range(120)]
+        # These rows carry no real positions; the per-position floors have their own tests (tests/test_espn_ros_floor.py).
+        floors = unittest.mock.patch.object(mod, "ROW_FLOORS", {})
+        floors.start()
+        self.addCleanup(floors.stop)
 
     def test_clean_csv_passes(self):
         self.assertEqual([], self.mod.csv_problems(self.header, self.rows, "2026-10-07"))
