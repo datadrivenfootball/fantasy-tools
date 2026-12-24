@@ -2021,7 +2021,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
           a.href = st.action.href; a.textContent = st.action.text;
           text.append(' ', a);
         }
-        el.replaceChildren(text);
+        if(el.textContent !== text.textContent) el.replaceChildren(text);   // the same words again are not announced twice
       } else if(el.textContent){
         // heard, not seen: the values themselves are back on the page
         el.textContent = st.state === 'ready' ? READY : '';

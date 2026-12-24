@@ -65,6 +65,7 @@ NO_TABLE_TEXT = ("We do not have player values for this league setup: 12 teams, 
                  "Check your league settings")
 FAILED_TEXT = "The player values did not load. Reload the page to try again."
 WORKING_TEXT = "Working out the numbers"
+READY_TEXT = "The player values are ready."   # heard, not seen
 NOTE = "[data-ddf-values-state]"
 
 # External hosts the public site is allowed to contact.  Taken verbatim from
@@ -391,7 +392,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 page = self._open(name, qb=1)
                 page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
                 page.wait_for_timeout(500)   # past the wait before the working line
-                self.assertEqual(page.text_content(NOTE), "")
+                self.assertIn(page.text_content(NOTE), ("", READY_TEXT))   # a load slower than 400 ms showed the working line
+                self.assertLessEqual(page.evaluate("q => document.querySelector(q).getBoundingClientRect().height", NOTE), 1)
                 self.assertFalse(page.evaluate("document.documentElement.hasAttribute('data-ddf-no-values')"))
                 page.context.close()
 
@@ -406,8 +408,33 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         page.wait_for_selector("#panel-chart", state="visible", timeout=10000)
         page.wait_for_function("() => document.querySelectorAll('#panel-chart tbody tr').length > 20", timeout=10000)
         self.assertGreater(page.evaluate("document.querySelector('#vchart').getBoundingClientRect().width"), 300)
-        self.assertEqual(page.text_content(NOTE), "The player values are ready.")
+        self.assertEqual(page.text_content(NOTE), READY_TEXT)
         self.assertLessEqual(page.evaluate("q => document.querySelector(q).getBoundingClientRect().width", NOTE), 1)
+        page.context.close()
+
+    def test_changing_settings_on_values(self):
+        """Values, Customize: to 3 QB and back. Nothing claims new values while there are none, and they return."""
+        page = self._open("values.html", qb=1)
+        page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
+        slot = "() => { const i = document.getElementById('slot-QB'); i.value = %d; i.dispatchEvent(new Event('input', {bubbles: true})); }"
+        page.evaluate(slot % 3)
+        self._wait_note(page, NO_TABLE_TEXT)
+        self.assertEqual(page.text_content("#set-status"), "QB slots updated.")
+        page.evaluate(slot % 1)
+        page.wait_for_selector("#panel-chart", state="visible", timeout=10000)
+        page.wait_for_function("() => document.querySelectorAll('#panel-chart tbody tr').length > 20", timeout=10000)
+        page.context.close()
+
+    def test_a_message_is_announced_once(self):
+        """The engine reports 'working' again when it moves from the grid file to the league's own; the words change once."""
+        page = self._open("values.html", server="() => new Promise(() => {})")
+        self._wait_note(page, WORKING_TEXT)
+        writes = page.evaluate("""q => new Promise(done => {
+            const el = document.querySelector(q); let n = 0;
+            new MutationObserver(list => { n += list.length; }).observe(el, {childList: true, characterData: true, subtree: true});
+            window.dispatchEvent(new CustomEvent('ddf-values-state', {detail: DDF.engine.status()}));
+            setTimeout(() => done(n), 800); })""", NOTE)
+        self.assertEqual(writes, 0)
         page.context.close()
 
     def test_values_that_do_not_load(self):
@@ -431,6 +458,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         page.evaluate("h => { location.hash = h; }", priced.replace("QB1", "QB3"))
         self._wait_note(page, NO_TABLE_TEXT)
         self.assertFalse(page.is_visible("#nx-view-trace"))
+        self.assertFalse(page.is_visible(".nx-snap"), "the head line names the league before this one")
         page.evaluate("h => { location.hash = h; }", priced)
         page.wait_for_selector("#nx-view-trace", state="visible", timeout=10000)
         self.assertFalse(page.is_visible("#nx-error"))
