@@ -253,8 +253,13 @@ def check_full_suite(text):
         problems.append("full-suite.yml must accept workflow_dispatch")
     if not re.search(r"^\s+make test-unit\s*$", text, re.M):
         problems.append("full-suite.yml must run make test-unit")
-    if not re.search(r"^    continue-on-error: true$", text, re.M):
-        problems.append("the full-suite job must keep job-level continue-on-error")
+    for name in ("full-suite", "test-core-live"):
+        if not re.search(r"^    continue-on-error: true$", job(text, name) or "", re.M):
+            problems.append(f"the {name} job must keep job-level continue-on-error")
+    # JEG-1882: test-core's one live-data run; everywhere else it reads the pinned snapshot.
+    live = job(text, "test-core-live") or ""
+    if "python3 tests/run_suite.py test-core\n" not in live or "use_data_snapshot" in live:
+        problems.append("full-suite.yml must run test-core on live data (test-core-live)")
     return problems
 
 
@@ -336,6 +341,13 @@ class PreviewMatchesPagesTest(unittest.TestCase):
         self.assertNotEqual(PAGES, uploads)
         problems = check_preview(PREVIEW, uploads)
         self.assertTrue(any("must not upload an artifact" in p for p in problems), problems)
+
+    def test_test_core_keeps_one_live_data_run(self):
+        run = "          python3 tests/run_suite.py test-core\n"
+        self.assertEqual(FULL_SUITE.count(run), 1)
+        for mutated in (FULL_SUITE.replace(run, "          true\n"),
+                        FULL_SUITE.replace(run, f"          {SNAPSHOT_COMMAND}\n" + run)):
+            self.assertTrue(any("test-core on live data" in p for p in check_full_suite(mutated)))
 
     def test_the_deploy_job_applying_the_snapshot_is_caught(self):
         step = "      - uses: actions/download-artifact@v4\n"

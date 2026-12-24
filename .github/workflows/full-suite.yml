@@ -106,3 +106,50 @@ jobs:
         with:
           path: .baseline-history
           key: baseline-nights-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # JEG-1882: PR checks and main's validate-shard run test-core on the pinned data
+  # snapshot. This is its one run on live data, so a page that behaves badly on the
+  # week's real data (a held or finished source) still shows up. Never blocks.
+  test-core-live:
+    name: test-core on live data, shard ${{ matrix.shard }} (informational, non-blocking)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # JEG-1169: cache the Chromium download. The key carries the Playwright
+      # version pinned below and in tests/rendered_gate/package.json (both
+      # 1.49.1 share one browser build), so a version bump misses the cache and
+      # downloads the matching build. --with-deps still installs the OS packages.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-1.49.1
+      # The render tests required, and playwright-core for the JEG-103/JEG-135
+      # harness tests (it uses the browser the python install puts in the cache).
+      - name: Browser for the render tests
+        run: |
+          python3 -m pip install --quiet playwright==1.49.1 pyyaml==6.0.2
+          bash .github/scripts/retry-browser-install.sh python3 -m playwright install --with-deps chromium
+          echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          make reference
+          make sync
+      # run_suite keeps going past a failure, so one held source can't hide the rest.
+      - name: Run test-core shard on live data
+        env:
+          RUN_SUITE_SHARD_INDEX: ${{ matrix.shard }}
+          RUN_SUITE_SHARD_COUNT: 5
+        run: |
+          python3 tests/run_suite.py test-core

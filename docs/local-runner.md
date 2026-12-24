@@ -513,8 +513,10 @@ PR's version, so a data PR is still tested on its own data. It writes
 `data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
 that has that file. In `pages.yml` only the `validate-shard` code tests apply it
 (JEG-1882); they publish nothing. Its build job, the rebuild chain and the data
-jobs never do (`tests/test_preview_workflow_matches_pages.py` fails if they
-do), so production builds and checks live data as before.
+jobs never do, so production builds and checks live data as before
+(`tests/test_preview_workflow_matches_pages.py` fails if any other `pages.yml` job
+applies it). `full-suite.yml` runs test-core on live data each night, as a signal
+that blocks nothing.
 
 To run the same thing by hand in a scratch checkout:
 `python3 tests/use_data_snapshot.py --apply --force` (it overwrites live data).
