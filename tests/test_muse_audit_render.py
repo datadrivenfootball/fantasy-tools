@@ -298,11 +298,10 @@ class ValuesOnBothBuildsTest(Browser):
         kinds = {
             "a known status": first(lambda r: r["status"] == "injured_reserve" and not r["inferred"]),
             "a free agent still listed with a team": first(lambda r: r["status"] == "free_agent" and r["team"]),
-            "a free agent with no team (JEG-2166)": first(lambda r: r["status"] == "free_agent" and not r["team"]),
             "a team and no status, as a new signing has (JEG-2166)": first(lambda r: r["status"] is None and r["team"]),
             "an inferred status": first(lambda r: r["status"] == "practice_squad" and r["inferred"]),
             "an active player": first(lambda r: r["status"] == "active_roster")}
-        for kind in ("a known status", "a free agent with no team (JEG-2166)", "a team and no status, as a new signing has (JEG-2166)", "an active player"):
+        for kind in ("a known status", "a team and no status, as a new signing has (JEG-2166)", "an active player"):
             self.assertTrue(kinds[kind], f"vacuous: no priced player with {kind}")
         for build in self.bases:
             page = self.values(build)
@@ -320,6 +319,11 @@ class ValuesOnBothBuildsTest(Browser):
                     line = page.inner_text(".vfind-ctx").split(" · ")
                     self.assertEqual(want, line[:len(want)], r)
                     self.assertTrue(line[len(want)].startswith("WEEK"), f"nothing else before the week: {line}")
+            for blank in ("", "—"):   # JEG-2166: a free agent's row has no team; the public build writes "", the normal one a dash
+                with self.subTest(build=build, blank=blank):
+                    page.evaluate("""t => { const p = DDFValues.D.find(p => p.ddf > 1); p.rs = 'Free agent'; p.team = t; DDFValues.find.pick(p.key); }""", blank)
+                    self.assertTrue(page.inner_text(".vfind-ctx").startswith("Free agent · WEEK"), page.inner_text(".vfind-ctx"))
+                    self.assertEqual(0, page.locator(".vfind-rs").count())
             self.assertEqual([], page.errors)
 
     def test_the_pasted_league_is_null_when_storage_is_blocked(self):
