@@ -76,7 +76,8 @@ jobs:
               echo "EOF"
             } >> $GITHUB_OUTPUT
           else
-            tag() { git show -s --format=%cd-%h "--date=format:%Y%m%d-%H%M" "$1" | sed 's/^/tv-/'; }
+            # JEG-1809: the time is US Central (format-local with TZ fixed), as build_tag() stamps it.
+            tag() { TZ=America/Chicago git show -s --format=%cd-%h "--date=format-local:%Y%m%d-%H%M" "$1" | sed 's/^/tv-/'; }
             {
               echo "tags<<EOF"
               tag HEAD
