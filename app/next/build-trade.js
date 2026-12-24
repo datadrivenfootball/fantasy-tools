@@ -61,8 +61,11 @@
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    /*<private>*/const an = [r.cbs, r.usat, r.fp];
-    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
+    /*<private>*/// JEG-2132: analyst average over whichever charts analystCharts() returns ([] below two).
+    const CHART_PROP = {cbs: 'cbs', usatoday: 'usat', fantasypros: 'fp'};
+    const charts = DDF.league.analystCharts();
+    const anVals = charts.map(k => r[CHART_PROP[k]]);
+    r.an = anVals.every(finite) && anVals.length ? anVals.reduce((a, b) => a + b, 0) / anVals.length : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
