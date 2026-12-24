@@ -97,13 +97,13 @@ def build(rows: list[dict], fetch=None):
         return importer.build_razzball_snapshot()
 
 
-def at(day: str, rows=None) -> list[dict]:
-    """The table as it stood when `day` was the newest date; the listed players are saved that day."""
+def at(day: str, rows=None, gone=()) -> list[dict]:
+    """The table as it stood when `day` was the newest date; the listed players but `gone` are saved that day."""
     rows = [r for r in (rows or table()) if r["razzball_snapshot_date"] <= day]
     if not any(r["razzball_snapshot_date"] == day for r in rows):
         rows += [dict(r, id="z" + r["id"], razzball_snapshot_date=day, source_content_date=day,
                       pulled_at=f"{day}T20:00:00Z")
-                 for r in table() if r["razzball_snapshot_date"] == "2026-12-24"]
+                 for r in table() if r["razzball_snapshot_date"] == "2026-12-24" and r["player_key"] not in gone]
     return rows
 
 
@@ -243,26 +243,31 @@ class ImportHealth(unittest.TestCase):
                 self.assertEqual(held, str(entry.get("failure_reason")).startswith("TABLE_DRIFT"), entry)
 
 
-def bake(snapshot: dict) -> dict:
-    """players.json from the real bake(): ESPN projects Gibbs, and Rudolph far above his Razzball number."""
-    who = [(GIBBS, 3000), (RUDOLPH, 9000), (BARKLEY, None), (GOFF, None)]
+# ESPN's rest-of-season yards for a player, and in how many games it projects him (None = all his team has left).
+ESPN = {GIBBS: (3000, None), RUDOLPH: (9000, None), BARKLEY: None, GOFF: None}
+
+
+def bake(snapshot: dict, espn=None) -> dict:
+    """players.json from the real bake(). ESPN projects Gibbs, and Rudolph far above his Razzball number."""
+    who = list((espn or ESPN).items())
+    rows = {r["player_key"]: r for r in table()}
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         args = bake_harness._args(tmp)
         with open(args.espn_csv, newline="", encoding="utf-8") as fh:
             template = list(csv.DictReader(fh))[0]
         with open(args.espn_csv, "w", newline="", encoding="utf-8") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(template))
+            w = csv.DictWriter(fh, fieldnames=[*template, "espn_projected_games"])
             w.writeheader()
-            for key, yards in who:
-                if yards:
-                    w.writerow({**template, "player": NAMES[key], "pos": "RB" if key == GIBBS else "QB",
-                                "team": "DET" if key == GIBBS else "PIT", "r_pass_yds": str(yards)})
+            for key, line in who:
+                if line:
+                    w.writerow({**template, "player": NAMES[key], "pos": rows[key]["pos"], "team": rows[key]["team"],
+                                "r_pass_yds": str(line[0]), "r_pass_tds": "0",
+                                "espn_projected_games": str(line[1] or "")})
         args.razzball_snapshot = str(d / "razzball.json")
         Path(args.razzball_snapshot).write_text(json.dumps(snapshot), encoding="utf-8")
         args.raw_sources_dir, args.comparison_fixture = str(d / "raw"), None
         teams = {t["abbreviation"]: t["id"] for t in bake_harness._schedule_from_bye_table()[0]}
-        rows = {r["player_key"]: r for r in table()}
         registry = Registry([{"player_key": k, "full_name": NAMES[k], "position": rows[k]["pos"], "active": True,
                               "team_id": teams[rows[k]["team"]]} for k, _ in who])
         (d / "snapshots").mkdir()
@@ -307,6 +312,82 @@ class TheBake(unittest.TestCase):
                 self.assertEqual(row.get(field), self.rows[key].get(field), (key, field))
 
 
+def leg_verdicts(snapshot: dict, players: dict) -> dict:
+    """{player_key: "priced" or the review reason} from the DDF leg's own intake, against the baked players.json."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "snapshot.json").write_text(json.dumps(snapshot), encoding="utf-8")
+        (d / "players.json").write_text(json.dumps(players), encoding="utf-8")
+        (d / "site.json").write_text(json.dumps({"player_keys": {r["player_norm"]: r["player_key"] for r in table()}}))
+        got = [leg.load_razzball_lists(d / "snapshot.json", s, d / "site.json")[:2] for s in ("standard", "half_ppr", "ppr")]
+    out = [{**{r["player_key"]: r["reason"] for r in review if r.get("player_key")},
+            **{r["player_key"]: "priced" for rows in resolved.values() for r in rows}} for resolved, review in got]
+    assert out[0] == out[1] == out[2], out
+    return out[0]
+
+
+def bake_verdict(players: dict, key: int) -> str | None:
+    row = next(p for p in players["players"] if p["player_key"] == key)
+    assert not (row.get("rz_held") and row.get("rz_ppg")), row
+    return "rz_held" if row.get("rz_held") else "priced" if row.get("rz_ppg") else None
+
+
+class TheHoldOnACarriedNumber(unittest.TestCase):
+    """razzball_outlier_reason judges a carried number against the day's own ESPN and CBS rates, as it does a listed one."""
+
+    def day(self, day, key, yards, rows=None, games=None):
+        """(bake, leg, the row's mark, whether the engine skips him) on the table as it stood on `day`."""
+        snap, _ = build(at(day, rows, gone={key}) if day > "2026-12-24" else at(day, rows))
+        doc = bake(snap, {GIBBS: (3000, None), GOFF: (500, None), RUDOLPH: (20000, None), key: (yards, games)})
+        code = ("const V=require(process.argv[1]);process.stdout.write(JSON.stringify("
+                "V.projectionHolds('razzball',JSON.parse(require('fs').readFileSync(0)))||[]))")
+        held = json.loads(subprocess.run([_node(), "-e", code, str(REPO / "app/trade-value-chart/assets/value-model.js")],
+                                         input=json.dumps(doc["players"]), capture_output=True, text=True, check=True).stdout)
+        row = next(p for p in doc["players"] if p["player_key"] == key)
+        return bake_verdict(doc, key), leg_verdicts(snap, doc).get(key), row.get("rz_carried_from"), key in held
+
+    def test_held_while_listed_stays_held_until_he_is_unlisted(self):
+        # Bucky Irving: listed 12-24 at 9.0 a game, ESPN near 17; Razzball then drops him.
+        self.assertEqual(("rz_held", "rz_held", None, True), self.day("2026-12-24", IRVING, 5500))
+        for day in ("2026-12-25", "2026-12-26", "2026-12-27"):
+            with self.subTest(day):
+                self.assertEqual(("rz_held", "rz_held", "2026-12-24", True), self.day(day, IRVING, 5500))
+        # Day 4: on nobody's hold list and without a number, which is what the engine counts 0 (JEG-2081).
+        self.assertEqual((None, None, None, False), self.day("2026-12-28", IRVING, 5500))
+
+    def test_todays_rates_decide_not_those_of_his_last_listing(self):
+        # Barkley: 6.7 a game on 12-23. ESPN near 7 then; near 15 or still 7 while he is carried.
+        self.assertEqual(("priced", "priced", None, False), self.day("2026-12-23", BARKLEY, 2300))
+        self.assertEqual(("rz_held", "rz_held", "2026-12-23", True), self.day("2026-12-24", BARKLEY, 5000))
+        self.assertEqual(("priced", "priced", "2026-12-23", False), self.day("2026-12-24", BARKLEY, 2300))
+
+    def test_the_same_number_gets_the_same_verdict_carried_or_listed(self):
+        """Also when ESPN projects only some of his team's games, where the bake and the leg read different ESPN rates."""
+        dropped, _ = build(at("2026-12-25", gone={IRVING}))
+        listed = copy.deepcopy(dropped)
+        self.assertEqual("2026-12-24", next(r for r in listed["rows"] if r["player_key"] == IRVING).pop("carried_from"))
+        for yards, games in ((5500, None), (850, 2), (2500, None)):
+            with self.subTest(yards=yards, games=games):
+                got = []
+                for snap in (dropped, listed):
+                    doc = bake(snap, {GIBBS: (3000, None), IRVING: (yards, games)})
+                    got.append((bake_verdict(doc, IRVING), leg_verdicts(snap, doc).get(IRVING)))
+                self.assertEqual(got[0], got[1])
+
+    def test_an_incomplete_last_row_is_never_a_number_and_no_older_row_stands_in(self):
+        # Barkley's last row, 12-23, without one rate or with an unreadable one; 12-22 and 12-21 are complete.
+        for bad in (None, "n/a"):
+            rows = [dict(r, per_game_half_ppr=bad) if (r["player_key"], r["razzball_snapshot_date"]) == (BARKLEY, "2026-12-23")
+                    else r for r in table()]
+            with self.subTest(bad):
+                snap, _ = build(rows)
+                self.assertNotIn(BARKLEY, {r["player_key"] for r in snap["rows"]})
+                self.assertEqual([("missing_or_non_numeric_per_game", BARKLEY)],
+                                 [(r["reason"], r["player_key"]) for r in snap["review_rows"]])
+                doc = bake(snap)
+                self.assertEqual((None, None), (bake_verdict(doc, BARKLEY), leg_verdicts(snap, doc).get(BARKLEY)))
+
+
 class SavedWeeks(unittest.TestCase):
     ROWS = [{"id": f"{i:06d}", **{k: r[k] for k in ("player_key", "razzball_snapshot_date", "source_content_date", "pulled_at",
              "per_game_standard", "per_game_half_ppr", "per_game_ppr")}} for i, r in enumerate(table())]
@@ -330,6 +411,21 @@ class SavedWeeks(unittest.TestCase):
         entries = self.entries(self.ROWS + later)
         self.assertIn(str(BARKLEY), entries["2026-12-26"]["ppg"])
         self.assertNotIn(str(BARKLEY), entries["2026-12-27"]["ppg"])
+
+    def test_an_incomplete_last_row_is_left_out(self):
+        rows = [dict(r, per_game_ppr=None) if (r["player_key"], r["razzball_snapshot_date"]) == (BARKLEY, "2026-12-23")
+                else r for r in self.ROWS]
+        self.assertNotIn(str(BARKLEY), self.entries(rows)["2026-12-24"]["ppg"])
+
+    def test_a_week_with_a_held_carried_player_says_held_until_he_is_unlisted(self):
+        # Bucky Irving again. The entry's `held` is what a later week reads him from: skipped, not 0 (JEG-2100, JEG-2105).
+        for day, held in (("2026-12-24", True), ("2026-12-27", True), ("2026-12-28", False)):
+            with self.subTest(day):
+                snap = build(at(day, gone={IRVING} if day > "2026-12-24" else ()))[0]
+                doc = bake(snap, {GIBBS: (3000, None), GOFF: (500, None), IRVING: (5500, None)})
+                week = next(e for e in history.projection_entries_from_players(doc, "t") if e["source"] == "razzball")
+                self.assertEqual(held, IRVING in week["held"])
+                self.assertNotIn(str(IRVING), week["ppg"])
 
     def test_dates_saved_before_the_rule_are_not_rederived(self):
         # Barion Brown was missing on 2026-12-22, and that week's kept versions were saved without him.

@@ -16,6 +16,20 @@ his old number for up to 3 days." The rule and where it lives: `docs/methodology
 | `fidelity_pulse.py` | Compares the chart with the row it came from. Wrong, missing or older than 3 days is red. A section with no `carried` field was built before the rule and owes no kept player |
 | `build_week_history.py` | Same rule on the table read, from 2026-12-24 (`RZ_CARRY_SINCE`). Older weeks stay: rewriting them would push kept versions out of the 12 saved per source |
 
+**The JEG-555 hold on a kept number.** The bake and the leg judge it against the day's own ESPN and CBS rates, as they
+judge a listed one. So a player held while listed stays held while kept, and is skipped, not 0. A player who was fine when last
+listed is held if his number is now under 60% of their mean. On the 4th day he is off the held list and counts 0.
+
+- **The bake and the leg can disagree, for listed and kept players alike.** The bake divides ESPN's total by the games ESPN
+  projects him in; the leg reads the published rate, which since JEG-702 divides by all his team's games. On 2026-12-24 the
+  Razzball section priced 6 of the 33 players the bake holds (Bucky Irving 17.0, Davante Adams 3.4, four at 0). DDF Value reads
+  the bake, so it is right. None of the 22 kept players is one of them. Not fixed here: GAP-RZ-HOLD-LEG-BASIS.
+- **An incomplete last row is never a number.** If the last stored row lacks a rate, the player goes to `review_rows` and counts
+  0, even when an older row inside the 3 days is complete. Razzball's last word on him was not a number, and a listed player with such a
+  row is treated the same way. No stored row is incomplete (0 of 40,952), because `pull_razzball_ros.py` refuses them first.
+- **A row the puller refuses looks like a drop.** It never reaches the table, so he keeps his older number, dated, for up to 3
+  days. The last 60 successful syncs refused none.
+
 **One man, two keys.** Ben VanSumeren was saved as 1155 and then as 4661 on 2026-10-08. The import does not keep a row
 whose name and position are listed under another key.
 
@@ -30,8 +44,8 @@ The superflex moves were shown to the lead, who kept the rule as answered.
 
 ### Verified (check named)
 - `tests/test_jeg2174_razzball_wait.py`: days 0 to 4, a returned player, a held kept player, no save-back, the count
-  gate, the id, a failed second read, both saved-week paths, and the pulse with a kept player and with real mismatches.
-  Fails on origin/main (d8c8c45bf). 14 one-line breaks of the source were each caught.
+  gate, the hold in the bake and the leg, an incomplete last row, the id, a failed second read, both saved-week paths, and the pulse with a kept player and with real mismatches.
+  Fails on origin/main (d8c8c45bf). 17 one-line breaks of the source were each caught.
 - `tests/test_jeg2174_razzball_wait_render.py`: Learn, the v2 audit and the held reason, for a kept, a held and an ordinary player.
 - The second read on the real table (read-only): 551 keys, URL of 2,961 characters, HTTP 200, 34 rows, 22 players, the
   same as SQL gives.
