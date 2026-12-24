@@ -56,6 +56,10 @@ const POSITIONS = new Set(["QB", "RB", "WR", "TE"]);
 // "projections"); the public engine shows its own notice while it is "projections".
 const PUBLIC_GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice",
   "ddf_basis"];
+// JEG-1814: the public players file also says who is off an active roster, for the Find a player card. The label only, from
+// this list (pipelines/lib/nfl_universe.py STATUS_LABELS without the active roster); no source is named.
+const PUBLIC_PLAYER_FIELDS = [...PLAYER_FIELDS, "status"];
+const OFF_ROSTER = new Set(["Practice squad", "Injured reserve", "Physically unable to perform list", "Reserve list", "Free agent"]);
 // Market Consensus basis and the site notice (config/public_build/market_basis.json; Jeremy, 2026-12-11).
 const MARKET_BASIS = JSON.parse(readFileSync(join(ROOT, "config/public_build/market_basis.json"), "utf8"));
 if (MARKET_BASIS.basis !== "projections") throw new Error(`unknown Market Consensus basis ${MARKET_BASIS.basis}`);
@@ -138,15 +142,22 @@ const DEFAULT_CELL = "ppr-12-sf0-q1w2f1-b7";
 
 // Every QB/RB/WR/TE player the site knows (name, position, team only), not just the ones a table lists: an override on
 // a player priced at 0 everywhere still applies, as on the full site (review of #1396).
-function playersFile(loaded) {
-  const rows = [];
+// The roster status a card may name, or null: values-chart.js rosterNote()'s rule. A status the bake inferred is a guess, so
+// it is never shipped.
+function offRosterStatus(p) {
+  if (!p.roster_status || p.roster_status === "active_roster" || p.roster_status_inferred) return null;
+  return p.roster_status_label ? String(p.roster_status_label) : null;
+}
+function playersFile(loaded, profile = "answers") {
+  const rows = [], open = profile === "public";
   for (const p of loaded.bundle.players) {
     const key = Number(p.player_key);
     if (!Number.isInteger(key) || !POSITIONS.has(p.pos)) continue;
-    rows.push([key, String(p.name || ""), p.pos, String(p.team || "")]);
+    const row = [key, String(p.name || ""), p.pos, String(p.team || "")];
+    rows.push(open ? [...row, offRosterStatus(p)] : row);
   }
   rows.sort((a, b) => a[0] - b[0]);
-  return { v: SCHEMA, build: loaded.build, fields: PLAYER_FIELDS, rows };
+  return { v: SCHEMA, build: loaded.build, fields: open ? PUBLIC_PLAYER_FIELDS : PLAYER_FIELDS, rows };
 }
 
 // The write-time schema check: exact keys, exact row shapes, numbers only where numbers belong.
@@ -163,8 +174,10 @@ function checkTable(t) {
 }
 function checkPlayers(p) {
   if (Object.keys(p).join() !== PLAYER_KEYS.join()) throw new Error("players keys changed");
+  const open = p.fields === PUBLIC_PLAYER_FIELDS;
   for (const r of p.rows) {
-    if (r.length !== PLAYER_FIELDS.length || !Number.isInteger(r[0]) || !POSITIONS.has(r[2])
+    if (open && !(r[4] === null || OFF_ROSTER.has(r[4]))) throw new Error(`bad player status ${JSON.stringify(r)}`);
+    if (r.length !== p.fields.length || !Number.isInteger(r[0]) || !POSITIONS.has(r[2])
         || typeof r[1] !== "string" || typeof r[3] !== "string") throw new Error(`bad player row ${JSON.stringify(r)}`);
   }
 }
@@ -219,7 +232,7 @@ async function main() {
   })));
   const listed = new Set(parts.flat());
   const loaded = loadBundle(distDir);
-  const p = playersFile(loaded);
+  const p = playersFile(loaded, profile);
   const known = new Set(p.rows.map((r) => r[0]));
   const missing = [...listed].filter((k) => !known.has(k));
   if (missing.length) throw new Error(`tables list players with no name: ${missing.slice(0, 5)}`);
@@ -236,7 +249,7 @@ async function main() {
     `${((Date.now() - started) / 1000).toFixed(1)} s\n`);
 }
 
-module.exports = { GRID, ROW_FIELDS, TABLE_KEYS, PLAYER_FIELDS, PUBLIC_TABLE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_GRID_KEYS,
+module.exports = { GRID, ROW_FIELDS, TABLE_KEYS, PLAYER_FIELDS, PUBLIC_PLAYER_FIELDS, offRosterStatus, PUBLIC_TABLE_KEYS, PUBLIC_ROW_FIELDS, PUBLIC_GRID_KEYS,
   ALLOC_FIELDS, BENCH_SHARE_KEYS, DEFAULT_CELL, cellId, parseCell, allCells, agreement, marketConsensus, marketNoise, MARKET_BASIS,
   loadBundle, publicTable, runCell, valueAboveWaivers };
 if (!isMainThread) {

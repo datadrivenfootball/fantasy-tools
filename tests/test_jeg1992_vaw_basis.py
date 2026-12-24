@@ -587,7 +587,7 @@ class LinearFitFingerprint(unittest.TestCase):
                          "held": False, "stamp": None, "cells": [cell], "mkt_basis": "projections", "notice": None,
                          "ddf_basis": "projections"},
                 "players": {"v": 1, "build": "b", "fields": pds.PLAYER_FIELDS,
-                            "rows": [[k, f"P{k}", self.pos_of[k], ""] for k in keys]},
+                            "rows": [[k, f"P{k}", self.pos_of[k], "", None] for k in keys]},
                 cell: {"v": 1, "cell": cell, "build": "b", "as_of": "2026-12-22T00:00:00+00:00", "week": 16,
                        "fields": pds.ROW_FIELDS, "alloc": alloc,
                        "bench_share": {k: 1.0 for k in pds.BENCH_SHARE_KEYS}, "rows": doc["rows"]},
