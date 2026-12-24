@@ -197,6 +197,7 @@ class SnakeBoardPage(unittest.TestCase):
         # not confirmed: nothing changes, and the select shows the slot we still have
         page.select_option("#snake-slot", "3")
         self.assertIn("clears all 10 picks", page.inner_text("#snake-ask"))
+        self.assertRegex(page.inner_text("#snake-ask"), r"^Change to: \S.*\. That would change who")  # says which change
         self.assertEqual((self.state(page), page.input_value("#snake-slot")), (before, "1"))
         page.select_option("#snake-at-1", "3")
         self.assertEqual((self.state(page), page.input_value("#snake-at-1")), (before, "1"))

@@ -1352,7 +1352,7 @@
     if (!snake) return h + "</div>";
     if (app.snakeAsk) {
       var made = plural(app.state.picks.length, "pick");
-      h += '<div class="warn" id="snake-ask" role="status"><p>That would change who made the picks recorded so far, so it clears all ' + made + ".</p>" +
+      h += '<div class="warn" id="snake-ask" role="status"><p><b>Change to: ' + esc(app.snakeAsk.message) + '</b> That would change who made the picks recorded so far, so it clears all ' + made + ".</p>" +
         '<div class="row" style="margin-top:8px"><button type="button" id="snake-sure" data-act="snake-sure">Clear ' + made + ' and change it</button>' +
         '<button type="button" data-act="snake-keep">Keep the picks</button></div></div>';
     }
