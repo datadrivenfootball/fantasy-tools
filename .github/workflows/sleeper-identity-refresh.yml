@@ -163,6 +163,22 @@ jobs:
           [ "${GITHUB_REF}" = "refs/heads/main" ] && [ "${PLAYERS_ACTIVE_SYNC}" = "write" ] && flag="--write"
           PYTHONPATH=/tmp/gh_shim python3 pipelines/sync_players_active.py $flag
 
+      # JEG-2149: nothing refreshed players.position, so Qadir Ismail stayed WR after
+      # moving to TE. Warns when the NFL roster and Sleeper agree, by id, on another
+      # position. Dry run until Jeremy approves the write: it writes only on main and
+      # only while the repository variable PLAYERS_POSITION_SYNC is "write".
+      # Runs after the players.active refresh, so a failure here can't skip that write.
+      - name: Check players.position against the NFL roster and Sleeper (JEG-2149)
+        env:
+          SUPABASE_BYTES_CALLER: sleeper-identity-refresh:check-players-position-against-the-nfl-roster-and-sleeper-jeg-2149
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          PLAYERS_POSITION_SYNC: ${{ vars.PLAYERS_POSITION_SYNC }}
+        run: |
+          flag=""
+          [ "${GITHUB_REF}" = "refs/heads/main" ] && [ "${PLAYERS_POSITION_SYNC}" = "write" ] && flag="--write"
+          PYTHONPATH=/tmp/gh_shim python3 pipelines/sync_players_position.py $flag
+
       # Monitoring: record this run in Supabase monitoring.check_observations,
       # red or green. A run that never happens is flagged `missed` by the
       # evaluator. Never fails the job. Declared in config/monitoring_coverage.json.
