@@ -42,7 +42,7 @@ def write_data(dist: Path, out: Path, cells: list[str] | None = None) -> None:
     cmd = [*NODE, str(TABLES), "--profile", PROFILE, "--prior", "1", "--dist", str(dist), "--out", str(out)]
     if cells:
         cmd += ["--cells", ",".join(cells)]
-    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=1800)
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=2400)  # a slow build on a busy Mac is not a hung one (JEG-2114)
     if proc.returncode != 0:
         raise PublicDataError(f"answer_tables --profile public failed (rc={proc.returncode}): {proc.stderr[-1500:]}")
     print(proc.stderr.strip())

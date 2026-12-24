@@ -143,6 +143,15 @@ jobs:
       - name: Pinned data snapshot (PR gate, JEG-1923)
         run: python3 tests/use_data_snapshot.py --apply
       - run: make sync
+      # JEG-1907 (part 2): build the public site and check it passes the denylist.
+      # Exit 1 = findings; exit 2 = build did not run. Both fail the gate. Then crawl every public page
+      # and check Build a Trade's Why. These are here and not in tests/registry: pages.yml runs the registry before a live deploy
+      # and never builds dist-public, so there they would block the private site.
+      - name: Public build privacy check (JEG-1907)
+        run: |
+          make sync-public
+          python3 pipelines/public_privacy.py dist-public
+          PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render tests.test_public_build_why
       # JEG-1170: test-core runs in the preview-shard jobs.
       - run: make validate-base
       # JEG-1485 decision A: the data checks pages.yml deploys on (parity with production).

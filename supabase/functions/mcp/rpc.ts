@@ -1,7 +1,9 @@
 // JEG-1012: minimal stateless MCP (Streamable HTTP, JSON responses only).
 // JSON-RPC 2.0 dispatch, no Deno APIs, so it runs under node in the tests.
 
-import { checkTradeReplySize, type FetchValues, type FinderDeps, runTool, ToolInputError, ToolUnavailableError, TOOLS } from "./tools.ts";
+import { checkTradeReplySize, type FetchValues, type FinderDeps, type Profile, runTool, ToolInputError, ToolUnavailableError, TOOLS } from "./tools.ts";
+import { PUBLIC_TOOLS } from "./public.ts";
+import { PUBLIC_INSTRUCTIONS } from "./public-text.ts";
 import type { Deps } from "./state.ts";
 import { MCP_BUILD_SHA } from "./build.ts";
 
@@ -35,7 +37,11 @@ const err = (id: Json, code: number, message: string) => ({
 });
 
 // Returns the JSON-RPC response, or null for a notification (HTTP 202).
-export async function handleRpc(msg: Json, fetchValues: FetchValues, deps?: Deps, finderDeps?: FinderDeps): Promise<Json | null> {
+// JEG-1906: profile "public" is mcp-public: its own tool list and instructions, and runTool's public profile.
+export async function handleRpc(
+  msg: Json, fetchValues: FetchValues, deps?: Deps, finderDeps?: FinderDeps, profile: Profile = "private",
+): Promise<Json | null> {
+  const pub = profile === "public";
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
     return err(msg?.id, -32600, "Invalid Request");
   }
@@ -52,17 +58,17 @@ export async function handleRpc(msg: Json, fetchValues: FetchValues, deps?: Deps
           protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
-          instructions: INSTRUCTIONS,
+          instructions: pub ? PUBLIC_INSTRUCTIONS : INSTRUCTIONS,
         },
       };
     }
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+      return { jsonrpc: "2.0", id, result: { tools: pub ? PUBLIC_TOOLS : TOOLS } };
     case "tools/call": {
       try {
-        const result = await runTool(String(params?.name ?? ""), params?.arguments ?? {}, fetchValues, deps, finderDeps);
+        const result = await runTool(String(params?.name ?? ""), params?.arguments ?? {}, fetchValues, deps, finderDeps, profile);
         checkTradeReplySize(String(params?.name ?? ""), result);
         return { jsonrpc: "2.0", id, result };
       } catch (e) {

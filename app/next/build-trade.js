@@ -867,10 +867,11 @@
     /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
     // JEG-1642: the Why and the roster % judge with the same valuations as tradeFit() above (the two selects), so the
     // badge, the check lines and the Why agree for every "Their valuation" option.
-    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;</public>*/
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';</public>*/
     return {trade: {mine: raw(myRosterKeys()), theirs: raw(L.teams[S.partner].keys), give: raw(picked('give')), receive: raw(picked('get'))},
       ctx: {shape: X.shape, expected: depth ? depth.expected : X.expected, weights: ui && ui.benchWeights ? ui.benchWeights() : X.weights,
-        /*<private>*/analyst, chartKeys: analyst || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};/*</private>*//*<public>mkt, chartKeys: mkt || undefined, senderKey: 'ddf_value', partnerKey: 'perceived'}};</public>*/
+        /*<private>*/analyst, chartKeys: analyst || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};/*</private>*//*<public>mkt, gate: X.gate, chartKeys: mkt || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};</public>*/
   }
   function why() {
     const I = sharedInputs(), W = window.DDFWhy;
