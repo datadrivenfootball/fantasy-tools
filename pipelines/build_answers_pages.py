@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,10 +54,17 @@ FINGERPRINT_EVERY = 1
 # A full grid takes 200 to 300 s on the Mac, and took 733 s on 2026-12-23 while other jobs shared it. At the old 900 s
 # limit two live-site deploys that day were killed while still building. 40 minutes stops a hung build, not a slow one.
 TABLES_TIMEOUT_S = 2400
+# One deploy syncs more than once. After a timeout, later syncs of the same build in that checkout skip the tables for
+# this long, so a stuck build costs the deploy one wait, not one per sync (JEG-2122).
+TIMEOUT_REST_S = 2 * 60 * 60
 
 
 class AnswersBuildError(RuntimeError):
     pass
+
+
+class AnswersTimeout(AnswersBuildError):
+    """The table build ran out of time. The sync publishes the rest of the site without /answers/ (Jeremy, 2026-12-24)."""
 
 
 def page_html(html: str, tag: str | None, name: str) -> str:
@@ -81,7 +89,10 @@ def write_tables(dist: Path, out: Path, cells: list[str] | None = None) -> None:
     cmd = [*NODE, str(TABLES), "--dist", str(dist), "--out", str(out)]
     if cells:
         cmd += ["--cells", ",".join(cells)]
-    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=TABLES_TIMEOUT_S)
+    try:
+        proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=TABLES_TIMEOUT_S)
+    except subprocess.TimeoutExpired as exc:
+        raise AnswersTimeout(f"answer_tables stopped after {TABLES_TIMEOUT_S} s without finishing") from exc
     if proc.returncode != 0:
         raise AnswersBuildError(f"answer_tables failed (rc={proc.returncode}): {proc.stderr[-1500:]}")
     print(proc.stderr.strip())
@@ -113,6 +124,13 @@ def complete(data: Path) -> bool:
     return (data / "players.json").exists() and len(list(data.glob("*-sf*-q*.json"))) == cells
 
 
+def timed_out_recently(marker: Path) -> bool:
+    try:
+        return 0 <= time.time() - marker.stat().st_mtime < TIMEOUT_REST_S
+    except OSError:
+        return False
+
+
 def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, cells: list[str] | None = None,
           cache: Path | None = CACHE) -> Path:
     out = dist / "answers"
@@ -133,8 +151,16 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, cell
     if hit and (hit / "checked").exists():
         shutil.copytree(hit / "data", out / "data")
         print(f"answer_tables: reused the checked tables ({key})")
+    elif hit and timed_out_recently(hit / "timed-out"):
+        raise AnswersTimeout(f"answer_tables timed out earlier for this build; not tried again (delete {hit} to retry)")
     else:
-        write_tables(dist, out / "data", cells)
+        try:
+            write_tables(dist, out / "data", cells)
+        except AnswersTimeout:
+            if hit:
+                hit.mkdir(parents=True, exist_ok=True)
+                (hit / "timed-out").touch()
+            raise
     bundle = json.loads((dist / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
     reused = bool(hit and (hit / "checked").exists())
     findings = check_tree(out, bundle, fingerprint_every=0 if reused else FINGERPRINT_EVERY)
