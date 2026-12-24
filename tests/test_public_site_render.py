@@ -64,6 +64,9 @@ NO_VALUE_PAGES = {"settings.html", "connect.html", "teams.html", "compare.html"}
 IN_GRID_CELL = "ppr-12-sf0-q1w2f1-b7"
 NO_TABLE_TEXT = ("We do not have player values for this league setup: 12 teams, 3 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, 7 bench. "
                  "Check your league settings")
+LINK_NO_TABLE_TEXT = NO_TABLE_TEXT.removesuffix(" Check your league settings")   # a link's league: not the reader's settings
+LINK_LEAGUE = "?scoring=ppr&teams=12&roster=QB3.RB2.WR2.TE1.FLEX1.SF0.BN7"
+PRICED_LOW = "The last starters are priced low."
 FAILED_TEXT = "The player values did not load. Reload the page to try again."
 WORKING_TEXT = "Working out the numbers"
 READY_TEXT = "The player values are ready."   # heard, not seen
@@ -331,11 +334,11 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
     # ---- JEG-2161: a league with no values ----
 
     def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None,
-              endpoint=None, limit_ms: int | None = None):
+              endpoint=None, limit_ms: int | None = None, link: str = ""):
         """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
         standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503. `endpoint` gives the built
         engine file the address VALUES_URL and is a Playwright route handler answering there; `limit_ms` shortens the
-        page's wait for it. `page.asked` lists every request that left the site."""
+        page's wait for it. `link` is a league in the address, as a shared Learn link has it. `page.asked` lists every request that left the site."""
         cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
         people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
         best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
@@ -371,7 +374,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                        lambda route: route.fulfill(status=200, body=js, content_type="text/javascript"))
         if break_file:
             page.route(lambda url: f"/data/{break_file}" in url, lambda route: route.fulfill(status=503, body=b""))
-        page.goto(f"{self.base}/{name}" + ("#numbers/trace" if name == "learn.html" else ""), wait_until="load", timeout=30000)
+        page.goto(f"{self.base}/{name}" + ("#numbers/trace" + link if name == "learn.html" else ""), wait_until="load", timeout=30000)
         return page
 
     def _wait_note(self, page, text: str):
@@ -556,7 +559,9 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         doc, _ = self._table()
         page = self._open("values.html", qb=1, endpoint=self._reply(200, doc))
         page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready'", timeout=15000)
-        page.evaluate("() => { for (const RB of [3, 4, 5]) DDF.engine.apply({roster: {RB}}); }")
+        for rb in (3, 4, 5):   # as fast as a reader taps a stepper
+            page.evaluate("RB => { DDF.engine.apply({roster: {RB}}); }", rb)
+            page.wait_for_timeout(100)
         page.wait_for_function("() => DDF.engine.status().state === 'ready'", timeout=10000)
         page.evaluate("() => DDF.engine.apply({roster: {K: 0, DST: 0}})")
         page.wait_for_timeout(600)
@@ -571,7 +576,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         priced = page.evaluate("location.hash")
         self.assertIn("QB1", priced)
         page.evaluate("h => { location.hash = h; }", priced.replace("QB1", "QB3"))
-        self._wait_note(page, NO_TABLE_TEXT)
+        self._wait_note(page, LINK_NO_TABLE_TEXT)
         self.assertFalse(page.is_visible("#nx-view-trace"))
         self.assertFalse(page.is_visible(".nx-snap"), "the head line names the league before this one")
         page.evaluate("h => { location.hash = h; }", priced)
@@ -579,6 +584,51 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         self.assertFalse(page.is_visible("#nx-error"))
         self.assertTrue(page.text_content("#tr-big").strip())
         page.context.close()
+
+    def test_shared_learn_link_without_values(self):
+        """A link's league with no values: not the reader's settings to check, and Trace any number brings their own back."""
+        down = self._reply(500, {"error": "internal error"})
+        for label, endpoint, text in (("no address", None, LINK_NO_TABLE_TEXT), ("not priced", self._reply(422, {}), LINK_NO_TABLE_TEXT),
+                                      ("no answer", down, FAILED_TEXT)):
+            with self.subTest(label):
+                page = self._open("learn.html", qb=1, link=LINK_LEAGUE, endpoint=endpoint)
+                self._wait_note(page, text)
+                self.assertEqual(page.locator(f"{NOTE} a").count(), 0)
+                page.click("#nx-tab-trace")
+                page.wait_for_selector("#nx-view-trace", state="visible", timeout=10000)
+                self.assertTrue(page.text_content("#tr-big").strip())
+                self.assertIn("QB1", page.evaluate("location.hash"))
+                self.assertEqual(page.evaluate("DDF.engine.settings().roster.QB"), 1)
+                page.context.close()
+        # The reader's own league, in a link or not, is theirs to check.
+        page = self._open("learn.html", qb=3, link=LINK_LEAGUE)
+        self._wait_note(page, NO_TABLE_TEXT)
+        page.context.close()
+
+    def test_shared_learn_link_with_values(self):
+        """The same link once the endpoint answers: its league's values, and the reader's saved league is not changed."""
+        doc, name = self._table()
+        page = self._open("learn.html", qb=1, link=LINK_LEAGUE, endpoint=self._reply(200, doc))
+        page.wait_for_function("n => document.getElementById('tr-name').textContent.includes(n)", arg=name, timeout=15000)
+        self.assertIn("99.9", page.text_content("#tr-big"))
+        self.assertEqual([a["qb"] for a in self._asked(page)], ["3"])
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('ddf.v2.league-settings')).roster.QB"), 1)
+        page.context.close()
+
+    def test_qb_pool_note_says_priced_only_with_values(self):
+        """36 QB starters: the note says the last ones are priced low only while this league has values."""
+        doc, _ = self._table()
+        for name in ("settings.html", "values.html"):
+            for endpoint, priced in ((None, False), (self._reply(500, {}), False), (self._reply(200, doc), True)):
+                with self.subTest(page=name, priced=priced):
+                    page = self._open(name, endpoint=endpoint)
+                    page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state !== 'working'", timeout=15000)
+                    page.wait_for_function("() => document.getElementById('qb-pool-note').textContent", timeout=10000)
+                    page.wait_for_timeout(500)
+                    note = page.text_content("#qb-pool-note")
+                    self.assertIn("36 QB starters are needed (3 QB at 12 teams)", note)
+                    self.assertEqual(PRICED_LOW in note, priced, note)
+                    page.context.close()
 
 
 if __name__ == "__main__":

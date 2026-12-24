@@ -147,7 +147,8 @@ if(moreButton)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.
   }
   document.getElementById('editor').addEventListener('input',qbPool);document.getElementById('editor').addEventListener('change',qbPool);
   document.addEventListener('ddf:link',function(){setTimeout(qbPool,0)});
-  setTimeout(qbPool,400);qbPool();
+  /*<public>window.addEventListener('ddf-values-state',qbPool);
+  </public>*/setTimeout(qbPool,400);qbPool();
   function ddfGate(btns,ok,reason,rid){
     var r=document.getElementById(rid);if(r)r.textContent=ok?'':reason;
     btns.forEach(function(b){

@@ -33,7 +33,7 @@ const CELLS = ["ppr-12-sf0-q1w2f1-b7", "half_ppr-10-sf2-q2w3f2-b5", "standard-14
 // (emphasis, defaultEmphasis, emphasisBounds, setEmphasis), with the spec's tradeAgreement for v9's tradeConsensus, and
 // status() for the Q2 A working state.
 const CONTRACT = ["ready", "controls", "players", "player", "settings", "defaultRoster", "defaultTeams", "rosterText",
-  "isStandardRoster", "apply", "applyVisit", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
+  "isStandardRoster", "apply", "applyVisit", "endVisit", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
   "setBasis", "priorWeek", "tradeAgreement", "buildHref", "PERCEIVED", "SOURCES"];
 const OVERRIDES = ["all", "get", "set", "remove", "clear", "replaceAll", "count", "session"];
 

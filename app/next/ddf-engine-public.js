@@ -21,6 +21,7 @@
  *       null = there are no values for this league (it is not one we price, or no address is set: then no request is made).
  *       A rejection = the values did not load: no answer in time, a busy or failing server, or a server on another week or
  *       DDF Value basis than data/grid.json. The page never mixes two weeks.
+ *       signal is aborted when the reader moves on or time runs out; the promise must then reject.
  *   agreement({cell, trades:[{give:[key], get:[key]}]})  Promise<['h'|'m'|'l'|null, ...]>   (op=agreement: JEG-1993, null here)
  *
  * Storage (the same keys the site's other scripts read):
@@ -36,12 +37,14 @@
  *   settings()            {scoring, teams, roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,BENCH,K,DST}}
  *   apply(partial)        scoring / teams / superflex / superflexSlots / roster; saved; loads that table
  *   applyVisit(partial)   the same for this visit only, never saved
+ *   endVisit()            back to the reader's own league (saved, or their chat link's)
  *   meta()                {buildTag, asOf (the date, YYYY-MM-DD, as the private engine), week, priorWeek, stamp, held, mktBasis, notice, ddfBasis, ddfNotice, ddfLabel, ddfText}  (mktBasis 'projections' and the
  *                         notice that says Market Consensus switched to projection-based values; JEG-1908 shows it. ddfBasis is grid.json
  *                         ddf_basis; ddfNotice and ddfLabel are null and ddfText {} unless it is 'projections': JEG-2063 / JEG-2102,
  *                         site.js shows them)
  *   status()              {state:'ready'|'working'|'unavailable', cell, message, action}  (message: the words a page shows, null
- *                         when ready; action: {href, text}, a link to show after them, or null)
+ *                         when ready; action: {href, text}, a link to show after them, or null: League settings, only when
+ *                         the league with no values is the reader's own, not one a page link brought)
  *   on(fn)                fn() after every rebuild and status change; returns an unsubscribe
  *   overrides.*           all, get, set, remove, clear, count, replaceAll, session
  *   basis() / setBasis()  always {mode:'default'}; setBasis is a no-op kept for callers
@@ -207,7 +210,7 @@
   function setStatus(next, cell, noTable) {
     status = {state: next, cell: cell || null,
       message: next === "working" ? WORKING_TEXT : next === "ready" ? null : noTable ? noTableText() : FAILED_TEXT,
-      action: noTable ? SETTINGS_ACTION : null};
+      action: noTable && !visiting() ? SETTINGS_ACTION : null};
     try { document.documentElement.setAttribute("data-ddf-values", next); } catch (e) { /* no document */ }
     try { window.dispatchEvent(new CustomEvent("ddf-values-state", {detail: clone(status)})); } catch (e) { /* old browsers */ }
   }
@@ -251,6 +254,25 @@
     Object.keys(saved.roster || {}).forEach(function (k) { attempt(function () { setRosterSpot(k, saved.roster[k]); }); });
     /* Saved position emphasis (shares) is ignored: the public site has none (Jeremy, 2026-11-30). */
   }
+  /* The reader's own league: the one saved here, or the one their chat link carries through this tab (League settings shows
+     it). A page link's league (#route?scoring=..) is someone else's: its lineup is not in the reader's League settings. */
+  function applyOwn() {
+    applySaved(readJSON(localStorage, LEAGUE_KEY));
+    var chat = chatLeague();
+    if (chat) setLeague(chat, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
+  }
+  function visiting() {
+    var used = league, lineup = function () { return JSON.stringify([league.scoring, league.teams, Object.assign(rosterShape(), {K: 0, DST: 0})]); };
+    var now = lineup();
+    applyOwn();
+    var own = lineup();
+    league = used;
+    return now !== own;
+  }
+  function endVisit() {
+    if (visiting()) { applyOwn(); if (GRID) loadTable(); }
+    return settings();
+  }
   function superflexOf(partial) {
     var n = Number(partial.superflexSlots);
     if (partial.superflexSlots !== undefined && partial.superflexSlots !== null && Number.isInteger(n) && n >= 0) return Math.min(SF_SLOTS_MAX, n);
@@ -268,19 +290,15 @@
   /* The server's table for a league outside the grid, or null. It must be for the week this page's own files are for. */
   function serverTable(s) {
     var ask = asking = new AbortController();
-    var timer;
-    var late = new Promise(function (resolve, reject) {
-      timer = setTimeout(function () { reject(new Error("values: no answer in time")); ask.abort(); }, SERVER_LIMIT_MS);
-    });
-    var got = Promise.resolve().then(function () {
+    var timer = setTimeout(function () { ask.abort(); }, SERVER_LIMIT_MS);
+    return Promise.resolve().then(function () {
       return DDF.publicServer.cell({settings: s, week: weekOf(GRID), ddfBasis: GRID.ddf_basis || null}, ask.signal);
     }).then(function (doc) {
       if (!doc) return null;
       if (!validCell(doc)) throw new Error("values: not a table");
       if (weekOf(doc) !== weekOf(GRID)) throw new Error("values: week " + doc.week + ", not " + GRID.week);
       return doc;
-    });
-    return Promise.race([got, late]).finally(function () { clearTimeout(timer); });
+    }).finally(function () { clearTimeout(timer); });
   }
   function weekOf(doc) { return Number.isInteger(doc.week) ? doc.week : null; }
 
@@ -642,9 +660,7 @@
       return {key: String(r[at.key]), n: r[at.name], pos: r[at.pos], team: r[at.team] || ""};
     }).filter(function (p) { return POSITIONS.indexOf(p.pos) >= 0; });
     BY_KEY = new Map(NAMES.map(function (p) { return [p.key, p]; }));
-    applySaved(readJSON(localStorage, LEAGUE_KEY));
-    var chat = chatLeague();
-    if (chat) setLeague(chat, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
+    applyOwn();
     var visit = hashLeague();
     if (visit) setLeague(visit, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
     load();
@@ -675,7 +691,7 @@
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,
-    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, meta: meta,
+    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, endVisit: endVisit, meta: meta,
     status: function () { return clone(status); },
     league: savedLeague,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
