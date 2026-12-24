@@ -170,9 +170,13 @@ jobs:
             echo "Every capture due is stored: no backstop."; exit 0
           fi
           echo "::warning title=projection capture backstop::a capture is missing at the pre-kickoff check; pulling CBS and Razzball"
-          python3 pipelines/pull_cbs_ros_projections.py --out-dir /tmp/cbsros_snapshot
-          python3 pipelines/pull_razzball_ros.py --out-dir /tmp/razzball
-          python3 pipelines/capture_projections_only.py --cbs /tmp/cbsros_snapshot --razzball /tmp/razzball
+          # JEG-2137: a refused source never costs the other its copy; a new folder holds no old files.
+          rc=0
+          dir=$(mktemp -d)
+          python3 pipelines/pull_cbs_ros_projections.py --out-dir "$dir/cbs" || rc=1
+          python3 pipelines/pull_razzball_ros.py --out-dir "$dir/razzball" || rc=1
+          python3 pipelines/capture_projections_only.py --cbs "$dir/cbs" --razzball "$dir/razzball" || rc=1
+          exit $rc
 
       - name: Retain deferred publication (espn-weekly-store-1)
         if: always()

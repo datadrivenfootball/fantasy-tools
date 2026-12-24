@@ -9,21 +9,29 @@ Pins (no network, no database):
   - with --pre-kickoff the current week's Sunday copy is due from Sunday 16:00 UTC, so the
     16:20 UTC run fails on a missing copy; the default (Monday 12:00 UTC) is unchanged;
   - the dry run builds both sources' rows, writes nothing, and fails under a row floor;
+  - a refused source never costs the other its copy (JEG-2137), run on the workflows' own scripts;
   - the capture workflow retries, and the ESPN Sunday run re-runs a missing capture and
     then checks with --pre-kickoff.
 """
+import io
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
+
+import yaml  # noqa: E402
 
 import capture_projections_only as cap  # noqa: E402
 import check_projection_captures as chk  # noqa: E402
@@ -150,10 +158,101 @@ class DryRunTests(unittest.TestCase):
         self.assertEqual(self.run_dry(200, weekly=False), 1)
 
 
+class OneSourceMissingTests(unittest.TestCase):
+    """JEG-2137: capture_projections_only saves the source that arrived and still fails."""
+
+    def capture(self, present, *flags):
+        saved = []
+        with tempfile.TemporaryDirectory() as t, \
+                mock.patch.object(sc, "save_captures", lambda *a: saved.append("cbs")), \
+                mock.patch.object(sr, "save_captures", lambda *a: saved.append("razzball")), \
+                mock.patch.object(sr, "build_razzball_rows", lambda path: ([], [], "2026-11-01")), \
+                mock.patch.object(cap, "_cbs_registry", lambda: None), \
+                redirect_stdout(io.StringIO()) as out:
+            for name in ("cbs", "razzball"):
+                (Path(t) / name).mkdir()
+                if name in present:
+                    (Path(t) / name / "snapshot.json").write_text('{"vintage_date": "2026-11-01", "rows": []}')
+            rc = cap.main(["--cbs", f"{t}/cbs", "--razzball", f"{t}/razzball", *flags])
+        return rc, saved, out.getvalue()
+
+    def test_the_source_that_arrived_is_saved_and_the_run_fails(self):
+        for here, gone in (("cbs", "razzball"), ("razzball", "cbs")):
+            with self.subTest(gone=gone):
+                rc, saved, out = self.capture({here})
+                self.assertEqual((rc, saved), (1, [here]))
+                self.assertIn(f"::error title=projection capture {gone}::", out)
+                self.assertNotIn(f"::error title=projection capture {here}::", out)
+
+    def test_both_or_neither(self):
+        self.assertEqual(self.capture({"cbs", "razzball"})[:2], (0, ["cbs", "razzball"]))
+        self.assertEqual(self.capture(set())[:2], (1, []))
+
+    def test_a_dry_run_names_the_missing_source_and_writes_nothing(self):
+        rc, saved, out = self.capture({"razzball"}, "--dry-run")
+        self.assertEqual((rc, saved), (1, []))
+        self.assertIn("::error title=projection capture cbs::", out)
+        self.assertIn("[dry-run] razzball ros:", out)
+
+
+class RefusedSourceWorkflowTests(unittest.TestCase):
+    """JEG-2137: each workflow's own script, run with a stand-in python3, date and sleep."""
+
+    STUB = """#!/bin/bash
+case "$1" in
+  *check_projection_captures.py) exit 1 ;;
+  *pull_*) src=cbs; [[ "$1" == *razzball* ]] && src=razzball
+    n=$(cat "$T/tries_$src" 2>/dev/null || echo 0); echo $((n + 1)) > "$T/tries_$src"
+    [ "$n" -lt "$(cat "$T/refuse_$src" 2>/dev/null || echo 0)" ] && { echo "refused $src"; exit 1; }
+    mkdir -p "$3" && echo "{}" > "$3/snapshot.json" ;;
+  *capture_projections_only.py) rc=0
+    for i in 3 5; do [ -f "${!i}/snapshot.json" ] && echo "$i" >> "$T/captured" || rc=1; done; exit $rc ;;
+  *) echo "unexpected $1"; exit 9 ;;
+esac
+"""
+
+    def run_step(self, workflow, step, refuse):
+        """-> (exit code, sources captured) with refuse[source] refused pulls before one succeeds."""
+        jobs = yaml.safe_load((WORKFLOWS / workflow).read_text())["jobs"]
+        body = next(s["run"] for j in jobs.values() for s in j["steps"] if s.get("name", "").startswith(step))
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            stubs = {"python3": self.STUB, "sleep": "#!/bin/bash\n",
+                     "date": '#!/bin/bash\n[ "$2" = +%u ] && echo 7 || echo 16\n'}
+            for name, text in stubs.items():
+                (tmp / name).write_text(text)
+                (tmp / name).chmod(0o755)
+            for source, n in refuse.items():
+                (tmp / f"refuse_{source}").write_text(str(n))
+            env = {**os.environ, "PATH": f"{t}:{os.environ['PATH']}", "T": t, "TMPDIR": t, "EVENT_MODE": "write"}
+            # GitHub runs a step's script with bash -e
+            done = subprocess.run(["bash", "-e", "-c", body], env=env, capture_output=True, text=True, timeout=60)
+            got = (tmp / "captured").read_text().split() if (tmp / "captured").exists() else []
+        self.assertNotIn("unexpected", done.stdout)
+        return done.returncode, {{"3": "cbs", "5": "razzball"}[i] for i in got}
+
+    STEPS = (("projection-capture-sunday.yml", "Pull CBS and Razzball, then capture"),
+             ("espn-weekly-store.yml", "Sunday backstop"))
+
+    def test_a_refused_source_does_not_stop_the_other(self):
+        for workflow, step in self.STEPS:
+            for gone, here in (("cbs", "razzball"), ("razzball", "cbs")):
+                with self.subTest(workflow=workflow, gone=gone):
+                    self.assertEqual(self.run_step(workflow, step, {gone: 9}), (1, {here}))
+
+    def test_both_arrive(self):
+        for workflow, step in self.STEPS:
+            with self.subTest(workflow=workflow):
+                self.assertEqual(self.run_step(workflow, step, {}), (0, {"cbs", "razzball"}))
+
+    def test_a_retry_that_gets_the_refused_source_ends_green(self):
+        self.assertEqual(self.run_step(*self.STEPS[0], {"cbs": 1}), (0, {"cbs", "razzball"}))
+
+
 class WorkflowTests(unittest.TestCase):
     def test_capture_workflow_retries(self):
         wf = (WORKFLOWS / "projection-capture-sunday.yml").read_text()
-        self.assertIn("until python3 pipelines/pull_cbs_ros_projections.py", wf)
+        self.assertIn("until pull_and_capture; do", wf)
         self.assertIn('if [ "$attempt" -ge 3 ]', wf)
 
     def test_espn_sunday_run_backstops_then_checks_pre_kickoff(self):
