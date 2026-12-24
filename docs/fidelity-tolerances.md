@@ -33,6 +33,13 @@ site.
   that triple, so restoring the section alone would fail validate and stop
   every source. Restoring the whole set is open as a follow-up.
 
+**Reviewed position conflicts (JEG-2149).** A projection source's name that is
+refused on position is amber until someone checks it. If the source is the one
+that is wrong, record the player in `config/reviewed_position_exceptions.json`:
+the pulse then lists him under `reviewed_positions` and stays green. The row is
+still not stored. An entry covers one source, player and listed position, up to
+1 point a game. If our position is the wrong one, fix `public.players` instead.
+
 **When holds start and end.** When a hold starts, ends or changes stage, the
 pulse dispatches the chain. The chain's completion re-runs the pulse, which
 sees the same holds, so the cycle stops there. A hold lasts while the pulse
