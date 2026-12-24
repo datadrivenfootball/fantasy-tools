@@ -10,8 +10,7 @@ unlisted projection was skipped instead of counting 0, and 7 to 22 players per s
   `get-values` v27, then `mcp` v44. `supabase functions list`: both ACTIVE, verify_jwt false.
 - `get-values` after: 0 differences from main's code in 11 requests, one of them a refused week. Its top 25 for PPR,
   12 teams equal the live Values page.
-- `mcp` after: the same 11 tools. Calls to 9 of them equal main's code run locally under Deno 2.6.9, and `get_values`
-  and `get_player_value` give the site's numbers.
+- `mcp` after: the same 11 tools. One valid call to each equals the answer of main's code, run locally under Deno 2.6.9.
 
 ### Claimed, not confirmed
 - A rollback was not needed or tried. The saved sources are on the Mac in `~/ddf-function-rollback/2026-12-24`.
