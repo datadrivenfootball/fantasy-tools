@@ -85,20 +85,26 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     /* JEG-1539: DDF.league (ddf-league.js) sets DDF.leagueKnown after it reads the league, so a pasted or saved league counts too. */
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
-      if(/^#s=/.test(location.hash) || sessionStorage.getItem('ddf:league')) return true;
+      if(/^#s=/.test(location.hash) || (sessionStorage.getItem('ddf:league') && !DDF.settingsOnly())) return true;
       return ownTeams();
     }
     catch(e){ return false; }
   }
-  /* JEG-1765: a league with teams, as DDF.league.current() reads it. Confirming League settings with no rosters stores a
-     ddf:league with settings only: the nav above counts it, but Trade & Waiver Recommendations has nothing to show for it. */
+  /* Confirming League settings with no rosters stores a ddf:league with settings only (ddf:link source 'manual'). That is
+     not a league: the nav and Add your league's Next still ask for rosters (JEG-2175). */
+  DDF.settingsOnly = function(){
+    try{
+      var st = JSON.parse(sessionStorage.getItem('ddf:league') || 'null'), info = JSON.parse(sessionStorage.getItem('ddf:link') || 'null');
+      return !!(st && info && info.source === 'manual' && !(Array.isArray(st.teams) ? st.teams : []).some(function(t){ return t && Array.isArray(t.players) && t.players.length; }));
+    }catch(e){ return false; }
+  };
+  /* JEG-1765: a league with teams, as DDF.league.current() reads it; Trade & Waiver Recommendations needs one. */
   function leagueHasTeams(){
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
       var raw = sessionStorage.getItem('ddf:league'), st = JSON.parse(raw || 'null');
       if(!raw && /^#s=/.test(location.hash)) return true;   /* a chat link not read yet; ddf:link applies this again */
-      var teams = st && Array.isArray(st.teams) ? st.teams : [], info = JSON.parse(sessionStorage.getItem('ddf:link') || 'null');
-      if(teams.length && !(info && info.source === 'manual' && !teams.some(function(t){ return t && Array.isArray(t.players) && t.players.length; }))) return true;
+      if(st && Array.isArray(st.teams) && st.teams.length && !DDF.settingsOnly()) return true;
       return ownTeams();
     }
     catch(e){ return false; }

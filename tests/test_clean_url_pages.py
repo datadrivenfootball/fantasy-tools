@@ -3,11 +3,15 @@
 What we guard, on a server that drops .html as the live site does, and on the plain local one:
 - Confirming League settings records the settings (ddf:league, and ddf:link source "manual").
 - The page you are on is marked aria-current in the main navigation and the More menu.
+- Confirming settings with no rosters is not a league: the menu does not say so and Next on Add your league stays off.
+- No new page-name check in app/next compares the raw address with a .html name.
 - Drift: with the .html ending required again, both checks fail on the live-style server.
 """
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import DIST, serve
@@ -16,6 +20,7 @@ from tests.test_team_engine_parity import seed_script, seeded_league
 
 CURRENT = """() => [...new Set([...document.querySelectorAll('header nav [aria-current="page"]')].map(a =>
   (a.getAttribute('href') || a.closest('.valwrap')?.querySelector('a')?.getAttribute('href') || '').split(/[#?]/)[0]))]"""
+NEXT_OFF = "() => document.querySelector('#connect-next').getAttribute('aria-disabled') === 'true'"
 RULE = "return f.indexOf('.') < 0 ? f + '.html' : f;"
 
 
@@ -45,6 +50,13 @@ class CleanUrlPagesTest(unittest.TestCase):
         page.evaluate("() => DDF.engine.ready.then(() => null)")
         out = page.evaluate("""() => { document.querySelector('#finish-setup').click();
           const j = k => JSON.parse(sessionStorage.getItem(k) || 'null') || {}; return [!!j('ddf:league').settings, j('ddf:link').source || null]; }""")
+        page.goto(f"{base}/connect.html", wait_until="load", timeout=60000)
+        page.wait_for_function("() => document.querySelector('#connect-next[data-next-label]')", timeout=60000)
+        page.wait_for_timeout(500)
+        self.assertEqual(page.evaluate(NEXT_OFF), True, "Next is on with settings and no rosters")
+        page.goto(f"{base}/values.html", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_function("() => document.documentElement.hasAttribute('data-league')", timeout=60000)
+        self.assertEqual(page.evaluate("() => document.documentElement.getAttribute('data-league')"), "none", "settings with no rosters count as a league")
         page.context.close()
         return out
 
@@ -67,6 +79,31 @@ class CleanUrlPagesTest(unittest.TestCase):
                             self.assertEqual(self._current(browser, base, name), [f"{name}.html"], f"{name} clean={clean}")
             finally:
                 browser.close()
+
+    def test_next_is_on_with_rosters(self):
+        with serve(DIST, clean_urls=True) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for source in ("manual", "chat"):   # entered by hand, and from a chat link
+                    page = self._page(browser, base, None)
+                    page.goto(f"{base}/values.html", wait_until="domcontentloaded", timeout=60000)
+                    page.evaluate("""src => { const t = n => ({name: n, players: ['Josh Allen']});
+                      sessionStorage.setItem('ddf:league', JSON.stringify({v: 1, settings: {scoring: 'ppr', teams: 12}, teams: [t('A'), t('B')], me: 0}));
+                      sessionStorage.setItem('ddf:link', JSON.stringify({source: src, at: Date.now()})); }""", source)
+                    page.goto(f"{base}/connect.html", wait_until="load", timeout=60000)
+                    page.wait_for_function("() => document.querySelector('#connect-next[data-next-label]')", timeout=60000)
+                    self.assertEqual(page.evaluate(NEXT_OFF), False, source)
+                    page.context.close()
+            finally:
+                browser.close()
+
+    def test_no_raw_page_name_checks(self):
+        raw = re.compile(r"html\$?/\.test\(location\.(pathname|href)|location\.pathname[^;\n]{0,60}===?\s*['\"][^'\"]*\.html")
+        self.assertRegex(r"/settings\.html$/.test(location.pathname)", raw)
+        self.assertRegex("location.pathname.split('/').pop() === 'settings.html'", raw)
+        for path in sorted((Path(__file__).resolve().parents[1] / "app" / "next").rglob("*")):
+            if path.suffix in (".js", ".html"):
+                self.assertNotRegex(path.read_text(), raw, f"{path.name}: use DDF.pageFile(), the live site drops .html")
 
     def test_guard_fails_on_drift(self):
         src = (DIST / "site.js").read_text()
