@@ -392,7 +392,7 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 | Files | file allowlist = the manifest; no `.md` except the sha-pinned manifesto; no comments in JS, CSS or HTML |
 | Engine | no `<!-- ddf-engine -->`, no `legacyEngine`, no engine globals (`TradeValueModel`, `ValueModel`), no fetch of `assets/` or `modules/` |
 | URLs | absolute URLs only to allowed hosts (fonts.googleapis/gstatic, the platform hosts the import scripts call, the analytics host, and the public tool address once set) Protocol-relative `//host` URLs count. `www.w3.org` passes only as an `xmlns` attribute value. |
-| Launch mode (`PUBLIC_LAUNCH=1`) | no `[public ... address]` placeholder left; the noindex switch matches the manifest |
+| Launch check (`--launch`) | the four addresses are real https addresses and are in the built files; no `[public ... address]` placeholder left; the noindex switch matches the manifest |
 
 **Where it runs:**
 
@@ -403,10 +403,10 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 3. **Render (PR-E):** `tests/test_public_site_render.py`, run by the public build step in `preview.yml` (not `tests/registry`, which also runs before live deploys), does the browser view the way
    `test_answers_site.py` does it: every response body plus the DOM.
 4. **Pre-launch (required before any public deploy):** run `python3 pipelines/public_privacy.py dist-public --launch`.
-   This fails on any bracket placeholder still in the built files (meaning an address is unset) and on any
-   of the four addresses (`site_url`, `tool_url`, `skill_url`, `values_url`) that are null in
-   `config/public_build/manifest.json`. Normal PR builds keep passing with addresses unset (this flag is not
-   set by any registry test or gate step). Set the addresses in `manifest.json` before running the launch command.
+   Set the four addresses in `config/public_build/manifest.json` and build first. It fails while `site_url`, `tool_url`,
+   `skill_url` or `values_url` is unset, is not a plain https address, or is not in the built files (a build made before
+   the address was set), while a placeholder is left, and when noindex does not match the manifest. PR builds do not
+   use the flag, so they keep passing with the addresses unset.
 5. **Deploy:** the receipt check in `deploy-cloudflare.sh` (section 5 A).
 6. **Endpoint:** the section 6 fixtures are scanned by `tests/test_public_endpoint_privacy.py`.
 

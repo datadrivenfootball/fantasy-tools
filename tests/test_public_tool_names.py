@@ -135,6 +135,14 @@ class PublicToolNamesInPrompts(unittest.TestCase):
                          f"Public tools: {sorted(PUBLIC_TOOLS)}\n"
                          f"Whitelist: {sorted(_NOT_TOOLS)}")
 
+    def test_prompts_link_the_site_with_its_full_address(self):
+        """A reader inside a chatbot has no page to resolve a bare connect.html against."""
+        for name in ("ai-prompt.txt", "ai-prompt-short.txt"):
+            text = (ROOT / "config" / "public_build" / "prompts" / name).read_text(encoding="utf-8")
+            with self.subTest(prompt=name):
+                self.assertIn("{{public.site_url}}/connect.html", text)
+                self.assertNotRegex(text, r"(?<!\{\{public\.site_url\}\}/)\b[a-z-]+\.html")
+
 
 if __name__ == "__main__":
     unittest.main()

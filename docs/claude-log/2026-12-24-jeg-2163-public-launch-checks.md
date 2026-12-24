@@ -20,15 +20,12 @@ Steps 5 and 6 also stopped promising an Agreement band on a trade: the public `c
 public one lacks. `tests/test_public_site_render.py` (`PublicToolNamesInBuiltPages`) applies the same rule to the prompt
 blocks and all visible text of every built public page; preview.yml runs it after the public build.
 
-**Fix 2: launch mode for unset addresses / bracket placeholders**
-Added `--launch` flag to `pipelines/public_privacy.py`. Running `python3 pipelines/public_privacy.py dist-public --launch`
-now fails (exit 1) if any of `site_url`, `tool_url`, `skill_url`, `values_url` is null in
-`config/public_build/manifest.json`, or if any built file contains one of the manifest's `placeholders` texts, such as
-`[public DDF tool address]`. Normal PR builds (no `--launch`) keep passing with addresses unset.
-Documented as step 4 (pre-launch required step) in `docs/public-build-spec.md`.
-
-New tests in `tests/test_public_privacy.py` class `PublicPrivacyLaunchMode`: bracket placeholder fails,
-unset `site_url` fails, clean dir with all addresses set passes, CLI `--launch` flag gives non-zero exit.
+**Fix 2: launch check**
+`python3 pipelines/public_privacy.py dist-public --launch`, a required step before a public deploy
+(`docs/public-build-spec.md`). It fails while any of the four addresses is unset, is not a plain https address or is not
+in the built files, while a placeholder is left in any form, and when noindex does not match the manifest. The first
+version passed a build made before `values_url` was set, because that placeholder is empty (independent review).
+PR builds do not use the flag.
 
 **Fix 3: no-tools step uses site_url placeholder**
 In both prompt files, the NO-TOOLS MODE "send me to connect.html" line now reads
@@ -45,6 +42,10 @@ New tests in `tests/test_public_privacy.py` class `PublicPrivacyPrivateDomain`: 
 uppercase fails, https URL form fails, clean text passes.
 
 ### Verified (check named)
+- After the review fixes: `tests.test_public_tool_names` and `tests.test_public_privacy` 106 OK; `test_public_site_render`
+  35 OK; a real build fails `--launch` on all four addresses when they are set only afterwards, and passes with them in.
+- Five more breakages each made a test fail: three launch keys dropped; the built-files check off; the address-format
+  check off; a bare `connect.html` in either prompt.
 - `tests.test_public_site_render` 35 OK, `tests.test_public_privacy` and `tests.test_public_tool_names` 102 OK together
   (builder, round 2); `public_privacy.py dist-public` TOTAL 0.
 - `public_privacy.py dist-public --launch` exits 1 while the addresses are unset, as it should on a PR build.
@@ -52,4 +53,5 @@ uppercase fails, https URL form fails, clean text passes.
   added to the built `ai-instructions.html` or `connect.html`; `dist-public/` missing with `PUBLIC_BUILD_REQUIRED=1`.
 
 ### Claimed, not confirmed
-- The launch check with real addresses: no public address exists yet.
+- The launch check with real addresses: no public address exists yet. Their hosts must also join
+  `ALLOWED_HOSTS` first, or the normal privacy check fails.

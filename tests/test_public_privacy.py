@@ -938,95 +938,77 @@ class PublicPrivacyPrivateDomain(unittest.TestCase):
 
 
 class PublicPrivacyLaunchMode(unittest.TestCase):
-    """JEG-2163 fix 2: --launch mode fails on placeholders (read from manifest) and unset addresses."""
+    """JEG-2163: `--launch` passes only a build that carries the four real addresses."""
 
-    @staticmethod
-    def _make_manifest(tmp: Path, addresses: dict | None = None,
-                       placeholders: dict | None = None) -> Path:
-        """Write a minimal manifest JSON and return its path."""
-        base_placeholders = {
-            "site_url": "[public site address]",
-            "tool_url": "[public DDF tool address]",
-            "skill_url": "[public DDF skill address]",
-            "values_url": "",
-        }
-        base_addresses = {"site_url": None, "tool_url": None, "skill_url": None, "values_url": None}
-        data = {
-            "addresses": {**base_addresses, **(addresses or {})},
-            "placeholders": {**base_placeholders, **(placeholders or {})},
-            "pages": ["index.html"],
-        }
-        p = tmp / "manifest.json"
-        p.write_text(json.dumps(data), encoding="utf-8")
-        return p
+    ADDRESSES = {"site_url": "https://public.example.com", "tool_url": "https://tool.example.com/mcp",
+                 "skill_url": "https://public.example.com/skill.zip", "values_url": "https://values.example.com/cell"}
+    ROBOTS = '<meta name="robots" content="noindex, nofollow">'
 
-    def test_launch_fails_on_placeholder_from_manifest(self):
-        """launch_findings reads placeholder values from the manifest and fails if any appear in built files.
+    def _launch(self, addresses=None, built=None, extra="", noindex=True, placeholders=None, files=None):
+        """Findings for a build that has the `built` addresses, checked against a manifest with `addresses`."""
+        addresses = {**self.ADDRESSES, **(addresses or {})}
+        built = {**self.ADDRESSES, **(built or {})}
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "dist-public"
+            root.mkdir()
+            (root / "ai.html").write_text(f"{self.ROBOTS}<p>{built['site_url']}/connect.html {built['tool_url']} "
+                                          f"{built['skill_url']}</p>{extra}", encoding="utf-8")
+            (root / "ddf-engine-public.js").write_text(f'var VALUES_URL = "{built["values_url"]}";', encoding="utf-8")
+            (root / "_headers").write_text("/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
+            for name, text in (files or {}).items():
+                (root / name).write_text(text, encoding="utf-8")
+            manifest = Path(td) / "manifest.json"
+            manifest.write_text(json.dumps({"addresses": addresses, "noindex": noindex, "placeholders": placeholders or
+                                            {"site_url": "[public site address]", "values_url": ""}}), encoding="utf-8")
+            return pp.launch_findings(root, manifest)
 
-        Mutation: change the placeholder string in the manifest → test still catches it.
-        """
-        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
-            mpath = self._make_manifest(
-                Path(tm),
-                placeholders={"tool_url": "[custom tool placeholder text]"},
-            )
-            dist = Path(td)
-            _make_dir(dist, extra_html={"ai.html": "<p>Use [custom tool placeholder text]</p>"})
-            findings = pp.launch_findings(dist, manifest_path=mpath)
-        self.assertTrue(
-            any("custom tool placeholder text" in f for f in findings),
-            f"expected placeholder finding, got {findings}",
-        )
+    def test_ready_build_passes(self):
+        self.assertEqual(self._launch(), [])
 
-    def test_launch_fails_on_standard_bracket_placeholder(self):
-        """Standard placeholder '[public DDF tool address]' from the manifest is caught."""
-        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
-            mpath = self._make_manifest(Path(tm))
-            dist = Path(td)
-            _make_dir(dist, extra_html={"ai.html": "<p>Connect at [public DDF tool address]</p>"})
-            findings = pp.launch_findings(dist, manifest_path=mpath)
-        self.assertTrue(
-            any("contains placeholder" in f for f in findings),
-            f"expected placeholder finding, got {findings}",
-        )
+    def test_each_unset_address_fails(self):
+        for key in self.ADDRESSES:
+            for value in (None, ""):
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(self._launch({key: value}), [f"launch: addresses.{key} is unset"])
 
-    def test_launch_fails_on_unset_site_url(self):
-        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
-            dist = Path(td)
-            _make_dir(dist)
-            mpath = self._make_manifest(Path(tm), addresses={"site_url": None})
-            findings = pp.launch_findings(dist, manifest_path=mpath)
-        self.assertTrue(
-            any("site_url" in f for f in findings),
-            f"expected unset site_url finding, got {findings}",
-        )
+    def test_address_that_is_not_real_fails(self):
+        for value in ("TBD", "http://public.example.com", "https://localhost", "https://public.example.com/"):
+            with self.subTest(value=value):
+                found = self._launch({"site_url": value}, {"site_url": value})
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("site_url is not a plain https address", found[0])
 
-    def test_launch_passes_on_clean_dir_with_all_addresses_set(self):
-        """A clean dir with all addresses set should produce no launch findings."""
-        with tempfile.TemporaryDirectory() as tm, tempfile.TemporaryDirectory() as td:
-            dist = Path(td)
-            _make_dir(dist)
-            mpath = self._make_manifest(Path(tm), addresses={
-                "site_url": "https://public.example.com",
-                "tool_url": "https://tool.example.com/mcp",
-                "skill_url": "https://skill.example.com",
-                "values_url": "https://values.example.com",
-            })
-            findings = pp.launch_findings(dist, manifest_path=mpath)
-        self.assertEqual(findings, [], f"clean dir with addresses set should pass, got {findings}")
+    def test_build_made_before_the_address_was_set_fails(self):
+        for key in self.ADDRESSES:
+            for old in ("", self.ADDRESSES[key] + "-old"):
+                with self.subTest(key=key, old=old):
+                    self.assertTrue(any(f"addresses.{key} " in f and "in no built file" in f
+                                        for f in self._launch(built={key: old})))
 
-    def test_launch_cli_flag_fails_on_placeholder(self):
-        """The --launch CLI flag causes a non-zero exit when a placeholder is in the built files."""
+    def test_placeholder_fails_however_it_is_written(self):
+        for text in ("[public DDF tool address]", "&#91;public DDF tool address&#93;", "[public <b>DDF</b> tool address]",
+                     r"\u005bpublic DDF tool address\u005d", "[public DDF\n tool address]"):
+            with self.subTest(text=text):
+                self.assertTrue(any("is left" in f for f in self._launch(extra=f"<p>{text}</p>")))
+        self.assertTrue(any("x.js.map" in f for f in self._launch(files={"x.js.map": '"[public site address]"'})))
+
+    def test_reworded_placeholder_fails(self):
+        found = self._launch(extra="<p>[set me]</p>", placeholders={"tool_url": "[set me]"})
+        self.assertEqual(found, ["ai.html: placeholder '[set me]' is left"])
+
+    def test_noindex_must_match_the_manifest(self):
+        self.assertEqual(len(self._launch(noindex=False)), 2)   # the page and _headers
+        self.assertEqual(len(self._launch(files={"learn.html": "<p>no robots tag</p>"})), 1)
+
+    def test_cli_flag_runs_the_launch_check(self):
         import subprocess
         with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp)
-            _make_dir(d, extra_html={"ai.html": "<p>Connect at [public site address]</p>"})
-            result = subprocess.run(
-                [sys.executable, "-m", "pipelines.public_privacy", str(d), "--launch"],
-                capture_output=True, text=True, cwd=str(ROOT),
-            )
-        self.assertNotEqual(result.returncode, 0,
-                            f"expected non-zero exit with placeholder, got 0\nstdout: {result.stdout}")
+            _make_dir(Path(tmp), extra_html={"ai.html": "<p>[public site address]</p>"})
+            runs = [subprocess.run([sys.executable, "-m", "pipelines.public_privacy", tmp, *flag], cwd=str(ROOT),
+                                   capture_output=True, text=True) for flag in ([], ["--launch"])]
+        self.assertNotIn("is left", runs[0].stdout)
+        self.assertIn("ai.html: placeholder '[public site address]' is left", runs[1].stdout)
+        self.assertEqual(runs[1].returncode, 1)
 
 
 if __name__ == "__main__":

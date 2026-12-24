@@ -24,7 +24,7 @@ Section 7 rules this module checks (files: .html .htm .js .mjs .css .json .map .
     <private>/<public> fences.
 
 Section 7 rules NOT checked here: the file allowlist against the manifest, "no comments in JS, CSS or HTML",
-the players-table-1.json schema, and launch mode (placeholder and noindex).  build_public_site.py owns those.
+the players-table-1.json schema, and noindex on a PR build.  build_public_site.py owns those.
 
 Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (CHART_EXEMPT_FILES, exact relative paths): "chart" anywhere is allowed.
@@ -1004,67 +1004,53 @@ def check_denylist_only(root: Path, values_url: str | None = None) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Launch-mode checks (JEG-2163): placeholder text and unset manifest addresses
+# Launch check (JEG-2163): run by hand before a public deploy, never on a PR build
 # ---------------------------------------------------------------------------
 
-# The four addresses in manifest.json that must all be set before a public launch.
-_LAUNCH_ADDRESS_KEYS = ("site_url", "tool_url", "skill_url", "values_url")
+LAUNCH_ADDRESSES = ("site_url", "tool_url", "skill_url", "values_url")
+# A plain https address with a dotted host and no trailing slash: pages append "/connect.html" to site_url.
+LAUNCH_ADDRESS = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)*")
+ANY_PLACEHOLDER = re.compile(r"\[public [^\]\n]{1,60} address\]", re.I)
+ROBOTS_NOINDEX = 'name="robots" content="noindex'
 
 
-def _load_placeholders(manifest_path: Path | None = None) -> list[str]:
-    """Return non-empty placeholder strings from the manifest's 'placeholders' section.
+def _plain_forms(raw: str) -> str:
+    """The text as written, plus with entities, JSON escapes and tags undone, so none of them hides a placeholder."""
+    text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), _html.unescape(raw))
+    return "\n".join(" ".join(t.split()) for t in (raw, text, re.sub(r"<[^>]+>", "", text)))
 
-    These are the literal texts the build emits when an address is unset, e.g.
-    '[public site address]'. Reading them from the manifest means a reworded placeholder
-    is still caught without changing this code.
-    """
-    path = manifest_path or MANIFEST
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        return []
-    return [v for v in data.get("placeholders", {}).values() if isinstance(v, str) and v.strip()]
+
+def _is_built(url: str, addresses, files: dict[str, str]) -> bool:
+    """Whether a built file has `url` itself, not only a longer address that starts with it (the skill on the site)."""
+    longer = [re.escape(u) for u in addresses if u and u != url and u.startswith(url)]
+    skip = f"(?!{'|'.join(u[len(re.escape(url)):] for u in longer)})" if longer else ""
+    return any(re.search(re.escape(url) + r"(?![\w.-])" + skip, text) for text in files.values())
 
 
 def launch_findings(root: Path, manifest_path: Path | None = None) -> list[str]:
-    """Extra checks for a pre-launch run: fail on placeholder text in built files and on
-    any unset address in config/public_build/manifest.json (all four must be non-null, non-empty).
-
-    Placeholder strings are read from the manifest's 'placeholders' section so a reworded
-    placeholder is still caught without changing this code (JEG-2163 fix 6).
-
-    Returns a list of finding strings (empty = clean).  Skips binary files and .map files.
-    """
+    """What must be true before `root` goes public. Every address in the manifest is real and is in the built files, so
+    a build made before it was set fails; no placeholder is left; and the noindex switch matches the manifest."""
+    m = json.loads((manifest_path or MANIFEST).read_text(encoding="utf-8"))
+    files = {_relname(p, root): p.read_text(encoding="utf-8", errors="ignore")
+             for p in sorted(root.rglob("*")) if p.is_file()}
     findings: list[str] = []
-    mpath = manifest_path or MANIFEST
-
-    # 1. Check that all addresses are set in the manifest.
-    try:
-        manifest_data = json.loads(mpath.read_text(encoding="utf-8"))
-        addresses = manifest_data.get("addresses", {})
-    except Exception as exc:  # noqa: BLE001
-        findings.append(f"launch: cannot read manifest: {exc}")
-        addresses = {}
-    for key in _LAUNCH_ADDRESS_KEYS:
-        val = addresses.get(key)
-        if not val:
-            findings.append(f"launch: manifest addresses.{key} is unset")
-
-    # 2. Read placeholder strings from the manifest and scan built files for them.
-    placeholders = _load_placeholders(mpath)
-
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.suffix in {".map"}:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="ignore")
-        except Exception:  # noqa: BLE001
-            continue
-        name = _relname(path, root)
-        for ph in placeholders:
-            if ph in text:
-                findings.append(f"{name}: contains placeholder {ph!r}")
-
+    for key in LAUNCH_ADDRESSES:
+        url = m["addresses"].get(key)
+        if not url:
+            findings.append(f"launch: addresses.{key} is unset")
+        elif not LAUNCH_ADDRESS.fullmatch(str(url)):
+            findings.append(f"launch: addresses.{key} is not a plain https address without a trailing slash: {url!r}")
+        elif not _is_built(url, m["addresses"].values(), files):
+            findings.append(f"launch: addresses.{key} ({url}) is in no built file; build again")
+    worded = {" ".join(v.split()) for v in m["placeholders"].values() if v.strip()}
+    for name, raw in files.items():
+        plain = _plain_forms(raw)
+        for text in sorted({v for v in worded if v in plain} | set(ANY_PLACEHOLDER.findall(plain))):
+            findings.append(f"{name}: placeholder {text!r} is left")
+        if name.endswith(".html") and (ROBOTS_NOINDEX in raw) != bool(m["noindex"]):
+            findings.append(f"{name}: noindex does not match the manifest ({m['noindex']})")
+    if ("X-Robots-Tag: noindex" in files.get("_headers", "")) != bool(m["noindex"]):
+        findings.append(f"_headers: noindex does not match the manifest ({m['noindex']})")
     return findings
 
 
@@ -1084,8 +1070,8 @@ def main(argv: list[str] | None = None, legacy: bool = False) -> int:
     parser.add_argument("--values-url", help="The public endpoint's address the engine file may name "
                         "(default: addresses.values_url in config/public_build/manifest.json).")
     parser.add_argument("--launch", action="store_true",
-                        help="Pre-launch mode: also fail on bracket placeholders in built files "
-                             "and on any unset address in config/public_build/manifest.json.")
+                        help="Before a public deploy: also fail on an address that is unset, not real or not in the "
+                             "built files, on a placeholder left, and on noindex not matching the manifest.")
     args = parser.parse_args(argv)
 
     root = Path(args.dir)
