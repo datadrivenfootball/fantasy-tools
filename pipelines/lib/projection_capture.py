@@ -19,7 +19,7 @@ from pathlib import Path
 from datetime import datetime, time, timedelta, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from nfl_week import content_week, content_week_start
+from nfl_week import content_week, content_week_start, today_ny, NEW_YORK
 
 SOURCES = ("espn", "cbs", "razzball")
 PHASES = ("midweek", "sunday", "backfill")
@@ -47,9 +47,23 @@ MIN_ROWS = {("espn", "week"): 3000, ("cbs", "week"): 300,
 
 
 def capture_phase(now: datetime) -> str:
-    """'sunday' on a Sunday (UTC), else 'midweek'. The first run of a phase in a
-    content week wins, so midweek is the first run from the Tuesday flip on."""
-    return "sunday" if now.weekday() == 6 else "midweek"
+    """'sunday' on a New York Sunday, else 'midweek' (JEG-2045). The first run of a
+    phase in a content week wins, so midweek is the first run from the Tuesday flip
+    on. The New York day, not the UTC day: a Saturday-night run (Sunday in UTC) is
+    midweek, and a Sunday-evening run (Monday in UTC) is still Sunday."""
+    return "sunday" if now.astimezone(NEW_YORK).weekday() == 6 else "midweek"
+
+
+def capture_week(now: datetime) -> int:
+    """The content week a capture made at `now` is filed under: the New York day's
+    content week (JEG-2044/JEG-2045). The UTC day filed a Monday-night capture
+    (after 20:00 EDT / 19:00 EST) under the next week."""
+    return content_week(today_ny(now))
+
+
+def capture_slot(now: datetime) -> tuple[int, str]:
+    """(source_week, capture_phase) of a capture made at `now`, both on the New York calendar."""
+    return capture_week(now), capture_phase(now)
 
 
 def capture_row(*, source, season, source_week, capture_at, phase, horizon, target_week,
@@ -95,8 +109,12 @@ def dedupe(rows: list[dict]) -> list[dict]:
 
 
 def _cell_params(source, season, source_week, phase, horizon, offset):
+    # JEG-2085: order by the rest of source_projection_captures_key, never by id.
+    # With order=id Postgres walks the primary key through every older capture (the
+    # whole table for an empty cell) and hits the 8 s statement timeout.
     return (f"?select=id&source=eq.{source}&season=eq.{season}&source_week=eq.{source_week}"
-            f"&capture_phase=eq.{phase}&horizon=eq.{horizon}&order=id&offset={offset}&limit=1")
+            f"&capture_phase=eq.{phase}&horizon=eq.{horizon}"
+            f"&order=target_week,player_key,scoring_format&offset={offset}&limit=1")
 
 
 def capture_exists(sb, source: str, season: int, source_week: int, phase: str, horizon: str) -> bool:
@@ -128,7 +146,8 @@ def write_capture(sb, rows: list[dict], *, chunk: int = 500) -> int:
     return len(rows)
 
 
-# When a content week's Sunday copy is due, counted from its opening Tuesday 00:00 UTC.
+# When a content week's Sunday copy is due, counted from 00:00 UTC on the date of its
+# opening Tuesday (the New York date the week opens; content_week_start).
 # SUNDAY_DUE: the following Monday 12:00 UTC (the daily 12:40 UTC run flags it).
 # SUNDAY_DUE_PRE_KICKOFF (JEG-1377): that Sunday 16:00 UTC, after the 15:30 UTC capture
 # and before the 18:00 UTC (noon CST) main slate, so the 16:20 UTC Sunday run of
@@ -142,18 +161,24 @@ def required_cells(now: datetime, *, first_week: int = FIRST_REQUIRED_WEEK,
                    sunday_due: timedelta = SUNDAY_DUE) -> list[tuple[int, str]]:
     """(week, phase) captures that must exist at `now`.
 
+    Weeks are the New York calendar (JEG-2045): the current week is capture_week(now).
+    Due times are UTC clock times on that week's New York dates, because the schedules
+    they follow (pg_cron, GMT) are UTC; JEG-1377 pins the pre-kickoff time between
+    the 15:30 UTC capture and the 16:20 UTC check on both sides of the DST change.
+
     midweek: every content week from first_week; the current week only once it is
-      past Wednesday 12:00 UTC of its opening Tuesday (the week's first run is due).
-    sunday: every content week from FIRST_SUNDAY_WEEK once `sunday_due` past its
-      opening Tuesday (SUNDAY_DUE, or SUNDAY_DUE_PRE_KICKOFF for the pre-kickoff check).
+      past 12:00 UTC on the Wednesday after it opens (the week's first run is due).
+    sunday: every content week from FIRST_SUNDAY_WEEK once `sunday_due` past 00:00 UTC
+      on its opening Tuesday's date (SUNDAY_DUE, or SUNDAY_DUE_PRE_KICKOFF for the
+      pre-kickoff check).
     Past weeks never get grace."""
-    cur = content_week(now.date())
+    cur = capture_week(now)
     cells = []
     for wk in range(first_week, cur + 1):
-        opens = datetime.combine(content_week_start(wk), time(0), tzinfo=timezone.utc)
-        if now >= opens + timedelta(days=1, hours=12):
+        day0_utc = datetime.combine(content_week_start(wk), time(0), tzinfo=timezone.utc)
+        if now >= day0_utc + timedelta(days=1, hours=12):
             cells.append((wk, "midweek"))
-        if wk >= FIRST_SUNDAY_WEEK and now >= opens + sunday_due:
+        if wk >= FIRST_SUNDAY_WEEK and now >= day0_utc + sunday_due:
             cells.append((wk, "sunday"))
     return cells
 
@@ -165,6 +190,14 @@ def required_cells(now: datetime, *, first_week: int = FIRST_REQUIRED_WEEK,
 # pre-kickoff run of espn-weekly-store.yml did not execute and cannot be re-run.
 EXCEPTED_GAPS: frozenset[tuple[int, str, str, str, int]] = frozenset({
     (2026, "espn", "week", "sunday", 12),  # JEG-1749 outage 2026-11-29
+    # JEG-2045 (Jeremy 2026-12-22, "A"): real lost captures from the UTC capture-week
+    # bug. A Monday-night pull filed under the next week held these midweek slots, so
+    # first-capture-wins ignored the week's real captures; re-filing that pull under its
+    # New York week (tools/jeg2045_redate_captures.py, stage 2) leaves the slot empty.
+    (2026, "cbs", "ros", "midweek", 12),        # JEG-2045 lost capture (UTC bug)
+    (2026, "cbs", "week", "midweek", 12),       # JEG-2045 lost capture (UTC bug)
+    (2026, "razzball", "ros", "midweek", 8),    # JEG-2045 lost capture (UTC bug)
+    (2026, "razzball", "ros", "midweek", 10),   # JEG-2045 lost capture (UTC bug)
 })
 
 
