@@ -336,6 +336,20 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   };
 })();
 
+/* JEG-1812: the AI section's main button copies one short line that sends the chatbot to the full guide page
+   (built beside this page). The full prompt stays on #copy-prompt for chatbots that can't open links. */
+(function(){
+  window.DDF.aiGuideLine = function(){
+    var u = new URL('ai-instructions.html', location.href); u.search = ''; u.hash = '';
+    return "Please read Data Driven Football's guide for AI assistants at " + u.href +
+      " and use it to help me with my fantasy football league.";
+  };
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('#copy-ai-line'); if(!b) return;
+    window.DDF.copyText(window.DDF.aiGuideLine(), document.getElementById('copy-status'), 'Prompt copied.');
+  });
+})();
+
 /* ===== Chat link state: window.DDF.link =====
    A chat sends people here with <page>#s=<token>+<check>. The league lives only in the link (no server).
    Wire format, schema and sizes: 08-ai-module/LINK-FORMAT.md. */
@@ -1293,6 +1307,19 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var ws = data.workspaces.filter(function(w){ return w && w.id === data.activeId; })[0] || data.workspaces[0];
     return ws && Array.isArray(ws.teams) && ws.teams.length ? ws : null;
   }
+  /* The one rule for the typed or pasted league (ddf:pasted), JEG-1806. Every reader asks here: info() below, DDF.viewAs,
+     the Bookmark link, DDF.league (ddf-league.js), setup-entry.js, teams-entry.js and connect.html.
+       pastedLeague()  the record when it is the league in use, else null. Two teams or more: yes. One typed team: only
+                       when no league is saved in this browser, so a half-typed league never hides or renames the saved
+                       one. The record itself stays stored either way, and connect.html still shows what was typed.
+       pastedReady()   it has the two teams "Which team is yours?" needs, so Add your league may move on. */
+  function pastedLeague(){
+    var p = DDF.state && DDF.state.get('pasted', null);
+    if(!p || !Array.isArray(p.teams) || !p.teams.length) return null;
+    return p.teams.length > 1 || !savedLeague() ? p : null;
+  }
+  function pastedReady(){ var p = pastedLeague(); return !!p && p.teams.length > 1; }
+  DDF.pastedLeague = pastedLeague; DDF.pastedReady = pastedReady;
   function info(){
     var out = null;
     try{
@@ -1300,8 +1327,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       if(link && Array.isArray(link.teams) && link.teams.length){
         out = {source: 'link', name: link.name, enteredAt: link.enteredAt, team: link.teams[link.me] && link.teams[link.me].name};
       }
-      var pasted = !out && DDF.state && DDF.state.get('pasted', null);
-      if(pasted && Array.isArray(pasted.teams) && pasted.teams.length){
+      var pasted = !out && pastedLeague();
+      if(pasted){
         out = {source: 'pasted', name: pasted.name, enteredAt: pasted.enteredAt, leagueId: pasted.leagueId, team: pasted.teams[pasted.me] && pasted.teams[pasted.me].name};
       }
       var ws = !out && savedLeague();
@@ -1455,8 +1482,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         var info = DDF.state.get('link', null) || {};
         out = {source: 'link', names: link.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }), me: link.me, own: info.own};
       }
-      var p = !out && DDF.state && DDF.state.get('pasted', null);
-      if(p && Array.isArray(p.teams) && p.teams.length) out = {source: 'pasted', names: p.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }), me: p.me, own: p.own};
+      var p = !out && DDF.pastedLeague();
+      if(p) out = {source: 'pasted', names: p.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }), me: p.me, own: p.own};
       var s = !out && saved();
       if(s) out = {source: 'saved', names: s.ws.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }),
         me: savedIndex(s.ws, s.ws.myTeamId), own: s.ws.ownTeamId === undefined ? undefined : savedIndex(s.ws, s.ws.ownTeamId)};
@@ -1480,7 +1507,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         var info = DDF.state.get('link', null) || {}; info.own = own; DDF.state.set('link', info);
       }
       else if(r.source === 'pasted'){
-        var p = DDF.state.get('pasted', null); p.me = i; p.own = own; DDF.state.set('pasted', p);
+        var p = DDF.pastedLeague(); p.me = i; p.own = own; DDF.state.set('pasted', p);
         var s = saved();
         if(s && s.ws.id === DDF.state.get('bridgedWs', null) && s.ws.teams[i]){
           s.ws.myTeamId = s.ws.teams[i].id; if(s.ws.teams[own]) s.ws.ownTeamId = s.ws.teams[own].id; writeSaved(s);
@@ -1550,7 +1577,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var ENTRY = ['connect.html', 'setup.html', 'settings.html'];
   function entrySteps(){
     var ol = document.querySelector('ol.entry-steps'); if(!ol) return;
-    var kept = !!(read() || (DDF.leagueMeta && DDF.leagueMeta.info()));
+    var r = read(), kept = r ? r.source !== 'pasted' || DDF.pastedReady() : !!(DDF.leagueMeta && DDF.leagueMeta.info());   /* JEG-1806: one typed team ticks no step */
     Array.prototype.forEach.call(ol.children, function(li, i){
       if(!kept || li.hasAttribute('aria-current') || li.querySelector('a') || !ENTRY[i]) return;
       var a = document.createElement('a'); a.href = ENTRY[i];
@@ -1650,9 +1677,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var table = (DDF.link.table && DDF.link.table(1)) || [], idByKey = {};
     table.forEach(function(row, i){ var k = String(row).split('|')[3]; if(k && idByKey[k] === undefined) idByKey[k] = i; });
     var entry = function(p){ return Number.isInteger(p.id) ? p.id : (p.key && idByKey[String(p.key)] !== undefined ? idByKey[String(p.key)] : p.name); };
-    var pasted = DDF.state.get('pasted', null), ws = DDF.leagueMeta && DDF.leagueMeta.savedLeague();
+    var pasted = DDF.pastedLeague(), ws = DDF.leagueMeta && DDF.leagueMeta.savedLeague();
     var teams = null, me = null, name = null, at = null;
-    if(pasted && Array.isArray(pasted.teams) && pasted.teams.length){
+    if(pasted){
       teams = pasted.teams.map(function(t){ return {name: t.name, players: (Array.isArray(t.players) ? t.players : []).map(entry).filter(function(x){ return x !== undefined && x !== null && x !== ''; })}; });
       me = pasted.me; name = pasted.name; at = pasted.enteredAt;
     } else if(ws){

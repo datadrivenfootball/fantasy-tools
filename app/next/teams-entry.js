@@ -47,8 +47,8 @@
         return {name: String((t && t.name) || "Team " + (i + 1)), players: (Array.isArray(t && t.players) ? t.players : []).map(linkPlayer), unmatched: [], countOnly: null};
       })};
     }
-    var rec = DDF.state && DDF.state.get("pasted", null);
-    if (rec && Array.isArray(rec.teams) && rec.teams.length) {
+    var rec = DDF.pastedLeague ? DDF.pastedLeague() : null;   /* site.js: the one rule (JEG-1806) */
+    if (rec) {
       return {kind: "pasted", source: rec.source || "paste", me: Number.isInteger(rec.me) ? rec.me : null, teams: rec.teams.map(function (t, i) {
         var list = Array.isArray(t && t.players) ? t.players : [];
         var un = Array.isArray(t && t.unmatched) ? t.unmatched : [];
@@ -90,7 +90,7 @@
         return true;
       }
       if (model.kind === "pasted") {
-        var rec = DDF.state.get("pasted", null); if (!rec || !Array.isArray(rec.teams)) return false;
+        var rec = DDF.pastedLeague(); if (!rec) return false;
         rec.teams = rec.teams.map(function (t, i) {
           var m = model.teams[i], o = Object.assign({}, t, {name: m.name});
           /* the name the platform uses, so a later paste of the same league still finds a renamed team */

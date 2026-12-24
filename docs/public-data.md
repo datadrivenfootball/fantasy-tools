@@ -12,7 +12,7 @@ written.
 | File | Keys, in order | Rows |
 |---|---|---|
 | `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice, ddf_basis` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json`; `ddf_basis` is `"charts"` or `"projections"`, the family DDF Value averages at the default cell (JEG-2063) |
-| `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers) |
+| `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers), `status` (JEG-1814: the roster status the Find a player card names, such as `Injured reserve`; null for an active or unknown one, and for one the bake inferred) |
 | `<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` |
 
 - One row per priced player (DDF Value is a number), zero and negative values included, so the public player list

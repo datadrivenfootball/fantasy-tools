@@ -23,7 +23,7 @@
  *   apply(partial)        set scoring / teams / superflex (bool) / superflexSlots (0-2, wins over the bool) / roster;
  *                         saves; returns settings()
  *   applyVisit(partial)   the same (plus weeks, week, adv, shares) for this visit only, never saved (a shared trade link's league)
- *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText, earlierWeek} (ddfBasis "charts", "projections" or
+ *   meta()                {buildTag, builtAt (the data's own time, ISO), asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText, earlierWeek} (ddfBasis "charts", "projections" or
  *                         null when unknown, JEG-2063; ddfNotice the page line and ddfLabel the short tag while the value
  *                         shown is on projections, else null; ddfText the other sentences, see basisText below, JEG-2102)
  *   on(fn)                fn() after every rebuild (settings, basis or override change); returns an unsubscribe
@@ -519,7 +519,10 @@
     // said about why one is missing (JEG-2102).
     var earlier = !!(view && Number.isInteger(view.week) && Number.isInteger(view.default_week) && view.week < view.default_week);
     var text = basisText(ddfBasis, readerBasis, earlier);
-    return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null,
+    // JEG-1809: when the data was built (the published sources file's own built_at), not the page's build tag.
+    var builtAt = null;
+    try { builtAt = window.TradeValueProductData.getSnapshot().built_at || null; } catch (e) { builtAt = null; }
+    return {buildTag: tag ? tag.content : null, builtAt: builtAt, asOf: asOf, week: Number.isInteger(week) ? week : null,
       ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text, earlierWeek: earlier};
   }
   /* JEG-2102 (Jeremy, 2026-12-23: "site needs to make it clear throughout that DDF is based on projections at this point
