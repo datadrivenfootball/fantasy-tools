@@ -49,8 +49,7 @@ ALL = ["cbs", "usatoday", "fantasypros"]
 # FACTOR[fantasypros]=1.3: at two charts (cbs + fantasypros) the avg is 1.05 * ddf, > ddf.
 #
 # pins.missing - player whose first current chart value is forced to null → complete=false → "—".
-# pins.pinned  - {key: ddf_value} map; players that need artificial ddf_value because the dist
-#                data has ddf_value=null for all players (data quality: live charts use _adjusted keys).
+# pins.pinned  - {key: ddf_value} map; fixed values, so the expected averages do not move with the data.
 SET_CURRENT = r"""([current, settings, pins]) => {
   const C = window.TradeValueCurveControls;
   if (!C.__orig2132) { C.__orig2132 = C.getSourceInfo; C.__rows2132 = C.getAllRows; }
@@ -63,7 +62,7 @@ SET_CURRENT = r"""([current, settings, pins]) => {
   C.getAllRows = o => C.__rows2132(o).map(r => {
     const values = Object.assign({}, r.values), estimated = Object.assign({}, r.estimated || {});
     const pkey = String(r.player_key);
-    // Use pinned ddf_value if provided (live dist has ddf_value=null for all players).
+    // Use pinned ddf_value if provided.
     if (Object.prototype.hasOwnProperty.call(pinned, pkey)) {
       values.ddf_value = pinned[pkey];
     }
@@ -71,7 +70,8 @@ SET_CURRENT = r"""([current, settings, pins]) => {
     const missingKey = pins && pins.missing && pkey === String(pins.missing) ? current[0] : null;
     ALL.forEach(k => {
       const isMissing = k === missingKey;
-      values[k] = current.includes(k) && !isMissing && Number.isFinite(ddf) ? ddf * FACTOR[k] : null;
+      // A chart that is not current keeps its number, as a held chart does: only availability may leave it out.
+      values[k] = !isMissing && Number.isFinite(ddf) ? ddf * FACTOR[k] : null;
       delete estimated[k];
     });
     return Object.assign({}, r, {values, estimated});
@@ -205,9 +205,8 @@ class BuildAnalystColumnsRenderTest(unittest.TestCase):
         - A pinned player whose first current chart is null shows "—" (complete=false rule).
         - For the same player key, give-picker and get-picker show identical values.
 
-        Note: the live dist has ddf_value=null for all players (chart data uses _adjusted keys).
-        The patch injects artificial ddf_value for two specific player keys ('pinned') so the
-        oracle can compute expected averages. The 'missing' key is one of those pinned players,
+        The patch sets ddf_value for two player keys ('pinned') so the expected averages do not
+        move with the data. The 'missing' key is one of those pinned players,
         with its first current chart forced to null.
         """
         league = seeded_league()

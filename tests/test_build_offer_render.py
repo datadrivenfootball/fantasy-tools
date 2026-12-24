@@ -35,10 +35,8 @@ READ_JS = """() => {
     why: !!document.querySelector('#build-why details.why'), partner: (DDFBuild.offerInput().partner || {}).band || null,
     overflow: Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) > innerWidth + 1};
 }"""
-# JEG-2132: force all three analyst sources to report as available via both analystCharts() and getSourceInfo(),
-# then trigger a re-render so rec() (r.an) and fitBase() (X.analyst) rebuild with current charts.
-# Needed because sourceAvailable() depends on pipeline data, not week labels, so pinned_documents alone
-# does not make charts current in the widget's source map.
+# JEG-2132: report all three analyst charts as available, then re-render. pinned_documents moves the served weeks but
+# not a source's hold, and a held chart is not current. DDF.league.analystCharts() still applies the real rule.
 FORCE_ANALYST_JS = """() => {
   const C = window.TradeValueCurveControls;
   if (C && !C.__offerTestOrig) {
@@ -48,8 +46,7 @@ FORCE_ANALYST_JS = """() => {
       return base.map(i => ['cbs','usatoday','fantasypros'].includes(i.key) ? Object.assign({}, i, {available: true}) : i);
     };
   }
-  DDF.league.analystCharts = () => ['cbs', 'usatoday', 'fantasypros'];
-  DDF.engine.applyVisit({scoring: 'standard', numTeams: 12, numQBs: 1});
+  DDF.engine.applyVisit({scoring: DDF.engine.settings().scoring});   // same settings: re-render only
   return true;
 }"""
 
