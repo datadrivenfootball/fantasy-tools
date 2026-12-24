@@ -25,12 +25,19 @@ NEW = "ourKey,marketKey:theirKey,senderKey:ourKey,partnerKey:theirKey}"   # as m
 OLD = 'senderKey:"ddf_value",partnerKey:"perceived"}'
 
 
+def _unavailable(reason: str) -> Exception:
+    """A skip locally; an error in the gate step, which sets PUBLIC_BUILD_REQUIRED=1."""
+    if os.environ.get("PUBLIC_BUILD_REQUIRED") == "1":
+        return RuntimeError(f"public Why test cannot run (PUBLIC_BUILD_REQUIRED=1): {reason}")
+    return _render_env.unavailable(reason)
+
+
 class PublicBuildWhyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         reason = built_site_ready()
         if reason:
-            raise _render_env.unavailable(reason)
+            raise _unavailable(reason)
         cls.tmp = Path(tempfile.mkdtemp(prefix="public-build-why-"))
         cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
         cls.out = bps.build(DIST, cls.tmp / "dist-public", cells=[CELL], cache=None, receipt=None)
@@ -39,7 +46,7 @@ class PublicBuildWhyTest(unittest.TestCase):
         try:
             from playwright.sync_api import sync_playwright
         except Exception as exc:
-            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+            raise _unavailable(f"Playwright not available: {exc}") from exc
         overrides = {}
         if os.environ.get("JEG1968_OLD_WHY"):
             text = (self.out / "build-trade.js").read_text(encoding="utf-8")
