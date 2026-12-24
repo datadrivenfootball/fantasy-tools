@@ -175,9 +175,10 @@ function render(c) {
   Object.keys(L.slots).forEach(s => L.slots[s].forEach(p => slotOf.set(p.key, s)));
   const F = window.TradeValueFinder, TS = window.TradeValueTeamSummary;
   const priced = mine.players.filter(p => !p.unpriced);
-  const analystCharts = DDF.league.analystCharts(); // JEG-1868: two-of-three rule; [] when fewer than two are current
+  /*<private>*/const analystCharts = DDF.league.analystCharts(); // JEG-1868: two-of-three rule; [] when fewer than two are current
   const avg = new Map(F.withChartAverage(priced.map(p => p.row), analystCharts).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
-  const gaps = TS.marketGaps(F.withChartAverage(priced.map(p => p.row), analystCharts), TS.NOISE_FLOOR);
+  const gaps = TS.marketGaps(F.withChartAverage(priced.map(p => p.row), analystCharts), TS.NOISE_FLOOR);/*</private>*//*<public>const avg = new Map(F.withChartAverage(priced.map(p => p.row), DDF.league.RULES.ANALYST).map(r => [String(r.player_key), r.values[F.MARKET_KEY]]));
+  const gaps = TS.marketGaps(F.withChartAverage(priced.map(p => p.row), DDF.league.RULES.ANALYST), TS.NOISE_FLOOR);</public>*/
   const ctx = {tiers, slotOf, premium: new Set(gaps.over.map(g => g.key))};
   const held = new Set(DDF.league.held());
   const max = Math.max(1, ...priced.map(p => p.ddf || 0));
