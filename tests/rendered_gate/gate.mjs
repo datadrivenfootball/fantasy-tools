@@ -118,11 +118,16 @@ const THROW = "\nsetTimeout(() => { throw new Error('gate self-test injected err
 const BAD_PIE = "\nsetInterval(() => { const r = document.getElementById('weightsReadout'); " +
   "if (r) r.textContent = 'Pie: QB 25.1% \u00b7 RB 25.0% \u00b7 WR 25.0% \u00b7 TE 25.0%'; }, 20);\n";
 
-function injectedCopy(dist, snippet) {
+// Each copy is a whole site, so delete it even when the check throws (JEG-2106).
+async function checkInjectedCopy(dist, snippet) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gate-selftest-"));
-  fs.cpSync(dist, tmp, { recursive: true });
-  fs.appendFileSync(path.join(tmp, INJECT_FILE), snippet);
-  return tmp;
+  try {
+    fs.cpSync(dist, tmp, { recursive: true });
+    fs.appendFileSync(path.join(tmp, INJECT_FILE), snippet);
+    return await check(tmp);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 async function main() {
@@ -130,8 +135,8 @@ async function main() {
   const outIdx = process.argv.indexOf("--out");
   const out = outIdx > 0 ? process.argv[outIdx + 1] : null;
   const real = await check(dist);
-  const brokenThrow = await check(injectedCopy(dist, THROW));
-  const brokenPie = await check(injectedCopy(dist, BAD_PIE));
+  const brokenThrow = await checkInjectedCopy(dist, THROW);
+  const brokenPie = await checkInjectedCopy(dist, BAD_PIE);
   const caughtThrow = brokenThrow.pageErrors.length > 0 && verdict(brokenThrow).length > 0;
   const caughtPie = brokenPie.pieBad.length > 0 && verdict(brokenPie).length > 0;
   const selfTestCaught = caughtThrow && caughtPie;

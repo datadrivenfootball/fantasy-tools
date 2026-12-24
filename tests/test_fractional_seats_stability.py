@@ -85,13 +85,14 @@ _INPUTS = None
 
 def _pinned_inputs():
     """VR.Inputs from the pinned snapshot (gzipped fixture and players.json), as of PINNED_TODAY."""
-    tmp = Path(tempfile.mkdtemp(prefix="fractional-seats-"))
-    paths = {}
-    for name in ("comparison-sources-data.json", "players.json"):
-        paths[name] = tmp / name
-        paths[name].write_bytes(gzip.decompress((PINNED / f"{name}.gz").read_bytes()))
-    return VR.Inputs.load(fixture=paths["comparison-sources-data.json"], players=paths["players.json"],
-                          today=PINNED_TODAY)
+    # Inputs.load reads both files into memory, so the folder can go as soon as it returns (JEG-2106).
+    with tempfile.TemporaryDirectory(prefix="fractional-seats-") as tmp:
+        paths = {}
+        for name in ("comparison-sources-data.json", "players.json"):
+            paths[name] = Path(tmp) / name
+            paths[name].write_bytes(gzip.decompress((PINNED / f"{name}.gz").read_bytes()))
+        return VR.Inputs.load(fixture=paths["comparison-sources-data.json"], players=paths["players.json"],
+                              today=PINNED_TODAY)
 
 
 def _setting(inp, name):
