@@ -136,7 +136,7 @@ class ZeroValueCardNamesStatus(unittest.TestCase):
         out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(out), [True, True, False, False, False, False, False])
         self.assertIn('id="vfind-zero"', src)
-        self.assertIn("${zero?ZERO_NOTE:", src)
+        self.assertIn("${zero?ZERO_NOTE+", src)
         self.assertIn('class="vfind-rs"', src)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")

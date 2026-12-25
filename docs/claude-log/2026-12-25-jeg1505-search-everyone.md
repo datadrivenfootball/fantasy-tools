@@ -73,3 +73,5 @@ bench and the suggestion, in both builds. A name entered on Waivers also reaches
 
 **Known gap.** In My league, Build a Trade does not list an unpriced rostered player as a drop on the main build. This is
 unchanged from before JEG-1505.
+
+Found by the gate (2026-12-25): the player card used the search list's wording, so a free agent with an old team or a dash on his row showed that instead of "Free agent". Fixed in `values-search.js` (`noClub`). `test_status_is_named_only_when_known` now tries an old team directly, because today's data has no such player; it fails on the earlier code.
