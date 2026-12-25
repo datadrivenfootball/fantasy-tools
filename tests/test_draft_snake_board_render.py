@@ -416,6 +416,45 @@ class SnakeBoardPage(unittest.TestCase):
         page.click("button[data-act=read-paste]")
         self.assertEqual((self.state(page)["league"]["platform"], self.state(page)["picks"], "snake" in self.state(page)), ("yahoo", [], True))
 
+    def test_draft_order_is_read_from_the_league(self):
+        fx = lambda name: json.loads((LEAGUE_FX / name).read_text())
+        lg, n = fx("sleeper_league.json"), fx("sleeper_league.json")["total_rosters"]
+        draft = {"draft_id": "9", "type": "snake", "settings": {"reversal_round": 3}, "slot_to_roster_id": {str(s): n + 1 - s for s in range(1, n + 1)}}
+        answers = {"/drafts": [draft], "/users": fx("sleeper_users.json"), "/rosters": [{"roster_id": i + 1, "owner_id": None} for i in range(n)]}
+
+        def sleeper(route):
+            body = next((v for k, v in answers.items() if route.request.url.endswith(k)), lg)
+            route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
+
+        def fetch(page, done):
+            page.fill("#league-ref", "https://sleeper.com/leagues/%s" % lg["league_id"])
+            page.click("button[data-act=fetch-league]")
+            page.wait_for_function(done)
+
+        want = {"draftType": "snake", "draftOrder": list(range(n - 1, -1, -1)), "thirdRoundReversal": True}
+        # already a snake draft
+        page = self.open(state=snake_state(), routes={"**/api.sleeper.app/**": sleeper})
+        page.keyboard.press("l")
+        fetch(page, "() => /third-round reversal are from Sleeper/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        self.assertEqual(self.state(page)["snake"], want)
+        # league first, then Snake
+        page = self.open(routes={"**/api.sleeper.app/**": sleeper})
+        page.keyboard.press("l")
+        fetch(page, "() => DraftApp.app.state.league.platform === 'sleeper'")
+        self.assertNotIn("snake", self.state(page))
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], want)
+        self.assertEqual(self.saved(page)["snake"], want)
+        # an order for teams that have since changed is not used
+        page.click("[data-act=draft-type-auction]")
+        page.evaluate("DraftApp.app.state.league.teams[0].name = 'Someone else'")
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        # not set yet: the page says so and keeps the list's order
+        draft.pop("slot_to_roster_id")
+        fetch(page, "() => /not set on Sleeper yet/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        self.assertEqual(self.state(page)["snake"]["draftOrder"], list(range(n)))
+
     def set_field(self, page, selector, value):
         page.fill(selector, str(value))
         page.press(selector, "Tab")
