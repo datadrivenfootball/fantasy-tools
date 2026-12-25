@@ -1313,7 +1313,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   }
   function savedLeague(){
     /*<public>try{ if(!localStorage) return null; }catch(e){ return null; }   // storage blocked: reading the property throws
-    </public>*/var data = json(localStorage, 'ddf.v2.workspaces');
+    </public>*//*<private>*/try{ if(!localStorage) return null; }catch(e){ return null; }   // JEG-2171: same guard on the private build
+    /*</private>*/var data = json(localStorage, 'ddf.v2.workspaces');
     if(!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.filter(function(w){ return w && w.id === data.activeId; })[0] || data.workspaces[0];
     return ws && Array.isArray(ws.teams) && ws.teams.length ? ws : null;
