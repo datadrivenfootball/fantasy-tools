@@ -589,7 +589,7 @@
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
   /* JEG-1774: when assets/comparison-sources-data.json cannot be fetched, the engine never becomes ready and
-     ddf-engine.js gives up only after 60 seconds. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
+     ddf-engine.js gives up only after a minute. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
      that rejects the moment the detail asset has exhausted all its attempts. We race it against E.ready so the
      error box appears immediately — no polling timer, no multiple-timer risk from repeated load() calls. */
   function readyOrDataFailure(ready) {
@@ -597,10 +597,17 @@
     var fail = P && P.detailFailed ? P.detailFailed : null;
     return fail ? Promise.race([ready, fail]) : ready;
   }
+  /* JEG-2205: after a load() that failed because there was no engine yet: fn runs once when it comes, and load() works. */
+  var cameLate = false;
+  function onArrival(fn) {
+    boot().then(function (E) {
+      if (E.arrived && !(E.controls && E.controls())) E.arrived.then(function () { cameLate = true; fn(); });
+    }, function () { /* no engine */ });
+  }
   function load(settings) {
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return boot().then(function (E) { return readyOrDataFailure(E.ready); }).then(function (C) {
+    </public>*/return boot().then(function (E) { return cameLate ? E.arrived : readyOrDataFailure(E.ready); }).then(function (C) {
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
@@ -618,7 +625,7 @@
   window.DDFLearnEngine = {
     /*<private>*/CHARTS: CHARTS, LABELS: LABELS, /*</private>*/SCORING_LABEL: SCORING_LABEL,
     load: load, snapshot: snapshot, /*<private>*/health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,/*</private>*/
-    rosterLabel: rosterLabel, boot: boot,
+    rosterLabel: rosterLabel, boot: boot, onArrival: onArrival,
     onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); else pendingRebuild.push(fn); }/*</private>*//*<public>function (fn) {
       var settled = function () { var E = engine(); if (!pending && !(E.status && E.status().state === 'working')) fn(); };
       var E = engine();

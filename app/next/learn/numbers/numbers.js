@@ -946,12 +946,14 @@
       byKey = {}; byName = {};
       s.players.forEach(function (pl) { byKey[pl.player_key] = pl; byName[pl.name.toLowerCase()] = pl; });
       onSnapshot();
+      $('nx-error').hidden = true;
       setBusy(false);
       return s;
     }, function (err) {
       setBusy(false);
       console.warn('Numbers: ', err);
-      /*<private>*/$('nx-error').hidden = false;/*</private>*//*<public>// no values for the league: site.js's message says so (JEG-2161), and going back to settings that worked loads again
+      /*<private>*/$('nx-error').hidden = false;
+      if (!awaiting && LE().onArrival) { awaiting = true; LE().onArrival(reload); }/*</private>*//*<public>// no values for the league: site.js's message says so (JEG-2161), and going back to settings that worked loads again
       loadedQuery = '';
       $('nx-error').hidden = !!(window.DDF.engine && window.DDF.engine.status().state === 'unavailable');</public>*/
       throw err;
@@ -959,6 +961,9 @@
     loading = { key: key, p: p };
     return p;
   }
+
+  var awaiting = false;   // the error is up and the engine may still come (JEG-2205)
+  function reload() { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); }
 
   function onSnapshot() {
     var st = snap.settings;
@@ -1091,7 +1096,7 @@
     ['pointerenter', 'focus', 'touchstart'].forEach(function (ev) { $('tab-numbers').addEventListener(ev, warm, { once: true, passive: true }); });
     window.addEventListener('hashchange', route);
     /* The reader's league or overrides changed elsewhere (another tab): read the engine again. */
-    if (LE()) LE().onRebuild(function () { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); });
+    if (LE()) LE().onRebuild(reload);
     route();
   }
   /* JEG-1762 (Jeremy, 2026-11-30: B): once the Writing text is showing, learn.html calls prefetch() when the browser

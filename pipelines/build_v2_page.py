@@ -86,17 +86,69 @@ ROOT_LINK_SHIM = """  <script>
 # (comparison-sources-data.json is 2.3 MB and was downloaded and parsed three
 # times). Share one network request per URL; every caller gets its own clone of
 # the response, and a caller's own abort signal still rejects that caller.
+# JEG-2205: this is the only place that holds the connection, so it is also where a file that hangs is noticed, for every
+# .json file: no bytes for STALL_MS (15 s), for it or any other, ends that request and starts a new one, TRIES (3) requests
+# in all. A slow file that keeps arriving is never cut off before LIMIT_MS (3 minutes). The error of a file given up on
+# carries `stalled`, so a caller with retries of its own (product-data.js) does not start over. DDFFilesLoading() says how
+# many files are on their way; ddf-engine.js waits for them.
 FETCH_SHARE_SHIM = r"""  <script>
   (function () {
     var nativeFetch = window.fetch && window.fetch.bind(window);
     if (!nativeFetch) return;
+    var STALL_MS = 15000, TRIES = 3, LIMIT_MS = 180000;
     var shared = new Map();  // key: {p: Promise<Response>}
     var failed = {};         // keys whose last request broke: the next one skips the browser cache
+    var loading = 0, heard = 0;   // files on their way; pieces of any file received
+    window.DDFFilesLoading = function () { return loading; };
     // A broken request must not answer the next caller: drop it, unless a newer one already took its place.
     function forget(key, entry) {
       if (shared.get(key) !== entry) return;
       shared.delete(key);
       failed[key] = true;
+    }
+    // One request, read to its end here. A caller gets the whole file or an error, never a body that can still stop.
+    function request(key, fresh, until) {
+      return new Promise(function (resolve, reject) {
+        var ctrl = window.AbortController ? new AbortController() : null;
+        var step = Math.min(1000, STALL_MS / 5), quiet = 0, last = Date.now(), before = heard;
+        // Counts time the page is awake: a phone that slept, or a busy script, is not a stalled file.
+        var timer = setInterval(function () {
+          var now = Date.now(), awake = Math.max(0, Math.min(now - last, step * 2));
+          last = now; until.left -= awake;
+          // While another file is arriving, this one may only be waiting its turn on a slow connection.
+          if (heard === before) quiet += awake; else { quiet = 0; before = heard; }
+          if (quiet < STALL_MS && until.left > 0) return;
+          end();
+          var error = new Error(key + (until.left > 0 ? ": no data for " + STALL_MS + " ms" : ": not complete after " + LIMIT_MS + " ms"));
+          error.stalled = true;
+          reject(error);
+          if (ctrl) ctrl.abort();
+        }, step);
+        function end() { clearInterval(timer); }
+        var init = {};
+        // "reload": Chrome holds a second request for an address while the first one still hangs, unless it skips the cache.
+        if (fresh) init.cache = "reload";
+        if (ctrl) init.signal = ctrl.signal;
+        nativeFetch(key, init).then(function (response) {
+          heard += 1;
+          if (!response.ok || !response.body || !response.body.getReader) return response;
+          var reader = response.body.getReader(), parts = [];
+          return reader.read().then(function next(part) {
+            if (part.done) return new Response(new Blob(parts), { status: response.status, statusText: response.statusText, headers: response.headers });
+            heard += 1;
+            parts.push(part.value);
+            return reader.read().then(next);
+          });
+        }).then(function (whole) { end(); resolve(whole); }, function (error) { end(); reject(error); });
+      });
+    }
+    function download(key) {
+      var until = { left: LIMIT_MS }, tries = 1;
+      return request(key, failed[key], until).catch(function again(error) {
+        if (!error.stalled || until.left <= 0 || tries >= TRIES) throw error;
+        tries += 1;
+        return request(key, true, until).catch(again);
+      });
     }
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
@@ -105,15 +157,14 @@ FETCH_SHARE_SHIM = r"""  <script>
       var key = new URL(url, document.baseURI).href;
       if (!shared.has(key)) {
         var fresh = { p: null };
-        // "reload": Chrome holds a second request for an address while the first one still hangs, unless it skips the cache.
-        fresh.p = (failed[key] ? nativeFetch(key, { cache: "reload" }) : nativeFetch(key)).then(
+        loading += 1;
+        fresh.p = download(key).then(
           function (response) {
-            if (!response.ok) { forget(key, fresh); return response; }
-            // The headers came, but the connection can still drop partway through the file.
-            response.clone().blob().then(function () { delete failed[key]; }, function () { forget(key, fresh); });
+            loading -= 1;
+            if (response.ok) delete failed[key]; else forget(key, fresh);
             return response;
           },
-          function (error) { forget(key, fresh); throw error; }
+          function (error) { loading -= 1; forget(key, fresh); throw error; }
         );
         shared.set(key, fresh);
       }
@@ -124,7 +175,7 @@ FETCH_SHARE_SHIM = r"""  <script>
       return new Promise(function (resolve, reject) {
         var done = false;
         var abort = function () {
-          // Before the done check: a timeout while the file is arriving comes after done is set.
+          // Before the done check: a caller may give up while it is still reading its copy.
           // Callers already waiting on this request keep it; only later calls make a new one.
           forget(key, entry);
           if (done) return;

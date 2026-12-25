@@ -276,6 +276,7 @@ class EditTeamsRenderTest(unittest.TestCase):
         self.assertTrue(kept.get("pasteSettings"), "the fixture paste infers settings")
         self.assertEqual(page.evaluate("(() => { const r = " + PASTED + "; return DDF.leaguePaste.pendingFields(r.pasteSettings, r.confirmed); })()"), [],
                          "nothing the paste read waits to replace a setting")
+        page.wait_for_function("() => DDF.engine.controls()", timeout=60000)   # the engine comes after the page's load event
         self.assertEqual(page.evaluate("DDF.engine.settings()"), before)
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
