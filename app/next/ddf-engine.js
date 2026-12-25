@@ -546,13 +546,15 @@
     var why = ", because too few trade charts are still publishing.";
     var projections = inUse("ddf_value_projections", PROJECTION_NAMES), charts = inUse("ddf_value_charts", CHART_NAMES);
     var named = "the projections" + (projections.length ? " (" + projections.join(", ") + ")" : "");
+    // JEG-2174: the one source whose number outlasts its list.
+    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops him" : "";
     var text = {
       exception: "Right now " + (readerBasis ? "the default" : "it") + " is the average of the projections instead" + why,
       method: "Right now our method uses the average of " + named + why,
       pie: "Right now it splits across the projections instead" + why,
       weights: "Right now DDF Value uses the projections’ weights" + why,
       nochart: "Right now no trade chart is in DDF Value" + why,
-      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him. If we hold a projection back, it is left out of the average.",
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him" + kept + ". If we hold a projection back, it is left out of the average.",
       basis: "Right now the default is the average of " + named + " instead" + why,
       learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
     };

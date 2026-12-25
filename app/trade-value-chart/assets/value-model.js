@@ -1375,8 +1375,11 @@
   // razzball_outlier_reason (JEG-555).
   function projectionMissReason(source, label, player) {
     if (source === "razzball" && player && player.rz_held) {
-      return label + " projects this player, but we hold its number back: it is under 60% of the average of the other"
-        + " projections, most likely because it assumes he misses games";
+      // JEG-2174: a number kept after Razzball dropped him is held by the same rule.
+      return label + (player.rz_carried_from
+        ? " last projected this player on " + player.rz_carried_from + ", but we hold that number back: it is"
+        : " projects this player, but we hold its number back: it is")
+        + " under 60% of the average of the other projections, most likely because it assumes he misses games";
     }
     return null;
   }

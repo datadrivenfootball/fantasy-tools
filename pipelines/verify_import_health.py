@@ -714,7 +714,9 @@ def verify_source(
             else:
                 # Same vintage: "hold only on big drops" (JEG-512).
                 try:
-                    snapshot_rows = json.loads(snapshot_bytes).get("rows") or []
+                    # JEG-2174: a carried Razzball player is not in the newest save.
+                    snapshot_rows = [r for r in json.loads(snapshot_bytes).get("rows") or []
+                                     if not r.get("carried_from")]
                 except (ValueError, AttributeError):
                     snapshot_rows = []
                 drops = count_drops(
