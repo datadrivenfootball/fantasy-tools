@@ -294,6 +294,8 @@ class LiveDump(unittest.TestCase):
                               "reason": "fidelity: stored_vs_chart",
                               "hold_level": "amber"}
                        for root in pl.PROJECTIONS}
+        for root in pl.PROJECTIONS:  # a red chain hold in this week's data would stay red (JEG-2182)
+            fixture["sources"][root].pop("validationHold", None)
         held, _ = fh.apply_fidelity_holds(fixture, amber_holds, 6)
         with tempfile.TemporaryDirectory() as tmp:
             fx_path = Path(tmp) / "comparison-sources-data.json"

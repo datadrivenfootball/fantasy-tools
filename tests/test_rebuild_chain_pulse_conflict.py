@@ -117,6 +117,15 @@ class RedHoldsDecideTest(unittest.TestCase):
         built["sources"]["cbsros"]["validationHold"] = {"reason": "JEG-479: value check", "hold_level": "red"}
         self.assertTrue(publishes({}, {"draftsharks": later(RAZZBALL_RED)}, built))
 
+    def test_a_red_the_chain_already_holds_publishes(self):
+        """JEG-2182: the chain's red stays in force, so the pulse's red changes nothing. Its amber neither."""
+        built = {"sources": copy.deepcopy(SECTIONS)}
+        built["sources"]["razzball"]["validationHold"] = {"reason": "chain hold: review hold", "root": "razzball"}
+        for now in ({"razzball": RAZZBALL_RED}, {"razzball": later(RAZZBALL_RED, hold_level="amber")}, {}):
+            with self.subTest(now=now.get("razzball", {}).get("hold_level")):
+                self.assertTrue(publishes({}, now, built))
+        self.assertFalse(publishes({}, {"fantasycalc": FANTASYCALC_RED}, built))  # another source still counts
+
     def test_unreadable_input_regenerates(self):
         with tempfile.TemporaryDirectory() as td:
             good_pulse, good_fixture = Path(td) / "p.json", Path(td) / "f.json"
@@ -137,12 +146,14 @@ class RedHoldsDecideTest(unittest.TestCase):
 class PublishStepTest(unittest.TestCase):
     """The workflow's own step, with the real comparison script."""
 
-    def run_step(self, holds_then, holds_now, other=None, fixture=None):
+    def run_step(self, holds_then, holds_now, other=None, fixture=None, late_holds=None):
         built = fixture if fixture is not None else json.dumps(built_under(holds_then))
         real = str(ROOT / "pipelines" / "pulse_conflict.py")
         script = f"import runpy\nrunpy.run_path({real!r}, run_name='__main__')\n"
         pushed = {PULSE: json.dumps({"holds": holds_now}), **(other or {})}
-        return built, pushed, scenario(WORKFLOW, pushed, fixture=built, scripts={"pipelines/pulse_conflict.py": script})
+        late = None if late_holds is None else {PULSE: json.dumps({"holds": late_holds})}
+        return built, late or pushed, scenario(WORKFLOW.replace("sleep 10", "sleep 0"), pushed, fixture=built,
+                                               scripts={"pipelines/pulse_conflict.py": script}, late_push=late)
 
     def test_a_measurement_only_pulse_no_longer_voids_the_run(self):
         built, pushed, r = self.run_step({"razzball": RAZZBALL_RED},
@@ -161,6 +172,23 @@ class PublishStepTest(unittest.TestCase):
 
     def test_a_new_red_hands_off(self):
         self.assert_hands_off(self.run_step({}, {"razzball": RAZZBALL_RED})[2])
+
+    def test_a_pulse_between_push_tries_is_judged_too(self):
+        """The first push is rejected because a pulse landed after the fetch; the next try compares that pulse."""
+        built, late, r = self.run_step({"razzball": RAZZBALL_RED}, {"razzball": RAZZBALL_RED},
+                                       late_holds={"razzball": later(RAZZBALL_RED), "cbsros": CBSROS_AMBER})
+        self.assertEqual(r["rc"], 0, r["log"])
+        self.assertIn("rejected", r["log"])
+        self.assertEqual(r["log"].count("does not void this run"), 2, r["log"])
+        self.assertIsNone(r["dispatch"], r["log"])
+        self.assertEqual(r["remote_fixture"], built)
+        self.assertEqual(r["remote_files"][PULSE], late[PULSE])
+        self.assertIn("pushed=true", r["outputs"])
+
+    def test_a_new_red_between_push_tries_hands_off(self):
+        _, _, r = self.run_step({}, {}, late_holds={"razzball": RAZZBALL_RED})
+        self.assertIn("rejected", r["log"])
+        self.assert_hands_off(r)
 
     def test_another_input_still_hands_off(self):
         self.assert_hands_off(self.run_step({}, {}, other={"config/x.json": "{}"})[2])

@@ -682,12 +682,16 @@ jobs:
             #     status): main's report is newer, so it is kept and the rest
             #     of this run's output publishes beside it;
             #   - a rebuild input or output (fixture, week history, DDF legs,
-            #     projection inputs, config/, fidelity holds, the chain's own
-            #     dist files), or any other file this run also wrote: this
-            #     run's numbers are not the newest, so nothing is published and
-            #     a fresh run regenerates from current main (the handoff below).
+            #     projection inputs, config/, the chain's own dist files), or
+            #     any other file this run also wrote: this run's numbers are
+            #     not the newest, so nothing is published and a fresh run
+            #     regenerates from current main (the handoff below).
             #     A failed chain hands off only for a file it wrote itself: its
             #     status-only commit publishes beside newer inputs (JEG-1308);
+            #   - a newer fidelity pulse: main's pulse is kept and this run
+            #     publishes, unless the red holds it asks for differ from the
+            #     ones this run carries or cannot be compared; then a fresh
+            #     run regenerates (JEG-2179, pipelines/pulse_conflict.py);
             #   - anything else (code, docs, other reports): kept as main has
             #     it, and this run's files publish on top.
             # The publication is ONE normal commit on current main, built in a
