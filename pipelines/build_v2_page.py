@@ -90,24 +90,49 @@ FETCH_SHARE_SHIM = r"""  <script>
   (function () {
     var nativeFetch = window.fetch && window.fetch.bind(window);
     if (!nativeFetch) return;
-    var shared = new Map();
+    var shared = new Map();  // key → {p: Promise<Response>, settled: boolean}
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       if (method !== "GET" || !/\.json(\?|$)/.test(url)) return nativeFetch(input, init);
       var key = new URL(url, document.baseURI).href;
       if (!shared.has(key)) {
-        var request = nativeFetch(key).catch(function (error) { shared.delete(key); throw error; });
-        shared.set(key, request);
+        var entry = { p: null, settled: false };
+        entry.p = nativeFetch(key).then(
+          function (response) {
+            entry.settled = true;
+            // HTTP error: forget so the next caller makes a fresh request.
+            if (!response.ok && shared.get(key) === entry) shared.delete(key);
+            return response;
+          },
+          function (error) {
+            entry.settled = true;
+            if (shared.get(key) === entry) shared.delete(key);
+            throw error;
+          }
+        );
+        shared.set(key, entry);
       }
+      var entry = shared.get(key);
       var signal = init && init.signal;
-      var mine = shared.get(key).then(function (response) { return response.clone(); });
+      var mine = entry.p.then(function (response) { return response.clone(); });
       if (!signal) return mine;
       return new Promise(function (resolve, reject) {
-        var abort = function () { reject(new DOMException("The operation was aborted.", "AbortError")); };
+        var done = false;
+        var abort = function () {
+          if (done) return;
+          done = true;
+          // Replace the shared entry so this caller's retry gets a fresh request,
+          // without breaking other callers who already hold a reference to mine.
+          if (!entry.settled && shared.get(key) === entry) shared.delete(key);
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        };
         if (signal.aborted) return abort();
-        signal.addEventListener("abort", abort, {once: true});
-        mine.then(resolve, reject);
+        signal.addEventListener("abort", abort, { once: true });
+        mine.then(
+          function (r) { if (!done) { done = true; resolve(r); } },
+          function (e) { if (!done) { done = true; reject(e); } }
+        );
       });
     };
   })();

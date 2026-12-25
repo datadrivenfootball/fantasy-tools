@@ -3,11 +3,12 @@
 Before the fix a blocked assets/comparison-sources-data.json left the engine unready, ddf-engine.js gave up only
 after 60 seconds, and the pie sat empty with no message. The error box (#nx-error) must show within seconds.
 
-Three cases:
+Four cases:
 1. Blocked on direct navigation to #numbers: the error box appears well inside 20 s.
 2. Blocked while Writing tab is loaded first (prefetch path / JEG-1762 boot()): the error box appears when the
    user clicks Numbers, within 20 s of clicking the tab.
 3. Successful load: data file loads normally; no error box shown.
+4. Slow load (5 s delay): data file is delayed but eventually succeeds; no error box shown.
 """
 from __future__ import annotations
 
@@ -94,6 +95,33 @@ class NumbersDataFileError(unittest.TestCase):
             )
             browser.close()
         self.assertFalse(error_visible, "a successful load must not show the error box")
+
+    def test_slow_data_file_does_not_show_error(self):
+        """Data file loads after a 5-second delay: the error box must not appear once the page renders."""
+        import time as _time
+
+        with serve() as base, self.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=chromium_executable(p), args=_render_env.HERMETIC_ARGS)
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+
+            def delay_response(route):
+                # Fetch the real file from the test server then hold it for 5 s.
+                response = route.fetch()
+                _time.sleep(5)
+                route.fulfill(response=response)
+
+            page.route("**/assets/comparison-sources-data.json*", delay_response)
+            page.goto(base + "/learn.html#numbers")
+            # Wait for the loading indicator to disappear (engine fully loaded).
+            page.wait_for_function(
+                "() => document.getElementById('nx-loading') && document.getElementById('nx-loading').hidden",
+                timeout=90000,
+            )
+            error_visible = page.evaluate(
+                "() => { var e = document.getElementById('nx-error'); return !!e && !e.hidden; }"
+            )
+            browser.close()
+        self.assertFalse(error_visible, "a slow but successful load must not show the error box")
 
 
 if __name__ == "__main__":
