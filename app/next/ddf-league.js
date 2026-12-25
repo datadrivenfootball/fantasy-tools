@@ -121,12 +121,14 @@
     return n;
   }
   // JEG-2167: does the settings' roster size come from the league or the reader? true: the import gave the lineup, the paste
-  // showed the whole lineup, or the reader changed a spot count. false: it is the standard roster nobody chose (the QB flex
-  // spot alone says nothing of the size), or a link, whose teams leave out kickers and defenses. Read by find-engine.js openSpots.
+  // showed the whole lineup, or the reader changed a spot count. false: the standard roster nobody changed, even if the reader
+  // confirmed it (a 15-spot reader clicks through too; the QB flex spot alone says nothing of the size), or a link, whose teams
+  // leave out kickers and defenses. A saved league keeps the counts as rosterRead (setup-entry.js); one saved before that has
+  // none and is judged on its settings. Read by find-engine.js openSpots.
   function sizeKnown(source, rec) {
     if (source === "link") return false;
     if (rec && rec.importSettings && rec.importSettings.roster) return true;
-    var read = (rec && rec.pasteSettings && rec.pasteSettings.roster) || {}, keys = SLOT_KEYS.concat(["K", "DST"]);
+    var read = (rec && (rec.rosterRead || (rec.pasteSettings && rec.pasteSettings.roster))) || {}, keys = SLOT_KEYS.concat(["K", "DST"]);
     if (keys.every(function (k) { return Number.isInteger(read[k]); })) return true;
     var base = DDF.engine.defaultRoster ? DDF.engine.defaultRoster() : null, now = DDF.engine.settings().roster;
     return !!base && !!now && keys.some(function (k) { return now[k] !== (Number.isInteger(read[k]) ? read[k] : base[k]); });
@@ -156,7 +158,7 @@
       var list = Array.isArray(t.entries) ? t.entries : [];
       return {index: i, name: String(t.name || ("Team " + (i + 1))), players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })), unmatched: [], count: list.length, notHeld: notHeld(list)};
     });
-    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null};
+    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws)};
   }
   // The league's settings in the link format; a pasted or saved league has none of its own, so they are the engine's.
   function engineSettings() {

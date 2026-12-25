@@ -314,8 +314,8 @@
       var lines = [], unknown = [], slots = {};
       /* JEG-2141: players also lists the reserve (IR) and taxi players, who hold no roster spot */
       var slotOf = {};
-      (r.taxi || []).forEach(function (id) { slotOf[String(id)] = "TAXI"; });
-      (r.reserve || []).forEach(function (id) { slotOf[String(id)] = "IR"; });
+      (Array.isArray(r.taxi) ? r.taxi : []).forEach(function (id) { slotOf[String(id)] = "TAXI"; });
+      (Array.isArray(r.reserve) ? r.reserve : []).forEach(function (id) { slotOf[String(id)] = "IR"; });
       (r.players || []).forEach(function (id) {
         var p = map[String(id)], line;
         if (p) lines.push(line = p[0] + " " + p[1] + (p[2] ? " " + p[2] : ""));

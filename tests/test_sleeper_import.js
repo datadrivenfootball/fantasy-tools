@@ -114,6 +114,17 @@ test("IR and taxi players are marked, and nothing else about the read changes (J
   assert.strictEqual(LP.record(out.result, "sleeper").pasteSettings, null, "an import infers no settings from its lines");
 });
 
+test("a reserve or taxi field that is not a list is ignored, never a failed import (JEG-2141)", async () => {
+  const load = r => SL.load(ID, {fetch: fakeFetch(Object.assign({}, GOOD, {[`/league/${ID}/rosters`]: r})), rows: ROWS, table: TABLE});
+  const plain = await load(FX("rosters"));
+  assert.strictEqual(plain.ok, true);
+  for (const field of ["reserve", "taxi"]) for (const bad of ["4046", 4046, {0: "4046"}, true]) {
+    const rosters = JSON.parse(JSON.stringify(FX("rosters")));
+    rosters[0][field] = bad;
+    assert.deepStrictEqual(await load(rosters), plain, `${field} = ${JSON.stringify(bad)}`);
+  }
+});
+
 test("team counts outside 8 to 14 use the closest size; TE premium is reported, not valued", () => {
   const S = DDF.sleeper;
   const lg = n => ({total_rosters: n, roster_positions: ["QB", "RB", "WR", "TE", "BN"], scoring_settings: {rec: 1}});

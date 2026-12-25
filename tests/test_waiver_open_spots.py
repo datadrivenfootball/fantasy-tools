@@ -139,6 +139,12 @@ LINKED = r"""() => {
   return [got.source, got.sizeKnown, got.teams[0].players.length, DDF.find.openSpots(got, DDF.league.myTeam(), DDF.find.context().shape)];
 }"""
 
+# where the league came from, who gave its size, and my open spots
+SPOTS = r"""() => {
+  const cur = DDF.league.current();
+  return [cur.source, cur.sizeKnown, DDF.find.openSpots(cur, DDF.league.myTeam(), DDF.find.context().shape)];
+}"""
+
 # everything the pages read off a roster, for every team
 READS = r"""() => {
   const L = DDF.league, cur = L.current(), pick = l => [l.starters.map(p => p.key), l.bench.map(p => p.key), l.starterValue, l.benchValue, l.total];
@@ -385,6 +391,48 @@ class WaiverOpenSpotsTest(unittest.TestCase):
                     self.assertEqual(errors, [])
                     page.close()
                 self.assertEqual(reads[0], reads[1], "an IR mark changed a value, starter, total or rank")
+            finally:
+                browser.close()
+
+    def _reload_saved(self, page, base, forget=False):
+        """The league as a returning reader has it: written by setup.html's own bridge(), the tab's copy gone, the page loaded again."""
+        page.goto(f"{base}/setup.html", wait_until="domcontentloaded")
+        page.wait_for_function("() => window.DDF && DDF.setupEntry && DDF.setupEntry.bridge && DDF.pastedLeague && DDF.pastedLeague()", timeout=120000)
+        self.assertEqual(page.evaluate("() => DDF.setupEntry.bridge(DDF.pastedLeague(), {replace: true})"), "written")
+        if forget:   # a league saved before rosterRead was kept
+            page.evaluate("""() => { const d = JSON.parse(localStorage['ddf.v2.workspaces']); delete d.workspaces[0].rosterRead;
+              localStorage['ddf.v2.workspaces'] = JSON.stringify(d); }""")
+        page.evaluate("() => sessionStorage.removeItem('ddf:pasted')")
+        page.goto(f"{base}/find.html", wait_until="domcontentloaded")
+        page.wait_for_function(LEAGUE_READY, timeout=120000)
+        page.wait_for_function("() => DDF.find && DDF.find.openSpots", timeout=120000)
+        return page.evaluate(SPOTS)
+
+    def test_saved_copy_keeps_who_gave_the_size(self):
+        """JEG-2167: 16 spots (the standard size), 4 rosters of 15 (mine too) and 8 of 16. The league gave the size: my spot is open."""
+        shape = {i: [""] for i in range(4, 12)}
+        size = dict(SIZE_15, BENCH=7)
+        given = {"importSettings": {"scoring": "half_ppr", "teams": 12, "superflex": False, "roster": size}}
+        whole = {"pasteSettings": {"v": 1, "roster": dict(size, SUPERFLEX=0)}}
+        partial = {"pasteSettings": {"v": 1, "roster": dict(size, SUPERFLEX=0, BENCH=6, K=None, DST=None)}}
+        cases = [("import", given, False, [True, 1], [True, 1]), ("whole lineup pasted", whole, False, [True, 1], [True, 1]),
+                 ("nobody gave it", {}, False, [False, 0], [False, 0]), ("saved before this change", given, True, [True, 1], [False, 0])]
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for name, record, forget, visit, saved in cases:
+                    with self.subTest(case=name):
+                        page, errors = self._page(browser, base, "find.html", sized_league(13, shape, **record))
+                        self.assertEqual(page.evaluate(SPOTS), ["pasted"] + visit)
+                        self.assertEqual(self._reload_saved(page, base, forget), ["saved"] + saved)
+                        self.assertEqual(errors, [])
+                        page.close()
+                # a partly read lineup is not a given size, during the visit or later
+                page, errors = self._page(browser, base, "find.html", sized_league(13, shape, **partial))
+                page.evaluate("r => { DDF.engine.apply({roster: r}); DDF.league.refresh(); }", dict(size, BENCH=6))
+                self.assertIs(page.evaluate(SPOTS)[1], False)
+                self.assertIs(self._reload_saved(page, base)[1], False)
+                self.assertEqual(errors, [])
             finally:
                 browser.close()
 

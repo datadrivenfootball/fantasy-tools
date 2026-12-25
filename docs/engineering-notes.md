@@ -141,10 +141,17 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
   (`ddf-league.js`) takes out IR and taxi players and kicker lines read twice. Nothing else on a page reads `slot`: values,
   starters, totals and tiers count IR and taxi players like any other.
 - `DDF.league.current().sizeKnown` says whether the league (an import's lineup, or a paste that showed the whole lineup) or
-  the reader (a changed spot count) gave the size. When false (the standard 16 spots nobody chose, or a link, whose teams
-  carry no K or DEF), an open spot shows only when my roster is smaller than the one at least a quarter of the teams stay
+  the reader (a changed spot count) gave the size. It is false for the standard 16 spots nobody changed, even after the
+  reader confirms them with "Looks right" (a 15-spot reader clicks through too), and for a link, even one with its own
+  settings (its teams carry no K or DEF). Then an open spot shows only when my roster is smaller than the one at least a quarter of the teams stay
   at or under. Counts alone cannot tell a full 15 beside rivals with an IR player from a 15 in a 16-spot league, so the
-  card names a drop.
+  card names a drop (kept on purpose, 2026-12-25).
+- What that costs when `sizeKnown` is false: some real open spots are hidden. In the review's simulation of PR #2807, 3 to
+  30% of them with 5% of teams a player short and no IR players (27 to 70% with IR players in a 15-spot league), and 48 to
+  82% in 15-spot leagues with 20% of teams short. A full roster read as open falls from up to 48% to at most 7%.
+- The saved copy keeps the spot counts the import or paste gave as `rosterRead` (`setup-entry.js bridge`), so a returning
+  reader gets the same `sizeKnown`. A league saved before that has none and is judged on its settings: at the standard 16
+  spots it takes the strict rule until it is entered again. It also holds no IR or taxi marks until then.
 - Slots per player reach the pages only from the Sleeper import (`reserve`, `taxi`). A pasted page prints IR on its own line,
   and `inferSettings` counts those lines, but `roster-paste.js extractPlayers` gives every player `slot: ""`, so a pasted
   IR player counts as holding a spot even when the paste had labels. The ESPN import does not mark IR either. Both errors
