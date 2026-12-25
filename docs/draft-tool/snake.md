@@ -252,6 +252,13 @@ WR-C 0.5 x (28 - 23.26) = **2.37**. Suggestions, in order:
 WR-C is worth less than RB-D but not by much; he is second on value, yet third
 here because we would bench him.
 
+## ADP column
+
+The list shows ADP after Rank when the pull has it for the league's format
+(`draft_adp_latest`, JEG-2156), with a link to Fantasy Football Calculator. It
+is the average overall pick in 12-team drafts. It is for reading only: P(gone),
+suggestions and prices do not use it. Without the data the column is left out.
+
 ## Second worked example: off the clock
 
 4 teams, plain snake, we are team 1: picks 2, 7, 10, 15. Pick 3 is on the
