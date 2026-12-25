@@ -963,7 +963,7 @@
   }
 
   var awaiting = false;   // the error is up and the engine may still come (JEG-2205)
-  function reload() { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); }
+  function reload() { $('nx-error').hidden = true; snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); }
 
   function onSnapshot() {
     var st = snap.settings;

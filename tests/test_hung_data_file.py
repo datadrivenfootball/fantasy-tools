@@ -24,7 +24,7 @@ from tests._dist_server import DIST, chromium_executable
 DETAIL = "assets/comparison-sources-data.json"
 PAGES = ("values.html", "learn.html#numbers", "team.html", "find.html", "settings.html")
 LIMITS = {
-    ".html": [("STALL_MS = 15000,", "STALL_MS = 1500,"), ("LIMIT_MS = 180000;", "LIMIT_MS = 18000;")],
+    ".html": [("STALLS = [15000, 30000, 60000]", "STALLS = [1500, 3000, 6000]"), ("LIMIT_MS = 180000;", "LIMIT_MS = 18000;")],
     "ddf-engine.js": [("limit = 60000;", "limit = 6000;"), ("waited + 15000)", "waited + 1500)")],
     "assets/product-data.js": [("FETCH_ATTEMPT_TIMEOUT_MS = 180000;", "FETCH_ATTEMPT_TIMEOUT_MS = 18000;")],
 }
@@ -97,6 +97,15 @@ def server(limits, how=None, times=0, file=DETAIL, seconds=0.0):
                         self.wfile.flush()
                         if done.wait(0.2):
                             return
+                elif broken and how == "paused_body":
+                    # Send body in 5 chunks with `seconds`-second gaps between each.
+                    # 5 chunks × 1.6 s = 8 s total, within the shortened LIMIT_MS (18 s).
+                    chunk_size = max(1, len(body) // 5)
+                    for i in range(0, len(body), chunk_size):
+                        self.wfile.write(body[i:i + chunk_size])
+                        self.wfile.flush()
+                        if done.wait(seconds):
+                            return
                 else:
                     self.wfile.write(body)
 
@@ -166,8 +175,8 @@ class HungDataFileTest(unittest.TestCase):
             for name, page, thrown, requests in self._open(stack, PAGES, how="hang", times=99):
                 with self.subTest(page=name):
                     if name in ERROR:
-                        page.wait_for_function("() => window.__errorAt !== null", timeout=15000)
-                        self.assertLess(page.evaluate("() => window.__errorAt"), 9000)
+                        page.wait_for_function("() => window.__errorAt !== null", timeout=20000)
+                        self.assertLess(page.evaluate("() => window.__errorAt"), 14000)
                     else:
                         page.wait_for_function("() => !document.body.classList.contains('league-pending')", timeout=15000)
                     page.wait_for_timeout(300)
@@ -186,6 +195,24 @@ class HungDataFileTest(unittest.TestCase):
                         page.click("#tab-ov")
                         self.assertTrue(page.evaluate("() => DDFValues.D.length > 0"))
                     self.assertEqual(thrown, [])
+
+    def test_repeated_pauses_load(self):
+        """A server that pauses 1.6 s between body chunks: attempt 1 stalls (1.5 s limit with LIMITS),
+        attempt 2 succeeds (3 s limit covers each 1.6 s gap).
+
+        Fails on 98c7b718c because all three attempts used the same STALL_MS (1.5 s shortened),
+        so every inter-chunk pause exceeded all three stall limits."""
+        with server(LIMITS, how="paused_body", times=99, file=DETAIL, seconds=1.6) as (base, requests):
+            page = self.__class__.browser.new_page(viewport={"width": 1280, "height": 900})
+            try:
+                page.goto(base + "/values.html")
+                page.wait_for_function(
+                    f"() => {{ try {{ return {READY['values.html']}; }} catch (e) {{ return false; }} }}",
+                    timeout=35000,
+                )
+            finally:
+                page.close()
+        self.assertGreaterEqual(len(requests), 2, "must have retried at least once")
 
 
 if __name__ == "__main__":

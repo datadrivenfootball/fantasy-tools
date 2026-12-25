@@ -34,7 +34,7 @@ SHIM_SCRIPT = build_v2_page.FETCH_SHARE_SHIM.strip()
 PAGE_HTML = (
     f"<!doctype html><html><head>{SHIM_SCRIPT}</head><body></body></html>"
 ).encode()
-SHORT_STALL = "STALL_MS = 1000,"
+SHORT_STALL = "STALLS = [900, 1300, 1800]"
 
 
 PAYLOAD = b'{"ok": true, "pad": "' + b"x" * 200_000 + b'"}'
@@ -43,7 +43,8 @@ PAYLOAD = b'{"ok": true, "pad": "' + b"x" * 200_000 + b'"}'
 @contextlib.contextmanager
 def _serve_shim():
     """Serve PAGE_HTML and /cut.json, /stall.json and /hang.json, whose first request breaks that way, and
-    /never.json, which always hangs, and /slow.json, which takes 3 s. /short is PAGE_HTML with a 1 s STALL_MS.
+    /never.json, which always hangs, /slow.json which takes 3 s, and /delay2.json which always takes 2 s.
+    /short is PAGE_HTML with shortened STALLS.
 
     Yields the base URL and the list of .json paths requested, in order."""
     requests: list[str] = []
@@ -54,7 +55,7 @@ def _serve_shim():
             path = self.path.split("?")[0]
             body, kind = PAGE_HTML, "text/html; charset=utf-8"
             if path == "/short":
-                body = PAGE_HTML.replace(b"STALL_MS = 15000,", SHORT_STALL.encode())
+                body = PAGE_HTML.replace(b"STALLS = [15000, 30000, 60000]", SHORT_STALL.encode())
             broken = None
             if path.endswith(".json"):
                 broken = path.strip("/")[:-len(".json")] if path not in requests else None
@@ -63,6 +64,9 @@ def _serve_shim():
             if broken == "hang" or path == "/never.json":
                 done.wait(30)
                 return
+            if path in ("/delay2.json", "/delay11.json"):
+                # Always takes N s to its first byte (before headers).
+                time.sleep(2.0 if path == "/delay2.json" else 1.1)
             self.send_response(200)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
@@ -183,7 +187,7 @@ class FetchShareShimTest(unittest.TestCase):
         self.assertLess(self._retry_after("hang", 1500), 6000)
 
     def _on_short_page(self, script):
-        self.assertEqual(PAGE_HTML.count(b"STALL_MS = 15000,"), 1)
+        self.assertEqual(PAGE_HTML.count(b"STALLS = [15000, 30000, 60000]"), 1)
         with _serve_shim() as (base, requests), self.sync_playwright() as p:
             browser = self._launch_browser(p)
             page = browser.new_page()
@@ -297,6 +301,24 @@ class FetchShareShimTest(unittest.TestCase):
             self.assertTrue(result["aborted"], "aborted caller should get AbortError")
             self.assertEqual(result["data"]["data"], 42, "other waiter must still get the data")
             browser.close()
+
+
+    def test_slow_to_first_byte_loads_on_second_attempt(self):
+        """/delay11.json always takes 1.1 s to its first byte. On the short page (STALLS=[900,1300,1800]):
+        attempt 1 stalls at 900 ms (900 ms < 1100 ms); attempt 2 succeeds (1300 ms > 1100 ms).
+
+        Fails on 98c7b718c because all attempts use the same fixed stall: attempt 2 also stalls."""
+        with _serve_shim() as (base, requests), self.sync_playwright() as p:
+            browser = self._launch_browser(p)
+            page = browser.new_page(viewport={"width": 1024, "height": 768})
+            page.goto(base + "/short")
+            result = page.evaluate("""async () => {
+                const r = await fetch('/delay11.json');
+                return (await r.json()).ok;
+            }""")
+            browser.close()
+        self.assertTrue(result, "file must load on the second attempt")
+        self.assertGreaterEqual(requests.count("/delay11.json"), 2, "must have retried")
 
 
 if __name__ == "__main__":
