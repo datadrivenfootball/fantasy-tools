@@ -1,17 +1,8 @@
-"""JEG-2171: League settings locks while the value engine loads, then fills the saved league (built dist/, Chromium).
+"""JEG-2171: League settings waits for the reader's league, and every page works with browser storage blocked (built dist/, Chromium).
 
-Problem (origin/main): until DDF.engine.ready resolves, the form shows standard (default) settings instead of the
-reader's saved league, and clicking Continue navigates without saving.
-
-Fix: form is locked (inert) and dimmed until the engine loads. The loading reason shows after 400 ms. When the engine
-finishes, the form unlocks and fills from the saved league. If the reader edits a field right after unlock the edit is
-saved. A league link in the address still wins as it always did.
-
-Failures on origin/main (pre-fix):
-  * test_form_locked_while_loading: form.inert is never set so assertTrue(False) fails.
-  * test_loading_message_after_delay: form.dataset.wait is never written so assertIn('Loading', '') fails.
-  * test_fast_load_shows_custom_league: form unlocks but custom values may not appear if DDF.league.ready fires before
-    the engine reads the saved league.
+Until the value engine loads, League settings holds its built-in form. Before this fix the form could be changed and Continue
+moved on without saving; now the form is locked and dimmed and Continue waits. The public build has the same tests in
+tests/test_public_site_render.py. The data files are held at the network, one at a time, as a slow connection holds them.
 """
 from __future__ import annotations
 
@@ -25,205 +16,208 @@ sys.path.insert(0, str(ROOT))
 
 from tests import _render_env  # noqa: E402
 
-LEAGUE_KEY = "ddf.v2.league-settings"
-# Full PPR, 12 teams, 3 WR, 2 FLEX, 1 SF, 9 bench — all different from the standard 10-team defaults.
-CUSTOM_LEAGUE = {
-    "v": 1, "scoring": "ppr", "teams": 12,
-    "roster": {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "FLEX": 2, "SUPERFLEX": 1, "K": 1, "DST": 1, "BENCH": 9},
-    "savedAt": 1700000000000,
-}
-_CUSTOM_INIT = "localStorage.setItem({!r}, JSON.stringify({!r}));".format(LEAGUE_KEY, CUSTOM_LEAGUE)
+# Every value differs from the standard league (PPR, 12 teams, 2 WR, 1 FLEX, no SUPERFLEX, 7 bench).
+ROSTER = {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "FLEX": 2, "SUPERFLEX": 1, "K": 1, "DST": 1, "BENCH": 9}
+SAVED_LEAGUE = {"v": 1, "scoring": "half_ppr", "teams": 10, "roster": ROSTER}
+FORM = ["Half PPR", "10", "3", "2", "1", "9"]   # what the form shows for it
+READ_FORM = "() => ['scoring', 'teams', 'lineup-wr', 'lineup-flex', 'lineup-sf', 'lineup-bench'].map(id => document.getElementById(id).value)"
+SAVED = "() => JSON.parse(localStorage.getItem('ddf.v2.league-settings') || 'null')"
+REASON = "document.getElementById('gate-reason').textContent"
+LOCKED = "() => document.getElementById('editor').inert && getComputedStyle(document.getElementById('editor')).opacity === '0.5'"
+CONTINUE = ".ddf-actionbar__next"   # the one on screen; it clicks #finish-setup
+MORE_BENCH = "button[aria-label='Increase BENCH']"
+FILES = ("comparison-sources-data.json", "lineup-parameters.json", "history/index.json")
+LOADING, FAILED = "Loading your league settings", "Your league settings did not load. Reload the page to try again."
 
-# Delays TradeValueProductData.initProductData() until window._release_engine() is called.
-# This freezes the engine load mid-flight after DOMContentLoaded, without touching network routes.
-_HOLD_ENGINE_INIT = """
-(function () {
-  var held = new Promise(function (resolve) { window._release_engine = resolve; });
-  Object.defineProperty(window, 'TradeValueProductData', {
-    configurable: true,
-    set: function (val) {
-      if (val && typeof val.initProductData === 'function') {
-        var realInit = val.initProductData.bind(val);
-        val.initProductData = function () { return held.then(function () { return realInit(); }); };
-      }
-      Object.defineProperty(window, 'TradeValueProductData', { value: val, configurable: true, writable: true });
-    }
-  });
-})();
-"""
-
-_ENGINE_READY = "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls()"
+PAGES = ("values", "settings", "setup", "teams", "find", "build", "team", "explore", "partners", "waivers", "learn", "connect")
+BLOCK = "Object.defineProperty(window, '%s', {get() { throw new DOMException('storage is blocked', 'SecurityError'); }});"
+# A league with one team entered this visit: the pages then look for a fuller one saved in this browser.
+ONE_TEAM = "sessionStorage.setItem('ddf:pasted', %s);" % json.dumps(json.dumps(
+    {"v": 1, "source": "manual", "me": 0, "teams": [{"name": "Mine", "players": [{"name": "Josh Allen", "pos": "QB"}]}]}))
+NOT_KEPT = "This browser is blocking site storage, so changes here will not carry over to other pages."
 
 
-class SettingsWaitRender(unittest.TestCase):
+class Rendered(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         _render_env.ensure_built()
         try:
-            from playwright.sync_api import sync_playwright, Error as PlaywrightError
+            from playwright.sync_api import Error as PlaywrightError, sync_playwright
         except Exception as exc:
             raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
         from tests._dist_server import serve
-        cls._serve = serve()
-        cls.base = cls._serve.__enter__()
-        cls._pwcm = sync_playwright()
-        cls.pw = cls._pwcm.__enter__()
+        server = serve()
+        cls.base = server.__enter__().rstrip("/")
+        cls.addClassCleanup(server.__exit__, None, None, None)
+        manager = sync_playwright()
+        cls.pw = manager.__enter__()
+        cls.addClassCleanup(manager.__exit__, None, None, None)
         try:
-            cls.browser = cls.pw.chromium.launch(
-                args=_render_env.HERMETIC_ARGS,
-                executable_path=_render_env.chromium_executable(),
-            )
+            cls.browser = cls.pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable())
         except PlaywrightError as exc:
-            cls._pwcm.__exit__(None, None, None)
-            cls._serve.__exit__(None, None, None)
             raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
+        cls.addClassCleanup(cls.browser.close)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls._pwcm.__exit__(None, None, None)
-        cls._serve.__exit__(None, None, None)
-
-    def context(self):
-        ctx = self.browser.new_context(viewport={"width": 1200, "height": 900})
-        self.addCleanup(ctx.close)
-        page = ctx.new_page()
-        page.route(
-            lambda u: not (u.startswith("http://127.0.0.1") or u.startswith("http://localhost")),
-            lambda r: r.abort(),
-        )
-        errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.errors = errors
+    def page(self, script: str = "", width: int = 1280):
+        context = self.browser.new_context(viewport={"width": width, "height": 900})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.errors, page.held, page.waiting = [], [], True
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        if script:
+            page.add_init_script(script)
         return page
 
-    def _go_fast(self, page):
-        page.goto(f"{self.base}/settings.html", wait_until="networkidle", timeout=60000)
-        page.wait_for_function(_ENGINE_READY, timeout=60000)
-        page.evaluate("() => DDF.league.ready")
+    def until(self, page, what, message: str):
+        """Wait until `what()` holds, letting the page's routes run."""
+        for _ in range(200):
+            if what():
+                return
+            page.wait_for_timeout(100)
+        self.fail(message)
 
-    def _go_held(self, page):
-        """Navigate to settings.html with the engine held before initProductData resolves."""
-        page.add_init_script(_CUSTOM_INIT)
-        page.add_init_script(_HOLD_ENGINE_INIT)
-        page.goto(f"{self.base}/settings.html", wait_until="domcontentloaded", timeout=30000)
 
-    def _release(self, page):
-        """Release the held engine and wait for it to fully load."""
-        page.evaluate("() => window._release_engine()")
-        page.wait_for_function(_ENGINE_READY, timeout=60000)
-        page.evaluate("() => DDF.league.ready")
+class SettingsWaits(Rendered):
+    def settings(self, *, hold: str = "", fail: str = "", width: int = 1280, link: str = "", clock: bool = False):
+        """League settings for a reader with SAVED_LEAGUE. `hold`: a file whose request waits in page.held; `fail`: one that
+        answers 503. Continue leaves the page only as far as an empty answer, so what was saved can be read."""
+        page = self.page("if (!localStorage.getItem('ddf.v2.league-settings')) localStorage.setItem('ddf.v2.league-settings', %s);"
+                         % json.dumps(json.dumps(SAVED_LEAGUE)), width)
+        page.route("**/team.html*", lambda route: route.fulfill(status=204, body=b""))
+        if hold:
+            page.route(lambda url: f"/{hold}" in url, lambda route: page.held.append(route) if page.waiting else route.continue_())
+        if fail:
+            page.route(lambda url: f"/{fail}" in url, lambda route: route.fulfill(status=503, body=b""))
+        if clock:
+            page.clock.install()
+        page.goto(f"{self.base}/settings.html{link}", wait_until="commit", timeout=60000)
+        page.wait_for_selector("#finish-setup", state="attached", timeout=30000)
+        return page
 
-    # --- Problem 1: form locks while engine loads ---
+    def release(self, page):
+        """Let the held file through, and every later request for it."""
+        page.waiting = False
+        for route in page.held:
+            route.continue_()
 
-    def test_form_locked_while_loading(self):
-        """While initProductData is held, the form is inert and Continue is unavailable.
+    def press(self, page, selector: str):
+        """A mouse click where the element is, whether or not it takes clicks."""
+        page.locator(selector).scroll_into_view_if_needed()
+        box = page.locator(selector).bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
-        Fails on origin/main: inert is never set so assertTrue(False) fails."""
-        page = self.context()
-        self._go_held(page)
-        page.wait_for_timeout(200)
+    def nothing_happens(self, page):
+        """Neither Continue nor the form does anything."""
+        form = page.evaluate(READ_FORM)
+        self.press(page, CONTINUE)
+        self.press(page, MORE_BENCH)
+        page.wait_for_timeout(900)   # Continue's own delay is 700 ms
+        self.assertEqual(page.evaluate(READ_FORM), form, "the form changed")
+        self.assertEqual(page.evaluate(SAVED), SAVED_LEAGUE, "a league was saved")
+        self.assertTrue(page.url.endswith("/settings.html"))
+        self.assertEqual(page.get_attribute("#finish-setup", "aria-disabled"), "true")
 
-        # KEY: form must be inert while the engine is loading.
-        self.assertTrue(
-            page.evaluate("() => !!document.getElementById('editor').inert"),
-            "Form should be inert while value engine is loading",
-        )
-        # Continue button must be gated (aria-disabled).
-        self.assertEqual(
-            page.evaluate("() => document.getElementById('finish-setup').getAttribute('aria-disabled')"),
-            "true",
-            "Continue should be aria-disabled while form is locked",
-        )
+    def saved_by_continue(self, page) -> dict:
+        page.click(CONTINUE)
+        page.wait_for_function("() => (JSON.parse(localStorage.getItem('ddf.v2.league-settings')) || {}).savedAt", timeout=5000)
+        saved = page.evaluate(SAVED)
+        return {k: saved[k] for k in ("scoring", "teams", "roster")}
 
-        # Release and verify form unlocks.
-        self._release(page)
+    def test_the_form_waits_for_the_league(self):
+        """With any one file slow, nothing can be changed or saved; then the form is the reader's league and Continue saves it."""
+        pages = [(name, self.settings(hold=name, width=width)) for name, width in zip(FILES, (1280, 375, 1280))]
+        for name, page in pages:
+            with self.subTest(name):
+                self.until(page, lambda: page.held, f"{name} was never asked for")
+                page.wait_for_function(f"() => {REASON} === {json.dumps(LOADING)}", timeout=20000)
+                page.wait_for_function(LOCKED, timeout=5000)
+                self.nothing_happens(page)
+                self.release(page)
+                page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+                self.assertEqual(page.evaluate(READ_FORM), FORM)
+                self.assertEqual(page.evaluate(REASON), "")
+                self.assertEqual(page.evaluate("getComputedStyle(document.getElementById('editor')).opacity"), "1")
+                self.assertEqual(self.saved_by_continue(page), {k: SAVED_LEAGUE[k] for k in ("scoring", "teams", "roster")})
+                self.assertEqual(page.errors, [])
 
-        self.assertFalse(
-            page.evaluate("() => !!document.getElementById('editor').inert"),
-            "Form should be unlocked after engine loads",
-        )
-        # Custom league values are shown after unlock.
-        self.assertEqual(page.evaluate("() => document.getElementById('teams').value"), "12")
-        self.assertEqual(page.evaluate("() => document.getElementById('lineup-wr').value"), "3")
-        self.assertEqual(page.evaluate("() => document.getElementById('lineup-sf').value"), "1")
-        self.assertEqual(page.evaluate("() => document.getElementById('lineup-bench').value"), "9")
+    def test_an_edit_right_after_loading_is_saved(self):
+        page = self.settings()
+        page.click(MORE_BENCH, timeout=60000)   # waits until the button takes clicks
+        self.assertEqual(page.input_value("#lineup-bench"), "10")
+        page.wait_for_timeout(500)
+        self.assertEqual(page.evaluate(READ_FORM), FORM[:5] + ["10"], "a late fill undid the change")
+        self.assertEqual(self.saved_by_continue(page), {"scoring": "half_ppr", "teams": 10, "roster": {**ROSTER, "BENCH": 10}})
 
-        self.assertFalse(page.errors, f"JS errors: {page.errors}")
+    def test_a_league_that_never_loads(self):
+        """The page says so, and still saves nothing: when a script does not arrive, and when the values never do."""
+        page = self.settings(fail="ddf-league.js")
+        page.wait_for_function(f"() => {REASON} === {json.dumps(FAILED)}", timeout=20000)
+        self.nothing_happens(page)
 
-    def test_loading_message_after_delay(self):
-        """After 400 ms the locked form shows a loading message (not a blank).
+        page = self.settings(fail=FILES[0], clock=True)
+        page.wait_for_function("() => window.DDF && DDF.league", timeout=30000)
+        self.assertNotEqual(page.evaluate(REASON), FAILED)
+        page.clock.run_for(61000)   # the engine gives up after a minute
+        page.wait_for_function(f"() => {REASON} === {json.dumps(FAILED)}", timeout=10000)
+        self.assertTrue(page.evaluate("document.getElementById('editor').inert"))
+        self.assertEqual(page.evaluate(SAVED), SAVED_LEAGUE)
 
-        Fails on origin/main: dataset.wait is never written so assertIn('Loading', '') fails."""
-        page = self.context()
-        self._go_held(page)
-        page.wait_for_timeout(600)  # past 400 ms threshold
+    def test_a_league_link_still_wins(self):
+        page = self.settings()
+        page.wait_for_function("() => DDF.link && !document.getElementById('editor').inert", timeout=60000)
+        token = page.evaluate("""() => DDF.link.encodeToken({v: 1, view: 'team', settings: {scoring: 'standard', teams: 14,
+            superflex: false, slots: [1, 2, 2, 1, 1, 6]}, teams: []})""")
+        page = self.settings(hold=FILES[1], link="#" + token if token.startswith("s=") else "#s=" + token)
+        page.wait_for_function(LOCKED, timeout=20000)
+        self.release(page)
+        page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+        self.assertEqual(page.evaluate(READ_FORM), ["Standard", "14", "2", "1", "0", "6"])
 
-        wait_text = page.evaluate("() => document.getElementById('editor').dataset.wait || ''")
-        self.assertIn(
-            "Loading",
-            wait_text,
-            f"Expected 'Loading' in dataset.wait after 600 ms, got {wait_text!r}",
-        )
 
-        self._release(page)
+class StorageBlocked(Rendered):
+    """Blocked: reading window.localStorage throws, as Chrome does when a reader blocks site data."""
+    ENGINE = "() => window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls() && DDF.engine.players().length > 100"
 
-    def test_fast_load_shows_custom_league(self):
-        """Fast load: custom league from localStorage fills the form after the engine resolves."""
-        page = self.context()
-        page.add_init_script(_CUSTOM_INIT)
-        self._go_fast(page)
+    def open_all(self, script: str, names=PAGES):
+        """The pages by name, loaded four at a time."""
+        for at in range(0, len(names), 4):
+            batch = []
+            for name in names[at:at + 4]:
+                page = self.page(script)
+                page.goto(f"{self.base}/{name}.html", wait_until="commit", timeout=60000)
+                batch.append((name, page))
+            for name, page in batch:
+                page.wait_for_load_state("load", timeout=60000)
+                if name != "setup":   # the one page without the value engine
+                    page.wait_for_function(self.ENGINE, timeout=60000)
+                page.wait_for_timeout(300)
+                yield name, page
+                page.context.close()
 
-        self.assertFalse(
-            page.evaluate("() => !!document.getElementById('editor').inert"),
-            "Form should not be inert after full load",
-        )
-        self.assertEqual(page.evaluate("() => document.getElementById('teams').value"), "12")
-        self.assertEqual(page.evaluate("() => document.getElementById('lineup-bench').value"), "9")
-        self.assertEqual(page.evaluate("() => document.getElementById('lineup-sf').value"), "1")
-        self.assertFalse(page.errors, f"JS errors: {page.errors}")
+    def test_no_page_reports_an_error(self):
+        local = BLOCK % "localStorage"
+        for label, script in (("all storage", local + BLOCK % "sessionStorage"), ("localStorage, one team entered", ONE_TEAM + local)):
+            for name, page in self.open_all(script):
+                with self.subTest(label, page=name):
+                    self.assertEqual(page.errors, [])
 
-    def test_edit_after_unlock_is_saved(self):
-        """An edit made immediately after unlock is saved when the form is submitted."""
-        page = self.context()
-        page.add_init_script(_CUSTOM_INIT)
-        self._go_fast(page)
+    def test_settings_says_changes_are_not_kept(self):
+        for name, page in self.open_all(BLOCK % "localStorage", ("settings",)):
+            page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+            status = "document.getElementById('settings-status').textContent"
+            self.assertEqual(page.evaluate(status), NOT_KEPT)
+            page.click(MORE_BENCH)
+            page.evaluate("() => { document.getElementById('settings-status').textContent = ''; document.getElementById('editor').requestSubmit(); }")
+            self.assertEqual(page.evaluate(status), NOT_KEPT)
+            self.assertEqual(page.evaluate("DDF.engine.settings().roster.BENCH"), 8, "the change applies for this visit")
+            self.assertEqual(page.errors, [])
 
-        page.fill("#lineup-bench", "10")
-        page.evaluate(
-            "() => document.getElementById('editor').dispatchEvent("
-            "new Event('submit', {bubbles: true, cancelable: true}))"
-        )
-        page.wait_for_timeout(300)
+    def test_start_fresh_clears_the_visit(self):
+        for name, page in self.open_all(ONE_TEAM + BLOCK % "localStorage", ("settings",)):
+            page.evaluate("() => DDF.startFresh.wipe({overrides: true})")
+            self.assertIsNone(page.evaluate("sessionStorage.getItem('ddf:pasted')"))
+            self.assertTrue(page.evaluate("document.title").startswith("Add your league rosters"), "it stopped half way")
 
-        status = page.evaluate("() => document.getElementById('settings-status').textContent")
-        self.assertIn("saved", status.lower(), f"Expected save confirmation, got {status!r}")
-        self.assertFalse(page.errors, f"JS errors: {page.errors}")
 
-    def test_holding_lineup_parameters_also_locks(self):
-        """Holding the engine load also locks the form (covers lineup-parameters delay).
-
-        Fails on origin/main: same as test_form_locked_while_loading."""
-        page = self.context()
-        self._go_held(page)
-        page.wait_for_timeout(200)
-
-        self.assertTrue(
-            page.evaluate("() => !!document.getElementById('editor').inert"),
-            "Form should be inert while value engine is held",
-        )
-        self._release(page)
-
-    def test_holding_history_also_locks(self):
-        """Holding the engine load also locks the form (covers history/index.json delay).
-
-        Fails on origin/main: same as test_form_locked_while_loading."""
-        page = self.context()
-        self._go_held(page)
-        page.wait_for_timeout(200)
-
-        self.assertTrue(
-            page.evaluate("() => !!document.getElementById('editor').inert"),
-            "Form should be inert while value engine is held (history not loaded)",
-        )
-        self._release(page)
+if __name__ == "__main__":
+    unittest.main()
