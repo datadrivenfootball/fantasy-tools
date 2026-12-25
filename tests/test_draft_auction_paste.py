@@ -226,5 +226,76 @@ class Tool(unittest.TestCase):
         self.assertFalse(f.exists())
 
 
+# Players with K and DEF for JEG-2214 tests.
+_K_PLAYER = {"player_key": 901, "name": "Brandon Aubrey", "pos": "K", "team": "DAL"}
+_DEF_PLAYER = {"player_key": 902, "name": "Detroit Lions", "pos": "DEF", "team": "DET"}
+_KDEF_PLAYERS = PLAYERS + [_K_PLAYER, _DEF_PLAYER]
+
+# A minimal paste with a RB, a listed K and a listed DEF all in multi-line format.
+_MULTI_RB = "Bijan Robinson\nAtl - RB\n$60\n"
+_MULTI_K = "Brandon Aubrey\nDal - K\n$2\n"
+_MULTI_DEF = "Detroit Lions\nDet - DEF\n$3\n"
+
+
+class ListedKDefMultiLine(unittest.TestCase):
+    """JEG-2214: a listed kicker or defense in multi-line format must load
+    without error; the sale goes to kdef (not sales), price and total are right.
+    Before the fix, the team-hint line "Dal - K" was misread as a new player
+    while the name line had already set a pending player, causing a parse error
+    that blocked the whole paste.
+    """
+
+    def test_listed_kicker_multi_line_ok_in_kdef(self):
+        """Listed K: name / 'Dal - K' / cost -> kdef, not sales, no error."""
+        r = parse(_MULTI_RB + _MULTI_K, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Brandon Aubrey", 2, False)])
+        self.assertFalse(any(s["key"] == str(_K_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 62)
+
+    def test_listed_def_multi_line_ok_in_kdef(self):
+        """Listed DEF: name / 'Det - DEF' / cost -> kdef, not sales, no error."""
+        r = parse(_MULTI_RB + _MULTI_DEF, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Detroit Lions", 3, False)])
+        self.assertFalse(any(s["key"] == str(_DEF_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 63)
+
+    def test_listed_kicker_multi_line_kept(self):
+        """Listed K marked Keeper still goes to kdef with keeper=True."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K\nKeeper\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertTrue(r["kdef"][0]["keeper"])
+        self.assertEqual(r["kdef"][0]["price"], 2)
+
+    def test_listed_kicker_name_only_no_team_line(self):
+        """K name line followed directly by cost (no team line) goes to sales.
+        This is existing behavior: without the team-hint line, the parser
+        matches the listed player by name and puts him in sales (pos='K').
+        The fix does not change this path.
+        """
+        r = parse(_MULTI_RB + "Brandon Aubrey\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        # Goes to sales with key 901, not kdef.
+        self.assertEqual(len(r["kdef"]), 0)
+        self.assertTrue(any(s["key"] == str(_K_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 62)
+
+    def test_skill_no_cost_then_kicker_still_errors(self):
+        """A skill player genuinely missing a cost before a listed kicker still errors."""
+        r = parse("Bijan Robinson\nBrandon Aubrey\nDal - K\n$2\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_all_three_in_full_paste_total_right(self):
+        """Listed K and DEF both multi-line, plus a skill player: total covers all three."""
+        r = parse(_MULTI_RB + _MULTI_K + _MULTI_DEF, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 2)
+        self.assertEqual(len(r["sales"]), 1)
+        self.assertEqual(r["total"], 65)  # 60 + 2 + 3
+
+
 if __name__ == "__main__":
     unittest.main()

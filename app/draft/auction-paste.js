@@ -126,7 +126,16 @@
       var isPlain = !costs.length && !TEAM_POS.test(t);
       var keeper = KEEPER.test(t.replace(TEAM_POS, " "));
       if (p && (p.key || p.kdef)) {
-        if (pending) err(pending.lineNo - 1, pending.text, "no cost before the next player");
+        if (pending) {
+          // A "Dal - K" or "Det - DEF" team-hint line after a listed K/DEF player is
+          // the multi-line position hint for that player, not a new player (JEG-2214).
+          // Mark pending.kdef so close() routes it to kdef instead of sales.
+          if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
+            pending.kdef = true;
+            return;
+          }
+          err(pending.lineNo - 1, pending.text, "no cost before the next player");
+        }
         pending = { key: p.key, name: p.name, pos: p.pos, kdef: !!p.kdef, text: t, lineNo: i + 1, keeper: keeper };
         if (costs.length) close(i, costs[costs.length - 1], t, keeper);
         return;
