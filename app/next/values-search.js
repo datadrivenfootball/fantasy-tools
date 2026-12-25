@@ -33,14 +33,18 @@ function loadMatcher(){
 
 /* ---- rows, ranks, matching ---- */
 const rows=()=>((V()&&V().D)||[]).filter(p=>POS.includes(p.pos)&&num(p.ddf));   // D is sorted by DDF Value, high to low
+/* JEG-1505: players we hold that no source prices: found by name, after every priced player; never in a rank or a band */
+const others=()=>(V()&&V().unpriced)?V().unpriced():[];
+const noClub=p=>!p.unpriced||p.rs==='Free agent'?'Free agent':'—';
+const statusOf=p=>p.team||noClub(p);
 function ranks(all){const pos={},out=new Map();all.forEach((p,i)=>{pos[p.pos]=(pos[p.pos]||0)+1;out.set(p.key,{rank:i+1,posRank:pos[p.pos]})});return out}
-function nameHits(pool,text){
+function nameHits(pool,text,exact){
  const M=S();
  if(!M){const k=text.toLowerCase();return pool.filter(p=>p.n.toLowerCase().includes(k))}
  const ranked=[];pool.forEach((p,i)=>{const r=M.rank(p.n,text);if(r!==null)ranked.push([r,i,p])});
  const qs=M.key(text).replace(/ /g,'');
  const initials=qs.length>=2&&qs.length<=5&&/^[a-z]+$/.test(qs)?pool.filter(p=>{const t=M.tokens(p.n);return t.length>=2&&t.map(w=>w[0]).join('')===qs}):[];
- if(!ranked.length&&!initials.length)return M.search(pool,text,p=>p.n);
+ if(!ranked.length&&!initials.length)return exact?[]:M.search(pool,text,p=>p.n);
  const out=ranked.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]),seen=new Set(out);
  initials.forEach(p=>{if(!seen.has(p))out.push(p)});
  return out;
@@ -52,8 +56,11 @@ function find(text){
  words.forEach(w=>{const u=w.toUpperCase();if(!pos&&POS.includes(u))pos=u;else if(!team&&teams.has(u))team=u;else rest.push(w)});
  const pool=all.filter(p=>(!pos||p.pos===pos)&&(!team||p.team===team));
  if(!rest.length)return{hits:pool,pos,team};
- let hits=nameHits(pool,rest.join(' '));
- if(!hits.length&&(pos||team)){hits=nameHits(all,words.join(' '));pos=team=null}
+ /* a name typed in full finds the unpriced player before a spelling guess at a priced one */
+ const name=rest.join(' '),more=others().filter(p=>(!pos||p.pos===pos)&&(!team||p.team===team)),sure=nameHits(pool,name,true).concat(nameHits(more,name,true));
+ let hits=sure.length?sure:nameHits(pool,name);
+ if(!hits.length)hits=nameHits(more,name);
+ if(!hits.length&&(pos||team)){hits=nameHits(all,words.join(' '));if(!hits.length)hits=nameHits(others(),words.join(' '));pos=team=null}
  return{hits,pos,team};
 }
 function comparables(key,band,scope){
@@ -62,6 +69,9 @@ function comparables(key,band,scope){
  const by={all:near,same:near.filter(p=>p.pos===me.pos),other:near.filter(p=>p.pos!==me.pos)};
  return{me,band,lo:me.ddf-band,hi:me.ddf+band,counts:{all:by.all.length,same:by.same.length,other:by.other.length},list:by[scope]||by.all};
 }
+
+/* an unpriced player has no comparables: the card shows 0.0, no rank, and the reason */
+function alone(key){const me=others().find(p=>p.key===key);return me?{me,band:st.band,lo:0,hi:0,counts:{all:0,same:0,other:0},list:[]}:null}
 
 /* ---- league marks (read only when a player is shown, never while typing) ---- */
 function owners(){
@@ -82,7 +92,7 @@ const ZERO_NOTE='<p class="vfind-empty" id="vfind-zero">This player has a DDF Va
 
 /* ---- type-ahead ---- */
 function optHTML(p,i){
- return `<li><button type="button" id="vfind-opt-${i}" data-key="${esc(p.key)}"><span><span class="vfind-pn">${esc(p.n)}</span><span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span><span class="vfind-meta">${esc(p.team||'Free agent')}</span></span><span class="vfind-num">${f1(p.ddf)}</span></button></li>`;
+ return `<li><button type="button" id="vfind-opt-${i}" data-key="${esc(p.key)}"><span><span class="vfind-pn">${esc(p.n)}</span><span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span><span class="vfind-meta">${esc(statusOf(p))}</span></span><span class="vfind-num">${f1(p.ddf)}</span></button></li>`;
 }
 function renderOpts(){
  const text=q.value.trim();
@@ -118,7 +128,7 @@ function pick(key,o){o=o||{};
  list.hidden=true;
  if(o.write!==false)writeHash(st.key,!!o.push);
  render();
- const me=st.key&&rows().find(p=>p.key===st.key);
+ const me=st.key&&(rows().find(p=>p.key===st.key)||others().find(p=>p.key===st.key));
  if(me){q.value=me.n;q.dataset.picked=me.n}
  if(o.push&&!card.hidden){const h=$('vfind-name');if(h){h.focus({preventScroll:true});card.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
 }
@@ -145,20 +155,20 @@ function shownList(c){
 function render(){
  if(!st.key){card.hidden=true;card.innerHTML='';msg.textContent='';return}
  if(!ready){card.hidden=true;msg.textContent=failed?'The values could not load. Reload the page to try again.':'Loading values…';return}
- const c=comparables(st.key,st.band,st.scope);
+ const c=comparables(st.key,st.band,st.scope)||alone(st.key);
  if(!c){card.hidden=true;card.innerHTML='';msg.textContent='That player has no DDF Value at your league settings this week, so there is nothing to compare. Search for another player.';return}
  msg.textContent='';
- const all=rows(),rk=ranks(all),own=owners(),me=c.me,r=rk.get(me.key)/*<private>*/,avg=num(me.avg)?me.avg:null/*</private>*/;
+ const all=rows(),rk=ranks(all),own=owners(),me=c.me,r=rk.get(me.key)||{}/*<private>*/,avg=num(me.avg)?me.avg:null/*</private>*/;
  const sh=shownList(c);
  const items=sh.rows.slice();let at=items.findIndex(p=>p.ddf<me.ddf);if(at<0)at=items.length;
  const lis=items.map(p=>rowHTML(p,me,rk,own.get(p.key)));lis.splice(at,0,selfHTML(me,rk,own.get(me.key)));
  const scopeName={all:'all positions',same:me.pos+' only',other:'other positions'}[st.scope];
  const empty=!c.list.length?`<p class="vfind-empty">No ${st.scope==='same'?me.pos+'s':st.scope==='other'?'players at other positions':'other players'} are within ±${st.band} points of this player’s ${f1(me.ddf)}.${st.band<BANDS[BANDS.length-1]?' Widen the band to see more.':''}</p>`:'';
  /* JEG-1814: at 0.0 the band holds every unpriced player, so the card says so instead of listing them */
- const zero=isZero(me);
- card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(cardTeam(me)||'Free agent')}${me.rs&&me.rs!=='Free agent'?` · <strong class="vfind-rs">${esc(me.rs)}</strong>`:''} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
-<dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)}${basisLabel()?', '+basisLabel():''})</small>`:basisLabel()?`<small>${basisLabel()}</small>`:''}</div><div><dt>Rank</dt><dd>#${r.rank}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${esc(me.pos)}${r.posRank}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists this player':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
-${zero?ZERO_NOTE:`<h3 class="vfind-h3" id="vfind-comp-h">Comparably valued</h3>
+ const zero=me.unpriced||isZero(me);
+ card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(cardTeam(me)||noClub(me))}${me.rs&&me.rs!=='Free agent'?` · <strong class="vfind-rs">${esc(me.rs)}</strong>`:''} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
+<dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)}${basisLabel()?', '+basisLabel():''})</small>`:basisLabel()?`<small>${basisLabel()}</small>`:''}</div><div><dt>Rank</dt><dd>${r.rank?'#'+r.rank:'—'}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${r.posRank?esc(me.pos)+r.posRank:'—'}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists this player':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
+${zero?ZERO_NOTE+(me.why?`<p class="vfind-empty" id="vfind-why">${esc(me.why)}</p>`:''):`<h3 class="vfind-h3" id="vfind-comp-h">Comparably valued</h3>
 <p class="vfind-basis" id="vfind-basis">Players within ±${st.band} DDF Value points of this player’s ${f1(me.ddf)} (${f1(Math.max(0,c.lo))} to ${f1(c.hi)}), at your league settings. DDF Value runs from 0 to 100. Gap is each player’s DDF Value minus this player’s.</p>
 <div class="vfind-ctrls">${seg('band','Band',BANDS.map(b=>[b,'±'+b,'Within plus or minus '+b+' points']),st.band)}${seg('scope','Show',[['all','All '+c.counts.all],['same',esc(me.pos)+' '+c.counts.same],['other','Other '+c.counts.other,'Other positions '+c.counts.other]],st.scope)}</div>
 ${empty}${c.list.length?`<ul class="vfind-rows" aria-labelledby="vfind-comp-h" aria-describedby="vfind-basis">${lis.join('')}</ul>`:''}

@@ -82,6 +82,8 @@
     if (entry.key !== undefined && entry.key !== null && entry.key !== "") {
       var rec = DDF.engine.player(String(entry.key));
       if (rec) return rec;
+      // JEG-1505: a key we hold but do not price is that player, never a priced one with the same name.
+      if (DDF.engine.unpriced().some(function (p) { return p.key === String(entry.key); })) return unpriced(entry.name, entry.pos);
     }
     if (entry.name) {
       var hit = F().matchNames([{name: entry.name, pos: entry.pos || ""}], ix.rows).matched[0];
