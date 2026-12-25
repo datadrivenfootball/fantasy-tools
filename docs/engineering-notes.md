@@ -329,7 +329,7 @@ seeded and two real league rosters (PR for JEG-1639).
 
 - `FETCH_SHARE_SHIM` (`pipelines/build_v2_page.py`) holds the only connection for every `.json` file on an engine page, on the
   private and the public site. Readers get clones, so a reader can neither see nor stop a request. That is why the hang is
-  caught there: no bytes for 15 s, for this file or any other, ends the request and starts a new one, three in all. A slow file
+  caught there: no bytes for 15 s (then 30 s, then 60 s) for this file or any other ends each request in turn, three in all. A slow file
   that keeps arriving gets 3 minutes. `fetch()` answers only when the whole file is in.
 - The engine reads the history index and weeks and the lineup files before its first build (`curve-widget.js init`), with no
   limit or retry of its own. Only the shim protects those.

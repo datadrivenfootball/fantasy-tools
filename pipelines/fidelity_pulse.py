@@ -2789,14 +2789,33 @@ def last_good(sources, holds: dict, site_doc: dict | None, previous: dict | None
     return out
 
 
+def red_on_a_later_save(before: dict | None, now: dict | None) -> bool:
+    """JEG-2184: this red measured a build from a later save than the last pulse's hold did. The hold step skips a build
+    from another save (fidelity_hold.apply_fidelity_holds), so the live build carries no hold until the chain runs.
+
+    Only a strictly later save counts, so one build asks once and a chain run cannot start the next one: it builds from
+    the newest save and makes none. measured_built_at must stay out of this: every rebuild moves it, and each run
+    would ask for another. A hold without a measured save covers every build. A scoped hold is about the waiting save,
+    not the live build. Amber is only a label."""
+    from fidelity_hold import later_save  # noqa: PLC0415
+    before, now = before or {}, now or {}
+    if (now.get("hold_level") or "red") != "red" or now.get("scope"):
+        return False
+    was, measured = before.get("measured_site"), now.get("measured_site")
+    return bool(was and measured and later_save(str(measured), str(was)))
+
+
 def holds_changed(holds: dict, previous: dict | None, sources) -> bool:
     """Whether the chain must run again to apply these holds: one started, ended, or changed its reason, level or
-    scope (JEG-2183: amber to red for the same reason takes the source out of DDF Value). The previous pulse is the
-    comparison, so a hold that stays as it is asks once, and a source that flips asks once per flip."""
+    scope (JEG-2183: amber to red for the same reason takes the source out of DDF Value), or a red repeats on a build
+    from a later save (JEG-2184). The previous pulse is the comparison, so a hold that stays as it is asks once, and a
+    source that flips asks once per flip."""
     def effect(by_source: dict) -> dict:
         return {k: ((v or {}).get("reason"), (v or {}).get("hold_level") or "red", (v or {}).get("scope"))
                 for k, v in by_source.items() if k in sources}
-    return effect((previous or {}).get("holds") or {}) != effect(holds)
+    before = (previous or {}).get("holds") or {}
+    return effect(before) != effect(holds) or any(
+        red_on_a_later_save(before.get(k), v) for k, v in holds.items() if k in sources)
 
 
 def run(sources=SOURCES, *, fetch: Fetcher, store, ident: Identity, site_doc, site_error, report, report_where,

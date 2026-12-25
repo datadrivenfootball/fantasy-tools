@@ -163,7 +163,8 @@ def run_ref(included: list, hidden: list, fixture: Path = FIXTURE) -> dict:
     s = fx["setting"]
     league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
                         bench=s["bench_per_team"], bench_share=s["bench_share"],
-                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"))
+                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"),
+                        pie_basis=s.get("pie_basis") or ref.DEFAULT_PIE_BASIS)
     sources = {}
     for k, v in fx["inputs"].items():
         key = RENAME.get(k, k)

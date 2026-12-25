@@ -126,8 +126,8 @@
     return [a, fc ? 'the live market, FantasyCalc' : ''].filter(Boolean).join(' and ');
   }
   /*</private>*/function pieText() {
-    return fInt(snap.pie) + (num(snap.perSlot) && Number.isInteger(snap.perSlot)
-      ? ' = ' + snap.perSlot + ' × ' + snap.settings.teams + ' teams × ' + snap.startSlots + ' starting slots' : '');
+    return fInt(snap.pie) + (num(snap.perTeam) && Number.isInteger(snap.perTeam)
+      ? ' = ' + snap.perTeam + ' × ' + snap.settings.teams + ' teams' : '');
   }
   function snapshotLine() {
     var m = snap.meta;
@@ -963,7 +963,7 @@
   }
 
   var awaiting = false;   // the error is up and the engine may still come (JEG-2205)
-  function reload() { snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); }
+  function reload() { $('nx-error').hidden = true; snap = null; loadedQuery = null; loading = null; lastRendered = ''; if (isNumbersHash()) route(); }
 
   function onSnapshot() {
     var st = snap.settings;
