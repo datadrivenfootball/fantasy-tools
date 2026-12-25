@@ -359,9 +359,12 @@ def main(argv=None) -> int:
             if pc.capture_exists(sb, "espn", season, source_week, phase, "week"):
                 cap_rep["written"] = 0
                 cap_rep["note"] = "capture for this content week and phase already stored; first one wins"
-            elif len(cap_rows) < pc.MIN_ROWS[("espn", "week")]:
-                raise RuntimeError(f"only {len(cap_rows)} capture rows planned "
-                                   f"(floor {pc.MIN_ROWS[('espn', 'week')]}); nothing written")
+            elif short := pc.espn_short_weeks(cap_rows, projs["ros_weeks"], source_week):
+                raise RuntimeError(f"capture rows planned per week {short} "
+                                   f"(floor {pc.ESPN_ROWS_PER_WEEK} a week); nothing written")
+            elif not cap_rows:
+                cap_rep["written"] = 0
+                cap_rep["note"] = "every week is played; nothing left to capture"
             else:
                 cap_rep["written"] = pc.write_capture(sb, cap_rows)
         except Exception as exc:  # noqa: BLE001 -- reported, then exit 1

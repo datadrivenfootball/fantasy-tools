@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -54,8 +55,8 @@ def run_pull(played_through: int, yards=None, **patches):
         out = []
         for tid in TEAM_IDS:
             for k in range(pulltest.PER_TEAM):
-                p = pulltest._player(f"{tid}-{k}", tid, range(1, played_through + 1) if kind == "acts" else [], [])
-                p["id"] = tid * 10 + k
+                p = pulltest._player(tid * 100 + k, tid, range(1, played_through + 1) if kind == "acts" else [], [])
+                p["id"] = tid * 100 + k
                 p["player"]["stats"] += [{"seasonId": 2026, "statSourceId": 1, "statSplitTypeId": 1, "scoringPeriodId": w,
                                           "stats": {"24": y}} for w, y in yards(tid, k).items()]
                 out.append(p)
@@ -146,7 +147,7 @@ class StoreSb:
 
     def get_all(self, table, params=""):
         if table == "players":
-            return [{"id": f"u{tid}-{k}", "player_key": tid * 10 + k, "full_name": f"Back {tid}-{k}", "position": "RB",
+            return [{"id": f"u{tid}-{k}", "player_key": tid * 100 + k, "full_name": f"Back {tid * 100 + k}", "position": "RB",
                      "active": True, "metadata": {}} for tid in TEAM_IDS for k in range(pulltest.PER_TEAM)]
         if table == "teams":
             return [{"id": tid, "abbreviation": pulltest.TEAMS[tid]} for tid in TEAM_IDS]
@@ -163,31 +164,95 @@ class StoreSb:
 
 
 class WeeklyStore(unittest.TestCase):
-    """espn-weekly-store.yml: `pull --weekly-out DIR && save`, with no week left to average."""
+    """espn-weekly-store.yml: `pull --weekly-out DIR && save` at the end of the season, against the real row floors.
+    640 players, as many as ESPN's Week 18 has (1,935 rows in 3 scoring formats)."""
 
+    PER_TEAM = 20
     # (now, games played through, week the capture is filed under). Week 17's last game is Sunday 2027-01-03.
     CLOCKS = {"week 17, played": ("2027-01-04T12:40:00+00:00", 17, 17),
               "week 18": ("2027-01-07T12:40:00+00:00", 17, 18),
               "after the season": ("2027-01-12T12:40:00+00:00", 18, 18)}
+    # Weeks left to store: the first daily run of content weeks 16, 17 and 18.
+    WEEKS_LEFT = {3: ("2026-12-23T12:40:00+00:00", 15, 16), 2: ("2026-12-30T12:40:00+00:00", 16, 17),
+                  1: ("2027-01-06T12:40:00+00:00", 17, 18)}
 
-    def store(self, now, played, **patches):
+    def setUp(self):
+        patch = mock.patch.object(pulltest, "PER_TEAM", self.PER_TEAM)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def store(self, now, played, yards=None, captured=None, **patches):
         """The two commands as the workflow chains them: (pull exit, season CSV, saver exit or None, what was posted)."""
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"DDF_NOW": now}):
-            code, rows, weekly, meta = run_pull(played, WEEKLY_OUT=Path(tmp) / "weekly", **patches)
-            self.assertEqual((rows, weekly, meta), (None, None, None))          # never an average
+            code, rows, weekly, meta = run_pull(played, yards, WEEKLY_OUT=Path(tmp) / "weekly", **patches)
+            if played >= 17:
+                self.assertEqual((rows, weekly, meta), (None, None, None))      # never an average
             if code:
                 return code, None, {}
-            sb = StoreSb(captured=played == 18)       # after the season Week 18's copies are stored already
+            # After the season Week 18's copies are stored already.
+            sb = StoreSb(captured=played == 18 if captured is None else captured)
             clock = mock.Mock(wraps=datetime, now=lambda tz=None: datetime.fromisoformat(now))
             with mock.patch.object(store, "_sb", return_value=sb), \
-                    mock.patch.dict(store.pc.MIN_ROWS, {("espn", "week"): 300}), \
-                    mock.patch.object(store, "datetime", clock), \
-                    mock.patch.object(store.pw, "floor_problems", lambda source, rows: []):
+                    mock.patch.object(store, "datetime", clock):
                 saved = store.main(["--in", str(Path(tmp) / "weekly"), "--summary", str(Path(tmp) / "s.json")])
+            self.report = json.loads((Path(tmp) / "s.json").read_text())["captures"]
             return code, saved, sb.posts
 
+    @staticmethod
+    def rows_by_week(posts):
+        return dict(Counter(r["target_week"] for r in posts.get("source_projection_captures", [])))
+
+    def test_a_full_copy_is_stored_with_3_2_and_1_weeks_left(self):
+        for left, (now, played, week) in self.WEEKS_LEFT.items():
+            with self.subTest(left=left):
+                code, saved, posts = self.store(now, played)
+                self.assertEqual((code, saved), (0, 0))
+                stored = self.rows_by_week(posts)
+                self.assertEqual(stored, dict.fromkeys(range(19 - left, 19), 1920))
+                self.assertGreaterEqual(sum(stored.values()), store.pc.min_rows("espn", "week", week))   # the later check
+
+    def test_a_short_copy_fails_with_3_2_and_1_weeks_left(self):
+        # 15 of 20 players a team: 1,440 rows a week, 4,320 for three weeks. The other floors still pass.
+        missing = lambda gone: lambda tid, k: {w: y for w, y in YARDS.items() if k < 15 or w not in gone}
+        for left, (now, played, week) in self.WEEKS_LEFT.items():
+            weeks = range(19 - left, 19)
+            for gone in (set(weeks), {18}):                    # every week short; the last week alone
+                with self.subTest(left=left, short=sorted(gone)):
+                    code, saved, posts = self.store(now, played, missing(gone))
+                    self.assertEqual((code, saved), (0, 1))
+                    self.assertEqual(self.rows_by_week(posts), {})
+                    self.assertIn(str(dict.fromkeys(sorted(gone), 1440)), self.report["error"])
+                    self.assertTrue(posts["player_game_stats"] and posts["source_weekly_projections"])   # the rest is kept
+
+    def test_a_pull_that_drops_a_week_cannot_lower_its_own_floor(self):
+        row = lambda w, n: [{"target_week": w}] * n
+        self.assertEqual(store.pc.espn_short_weeks(row(17, 1920), [17], 16), {18: 0})
+        self.assertEqual(store.pc.espn_short_weeks([], [], 16), {17: 0, 18: 0})
+        self.assertEqual(store.pc.espn_short_weeks(row(18, 1499), [18], 17), {18: 1499})
+        self.assertEqual(store.pc.espn_short_weeks(row(18, 1500), [18], 17), {})
+
+    def test_no_weeks_left_is_not_a_failure(self):
+        # Week 18's copy was never stored, and its games are over: nothing to store. The capture check still reports it.
+        now, played, week = self.CLOCKS["after the season"]
+        code, saved, posts = self.store(now, played, captured=False)
+        self.assertEqual((code, saved, self.rows_by_week(posts)), (0, 0, {}))
+        self.assertIn("nothing left to capture", self.report["note"])
+        cells = store.pc.required_cells(datetime.fromisoformat(now))
+        self.assertIn((18, "sunday"), cells)
+        self.assertIn("espn week sunday capture for content week 18: MISSING", store.pc.missing_captures({}, cells))
+
+    def test_the_stored_copies_floor_follows_the_weeks_left(self):
+        # Rows saved for content weeks 7 and 16 (12 and 3 weeks), and one week left.
+        for week, real in ((7, 21312), (16, 5778), (17, 1935), (18, 1935)):
+            floor = store.pc.min_rows("espn", "week", week)
+            count = lambda n: {"espn": {(week, "midweek", "week"): n}}
+            bad = lambda n: [p for p in store.pc.missing_captures(count(n), [(week, "midweek")]) if p.startswith("espn")]
+            with self.subTest(week=week):
+                self.assertEqual(floor, 1500 * max(1, 18 - week))
+                self.assertEqual((bad(real), len(bad(floor - 1))), ([], 1))
+
     def test_results_and_projections_are_still_stored(self):
-        players = len(TEAM_IDS) * pulltest.PER_TEAM
+        players = len(TEAM_IDS) * self.PER_TEAM
         for name, (now, played, week) in self.CLOCKS.items():
             with self.subTest(name):
                 code, saved, posts = self.store(now, played)

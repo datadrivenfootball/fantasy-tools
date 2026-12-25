@@ -116,6 +116,19 @@ def _fixture_today(fixture=None):
     return (next_week_start - __import__("datetime").timedelta(days=1)).isoformat()
 
 
+def index_problems(index, docs):
+    """Where the history index disagrees with the saved week files."""
+    problems = []
+    saved = {str(w): sorted(d["sources"]) for w, d in docs.items()}
+    listed = {w: sorted(d["sources"]) for w, d in index["weeks"].items()}
+    if listed != saved:
+        problems.append(f"index lists {listed}, the saved weeks hold {saved}")
+    want = H.window_changes(docs, index["served"])
+    if (index.get("window_changes") or {}) != want:
+        problems.append(f"index records window changes {index.get('window_changes')}, the saved weeks give {want}")
+    return problems
+
+
 def _week(n):
     return json.loads((HISTORY / f"week-{n}.json").read_text(encoding="utf-8"))
 
@@ -194,6 +207,32 @@ class WeekFileSchemaTest(unittest.TestCase):
         index = json.loads((served / "index.json").read_text(encoding="utf-8"))
         fixture = json.loads((ROOT / "data/fixtures/current/comparison-sources-data.json").read_text(encoding="utf-8"))
         self.assertEqual(index["fixture_built_at"], fixture["built_at"])
+
+    def test_index_lists_every_saved_week_source_and_window_change(self):
+        """JEG-2109: a saved week or source the index leaves out shows as no history, and a wrong window_changes hides a
+        real change or shows the change of window as player movement."""
+        path = DIST / "assets" / "history" / "index.json"
+        if not path.exists():
+            raise _render_env.unavailable("dist/ not built")
+        index, docs = json.loads(path.read_text(encoding="utf-8")), H.load_weeks(HISTORY)
+        self.assertEqual(index_problems(index, docs), [])
+        week = max(docs)
+        source = next(s for s in H.PROJECTION_FIELDS if s in docs[week]["sources"])
+        without = copy.deepcopy(index)
+        del without["weeks"][str(week)]["sources"][source]
+        wrong = {**(index.get("window_changes") or {}), str(week): {source: {"from": 1, "to": 2}}}
+        for name, broken in {
+                "a week": {**index, "weeks": {w: d for w, d in index["weeks"].items() if w != str(week - 1)}},
+                "a source": without,
+                "a change that did not happen": {**index, "window_changes": wrong}}.items():
+            with self.subTest(name):
+                self.assertEqual(len(index_problems(broken, docs)), 1)
+        # The windows end differently and nothing is recorded, on whatever the live weeks hold.
+        ends = {15: "15-18", 16: "16-17"}
+        two = {w: {"sources": {"espn": {"weeks_covered": c}}} for w, c in ends.items()}
+        none = {"weeks": {str(w): {"sources": {"espn": {}}} for w in two}, "served": {}, "window_changes": {}}
+        self.assertEqual(len(index_problems(none, two)), 1)
+        self.assertEqual(index_problems({**none, "window_changes": {"16": {"espn": {"from": 18, "to": 17}}}}, two), [])
 
 
 class AppendOnlyTest(unittest.TestCase):
