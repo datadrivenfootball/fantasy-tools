@@ -462,8 +462,7 @@
     document.body.classList.toggle('mode-any', any); document.body.classList.toggle('mode-league', !any); document.body.classList.toggle('kind-waivers', waivers);
     document.querySelectorAll('[data-only],[data-kind]').forEach(el => { el.hidden = (el.dataset.kind && el.dataset.kind !== S.kind) || (el.dataset.only && !show(el.dataset.only)); });
     $('mode-seg').hidden = L.full;
-    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
-    document.querySelectorAll('[data-pick-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pickKind === S.kind)));
+    press();
     $('roster-note').innerHTML = rosterNote();
     $('settings-line').textContent = 'Values for ' + settingsText() + '. ';
     $('charts-title').textContent = waivers ? 'Pickup charts' : 'Trade charts';
@@ -999,7 +998,14 @@
   function writeMessage() { renderOffer(); $('message').value = message(); S.dirty = false; }
 
   /* ---------- events ---------- */
-  function changed() { $('copy-status').textContent = ''; render(); }
+  function press() {
+    if (S.mode) document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
+    if (S.kind) document.querySelectorAll('[data-pick-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pickKind === S.kind)));
+  }
+  function changed() {
+    if (!L) return press();   // JEG-2222: the values are not in yet. The address keeps the choice, and init() reads it.
+    $('copy-status').textContent = ''; render();
+  }
   function wire() {
     $('copy').onclick = () => {
       if (DDF.track) DDF.track('trade-message-copied');   // JEG-1548: a fixed event name, never the message
@@ -1142,9 +1148,25 @@
   }
 
   /* ---------- start ---------- */
+  const hasLeague = () => Boolean(window.DDF && DDF.leagueMeta && DDF.leagueMeta.info());
+  /* JEG-2222: the first render() decides which parts show. The parts that ask for a league are hidden in build.html until
+     then, so a reader who has a league is never told to add it while the values load or when they do not. */
+  const noLeague = () => {
+    if (!L && !hasLeague()) document.querySelectorAll('[data-only="league-off"],[data-only="any-noleague"],[data-only="roster-off"],#wv-roster-entry').forEach(el => { el.hidden = false; });
+  };
+  const failed = err => {
+    if (err) console.error(err);
+    $('build-status').textContent = (hasLeague() ? 'The values' : 'The value engine') + ' did not load. Reload the page to try again.';
+  };
   wire();
-  if (!E()) { $('build-status').textContent = 'The value engine did not load. Reload the page to try again.'; return; }
-  E().ready.then(c => Promise.resolve(window.DDF && DDF.league && DDF.league.ready ? DDF.league.ready.catch(() => null) : null).then(() => c)).then(c => {
+  Promise.resolve(window.DDF && DDF.link && DDF.link.ready).then(noLeague, noLeague);   // a chat link's league is known once it is read
+  if (!E()) { failed(); return; }
+  let late = false;   // the page has said that the values did not load; when they come after all, it starts as usual
+  E().ready.catch(err => { late = true; failed(err); return E().arrived; }).then(c => {
+    const league = window.DDF && DDF.league;
+    return Promise.resolve(league && (late ? league.arrived : league.ready && league.ready.catch(() => null))).then(() => c);
+  }).then(c => {
+    $('build-status').textContent = '';
     C = c;
     reindex();
     const league = linkLeague(linkParams());
@@ -1155,7 +1177,7 @@
     let busy = false;
     E().on(() => { if (busy) return; busy = true; try { gainCache.clear(); reindex(); render(); } finally { busy = false; } });
     if (window.DDF && DDF.link && DDF.link.ready) DDF.link.ready.then(r => { if (r && r.source === 'link' && !r.error) { init(); requestAnimationFrame(scrollToChartsIfLinked); } });
-  }).catch(err => { console.error(err); $('build-status').textContent = 'The value engine did not load. Reload the page to try again.'; });
+  }).catch(failed);
 
   window.DDFBuild = {state: () => S, picked, rec, /*<private>*/tradeSources, chartEval, gainFor/*</private>*//*<public>tradeSources, gainFor</public>*/, league: () => L, offer: () => OFFER, offerInput, lineupSides};
 })();

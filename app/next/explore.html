@@ -213,7 +213,7 @@ function renderFailed() {
   /*<private>*/$('no-league').textContent = noRows;/*</private>*//*<public>$('no-league').hidden = true;</public>*/
   update(false);
 }
-$('select-all').onclick = () => { rows.forEach(r => { r.querySelector('input').checked = true; }); update(true); };
+$('select-all').onclick = () => { if (!rows.length) return; rows.forEach(r => { r.querySelector('input').checked = true; }); update(true); };
 const wrap = document.querySelector('.morewrap');
 const menuButton = wrap.querySelector('button');
 new MutationObserver(() => menuButton.setAttribute('aria-expanded', String(wrap.classList.contains('open')))).observe(wrap, {attributes: true, attributeFilter: ['class']});

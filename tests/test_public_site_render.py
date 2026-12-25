@@ -567,6 +567,51 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 normal.context.close()
                 late.context.close()
 
+    def test_build_a_trade_never_tells_a_reader_with_a_league_to_add_it(self):
+        """JEG-2222: while the values load, when they do not, and when they come late."""
+        from tests.test_jeg2211_team_values_fail_render import WHOLE
+        from tests.test_jeg2222_build_trade_load_render import ASKS, CARDS, LIVE, SHOWN_CARDS
+        for broken in ("grid.json", "players.json"):
+            with self.subTest(broken=broken):
+                page = self._open("build.html", qb=1, width=375, break_file=broken)
+                self._wait_note(page, FAILED_TEXT)
+                self.assertEqual(page.evaluate(ASKS), [])
+                page.context.close()
+        with self.subTest(late=True):
+            normal, late = self._open("build.html", qb=1), self._open("build.html", qb=1, hold="grid.json")
+            self._until(late, lambda: late.held and late.evaluate("!!window.DDFBuild"), "the page never asked for its values")
+            self.assertEqual(late.evaluate(ASKS), [], "told to add a league while the values load")
+            self._until(late, lambda: late.inner_text(NOTE).strip(), "it never says that it is loading")
+            self.assertEqual(late.evaluate(ASKS), [])
+            late.held[0].continue_()
+
+            def lines(p):   # the line for screen readers says once that the values are ready, after a wait
+                return [x for x in p.evaluate(WHOLE) if "The player values are ready." not in x and "data-ddf-values-state" not in x]
+            for p in (normal, late):
+                self._until(p, lambda p=p: p.evaluate(LIVE), "the page never started")
+            for _ in range(200):
+                if lines(late) == lines(normal):
+                    break
+                late.wait_for_timeout(100)
+            self.assertEqual(lines(late), lines(normal))
+        with self.subTest(league=None):   # as it was: the page asks for a league from the start
+            page = self._open("build.html", qb=1, hold="grid.json", saved=False)
+            self._until(page, lambda: page.held and page.evaluate(SHOWN_CARDS), "it does not ask for a league")
+            self.assertEqual(page.evaluate(SHOWN_CARDS), CARDS)
+            page.held[0].abort()
+            page.context.close()
+
+    def test_no_element_of_a_page_shows_when_it_is_marked_hidden(self):
+        """JEG-2223, on the public pages."""
+        from tests.test_jeg2222_build_trade_load_render import STILL_SHOWN
+        for name in HTML_PAGES:
+            if "styles.css" not in (self.pub / name).read_text(encoding="utf-8"):
+                continue
+            with self.subTest(page=name):
+                page = self._open(name, qb=1)
+                self.assertEqual(page.evaluate(STILL_SHOWN), [])
+                page.context.close()
+
     # ---- JEG-2161: the endpoint's values for a league outside the grid ----
 
     def _table(self, **changes) -> tuple[dict, str]:
