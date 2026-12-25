@@ -4,15 +4,15 @@ Branch `claude/jeg-2187-they-wording`, 2026-12-24. Jeremy's rule is from 2026-10
 number, layout or control changes.
 
 ## What changed
-- Learn (glossary and How the numbers work), Values and Find a player, Buy / Sell, Team, Partners, Pick players, the offer message,
+- Learn (glossary and How the numbers work), Values and Find a player, Buy / Sell, Team, Partners, Pick players,
   the projections notice, the values explainer and the trade value audit article.
 - `config/public_build/strings.json`: the same words in `find` and `replace`, so the public build still matches. The `decision`
   notes keep their old quotes.
-- `tests/test_jeg1130_settings_copy.py` now reads 19 reader page files and the public table for he/him/his outside comments, and
-  proves it fails on four old sentences. Eight other test files quote the new words.
+- `tests/test_jeg1130_settings_copy.py` now reads 18 reader page files and the public table for he/him/his outside comments, and
+  proves it fails on five old sentences. Eight other test files quote the new words.
 
 ## Left out
-- Build a Trade and Find a Trade (`build-trade.js`, `build.html`, `find-page.js`) until #2804 merges.
+- Build a Trade and Find a Trade (`build-trade.js`, `build-offer.js`, `build.html`, `find-page.js`) until #2804 merges.
 - `app/v2/audit-source.js` while #2787 is open. `app/v2/v2.js` and `shell.html`: readers do not see that page.
 - The draft tool (15 places), another lane's files.
 - One method note in `trade-value-audit-data.json`, written by a pipeline.

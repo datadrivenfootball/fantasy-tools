@@ -25,10 +25,10 @@ FILES = ("app/v2/overrides.js", "app/v2/league.js", "app/v2/waivers.js", "app/v2
          "app/v2/audit-pie.js", "app/values-explainer/template.html")
 PAGES = ("app/next/learn.html", "app/next/learn/numbers/numbers.js", "app/next/values.html", "app/next/values-search.js",
          "app/next/values-buysell.js", "app/next/team.html", "app/next/partners.html", "app/next/explore.html",
-         "app/next/build-offer.js", "app/next/ddf-engine.js", "app/next/settings.html", "app/next/setup.html",
+         "app/next/ddf-engine.js", "app/next/settings.html", "app/next/setup.html",
          "app/next/teams.html", "app/next/connect.html", "app/next/waivers.html", "app/next/find.html", "app/next/site.js",
          "app/next/research/trade-value-audit.html", "app/next/research/trade-value-audit.js")
-PAGE_COMMENT = re.compile(r"<!--.*?-->|/\*(?!</?(?:public|private)>).*?\*/|(?m:(?:^|(?<=[\s;{}),]))//(?!/)[^\n]*$)", re.S)
+PAGE_COMMENT = re.compile(r"<!--(?!<public>).*?-->|/\*(?!</?(?:public|private)>).*?\*/|(?m:(?:^|(?<=[\s;{}),]))//(?!/)[^\n]*$)", re.S)
 COMMENT = re.compile(r"(?m)(^|\s)//.*$")
 # A quoted copy string: "...", `...` or HTML text between tags. Comments are stripped first.
 STRINGS = re.compile(r'"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`|>([^<>]+)<')
@@ -40,7 +40,7 @@ RETIRED = {
 }
 # A bare "Our" inside a template's ${...} (the summary columns and filter rules) isn't a whole copy string.
 RETIRED_SOURCE = {"app/v2/league.js": [re.compile(r'"Our"')]}
-HE = re.compile(r"\b(he|him|his)\b", re.I)
+HE = re.compile(r"\b(he|him|his|himself)\b", re.I)
 # Each must be present: the new wording, so a revert that drops the sentence also fails.
 PRESENT = {
     "app/v2/overrides.js": ['{id: "default", text: "Default DDF Value"}', 'text: "Use the default DDF Value"',
@@ -144,6 +144,7 @@ class SettingsCopyGlossaryTests(unittest.TestCase):
         for name, (old, new) in {
             "app/next/learn.html": ("clearing it sets their start-worthy", "clearing it sets his start-worthy"),
             "app/next/learn/numbers/numbers.js": ("no source prices this player", "no source prices him"),
+            "app/next/partners.html": ("counts them at zero", "counts him at zero"),
             "app/next/values-search.js": ("This player has a DDF Value of 0.0", "He has a DDF Value of 0.0"),
             "app/next/team.html": ("counts them at zero", "counts him at zero"),
         }.items():
