@@ -44,4 +44,4 @@ Real server, real limits, Chrome, seconds until the page is ready (a scratch scr
 - A connection cut three times in a row still leaves Learn with its error, as before. That is not a hang.
 
 ### Updated 2026-12-25 (review fix)
-Growing stall limits: 15 s, 30 s, 60 s instead of 15 s for all three attempts. A server that takes 20 s to its first byte now succeeds on the second attempt (30 s > 20 s). Tests added for 2 s to first byte and repeated 1.6 s body pauses. Learn > Numbers Glossary view now clears the error on late engine arrival. engineering-notes.md updated.
+Growing stall limits: 15 s, 30 s, 60 s instead of 15 s for all three attempts. A server that takes 20 s to its first byte now succeeds on the second attempt (30 s > 20 s). Tests added for 2 s to first byte and repeated 2.2 s body pauses. Learn > Numbers Glossary view now clears the error on late engine arrival. engineering-notes.md updated.

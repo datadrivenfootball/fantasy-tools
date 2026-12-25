@@ -99,7 +99,7 @@ def server(limits, how=None, times=0, file=DETAIL, seconds=0.0):
                             return
                 elif broken and how == "paused_body":
                     # Send body in 5 chunks with `seconds`-second gaps between each.
-                    # 5 chunks × 1.6 s = 8 s total, within the shortened LIMIT_MS (18 s).
+                    # 5 chunks × 2.2 s = 11 s total, within the shortened LIMIT_MS (18 s).
                     chunk_size = max(1, len(body) // 5)
                     for i in range(0, len(body), chunk_size):
                         self.wfile.write(body[i:i + chunk_size])
@@ -197,12 +197,12 @@ class HungDataFileTest(unittest.TestCase):
                     self.assertEqual(thrown, [])
 
     def test_repeated_pauses_load(self):
-        """A server that pauses 1.6 s between body chunks: attempt 1 stalls (1.5 s limit with LIMITS),
-        attempt 2 succeeds (3 s limit covers each 1.6 s gap).
+        """A server that pauses 2.2 s between body chunks: attempt 1 stalls (1.5 s limit with LIMITS),
+        attempt 2 succeeds (3 s limit covers each 2.2 s gap).
 
         Fails on 98c7b718c because all three attempts used the same STALL_MS (1.5 s shortened),
         so every inter-chunk pause exceeded all three stall limits."""
-        with server(LIMITS, how="paused_body", times=99, file=DETAIL, seconds=1.6) as (base, requests):
+        with server(LIMITS, how="paused_body", times=99, file=DETAIL, seconds=2.2) as (base, requests):
             page = self.__class__.browser.new_page(viewport={"width": 1280, "height": 900})
             try:
                 page.goto(base + "/values.html")
