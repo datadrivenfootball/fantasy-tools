@@ -288,6 +288,8 @@
     var p = src.players[i], dest = model.teams[current], line = pendingLine;
     change(function () {
       var moved = model.teams[from].players.splice(i, 1)[0];
+      /* JEG-2141: an IR or taxi slot is the old team's: on the new team the player holds a spot */
+      if (moved.raw && moved.raw.slot) moved = Object.assign({}, moved, {raw: Object.assign({}, moved.raw, {slot: ""})});
       model.teams[from].touched = true;
       model.teams[current].players.push(moved);
       if (line !== null && model.teams[current].unmatched[line]) model.teams[current].unmatched.splice(line, 1);

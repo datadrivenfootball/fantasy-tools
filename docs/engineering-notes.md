@@ -136,6 +136,20 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - The JEG-1539 swap dropped the K/DEF steppers; JEG-1632 restored them on settings.html. Link format: `settings.kdef: [k, def]` in the JSON body, written only when not [1, 1] (absent = 1 and 1), so old links and 1/1 leagues keep their exact token. `DDF.link.kdefSlots(settings)` -> `{K, DST}` is the one mapping; every adapter (ddf-league.js toEngine, ddf-engine.js chat league, connect-entry.js, legacy-routes.js, team.html) uses it. Sleeper imports `K` and `DEF` roster positions.
 - A whole league's settings (a link) with no kdef means 1 K and 1 DEF, so a link league resets K/DST; a partial engine apply without K/DST leaves them alone.
 
+## Open roster spots: who holds one, and who gave the roster size (2026-12-24, JEG-1759 / JEG-2167 / JEG-2141)
+- `DDF.find.openSpots` (`app/next/find-engine.js`) = roster size less the lines my team holds. `team.notHeld`
+  (`ddf-league.js`) takes out IR and taxi players and kicker lines read twice. Nothing else on a page reads `slot`: values,
+  starters, totals and tiers count IR and taxi players like any other.
+- `DDF.league.current().sizeKnown` says whether the league (an import's lineup, or a paste that showed the whole lineup) or
+  the reader (a changed spot count) gave the size. When false (the standard 16 spots nobody chose, or a link, whose teams
+  carry no K or DEF), an open spot shows only when my roster is smaller than the one at least a quarter of the teams stay
+  at or under. Counts alone cannot tell a full 15 beside rivals with an IR player from a 15 in a 16-spot league, so the
+  card names a drop.
+- Slots per player reach the pages only from the Sleeper import (`reserve`, `taxi`). A pasted page prints IR on its own line,
+  and `inferSettings` counts those lines, but `roster-paste.js extractPlayers` gives every player `slot: ""`, so a pasted
+  IR player counts as holding a spot even when the paste had labels. The ESPN import does not mark IR either. Both errors
+  name a drop, never a false open spot.
+
 ## Build a Trade must read the league and the waiver list the workspace pages read (2026-11-13, JEG-1633)
 
 - Symptom (Jeremy, live, phone): "Evaluate pickup" on a Waivers Best add card opened Build a Trade in Add from waivers + My league showing "No rosters entered yet" and the "Add your roster" lock card.

@@ -23,7 +23,8 @@
  *   waiverAlternative(...)  JEG-1572: the best available players at the positions received vs the trade (see below);
  *                          searchPartner sets trade.waiver and moves a Natural fit a free pickup mostly matches to neutral
  *   group(trades, opts)    TradeValueFinder.groupTrades per class
- *   openSpots(cur, me, shape) JEG-1759: the roster spots my team really has free (league-held rosters cap the settings' size)
+ *   openSpots(cur, me, shape) JEG-1759: the roster spots my team really has free (league-held rosters cap the settings' size,
+ *                          more strictly when cur.sizeKnown is false, JEG-2167)
  *   pickups(ctx, mineEntries, candEntries, token, open?) -> TradeValueWaivers.evaluateAll output (+ dd, roster entries)
  *   pickupsByBasis(results, basis, min) JEG-1648: the pickups listed under Starter gain / Bench gain / Both (see below)
  *   pickupsLoosened(results, basis, min) JEG-1759: pickupsByBasis, loosened step by step when it lists nothing
@@ -206,6 +207,9 @@
   // largest roster at least a quarter of the teams (two or more) hold: a paste of full 15-player rosters read against the
   // 16-spot standard roster has no open spot, one rival over the size does not reopen it, and rivals a player short do not
   // close a real one. A size below my own roster says the rivals are only part entered, so the settings' spots stand.
+  // JEG-2167: when nobody gave the size (cur.sizeKnown false, ddf-league.js), a player on IR may be counted as a held spot
+  // unseen, so the cap is the smallest roster a quarter of the teams reach and an open spot shows only below it. When my
+  // roster is already past it I have none. Teams with less than half the largest roster are part entered and not counted.
   // null with no team or no size.
   function heldCount(team) {
     if (!team) return 0;
@@ -216,11 +220,17 @@
     var common = counts.filter(function (n) { return counts.filter(function (m) { return m === n; }).length >= need; });
     return common.length ? Math.max.apply(null, common) : null;
   }
+  function smallRoster(counts) {
+    var most = Math.max.apply(null, counts.concat(0));
+    var whole = counts.filter(function (n) { return n >= most / 2; }).sort(function (a, b) { return a - b; });
+    return whole.length > 1 ? whole[Math.max(2, Math.ceil(whole.length / 4)) - 1] : null;
+  }
   function openSpots(cur, me, shape) {
     var size = WV().rosterSizeOf(shape);
     if (!me || !finite(size)) return null;
     var held = ((cur && cur.teams) || []).map(heldCount).filter(function (n) { return n > 0; });
-    var mineHeld = heldCount(me), seen = leagueRoster(held);
+    var mineHeld = heldCount(me), seen = leagueRoster(held), small = cur && cur.sizeKnown === false ? smallRoster(held) : null;
+    if (small !== null) return Math.max(0, Math.min(size, small) - mineHeld);
     if (seen !== null && seen >= mineHeld) size = Math.min(size, seen);
     return Math.max(0, size - mineHeld);
   }

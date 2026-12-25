@@ -98,6 +98,22 @@ test("team names, defenses, unknown ids, settings", async () => {
   assert.deepStrictEqual(out.result.fit, {teams: 4, usedTeams: 8});
 });
 
+test("IR and taxi players are marked, and nothing else about the read changes (JEG-2141)", async () => {
+  const rosters = JSON.parse(JSON.stringify(FX("rosters")));
+  const known = rosters[0].players.filter(id => IDMAP[id] && PRICED.has(IDMAP[id])), def = rosters[0].players.find(id => /^[A-Z]{2,3}$/.test(id));
+  rosters[0].reserve = [known[0], def]; rosters[0].taxi = [known[1]];
+  rosters[1].reserve = ["99999999"]; rosters[1].taxi = null;   // an id our list does not have; Sleeper sends null for none
+  const load = r => SL.load(ID, {fetch: fakeFetch(Object.assign({}, GOOD, {[`/league/${ID}/rosters`]: r})), rows: ROWS, table: TABLE});
+  const out = await load(rosters), plain = await load(FX("rosters"));
+  const slots = t => t.players.concat(t.unmatched).filter(e => e.slot).map(e => [e.key || e.line, e.slot]);
+  assert.deepStrictEqual(slots(out.result.teams[0]).sort(), [[IDMAP[known[0]], "IR"], [IDMAP[known[1]], "TAXI"], [`x:DEF:${def}`, "IR"]].sort());
+  assert.deepStrictEqual(slots(out.result.teams[1]), [["A player not in our list yet (Sleeper id 99999999)", "IR"]]);
+  assert.deepStrictEqual(out.result.teams.slice(2).map(slots), [[], []]);
+  const bare = o => JSON.parse(JSON.stringify(o, (k, v) => (k === "slot" ? undefined : v)));
+  assert.deepStrictEqual(bare(out), bare(plain), "players, lines, counts and settings are as without the marks");
+  assert.strictEqual(LP.record(out.result, "sleeper").pasteSettings, null, "an import infers no settings from its lines");
+});
+
 test("team counts outside 8 to 14 use the closest size; TE premium is reported, not valued", () => {
   const S = DDF.sleeper;
   const lg = n => ({total_rosters: n, roster_positions: ["QB", "RB", "WR", "TE", "BN"], scoring_settings: {rec: 1}});

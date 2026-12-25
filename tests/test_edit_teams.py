@@ -184,6 +184,21 @@ class EditTeamsRenderTest(unittest.TestCase):
         self.assertEqual(sorted(lg["mine"]), sorted(["2227", "1370", free["key"]]))
         self.assertEqual(page.errors, [])
 
+    def test_a_moved_player_leaves_the_ir_slot_behind(self):
+        """JEG-2141: an IR or taxi slot is the old team's. On the new team the player holds a roster spot; undo puts it back."""
+        page = self.page(seed=seed_script(5) + """;(function(){ const r = JSON.parse(sessionStorage.getItem('ddf:pasted'));
+            if (r.slotted) return; r.slotted = 1; r.teams[2].players[0].slot = 'IR'; sessionStorage.setItem('ddf:pasted', JSON.stringify(r)); })();""")
+        self.open(page, "teams.html")
+        page.fill("#tm-find", self.label_of(page, "Puka Nacua"))
+        page.click("#tm-add")
+        page.click("#tm-move")
+        moved = page.evaluate(PASTED)["teams"][1]["players"][-1]
+        self.assertEqual([moved["key"], moved["slot"]], ["1370", ""])
+        page.click("#tm-undo")
+        back = page.evaluate(PASTED)["teams"][2]["players"][0]
+        self.assertEqual([back["key"], back["slot"]], ["1370", "IR"])
+        self.assertEqual(page.errors, [])
+
     def test_unmatched_line_find_and_remove(self):
         seed = seed_script(1).replace('"players": [{"name": "Josh Allen"',
                                       '"unmatched": [{"line": "Puka Nacua WR LA", "reason": "nomatch"}, {"line": "Bench Note", "reason": "nomatch"}], "players": [{"name": "Josh Allen"', 1)

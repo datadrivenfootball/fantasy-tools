@@ -14,8 +14,14 @@ What we guard:
 - find.html with a pasted league of full 15-player rosters (13 players + K and DEF lines kept apart): every pickup card names
   a drop, none reads "Nobody (open roster spot)".
 - DDF.find.pickupsLoosened: the asked basis and minimum when they list something; else the same basis at any gain, then Both
-  at the minimum, then Both at any gain; loosened is reported. find.html shows the loosened choice in its selects and says so.
-- Drift: the checks fail when find-engine.js is served without the league cap.
+  at the minimum, then Both at any gain; loosened is reported. find.html says what it shows in its note, and its selects keep
+  the reader's choice.
+- JEG-2167: a paste without slot labels hides who is on IR. When nobody gave the roster size (current().sizeKnown false), IR
+  players on three rivals or on my own team never turn a full roster into an open spot, on find.html and waivers.html; a
+  team really short of the others still shows one. A size the league or the reader gave is used as before.
+- JEG-2141: a player marked IR or TAXI by a league import holds no spot: 14 active players in a 15-spot league have one open
+  spot, 15 have none. The marks change no value, starter or total.
+- Drift: the checks fail when find-engine.js is served without the league cap, or without the stricter one.
 """
 from __future__ import annotations
 
@@ -49,6 +55,103 @@ def full_paste_league() -> dict:
     teams[1]["players"].append({"name": extra[0], "key": extra[3], "pos": "RB", "team": extra[2], "slot": "IR", "line": "IR " + extra[0]})
     teams[2]["players"].append({"name": "Kicker 2", "key": None, "pos": "K", "line": "K Kicker 2"})
     return {"v": 1, "source": "paste", "site": "yahoo", "me": 0, "teams": teams}
+
+
+def table_rows() -> list[list[str]]:
+    rows = [r.split("|") for r in json.loads((ROOT / "app/next/players-table-1.json").read_text())]
+    return [r for r in rows if len(r) > 3 and r[1] in ("QB", "RB", "WR", "TE") and r[3]]
+
+
+def sized_league(skill: int, extra: dict[int, list[str]] | None = None, **record) -> dict:
+    """12 teams of `skill` players plus a K and a DEF line. extra: {team index: [slot of each added RB]}, "" = no label."""
+    rows = table_rows()
+    drafted, spare = rows[:12 * skill], [r for r in rows[12 * skill:] if r[1] == "RB"]
+    entry = lambda r: {"name": r[0], "key": r[3], "pos": r[1], "team": r[2], "slot": "", "line": f"{r[0]} {r[1]} {r[2]}"}  # noqa: E731
+    teams = [{"name": "My Squad" if i == 0 else f"Team {i + 1:02d}", "players": [],
+              "unmatched": [{"line": f"K Kicker {i}", "pos": "K", "reason": "kdef"}, {"line": f"DEF Defense {i}", "pos": "DEF", "reason": "kdef"}]}
+             for i in range(12)]
+    for n, r in enumerate(drafted):
+        rnd, pos = divmod(n, 12)
+        teams[pos if rnd % 2 == 0 else 11 - pos]["players"].append(entry(r))
+    for i, slots in (extra or {}).items():
+        for slot in slots:
+            teams[i]["players"].append(dict(entry(spare.pop()), slot=slot))
+    return dict({"v": 1, "source": "paste", "site": "yahoo", "me": 0, "teams": teams}, **record)
+
+
+# the 15-spot league an import reads (1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX, K, DEF, 6 bench)
+SIZE_15 = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "BENCH": 6, "K": 1, "DST": 1}
+IMPORTED = {"source": "sleeper", "site": "sleeper", "importSettings": {"scoring": "half_ppr", "teams": 12, "superflex": False, "roster": SIZE_15}}
+
+# page, cards container, a selector for its two filters
+PICKUP_PAGES = {"find.html": ("#pickup-cards", "#pickup-basis", "#minimum-gain"), "waivers.html": ("#adds", "#adds-basis", "#adds-min")}
+
+CARDS = r"""([box, basis, min]) => {
+  const b = document.querySelector(basis), m = document.querySelector(min);
+  b.value = 'both'; m.value = '0'; m.dispatchEvent(new Event('change', {bubbles: true}));
+  const cur = DDF.league.current();
+  return {cards: [...document.querySelectorAll(box + ' [data-pickup]')].map(c => [c.dataset.drop || '', /open roster spot/.test(c.textContent)]),
+    known: cur.sizeKnown, open: DDF.find.openSpots(cur, DDF.league.myTeam(), DDF.find.context().shape),
+    overflow: document.documentElement.scrollWidth > window.innerWidth + 1};
+}"""
+
+# the size nobody gave (sizeKnown false) against the size the league or the reader gave (true), 16 settings spots
+STRICT = r"""() => {
+  const shape16 = {QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, BENCH: 7, K: 1, DST: 1};
+  const T = n => ({players: Array.from({length: n}, (_, i) => ({key: 'k' + i})), unmatched: [], notHeld: 0});
+  const run = (sizes, sizeKnown) => { const ts = sizes.map(T); return DDF.find.openSpots({teams: ts, sizeKnown}, ts[0], shape16); };
+  const of = (n, k) => Array.from({length: k}, () => n);
+  const both = sizes => [run(sizes, false), run(sizes, true)];
+  return {rivalIr: both([...of(15, 9), ...of(16, 3)]), myIr: both([15, ...of(14, 11)]), mostIr: both([...of(15, 4), ...of(16, 6), ...of(17, 2)]),
+    mixed: both([...of(15, 5), ...of(16, 4), ...of(14, 3)]), short: both([14, ...of(15, 11)]), partial: both([14, ...of(3, 11)]),
+    alone: both([15]), full: both(of(16, 12))};
+}"""
+
+# where the roster size came from: standard settings nobody touched, then the QB flex spot only, then the bench
+SOURCE = r"""() => {
+  const known = () => { DDF.league.refresh(); return DDF.league.current().sizeKnown; };
+  const out = {standard: known()};
+  DDF.engine.apply({superflexSlots: 1}); out.superflexOnly = known();
+  DDF.engine.apply({superflexSlots: 0, roster: {BENCH: 6}}); out.benchChanged = known();
+  return out;
+}"""
+
+# the same league as a returning reader has it: only the saved copy setup-entry.js bridge() writes (slots kept, K and DEF as entries)
+SAVED = r"""() => {
+  const rec = JSON.parse(sessionStorage.getItem('ddf:pasted'));
+  const teams = rec.teams.map((t, i) => ({id: 't' + i, name: t.name, entries: t.players.map(p => ({key: p.key, name: p.name, pos: p.pos, slot: p.slot}))
+    .concat(t.unmatched.map(u => ({key: 'x:' + u.pos + ':' + i, name: u.line, pos: u.pos})))}));
+  localStorage.setItem('ddf.v2.workspaces', JSON.stringify({v: 1, activeId: 'w', workspaces: [{id: 'w', name: 'L', myTeamId: 't0', teams}]}));
+  sessionStorage.removeItem('ddf:pasted');
+  DDF.league.refresh();
+  const cur = DDF.league.current();
+  return [cur.source, cur.sizeKnown, DDF.find.openSpots(cur, DDF.league.myTeam(), DDF.find.context().shape)];
+}"""
+
+# the same rosters as a link carries them: skill players only (no K or DEF, no slots), with settings that count K and DEF
+LINKED = r"""() => {
+  const cur = DDF.league.current(), st = {name: 'L', me: 0, settings: {scoring: 'half_ppr', teams: 12, superflex: false, slots: [1, 2, 2, 1, 1, 6]},
+    teams: cur.teams.map(t => ({name: t.name, players: t.players.map(p => p.name)}))};
+  DDF.link.current = () => st;
+  DDF.link.player = n => ({name: n});
+  DDF.league.refresh();
+  const got = DDF.league.current();
+  return [got.source, got.sizeKnown, got.teams[0].players.length, DDF.find.openSpots(got, DDF.league.myTeam(), DDF.find.context().shape)];
+}"""
+
+# everything the pages read off a roster, for every team
+READS = r"""() => {
+  const L = DDF.league, cur = L.current(), pick = l => [l.starters.map(p => p.key), l.bench.map(p => p.key), l.starterValue, l.benchValue, l.total];
+  return JSON.stringify({teams: cur.teams.map(t => [t.name, t.count, t.players.map(p => [p.key, p.ddf]), pick(L.lineup(t))]), table: L.leagueTable(),
+    tiers: L.positionTiers().teams.map(t => Object.values(t.positions).map(p => [p.ratio, p.tier])), rank: L.partnerRank().map(p => [p.name, p.rank, p.score]),
+    waivers: cur.waivers.map(p => p.key), settings: DDF.engine.settings()});
+}"""
+
+
+def strict_errors(page) -> list[str]:
+    want = {"rivalIr": [0, 1], "myIr": [0, 1], "mostIr": [0, 1], "mixed": [0, 1], "short": [1, 1], "partial": [2, 2], "alone": [1, 1], "full": [0, 0]}
+    got = page.evaluate(STRICT)
+    return [f"{k}: open spots [size not given, given] {got[k]}, want {v}" for k, v in want.items() if got[k] != v]
 
 
 OPEN = r"""() => {
@@ -190,6 +293,111 @@ class WaiverOpenSpotsTest(unittest.TestCase):
                 self.assertIn("Nothing met Starter gain at 999 or more, so this list shows", r[4])
                 self.assertTrue(r[5], "a full roster's pickup on waivers.html names no drop")
                 self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def _cards(self, browser, base, url, league, width=1280):
+        page, errors = self._page(browser, base, url, league, width)
+        if league.get("importSettings"):
+            page.evaluate("s => { DDF.engine.apply(s); }", league["importSettings"])   # what Next does with an import's settings
+        box, basis, minimum = PICKUP_PAGES[url]
+        page.wait_for_selector(f"{box} [data-pickup]", timeout=120000)
+        got = page.evaluate(CARDS, [box, basis, minimum])
+        self.assertTrue(got["cards"], f"{url}: no pickup cards")
+        self.assertFalse(got["overflow"], f"{url} at {width} scrolls sideways")
+        self.assertEqual(errors, [])
+        page.close()
+        return got
+
+    def test_unlabelled_ir_never_opens_a_full_roster(self):
+        """JEG-2167: the two leagues of the review, on both pages, at both widths."""
+        cases = {"15 spots, three rivals with an IR player": sized_league(13, {3: [""], 6: [""], 9: [""]}),
+                 "14 spots, my own IR player": sized_league(12, {0: [""]})}
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for name, league in cases.items():
+                    for url, width in (("find.html", 1280), ("find.html", 375), ("waivers.html", 1280), ("waivers.html", 375)):
+                        with self.subTest(case=name, page=url, width=width):
+                            got = self._cards(browser, base, url, league, width)
+                            named = sum(1 for drop, says_open in got["cards"] if drop and not says_open)
+                            self.assertEqual(named, len(got["cards"]), f"{named} of {len(got['cards'])} cards name a drop on a full roster")
+                            self.assertEqual([got["open"], got["known"]], [0, False])
+            finally:
+                browser.close()
+
+    def test_strict_cap_and_where_the_size_came_from(self):
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, errors = self._page(browser, base, "find.html", full_paste_league())
+                self.assertEqual(strict_errors(page), [])
+                self.assertEqual(page.evaluate(SOURCE), {"standard": False, "superflexOnly": False, "benchChanged": True})
+                page.close()
+                lineup = dict(SIZE_15, SUPERFLEX=0)
+                for name, record, want in (("whole lineup read", {"pasteSettings": {"v": 1, "teams": 12, "roster": lineup}}, True),
+                                           ("bench not read", {"pasteSettings": {"v": 1, "teams": 12, "roster": dict(lineup, BENCH=None)}}, False),
+                                           ("import", IMPORTED, True)):
+                    with self.subTest(size=name):
+                        page, errs = self._page(browser, base, "find.html", sized_league(13, **record))
+                        if name == "bench not read":   # what the paste did read is not the reader's change
+                            page.evaluate("r => DDF.engine.apply({roster: r})", {k: v for k, v in SIZE_15.items() if k != "BENCH"})
+                        self.assertEqual(page.evaluate("() => { DDF.league.refresh(); return DDF.league.current().sizeKnown; }"), want)
+                        self.assertEqual(errs, [])
+                        page.close()
+                page, errs = self._page(browser, base, "find.html", sized_league(13, {0: [""]}))
+                self.assertEqual(page.evaluate(LINKED), ["link", False, 14, 0], "13 and one on IR against rivals' 13 is a full roster")
+                self.assertEqual(errs, [])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def test_import_ir_and_taxi_hold_no_spot(self):
+        """JEG-2141: 15 spots, rivals full. 14 active + IR + taxi = one open spot; 15 active + IR + taxi = none."""
+        short = sized_league(13, {0: ["IR", "TAXI"], 4: ["IR"]}, **IMPORTED)
+        short["teams"][0]["players"].pop(12)   # my last drafted player: 12 + K + DEF hold a spot
+        full = sized_league(13, {0: ["IR", "TAXI"], 4: ["IR"]}, **IMPORTED)
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for url in PICKUP_PAGES:
+                    with self.subTest(page=url):
+                        got = self._cards(browser, base, url, short, 375 if url == "waivers.html" else 1280)
+                        self.assertEqual([got["open"], got["known"]], [1, True])
+                        self.assertTrue(all(says_open for _, says_open in got["cards"]), "a real open spot must show")
+                        got = self._cards(browser, base, url, full)
+                        self.assertEqual(got["open"], 0)
+                        self.assertTrue(all(drop and not says_open for drop, says_open in got["cards"]), "a full roster must name a drop")
+                page, errors = self._page(browser, base, "find.html", short)
+                page.evaluate("s => { DDF.engine.apply(s); }", short["importSettings"])
+                self.assertEqual(page.evaluate(SAVED), ["saved", True, 1], "the saved copy counts IR and taxi the same way")
+                self.assertEqual(errors, [])
+                page.close()
+                # the marks are only about roster spots: nothing else the pages read may move
+                reads = []
+                for slot in ("IR", ""):
+                    league = json.loads(json.dumps(full))
+                    for t in league["teams"]:
+                        for p in t["players"]:
+                            p["slot"] = slot if p["slot"] else ""
+                    page, errors = self._page(browser, base, "team.html", league)
+                    reads.append(page.evaluate(READS))
+                    self.assertEqual(errors, [])
+                    page.close()
+                self.assertEqual(reads[0], reads[1], "an IR mark changed a value, starter, total or rank")
+            finally:
+                browser.close()
+
+    def test_guard_fails_without_the_strict_cap(self):
+        src = (DIST / "find-engine.js").read_text()
+        needle = "if (small !== null) return Math.max(0, Math.min(size, small) - mineHeld);"
+        self.assertIn(needle, src)
+        with serve(DIST, {"find-engine.js": src.replace(needle, "").encode()}) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                page, _ = self._page(browser, base, "find.html", full_paste_league())
+                errors = strict_errors(page)
+                self.assertTrue(any("rivalIr" in e for e in errors) and any("myIr" in e for e in errors), errors)
             finally:
                 browser.close()
 
