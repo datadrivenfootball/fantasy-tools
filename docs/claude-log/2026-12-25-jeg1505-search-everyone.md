@@ -39,7 +39,7 @@ The new rows stay out of the rank range, so they do not trigger it.
   under "Not priced" and the roster counts one more.
 - `tests/test_search_everyone_render.py` (registry `search_everyone`) passes at 1280 and 375 px, and fails on the build
   before this change. It picks its players by roster status, not by name.
-- `test_public_engine_parity`, `test_public_build`, `test_public_privacy`, `test_public_site_render`: pass.
+- `test_public_engine_parity`, `test_public_build`, `test_public_privacy`: pass.
 - The modules for the pages touched were run. Eleven had failures, and the same tests fail on the build before this change:
   build_waiver_board, build_lineup_card_render, values_chart_your_stars_render, values_page_engine_parity,
   search_players_universe, injury_flag_render, team_partners_estimates, basis_overrides_render, waivers_view_render,
@@ -49,3 +49,27 @@ The new rows stay out of the rank range, so they do not trigger it.
 
 - That those eleven pass on the pinned test snapshot. They were not run on it here.
 - The whole page suite was not run.
+
+### After the review of efa4caa8e
+
+**Blocker fixed.** In Build a Trade, Add from waivers looked up the drop and the add among priced players only. On the main
+build an unpriced drop left every add unevaluated, with a false "No DDF Value for" line. The public build listed such a
+player under Starters and called them unevaluated as an add. One lookup (`waiverRow`) now serves the drop, the add, the
+bench and the suggestion, in both builds. A name entered on Waivers also reaches the available list here.
+
+**Correction.** The first version of this log said `test_public_site_render` passed. It had skipped every test, because
+`dist-public/` was not built. It was run properly this time.
+
+**Verified (check named)**
+- `test_search_everyone_render`: 14 pass. With `build-trade.js` from efa4caa8e, the two new Build a Trade tests fail.
+- `test_public_site_render` on a one-setting public build, with `PUBLIC_BUILD_REQUIRED=1`: 36 pass. Its new test fails on
+  a public build of efa4caa8e.
+- With injured reserve players removed from the choice, the new tests pass and the one check that needs them is skipped.
+- Build a Trade text is identical to efa4caa8e in both builds with no league, a 12-team league, and that league
+  holding one unpriced player.
+
+**No reason text on the public build.** "No chart or projection prices this player." names no source, but
+`pipelines/public_privacy.py` rejects "chart" in reader text outside a few drawing phrases. The rule was left as it is.
+
+**Known gap.** In My league, Build a Trade does not list an unpriced rostered player as a drop on the main build. This is
+unchanged from before JEG-1505.

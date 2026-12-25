@@ -3,8 +3,8 @@
 Jeremy, 2026-11-04: "We need a way of including all unretired players in the universe as there will always be a few per
 season that reenter the picture." players.json held them; the live pages searched only the priced rows.
 
-The players are chosen by rule from the build under test (three on injured reserve, one free agent, one with no status,
-whichever of these the week has), never by name, so a data update cannot empty the test. Each test checks one promise:
+The players are chosen by rule from the build under test (three with a roster status, those on injured reserve first, one
+free agent and one with no status, whichever of these the week has), never by name, so a data update cannot empty the test. Each test checks one promise:
   - a search finds them, after every priced player, once, and shows DDF Value 0.0, dashes and the reason;
   - they are in no value list, league total or suggestion;
   - a priced player with the same name always wins in a pick list, and the league paste reads as before.
@@ -30,9 +30,66 @@ CHOOSE = r"""() => {
   const list = [...all.values()].filter(r => /^[A-Z][a-z]+ [A-Z][a-z]{3,}$/.test(r.name)
     && !rows.some(p => p.name.split(' ').pop() === r.name.split(' ').pop())).sort((a, b) => a.player_key - b.player_key);
   const take = (n, f) => list.filter(f).slice(0, n), st = s => r => r.roster_status === s;
-  return take(3, st('injured_reserve')).concat(take(1, st('free_agent')), take(1, r => !r.roster_status))
+  const ir = list.filter(st('injured_reserve')), other = list.filter(r => r.roster_status && !ir.includes(r) && r.roster_status !== 'free_agent');
+  const held = ir.concat(other, list.filter(st('free_agent'))).slice(0, 3), rest = f => take(1, r => !held.includes(r) && f(r));
+  return held.concat(rest(st('free_agent')), rest(r => !r.roster_status))
     .map(r => ({name: r.name, key: String(r.player_key), pos: r.pos, team: r.team, status: r.roster_status, why: r.unpriced_reason}));
 }"""
+# A roster of exactly the starting spots, the two best players left over, and a priced bench player. Players come from the
+# engine's own list, a few places down it, so no name is fixed.
+WAIVER_LINES = r"""() => {
+  const shape = TradeValueCurveControls.getRosterShape(), all = DDF.engine.players().slice().sort((a, b) => b.ddf - a.ddf), free = all.slice(0, 2), left = all.slice(12), mine = [];
+  const take = (n, f) => { for (let i = 0; i < n; i++) mine.push(left.splice(left.findIndex(f), 1)[0]); };
+  ['QB', 'RB', 'WR', 'TE'].forEach(pos => take(shape[pos] || 0, p => p.pos === pos));
+  take(shape.FLEX || 0, p => p.pos !== 'QB'); take(shape.SUPERFLEX || 0, () => true);
+  const line = p => p.n + ' · ' + p.pos;
+  return {mine: mine.map(line), free: free.map(line), freeKeys: free.map(p => p.key), bench: line(left[0]), benchKey: left[0].key};
+}"""
+BOARD = r"""() => ({
+  drop: (document.querySelector('#wv-roster input:checked') || {}).value || null, text: document.querySelector('#wv-adds').innerText,
+  groups: [...document.querySelectorAll('#wv-roster > *')].map(e => e.matches('.wv-group') ? e.textContent : e.querySelector('input').value),
+  adds: [...document.querySelectorAll('#wv-adds [data-pick]')].map(b => b.dataset.pick), suggested: !!document.querySelector('#wv-roster .wv-sugg-tag'),
+})"""
+
+
+def check_waiver_drop(case, page, p):
+    """Add from waivers with an unpriced player ({name, key, pos}): as the only bench player, as the chosen drop, and as an add."""
+    lines = page.evaluate(WAIVER_LINES)
+    him = f"{p['name']} · {p['pos']}"
+
+    def paste(roster, free):
+        page.evaluate("() => { document.querySelector('#wv-roster-entry').open = true; const e = document.querySelector('#wv-entry'); if (e.hidden) document.querySelector('#wv-open-entry').click(); }")
+        for box, button, rows in (("#wv-roster-paste", "#wv-roster-add", roster), ("#wv-paste", "#wv-paste-add", free)):
+            if rows:
+                page.evaluate("() => { document.querySelector('#wv-roster-entry').open = true; }")
+                page.fill(box, "\n".join(rows))
+                page.click(button)
+
+    paste(lines["mine"] + [him], lines["free"])
+    for reloaded in (False, True):
+        if reloaded:   # the page opens with starters plus this one player
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector("#wv-adds li", timeout=60000)
+        got = page.evaluate(BOARD)
+        case.assertEqual(got["drop"], p["key"], "the only bench player is the suggested drop")
+        case.assertTrue(got["suggested"])
+        case.assertEqual(got["groups"][:3], ["Bench · DDF", p["key"], "Starters · DDF"])
+        case.assertNotIn("No DDF Value", got["text"])
+        case.assertEqual(sorted(got["adds"]), sorted(lines["freeKeys"]), "every add has its button")
+    paste([lines["bench"]], [])
+    page.check(f'#wv-roster input[value="{lines["benchKey"]}"]')
+    page.check(f'#wv-roster input[value="{p["key"]}"]')
+    got = page.evaluate(BOARD)
+    case.assertEqual((got["drop"], sorted(got["adds"])), (p["key"], sorted(lines["freeKeys"])))
+    case.assertNotIn("No DDF Value", got["text"])
+    page.click(f'#wv-adds [data-pick="{lines["freeKeys"][0]}"]')
+    case.assertIn(p["name"], page.input_value("#claim"))
+    page.click("#wv-confirm")   # he is an available player now: worth 0.0, so evaluated and no gain
+    got = page.evaluate(BOARD)
+    case.assertIn(p["key"], got["adds"])
+    case.assertNotIn("No DDF Value", got["text"])
+
+
 PASTED = "() => JSON.parse(sessionStorage.getItem('ddf:pasted'))"
 
 
@@ -85,7 +142,16 @@ class SearchEveryoneTest(unittest.TestCase):
 
     def test_the_week_has_players_to_find(self):
         self.assertGreaterEqual(len(self.players), 3, "no unpriced players by the rule: check CHOOSE against the data")
-        self.assertIn("injured_reserve", [p["status"] for p in self.players])
+        self.assertTrue(self.players[0]["status"], "no unpriced player has a roster status")
+
+    def test_an_injured_reserve_player_says_so(self):
+        p = self.players[0]
+        if p["status"] != "injured_reserve":
+            self.skipTest("no unpriced player is on injured reserve this week (expected in the off-season)")
+        page = self.open("values.html#player=" + p["key"])
+        page.wait_for_selector("#vfind-why", timeout=60000)
+        self.assertEqual(page.text_content("#vfind-card .vfind-rs"), "Injured reserve")
+        self.assertTrue(page.text_content("#vfind-why").startswith("Injured reserve"))
 
     def test_engine_keeps_them_out_of_every_list(self):
         page = self.open("find.html", sized_league(13))
@@ -116,8 +182,6 @@ class SearchEveryoneTest(unittest.TestCase):
                     stats = page.locator("#vfind-card .vfind-stats dd").all_text_contents()
                     self.assertEqual(stats, ["0.0", "—", "—", "—"])
                     self.assertEqual(page.text_content("#vfind-why"), p["why"] or "No chart or projection prices this player.")
-                    if p["status"] == "injured_reserve":
-                        self.assertEqual(page.text_content("#vfind-card .vfind-rs"), "Injured reserve")
                     self.fits(page)
             # a reload or a shared address opens the same card
             page.reload(wait_until="domcontentloaded")
@@ -162,6 +226,22 @@ class SearchEveryoneTest(unittest.TestCase):
         page.wait_for_function("n => document.querySelector('#any-get-chosen').textContent.includes(n)", arg=p["name"])
         self.assertIn("DDF 0.00", page.inner_text("#any-get-chosen"))
         self.fits(page)
+
+    def test_add_from_waivers_with_one_as_the_drop(self):
+        for width in (1280, 375):
+            with self.subTest(width=width):
+                page = self.open("build.html?waivers=1", width=width)
+                check_waiver_drop(self, page, self.players[0])
+                self.fits(page)
+
+    def test_one_entered_on_waivers_reaches_build_a_trade(self):
+        p = self.players[0]
+        page = self.open("waivers.html")
+        page.fill("#manual-name", p["name"])
+        page.click("#manual-add")
+        page.goto(self.base + "/build.html?waivers=1", wait_until="domcontentloaded")
+        page.wait_for_function("() => window.DDFBuild && !document.getElementById('waivers-ui').hidden", timeout=60000)
+        self.assertRegex(page.text_content("#wv-count"), r"^1 available player ")
 
     def test_edit_teams_and_team_assessment(self):
         p = self.players[0]

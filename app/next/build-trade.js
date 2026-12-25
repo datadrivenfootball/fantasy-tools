@@ -321,7 +321,10 @@
     return FX || null;
   }
   const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k)) || (OTHERS.has(String(k)) ? otherRow(X, String(k)) : null)).filter(Boolean) : []; };
-  const otherRow = (X, k) => X.Fd.withChartAverage([rowAny(k)], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
+  const otherRow = (X, k) => X.Fd.withChartAverage([OTHERS.get(k).row], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
+  // Add from waivers: a dropped or added player no source prices is worth 0.0 here, as shown; the public X.rows hold him without a value.
+  const waiverRow = (X, k) => (OTHERS.has(String(k)) ? otherRow(X, String(k)) : X.rows.get(String(k)));
+  const waiverRoster = X => (anyWaivers() ? myRosterKeys().map(k => waiverRow(X, k)).filter(Boolean) : rowsOf(myRosterKeys()));
   function tradeFit() {
     const X = fitBase();
     if (!X || L.me < 0 || S.partner < 0) return null;
@@ -584,7 +587,10 @@
       if (list.length) {
         const recs = E().players(), rows = recs.map(r => r.row), byRow = new Map(recs.map(r => [r.row, r]));
         const m = window.TradeValueFinder.matchNames(list.map(p => ({name: p.n, pos: p.pos || ''})), rows);
-        return m.matched.map(row => String(byRow.get(row).key)).filter(k => ROWS.has(k));
+        // JEG-1505: a name no priced player has can be a player no source prices.
+        const priced = new Set(rows.map(r => normName(r.name)));
+        const more = list.map(p => !priced.has(normName(p.n)) && OTHERS.get(OTHER_NAMES.get(normName(p.n)))).filter((o, i) => o && (!list[i].pos || list[i].pos === o.pos)).map(o => o.key);
+        return [...new Set(m.matched.map(row => String(byRow.get(row).key)).filter(k => ROWS.has(k)).concat(more))];
       }
       const cur = DDF.league && DDF.league.current ? DDF.league.current() : null;
       return cur && Array.isArray(cur.waivers) ? cur.waivers.map(r => String(r.key)).filter(k => ROWS.has(k)) : [];
@@ -604,12 +610,12 @@
     if (shared.length) return {players: shared, roster: null, inLeague: !hasEnteredList()};
     if (L.source === 'link') return {players: [], roster: null};
     const live = readLive(LIVE_CANDS);
-    return {players: Array.isArray(live) ? live.map(p => p && String(p.key)).filter(k => k && ROWS.has(k)) : [], roster: null};
+    return {players: Array.isArray(live) ? live.map(p => p && String(p.key)).filter(k => k && known(k)) : [], roster: null};
   }
   function saveWaivers(candidatesChanged) {
     try { DDF.state.set('waivers', {v: 2, source: L.source, players: W.players, roster: W.roster, inLeague: W.inLeague === true}); } catch (e) { /* this visit still has it */ }
     if (candidatesChanged && L.source !== 'link') {
-      try { localStorage.setItem(LIVE_CANDS, JSON.stringify(W.players.filter(k => ROWS.has(k)).map(k => { const r = ROWS.get(k); return {key: k, name: r.name, pos: r.pos, team: r.team || ''}; }))); } catch (e) { /* private window */ }
+      try { localStorage.setItem(LIVE_CANDS, JSON.stringify(W.players.filter(known).map(k => { const r = rowAny(k); return {key: k, name: r.name, pos: r.pos, team: r.team || ''}; }))); } catch (e) { /* private window */ }
     }
   }
   function leagueRosterKeys() { return L.me >= 0 ? (W && W.roster ? W.roster : L.teams[L.me].keys) : []; }
@@ -626,7 +632,7 @@
   function benchSet() {
     const X = fitBase();
     if (!X) return new Set();
-    try { return new Set(X.Fd.lineupValue(rowsOf(myRosterKeys()), X.shape, 'ddf_value').bench.map(r => String(r.player_key))); } catch (e) { return new Set(); }
+    try { return new Set(X.Fd.lineupValue(waiverRoster(X), X.shape, 'ddf_value').bench.map(r => String(r.player_key))); } catch (e) { return new Set(); }
   }
   /* The change in your roster's DDF Value (starters in full, bench at its weights: finder.js teamFit net, the measure
      the live Waivers tab ranks by) when you drop `drop` and add `add`. null when either has no DDF Value. */
@@ -635,9 +641,9 @@
     const id = drop + '|' + add + '|' + myRosterKeys().join(',');
     if (gainCache.has(id)) return gainCache.get(id);
     let g = null;
-    const X = fitBase(), d = X && X.rows.get(drop), a = X && X.rows.get(add);
+    const X = fitBase(), d = X && waiverRow(X, drop), a = X && waiverRow(X, add);
     if (X && d && a && finite(a.values.ddf_value)) {
-      try { g = X.Fd.teamFit({roster: rowsOf(myRosterKeys()), leaving: [d], arriving: [a]}, {shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.market || undefined, z: X.Fd.FIT_Z}, 'ddf_value').net; }
+      try { g = X.Fd.teamFit({roster: waiverRoster(X), leaving: [d], arriving: [a]}, {shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.market || undefined, z: X.Fd.FIT_Z}, 'ddf_value').net; }
       catch (e) { g = null; }
     }
     g = finite(g) ? Math.round(g * 100) / 100 : null;
@@ -650,9 +656,9 @@
     const off = !anyWaivers() && L.me >= 0 && L.teams[L.me].offSpot || [], own = myRosterKeys(), active = own.filter(k => !off.includes(k));
     const X = fitBase(), bench = benchSet(), keys = active.length ? active : own, pool = keys.filter(k => bench.has(k)).length ? keys.filter(k => bench.has(k)) : keys;
     if (!X || !pool.length) return null;
-    const roster = rowsOf(own);
+    const roster = waiverRoster(X);
     const loss = k => {
-      const r = X.rows.get(k);
+      const r = waiverRow(X, k);
       if (!r) return Infinity;
       try { return -X.Fd.teamFit({roster, leaving: [r], arriving: []}, {shape: X.shape, expected: X.expected, weights: X.weights, chartKeys: X.market || undefined, z: X.Fd.FIT_Z}, 'ddf_value').net; } catch (e) { return Infinity; }
     };
