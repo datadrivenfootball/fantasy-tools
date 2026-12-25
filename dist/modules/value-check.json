@@ -1,6 +1,6 @@
 {
  "schema": "value-check/2",
- "generated_at": "2026-12-25T21:15:05.318793+00:00",
+ "generated_at": "2026-12-25T22:03:53.517915+00:00",
  "reference_version": "value-reference-002/2",
  "pipeline_version": "value-pipeline/2",
  "tolerance": 0.05,
@@ -965,20 +965,29 @@
    "stage": "promote",
    "week": 16
   },
+  "cbsros": {
+   "reason": "fidelity: publisher_vs_stored",
+   "week": 16,
+   "root": "cbsros",
+   "stage": "publisher_vs_stored",
+   "identity": "2026-12-25@2026-12-25T19:26:44.112469Z",
+   "since": "2026-12-25T21:41:13.673977Z",
+   "hold_level": "amber"
+  },
+  "espn": {
+   "reason": "fidelity: publisher_vs_stored",
+   "week": 16,
+   "root": "espn",
+   "stage": "publisher_vs_stored",
+   "identity": "2026-12-25@2026-12-25T18:42:51.216256Z",
+   "since": "2026-12-25T21:41:13.673977Z",
+   "hold_level": "amber"
+  },
   "fantasypros": {
    "reason": "chain hold: failed at stage 'promote'",
    "root": "fantasypros",
    "stage": "promote",
    "week": 16
-  },
-  "razzball": {
-   "reason": "fidelity: publisher_vs_stored",
-   "week": 16,
-   "root": "razzball",
-   "stage": "publisher_vs_stored",
-   "identity": "2026-12-24@2026-12-24T23:36:38.046559Z",
-   "since": "2026-12-25T00:41:58.890845Z",
-   "hold_level": "amber"
   },
   "usatoday": {
    "reason": "chain hold: failed at stage 'promote'",
