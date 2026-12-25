@@ -439,11 +439,6 @@ def main():
     # week. ros_weeks stays every unplayed week: the stored weekly rows above
     # and the Razzball hold's reference (hold_*) still run through Week 18.
     counted_weeks = [w for w in ros_weeks if w <= LAST_COUNTED_WEEK]
-    if not counted_weeks:
-        log_line("FAILED", f"source=espn; no unplayed week through Week {LAST_COUNTED_WEEK}; "
-                           "0 rows written; snapshot preserved")
-        print(f"FAILED: no unplayed week through Week {LAST_COUNTED_WEEK}", file=sys.stderr)
-        return 1
 
     # ---- 2. parse + identity (fail closed) ----
     registry = canonical_registry(problems)
@@ -578,6 +573,21 @@ def main():
 
     acquired('espn', [dict(canon=p['canon'], pos=p['pos'], weeks=p['weekly'])
                       for p in priced], complete=not problems)
+
+    # JEG-2109: with every week through the last counted one played there is no
+    # average to write, so no CSV is ever written and the last good one stays.
+    # The weekly store asked only for the weekly blocks (written above): it goes
+    # on saving (Week 17 results, Week 18 projections, then Week 18 results).
+    # Here, after the row floors, so a short ESPN page still stops both.
+    if not counted_weeks:
+        none_left = f"no unplayed week through Week {LAST_COUNTED_WEEK}"
+        if WEEKLY_OUT is not None:
+            log_line("SUCCESS", f"source=espn; {none_left}; weekly blocks written, no average")
+            print(f"{none_left}: weekly blocks written, no rest-of-season average")
+            return 0
+        log_line("FAILED", f"source=espn; {none_left}; 0 rows written; snapshot preserved")
+        print(f"FAILED: {none_left}", file=sys.stderr)
+        return 1
 
     # ---- 4. change detection: hash of normalized payload ----
     h = hashlib.sha256()

@@ -62,8 +62,9 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 
 import build_week_history as H  # noqa: E402
 from tests._dist_server import engine_path  # noqa: E402
-from tests._holds import with_pinned_holds  # noqa: E402
+from tests._holds import with_pinned_holds, without_holds  # noqa: E402
 from tests import _render_env  # noqa: E402
+from tests._window_change import recorded  # noqa: E402
 from tests._week_view import has_view, lagging_week, note_lagging  # noqa: E402
 
 
@@ -790,6 +791,35 @@ def unmatched_prior(series, res):
     return []
 
 
+def recorded_window_change(index, served, held):
+    """JEG-2109: why the history index says Week `served` shows no change (a projection that counts ended its average at
+    another NFL week the week before), or None. A projection counts when it is not held and serves that week."""
+    counted = [p for p in H.PROJECTION_FIELDS
+               if p not in held and ((index.get("served") or {}).get(p) or {}).get("week") == served]
+    return H.window_change_reason(index, served, counted)
+
+
+def blank_prior(series, res, served, reason):
+    """The recorded window change's blank, and nothing else: the pair's own week, the index's reason, no values. Any
+    other blank fails, and so does a change shown across the two windows."""
+    if not res.get("available") and res.get("priorWeek") == served - 1 and res.get("reason") == reason \
+            and not res.get("values") and not res.get("n"):
+        return []
+    return [f"{series}: prior week for Week {served} is available={res.get('available')} "
+            f"priorWeek={res.get('priorWeek')} reason={res.get('reason')!r}; the index records a window change, "
+            f"so it must be blank with {reason!r}"]
+
+
+def without_window_changes(overrides=None):
+    """The same data with the recorded window changes taken out of the index, so the prior week under the blank is
+    still checked as engine math on saved inputs."""
+    overrides = dict(overrides or {})
+    index = json.loads(overrides.get("assets/history/index.json") or
+                       (DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
+    index.pop("window_changes", None)
+    return {**overrides, "assets/history/index.json": json.dumps(index)}
+
+
 def saved_week_failures(page, index, held):
     """JEG-714: every saved week in the index, read through the engine's
     getWeekValues at Full PPR / 12, must load under its own label and, for a
@@ -875,6 +905,8 @@ def collect(overrides=None):
                     f"but data only has week {max(served_weeks)}")
             WEEK_STATE.clear()
             WEEK_STATE.update(page.evaluate("() => window.TradeValueCurveControls.getWeekState?.() || {}") or {})
+            # The holds the page saw: a served fixture override's, else the committed fixture's.
+            held = held_roots(json.loads(fixture_override)["sources"]) if fixture_override else held_roots()
             prior = {}
             for week, keys in by_served_week(index, H.PUBLISHED).items():
                 prior.update(page.evaluate(PRIOR, [keys, week]))
@@ -883,6 +915,10 @@ def collect(overrides=None):
             for source, week in expected.items():
                 native = _saved_natives(source, week, index)
                 got = prior[source]["prior"]
+                changed = recorded_window_change(index, week + 1, held)
+                if changed:
+                    failures += blank_prior(source, got, week + 1, changed)
+                    continue
                 if not got.get("available"):
                     failures.append(f"{source}: prior week unavailable ({got.get('reason')})")
                     continue
@@ -918,8 +954,6 @@ def collect(overrides=None):
                 elif not no_view:
                     DELTAS[source] = round(current - values[BIJAN], 1)
             # (Runs before SELF, which changes the roster.) Prior weeks for ESPN, VORP vs waivers and Adjusted (HISTORY-ESPN-PRIOR).
-            # The holds the page saw: a served fixture override's, else the committed fixture's.
-            held = held_roots(json.loads(fixture_override)["sources"]) if fixture_override else held_roots()
             espn_prior = {}
             for week, keys in by_served_week(index, ESPN_PRIOR_KEYS).items():
                 espn_prior.update(page.evaluate(ESPN_PRIOR, [keys, week]))
@@ -930,6 +964,11 @@ def collect(overrides=None):
                 served = served_week(index, source, UNMATCHED)
                 if served is None:
                     failures += unmatched_prior(source, res)
+                    continue
+                changed = recorded_window_change(index, served, held)
+                if changed:
+                    if source.split("_")[0] in index["weeks"].get(str(served - 1), {}).get("sources", {}):
+                        failures += blank_prior(source, res, served, changed)
                     continue
                 if not res["available"]:
                     if (source.split("_")[0] in index["weeks"].get(str(served - 1), {}).get("sources", {})):
@@ -995,6 +1034,39 @@ class DeltaRecomputeTest(unittest.TestCase):
             print(f"0.0-only membership differences (reported): {ZERO_ONLY}")
         for base, why in UNMATCHED.items():
             print(f"::warning title=week history::{base}: {why}; its prior week shows as unavailable")
+        # JEG-2109: a recorded window change blanks the prior week, as checked above. The numbers under the blank are
+        # still the engine's math on the saved inputs.
+        if recorded(DIST):
+            self.assertEqual(collect(without_window_changes()), [])
+
+    def test_a_blank_prior_week_needs_the_recorded_window_change(self):
+        """JEG-2109, whatever the live data holds: the index records that ESPN's average ended elsewhere the week before."""
+        index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
+        fixture = without_holds(json.loads((DIST / FIXTURE_ASSET).read_text(encoding="utf-8")))
+        week = (index["served"].get("espn") or {}).get("week")
+        if not isinstance(week, int):
+            self.skipTest("ESPN's served inputs match no saved week, so it has no pair of weeks to blank")
+        change = {str(week): {"espn": {"from": 18, "to": 17}}}
+        serve = {FIXTURE_ASSET: json.dumps(fixture, separators=(",", ":")),
+                 "assets/history/index.json": json.dumps(dict(index, window_changes=change))}
+        self.assertEqual(collect(serve), [])
+        widget = WIDGET.read_text(encoding="utf-8")
+        call = "const windowChange = windowChangeReason(served.week, "
+        self.assertEqual(widget.count(call), 1)
+        broken = {
+            "blank with another reason":
+                widget.replace(call, call.replace("= ", "= 'history is unavailable' || ")),
+            "no blank although a change is recorded":
+                widget.replace(call, call.replace("= ", "= null && ")),
+        }
+        for name, body in broken.items():
+            with self.subTest(name):
+                failures = collect({**serve, "assets/curve-widget.js": body})
+                self.assertTrue([f for f in failures if "the index records a window change" in f], failures[:3])
+        with self.subTest("blank although nothing is recorded"):
+            failures = collect({**without_window_changes(serve),
+                                "assets/curve-widget.js": broken["blank with another reason"]})
+            self.assertTrue([f for f in failures if "prior week unavailable (history is unavailable)" in f], failures[:3])
 
     def test_delta_guard_fails_on_broken_states(self):
         widget = WIDGET.read_text(encoding="utf-8")
@@ -1038,7 +1110,8 @@ class DeltaRecomputeTest(unittest.TestCase):
                 "assets/history/week-4.json": json.dumps(dict(relabelled, week=4))}
         for name, overrides in cases.items():
             with self.subTest(name):
-                self.assertNotEqual(collect(overrides), [], f"{name} was not caught")
+                # JEG-2109: caught by the prior-week math itself, not hidden by a recorded window change's blank.
+                self.assertNotEqual(collect(without_window_changes(overrides)), [], f"{name} was not caught")
 
     def _unmatched_index(self):
         # Run 37877126939 (2026-10-09): the index could not match the served
@@ -1074,7 +1147,8 @@ class DeltaRecomputeTest(unittest.TestCase):
             "return {served: {...served, week: Math.max(...Object.keys(index.weeks || {}).map(Number))}}; "
             "if (!served) {")
         self.assertNotEqual(guesses, widget)
-        failures = collect({**self._unmatched_overrides(), "assets/curve-widget.js": guesses})
+        # Without a recorded window change (JEG-2109): its blank would hide the guess, so the guess must be caught without it.
+        failures = collect({**without_window_changes(self._unmatched_overrides()), "assets/curve-widget.js": guesses})
         self.assertTrue([f for f in failures if "the served week is unmatched but" in f], failures)
 
 

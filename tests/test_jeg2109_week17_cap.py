@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -31,6 +32,7 @@ import build_week_history as history  # noqa: E402
 import fidelity_pulse as fp  # noqa: E402
 import games_remaining as gr  # noqa: E402
 import public_data_schema as ps  # noqa: E402
+import save_espn_weekly as store  # noqa: E402
 from canonical_players import Registry  # noqa: E402
 from tests import test_bake_today_unboundlocal as harness  # noqa: E402
 from tests import test_espn_pull_team_played_jeg574 as pulltest  # noqa: E402
@@ -53,6 +55,7 @@ def run_pull(played_through: int, yards=None, **patches):
         for tid in TEAM_IDS:
             for k in range(pulltest.PER_TEAM):
                 p = pulltest._player(f"{tid}-{k}", tid, range(1, played_through + 1) if kind == "acts" else [], [])
+                p["id"] = tid * 10 + k
                 p["player"]["stats"] += [{"seasonId": 2026, "statSourceId": 1, "statSplitTypeId": 1, "scoringPeriodId": w,
                                           "stats": {"24": y}} for w, y in yards(tid, k).items()]
                 out.append(p)
@@ -116,10 +119,12 @@ class Pull(unittest.TestCase):
                          {("False", "0", 20.0)})
 
     def test_nothing_left_to_count_fails_and_writes_nothing(self):
-        # Every game through Week 17 is played: ESPN has only Week 18. The last good files stay.
-        code, rows, weekly, _ = run_pull(17)
-        self.assertNotEqual(code, 0)
-        self.assertEqual((rows, weekly), (None, None))
+        # Every game through Week 17 is played: ESPN has only Week 18, then nothing. The last good files stay.
+        for played in (17, 18):
+            with self.subTest(played=played):
+                code, rows, weekly, meta = run_pull(played)
+                self.assertNotEqual(code, 0)
+                self.assertEqual((rows, weekly, meta), (None, None, None))
 
     def test_the_same_numbers_over_another_window_are_new_content(self):
         same = lambda tid, k: {w: 50.0 for w in range(1, 18)}      # Week 18 projects 0: equal totals either way
@@ -131,6 +136,81 @@ ESPN_COLS = ["player", "pos", "team", "eligible", "espn_snapshot_date", "r_pass_
              "r_rush_tds", "r_receptions", "r_rec_yds", "r_rec_tds", "weeks_covered", "ros_half_ppr",
              "espn_projected_games", "has_espn_projection"]
 HOLD_COLS = ["hold_half_ppr", "hold_receptions", "hold_projected_games", "hold_weeks_covered"]
+
+
+class StoreSb:
+    """Supabase for save_espn_weekly.main: the pull's own players on every team's 18 games; keeps what is posted."""
+
+    def __init__(self, captured):
+        self.captured, self.posts = captured, {}
+
+    def get_all(self, table, params=""):
+        if table == "players":
+            return [{"id": f"u{tid}-{k}", "player_key": tid * 10 + k, "full_name": f"Back {tid}-{k}", "position": "RB",
+                     "active": True, "metadata": {}} for tid in TEAM_IDS for k in range(pulltest.PER_TEAM)]
+        if table == "teams":
+            return [{"id": tid, "abbreviation": pulltest.TEAMS[tid]} for tid in TEAM_IDS]
+        if table == "games":
+            return [{"id": f"g{w}-{home}", "week": w, "home_team_id": home, "away_team_id": away, "starts_at": None}
+                    for w in range(1, 19) for home, away in zip(TEAM_IDS[::2], TEAM_IDS[1::2])]
+        return []
+
+    def get(self, table, params=""):
+        return [{"id": 1}] if self.captured else []
+
+    def post(self, table, rows, params="", prefer=""):
+        self.posts.setdefault(table, []).extend(rows)
+
+
+class WeeklyStore(unittest.TestCase):
+    """espn-weekly-store.yml: `pull --weekly-out DIR && save`, with no week left to average."""
+
+    # (now, games played through, week the capture is filed under). Week 17's last game is Sunday 2027-01-03.
+    CLOCKS = {"week 17, played": ("2027-01-04T12:40:00+00:00", 17, 17),
+              "week 18": ("2027-01-07T12:40:00+00:00", 17, 18),
+              "after the season": ("2027-01-12T12:40:00+00:00", 18, 18)}
+
+    def store(self, now, played, **patches):
+        """The two commands as the workflow chains them: (pull exit, season CSV, saver exit or None, what was posted)."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"DDF_NOW": now}):
+            code, rows, weekly, meta = run_pull(played, WEEKLY_OUT=Path(tmp) / "weekly", **patches)
+            self.assertEqual((rows, weekly, meta), (None, None, None))          # never an average
+            if code:
+                return code, None, {}
+            sb = StoreSb(captured=played == 18)       # after the season Week 18's copies are stored already
+            clock = mock.Mock(wraps=datetime, now=lambda tz=None: datetime.fromisoformat(now))
+            with mock.patch.object(store, "_sb", return_value=sb), \
+                    mock.patch.dict(store.pc.MIN_ROWS, {("espn", "week"): 300}), \
+                    mock.patch.object(store, "datetime", clock), \
+                    mock.patch.object(store.pw, "floor_problems", lambda source, rows: []):
+                saved = store.main(["--in", str(Path(tmp) / "weekly"), "--summary", str(Path(tmp) / "s.json")])
+            return code, saved, sb.posts
+
+    def test_results_and_projections_are_still_stored(self):
+        players = len(TEAM_IDS) * pulltest.PER_TEAM
+        for name, (now, played, week) in self.CLOCKS.items():
+            with self.subTest(name):
+                code, saved, posts = self.store(now, played)
+                self.assertEqual((code, saved), (0, 0))
+                results = [r["game_id"].split("-")[0] for r in posts["player_game_stats"]]
+                self.assertEqual((results.count(f"g{played}"), results.count(f"g{played + 1}")), (players, 0))
+                week_18 = [r["projected_points"] for r in posts["projection_snapshots"] if r["week"] == 18]
+                self.assertEqual(week_18, [20.0] * players * 3)                 # ESPN's own number, not an average
+                captures = {(r["source_week"], r["target_week"]) for r in posts.get("source_projection_captures", [])}
+                self.assertEqual(captures, set() if played == 18 else {(week, 18)})
+                daily = [r["target_week"] for r in posts.get("source_weekly_projections", [])]
+                self.assertEqual(daily.count(18), 0 if played == 18 else players)
+
+    def test_a_short_espn_page_still_stores_nothing(self):
+        code, saved, posts = self.store("2027-01-04T12:40:00+00:00", 17, ESPN_ROW_FLOORS={"RB": 10_000})
+        self.assertNotEqual(code, 0)
+        self.assertEqual((saved, posts), (None, {}))
+
+    def test_the_workflow_chains_the_two_and_the_publishing_pull_does_not_ask_for_the_blocks(self):
+        flows = REPO / ".github" / "workflows"
+        self.assertRegex((flows / "espn-weekly-store.yml").read_text(encoding="utf-8"),
+                         r"--weekly-out /tmp/espn_weekly &&\s+python3 pipelines/save_espn_weekly.py")
+        self.assertNotIn("--weekly-out", (flows / "espn-supabase-sync.yml").read_text(encoding="utf-8"))
 
 
 class Bake(harness.BakeTodayUnboundLocalTest):
