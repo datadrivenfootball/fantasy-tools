@@ -920,5 +920,54 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 page.context.close()
 
 
+class PublicToolNamesInBuiltPages(unittest.TestCase):
+    """JEG-2163 fix 1 (built pages): every HTML page in dist-public/ must not embed private
+    tool names in its prompt blocks or visible text.
+
+    Runs with PUBLIC_BUILD_REQUIRED=1 in preview.yml, which also runs the render crawl.
+    Fails (does not skip) when that var is set and dist-public/ is missing.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.dist = _require_public_dir()
+
+    def _reader_text(self, html_path: Path) -> str:
+        """What a reader or a chatbot gets from a built page: its prompt blocks and all its visible text."""
+        text = html_path.read_text(encoding="utf-8")
+        prompts = re.findall(
+            r'<script[^>]+id="prompt-text(?:-short)?"[^>]*>(.*?)</script>', text, re.S
+        )
+        visible = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", text, flags=re.S)
+        return "\n".join(prompts + [re.sub(r"<[^>]+>", " ", visible)])
+
+    @staticmethod
+    def _load_public_tools() -> frozenset[str]:
+        from tests.test_public_tool_names import PUBLIC_TOOLS
+        return PUBLIC_TOOLS
+
+    @staticmethod
+    def _bad_tokens(text: str, public_tools: frozenset[str]) -> list[str]:
+        from tests.test_public_tool_names import _bad_tokens_in_text
+        return _bad_tokens_in_text(text, public_tools)
+
+    def test_all_built_pages_name_only_public_tools(self) -> None:
+        """No page's prompt or visible text may name a tool mcp-public lacks.
+
+        Mutation: add find_trades to dist-public/ai-instructions.html → this test fails.
+        """
+        public_tools = self._load_public_tools()
+        all_findings: dict[str, list[str]] = {}
+        for page in HTML_PAGES:
+            path = self.dist / page
+            self.assertTrue(path.exists(), f"dist-public/{page} was not built")
+            hits = self._bad_tokens(self._reader_text(path), public_tools)
+            if hits:
+                all_findings[page] = hits
+        self.assertEqual(all_findings, {},
+                         f"Built pages embed unrecognised snake_case tokens:\n"
+                         + "\n".join(f"  {p}: {t}" for p, t in sorted(all_findings.items())))
+
+
 if __name__ == "__main__":
     unittest.main()

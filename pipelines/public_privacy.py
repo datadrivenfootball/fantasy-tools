@@ -24,7 +24,7 @@ Section 7 rules this module checks (files: .html .htm .js .mjs .css .json .map .
     <private>/<public> fences.
 
 Section 7 rules NOT checked here: the file allowlist against the manifest, "no comments in JS, CSS or HTML",
-the players-table-1.json schema, and launch mode (placeholder and noindex).  build_public_site.py owns those.
+the players-table-1.json schema, and noindex on a PR build.  build_public_site.py owns those.
 
 Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (CHART_EXEMPT_FILES, exact relative paths): "chart" anywhere is allowed.
@@ -649,6 +649,8 @@ BANNED_PATTERNS = [
     r"supabase",
     r"github\.io",
     r"fantasy-tools",
+    # Private site domain — the https:// form is caught by url_findings; this catches bare plain-text use
+    r"ddf\.galleryparkholdings\.com",
     # Other private methodology terms (from denycheck DENY and answers_privacy BANNED)
     r"player\s+pool",
     r"virtual\s+partner",
@@ -1002,6 +1004,62 @@ def check_denylist_only(root: Path, values_url: str | None = None) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
+# Launch check (JEG-2163): run by hand before a public deploy, never on a PR build
+# ---------------------------------------------------------------------------
+
+# A plain https address with a dotted host and no trailing slash: pages append "/connect.html" to site_url.
+LAUNCH_ADDRESS = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)*")
+# Where the build writes each address, so one that is stale, cut short or in the wrong field is not taken for it.
+LAUNCH_PLACES = {
+    "site_url": ("ai-instructions.html", "{}/connect.html"),
+    "tool_url": ("ai-instructions.html", "{}"),
+    "skill_url": ("ai-instructions.html", "{}"),
+    "values_url": (VALUES_URL_FILE, '"{}"'),
+}
+PRIVATE_HOST = re.compile(r"https://ddf\.galleryparkholdings\.com(?![\w.-])")
+ANY_PLACEHOLDER = re.compile(r"\[public [^\]\n]{1,60} address\]", re.I)
+ROBOTS_NOINDEX = 'name="robots" content="noindex'
+
+
+def _plain_forms(raw: str) -> str:
+    """The text as written, plus with entities, JSON escapes and tags undone, so none of them hides a placeholder."""
+    text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), _html.unescape(raw))
+    return "\n".join(" ".join(t.split()) for t in (raw, text, re.sub(r"<[^>]+>", "", text)))
+
+
+def launch_findings(root: Path, manifest_path: Path | None = None) -> list[str]:
+    """What must be true before `root` goes public. Every address in the manifest is real and stands where the build
+    writes it, so a build made before it was set or changed fails; no placeholder is left; and the noindex switch
+    matches the manifest."""
+    m = json.loads((manifest_path or MANIFEST).read_text(encoding="utf-8"))
+    files = {_relname(p, root): p.read_text(encoding="utf-8", errors="ignore")
+             for p in sorted(root.rglob("*")) if p.is_file()}
+    findings: list[str] = []
+    for key, (place, form) in LAUNCH_PLACES.items():
+        url = m["addresses"].get(key)
+        if not url:
+            findings.append(f"launch: addresses.{key} is unset")
+        elif not LAUNCH_ADDRESS.fullmatch(str(url)):
+            findings.append(f"launch: addresses.{key} is not a plain https address without a trailing slash: {url!r}")
+        elif PRIVATE_HOST.match(url):
+            findings.append(f"launch: addresses.{key} is the private site: {url}")
+        elif not re.search(re.escape(form.format(url)) + r"(?![\w./-])", files.get(place, "")):
+            findings.append(f"launch: addresses.{key} ({url}) is not in {place}; build again")
+    worded = {" ".join(v.split()) for v in m["placeholders"].values() if v.strip()}
+    for name, raw in files.items():
+        plain = _plain_forms(raw)
+        for text in sorted({v for v in worded if v in plain} | set(ANY_PLACEHOLDER.findall(plain))):
+            findings.append(f"{name}: placeholder {text!r} is left")
+        if name == "404.html" and not m["noindex"]:
+            continue   # its source asks not to be indexed whatever the switch says
+        if name.endswith(".html") and (ROBOTS_NOINDEX in raw) != bool(m["noindex"]):
+            findings.append(f"{name}: noindex does not match the manifest ({m['noindex']})")
+    if ("X-Robots-Tag: noindex" in files.get("_headers", "")) != bool(m["noindex"]):
+        findings.append(f"_headers: noindex does not match the manifest ({m['noindex']})")
+    return findings
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -1016,6 +1074,9 @@ def main(argv: list[str] | None = None, legacy: bool = False) -> int:
     parser.add_argument("-v", "--verbose", action="store_true", help="Accepted for compatibility; no effect.")
     parser.add_argument("--values-url", help="The public endpoint's address the engine file may name "
                         "(default: addresses.values_url in config/public_build/manifest.json).")
+    parser.add_argument("--launch", action="store_true",
+                        help="Before a public deploy: also fail on an address that is unset, not real or not in the "
+                             "built files, on a placeholder left, and on noindex not matching the manifest.")
     args = parser.parse_args(argv)
 
     root = Path(args.dir)
@@ -1025,6 +1086,8 @@ def main(argv: list[str] | None = None, legacy: bool = False) -> int:
     try:
         values_url = args.values_url or manifest_values_url()
         findings = check_denylist_only(root, values_url) if legacy else check_dir(root, values_url=values_url)
+        if args.launch:
+            findings += launch_findings(root)
     except Exception as exc:  # noqa: BLE001 — a crash must read as "did not run" (2), never as findings (1)
         print(f"error: did not run: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2

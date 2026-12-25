@@ -392,7 +392,7 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
 | Files | file allowlist = the manifest; no `.md` except the sha-pinned manifesto; no comments in JS, CSS or HTML |
 | Engine | no `<!-- ddf-engine -->`, no `legacyEngine`, no engine globals (`TradeValueModel`, `ValueModel`), no fetch of `assets/` or `modules/` |
 | URLs | absolute URLs only to allowed hosts (fonts.googleapis/gstatic, the platform hosts the import scripts call, the analytics host, and the public tool address once set) Protocol-relative `//host` URLs count. `www.w3.org` passes only as an `xmlns` attribute value. |
-| Launch mode (`PUBLIC_LAUNCH=1`) | no `[public ... address]` placeholder left; the noindex switch matches the manifest |
+| Launch check (`--launch`) | the four addresses are real https addresses, not the private site, and stand where the build writes them; no `[public ... address]` placeholder left; the noindex switch matches the manifest |
 
 **Where it runs:**
 
@@ -402,8 +402,13 @@ The latter becomes a thin wrapper, so `tests/test_public_preview.py` keeps worki
    registry tests run inside the `preview.yml` test-core step it already reads.
 3. **Render (PR-E):** `tests/test_public_site_render.py`, run by the public build step in `preview.yml` (not `tests/registry`, which also runs before live deploys), does the browser view the way
    `test_answers_site.py` does it: every response body plus the DOM.
-4. **Deploy:** the receipt check in `deploy-cloudflare.sh` (section 5 A).
-5. **Endpoint:** the section 6 fixtures are scanned by `tests/test_public_endpoint_privacy.py`.
+4. **Pre-launch (required before any public deploy):** run `python3 pipelines/public_privacy.py dist-public --launch`.
+   Set the four addresses in `config/public_build/manifest.json` and build first. It fails while `site_url`, `tool_url`,
+   `skill_url` or `values_url` is unset, is not a plain https address, is the private site, or is not where the build writes
+   it (a build made before the address was set or changed), while a placeholder is left, and when noindex does not match the manifest. PR builds do not
+   use the flag, so they keep passing with the addresses unset.
+5. **Deploy:** the receipt check in `deploy-cloudflare.sh` (section 5 A).
+6. **Endpoint:** the section 6 fixtures are scanned by `tests/test_public_endpoint_privacy.py`.
 
 ## 8. Tests and PR order
 
