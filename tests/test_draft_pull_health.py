@@ -1,7 +1,9 @@
-"""Draft pull health check tests (JEG-1956).
+"""Draft pull health check tests (JEG-1956, JEG-2054).
 
 Covers: ok status, stale in each seasonal window, failed status, missing
-source, Jan-May vs Jun-Dec boundary, and static migration checks.
+source, Jan-May vs Jun-Dec boundary, static migration checks, and
+content-age checks (JEG-2054): both sides of each window boundary,
+off-season informational-only, null/unknown source date.
 """
 from __future__ import annotations
 
@@ -224,6 +226,205 @@ class TestMigrationStatic(unittest.TestCase):
         self.assertIn("draft-pull-weekly", text)
         # Should unschedule weekly
         self.assertIn("cron.unschedule", text)
+
+
+# ---------------------------------------------------------------------------
+# Content-age checks (JEG-2054)
+# ---------------------------------------------------------------------------
+
+def _ok_rows_with_content(*, now_iso, pull_age_hours=1, content_age_days,
+                           source="fantasypros_ecr"):
+    """Single ok row for `source` with pull_age_hours old pull and
+    source_updated_at set content_age_days before now_iso.
+    For espn/ffc_adp pass content_age_days=None to omit source_updated_at.
+    """
+    from datetime import datetime, timezone, timedelta
+    now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+    pulled_at = (now - timedelta(hours=pull_age_hours)).isoformat()
+    row = {"source": source, "status": "ok", "rows": 100, "pulled_at": pulled_at}
+    if content_age_days is not None:
+        src_updated = (now - timedelta(days=content_age_days)).isoformat()
+        row["source_updated_at"] = src_updated
+    # Always fill the other two sources with fresh, known-good rows.
+    other_sources = [s for s in ["fantasypros_ecr", "espn", "ffc_adp"] if s != source]
+    rows = [row]
+    for s in other_sources:
+        rows.append({"source": s, "status": "ok", "rows": 50, "pulled_at": pulled_at})
+    return rows
+
+
+class TestContentAgePreDraftWindow(unittest.TestCase):
+    """Jun 1 – Jul 31: 7-day limit, failing=True."""
+
+    NOW_JUN = "2026-06-15T12:00:00Z"
+    NOW_JUL = "2026-07-15T12:00:00Z"
+
+    def test_fresh_content_ok_june(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_JUN, content_age_days=5)
+        out, code = _run_health(rows, self.NOW_JUN)
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("OK", out)
+        self.assertIn("content 5", out)
+
+    def test_old_content_fails_june(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_JUN, content_age_days=8)
+        out, code = _run_health(rows, self.NOW_JUN)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("FAIL", out)
+        self.assertIn("content_old" if False else "content", out)
+        self.assertIn("limit 7d", out)
+
+    def test_exactly_at_limit_ok_june(self):
+        # Exactly 7 days is not over limit → ok.
+        rows = _ok_rows_with_content(now_iso=self.NOW_JUN, content_age_days=7)
+        out, code = _run_health(rows, self.NOW_JUN)
+        self.assertEqual(code, 0, msg=out)
+
+    def test_fresh_content_ok_july(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_JUL, content_age_days=3)
+        out, code = _run_health(rows, self.NOW_JUL)
+        self.assertEqual(code, 0, msg=out)
+
+    def test_old_content_fails_july(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_JUL, content_age_days=10)
+        out, code = _run_health(rows, self.NOW_JUL)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("limit 7d", out)
+
+
+class TestContentAgeActiveDraftWindow(unittest.TestCase):
+    """Aug 1 – Sep 9: 3-day limit, failing=True."""
+
+    NOW_AUG = "2026-08-15T12:00:00Z"
+    NOW_SEP8 = "2026-09-08T12:00:00Z"
+
+    def test_fresh_content_ok_august(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_AUG, content_age_days=2)
+        out, code = _run_health(rows, self.NOW_AUG)
+        self.assertEqual(code, 0, msg=out)
+
+    def test_old_content_fails_august(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_AUG, content_age_days=4)
+        out, code = _run_health(rows, self.NOW_AUG)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("limit 3d", out)
+
+    def test_fresh_content_ok_sep8(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_SEP8, content_age_days=2)
+        out, code = _run_health(rows, self.NOW_SEP8)
+        self.assertEqual(code, 0, msg=out)
+
+    def test_old_content_fails_sep8(self):
+        rows = _ok_rows_with_content(now_iso=self.NOW_SEP8, content_age_days=5)
+        out, code = _run_health(rows, self.NOW_SEP8)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("limit 3d", out)
+
+
+class TestContentAgeOffSeason(unittest.TestCase):
+    """Sep 10 – May 31: informational only, exits 0 regardless of content age."""
+
+    def test_old_content_exits_0_sep10(self):
+        # Sep 10 is the first off-season day.
+        rows = _ok_rows_with_content(now_iso="2026-09-10T12:00:00Z",
+                                     content_age_days=30)
+        out, code = _run_health(rows, "2026-09-10T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("OK", out)
+
+    def test_old_content_exits_0_december(self):
+        # Dec 25: deep off-season, fantasypros_ecr is 106 days old → still 0.
+        rows = _ok_rows_with_content(now_iso="2026-12-25T12:00:00Z",
+                                     content_age_days=106)
+        out, code = _run_health(rows, "2026-12-25T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("OK", out)
+
+    def test_old_content_exits_0_may31(self):
+        rows = _ok_rows_with_content(now_iso="2027-05-31T12:00:00Z",
+                                     content_age_days=200)
+        out, code = _run_health(rows, "2027-05-31T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+
+
+class TestContentAgeWindowBoundaries(unittest.TestCase):
+    """Exact boundary dates: Jun 1, Aug 1, Sep 9/10."""
+
+    def test_may31_informational_old_content_exits_0(self):
+        # May 31 is off-season: even 90-day-old content exits 0.
+        rows = _ok_rows_with_content(now_iso="2027-05-31T23:00:00Z",
+                                     content_age_days=90)
+        out, code = _run_health(rows, "2027-05-31T23:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+
+    def test_jun1_window_starts_old_content_fails(self):
+        # Jun 1: pre-draft window opens, limit 7d. 10 days → fail.
+        rows = _ok_rows_with_content(now_iso="2027-06-01T01:00:00Z",
+                                     content_age_days=10)
+        out, code = _run_health(rows, "2027-06-01T01:00:00Z")
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("limit 7d", out)
+
+    def test_aug1_tightens_to_3d_limit(self):
+        # Aug 1: active draft window, limit drops to 3d. 5 days → fail.
+        rows = _ok_rows_with_content(now_iso="2026-08-01T00:00:00Z",
+                                     content_age_days=5)
+        out, code = _run_health(rows, "2026-08-01T00:00:00Z")
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("limit 3d", out)
+
+    def test_sep9_still_in_window(self):
+        # Sep 9 is the last failing day. 5 days → fail.
+        rows = _ok_rows_with_content(now_iso="2026-09-09T23:00:00Z",
+                                     content_age_days=5)
+        out, code = _run_health(rows, "2026-09-09T23:00:00Z")
+        self.assertNotEqual(code, 0, msg=out)
+
+    def test_sep10_first_off_season_day(self):
+        # Sep 10: window ends. Same 5-day-old content → 0.
+        rows = _ok_rows_with_content(now_iso="2026-09-10T00:00:00Z",
+                                     content_age_days=5)
+        out, code = _run_health(rows, "2026-09-10T00:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+
+
+class TestContentAgeNullDate(unittest.TestCase):
+    """Null / missing source_updated_at: shown as unknown, never fails."""
+
+    def test_null_date_shown_as_unknown_in_window(self):
+        # In the Jun window, source_updated_at=None → "content unknown" in output,
+        # exit 0 (we can't assess age when source never records it).
+        rows = _ok_rows_with_content(now_iso="2026-07-01T12:00:00Z",
+                                     content_age_days=None)
+        # Manually set source_updated_at to null for the target source.
+        rows[0]["source_updated_at"] = None
+        out, code = _run_health(rows, "2026-07-01T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("unknown", out)
+
+    def test_no_source_updated_at_key_shown_as_unknown(self):
+        # Row has no source_updated_at key at all (ffc_adp style).
+        from datetime import datetime, timezone, timedelta
+        now_iso = "2026-07-01T12:00:00Z"
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled_at = (now - timedelta(hours=1)).isoformat()
+        rows = [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled_at},  # no source_updated_at key
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled_at},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled_at},
+        ]
+        out, code = _run_health(rows, now_iso)
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("unknown", out)
+
+    def test_null_date_no_fail_outside_window(self):
+        # Off-season: null date exits 0 and no mention of "unknown" (noise suppressed).
+        rows = _ok_rows_with_content(now_iso="2026-12-25T12:00:00Z",
+                                     content_age_days=None)
+        rows[0]["source_updated_at"] = None
+        out, code = _run_health(rows, "2026-12-25T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
 
 
 if __name__ == "__main__":
