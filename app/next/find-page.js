@@ -181,11 +181,29 @@
   // Option A (Jeremy 2026-11-18): one analyst chart on hold, so an analyst-chart valuation uses the other two. Said in
   // plain words wherever that valuation is picked; nothing when it is not (DDF on both sides reads no analyst chart).
   /*<private>*/var usesAnalyst = function () { var B = basis(); return B.yv === "Market" || B.tv === "Market"; };
-  function heldNames() { return DDF.find.chartNames(S.ctx && S.ctx.analystMissing); }
+  // JEG-2139 (option A, 2026-12-24): why the missing analyst charts are out. A chart with no current week (late, or done for
+  // the season) "has no values for this week"; "on hold" is kept for a real hold: the engine holds the week the chart
+  // serves, or its new week arrived and our checks held it back (S.newWeekHeld, from the source status file).
+  function onHold(key) {
+    var info = window.TradeValueCurveControls.getSourceInfo().find(function (i) { return i.key === key; }) || {};
+    return !/^(not yet published|no Week \d+ saved)/.test(info.excludedReason || "") || (S.newWeekHeld || []).indexOf(key) >= 0;
+  }
+  function whyMissing(missing) {
+    var held = missing.filter(onHold), none = missing.filter(function (k) { return held.indexOf(k) < 0; });
+    return [none.length ? DDF.find.chartNames(none) + (none.length === 1 ? " has" : " have") + " no values for this week" : "",
+      held.length ? DDF.find.chartNames(held) + (held.length === 1 ? " is" : " are") + " on hold" : ""].filter(Boolean).join(" and ");
+  }
+  function loadHolds() {
+    if (!DDF.freshness) return;
+    DDF.freshness.load().then(function (sum) {
+      S.newWeekHeld = (sum ? sum.rows : []).filter(function (r) { return r.newWeekHeld; }).map(function (r) { return r.key; });
+      if (S.newWeekHeld.length && S.sig && !S.running) finish();
+    });
+  }
   function analystNote() {
     var ctx = S.ctx, missing = ctx && ctx.analystMissing || [];
     if (!S.cur || !DDF.league.myTeam() || !ctx || !ctx.analyst || !missing.length || !usesAnalyst()) return "";
-    return heldNames() + (missing.length === 1 ? " is" : " are") + " on hold this week, so fit on the analyst charts uses "
+    return whyMissing(missing) + (missing.some(onHold) ? " this week" : "") + ", so fit on the analyst charts uses "
       + DDF.find.chartNames(ctx.analyst) + ".";
   }/*</private>*//*<public>function stampNote() { var meta = DDF.engine && DDF.engine.meta ? DDF.engine.meta() : null; return S.cur && DDF.league.myTeam() && meta && meta.stamp ? meta.stamp : ""; }</public>*/
   // No fit label: fewer than two analyst charts for an analyst-chart valuation, or no lineup settings / expected depth.
@@ -199,7 +217,7 @@
       return "Fit can’t be judged this week: " + notAvailable(DDF.find.noValues(S.ctx, B.yv) ? B.you : B.them);
     }
     if (!(S.notes && S.notes.unjudgedCharts)) return "Fit can’t be judged: this league’s lineup settings are not available";
-    return "Fit can’t be judged this week: " + (missing.length ? heldNames() + (missing.length === 1 ? " is" : " are") + " on hold" : "not enough analyst charts are available");
+    return "Fit can’t be judged this week: " + (missing.length ? whyMissing(missing) : "not enough analyst charts are available");
   }/*</private>*//*<public>function unjudgedText() { return "Fit can’t be judged: this league’s lineup settings are not available"; }</public>*/
   function statusText() {
     if (!S.cur || !DDF.league.myTeam()) return "";
@@ -546,6 +564,7 @@
     wire();
     updateBasisText();
     updateChips();
+    /*<private>*/loadHolds();/*</private>*/
     Promise.all([DDF.engine.ready, DDF.league.ready]).then(function () {
       run(true);
       var timer = null;

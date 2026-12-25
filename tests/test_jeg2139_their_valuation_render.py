@@ -51,6 +51,24 @@ READ_BUILD = r"""() => {
     why: Boolean(document.querySelector('#build-why details.why')), wide: document.documentElement.scrollWidth - innerWidth};
 }"""
 
+# Why each analyst chart is out (the engine's excludedReason), with only `current` available. Then search again.
+SET_REASONS = r"""async ([current, reasons]) => {
+  const C = window.TradeValueCurveControls;
+  if (!C.__r2139) C.__r2139 = C.getSourceInfo;
+  C.getSourceInfo = o => C.__r2139(o).map(i => i.key in reasons
+    ? {...i, available: current.includes(i.key), excludedReason: current.includes(i.key) ? null : reasons[i.key]} : i);
+  await DDF.engine.ready; await DDF.league.ready;
+  await DDF.findPage.run(true);
+}"""
+LATE = "not yet published for Week 14 (serves Week 13)"
+HELD = "held: fidelity: publisher_vs_stored"
+# The source status file: CBS Sports' new week was held by our review; USA Today and FantasyPros published nothing newer.
+STATUS = {"nfl_week": 14, "held": ["cbs", "usatoday", "fantasypros"],
+          "source_weeks": {k: {"served_week": 13, "expected_week": 14, "state": "lagging"} for k in CHARTS},
+          "held_detail": {"cbs": {"stage": "review", "detail": "verdict is 'hold', not 'ready'"},
+                          "usatoday": {"stage": "promote", "detail": "promotion refused (MISSED_WINDOW: content vintage Week 13)"},
+                          "fantasypros": {"stage": "promote", "detail": "promotion refused (STALE_VINTAGE: content vintage Week 13)"}}}
+
 READ_FIND = r"""() => {
   const note = document.getElementById('their-start-note'), groups = DDF.findPage.state.groups, card = document.querySelector('[data-offer] a[data-build]');
   const empty = document.querySelector('#natural-table .empty'), href = card ? card.getAttribute('href') : '';
@@ -63,6 +81,7 @@ READ_FIND = r"""() => {
     saved = JSON.parse(sessionStorage.getItem('ddf-recommendation'));
   }
   return {theirs: document.getElementById('their-valuation').value, note: note && note.offsetParent ? note.textContent.trim() : '',
+    analystNote: document.getElementById('analyst-note').textContent.trim(), status: document.getElementById('search-status').textContent.trim(),
     groups: groups.length, unjudged: groups.filter(g => g.cls === 'unjudged').length, fits: groups.flatMap(g => g.trades).filter(t => t.fit).length,
     whys: document.querySelectorAll('[data-offer] details[data-why]').length, empty: empty ? empty.textContent.trim() : '', href, saved,
     pickups: document.getElementById('pickup-note').textContent.trim(),
@@ -193,10 +212,12 @@ class TheirValuationRenderTest(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     # ---------- Trade & Waiver Recommendations ----------
-    def find(self, width=1280):
+    def find(self, width=1280, status=None):
         league = seeded_league()
         league["teams"] = league["teams"][:4]   # three partners: enough offers, a quick search
         page = self.page(seed_script(league), width)
+        if status is not None:
+            page.route("**/modules/comparison-chain-status.json", lambda r: r.fulfill(json=status))
         page.goto(f"{self.base}/find.html", wait_until="domcontentloaded", timeout=60000)
         page.wait_for_function(READY, timeout=120000)
         return page
@@ -264,6 +285,35 @@ class TheirValuationRenderTest(unittest.TestCase):
         self.assertEqual(late["empty"], "Fit can’t be judged this week: CBS Sports is not available.")
         self.assertEqual(late["pickups"], "CBS Sports is not available this week, so pickups can’t be judged.")
         self.assertEqual(self.errors, [])
+
+    def test_find_says_why_the_analyst_charts_are_out(self):
+        """Option A (2026-12-24): a missing current week "has no values for this week"; "on hold" only for a real hold."""
+        late = {k: LATE for k in CHARTS}
+        unjudged = [  # (reasons, the sentence, with no hold recorded / with CBS Sports' new week held by our review)
+            (late, "CBS Sports, USA Today and FantasyPros have no values for this week",
+             "USA Today and FantasyPros have no values for this week and CBS Sports is on hold"),
+            ({k: HELD for k in CHARTS}, "CBS Sports, USA Today and FantasyPros are on hold", "CBS Sports, USA Today and FantasyPros are on hold"),
+            ({**late, "usatoday": HELD}, "CBS Sports and FantasyPros have no values for this week and USA Today is on hold",
+             "FantasyPros has no values for this week and CBS Sports and USA Today are on hold"),
+        ]
+        two = [("cbs", LATE, "CBS Sports has no values for this week", "CBS Sports is on hold this week"),
+               ("usatoday", LATE, "USA Today has no values for this week", "USA Today has no values for this week"),
+               ("usatoday", HELD, "USA Today is on hold this week", "USA Today is on hold this week")]
+        for col, status in ((1, {**STATUS, "held": [], "held_detail": {}}), (2, STATUS)):
+            page = self.find(status=status)
+            page.evaluate(SET, ["their-valuation", "Market"])
+            for row in unjudged:
+                page.evaluate(SET_REASONS, [[], row[0]])
+                s = self.read_find(page)
+                self.assertEqual(s["empty"], f"Fit can’t be judged this week: {row[col]}. Offers are listed under Partner neutral as “Fit not judged”.")
+                self.assertIn(f"Fit can’t be judged this week: {row[col]}.", s["status"])
+                self.assertEqual(s["analystNote"], "")
+            for key, reason, *text in two:
+                kept = [k for k in CHARTS if k != key]
+                page.evaluate(SET_REASONS, [kept, {**late, key: reason}])
+                self.assertEqual(self.read_find(page)["analystNote"], f"{text[col - 1]}, so fit on the analyst charts uses "
+                                 + " and ".join(CHARTS[k] for k in kept) + ".")
+            self.assertEqual(self.errors, [])
 
 
 if __name__ == "__main__":

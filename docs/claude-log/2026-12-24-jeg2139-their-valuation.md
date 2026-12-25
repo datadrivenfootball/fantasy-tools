@@ -9,6 +9,11 @@ itself at two, keep the reader's own choice. Build a Trade and Trade & Waiver Re
 - The recommendations page saves and links (`tv=`) "Their valuation" only when the reader picked it.
 - A valuation with no values this week judges nothing on either side: "CBS Sports is not available ...". Before, its blanks
   counted as 0: on Build ✓ and ✕ rows, on the recommendations page every offer "Partner neutral".
+- Wording (option A, chosen by the coordinating session, 2026-12-24): on the recommendations page an analyst chart with no
+  current week "has no values for this week", late or finished. "On hold" stays for a real hold: the engine holds the week
+  the chart serves, or its new week arrived and a chain stage held it. The chain also records "nothing newer published" as a
+  hold (stage `promote`, codes STALE_VINTAGE and MISSED_WINDOW), so `held` alone cannot tell the two apart;
+  `newWeekHeld` in `DDF.freshness.summarize` (`site.js`) does.
 
 ### Verified (check named)
 - `tests.test_jeg2139_their_valuation_render` (7 tests, 0 to 3 current charts, 1280 and 375 px): passes, and all 7 fail with
@@ -23,6 +28,9 @@ itself at two, keep the reader's own choice. Build a Trade and Trade & Waiver Re
   has fewer than two analyst charts.
 - Public build, cell ppr-12-sf0-q1w2f1-b7: output byte-identical before and after. Market Consensus had values for 558 of
   761 players and judged all 22 offer groups by default, so the public pages do not have this gap.
+- Wording: `test_find_says_why_the_analyst_charts_are_out` (missing week, real hold, both, one chart) passes; its real-hold half
+  failed on a build that did not read the status file. `test_find_held_chart` passes 3 of 3 on the data of b6a9e6470 (Week 11,
+  all three charts current). The public one-cell build is byte-identical before and after the wording change too.
 
 ### Claimed, not confirmed
 - A real week with two or three current analyst charts: only staged in the test.
