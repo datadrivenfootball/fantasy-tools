@@ -225,13 +225,24 @@ class FullScreenChartTest(unittest.TestCase):
                 self.assertTrue(page.is_visible("#rank"), "Rank by (x axis order) is reachable in the full-screen view")
                 self.assertEqual(rotated, page.evaluate("document.getElementById('vfs').classList.contains('vfs-rot')"))
                 first_ddf = page.evaluate("DDFValues.D.slice().sort((a, b) => b.ddf - a.ddf)[0].n")
-                page.select_option("#rank", "cbs")
+                # JEG-2168: pick the first rank option (cbs then avg) that actually has player values.
+                # Fail if neither has values — that is a real data gap, not a test design issue.
+                series = page.evaluate("""() => {
+                  const NAMES = {cbs: 'CBS (indexed)', avg: 'Trade chart average (indexed)'};
+                  for (const f of ['cbs', 'avg']) {
+                    const rows = f === 'avg'
+                      ? DDFValues.D.filter(p => typeof p.avg === 'number' && p.avgN > 0).sort((a, b) => b.avg - a.avg)
+                      : DDFValues.D.filter(p => typeof p[f] === 'number').sort((a, b) => b[f] - a[f]);
+                    if (rows.length > 0) return {value: f, first: rows[0].n, byText: 'by ' + NAMES[f]};
+                  }
+                  return null;
+                }""")
+                self.assertIsNotNone(series, "at least one chart series (cbs or avg) has player values")
+                page.select_option("#rank", series["value"])
                 page.wait_for_timeout(300)
-                order = page.evaluate("""() => { const cbs = DDFValues.D.filter(p => typeof p.cbs === 'number').sort((a, b) => b.cbs - a.cbs);
-                  return {first: cbs.length > 0 ? cbs[0].n : null, summary: document.getElementById('chart-summary').textContent}; }""")
-                self.assertIn("by CBS", order["summary"])
-                if order["first"]:
-                    self.assertIn("#1 " + order["first"], order["summary"], "chart is re-ordered by the chosen series")
+                summary = page.evaluate("document.getElementById('chart-summary').textContent")
+                self.assertIn(series["byText"], summary, "summary names the chosen series")
+                self.assertIn("#1 " + series["first"], summary, "chart is re-ordered by the chosen series")
                 page.click("#vfs-ctrl")
                 page.wait_for_timeout(200)
                 self.assertGreater(page.evaluate("document.querySelectorAll('#vchart text').length"), 10, "axis and labels still drawn")
@@ -269,7 +280,8 @@ class FullScreenChartTest(unittest.TestCase):
             self.assertIsNotNone(vals, "at least one player has a chart source contributing to the average")
             self.assertAlmostEqual(vals[0], vals[1], places=6, msg="avg = mean of available chart sources")
             self.assertEqual(vals[2], vals[3], "avgN counts how many chart sources contributed")
-            self.assertRegex(page.inner_text('#rows tr[data-i]'), r"\d/4")
+            # Badge must equal this player's own avgN, not just any digit (JEG-2168).
+            self.assertIn(f"{vals[2]}/4", page.inner_text('#rows tr[data-i]'), f"badge shows {vals[2]}/4 for this player")
 
     def test_desktop_has_no_popout(self):
         with self._page(1440, 900, mobile=False) as page:
