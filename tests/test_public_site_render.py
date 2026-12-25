@@ -454,6 +454,15 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             html = (self.pub / name).read_text(encoding="utf-8")
             self.assertEqual(len(re.findall(r'<p data-ddf-values-state(?:="unavailable")? role="status"></p>', html)), 1, name)
 
+    def test_values_ranks_come_back_after_a_search_or_a_filter(self):
+        """JEG-2215, on the public page."""
+        from tests.test_jeg2215_values_range_render import check_range
+        for width in (1280, 375):
+            with self.subTest(width=width):
+                page = self._open("values.html", qb=1, width=width)
+                check_range(self, page)
+                page.context.close()
+
     def test_no_values_message(self):
         """A 3-QB league the server does not answer for: every value page says so and drops what it cannot fill."""
         for name, gone in VALUE_PAGES.items():
