@@ -9,6 +9,7 @@ Gates covered here:
    it brings the board back to the no-history card; reading a league's settings keeps the history; 40 sales with
    history loaded each recompute in under 200 ms.
 3. No horizontal scroll at 375 px with the table drawn.
+4. Setup says what is done with keepers and K/DEF, and the read summary counts a kept K/DEF once (JEG-2206).
 """
 from __future__ import annotations
 
@@ -134,6 +135,23 @@ class TendenciesPage(unittest.TestCase):
         self.assertFalse(again.evaluate("'tend' in DraftApp.app.state"))
         self.assertIsNone(again.evaluate("DraftApp.app.heat"))
         self.assertEqual(again.query_selector("#tend-table"), None)
+
+    def test_setup_text_says_what_happens_to_keepers_and_kdef(self):
+        page = self.open()
+        page.keyboard.press("l")
+        text = page.text_content("#tend-card")
+        self.assertNotIn("Keepers and K/DEF are left out", text)
+        self.assertIn("K/DEF sales are left out.", text)
+        self.assertIn("he holds his market rank and his cost comes off the money the room had left", text)
+        self.assertIn("For a kept K or DEF only the cost counts.", text)
+        kept = USO_RAW
+        for player in ("Jahmyr Gibbs (Det - RB)", "Brandon Aubrey (Dal - K)"):
+            self.assertEqual(kept.count(player + "\t"), 1, player)
+            kept = kept.replace(player + "\t", player + " K\t")
+        page.fill("#tend-paste", kept)
+        page.click("[data-act=tend-read]")
+        msg = page.text_content("#tend-msg")
+        self.assertIn("Left out: 20 K/DEF. 2 keepers: prices not compared, costs taken off the money left.", msg)
 
     def test_league_reload_keeps_history_and_recompute_stays_fast(self):
         page = self.open()
