@@ -164,7 +164,9 @@
         ...(ctx.guardrails ? {guardrails: judgeGuardrails(giveRows, receiveRows, ctx.guardrails)} : {})}};
   }
 
-  // mine / theirs: engine rows. opts: {ourKey, chartKeys, maxSize, minCharts, limit}.
+  // mine / theirs: engine rows. opts: {ourKey, chartKeys, maxSize, minCharts, limit, offSpot}. offSpot (optional, JEG-2200): the
+  // player_keys of either team's players on IR or taxi. They hold no roster spot, so none is a throw-in: not added to even out the
+  // players, and, when worth 0.0 everywhere (isZeroValue), not a package's extra player. One with a value is still offered to trade.
   // Each trade: {give, receive, edge, charts: [{key, net, rivalOk}], pricedCharts, rivalOkCount, score, throwIns}.
   // edge and net are receive - give for you; the rival is happy when a chart's net is even (inside its band, JEG-1125) or below.
   // Rows that differ only by a player worth 0.0 everywhere are one row (the simpler trade), see collapseThrowIns.
@@ -184,8 +186,11 @@
     const theirsP = pool(theirs, ourKey, maxSize);
     const keys = [ourKey].concat(chartKeys);
     const describe = (rows, combo) => ({combo, sums: sumsOf(combo.map(i => rows[i]), keys)});
-    const mineSubs = subsets(mineP.rows.length, maxSize).map(c => describe(mineP.rows, c));
-    const theirSubs = subsets(theirsP.rows.length, maxSize).map(c => describe(theirsP.rows, c))
+    const offSpot = new Set(Array.from(o.offSpot || [], String));
+    // a package without a player on IR or taxi who is worth 0.0 (JEG-2200)
+    const noFiller = rows => c => !offSpot.size || !c.some(i => offSpot.has(String(rows[i].player_key)) && isZeroValue(rows[i], keys));
+    const mineSubs = subsets(mineP.rows.length, maxSize).filter(noFiller(mineP.rows)).map(c => describe(mineP.rows, c));
+    const theirSubs = subsets(theirsP.rows.length, maxSize).filter(noFiller(theirsP.rows)).map(c => describe(theirsP.rows, c))
       .sort((a, b) => a.sums[0] - b.sums[0]);
     const balanceMine = (o.sanity && o.sanity.mine) || mine;
     const balanceTheirs = (o.sanity && o.sanity.theirs) || theirs;
@@ -216,7 +221,7 @@
           let work = {give: giveRows, receive: getRows};
           const added = [];
           while (work.give.length !== work.receive.length) {
-            const step = balanceCounts(work, balanceMine, balanceTheirs, balanceShape, ourKey, keys);
+            const step = balanceCounts(work, balanceMine, balanceTheirs, balanceShape, ourKey, keys, offSpot);
             if (!step.balanced) break;
             added.push({side: step.give.length > work.give.length ? "give" : "receive", row: step.throwInPlayer});
             work = {give: step.give, receive: step.receive};
@@ -304,7 +309,7 @@
   // If one team receives more players, auto-add the receiving-more team's own least valuable bench player (a non-starter)
   // as a throw-in on the other side so counts match. One trade with the throw-in listed. Edge case: a team with no bench
   // player left to add leaves the trade unbalanced.
-  function balanceCounts(trade, mineRoster, theirRoster, shape, ourKey, requireKeys) {
+  function balanceCounts(trade, mineRoster, theirRoster, shape, ourKey, requireKeys, offSpot) {
     const giveCount = trade.give.length;
     const recvCount = trade.receive.length;
     if (giveCount === recvCount) return {...trade, balanced: true, throwInPlayer: null};
@@ -318,9 +323,10 @@
     // package could not be judged on the charts it is missing.
     const priced = r => r.values && finite(r.values[key]) && (requireKeys || []).every(k => finite(r.values[k]));
     // The throw-in is the supplying team's least valuable BENCH player (Jeremy, 2026-10-26): a non-starter before the trade.
-    // Only a team with no bench player left (none unused and priced) leaves the trade unbalanced.
+    // Only a team with no bench player left (none unused and priced) leaves the trade unbalanced. A player on IR or taxi
+    // (offSpot) is not on the bench: sending one frees no roster spot (JEG-2200).
     const starterKeys = shape ? new Set(pickStarters(roster, shape, key).starters.map(r => String(r.player_key))) : new Set();
-    const eligible = roster.filter(r => !involved.has(String(r.player_key)) && !starterKeys.has(String(r.player_key)) && priced(r));
+    const eligible = roster.filter(r => !involved.has(String(r.player_key)) && !starterKeys.has(String(r.player_key)) && priced(r) && !(offSpot && offSpot.has(String(r.player_key))));
     if (!eligible.length) return {...trade, balanced: false, throwInPlayer: null, noBench: true};
     eligible.sort((a, b) => a.values[key] - b.values[key] || String(a.player_key).localeCompare(String(b.player_key)));
     const cheapest = eligible[0];
