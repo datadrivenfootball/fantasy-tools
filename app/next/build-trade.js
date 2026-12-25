@@ -296,22 +296,29 @@
     return FX || null;
   }
   /*<private>*/// JEG-2139: a single source with no current values (held, or finished for the season) judges nothing: its empty
-  // numbers would read as 0 and pass or fail a trade.
-  const sourceOff = (X, id) => { const k = VALUATION_KEY[$(id).value]; return Boolean(k && k !== 'chart_avg' && !k.startsWith('ddf_value') && !X.live.has(k)); };
+  // numbers would read as 0 and pass or fail a trade. Read from the values, not the hold flag, as on Find.
+  const sourceOff = (X, id) => { const k = VALUATION_KEY[$(id).value]; return Boolean(k && k !== 'chart_avg' && !k.startsWith('ddf_value') && ![...ROWS.values()].some(r => r.values && r.values[k] > 0)); };
   const offNote = X => {
     const off = [...new Set(['your-valuation', 'their-valuation'].filter(id => sourceOff(X, id)).map(id => valuationLabel($(id).value)))];
-    return off.length ? `${off.join(' and ')} ${off.length > 1 ? 'have' : 'has'} no current values, so this trade can't be judged on ${off.length > 1 ? 'them' : 'it'}. Pick another valuation.` : '';
+    return off.length ? `There are no current values from ${off.join(' or ')}, so this trade can't be judged. Pick another valuation.` : '';
   };
   // JEG-2139 (Jeremy, 2026-12-24, option A): with fewer than two analyst charts current, "Their valuation" starts on Live
   // market (FantasyCalc), the one trade chart still updating, says so, and goes back by itself. A choice the reader made
-  // (here, or carried from an offer or a chat link) is kept.
+  // (here, or carried from an offer or a chat link) is kept, in this history entry too, so Back and a reload bring it back.
+  const isValuation = v => Boolean(v) && [...$('their-valuation').options].some(o => o.value === v);
+  function savedTheirs() { try { const v = history.state && history.state.ddfTheir; return isValuation(v) ? v : null; } catch (e) { return null; } }
+  function chooseTheirs() {
+    S.theirChosen = true;
+    try { history.replaceState(Object.assign({}, history.state, {ddfTheir: $('their-valuation').value}), ''); } catch (e) { /* kept for this visit only */ }
+  }
   function startTheirValuation() {
     const X = fitBase(), note = $('their-note');
     const auto = Boolean(X && !S.theirChosen && X.analyst.length < MIN_ANALYST && X.live.has('fantasycalc'));
     if (X && !S.theirChosen) $('their-valuation').value = auto ? 'FantasyCalc' : 'Market';
     const names = X ? ANALYST.filter(k => !X.live.has(k)).map(chartName) : [];
+    const said = auto ? `Their valuation is set to Live market (FantasyCalc) because ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have no current values. It goes back to Analyst charts when at least two do.` : '';
     note.hidden = !auto;
-    note.textContent = auto ? `Their valuation is set to Live market (FantasyCalc) because ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have no current values. It goes back to Analyst charts when at least two do.` : '';
+    if (note.textContent !== said) note.textContent = said;   // a status: announced on a change only
   }/*</private>*/
   const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k))).filter(Boolean) : []; };
   function tradeFit() {
@@ -409,7 +416,8 @@
     if (val(f.theirValuation)) $('their-valuation').value = val(f.theirValuation);
     const pick = (id, v) => { v = valTok(v); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; };
     pick('your-valuation', P.yourValuation); pick('their-valuation', P.theirValuation);
-    /*<private>*/S.theirChosen = Boolean(val(f.theirValuation) || P.theirValuation);/*</private>*/
+    /*<private>*/if (savedTheirs()) $('their-valuation').value = savedTheirs();
+    S.theirChosen = Boolean(savedTheirs() || val(f.theirValuation) || isValuation(valTok(P.theirValuation)));/*</private>*/
     $('partner').innerHTML = L.partners.map(i => `<option value="${i}"${i === S.partner ? ' selected' : ''}>${esc(L.teams[i].name)}</option>`).join('');
     for (const side of ['give', 'get']) { $('any-' + side + '-search').value = ''; $(side + '-search').value = ''; }
     render();
@@ -1003,7 +1011,7 @@
     $('suggest-give').onclick = () => { const k = $('suggest-give').dataset.key; if (k && !S.any.give.includes(k)) S.any.give.push(k); changed(); $('any-get-search').focus(); };
     $('partner').onchange = () => { S.partner = Number($('partner').value); S.lg.get = new Set(); $('get-search').value = ''; changed(); };
     $('your-valuation').onchange = () => changed();
-    $('their-valuation').onchange = () => { /*<private>*/S.theirChosen = true;/*</private>*/ changed(); };
+    $('their-valuation').onchange = () => { /*<private>*/chooseTheirs();/*</private>*/ changed(); };
     $('styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; S.style = b.dataset.style; S.userStyle = true; writeMessage(); const again = $('styles').querySelector(`[data-style="${b.dataset.style}"]`); if (again) again.focus(); };
     /*<private>*/$('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
     $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };/*</private>*/

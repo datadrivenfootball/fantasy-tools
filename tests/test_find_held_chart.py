@@ -22,6 +22,7 @@ import unittest
 
 from tests import _render_env
 from tests._dist_server import DIST, serve
+from tests._served_weeks import pinned_documents
 from tests.test_find_engine_parity import APPLY, READY, SET
 from tests.test_team_engine_parity import seed_script, seeded_league
 
@@ -104,6 +105,8 @@ def _run(viewport, overrides=None, full=True):
     if not (DIST / "find.html").exists():
         raise _render_env.unavailable("dist/find.html is not built")
     out, errors = {}, []
+    # JEG-2139: every source on the newest week, so a week with charts behind (or finished) still runs these cases.
+    overrides = {**{path: text.encode() for path, text in pinned_documents(DIST).items()}, **(overrides or {})}
     with serve(overrides=overrides) as base, sync_playwright() as pw:
         try:
             browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable())
@@ -126,6 +129,10 @@ def _run(viewport, overrides=None, full=True):
                 raise unittest.SkipTest(f"the served week has fewer than two analyst charts: {out['all']['missing']}")
             two_hold, one_hold = plan(available)
             out["plan"] = (two_hold, one_hold)
+            # The analyst charts as the reader's own pick: under the old all-three rule the automatic start is FantasyCalc (JEG-2139).
+            page.evaluate(SET, ["their-valuation", "Market"])
+            page.wait_for_timeout(300)
+            page.wait_for_function(READY, timeout=120000)
             page.evaluate(HOLD, two_hold)
             page.wait_for_function(READY, timeout=120000)
             out["two"] = page.evaluate(READ)

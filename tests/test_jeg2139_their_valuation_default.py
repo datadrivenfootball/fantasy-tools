@@ -6,7 +6,10 @@ with a seeded league and the charts held the way the pages see it (getSourceInfo
 - 0 or 1 current charts: the select starts on Live market (FantasyCalc), a note says so and why, and fit is judged;
 - back at 2 or 3 current charts it returns to Analyst charts by itself and the note goes;
 - a choice the reader made is kept in both directions, with no note;
-- a picked single chart with no current values judges nothing: it is named, and no check passes or fails.
+- a picked single chart with no current values judges nothing: it is named, and no check passes or fails; a source on
+  hold that still carries values is judged;
+- with FantasyCalc not current either, the start stays on Analyst charts;
+- from Find to Build a Trade and Back: the reader's choice travels and comes back, the automatic start is never saved as one.
 """
 from __future__ import annotations
 
@@ -21,15 +24,25 @@ from tests.test_find_engine_parity import APPLY, READY, SET
 from tests.test_team_engine_parity import seed_script, seeded_league
 
 ANALYST = ["cbs", "usatoday", "fantasypros"]
-# The analyst charts in `keys` report available and the rest do not. The values themselves are the served week's.
-CHARTS = r"""(keys) => {
-  const C = window.TradeValueCurveControls, all = ['cbs', 'usatoday', 'fantasypros'];
-  if (!C.__orig) C.__orig = C.getSourceInfo;
-  C.getSourceInfo = o => C.__orig(o).map(i => all.includes(i.key) ? Object.assign({}, i, {available: keys.includes(i.key)}) : i);
+# The trade charts in `keys` report available and the rest do not, and have no values (a finished chart). `held` sources
+# report unavailable and keep their values (a source on hold). Other values are the served week's.
+CHARTS = r"""([keys, held]) => {
+  const C = window.TradeValueCurveControls, off = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'].filter(k => !keys.includes(k));
+  if (!C.__orig) { C.__orig = C.getSourceInfo; C.__rows = C.getAllRows; }
+  const blank = Object.fromEntries(off.map(k => [k, null]));
+  let seen = null, out = null;
+  C.getSourceInfo = o => C.__orig(o).map(i => keys.includes(i.key) ? Object.assign({}, i, {available: true})
+    : off.concat(held || []).includes(i.key) ? Object.assign({}, i, {available: false}) : i);
+  C.getAllRows = () => { const rows = C.__rows(); if (rows !== seen) { seen = rows; out = rows.map(r => Object.assign({}, r, {values: Object.assign({}, r.values, blank)})); } return out; };
 }"""
+# The same from the first read of a page: the charts come from localStorage, applied when the engine publishes its controls.
+CHARTS_ON_LOAD = "(() => { const apply = " + CHARTS + r"""; let c;
+  Object.defineProperty(window, 'TradeValueCurveControls', {configurable: true, get: () => c,
+    set: v => { c = v; const k = localStorage.getItem('test-charts'); if (v && k) apply([JSON.parse(k)]); }}); })()"""
 FIND = r"""() => { const n = document.getElementById('analyst-note'), s = document.getElementById('their-valuation'), g = DDF.findPage.state.groups;
   return {their: s.value, note: n.hidden ? '' : n.textContent, groups: g.length, unjudged: g.filter(x => x.cls === 'unjudged').length,
-    basis: document.getElementById('neutral-def').textContent, status: document.getElementById('search-status').textContent, filters: document.getElementById('filters-n').textContent}; }"""
+    natural: g.filter(x => x.cls === 'natural').length, empty: (document.querySelector('#natural-table .empty') || {}).textContent || '',
+    pickups: document.getElementById('pickup-note').textContent, basis: document.getElementById('neutral-def').textContent, status: document.getElementById('search-status').textContent, filters: document.getElementById('filters-n').textContent}; }"""
 BUILD = r"""() => { const n = document.getElementById('their-note'), s = document.getElementById('their-valuation');
   return {their: s.value, note: n.hidden ? '' : n.textContent, checks: document.getElementById('checks').textContent, fit: Boolean(DDFBuild.state().fit),
     marks: [...document.querySelectorAll('#checks [data-check]')].length, pass: document.getElementById('check-pass').textContent,
@@ -71,14 +84,14 @@ class TheirValuationDefault(unittest.TestCase):
             page.wait_for_timeout(300)
             page.wait_for_function(READY, timeout=120000)
 
-            def at(keys):
-                page.evaluate(CHARTS, keys)
+            def at(keys, fc=True, held=()):
+                page.evaluate(CHARTS, [list(keys) + ["fantasycalc"] * fc, list(held)])
                 page.evaluate("async () => { await DDF.findPage.run(true); }")
                 page.wait_for_function(READY, timeout=120000)
                 return page.evaluate(FIND)
 
-            def pick(value):
-                page.evaluate(SET, ["their-valuation", value])
+            def pick(value, which="their-valuation"):
+                page.evaluate(SET, [which, value])
                 page.wait_for_timeout(300)
                 page.wait_for_function(READY, timeout=120000)
                 return page.evaluate(FIND)
@@ -89,20 +102,33 @@ class TheirValuationDefault(unittest.TestCase):
                 self.assertGreater(s["groups"], 0, s)
                 self.assertEqual(s["unjudged"], 0, s)
                 self.assertIn("live market (FantasyCalc) value", s["basis"])
+                self.assertEqual("takes two public trade charts" in s["empty"], not keys, s["empty"])
                 self.assertEqual(s["filters"], "0", "the start value is not a filter the reader changed")
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
             for keys in (["cbs", "fantasypros"], ANALYST):
                 s = at(keys)
                 self.assertEqual(s["their"], "Market", s)
                 self.assertNotIn("Live market", s["note"])
+            s = at([], fc=False)
+            self.assertEqual((s["their"], s["note"]), ("Market", ""), "FantasyCalc is not current either")
+            at([], held=["espn"])
+            s = pick("ESPN projections")
+            self.assertTrue(page.evaluate("DDF.find.context().priced.includes('espn')"), "ESPN carries values in this data")
+            self.assertEqual((s["their"], s["unjudged"]), ("ESPN projections", 0), "a source on hold with values is judged")
             at([])
             s = pick("Market")
             self.assertEqual((s["their"], s["note"], s["unjudged"]), ("Market", "", s["groups"]), "the reader's own choice is kept")
             s = pick("CBS Sports")
             self.assertEqual(s["unjudged"], s["groups"], s)
-            self.assertIn("CBS Sports has no current values", s["status"])
+            self.assertIn("no current values from CBS Sports", s["status"])
             pick("DDF")
+            s = pick("CBS Sports", "your-valuation")
+            for text in (s["empty"], s["pickups"]):
+                self.assertIn("There are no current values from CBS Sports", text)
+            pick("DDF", "your-valuation")
             self.assertEqual(at(ANALYST)["their"], "DDF")
+            pick("Market")
+            self.assertEqual(at(ANALYST)["filters"], "0", "Analyst charts is the default again")
             page.evaluate("document.getElementById('reset').click()")
             page.wait_for_timeout(300)
             page.wait_for_function(READY, timeout=120000)
@@ -129,8 +155,8 @@ class TheirValuationDefault(unittest.TestCase):
                 page.goto(url + suffix, wait_until="load", timeout=60000)
                 page.wait_for_function(LIVE, timeout=60000)
 
-            def at(chart_keys):
-                page.evaluate(CHARTS, chart_keys)
+            def at(chart_keys, fc=True, held=()):
+                page.evaluate(CHARTS, [list(chart_keys) + ["fantasycalc"] * fc, list(held)])
                 page.evaluate(REREAD)
                 page.wait_for_timeout(400)
                 return page.evaluate(BUILD)
@@ -144,10 +170,15 @@ class TheirValuationDefault(unittest.TestCase):
             for chart_keys in (["cbs", "fantasypros"], ANALYST):
                 s = at(chart_keys)
                 self.assertEqual((s["their"], s["note"]), ("Market", ""), s)
+            s = at([], fc=False)
+            self.assertEqual((s["their"], s["note"]), ("Market", ""), "FantasyCalc is not current either")
+            at([], held=["espn"])
+            page.select_option("#their-valuation", "ESPN projections")
+            self.assertTrue(page.evaluate(BUILD)["fit"], "a source on hold with values is judged")
             at([])
             page.select_option("#their-valuation", "CBS Sports")
             s = page.evaluate(BUILD)
-            self.assertIn("CBS Sports has no current values", s["checks"])
+            self.assertIn("no current values from CBS Sports", s["checks"])
             self.assertEqual((s["fit"], s["marks"], s["why"], s["note"]), (False, 0, False, ""), s)
             page.select_option("#their-valuation", "Market")
             s = at([])
@@ -155,7 +186,63 @@ class TheirValuationDefault(unittest.TestCase):
             load("&tv=DDF")
             s = at([])
             self.assertEqual((s["their"], s["note"]), ("DDF", ""), "a carried choice is kept")
+            load("&tv=nonsense")
+            self.check_auto(at([]), "CBS Sports, USA Today and FantasyPros")
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_find_to_build_and_back(self):
+        with serve() as base, self.playwright() as pw:
+            browser = self.browser(pw)
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda r: r.abort())
+            page.add_init_script(seed_script(seeded_league()))
+            page.add_init_script(CHARTS_ON_LOAD)
+            page.goto(f"{base}/robots.txt")
+            charts = lambda keys: page.evaluate("k => localStorage.setItem('test-charts', JSON.stringify(k))", keys + ["fantasycalc"])
+
+            def on(which):
+                if which == "find":
+                    page.wait_for_function(READY, timeout=120000)
+                    page.wait_for_selector("a[data-build]", timeout=60000)
+                else:
+                    page.wait_for_function("() => window.DDFBuild && DDFBuild.state() && document.getElementById('partner').options.length", timeout=60000)
+                    page.wait_for_timeout(400)
+                return page.evaluate("id => { const n = document.getElementById(id); return [document.getElementById('their-valuation').value, n.hidden ? '' : 'note']; }",
+                                     "analyst-note" if which == "find" else "their-note")
+
+            def pick(value):
+                page.evaluate(SET, ["their-valuation", value])
+                page.wait_for_timeout(300)
+
+            def follow():
+                page.evaluate("document.querySelector('a[data-build]').click()")
+                page.wait_for_url("**/build.html*", timeout=60000)
+                return on("build")
+
+            charts([])
+            page.goto(f"{base}/find.html", wait_until="domcontentloaded", timeout=60000)
+            self.assertEqual(on("find"), ["FantasyCalc", "note"])
+            self.assertEqual(follow(), ["FantasyCalc", "note"], "the automatic start is not carried as a choice")
+            page.goto(f"{base}/build.html", wait_until="load", timeout=60000)
+            self.assertEqual(on("build"), ["FantasyCalc", "note"])
+            charts(ANALYST)
+            page.goto(f"{base}/build.html?x=1", wait_until="load", timeout=60000)
+            self.assertEqual(on("build"), ["Market", ""], "and does not stick once the charts are back")
+            charts([])
+            page.goto(f"{base}/find.html", wait_until="domcontentloaded", timeout=60000)
+            on("find")
+            for value in ("Market", "DDF"):
+                pick(value)
+                self.assertEqual(on("find"), [value, ""])
+                self.assertEqual(follow(), [value, ""], "the reader's choice goes with the offer")
+                page.go_back(wait_until="domcontentloaded", timeout=60000)
+                self.assertEqual(on("find"), [value, ""], "and is there on Back")
+            follow()
+            page.select_option("#their-valuation", "USA Today")
+            page.goto(f"{base}/robots.txt")
+            page.go_back(wait_until="load", timeout=60000)
+            self.assertEqual(on("build"), ["USA Today", ""], "a choice made on Build a Trade is there on Back")
             browser.close()
 
 

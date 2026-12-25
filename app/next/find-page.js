@@ -175,11 +175,22 @@
   /*<private>*/var usesAnalyst = function () { var B = basis(); return B.yv === "Market" || B.tv === "Market"; };
   // JEG-2139 (Jeremy, 2026-12-24, option A): with fewer than two analyst charts current, "Their valuation" starts on Live
   // market (FantasyCalc), the one trade chart still updating, says so, and goes back by itself. A choice the reader made is kept.
+  // The choice is kept in this history entry, so Back and a reload bring it back (the browser's own restored select can't tell
+  // a choice from the automatic start).
   function startTheirValuation(ctx) {
-    if (S.theirChosen) return;
     S.theirAuto = !ctx.analyst && ctx.gate.indexOf("fantasycalc") >= 0;
-    $("their-valuation").value = defaults["their-valuation"] = S.theirAuto ? "FantasyCalc" : "Market";
+    defaults["their-valuation"] = S.theirAuto ? "FantasyCalc" : "Market";
+    if (!S.theirChosen) $("their-valuation").value = defaults["their-valuation"];
     updateBasisText();
+  }
+  function chooseTheirs(on) {
+    S.theirChosen = on;
+    try { history.replaceState(Object.assign({}, history.state, {ddfTheir: on ? $("their-valuation").value : null}), ""); } catch (e) { /* kept for this visit only */ }
+  }
+  function restoreTheirs() {
+    var el = $("their-valuation"), v = null;
+    try { v = history.state && history.state.ddfTheir; } catch (e) { return; }
+    if (v && [].some.call(el.options, function (o) { return o.value === v; })) { el.value = v; S.theirChosen = true; }
   }
   function heldNames() { return DDF.find.chartNames(S.ctx && S.ctx.analystMissing); }
   function analystNote() {
@@ -192,11 +203,12 @@
   }/*</private>*//*<public>function stampNote() { var meta = DDF.engine && DDF.engine.meta ? DDF.engine.meta() : null; return S.cur && DDF.league.myTeam() && meta && meta.stamp ? meta.stamp : ""; }</public>*/
   // No fit label: fewer than two analyst charts for an analyst-chart valuation, or no lineup settings / expected depth.
   // The empty sections say why instead of "no offers".
-  /*<private>*/function unjudgedText() {
+  /*<private>*/function yourOff() { return Boolean(S.ctx && DDF.find.sourceOff(S.ctx, DDF.find.valuation(basis().yv))); }
+  function unjudgedText() {
     var missing = S.ctx && S.ctx.analystMissing || [];
     if (S.notes && S.notes.unjudgedSource) {
       var off = ["your-valuation", "their-valuation"].filter(function (id) { return S.ctx && DDF.find.sourceOff(S.ctx, DDF.find.valuation($(id).value)); }).map(optText);
-      return "Fit can’t be judged: " + off.filter(function (n, i) { return off.indexOf(n) === i; }).join(" and ") + (off.length > 1 && off[0] !== off[1] ? " have" : " has") + " no current values. Pick another valuation";
+      return "Fit can’t be judged: there are no current values from " + off.filter(function (n, i) { return off.indexOf(n) === i; }).join(" or ") + ". Pick another valuation";
     }
     if (!(S.notes && S.notes.unjudgedCharts)) return "Fit can’t be judged: this league’s lineup settings are not available";
     return "Fit can’t be judged this week: " + (missing.length ? heldNames() + (missing.length === 1 ? " is" : " are") + " on hold" : "not enough analyst charts are available");
@@ -259,7 +271,12 @@
     return {list: out, forceHidden: fit === "force" ? 0 : cls("force").length};
   }
   function recOf(row) { return {key: keyOf(row), n: row.name}; }
-  function hrefFor(t, partner) { return DDF.engine.buildHref({partner: partner, give: t.give.map(recOf), get: t.receive.map(recOf)}); }
+  function hrefFor(t, partner) {
+    var href = DDF.engine.buildHref({partner: partner, give: t.give.map(recOf), get: t.receive.map(recOf)});
+    /*<private>*/// JEG-2139: the reader's own "Their valuation" goes with the offer; the automatic one does not (Build a Trade picks its own).
+    if (S.theirChosen) href += (href.indexOf("?") >= 0 ? "&" : "?") + "tv=" + encodeURIComponent($("their-valuation").value);/*</private>*/
+    return href;
+  }
   // JEG-1560 (Jeremy 2026-11-07): the chart count is a link to Build a Trade for this trade, scrolled to its charts
   // (build.html?give=..&get=..#trade-charts, the anchor JEG-1559 adds). Same count: charts even or better for them.
   /*<private>*/function chartsHref(t, partner) { return hrefFor(t, partner) + "#trade-charts"; }
@@ -367,10 +384,17 @@
     // under Partner neutral as "Fit not judged").
     var unjudged = !S.running && S.notes && S.notes.unjudged ? unjudgedText() + ". Offers are listed under Partner neutral as “Fit not judged”." : null;
     /*<private>*/updateChartsNote();
-    $("analyst-note").textContent = analystNote();
-    $("analyst-note").hidden = !$("analyst-note").textContent;/*</private>*//*<public>$("stamp-note").textContent = stampNote();
+    var said = analystNote();
+    if ($("analyst-note").textContent !== said) $("analyst-note").textContent = said;   // a status: announced on a change only
+    $("analyst-note").hidden = !said;
+    // Your own valuation with no values finds no offer at all; a Natural fit needs two public charts (finder.js
+    // NATURAL_MIN_CHARTS), so with fewer nothing the reader loosens can list one.
+    var natural = unjudged || empty;
+    if (!S.running && yourOff()) natural = empty = "There are no current values from " + optText("your-valuation") + ", so no trade can be found on it. Pick another “Your valuation”.";
+    else if (!S.running && !unjudged && S.ctx && S.ctx.gate.length < 2) natural = "No trade can be a Natural fit right now: that takes two public trade charts with current values, and "
+      + (S.ctx.gate.length ? "only " + DDF.find.chartNames(S.ctx.gate) + " has them" : "none has them") + ". Trades that still help you are under Partner neutral.";/*</private>*//*<public>$("stamp-note").textContent = stampNote();
     $("stamp-note").hidden = !$("stamp-note").textContent;</public>*/
-    section("natural-count", v.list.filter(function (g) { return g.cls === "natural"; }), "natural-table", unjudged || empty);
+    section("natural-count", v.list.filter(function (g) { return g.cls === "natural"; }), "natural-table", /*<private>*/natural/*</private>*//*<public>unjudged || empty</public>*/);
     section("neutral-count", v.list.filter(function (g) { return g.cls === "neutral" || g.cls === "unjudged"; }), "all-table", empty);
     section("force-count", v.list.filter(function (g) { return g.cls === "force"; }), "force-table", unjudged || empty);
     $("sec-force").hidden = $("fit").value !== "force" || blocked();
@@ -422,7 +446,7 @@
         + '<small class="pk-total">With bench ' + shown(r.totalDelta) + "</small></div>"
         + '<div class="pk-act"><a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
     }).join("");
-    var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
+    var none = !S.pickups ? "" : /*<private>*/yourOff() ? "There are no current values from " + optText("your-valuation") + ", so pickups can’t be judged on it. Pick another “Your valuation”." : /*</private>*/!res.length ? (gb === "starter" ? "No available player improves your starters right now."
       : gb === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.") : "";
     var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
     note.textContent = loosenedText + (below.length && min > 0
@@ -463,7 +487,7 @@
     var B = basis();
     try {
       sessionStorage.setItem("ddf-recommendation", JSON.stringify({partner: card.dataset.partner, give: card.dataset.give.split(","), receive: card.dataset.receive.split(","),
-        type: card.dataset.cls, constraints: constraintsText(), yourValuation: B.yv, theirValuation: B.tv}));
+        type: card.dataset.cls, constraints: constraintsText(), yourValuation: B.yv, theirValuation: /*<private>*/!S.theirChosen ? undefined : /*</private>*/B.tv}));
     } catch (e) { /* the link still carries the players */ }
   }
   // JEG-1680: the chart-agreement filter is the one finder setting kept on this device (fit, sort and the gain basis stay per visit).
@@ -477,10 +501,12 @@
   function wire() {
     ["your-valuation", "their-valuation", "partner", "fit", "sort", "min-charts"].forEach(function (id) { defaults[id] = $(id).value; });
     restoreMinCharts();
+    /*<private>*/restoreTheirs();
+    $("analyst-note").setAttribute("role", "status");/*</private>*/
     S.defaultSizes = [].slice.call(document.querySelectorAll(".size:checked")).map(function (x) { return x.value; }).join(",");
     var rerun = function () { run(false); };
     $("your-valuation").addEventListener("change", rerun);
-    $("their-valuation").addEventListener("change", function () { /*<private>*/S.theirChosen = true; /*</private>*/rerun(); });
+    $("their-valuation").addEventListener("change", function () { /*<private>*/chooseTheirs(true); /*</private>*/rerun(); });
     document.querySelectorAll(".size").forEach(function (x) {
       x.addEventListener("change", function () {
         if (!sizes().length) x.checked = true;   // at least one size
@@ -503,7 +529,7 @@
       benchInputs().forEach(function (x) { x.value = 0; });
       $("repeat").value = 20;
       saveMinCharts("0");
-      /*<private>*/S.theirChosen = false;/*</private>*/
+      /*<private>*/chooseTheirs(false);/*</private>*/
       run(false);
     });
     $("repeat").addEventListener("change", render);

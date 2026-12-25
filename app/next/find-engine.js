@@ -68,11 +68,17 @@
       gate: f.CHART_KEYS.filter(function (k) { return available.has(k); }),
       analyst: analyst.length >= MIN_ANALYST ? analyst : null,
       analystMissing: ANALYST.filter(function (k) { return !available.has(k); })/*<private>*/,
-      live: Array.from(available)/*</private>*/};
+      priced: pricedSources(C.getAllRows())/*</private>*/};
   }
   /*<private>*/// JEG-2139: a single source with no current values (a chart that is held, or finished for the season) judges nothing:
-  // its empty numbers would read as 0 and pass or fail a trade. DDF Value and the chart average are not single sources.
-  function sourceOff(ctx, v) { return Boolean(ctx.live && !v.avg && v.key.indexOf("ddf_value") !== 0 && ctx.live.indexOf(v.key) < 0); }/*</private>*/
+  // its empty numbers would read as 0 and pass or fail a trade. Read from the values, not the hold flag: a source on hold
+  // that still carries values is judged on them. DDF Value and the chart average are not single sources.
+  function pricedSources(rows) {
+    return Object.keys(VALUATIONS).map(function (t) { return VALUATIONS[t].key; }).filter(function (k) {
+      return rows.some(function (r) { return r.values && r.values[k] > 0; });
+    });
+  }
+  function sourceOff(ctx, v) { return Boolean(!v.avg && v.key.indexOf("ddf_value") !== 0 && ctx.priced.indexOf(v.key) < 0); }/*</private>*/
   // The analyst charts' names, for the page's notes ("USA Today", "CBS Sports and USA Today").
   function chartNames(keys) {
     var names = (keys || []).map(function (k) {
