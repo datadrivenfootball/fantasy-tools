@@ -100,6 +100,14 @@
       return resolve(n, true);
     } catch (e) { return resolve(entry, true); }
   }
+  /* JEG-2218: the keys of my team's players no source prices (never one on IR or taxi), for Add from waivers only: a drop to
+     choose. `keys` leaves them out, so trades and the other teams read as before. */
+  function heldOf(players, offSpot) {
+    return (players || []).filter(p => p && p.unpriced && !(offSpot || []).includes(p)).map(p => {
+      const k = p.heldKey || (!BYNAME.has(normName(p.name)) && OTHER_NAMES.get(normName(p.name)));
+      return k && OTHERS.has(k) && (!p.pos || p.pos === OTHERS.get(k).pos) ? k : null;
+    }).filter(Boolean);
+  }
   function summarize(source, name, teams, me, want) {
     const entered = teams.filter(t => t.keys.length).length;
     const partners = teams.map((t, i) => i).filter(i => i !== me && teams[i].keys.length);
@@ -112,6 +120,8 @@
     const fromLink = () => {
       const teams = (Array.isArray(st.teams) ? st.teams : []).map((t, i) => ({id: String(i), name: (t && t.name) || 'Team ' + (i + 1),
         keys: (t && Array.isArray(t.players) ? t.players : []).map(linkEntryKey).filter(Boolean)}));
+      const shared = DDF.league && DDF.league.current ? DDF.league.current() : null;
+      if (shared && shared.source === 'link') teams.forEach((t, i) => { t.held = heldOf((shared.teams[i] || {}).players); });
       const me = Number.isInteger(st.me) && teams[st.me] ? st.me : -1;
       return Object.assign(summarize('link', 'From your chat', teams, me, +st.settings.teams || teams.length), {st});
     };
@@ -128,7 +138,8 @@
     if (shared && shared.teams && shared.teams.length) {
       const teams = shared.teams.map(t => ({id: String(t.index), name: t.name,
         keys: (t.players || []).map(p => p && p.key != null ? String(p.key) : null).filter(k => k && ROWS.has(k)),
-        offSpot: (t.offSpot || []).map(p => String(p.key))}));   // JEG-2196: on IR or taxi
+        offSpot: (t.offSpot || []).map(p => String(p.key)),   // JEG-2196: on IR or taxi
+        held: heldOf(t.players, t.offSpot)}));
       const me = Number.isInteger(shared.me) ? teams.findIndex(t => t.id === String(shared.me)) : -1;
       return summarize(shared.source === 'saved' ? 'live' : shared.source === 'link' ? 'pasted' : shared.source, shared.name || 'Your league', teams, me, (shared.settings && +shared.settings.teams) || teams.length);
     }
@@ -324,7 +335,7 @@
   const otherRow = (X, k) => X.Fd.withChartAverage([OTHERS.get(k).row], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
   // Add from waivers: a dropped or added player no source prices is worth 0.0 here, as shown; the public X.rows hold him without a value.
   const waiverRow = (X, k) => (OTHERS.has(String(k)) ? otherRow(X, String(k)) : X.rows.get(String(k)));
-  const waiverRoster = X => (anyWaivers() ? myRosterKeys().map(k => waiverRow(X, k)).filter(Boolean) : rowsOf(myRosterKeys()));
+  const waiverRoster = X => myRosterKeys().map(k => waiverRow(X, k)).filter(Boolean);
   function tradeFit() {
     const X = fitBase();
     if (!X || L.me < 0 || S.partner < 0) return null;
@@ -621,7 +632,15 @@
   function leagueRosterKeys() { return L.me >= 0 ? (W && W.roster ? W.roster : L.teams[L.me].keys) : []; }
   /* JEG-1635: Any players + Add from waivers needs no league: your roster is the list typed or pasted on this page. */
   const anyWaivers = () => !!(S && S.mode === 'any' && S.kind === 'waivers');
-  function myRosterKeys() { return anyWaivers() ? AR : leagueRosterKeys(); }
+  /* In Add from waivers my league roster also holds the players no source prices. A link's own name for one ('n:Name') is that
+     player. After a confirmed move W.roster is the whole roster. */
+  function waiverLeagueKeys() {
+    const held = L.me >= 0 && !(W && W.roster) && L.teams[L.me].held || [];
+    if (!held.length) return leagueRosterKeys();
+    const names = new Set(held.map(k => normName(nm(k))));
+    return [...new Set(leagueRosterKeys().filter(k => !(k.startsWith('n:') && names.has(normName(k.slice(2))))).concat(held))];
+  }
+  function myRosterKeys() { return anyWaivers() ? AR : S && S.kind === 'waivers' ? waiverLeagueKeys() : leagueRosterKeys(); }
   function loadAnyRoster() {
     let saved = null;
     try { saved = DDF.state.get('anyroster', null); } catch (e) { saved = null; }
