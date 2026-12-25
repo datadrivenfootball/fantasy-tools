@@ -73,6 +73,7 @@ import json
 import math
 import os
 import sys
+import zlib
 from datetime import date as _date
 from pathlib import Path
 
@@ -566,7 +567,7 @@ def last_season_played(actuals, history, snapshot=IDENTITY_SNAPSHOT):
     keeps every key the comparison fixture holds)."""
     if not actuals or not history:
         return {}
-    out = {}
+    out, older = {}, 0
     try:
         by_gsis = {r["gsis_id"]: int(r["player_key"])
                    for r in json.loads(Path(snapshot).read_text(encoding="utf-8")) if r.get("gsis_id")}
@@ -578,10 +579,15 @@ def last_season_played(actuals, history, snapshot=IDENTITY_SNAPSHOT):
             for r in csv.DictReader(f):
                 key = by_gsis.get(r["player_id"])
                 if key is not None:
+                    older += 1
                     out[key] = max(out.get(key, 0), int(r["season"]))
-    except (OSError, EOFError, ValueError, KeyError, TypeError) as e:
+    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError,
+            csv.Error, zlib.error) as e:
         print(f"::warning title=players-who-played::not used, no player added: {type(e).__name__}: {e}")
         return {}
+    if not older:
+        print(f"::warning title=players-who-played::no player read from {history}; "
+              "players whose last game is in it are not added")
     return out
 
 

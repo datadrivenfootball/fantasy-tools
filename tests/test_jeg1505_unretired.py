@@ -10,12 +10,16 @@ small inputs.
 
 Discrimination: without the played_recently() rows in bake_players.py the
 first test fails; with PLAYED_SEASONS = 3 test_the_oldest_season_counts fails;
-without the listed_clubs filter test_nobody_sleeper_does_not_list fails.
+without the listed_clubs filter test_nobody_sleeper_does_not_list fails;
+without the position check on the players table
+test_nobody_at_another_position_on_the_players_table fails.
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import gzip
+import io
 import json
 import sys
 import tempfile
@@ -124,6 +128,13 @@ class UnretiredTest(unittest.TestCase):
         self.assertNotIn(6, self.rows)  # his only team would be the players table's old one
         self.assertNotIn(9, self.rows)
 
+    def test_nobody_at_another_position_on_the_players_table(self):
+        # listed_clubs() leaves the linebacker out too, so it is made to list him here.
+        with patch.object(nfl_universe, "listed_clubs", return_value={k: "" for k, *_ in PLAYERS}):
+            rows = _bake()
+        self.assertIn(6, rows)
+        self.assertNotIn(9, rows)
+
     def test_added_with_no_number_no_team_and_no_status(self):
         for key in (2, 3):
             row = self.rows[key]
@@ -156,6 +167,42 @@ class GamesFilesTest(unittest.TestCase):
             self.assertEqual({}, bake_players.last_season_played(bad, gz))
             self.assertEqual({}, bake_players.last_season_played(good, good))  # not gzip
         self.assertEqual(set(), nfl_universe.played_recently({}))
+
+    def _read(self, *paths):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            last = bake_players.last_season_played(*map(str, paths))
+        return last, out.getvalue()
+
+    def test_damaged_file_warns_and_adds_nobody(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "ids.json").write_text('[{"player_key": 1, "gsis_id": "00-1"}]', encoding="utf-8")
+            good = _write(d / "a.csv", ["season", "player_key"], [(2026, 1)])
+            gz = _write(d / "c.csv.gz", ["season", "player_id"], [(2023, "00-1")], gzip.open)
+            too_long = _write(d / "b.csv", ["season", "player_key"], [("9" * (csv.field_size_limit() + 1), 1)])
+            broken = d / "d.csv.gz"
+            data = bytearray(Path(gz).read_bytes())
+            data[10:20] = b"\xff" * 10  # the compressed body, after the gzip header
+            broken.write_bytes(bytes(data))
+            (d / "not_a_list.json").write_text('{"players": []}', encoding="utf-8")
+            for paths in ((too_long, gz, d / "ids.json"), (good, broken, d / "ids.json"),
+                          (good, gz, d / "not_a_list.json")):
+                last, said = self._read(*paths)
+                self.assertEqual({}, last)
+                self.assertIn("::warning title=players-who-played::not used", said)
+
+    def test_empty_older_file_warns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "ids.json").write_text('[{"player_key": 1, "gsis_id": "00-1"}]', encoding="utf-8")
+            good = _write(d / "a.csv", ["season", "player_key"], [(2026, 1)])
+            full = _write(d / "c.csv.gz", ["season", "player_id"], [(2023, "00-1")], gzip.open)
+            empty = _write(d / "e.csv.gz", ["season", "player_id"], [], gzip.open)
+            last, said = self._read(good, empty, d / "ids.json")
+            self.assertEqual({1: 2026}, last)
+            self.assertIn("::warning title=players-who-played::no player read", said)
+            self.assertNotIn("::warning", self._read(good, full, d / "ids.json")[1])
 
     def test_committed_files(self):
         last = bake_players.last_season_played(bake_players.WEEKLY_ACTUALS, bake_players.WEEKLY_ACTUALS_HISTORY)
