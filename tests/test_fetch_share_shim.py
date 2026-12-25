@@ -2,15 +2,19 @@
 
 Four cases:
 1. 500 then success: a retry after an HTTP error gets a fresh request and succeeds.
-2. Hang then success: a retry after the caller aborts (timeout) gets a fresh request and succeeds.
+2. Hang then success: a retry after the caller aborts (pre-headers hang) gets a fresh request and succeeds.
 3. Shared download: several scripts requesting the same file cause exactly one network request.
 4. Abort isolation: a caller whose signal aborts does not cause other waiters to fail.
+
+Note on body-stall: the shim's outer Promise resolves (and sets done=true) as soon as headers arrive.
+Subsequent aborts on the body stream are not routed through the shim's abort handler, so the
+!entry.settled removal in the abort handler is a defensive cleanup (no known caller path produces
+it today) rather than a testable behavioural change.
 """
 from __future__ import annotations
 
 import contextlib
 import http.server
-import socket
 import socketserver
 import sys
 import threading
@@ -24,10 +28,7 @@ import build_v2_page  # for FETCH_SHARE_SHIM
 from tests import _render_env
 from tests._dist_server import chromium_executable
 
-# Extract just the script tag from FETCH_SHARE_SHIM (strip outer whitespace only).
 SHIM_SCRIPT = build_v2_page.FETCH_SHARE_SHIM.strip()
-
-# Minimal HTML page with the shim injected.
 PAGE_HTML = (
     f"<!doctype html><html><head>{SHIM_SCRIPT}</head><body></body></html>"
 ).encode()
@@ -46,7 +47,7 @@ def _serve_shim():
             self.wfile.write(PAGE_HTML)
 
         def log_message(self, *args):
-            pass  # silence
+            pass
 
     server = socketserver.TCPServer(("127.0.0.1", 0), Handler)
     port = server.server_address[1]
@@ -87,24 +88,17 @@ class FetchShareShimTest(unittest.TestCase):
                 if len(call_count) == 1:
                     route.fulfill(status=500, body="error")
                 else:
-                    route.fulfill(
-                        status=200,
-                        content_type="application/json",
-                        body='{"ok":true}',
-                    )
+                    route.fulfill(status=200, content_type="application/json", body='{"ok":true}')
 
             page.route("**/test.json*", handler)
             page.goto(base + "/")
 
-            # First fetch: should return 500.
             ok1 = page.evaluate("""async () => {
                 var r = await fetch('/test.json');
                 return r.ok;
             }""")
             self.assertFalse(ok1, "first call should get the 500")
 
-            # Shared entry is now deleted (bad response).
-            # Second fetch: should make a new request and get 200.
             ok2 = page.evaluate("""async () => {
                 var r = await fetch('/test.json');
                 return r.ok;
@@ -114,7 +108,11 @@ class FetchShareShimTest(unittest.TestCase):
             browser.close()
 
     def test_abort_then_success_retries_fresh(self):
-        """Caller aborts; retry makes a new request and succeeds."""
+        """Caller aborts before headers arrive; retry makes a new request and succeeds.
+
+        The route handler blocks on a threading.Event, which is safe because Playwright
+        calls route handlers on a background thread separate from page.evaluate().
+        """
         with _serve_shim() as base, self.sync_playwright() as p:
             browser = self._launch_browser(p)
             page = browser.new_page(viewport={"width": 1024, "height": 768})
@@ -124,24 +122,16 @@ class FetchShareShimTest(unittest.TestCase):
             def handler(route):
                 call_count.append(1)
                 if len(call_count) == 1:
-                    # Hang until released.
+                    # Hold the first request until released (simulates a hang).
                     released.wait(timeout=10)
-                    route.fulfill(
-                        status=200,
-                        content_type="application/json",
-                        body='{"first":true}',
-                    )
+                    route.fulfill(status=200, content_type="application/json", body='{"first":true}')
                 else:
-                    route.fulfill(
-                        status=200,
-                        content_type="application/json",
-                        body='{"second":true}',
-                    )
+                    route.fulfill(status=200, content_type="application/json", body='{"second":true}')
 
             page.route("**/hang.json*", handler)
             page.goto(base + "/")
 
-            # Fetch with an AbortController; abort after a short delay.
+            # Fetch with an AbortController; abort after the request is in-flight.
             aborted = page.evaluate("""async () => {
                 var ctrl = new AbortController();
                 var fetchPromise = fetch('/hang.json', { signal: ctrl.signal });
@@ -149,7 +139,7 @@ class FetchShareShimTest(unittest.TestCase):
                 ctrl.abort();
                 try { await fetchPromise; return false; } catch(e) { return e.name === 'AbortError'; }
             }""")
-            released.set()  # unblock the handler so the server thread doesn't deadlock
+            released.set()  # unblock the route handler thread
 
             self.assertTrue(aborted, "first call should be aborted")
 
@@ -171,16 +161,11 @@ class FetchShareShimTest(unittest.TestCase):
 
             def handler(route):
                 call_count.append(1)
-                route.fulfill(
-                    status=200,
-                    content_type="application/json",
-                    body='{"shared":true}',
-                )
+                route.fulfill(status=200, content_type="application/json", body='{"shared":true}')
 
             page.route("**/shared.json*", handler)
             page.goto(base + "/")
 
-            # Fire three concurrent fetches for the same URL.
             results = page.evaluate("""async () => {
                 var [a, b, c] = await Promise.all([
                     fetch('/shared.json').then(r => r.json()),
@@ -201,27 +186,19 @@ class FetchShareShimTest(unittest.TestCase):
             page = browser.new_page(viewport={"width": 1024, "height": 768})
 
             def handler(route):
-                # Slight delay so both fetches join the same shared entry.
                 time.sleep(0.1)
-                route.fulfill(
-                    status=200,
-                    content_type="application/json",
-                    body='{"data":42}',
-                )
+                route.fulfill(status=200, content_type="application/json", body='{"data":42}')
 
             page.route("**/shared2.json*", handler)
             page.goto(base + "/")
 
             result = page.evaluate("""async () => {
                 var ctrl = new AbortController();
-                // Start both fetches at the same time so they share the entry.
                 var slow = fetch('/shared2.json', { signal: ctrl.signal });
                 var steady = fetch('/shared2.json');
-                // Abort the first one immediately.
                 ctrl.abort();
                 var aborted = false;
                 try { await slow; } catch(e) { aborted = e.name === 'AbortError'; }
-                // The second one must still succeed.
                 var r = await steady;
                 var data = await r.json();
                 return { aborted: aborted, data: data };

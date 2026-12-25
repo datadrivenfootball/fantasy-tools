@@ -8,7 +8,7 @@ shows its error box instead of an empty pie.
 Cause: a failed `detail` fetch makes `initProductData` throw, `TradeValueCurveControls` never becomes ready, and `ddf-engine.js`
 rejects `ready` only after its 60 s wait, so `learn-engine.js` `load()` rejected a minute late (the error box did show, after 60 s).
 
-Fix (`app/next/learn/numbers/learn-engine.js`, merged PR #2679): `load()` chains off `boot()` (JEG-1762 prefetch) and races
+Fix (`app/next/learn/numbers/learn-engine.js`, open PR #2679 at b7545f890, pending merge as of 2026-12-25): `load()` chains off `boot()` (JEG-1762 prefetch) and races
 `E.ready` against `TradeValueProductData.detailFailed` — a Promise exposed by `product-data.js` that rejects when `fetchAsset`
 exhausts all attempts and sets `status.failed = true`. Because `detailFailed` rejects immediately on the tab click when the prefetch
 path has already failed, the error box appears within seconds instead of 60 s. No change to `curve-widget.js`.
@@ -22,7 +22,7 @@ slow-but-successful case:
 
 ### Verified (check named)
 - Chromium headless shell 1243, python3.12 venv with pip `playwright`, `CHROMIUM_PATH`, `RENDER_TESTS_REQUIRED=1`, after `make sync`:
-  `python -m unittest tests.test_learn_numbers_data_error` passes with the merged fix (PR #2679).
+  `python -m unittest tests.test_learn_numbers_data_error` passes with the fix in open PR #2679 at b7545f890.
 - Probe before the fix: the error box stayed hidden for 55 s and showed at 60 s with "The value engine did not load."
 
 ### Claimed, not confirmed

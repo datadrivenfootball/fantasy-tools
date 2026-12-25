@@ -98,29 +98,63 @@ class NumbersDataFileError(unittest.TestCase):
 
     def test_slow_data_file_does_not_show_error(self):
         """Data file loads after a 5-second delay: the error box must not appear once the page renders."""
+        import http.server
+        import socketserver
+        import threading
         import time as _time
+        from pathlib import Path as _Path
 
-        with serve() as base, self.sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=chromium_executable(p), args=_render_env.HERMETIC_ARGS)
-            page = browser.new_page(viewport={"width": 1280, "height": 900})
+        # Serve the data file with a 5 s delay from a background thread so we
+        # never sleep on Playwright's route-handler thread (which would stall the
+        # event loop and make the test flaky).
+        data_path = _Path(__file__).resolve().parents[1] / "dist" / "assets" / "comparison-sources-data.json"
+        raw_data = data_path.read_bytes()
 
-            def delay_response(route):
-                # Fetch the real file from the test server then hold it for 5 s.
-                response = route.fetch()
+        class SlowHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
                 _time.sleep(5)
-                route.fulfill(response=response)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw_data)))
+                self.end_headers()
+                self.wfile.write(raw_data)
 
-            page.route("**/assets/comparison-sources-data.json*", delay_response)
-            page.goto(base + "/learn.html#numbers")
-            # Wait for the loading indicator to disappear (engine fully loaded).
-            page.wait_for_function(
-                "() => document.getElementById('nx-loading') && document.getElementById('nx-loading').hidden",
-                timeout=90000,
-            )
-            error_visible = page.evaluate(
-                "() => { var e = document.getElementById('nx-error'); return !!e && !e.hidden; }"
-            )
-            browser.close()
+            def log_message(self, *args):
+                pass
+
+        slow_server = socketserver.TCPServer(("127.0.0.1", 0), SlowHandler)
+        slow_port = slow_server.server_address[1]
+        t = threading.Thread(target=slow_server.serve_forever, daemon=True)
+        t.start()
+
+        try:
+            with serve() as base, self.sync_playwright() as p:
+                browser = p.chromium.launch(executable_path=chromium_executable(p), args=_render_env.HERMETIC_ARGS)
+                page = browser.new_page(viewport={"width": 1280, "height": 900})
+
+                # Route the data file through the slow server.
+                page.route(
+                    "**/assets/comparison-sources-data.json*",
+                    lambda route: route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body=__import__("urllib.request", fromlist=["urlopen"]).urlopen(
+                            f"http://127.0.0.1:{slow_port}/"
+                        ).read(),
+                    ),
+                )
+                page.goto(base + "/learn.html#numbers")
+                page.wait_for_function(
+                    "() => document.getElementById('nx-loading') && document.getElementById('nx-loading').hidden",
+                    timeout=90000,
+                )
+                error_visible = page.evaluate(
+                    "() => { var e = document.getElementById('nx-error'); return !!e && !e.hidden; }"
+                )
+                browser.close()
+        finally:
+            slow_server.shutdown()
+
         self.assertFalse(error_visible, "a slow but successful load must not show the error box")
 
 
