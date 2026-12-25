@@ -183,7 +183,8 @@ addEventListener('hashchange',fromHash);
 addEventListener('popstate',fromHash);
 document.addEventListener('ddf:values-change',()=>{render();if(!list.hidden)renderOpts()});
 const boot=V()&&V().ready;
-if(boot)boot.then(()=>{ready=true;if(!list.hidden)renderOpts();fromHash();render()},()=>{failed=true;render();if(!list.hidden)renderOpts()});
+if(boot){V().arrived.then(()=>{ready=true;if(!list.hidden)renderOpts();fromHash();render()});
+ boot.catch(()=>{failed=true;render();if(!list.hidden)renderOpts()})}
 if(hashKey())loadMatcher();
 V().find={find,comparables,pick,state:()=>Object.assign({},st),BANDS,SHOW,loadMatcher};
 })();

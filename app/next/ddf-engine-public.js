@@ -32,6 +32,7 @@
  *
  * API: window.DDF.engine (tests/node/public_engine_parity_check.cjs pins the list)
  *   ready                 Promise<controls>, after the first table loaded (or it is known that there is none)
+ *   arrived               ready for a page that has shown its error already: resolves, never rejects (ddf-engine.js, JEG-2205)
  *   leagueReady           Promise<controls>, as soon as the names, grid.json and the reader's league are in. Forms and name
  *                         lists wait for this one: a table can take SERVER_LIMIT_MS (JEG-2161)
  *   controls()            the value-controls object (read-only use; settings go through apply), null before leagueReady
@@ -704,6 +705,7 @@
 
   DDF.engine = {
     ready: ready, leagueReady: leagueReady,
+    arrived: new Promise(function (resolve) { ready.then(resolve, function () { /* no later try here: ready says so */ }); }),
     controls: function () { return GRID ? C : null; },   // null until there are names, as in ddf-engine.js
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },

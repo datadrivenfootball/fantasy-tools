@@ -349,13 +349,17 @@ function syncBasisNote(){const t=basisNoteText();document.querySelectorAll('.bas
 /* start: wait for the engine, then render; re-read after every rebuild (settings, basis, overrides) */
 const V0=window.DDFValues;
 /*<public>if(E())E().leagueReady.then(syncChips,()=>{});   // the league's own settings, not the built-in ones, while its values load
-</public>*/V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
+</public>*/V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(begin);
+let begun=false;
+function begin(){begun=true;
  const lg=E().league();if(lg&&lg.mine){const t=lg.teams.find(t=>t.id===lg.mine);if(t)yours=new Set(t.keys)}
  load();syncChips();resetZoom();render();renderRisers();syncBasisNote();document.body.classList.add('values-live');
  E().on(()=>{load();syncChips();render();renderRisers();syncBasisNote();document.dispatchEvent(new CustomEvent('ddf:values-change'))});
  const pw=()=>{priorState='loading';E().priorWeek().then(r=>{prior=r;priorState='ok'},()=>{prior=null;priorState='failed'}).then(()=>{load();renderRisers();render()})};
  pw();E().on(()=>{clearTimeout(V0._pw);V0._pw=setTimeout(pw,250)});
  return V0;
-});
+}
+/* JEG-2205: as DDF.engine.arrived. An engine that comes after the error was shown still starts the page, and the error goes. */
+V0.arrived=new Promise(done=>{V0.ready.then(done,()=>{if(E()&&!begun)E().arrived.then(()=>{const v=begin();$('values-error').hidden=true;done(v)}).catch(e=>console.error(e))})});
 V0.ready.catch(()=>{$('chart-summary').textContent='';$('values-error').hidden=false;$('count').textContent=''});
 })();

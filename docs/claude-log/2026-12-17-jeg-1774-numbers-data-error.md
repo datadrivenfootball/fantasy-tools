@@ -37,4 +37,4 @@ broken response to every retry, so `fetchAsset`'s three attempts were really one
 network error, a connection cut partway through the file, or a caller's timeout, and the next one skips the browser cache.
 Test: `tests/test_fetch_share_shim.py` (shard 1), on a real server that breaks the first request; four of its seven fail on the old shim.
 Limit: a hang or stall is only noticed at the 60 s attempt limit, and `ddf-engine.js` gives up at 60 s too, so Learn > Numbers still
-shows its error until a reload in that case.
+shows its error until a reload in that case. JEG-2205 fixed that (`2026-12-25-jeg2205-hung-data-file.md`).
