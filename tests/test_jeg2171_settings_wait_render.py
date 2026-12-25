@@ -173,6 +173,32 @@ class SettingsWaits(Rendered):
         page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
         self.assertEqual(page.evaluate(READ_FORM), FORM)
 
+    def test_a_browser_without_inert_still_waits(self):
+        """JEG-2194: an older browser knows the attribute only as text; Continue still waits and the dimming still ends."""
+        page = self.settings(hold=FILES[0], script="delete HTMLElement.prototype.inert;")
+        page.wait_for_function(f"() => {REASON} === {json.dumps(LOADING)}", timeout=30000)
+        page.wait_for_selector(CONTINUE, timeout=20000)
+        self.press(page, CONTINUE)
+        page.wait_for_timeout(300)
+        self.assertEqual((page.evaluate(SAVED), page.url.endswith("/settings.html")), (SAVED_LEAGUE, True))
+        self.assertIsNone(page.evaluate("sessionStorage.getItem('ddf:league')"))
+        self.release(page)
+        page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+        page.wait_for_timeout(600)
+        self.assertEqual(page.evaluate("getComputedStyle(document.getElementById('editor')).opacity"), "1")
+        self.assertEqual(page.evaluate(READ_FORM), FORM)
+
+    def test_a_clock_set_back_still_gives_up(self):
+        page = self.settings(hold=FILES[0], clock=True)
+        self.until(page, lambda: page.held, "the file was never asked for")
+        page.wait_for_function("() => window.DDF && DDF.league", timeout=30000)
+        now = page.evaluate("Date.now()")
+        page.clock.set_system_time(now / 1000 - 3600)   # seconds here, not milliseconds
+        self.assertLess(page.evaluate("Date.now()"), now)
+        page.clock.run_for(65000)
+        page.wait_for_function(f"() => {REASON} === {json.dumps(FAILED)}", timeout=10000)
+        self.release(page)
+
     def test_a_damaged_saved_league_still_loads(self):
         damaged = {"v": 1, "activeId": "w", "workspaces": [{"id": "w", "name": "L", "myTeamId": "t1", "teams": [
             None, {"id": "t1", "name": "Mine", "entries": [{"name": "Josh Allen", "pos": "QB"}]}]}]}
@@ -180,6 +206,7 @@ class SettingsWaits(Rendered):
         page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
         self.assertEqual(page.evaluate(READ_FORM), FORM)
         self.assertEqual(page.evaluate("DDF.league.current().me"), 1)
+        self.assertEqual(page.evaluate("DDF.engine.league().mine"), "t1")
 
     def test_a_locked_form_confirms_nothing(self):
         """A submit from a script, the only way to one while locked, does not become the visit's league."""

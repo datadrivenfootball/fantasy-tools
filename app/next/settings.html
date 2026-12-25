@@ -95,6 +95,7 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
    400 ms, so an ordinary load does not flash it. */
 (function(){
   var form=document.getElementById('editor'),bar=window.DDF&&DDF.actionBar;
+  if(!('inert' in form))form.inert=true;   /* an older browser: the checks below still read the lock */
   if(bar){bar.build();bar.setDisabled(true,null)}
   setTimeout(function(){if(form.dataset.wait!==' ')return;form.dataset.wait='Loading your league settings';if(bar&&form.inert)bar.setDisabled(true,form.dataset.wait)},400);
 })();
@@ -370,7 +371,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   Object.keys(FIELD_INPUT).forEach(f => $(FIELD_INPUT[f]).addEventListener('change', () => { if (pasteOn && !filling) { touched.add(f); showPaste(); } }));
   (window.DDF && DDF.league ? DDF.league./*<private>*/ready/*</private>*//*<public>settingsReady</public>*/ : Promise.reject(new Error('the league script did not run'))).then(c => {
     const s = c ? c.settings : (function () { const e = DDF.engine.settings(), r = e.roster; return {scoring: e.scoring, teams: e.teams, superflex: r.SUPERFLEX > 0, superflexSlots: r.SUPERFLEX, slots: [r.QB, r.RB, r.WR, r.TE, r.FLEX, r.BENCH], kdef: [r.K, r.DST]}; })();
-    $('editor').inert = false;
+    $('editor').inert = false; $('editor').removeAttribute('inert');   // an older browser keeps the attribute, and its dimming
     filling = true; try { fill(s); } finally { filling = false; }
     pasteOn = !!(c && c.source === 'pasted');
     showPaste();
