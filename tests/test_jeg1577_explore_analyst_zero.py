@@ -33,7 +33,6 @@ FACTOR = {"cbs": 0.8, "usatoday": 1.0, "fantasypros": 1.3}
 HELD = 999.0
 NOISE_FLOOR = 2.0   # team-summary.js NOISE_FLOOR: the smallest gap that earns the analyst premium tag
 ZERO_LINE = "A chart that doesn’t price a player counts them at zero."
-BUILD_LINE = "A chart that doesn’t price a player counts him at zero."   # JEG-2187: Build a Trade changes after #2804
 
 # cases: {player key: {ddf, est: [charts], none: [charts]}}; every other row gets ddf_value x FACTOR on each chart.
 PATCH = r"""([current, cases, factor, held, settings]) => {
@@ -160,7 +159,7 @@ class AnalystZeroTest(PageCase):
                 self.assertTrue(sides["get"])
                 for side, cells in sides.items():
                     self.assertEqual(cells, {k: show(want(k), 2) for k in cells}, side)
-                self.assertEqual(build.evaluate(NOTE), BUILD_LINE)
+                self.assertEqual(build.evaluate(NOTE), ZERO_LINE)
 
                 self.patch(team, current, cases)
                 self.assertAlmostEqual(team.evaluate(READ_TEAM), sum(want(k) or 0.0 for k in picks), delta=0.051)
@@ -195,15 +194,15 @@ class AnalystZeroTest(PageCase):
         got = build.evaluate(OFFER)
         self.assertIn("Analyst charts: not every player listed", got["shape"])
         self.assertNotIn("add-in", got["shape"] + got["message"] + " ".join(got["options"]))
-        self.assertIn("Analyst charts: a chart that doesn’t price a player counts him at zero.", got["charts"])
+        self.assertIn("Analyst charts: a chart that doesn’t price a player counts them at zero.", got["charts"])
         # Without him every player is listed: the trade chart drops the line and the message reads the charts again.
         build.click(f'#give-picker tr[data-key="{self.keys[2]}"] button')
         got = build.evaluate(OFFER)
         self.assertNotIn("not every player listed", got["shape"])
-        self.assertNotIn("counts him at zero", got["charts"])
+        self.assertNotIn("counts them at zero", got["charts"])
 
     def test_zero_line_fits_a_phone(self):
-        for page, line in ((self.open("explore.html", width=390), ZERO_LINE), (self.open_build(width=390), BUILD_LINE)):
+        for page, line in ((self.open("explore.html", width=390), ZERO_LINE), (self.open_build(width=390), ZERO_LINE)):
             self.patch(page, TWO, cases_for(self.keys, TWO))
             self.assertEqual(page.evaluate(NOTE), line)
             box = page.evaluate("() => { const r = document.getElementById('zero-note').getBoundingClientRect(); return [r.left, r.right]; }")

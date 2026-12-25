@@ -89,7 +89,7 @@
     const out = [];
     const add = (id, label, hint, text) => out.push({id, label, hint, text});
     if (s.size === 'shop') {
-      add('shop', 'Shop a player', 'Ask what they would give', `Hi! I'm looking to move ${gAll}. Is there someone on your roster you'd part with for ${give.length > 1 ? 'them' : 'him'}?${input.shopText || ''}`);
+      add('shop', 'Shop a player', 'Ask what they would give', `Hi! I'm looking to move ${gAll}. Is there someone on your roster you'd part with ${give.length > 1 ? 'for them' : 'in return'}?${input.shopText || ''}`);
       return {shape: s, summary: describe(s), options: out, preselect: 'shop'};
     }
     const addNote = a => `${joinNames(names(a))} as ${a.length > 1 ? 'add-ins' : 'an add-in'}`;
