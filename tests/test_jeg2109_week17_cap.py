@@ -269,10 +269,24 @@ class Bake(harness.BakeTodayUnboundLocalTest):
         self.assertIsNone(rows["Test Player"].get("rz_ppg"))
         self.assertIn("40% of the ESPN/CBS mean 20.0", rows["Other Player"]["rz_held"])   # ESPN counts him 0
         self.assertNotIn("rz_held", rows["Free Agent RB"])                       # 8 against 30 / 3
-        self.assertEqual(rows["Test Player"]["espn_hold_ppg"]["half_ppr"], round(28 / 3, 6))
+        self.assertEqual(rows["Test Player"]["espn_hold_ppg"]["half_ppr"], 14.0)   # 28 / 2 played
+
+    def test_the_leg_and_the_pulse_hold_the_players_the_bake_holds(self):
+        """JEG-2181: Test Player's 8 is under 60% of ESPN per game played (14) and over it per team game (28 / 3)."""
+        rows = self.rows()
+        by_key = {p["player_key"]: p for p in rows.values()}
+        eight = dict.fromkeys(("standard", "half_ppr", "ppr"), 8.0)
+        self.assertIsNone(bake_players.razzball_outlier_reason(eight, dict.fromkeys(eight, 28 / 3), None))
+        columns = [*rz_leg.SCORING_PG.values(), *fp.projection_module("razzball").GUARD_SCORINGS.values()]
+        stored = [{"player_key": k, **dict.fromkeys(columns, 8.0)} for k in by_key]
+        want = {k: p["rz_held"] for k, p in by_key.items() if p.get("rz_held")}
+        self.assertEqual(set(want), {777, 888})
+        leg = {r["player_key"]: rz_leg.hold_reason(r, by_key[r["player_key"]]) for r in stored}
+        self.assertEqual({k: why for k, why in leg.items() if why}, want)
+        self.assertEqual(fp.projection_module("razzball").chart_drops(stored, refs=by_key), want)
 
     def test_the_leg_reads_the_same_reference(self):
-        # Per team game: 28 / 3 = 9.33, of which 5 is 54%. ESPN's counted rate (4.0) would release him.
+        # Per game played: 28 / 2 = 14, of which 5 is 36%. ESPN's counted rate (4.0) would release him.
         ref = self.rows()["Test Player"]
         self.assertEqual(bake_players.hold_espn_ppg(ref), ref["espn_hold_ppg"])
         self.assertEqual(bake_players.hold_espn_ppg({"espn_ppg": {"ppr": 3.0}}), {"ppr": 3.0})   # an older bake
@@ -289,7 +303,7 @@ class Bake(harness.BakeTodayUnboundLocalTest):
 
     def test_an_older_csv_is_its_own_hold_reference(self):
         row = self.rows(cols=ESPN_COLS, window="16-18")["Test Player"]
-        self.assertEqual(row["espn_hold_ppg"], row["espn_ppg"])
+        self.assertEqual(row["espn_hold_ppg"], row["espn_ros"])      # one projected game: his total is the rate
 
 
 class Pulse(unittest.TestCase):

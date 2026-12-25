@@ -166,9 +166,9 @@ RZ_OUTLIER_MIN_REF = 3.0
 
 
 def hold_espn_ppg(row):
-    """The ESPN per-team-game rates a players.json row gives the Razzball hold
-    (JEG-2109): ESPN through Week 18, as Razzball's rate covers it. A row baked
-    before the average ended at Week 17 has only espn_ppg, which is that rate."""
+    """The ESPN rates the bake held this players.json row's Razzball number
+    against: per game played, through Week 18 as Razzball's rate covers it
+    (JEG-2109, JEG-2181). A row baked before it was stored has only espn_ppg."""
     return row.get("espn_hold_ppg") or row.get("espn_ppg")
 
 
@@ -1063,11 +1063,10 @@ def bake(args):
                 espn_played = hold["projected_games"] or hold_divisor
                 espn_played_ppg = {s: round(v / espn_played, PPG_DECIMALS)
                                    for s, v in hold["ros"].items()}
-                # The same reference per TEAM game, for the readers that hold
-                # on the published rate (hold_espn_ppg: the Razzball leg, the
-                # fidelity pulse).
-                row["espn_hold_ppg"] = {s: round(v / hold_divisor, PPG_DECIMALS)
-                                        for s, v in hold["ros"].items()}
+                # The other readers of the hold (hold_espn_ppg: the Razzball
+                # leg, the fidelity pulse) get this same rate, so they hold
+                # back the same players (JEG-2181).
+                row["espn_hold_ppg"] = espn_played_ppg
             # Razzball: rz_ros = rz_ppg x the pipeline's OWN games_remaining.
             # Razzball's displayed Games/totals are doubled (Allen: 32 games)
             # and are NEVER used. The source-accounting audit below fails the
@@ -1306,7 +1305,7 @@ def bake(args):
                      "team plays inside ESPN's ROS window (weeks_covered "
                      "minus the bye when it falls inside). The window ends at "
                      f"Week {LAST_COUNTED_WEEK} (JEG-2109)."),
-        "espn_hold_note": ("espn_hold_ppg = ESPN per team game over every "
+        "espn_hold_note": ("espn_hold_ppg = ESPN per game played over every "
                            f"unplayed week through Week {LAST_NFL_WEEK}. Only the "
                            "Razzball hold reads it: Razzball's rate still covers "
                            "that week (JEG-555, JEG-2109)."),
