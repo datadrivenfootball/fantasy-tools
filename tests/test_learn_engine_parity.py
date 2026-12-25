@@ -643,7 +643,7 @@ class LearnEngineParity(unittest.TestCase):
             self.assertIn(f'id="{term}"', html)
         self.assertIn("(1 − bye share) × (1 − the position’s missed-game rate)", html)
         self.assertEqual(html.count("× the player’s value above the waiver line × the player’s chance of clearing"), 2)
-        self.assertNotIn("start-worthy part (their chance of clearing", html)
+        self.assertNotIn("start-worthy part (the player’s chance of clearing", html)
         self.assertNotIn("filled in from the other charts is left out", html)
         self.assertEqual(html.count("from the other charts or, when none is usable, from the chart’s own values against projected points"), 2)
 

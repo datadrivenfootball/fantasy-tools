@@ -464,7 +464,7 @@
     else $('lede').textContent = 'Add your league to build a trade with your leaguemates.';
     const sug = any && !S.any.give.length && !S.any.get.length ? sellSuggestion() : null;
     $('suggest').hidden = !sug;
-    if (sug) { $('suggest-give').textContent = `${sug.n} · ${sug.pos} — add him`; $('suggest-give').dataset.key = sug.key; }
+    if (sug) { $('suggest-give').textContent = `${sug.n} · ${sug.pos} — add this player`; $('suggest-give').dataset.key = sug.key; }
     if (any) { renderPick('give'); renderPick('get'); }
     else if (L.available) {
       renderChooser('give'); renderChooser('get');
@@ -553,7 +553,7 @@
   function renderCharts() {
     const {sources, missing, main} = tradeSources();
     /*<private>*/const zeroText = sources.some(s => s.id === 'Market') && picked('give').concat(picked('get')).some(k => rec(k).anListed === null)
-      ? 'Analyst charts: a chart that doesn’t price a player counts him at zero. ' : '';/*</private>*/
+      ? 'Analyst charts: a chart that doesn’t price a player counts them at zero. ' : '';/*</private>*/
     window.DDF_TC.render($('charts'), {sources, mainSourceIndex: main,
       note: /*<private>*/zeroText + (/*</private>*/missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : ''/*<private>*/)/*</private>*/,
       emptyText: 'None of the sources has a value for every player in this trade yet, so there is no chart to draw.'});
@@ -926,7 +926,7 @@
       if (!userChart || get.length) return '';
       const vs = give.map(k => cval(userChart, k));
       if (!vs.length || vs.some(v => v === null)) return '';
-      return ` By ${chartSrc(userChart)} ${give.length > 1 ? "they're" : "he's"} about ${cfmt(userChart, csum(vs))}${give.length > 1 ? ' together' : ''}, so I'm looking for something close.`;
+      return ` By ${chartSrc(userChart)} ${give.length > 1 ? "they're" : "that's"} about ${cfmt(userChart, csum(vs))}${give.length > 1 ? ' together' : ''}, so I'm looking for something close.`;
     })();
     const pickedClaim = claimFor(userChart);/*</private>*//*<public>const shopText = '', pickedClaim = null;</public>*/
     // JEG-1558: each roster's % change (DDFOpportunity.rosterImprovementPct, ddf-opportunity.js) when that module is on
