@@ -11,6 +11,8 @@ page changes, no value math. Rule: `docs/engineering-notes.md`, "Open roster spo
 - `test_open_spots_after_a_player_changes_teams` (Edit teams, pasted and saved): passes on main too, kept as a guard.
 - 19 of 23 related Python modules and 2 Node files pass. `test_team_partners_estimates`, `test_jeg1571_qb_flex`,
   `test_find_engine_parity` and `test_jeg1393_r7_wording` fail on live data with the same output on main's `ddf-league.js`.
+- `test_waivers_one_screen` clicked "Looks right, continue" while it was still locked (JEG-2194), so GitHub's slow machine failed
+  this PR once. It now waits for the unlock. With the browser slowed 4 times it passes, and its old version fails as on GitHub.
 
 ### Claimed, not confirmed
 - The full gate was not run.
