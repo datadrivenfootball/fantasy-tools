@@ -11,7 +11,8 @@ BadPullTest. These run the real bake() on small inputs, as JEG-2166's do.
 
 Discrimination: without listed_clubs() in bake_players.py, NoClubTest's first
 two tests fail; without the club-share guard, test_a_pull_without_clubs fails;
-without the size guard, test_a_short_pull fails.
+without the size guard, test_a_short_pull fails; without the newer-than check in
+listed_clubs(), test_released_since_the_status_file fails.
 """
 from __future__ import annotations
 
@@ -34,7 +35,8 @@ from pull_sleeper_identity import MIN_FANTASY_PLAYERS  # noqa: E402
 from tests import test_bake_today_unboundlocal as bake_harness  # noqa: E402
 
 TEAM_ID = {t["abbreviation"]: t["id"] for t in bake_harness._schedule_from_bye_table()[0]}
-PULLED, NEWER = "2026-10-08T09:17:11+00:00", "2026-10-09T13:10:00+00:00"
+PULLED = "2026-10-08T09:17:11+00:00"
+NEWER, OLDER = "2026-10-09T13:10:00+00:00", "2026-10-07T13:10:00+00:00"
 OLD_NEWS, NEWS = "2026-05-01", "2026-10-01"  # outside and inside the 90-day window
 
 # key, name, pos, players-table team, ESPN team, Sleeper records [(pos, team, last news)]
@@ -67,8 +69,8 @@ def _base(filler=MIN_FANTASY_PLAYERS, filler_clubs=700):
             "by_sleeper_id": by_id}
 
 
-def _bake(base, signed=None):
-    """{player_key: row} from the real bake(); signed is {sleeper id: club} in a newer status file."""
+def _bake(base, signed=None, as_of=NEWER):
+    """{player_key: row} from the real bake(); signed is {sleeper id: (club, pos)} in a status file of as_of."""
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         args = bake_harness._args(tmp)
@@ -76,7 +78,7 @@ def _bake(base, signed=None):
             clubs = {**{str(90000 + i): ("KC", "WR") for i in range(700)}, **signed}
             args.player_status = str(d / "status.json")
             Path(args.player_status).write_text(json.dumps({
-                "schema": "sleeper-player-status-v1", "as_of": NEWER, "by_sleeper_id": {
+                "schema": "sleeper-player-status-v1", "as_of": as_of, "by_sleeper_id": {
                     k: {"team": t, "pos": p, "injury_status": None} for k, (t, p) in clubs.items()}}),
                 encoding="utf-8")
         with open(args.espn_csv, newline="", encoding="utf-8") as fh:
@@ -142,6 +144,10 @@ class NoClubTest(unittest.TestCase):
         self.assertEqual("LA", rows[2]["team"])
         # Not in the newer file, which holds only players on a club: the base still says none.
         self.assertEqual("", rows[3]["team"])
+
+    def test_released_since_the_status_file(self):
+        # The identity base is the newer file and has no club for him: the older club is not used.
+        self.assertEqual("", _bake(_base(), signed={"2": ("LAR", "WR")}, as_of=OLDER)[2]["team"])
 
 
 class BadPullTest(unittest.TestCase):
