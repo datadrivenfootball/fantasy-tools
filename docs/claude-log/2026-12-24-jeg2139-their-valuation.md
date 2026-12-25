@@ -16,6 +16,11 @@ itself at two, keep the reader's own choice. Build a Trade and Trade & Waiver Re
 - Seeded 12-team PPR league, data of 2026-12-24 (only FantasyCalc current), 1,159 offers in the search: Analyst charts judged 0;
   DDF Value judged 1,159, the other team's total rises in 161, and 140 pass every Natural rule except "at least 2 public
   charts". Natural fits: 0 on every one of the ten valuations, because only one public chart publishes.
+- Two or three current charts (staged, same league), pages before and after: the recommendations page's offers, cards and
+  text, and Build a Trade's text for its first offer, are identical (3 Natural fits both ways).
+- 52 test modules that read these pages, on the gate's data snapshot: 51 pass. `test_team_partners_estimates` fails the same
+  way with the old files ("no estimated player in the engine rows"). `test_find_held_chart` skips there: the snapshot week
+  has fewer than two analyst charts.
 - Public build, cell ppr-12-sf0-q1w2f1-b7: output byte-identical before and after. Market Consensus had values for 558 of
   761 players and judged all 22 offer groups by default, so the public pages do not have this gap.
 
