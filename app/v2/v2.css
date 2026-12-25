@@ -194,7 +194,7 @@ body.v2 > :not(.v2-app):not(script):not(.legacy-engine) { display: none !importa
 .v2-weeknote { background: var(--v2-surface); border-bottom: 1px solid var(--v2-border); }
 .v2-weeknote[hidden] { display: none; }
 .v2-weeknote-text { margin-block: 0; padding-block: 4px; font-size: 12.5px; line-height: 1.35; color: var(--v2-muted); }
-.v2-weeknote-stale { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--v2-warn, #b45309); color: var(--v2-warn, #b45309); font-weight: 600; font-size: 11.5px; }
+.v2-weeknote-stale { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--ddf-warn-ink); color: var(--ddf-warn-ink); font-weight: 600; font-size: 11.5px; }
 .v2-ctx-menuwrap { position: relative; flex-shrink: 0; }
 .v2-ctx-more { padding: 6px 10px; min-height: 36px; font-size: 16px; line-height: 1; }
 .v2-ctx-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
@@ -482,11 +482,13 @@ details.v2-cgroup > summary { cursor: pointer; min-height: 44px; }
 /* JEG-455: DDF Value's "from N sources" under our value. */
 .v2-ttable td[data-ours] .t-count { display: block; font-size: 11px; font-weight: 400; color: var(--v2-muted); white-space: nowrap; }
 .v2-tcards .vals .ours .t-count { font-weight: 400; color: var(--v2-muted); }
-/* Low-confidence DDF Value (one source): symbol + label, note in the tooltip. */
-.v2-lowconf { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--v2-older, var(--v2-muted)); white-space: nowrap; }
+/* Low-confidence DDF Value (one source): symbol + label, note in the tooltip.
+   Both value tags sit on tinted cells (the ranked column, the heat steps), where --v2-older and --v2-muted fall under
+   4.5:1 in light mode; --ddf-warn-ink and --ddf-muted hold it on every step. */
+.v2-lowconf { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--ddf-warn-ink); white-space: nowrap; }
 .v2-ttable td[data-ours] .v2-lowconf, .v2-table td .v2-lowconf, .v2-dmatrix td .v2-lowconf, .v2-dhero-value .v2-lowconf { display: block; margin-left: 0; }
 /* Estimated value (VP-11, JEG-541): "≈ estimated", the engine's reason in the tooltip. */
-.v2-estimated { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--v2-muted); white-space: nowrap; }
+.v2-estimated { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--ddf-muted); white-space: nowrap; }
 .v2-ttable td[data-ours] .v2-estimated, .v2-table td .v2-estimated, .v2-dmatrix td .v2-estimated, .v2-dhero-value .v2-estimated { display: block; margin-left: 0; }
 .v2-ttable .t-detail .t-native { color: var(--v2-muted); font-weight: 400; }
 /* JEG-504: market average beside our value; the difference is symbol + sign, never colour alone. */
