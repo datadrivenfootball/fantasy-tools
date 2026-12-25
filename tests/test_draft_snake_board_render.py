@@ -450,6 +450,15 @@ class SnakeBoardPage(unittest.TestCase):
         page.evaluate("DraftApp.app.state.league.teams[0].name = 'Someone else'")
         page.click("[data-act=draft-type-snake]")
         self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        # a saved draft with the same team names is another draft: it does not get this league's order
+        fetch(page, "() => /third-round reversal are from Sleeper/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        page.click("[data-act=draft-type-auction]")
+        page.evaluate("async () => { const s = JSON.parse(JSON.stringify(DraftApp.app.state)); s.league.platform = 'espn'; await DraftApp.openLink('#s=' + await DraftCore.encodeState(s), true); }")
+        self.assertEqual(self.state(page)["league"]["platform"], "espn")
+        self.assertEqual(page.locator("#snake-msg").count(), 0)
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        self.assertNotIn("from", page.inner_text("#snake-msg"))
         # not set yet: the page says so and keeps the list's order
         draft.pop("slot_to_roster_id")
         fetch(page, "() => /not set on Sleeper yet/.test((document.querySelector('#snake-msg') || {}).textContent)")
