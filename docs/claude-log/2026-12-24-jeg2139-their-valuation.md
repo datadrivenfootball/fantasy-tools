@@ -1,0 +1,25 @@
+## 2026-12-24 - "Their valuation" starts on DDF Value while the analyst charts are late (JEG-2139)
+
+Contract: Jeremy, 2026-12-24, "B": start on DDF Value below two current analyst charts, say so in one line, go back by
+itself at two, keep the reader's own choice. Build a Trade and Trade & Waiver Recommendations, private build only.
+
+### What changed
+- `DDF.league.theirStart()` (`ddf-league.js`) is the one definition: the start and the line. Both pages read it on every
+  render or run. `DDF.league.theirPick()` keeps the reader's pick on the history entry, so a reload keeps it.
+- The recommendations page saves and links (`tv=`) "Their valuation" only when the reader picked it.
+- A valuation with no values this week judges nothing on either side: "CBS Sports is not available ...". Before, its blanks
+  counted as 0: on Build ✓ and ✕ rows, on the recommendations page every offer "Partner neutral".
+
+### Verified (check named)
+- `tests.test_jeg2139_their_valuation_render` (7 tests, 0 to 3 current charts, 1280 and 375 px): passes, and all 7 fail with
+  the six page files from e67c9572a.
+- Seeded 12-team PPR league, data of 2026-12-24 (only FantasyCalc current), 1,159 offers in the search: Analyst charts judged 0;
+  DDF Value judged 1,159, the other team's total rises in 161, and 140 pass every Natural rule except "at least 2 public
+  charts". Natural fits: 0 on every one of the ten valuations, because only one public chart publishes.
+- Public build, cell ppr-12-sf0-q1w2f1-b7: output byte-identical before and after. Market Consensus had values for 558 of
+  761 players and judged all 22 offer groups by default, so the public pages do not have this gap.
+
+### Claimed, not confirmed
+- A real week with two or three current analyst charts: only staged in the test.
+- Team assessment sizes its best trade with "Their valuation" fixed on the Analyst charts (`ddf-opportunity.js`
+  `computeTeam`), so no trade is counted there while they are late. Read from the code, not changed here.

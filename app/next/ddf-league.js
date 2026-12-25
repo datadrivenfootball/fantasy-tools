@@ -279,6 +279,21 @@
     var on = ANALYST.filter(function (k) { return info.some(function (i) { return i.key === k && i.available; }); });
     return on.length >= 2 ? on : [];
   }
+  // JEG-2139 (Jeremy, 2026-12-24: "Start on DDF Value, so both sides are judged on the same numbers"): what "Their valuation"
+  // starts on in Build a Trade and Trade & Waiver Recommendations. Below two current analyst charts it is DDF Value, with
+  // the line the page shows; at two it is the Analyst charts again. A start, never a pick: it is not saved or put in a link.
+  function theirStart() {
+    var C = window.TradeValueCurveControls, info = C && C.getSourceInfo ? C.getSourceInfo() : [];
+    if (!info.length || analystCharts().length) return {token: "Market", note: ""};
+    return {token: "DDF", note: "Their valuation starts on DDF Value right now, because fewer than two analyst charts are current."};
+  }
+  // The "Their valuation" the reader picked on this page, kept with this visit's history entry (a reload, Back). null: none.
+  function theirPick(value) {
+    var state = history.state && typeof history.state === "object" ? history.state : {};
+    if (value === undefined) return typeof state.theirValuation === "string" ? state.theirValuation : null;
+    try { history.replaceState(Object.assign({}, state, {theirValuation: value}), ""); } catch (e) { /* this visit only */ }
+    return value;
+  }
   function chartRows(rows) {
     var keys = ANALYST.concat([LIVE]);
     var listed = rows.map(function (r) {
@@ -467,7 +482,7 @@
     setSkipped: function (names) { setList("skip", names); },
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
-    /*<private>*/chartRows: chartRows, analystCharts: analystCharts,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
+    /*<private>*/chartRows: chartRows, analystCharts: analystCharts, theirStart: theirStart, theirPick: theirPick,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     /*<private>*/RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}/*</private>*//*<public>RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, VALUE_KEY: VALUE_KEY}</public>*/
