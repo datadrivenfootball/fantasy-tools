@@ -92,21 +92,29 @@ def carried_rows(listed: list[dict], earlier: list[dict], newest: str,
     before it. A player is carried when his last row is 0 to CARRY_DAYS days older
     than `newest`; the copy says so in ``carried_from``. A player `listed` has under
     his key, or under the same name and position with another key (one man re-keyed),
-    is on the list now and is never carried.
+    is on the list now and is never carried. A man re-keyed and then dropped is carried
+    once, on the later of his two rows (the later date, then the later save).
     """
     top = _day(newest)
     if top is None:
         return []
     here = {_key(r) for r in listed}
     here_names = {_name_pos(r) for r in listed} - {None}
-    last: dict[str, tuple[date, dict]] = {}
+    last: dict[Any, tuple[tuple, dict]] = {}
     for row in earlier:
         key, day = _key(row), _day(row.get(date_key))
         if key is None or day is None or key in here or _name_pos(row) in here_names:
             continue
         if not 0 <= (top - day).days <= CARRY_DAYS:
             continue
-        if key not in last or day > last[key][0]:
-            last[key] = (day, row)
-    return [{**row, "carried_from": day.isoformat()}
-            for _, (day, row) in sorted(last.items())]
+        saved = _ts(row.get("pulled_at"))
+        rank = (day, saved.timestamp() if saved else 0.0, key)
+        if key not in last or rank > last[key][0]:
+            last[key] = (rank, row)
+    men: dict[Any, tuple[tuple, dict]] = {}
+    for key, (rank, row) in last.items():
+        man = _name_pos(row) or key
+        if man not in men or rank > men[man][0]:
+            men[man] = (rank, row)
+    return [{**row, "carried_from": rank[0].isoformat()}
+            for rank, row in sorted(men.values(), key=lambda kept: kept[0][2])]

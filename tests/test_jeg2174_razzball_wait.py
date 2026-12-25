@@ -153,6 +153,29 @@ class TheImport(unittest.TestCase):
         self.assertEqual([4661], [r["player_key"] for r in snap["rows"]])
         self.assertEqual({}, carried(snap))
 
+    def test_one_man_re_keyed_and_then_dropped_is_kept_once(self):
+        # The day after: neither key is listed. His last row is the newest save's, 4661.
+        listed = [r for r in table() if r["player_key"] == GIBBS]
+        gibbs = dict(listed[0], razzball_snapshot_date="2026-10-09", source_content_date="2026-10-09",
+                     pulled_at="2026-10-10T00:30:00Z")
+        both = [r for r in FX["rekeyed"] if r[7] == "2026-10-08"]
+        self.assertEqual({1155, 4661}, {r[0] for r in both})
+        for order in (both, both[::-1], FX["rekeyed"], FX["rekeyed"][::-1]):
+            self.assertEqual({4661: "2026-10-08"}, carried(build(table(order) + [gibbs])[0]))
+        # Re-keyed between two dates: the later date wins, whichever key it has.
+        for old, new in ((1155, 4661), (4661, 1155)):
+            rows = [dict(r, player_key=new if r["razzball_snapshot_date"] == "2026-10-08" else old)
+                    for r in table([r for r in FX["rekeyed"] if r[0] == 1155])]
+            self.assertEqual({new: "2026-10-08"}, carried(build(rows + [gibbs])[0]))
+
+    def test_a_listed_player_keeps_his_current_number_when_his_name_changes(self):
+        # Only the key says he is listed: Razzball spells his name another way than yesterday.
+        old = next(r for r in table() if r["player_key"] == GOFF)
+        old = dict(old, id="b", player_norm="j goff", per_game_ppr=20.0, razzball_snapshot_date="2026-12-24",
+                   pulled_at="2026-12-24T07:00:00Z")
+        rows = [r for r in build(table() + [old])[0]["rows"] if r["player_key"] == GOFF]
+        self.assertEqual([13.1], [r["rz_ppr_ppg"] for r in rows])
+
     def test_counts_hold_the_listed_players_only(self):
         snap, _ = build(table())
         self.assertEqual((5, 6), (snap["row_count"], snap["carried_count"]))
@@ -405,6 +428,13 @@ class SavedWeeks(unittest.TestCase):
         self.assertEqual([6.7, 7.3, 7.9], entries["2026-12-24"]["ppg"][str(BARKLEY)])
         self.assertEqual("2026-12-24T19:30:03Z", entries["2026-12-24"]["week_evidence"]["pulled_at"])
 
+    def test_a_listed_player_never_gets_an_older_number(self):
+        yesterday = [dict(r, id="x" + r["id"], razzball_snapshot_date="2026-12-23", source_content_date="2026-12-23",
+                          pulled_at="2026-12-24T07:34:45Z", per_game_ppr=r["per_game_ppr"] + 2)
+                     for r in self.ROWS if r["razzball_snapshot_date"] == "2026-12-24" and r["player_key"] != BROWN]
+        self.assertEqual(4, len(yesterday))
+        self.assertEqual(self.entries(self.ROWS)["2026-12-24"]["ppg"], self.entries(self.ROWS + yesterday)["2026-12-24"]["ppg"])
+
     def test_gone_on_the_fourth_day(self):
         later = [dict(r, id="y" + r["id"], razzball_snapshot_date=d, source_content_date=d, pulled_at=d + "T19:00:00Z")
                  for d in ("2026-12-26", "2026-12-27") for r in self.ROWS if r["razzball_snapshot_date"] == "2026-12-24"]
@@ -490,7 +520,7 @@ class TheChartAndThePulse(unittest.TestCase):
             site["sources"]["razzball"] = section.section_from_leg(site, "u", ["standard_12", "half_12", "full_12"])
         return site
 
-    def judge(self, chart: dict, stored: list[dict] | None = None) -> dict:
+    def judge(self, chart: dict, stored: list[dict] | None = None, newest: str = DAY) -> dict:
         stored = self.stored if stored is None else stored
 
         class Store:
@@ -505,12 +535,13 @@ class TheChartAndThePulse(unittest.TestCase):
 
             def __getattr__(self, _name):
                 return lambda *a, **k: None
-        store, day = Store(), self.DAY
+        store, day = Store(), newest
         rows = store.snapshot_rows(reader, day)
+        newest_save = pulse.dedupe_snapshot(rows, reader)
         with mock.patch.object(pulse, "PLAYERS_FIXTURE", PINNED / "players.json"):
             return pulse.stage_projection_chart(
                 "razzball", reader, chart, None, store, Ident(), datetime(2026, 12, 7, tzinfo=timezone.utc), day,
-                pulse.dedupe_snapshot(rows, reader), verified_keys={r["player_key"] for r in rows},
+                newest_save, verified_keys={r["player_key"] for r in newest_save},   # stage 1: whom Razzball lists now
                 latest_carried=pulse.carried_on(store, reader, day, rows))[0]
 
     def test_the_section_prices_and_dates_him(self):
@@ -579,6 +610,53 @@ class TheChartAndThePulse(unittest.TestCase):
         self.assertEqual(2, st["counts"]["carried"])
         self.assertEqual(2, len(reads))
         self.assertIn("razzball_snapshot_date=gte.2026-12-03&razzball_snapshot_date=lt.2026-12-06&player_key=not.in.(", reads[1])
+
+    NEXT = "2026-12-07"
+
+    def next_save(self, day=NEXT) -> list[dict]:
+        """A later save with the same list: McBride, last listed 12-04, is still off it (day 3 on 12-07)."""
+        return self.stored + [dict(r, id="n" + r["id"], razzball_snapshot_date=day, pulled_at=day + "T19:30:00Z",
+                                   _written_at=day + "T19:30:00Z")
+                              for r in self.stored if r["razzball_snapshot_date"] == self.DAY]
+
+    def test_a_chart_a_save_behind_is_checked_with_its_own_dropped_players(self):
+        st = self.judge(self.chart, self.next_save(), self.NEXT)
+        self.assertEqual("green", st["status"], st["summary"])
+        self.assertEqual((2, 0), (st["counts"]["carried"], st["counts"]["extra_on_chart"]))
+        # The next save changes nothing: McBride and the held player are on their last numbers there too.
+        self.assertIsNone(st["behind"])
+
+    def test_a_chart_behind_owes_the_players_of_its_own_date(self):
+        # On 12-08 McBride has run out, but the chart of 12-06 was right to have him.
+        st = self.judge(self.chart, self.next_save("2026-12-08"), "2026-12-08")
+        self.assertEqual("amber", st["status"], st["summary"])
+        self.assertEqual((2, 0), (st["counts"]["carried"], st["counts"]["extra_on_chart"]))
+        self.assertEqual((0, 0), (st["behind"]["changed_values"], st["behind"]["added"]))
+        self.assertGreaterEqual(st["behind"]["dropped"], 1)
+
+    def test_a_chart_a_save_behind_that_lost_a_dropped_player_is_red(self):
+        chart = copy.deepcopy(self.chart)
+        for combo in chart["sources"]["razzball"]["combos"].values():
+            combo["native"].pop(self.slug[MCBRIDE])
+        self.assertEqual("red", self.judge(chart, self.next_save(), self.NEXT)["status"])
+
+    def test_dropped_by_a_later_save_of_the_same_day(self):
+        """The chart was built at noon. A 15:00 save changed McBride's number and the 19:30 save dropped him, so nothing
+        can check the number the chart has: amber, not red. A chart built after 19:30 has no such excuse."""
+        stored = [dict(r, razzball_snapshot_date=self.DAY, pulled_at=self.DAY + "T15:00:00Z", per_game_ppr=r["per_game_ppr"] + 1)
+                  if r["player_key"] == MCBRIDE else r for r in self.stored]
+        for built, status in (("T12:00:00Z", "amber"), ("T20:00:00Z", "red")):
+            with self.subTest(built):
+                chart = copy.deepcopy(self.chart)
+                chart["sources"]["razzball"].setdefault("lineage", {})["raw_built_at"] = self.DAY + built
+                st = self.judge(chart, stored)
+                self.assertEqual((status, 1), (st["status"], st["counts"]["mismatched"]), st["summary"])
+
+    def test_a_re_save_does_not_excuse_a_player_dropped_on_an_earlier_day(self):
+        chart = copy.deepcopy(self.chart)
+        chart["sources"]["razzball"].setdefault("lineage", {})["raw_built_at"] = self.DAY + "T12:00:00Z"
+        chart["sources"]["razzball"]["combos"]["full_12"]["native"][self.slug[MCBRIDE]] += 1
+        self.assertEqual("red", self.judge(chart)["status"])
 
     def test_the_publisher_stage_sees_the_newest_save_only(self):
         rows = pulse.dedupe_snapshot([r for r in self.stored if r["razzball_snapshot_date"] == self.DAY], reader)
