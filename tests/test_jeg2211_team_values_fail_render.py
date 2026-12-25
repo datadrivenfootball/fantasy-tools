@@ -16,7 +16,9 @@ from tests.test_waiver_open_spots import sized_league
 FAILED = "The values did not load. Reload the page to try again."
 PAGES = ("team.html", "explore.html", "partners.html")
 READY = "engineReady && performance.now() > 3500,"
-NEVER = {**LATE, "assets/curve-widget.js": [(old, new.replace(READY, "false,")) for old, new in LATE["assets/curve-widget.js"]]}
+# The same page, with an engine that is ready only once the test says so: a clock would depend on how fast the machine is.
+WHEN_TOLD = {**LATE, "assets/curve-widget.js": [(old, new.replace(READY, "engineReady && !!window.__go,")) for old, new in LATE["assets/curve-widget.js"]]}
+NEVER = WHEN_TOLD
 NOTE = {"team.html": "#values-fail-note", "explore.html": "#no-league", "partners.html": "#no-league"}
 
 # What a reader is told: "failed", "add" (add your league), or null. It counts only what is on the screen.
@@ -105,6 +107,8 @@ class TeamValuesFailRenderTest(unittest.TestCase):
                             page.evaluate("DDF.league.setSkipped(['Team 05'])")
                             page.uncheck("#waivers-switch")
                             self.assertEqual(page.evaluate("DDF.league.skipped()"), ["Team 05"], "the reader's skipped teams are kept")
+                        if name == "explore.html":   # with no players to include, the button still says why
+                            page.click("#select-all")
                         self.assertEqual(page.inner_text(".ddf-actionbar__sum").strip(), FAILED)
                         self.assertEqual(page.get_attribute(".ddf-actionbar__next", "aria-disabled"), "true")
 
@@ -123,11 +127,12 @@ class TeamValuesFailRenderTest(unittest.TestCase):
 
     def test_values_that_come_late_give_the_normal_page(self):
         for kind in ("saved", None):
-            with self.pages({}, kind) as normal, self.pages(LATE, kind) as late:
+            with self.pages({}, kind) as normal, self.pages(WHEN_TOLD, kind) as late:
                 for name in PAGES:
                     with self.subTest(page=name, league=kind):
+                        self.until(late[name], f"{SAID} === '{'failed' if kind else 'add'}'", "no message before the values came")
+                        late[name].evaluate("window.__go = true")
                         now = self.loaded(late[name])
-                        self.assertIn("failed" if kind else "add", [s for s, _ in late[name].evaluate("window.__said")], "no message before the values came")
                         self.assertEqual(now, self.loaded(normal[name]))
                         if not kind:
                             continue

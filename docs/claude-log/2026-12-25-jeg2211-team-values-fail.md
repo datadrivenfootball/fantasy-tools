@@ -50,3 +50,5 @@ players shows "0 players we can trade" and Partners an empty list, all as before
 ## Claimed, not confirmed
 
 - `test_live_page_synthetic` was not run: it skips on this machine.
+
+After review: on Pick players, "Include everyone" after a failed load put "Add your league first" back on the button; `update()` now takes the reason from `noRows` (the old code fails the new check). The late-values test waits for the message instead of a fixed 3.5 s; it passes with the data file held for 5 s.

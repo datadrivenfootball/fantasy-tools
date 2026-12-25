@@ -128,7 +128,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
 const next = $('continue');
-let rows = [];
+let rows = [], noRows = '';   // noRows: why there are no players, for the Continue button
 function ddfGate(btns,ok,reason,rid){
   var r=document.getElementById(rid);if(r)r.textContent=ok?'':reason;
   btns.forEach(function(b){
@@ -149,7 +149,7 @@ function update(save){
   if (save) DDF.league.setHeld(rows.filter((r, i) => !checks[i].checked).map(r => r.dataset.key));
   if (window.DDF && DDF.actionBar) DDF.actionBar.setSummary(n + ' of ' + checks.length + ' players included, next: pick trading partners');
   $('empty-msg').hidden = n > 0 || !checks.length;
-  ddfGate([next], n > 0, checks.length ? 'Set at least one player to Evaluate to continue' : /*<public>DDF.engine.status().state !== 'ready' ? 'No players to choose from' : </public>*/'Add your league first', 'gate-reason');
+  ddfGate([next], n > 0, checks.length ? 'Set at least one player to Evaluate to continue' : noRows, 'gate-reason');
 }
 function strategyFor(p, ctx) {
   if (ctx.premium.has(p.key)) return 'Explore analyst premium';
@@ -164,6 +164,7 @@ function render(c) {
   const mine = DDF.league.myTeam();
   const body = $('roster-rows');
   $('no-league').hidden = !!mine;
+  noRows = /*<public>DDF.engine.status().state !== 'ready' ? 'No players to choose from' : </public>*/'Add your league first';
   /*<private>*/$('zero-note').hidden = !mine || !DDF.league.analystCharts().length;/*</private>*/ // below two current charts every cell is a dash
   document.querySelector('.roster-heading').hidden = !mine;
   document.querySelector('.roster-table').hidden = !mine;
@@ -208,9 +209,9 @@ function render(c) {
 function renderFailed() {
   render(null);
   if (!DDF.leagueMeta || !DDF.leagueMeta.info()) return;
-  const why = /*<private>*/'The values did not load. Reload the page to try again.'/*</private>*//*<public>DDF.engine.status().message</public>*/;
-  /*<private>*/$('no-league').textContent = why;/*</private>*//*<public>$('no-league').hidden = true;</public>*/
-  ddfGate([next], false, why, 'gate-reason');
+  noRows = /*<private>*/'The values did not load. Reload the page to try again.'/*</private>*//*<public>DDF.engine.status().message</public>*/;
+  /*<private>*/$('no-league').textContent = noRows;/*</private>*//*<public>$('no-league').hidden = true;</public>*/
+  update(false);
 }
 $('select-all').onclick = () => { rows.forEach(r => { r.querySelector('input').checked = true; }); update(true); };
 const wrap = document.querySelector('.morewrap');
