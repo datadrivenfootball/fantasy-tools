@@ -1,80 +1,51 @@
-"""JEG-2211: Team shows the right message when values fail to load.
-
-When the player values cannot load (data file hangs every time) and the reader
-has a league saved, team.html must show the values-fail note ("The values did
-not load. Reload the page to try again.") and hide the add-your-league section.
-
-Without a saved league, team.html still shows the add-your-league section.
-
-Discrimination: without renderValuesFailed() and the DDF.engine.league() check,
-test_team_values_fail_with_league fails because renderEmpty() runs and shows
-the no-league section instead of values-fail-note.
+"""JEG-2211: Team, Pick players and Pick trading partners when the player values do not load (the built private pages; the
+public ones are in test_public_site_render.py). A reader who has a league is told that the values did not load, not to add
+a league; without a league the pages say what they always said; values that come late give the page a normal load gives.
 """
 from __future__ import annotations
 
 import contextlib
-import functools
-import http.server
-import socketserver
-import threading
+import json
 import unittest
 
 from tests import _render_env
-from tests._dist_server import DIST, chromium_executable
-from tests.test_hung_data_file import LIMITS
+from tests._dist_server import chromium_executable
+from tests.test_hung_data_file import LATE, LIMITS, server
+from tests.test_waiver_open_spots import sized_league
 
-DETAIL = "assets/comparison-sources-data.json"
+FAILED = "The values did not load. Reload the page to try again."
+PAGES = ("team.html", "explore.html", "partners.html")
+READY = "engineReady && performance.now() > 3500,"
+NEVER = {**LATE, "assets/curve-widget.js": [(old, new.replace(READY, "false,")) for old, new in LATE["assets/curve-widget.js"]]}
+NOTE = {"team.html": "#values-fail-note", "explore.html": "#no-league", "partners.html": "#no-league"}
 
-# A minimal valid workspace: one league, one team, no players.
-_SEED_LEAGUE = (
-    'localStorage.setItem("ddf.v2.workspaces", JSON.stringify({'
-    'v:1,workspaces:[{id:"j2211",name:"Test League",'
-    'teams:[{id:"1",name:"My Team",entries:[]}]}],activeId:"j2211"}));'
-)
+# What a reader is told: "failed", "add" (add your league), or null. It counts only what is on the screen.
+SAID = r"""(() => { const text = [...document.querySelectorAll('main, .ddf-actionbar')].map(e => e.innerText).join(' ');
+  return /did not load/.test(text) ? 'failed' : /add your league/i.test(text) ? 'add' : null; })()"""
+WATCH = """window.__said = []; (function look() { try { const s = %s; if (s && !window.__said.some(x => x[0] === s)) window.__said.push([s, performance.now()]); }
+  catch (e) {} setTimeout(look, 50); })();""" % SAID
+# Every element of the page and its action bar that is not hidden, with its attributes (sorted) and its text, one per line.
+# A link that was off keeps tabindex=0, which a link has anyway.
+WHOLE = r"""() => { const out = ['body ' + [...document.body.classList].sort()];
+  const walk = (e, deep) => { if (e.nodeType === 3) { if (e.data.trim()) out.push(deep + e.data.trim()); return; }
+    if (e.nodeType !== 1 || e.hidden || /^(SCRIPT|STYLE)$/.test(e.tagName)) return;
+    out.push(deep + e.tagName + ' ' + [...e.attributes].filter(a => !(a.name === 'tabindex' && a.value === '0' && e.hasAttribute('href'))).map(a => a.name + '=' + a.value).sort().join(' ')); e.childNodes.forEach(c => walk(c, deep + ' ')); };
+  document.querySelectorAll('main, .ddf-actionbar').forEach(e => { out.push('shown: ' + getComputedStyle(e).visibility); walk(e, ''); });
+  return out; }"""
 
 
-@contextlib.contextmanager
-def _hang_server():
-    """Serve dist/ with shortened limits; the detail file hangs on every request."""
-    done = threading.Event()
-
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-        def do_GET(self):
-            path = self.path.split("?")[0].lstrip("/")
-            if path == DETAIL:
-                done.wait(60)
-                return
-            swaps = LIMITS.get(".html" if path.endswith(".html") else path)
-            if not swaps:
-                return super().do_GET()
-            body = (DIST / path).read_bytes()
-            for old, new in swaps:
-                if body.count(old.encode()) != 1:
-                    self.send_error(500, f"{path}: {old!r} not found once")
-                    return
-                body = body.replace(old.encode(), new.encode())
-            self.send_response(200)
-            self.send_header("Content-Type", self.guess_type(path))
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-    class Server(socketserver.ThreadingTCPServer):
-        daemon_threads = True
-
-    with Server(("127.0.0.1", 0), functools.partial(Handler, directory=str(DIST))) as httpd:
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        try:
-            yield f"http://127.0.0.1:{httpd.server_address[1]}"
-        finally:
-            done.set()
-            httpd.shutdown()
+def league(kind):
+    """Storage for the league the reader has: saved in the browser, or pasted this visit."""
+    pasted = sized_league(13)
+    if kind == "pasted":
+        return "sessionStorage", "ddf:pasted", pasted
+    teams = [{"id": f"t{i}", "name": t["name"], "entries": t["players"]} for i, t in enumerate(pasted["teams"])]
+    return "localStorage", "ddf.v2.workspaces", {"v": 1, "activeId": "w", "workspaces": [{"id": "w", "name": "L", "myTeamId": "t0", "teams": teams}]}
 
 
 class TeamValuesFailRenderTest(unittest.TestCase):
+    maxDiff = 4000
+
     @classmethod
     def setUpClass(cls):
         try:
@@ -84,86 +55,100 @@ class TeamValuesFailRenderTest(unittest.TestCase):
         _render_env.ensure_built()
         cls.playwright = sync_playwright().start()
         cls.addClassCleanup(cls.playwright.stop)
-        cls.browser = cls.playwright.chromium.launch(
-            executable_path=chromium_executable(cls.playwright),
-            args=_render_env.HERMETIC_ARGS,
-        )
+        cls.browser = cls.playwright.chromium.launch(executable_path=chromium_executable(cls.playwright), args=_render_env.HERMETIC_ARGS)
         cls.addClassCleanup(cls.browser.close)
 
-    def _page_on_team_with_hung_values(self, seed_league: bool):
-        """Navigate to team.html on a server where the detail file hangs.
+    @contextlib.contextmanager
+    def pages(self, limits, kind=None, width=1280, names=PAGES, **broken):
+        """The pages at once, each with its own server and storage: {name: page}. Nothing may throw."""
+        with contextlib.ExitStack() as stack:
+            out, thrown = {}, []
+            for name in names:
+                base = stack.enter_context(server(limits, **broken))[0]
+                context = self.browser.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+                stack.callback(context.close)
+                page = out[name] = context.new_page()
+                page.on("pageerror", lambda e, name=name: thrown.append(f"{name}: {e}"))
+                page.route(lambda u, base=base: not u.startswith(base), lambda r: r.abort())
+                if kind:
+                    store, key, value = league(kind)
+                    page.add_init_script(f"if (!sessionStorage.getItem('seeded')) {{ {store}.setItem({json.dumps(key)}, {json.dumps(json.dumps(value))}); sessionStorage.setItem('seeded', '1'); }}")
+                page.add_init_script(WATCH)
+                page.goto(f"{base}/{name}", wait_until="commit")
+            yield out
+            self.assertEqual(thrown, [])
 
-        Returns (page, base_url). The caller must close the page."""
-        with _hang_server() as base:
-            page = self.browser.new_page(viewport={"width": 1280, "height": 900})
-            if seed_league:
-                page.add_init_script(_SEED_LEAGUE)
-            page.route(
-                lambda u, b=base: not u.startswith(b), lambda r: r.abort()
-            )
-            page.goto(f"{base}/team.html", wait_until="commit")
-            # Wait for the league-pending class to be removed (page settled).
-            page.wait_for_function(
-                "() => !document.body.classList.contains('league-pending')",
-                timeout=20000,
-            )
-            return page, base
+    def until(self, page, js, what, timeout=20000):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        try:
+            page.wait_for_function(f"() => {{ try {{ return {js}; }} catch (e) {{ return false; }} }}", timeout=timeout)
+        except PlaywrightTimeout:
+            self.fail(f"{page.url}: {what}; it says {page.evaluate(SAID)!r}: {page.inner_text('main')[:300]!r}")
 
-    @staticmethod
-    def _wait_for_settled(page):
-        """Wait for the page to initialise and then finish rendering.
+    def loaded(self, page):
+        self.until(page, "!!DDF.league.current() || (DDF.engine.controls() && !DDF.engine.league())", "the values never came")
+        page.wait_for_timeout(800)
+        return page.evaluate(WHOLE)
 
-        team.html adds the 'league-pending' body class in a deferred module
-        script.  With wait_until="commit" the page commits before that script
-        runs, so polling for the class's *absence* returns immediately (it was
-        never added yet).  We wait in two steps: first for the class to appear
-        (the module script ran and started rendering), then for it to disappear
-        (rendering finished and done() was called).
-        """
-        page.wait_for_function(
-            "() => document.body && document.body.classList.contains('league-pending')",
-            timeout=20000,
-        )
-        page.wait_for_function(
-            "() => !document.body.classList.contains('league-pending')",
-            timeout=25000,
-        )
+    def test_a_reader_with_a_league_is_told_the_values_did_not_load(self):
+        for kind, width in (("saved", 1280), ("saved", 375), ("pasted", 1280)):
+            with self.pages(NEVER, kind, width) as pages:
+                for name, page in pages.items():
+                    with self.subTest(page=name, league=kind, width=width):
+                        self.until(page, f"{SAID} === 'failed'", "it does not say the values did not load", 8000)
+                        page.wait_for_timeout(200)
+                        self.assertEqual([s for s, _ in page.evaluate("window.__said")], ["failed"], "never told to add a league")
+                        self.assertEqual(page.inner_text(NOTE[name]).strip(), FAILED)
+                        self.assertTrue(page.is_visible(NOTE[name]))
+                        self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
+                        if name == "partners.html":   # with waivers there is something to go on with; without, the button says why not
+                            page.evaluate("DDF.league.setSkipped(['Team 05'])")
+                            page.uncheck("#waivers-switch")
+                            self.assertEqual(page.evaluate("DDF.league.skipped()"), ["Team 05"], "the reader's skipped teams are kept")
+                        self.assertEqual(page.inner_text(".ddf-actionbar__sum").strip(), FAILED)
+                        self.assertEqual(page.get_attribute(".ddf-actionbar__next", "aria-disabled"), "true")
 
-    def test_team_values_fail_with_league(self):
-        """With a saved league, the values-fail note is shown and the no-league section is hidden."""
-        with _hang_server() as base:
-            page = self.browser.new_page(viewport={"width": 1280, "height": 900})
-            try:
-                page.add_init_script(_SEED_LEAGUE)
-                page.route(lambda u, b=base: not u.startswith(b), lambda r: r.abort())
-                page.goto(f"{base}/team.html", wait_until="commit")
-                self._wait_for_settled(page)
-                fail_note = page.evaluate(
-                    "() => { const el = document.getElementById('values-fail-note'); return !el || el.hidden; }"
-                )
-                self.assertFalse(fail_note, "values-fail-note should be visible with a saved league")
-                self.assertTrue(
-                    page.evaluate("() => document.getElementById('no-league').hidden"),
-                    "no-league section should be hidden",
-                )
-            finally:
-                page.close()
+    def test_without_a_league_the_pages_say_what_they_said(self):
+        with self.pages(NEVER) as pages:
+            for name, page in pages.items():
+                with self.subTest(page=name):
+                    self.until(page, f"{SAID} === 'add'", "it does not say to add a league", 8000)
+                    page.wait_for_timeout(200)
+                    self.assertEqual([s for s, _ in page.evaluate("window.__said")], ["add"])
+                    self.assertTrue(page.is_visible("#no-league"))
+                    self.assertTrue(page.is_visible("#no-league a[href='connect.html']"))
+                    if name == "partners.html":
+                        page.uncheck("#waivers-switch")
+                    self.assertEqual(page.inner_text(".ddf-actionbar__sum").strip(), "Add your league first")
 
-    def test_team_no_league_still_shows_add_league(self):
-        """Without a saved league, the no-league section is shown as before."""
-        with _hang_server() as base:
-            page = self.browser.new_page(viewport={"width": 1280, "height": 900})
-            try:
-                page.route(lambda u, b=base: not u.startswith(b), lambda r: r.abort())
-                page.goto(f"{base}/team.html", wait_until="commit")
-                self._wait_for_settled(page)
-                self.assertFalse(
-                    page.evaluate("() => document.getElementById('no-league').hidden"),
-                    "no-league section should be visible with no league",
-                )
-                values_fail_hidden = page.evaluate(
-                    "() => { const el = document.getElementById('values-fail-note'); return !el || el.hidden; }"
-                )
-                self.assertTrue(values_fail_hidden, "values-fail-note should be hidden with no league")
-            finally:
-                page.close()
+    def test_values_that_come_late_give_the_normal_page(self):
+        for kind in ("saved", None):
+            with self.pages({}, kind) as normal, self.pages(LATE, kind) as late:
+                for name in PAGES:
+                    with self.subTest(page=name, league=kind):
+                        now = self.loaded(late[name])
+                        self.assertIn("failed" if kind else "add", [s for s, _ in late[name].evaluate("window.__said")], "no message before the values came")
+                        self.assertEqual(now, self.loaded(normal[name]))
+                        if not kind:
+                            continue
+                        # The reader's league goes away on the open page (another tab cleared it): the page says so itself again.
+                        for page in (late[name], normal[name]):
+                            page.evaluate("localStorage.removeItem('ddf.v2.workspaces'); dispatchEvent(new StorageEvent('storage', {key: 'ddf.v2.workspaces'}))")
+                            self.assertEqual(page.evaluate(SAID), "add")
+                            self.assertTrue(page.is_visible("#no-league a[href='connect.html']"))
+                        self.assertEqual(late[name].evaluate(WHOLE), normal[name].evaluate(WHOLE))
+
+    def test_no_message_while_a_file_is_still_on_its_way(self):
+        """The data file hangs every time. The site asks three times (1.5, 3 and 6 s here); neither message comes before that."""
+        for kind in ("saved", None):
+            with self.pages(LIMITS, kind, how="hang", times=99) as pages:
+                for name, page in pages.items():
+                    with self.subTest(page=name, league=kind):
+                        self.until(page, "window.__said.length > 0", "no message at all")
+                        said, at = page.evaluate("window.__said")[0]
+                        self.assertEqual(said, "failed" if kind else "add")
+                        self.assertGreater(at, 10500)
+
+
+if __name__ == "__main__":
+    unittest.main()

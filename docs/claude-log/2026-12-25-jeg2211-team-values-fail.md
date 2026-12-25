@@ -1,56 +1,36 @@
-# JEG-2211: Team page values-fail message
+# JEG-2211: a reader with a league is not told to add one when the values do not load
 
-**Branch:** `claude/jeg-2211-team-load-error`
-**Date:** 2026-12-25
+**Branch:** `claude/jeg-2211-team-load-error` · **PR:** #2829 · **Date:** 2026-12-25
 
 ## What changed
 
-When `DDF.league.ready` rejects (the value engine did not load) and the reader
-has a saved league in localStorage, the Team page now shows "The values did not
-load. Reload the page to try again." instead of "Add your league first."
+- **Team, Pick players, Pick trading partners** (`app/next/`): when `DDF.league.ready` rejects, a reader who has a league reads
+  "The values did not load. Reload the page to try again.", also as the reason on the Next button. Without a league each page
+  says what it said before.
+- "Has a league" is `DDF.leagueMeta.info()`, the site's one rule: a chat link, a pasted league or a saved one.
+- The pages now draw on `DDF.league.arrived` (JEG-2205), so values that come after the message replace it. `render()` clears
+  the message and Team's switched-off action bar.
+- On the public build, Pick players and Partners already say it in their `[data-ddf-values-state]` line, so the add-a-league
+  line is only taken away. On Team that line is inside the hidden section, so Team shows its own note.
+- Partners: the waivers box no longer saves an empty skipped list while there are no teams to show.
 
-If there is no saved league, the existing "Add your league first" section is
-unchanged.
+## Decisions
 
-The same fix was applied to explore.html and partners.html, which had the same
-root cause: `render(null)` on error regardless of whether a league was saved.
+- **`app/public-preview/` is not changed.** The sync step builds it and the live site serves it, unlinked, at /public-preview/. Its
+  data is in its scripts, so it cannot hang, and its league file has no `arrived`: the first version of this PR left Team
+  blank there when the engine failed.
+- Wording: "did not load", as Find, Waivers and League settings have it. Values says "could not load"; not changed here.
 
-## Files changed
+## Other pages, same state (engine never ready, saved league)
 
-**Source (committed):**
-- `app/next/team.html` — added `renderValuesFailed()`, `#values-fail-note`
-  paragraph, updated `DDF.league.ready` error handler
-- `app/next/explore.html` — error handler now checks saved league before
-  calling `render(null)`
-- `app/next/partners.html` — same as explore.html
-- `app/public-preview/team.html`, `explore.html`, `partners.html` — same fixes
-  for the source-neutral build
+- **Build a Trade: wrong advice**, during the wait too (JEG-2222).
+- Waivers and Find say that the values did not load. Edit teams reads the saved league and shows it. Draft does not use the
+  site's engine or league; League tendencies is a part of Draft, not a page.
+- Two rows that the script hides still show on Team and Pick players, as on main (JEG-2223).
 
-**Tests:**
-- `tests/test_jeg2211_team_values_fail_render.py` — two Playwright render tests;
-  require a 2-step wait (league-pending added THEN removed) because the
-  module script runs after deferred scripts, creating a race with
-  `wait_until="commit"` + single-condition wait
-- `tests/registry/jeg2211_team_values_fail_render.txt` — shard registration
+## During the wait
 
-## Pages checked but not changed
+Neither message shows before the last request for the data has been given up. Until then Team is blank under the header, Pick
+players shows "0 players we can trade" and Partners an empty list, all as before.
 
-- `waivers-page.js` — already shows "The values did not load." ✓
-- `build-trade.js` — already shows "The value engine did not load." ✓
-- `find-page.js` — already shows "The values did not load." ✓
-- `settings.html` — already shows "Your league settings did not load." ✓
-- `teams.html` / `teams-entry.js` — reads localStorage directly, not via
-  DDF.league.ready pattern; no change needed ✓
-
-## Key finding: test wait race
-
-`dist/team.html` loads the team assessment module as `type="module"`, which runs
-after all classic `defer` scripts. With `wait_until="commit"`, the test checks
-`!league-pending` before the module script has run (before `league-pending` is
-even added). The fix is a 2-step wait: first poll for `league-pending` to
-appear, then poll for it to disappear.
-
-## Pre-existing failure
-
-`test_team_partners_estimates::test_eleven_partners_leave_estimates_out` fails
-on main (no diff to that file). Not related to this PR.
+@@VERIFIED@@

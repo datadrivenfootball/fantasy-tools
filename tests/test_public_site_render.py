@@ -385,12 +385,12 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
 
     def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None,
               endpoint=None, limit_ms: int | None = None, link: str = "", hold: str | None = None, scoring: str = "ppr",
-              block: str | None = None):
+              block: str | None = None, saved: bool = True):
         """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
         standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503. `endpoint` gives the built
         engine file the address VALUES_URL and is a Playwright route handler answering there; `limit_ms` shortens the
         page's wait for it. `link` is a league in the address, as a shared Learn link has it. `hold` is a data file whose
-        requests wait in `page.held`; `block` a script that never loads. `page.asked` lists every request that left the site."""
+        requests wait in `page.held`; `block` a script that never loads; saved=False: no league. `page.asked` lists every request that left the site."""
         cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
         people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
         best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
@@ -402,6 +402,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             "ddf.v2.workspaces": {"v": 1, "activeId": "w", "workspaces": [
                 {"id": "w", "name": "L", "myTeamId": "t0", "teams": teams}]},
         }
+        if not saved:
+            del stored["ddf.v2.workspaces"]
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -529,6 +531,41 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         page = self._open("values.html", server="() => Promise.reject(new Error('down'))")
         self._wait_note(page, FAILED_TEXT)
         page.context.close()
+
+    def test_a_reader_with_a_league_is_not_told_to_add_one(self):
+        """JEG-2211: Team, Pick players and Pick trading partners when the values do not load, or come late."""
+        from tests.test_jeg2211_team_values_fail_render import FAILED, PAGES, SAID, WHOLE
+        shown = "() => document.querySelector('.ddf-actionbar__sum').innerText.trim()"
+        for name in PAGES:
+            for broken in ("grid.json", "players.json"):
+                with self.subTest(page=name, broken=broken):
+                    page = self._open(name, qb=1, width=375, break_file=broken)
+                    self._until(page, lambda: page.evaluate(SAID) == "failed", "it does not say the values did not load")
+                    self.assertNotRegex(page.inner_text("main"), "(?i)add your league")
+                    notes = [q for q in (NOTE, "#no-league", "#values-fail-note") if page.locator(q).count() and page.is_visible(q)]
+                    self.assertEqual(notes, ["#values-fail-note" if name == "team.html" else NOTE], "said once")
+                    if name == "partners.html":
+                        page.evaluate("document.getElementById('waivers-switch').click()")   # hidden without values
+                    self.assertEqual(page.evaluate(shown), FAILED if name == "team.html" else FAILED_TEXT)
+                    page.context.close()
+            with self.subTest(page=name, league=None):
+                page = self._open(name, qb=1, break_file="grid.json", saved=False)
+                self._until(page, lambda: page.is_visible("#no-league a[href='connect.html']"), "it does not say to add a league")
+                page.context.close()
+            with self.subTest(page=name, late=True):
+                normal, late = self._open(name, qb=1), self._open(name, qb=1, hold="grid.json")
+                self._until(late, lambda: late.held, "nothing was asked for")
+                late.wait_for_timeout(1000)
+                self.assertIsNone(late.evaluate(SAID), "no message while the file is on its way")
+                late.held[0].continue_()
+                for page in (normal, late):
+                    page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready' && !!DDF.league.current()", timeout=15000)
+                    page.wait_for_timeout(1500)
+                drop = "The player values are ready."   # for screen readers, after a wait
+                lines = [[x for x in p.evaluate(WHOLE) if drop not in x and "data-ddf-values-state" not in x] for p in (normal, late)]
+                self.assertEqual(lines[1], lines[0])
+                normal.context.close()
+                late.context.close()
 
     # ---- JEG-2161: the endpoint's values for a league outside the grid ----
 
