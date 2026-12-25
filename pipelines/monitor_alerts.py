@@ -304,7 +304,8 @@ def site_deploy_alert(pulse, data_commit, hours=SITE_BEHIND_HOURS):
         f"{_fmt(committed)} (`{due['sha'][:9]}`, built {_fmt(built)}), more than {hours} h before this check, so "
         "readers see old numbers.\n\n"
         "The Mac publishes the site unless the repo variable DDF_DEPLOY_OWNER is `github`. Check that the Mac is awake "
-        "and online, then read the newest `~/Library/Logs/ddf-runner/*-pages.yml.log` on it. While the Mac publishes, "
+        "and online, then read the newest `~/Library/Logs/ddf-runner/*-pages.yml.log` on it. If no new one has appeared, "
+        "read `poller.log` in the same folder: the runner may have stopped. While the Mac publishes, "
         "GitHub's \"Deploy dashboard\" runs only check the build, so a green one does not mean the site moved."
         f"\n\nPage read {_fmt(read_at)}: {site.get('url')}")
 
