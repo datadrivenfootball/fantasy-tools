@@ -1,0 +1,5 @@
+# JEG-2174: a player Razzball drops keeps his last number for 3 days, then counts 0 (import, bake, chart, pulse, saved weeks)
+# The rendered part needs dist and Chromium (about 30 s).
+shard: 5
+run: python3 -m unittest tests.test_jeg2174_razzball_wait
+run: python3 -m unittest tests.test_jeg2174_razzball_wait_render

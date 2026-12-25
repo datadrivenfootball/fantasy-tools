@@ -23,7 +23,7 @@
  *   apply(partial)        set scoring / teams / superflex (bool) / superflexSlots (0-2, wins over the bool) / roster;
  *                         saves; returns settings()
  *   applyVisit(partial)   the same (plus weeks, week, adv, shares) for this visit only, never saved (a shared trade link's league)
- *   meta()                {buildTag, asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText, earlierWeek} (ddfBasis "charts", "projections" or
+ *   meta()                {buildTag, builtAt (the data's own time, ISO), asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText, earlierWeek} (ddfBasis "charts", "projections" or
  *                         null when unknown, JEG-2063; ddfNotice the page line and ddfLabel the short tag while the value
  *                         shown is on projections, else null; ddfText the other sentences, see basisText below, JEG-2102)
  *   on(fn)                fn() after every rebuild (settings, basis or override change); returns an unsubscribe
@@ -519,7 +519,10 @@
     // said about why one is missing (JEG-2102).
     var earlier = !!(view && Number.isInteger(view.week) && Number.isInteger(view.default_week) && view.week < view.default_week);
     var text = basisText(ddfBasis, readerBasis, earlier);
-    return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null,
+    // JEG-1809: when the data was built (the published sources file's own built_at), not the page's build tag.
+    var builtAt = null;
+    try { builtAt = window.TradeValueProductData.getSnapshot().built_at || null; } catch (e) { builtAt = null; }
+    return {buildTag: tag ? tag.content : null, builtAt: builtAt, asOf: asOf, week: Number.isInteger(week) ? week : null,
       ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text, earlierWeek: earlier};
   }
   /* JEG-2102 (Jeremy, 2026-12-23: "site needs to make it clear throughout that DDF is based on projections at this point
@@ -543,13 +546,15 @@
     var why = ", because too few trade charts are still publishing.";
     var projections = inUse("ddf_value_projections", PROJECTION_NAMES), charts = inUse("ddf_value_charts", CHART_NAMES);
     var named = "the projections" + (projections.length ? " (" + projections.join(", ") + ")" : "");
+    // JEG-2174: the one source whose number outlasts its list.
+    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops him" : "";
     var text = {
       exception: "Right now " + (readerBasis ? "the default" : "it") + " is the average of the projections instead" + why,
       method: "Right now our method uses the average of " + named + why,
       pie: "Right now it splits across the projections instead" + why,
       weights: "Right now DDF Value uses the projections’ weights" + why,
       nochart: "Right now no trade chart is in DDF Value" + why,
-      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him. If we hold a projection back, it is left out of the average.",
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him" + kept + ". If we hold a projection back, it is left out of the average.",
       basis: "Right now the default is the average of " + named + " instead" + why,
       learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
     };

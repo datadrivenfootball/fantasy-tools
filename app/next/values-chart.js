@@ -12,7 +12,7 @@ const consOf=p=>CONS[p.cons]||null;</public>*/
 function load(){const e=E();if(!e||!e.controls())return;
  const list=e.players().filter(r=>r.ddf!==null).slice().sort((a,b)=>b.ddf-a.ddf);
 /*<private>*/ const meanOf=(r,ks)=>{const v=ks.map(k=>r[k]).filter(x=>typeof x==='number'&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};/*</private>*/
- /*<private>*/D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,star:yours.has(r.key),chg:null,was:null}));/*</private>*//*<public>D.length=0;list.forEach(r=>D.push({key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cons:r.consensus,mkt:r.perceived,vaw:r.vaw,star:yours.has(r.key),chg:null,was:null}));</public>*/
+ /*<private>*/D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,rs:rosterNote(r.row),star:yours.has(r.key),chg:null,was:null}));/*</private>*//*<public>D.length=0;list.forEach(r=>D.push({key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cons:r.consensus,mkt:r.perceived,vaw:r.vaw,rs:r.row.offRosterStatus||null,star:yours.has(r.key),chg:null,was:null}));</public>*/
  if(prior&&prior.available){const cur=prior.currentValues||{},was=prior.values||{};D.forEach(p=>{const a=cur[p.key],b=was[p.key];if(typeof a==='number'&&isFinite(a)&&typeof b==='number'&&isFinite(b)){p.chg=a-b;p.was=b;p.now=a}})}
 }
 function applyOverrides(){load()}
@@ -20,9 +20,13 @@ function applyOverrides(){load()}
 const SCORING={standard:'Standard',half_ppr:'Half PPR',ppr:'Full PPR'};
 const SLOTS=[['QB','QB',1,5],['RB','RB',1,5],['WR','WR',1,5],['TE','TE',1,5],['FLEX','FLEX',1,5],['BENCH','Bench',0,14]];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function updatedChip(iso){const at=typeof iso==='string'&&/T.*(Z|[+-]\d\d:?\d\d)$/.test(iso)?new Date(iso):null;if(!at||isNaN(at))return null;const p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(at).forEach(x=>{p[x.type]=x.value});return'Data updated '+p.month+' '+p.day+', '+p.hour+':'+p.minute+' '+p.dayPeriod}
 function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
  $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
+ /* JEG-1809 (Jeremy, Dec 10: A): when this data was built, in Central time, so two loads of Values can be told apart. The
+    data's own time (meta().builtAt), never the build tag's: that is the code commit, which moves with no new data. */
+ const ut=updatedChip(m.builtAt),uc=$('vchip-updated');if(ut){uc.textContent=ut;uc.title=m.buildTag?'Build '+m.buildTag:'';uc.hidden=false}
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;
@@ -306,6 +310,11 @@ $('vaw-on').addEventListener('change',syncVaw);$('vaw-chart').addEventListener('
 window.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const i=document.querySelector('.values-more .vinfo[open]');if(!i)return;e.stopPropagation();i.open=false;i.querySelector('summary').focus()},true);
 /* risers and fallers */
 function li(p){const up=p.chg>=0;return `<li><span class="vr-name">${p.n}<small>${p.pos}</small></span><span class="vr-was" title="DDF Value last week and now">${p.was.toFixed(1)} → ${p.now.toFixed(1)}</span><span class="vr-delta ${up?'up':'down'}"><span class="vr-arr" aria-hidden="true">${up?'▲':'▼'}</span> ${up?'+':'−'}<span data-countup="${Math.abs(p.chg).toFixed(1)}" data-decimals="1">${Math.abs(p.chg).toFixed(1)}</span><span class="sr" style="position:absolute;left:-9999px">${up?' up':' down'}</span></span><button type="button" data-n="${p.n}" aria-label="Inspect ${p.n} on the chart">Inspect</button></li>`}
+/* JEG-1814: a player who is not on an active roster (injured reserve, practice squad, free agent) gets that status named
+   on his Find a player card, so a 0.0 reads as his status and not as a missing number. Labels come from the baked rows.
+   A status the pipeline inferred (no depth-chart slot read as practice squad) is a guess, so it is never named. The
+   public tables carry the same answer (answer_tables.cjs offRosterStatus; the parity test is in test_muse_audit_fixes.py). */
+function rosterNote(row){return row&&row.roster_status&&row.roster_status!=='active_roster'&&!row.roster_status_inferred&&row.roster_status_label?String(row.roster_status_label):null}
 /* Risers and fallers: the engine prices last week's saved inputs at your current settings (getPriorWeek('ddf_value'));
    the change is this week's pipeline DDF Value minus that, per player (v2/movers.js rule: same series, |change| >= 0.05). */
 function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.05),up=movers.filter(p=>p.chg>0).sort((a,b)=>b.chg-a.chg),down=movers.filter(p=>p.chg<0).sort((a,b)=>a.chg-b.chg);
@@ -314,6 +323,8 @@ function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.
  $('risers').innerHTML=up.length?up.slice(0,5).map(li).join(''):none(why);$('fallers').innerHTML=down.length?down.slice(0,5).map(li).join(''):none(why)}
 document.querySelector('.values-risers').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;
  hl=b.dataset.n;$('search').value='';$('position').value='All positions';resetZoom();hideCard(true);render();
+ /* JEG-1807: a player outside the ranks on show widens the chart to All, so Inspect lands on him */
+ if(shown.findIndex(o=>o.p.n===hl)<0){const all=document.querySelector('.segmented [data-count="All"]');if(all)all.click()}
  const i=shown.findIndex(o=>o.p.n===hl),el=hitEl(i);chart.scrollIntoView({block:'center',behavior:'smooth'});
  setTimeout(()=>{const j=shown.findIndex(o=>o.p.n===hl);if(j>=0){pinned=null;showCard(j,hitEl(j),true);focusIdx=j}},450)});
 document.addEventListener('click',e=>{const b=e.target.closest('.vp-act');if(!b)return;const g=window.DDFValues&&window.DDFValues.go;if(g)g(b.dataset.act==='bs'?'buy-sell':'overrides',{player:b.dataset.n})});
@@ -337,7 +348,8 @@ window.DDFValues={D,render,fs:{open:fsOpenNow,close:fsClose,isOpen:()=>fsOpen},a
 function syncBasisNote(){const t=basisNoteText();document.querySelectorAll('.basis-now').forEach(el=>{el.textContent=t})}
 /* start: wait for the engine, then render; re-read after every rebuild (settings, basis, overrides) */
 const V0=window.DDFValues;
-V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
+/*<public>if(E())E().leagueReady.then(syncChips,()=>{});   // the league's own settings, not the built-in ones, while its values load
+</public>*/V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
  const lg=E().league();if(lg&&lg.mine){const t=lg.teams.find(t=>t.id===lg.mine);if(t)yours=new Set(t.keys)}
  load();syncChips();resetZoom();render();renderRisers();syncBasisNote();document.body.classList.add('values-live');
  E().on(()=>{load();syncChips();render();renderRisers();syncBasisNote();document.dispatchEvent(new CustomEvent('ddf:values-change'))});

@@ -14,10 +14,11 @@ export const TEAM_OPTIONS = [8, 10, 12, 14];
 export const SCORINGS = ["standard", "half_ppr", "ppr"];
 const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 
-// curve-widget.js DEFAULT_ROSTER / ROSTER_BOUNDS / rosterBounds (QB, RB, WR, TE and FLEX are 1 to 5).
+// curve-widget.js DEFAULT_ROSTER / ROSTER_BOUNDS / rosterBounds. op=cell (public-cell.ts) refuses what falls outside them.
 const DEFAULT_ROSTER: Record<string, number> = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, BENCH: 7 };
-const ROSTER_BOUNDS: Record<string, [number, number]> = { BENCH: [0, 14], SUPERFLEX: [0, 2] };
-const rosterBounds = (key: string): [number, number] => ROSTER_BOUNDS[key] ?? [1, 5];
+export const ROSTER_BOUNDS: Record<string, [number, number]> = {
+  QB: [1, 5], RB: [1, 5], WR: [1, 5], TE: [1, 5], FLEX: [1, 5], SUPERFLEX: [0, 2], BENCH: [0, 14],
+};
 
 const DEFAULT_BENCH_SHARE = 0.15;
 const BENCH_SHARE_BOUNDS = [0.01, 0.30];
@@ -120,7 +121,7 @@ export function mapLeague(
   if (l.roster && typeof l.roster === "object") {
     for (const key of Object.keys(DEFAULT_ROSTER)) {
       if (l.roster[key] === undefined) continue;
-      const [lo, hi] = rosterBounds(key);
+      const [lo, hi] = ROSTER_BOUNDS[key];
       const next = clamp(Math.round(Number(l.roster[key])), lo, hi);
       if (!Number.isFinite(next)) continue;
       if (next !== shape[key]) rosterChanged = true;

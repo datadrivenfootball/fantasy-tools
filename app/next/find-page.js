@@ -414,6 +414,7 @@
       : none);
     note.dataset.loosened = picked.loosened ? "1" : "";
     var src = S.available ? S.available.source : null;
+    $("pickup-edit").hidden = !S.pickups; $("pickup-edit").textContent = src === "entered" ? "Edit the list" : "Enter your available players";   // JEG-1765: Waivers is off the menus with a league
     $("pickup-source").textContent = !S.pickups ? "" : src === "entered" ? "From the available players you entered on Waivers." : src === "link" ? "From the available players in your chat link." : "Available players: everyone with a value who is on no roster in your league.";
     var cs = S.pickups ? S.pickups.combos : [];
     combos.hidden = !cs.length;

@@ -105,6 +105,7 @@ def section_from_leg(fixture: dict, source_url: str, combo_keys: list[str]) -> d
     vintage = None
     # JEG-132 R5a: gather raw leg triples + provenance across all combos.
     snapshot_ids = set()
+    carried: dict[str, str] = {}
     leg_triples: list = []
     leg_built_at = None
     leg_content_vintage = None
@@ -124,6 +125,7 @@ def section_from_leg(fixture: dict, source_url: str, combo_keys: list[str]) -> d
         # the pool from native at the active share; rounding here would shift
         # tier boundaries vs the baked leg and break the 0.15 pinned repro.
         native = {v["player_norm"]: v["ppg"] for v in rz_leg["values"]}
+        carried.update({v["player_norm"]: v["carried_from"] for v in rz_leg["values"] if v.get("carried_from")})
         # Fixed-pie index_total per position, measured from the FRESH data
         # (same shape as the ESPN/CBS-ROS sections; factor 1.0 = no
         # stale-pie rescale).
@@ -186,6 +188,9 @@ def section_from_leg(fixture: dict, source_url: str, combo_keys: list[str]) -> d
         "combos": values_by_combo,
         "vintage": vintage,
         "snapshot_id": snapshot_id,
+        # JEG-2174: {slug: date Razzball last listed him}. Always there, so the fidelity
+        # pulse can tell a chart built before the rule from one that lost a player.
+        "carried": carried,
         "lineage": lineage,
     }
 

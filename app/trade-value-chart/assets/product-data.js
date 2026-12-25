@@ -294,6 +294,8 @@
         rz_ppg: player.rz_ppg || null,
         // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null.
         rz_held: player.rz_held || null,
+        // JEG-2174: Razzball no longer lists him; its number for him is the one from this date (kept 3 days).
+        rz_carried_from: player.rz_carried_from || null,
         cbsros_ppg: player.cbsros_ppg || null,
         ecr_ppg: player.ecr_ppg || null,
         blend_ppg: player.blend_ppg || null,

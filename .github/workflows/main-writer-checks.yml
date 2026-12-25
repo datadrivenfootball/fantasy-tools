@@ -12,6 +12,9 @@ on:
       - "pipelines/build_pipeline_checkpoints.py"
       - "pipelines/production_verify.py"
       - "pipelines/fidelity_pulse.py"
+      - "pipelines/fidelity_hold.py"
+      - "pipelines/pulse_conflict.py"
+      - "tests/test_strictest_hold.py"
       - "pipelines/check_source_fidelity.py"
       - "pipelines/health_artifacts_watch.py"
       - "pipelines/monitor_alerts.py"
@@ -27,6 +30,8 @@ on:
       - "tests/test_main_write_switch.py"
       - "tests/test_open_divergence_issues.py"
       - "tests/test_rebuild_chain*.py"
+      - "pipelines/source_probe.py"
+      - "tests/test_source_probe.py"
       - "tests/test_v2_render_runs_on_data_push.py"
       - "tests/test_deploy_gate_unconditional.py"
       - "tests/test_espn_ci_workflow.py"
@@ -67,6 +72,10 @@ jobs:
           tests.test_rebuild_chain_workflow
           tests.test_rebuild_chain_concurrent_main
           tests.test_rebuild_chain_consolidation_nonblocking
+          tests.test_rebuild_chain_conflict_handoff
+          tests.test_rebuild_chain_pulse_conflict
+          tests.test_strictest_hold
+          tests.test_source_probe
           tests.test_v2_render_runs_on_data_push
           tests.test_deploy_gate_unconditional
           tests.test_espn_ci_workflow

@@ -1054,6 +1054,13 @@ def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     return snapshot, manifest_fields
 
 
+# The columns a carried row needs: identity and the published per-game rates. No
+# raw_stats, which is most of a row's bytes (JEG-793).
+RAZZBALL_CARRY_COLS = ("player_key", "player_norm", "pos", "team", "health", "games_reported",
+                       "per_game_standard", "per_game_half_ppr", "per_game_ppr",
+                       "razzball_snapshot_date", "pulled_at")
+
+
 def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     """Razzball: public.razzball_projections -> NATIVE snapshot shape (JEG-18).
 
@@ -1066,6 +1073,10 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     per_game_standard / per_game_half_ppr / per_game_ppr, and every other
     original row field comes back from raw_stats verbatim, so a file-built and a
     DB-rebuilt snapshot carry the same values.
+
+    JEG-2174: a player the newest save no longer lists keeps his last number for
+    CARRY_DAYS days (lib/latest_save.py). His row says ``carried_from``, the date
+    Razzball last listed him. ``row_count`` and ``summary`` count listed rows only.
     """
     rows = fetch_supabase_rows(
         "razzball_projections",
@@ -1080,7 +1091,7 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     # GAP-RAZZBALL-CHART-BEHIND-STORED: a date re-saved in place keeps rows of
     # players the publisher dropped since; only the newest save is the snapshot.
     sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
-    from latest_save import latest_save_rows  # noqa: PLC0415
+    from latest_save import carried_rows, carry_filter, latest_save_rows  # noqa: PLC0415
     rows, superseded = latest_save_rows(rows)
     date_scope_note = (
         f" import scoped to latest snapshot date present ({scoped_date})"
@@ -1089,6 +1100,13 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     content_vintage, vintage_note, table_week = derive_db_vintage(
         rows, date_column="razzball_snapshot_date"
     )
+    # JEG-2174, after the vintage: a carried row never dates the snapshot.
+    if scoped_date is not None:
+        before = fetch_supabase_rows(
+            "razzball_projections",
+            f"?select={','.join(RAZZBALL_CARRY_COLS)}{carry_filter(rows, scoped_date)}",
+        )
+        rows = rows + carried_rows(rows, superseded + before, scoped_date)
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
@@ -1160,16 +1178,18 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
                 "health": row.get("health"),
                 "games_reported": parse_float(row.get("games_reported")),
                 **per_game,
+                **({"carried_from": row["carried_from"]} if row.get("carried_from") else {}),
             }
         )
-    if not clean_rows:
+    listed_rows = [r for r in clean_rows if not r.get("carried_from")]
+    if not listed_rows:
         raise SystemExit(
             f"Fail closed: source 'razzball' resolved to zero clean rows "
             f"({len(review_rows)} in review). Never writing an empty snapshot."
         )
 
     by_pos: dict[str, int] = {}
-    for r in clean_rows:
+    for r in listed_rows:
         by_pos[r["pos"]] = by_pos.get(r["pos"], 0) + 1
 
     snapshot = {
@@ -1179,15 +1199,17 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
         "vintage_date": scoped_date,
         "rows": clean_rows,
         "review_rows": review_rows,
-        "summary": {"n_rows": len(clean_rows), "n_review": len(review_rows), "by_pos": by_pos},
+        "summary": {"n_rows": len(listed_rows), "n_review": len(review_rows), "by_pos": by_pos},
         "scoring_note": (
             "Razzball's Games column and counting totals are doubled; the published "
             "per-game columns (rz_*_ppg) are the canonical values the leg prices from."
         ),
-        "row_count": len(clean_rows),
+        # What the newest save lists: the health gate compares it with the table.
+        "row_count": len(listed_rows),
+        "carried_count": len(clean_rows) - len(listed_rows),
         "review_count": len(review_rows),
         # Rows of the same date from an earlier save (players the publisher
-        # has dropped since); never priced. Not part of the snapshot id.
+        # has dropped since), kept as a record. Not part of the snapshot id.
         "superseded_rows": [
             {"player_key": r.get("player_key"), "player_norm": r.get("player_norm"),
              "pulled_at": r.get("pulled_at")}
@@ -1202,7 +1224,9 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
             "shape (rz_*_ppg from per_game_*, other row fields from raw_stats "
             "verbatim); pos and team from the table (Razzball's own labels; "
             "public.players.position only as a fallback); newest save of "
-            f"that date only ({len(superseded)} superseded rows dropped)"
+            f"that date ({len(superseded)} superseded rows), plus "
+            f"{len(clean_rows) - len(listed_rows)} players it dropped in the last "
+            "3 days on their last number (carried_from, JEG-2174)"
             f"{date_scope_note}"
         ),
         "content_vintage": content_vintage,
