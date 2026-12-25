@@ -15,7 +15,7 @@
  *
  * API: window.DDF.find
  *   VALUATIONS             token -> {key, label, view, avg}
- *   context()              {shape, expected, weights, gate, analyst, analystMissing} from the engine (null before it loads);
+ *   context()              {shape, expected, weights, gate, analyst, analystMissing, available} from the engine (null before it loads);
  *                          analyst: the available analyst charts when at least MIN_ANALYST (2 of 3) are, else null
  *   chartNames(keys)       "USA Today", "CBS Sports and USA Today" (for the page's notes)
  *   searchPartner(ctx, mine, theirs, opts) -> {trades, total, sanityDropped, guardrailDropped, searched, partial, judged, unjudged}
@@ -68,8 +68,11 @@
     return {shape: shape, expected: depth ? depth.expected : null, weights: f.ui.benchWeights(),
       gate: f.CHART_KEYS.filter(function (k) { return available.has(k); }),
       analyst: analyst.length >= MIN_ANALYST ? analyst : null,
-      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })};
+      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })/*<private>*/, available: available/*</private>*/};
   }
+  /*<private>*/// JEG-2139: a valuation with no values this week (the analyst average without its charts, or a single source that is not
+  // current) cannot judge an offer: its blanks would all count as 0.
+  function noValues(ctx, token) { var v = valuation(token); return v.avg ? !ctx.analyst : /^src:/.test(v.view) && !ctx.available.has(v.key); }/*</private>*/
   // The analyst charts' names, for the page's notes ("USA Today", "CBS Sports and USA Today").
   function chartNames(keys) {
     var names = (keys || []).map(function (k) {
@@ -115,9 +118,11 @@
       guardrails: {protectedPositions: [], minBackups: {QB: +minBench.QB || 0, RB: +minBench.RB || 0, WR: +minBench.WR || 0, TE: +minBench.TE || 0},
         minDdfEdge: 0, minUserLineupGain: null, minTheirLineupGain: null, shape: ctx.shape, mine: mineS, theirs: theirS, chartKeys: ctx.gate, ourKey: your.key},
       sanity: ctx.shape ? {shape: ctx.shape, mine: mineS, theirs: theirS, keepMine: true, keepTheirs: true} : null});
-    var judged = Boolean(ctx.shape && ctx.expected && (!their.avg || canAvg) && (!your.avg || canAvg));
-    // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation) or "depth".
-    var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : "depth";
+    /*<private>*/var empty = noValues(ctx, opts.your) || noValues(ctx, opts.their);/*</private>*/
+    var judged = Boolean(ctx.shape && ctx.expected && (!their.avg || canAvg) && (!your.avg || canAvg)/*<private>*/ && !empty/*</private>*/);
+    // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation), "source" (a
+    // single source without values) or "depth".
+    var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : /*<private>*/empty ? "source" : /*</private>*/"depth";
     var fitCtx = judged ? {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: your.key, marketKey: their.key,
       chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;
     var mineW = widen(mine), theirW = widen(theirs);
@@ -313,7 +318,7 @@
 
   var shown = function (n) { return Math.abs(n) < 0.05 ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
 
-  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,
+  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context,/*<private>*/ noValues: noValues,/*</private>*/ searchPartner: searchPartner,
     classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
     chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
   DDF.find.offSpotKeys = offSpotKeys;   // JEG-2200
