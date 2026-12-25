@@ -651,6 +651,12 @@ class SupabaseStore:
         return self.sb.get_all(mod.STORED_TABLE, f"?select=id,_written_at,{mod.STORED_SELECT}"
                                                  f"&{mod.SNAPSHOT_COLUMN}=eq.{snapshot}")
 
+    def rows_before(self, mod, snapshot: str, listed: list[dict]) -> list[dict]:
+        """JEG-2174: the days before `snapshot`, for the players `listed` does not have."""
+        from latest_save import carry_filter  # noqa: PLC0415
+        return self.sb.get_all(mod.STORED_TABLE, f"?select=id,_written_at,{mod.STORED_SELECT}"
+                                                 + carry_filter(listed, snapshot, mod.SNAPSHOT_COLUMN))
+
     def probe_state(self, source: str) -> dict | None:
         rows = self.sb.get("source_probe_state", f"?select=*&source=eq.{source}")
         return rows[0] if rows else None
@@ -688,6 +694,9 @@ class OfflineStore:
 
     def snapshot_rows(self, mod, snapshot):
         return [r for r in self._doc(mod.SOURCE)["rows"] if str(r.get(mod.SNAPSHOT_COLUMN)) == str(snapshot)]
+
+    def rows_before(self, mod, snapshot, listed):
+        return [r for r in self._doc(mod.SOURCE)["rows"] if str(r.get(mod.SNAPSHOT_COLUMN) or "9") < str(snapshot)]
 
     def probe_state(self, source):
         p = self.dir / "probe_state.json"
@@ -1847,6 +1856,18 @@ def dedupe_snapshot(rows: list[dict], mod=None) -> list[dict]:
     return list(best.values())
 
 
+def carried_on(store, mod, snapshot: str, day_rows: list[dict]) -> list[dict]:
+    """JEG-2174: the players `snapshot` no longer lists whose last number the chart still
+    carries, by the import's own rule (lib/latest_save.py). `day_rows` = every stored row
+    of the date, earlier saves included. [] for a source without the rule."""
+    if not getattr(mod, "CARRIES_DROPPED", False) or store is None or not day_rows:
+        return []
+    from latest_save import carried_rows, latest_save_rows  # noqa: PLC0415
+    listed, superseded = latest_save_rows(day_rows, mod.SAVE_STAMP)
+    before = store.rows_before(mod, snapshot, listed)
+    return carried_rows(listed, superseded + before, snapshot, mod.SNAPSHOT_COLUMN)
+
+
 def fmt_dec(value: float, places: int, rounding=ROUND_HALF_UP) -> str:
     """`value` printed to `places`. Float storage noise is dropped first (read
     to 9 decimals, as equal_after_rounding does): (114.16 + 0.5 * 15.7) / 6 is
@@ -2239,7 +2260,8 @@ def split_guard_lag(cmp: dict, left: dict, right: dict, now_held: dict[int, str]
 
 
 def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now, latest, latest_rows,
-                           verified_keys: set[int] | None = None, acked_at: datetime | None = None):
+                           verified_keys: set[int] | None = None, acked_at: datetime | None = None,
+                           latest_carried: list[dict] | None = None):
     if site_doc is None:
         return stage("unknown", f"live chart not read: {site_error}"), {}
     if not site_section(site_doc, source):
@@ -2247,7 +2269,11 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     snap = chart_snapshot(site_doc, source)
     if snap is None:
         return stage("red", "live chart section names no snapshot date"), {}
-    rows = latest_rows if snap == latest else dedupe_snapshot(store.snapshot_rows(mod, snap), mod)
+    if snap == latest:
+        rows, carried = latest_rows, latest_carried or []
+    else:
+        day_rows = store.snapshot_rows(mod, snap)
+        rows, carried = dedupe_snapshot(day_rows, mod), carried_on(store, mod, snap, day_rows)
     if not rows and latest and latest_rows and snap < latest:
         # ESPN keeps one current set: a later sync re-dates it and the chart's older set is gone.
         # The chart is behind the stored set until the next chain run (2026-10-10 06:17Z: holding here
@@ -2264,19 +2290,29 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     team_of = chart_team_of(rows, snap) if callable(chart_team_of) else None
     if team_of is not None:
         ctx["team_of"] = team_of
-    left = projection_grains(rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
     right, unresolved = projection_chart_grains(site_doc, source, ident)
+    # JEG-2174: the chart also prices the players the save no longer lists, on their last
+    # number, so the stored side holds them too: a wrong number or a lost player is red.
+    # A chart built before the rule (its section has no `carried`) owes none of them.
+    chart_rows = rows + carried
+    if carried and "carried" not in site_section(site_doc, source):
+        on_chart = {k for g in right.values() for k in g}
+        chart_rows = rows + [r for r in carried if int(r["player_key"]) in on_chart]
+    left = projection_grains(chart_rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
     cmp = compare(left, right, printed=True)
     # JEG-807: a stored row the chart drops by its own rule (Razzball's
     # missed-games guard, JEG-555) is not a player missing from the chart.
     drops_of = getattr(mod, "chart_drops", None)
-    now_held = drops_of(rows) if callable(drops_of) else {}
-    lag = split_guard_lag(cmp, left, right, now_held, live_chart_drops(mod, rows, site_doc, ident))
+    now_held = drops_of(chart_rows) if callable(drops_of) else {}
+    lag = split_guard_lag(cmp, left, right, now_held, live_chart_drops(mod, chart_rows, site_doc, ident))
     dropped = cmp["dropped_by_rule"]
     outside = split_universe(cmp, "missing", chart_universe(site_doc))
     n_bad = problem_count(cmp)
     status = "red" if n_bad or unresolved else "green"
     reasons = []
+    if len(chart_rows) > len(rows):
+        reasons.append(f"{len(chart_rows) - len(rows)} players the save no longer lists are checked on their last "
+                       "number (kept 3 days, JEG-2174)")
     if dropped:
         reasons.append(f"{players(dropped)} stored players are left off the chart by its own rule "
                        f"(missed-games guard, JEG-555): {player_names(dropped)}")
@@ -2300,8 +2336,11 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     if acked_at and snap == latest and (last_write is None or acked_at > last_write):
         last_write = acked_at
     resaved_after_build = bool(built and verified_keys is not None and last_write and last_write > built)
+    # A player an earlier save of this date listed and the newest one dropped (carried from this very date)
+    # changed with the re-save too; stage 1 cannot verify him, the publisher no longer lists him.
+    same_day = {int(r["player_key"]) for r in carried if r["carried_from"] == snap}
     resaved = [m for m in cmp["mismatches"] + cmp["missing"]
-               if resaved_after_build and m["player_key"] in verified_keys]
+               if resaved_after_build and (m["player_key"] in verified_keys or m["player_key"] in same_day)]
     if resaved_after_build:
         resaved += cmp["extra"]
     if n_bad and resaved and len(resaved) == n_bad and not unresolved:
@@ -2337,7 +2376,7 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
                        f"{', ...' if len(outside) > 5 else ''})")
     behind = None
     if latest and latest > snap:
-        newer = projection_grains(latest_rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
+        newer = projection_grains(latest_rows + (latest_carried or []), lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
         diff = compare(left, newer, printed=True)
         if problem_count(diff):
             behind = {"snapshot": latest, "changed_values": len(diff["mismatches"]),
@@ -2359,6 +2398,7 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
               "compared": cmp["compared"], "matched": cmp["matched"], "mismatched": len(cmp["mismatches"]),
               "missing_on_chart": players(cmp["missing"]), "extra_on_chart": players(cmp["extra"]),
               "outside_universe": len(outside), "unresolved_names": len(unresolved),
+              "carried": len(chart_rows) - len(rows),
               "dropped_by_rule": players(dropped), "guard_lag": sum(map(players, lag.values()))}
     summary = (f"{cmp['matched']}/{cmp['compared']} chart values equal stored snapshot {snap} "
                f"(per game, {mod.CHART_DECIMALS} decimals)" + (f"; {'; '.join(reasons)}" if reasons else ""))
@@ -2550,9 +2590,12 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     cmp2: dict = {}
     mod = projection_module(source)
     latest, latest_rows, saved_at, probe, pub = None, [], None, None, {}
+    latest_carried: list[dict] = []
     try:
         latest = store.latest_snapshot(mod)
-        latest_rows = dedupe_snapshot(store.snapshot_rows(mod, latest), mod) if latest else []
+        day_rows = store.snapshot_rows(mod, latest) if latest else []
+        latest_rows = dedupe_snapshot(day_rows, mod)
+        latest_carried = carried_on(store, mod, latest, day_rows)
         saved_at = max((t for t in map(written_at, latest_rows) if t is not None), default=None)
         probe = store.probe_state(source)
         read_error = None
@@ -2580,7 +2623,7 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
         else:
             stages["stored_vs_chart"], cmp2 = stage_projection_chart(
                 source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified_keys(cmp),
-                acked_at=parse_ts((probe or {}).get("acked_at")))
+                acked_at=parse_ts((probe or {}).get("acked_at")), latest_carried=latest_carried)
             divergences += [dict(d, stage="stored_vs_chart", source_url=SITE_FIXTURE) for d in divergence_items(cmp2)]
     except Exception as e:  # noqa: BLE001
         stages["stored_vs_chart"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")

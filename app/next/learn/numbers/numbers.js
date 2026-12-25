@@ -145,10 +145,13 @@
   }
   function link(view, arg) { return '#numbers/' + view + (arg !== undefined && arg !== '' ? '/' + arg : '') + state.query; }
 
-  /*<private>*/function llmProjections(p) {
+  /*<private>*//* Razzball dropped him and his last number still counts (JEG-2174): the line gives the date. */
+  function projects(x, pts) { return x.lastListed ? ' last projected him on ' + x.lastListed + ', at ' + pts + ' points a game' : ' projects ' + pts + ' points a game'; }
+  function keptNote(lead) { return snap.inputs.indexOf('razzball') >= 0 ? lead + 'Razzball’s last number counts for 3 days after it drops him' : ''; }
+  function llmProjections(p) {
     var inputs = p.parts.map(function (x) {
       var r = p.sources[x.source];
-      return label(x.source) + (x.state === 'value' ? ' projects ' + fPts(r.published) + ' points a game → adjusted ' + f1(r.adjusted)
+      return label(x.source) + (x.state === 'value' ? projects(x, fPts(r.published)) + ' → adjusted ' + f1(r.adjusted)
         : x.state === 'zero' ? (snap.earlier ? ': counts as 0' : ': does not project him, counts as 0') : x.state === 'held' ? ': held, not in the average' : ': no number, not in the average');
     }).join('; ');
     return 'DDF Value, ' + p.name + ' (' + p.pos + '), ' + settingsLine(snap.settings) + ', ' + snapshotLine() + '.\n' +
@@ -186,7 +189,7 @@
     });
     return JSON.stringify({
       snapshot: { week: snap.meta.week, as_of: snap.meta.asOf, build: snap.meta.build, settings: snap.settings, overrides: 'not applied (model value)', basis: proj ? 'projections (' + snap.inputs.map(label).join(', ') + ', equal weight), because fewer than two trade charts are publishing' : 'default (four trade charts, equal weight)',
-        rule: proj ? 'DDF Value = mean of the adjusted projections' + (snap.earlier ? '' : '; one that does not project the player counts as 0, a held one is left out') : 'DDF Value = mean of the adjusted trade charts that price the player', value_pie: snap.pie },
+        rule: proj ? 'DDF Value = mean of the adjusted projections' + (snap.earlier ? '' : '; one that does not project the player counts as 0, a held one is left out' + keptNote('; ')) : 'DDF Value = mean of the adjusted trade charts that price the player', value_pie: snap.pie },
       player: { player_key: p.player_key, name: p.name, pos: p.pos, ddf_value: p.ddf, ddf_rank: p.rank, sources: proj ? projectionSources(p) : p.sources },
       sources: srcMeta, permalink: permalink('trace', p.player_key)
     }, null, 2);
@@ -196,7 +199,7 @@
     var out = {};
     p.parts.forEach(function (x) {
       var r = p.sources[x.source];
-      out[x.source] = { projected_points: r ? r.published : null, adjusted: r ? r.adjusted : null, counted_as: x.value,
+      out[x.source] = { projected_points: r ? r.published : null, last_listed: x.lastListed, adjusted: r ? r.adjusted : null, counted_as: x.value,
         status: { value: 'averaged', zero: snap.earlier ? 'counts as 0' : 'does not project him, counts as 0', held: 'held, not averaged', none: 'not averaged' }[x.state] };
     });
     return out;
@@ -799,7 +802,7 @@
       if (!shared) shared = w;
       var u = function (v) { return !num(v) ? DASH : v.toFixed(2); };
       var line = lineText(w, p.pos, u), wline = waiverText(w, p.pos, u), above = aboveText(w, u);
-      return '<li><b>' + esc(label(s)) + '</b>: projects ' + u(w.published) + ' points a game − ' + esc(p.pos) + ' waiver line ' + u(w.waiver) + (wline ? ' (' + esc(WAIVER_RULE.projection) + ': ' + esc(wline) + ')' : '') +
+      return '<li><b>' + esc(label(s)) + '</b>:' + esc(projects(x, u(w.published))) + ' − ' + esc(p.pos) + ' waiver line ' + u(w.waiver) + (wline ? ' (' + esc(WAIVER_RULE.projection) + ': ' + esc(wline) + ')' : '') +
         ' → ' + u(w.aboveWaivers) + ' above the waiver line (points a game' + (num(w.aboveWaiversPie) ? '; value above waivers on the value pie ' + f1(w.aboveWaiversPie) : '') +
         (above && above.indexOf('engine’s figure') >= 0 ? '; ' + esc(above) : '') + ')' +
         (num(w.starterLine) ? '; ' + esc(p.pos) + ' starter line ' + u(w.starterLine) + (line ? ' = ' + esc(line) : '') : '') +
@@ -963,7 +966,7 @@
     $('nx-snapshot').textContent = snapshotLine();
     $('nx-settings').textContent = settingsLine(st) + ' · ' + overridesLine();
     /*<private>*/$('nx-method').textContent = !snap.inputs.length ? 'No source is available at these settings right now, so there is no DDF Value to explain.' : 'DDF Value is the average of the ' + (onProj() ? inputWord() + ' (' + names(snap.inputs.map(label)) + ')' : chartWord() + ' trade charts (' + chartMix() + ')') + ', each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
-    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now.' + (snap.earlier ? '' : ' A projection that does not project a player counts as 0 for him. One we hold, for the week or for one player, is left out of the average') + (snap.heldInputs.length && !snap.earlier ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + (snap.earlier ? '' : '.') +
+    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now.' + (snap.earlier ? '' : ' A projection that does not project a player counts as 0 for him' + keptNote(', and ') + '. One we hold, for the week or for one player, is left out of the average') + (snap.heldInputs.length && !snap.earlier ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + (snap.earlier ? '' : '.') +
         (snap.lateInputs.length ? ' ' + names(snap.lateInputs.map(label)) + (snap.lateInputs.length === 1 ? ' has' : ' have') + ' not posted ' + (snap.meta.week ? 'Week ' + snap.meta.week : 'this week') + ' yet, so ' + (snap.lateInputs.length === 1 ? 'it is' : 'they are') + ' left out until then.' : '')
       : 'A chart that is held this week is left out of the average, never counted as zero.');
     /* Source build-up opens on a source DDF Value uses, until the reader picks one. */

@@ -347,6 +347,18 @@ def _intake_razzball_snapshot(snapshot_path, registry):
     return med, vintage
 
 
+def razzball_carried(snapshot_path):
+    """{player_key: the date Razzball last listed him} for the snapshot's carried rows.
+
+    JEG-2174: a player Razzball dropped keeps his last number for 3 days. The import
+    decides who (lib/latest_save.py) and marks the row; the bake copies the mark.
+    """
+    if not snapshot_path:
+        return {}
+    snap = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+    return {r["player_key"]: r["carried_from"] for r in snap.get("rows", []) if r.get("carried_from")}
+
+
 def razzball_intake(args, registry):
     """The browser's Razzball: the imported snapshot, else the legacy CSV."""
     rz_snapshot = getattr(args, "razzball_snapshot", None)
@@ -849,6 +861,7 @@ def bake(args):
 
     # ---- Other comparison intakes (unchanged) --------------------------------
     rz_med, rz_snapshot_date = razzball_intake(args, registry)
+    rz_carried = razzball_carried(getattr(args, "razzball_snapshot", None))
     cbsros_snapshot = args.cbsros_snapshot or _latest_cbsros_snapshot()
     cbsros_med, cbsros_snapshot_date = _intake_cbsros(cbsros_snapshot,
                                                       registry)
@@ -1064,6 +1077,8 @@ def bake(args):
                 rz_held = razzball_outlier_reason(
                     z, espn_played_ppg,
                     {s: c[s] for s in SCORINGS} if cbsros_complete else None)
+                if key in rz_carried:   # JEG-2174: not on Razzball's list now
+                    row["rz_carried_from"] = rz_carried[key]
             if rz_held:
                 # JEG-555 fail-closed: held, not zeroed or filled.
                 row["rz_complete"] = False
@@ -1259,6 +1274,7 @@ def bake(args):
         "n_espn_complete": sum(1 for p in players if p["espn_complete"]),
         "n_rz_complete": sum(1 for p in players if p["rz_complete"]),
         "n_rz_held": sum(1 for p in players if p.get("rz_held")),
+        "n_rz_carried": sum(1 for p in players if p.get("rz_carried_from")),
         "n_cbsros_complete": sum(1 for p in players
                                  if p.get("cbsros_complete")),
         # GAP-UNIVERSE-CHART-ONLY (Jeremy, 2026-10-08): the universe is
