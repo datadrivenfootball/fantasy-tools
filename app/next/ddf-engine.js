@@ -573,11 +573,12 @@
   }
 
   var ready = new Promise(function (resolve, reject) {
-    var started = Date.now();
+    var last = Date.now(), waited = 0;   // time the page was awake: a suspended tab does not use up the minute
     (function wait() {
       var c = window.TradeValueCurveControls;
       if (c && c.isReady && c.isReady()) { C = c; return resolve(c); }
-      if (Date.now() - started > 60000) return reject(new Error("The value engine did not load."));
+      var now = Date.now(); waited += Math.min(now - last, 2000); last = now;
+      if (waited > 60000) return reject(new Error("The value engine did not load."));
       setTimeout(wait, 60);
     })();
   }).then(function (c) {

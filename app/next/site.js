@@ -1853,8 +1853,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /* settings.html: Looks right / Settings saved = confirmed. Record the form's settings in the link state, then show the button. */
   var SC = {'PPR':'ppr','Half PPR':'half_ppr','Standard':'standard'};
   function confirmSettings(){
-    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; };
-    if(!g('scoring')) return;
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; }, ed = document.getElementById('editor');
+    if(!g('scoring') || (ed && ed.inert)) return;   /* inert: the form is not the reader's league yet */
     /* JEG-1571: the QB flex count (lineup-sf, 0-2) replaces the Superflex yes/no; 2 travels as superflexSlots */
     var sfn = Math.max(0, Math.min(2, Number(g('lineup-sf')) || 0));
     var form = {scoring:SC[g('scoring')] || g('scoring'), teams:Number(g('teams')), superflex:sfn > 0,

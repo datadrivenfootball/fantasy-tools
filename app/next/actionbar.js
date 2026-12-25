@@ -74,6 +74,7 @@
     requestAnimationFrame(function(){bar.classList.add('is-ready')});
   }
   DDF.actionBar={
+    build:build,   /* now, for a page that cannot wait for its deferred scripts; once only */
     setSummary:function(t){state.summary=String(t);render()},
     setDisabled:function(d,r){state.disabled=d===null?null:!!d;state.reason=r||null;render()},
     refresh:render

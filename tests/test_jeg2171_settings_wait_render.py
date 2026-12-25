@@ -1,4 +1,4 @@
-"""JEG-2171: League settings waits for the reader's league, and every page works with browser storage blocked (built dist/, Chromium).
+"""JEG-2171, JEG-2194: League settings waits for the reader's league, and every page works with browser storage blocked (built dist/, Chromium).
 
 Until the value engine loads, League settings holds its built-in form. Before this fix the form could be changed and Continue
 moved on without saving; now the form is locked and dimmed and Continue waits. The public build has the same tests in
@@ -26,6 +26,7 @@ REASON = "document.getElementById('gate-reason').textContent"
 LOCKED = "() => document.getElementById('editor').inert && getComputedStyle(document.getElementById('editor')).opacity === '0.5'"
 CONTINUE = ".ddf-actionbar__next"   # the one on screen; it clicks #finish-setup
 MORE_BENCH = "button[aria-label='Increase BENCH']"
+SCRIPTS = ("site.js", "ddf-engine.js", "v2/finder.js")
 FILES = ("comparison-sources-data.json", "lineup-parameters.json", "history/index.json")
 LOADING, FAILED = "Loading your league settings", "Your league settings did not load. Reload the page to try again."
 
@@ -78,11 +79,11 @@ class Rendered(unittest.TestCase):
 
 
 class SettingsWaits(Rendered):
-    def settings(self, *, hold: str = "", fail: str = "", width: int = 1280, link: str = "", clock: bool = False):
+    def settings(self, *, hold: str = "", fail: str = "", width: int = 1280, link: str = "", clock: bool = False, script: str = ""):
         """League settings for a reader with SAVED_LEAGUE. `hold`: a file whose request waits in page.held; `fail`: one that
         answers 503. Continue leaves the page only as far as an empty answer, so what was saved can be read."""
         page = self.page("if (!localStorage.getItem('ddf.v2.league-settings')) localStorage.setItem('ddf.v2.league-settings', %s);"
-                         % json.dumps(json.dumps(SAVED_LEAGUE)), width)
+                         % json.dumps(json.dumps(SAVED_LEAGUE)) + script, width)
         page.route("**/team.html*", lambda route: route.fulfill(status=204, body=b""))
         if hold:
             page.route(lambda url: f"/{hold}" in url, lambda route: page.held.append(route) if page.waiting else route.continue_())
@@ -139,6 +140,53 @@ class SettingsWaits(Rendered):
                 self.assertEqual(page.evaluate("getComputedStyle(document.getElementById('editor')).opacity"), "1")
                 self.assertEqual(self.saved_by_continue(page), {k: SAVED_LEAGUE[k] for k in ("scoring", "teams", "roster")})
                 self.assertEqual(page.errors, [])
+
+    def test_a_slow_script_locks_the_form_and_says_so(self):
+        """JEG-2194: the lock and its reason do not wait for the page's scripts."""
+        for name, page in [(name, self.settings(hold=name)) for name in SCRIPTS]:
+            with self.subTest(name):
+                self.until(page, lambda: page.held, f"{name} was never asked for")
+                page.wait_for_function(f"() => (document.querySelector('.ddf-actionbar') || {{innerText: ''}}).innerText.includes({json.dumps(LOADING)})",
+                                       timeout=5000)
+                page.wait_for_function(LOCKED, timeout=5000)
+                self.press(page, "#lineup-bench")
+                page.keyboard.type("15")
+                self.press(page, CONTINUE)
+                page.wait_for_timeout(300)
+                self.assertEqual(page.input_value("#lineup-bench"), "7", "the form took a change")
+                self.assertEqual((page.evaluate(SAVED), page.url.endswith("/settings.html")), (SAVED_LEAGUE, True))
+                self.release(page)
+                page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+                self.assertEqual(page.evaluate(READ_FORM), FORM)
+                self.assertEqual(page.locator(".ddf-actionbar").count(), 1)
+                self.assertEqual(page.errors, [])
+
+    def test_a_suspended_tab_still_loads(self):
+        """JEG-2194: two minutes asleep do not use up the minute the engine waits for its data."""
+        page = self.settings(hold=FILES[0], clock=True)
+        self.until(page, lambda: page.held, "the file was never asked for")
+        page.wait_for_function("() => window.DDF && DDF.league", timeout=30000)
+        page.clock.fast_forward(120000)
+        page.wait_for_timeout(500)
+        self.assertNotEqual(page.evaluate(REASON), FAILED)
+        self.release(page)
+        page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+        self.assertEqual(page.evaluate(READ_FORM), FORM)
+
+    def test_a_damaged_saved_league_still_loads(self):
+        damaged = {"v": 1, "activeId": "w", "workspaces": [{"id": "w", "name": "L", "myTeamId": "t1", "teams": [
+            None, {"id": "t1", "name": "Mine", "entries": [{"name": "Josh Allen", "pos": "QB"}]}]}]}
+        page = self.settings(script="localStorage.setItem('ddf.v2.workspaces', %s);" % json.dumps(json.dumps(damaged)))
+        page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)
+        self.assertEqual(page.evaluate(READ_FORM), FORM)
+        self.assertEqual(page.evaluate("DDF.league.current().me"), 1)
+
+    def test_a_locked_form_confirms_nothing(self):
+        """A submit from a script, the only way to one while locked, does not become the visit's league."""
+        page = self.settings(hold=FILES[0])
+        page.wait_for_function(LOCKED, timeout=20000)
+        page.evaluate("document.getElementById('editor').requestSubmit()")
+        self.assertIsNone(page.evaluate("sessionStorage.getItem('ddf:league')"))
 
     def test_an_edit_right_after_loading_is_saved(self):
         page = self.settings()
@@ -210,6 +258,8 @@ class StorageBlocked(Rendered):
             page.evaluate("() => { document.getElementById('settings-status').textContent = ''; document.getElementById('editor').requestSubmit(); }")
             self.assertEqual(page.evaluate(status), NOT_KEPT)
             self.assertEqual(page.evaluate("DDF.engine.settings().roster.BENCH"), 8, "the change applies for this visit")
+            self.assertEqual(page.evaluate("() => { const p = DDF.engine.players()[0]; DDF.engine.overrides.set(p.key, 50); return DDF.engine.overrides.get(p.key); }"),
+                             50, "a reader's own value applies for this visit")
             self.assertEqual(page.errors, [])
 
     def test_start_fresh_clears_the_visit(self):
