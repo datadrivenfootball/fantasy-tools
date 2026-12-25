@@ -45,3 +45,5 @@ Real server, real limits, Chrome, seconds until the page is ready (a scratch scr
 
 ### Updated 2026-12-25 (review fix)
 Growing stall limits: 15 s, 30 s, 60 s instead of 15 s for all three attempts. A server that takes 20 s to its first byte now succeeds on the second attempt (30 s > 20 s). Tests added for 2 s to first byte and repeated 2.2 s body pauses. Learn > Numbers Glossary view now clears the error on late engine arrival. engineering-notes.md updated.
+
+Update after the first gate run: `test_a_clock_set_back_still_gives_up` (JEG-2171) failed 6 of 6, because a file that never arrives now makes the page give up at 120 s instead of 60 s and the test moved its clock 65 s. It gives up at 120 s with and without the clock change. The test now moves it 125 s, and still fails when the engine's guard against a clock set back is removed.

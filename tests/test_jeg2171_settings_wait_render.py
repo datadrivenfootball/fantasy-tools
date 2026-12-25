@@ -195,7 +195,7 @@ class SettingsWaits(Rendered):
         now = page.evaluate("Date.now()")
         page.clock.set_system_time(now / 1000 - 3600)   # seconds here, not milliseconds
         self.assertLess(page.evaluate("Date.now()"), now)
-        page.clock.run_for(65000)
+        page.clock.run_for(125000)   # a file that never arrives is asked for three times (15, 30 and 60 s), then the engine gives up
         page.wait_for_function(f"() => {REASON} === {json.dumps(FAILED)}", timeout=10000)
         self.release(page)
 
