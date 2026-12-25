@@ -31,7 +31,7 @@
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
-    snakeCalc: null, snakeMsg: null, snakeAsk: null };
+    snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null };
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -403,6 +403,7 @@
     app.state = C.newState(league);
     app.state.overrides = overrides;
     if (tend) app.state.tend = tend; // league history stays with a new league (JEG-1838)
+    app.leagueDraft = league.draft ? { draft: league.draft, names: teamNames(app.state.league) } : null;
     if (old.snake) snakeAfterLeague(old);
     app.sel = null;
     rebuild();
@@ -1095,8 +1096,9 @@
     var n = app.state.picks.length;
     if (n && !confirmed("snake-on", "Switching to snake clears the " + plural(n, "sale") + " recorded so far.", null, true)) return;
     app.state.picks = [];
-    app.state.snake = { draftType: "snake", draftOrder: null, thirdRoundReversal: false }; // null: the team list's order
-    return snakeChanged("Snake draft. Set the round 1 order below.");
+    var read = snakeLeagueOrder(), note = leagueDraftNote();
+    app.state.snake = { draftType: "snake", draftOrder: read ? read.order : null, thirdRoundReversal: !!read && read.reversal }; // null: the team list's order
+    return snakeChanged("Snake draft. " + (read ? snakeReadText(read) + " Check my team." : "Set the round 1 order below.") + note);
   }
   function snakeOff() {
     if (!isSnakeDraft()) return;
@@ -1160,12 +1162,27 @@
   // A loaded league stays a snake draft. The order and our team hold only when
   // the teams are the same; otherwise it is the new team list, and the page says so.
   function snakeAfterLeague(old) {
-    var names = function (lg) { return JSON.stringify(lg.teams.map(function (t) { return t.name; })); };
-    var same = names(old.league) === names(app.state.league);
-    app.state.snake = { draftType: "snake", draftOrder: same ? old.snake.draftOrder : null, thirdRoundReversal: old.snake.thirdRoundReversal };
+    var same = teamNames(old.league) === teamNames(app.state.league), read = snakeLeagueOrder(), note = leagueDraftNote();
+    app.state.snake = { draftType: "snake", draftOrder: read ? read.order : same ? old.snake.draftOrder : null,
+      thirdRoundReversal: read ? read.reversal : old.snake.thirdRoundReversal };
     if (same) app.state.me = old.me;
     app.state = C.normalizeState(app.state);
-    app.snakeMsg = { ok: true, text: same ? "League loaded. The draft order is unchanged." : "League loaded. The draft order is now the league's team list: check it, and my team." };
+    app.snakeMsg = { ok: true, text: "League loaded. " + (read ? snakeReadText(read) + (same ? "" : " Check my team.")
+      : same ? "The draft order is unchanged." : "The draft order is now the league's team list: check it, and my team.") + note };
+  }
+  function teamNames(lg) { return JSON.stringify(lg.teams.map(function (t) { return t.name; })); }
+  // The snake order read with the league on screen, or null. Kept for this
+  // visit only: once used, the order is in the draft itself.
+  function snakeLeagueOrder() {
+    var got = app.leagueDraft;
+    return got && got.draft.type === "snake" && got.draft.order && got.names === teamNames(app.state.league) ? got.draft : null;
+  }
+  function leagueDraftNote() {
+    var got = app.leagueDraft;
+    return got && got.draft.note && got.names === teamNames(app.state.league) ? " " + got.draft.note : "";
+  }
+  function snakeReadText(read) {
+    return "The draft order" + (read.reversal ? " and third-round reversal are" : " is") + " from " + ({ sleeper: "Sleeper", espn: "ESPN" }[app.state.league.platform] || "the league") + ".";
   }
   // Drop the recorded picks from the first one that clashes with the order.
   function snakeTrim() {

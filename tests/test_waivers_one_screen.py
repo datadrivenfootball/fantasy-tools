@@ -82,7 +82,8 @@ class WaiversOneScreenTest(unittest.TestCase):
         """The reader's own steps: no league, League settings, "Looks right, continue", then other pages."""
         page, errors = self._page(browser, base, None)
         page.goto(f"{base}/settings.html", wait_until="load", timeout=60000)
-        page.wait_for_function("() => document.querySelector('#finish-setup') && window.DDF && DDF.link", timeout=60000)
+        # The button is locked until the league settings have loaded (JEG-2194); a click before that is ignored.
+        page.wait_for_function("() => document.querySelector('#finish-setup') && window.DDF && DDF.link && !document.querySelector('#finish-setup').hasAttribute('aria-disabled')", timeout=60000)
         page.evaluate("() => document.querySelector('#finish-setup').click()")
         page.wait_for_function("() => (JSON.parse(sessionStorage.getItem('ddf:league') || '{}')).settings", timeout=60000)
         return page, errors

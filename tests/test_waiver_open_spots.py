@@ -24,6 +24,7 @@ What we guard:
 - JEG-2196: a player on IR or taxi is never the drop, on find.html, waivers.html, team.html and build.html's suggestion; with
   nobody else to drop there is no card. JEG-2198: a labelled paste with an IR player shows a real open spot. JEG-2197: the
   saved copy counts the lines that matched no player.
+- JEG-1773: after roster moves, Undo, Edit teams or a reload, who holds no spot follows from the players still on the team.
 - Drift: the checks fail when find-engine.js is served without the league cap, or without the stricter one.
 """
 from __future__ import annotations
@@ -629,6 +630,103 @@ class WaiverOpenSpotsTest(unittest.TestCase):
                         self.assertEqual(page.evaluate(SPOTS), ["saved", True, want])
                         self.assertEqual(errors, [])
                         page.close()
+            finally:
+                browser.close()
+
+    def test_open_spots_follow_the_players_after_roster_moves(self):
+        """JEG-1773: 15 active lines in 15 spots plus one player on IR and one on taxi. A move whose add is already on a roster
+        only drops: dropping the IR or taxi player opens no spot, dropping an active one does. Same after a reload, in the
+        saved copy, with a line that matched nobody (JEG-2197), and Undo brings back the first answer."""
+        plain = sized_league(13, {0: ["IR", "TAXI"], 4: ["IR"]}, **IMPORTED)
+        lined = sized_league(13, {0: ["IR", "TAXI"], 4: ["IR"]}, **IMPORTED)
+        lined["teams"][0]["players"].pop(0)
+        lined["teams"][0]["unmatched"].append({"line": "Some Rookie WR", "pos": "", "reason": "missing"})
+        twice = sized_league(13, {0: ["IR", "TAXI"], 4: ["IR"]}, **IMPORTED)   # one row read as a player and as a kicker
+        twice["teams"][0]["unmatched"].append({"line": twice["teams"][0]["players"][5]["line"], "pos": "K", "reason": "kdef", "key": "x:K:twice"})
+        ir, taxi = (next(p["key"] for p in plain["teams"][0]["players"] if p["slot"] == s) for s in ("IR", "TAXI"))
+        active, other = plain["teams"][0]["players"][5]["key"], plain["teams"][0]["players"][6]["key"]
+        rival = plain["teams"][3]["players"][0]["key"]   # on a roster, so the add is skipped
+        free = "() => DDF.league.current().waivers[0].key"
+        cases = [("IR player", [(rival, ir)], 0), ("taxi player", [(rival, taxi)], 0), ("both", [(rival, ir), (rival, taxi)], 0),
+                 ("active player", [(rival, active)], 1), ("active and IR player", [(rival, active), (rival, ir)], 1),
+                 ("active player for a free one", [("free", active)], 0), ("IR player for a free one", [("free", ir)], 0),
+                 ("IR player, then added back for an active one", [(rival, ir), (ir, active)], 0),
+                 ("two active players", [(rival, active), (rival, other)], 2)]
+        put = "ms => DDF.league.setMoves(ms.map((m, i) => ({add: m[0], drop: m[1], at: i + 1})))"
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for league, record in (("import", plain), ("a line that matched nobody", lined), ("a row read twice", twice), ("saved copy", lined)):
+                    page, errors = self._page(browser, base, "find.html", record)
+                    page.evaluate("s => { DDF.engine.apply(s); DDF.league.refresh(); }", record["importSettings"])
+                    if league == "saved copy":
+                        self._reload_saved(page, base)
+                    self.assertEqual(page.evaluate(SPOTS)[1:], [True, 0], league)
+                    source, pick = page.evaluate(SPOTS)[0], page.evaluate(free)
+                    self.assertEqual(source, "saved" if league == "saved copy" else "pasted")
+                    for name, moves, want in cases:
+                        with self.subTest(league=league, drop=name):
+                            page.evaluate(put, [[pick if a == "free" else a, d] for a, d in moves])
+                            self.assertEqual(page.evaluate(SPOTS), [source, True, want])
+                    with self.subTest(league=league, after="reload"):
+                        page.evaluate(put, [[rival, ir]])
+                        page.reload(wait_until="domcontentloaded")
+                        page.wait_for_function("() => window.DDF && DDF.find && DDF.find.openSpots && DDF.league.current && DDF.league.current()", timeout=120000)
+                        self.assertEqual(page.evaluate("() => DDF.league.moves().length"), 1)
+                        self.assertEqual(page.evaluate(SPOTS), [source, True, 0])
+                    self.assertEqual(errors, [])
+                    page.close()
+                for width in (1280, 375):
+                    with self.subTest(page="waivers.html", width=width):   # the page's own cards and its Undo button
+                        page, errors = self._page(browser, base, "waivers.html", plain, width)
+                        page.evaluate("s => { DDF.engine.apply(s); }", plain["importSettings"])
+                        page.evaluate(put, [[rival, active], [rival, ir]])
+                        page.reload(wait_until="domcontentloaded")
+                        page.wait_for_selector("#adds [data-pickup]", timeout=120000)
+                        self.assertEqual(page.evaluate(SPOTS)[2], 1)
+                        page.click("#undo-move")
+                        self.assertEqual(page.evaluate(SPOTS)[2], 1)
+                        page.click("#undo-move")
+                        self.assertEqual(page.evaluate(SPOTS)[2], 0)
+                        page.evaluate(put, [[rival, ir]])
+                        page.reload(wait_until="domcontentloaded")
+                        page.wait_for_selector("#adds [data-pickup]", timeout=120000)
+                        got = page.evaluate(CARDS, list(PICKUP_PAGES["waivers.html"]))
+                        self.assertTrue(got["cards"])
+                        self.assertEqual([c for c in got["cards"] if c[1] or not c[0]], [], "an open spot on a full roster")
+                        self.assertFalse(got["overflow"])
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_open_spots_after_a_player_changes_teams(self):
+        """JEG-1773: Edit teams moves my IR player to another team: my full roster stays full. An active one opens a spot."""
+        league = sized_league(13, {0: ["IR"], 4: ["IR"]}, **IMPORTED)
+        mine = league["teams"][0]["players"]
+        listed = "k => { const r = DDF.engine.controls().getAllRows().find(x => String(x.player_key) === k); return [...document.querySelectorAll('#tm-options option')].map(o => o.value).find(v => v.startsWith(r.name + ' (' + r.pos)); }"
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for saved in (False, True):
+                    for name, player, want in (("IR", mine[-1], 0), ("active", mine[5], 1)):
+                        with self.subTest(player=name, saved=saved):
+                            page, errors = self._page(browser, base, "find.html", league)
+                            page.evaluate("s => { DDF.engine.apply(s); DDF.league.refresh(); }", league["importSettings"])
+                            if saved:
+                                self._reload_saved(page, base)
+                            page.goto(f"{base}/teams.html?team=3", wait_until="domcontentloaded")
+                            page.wait_for_function("() => document.querySelectorAll('#tm-options option').length > 50", timeout=120000)
+                            page.fill("#tm-find", page.evaluate(listed, player["key"]))
+                            page.click("#tm-add")
+                            page.click("#tm-move")
+                            page.goto(f"{base}/find.html", wait_until="domcontentloaded")
+                            page.wait_for_function(LEAGUE_READY, timeout=120000)
+                            page.wait_for_function("() => DDF.find && DDF.find.openSpots", timeout=120000)
+                            self.assertEqual(page.evaluate(SPOTS), ["saved" if saved else "pasted", True, want])
+                            self.assertEqual(page.evaluate("() => DDF.league.current().teams[3].notHeld"), 0, "the player holds a spot on the new team")
+                            self.assertEqual(errors, [])
+                            page.close()
             finally:
                 browser.close()
 

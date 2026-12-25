@@ -50,7 +50,7 @@ post_status() {
 # polled first after a release won. On 2026-12-20/21 gates queued 7 hours were
 # passed again and again by gates queued minutes earlier. The gate lock now uses
 # run-lock.sh's arrival-order tickets (JEG-1771) in its own queue, gate-queue.d:
-# only the oldest live ticket may take gate.lock.d, dead tickets are skipped,
+# only the first live ticket may take gate.lock.d, dead tickets are skipped,
 # and only the head clears a stale holder. The lock is still gate.lock.d, so a
 # waiter from an older pr-gate.sh (a plain mkdir loop, no ticket) is excluded
 # by the same mkdir, but it can still jump the queue until it has run. One
@@ -127,6 +127,33 @@ cleanup() {
 }
 trap cleanup EXIT
 claim_gate
+
+# changed_files <out>: the paths this PR changes since it left main. Returns 1
+# when there is no common base.
+# --no-renames lists both sides of a move, so a file moved into a draft path
+# still counts as a change to its old (non-draft) path (Codex P1 on PR 2646).
+changed_files() {
+  local base
+  base="$(git merge-base origin/main "${SHA}" 2>/dev/null)" || return 1
+  git diff --no-renames --name-only "${base}" "${SHA}" > "$1"
+}
+
+# JEG-2142 (Jeremy, 2026-12-24: "A"): a draft-only gate takes about 2 minutes, a
+# full gate over an hour, so draft-only gates go to the front of the queue. They
+# never interrupt a running gate, and each group keeps its arrival order. This
+# only picks the place in the queue: the steps are chosen again below, with the
+# lock held. If anything here fails, the gate queues in arrival order.
+queue_front_if_draft_only() {
+  local list
+  list="$(mktemp)" || return 0
+  git fetch -q origin main 2>/dev/null || true
+  if changed_files "${list}" && python3 "${SCRIPT_DIR}/draft_gate.py" --check-draft-only "${list}" >/dev/null 2>&1; then
+    RUN_QUEUE_FRONT=1
+    log "Draft-only PR: queueing ahead of full gates"
+  fi
+  rm -f "${list}" || true
+}
+queue_front_if_draft_only || RUN_QUEUE_FRONT=0
 run_lock_acquire
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${REF}" = "HEAD" ]; then
@@ -154,10 +181,7 @@ post_status pending "Local gate running on this Mac"
 # the full gate (~80 min) and records a "draft-lane" result (JEG-1955).
 CHANGED="$(mktemp)"
 DRAFT_LANE=0
-if base="$(git merge-base origin/main "${SHA}" 2>/dev/null)"; then
-  # --no-renames lists both sides of a move, so a file moved into a draft path
-  # still counts as a change to its old (non-draft) path (Codex P1 on PR 2646).
-  git diff --no-renames --name-only "${base}" "${SHA}" > "${CHANGED}"
+if changed_files "${CHANGED}"; then
   if "${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --check-draft-only "${CHANGED}" 2>>"${LOG}"; then
     DRAFT_LANE=1
     STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --steps "${WT}")"

@@ -140,6 +140,9 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - `DDF.find.openSpots` (`app/next/find-engine.js`) = roster size less the lines my team holds. `team.notHeld`
   (`ddf-league.js`) takes out IR and taxi players and kicker lines read twice. Nothing else on a page reads `slot`: values,
   starters, totals and tiers count IR and taxi players like any other.
+- `notHeld` is worked out last, in `ddf-league.js build()`: the players still on the team that are in `team.offSpot`, plus the
+  unmatched lines that hold no spot. A roster move changes the players only, so the lines are counted as read. A move that
+  drops an IR or taxi player also takes them off `offSpot`: added back later, they hold a spot (JEG-1773).
 - `DDF.league.current().sizeKnown` says whether the league (an import's lineup, or a paste that showed the whole lineup) or
   the reader (a changed spot count) gave the size. It is false for the standard 16 spots nobody changed, even after the
   reader confirms them with "Looks right" (a 15-spot reader clicks through too), and for a link, even one with its own
