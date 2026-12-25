@@ -215,18 +215,24 @@ class WeekFileSchemaTest(unittest.TestCase):
         if not path.exists():
             raise _render_env.unavailable("dist/ not built")
         index, docs = json.loads(path.read_text(encoding="utf-8")), H.load_weeks(HISTORY)
-        self.assertEqual(index_problems(index, docs), [])
-        week = max(docs)
-        source = next(s for s in H.PROJECTION_FIELDS if s in docs[week]["sources"])
-        without = copy.deepcopy(index)
-        del without["weeks"][str(week)]["sources"][source]
-        wrong = {**(index.get("window_changes") or {}), str(week): {source: {"from": 1, "to": 2}}}
-        for name, broken in {
-                "a week": {**index, "weeks": {w: d for w, d in index["weeks"].items() if w != str(week - 1)}},
-                "a source": without,
-                "a change that did not happen": {**index, "window_changes": wrong}}.items():
-            with self.subTest(name):
-                self.assertEqual(len(index_problems(broken, docs)), 1)
+        # A new week can open with one trade chart alone (Week 13 of 2026, from 2026-11-30 23:33 Central).
+        chart_only = str(max(docs) + 1)
+        chart_docs = {**docs, int(chart_only): {"sources": {"fantasycalc": {}}}}
+        chart_index = {**index, "weeks": {**index["weeks"], chart_only: {"sources": {"fantasycalc": {}}}}}
+        for state, (index, docs) in {"as saved": (index, docs), "a new week with one chart": (chart_index, chart_docs)}.items():
+            before, week = sorted(docs)[-2:]
+            source = next(iter(docs[week]["sources"]))
+            without = copy.deepcopy(index)
+            del without["weeks"][str(week)]["sources"][source]
+            wrong = {**(index.get("window_changes") or {}), str(week): {source: {"from": 1, "to": 2}}}
+            with self.subTest(state):
+                self.assertEqual(index_problems(index, docs), [])
+            for name, broken in {
+                    "a week": {**index, "weeks": {w: d for w, d in index["weeks"].items() if w != str(before)}},
+                    "a source": without,
+                    "a change that did not happen": {**index, "window_changes": wrong}}.items():
+                with self.subTest(state, broken=name):
+                    self.assertEqual(len(index_problems(broken, docs)), 1)
         # The windows end differently and nothing is recorded, on whatever the live weeks hold.
         ends = {15: "15-18", 16: "16-17"}
         two = {w: {"sources": {"espn": {"weeks_covered": c}}} for w, c in ends.items()}

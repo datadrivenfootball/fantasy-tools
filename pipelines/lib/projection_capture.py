@@ -44,7 +44,7 @@ REQUIRED_HORIZONS = {
 # (cbs week ~1k, cbs ros ~1.1k, razzball ros ~1.9k): a floor that catches a
 # near-empty write, not a tuning knob. ESPN's follows the weeks left: min_rows.
 MIN_ROWS = {("cbs", "week"): 300, ("cbs", "ros"): 300, ("razzball", "ros"): 300}
-# ESPN: fewest rows (players x 3 formats) for EACH week a capture holds. The 19
+# ESPN: fewest rows (players x 3 formats) for EACH week a capture holds. The 18
 # captures saved for weeks 7-16 of 2026 hold 1,776 to 1,926 rows a week, and Week 18
 # alone 1,935 (JEG-2109). One total for the whole capture (3,000 before) rejects a
 # good pull with one week left and lets a short one through with many.

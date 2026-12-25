@@ -23,6 +23,7 @@ from pathlib import Path
 
 from tests import _render_env
 from tests._window_change import comparable_dist, recorded
+from tests.test_week_history import H, held_roots, recorded_window_change
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -76,9 +77,15 @@ class PublicEngineParityTest(unittest.TestCase):
             path = dist / "assets" / "history" / "index.json"
             index = json.loads(path.read_text(encoding="utf-8"))
             week = max(rec["week"] for rec in index["served"].values() if isinstance(rec.get("week"), int))
-            index["window_changes"] = {str(week): {"espn": {"from": 18, "to": 17}}}
+            index["window_changes"] = {str(week): {p: {"from": 18, "to": 17} for p in H.PROJECTION_FIELDS}}
             path.write_text(json.dumps(index), encoding="utf-8")
-            self.assertEqual({0}, set(self.check(dist)["with_prior"].values()))
+            fixture = json.loads((dist / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
+            with_prior = set(self.check(dist)["with_prior"].values())
+            # A new week can open with one trade chart: no projection counts in it yet, so nothing is blanked.
+            if recorded_window_change(index, week, held_roots(fixture["sources"])):
+                self.assertEqual({0}, with_prior)
+            else:
+                self.assertNotIn(0, with_prior)
 
 
 class PublicDataTest(unittest.TestCase):
