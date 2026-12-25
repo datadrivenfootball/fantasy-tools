@@ -1729,7 +1729,7 @@ The same transformation rules apply to every source within a family:
 
 | Family | Sources | Native input | Derived output |
 | --- | --- | --- | --- |
-| Projection-derived | ESPN, CBS ROS, Razzball | The publisher's own per-game projections | DDF value above waivers, priced with starter/bench utilization under the active league settings |
+| Projection-derived | ESPN, CBS ROS, Razzball | The publisher's own projections, per game: ESPN's and CBS's totals over the team's games left, Razzball's own per-game number | DDF value above waivers, priced with starter/bench utilization under the active league settings |
 | Published trade charts | CBS, FantasyCalc, FantasyPros, USA Today | The publisher's own trade values | Published/common-scale comparison plus a derived estimate under our valuation assumptions |
 
 > **Superseded (JEG-508)**: the `*_adjusted` series and their fit

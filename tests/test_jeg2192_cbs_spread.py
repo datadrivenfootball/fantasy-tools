@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -368,6 +369,48 @@ class EndToEnd(unittest.TestCase):
         for k in SLUG:
             self.assertEqual((self.rows[k]["cbsros_ppg"], self.rows[k].get("cbsros_games")),
                              (got[k]["cbsros_ppg"], got[k].get("cbsros_games")))
+
+
+class Texts(unittest.TestCase):
+    """No reader text or current doc says CBS's total is divided by CBS's own games."""
+
+    #: "divides by CBS's games", "total / gp", "ROS/gp", "CBS uses player games".
+    OLD_RULE = re.compile(
+        r"divide[sd]? (?:[\w' ]+ )?by (?:CBS(?:'s|\u2019s)?|its|their|the player's|the player\u2019s) (?:own )?(?:projected )?(?:games|gp)\b"
+        r"|(?:total|totals|ROS|points) ?(?:/|\u00f7) ?(?:CBS's |its own |its )?(?:gp|games)\b", re.I)
+    READER = ("app/v2", "app/next", "app/public-preview", "app/values-explainer", "app/trade-value-chart/assets",
+              "supabase/functions/mcp", "supabase/functions/get-values", "config/public_build")
+    SUFFIXES = {".js", ".mjs", ".ts", ".html", ".md", ".json"}
+
+    def test_the_source_trace_states_the_new_rule(self):
+        js = (ROOT / "app" / "v2" / "audit-source.js").read_text(encoding="utf-8")
+        step = js[js.index('step("What CBS publishes"'):js.index("JEG-2174", js.index('step("What CBS publishes"'))]
+        self.assertIn("divides by the games the player's team has left", step)
+        self.assertIsNone(self.OLD_RULE.search(step))
+
+    def test_no_reader_text_states_the_old_rule(self):
+        found, read = [], 0
+        for folder in self.READER:
+            for path in sorted((ROOT / folder).rglob("*")):
+                # Data files carry the last build's own note until the next rebuild rewrites it.
+                if path.suffix not in self.SUFFIXES or path.name in ("comparison-sources-data.json", "players.json"):
+                    continue
+                read += 1
+                for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                    hit = self.OLD_RULE.search(line)
+                    if hit and re.search(r"\bCBS\b|cbsros", line):
+                        found.append(f"{path.relative_to(ROOT)}:{n}: {hit.group(0)}")
+        self.assertGreater(read, 50)
+        self.assertEqual([], found)
+
+    def test_the_scan_knows_the_old_sentences(self):
+        for old in ("per projected reception, then divides by CBS's games to get points per game",
+                    "per game = total / gp", "per-game = ROS/gp"):
+            self.assertIsNotNone(self.OLD_RULE.search(old), old)
+
+    def test_the_public_build_leaves_the_source_trace_out(self):
+        manifest = json.loads((ROOT / "config" / "public_build" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIn("v2/audit-source.js", manifest["dropped"])
 
 
 if __name__ == "__main__":

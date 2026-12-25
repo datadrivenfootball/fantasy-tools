@@ -16,6 +16,15 @@ team's games"). It is accepted only when the schedule allows it for the
 capture's week; otherwise the team has no count and its players keep CBS's own
 per-game number.
 
+Known limit, right after a game: CBS drops the finished game player by player,
+so for some hours most of a team can still carry it while a few no longer do.
+The count is then one game too many, and those few are spread over that extra
+game until the next save. In 78 daily saves this touched three Giants on one
+day (2026-11-22: Tyrone Tracy 4.2 instead of 4.7, two others by 0.1); with 2
+games left the same delay would weigh more. gp alone cannot tell such a player
+from one CBS expects to miss a game, so a fix needs kickoff times and the
+save's own time, which the snapshot does not carry.
+
 A player whose gp is the team's count keeps CBS's own number unchanged, digit
 for digit. A gp above the team's count (a traded player's old schedule, a row
 CBS updates later) also keeps CBS's own number: the rate is never raised.
