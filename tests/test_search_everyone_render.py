@@ -93,6 +93,20 @@ def check_waiver_drop(case, page, p):
 PASTED = "() => JSON.parse(sessionStorage.getItem('ddf:pasted'))"
 
 
+def check_my_league_adds_him(case, page, p):
+    """JEG-2218, My league: a confirmed add no source prices joins the bench, not the starters, and is then the suggested drop."""
+    page.evaluate("p => DDF.state.set('available', {players: [{n: p.name, pos: p.pos}]})", p)   # as entered on Waivers
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_selector("#wv-adds [data-pick]", timeout=60000)
+    page.click(f'#wv-adds [data-pick="{p["key"]}"]')
+    page.click("#wv-confirm")
+    got = page.evaluate(BOARD)
+    groups = got["groups"]
+    case.assertIn("Starters · DDF", groups)
+    case.assertLess(groups.index(p["key"]), groups.index("Starters · DDF"), "listed under Starters")
+    case.assertEqual(got["drop"], p["key"])
+
+
 def setUpModule():
     _render_env.ensure_built()
 
@@ -121,6 +135,7 @@ class SearchEveryoneTest(unittest.TestCase):
         page.goto(cls.base + "/values.html", wait_until="domcontentloaded")
         page.wait_for_function(ENGINE, timeout=90000)
         cls.players = page.evaluate(CHOOSE)
+        cls.values = page.evaluate("() => Object.fromEntries(DDF.engine.players().map(p => [p.key, p.ddf]))")
         ctx.close()
 
     def open(self, name, league=None, width=1280):
@@ -233,6 +248,81 @@ class SearchEveryoneTest(unittest.TestCase):
                 page = self.open("build.html?waivers=1", width=width)
                 check_waiver_drop(self, page, self.players[0])
                 self.fits(page)
+
+    def valued_league(self):
+        """sized_league with my team cut to players worth 1.0 or more, so a player at 0.0 is the only one there."""
+        league = sized_league(16)
+        mine = league["teams"][0]
+        mine["players"] = [e for e in mine["players"] if self.values.get(str(e["key"]), 0) >= 1]
+        self.assertGreater(len(mine["players"]), 7, "my team needs a bench")
+        return league
+
+    def waivers_board(self, league, mode="league"):
+        page = self.open("build.html?waivers=1", league)
+        page.wait_for_selector("#wv-roster input", timeout=60000)
+        self.assertEqual(page.evaluate("DDFBuild.state().mode"), mode)
+        return page, page.evaluate(BOARD)
+
+    def test_my_league_suggests_the_same_drop_as_any_players(self):
+        """JEG-2218: a player no source prices on my team is a drop to choose, and the suggested one, in both modes."""
+        p, base = self.players[0], self.valued_league()
+        entry = {"name": p["name"], "key": p["key"], "pos": p["pos"], "team": p["team"], "slot": "", "line": p["name"]}
+        page, plain = self.waivers_board(base)
+        self.assertNotIn(p["key"], plain["groups"])
+
+        any_mode = self.open("build.html?waivers=1")
+        any_mode.evaluate("() => { document.querySelector('#wv-roster-entry').open = true; }")
+        any_mode.fill("#wv-roster-paste", "\n".join(f"{e['name']} · {e['pos']}" for e in base["teams"][0]["players"] + [entry]))
+        any_mode.click("#wv-roster-add")
+        want = any_mode.evaluate("() => ({drop: document.querySelector('#wv-roster input:checked').value, groups: [...document.querySelectorAll('#wv-roster input')].map(i => i.value)})")
+        self.assertEqual(want["drop"], p["key"])
+
+        for label, own in (("key", entry), ("name only", dict(entry, key=None))):
+            with self.subTest(entry=label):
+                league = json.loads(json.dumps(base))
+                league["teams"][0]["players"].append(own)
+                page, got = self.waivers_board(league)
+                self.assertEqual(got["drop"], want["drop"])
+                self.assertEqual([k for k in got["groups"] if k.isdigit()], want["groups"], "both modes list the same roster")
+                self.assertNotIn("No DDF Value", got["text"])
+                self.assertTrue(got["adds"])
+                page.click("[data-pick-kind=trade]")   # trades read my team as before
+                self.assertFalse(page.evaluate("k => DDFBuild.league().teams[0].keys.includes(k)", p["key"]))
+                page.click("[data-pick-kind=waivers]")
+                page.click(f'#wv-adds [data-pick="{got["adds"][0]}"]')
+                page.click("#wv-confirm")
+                self.assertNotIn(p["key"], page.evaluate(BOARD)["groups"], "dropped")
+                page.click("#wv-undo")
+                self.assertIn(p["key"], page.evaluate(BOARD)["groups"], "undone")
+                self.fits(page)
+
+    def test_one_on_ir_is_never_offered_as_the_drop(self):
+        p, league = self.players[0], self.valued_league()
+        _, plain = self.waivers_board(league)
+        for slot in ("IR", "TAXI"):
+            with self.subTest(slot=slot):
+                held = json.loads(json.dumps(league))
+                held["teams"][0]["players"].append({"name": p["name"], "key": p["key"], "pos": p["pos"], "team": p["team"], "slot": slot, "line": p["name"]})
+                _, got = self.waivers_board(held)
+                self.assertEqual(got, plain, "the board reads as it does without the player")
+
+    def test_a_chat_link_league_offers_him_once(self):
+        p, league = self.players[0], self.valued_league()
+        teams = [{"name": t["name"], "players": [e["name"] for e in t["players"]]} for t in league["teams"]]
+        teams[0]["players"].append(p["name"])
+        state = {"v": 1, "settings": {"scoring": "ppr", "teams": 12, "superflex": False, "slots": [1, 2, 2, 1, 1, 6]}, "teams": teams, "me": 0}
+        page = self.open("values.html")
+        page.evaluate("s => { sessionStorage.setItem('ddf:league', JSON.stringify(s)); sessionStorage.setItem('ddf:link', JSON.stringify({source: 'link', at: Date.now()})); }", state)
+        page.goto(self.base + "/build.html?waivers=1", wait_until="domcontentloaded")
+        page.wait_for_selector("#wv-roster input", timeout=60000)
+        got = page.evaluate(BOARD)
+        self.assertEqual(got["drop"], p["key"])
+        self.assertEqual([k for k in got["groups"] if k.startswith("n:")], [])
+        self.assertEqual(got["groups"].count(p["key"]), 1)
+
+    def test_a_confirmed_add_joins_my_bench(self):
+        page, _ = self.waivers_board(self.valued_league())
+        check_my_league_adds_him(self, page, self.players[0])
 
     def test_one_entered_on_waivers_reaches_build_a_trade(self):
         p = self.players[0]

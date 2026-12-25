@@ -76,14 +76,19 @@
     var recs = DDF.engine.players();
     return {recs: recs, rows: recs.map(function (r) { return r.row; }), byRow: new Map(recs.map(function (r) { return [r.row, r]; }))};
   }
-  function unpriced(name, pos) { return {name: String(name || ""), key: null, pos: String(pos || "").toUpperCase(), unpriced: true}; }
+  // heldKey (JEG-2218): the key of a player we hold but no source prices; key stays null, so nothing that values a team sees them.
+  function unpriced(name, pos, heldKey) {
+    var out = {name: String(name || ""), key: null, pos: String(pos || "").toUpperCase(), unpriced: true};
+    if (heldKey) out.heldKey = heldKey;
+    return out;
+  }
   // entry: {name, key?, pos?}. A key the engine prices wins; else the name, told apart by position (finder.matchNames).
   function resolve(entry, ix) {
     if (entry.key !== undefined && entry.key !== null && entry.key !== "") {
       var rec = DDF.engine.player(String(entry.key));
       if (rec) return rec;
       // JEG-1505: a key we hold but do not price is that player, never a priced one with the same name.
-      if (DDF.engine.unpriced().some(function (p) { return p.key === String(entry.key); })) return unpriced(entry.name, entry.pos);
+      if (DDF.engine.unpriced().some(function (p) { return p.key === String(entry.key); })) return unpriced(entry.name, entry.pos, String(entry.key));
     }
     if (entry.name) {
       var hit = F().matchNames([{name: entry.name, pos: entry.pos || ""}], ix.rows).matched[0];
