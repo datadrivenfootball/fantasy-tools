@@ -55,3 +55,5 @@ one at a time; these two were missed.
 ## Claimed, not confirmed
 
 - `test_live_page_synthetic` skips on this machine. The full gate was not run.
+
+After review: `watch()` in the new test reloaded while the first load was still running, which hung at random (5 of 8 runs for the reviewer). It now waits for that load. Smaller findings are in JEG-2224.

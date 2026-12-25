@@ -44,6 +44,7 @@ class BuildTradeLoadRenderTest(LeaguePages):
 
     def watch(self, page):
         page.add_init_script(WATCH)
+        page.wait_for_load_state("load")   # a reload during the first load can hang
         page.reload(wait_until="load")
 
     def same(self, late, normal, what):
