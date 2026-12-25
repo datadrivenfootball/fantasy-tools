@@ -360,3 +360,16 @@ seeded and two real league rosters (PR for JEG-1639).
 - Under heavy load (load average 60 to 120 that morning) render tests fail on timing, not on the product: the sync's
   values-explainer build hits its 120 s limit, and pages read after a fixed 1.2 s wait come back unrendered. Check
   `uptime` before calling a red render test a regression, and rerun when the load drops.
+
+## Render tests: wait for the event, never a fixed sleep after async browser work (JEG-1756, 2026-12-17)
+- The v2 page inherits `html { scroll-behavior: smooth }` from the embedded legacy engine's inline stylesheet
+  (`app/trade-value-chart/index.html`). So a test's `scrollTo(0, scrollHeight)` animates over about 0.9 s; it does
+  not jump. CT-06 sampled that animation at a fixed 500 ms. When the gate machine starved the renderer, the sample
+  fell mid-flight, with the verdict card in view ("could not scroll the verdict card off screen at 390 px"). In
+  tests, use `scrollTo({top, behavior: 'instant'})` or wait for the scrolled state.
+- The overrides bar moves between the phone row and `#v2Context` from a `matchMedia` change listener, and the
+  router hides it from a hash change. Both run asynchronously after the driver call returns. Wait for the
+  resulting DOM state (`wait_for_selector` / `wait_for_function`).
+- Reproducing these: `yes` CPU stress and DevTools CPU throttling did not do it, at 0 of 20 runs. A periodic
+  main-thread stall in the page did. That is an init script running `setInterval` with a 250 ms busy loop every
+  400 ms; it reproduced the exact gate failure message. See the JEG-1756 Linear comments for the harness and the rates.
