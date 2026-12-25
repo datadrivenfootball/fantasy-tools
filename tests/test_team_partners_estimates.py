@@ -9,13 +9,13 @@ On the seeded league of tests.test_team_engine_parity (12 teams: my team and 11 
 partners.html against an independent recomputation in the same browser (engine rows, TradeValueFinder, the published
 rules; not through DDF.league):
 - a chart's fill-in estimate (row.estimated[k]) never counts: DDF.league.chartRows sets it to 0 on the Analyst charts
-  and Live market, so an estimated player (Chris Godwin when the engine fills him in, else any) averages his real
+  and Live market, so an estimated player (Chris Godwin when the engine fills them in, else any) averages his real
   current charts (two of three, JEG-1862) with 0 for the estimated one, and keeps his DDF Value;
 - each partner's "Same starters on the Analyst charts" / "Live market" figure equals the recomputation with estimates
   at 0, and none of the 11 partners shows a dash (the fixture has no chart that does not run; e86255800 blanked all 11,
   the leave-out version of 870c73aa3 blanked 3 to 5);
 - the partner order equals the unchanged ranking metric run on those inputs (tests.test_partners_rank_parity ORACLE);
-- each partner row carries the line "A chart that doesn't price a starter counts him at zero."
+- each partner row carries the line "A chart that doesn't price a starter counts them at zero."
 - the fixture really exercises estimates: some partner's figure differs from the one estimates would give.
 """
 from __future__ import annotations
@@ -74,7 +74,7 @@ READ = r"""() => {
   return out;
 }"""
 
-# An estimated player: Chris Godwin when the engine fills him in on an Analyst chart, else the first estimated one.
+# An estimated player: Chris Godwin when the engine fills them in on an Analyst chart, else the first estimated one.
 ESTIMATED = r"""() => {
   const C = window.TradeValueCurveControls, F = window.TradeValueFinder;
   const info = C.getSourceInfo();
@@ -127,7 +127,7 @@ class TeamPartnersEstimatesTest(unittest.TestCase):
                             errors.append(f"{label}: {name} page analyst/live={g['analyst'], g['live']} want={w['analyst'], w['live']}")
                         if "—" in (g["analyst"], g["live"]):
                             errors.append(f"{label}: {name} blank analyst/live={g['analyst'], g['live']} (estimated starters {w['estStarters']}, bench {w['estBench']})")
-                        if g["zero"].strip() != "A chart that doesn’t price a starter counts him at zero.":
+                        if g["zero"].strip() != "A chart that doesn’t price a starter counts them at zero.":
                             errors.append(f"{label}: {name} zero line missing: {g['zero']!r}")
                         estimated_starters += bool(w["estStarters"])
                         differs += (w["analyst"], w["live"]) != (w["rawAnalyst"], w["rawLive"])

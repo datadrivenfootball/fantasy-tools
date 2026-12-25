@@ -263,8 +263,8 @@
   },
   {
    "id": "learn.gl.waiver-line",
-   "find": "For each source and position, about what a free pickup is worth: for a trade chart, the value of the first player past the league’s rostered count; for a projection, the average of the 7 players around that seat (averaged again when the league’s seats split more than one way). A player’s value above waivers is his value minus that line, never below 0, and a player at or below it adjusts to 0.",
-   "replace": "For each position, about what a free pickup is worth: the value of the first player past the league’s rostered count. A player’s value above waivers is his value minus that line, never below 0, and a player at or below it adjusts to 0.",
+   "find": "For each source and position, about what a free pickup is worth: for a trade chart, the value of the first player past the league’s rostered count; for a projection, the average of the 7 players around that seat (averaged again when the league’s seats split more than one way). A player’s value above waivers is their value minus that line, never below 0, and a player at or below it adjusts to 0.",
+   "replace": "For each position, about what a free pickup is worth: the value of the first player past the league’s rostered count. A player’s value above waivers is their value minus that line, never below 0, and a player at or below it adjusts to 0.",
    "count": {
     "learn.html": 1
    },
@@ -272,8 +272,8 @@
   },
   {
    "id": "learn.gl.starter-line",
-   "find": "For each source and position, the midpoint of the last starter’s and the first non-starter’s values on that source’s list at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets his start-worthy part. Source build-up and Trace work it out at your settings.",
-   "replace": "For each position, the midpoint of the last starter’s and the first non-starter’s values at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets his start-worthy part.",
+   "find": "For each source and position, the midpoint of the last starter’s and the first non-starter’s values on that source’s list at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets their start-worthy part. Source build-up and Trace work it out at your settings.",
+   "replace": "For each position, the midpoint of the last starter’s and the first non-starter’s values at your league’s counts, never below the waiver line (averaged when the league’s seats split more than one way). A player’s chance of clearing it sets their start-worthy part.",
    "count": {
     "learn.html": 1
    },
@@ -281,8 +281,8 @@
   },
   {
    "id": "learn.gl.availability",
-   "find": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both his start-worthy part and his fill-in part. Source build-up and Trace work it out at your settings.",
-   "replace": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both his start-worthy part and his fill-in part.",
+   "find": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both their start-worthy part and their fill-in part. Source build-up and Trace work it out at your settings.",
+   "replace": "(1 − bye share) × (1 − the position’s missed-game rate): the share of games a player is expected to be there for. It scales both their start-worthy part and their fill-in part.",
    "count": {
     "learn.html": 1
    },
@@ -308,8 +308,8 @@
   },
   {
    "id": "learn.gl.roles",
-   "find": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team he is on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × his value above the waiver line × his chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × his chance of playing from the bench), each paid at its group’s rate. Source build-up’s Role column is each source’s own ranking against those starter and roster counts, so a player’s role can differ from one chart to another.",
-   "replace": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team he is on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × his value above the waiver line × his chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × his chance of playing from the bench), each paid at its group’s rate.",
+   "find": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team they are on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × the player’s value above the waiver line × the player’s chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × the chance of playing from the bench), each paid at its group’s rate. Source build-up’s Role column is each source’s own ranking against those starter and roster counts, so a player’s role can differ from one chart to another.",
+   "replace": "A league-level role, given the league’s roster sizes and team count: the league has a number of starter, bench and waiver places at each position, set by the <a href=\"#numbers/glossary/league-allocation\">league allocations</a>. Starters are the players good enough to fill the league’s starting slots, bench players are the next ones expected to sit on benches, and waiver players are the available players left over. It does not depend on whose team they are on or on your own lineup. These roles set the league’s starter line and waiver line at each position. They do not price a player by label: each player’s value above waivers is split into two value amounts: a start-worthy part (<a href=\"#numbers/glossary/availability\">availability</a> × the player’s value above the waiver line × the player’s chance of clearing the <a href=\"#numbers/glossary/starter-line\">starter line</a>) and a fill-in part (the same availability × value above the waiver line × the chance of playing from the bench), each paid at its group’s rate.",
    "count": {
     "learn.html": 1
    },
@@ -326,8 +326,8 @@
   },
   {
    "id": "learn.gl.value-above-waivers",
-   "find": "How much better a player is than the best one you could pick up for free at his position, counting all his points: each trade chart’s value minus that chart’s waiver line at the position (never below 0), on the same value-pie scale as DDF Value, averaged over the four charts. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where he ranks in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So the better he ranks at his position, the higher his DDF Value tends to be relative to his value above waivers, and for most bench players it is below it<span data-gl=\"vaw\"></span>.",
-   "replace": "How much better a player is than the best one you could pick up for free at his position, counting all his points. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where he ranks in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So the better he ranks at his position, the higher his DDF Value tends to be relative to his value above waivers, and for most bench players it is below it<span data-gl=\"vaw\"></span>.",
+   "find": "How much better a player is than the best one you could pick up for free at their position, counting all their points: each trade chart’s value minus that chart’s waiver line at the position (never below 0), on the same value-pie scale as DDF Value, averaged over the four charts. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where they rank in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So the better they rank at their position, the higher their DDF Value tends to be relative to their value above waivers, and for most bench players it is below it<span data-gl=\"vaw\"></span>.",
+   "replace": "How much better a player is than the best one you could pick up for free at their position, counting all their points. It comes before DDF’s starter and bench weighting. DDF Value starts from this and adjusts it for where they rank in your league: players good enough to start at their position, given roster sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. So the better they rank at their position, the higher their DDF Value tends to be relative to their value above waivers, and for most bench players it is below it<span data-gl=\"vaw\"></span>.",
    "count": {
     "learn.html": 1
    },
@@ -335,7 +335,7 @@
   },
   {
    "id": "learn.gl.missing",
-   "find": "A dash means a source has no value there: it is unavailable, never zero. A chart that is held this week is left out of DDF Value, not counted as zero. A chart that does not list a player can still adjust him to 0 (at or below its waiver line), and that 0 counts. The same holds for indexed values: a player past the end of a chart’s list shows 0 there. A player the engine filled in (from the other charts or, when none is usable, from the chart’s own values against projected points) shows a dash on Values and Buy / Sell, because an estimate is not that chart’s own number; these Learn pages show the estimate, marked est. Team’s and Trading Partners’ Analyst charts and Live market figures never use the estimate either, but count that chart at zero: a chart that doesn’t price a starter counts him at zero. Their Analyst charts and Live market figures show a dash only when a chart has no value this week (it does not run). Pick players’ and Build a Trade’s Analyst charts figures count that chart at zero the same way. The checks that read the engine’s rows as they are do count the estimate: the natural-fit check on Build a Trade, Trade &amp; Waiver Recommendations, Waivers and Team’s best move.",
+   "find": "A dash means a source has no value there: it is unavailable, never zero. A chart that is held this week is left out of DDF Value, not counted as zero. A chart that does not list a player can still adjust them to 0 (at or below its waiver line), and that 0 counts. The same holds for indexed values: a player past the end of a chart’s list shows 0 there. A player the engine filled in (from the other charts or, when none is usable, from the chart’s own values against projected points) shows a dash on Values and Buy / Sell, because an estimate is not that chart’s own number; these Learn pages show the estimate, marked est. Team’s and Trading Partners’ Analyst charts and Live market figures never use the estimate either, but count that chart at zero: a chart that doesn’t price a starter counts them at zero. Their Analyst charts and Live market figures show a dash only when a chart has no value this week (it does not run). Pick players’ and Build a Trade’s Analyst charts figures count that chart at zero the same way. The checks that read the engine’s rows as they are do count the estimate: the natural-fit check on Build a Trade, Trade &amp; Waiver Recommendations, Waivers and Team’s best move.",
    "replace": "A dash means a value is unavailable, never zero.",
    "count": {
     "learn.html": 1
@@ -407,7 +407,7 @@
   },
   {
    "id": "values.ws.lede",
-   "find": "Gap between DDF Value and the trade charts. Each list is ranked by the gap to the Charts average (the last column); a player is listed in Buy when his DDF Value is above the Charts average, and in Sell when it is below. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
+   "find": "Gap between DDF Value and the trade charts. Each list is ranked by the gap to the Charts average (the last column); a player is listed in Buy when their DDF Value is above the Charts average, and in Sell when it is below. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
    "replace": "Players whose DDF Value is least settled this week: Low Agreement. Each list is ranked by DDF Value. Natural fit checks both teams' starters and roster limits, not acceptance odds.",
    "count": {
     "values.html": 1
@@ -434,8 +434,8 @@
   },
   {
    "id": "values.ws.legend.tip",
-   "find": "Charts is the average of the indexed values of the Analyst charts (CBS Sports, USA Today, FantasyPros) and the Live market (FantasyCalc): each chart’s published numbers on DDF Value’s common scale, not adjusted to your league. By default, DDF Value is the same four charts adjusted to your league: each counts only the value above your waiver line, and starters are paid at the starter rate.<span class=\"basis-now\"></span> Indexing is a straight rescale, so the best starters usually show DDF Value above Charts even when the charts agree on them. A chart that doesn’t list a player prices him at zero, below the waiver line, so a chart whose list ends before him counts as 0. The exception is a player the engine fills in for that chart (from the other charts or from the chart’s own curve): that estimate is not the chart’s own number, so the chart is left out. The badge counts how many of the four went into the number, so 4/4 means all of them. <a href=\"learn.html#numbers/glossary/charts-buy-sell\">Charts (Buy / Sell)</a> · <a href=\"learn.html#numbers/glossary/analyst-charts\">Analyst charts</a> · <a href=\"learn.html#numbers/glossary/live-market\">Live market</a>",
-   "replace": "Agreement says how closely the inputs behind DDF Value agree on a player this week. Low means they agree least, so his value can move more than most. Only the label is shown.",
+   "find": "Charts is the average of the indexed values of the Analyst charts (CBS Sports, USA Today, FantasyPros) and the Live market (FantasyCalc): each chart’s published numbers on DDF Value’s common scale, not adjusted to your league. By default, DDF Value is the same four charts adjusted to your league: each counts only the value above your waiver line, and starters are paid at the starter rate.<span class=\"basis-now\"></span> Indexing is a straight rescale, so the best starters usually show DDF Value above Charts even when the charts agree on them. A chart that doesn’t list a player prices them at zero, below the waiver line, so a chart whose list ends before them counts as 0. The exception is a player the engine fills in for that chart (from the other charts or from the chart’s own curve): that estimate is not the chart’s own number, so the chart is left out. The badge counts how many of the four went into the number, so 4/4 means all of them. <a href=\"learn.html#numbers/glossary/charts-buy-sell\">Charts (Buy / Sell)</a> · <a href=\"learn.html#numbers/glossary/analyst-charts\">Analyst charts</a> · <a href=\"learn.html#numbers/glossary/live-market\">Live market</a>",
+   "replace": "Agreement says how closely the inputs behind DDF Value agree on a player this week. Low means they agree least, so the player’s value can move more than most. Only the label is shown.",
    "count": {
     "values.html": 1
    },
@@ -606,8 +606,8 @@
   },
   {
    "id": "values.find.stats",
-   "find": "<div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists him':'indexed, '+me.avgN+'/4 charts'}</small></div>",
-   "replace": "<div><dt>Market Consensus</dt><dd>${f1(me.mkt)}</dd></div><div><dt>Agreement</dt><dd>${({high:'High',medium:'Medium',low:'Low'})[me.cons]||'—'}</dd><small>how settled his value is</small></div>",
+   "find": "<div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists this player':'indexed, '+me.avgN+'/4 charts'}</small></div>",
+   "replace": "<div><dt>Market Consensus</dt><dd>${f1(me.mkt)}</dd></div><div><dt>Agreement</dt><dd>${({high:'High',medium:'Medium',low:'Low'})[me.cons]||'—'}</dd><small>how settled the value is</small></div>",
    "count": {
     "values-search.js": 1
    },
@@ -1738,7 +1738,7 @@
   },
   {
    "id": "team.th-starter-analyst",
-   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th>",
+   "find": "<th scope=\"col\" aria-sort=\"none\"><button data-sort=\"analystStarter\" aria-label=\"Sort by STARTER ANALYST\">STARTER ANALYST ↕</button> <details class=\"info\"><summary aria-label=\"About STARTER ANALYST\">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts them at zero: a value the engine fills in for a chart that does not list them is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th>",
    "replace": "",
    "count": {
     "team.html": 1
@@ -1756,7 +1756,7 @@
   },
   {
    "id": "team.analyst-zero",
-   "find": "<p class=\"notice\" id=\"analyst-zero\">A chart that doesn’t price a starter counts him at zero.</p>",
+   "find": "<p class=\"notice\" id=\"analyst-zero\">A chart that doesn’t price a starter counts them at zero.</p>",
    "replace": "",
    "count": {
     "team.html": 1
@@ -1855,7 +1855,7 @@
   },
   {
    "id": "partners.details-cmp",
-   "find": "'<div class=\"cmp\"><dt>Same starters on the Analyst charts</dt><dd data-v=\"analyst\">'+fx(a)+'</dd><p class=\"verdict '+ac+'\">'+esc(at)+'</p></div>'+\n   '<div class=\"cmp\"><dt>Same starters on the Live market</dt><dd data-v=\"live\">'+fx(l)+'</dd><p class=\"verdict '+lc+'\">'+esc(lt)+'</p></div></dl>'+\n   '<p class=\"zero-note\">A chart that doesn’t price a starter counts him at zero.</p>'+\n   '<details class=\"explain\"><summary>What these compare</summary><p>We add up this team\\'s starters three ways: DDF Value, the Analyst charts (the average of CBS Sports, USA Today and FantasyPros) and the Live market (FantasyCalc). When DDF Value is higher, that source prices their starters lower than we do, which is good for you when you trade for them. When it is lower, their players cost more there. A chart that doesn’t price a starter counts him at zero: a value the engine fills in for a chart that does not list him is not that chart’s own number, so it counts as 0. A chart that has no value this week (it does not run) leaves that line not judged.</p></details>",
+   "find": "'<div class=\"cmp\"><dt>Same starters on the Analyst charts</dt><dd data-v=\"analyst\">'+fx(a)+'</dd><p class=\"verdict '+ac+'\">'+esc(at)+'</p></div>'+\n   '<div class=\"cmp\"><dt>Same starters on the Live market</dt><dd data-v=\"live\">'+fx(l)+'</dd><p class=\"verdict '+lc+'\">'+esc(lt)+'</p></div></dl>'+\n   '<p class=\"zero-note\">A chart that doesn’t price a starter counts them at zero.</p>'+\n   '<details class=\"explain\"><summary>What these compare</summary><p>We add up this team\\'s starters three ways: DDF Value, the Analyst charts (the average of CBS Sports, USA Today and FantasyPros) and the Live market (FantasyCalc). When DDF Value is higher, that source prices their starters lower than we do, which is good for you when you trade for them. When it is lower, their players cost more there. A chart that doesn’t price a starter counts them at zero: a value the engine fills in for a chart that does not list them is not that chart’s own number, so it counts as 0. A chart that has no value this week (it does not run) leaves that line not judged.</p></details>",
    "replace": "'</dl>",
    "count": {
     "partners.html": 1
@@ -1873,7 +1873,7 @@
   },
   {
    "id": "explore.td-mkt",
-   "find": "<td class=\"num mkt\">${fx(a)}${prem ? ' <span class=\"prem\" title=\"Analyst charts rate him above DDF value\" aria-label=\"analyst premium\">&#9650;</span>' : ''}</td>",
+   "find": "<td class=\"num mkt\">${fx(a)}${prem ? ' <span class=\"prem\" title=\"Analyst charts rate this player above DDF value\" aria-label=\"analyst premium\">&#9650;</span>' : ''}</td>",
    "replace": "",
    "count": {
     "explore.html": 1
