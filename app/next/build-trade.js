@@ -28,7 +28,8 @@
   const SCORING_LABEL = {standard: 'Standard', half_ppr: 'Half PPR', ppr: 'Full PPR'};
   const LIVE_CANDS = 'ddf.v2.waiverCandidates';   // the live Waivers tab's available players (v2/waivers.js)
 
-  let C = null, ROWS = new Map(), BYNAME = new Map(), RC = new Map(), INS = null, FX = null;
+  // OTHERS / OTHER_NAMES (JEG-1505): players no source prices. Only a pick, a link to one or this page's own pastes read them.
+  let C = null, ROWS = new Map(), BYNAME = new Map(), OTHERS = new Map(), OTHER_NAMES = new Map(), RC = new Map(), INS = null, FX = null;
   let L = null, S = {style: '', chart: ''}, W = null, P = null, linkNote = '';
   let AR = [];   // JEG-1635: the roster typed or pasted in Any players + Add from waivers (DDF.state 'anyroster')
   const undoLog = [];
@@ -42,8 +43,12 @@
       const k = normName(r.name);
       if (k && !BYNAME.has(k)) BYNAME.set(k, String(r.player_key));
     });
+    OTHERS = new Map(E().unpriced().filter(p => !ROWS.has(p.key) || !finite(ROWS.get(p.key).values.ddf_value)).map(p => [p.key, p]));
+    OTHER_NAMES = new Map([...OTHERS.values()].reverse().map(p => [normName(p.n), p.key]));
     RC = new Map(); INS = null; FX = null;
   }
+  const known = k => ROWS.has(k) || OTHERS.has(k);
+  const rowAny = k => ROWS.get(k) || (OTHERS.has(k) ? OTHERS.get(k).row : undefined);
   function normName(n) { return String(n || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim(); }
   /*<private>*/function inspection() {
     if (INS === null) { try { INS = C.getInspection ? C.getInspection() : false; } catch (e) { INS = false; } }
@@ -57,6 +62,7 @@
     else {
       const p = E().player(key), row = ROWS.get(key);
       if (p) r = Object.assign({}, p);
+      else if (OTHERS.has(key)) r = Object.assign({}, OTHERS.get(key));
       /*<private>*/else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, cbs: null, usat: null, fp: null, fc: null, espn: null, cbsros: null, razzball: null};/*</private>*//*<public>else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, perceived: null};</public>*/
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
@@ -67,32 +73,32 @@
     r.an = finite(an) ? an : null;
     // anListed: the same average, but null when a current chart does not list him. Only the offer message reads it: "not
     // every player listed", "The charts favor you" and "as an add-in" say what the charts list, not an implied 0.
-    r.anListed = DDF.league.analystCharts().some(k => (r.est || {})[k]) ? null : r.an;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
-    const row = ROWS.get(key), v = row && row.values;
+    r.anListed = r.unpriced || DDF.league.analystCharts().some(k => (r.est || {})[k]) ? null : r.an;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
+    const row = rowAny(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
     RC.set(key, r);
     return r;
   }
   /* A link or recommendation token -> a player key: a known key, a name the engine has, or n:<name> for a name it does not. */
-  function resolve(token) {
+  function resolve(token, pricedOnly) {
     let t = String(token == null ? '' : token).trim();
     if (!t) return null;
     try { t = decodeURIComponent(t); } catch (e) { /* already plain */ }
     if (/^n:/i.test(t)) t = t.slice(2);
-    if (/^\d+$/.test(t)) return ROWS.has(t) ? t : null;
-    return BYNAME.get(normName(t)) || 'n:' + t;
+    if (/^\d+$/.test(t)) return (pricedOnly ? ROWS.has(t) : known(t)) ? t : null;
+    return BYNAME.get(normName(t)) || (!pricedOnly && OTHER_NAMES.get(normName(t))) || 'n:' + t;
   }
   const nm = k => rec(k).n;
   const catalog = () => E().players().map(p => p.key);
 
   /* ---------- league ---------- */
   function linkState() { try { return window.DDF && DDF.link && DDF.link.current() || null; } catch (e) { return null; } }
-  function linkEntryKey(entry) {
+  function linkEntryKey(entry) {   // a league's rosters: priced players only, as before
     try {
       const p = DDF.link.player(entry), n = typeof entry === 'string' ? entry : (p.name || DDF.link.playerName(entry));
-      return resolve(n);
-    } catch (e) { return resolve(entry); }
+      return resolve(n, true);
+    } catch (e) { return resolve(entry, true); }
   }
   function summarize(source, name, teams, me, want) {
     const entered = teams.filter(t => t.keys.length).length;
@@ -219,7 +225,7 @@
     hashQ.forEach((v, k) => { if (VALUE_CONTEXT.includes(k)) keep.append(k, v); else if (!['give', 'get'].includes(k) && !q.has(k)) q.append(k, v); });
     q.delete('give'); q.delete('get');
     // A name two engine rows share keeps its key, so a reload opens the same player.
-    const token = k => (/^\d+$/.test(k) && BYNAME.get(normName(nm(k))) !== k) ? k : nm(k);
+    const token = k => (/^\d+$/.test(k) && (BYNAME.get(normName(nm(k))) || OTHER_NAMES.get(normName(nm(k)))) !== k) ? k : nm(k);
     give.forEach(k => q.append('give', token(k)));
     get.forEach(k => q.append('get', token(k)));
     const rest = keep.toString(), base = location.hash.slice(0, at) === '#' ? '' : location.hash.slice(0, at);
@@ -246,7 +252,7 @@
   const prefillText = (g, r) => g.length && !r.length ? 'you give ' + joinKeys(g) : r.length && !g.length ? 'you get ' + joinKeys(r) : joinKeys(g) + ' for ' + joinKeys(r);
   /* The injury flag (injury-flag.js, Jeremy 2026-11-22: a flag, not a stopper): a chip beside a player's name and one
      line under You give / You get. Display only: no pick, check, lineup, chart or value reads it. */
-  const injFlag = (k, fr) => (window.DDFInjury && ROWS.get(String(k)) ? window.DDFInjury.flagOf(ROWS.get(String(k)), fr) : null);
+  const injFlag = (k, fr) => (window.DDFInjury && rowAny(String(k)) ? window.DDFInjury.flagOf(rowAny(String(k)), fr) : null);
   const injChip = (k, fr) => { const f = injFlag(k, fr); return f ? window.DDFInjury.chip(f) : ''; };
   const injNow = () => (window.DDFInjury ? window.DDFInjury.freshness() : null);
   function namesHTML(keys, fr) {
@@ -258,7 +264,7 @@
     for (const side of ['give', 'get']) $(side + '-names').innerHTML = namesHTML(picked(side), fr);
     const el = $('injury-note');
     if (!el) return;
-    const I = window.DDFInjury, rows = keys.map(k => ROWS.get(String(k))).filter(Boolean);
+    const I = window.DDFInjury, rows = keys.map(k => rowAny(String(k))).filter(Boolean);
     const flags = I ? I.flagsOf(rows, fr) : [];
     el.hidden = !flags.length;
     el.textContent = flags.length ? I.summary(flags) : '';
@@ -314,7 +320,8 @@
     } catch (err) { console.warn('Build a Trade: no fit context', err); FX = false; }
     return FX || null;
   }
-  const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k))).filter(Boolean) : []; };
+  const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k)) || (OTHERS.has(String(k)) ? otherRow(X, String(k)) : null)).filter(Boolean) : []; };
+  const otherRow = (X, k) => X.Fd.withChartAverage([rowAny(k)], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
   function tradeFit() {
     const X = fitBase();
     if (!X || L.me < 0 || S.partner < 0) return null;
@@ -395,8 +402,8 @@
     // A pickup link (?waivers=1&drop=&add=) opened in Any players: the drop joins your roster and the add your available
     // players for this visit, so the evaluation opens prefilled as it does in My league.
     if (anyWaivers()) {
-      if (S.wv.drop && ROWS.has(S.wv.drop) && !AR.includes(S.wv.drop)) AR = AR.concat([S.wv.drop]);
-      if (S.wv.add && ROWS.has(S.wv.add) && !AR.includes(S.wv.add) && !W.players.includes(S.wv.add)) W.players = W.players.concat([S.wv.add]);
+      if (S.wv.drop && known(S.wv.drop) && !AR.includes(S.wv.drop)) AR = AR.concat([S.wv.drop]);
+      if (S.wv.add && known(S.wv.add) && !AR.includes(S.wv.add) && !W.players.includes(S.wv.add)) W.players = W.players.concat([S.wv.add]);
     }
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
     /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
@@ -495,7 +502,8 @@
   const byValue = (a, b) => ((b.ddf ?? b.an ?? -1) - (a.ddf ?? a.an ?? -1)) || a.n.localeCompare(b.n);
   function search(query, exclude) {
     const q = normName(query);
-    return q ? catalog().filter(k => !exclude.has(k)).map(rec).filter(p => normName(p.n).includes(q)).sort(byValue).slice(0, 6) : [];
+    const hits = keys => keys.filter(k => !exclude.has(k)).map(rec).filter(p => normName(p.n).includes(q));
+    return q ? hits(catalog()).sort(byValue).concat(hits([...OTHERS.keys()])).slice(0, 6) : [];
   }
   const countText = (query, n) => query.trim() ? (n ? n + (n === 1 ? ' player matches.' : ' players match.') : 'No players match. Check the spelling.') : '';
   function renderPick(side) {
@@ -505,7 +513,7 @@
     const fr = injNow();
     $('any-' + side + '-chosen').innerHTML = S.any[side].length ? S.any[side].map(k => {
       const p = rec(k);
-      return `<li><span>${esc(p.n)}${injChip(k, fr)}<small>${esc(p.pos)}</small> <span class="pick-num">${finite(p.ddf) ? 'DDF ' + p.ddf.toFixed(2) : 'No value this week'}</span></span><button type="button" data-remove="${esc(k)}" aria-label="Remove ${esc(p.n)}">Remove</button></li>`;
+      return `<li><span>${esc(p.n)}${injChip(k, fr)}<small>${esc(p.pos + (p.why ? ' · ' + p.why : ''))}</small> <span class="pick-num">${finite(p.ddf) ? 'DDF ' + p.ddf.toFixed(2) : 'No value this week'}</span></span><button type="button" data-remove="${esc(k)}" aria-label="Remove ${esc(p.n)}">Remove</button></li>`;
     }).join('') : '<li class="pick-none">No player added yet</li>';
   }
   function renderChooser(side) {
@@ -586,7 +594,7 @@
   function loadWaivers() {
     let saved = null;
     try { saved = DDF.state.get('waivers', null); } catch (e) { saved = null; }
-    const keys = list => Array.isArray(list) ? list.map(String).filter(k => /^\d+$/.test(k) ? ROWS.has(k) : k.startsWith('n:')) : null;
+    const keys = list => Array.isArray(list) ? list.map(String).filter(k => /^\d+$/.test(k) ? known(k) : k.startsWith('n:')) : null;
     // A pickup opened from Waivers or Recommendations (?add=) must find its add here: a list saved on this page that
     // does not hold it predates the reader's current list on those pages (JEG-1633).
     const want = P && P.add ? resolve(P.add) : null;
@@ -611,7 +619,7 @@
   function loadAnyRoster() {
     let saved = null;
     try { saved = DDF.state.get('anyroster', null); } catch (e) { saved = null; }
-    return saved && Array.isArray(saved.keys) ? saved.keys.map(String).filter(k => ROWS.has(k)) : [];
+    return saved && Array.isArray(saved.keys) ? saved.keys.map(String).filter(known) : [];
   }
   function saveAnyRoster() { try { DDF.state.set('anyroster', {v: 1, keys: AR}); } catch (e) { /* this visit still has it */ } }
   const availableNow = () => { const mine = new Set(myRosterKeys()); return W.players.filter(k => !mine.has(k)); };
@@ -734,6 +742,7 @@
   /* Paste parsing, as waivers.html: "Name · POS" lines, otherwise player names the engine knows found in messy site text. */
   function parseAvailable(text) {
     const names = [...ROWS.values()].map(r => ({n: String(r.name || ''), key: String(r.player_key)})).filter(p => p.n.length >= 5).sort((a, b) => b.n.length - a.n.length);
+    const more = [...OTHERS.values()].filter(p => p.n.length >= 5).sort((a, b) => b.n.length - a.n.length);
     const found = new Map();
     let skipped = 0, unmatched = 0;
     for (const raw of String(text).split(/\r?\n/)) {
@@ -744,6 +753,7 @@
       if (exact && !exact.startsWith('n:')) { found.set(exact, true); continue; }
       let rest = line, hit = false;
       for (const p of names) if (rest.includes(p.n)) { found.set(p.key, true); rest = rest.split(p.n).join(' | '); hit = true; }
+      if (!hit) for (const p of more) if (rest.includes(p.n)) { found.set(p.key, true); rest = rest.split(p.n).join(' | '); hit = true; }
       if (!hit) { if (m || /^[A-Z][A-Za-z.'’\-]+(?: [A-Z][A-Za-z.'’\-]+){1,3}$/.test(line)) unmatched++; else skipped++; }
     }
     return {keys: [...found.keys()], skipped, unmatched};
@@ -898,7 +908,7 @@
   function sharedInputs() {
     const X = fitBase(), f = F();
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
-    const raw = keys => keys.map(k => ROWS.get(String(k))).filter(Boolean);
+    const raw = keys => keys.map(k => rowAny(String(k))).filter(Boolean);
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
     /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
     // JEG-1642: the Why and the roster % judge with the same valuations as tradeFit() above (the two selects), so the

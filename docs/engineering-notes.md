@@ -341,6 +341,16 @@ seeded and two real league rosters (PR for JEG-1639).
 - Measured with Chrome slowed to 6 times less CPU and 400 ms latency: 16 KB/s without compression loads in about 4 minutes with
   no file asked for twice.
 
+## Players no source prices: who sees them (2026-12-25, JEG-1505)
+- `DDF.engine.players()`, `player()` and `getAllRows()` hold priced players only. Ranks, value lists, league totals, trade
+  offers and waiver adds read those, so a player no source prices must never be added to them.
+- `DDF.engine.unpriced()` (both builds) is the separate list for search boxes and pick lists: DDF Value 0, no source number,
+  `why` = the reason (empty on the public build, which shows only the status). Put it after the priced hits; a priced
+  player wins a shared name.
+- On a roster such a player holds a spot and shows as "Not priced". `ddf-league.js` resolves the entry by key first.
+- League paste and the Sleeper/ESPN import do not read the list. Their matcher (`extractPlayers`) drops an unknown QB, RB,
+  WR or TE line without reporting it (JEG-2216).
+
 ## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
 - Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)
   also kills other lanes' runs: on 2026-12-06 it ended a step of PR #1804's gate (Terminated: 15). Record the PIDs

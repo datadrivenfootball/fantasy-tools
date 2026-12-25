@@ -123,14 +123,23 @@
 
   /* ---------- entry (paste / add one) ---------- */
   async function playerTable() {
-    if (TABLE) return TABLE;
+    if (TABLE) return TABLE.concat(others());
     try {
       var rows = await (await fetch("players-table-1.json")).json();
       TABLE = rows.map(function (r) { var parts = String(r).split("|"); return {n: (parts[0] || "").trim(), pos: (parts[1] || "").trim()}; })
         .filter(function (p) { return p.n.length >= 5; }).sort(function (a, b) { return b.n.length - a.n.length; });
     } catch (e) { TABLE = []; }
-    $("all-players").innerHTML = TABLE.slice().sort(function (a, b) { return a.n.localeCompare(b.n); }).map(function (p) { return '<option value="' + esc(p.n) + '">'; }).join("");
-    return TABLE;
+    fillNames();
+    if (!others().length && DDF.engine && DDF.engine.ready) DDF.engine.ready.then(fillNames, function () { /* the values did not load: the table's names only */ });
+    return TABLE.concat(others());
+  }
+  /* JEG-1505: players no source prices can be typed or pasted too; the table's names come first */
+  function others() {
+    var have = new Set((TABLE || []).map(function (p) { return p.n; }));
+    return DDF.engine && DDF.engine.controls() ? DDF.engine.unpriced().filter(function (p) { return !have.has(p.n) && p.n.length >= 5; }).map(function (p) { return {n: p.n, pos: p.pos}; }) : [];
+  }
+  function fillNames() {
+    $("all-players").innerHTML = TABLE.concat(others()).sort(function (a, b) { return a.n.localeCompare(b.n); }).map(function (p) { return '<option value="' + esc(p.n) + '">'; }).join("");
   }
   // "Name · POS" lines, otherwise known player names found in messy site text (the same rules as build.html).
   function parseAvailable(text, table) {
