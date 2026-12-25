@@ -51,7 +51,10 @@ PROBE = """({key}) => {
   const t0 = performance.now();
   for (let i = 0; i < 20; i++) c.searchPlayers('a', {limit: 20});
   const searchMs = (performance.now() - t0) / 20;
-  const current = c.getSourceInfo().filter(s => s.included).map(s => s.key);
+  // A source on a red hold stays `included` (weights, pie) but is not `available`; the engine's switch leaves it out.
+  const info = c.getSourceInfo().filter(s => s.included);
+  const live = keys => info.filter(s => s.available && keys.includes(s.key)).length;
+  const PROJECTIONS = ['espn', 'cbsros', 'razzball'];
   const nulls = one ? Object.entries(one.values).filter(([, v]) => v === null).map(([k]) => k) : [];
   return {
     inAllRows: all.some(r => r.player_key === key),
@@ -59,8 +62,9 @@ PROBE = """({key}) => {
     unexplained: nulls.filter(k => !(one.missingReasons || {})[k]),
     zeros: one ? Object.entries(one.values).filter(([, v]) => v === 0).map(([k]) => k) : [],
     pricedSame: pricedHit ? JSON.stringify(pricedHit.values) === JSON.stringify(priced.values) && !pricedHit.materialized : null,
-    currentCharts: current.filter(k => ['fantasycalc', 'usatoday', 'fantasypros', 'cbs'].includes(k)).length,
-    currentProjections: current.filter(k => ['espn', 'cbsros', 'razzball'].includes(k)).sort(),
+    currentCharts: live(['fantasycalc', 'usatoday', 'fantasypros', 'cbs']),
+    currentProjections: live(PROJECTIONS),
+    includedProjections: info.map(s => s.key).filter(k => PROJECTIONS.includes(k)).sort(),
     searchMs, empty: c.searchPlayers('  ', {}).length,
   };
 }"""
@@ -174,14 +178,13 @@ class SearchPlayersUniverseTest(unittest.TestCase):
         # (GL-20: the user knowing they are a 0 is better than not found).
         self.assertEqual(0, hit["values"]["ddf_value"])
         # The projections version is null for him while DDF Value is on the
-        # charts. With fewer than two current charts DDF Value is on the
-        # projections (JEG-2063), and there a projection that prices WR but
+        # charts. With fewer than two current charts and a current projection
+        # DDF Value is on the projections (JEG-2063), and there a projection that prices WR but
         # does not list him counts 0 (JEG-2081; Jeremy, 2026-12-22, "Count it
         # as 0"). Which one applies is read from the sources, not from his row.
-        if out["currentCharts"] < 2:
-            self.assertGreater(len(out["currentProjections"]), 0)
+        if out["currentCharts"] < 2 and out["currentProjections"] > 0:
             self.assertEqual(0, hit["values"]["ddf_value_projections"])
-            self.assertEqual(out["currentProjections"], sorted(hit["ddfByVersion"]["projections"]["sources"]))
+            self.assertEqual(out["includedProjections"], sorted(hit["ddfByVersion"]["projections"]["sources"]))
         else:
             self.assertIsNone(hit["values"]["ddf_value_projections"])
         self.assertIn("blended", hit["ddfByVersion"])
