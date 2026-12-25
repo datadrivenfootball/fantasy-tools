@@ -926,7 +926,7 @@
       if (!userChart || get.length) return '';
       const vs = give.map(k => cval(userChart, k));
       if (!vs.length || vs.some(v => v === null)) return '';
-      return ` By ${chartSrc(userChart)} ${give.length > 1 ? "they're" : "that's"} about ${cfmt(userChart, csum(vs))}${give.length > 1 ? ' together' : ''}, so I'm looking for something close.`;
+      return ` By ${chartSrc(userChart)} ${give.length > 1 ? "they're" : rec(give[0]).n + ' is'} about ${cfmt(userChart, csum(vs))}${give.length > 1 ? ' together' : ''}, so I'm looking for something close.`;
     })();
     const pickedClaim = claimFor(userChart);/*</private>*//*<public>const shopText = '', pickedClaim = null;</public>*/
     // JEG-1558: each roster's % change (DDFOpportunity.rosterImprovementPct, ddf-opportunity.js) when that module is on
