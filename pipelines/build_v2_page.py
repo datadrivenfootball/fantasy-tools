@@ -90,23 +90,21 @@ FETCH_SHARE_SHIM = r"""  <script>
   (function () {
     var nativeFetch = window.fetch && window.fetch.bind(window);
     if (!nativeFetch) return;
-    var shared = new Map();  // key → {p: Promise<Response>, settled: boolean}
+    var shared = new Map();  // key → {p: Promise<Response>}
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       if (method !== "GET" || !/\.json(\?|$)/.test(url)) return nativeFetch(input, init);
       var key = new URL(url, document.baseURI).href;
       if (!shared.has(key)) {
-        var entry = { p: null, settled: false };
+        var entry = { p: null };
         entry.p = nativeFetch(key).then(
           function (response) {
-            entry.settled = true;
             // HTTP error: forget so the next caller makes a fresh request.
             if (!response.ok && shared.get(key) === entry) shared.delete(key);
             return response;
           },
           function (error) {
-            entry.settled = true;
             if (shared.get(key) === entry) shared.delete(key);
             throw error;
           }
