@@ -1449,8 +1449,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   window.addEventListener('storage', soon);
   function init(){
     refresh();
-    if(DDF.engine && DDF.engine.ready && DDF.engine.ready.then) DDF.engine.ready.then(soon, function(){});
-    if(DDF.league && DDF.league.ready && DDF.league.ready.then) DDF.league.ready.then(soon, function(){});
+    if(DDF.engine && DDF.engine.ready && DDF.engine.ready.then) (DDF.engine.arrived || DDF.engine.ready).then(soon, function(){});
+    if(DDF.league && DDF.league.ready && DDF.league.ready.then) (DDF.league.arrived || DDF.league.ready).then(soon, function(){});
     if(DDF.link && DDF.link.ready && DDF.link.ready.then) DDF.link.ready.then(soon, function(){});
     if(window.MutationObserver) new MutationObserver(soon).observe(document.documentElement, {attributes: true, attributeFilter: ['data-league']});
   }
@@ -1602,7 +1602,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   window.addEventListener('pageshow', refresh);
   function init(){
     refresh();
-    if(DDF.league && DDF.league.ready && DDF.league.ready.then) DDF.league.ready.then(refresh, function(){});
+    if(DDF.league && DDF.league.ready && DDF.league.ready.then) (DDF.league.arrived || DDF.league.ready).then(refresh, function(){});
     if(window.MutationObserver) new MutationObserver(function(){ banner(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-league']});
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
@@ -2057,7 +2057,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var E = window.DDF.engine;
     if(started || !E || !E.ready || !document.querySelector('[data-ddf-basis-notice]')) return;
     started = true;
-    E.ready.then(function(){ sync(); if(E.on) E.on(function(){ sync(); }); }, function(){});
+    (E.arrived || E.ready).then(function(){ sync(); if(E.on) E.on(function(){ sync(); }); }, function(){});
   }
   /* site.js is the first deferred script: the engine exists only once every deferred script has run */
   if(document.readyState === 'complete') start();

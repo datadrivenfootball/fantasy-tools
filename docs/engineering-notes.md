@@ -325,6 +325,22 @@ seeded and two real league rosters (PR for JEG-1639).
 - **claude.ai connector caches its tool list.** After a deploy, reconnect the connector in the claude.ai interface
   to force it to re-fetch the latest tool definitions; stale caches will show the old fields until reconnected.
 
+## A data file that hangs: who waits for what (2026-12-25, JEG-2201 / JEG-2205)
+
+- `FETCH_SHARE_SHIM` (`pipelines/build_v2_page.py`) holds the only connection for every `.json` file on an engine page, on the
+  private and the public site. Readers get clones, so a reader can neither see nor stop a request. That is why the hang is
+  caught there: no bytes for 15 s (then 30 s, then 60 s) for this file or any other ends each request in turn, three in all. A slow file
+  that keeps arriving gets 3 minutes. `fetch()` answers only when the whole file is in.
+- The engine reads the history index and weeks and the lineup files before its first build (`curve-widget.js init`), with no
+  limit or retry of its own. Only the shim protects those.
+- An error with `stalled: true` means the retries are used up: do not retry it (`product-data.js fetchAsset`).
+- `ddf-engine.js` rejects `ready` after a minute, but not while `DDFFilesLoading()` is above 0 nor for 15 s after. An engine that
+  comes later still starts. `DDF.engine.arrived`, `DDF.league.arrived` and `DDFValues.arrived` resolve then and never reject: use
+  them for "start the page", and `ready.catch` for "say it did not load". Values and Learn > Numbers do. The other pages use
+  `ready` only, so they need a reload after an error.
+- Measured with Chrome slowed to 6 times less CPU and 400 ms latency: 16 KB/s without compression loads in about 4 minutes with
+  no file asked for twice.
+
 ## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
 - Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)
   also kills other lanes' runs: on 2026-12-06 it ended a step of PR #1804's gate (Terminated: 15). Record the PIDs

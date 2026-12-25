@@ -231,11 +231,11 @@ document.addEventListener('click',e=>{
  const o=e.target.closest('.bs-opt');if(o){select(sel.side,o.dataset.k,false);return}
  const m=e.target.closest('.bs-more');if(m){const s=m.id==='bs-sell-more'?'sell':'buy';expanded[s]=!expanded[s];renderList(s);syncPressed();$('bs-'+s+'-more').focus()}
 });
-V().ready.then(()=>{live=true;init();
+V().arrived.then(()=>{live=true;init();
  document.addEventListener('ddf:values-change',refresh);
- if(window.DDF&&DDF.league&&DDF.league.ready)DDF.league.ready.then(()=>{refresh();DDF.league.on(refresh)},()=>{});
+ if(window.DDF&&DDF.league&&DDF.league.ready)DDF.league.arrived.then(()=>{refresh();DDF.league.on(refresh)});
  addEventListener('storage',e=>{if(e.key==='ddf.v2.workspaces')refresh()});
-},()=>{});
+});
 /* tabs: state lives in the URL hash next to any #s= chat-link token */
 const tabs=[...document.querySelectorAll('.screen-tabs [role=tab]')],panels={chart:$('panel-chart'),'buy-sell':$('panel-bs'),overrides:$('panel-ov')};
 const dec=t=>{try{return decodeURIComponent(t.replace(/\+/g,' '))}catch(_){return t}};
@@ -263,5 +263,5 @@ V().bsHighlight=bsHighlight;
 V().go=(k,o)=>{o=o||{};V().hideCard();setTab(k,{write:true,push:true,player:o.player,ui:true})};
 addEventListener('hashchange',()=>{const h=parseHash();setTab(h.k,{player:h.player,ui:true})});
 setTab(hashKey());
-V().ready.then(()=>{const h=parseHash();if(h.player)setTab(h.k,{player:h.player,ui:true})},()=>{});
+V().arrived.then(()=>{const h=parseHash();if(h.player)setTab(h.k,{player:h.player,ui:true})});
 })();
