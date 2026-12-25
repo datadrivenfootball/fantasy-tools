@@ -74,6 +74,11 @@ the existing value build once, as one projection source in points per game
 build's DDF Value, projections version: with no chart source the blended
 version is empty. No math is forked.
 
+DDF Values already sum to $200 x teams (JEG-1745): the old fixed conversion,
+x 200 / (28 x starting slots), is inside the value build now. Never apply it
+again here. Prices do not depend on the build's total: `pricesFromWeights`
+splits the league's own spare budget by share of DDF Value.
+
 Every priced board row carries its price source: `board()` throws when a
 priced player has none, so prices must come from `boardPrices` (fourth
 review: rows built without it carried null). A row with no price reads
@@ -88,7 +93,10 @@ projection uses the market; Vegas lines equal to the projection price exactly
 like the projection alone (max difference 0); a stale or rejected snapshot
 falls back to the projection.
 
-Overrides replace a player's DDF Value after the build.
+Overrides replace a player's DDF Value after the build. A saved draft marks
+its overrides' unit with `pie: "per_team"`; one saved before the $200-per-team
+pie (JEG-1745) has no mark, and `draft-core.js` scales its overrides by
+200 / (28 x starters) once, on load.
 
 ### Dollars and snake rank
 
