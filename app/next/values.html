@@ -547,9 +547,9 @@ ALWAYS
 /* JEG-1622: the Settings page's QB pool note, from the league these values use. It stays in the page while empty and changes
    only with the text, so a screen reader hears each change once; it waits for a link's league, never the one before it. */
 const E=window.DDF&&DDF.engine;
-if(E&&window.DDF.league)DDF.league.ready.then(()=>{
+if(E&&window.DDF.league)DDF.league.arrived.then(()=>{
  const note=document.getElementById('qb-pool-note');
  const sync=()=>{const s=E.settings(),t=window.DDFQbPoolNote?DDFQbPoolNote(s.roster.QB,s.teams):'';if(note.textContent!==t)note.textContent=t};
- sync();E.on(sync)},()=>{});
+ sync();E.on(sync)});
 </script>
 </body></html>

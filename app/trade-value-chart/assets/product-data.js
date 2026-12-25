@@ -46,7 +46,9 @@
   // a slow first load (backgrounded tab, slow network) silently dropped an
   // asset. Each asset is retried with backoff instead; the
   // per-attempt ceiling only guards against a connection that never ends.
-  const FETCH_ATTEMPT_TIMEOUT_MS = 60000;
+  // JEG-2205: on the site, FETCH_SHARE_SHIM (pipelines/build_v2_page.py) ends a request that stops sending data after
+  // 15 s and makes a new one, so this limit must be long enough for a slow file. Neither kind of give-up is retried here.
+  const FETCH_ATTEMPT_TIMEOUT_MS = 180000;
   const FETCH_RETRY_DELAYS_MS = Object.freeze([500, 1500]); // 3 attempts in all
 
   // Source keys verbatim from contract §3.4.2 (api.product_options.source_keys).
@@ -136,7 +138,7 @@
     return new Promise((resolve, reject) => {
       timer = setTimeout(() => {
         if (controller) controller.abort();
-        reject(new Error(`${path} fetch timed out after ${timeoutMs}ms`));
+        reject(Object.assign(new Error(`${path} fetch timed out after ${timeoutMs}ms`), { stalled: true }));
       }, timeoutMs);
       fetch(path, opts)
         .then(response => {
@@ -174,6 +176,7 @@
         return payload;
       } catch (err) {
         status.error = err && err.message ? err.message : String(err);
+        if (err && err.stalled) break;   // minutes have passed, or the shim has made its own retries
       }
     }
     // JEG-1774: mark permanently failed so callers can detect exhaustion without recounting retries.

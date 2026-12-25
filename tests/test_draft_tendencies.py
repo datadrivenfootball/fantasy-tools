@@ -12,6 +12,7 @@ Gates covered here:
 - the fade: with no sale the heat is the prior; each sale at the position moves it by n / (n + 3); sales paid exactly
   at the expected price pull it back to 1 (no compounding); settled after 6 at the position;
 - keepers (JEG-2147): the top three RBs kept in a room that pays market reads as market, not as underpaying;
+- kept K/DEF (JEG-2206): the cost comes off the money left; a K/DEF that was sold stays out;
 - no paste: state, link and board are exactly what they are without the tendencies module.
 
 Fixtures: Yahoo is real (tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt). No real ESPN or Sleeper auction
@@ -425,6 +426,85 @@ return { back: back.tend[0], d, same: JSON.stringify(priorOf(back.tend[0])) === 
         self.assertTrue(r["emptyKeep"])
         self.assertEqual(r["junk"], [["5", None], ["6", None], ["7", None], ["8", 3]])
         self.assertEqual(r["uso"], ["label", "budget", "QB", "RB", "WR", "TE"])  # no keepers: the old shape
+
+
+KDEF_JS = KEEPER_JS + r"""
+const K5 = '1.\tBooth Kicksworth (Dal - K) K\t$5\tSome Team', DEF15 = '1.\tDenver Broncos (Den - DEF) (K)\t$15\tSome Team';
+const K5_SOLD = K5.replace(') K', ')'), DEF15_SOLD = DEF15.replace(' (K)', '');
+"""
+
+
+class KeptKickersAndDefenses(unittest.TestCase):
+    """JEG-2206: a kept K or DEF has no rank slot, but its cost left the room's money like any keeper's."""
+
+    def test_budget_scale_by_hand(self):
+        # A 10-team, $100 league = $1000. RB1 (market $100) kept at $20, a K at $5, a DEF at $15; one RB sold at $48.
+        # Market left: 1000 - 100 - 5 - 15 = 880. Past money left: 1000 - 20 - 5 - 15 = 960. 48 x 880 / 960 = 44.
+        # RB1's slot is taken, so the $48 sale sits beside RB2's $50. Leaving the K and DEF out gives 48 x 900 / 980.
+        r = run(r"""
+const players = [{ player_key: 'a', name: 'Alvin Aardman', pos: 'RB', team: 'DET' }, { player_key: 'b', name: 'Burt Bixby', pos: 'RB', team: 'DAL' }];
+const toy = { pos: { a: 'RB', b: 'RB' }, prices: { market: { a: 100, b: 50 } } };
+const text = ['Draft Results', '1.\tAlvin Aardman (Det - RB) K\t$20\tT', '2.\tBurt Bixby (Dal - RB)\t$48\tT',
+  '3.\tBooth Kicksworth (Dal - K) K\t$5\tT', '4.\tDenver Broncos (Den - DEF) (K)\t$15\tT'].join('\n');
+const got = T.readPast(text, players, { budget: 100 });
+const band = T.prior(T.normalizeDrafts([got.draft]), toy, { budget: 100, teams: 10 }).bands.RB[0];
+return { ok: got.ok, keep: got.draft.keep, band };
+""")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["keep"], [["a", 20], ["", 5], ["", 15]])
+        self.assertEqual((r["band"]["n"], r["band"]["market"]), (1, 50))
+        self.assertAlmostEqual(r["band"]["paid"], 44, places=9)
+
+    def test_counts_do_not_overlap_and_equal_costs_both_survive_the_link(self):
+        r = run(KDEF_JS + """
+const got = read({ RB: { 1: 20 } }, { extra: [K5, DEF15.replace('$15', '$5'), '1.\\tSold Kicker (Mia - K)\\t$1\\tSome Team'], budgets: Array(12).fill(200) });
+const st = C.newState(league); st.tend = [got.draft];
+const back = (await C.decodeLink('#s=' + await C.encodeState(st))).tend[0];
+return { ok: got.ok, keepers: got.keepers, kdef: got.kdef, d: got.draft, back, same: JSON.stringify(priorOf(back)) === JSON.stringify(priorOf(got.draft)) };
+""")
+        self.assertTrue(r["ok"])
+        self.assertEqual((r["keepers"], r["kdef"]), (3, 1))  # RB, K and DEF kept; one K sold
+        self.assertEqual(r["back"]["keep"][1:], [["", 5], ["", 5]])
+        self.assertEqual(r["back"], r["d"])
+        self.assertTrue(r["same"])
+
+    def test_only_a_kicker_kept_changes_no_price_and_restores_a_net_budget(self):
+        # The known cost stands for both sides, so alone it moves nothing. Eleven $200 teams and one at $0, whose
+        # kept DEF cost all $200 (absurd, but plain to add up), are a 12-team $200 league.
+        r = run(KDEF_JS + """
+const raws = d => T.SKILL.map(p => priorOf(d).bands[p].map(b => [b.n, b.paid, b.market]));
+const net = read({}, { extra: [DEF15.replace('$15', '$200')], budgets: [0].concat(Array(11).fill(200)) });
+return { plain: raws(read({}).draft), kept: raws(read({}, { extra: [K5] }).draft), net: [net.ok, net.draft.budget, net.draft.teams] };
+""")
+        for p, q in zip(r["plain"], r["kept"]):
+            for a, b in zip(p, q):
+                self.assertEqual((a[0], a[2]), (b[0], b[2]))
+                self.assertAlmostEqual(a[1], b[1], places=9)
+        self.assertEqual(r["net"], [True, 200, 12])
+
+    def test_a_kept_kicker_over_the_past_budget_is_refused_with_its_line(self):
+        r = run(KDEF_JS + """
+const got = read({}, { extra: [K5.replace('$5', '$201')] });
+return { ok: got.ok, errors: got.errors, line: page({}, { extra: [K5] }).split('\\n').length };
+""")
+        self.assertFalse(r["ok"])
+        self.assertEqual(len(r["errors"]), 1)
+        self.assertEqual(r["errors"][0]["lineNo"], r["line"])
+        self.assertIn("Booth Kicksworth", r["errors"][0]["text"])
+        self.assertIn("cost $201 over the past budget $200", r["errors"][0]["reason"])
+
+    def test_sold_kickers_and_defenses_stay_out(self):
+        r = run(KDEF_JS + """
+const out = [{}, { RB: { 1: 20 } }].map(kept => {
+  const a = read(kept), b = read(kept, { extra: [K5_SOLD, DEF15_SOLD] });
+  return { same: JSON.stringify(a.draft) === JSON.stringify(b.draft), keepers: [a.keepers, b.keepers], kdef: [a.kdef, b.kdef], keys: Object.keys(b.draft) };
+});
+return out;
+""")
+        shape = ["label", "budget", "QB", "RB", "WR", "TE"]
+        self.assertEqual(r[0], {"same": True, "keepers": [0, 0], "kdef": [0, 2], "keys": shape})
+        self.assertEqual(r[1], {"same": True, "keepers": [1, 1], "kdef": [0, 2], "keys": shape + ["keep"]})
+
 
 class NoPasteIsUnchanged(unittest.TestCase):
     def test_state_link_and_board_are_byte_identical(self):

@@ -32,6 +32,7 @@
  *
  * API: window.DDF.engine (tests/node/public_engine_parity_check.cjs pins the list)
  *   ready                 Promise<controls>, after the first table loaded (or it is known that there is none)
+ *   arrived               ready for a page that has shown its error already: resolves, never rejects (ddf-engine.js, JEG-2205)
  *   leagueReady           Promise<controls>, as soon as the names, grid.json and the reader's league are in. Forms and name
  *                         lists wait for this one: a table can take SERVER_LIMIT_MS (JEG-2161)
  *   controls()            the value-controls object (read-only use; settings go through apply), null before leagueReady
@@ -199,6 +200,21 @@
     var list = buildRows().map(record).filter(function (p) { return p.ddf !== null; });
     cache = {list: list, byKey: new Map(list.map(function (p) { return [p.key, p]; }))};
     return cache;
+  }
+  /* JEG-1505: the players in players.json with no row in the table in use, by name, as ddf-engine.js unpriced(): for search
+     boxes and pick lists only, never in players() or player(). DDF Value is 0; their status is on the row. */
+  function unpriced() {
+    if (!current) return [];
+    build();
+    if (!cache.unpriced) {
+      cache.unpriced = buildRows().filter(function (r) { return !cache.byKey.has(String(r.player_key)); }).map(function (r) {
+        var p = record(Object.assign({}, r, {values: {ddf_value: 0, perceived: null}, ddfPipelineValue: 0}));
+        p.ddf = p.base = 0; p.ov = false; p.ovSpec = null;   // a saved override on him is ignored, as before
+        p.unpriced = true; p.why = "";
+        return p;
+      }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+    }
+    return cache.unpriced;
   }
   function changed() {
     rows = null; cache = null;
@@ -705,9 +721,11 @@
 
   DDF.engine = {
     ready: ready, leagueReady: leagueReady,
+    arrived: new Promise(function (resolve) { ready.then(resolve, function () { /* no later try here: ready says so */ }); }),
     controls: function () { return GRID ? C : null; },   // null until there are names, as in ddf-engine.js
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
+    unpriced: unpriced,
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,
     isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, endVisit: endVisit, meta: meta,
     status: function () { return clone(status); },

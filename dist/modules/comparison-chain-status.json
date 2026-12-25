@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-25T15:49:20.908567+00:00",
+  "run_at": "2026-12-25T21:49:40.224332+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
@@ -15,9 +15,9 @@
   "outcome": "published_with_holds",
   "held": [
     "cbs",
+    "cbsros",
     "espn",
     "fantasypros",
-    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
@@ -78,16 +78,16 @@
       "hold_severity": "amber",
       "week": 16
     },
-    "razzball": {
+    "cbsros": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
-        "razzball",
-        "razzball_vorp"
+        "cbsros",
+        "cbsros_vorp"
       ],
       "sections": [
-        "razzball"
+        "cbsros"
       ],
-      "detail": "1926/1926 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
+      "detail": "1065/1065 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 21 players at the page's last listed value swapped in or out (ties at the row cap: AJ Dillon, Andrew Ogletree, Blake Whiteheart, Cameron Latu, Carter Runyon, Foster Moreau, Harrison Bryant, Hayde",
       "hold_severity": "amber",
       "week": 16
     }
@@ -218,7 +218,7 @@
       "lagging_one_week": false
     },
     "espn": {
-      "content_vintage": "2026-12-24",
+      "content_vintage": "2026-12-25",
       "content_week": 16,
       "health_status": "ok",
       "lagging_one_week": false
@@ -269,7 +269,7 @@
     "espn": {
       "served_week": 16,
       "label_week": 16,
-      "published_at": "2026-12-24",
+      "published_at": "2026-12-25",
       "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
@@ -280,7 +280,7 @@
     "fantasycalc": {
       "served_week": 16,
       "label_week": 16,
-      "published_at": "2026-12-25T13:09:58+00:00",
+      "published_at": "2026-12-25T18:11:33+00:00",
       "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,
@@ -334,6 +334,6 @@
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
     "espn": "fidelity: publisher_vs_stored",
-    "razzball": "fidelity: publisher_vs_stored"
+    "cbsros": "fidelity: publisher_vs_stored"
   }
 }

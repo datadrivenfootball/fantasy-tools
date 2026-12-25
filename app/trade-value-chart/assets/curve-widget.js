@@ -3391,6 +3391,12 @@
     // / unpriced_reason. He never enters getAllRows, the curves or the pies.
     searchPlayers: (query, options) => searchPlayers(query, options),
     getPlayer: playerKey => playerRow(playerKey),
+    // JEG-1505: a materialised row for every player in players.json who is not in getAllRows(), by name.
+    getUnpricedPlayers: () => {
+      const computed = new Set(universe.map(row => row.player_key));
+      return [...canonicalByKey.values()].filter(player => POSITION_ORDER.includes(player.pos) && !computed.has(player.player_key))
+        .map(player => ({...buildRow(player), materialized: true})).sort((a, b) => a.name.localeCompare(b.name) || a.player_key - b.player_key);
+    },
     // JEG-482 (read-only): the player's rank on the publisher's own chart at
     // the active scoring ("#3 on FantasyCalc"); null when the chart does not
     // price him or the source is not a published chart. getNativeRanks(source)

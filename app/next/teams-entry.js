@@ -136,6 +136,13 @@
       .map(function (r) { return {key: String(r.player_key), name: r.name, pos: r.pos || "", team: r.team || ""}; });
     return rowsCache;
   }
+  /* JEG-1505: the players we hold that no source prices, for adding by name: after every engine row, never instead of one */
+  function others() {
+    var E = DDF.engine, r = rows(), have = {};
+    if (!r || !E || !E.unpriced) return [];
+    r.forEach(function (p) { have[p.key] = 1; });
+    return E.unpriced().filter(function (p) { return !have[p.key]; }).map(function (p) { return {key: p.key, name: p.n, pos: p.pos, team: p.team}; });
+  }
   var label = function (p) { return p.name + " (" + p.pos + (p.team ? ", " + p.team : "") + ")"; };
   function tableIds() {
     var ids = {}, t = [];
@@ -267,7 +274,10 @@
     if (!r) return {error: "Player values are still loading. Try again in a moment."};
     var name = q.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
     if (!name) return {error: "Type a player's name first."};
-    var hits = r.filter(function (p) { return p.name.toLowerCase() === name; });
+    var named = function (p) { return p.name.toLowerCase() === name; }, more = others().filter(named), picked = more.filter(function (p) { return label(p) === q.trim(); });
+    var hits = r.filter(named);
+    if (!hits.length) hits = more;
+    else if (picked.length === 1 && !hits.some(function (p) { return label(p) === q.trim(); })) hits = picked;   // the other player with that name, chosen from the list
     if (hits.length > 1) { var exact = hits.filter(function (p) { return label(p) === q.trim(); }); if (exact.length) hits = exact; }
     if (!hits.length) return {error: "No player found with that name. Check the spelling, or pick from the list as you type."};
     if (hits.length > 1) return {error: "More than one player has that name. Pick the right one from the list as you type."};
@@ -295,7 +305,7 @@
   }
   function move(key, from) {
     var src = model.teams[from], i = -1;
-    if (src) { var hit = (rows() || []).filter(function (r) { return r.key === key; })[0]; src.players.forEach(function (p, j) { if (i < 0 && (p.key ? p.key === key : !!hit && p.name.toLowerCase() === hit.name.toLowerCase())) i = j; }); }
+    if (src) { var hit = (rows() || []).concat(others()).filter(function (r) { return r.key === key; })[0]; src.players.forEach(function (p, j) { if (i < 0 && (p.key ? p.key === key : !!hit && p.name.toLowerCase() === hit.name.toLowerCase())) i = j; }); }
     if (i < 0) return;
     var p = src.players[i], dest = model.teams[current], line = pendingLine;
     change(function () {
@@ -350,7 +360,7 @@
 
   function fillOptions() {
     var r = rows();
-    if (r) $("tm-options").innerHTML = r.map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join("");
+    if (r) $("tm-options").innerHTML = r.concat(others()).map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join("");
   }
 
   function init() {

@@ -20,6 +20,7 @@
  *
  * API: window.DDF.league
  *   ready            Promise<current()>, after DDF.engine.ready and DDF.link.ready (link decode); a link's settings applied
+ *   arrived          the same after DDF.engine.arrived: resolves even when ready was rejected, never rejects (JEG-2205)
  *   current()        {name, source:'link'|'pasted'|'saved', settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
  *                     me:index|null, teams:[{index, name, players:[record | {name, key:null, pos, unpriced:true}],
  *                     unmatched:[{line|name, reason}], count, notHeld?}], waivers:[record], waiversFromLink:boolean,
@@ -75,12 +76,19 @@
     var recs = DDF.engine.players();
     return {recs: recs, rows: recs.map(function (r) { return r.row; }), byRow: new Map(recs.map(function (r) { return [r.row, r]; }))};
   }
-  function unpriced(name, pos) { return {name: String(name || ""), key: null, pos: String(pos || "").toUpperCase(), unpriced: true}; }
+  // heldKey (JEG-2218): the key of a player we hold but no source prices; key stays null, so nothing that values a team sees them.
+  function unpriced(name, pos, heldKey) {
+    var out = {name: String(name || ""), key: null, pos: String(pos || "").toUpperCase(), unpriced: true};
+    if (heldKey) out.heldKey = heldKey;
+    return out;
+  }
   // entry: {name, key?, pos?}. A key the engine prices wins; else the name, told apart by position (finder.matchNames).
   function resolve(entry, ix) {
     if (entry.key !== undefined && entry.key !== null && entry.key !== "") {
       var rec = DDF.engine.player(String(entry.key));
       if (rec) return rec;
+      // JEG-1505: a key we hold but do not price is that player, never a priced one with the same name.
+      if (DDF.engine.unpriced().some(function (p) { return p.key === String(entry.key); })) return unpriced(entry.name, entry.pos, String(entry.key));
     }
     if (entry.name) {
       var hit = F().matchNames([{name: entry.name, pos: entry.pos || ""}], ix.rows).matched[0];
@@ -482,7 +490,8 @@
   function setList(key, list) { if (DDF.state) DDF.state.set(key, (list || []).map(String)); }
 
   /*<public>// JEG-2161: settingsReady is the league and its settings, without waiting for the player values; ready waits for both.
-  </public>*/var /*<private>*/ready = Promise.all([DDF.engine.ready/*</private>*//*<public>settingsReady = Promise.all([DDF.engine.leagueReady</public>*/, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(function () {
+  </public>*/var /*<private>*/ready = Promise.all([DDF.engine.ready/*</private>*//*<public>settingsReady = Promise.all([DDF.engine.leagueReady</public>*/, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(begin);
+  function begin() {
     started = true;
     cache = null;
     applySettings();
@@ -492,12 +501,16 @@
     var cur = build();
     syncNav(cur);
     return cur;
-  });
+  }
   /*<public>var ready = settingsReady.then(function () { return DDF.engine.ready; }).then(function () { return build(); });
   </public>*/ready.catch(function (e) { console.error(e); });
+  /* JEG-2205: as DDF.engine.arrived. Resolves when the league is in, also after ready was rejected; never rejects. */
+  var arrived = new Promise(function (resolve) {
+    ready.then(resolve, function () { DDF.engine.arrived.then(function () { if (!started) resolve(begin()); }); });
+  });
 
   DDF.league = {
-    ready: ready,/*<public> settingsReady: settingsReady,</public>*/
+    ready: ready, arrived: arrived,/*<public> settingsReady: settingsReady,</public>*/
     current: function () { return started ? build() : null; },
     applySettings: applySettings,
     setSettings: setSettings,

@@ -32,7 +32,7 @@ const CELLS = ["ppr-12-sf0-q1w2f1-b7", "half_ppr-10-sf2-q2w3f2-b5", "standard-14
 // The contract: v9's window.DDF.engine (app/public-preview/engine/ddf-engine-public.js) without position emphasis
 // (emphasis, defaultEmphasis, emphasisBounds, setEmphasis), with the spec's tradeAgreement for v9's tradeConsensus, and
 // status() for the Q2 A working state.
-const CONTRACT = ["ready", "controls", "players", "player", "settings", "defaultRoster", "defaultTeams", "rosterText",
+const CONTRACT = ["ready", "arrived", "controls", "players", "player", "unpriced", "settings", "defaultRoster", "defaultTeams", "rosterText",
   "isStandardRoster", "apply", "applyVisit", "endVisit", "leagueReady", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
   "setBasis", "priorWeek", "tradeAgreement", "buildHref", "PERCEIVED", "SOURCES"];
 const OVERRIDES = ["all", "get", "set", "remove", "clear", "replaceAll", "count", "session"];
@@ -175,6 +175,10 @@ async function main() {
     if (info.length !== 1 || info[0].key !== "perceived") fail(`getValueInfo ${JSON.stringify(info)}`);
     const rec = E.players()[0];
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
+    // JEG-1505: the players no source prices are a separate list, at 0.0, with no reason text (it could name a source).
+    const held = E.unpriced(), priced = new Set(E.players().map(p => p.key));
+    if (!held.length) fail("unpriced() is empty");
+    if (held.some(p => priced.has(p.key) || E.player(p.key) || p.ddf !== 0 || p.perceived !== null || p.why !== "")) fail("unpriced() overlaps players(), or carries a value or a reason");
     const m = E.meta();
     if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "builtAt", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
       "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // builtAt: JEG-1809; the last two: JEG-2102
