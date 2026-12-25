@@ -2,63 +2,63 @@
   "bake_id": "ddf-20261224-espn-half_ppr-8t-0p15",
   "calibration": {
     "QB": {
-      "bench_raw": 6.300001200000001,
+      "bench_raw": 6.263501099999999,
       "bench_share_used": 0.15,
       "n_bench": 10,
       "n_pool": 84,
       "n_starters": 8,
-      "pb": 0.5088281439584501,
-      "pie": 42.00000800000001,
-      "ps": 1.6197662637847452,
+      "pb": 0.5032830275405263,
+      "pie": 41.756674000000004,
+      "ps": 1.6334841822827457,
       "rs": 19.1733335,
       "rw": 17.333333,
-      "starter_raw": 35.700006800000004,
+      "starter_raw": 35.493172900000005,
       "tau": 0.46000012499999965
     },
     "RB": {
-      "bench_raw": 33.2180022,
+      "bench_raw": 33.01149749999998,
       "bench_share_used": 0.15,
       "n_bench": 19,
       "n_pool": 166,
       "n_starters": 24,
-      "pb": 0.992194002152207,
-      "pie": 221.453348,
-      "ps": 1.0094773501673846,
+      "pb": 0.9806908940678151,
+      "pie": 220.07664999999992,
+      "ps": 1.0229194115753606,
       "rs": 11.433333000000001,
-      "rw": 7.543333,
-      "starter_raw": 188.2353458,
-      "tau": 0.9725000000000004
+      "rw": 7.626667,
+      "starter_raw": 187.0651524999999,
+      "tau": 0.9516665000000002
     },
     "TE": {
-      "bench_raw": 2.966665386568794,
-      "bench_share_used": 0.0878144645690918,
+      "bench_raw": 3.2466628771459574,
+      "bench_share_used": 0.09355478286743164,
       "n_bench": 4,
       "n_pool": 137,
       "n_starters": 8,
-      "pb": 0.9999993217830629,
-      "pie": 33.783333999999996,
-      "ps": 1.00000038347292,
+      "pb": 0.9999984068990064,
+      "pie": 34.703334,
+      "ps": 1.0000009627095552,
       "rs": 7.841667,
-      "rw": 6.62,
-      "starter_raw": 30.816668613431204,
-      "tau": 0.30541675
+      "rw": 6.54,
+      "starter_raw": 31.456671122854033,
+      "tau": 0.32541675000000003
     },
     "WR": {
-      "bench_raw": 19.65299985,
+      "bench_raw": 19.657500149999997,
       "bench_share_used": 0.15,
       "n_bench": 23,
       "n_pool": 256,
       "n_starters": 16,
-      "pb": 0.3127091322174988,
-      "pie": 131.019999,
-      "ps": 2.4757512186180817,
+      "pb": 0.30894136148565265,
+      "pie": 131.050001,
+      "ps": 2.487530975956479,
       "rs": 11.6916665,
       "rw": 8.12,
-      "starter_raw": 111.36699915,
+      "starter_raw": 111.39250084999999,
       "tau": 0.8929166250000002
     }
   },
-  "generated_at": "2026-12-24T14:32:03Z",
+  "generated_at": "2026-12-25T01:06:53Z",
   "identity": {
     "alias_note": "Four CSV spellings verified as the same humans as canonical chart names (2026-09-19 investigation, re-confirmed vs Supabase players.full_name).",
     "aliases_used": [
@@ -87,12 +87,12 @@
   "inputs": {
     "bench_share": 0.15,
     "byes_sha256": "56a0ad58420edd7cc7d2dd32358e6a5cb8e9e853daaa8c4ddb1f81734b12024e",
-    "espn_csv": "/Users/botcomp/.cache/act/5cb5ce3746a6424f/hostexecutor/data/inputs/espn_projections.csv",
+    "espn_csv": "/home/runner/work/fantasy-tools/fantasy-tools/data/inputs/espn_projections.csv",
     "espn_csv_rows": 643,
-    "espn_csv_sha256": "85733f6ae954a345876046bfcd6194944299a9e81c801aa88fef08ca116b7fed",
+    "espn_csv_sha256": "39e11c72b3692b4c8e553e998aa5fdf9802f48c0b37257a330dc35eba50f9703",
     "espn_snapshot_date": "2026-12-24",
     "games_divisor": "per team: games inside ros_weeks (bye excluded)",
-    "pies_file": "/Users/botcomp/.cache/act/5cb5ce3746a6424f/hostexecutor/data/inputs/espn_pies.json",
+    "pies_file": "/home/runner/work/fantasy-tools/fantasy-tools/data/inputs/espn_pies.json",
     "pies_method": "pie = sum(max(0, per-game - waiver_pg)); waiver = next-unrostered per-game; rostered = teams*slots + flex (teams flex from RB/WR/TE pool after dedicated) + bench_mix scaled by teams/12 (round-half-up). Skill pg = ROS components rescored per scoring / 16 (weeks 3-18). K pg = mean weekly appliedTotal w3-18 (bye 0 included). DST pg = mean w3-18 of 9/19 component recipe (bye included). Skill pies recomputed 2026-09-22 with workbook-aligned bench_mix (QB10/TE10), calibrate=False pool measurement.",
     "pies_sha256": "51a287ad306b7ac2de6e67b60a97be2d5014f797acdd0899fbfd73f873173c85",
     "pies_vintage": "2026-09-21",
@@ -101,7 +101,7 @@
     "scoring": "half_ppr",
     "teams": 8
   },
-  "max_raw_value": 16.121114883151822,
+  "max_raw_value": 16.157494858662222,
   "reference_shape": {
     "bench_mix": {
       "QB": 10,
@@ -123,11 +123,11 @@
     }
   },
   "review_rows": [],
-  "scale_70_over_max": 4.342131453523541,
+  "scale_70_over_max": 4.332354774816603,
   "schema": "trade-value-ddf-leg-v1",
   "summary": {
     "calibration_notes": [
-      "TE: bench share 0.15 infeasible, using 0.088"
+      "TE: bench share 0.15 infeasible, using 0.094"
     ],
     "n_bench": 56,
     "n_review": 0,
@@ -142,7 +142,7 @@
       "player_norm": "jahmyr gibbs",
       "pos": "RB",
       "ppg": 23.58,
-      "raw_value": 16.121114883151822,
+      "raw_value": 16.157494858662222,
       "team": "DET",
       "tier": "starter",
       "value": 70.0
@@ -153,10 +153,10 @@
       "player_norm": "jaxon smithnjigba",
       "pos": "WR",
       "ppg": 17.116667,
-      "raw_value": 14.51722310046767,
+      "raw_value": 14.567450969936855,
       "team": "SEA",
       "tier": "starter",
-      "value": 63.035691042359204
+      "value": 63.1113657665127
     },
     {
       "player": "Ja'Marr Chase",
@@ -164,10 +164,10 @@
       "player_norm": "jamarr chase",
       "pos": "WR",
       "ppg": 16.976667,
-      "raw_value": 14.171369561328326,
+      "raw_value": 14.219953667351716,
       "team": "CIN",
       "tier": "starter",
-      "value": 61.533949511749825
+      "value": 61.60588416842207
     },
     {
       "player": "CeeDee Lamb",
@@ -175,10 +175,10 @@
       "player_norm": "ceedee lamb",
       "pos": "WR",
       "ppg": 16.72,
-      "raw_value": 13.537649707752776,
+      "raw_value": 13.583222729028572,
       "team": "DAL",
       "tier": "starter",
-      "value": 58.7822546028171
+      "value": 58.847339847504344
     },
     {
       "player": "Kenneth Walker III",
@@ -186,21 +186,32 @@
       "player_norm": "kenneth walker iii",
       "pos": "RB",
       "ppg": 20.986667,
-      "raw_value": 13.503204805332214,
+      "raw_value": 13.504725832725361,
       "team": "KC",
       "tier": "starter",
-      "value": 58.63269030860322
+      "value": 58.50726344399685
     },
     {
       "player": "Chuba Hubbard",
       "player_key": 4048,
       "player_norm": "chuba hubbard",
       "pos": "RB",
-      "ppg": 19.796667,
-      "raw_value": 12.301928942956856,
+      "ppg": 19.803333,
+      "raw_value": 12.294274845129335,
       "team": "CAR",
       "tier": "starter",
-      "value": 53.41659260222457
+      "value": 53.26316032820373
+    },
+    {
+      "player": "Justin Jefferson",
+      "player_key": 3892,
+      "player_norm": "justin jefferson",
+      "pos": "WR",
+      "ppg": 16.146667,
+      "raw_value": 12.163284049696657,
+      "team": "MIN",
+      "tier": "starter",
+      "value": 52.695661730153944
     },
     {
       "player": "Christian McCaffrey",
@@ -208,21 +219,10 @@
       "player_norm": "christian mccaffrey",
       "pos": "RB",
       "ppg": 19.616667,
-      "raw_value": 12.120223649092953,
+      "raw_value": 12.103331889186016,
       "team": "SF",
       "tier": "starter",
-      "value": 52.627604330466376
-    },
-    {
-      "player": "Justin Jefferson",
-      "player_key": 3892,
-      "player_norm": "justin jefferson",
-      "pos": "WR",
-      "ppg": 16.143333,
-      "raw_value": 12.116214904414239,
-      "team": "MIN",
-      "tier": "starter",
-      "value": 52.61019783410779
+      "value": 52.4359277013051
     },
     {
       "player": "Josh Allen",
@@ -230,10 +230,10 @@
       "player_norm": "josh allen",
       "pos": "QB",
       "ppg": 24.796667,
-      "raw_value": 10.035457252722278,
+      "raw_value": 10.102233883387399,
       "team": "BUF",
       "tier": "starter",
-      "value": 43.57527458753634
+      "value": 43.76646120100747
     },
     {
       "player": "Bijan Robinson",
@@ -241,10 +241,10 @@
       "player_norm": "bijan robinson",
       "pos": "RB",
       "ppg": 17.53,
-      "raw_value": 10.013808655665118,
+      "raw_value": 9.968898602860136,
       "team": "ATL",
       "tier": "starter",
-      "value": 43.48127353332979
+      "value": 43.18880546176368
     },
     {
       "player": "Amon-Ra St. Brown",
@@ -252,10 +252,10 @@
       "player_norm": "amonra st brown",
       "pos": "WR",
       "ppg": 15.026667,
-      "raw_value": 9.384038643344066,
+      "raw_value": 9.4099424946376,
       "team": "DET",
       "tier": "starter",
-      "value": 40.746729354344644
+      "value": 40.76720929739287
     },
     {
       "player": "Tony Pollard",
@@ -263,10 +263,10 @@
       "player_norm": "tony pollard",
       "pos": "RB",
       "ppg": 16.896667,
-      "raw_value": 9.374502478015263,
+      "raw_value": 9.32111256612249,
       "team": "TEN",
       "tier": "starter",
-      "value": 40.705322070924446
+      "value": 40.38236653244381
     },
     {
       "player": "Javonte Williams",
@@ -274,10 +274,10 @@
       "player_norm": "javonte williams",
       "pos": "RB",
       "ppg": 16.77,
-      "raw_value": 9.246643471223177,
+      "raw_value": 9.191560747703196,
       "team": "DAL",
       "tier": "starter",
-      "value": 40.15014145591625
+      "value": 39.82110209332881
     },
     {
       "player": "Blake Corum",
@@ -285,10 +285,10 @@
       "player_norm": "blake corum",
       "pos": "RB",
       "ppg": 16.736667,
-      "raw_value": 9.212996977715735,
+      "raw_value": 9.157469012082302,
       "team": "LAR",
       "tier": "starter",
-      "value": 40.00404395815681
+      "value": 39.67340459972984
     },
     {
       "player": "James Cook",
@@ -296,10 +296,10 @@
       "player_norm": "james cook",
       "pos": "RB",
       "ppg": 16.67,
-      "raw_value": 9.145703235736338,
+      "raw_value": 9.089285082568097,
       "team": "BUF",
       "tier": "starter",
-      "value": 39.711845684482775
+      "value": 39.378007627133215
     },
     {
       "player": "Brock Purdy",
@@ -307,10 +307,10 @@
       "player_norm": "brock purdy",
       "pos": "QB",
       "ppg": 23.763333,
-      "raw_value": 8.361718902369441,
+      "raw_value": 8.414320709073161,
       "team": "SF",
       "tier": "starter",
-      "value": 36.307682651500684
+      "value": 36.45382250079134
     },
     {
       "player": "Bhayshul Tuten",
@@ -318,10 +318,10 @@
       "player_norm": "bhayshul tuten",
       "pos": "RB",
       "ppg": 15.243333,
-      "raw_value": 7.70576927302022,
+      "raw_value": 7.630483113134398,
       "team": "JAX",
       "tier": "starter",
-      "value": 33.45946313397633
+      "value": 33.05795994934527
     },
     {
       "player": "Ashton Jeanty",
@@ -329,10 +329,21 @@
       "player_norm": "ashton jeanty",
       "pos": "RB",
       "ppg": 15.163333,
-      "raw_value": 7.625039161121167,
+      "raw_value": 7.548712682409665,
       "team": "LV",
       "tier": "starter",
-      "value": 33.10892237585297
+      "value": 32.70370143335616
+    },
+    {
+      "player": "Rhamondre Stevenson",
+      "player_key": 751,
+      "player_norm": "rhamondre stevenson",
+      "pos": "RB",
+      "ppg": 14.81,
+      "raw_value": 7.187631670142438,
+      "team": "NE",
+      "tier": "starter",
+      "value": 31.13937038576463
     },
     {
       "player": "Matthew Golden",
@@ -340,32 +351,21 @@
       "player_norm": "matthew golden",
       "pos": "WR",
       "ppg": 14.03,
-      "raw_value": 7.0068621615802185,
+      "raw_value": 7.021674742134512,
       "team": "GB",
       "tier": "starter",
-      "value": 30.42471658230141
-    },
-    {
-      "player": "Rhamondre Stevenson",
-      "player_key": 751,
-      "player_norm": "rhamondre stevenson",
-      "pos": "RB",
-      "ppg": 14.296667,
-      "raw_value": 6.750662677755644,
-      "team": "NE",
-      "tier": "starter",
-      "value": 29.312264745210232
+      "value": 30.420386096295594
     },
     {
       "player": "Josh Jacobs",
       "player_key": 4614,
       "player_norm": "josh jacobs",
       "pos": "RB",
-      "ppg": 14.28,
-      "raw_value": 6.733852241579013,
+      "ppg": 14.283333,
+      "raw_value": 6.649716246571979,
       "team": "GB",
       "tier": "starter",
-      "value": 29.239271621540233
+      "value": 28.808929932011655
     },
     {
       "player": "Jonathan Taylor",
@@ -373,10 +373,10 @@
       "player_norm": "jonathan taylor",
       "pos": "RB",
       "ppg": 14.253333,
-      "raw_value": 6.7069562423540035,
+      "raw_value": 6.619089962390277,
       "team": "IND",
       "tier": "starter",
-      "value": 29.122485657331374
+      "value": 28.676246003502165
     },
     {
       "player": "Jonah Coleman",
@@ -384,32 +384,21 @@
       "player_norm": "jonah coleman",
       "pos": "RB",
       "ppg": 13.983333,
-      "raw_value": 6.434675625687351,
+      "raw_value": 6.3435440741387605,
       "team": "DEN",
       "tier": "starter",
-      "value": 27.940207427518317
+      "value": 27.482483458854627
     },
     {
       "player": "Christian Watson",
       "player_key": 3843,
       "player_norm": "christian watson",
       "pos": "WR",
-      "ppg": 13.696667,
-      "raw_value": 6.2401001460339,
+      "ppg": 13.7,
+      "raw_value": 6.259003445126925,
       "team": "GB",
       "tier": "starter",
-      "value": 27.095335117230636
-    },
-    {
-      "player": "Derrick Henry",
-      "player_key": 560,
-      "player_norm": "derrick henry",
-      "pos": "RB",
-      "ppg": 13.703333,
-      "raw_value": 6.152397562092563,
-      "team": "BAL",
-      "tier": "starter",
-      "value": 26.71451896894367
+      "value": 27.116223461089206
     },
     {
       "player": "Brock Bowers",
@@ -417,10 +406,21 @@
       "player_norm": "brock bowers",
       "pos": "TE",
       "ppg": 12.73,
-      "raw_value": 6.110001040102858,
+      "raw_value": 6.190002617262786,
       "team": "LV",
       "tier": "starter",
-      "value": 26.53042769729217
+      "value": 26.817287395025705
+    },
+    {
+      "player": "Derrick Henry",
+      "player_key": 560,
+      "player_norm": "derrick henry",
+      "pos": "RB",
+      "ppg": 13.703333,
+      "raw_value": 6.057999575668396,
+      "team": "BAL",
+      "tier": "starter",
+      "value": 26.245403387483933
     },
     {
       "player": "D'Andre Swift",
@@ -428,21 +428,10 @@
       "player_norm": "dandre swift",
       "pos": "RB",
       "ppg": 13.376667,
-      "raw_value": 5.8232181082154835,
+      "raw_value": 5.72521060239044,
       "team": "CHI",
       "tier": "starter",
-      "value": 25.2851785084103
-    },
-    {
-      "player": "Travis Etienne Jr.",
-      "player_key": 810,
-      "player_norm": "travis etienne jr",
-      "pos": "RB",
-      "ppg": 12.95,
-      "raw_value": 5.393577735092488,
-      "team": "NO",
-      "tier": "starter",
-      "value": 23.41962353056935
+      "value": 24.803643490096867
     },
     {
       "player": "Trey McBride",
@@ -450,10 +439,10 @@
       "player_norm": "trey mcbride",
       "pos": "TE",
       "ppg": 12.0,
-      "raw_value": 5.380000760167986,
+      "raw_value": 5.4600019144869085,
       "team": "ARI",
       "tier": "starter",
-      "value": 23.360670520705973
+      "value": 23.654665364735155
     },
     {
       "player": "Isaiah Likely",
@@ -461,10 +450,21 @@
       "player_norm": "isaiah likely",
       "pos": "TE",
       "ppg": 11.97,
-      "raw_value": 5.35000074866384,
+      "raw_value": 5.430001885605849,
       "team": "NYG",
       "tier": "starter",
-      "value": 23.23040652714775
+      "value": 23.52469459636766
+    },
+    {
+      "player": "Travis Etienne Jr.",
+      "player_key": 810,
+      "player_norm": "travis etienne jr",
+      "pos": "RB",
+      "ppg": 12.95,
+      "raw_value": 5.291294572420544,
+      "team": "NO",
+      "tier": "starter",
+      "value": 22.92376530578732
     },
     {
       "player": "Chase Brown",
@@ -472,10 +472,10 @@
       "player_norm": "chase brown",
       "pos": "RB",
       "ppg": 12.626667,
-      "raw_value": 5.068294251353981,
+      "raw_value": 4.963206967356242,
       "team": "CIN",
       "tier": "starter",
-      "value": 22.007199884516666
+      "value": 21.502373403428848
     },
     {
       "player": "Quinshon Judkins",
@@ -483,21 +483,10 @@
       "player_norm": "quinshon judkins",
       "pos": "RB",
       "ppg": 12.603333,
-      "raw_value": 5.0448313817233466,
+      "raw_value": 4.939559030141475,
       "team": "CLE",
       "tier": "starter",
-      "value": 21.905321020303568
-    },
-    {
-      "player": "Jaylen Warren",
-      "player_key": 4589,
-      "player_norm": "jaylen warren",
-      "pos": "RB",
-      "ppg": 12.413333,
-      "raw_value": 4.85384796309771,
-      "team": "PIT",
-      "tier": "starter",
-      "value": 21.076045911187737
+      "value": 21.399922149721892
     },
     {
       "player": "Malik Nabers",
@@ -505,21 +494,21 @@
       "player_norm": "malik nabers",
       "pos": "WR",
       "ppg": 13.03,
-      "raw_value": 4.784642476809857,
+      "raw_value": 4.7894976356446355,
       "team": "NYG",
       "tier": "starter",
-      "value": 20.77554659242086
+      "value": 20.749802950757868
     },
     {
-      "player": "Omarion Hampton",
-      "player_key": 2105,
-      "player_norm": "omarion hampton",
+      "player": "Jaylen Warren",
+      "player_key": 4589,
+      "player_norm": "jaylen warren",
       "pos": "RB",
-      "ppg": 12.093333,
-      "raw_value": 4.532481276079558,
-      "team": "LAC",
+      "ppg": 12.413333,
+      "raw_value": 4.747165202232326,
+      "team": "PIT",
       "tier": "starter",
-      "value": 19.680629511371563
+      "value": 20.566403830734444
     },
     {
       "player": "Parker Washington",
@@ -527,10 +516,10 @@
       "player_norm": "parker washington",
       "pos": "WR",
       "ppg": 12.9,
-      "raw_value": 4.517290827197334,
+      "raw_value": 4.52100632434702,
       "team": "JAX",
       "tier": "starter",
-      "value": 19.614670585486916
+      "value": 19.586603336260875
     },
     {
       "player": "George Kittle",
@@ -538,10 +527,21 @@
       "player_norm": "george kittle",
       "pos": "TE",
       "ppg": 11.02,
-      "raw_value": 4.400000384373932,
+      "raw_value": 4.480000971076865,
       "team": "SF",
       "tier": "starter",
-      "value": 19.10538006450572
+      "value": 19.408953598227875
+    },
+    {
+      "player": "Omarion Hampton",
+      "player_key": 2105,
+      "player_norm": "omarion hampton",
+      "pos": "RB",
+      "ppg": 12.093333,
+      "raw_value": 4.423849712916868,
+      "team": "LAC",
+      "tier": "starter",
+      "value": 19.165686426826454
     },
     {
       "player": "Chris Olave",
@@ -549,32 +549,10 @@
       "player_norm": "chris olave",
       "pos": "WR",
       "ppg": 12.79,
-      "raw_value": 4.296265204502223,
+      "raw_value": 4.299053713216799,
       "team": "NO",
       "tier": "starter",
-      "value": 18.65494827714785
-    },
-    {
-      "player": "DeVonta Smith",
-      "player_key": 764,
-      "player_norm": "devonta smith",
-      "pos": "WR",
-      "ppg": 12.783333,
-      "raw_value": 4.283030439054794,
-      "team": "PHI",
-      "tier": "starter",
-      "value": 18.597481185818562
-    },
-    {
-      "player": "Ollie Gordon II",
-      "player_key": 1891,
-      "player_norm": "ollie gordon ii",
-      "pos": "RB",
-      "ppg": 11.83,
-      "raw_value": 4.268325691452346,
-      "team": "MIA",
-      "tier": "starter",
-      "value": 18.533631238737847
+      "value": 18.625025881647847
     },
     {
       "player": "Joe Burrow",
@@ -582,21 +560,21 @@
       "player_norm": "joe burrow",
       "pos": "QB",
       "ppg": 21.193333,
-      "raw_value": 4.205185943628213,
+      "raw_value": 4.222641354548239,
       "team": "CIN",
       "tier": "starter",
-      "value": 18.259470153743134
+      "value": 18.293980434715113
     },
     {
-      "player": "Bucky Irving",
-      "player_key": 337,
-      "player_norm": "bucky irving",
+      "player": "Ollie Gordon II",
+      "player_key": 1891,
+      "player_norm": "ollie gordon ii",
       "pos": "RB",
-      "ppg": 11.663333,
-      "raw_value": 4.101289510485681,
-      "team": "TB",
+      "ppg": 11.83,
+      "raw_value": 4.158538647511888,
+      "team": "MIA",
       "tier": "starter",
-      "value": 17.80833818348604
+      "value": 18.016264765807506
     },
     {
       "player": "Dak Prescott",
@@ -604,10 +582,32 @@
       "player_norm": "dak prescott",
       "pos": "QB",
       "ppg": 21.076667,
-      "raw_value": 4.0180158217381345,
+      "raw_value": 4.033902055467235,
       "team": "DAL",
       "tier": "starter",
-      "value": 17.44675288032439
+      "value": 17.476294831145985
+    },
+    {
+      "player": "DeVonta Smith",
+      "player_key": 764,
+      "player_norm": "devonta smith",
+      "pos": "WR",
+      "ppg": 12.646667,
+      "raw_value": 4.017648189974956,
+      "team": "PHI",
+      "tier": "starter",
+      "value": 17.405877319371285
+    },
+    {
+      "player": "Bucky Irving",
+      "player_key": 337,
+      "player_norm": "bucky irving",
+      "pos": "RB",
+      "ppg": 11.663333,
+      "raw_value": 3.9909970035350475,
+      "team": "TB",
+      "tier": "starter",
+      "value": 17.290414924543818
     },
     {
       "player": "Drake London",
@@ -615,10 +615,10 @@
       "player_norm": "drake london",
       "pos": "WR",
       "ppg": 12.623333,
-      "raw_value": 3.9712640031260733,
+      "raw_value": 3.972719045329364,
       "team": "ATL",
       "tier": "starter",
-      "value": 17.24375033821953
+      "value": 17.211228325037528
     },
     {
       "player": "George Pickens",
@@ -626,21 +626,10 @@
       "player_norm": "george pickens",
       "pos": "WR",
       "ppg": 12.563333,
-      "raw_value": 3.8573755758968464,
+      "raw_value": 3.8583729379260463,
       "team": "DAL",
       "tier": "starter",
-      "value": 16.749231816155177
-    },
-    {
-      "player": "Breece Hall",
-      "player_key": 1107,
-      "player_norm": "breece hall",
-      "pos": "RB",
-      "ppg": 11.203333,
-      "raw_value": 3.6409050994521754,
-      "team": "NYJ",
-      "tier": "bench",
-      "value": 15.809288551625546
+      "value": 16.715840420647073
     },
     {
       "player": "Travis Kelce",
@@ -648,10 +637,21 @@
       "player_norm": "travis kelce",
       "pos": "TE",
       "ppg": 10.08,
-      "raw_value": 3.460000024112348,
+      "raw_value": 3.5400000669382914,
       "team": "KC",
       "tier": "starter",
-      "value": 15.023774933890437
+      "value": 15.336536192851202
+    },
+    {
+      "player": "Breece Hall",
+      "player_key": 1107,
+      "player_norm": "breece hall",
+      "pos": "RB",
+      "ppg": 11.203333,
+      "raw_value": 3.5301666332371178,
+      "team": "NYJ",
+      "tier": "bench",
+      "value": 15.29393426940308
     },
     {
       "player": "Cameron Skattebo",
@@ -659,10 +659,32 @@
       "player_norm": "cameron skattebo",
       "pos": "RB",
       "ppg": 10.986667,
-      "raw_value": 3.424380164630971,
+      "raw_value": 3.313913416455472,
       "team": "NYG",
       "tier": "bench",
-      "value": 14.86910882166626
+      "value": 14.357048613109669
+    },
+    {
+      "player": "Woody Marks",
+      "player_key": 2901,
+      "player_norm": "woody marks",
+      "pos": "RB",
+      "ppg": 10.94,
+      "raw_value": 3.2674006510335856,
+      "team": "HOU",
+      "tier": "bench",
+      "value": 14.155538811744233
+    },
+    {
+      "player": "Tetairoa McMillan",
+      "player_key": 4573,
+      "player_norm": "tetairoa mcmillan",
+      "pos": "WR",
+      "ppg": 12.183333,
+      "raw_value": 3.1767849951088376,
+      "team": "CAR",
+      "tier": "starter",
+      "value": 13.762959642125512
     },
     {
       "player": "Jacory Croskey-Merritt",
@@ -670,32 +692,10 @@
       "player_norm": "jacory croskeymerritt",
       "pos": "RB",
       "ppg": 10.716667,
-      "raw_value": 3.1548312290635776,
+      "raw_value": 3.045113362256581,
       "team": "WSH",
       "tier": "bench",
-      "value": 13.69869191027529
-    },
-    {
-      "player": "Tetairoa McMillan",
-      "player_key": 4573,
-      "player_norm": "tetairoa mcmillan",
-      "pos": "WR",
-      "ppg": 12.163333,
-      "raw_value": 3.144801096737827,
-      "team": "CAR",
-      "tier": "starter",
-      "value": 13.655139757220645
-    },
-    {
-      "player": "Zach Charbonnet",
-      "player_key": 4617,
-      "player_norm": "zach charbonnet",
-      "pos": "RB",
-      "ppg": 10.596667,
-      "raw_value": 3.035124239813339,
-      "team": "SEA",
-      "tier": "bench",
-      "value": 13.178908427045226
+      "value": 13.19251141483014
     },
     {
       "player": "DJ Moore",
@@ -703,43 +703,32 @@
       "player_norm": "dj moore",
       "pos": "WR",
       "ppg": 12.05,
-      "raw_value": 2.9588157608114605,
+      "raw_value": 2.9564423846332857,
       "team": "BUF",
       "tier": "starter",
-      "value": 12.847566980200627
+      "value": 12.8083572815362
+    },
+    {
+      "player": "Zach Charbonnet",
+      "player_key": 4617,
+      "player_norm": "zach charbonnet",
+      "pos": "RB",
+      "ppg": 10.596667,
+      "raw_value": 2.925876559568805,
+      "team": "SEA",
+      "tier": "bench",
+      "value": 12.675935283371889
     },
     {
       "player": "RJ Harvey",
       "player_key": 2945,
       "player_norm": "rj harvey",
       "pos": "RB",
-      "ppg": 10.346667,
-      "raw_value": 2.7859031238626133,
+      "ppg": 10.343333,
+      "raw_value": 2.6745799308656113,
       "team": "DEN",
       "tier": "bench",
-      "value": 12.096757580593342
-    },
-    {
-      "player": "C.J. Stroud",
-      "player_key": 4158,
-      "player_norm": "cj stroud",
-      "pos": "QB",
-      "ppg": 20.276667,
-      "raw_value": 2.7585489095428817,
-      "team": "HOU",
-      "tier": "starter",
-      "value": 11.977981986209212
-    },
-    {
-      "player": "Braelon Allen",
-      "player_key": 2853,
-      "player_norm": "braelon allen",
-      "pos": "RB",
-      "ppg": 10.173333,
-      "raw_value": 2.6132318025929386,
-      "team": "NYJ",
-      "tier": "bench",
-      "value": 11.346996005386819
+      "value": 11.587229134114292
     },
     {
       "player": "Jordan Love",
@@ -747,10 +736,10 @@
       "player_norm": "jordan love",
       "pos": "QB",
       "ppg": 20.18,
-      "raw_value": 2.611828357083193,
+      "raw_value": 2.616215328246114,
       "team": "GB",
       "tier": "starter",
-      "value": 11.340902060495646
+      "value": 11.334372969275439
     },
     {
       "player": "Deebo Samuel Sr.",
@@ -758,10 +747,10 @@
       "player_norm": "deebo samuel sr",
       "pos": "WR",
       "ppg": 11.803333,
-      "raw_value": 2.5800555409424186,
+      "raw_value": 2.5764435259062504,
       "team": "SF",
       "tier": "starter",
-      "value": 11.202940316163769
+      "value": 11.16206741150527
     },
     {
       "player": "Harold Fannin Jr.",
@@ -769,21 +758,21 @@
       "player_norm": "harold fannin jr",
       "pos": "TE",
       "ppg": 9.103333,
-      "raw_value": 2.4833326545427927,
+      "raw_value": 2.563332142885236,
       "team": "CLE",
       "tier": "starter",
-      "value": 10.782956828852369
+      "value": 11.105264248669728
     },
     {
-      "player": "Caleb Williams",
-      "player_key": 1760,
-      "player_norm": "caleb williams",
-      "pos": "QB",
-      "ppg": 20.04,
-      "raw_value": 2.403064474365538,
-      "team": "CHI",
-      "tier": "starter",
-      "value": 10.434421838987618
+      "player": "Braelon Allen",
+      "player_key": 2853,
+      "player_norm": "braelon allen",
+      "pos": "RB",
+      "ppg": 10.173333,
+      "raw_value": 2.5062437099422814,
+      "team": "NYJ",
+      "tier": "bench",
+      "value": 10.857936903622521
     },
     {
       "player": "T.J. Hockenson",
@@ -791,21 +780,32 @@
       "player_norm": "tj hockenson",
       "pos": "TE",
       "ppg": 8.996667,
-      "raw_value": 2.3766666157755476,
+      "raw_value": 2.456666046717263,
       "team": "MIN",
       "tier": "starter",
-      "value": 10.319798866898353
+      "value": 10.643148877625364
     },
     {
-      "player": "Aaron Jones",
-      "player_key": 164,
-      "player_norm": "aaron jones",
-      "pos": "RB",
-      "ppg": 9.9,
-      "raw_value": 2.3411232615618673,
-      "team": "MIN",
-      "tier": "bench",
-      "value": 10.165464950603404
+      "player": "Caleb Williams",
+      "player_key": 1760,
+      "player_norm": "caleb williams",
+      "pos": "QB",
+      "ppg": 20.04,
+      "raw_value": 2.405843105551127,
+      "team": "CHI",
+      "tier": "starter",
+      "value": 10.42296586579403
+    },
+    {
+      "player": "C.J. Stroud",
+      "player_key": 4158,
+      "player_norm": "cj stroud",
+      "pos": "QB",
+      "ppg": 20.033333,
+      "raw_value": 2.395952992856911,
+      "team": "HOU",
+      "tier": "starter",
+      "value": 10.38011838883977
     },
     {
       "player": "Zay Flowers",
@@ -813,10 +813,21 @@
       "player_norm": "zay flowers",
       "pos": "WR",
       "ppg": 11.58,
-      "raw_value": 2.2686779331758373,
+      "raw_value": 2.2641712476372677,
       "team": "BAL",
       "tier": "bench",
-      "value": 9.85089781155758
+      "value": 9.809193115703783
+    },
+    {
+      "player": "Aaron Jones",
+      "player_key": 164,
+      "player_norm": "aaron jones",
+      "pos": "RB",
+      "ppg": 9.9,
+      "raw_value": 2.2360227645381796,
+      "team": "MIN",
+      "tier": "bench",
+      "value": 9.687243900545605
     },
     {
       "player": "Mike Evans",
@@ -824,10 +835,10 @@
       "player_norm": "mike evans",
       "pos": "WR",
       "ppg": 11.476667,
-      "raw_value": 2.134798043179897,
+      "raw_value": 2.1299506507792434,
       "team": "SF",
       "tier": "bench",
-      "value": 9.269573730211937
+      "value": 9.227701872027186
     },
     {
       "player": "Tee Higgins",
@@ -835,10 +846,10 @@
       "player_norm": "tee higgins",
       "pos": "WR",
       "ppg": 11.39,
-      "raw_value": 2.0274269190166203,
+      "raw_value": 2.0223291059201363,
       "team": "CIN",
       "tier": "bench",
-      "value": 8.803354194782392
+      "value": 8.761447158283694
     },
     {
       "player": "Kyle Monangai",
@@ -846,32 +857,32 @@
       "player_norm": "kyle monangai",
       "pos": "RB",
       "ppg": 9.543333,
-      "raw_value": 1.9863325278712598,
+      "raw_value": 1.8840959393647072,
       "team": "CHI",
       "tier": "bench",
-      "value": 8.624916946426723
+      "value": 8.162572039119263
+    },
+    {
+      "player": "Nico Collins",
+      "player_key": 4493,
+      "player_norm": "nico collins",
+      "pos": "WR",
+      "ppg": 11.023333,
+      "raw_value": 1.615179179998134,
+      "team": "HOU",
+      "tier": "bench",
+      "value": 6.997529232649282
     },
     {
       "player": "Tank Bigsby",
       "player_key": 1198,
       "player_norm": "tank bigsby",
       "pos": "RB",
-      "ppg": 9.286667,
-      "raw_value": 1.731174406413548,
+      "ppg": 9.23,
+      "raw_value": 1.575428992436618,
       "team": "PHI",
       "tier": "bench",
-      "value": 7.516986841623211
-    },
-    {
-      "player": "Woody Marks",
-      "player_key": 2901,
-      "player_norm": "woody marks",
-      "pos": "RB",
-      "ppg": 9.196667,
-      "raw_value": 1.6417290791623318,
-      "team": "HOU",
-      "tier": "bench",
-      "value": 7.128603472795
+      "value": 6.825317317767293
     },
     {
       "player": "Jameson Williams",
@@ -879,21 +890,10 @@
       "player_norm": "jameson williams",
       "pos": "WR",
       "ppg": 10.976667,
-      "raw_value": 1.5745540082158191,
+      "raw_value": 1.568687421812553,
       "team": "DET",
       "tier": "bench",
-      "value": 6.836920484345471
-    },
-    {
-      "player": "Nico Collins",
-      "player_key": 4493,
-      "player_norm": "nico collins",
-      "pos": "WR",
-      "ppg": 10.963333,
-      "raw_value": 1.5614931550737188,
-      "team": "HOU",
-      "tier": "bench",
-      "value": 6.780208543107306
+      "value": 6.796110442084362
     },
     {
       "player": "Emanuel Wilson",
@@ -901,32 +901,10 @@
       "player_norm": "emanuel wilson",
       "pos": "RB",
       "ppg": 9.106667,
-      "raw_value": 1.5522956792279028,
+      "raw_value": 1.454036034780076,
       "team": "SEA",
       "tier": "bench",
-      "value": 6.740271893944166
-    },
-    {
-      "player": "Bo Nix",
-      "player_key": 1666,
-      "player_norm": "bo nix",
-      "pos": "QB",
-      "ppg": 19.196667,
-      "raw_value": 1.306187138550326,
-      "team": "DEN",
-      "tier": "starter",
-      "value": 5.671636258487282
-    },
-    {
-      "player": "Jeremiyah Love",
-      "player_key": 171,
-      "player_norm": "jeremiyah love",
-      "pos": "RB",
-      "ppg": 8.833333,
-      "raw_value": 1.280746830019924,
-      "team": "ARI",
-      "tier": "bench",
-      "value": 5.56117109463008
+      "value": 6.299399958034863
     },
     {
       "player": "Sam LaPorta",
@@ -934,43 +912,21 @@
       "player_norm": "sam laporta",
       "pos": "TE",
       "ppg": 7.876667,
-      "raw_value": 1.2566663856918996,
+      "raw_value": 1.3366654778808373,
       "team": "DET",
       "tier": "starter",
-      "value": 5.456610639898543
+      "value": 5.790909065429562
     },
     {
-      "player": "Fernando Mendoza",
-      "player_key": 2499,
-      "player_norm": "fernando mendoza",
+      "player": "Bo Nix",
+      "player_key": 1666,
+      "player_norm": "bo nix",
       "pos": "QB",
-      "ppg": 19.15,
-      "raw_value": 1.2565195809372471,
-      "team": "LV",
-      "tier": "bench",
-      "value": 5.455973194355839
-    },
-    {
-      "player": "Garrett Wilson",
-      "player_key": 2862,
-      "player_norm": "garrett wilson",
-      "pos": "WR",
-      "ppg": 10.593333,
-      "raw_value": 1.233605787757753,
-      "team": "NYJ",
-      "tier": "bench",
-      "value": 5.356478492271624
-    },
-    {
-      "player": "Luther Burden III",
-      "player_key": 2140,
-      "player_norm": "luther burden iii",
-      "pos": "WR",
-      "ppg": 10.57,
-      "raw_value": 1.2150092261904033,
-      "team": "CHI",
-      "tier": "bench",
-      "value": 5.275729777362648
+      "ppg": 19.196667,
+      "raw_value": 1.3020634708698136,
+      "team": "DEN",
+      "tier": "starter",
+      "value": 5.6410008951371164
     },
     {
       "player": "Juwan Johnson",
@@ -978,21 +934,54 @@
       "player_norm": "juwan johnson",
       "pos": "TE",
       "ppg": 7.806667,
-      "raw_value": 1.18666639600794,
+      "raw_value": 1.2666654999445373,
       "team": "NO",
       "tier": "bench",
-      "value": 5.152661482945498
+      "value": 5.487644326780176
     },
     {
-      "player": "Pat Bryant",
-      "player_key": 4571,
-      "player_norm": "pat bryant",
-      "pos": "WR",
-      "ppg": 10.43,
-      "raw_value": 1.108090232269015,
-      "team": "DEN",
+      "player": "Fernando Mendoza",
+      "player_key": 2499,
+      "player_norm": "fernando mendoza",
+      "pos": "QB",
+      "ppg": 19.15,
+      "raw_value": 1.252205213179399,
+      "team": "LV",
       "tier": "bench",
-      "value": 4.811473450877496
+      "value": 5.424997234368012
+    },
+    {
+      "player": "Garrett Wilson",
+      "player_key": 2862,
+      "player_norm": "garrett wilson",
+      "pos": "WR",
+      "ppg": 10.593333,
+      "raw_value": 1.227594463180802,
+      "team": "NYJ",
+      "tier": "bench",
+      "value": 5.3183747340997725
+    },
+    {
+      "player": "Luther Burden III",
+      "player_key": 2140,
+      "player_norm": "luther burden iii",
+      "pos": "WR",
+      "ppg": 10.57,
+      "raw_value": 1.2090045919358379,
+      "team": "CHI",
+      "tier": "bench",
+      "value": 5.237836816648426
+    },
+    {
+      "player": "Jeremiyah Love",
+      "player_key": 171,
+      "player_norm": "jeremiyah love",
+      "pos": "RB",
+      "ppg": 8.833333,
+      "raw_value": 1.1851709922923737,
+      "team": "ARI",
+      "tier": "bench",
+      "value": 5.134581207431997
     },
     {
       "player": "Colston Loveland",
@@ -1000,10 +989,21 @@
       "player_norm": "colston loveland",
       "pos": "TE",
       "ppg": 7.71,
-      "raw_value": 1.0899994171973388,
+      "raw_value": 1.1699985461163886,
       "team": "CHI",
       "tier": "bench",
-      "value": 4.732920753734893
+      "value": 5.068848787795821
+    },
+    {
+      "player": "Pat Bryant",
+      "player_key": 4571,
+      "player_norm": "pat bryant",
+      "pos": "WR",
+      "ppg": 10.43,
+      "raw_value": 1.1021592498570962,
+      "team": "DEN",
+      "tier": "bench",
+      "value": 4.774944888726677
     },
     {
       "player": "Trevor Lawrence",
@@ -1011,32 +1011,21 @@
       "player_norm": "trevor lawrence",
       "pos": "QB",
       "ppg": 18.94,
-      "raw_value": 1.0491155809876596,
+      "raw_value": 1.044222206331066,
       "team": "JAX",
       "tier": "bench",
-      "value": 4.55539776258814
-    },
-    {
-      "player": "Justice Hill",
-      "player_key": 1516,
-      "player_norm": "justice hill",
-      "pos": "RB",
-      "ppg": 8.59,
-      "raw_value": 1.0390713664449986,
-      "team": "BAL",
-      "tier": "bench",
-      "value": 4.511784462696514
+      "value": 4.523941061567922
     },
     {
       "player": "Ladd McConkey",
       "player_key": 2634,
       "player_norm": "ladd mcconkey",
       "pos": "WR",
-      "ppg": 10.28,
-      "raw_value": 1.001811676335712,
+      "ppg": 10.29,
+      "raw_value": 1.0028437940856618,
       "team": "LAC",
       "tier": "bench",
-      "value": 4.34999799032444
+      "value": 4.344675099702216
     },
     {
       "player": "Khalil Shakir",
@@ -1044,10 +1033,10 @@
       "player_norm": "khalil shakir",
       "pos": "WR",
       "ppg": 10.256667,
-      "raw_value": 0.9859948064588635,
+      "raw_value": 0.98022890407727,
       "team": "BUF",
       "tier": "bench",
-      "value": 4.281319062135887
+      "value": 4.246699372992407
     },
     {
       "player": "Patrick Mahomes",
@@ -1055,10 +1044,21 @@
       "player_norm": "patrick mahomes",
       "pos": "QB",
       "ppg": 18.836667,
-      "raw_value": 0.9563553092737842,
+      "raw_value": 0.9513382032095794,
       "team": "KC",
       "tier": "bench",
-      "value": 4.152620469141932
+      "value": 4.121534607140469
+    },
+    {
+      "player": "Justice Hill",
+      "player_key": 1516,
+      "player_norm": "justice hill",
+      "pos": "RB",
+      "ppg": 8.59,
+      "raw_value": 0.9459786056784675,
+      "team": "BAL",
+      "tier": "bench",
+      "value": 4.098314929185461
     },
     {
       "player": "Rome Odunze",
@@ -1066,10 +1066,10 @@
       "player_norm": "rome odunze",
       "pos": "WR",
       "ppg": 10.15,
-      "raw_value": 0.9159762344397155,
+      "raw_value": 0.910348703550738,
       "team": "CHI",
       "tier": "bench",
-      "value": 3.9772892182407413
+      "value": 3.9439535525761444
     },
     {
       "player": "J.J. McCarthy",
@@ -1077,10 +1077,21 @@
       "player_norm": "jj mccarthy",
       "pos": "QB",
       "ppg": 18.76,
-      "raw_value": 0.8912077403454737,
+      "raw_value": 0.886162556823174,
       "team": "NYG",
       "tier": "bench",
-      "value": 3.8697411609777217
+      "value": 3.8391705843165678
+    },
+    {
+      "player": "Jalen Coker",
+      "player_key": 4581,
+      "player_norm": "jalen coker",
+      "pos": "WR",
+      "ppg": 9.9,
+      "raw_value": 0.760010996968242,
+      "team": "CAR",
+      "tier": "bench",
+      "value": 3.2926372716284904
     },
     {
       "player": "Kyren Williams",
@@ -1088,32 +1099,10 @@
       "player_norm": "kyren williams",
       "pos": "RB",
       "ppg": 8.38,
-      "raw_value": 0.8305433371532837,
+      "raw_value": 0.7396498585817104,
       "team": "LAR",
       "tier": "bench",
-      "value": 3.6063283477676795
-    },
-    {
-      "player": "Rico Dowdle",
-      "player_key": 536,
-      "player_norm": "rico dowdle",
-      "pos": "RB",
-      "ppg": 8.37,
-      "raw_value": 0.820614259763776,
-      "team": "PIT",
-      "tier": "bench",
-      "value": 3.563214988530229
-    },
-    {
-      "player": "Jalen Coker",
-      "player_key": 4581,
-      "player_norm": "jalen coker",
-      "pos": "WR",
-      "ppg": 9.883333,
-      "raw_value": 0.7557685739224138,
-      "team": "CAR",
-      "tier": "bench",
-      "value": 3.281646496413144
+      "value": 3.2044255965188984
     },
     {
       "player": "Denzel Boston",
@@ -1121,10 +1110,10 @@
       "player_norm": "denzel boston",
       "pos": "WR",
       "ppg": 9.86,
-      "raw_value": 0.7426556445371248,
+      "raw_value": 0.7375268031864234,
       "team": "CLE",
       "tier": "bench",
-      "value": 3.2247084332814477
+      "value": 3.1952277673399267
     },
     {
       "player": "Tyler Warren",
@@ -1132,21 +1121,21 @@
       "player_norm": "tyler warren",
       "pos": "TE",
       "ppg": 7.27,
-      "raw_value": 0.6499995996771109,
+      "raw_value": 0.7299989543744996,
       "team": "IND",
       "tier": "bench",
-      "value": 2.822383706535693
+      "value": 3.162614455595491
     },
     {
-      "player": "Jordan Mason",
-      "player_key": 2821,
-      "player_norm": "jordan mason",
+      "player": "Rico Dowdle",
+      "player_key": 536,
+      "player_norm": "rico dowdle",
       "pos": "RB",
-      "ppg": 8.18,
-      "raw_value": 0.6319743715108042,
-      "team": "MIN",
+      "ppg": 8.37,
+      "raw_value": 0.7298266261918949,
+      "team": "PIT",
       "tier": "bench",
-      "value": 2.744115796357834
+      "value": 3.161867868770748
     },
     {
       "player": "Bryce Young",
@@ -1154,10 +1143,21 @@
       "player_norm": "bryce young",
       "pos": "QB",
       "ppg": 18.32,
-      "raw_value": 0.5670460432840672,
+      "raw_value": 0.5627019594197618,
       "team": "CAR",
       "tier": "bench",
-      "value": 2.462188460139819
+      "value": 2.4378245206908633
+    },
+    {
+      "player": "Jordan Mason",
+      "player_key": 2821,
+      "player_norm": "jordan mason",
+      "pos": "RB",
+      "ppg": 8.18,
+      "raw_value": 0.543214649144425,
+      "team": "MIN",
+      "tier": "bench",
+      "value": 2.3533985789711753
     },
     {
       "player": "Cameron Ward",
@@ -1165,10 +1165,10 @@
       "player_norm": "cameron ward",
       "pos": "QB",
       "ppg": 18.26,
-      "raw_value": 0.5279918095168953,
+      "raw_value": 0.5238326218752613,
       "team": "TEN",
       "tier": "bench",
-      "value": 2.292609843306121
+      "value": 2.2694287605859884
     },
     {
       "player": "Jared Goff",
@@ -1176,21 +1176,21 @@
       "player_norm": "jared goff",
       "pos": "QB",
       "ppg": 18.246667,
-      "raw_value": 0.5194419114428326,
+      "raw_value": 0.5153260407362634,
       "team": "DET",
       "tier": "bench",
-      "value": 2.255485061954313
+      "value": 2.232575233171086
     },
     {
       "player": "Jordan Addison",
       "player_key": 1344,
       "player_norm": "jordan addison",
       "pos": "WR",
-      "ppg": 9.386667,
-      "raw_value": 0.5019206322438314,
+      "ppg": 9.39,
+      "raw_value": 0.4994501200184628,
       "team": "MIN",
       "tier": "bench",
-      "value": 2.179405364438362
+      "value": 2.163795112244713
     },
     {
       "player": "Tommy DeVito",
@@ -1198,21 +1198,10 @@
       "player_norm": "tommy devito",
       "pos": "QB",
       "ppg": 18.096667,
-      "raw_value": 0.4261022381481411,
+      "raw_value": 0.4225230966529164,
       "team": "NE",
       "tier": "bench",
-      "value": 1.8501919306798218
-    },
-    {
-      "player": "Sean Tucker",
-      "player_key": 4490,
-      "player_norm": "sean tucker",
-      "pos": "RB",
-      "ppg": 7.91,
-      "raw_value": 0.36394267727944857,
-      "team": "TB",
-      "tier": "bench",
-      "value": 1.580286946294661
+      "value": 1.8305199552545595
     },
     {
       "player": "DK Metcalf",
@@ -1220,21 +1209,32 @@
       "player_norm": "dk metcalf",
       "pos": "WR",
       "ppg": 8.973333,
-      "raw_value": 0.32165630397977457,
+      "raw_value": 0.31883511376988094,
       "team": "PIT",
       "tier": "bench",
-      "value": 1.3966739547347085
+      "value": 1.3813068275201386
     },
     {
       "player": "Stefon Diggs",
       "player_key": 71,
       "player_norm": "stefon diggs",
       "pos": "WR",
-      "ppg": 8.93,
-      "raw_value": 0.30394165613606244,
+      "ppg": 8.926667,
+      "raw_value": 0.2999095074996412,
       "team": "WSH",
       "tier": "bench",
-      "value": 1.319754625144433
+      "value": 1.2993143868289665
+    },
+    {
+      "player": "Sean Tucker",
+      "player_key": 4490,
+      "player_norm": "sean tucker",
+      "pos": "RB",
+      "ppg": 7.91,
+      "raw_value": 0.27811198042273366,
+      "team": "TB",
+      "tier": "bench",
+      "value": 1.2048797663181319
     },
     {
       "player": "Carnell Tate",
@@ -1242,10 +1242,10 @@
       "player_norm": "carnell tate",
       "pos": "WR",
       "ppg": 8.766667,
-      "raw_value": 0.23880155239670292,
+      "raw_value": 0.23662801003642583,
       "team": "TEN",
       "tier": "bench",
-      "value": 1.0369077318119737
+      "value": 1.0251564891366607
     },
     {
       "player": "KC Concepcion",
@@ -1253,10 +1253,10 @@
       "player_norm": "kc concepcion",
       "pos": "WR",
       "ppg": 8.74,
-      "raw_value": 0.22839220197627808,
+      "raw_value": 0.22630425358351217,
       "team": "CLE",
       "tier": "bench",
-      "value": 0.9917089639406984
+      "value": 0.9804303135738364
     },
     {
       "player": "Jakobi Meyers",
@@ -1264,32 +1264,10 @@
       "player_norm": "jakobi meyers",
       "pos": "WR",
       "ppg": 8.646667,
-      "raw_value": 0.1924125645889591,
+      "raw_value": 0.19062744277597274,
       "team": "JAX",
       "tier": "bench",
-      "value": 0.8354806487548492
-    },
-    {
-      "player": "Tyrone Tracy Jr.",
-      "player_key": 1483,
-      "player_norm": "tyrone tracy jr",
-      "pos": "RB",
-      "ppg": 7.73,
-      "raw_value": 0.185273727206147,
-      "team": "NYG",
-      "tier": "bench",
-      "value": 0.804482878413351
-    },
-    {
-      "player": "Tyler Allgeier",
-      "player_key": 917,
-      "player_norm": "tyler allgeier",
-      "pos": "RB",
-      "ppg": 7.703333,
-      "raw_value": 0.1588050169690907,
-      "team": "ARI",
-      "tier": "bench",
-      "value": 0.6895522591588283
+      "value": 0.8258657119215643
     },
     {
       "player": "Ted Hurst III",
@@ -1297,10 +1275,21 @@
       "player_norm": "ted hurst iii",
       "pos": "WR",
       "ppg": 8.463333,
-      "raw_value": 0.12358378227413924,
+      "raw_value": 0.12240677147059581,
       "team": "TB",
       "tier": "bench",
-      "value": 0.536617028157945
+      "value": 0.5303095608505205
+    },
+    {
+      "player": "Tyrone Tracy Jr.",
+      "player_key": 1483,
+      "player_norm": "tyrone tracy jr",
+      "pos": "RB",
+      "ppg": 7.73,
+      "raw_value": 0.10142055084872685,
+      "team": "NYG",
+      "tier": "bench",
+      "value": 0.4393898077340119
     },
     {
       "player": "Harrison Wallace III",
@@ -1308,10 +1297,32 @@
       "player_norm": "harrison wallace",
       "pos": "WR",
       "ppg": 8.4,
-      "raw_value": 0.10031116075840063,
+      "raw_value": 0.09934784820212048,
       "team": "ARI",
       "tier": "bench",
-      "value": 0.4355642462685077
+      "value": 0.43041012452621175
+    },
+    {
+      "player": "Dalton Kincaid",
+      "player_key": 3279,
+      "player_norm": "dalton kincaid",
+      "pos": "TE",
+      "ppg": 6.62,
+      "raw_value": 0.07999987671053212,
+      "team": "BUF",
+      "tier": "bench",
+      "value": 0.3465878478516134
+    },
+    {
+      "player": "Tyler Allgeier",
+      "player_key": 917,
+      "player_norm": "tyler allgeier",
+      "pos": "RB",
+      "ppg": 7.703333,
+      "raw_value": 0.0752462423606192,
+      "team": "ARI",
+      "tier": "bench",
+      "value": 0.325993417378036
     },
     {
       "player": "Caleb Douglas",
@@ -1319,10 +1330,21 @@
       "player_norm": "caleb douglas",
       "pos": "WR",
       "ppg": 8.313333,
-      "raw_value": 0.06883677328757659,
+      "raw_value": 0.06816857109636612,
       "team": "MIA",
       "tier": "bench",
-      "value": 0.29889831845105536
+      "value": 0.2953304344817669
+    },
+    {
+      "player": "Xavier Hutchinson",
+      "player_key": 1234,
+      "player_norm": "xavier hutchinson",
+      "pos": "WR",
+      "ppg": 8.306667,
+      "raw_value": 0.06578739855761229,
+      "team": "HOU",
+      "tier": "bench",
+      "value": 0.28501435026383454
     },
     {
       "player": "Justin Herbert",
@@ -1330,10 +1352,10 @@
       "player_norm": "justin herbert",
       "pos": "QB",
       "ppg": 17.436667,
-      "raw_value": 0.054889095543339664,
+      "raw_value": 0.054356147935516935,
       "team": "LAC",
       "tier": "bench",
-      "value": 0.23833566821419394
+      "value": 0.23549011704907444
     },
     {
       "player": "Jayden Daniels",
@@ -1341,32 +1363,10 @@
       "player_norm": "jayden daniels",
       "pos": "QB",
       "ppg": 17.43,
-      "raw_value": 0.051331890520560385,
+      "raw_value": 0.0508330538370614,
       "team": "WSH",
       "tier": "bench",
-      "value": 0.2228898163981521
-    },
-    {
-      "player": "Xavier Hutchinson",
-      "player_key": 1234,
-      "player_norm": "xavier hutchinson",
-      "pos": "WR",
-      "ppg": 8.253333,
-      "raw_value": 0.047280981785378345,
-      "team": "HOU",
-      "tier": "bench",
-      "value": 0.20530023816376491
-    },
-    {
-      "player": "Dalton Schultz",
-      "player_key": 260,
-      "player_norm": "dalton schultz",
-      "pos": "TE",
-      "ppg": 6.66,
-      "raw_value": 0.03999997368640431,
-      "team": "HOU",
-      "tier": "bench",
-      "value": 0.17368514388385012
+      "value": 0.22022682350950243
     },
     {
       "player": "Troy Franklin",
@@ -1406,7 +1406,7 @@
       "player_key": 35,
       "player_norm": "savion williams",
       "pos": "WR",
-      "ppg": 7.826667,
+      "ppg": 7.83,
       "raw_value": 0.0,
       "team": "GB",
       "tier": "waiver",
@@ -1684,6 +1684,17 @@
       "ppg": 0.0,
       "raw_value": 0.0,
       "team": null,
+      "tier": "waiver",
+      "value": 0.0
+    },
+    {
+      "player": "Dalton Schultz",
+      "player_key": 260,
+      "player_norm": "dalton schultz",
+      "pos": "TE",
+      "ppg": 6.41,
+      "raw_value": 0.0,
+      "team": "HOU",
       "tier": "waiver",
       "value": 0.0
     },
@@ -2088,7 +2099,7 @@
       "player_key": 525,
       "player_norm": "mack hollins",
       "pos": "WR",
-      "ppg": 7.57,
+      "ppg": 7.566667,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -2176,7 +2187,7 @@
       "player_key": 568,
       "player_norm": "brandon aiyuk",
       "pos": "WR",
-      "ppg": 3.33,
+      "ppg": 0.0,
       "raw_value": 0.0,
       "team": null,
       "tier": "waiver",
@@ -2187,7 +2198,7 @@
       "player_key": 580,
       "player_norm": "aj dillon",
       "pos": "RB",
-      "ppg": 2.936667,
+      "ppg": 2.986667,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -2429,7 +2440,7 @@
       "player_key": 813,
       "player_norm": "elijah moore",
       "pos": "WR",
-      "ppg": 1.576667,
+      "ppg": 1.536667,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -2484,7 +2495,7 @@
       "player_key": 843,
       "player_norm": "tyler goodson",
       "pos": "RB",
-      "ppg": 0.0,
+      "ppg": 2.506667,
       "raw_value": 0.0,
       "team": "DAL",
       "tier": "waiver",
@@ -2495,7 +2506,7 @@
       "player_key": 855,
       "player_norm": "britain covey",
       "pos": "WR",
-      "ppg": 0.946667,
+      "ppg": 0.923333,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -2671,7 +2682,7 @@
       "player_key": 999,
       "player_norm": "john metchie iii",
       "pos": "WR",
-      "ppg": 3.463333,
+      "ppg": 3.813333,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -2726,7 +2737,7 @@
       "player_key": 1029,
       "player_norm": "treylon burks",
       "pos": "WR",
-      "ppg": 2.52,
+      "ppg": 3.476667,
       "raw_value": 0.0,
       "team": "WSH",
       "tier": "waiver",
@@ -2902,7 +2913,7 @@
       "player_key": 1138,
       "player_norm": "tanner mckee",
       "pos": "QB",
-      "ppg": 13.306667,
+      "ppg": 13.086667,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -2957,7 +2968,7 @@
       "player_key": 1164,
       "player_norm": "keaton mitchell",
       "pos": "RB",
-      "ppg": 2.72,
+      "ppg": 2.716667,
       "raw_value": 0.0,
       "team": "LAC",
       "tier": "waiver",
@@ -3045,7 +3056,7 @@
       "player_key": 1221,
       "player_norm": "kayshon boutte",
       "pos": "WR",
-      "ppg": 0.0,
+      "ppg": 1.733333,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -3067,7 +3078,7 @@
       "player_key": 1242,
       "player_norm": "emari demercado",
       "pos": "RB",
-      "ppg": 0.0,
+      "ppg": 5.92,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -3133,7 +3144,7 @@
       "player_key": 1283,
       "player_norm": "brycen tremayne",
       "pos": "WR",
-      "ppg": 1.233333,
+      "ppg": 1.236667,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -3177,7 +3188,7 @@
       "player_key": 1338,
       "player_norm": "antonio williams",
       "pos": "WR",
-      "ppg": 7.513333,
+      "ppg": 7.89,
       "raw_value": 0.0,
       "team": "WSH",
       "tier": "waiver",
@@ -3311,7 +3322,7 @@
       "pos": "RB",
       "ppg": 0.0,
       "raw_value": 0.0,
-      "team": null,
+      "team": "PHI",
       "tier": "waiver",
       "value": 0.0
     },
@@ -3364,7 +3375,7 @@
       "player_key": 1473,
       "player_norm": "jawhar jordan",
       "pos": "RB",
-      "ppg": 7.543333,
+      "ppg": 7.626667,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -3573,7 +3584,7 @@
       "player_key": 1726,
       "player_norm": "marvin harrison jr",
       "pos": "WR",
-      "ppg": 7.84,
+      "ppg": 7.91,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -3672,7 +3683,7 @@
       "player_key": 1786,
       "player_norm": "jashaun corbin",
       "pos": "RB",
-      "ppg": 2.856667,
+      "ppg": 0.0,
       "raw_value": 0.0,
       "team": "DAL",
       "tier": "waiver",
@@ -3782,7 +3793,7 @@
       "player_key": 1866,
       "player_norm": "mitchell evans",
       "pos": "TE",
-      "ppg": 2.566667,
+      "ppg": 2.673333,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -3804,7 +3815,7 @@
       "player_key": 1873,
       "player_norm": "derius davis",
       "pos": "WR",
-      "ppg": 0.886667,
+      "ppg": 1.87,
       "raw_value": 0.0,
       "team": "LAC",
       "tier": "waiver",
@@ -3826,7 +3837,7 @@
       "player_key": 1885,
       "player_norm": "oronde gadsden ii",
       "pos": "TE",
-      "ppg": 2.13,
+      "ppg": 2.126667,
       "raw_value": 0.0,
       "team": "LAC",
       "tier": "waiver",
@@ -4090,7 +4101,7 @@
       "player_key": 2057,
       "player_norm": "efton chism iii",
       "pos": "WR",
-      "ppg": 0.753333,
+      "ppg": 0.75,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -4255,7 +4266,7 @@
       "player_key": 2161,
       "player_norm": "brevin jordan",
       "pos": "TE",
-      "ppg": 0.0,
+      "ppg": 0.646667,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -4453,7 +4464,7 @@
       "player_key": 2284,
       "player_norm": "foster moreau",
       "pos": "TE",
-      "ppg": 0.553333,
+      "ppg": 0.98,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -4519,7 +4530,7 @@
       "player_key": 2332,
       "player_norm": "jaden bradley",
       "pos": "WR",
-      "ppg": 0.61,
+      "ppg": 1.763333,
       "raw_value": 0.0,
       "team": "WSH",
       "tier": "waiver",
@@ -4739,7 +4750,7 @@
       "player_key": 2515,
       "player_norm": "chris brooks",
       "pos": "RB",
-      "ppg": 4.71,
+      "ppg": 4.726667,
       "raw_value": 0.0,
       "team": "GB",
       "tier": "waiver",
@@ -4805,7 +4816,7 @@
       "player_key": 2580,
       "player_norm": "treveyon henderson",
       "pos": "RB",
-      "ppg": 2.786667,
+      "ppg": 1.883333,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -4849,7 +4860,7 @@
       "player_key": 2609,
       "player_norm": "corey kiner",
       "pos": "RB",
-      "ppg": 2.653333,
+      "ppg": 2.756667,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -5014,7 +5025,7 @@
       "player_key": 2837,
       "player_norm": "eli raridon",
       "pos": "TE",
-      "ppg": 6.093333,
+      "ppg": 6.09,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -5025,7 +5036,7 @@
       "player_key": 2843,
       "player_norm": "tommy tremble",
       "pos": "TE",
-      "ppg": 5.63,
+      "ppg": 6.443333,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -5223,7 +5234,7 @@
       "player_key": 3033,
       "player_norm": "marlin klein",
       "pos": "TE",
-      "ppg": 2.993333,
+      "ppg": 2.063333,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -5322,7 +5333,7 @@
       "player_key": 3139,
       "player_norm": "hunter henry",
       "pos": "TE",
-      "ppg": 6.383333,
+      "ppg": 6.38,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -5534,17 +5545,6 @@
       "ppg": 1.116667,
       "raw_value": 0.0,
       "team": "MIA",
-      "tier": "waiver",
-      "value": 0.0
-    },
-    {
-      "player": "Dalton Kincaid",
-      "player_key": 3279,
-      "player_norm": "dalton kincaid",
-      "pos": "TE",
-      "ppg": 6.62,
-      "raw_value": 0.0,
-      "team": "BUF",
       "tier": "waiver",
       "value": 0.0
     },
@@ -5927,7 +5927,7 @@
       "player_key": 3562,
       "player_norm": "jonathon brooks",
       "pos": "RB",
-      "ppg": 4.703333,
+      "ppg": 4.706667,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -5938,7 +5938,7 @@
       "player_key": 3572,
       "player_norm": "zach ertz",
       "pos": "TE",
-      "ppg": 1.046667,
+      "ppg": 1.04,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -6147,7 +6147,7 @@
       "player_key": 3780,
       "player_norm": "eli stowers",
       "pos": "TE",
-      "ppg": 0.996667,
+      "ppg": 0.99,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -6180,7 +6180,7 @@
       "player_key": 3790,
       "player_norm": "romeo doubs",
       "pos": "WR",
-      "ppg": 7.166667,
+      "ppg": 7.163333,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -6257,7 +6257,7 @@
       "player_key": 3835,
       "player_norm": "keon coleman",
       "pos": "WR",
-      "ppg": 5.163333,
+      "ppg": 5.166667,
       "raw_value": 0.0,
       "team": "BUF",
       "tier": "waiver",
@@ -6279,7 +6279,7 @@
       "player_key": 3855,
       "player_norm": "tre harris",
       "pos": "WR",
-      "ppg": 5.113333,
+      "ppg": 3.226667,
       "raw_value": 0.0,
       "team": "LAC",
       "tier": "waiver",
@@ -6356,7 +6356,7 @@
       "player_key": 3925,
       "player_norm": "jatavion sanders",
       "pos": "TE",
-      "ppg": 0.0,
+      "ppg": 0.2,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -6400,7 +6400,7 @@
       "player_key": 3945,
       "player_norm": "quentin johnston",
       "pos": "WR",
-      "ppg": 6.516667,
+      "ppg": 6.636667,
       "raw_value": 0.0,
       "team": "LAC",
       "tier": "waiver",
@@ -6488,7 +6488,7 @@
       "player_key": 4024,
       "player_norm": "van jefferson",
       "pos": "WR",
-      "ppg": 1.023333,
+      "ppg": 1.656667,
       "raw_value": 0.0,
       "team": "WSH",
       "tier": "waiver",
@@ -6653,7 +6653,7 @@
       "player_key": 4181,
       "player_norm": "tank dell",
       "pos": "WR",
-      "ppg": 7.31,
+      "ppg": 4.96,
       "raw_value": 0.0,
       "team": "HOU",
       "tier": "waiver",
@@ -6752,7 +6752,7 @@
       "player_key": 4222,
       "player_norm": "darren waller",
       "pos": "TE",
-      "ppg": 5.193333,
+      "ppg": 3.696667,
       "raw_value": 0.0,
       "team": "CAR",
       "tier": "waiver",
@@ -6796,7 +6796,7 @@
       "player_key": 4247,
       "player_norm": "chig okonkwo",
       "pos": "TE",
-      "ppg": 5.853333,
+      "ppg": 5.866667,
       "raw_value": 0.0,
       "team": "WSH",
       "tier": "waiver",
@@ -6807,7 +6807,7 @@
       "player_key": 4248,
       "player_norm": "keandre lambertsmith",
       "pos": "WR",
-      "ppg": 0.613333,
+      "ppg": 1.583333,
       "raw_value": 0.0,
       "team": "LAC",
       "tier": "waiver",
@@ -6917,7 +6917,7 @@
       "player_key": 4305,
       "player_norm": "jahan dotson",
       "pos": "WR",
-      "ppg": 5.966667,
+      "ppg": 5.97,
       "raw_value": 0.0,
       "team": "ATL",
       "tier": "waiver",
@@ -7038,7 +7038,7 @@
       "player_key": 4437,
       "player_norm": "makai lemon",
       "pos": "WR",
-      "ppg": 5.953333,
+      "ppg": 5.693333,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -7060,7 +7060,7 @@
       "player_key": 4485,
       "player_norm": "dallas goedert",
       "pos": "TE",
-      "ppg": 5.776667,
+      "ppg": 5.71,
       "raw_value": 0.0,
       "team": "PHI",
       "tier": "waiver",
@@ -7093,7 +7093,7 @@
       "player_key": 4542,
       "player_norm": "kavontae turpin",
       "pos": "WR",
-      "ppg": 3.136667,
+      "ppg": 3.336667,
       "raw_value": 0.0,
       "team": "DAL",
       "tier": "waiver",
@@ -7115,7 +7115,7 @@
       "player_key": 4558,
       "player_norm": "lan larison",
       "pos": "RB",
-      "ppg": 0.0,
+      "ppg": 0.28,
       "raw_value": 0.0,
       "team": "NE",
       "tier": "waiver",
@@ -7159,7 +7159,7 @@
       "player_key": 4602,
       "player_norm": "ty johnson",
       "pos": "RB",
-      "ppg": 4.403333,
+      "ppg": 4.406667,
       "raw_value": 0.0,
       "team": "BUF",
       "tier": "waiver",

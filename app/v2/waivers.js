@@ -105,8 +105,9 @@
     return have <= need;
   }
   // Drop candidates, best first: lowest marginal value; then a kicker / defense; then lower DDF Value, lower market value, name.
-  function dropRanking(roster, shape, key, weights) {
-    const list = roster.filter(r => !isRequiredSpecial(r, roster, shape))
+  // offSpot (optional): a Set of the keys that hold no roster spot (IR, taxi). Dropping one frees nothing, so none is offered (JEG-2196).
+  function dropRanking(roster, shape, key, weights, offSpot) {
+    const list = roster.filter(r => !isRequiredSpecial(r, roster, shape) && !(offSpot && offSpot.has(keyOf(r))))
       .map(row => ({row, marginal: marginalValue(roster, row, shape, key, weights)}));
     // In a view other than DDF Value, a player that view cannot price (no value there) is not offered as a drop while a priced player is.
     const unpriced = r => key !== OUR_KEY && !isNotEvaluated(r) && viewValueOf(r, key) === null;
@@ -117,11 +118,11 @@
       || String(a.row.name).localeCompare(String(b.row.name)) || keyOf(a.row).localeCompare(keyOf(b.row)));
   }
   // The n best drops one after the other (each marginal is recomputed on what is left).
-  function bestDrops(roster, shape, key, n, weights) {
+  function bestDrops(roster, shape, key, n, weights, offSpot) {
     const out = [];
     let left = roster;
     for (let i = 0; i < n; i++) {
-      const ranked = dropRanking(left, shape, key, weights);
+      const ranked = dropRanking(left, shape, key, weights, offSpot);
       if (!ranked.length) break;
       out.push(ranked[0]);
       left = left.filter(r => r !== ranked[0].row);
@@ -195,7 +196,7 @@
     }
     const free = openSlots(roster, ctx.rosterSize);
     const weights = ctx.weights || {};
-    const drop = free > 0 ? null : dropRanking(roster, ctx.shape, key, weights)[0] || null;
+    const drop = free > 0 ? null : dropRanking(roster, ctx.shape, key, weights, ctx.offSpot)[0] || null;
     const leaving = drop ? [drop.row] : [];
     const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, key);
     const fit = teamFit({roster, leaving, arriving: [candidate]}, {shape: ctx.shape, expected: ctx.expected, weights, chartKeys: charts || undefined, z: FIT_Z}, key);
@@ -260,7 +261,7 @@
     const key = (ctx.view || viewFor(VIEW_DEFAULT)).key;
     const out = [];
     pairsOf(valued).forEach(([a, b]) => {
-      const drops = bestDrops(roster, ctx.shape, key, need, weights);
+      const drops = bestDrops(roster, ctx.shape, key, need, weights, ctx.offSpot);
       if (drops.length < need) return;
       const leaving = drops.map(d => d.row);
       const arriving = [a.candidate, b.candidate];

@@ -121,7 +121,8 @@
     const shared = window.DDF && DDF.league && DDF.league.current ? DDF.league.current() : null;
     if (shared && shared.teams && shared.teams.length) {
       const teams = shared.teams.map(t => ({id: String(t.index), name: t.name,
-        keys: (t.players || []).map(p => p && p.key != null ? String(p.key) : null).filter(k => k && ROWS.has(k))}));
+        keys: (t.players || []).map(p => p && p.key != null ? String(p.key) : null).filter(k => k && ROWS.has(k)),
+        offSpot: (t.offSpot || []).map(p => String(p.key))}));   // JEG-2196: on IR or taxi
       const me = Number.isInteger(shared.me) ? teams.findIndex(t => t.id === String(shared.me)) : -1;
       return summarize(shared.source === 'saved' ? 'live' : shared.source === 'link' ? 'pasted' : shared.source, shared.name || 'Your league', teams, me, (shared.settings && +shared.settings.teams) || teams.length);
     }
@@ -240,6 +241,9 @@
   const picked = side => S.mode === 'any' ? S.any[side].slice() : rosterKeys(side).filter(k => S.lg[side].has(k));
   const joinNames = list => list.length < 3 ? (list.join(' and ') || 'No players') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   const joinKeys = keys => joinNames(keys.map(nm));
+  /* JEG-1815 (Jeremy, 2026-12-10: A): a link that fills one side names that side ("you get Jahmyr Gibbs") instead of
+     "No players for Jahmyr Gibbs"; a link with both sides still reads "X for Y". */
+  const prefillText = (g, r) => g.length && !r.length ? 'you give ' + joinKeys(g) : r.length && !g.length ? 'you get ' + joinKeys(r) : joinKeys(g) + ' for ' + joinKeys(r);
   /* The injury flag (injury-flag.js, Jeremy 2026-11-22: a flag, not a stopper): a chip beside a player's name and one
      line under You give / You get. Display only: no pick, check, lineup, chart or value reads it. */
   const injFlag = (k, fr) => (window.DDFInjury && ROWS.get(String(k)) ? window.DDFInjury.flagOf(ROWS.get(String(k)), fr) : null);
@@ -359,7 +363,7 @@
     if (P.give.length || P.get.length) {
       const g = keysOf(P.give), r = keysOf(P.get).filter(k => !g.includes(k));
       S.lg = {give: new Set(g), get: new Set(r)}; S.any = {give: g, get: r};
-      note = (P.partner ? 'Prefilled from Trade & Waiver Recommendations: ' : 'Prefilled: ') + joinKeys(g) + ' for ' + joinKeys(r) + '.';
+      note = (P.partner ? 'Prefilled from Trade & Waiver Recommendations: ' : 'Prefilled: ') + prefillText(g, r) + '.';
       tidyAddress(g, r);
     }
     const unknown = S.any.give.concat(S.any.get).filter(k => rec(k).unknown).map(nm).concat(missing.map(t => 'player ' + t));
@@ -612,9 +616,11 @@
   }
   function suggestion() {
     /* The drop that costs your roster least (live Waivers dropRanking: the smallest loss in weighted worth). */
-    const X = fitBase(), keys = myRosterKeys(), bench = benchSet(), pool = keys.filter(k => bench.has(k)).length ? keys.filter(k => bench.has(k)) : keys;
+    /* A player on IR or taxi is never suggested: dropping one frees no roster spot (JEG-2196). */
+    const off = !anyWaivers() && L.me >= 0 && L.teams[L.me].offSpot || [], own = myRosterKeys(), active = own.filter(k => !off.includes(k));
+    const X = fitBase(), bench = benchSet(), keys = active.length ? active : own, pool = keys.filter(k => bench.has(k)).length ? keys.filter(k => bench.has(k)) : keys;
     if (!X || !pool.length) return null;
-    const roster = rowsOf(keys);
+    const roster = rowsOf(own);
     const loss = k => {
       const r = X.rows.get(k);
       if (!r) return Infinity;
@@ -657,7 +663,7 @@
     const benchKeys = roster.filter(k => bench.has(k)).sort(byLow), starters = roster.filter(k => !bench.has(k)).sort(byLow);
     $('wv-roster').innerHTML = !roster.length ? '' : benchKeys.length ? `<p class="wv-group" aria-hidden="true">Bench · DDF</p>${benchKeys.map(opt).join('')}<p class="wv-group" aria-hidden="true">Starters · DDF</p>${starters.map(opt).join('')}` : `<p class="wv-group" aria-hidden="true">Your roster · DDF</p>${starters.map(opt).join('')}`;
     const avail = availableNow(), n = avail.length, empty = !n;
-    $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} ${W.inLeague ? 'in your league' : 'entered'} · <a href="waivers.html">Manage list</a>`;
+    $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} ${W.inLeague ? 'in your league' : 'entered'} · ${W.inLeague ? '<a href="find.html#sec-waivers">See waiver pickups</a>' : '<a href="waivers.html">Manage list</a>'}`;   // JEG-1765
     $('wv-empty').hidden = !empty; $('wv-filters').hidden = empty; $('wv-adds').hidden = empty;
     if (empty) { $('wv-adds').innerHTML = ''; return; }
     if (!roster.length) { $('wv-filters').hidden = true; $('wv-filter-note').textContent = ''; $('wv-adds').innerHTML = '<li class="wv-meta">Add your roster to see your best adds.</li>'; return; }

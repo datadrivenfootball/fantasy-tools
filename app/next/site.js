@@ -5,6 +5,11 @@
    byte-for-byte). analytics.js checks the kept value against its allow-list. ===== */
 (function(){
   window.DDF = window.DDF || {};
+  /* This page's file name, e.g. "settings.html". The live site drops the ending (/settings), local servers keep it (JEG-2175). */
+  window.DDF.pageFile = function(){
+    var f = location.pathname.split('/').pop() || 'index.html';
+    return f.indexOf('.') < 0 ? f + '.html' : f;
+  };
   if(window.DDF.track) return;
   try{
     var raw = location.search.replace(/^\?/, ''), parts = raw ? raw.split('&') : [], kept = [], tag = null;
@@ -80,27 +85,51 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     /* JEG-1539: DDF.league (ddf-league.js) sets DDF.leagueKnown after it reads the league, so a pasted or saved league counts too. */
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
-      if(/^#s=/.test(location.hash) || sessionStorage.getItem('ddf:league')) return true;
-      /* JEG-1539: the same leagues DDF.league reads, so pages without ddf-league.js (Home, Values, Learn, Build a Trade) show the same nav. */
-      var pasted = JSON.parse(sessionStorage.getItem('ddf:pasted') || 'null');
-      if(pasted && Array.isArray(pasted.teams) && pasted.teams.length) return true;
-      var saved = JSON.parse(localStorage.getItem('ddf.v2.workspaces') || 'null');
-      if(!saved || saved.v !== 1 || !Array.isArray(saved.workspaces)) return false;
-      /* The active saved league only, as DDF.engine.league() reads it. */
-      var ws = saved.workspaces.filter(function(w){ return w && w.id === saved.activeId; })[0] || saved.workspaces[0];
-      return !!(ws && Array.isArray(ws.teams) && ws.teams.length);
+      if(/^#s=/.test(location.hash) || (sessionStorage.getItem('ddf:league') && !DDF.settingsOnly())) return true;
+      return ownTeams();
     }
     catch(e){ return false; }
+  }
+  /* Confirming League settings with no rosters stores a ddf:league with settings only (ddf:link source 'manual'). That is
+     not a league: the nav and Add your league's Next still ask for rosters (JEG-2175). */
+  DDF.settingsOnly = function(){
+    try{
+      var st = JSON.parse(sessionStorage.getItem('ddf:league') || 'null'), info = JSON.parse(sessionStorage.getItem('ddf:link') || 'null');
+      return !!(st && info && info.source === 'manual' && !(Array.isArray(st.teams) ? st.teams : []).some(function(t){ return t && Array.isArray(t.players) && t.players.length; }));
+    }catch(e){ return false; }
+  };
+  /* JEG-1765: a league with teams, as DDF.league.current() reads it; Trade & Waiver Recommendations needs one. */
+  function leagueHasTeams(){
+    if(window.DDF && DDF.leagueKnown === true) return true;
+    try{
+      var raw = sessionStorage.getItem('ddf:league'), st = JSON.parse(raw || 'null');
+      if(!raw && /^#s=/.test(location.hash)) return true;   /* a chat link not read yet; ddf:link applies this again */
+      if(st && Array.isArray(st.teams) && st.teams.length && !DDF.settingsOnly()) return true;
+      return ownTeams();
+    }
+    catch(e){ return false; }
+  }
+  function ownTeams(){
+    /* JEG-1539: the same leagues DDF.league reads, so pages without ddf-league.js (Home, Values, Learn, Build a Trade) show the same nav. */
+    var pasted = JSON.parse(sessionStorage.getItem('ddf:pasted') || 'null');
+    if(pasted && Array.isArray(pasted.teams) && pasted.teams.length) return true;
+    var saved = JSON.parse(localStorage.getItem('ddf.v2.workspaces') || 'null');
+    if(!saved || saved.v !== 1 || !Array.isArray(saved.workspaces)) return false;
+    /* The active saved league only, as DDF.engine.league() reads it. */
+    var ws = saved.workspaces.filter(function(w){ return w && w.id === saved.activeId; })[0] || saved.workspaces[0];
+    return !!(ws && Array.isArray(ws.teams) && ws.teams.length);
   }
   var PRE = [['index.html','Home'],['connect.html','Add your league'],['build.html?mode=any','Quick trade check'],['values.html','Values'],['ai.html','Use with AI'],['learn.html','Learn']];
   /* The home page asks for one thing, so its nav stays short: Values, Learn and the green Get started. */
   var PRE_HOME = [['values.html','Values'],['learn.html','Learn']];
   /* Pick players and Pick trading partners are settings along the way: they live in the step row, not the top nav (Jeremy, 2026-11-06). */
   var POST = [['team.html','Team'],['find.html','Trade &amp; Waiver Recommendations'],['build.html','Build a Trade'],['values.html','Values']];
-  var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
+  /* JEG-1765 (Jeremy, 2026-11-30): one of Waivers / Trade & Waiver Recommendations at a time. Before a league, Waivers;
+     with one, Trade & Waiver Recommendations covers it, so apply() hides Waivers (the page still answers its address). */
+  var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['waivers.html','Waivers'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
   var MENU_POST = [['index.html','Home'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['waivers.html','Waivers'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Paste my league'],['setup.html','Your team'],['settings.html','League settings'],['teams.html','Edit teams']];
   var PAGE_ALIAS = {'waivers.html':'find.html','check.html':'build.html','trade.html':'build.html','compare.html':'build.html'};
-  function file(){ var f = location.pathname.split('/').pop() || 'index.html'; return PAGE_ALIAS[f] || f; }
+  function file(){ var f = DDF.pageFile(); return PAGE_ALIAS[f] || f; }
   /* Values opens a small menu so Buy / Sell and Overrides have a visible way in (Jeremy, 2026-11-06). */
   var VALUE_VIEWS = [['values.html','Chart','Every player ranked by trade value'],['values.html#buy-sell','Buy / Sell','Who to buy and sell on your roster'],['values.html#overrides','Overrides','Set your own value for a player']];
   function valueMenu(cur){
@@ -180,6 +209,11 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var hero = document.querySelector('.hero2 .cta2'), quick = document.querySelector('.hero2 .quickcheck');
     if(hero){ hero.textContent = loaded ? 'Open your team →' : 'Get started →'; hero.setAttribute('href', loaded ? 'team.html' : 'connect.html'); }
     if(quick) quick.hidden = loaded;
+    /* JEG-1765: the page links in headers, menus and footers (static sitemaps too) switch on a league that has teams. An inline display
+       too: styles.css gives .sitemap a display:block, which beats the hidden attribute. */
+    var teams = leagueHasTeams();
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="waivers.html"], footer a[href="waivers.html"], .menu a[href="waivers.html"]')).forEach(function(a){ a.hidden = teams; a.style.display = teams ? 'none' : ''; });
+    Array.prototype.slice.call(document.querySelectorAll('header a[href="find.html"], footer a[href="find.html"], .menu a[href="find.html"]')).forEach(function(a){ a.hidden = !teams; a.style.display = teams ? '' : 'none'; });
   }
   window.DDF = window.DDF || {};
   window.DDF.refreshNav = apply;
@@ -311,6 +345,20 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     say('Select all in the box and copy it.');
     return false;
   };
+})();
+
+/* JEG-1812: the AI section's main button copies one short line that sends the chatbot to the full guide page
+   (built beside this page). The full prompt stays on #copy-prompt for chatbots that can't open links. */
+(function(){
+  window.DDF.aiGuideLine = function(){
+    var u = new URL('ai-instructions.html', location.href); u.search = ''; u.hash = '';
+    return "Please read Data Driven Football's guide for AI assistants at " + u.href +
+      " and use it to help me with my fantasy football league.";
+  };
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('#copy-ai-line'); if(!b) return;
+    window.DDF.copyText(window.DDF.aiGuideLine(), document.getElementById('copy-status'), 'Prompt copied.');
+  });
 })();
 
 /* ===== Chat link state: window.DDF.link =====
@@ -744,7 +792,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /* JEG-1548: a connector link's ?src= tag rides along when connect.html forwards a link to its view's page */
   /* not once this page has counted it (analytics.js sets DDF._srcCounted), so the visit counts once */
   function srcParam(){ var t = DDF._srcCounted ? null : DDF._srcTag; return typeof t === 'string' && /^[a-z0-9_-]{1,40}$/.test(t) ? '?src=' + t : ''; }
-  function isConnectPage(){ return /(^|\/)connect\.html$/.test(location.pathname) || document.body.classList.contains('connect'); }
+  function isConnectPage(){ return DDF.pageFile() === 'connect.html' || document.body.classList.contains('connect'); }
 
   /* Pretty JSON with primitive arrays on one line, so a 12-team block stays readable in a chat. */
   function readable(v, ind){
@@ -1161,17 +1209,17 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var CLEARS = 'This clears your league, its teams, your picked team, the league name and settings, the waivers list and the roster date from this browser.';
   function wipe(opts){
     opts = opts || {};
-    var rm = function(store, k){ try{ store.removeItem(k); }catch(e){} };
+    var rm = function(store, k){ try{ window[store].removeItem(k); }catch(e){} };   /* by name: with storage blocked, reading the property throws */
     if(DDF.link && DDF.link.markConsumed) DDF.link.markConsumed();   /* before ddf:ctxlink goes */
-    KEYS.session.forEach(function(k){ rm(sessionStorage, k); });
+    KEYS.session.forEach(function(k){ rm('sessionStorage', k); });
     try{
       for(var i = sessionStorage.length - 1; i >= 0; i--){
         var k = sessionStorage.key(i);
-        if(k && KEYS.sessionPrefixes.some(function(p){ return k.indexOf(p) === 0; })) rm(sessionStorage, k);
+        if(k && KEYS.sessionPrefixes.some(function(p){ return k.indexOf(p) === 0; })) rm('sessionStorage', k);
       }
     }catch(e){}
-    KEYS.local.forEach(function(k){ rm(localStorage, k); });
-    if(opts.overrides){ KEYS.overridesSession.forEach(function(k){ rm(sessionStorage, k); }); KEYS.overridesLocal.forEach(function(k){ rm(localStorage, k); }); }
+    KEYS.local.forEach(function(k){ rm('localStorage', k); });
+    if(opts.overrides){ KEYS.overridesSession.forEach(function(k){ rm('sessionStorage', k); }); KEYS.overridesLocal.forEach(function(k){ rm('localStorage', k); }); }
     try{ if(/#/.test(location.href)) history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])edit=1(&|$)/, '$1').replace(/[?&]$/, '')); }catch(e){}
     try{ if(DDF.link && DDF.link.clear) DDF.link.clear(); }catch(e){}
     DDF.leagueKnown = false;
@@ -1193,7 +1241,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       if(DDF.track) DDF.track('start-fresh');
       wipe({overrides: dlg.querySelector('#ddf-sf-ov').checked});
       close(true);
-      var onConnect = /(^|\/)connect\.html$/.test(location.pathname);
+      var onConnect = DDF.pageFile() === 'connect.html';
       try{ if(onConnect) location.replace('connect.html'); else location.assign('connect.html'); }catch(e){}
     });
     dlg.addEventListener('click', function(e){ if(e.target === dlg) close(); });
@@ -1264,11 +1312,25 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     return null;
   }
   function savedLeague(){
+    try{ if(!localStorage) return null; }catch(e){ return null; }   // storage blocked: reading the property throws
     var data = json(localStorage, 'ddf.v2.workspaces');
     if(!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.filter(function(w){ return w && w.id === data.activeId; })[0] || data.workspaces[0];
     return ws && Array.isArray(ws.teams) && ws.teams.length ? ws : null;
   }
+  /* The one rule for the typed or pasted league (ddf:pasted), JEG-1806. Every reader asks here: info() below, DDF.viewAs,
+     the Bookmark link, DDF.league (ddf-league.js), setup-entry.js, teams-entry.js and connect.html.
+       pastedLeague()  the record when it is the league in use, else null. Two teams or more: yes. One typed team: only
+                       when no league is saved in this browser, so a half-typed league never hides or renames the saved
+                       one. The record itself stays stored either way, and connect.html still shows what was typed.
+       pastedReady()   it has the two teams "Which team is yours?" needs, so Add your league may move on. */
+  function pastedLeague(){
+    var p = DDF.state && DDF.state.get('pasted', null);
+    if(!p || !Array.isArray(p.teams) || !p.teams.length) return null;
+    return p.teams.length > 1 || !savedLeague() ? p : null;
+  }
+  function pastedReady(){ var p = pastedLeague(); return !!p && p.teams.length > 1; }
+  DDF.pastedLeague = pastedLeague; DDF.pastedReady = pastedReady;
   function info(){
     var out = null;
     try{
@@ -1276,8 +1338,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       if(link && Array.isArray(link.teams) && link.teams.length){
         out = {source: 'link', name: link.name, enteredAt: link.enteredAt, team: link.teams[link.me] && link.teams[link.me].name};
       }
-      var pasted = !out && DDF.state && DDF.state.get('pasted', null);
-      if(pasted && Array.isArray(pasted.teams) && pasted.teams.length){
+      var pasted = !out && pastedLeague();
+      if(pasted){
         out = {source: 'pasted', name: pasted.name, enteredAt: pasted.enteredAt, leagueId: pasted.leagueId, team: pasted.teams[pasted.me] && pasted.teams[pasted.me].name};
       }
       var ws = !out && savedLeague();
@@ -1325,7 +1387,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, Number.isInteger(week) ? 'Week ' + week : null, BASE_TITLE].filter(Boolean).join(' – ');
   }
   function applyTitle(){
-    if(!workspacePage() && !/(^|\/)settings\.html$/.test(location.pathname)) return;
+    if(!workspacePage() && DDF.pageFile() !== 'settings.html') return;
     var t = title(); if(t && document.title !== t) document.title = t;
   }
   /* A big input (rosters read, team confirmed, settings confirmed, a batch of overrides) asks for a bookmark once:
@@ -1431,8 +1493,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         var info = DDF.state.get('link', null) || {};
         out = {source: 'link', names: link.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }), me: link.me, own: info.own};
       }
-      var p = !out && DDF.state && DDF.state.get('pasted', null);
-      if(p && Array.isArray(p.teams) && p.teams.length) out = {source: 'pasted', names: p.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }), me: p.me, own: p.own};
+      var p = !out && DDF.pastedLeague();
+      if(p) out = {source: 'pasted', names: p.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }), me: p.me, own: p.own};
       var s = !out && saved();
       if(s) out = {source: 'saved', names: s.ws.teams.map(function(t, i){ return (t && t.name) || 'Team ' + (i + 1); }),
         me: savedIndex(s.ws, s.ws.myTeamId), own: s.ws.ownTeamId === undefined ? undefined : savedIndex(s.ws, s.ws.ownTeamId)};
@@ -1456,7 +1518,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         var info = DDF.state.get('link', null) || {}; info.own = own; DDF.state.set('link', info);
       }
       else if(r.source === 'pasted'){
-        var p = DDF.state.get('pasted', null); p.me = i; p.own = own; DDF.state.set('pasted', p);
+        var p = DDF.pastedLeague(); p.me = i; p.own = own; DDF.state.set('pasted', p);
         var s = saved();
         if(s && s.ws.id === DDF.state.get('bridgedWs', null) && s.ws.teams[i]){
           s.ws.myTeamId = s.ws.teams[i].id; if(s.ws.teams[own]) s.ws.ownTeamId = s.ws.teams[own].id; writeSaved(s);
@@ -1526,7 +1588,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var ENTRY = ['connect.html', 'setup.html', 'settings.html'];
   function entrySteps(){
     var ol = document.querySelector('ol.entry-steps'); if(!ol) return;
-    var kept = !!(read() || (DDF.leagueMeta && DDF.leagueMeta.info()));
+    var r = read(), kept = r ? r.source !== 'pasted' || DDF.pastedReady() : !!(DDF.leagueMeta && DDF.leagueMeta.info());   /* JEG-1806: one typed team ticks no step */
     Array.prototype.forEach.call(ol.children, function(li, i){
       if(!kept || li.hasAttribute('aria-current') || li.querySelector('a') || !ENTRY[i]) return;
       var a = document.createElement('a'); a.href = ENTRY[i];
@@ -1626,9 +1688,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var table = (DDF.link.table && DDF.link.table(1)) || [], idByKey = {};
     table.forEach(function(row, i){ var k = String(row).split('|')[3]; if(k && idByKey[k] === undefined) idByKey[k] = i; });
     var entry = function(p){ return Number.isInteger(p.id) ? p.id : (p.key && idByKey[String(p.key)] !== undefined ? idByKey[String(p.key)] : p.name); };
-    var pasted = DDF.state.get('pasted', null), ws = DDF.leagueMeta && DDF.leagueMeta.savedLeague();
+    var pasted = DDF.pastedLeague(), ws = DDF.leagueMeta && DDF.leagueMeta.savedLeague();
     var teams = null, me = null, name = null, at = null;
-    if(pasted && Array.isArray(pasted.teams) && pasted.teams.length){
+    if(pasted){
       teams = pasted.teams.map(function(t){ return {name: t.name, players: (Array.isArray(t.players) ? t.players : []).map(entry).filter(function(x){ return x !== undefined && x !== null && x !== ''; })}; });
       me = pasted.me; name = pasted.name; at = pasted.enteredAt;
     } else if(ws){
@@ -1648,7 +1710,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   }
   function shouldShow(){
     if(!linkSettings()) return false;
-    if(isEntry()) return /(^|\/)settings\.html$/.test(location.pathname) && sget(OK_KEY) === '1';
+    if(isEntry()) return DDF.pageFile() === 'settings.html' && sget(OK_KEY) === '1';
     return !!document.querySelector('header nav[aria-label="Main navigation"]') && document.documentElement.getAttribute('data-league') === 'loaded';
   }
   function build(){
@@ -1712,7 +1774,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   function showWant(){
     var w = wantNow();
     if(!w || !hint || !visible || !pop.hidden) return false;
-    if(w.reason === 'settings' && /(^|\/)settings\.html$/.test(location.pathname)) return false;   /* this page moves on; the next one asks */
+    if(w.reason === 'settings' && DDF.pageFile() === 'settings.html') return false;   /* this page moves on; the next one asks */
     sset(DONE_KEY, w.sig);
     hint.querySelector('.ddf-bm-ht').textContent = WANT_TEXT[w.reason] || WANT_TEXT.rosters;
     hint.querySelector('.ddf-bm-go').hidden = false;
@@ -1738,7 +1800,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     paint();
     /* the button takes header room: shorten the league chip again so the header never overflows (375px phones) */
     if(!was && DDF.fitLeagueChip) DDF.fitLeagueChip();
-    if(!was) { check(); if(!showWant() && !(sget(OK_KEY) === '1' && /(^|\/)settings\.html$/.test(location.pathname) && wantNow())) showHint(); }
+    if(!was) { check(); if(!showWant() && !(sget(OK_KEY) === '1' && DDF.pageFile() === 'settings.html' && wantNow())) showHint(); }
   }
   function paint(){
     var label = changed ? 'Bookmark again' : 'Bookmark';
@@ -1791,8 +1853,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /* settings.html: Looks right / Settings saved = confirmed. Record the form's settings in the link state, then show the button. */
   var SC = {'PPR':'ppr','Half PPR':'half_ppr','Standard':'standard'};
   function confirmSettings(){
-    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; };
-    if(!g('scoring')) return;
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; }, ed = document.getElementById('editor');
+    if(!g('scoring') || (ed && ed.inert)) return;   /* inert: the form is not the reader's league yet */
     /* JEG-1571: the QB flex count (lineup-sf, 0-2) replaces the Superflex yes/no; 2 travels as superflexSlots */
     var sfn = Math.max(0, Math.min(2, Number(g('lineup-sf')) || 0));
     var form = {scoring:SC[g('scoring')] || g('scoring'), teams:Number(g('teams')), superflex:sfn > 0,
@@ -1820,7 +1882,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     soon();
   }
   function init(){
-    if(/(^|\/)settings\.html$/.test(location.pathname)){
+    if(DDF.pageFile() === 'settings.html'){
       var f = document.getElementById('editor'), fin = document.getElementById('finish-setup');
       if(f) f.addEventListener('submit', confirmSettings);
       if(fin) fin.addEventListener('click', confirmSettings, true);
@@ -1999,3 +2061,42 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   else { document.addEventListener('DOMContentLoaded', start); window.addEventListener('load', start); }
   window.DDF.startDdfBasisNotice = start;   // learn.html loads its engine later (JEG-1762): learn-engine.js calls this then
 })();
+/*<public>
+// ===== No-values message (JEG-2161). While the engine has no player values for the league in use, every page that shows
+// values says so in its [data-ddf-values-state] element (role="status", in the page from the start, so a screen reader
+// hears the text arrive), and <html data-ddf-no-values> lets styles.css hide the empty charts and lists. The engine's
+// status() owns the words. [data-ddf-values-state="unavailable"] shows that state only (Learn has its own working line).
+// A page load is 'working' for a moment too: that shows only after WAIT ms. =====
+(function(){
+  var WAIT = 400, READY = 'The player values are ready.', timer = 0;
+  function paint(st){
+    var any = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ddf-values-state]'), function(el){
+      var only = el.getAttribute('data-ddf-values-state');
+      if(st.state !== 'ready' && (!only || only === st.state)){
+        any = true;
+        el.removeAttribute('data-done');
+        var text = document.createDocumentFragment();
+        text.append(st.message);
+        if(st.action){
+          var a = document.createElement('a');
+          a.href = st.action.href; a.textContent = st.action.text;
+          text.append(' ', a);
+        }
+        if(el.textContent !== text.textContent) el.replaceChildren(text);   // the same words again are not announced twice
+      } else if(el.textContent){
+        // heard, not seen: the values themselves are back on the page
+        var done = st.state === 'ready' ? READY : '';
+        if(el.textContent !== done) el.textContent = done;
+        el.setAttribute('data-done', '');
+      }
+    });
+    document.documentElement.toggleAttribute('data-ddf-no-values', any);
+  }
+  // The event comes before the engine's rebuild, so a chart is visible again by the time it is measured and drawn.
+  window.addEventListener('ddf-values-state', function(e){
+    clearTimeout(timer);
+    if(e.detail.state === 'working') timer = setTimeout(function(){ paint(e.detail); }, WAIT);
+    else paint(e.detail);
+  });
+})();</public>*/

@@ -24,7 +24,7 @@ Section 7 rules this module checks (files: .html .htm .js .mjs .css .json .map .
     <private>/<public> fences.
 
 Section 7 rules NOT checked here: the file allowlist against the manifest, "no comments in JS, CSS or HTML",
-the players-table-1.json schema, and launch mode (placeholder and noindex).  build_public_site.py owns those.
+the players-table-1.json schema, and noindex on a PR build.  build_public_site.py owns those.
 
 Exceptions (all in one place here, not scattered through the code):
 - Drawing-code files (CHART_EXEMPT_FILES, exact relative paths): "chart" anywhere is allowed.
@@ -53,6 +53,7 @@ Prints one line per finding, then "TOTAL N".  Exit 0 = clean, 1 = findings (prin
 from __future__ import annotations
 
 import html as _html
+import json
 import re
 import sys
 from pathlib import Path
@@ -466,6 +467,15 @@ VOID_TAGS: frozenset[str] = frozenset({"area", "base", "br", "col", "embed", "hr
                                        "param", "source", "track", "wbr"})
 NEVER_BLOCK_TAGS: frozenset[str] = frozenset({"html", "head", "body"})
 
+# The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names pass only in
+# these exact import phrases (review 2026-12-14: a line merely containing "league" or "paste" no longer counts).
+AI_PROMPT_RE = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']?prompt-text\b[^>]*>(.*?)</script\s*>""", re.I | re.S)
+AI_PROMPT_IMPORT_PHRASES: tuple[str, ...] = (
+    "Tell me where it lives: ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID ; "
+    "Yahoo football.fantasysports.yahoo.com/f1/YOURID/starters ; Sleeper: just my username.",
+    "ask me to paste the available players (ESPN Free Agents page, Yahoo Players page)",
+)
+
 # JEG-1907, lead decision 2026-12-14: league-connection and paste-instruction copy outside the import files
 # that may name a platform.  Exact relative path plus exact phrase (as shipped); never a pattern.  A platform
 # name passes only inside one of these phrases, and never next to a value term.
@@ -474,6 +484,8 @@ IMPORT_COPY_ALLOWLIST: dict[str, tuple[str, ...]] = {
     "v2/waivers.js": ('{espn:"ESPN",yahoo:"Yahoo",sleeper:"Sleeper"}',),
     "v2/finder.js": (" on the ESPN page", " on the Yahoo page"),
     "waivers.html": ("Paste the whole Free Agents (ESPN) or Players (Yahoo) page",),
+    # JEG-1812: the same prompt as plain HTML, for a chatbot that runs no scripts; the same two phrases, nothing else.
+    "ai-instructions.html": AI_PROMPT_IMPORT_PHRASES,
 }
 
 # JEG-1907, lead decision 2026-12-14: the user's own league data read by the import scripts (season points
@@ -487,15 +499,6 @@ OWN_LEAGUE_DATA_ALLOWLIST: dict[str, tuple[str, ...]] = {
         "derived:sleeper:league.settings.playoff_week_start-1",
     ),
 }
-
-# The AI prompt block (<script type="text/plain" id="prompt-text">) on any page: platform names pass only in
-# these exact import phrases (review 2026-12-14: a line merely containing "league" or "paste" no longer counts).
-AI_PROMPT_RE = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']?prompt-text\b[^>]*>(.*?)</script\s*>""", re.I | re.S)
-AI_PROMPT_IMPORT_PHRASES: tuple[str, ...] = (
-    "Tell me where it lives: ESPN fantasy.espn.com/football/league/rosters?leagueId=YOURID ; "
-    "Yahoo football.fantasysports.yahoo.com/f1/YOURID/starters ; Sleeper: just my username.",
-    "ask me to paste the available players (ESPN Free Agents page, Yahoo Players page)",
-)
 
 # "Next to a value": a platform name within VALUE_PROXIMITY chars (same text run, across tags and table
 # cells) of these terms is always a hit, in any file, including the import files, blocks and the prompt.
@@ -646,6 +649,8 @@ BANNED_PATTERNS = [
     r"supabase",
     r"github\.io",
     r"fantasy-tools",
+    # Private site domain — the https:// form is caught by url_findings; this catches bare plain-text use
+    r"ddf\.galleryparkholdings\.com",
     # Other private methodology terms (from denycheck DENY and answers_privacy BANNED)
     r"player\s+pool",
     r"virtual\s+partner",
@@ -881,12 +886,29 @@ def chart_findings(name: str, raw: str, suffix: str, pieces: list[Piece] | None 
 # Directory checker
 # ---------------------------------------------------------------------------
 
-def _scanned_files(root: Path):
+# JEG-2161: the public site has to name its own endpoint once, and that address has a banned host and may have a banned
+# word in it. Only the manifest's address, only as one whole quoted string, only in the engine file, is read as filler of
+# the same length. Any other address on that host, any longer one, or the same one anywhere else, is still a finding.
+VALUES_URL_FILE = "ddf-engine-public.js"
+MANIFEST = Path(__file__).resolve().parents[1] / "config" / "public_build" / "manifest.json"
+
+
+def manifest_values_url() -> str | None:
+    return json.loads(MANIFEST.read_text(encoding="utf-8"))["addresses"].get("values_url")
+
+
+def _without_values_url(name: str, raw: str, values_url: str | None) -> str:
+    if not values_url or name != VALUES_URL_FILE:
+        return raw
+    return raw.replace(f'"{values_url}"', f'"{"x" * len(values_url)}"', 1)
+
+
+def _scanned_files(root: Path, values_url: str | None = None):
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
         suffix = path.suffix.lower()
         if path.name.startswith(".") or suffix not in SCANNED_SUFFIXES:
             continue
-        raw = path.read_text(encoding="utf-8", errors="ignore")
+        raw = _without_values_url(_relname(path, root), path.read_text(encoding="utf-8", errors="ignore"), values_url)
         # HTML-decode so &amp;espn; still triggers the whole-text checks; the chart, platform and visible-view
         # checks split the raw file into code / string / visible pieces and decode those themselves.
         yield _relname(path, root), suffix, raw, _html.unescape(raw)
@@ -901,11 +923,11 @@ def css_attr_names(root: Path) -> frozenset[str]:
     return frozenset(names)
 
 
-def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) -> list[str]:
+def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None, values_url: str | None = None) -> list[str]:
     """All findings for a public output directory (dist-public or app/public-preview).
 
     Pass ``columns`` (the build's per-player source columns at 1 dp, keyed by label) to enable
-    fingerprint checking via public_data_schema.
+    fingerprint checking via public_data_schema. ``values_url`` is the build's own endpoint address (_without_values_url).
     """
     import public_data_schema as pds  # resolved via _PIPELINES_DIR in sys.path
 
@@ -913,7 +935,7 @@ def check_dir(root: Path, columns: dict[str, dict[int, float]] | None = None) ->
     css_attrs = css_attr_names(root)
     findings: list[str] = []
 
-    for name, suffix, raw, text in _scanned_files(root):
+    for name, suffix, raw, text in _scanned_files(root, values_url):
         is_data_path = name.startswith("data/")
         pieces = text_pieces(raw, suffix, css_attrs)
 
@@ -959,7 +981,7 @@ _LEGACY_DENY = [
 _LEGACY_DENY_RE = re.compile("|".join(f"(?:{p})" for p in _LEGACY_DENY), re.I)
 
 
-def check_denylist_only(root: Path) -> list[str]:
+def check_denylist_only(root: Path, values_url: str | None = None) -> list[str]:
     """The original public_preview_denycheck.py text rules plus the JEG-1907 chart rule, for app/public-preview/.
 
     Does NOT apply the other public_privacy rules (platform names, URLs, 3dp, fences, schema).
@@ -968,7 +990,7 @@ def check_denylist_only(root: Path) -> list[str]:
     root = Path(root)
     css_attrs = css_attr_names(root)
     findings: list[str] = []
-    for name, suffix, raw, text in _scanned_files(root):
+    for name, suffix, raw, text in _scanned_files(root, values_url):
         if suffix == ".md":
             continue
         for m in _LEGACY_DENY_RE.finditer(text):
@@ -978,6 +1000,62 @@ def check_denylist_only(root: Path) -> list[str]:
                 continue
             findings.append(f"{name}: banned text {m.group(0)!r} at {m.start()}")
         findings += chart_findings(name, raw, suffix, text_pieces(raw, suffix, css_attrs))
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# Launch check (JEG-2163): run by hand before a public deploy, never on a PR build
+# ---------------------------------------------------------------------------
+
+# A plain https address with a dotted host and no trailing slash: pages append "/connect.html" to site_url.
+LAUNCH_ADDRESS = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)*")
+# Where the build writes each address, so one that is stale, cut short or in the wrong field is not taken for it.
+LAUNCH_PLACES = {
+    "site_url": ("ai-instructions.html", "{}/connect.html"),
+    "tool_url": ("ai-instructions.html", "{}"),
+    "skill_url": ("ai-instructions.html", "{}"),
+    "values_url": (VALUES_URL_FILE, '"{}"'),
+}
+PRIVATE_HOST = re.compile(r"https://ddf\.galleryparkholdings\.com(?![\w.-])")
+ANY_PLACEHOLDER = re.compile(r"\[public [^\]\n]{1,60} address\]", re.I)
+ROBOTS_NOINDEX = 'name="robots" content="noindex'
+
+
+def _plain_forms(raw: str) -> str:
+    """The text as written, plus with entities, JSON escapes and tags undone, so none of them hides a placeholder."""
+    text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), _html.unescape(raw))
+    return "\n".join(" ".join(t.split()) for t in (raw, text, re.sub(r"<[^>]+>", "", text)))
+
+
+def launch_findings(root: Path, manifest_path: Path | None = None) -> list[str]:
+    """What must be true before `root` goes public. Every address in the manifest is real and stands where the build
+    writes it, so a build made before it was set or changed fails; no placeholder is left; and the noindex switch
+    matches the manifest."""
+    m = json.loads((manifest_path or MANIFEST).read_text(encoding="utf-8"))
+    files = {_relname(p, root): p.read_text(encoding="utf-8", errors="ignore")
+             for p in sorted(root.rglob("*")) if p.is_file()}
+    findings: list[str] = []
+    for key, (place, form) in LAUNCH_PLACES.items():
+        url = m["addresses"].get(key)
+        if not url:
+            findings.append(f"launch: addresses.{key} is unset")
+        elif not LAUNCH_ADDRESS.fullmatch(str(url)):
+            findings.append(f"launch: addresses.{key} is not a plain https address without a trailing slash: {url!r}")
+        elif PRIVATE_HOST.match(url):
+            findings.append(f"launch: addresses.{key} is the private site: {url}")
+        elif not re.search(re.escape(form.format(url)) + r"(?![\w./-])", files.get(place, "")):
+            findings.append(f"launch: addresses.{key} ({url}) is not in {place}; build again")
+    worded = {" ".join(v.split()) for v in m["placeholders"].values() if v.strip()}
+    for name, raw in files.items():
+        plain = _plain_forms(raw)
+        for text in sorted({v for v in worded if v in plain} | set(ANY_PLACEHOLDER.findall(plain))):
+            findings.append(f"{name}: placeholder {text!r} is left")
+        if name == "404.html" and not m["noindex"]:
+            continue   # its source asks not to be indexed whatever the switch says
+        if name.endswith(".html") and (ROBOTS_NOINDEX in raw) != bool(m["noindex"]):
+            findings.append(f"{name}: noindex does not match the manifest ({m['noindex']})")
+    if ("X-Robots-Tag: noindex" in files.get("_headers", "")) != bool(m["noindex"]):
+        findings.append(f"_headers: noindex does not match the manifest ({m['noindex']})")
     return findings
 
 
@@ -994,6 +1072,11 @@ def main(argv: list[str] | None = None, legacy: bool = False) -> int:
     )
     parser.add_argument("dir", help="Path to the public output directory to scan.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Accepted for compatibility; no effect.")
+    parser.add_argument("--values-url", help="The public endpoint's address the engine file may name "
+                        "(default: addresses.values_url in config/public_build/manifest.json).")
+    parser.add_argument("--launch", action="store_true",
+                        help="Before a public deploy: also fail on an address that is unset, not real or not in the "
+                             "built files, on a placeholder left, and on noindex not matching the manifest.")
     args = parser.parse_args(argv)
 
     root = Path(args.dir)
@@ -1001,7 +1084,10 @@ def main(argv: list[str] | None = None, legacy: bool = False) -> int:
         print(f"error: did not run: not a directory: {root}", file=sys.stderr)
         return 2
     try:
-        findings = check_denylist_only(root) if legacy else check_dir(root)
+        values_url = args.values_url or manifest_values_url()
+        findings = check_denylist_only(root, values_url) if legacy else check_dir(root, values_url=values_url)
+        if args.launch:
+            findings += launch_findings(root)
     except Exception as exc:  # noqa: BLE001 — a crash must read as "did not run" (2), never as findings (1)
         print(f"error: did not run: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2

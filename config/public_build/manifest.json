@@ -1,17 +1,19 @@
 {
  "v": 1,
  "lane": "C2",
- "about": "JEG-1908 public page build: what dist-public ships (docs/public-build-spec.md sections 1, 3 and 5; how-to docs/public-build.md). pages and files come from app/next/, v2_files from app/v2/, generated and dist_files from the built dist/. pending names what a later lane (C2, C3) still has to fence: a pending page does not ship yet; a pending file may ship (a shipped page loads it) but is left out of the source-name scan until its lane clears it, so the build is not launch-ready while pending is non-empty.",
+ "about": "JEG-1908 public page build: what dist-public ships (docs/public-build-spec.md sections 1, 3 and 5; how-to docs/public-build.md). pages and files come from app/next/ (a page in derived is written from the named public page instead), v2_files from app/v2/, generated and dist_files from the built dist/. pending names what a later lane (C2, C3) still has to fence: a pending page does not ship yet; a pending file may ship (a shipped page loads it) but is left out of the source-name scan until its lane clears it, so the build is not launch-ready while pending is non-empty.",
  "noindex": true,
  "addresses": {
   "site_url": null,
   "tool_url": null,
-  "skill_url": null
+  "skill_url": null,
+  "values_url": null
  },
  "placeholders": {
   "site_url": "[public site address]",
   "tool_url": "[public DDF tool address]",
-  "skill_url": "[public DDF skill address]"
+  "skill_url": "[public DDF skill address]",
+  "values_url": ""
  },
  "pages": [
   "index.html",
@@ -28,8 +30,12 @@
   "setup.html",
   "teams.html",
   "ai.html",
+  "ai-instructions.html",
   "compare.html"
  ],
+ "derived": {
+  "ai-instructions.html": "ai.html"
+ },
  "files": [
   "site.js",
   "styles.css",
@@ -77,6 +83,7 @@
   "ddf-value-link.js",
   "finder.js",
   "namesearch.js",
+  "qb-pool-note.js",
   "player-status-rule.js",
   "team-summary.js",
   "trade.js",
@@ -103,7 +110,8 @@
   "assets/howto/slides/yahoo-rosters-1-click-clean.jpg",
   "assets/howto/slides/yahoo-rosters-2-select-clean.jpg",
   "assets/howto/slides/yahoo-rosters-3-paste-clean.jpg",
-  "404.html"
+  "404.html",
+  "sleeper-players.json"
  ],
  "pinned": {
   "learn/posts/manifesto.md": "766b741eb3a29bd10d0432a8c93d5ec304e76cd8660a883f5714e588ec6308e8"

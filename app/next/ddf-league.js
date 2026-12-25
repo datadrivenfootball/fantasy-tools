@@ -11,7 +11,8 @@
  *                                   A settings-only state confirmed by hand (ddf:link source 'manual', no teams) is
  *                                   not a league here; the confirmed settings already went to the engine.
  *   2 sessionStorage ddf:pasted     connect/setup (JEG-1538): {v:1, teams:[{name, players:[{name,key,pos,..}] | count,
- *                                   unmatched}], me}
+ *                                   unmatched}], me}; read through DDF.pastedLeague() (site.js): one typed team is the
+ *                                   league only when no league is saved
  *   3 localStorage ddf.v2.workspaces the active saved league (read only; source 'saved', never copied into ddf:pasted)
  * Nothing here writes ddf:league or ddf:pasted, except setSettings() on a link league (DDF.link.update, as asked).
  *
@@ -21,7 +22,8 @@
  *   ready            Promise<current()>, after DDF.engine.ready and DDF.link.ready (link decode); a link's settings applied
  *   current()        {name, source:'link'|'pasted'|'saved', settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
  *                     me:index|null, teams:[{index, name, players:[record | {name, key:null, pos, unpriced:true}],
- *                     unmatched:[{line|name, reason}], count}], waivers:[record], waiversFromLink:boolean} or null
+ *                     unmatched:[{line|name, reason}], count, notHeld?}], waivers:[record], waiversFromLink:boolean,
+ *                     sizeKnown:boolean (the league or the reader gave the roster size, JEG-2167)} or null
  *                     (record = DDF.engine record; waivers = state.waivers when the link has them, else every priced
  *                     player on no roster, "available players", best DDF Value first)
  *   applySettings()  the league's settings -> DDF.engine.apply (only a link league carries settings); true when changed
@@ -60,7 +62,7 @@
   var CAP = 1.25, STRONG = 1.10, AVERAGE = 0.90, EDGE = 1.15;
   var POS_ROWS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"];
-  var PASTED = "ddf:pasted", WS_KEY = "ddf.v2.workspaces";
+  var WS_KEY = "ddf.v2.workspaces";
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var F = function () { return window.TradeValueFinder; };
   var listeners = [], cache = null, started = false;
@@ -110,29 +112,69 @@
     return {name: String(st.name || (st.league && st.league.name) || "Your league"), source: "link", manual: !!(info && info.source === "manual"),
       settings: st.settings || null, me: Number.isInteger(st.me) && teams[st.me] ? st.me : null, teams: teams, linkWaivers: waivers};
   }
+  // JEG-1759: what on a team holds no roster spot: players on IR or taxi (slot IR / IR+ / TAXI), and unmatched lines that are on IR
+  // or were read as a player too (a kicker's or defense's line; league-paste.js inferSettings drops the same repeats). Roster moves
+  // change the players, never the lines, so the lines are counted as read and the players after the moves (JEG-1773, build()).
+  function onIr(e) { return /^(?:IR|TAXI)/i.test(String((e && e.slot) || "")); }
+  function linesNotHeld(list, unmatched) {
+    var lines = {};
+    list.forEach(function (e) { if (e && e.line) lines[e.line] = 1; });
+    return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && ((u.line && lines[u.line]) || onIr(u)); }).length;
+  }
+  function notHeld(t) { return (t.linesNotHeld || 0) + t.players.filter(function (p) { return t.offSpot.indexOf(p) >= 0; }).length; }
+  // JEG-2196: the team's players on IR or taxi, by record, for find-engine.js entriesOf: they are never the drop of a pickup.
+  // -> {players, offSpot}
+  function rosterOf(list, ix) {
+    var off = [], recs = list.map(function (e) {
+      var rec = resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix);
+      if (onIr(e)) off.push(rec);
+      return rec;
+    });
+    return {players: dedupe(recs), offSpot: off};
+  }
+  // JEG-2167: does the settings' roster size come from the league or the reader? true: the import gave the lineup, the paste
+  // showed the whole lineup, or the reader changed a spot count. false: the standard roster nobody changed, even if the reader
+  // confirmed it (a 15-spot reader clicks through too; the QB flex spot alone says nothing of the size), or a link, whose teams
+  // leave out kickers and defenses. A saved league keeps the counts as rosterRead (setup-entry.js); one saved before that has
+  // none and is judged on its settings. Read by find-engine.js openSpots.
+  function sizeKnown(source, rec) {
+    if (source === "link") return false;
+    if (rec && rec.importSettings && rec.importSettings.roster) return true;
+    var read = (rec && (rec.rosterRead || (rec.pasteSettings && rec.pasteSettings.roster))) || {}, keys = SLOT_KEYS.concat(["K", "DST"]);
+    if (keys.every(function (k) { return Number.isInteger(read[k]); })) return true;
+    var base = DDF.engine.defaultRoster ? DDF.engine.defaultRoster() : null, now = DDF.engine.settings().roster;
+    return !!base && !!now && keys.some(function (k) { return now[k] !== (Number.isInteger(read[k]) ? read[k] : base[k]); });
+  }
   function fromPasted(ix) {
-    var p = DDF.state ? DDF.state.get("pasted", null) : readJSON(sessionStorage, PASTED);
-    if (!p || !Array.isArray(p.teams) || !p.teams.length) return null;
+    var p = DDF.pastedLeague ? DDF.pastedLeague() : null;   // site.js: the one rule for when the pasted league counts (JEG-1806)
+    if (!p) return null;
     var teams = p.teams.map(function (t, i) {
       var list = Array.isArray(t && t.players) ? t.players : [];
-      return {index: i, name: String((t && t.name) || ("Team " + (i + 1))),
-        players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })),
-        unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0)};
+      var own = rosterOf(list, ix);
+      return {index: i, name: String((t && t.name) || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot,
+        unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
+        linesNotHeld: linesNotHeld(list, t && t.unmatched)};
     });
-    return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null};
+    return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p)};
   }
   function fromSaved(ix) {
+    try { if (!localStorage) return null; } catch (e) { return null; }   // storage blocked: reading the property throws
     var data = readJSON(localStorage, WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; });
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var me = null;
     var teams = ws.teams.map(function (t, i) {
-      if (String(t.id) === String(ws.myTeamId)) me = i;
+      t = t || {};   // a damaged saved league still loads
+      if (t.id && String(t.id) === String(ws.myTeamId)) me = i;
       var list = Array.isArray(t.entries) ? t.entries : [];
-      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })), unmatched: [], count: list.length};
+      var own = rosterOf(list, ix);
+      // JEG-2197: lines that matched no player still hold a spot. unlisted (setup-entry.js) lists them; a league saved before it has the paste's own count.
+      var extra = Array.isArray(t.unlisted) ? t.unlisted.length : t.provenance && t.provenance.unresolved;
+      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length,
+        unlisted: Number.isInteger(extra) && extra > 0 ? extra : 0};
     });
-    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null};
+    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws)};
   }
   // The league's settings in the link format; a pasted or saved league has none of its own, so they are the engine's.
   function engineSettings() {
@@ -165,7 +207,9 @@
       var add = String(mv.add), drop = mv.drop === null || mv.drop === undefined ? null : String(mv.drop);
       var rec = DDF.engine.player(add);
       if (drop !== null && mine.players.some(function (p) { return !p.unpriced && p.key === drop; })) {
-        mine.players = mine.players.filter(function (p) { return p.unpriced || p.key !== drop; });
+        var stays = function (p) { return p.unpriced || p.key !== drop; };
+        mine.players = mine.players.filter(stays);
+        if (mine.offSpot) mine.offSpot = mine.offSpot.filter(stays);   // added back later, the player holds a spot
         rostered.delete(drop);
         if (lg.linkWaivers) { var dr = DDF.engine.player(drop); if (dr && dr.ddf !== null && !lg.linkWaivers.some(function (w) { return w.key === drop; })) lg.linkWaivers.push(dr); }
       }
@@ -186,10 +230,12 @@
     var rostered = new Set();
     lg.teams.forEach(function (t) { t.players.forEach(function (p) { if (!p.unpriced) rostered.add(p.key); }); });
     applyMoves(lg, rostered);
+    lg.teams.forEach(function (t) { if (t.offSpot) t.notHeld = notHeld(t); });
     var waivers = lg.linkWaivers || ix.recs.filter(function (r) { return r.ddf !== null && !rostered.has(r.key); })
       .sort(function (a, b) { return b.ddf - a.ddf || a.key.localeCompare(b.key); });
     var value = {name: lg.name, source: lg.source, settings: lg.source === "link" && lg.settings ? lg.settings : engineSettings(),
-      me: lg.me, teams: lg.teams, waivers: waivers, waiversFromLink: !!lg.linkWaivers};
+      me: lg.me, teams: lg.teams, waivers: waivers, waiversFromLink: !!lg.linkWaivers,
+      sizeKnown: lg.sizeKnown === undefined ? sizeKnown(lg.source) : lg.sizeKnown};
     cache = {value: value};
     return value;
   }
@@ -420,7 +466,8 @@
   function getList(key) { var v = DDF.state ? DDF.state.get(key, []) : []; return Array.isArray(v) ? v.map(String) : []; }
   function setList(key, list) { if (DDF.state) DDF.state.set(key, (list || []).map(String)); }
 
-  var ready = Promise.all([DDF.engine.ready, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(function () {
+  /*<public>// JEG-2161: settingsReady is the league and its settings, without waiting for the player values; ready waits for both.
+  </public>*/var /*<private>*/ready = Promise.all([DDF.engine.ready/*</private>*//*<public>settingsReady = Promise.all([DDF.engine.leagueReady</public>*/, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(function () {
     started = true;
     cache = null;
     applySettings();
@@ -431,10 +478,11 @@
     syncNav(cur);
     return cur;
   });
-  ready.catch(function (e) { console.error(e); });
+  /*<public>var ready = settingsReady.then(function () { return DDF.engine.ready; }).then(function () { return build(); });
+  </public>*/ready.catch(function (e) { console.error(e); });
 
   DDF.league = {
-    ready: ready,
+    ready: ready,/*<public> settingsReady: settingsReady,</public>*/
     current: function () { return started ? build() : null; },
     applySettings: applySettings,
     setSettings: setSettings,

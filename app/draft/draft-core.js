@@ -19,7 +19,10 @@
 //   price]], overrides: {playerKey: DDF Value}, pie: "per_team" (the unit the
 //   overrides are in, JEG-1745), ourFactor: "personal"|"room",
 //   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
-//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
+//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js),
+//   snake (only in a snake draft, JEG-1959): {draftType: "snake", draftOrder:
+//   [team index per round-1 slot], thirdRoundReversal}; picks then run in
+//   draft order with price 0}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
 //   scoringLabel, notes}
@@ -207,6 +210,18 @@
       analystRanksPaste: "", manualTargets: {}, manualFades: {} };
   }
 
+  // Round-1 order: team indices, each team once. Anything else becomes the
+  // order of the team list.
+  function normalizeDraftOrder(order, nTeams) {
+    var list = [], seen = {};
+    for (var i = 0; i < nTeams; i += 1) list.push(i);
+    var ok = Array.isArray(order) && order.length === nTeams && order.every(function (t) {
+      if (list.indexOf(t) === -1 || seen[t]) return false;
+      return (seen[t] = true);
+    });
+    return ok ? order.slice() : list;
+  }
+
   function normalizeState(s) {
     var league = normalizeLeague(s && s.league);
     var seen = Object.create(null), picks = [];
@@ -240,6 +255,15 @@
       if (!T && typeof require === "function") T = require("./draft-tendencies.js");
       var tend = T ? T.normalizeDrafts(s.tend) : [];
       if (tend.length) out.tend = tend;
+    }
+    // Snake draft (JEG-1959): kept only when draftType is "snake", so an
+    // auction state is exactly what it was before. The field survives a link
+    // round trip whether the snake flag is on or off (the flag gates the
+    // board display, not the state). Picks still use [key, team, price]
+    // shape with price 0; the team is set by pick order, not by the user.
+    if (s && s.snake && s.snake.draftType === "snake") {
+      out.snake = { draftType: "snake", draftOrder: normalizeDraftOrder(s.snake.draftOrder, league.teams.length),
+        thirdRoundReversal: !!s.snake.thirdRoundReversal };
     }
     return out;
   }

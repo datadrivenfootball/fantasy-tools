@@ -109,7 +109,8 @@
 
   /* JEG-2102: what each projection gives one player in DDF Value, read from the engine's own list of the sources it
      averaged for him (ddfByVersion.blended.sources), so the shown sum has the engine's divisor.
-       value  averaged at its adjusted value
+       value  averaged at its adjusted value; lastListed = the date Razzball dropped him after, while his last
+              number is kept (3 days, JEG-2174), or absent
        zero   averaged as 0: it prices his position but does not project him (JEG-2081)
        held   not averaged: held for the week, or our hold on this one number (rz_held)
        none   not averaged for another reason (it does not price the position, or whether he is held is unknown) */
@@ -117,7 +118,11 @@
     return PROJECTIONS.filter(function (s) { return inputs.indexOf(s) >= 0 || heldInputs.indexOf(s) >= 0; }).map(function (s) {
       var adj = sources[s] ? sources[s].adjusted : null;
       if (heldInputs.indexOf(s) >= 0) return { source: s, state: 'held', value: null, week: true };
-      if (averaged.indexOf(s) >= 0) return adj === null ? { source: s, state: 'zero', value: 0 } : { source: s, state: 'value', value: adj };
+      if (averaged.indexOf(s) >= 0) {
+        if (adj === null) return { source: s, state: 'zero', value: 0 };
+        var last = s === 'razzball' && !earlier ? row.rz_carried_from : null;
+        return last ? { source: s, state: 'value', value: adj, lastListed: last } : { source: s, state: 'value', value: adj };
+      }
       if (s === 'razzball' && row.rz_held && !earlier) return { source: s, state: 'held', value: null, week: false };
       return { source: s, state: 'none', value: null };
     });
@@ -584,14 +589,23 @@
     var b = C.getBasis ? C.getBasis() : null;
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
+  /* JEG-1774: when assets/comparison-sources-data.json cannot be fetched, the engine never becomes ready and
+     ddf-engine.js gives up only after 60 seconds. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
+     that rejects the moment the detail asset has exhausted all its attempts. We race it against E.ready so the
+     error box appears immediately — no polling timer, no multiple-timer risk from repeated load() calls. */
+  function readyOrDataFailure(ready) {
+    var P = window.TradeValueProductData;
+    var fail = P && P.detailFailed ? P.detailFailed : null;
+    return fail ? Promise.race([ready, fail]) : ready;
+  }
   function load(settings) {
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return boot().then(function (E) { return E.ready; }).then(function (C) {
+    </public>*/return boot().then(function (E) { return readyOrDataFailure(E.ready); }).then(function (C) {
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
-      if (settings) applyHere(C, settings);
+      if (settings) applyHere(C, settings);/*<public> else { appliedKey = null; E.endVisit(); }</public>*/
       /*<private>*/var snap = snapshot();
       snap.readerBasis = readerBasisLabel(E);
       return snap;/*</private>*//*<public>return whenReady(E).then(function () {

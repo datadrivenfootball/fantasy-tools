@@ -107,7 +107,17 @@
     activeSnapshotId: null,
     freshness: null,         // JEG-432 R5 buildSourceFreshness() at load
     loadStatus: {},          // JEG-484: asset name -> {ok, error, attempts}
+    detailFailed: null,      // JEG-1774: Promise that rejects when the detail asset exhausts all attempts
+    detailFailedReject: null, // resolver for detailFailed
   };
+
+  // JEG-1774: a stable promise that rejects the moment the detail asset has permanently failed
+  // (all attempts exhausted). Created once so callers can race it without polling.
+  (function () {
+    state.detailFailed = new Promise(function (_, reject) { state.detailFailedReject = reject; });
+    // Prevent unhandled-rejection noise from callers who race it but succeed on E.ready.
+    state.detailFailed.catch(function () {});
+  }());
 
   // ---------- Fetch helpers ----------
 
@@ -165,6 +175,11 @@
       } catch (err) {
         status.error = err && err.message ? err.message : String(err);
       }
+    }
+    // JEG-1774: mark permanently failed so callers can detect exhaustion without recounting retries.
+    status.failed = true;
+    if (name === "detail" && state.detailFailedReject) {
+      state.detailFailedReject(new Error("engine data file " + name + " failed: " + status.error));
     }
     throw new Error(status.error);
   }
@@ -294,6 +309,8 @@
         rz_ppg: player.rz_ppg || null,
         // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null.
         rz_held: player.rz_held || null,
+        // JEG-2174: Razzball no longer lists him; its number for him is the one from this date (kept 3 days).
+        rz_carried_from: player.rz_carried_from || null,
         cbsros_ppg: player.cbsros_ppg || null,
         ecr_ppg: player.ecr_ppg || null,
         blend_ppg: player.blend_ppg || null,
@@ -865,11 +882,12 @@
   }
 
   // getLoadStatus(): JEG-484 read-only load outcome per asset, e.g.
-  // {assets: {detail: {ok, error, attempts}}}. Available before init finishes (and after it fails).
+  // {assets: {detail: {ok, error, attempts, failed}}}. Available before init finishes (and after it fails).
+  // JEG-1774: `failed` is true when all attempts are exhausted and the asset is permanently unavailable.
   function getLoadStatus() {
     const assets = {};
     Object.entries(state.loadStatus).forEach(([name, status]) => {
-      assets[name] = { ok: status.ok, error: status.error, attempts: status.attempts };
+      assets[name] = { ok: status.ok, error: status.error, attempts: status.attempts, failed: status.failed || false };
     });
     return { assets };
   }
@@ -1002,6 +1020,7 @@
     getProviderInfo,
     getMissingSources,
     getLoadStatus,
+    get detailFailed() { return state.detailFailed; },   // JEG-1774: Promise that rejects when detail asset fails
     // Constants exported so consumers stop redefining them locally.
     SOURCE_KEYS,
     ADJUSTED_INDEXED_KEYS,
@@ -1040,6 +1059,7 @@
     getProviderInfo,
     getMissingSources,
     getLoadStatus,
+    get detailFailed() { return state.detailFailed; },   // JEG-1774: Promise that rejects when detail asset fails
     handle: () => publicHandle,
     SOURCE_KEYS,
     ADJUSTED_INDEXED_KEYS,

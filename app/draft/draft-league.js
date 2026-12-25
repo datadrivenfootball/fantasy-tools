@@ -15,7 +15,10 @@
 //   {platform, leagueId, name, teams:[{name, budget}], budget, minBid,
 //    slots:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN},
 //    scoring:{pass_yds,pass_tds,ints,rush_yds,rush_tds,rec,rec_yds,rec_tds,fum_lost},
-//    scoringLabel, notes:[]}
+//    scoringLabel, notes:[],
+//    draft (fromSleeper, fromEspn): {type: "snake"|"linear"|"auction"|"", order:
+//      [team index per round-1 pick] or null, reversal: third round reversed,
+//      note: why there is no order, or what to check}}
 //
 // Plain GETs only: no cookies, tokens, or custom auth headers are ever sent.
 (function (root) {
@@ -213,6 +216,55 @@
     return slots;
   }
 
+  // An order is used only when it names every team exactly once.
+  function _fullOrder(order, n) {
+    var seen = {};
+    return n > 0 && order.length === n && order.every(function (t) {
+      if (!(t >= 0 && t < n) || seen[t]) return false;
+      return (seen[t] = true);
+    }) ? order : null;
+  }
+
+  // Sleeper's draft: draft_order is {user id: slot}; slot_to_roster_id, when
+  // the answer has it, also covers rosters nobody has claimed. teams[i] is
+  // rosterList[i]. reversal_round 3 is third-round reversal.
+  function _sleeperDraft(draft, rosterList, n) {
+    var d = draft || {}, set = d.settings || {}, order = [], reversal = Number(set.reversal_round) || 0;
+    var out = { type: String(d.type || ""), order: null, reversal: reversal === 3, note: "" };
+    if (out.type !== "snake") {
+      if (out.type === "linear") out.note = "Sleeper has this as a linear draft (the same order every round), which this board does not do.";
+      return out;
+    }
+    var bySlot = {}, byUser = d.draft_order || {}, bySlotRoster = d.slot_to_roster_id || {};
+    rosterList.forEach(function (r, i) {
+      [r.owner_id].concat(Array.isArray(r.co_owners) ? r.co_owners : []).forEach(function (u) {
+        var slot = u == null ? 0 : Number(byUser[String(u)]);
+        if (slot > 0 && bySlot[slot] === undefined) bySlot[slot] = i;
+      });
+    });
+    Object.keys(bySlotRoster).forEach(function (slot) {
+      rosterList.forEach(function (r, i) { if (String(r.roster_id) === String(bySlotRoster[slot])) bySlot[slot] = i; });
+    });
+    for (var s = 1; s <= n; s++) order.push(bySlot[s] === undefined ? -1 : bySlot[s]);
+    out.order = _fullOrder(order, n);
+    if (!out.order) out.note = Object.keys(bySlot).length ? "Sleeper's draft order does not cover every team yet." : "The draft order is not set on Sleeper yet.";
+    else if (reversal && reversal !== 3) out.note = "Sleeper reverses round " + reversal + ", which this board does not do.";
+    return out;
+  }
+
+  // ESPN's draft: pickOrder lists team ids. With orderType DRAFT_START the
+  // order is drawn when the draft begins, so until then pickOrder is a
+  // placeholder and is not used.
+  function _espnDraft(draftS, jsonTeams) {
+    var type = String(draftS.type || "").toLowerCase(), out = { type: type, order: null, reversal: false, note: "" };
+    if (type !== "snake") return out;
+    if (draftS.orderType === "DRAFT_START") { out.note = "ESPN draws this league's order when the draft starts."; return out; }
+    var ids = jsonTeams.map(function (t) { return String(t && t.id); });
+    out.order = _fullOrder((Array.isArray(draftS.pickOrder) ? draftS.pickOrder : []).map(function (id) { return ids.indexOf(String(id)); }), ids.length);
+    if (!out.order) out.note = "The draft order is not set on ESPN yet.";
+    return out;
+  }
+
   // Convert Sleeper API responses to the league shape.
   // lg: /v1/league/<id>; users: /v1/league/<id>/users;
   // drafts: /v1/league/<id>/drafts
@@ -285,6 +337,7 @@
 
     return {
       platform: "sleeper",
+      draft: _sleeperDraft(draftArr[0], rosterList, n),
       leagueId: String(lg.league_id || ""),
       name: lg.name || "",
       teams: teams,
@@ -395,6 +448,7 @@
 
     return {
       platform: "espn",
+      draft: _espnDraft(draftS, Array.isArray(json.teams) ? json.teams : []),
       leagueId: json.id !== undefined ? String(json.id) : null,
       name: settings.name || "",
       teams: teams,

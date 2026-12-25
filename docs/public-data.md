@@ -12,7 +12,7 @@ written.
 | File | Keys, in order | Rows |
 |---|---|---|
 | `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice, ddf_basis` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json`; `ddf_basis` is `"charts"` or `"projections"`, the family DDF Value averages at the default cell (JEG-2063) |
-| `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers) |
+| `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers), `status` (JEG-1814: the roster status the Find a player card names, such as `Injured reserve`; null for an active or unknown one, and for one the bake inferred) |
 | `<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` |
 
 - One row per priced player (DDF Value is a number), zero and negative values included, so the public player list
@@ -27,7 +27,8 @@ written.
 
 `pipelines/answer_tables.cjs --profile public --prior 1` (Q4 A: the same script, grid and pipeline path as `/answers/`,
 whose output is unchanged). Per cell it runs get-values' own path (`league.ts` mapLeague, `pipeline.ts` planWeek and
-buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` priorBlock for the week before.
+buildPipelineInput, `value-model.js` runValuePipeline), then `analysis.ts` priorBlock for the week before. The table itself
+is made in `get-values/public-cell.ts`, which the public endpoint's `op=cell` uses too (JEG-2161).
 
 | Field | Rule | Precision |
 |---|---|---|
@@ -80,7 +81,7 @@ feeds it. `grid.json` says so: `mkt_basis: "projections"` and `notice`, a source
 `app/next/ddf-engine-public.js`. Same `window.DDF.engine` API as v9's stand-in, without position emphasis, with
 `tradeAgreement` and `status()`. `apply()` loads `data/<cell>.json` for the settings (cell id rule
 `<scoring>-<teams>-sf<n>-q<n>w<n>f<n>-b<n>`, RB 2 and TE 1). Off-grid settings call the hook
-`window.DDF.publicServer.cell({settings})` (JEG-1906 builds the endpoint; the stub answers null) with status
+`window.DDF.publicServer.cell({settings, week, ddfBasis})` (`op=cell`, `docs/public-endpoint.md`; null while no address is set) with status
 `working` ("Working out the numbers", also `data-ddf-values` on `<html>` and a `ddf-values-state` event) and no values
 meanwhile; a null answer leaves status `unavailable`. Trade Agreement comes only from `publicServer.agreement`.
 
@@ -115,7 +116,8 @@ unchanged (the mean VORP of the four charts that have one), except that since JE
 out") a held chart is left out, as `ddf` does. On the projections basis it is the mean
 VORP of the projections version's own inputs (`ddfByVersion.projections.sources`), the sources `ddf` averages then:
 every current, not hidden projection that prices the position, one whose list does not reach him counting 0
-(projections are never missing; lead 2026-12-22; in `ddf` too since JEG-2081, Jeremy 2026-12-22, "Count it as 0"). A projection held for
+(projections are never missing; lead 2026-12-22; in `ddf` too since JEG-2081, Jeremy 2026-12-22, "Count it as 0"; a player
+Razzball drops keeps his last number for 3 days first, JEG-2174). A projection held for
 him (Razzball's `rz_held`, JEG-555, JEG-611) is skipped, not 0, and so is one whose holds are unknown
 (docs/methodology.md, JEG-1992).
 Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22), which on the projections basis means

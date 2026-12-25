@@ -35,8 +35,20 @@ site.
 
 **When holds start and end.** When a hold starts, ends or changes stage, the
 pulse dispatches the chain. The chain's completion re-runs the pulse, which
-sees the same holds, so the cycle stops there. A hold lasts while the pulse
-reports it.
+sees the same holds, so the cycle stops there. A change of level (amber to red)
+or scope for the same reason dispatches it too (JEG-2183). A hold lasts while
+the pulse reports it.
+
+**Two owners on one source (JEG-2182).** The chain, the value check and the
+pulse share one field, `validationHold`, and the strictest hold stands: red
+beats amber, and no `hold_level` means red. Each chain run decides the chain's
+holds first, then the value check's, then the pulse's
+(`pipelines/fidelity_hold.py`). The first two are always red, so the pulse's
+hold is written only where neither of them holds the source, and releasing it
+uncovers nothing. The chain status shows the hold in force; `fidelity_holds`
+lists only the pulse's holds that are in force. The severity of a chain hold
+there is the age of the kept section (amber up to one week), raised to red when
+the pulse asks for red. On the page every chain hold is red.
 
 **A hold and the build it lands on (JEG-2152).** The pulse measures the live
 page, and the chain applies its holds to the build that replaces it.

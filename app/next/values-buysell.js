@@ -141,7 +141,7 @@ function hlNote(){const n=$('bs-hlnote');if(!hlName||hlFind()){n.hidden=true;ret
   :league?hlName+' is not on the Buy or Sell lists: '+(yours?'the charts do not rate this player above DDF Value.':'DDF Value does not rate this player above the charts.')
   :'Add your league to see whether '+hlName+' is a sell. The Buy list shows players DDF Value rates above the charts.';/*</private>*//*<public>const cl=p&&CONS[p.cons]?CONS[p.cons][0]:null;
 n.textContent=!p?hlName+' is not on the watchlist: DDF Value does not price this player'+(league?' on a team in your league.':'.')
-  :league?hlName+' is not on the watchlist: his Agreement is '+(cl||'not shown')+' this week.'
+  :league?hlName+' is not on the watchlist: their Agreement is '+(cl||'not shown')+' this week.'
   :'Add your league to see whether '+hlName+' is on your watchlist. The list shows players with Low Agreement.';</public>*/
  n.hidden=false}
 function renderLists(){

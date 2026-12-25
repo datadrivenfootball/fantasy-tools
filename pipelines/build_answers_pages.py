@@ -44,7 +44,9 @@ CACHE = ROOT / "build" / "answers-cache"
 TABLE_INPUTS = ("assets/value-model.js", "assets/comparison-sources-data.json", "assets/lineup-parameters.json",
                 "index.html")
 CODE_INPUTS = ("pipelines/answer_tables.cjs", "pipelines/answers_privacy.py", "pipelines/build_answers_pages.py",
-               "supabase/functions/get-values/league.ts", "supabase/functions/get-values/pipeline.ts")
+               "supabase/functions/get-values/league.ts", "supabase/functions/get-values/pipeline.ts",
+               # JEG-2161: the shared cell run and rounding the table script imports (with what it imports).
+               "supabase/functions/get-values/public-cell.ts", "supabase/functions/get-values/public-profile.ts")
 
 # The build checks every table's columns against the sources (a stride over the sorted files would always land on the
 # same bench size; review of #1396).

@@ -68,7 +68,7 @@ import hashlib
 import json
 import subprocess
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -417,6 +417,30 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
 
 # ------------------------------------------------------------------ supabase
 
+# JEG-2174: Razzball snapshots from this date on carry the players it dropped in the 3 days
+# before (lib/latest_save.py), as the import does. Older dates were priced and saved without
+# the rule: re-deriving them would only replace kept versions of frozen weeks.
+RZ_CARRY_SINCE = "2026-12-24"
+
+
+def carry_dropped_razzball(rows: list[dict]) -> list[dict]:
+    """`rows` of every saved Razzball date, plus each date's carried players as rows of that
+    date. A date's own rows include its earlier saves, which is day 0 of the same rule."""
+    from lib.latest_save import CARRY_DAYS, carried_rows  # noqa: PLC0415
+    by_date: dict[str, list[dict]] = {}
+    for r in rows:
+        by_date.setdefault(str(r["razzball_snapshot_date"])[:10], []).append(r)
+    out = list(rows)
+    for day in sorted(d for d in by_date if d >= RZ_CARRY_SINCE):
+        first = (date.fromisoformat(day) - timedelta(days=CARRY_DAYS)).isoformat()
+        before = [r for d, day_rows in by_date.items() if first <= d < day for r in day_rows]
+        listed = by_date[day]
+        out += [{**r, "razzball_snapshot_date": listed[0]["razzball_snapshot_date"],
+                 "source_content_date": None, "pulled_at": None}
+                for r in carried_rows(listed, before, day)]
+    return out
+
+
 def fetch_supabase() -> tuple[list[dict], list[dict]]:
     import sbclient  # the CI shim (pipelines/gh_sbclient.py) or Muse's client
 
@@ -466,8 +490,9 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     snaps: dict = {}
     for src, table, date_col in (("razzball", "razzball_projections", "razzball_snapshot_date"),
                                  ("cbsros", "cbs_ros_projections", "cbs_snapshot_date")):
-        for r in paged(table, f"player_key,{date_col},source_content_date,pulled_at,"
-                              "per_game_standard,per_game_half_ppr,per_game_ppr", "id"):
+        rows = paged(table, f"player_key,{date_col},source_content_date,pulled_at,"
+                            "per_game_standard,per_game_half_ppr,per_game_ppr", "id")
+        for r in carry_dropped_razzball(rows) if src == "razzball" else rows:
             s = snaps.setdefault((src, r[date_col]), {"src": src, "snap": r[date_col], "cd": None,
                                                       "pulled_at": None, "ppg": {}})
             s["cd"] = max(filter(None, [s["cd"], r.get("source_content_date")]), default=None)

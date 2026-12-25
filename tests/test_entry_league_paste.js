@@ -45,6 +45,41 @@ fs.readdirSync(LIVE_DIR).filter(f => f.endsWith(".txt")).sort().forEach(f => {
   });
 });
 
+// JEG-2198: players a rosters page lists on IR are marked; the lines, counts and settings read are as they were
+const marks = res => res.teams.map(t => t.players.concat(t.unmatched).filter(p => p.slot).map(p => (p.name || p.line) + " " + p.slot));
+["espn-league-rosters.txt", "espn-league-rosters-split-record.txt", "sleeper-league-rosters.txt", "yahoo-league-rosters.txt"].forEach(f => {
+  test(`IR players are marked: ${f}`, () => {
+    const res = LP.read(fs.readFileSync(path.join(LIVE_DIR, f), "utf8"), LIVE_ROWS);
+    assert.deepStrictEqual(marks(res).flat(), ["Deebo Samuel Sr. IR", "Zach Charbonnet IR"], "an empty IR slot marks nobody");
+  });
+});
+["yahoo-12team-superflex.txt", "espn-10team.txt"].forEach(f => {
+  test(`IR players are marked, one per team, and the settings read do not change: ${f}`, () => {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "fixtures", "paste_defaults", f), "utf8"), res = LP.read(text, TABLE_ROWS);
+    assert.deepStrictEqual(marks(res).map(m => m.length), res.teams.map(() => 1));
+    assert.deepStrictEqual(LP.inferSettings(text, {teams: res.teams.map(t => Object.assign({}, t, {players: t.players.map(p => Object.assign({}, p, {slot: ""}))}))}), res.pasteSettings);
+    const named = LP.readWithNames(text, res.teams.map(t => t.name), TABLE_ROWS);
+    assert.deepStrictEqual(marks(named), marks(res), "the edit-names path marks the same players");
+  });
+});
+test("IR as an injury status, or a page without a label on every row, marks nobody", () => {
+  const two = rows => LP.read(["Alpha (5-1-0)", ...rows, "", "Beta (4-2-0)", "QB", "Josh Allen", "BN", "Bijan Robinson", "BN", "Derrick Henry"].join("\n"), TABLE_ROWS);
+  const status = two(["Jordan Love", "IR", "Saquon Barkley", "CeeDee Lamb"]);   // IR is Jordan Love's status
+  assert.strictEqual(status.teams[0].players.length, 3);
+  assert.deepStrictEqual(marks(status), [[], []]);
+  const labelled = two(["QB", "Jordan Love", "IR", "GB - QB", "BN", "Saquon Barkley", "PHI - RB", "BN", "CeeDee Lamb"]);   // a status on a labelled row
+  assert.strictEqual(labelled.teams[0].players.length, 3);
+  assert.deepStrictEqual(marks(labelled), [[], []]);
+  // a row without a label under a player whose status is IR or NA: the status is not that row's label
+  ["IR", "NA"].forEach(st => {
+    const gap = two(["QB", "Jordan Love", "RB", "Saquon Barkley", st, "Kyren Williams", "WR", "CeeDee Lamb"]);
+    assert.strictEqual(gap.teams[0].players.length, 4);
+    assert.deepStrictEqual(marks(gap), [[], []], st + " is Saquon Barkley's status");
+  });
+  const slots = two(["QB", "Jordan Love", "GB - QB", "TAXI", "Saquon Barkley", "PHI - RB", "NA", "CeeDee Lamb"]);
+  assert.deepStrictEqual(marks(slots), [["Saquon Barkley TAXI", "CeeDee Lamb IR"], []]);
+});
+
 // 2. redesign fixtures, real pastes included
 const DIR = path.join(ROOT, "tests", "fixtures", "entry_paste");
 const PLAYERS = JSON.parse(fs.readFileSync(path.join(DIR, "players.expect.json"), "utf8"));

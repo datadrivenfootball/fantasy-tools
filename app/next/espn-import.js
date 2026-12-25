@@ -133,7 +133,7 @@
       var name = teamName(t, i), key = name.toLowerCase(), k = 2;
       while (used[key]) { name = Array.from(name).slice(0, 36).join("") + " (" + k++ + ")"; key = name.toLowerCase(); }
       used[key] = 1;
-      var lines = [];
+      var lines = [], slots = {};   /* JEG-2198: a player in the IR slot holds no roster spot */
       ((t.roster && t.roster.entries) || []).forEach(function (e) {
         var p = e && e.playerPoolEntry && e.playerPoolEntry.player;
         if (!p) return;
@@ -141,9 +141,12 @@
         if (!pos) return;   /* defensive players (IDP), punters, head coaches: not valued, and not matched by name alone */
         if (pos === "DEF") { if (team) lines.push(team + " Defense DEF"); return; }
         var full = String(p.fullName || [p.firstName, p.lastName].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
-        if (full) lines.push(full + (pos ? " " + pos : "") + (team ? " " + team : ""));
+        if (!full) return;
+        var line = full + (pos ? " " + pos : "") + (team ? " " + team : "");
+        lines.push(line);
+        if (e.lineupSlotId === SLOT.IR) slots[line] = "IR";
       });
-      return {name: name, text: lines.join("\n")};
+      return {name: name, text: lines.join("\n"), slots: slots};
     });
   }
 

@@ -44,6 +44,9 @@ STORED_SELECT = ("player_key,player_norm,pos,team,per_game_standard,per_game_hal
 # Every row of one save carries the save's pulled_at; a date re-saved in place
 # keeps rows of players dropped since, which the newest save supersedes.
 SAVE_STAMP = "pulled_at"
+# JEG-2174: a player Razzball dropped keeps his last number for 3 days, on the chart
+# too (lib/latest_save.py). Only this source has the rule.
+CARRIES_DROPPED = True
 CHART_DECIMALS = 1
 
 URL = "https://football.razzball.com/projections-{pos}-restofseason/"
