@@ -348,6 +348,8 @@ seeded and two real league rosters (PR for JEG-1639).
   `why` = the reason (empty on the public build, which shows only the status). Put it after the priced hits; a priced
   player wins a shared name.
 - On a roster such a player holds a spot and shows as "Not priced". `ddf-league.js` resolves the entry by key first.
+- `ddf-league.js` keeps `key: null` for such a player, so nothing that values a team counts them, and puts the real key in
+  `heldKey` (JEG-2218). Build a Trade's Add from waivers reads it to offer the player as a drop, never one on IR or taxi.
 - League paste and the Sleeper/ESPN import do not read the list. Their matcher (`extractPlayers`) drops an unknown QB, RB,
   WR or TE line without reporting it (JEG-2216).
 
