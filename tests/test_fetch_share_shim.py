@@ -1,12 +1,14 @@
 """JEG-2201: FETCH_SHARE_SHIM retry behavior.
 
-Five cases:
-1. 500 then success: a retry after an HTTP error gets a fresh request and succeeds.
-2. Hang then success: a retry after the caller aborts (pre-headers hang) gets a fresh request and succeeds.
-3. Body-stall abort: abort fires after headers arrive (done=true inside shim); entry must still be cleared
-   so the retry makes a new request. This is the likeliest real hang for a 2.3 MB file.
-4. Shared download: several scripts requesting the same file cause exactly one network request.
-5. Abort isolation: a caller whose signal aborts does not cause other waiters to fail.
+The first request for a file breaks and the next one works. A retry must make a new request after:
+1. an HTTP 500;
+2. a connection cut partway through the file (a 200 whose body never completes, with no abort at all);
+3. a stall partway through the file, ended by the caller's timeout;
+4. a hang before the headers, ended by the caller's timeout.
+And a working file is still downloaded once for all callers, one caller's abort does not fail the others, and an
+abort after the file arrived costs at most one more download.
+
+2 to 4 use a real server: Playwright's route.fulfill cannot send half a file.
 """
 from __future__ import annotations
 
@@ -31,29 +33,70 @@ PAGE_HTML = (
 ).encode()
 
 
+PAYLOAD = b'{"ok": true, "pad": "' + b"x" * 200_000 + b'"}'
+
+
 @contextlib.contextmanager
 def _serve_shim():
-    """Serve PAGE_HTML on a random localhost port; yield the base URL."""
+    """Serve PAGE_HTML and /cut.json, /stall.json and /hang.json, whose first request breaks that way.
+
+    Yields the base URL and the list of .json paths requested, in order."""
+    requests: list[str] = []
+    done = threading.Event()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            path = self.path.split("?")[0]
+            body, kind = PAGE_HTML, "text/html; charset=utf-8"
+            broken = None
+            if path.endswith(".json"):
+                broken = path.strip("/")[:-len(".json")] if path not in requests else None
+                requests.append(path)
+                body, kind = PAYLOAD, "application/json"
+            if broken == "hang":
+                done.wait(30)
+                return
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(PAGE_HTML)))
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(PAGE_HTML)
+            if broken in ("cut", "stall"):
+                self.wfile.write(body[: len(body) // 2])
+                self.wfile.flush()
+                if broken == "stall":
+                    done.wait(30)
+                self.close_connection = True
+                return
+            self.wfile.write(body)
 
         def log_message(self, *args):
             pass
 
-    server = socketserver.TCPServer(("127.0.0.1", 0), Handler)
-    port = server.server_address[1]
-    t = threading.Thread(target=server.serve_forever, daemon=True)
-    t.start()
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.shutdown()
+    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler) as server:
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_address[1]}", requests
+        finally:
+            done.set()
+            server.shutdown()
+
+
+# product-data.js fetchJSON in short: a time limit that covers the file too, then another attempt.
+ATTEMPTS_JS = """async ([path, limit]) => {
+    const once = () => new Promise((resolve, reject) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => { ctrl.abort(); reject(new Error("timed out")); }, limit);
+        fetch(path, {signal: ctrl.signal}).then(r => r.json()).then(resolve, reject).finally(() => clearTimeout(timer));
+    });
+    const began = performance.now();
+    let first = null;
+    try { await once(); } catch (e) { first = e.name; }
+    await new Promise(r => setTimeout(r, 100));
+    let second = null;
+    try { second = (await once()).ok; } catch (e) { second = e.name; }
+    return {first, second, ms: performance.now() - began};
+}"""
 
 
 class FetchShareShimTest(unittest.TestCase):
@@ -75,7 +118,7 @@ class FetchShareShimTest(unittest.TestCase):
 
     def test_http_error_then_success_retries_fresh(self):
         """A 500 then a success: the retry makes a new request and gets the data."""
-        with _serve_shim() as base, self.sync_playwright() as p:
+        with _serve_shim() as (base, _requests), self.sync_playwright() as p:
             browser = self._launch_browser(p)
             page = browser.new_page(viewport={"width": 1024, "height": 768})
             call_count = []
@@ -104,89 +147,47 @@ class FetchShareShimTest(unittest.TestCase):
             self.assertEqual(len(call_count), 2, "must have made 2 network requests")
             browser.close()
 
-    def test_abort_then_success_retries_fresh(self):
-        """Caller aborts before headers arrive; retry makes a new request and succeeds.
-
-        The route handler blocks on a threading.Event, which is safe because Playwright
-        calls route handlers on a background thread separate from page.evaluate().
-        """
-        with _serve_shim() as base, self.sync_playwright() as p:
+    def _retry_after(self, name, limit_ms):
+        with _serve_shim() as (base, requests), self.sync_playwright() as p:
             browser = self._launch_browser(p)
-            page = browser.new_page(viewport={"width": 1024, "height": 768})
-            call_count = []
-            released = threading.Event()
-
-            def handler(route):
-                call_count.append(1)
-                if len(call_count) == 1:
-                    # Hold the first request until released (simulates a hang).
-                    released.wait(timeout=10)
-                    route.fulfill(status=200, content_type="application/json", body='{"first":true}')
-                else:
-                    route.fulfill(status=200, content_type="application/json", body='{"second":true}')
-
-            page.route("**/hang.json*", handler)
+            page = browser.new_page()
             page.goto(base + "/")
-
-            # Fetch with an AbortController; abort after the request is in-flight.
-            aborted = page.evaluate("""async () => {
-                var ctrl = new AbortController();
-                var fetchPromise = fetch('/hang.json', { signal: ctrl.signal });
-                await new Promise(r => setTimeout(r, 150));
-                ctrl.abort();
-                try { await fetchPromise; return false; } catch(e) { return e.name === 'AbortError'; }
-            }""")
-            released.set()  # unblock the route handler thread
-
-            self.assertTrue(aborted, "first call should be aborted")
-
-            # Retry: shared entry was deleted by the abort, so a new request is made.
-            result = page.evaluate("""async () => {
-                var r = await fetch('/hang.json');
-                return await r.json();
-            }""")
-            self.assertIn("second", result, "retry should get a fresh response")
-            self.assertGreaterEqual(len(call_count), 2, "must have made at least 2 network requests")
+            result = page.evaluate(ATTEMPTS_JS, [f"/{name}.json", limit_ms])
             browser.close()
+        self.assertIsNotNone(result["first"], "the first attempt must fail")
+        self.assertIs(result["second"], True, f"the retry must load the file, got {result['second']}")
+        self.assertEqual(requests, [f"/{name}.json"] * 2)
+        return result["ms"]
 
-    def test_body_stall_abort_clears_entry(self):
-        """Abort fires after headers arrive (done=true); entry must still be deleted.
+    def test_connection_cut_partway_retries_fresh(self):
+        self.assertLess(self._retry_after("cut", 5000), 4000, "the cut itself fails the attempt, not the time limit")
 
-        Sequence: fetch resolves (outer Promise settles, done=true), then ctrl.abort()
-        fires synchronously. Without the fix the abort handler returns early (done guard)
-        and the shared entry is kept; the retry gets the same (stalled) response clone.
-        With the fix the delete runs before the done guard.
-        """
-        with _serve_shim() as base, self.sync_playwright() as p:
+    def test_stall_partway_retries_fresh(self):
+        # Well under the 20 s that Chrome holds a second request for the same address without cache: "reload".
+        self.assertLess(self._retry_after("stall", 1500), 6000)
+
+    def test_hang_before_headers_retries_fresh(self):
+        self.assertLess(self._retry_after("hang", 1500), 6000)
+
+    def test_abort_after_the_file_arrived_costs_one_download(self):
+        with _serve_shim() as (base, requests), self.sync_playwright() as p:
             browser = self._launch_browser(p)
-            page = browser.new_page(viewport={"width": 1024, "height": 768})
-            call_count = []
-
-            def handler(route):
-                call_count.append(1)
-                route.fulfill(status=200, content_type="application/json", body='{"n":' + str(len(call_count)) + '}')
-
-            page.route("**/bstall.json*", handler)
+            page = browser.new_page()
             page.goto(base + "/")
-
-            result = page.evaluate("""async () => {
-                var ctrl = new AbortController();
-                // Await the response — by the time this resumes, done=true inside the shim.
-                var r1 = await fetch('/bstall.json', { signal: ctrl.signal });
-                // Abort post-headers (simulating a body-read timeout).
+            oks = page.evaluate("""async () => {
+                const ctrl = new AbortController();
+                const out = [(await (await fetch("/late.json", {signal: ctrl.signal})).json()).ok];
                 ctrl.abort();
-                // Let any pending microtasks settle.
-                await new Promise(res => setTimeout(res, 10));
-                // Retry: must make a new network request.
-                var r2 = await fetch('/bstall.json');
-                return await r2.json();
+                for (let i = 0; i < 3; i++) out.push((await (await fetch("/late.json")).json()).ok);
+                return out;
             }""")
-            self.assertEqual(len(call_count), 2, "retry after post-headers abort must make a new network request")
             browser.close()
+        self.assertEqual(oks, [True] * 4)
+        self.assertLessEqual(len(requests), 2)
 
     def test_shared_download(self):
         """Several scripts fetching the same file cause exactly one network request."""
-        with _serve_shim() as base, self.sync_playwright() as p:
+        with _serve_shim() as (base, _requests), self.sync_playwright() as p:
             browser = self._launch_browser(p)
             page = browser.new_page(viewport={"width": 1024, "height": 768})
             call_count = []
@@ -213,7 +214,7 @@ class FetchShareShimTest(unittest.TestCase):
 
     def test_abort_does_not_fail_other_waiters(self):
         """A caller that aborts does not cause other callers waiting on the same request to fail."""
-        with _serve_shim() as base, self.sync_playwright() as p:
+        with _serve_shim() as (base, _requests), self.sync_playwright() as p:
             browser = self._launch_browser(p)
             page = browser.new_page(viewport={"width": 1024, "height": 768})
 

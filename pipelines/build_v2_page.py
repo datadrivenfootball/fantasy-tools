@@ -90,26 +90,32 @@ FETCH_SHARE_SHIM = r"""  <script>
   (function () {
     var nativeFetch = window.fetch && window.fetch.bind(window);
     if (!nativeFetch) return;
-    var shared = new Map();  // key → {p: Promise<Response>}
+    var shared = new Map();  // key: {p: Promise<Response>}
+    var failed = {};         // keys whose last request broke: the next one skips the browser cache
+    // A broken request must not answer the next caller: drop it, unless a newer one already took its place.
+    function forget(key, entry) {
+      if (shared.get(key) !== entry) return;
+      shared.delete(key);
+      failed[key] = true;
+    }
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       if (method !== "GET" || !/\.json(\?|$)/.test(url)) return nativeFetch(input, init);
       var key = new URL(url, document.baseURI).href;
       if (!shared.has(key)) {
-        var entry = { p: null };
-        entry.p = nativeFetch(key).then(
+        var fresh = { p: null };
+        // "reload": Chrome holds a second request for an address while the first one still hangs, unless it skips the cache.
+        fresh.p = (failed[key] ? nativeFetch(key, { cache: "reload" }) : nativeFetch(key)).then(
           function (response) {
-            // HTTP error: forget so the next caller makes a fresh request.
-            if (!response.ok && shared.get(key) === entry) shared.delete(key);
+            if (!response.ok) { forget(key, fresh); return response; }
+            // The headers came, but the connection can still drop partway through the file.
+            response.clone().blob().then(function () { delete failed[key]; }, function () { forget(key, fresh); });
             return response;
           },
-          function (error) {
-            if (shared.get(key) === entry) shared.delete(key);
-            throw error;
-          }
+          function (error) { forget(key, fresh); throw error; }
         );
-        shared.set(key, entry);
+        shared.set(key, fresh);
       }
       var entry = shared.get(key);
       var signal = init && init.signal;
@@ -118,11 +124,9 @@ FETCH_SHARE_SHIM = r"""  <script>
       return new Promise(function (resolve, reject) {
         var done = false;
         var abort = function () {
-          // Always clear the entry first: a body-stall abort fires after done=true
-          // (headers resolved mine, setting done), so the delete must come before
-          // the done guard. Other callers who captured mine in their closure are
-          // unaffected; only future callers and this caller's retry make a new request.
-          if (shared.get(key) === entry) shared.delete(key);
+          // Before the done check: a timeout while the file is arriving comes after done is set.
+          // Callers already waiting on this request keep it; only later calls make a new one.
+          forget(key, entry);
           if (done) return;
           done = true;
           reject(new DOMException("The operation was aborted.", "AbortError"));
