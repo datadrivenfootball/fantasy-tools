@@ -112,15 +112,16 @@
     return {name: String(st.name || (st.league && st.league.name) || "Your league"), source: "link", manual: !!(info && info.source === "manual"),
       settings: st.settings || null, me: Number.isInteger(st.me) && teams[st.me] ? st.me : null, teams: teams, linkWaivers: waivers};
   }
-  // JEG-1759: lines on a pasted team that hold no roster spot: players on IR or taxi (slot IR / IR+ / TAXI), and a kicker or defense line
-  // read both as a player and as an unmatched line (league-paste.js inferSettings drops the same repeats).
+  // JEG-1759: what on a team holds no roster spot: players on IR or taxi (slot IR / IR+ / TAXI), and unmatched lines that are on IR
+  // or were read as a player too (a kicker's or defense's line; league-paste.js inferSettings drops the same repeats). Roster moves
+  // change the players, never the lines, so the lines are counted as read and the players after the moves (JEG-1773, build()).
   function onIr(e) { return /^(?:IR|TAXI)/i.test(String((e && e.slot) || "")); }
-  function notHeld(list, unmatched) {
-    var lines = {}, n = 0, ir = onIr;
-    (list || []).forEach(function (e) { if (!e) return; if (ir(e)) n++; if (e.line) lines[e.line] = 1; });
-    (Array.isArray(unmatched) ? unmatched : []).forEach(function (u) { if (u && ((u.line && lines[u.line]) || ir(u))) n++; });
-    return n;
+  function linesNotHeld(list, unmatched) {
+    var lines = {};
+    list.forEach(function (e) { if (e && e.line) lines[e.line] = 1; });
+    return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && ((u.line && lines[u.line]) || onIr(u)); }).length;
   }
+  function notHeld(t) { return (t.linesNotHeld || 0) + t.players.filter(function (p) { return t.offSpot.indexOf(p) >= 0; }).length; }
   // JEG-2196: the team's players on IR or taxi, by record, for find-engine.js entriesOf: they are never the drop of a pickup.
   // -> {players, offSpot}
   function rosterOf(list, ix) {
@@ -152,7 +153,7 @@
       var own = rosterOf(list, ix);
       return {index: i, name: String((t && t.name) || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot,
         unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
-        notHeld: notHeld(list, t && t.unmatched)};
+        linesNotHeld: linesNotHeld(list, t && t.unmatched)};
     });
     return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p)};
   }
@@ -170,7 +171,7 @@
       var own = rosterOf(list, ix);
       // JEG-2197: lines that matched no player still hold a spot. unlisted (setup-entry.js) lists them; a league saved before it has the paste's own count.
       var extra = Array.isArray(t.unlisted) ? t.unlisted.length : t.provenance && t.provenance.unresolved;
-      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length, notHeld: notHeld(list),
+      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length,
         unlisted: Number.isInteger(extra) && extra > 0 ? extra : 0};
     });
     return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws)};
@@ -206,7 +207,9 @@
       var add = String(mv.add), drop = mv.drop === null || mv.drop === undefined ? null : String(mv.drop);
       var rec = DDF.engine.player(add);
       if (drop !== null && mine.players.some(function (p) { return !p.unpriced && p.key === drop; })) {
-        mine.players = mine.players.filter(function (p) { return p.unpriced || p.key !== drop; });
+        var stays = function (p) { return p.unpriced || p.key !== drop; };
+        mine.players = mine.players.filter(stays);
+        if (mine.offSpot) mine.offSpot = mine.offSpot.filter(stays);   // added back later, the player holds a spot
         rostered.delete(drop);
         if (lg.linkWaivers) { var dr = DDF.engine.player(drop); if (dr && dr.ddf !== null && !lg.linkWaivers.some(function (w) { return w.key === drop; })) lg.linkWaivers.push(dr); }
       }
@@ -227,6 +230,7 @@
     var rostered = new Set();
     lg.teams.forEach(function (t) { t.players.forEach(function (p) { if (!p.unpriced) rostered.add(p.key); }); });
     applyMoves(lg, rostered);
+    lg.teams.forEach(function (t) { if (t.offSpot) t.notHeld = notHeld(t); });
     var waivers = lg.linkWaivers || ix.recs.filter(function (r) { return r.ddf !== null && !rostered.has(r.key); })
       .sort(function (a, b) { return b.ddf - a.ddf || a.key.localeCompare(b.key); });
     var value = {name: lg.name, source: lg.source, settings: lg.source === "link" && lg.settings ? lg.settings : engineSettings(),
