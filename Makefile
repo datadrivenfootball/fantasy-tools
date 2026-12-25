@@ -1355,6 +1355,9 @@ test-render-sweep-2:
 	python3 -m unittest tests.test_jeg1266_ai_connection_panel_render
 	python3 -m unittest tests.test_target_answer_card_render
 	python3 -m unittest tests.test_v2_finder_guardrails_render
+	# JEG-2168: values box and phone 320 render tests wired to run before merge.
+	python3 -m unittest tests.test_values_range_box_render
+	python3 -m unittest tests.test_phone_320_render
 
 test-render-sweep-3:
 	# JEG-1271 / JEG-1319: isolated Compare evidence view at 320/390/1280 (not loaded by the page). First in the
@@ -1381,6 +1384,9 @@ test-render-sweep-3:
 	python3 -m unittest tests.test_jeg1249_league_site_render
 	python3 -m unittest tests.test_league_problems_render
 	python3 -m unittest tests.test_v2_league_phone_render
+	# JEG-2168: compact table and chart fullscreen wired to run before merge.
+	python3 -m unittest tests.test_values_compact_table_render
+	python3 -m unittest tests.test_values_chart_fullscreen_render
 
 # JEG-1546 (2026-11-08): shard 3 hit its 60-minute timeout on the first full run (run 42536442898; 59.8 min at its
 # 25th of 31 modules, test_v2_league_tables_render alone 16.9 min while red, JEG-1584). Its tail moved here.
@@ -1487,6 +1493,11 @@ test-render-extra:
 	# JEG-1231 modules were in shard 3 but not in this list (tests.test_render_sweep_shards).
 	python3 -m unittest tests.test_jeg1231_opponent_inclusion_render
 	python3 -m unittest tests.test_jeg1231_league_inclusion_render
+	# JEG-2168: five tests that ran in no gate before merge; each passed alone on 2026-12-24 (Mac, Chrome).
+	python3 -m unittest tests.test_values_range_box_render
+	python3 -m unittest tests.test_phone_320_render
+	python3 -m unittest tests.test_values_compact_table_render
+	python3 -m unittest tests.test_values_chart_fullscreen_render
 
 # Contract QA report (JEG-491): runs every live contract check, writes docs/qa-report.md, exits non-zero on a failing line.
 qa-report:
