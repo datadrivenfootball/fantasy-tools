@@ -28,7 +28,15 @@ Real server, real limits, Chrome, seconds until the page is ready (a scratch scr
 - Public build, `data/grid.json` hangs once: Values, Learn and League settings ready at 15 s; on main never, with no message.
 - No false alarm on a slow phone: Chrome at 16 and 6 KB/s, 6 times less CPU, asks for no file twice and shows no error.
 - Page speed: controls ready at 225 ms, 227 ms on main (median of 20).
-- @@SUITE@@
+- 142 test modules that load a page, the engine or the build, run on this branch before the last two merges of main. The reds were
+  run again on the gate's pinned data. 22 modules stay red there: `test_team_partners_estimates` and 21 `test_v2_*` modules of the
+  test-only v2 page. 21 of the 22 fail in the same cases with the same messages on main (`a640614cf`, same data). The last,
+  `test_v2_customize_legend_render`, was still being compared when this was written: the pull request has the result.
+- `test_answers_site` fails only under the scratch runner (it replaces the function that the test checks); run normally it passes.
+- After the last merge of main (`220e57963`), on live data: `test_hung_data_file`, `test_fetch_share_shim`, `test_edit_teams`,
+  `test_public_build`, `test_jeg2169_no_club_no_team` and `test_validate_shards` pass.
+- `test_edit_teams` read the settings without waiting for the engine, which failed about 1 time in 11 on main and more often here
+  (the engine starts about 7 ms later after the load event). It now waits; 6 of 6 pass.
 
 ### Claimed, not confirmed
 - The full gate and the live site were not checked.
