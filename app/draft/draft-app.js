@@ -1483,6 +1483,7 @@
       var beta = F ? F.betaFromLink(text) : null;
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
       app.state = st; app.sel = null; app.bid = ""; app.linkError = null;
+      app.leagueDraft = null; app.snakeMsg = null; // both were about the draft this one replaces
       app.setup.linkMsg = "Draft restored: " + st.picks.length + (st.snake ? " pick" : " sale") + (st.picks.length === 1 ? "" : "s") + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
       return commit();

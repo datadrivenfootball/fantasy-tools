@@ -133,9 +133,12 @@ jobs:
 
   # Each runner builds its own test inputs, as preview.yml does. Shard output
   # never replaces the built and rendered artifact uploaded above.
+  # JEG-1882: code tests read the pinned data snapshot here too, so a held source
+  # or a week rollover can't turn main red. Live data is checked by `build`
+  # (validate-base, data-gate, rendered gate), which never applies it.
   validate-shard:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -166,6 +169,8 @@ jobs:
           python3 -m pip install --quiet playwright==1.49.1 pyyaml==6.0.2
           bash .github/scripts/retry-browser-install.sh python3 -m playwright install --with-deps chromium
           echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Pinned data snapshot (PR gate, JEG-1923)
+        run: python3 tests/use_data_snapshot.py --apply
       - run: make reference
       - run: make sync
       - run: make test-core-shard-${{ matrix.shard }}
