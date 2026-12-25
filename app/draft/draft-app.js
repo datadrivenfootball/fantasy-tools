@@ -840,7 +840,8 @@
     var r = T.readPast(text, tendPlayers(), { budget: app.state.league.budget, label: label });
     var c = r.counts;
     var summary = "Read " + r.used + " sales (QB " + c.QB + ", RB " + c.RB + ", WR " + c.WR + ", TE " + c.TE + ")" +
-      ". Left out: " + r.kdef + " K/DEF, " + r.keepers + " keeper" + (r.keepers === 1 ? "" : "s") + "." +
+      ". Left out: " + r.kdef + " K/DEF." +
+      (r.keepers ? " " + r.keepers + " keeper" + (r.keepers === 1 ? "" : "s") + ": prices not compared, costs taken off the money left." : " No keepers.") +
       (r.unreadUsed ? " " + r.unreadUsed + " not on our player list counted by the position on the line." : "") +
       (r.draft.budget !== app.state.league.budget ? " Past budget $" + Math.round(r.draft.budget) + ", put on this league's $" + app.state.league.budget + "." : "");
     if (!r.ok) {
@@ -865,7 +866,8 @@
   function tendHtml() {
     var td = app.tend || { paste: "", label: "", read: null };
     var h = '<div class="card stack" id="tend-card"><h2>6. League tendencies</h2><p class="small muted">Paste a past auction\'s results page from this league (Yahoo, ESPN or Sleeper: select all, copy, paste). ' +
-      "Each past price is compared with this season's market at the same position rank, so a past year needs no market of its own. Keepers and K/DEF are left out. " +
+      "Each past price is compared with this season's market at the same position rank, so a past year needs no market of its own. K/DEF sales are left out. " +
+      "A keeper's price is not compared, but he holds his market rank and his cost comes off the money the room had left. For a kept K or DEF only the cost counts. " +
       "The result is the room's starting heat by position and rank band. It fades as this draft's own sales come in (weight n / (n + 3) for n sales at the position). Optional: with none loaded the board is unchanged.</p>" +
       '<div class="row"><input type="text" id="tend-label" placeholder="Label, e.g. 2025 auction" aria-label="Past auction label" maxlength="40" style="flex:1 1 200px" value="' + esc(td.label) + '"></div>' +
       '<textarea id="tend-paste" aria-label="Past auction results page text" placeholder="Paste a past auction results page here">' + esc(td.paste) + "</textarea>" +

@@ -4,7 +4,8 @@
 // 1. readPast: a pasted past auction results page (Yahoo, ESPN, Sleeper) is
 //    read by auction-paste.js. Keepers and K/DEF are left out of the prices;
 //    what is kept is each position's prices, highest first, and who was a
-//    keeper at what cost (JEG-2147). Player names only decide the
+//    keeper at what cost (JEG-2147), a kept K or DEF included
+//    (JEG-2206). Player names only decide the
 //    position, so a player the list does not know still counts when the
 //    line names his position ("Tyreek Hill (Mia - WR) $1").
 // 2. prior: each past price is compared with this season's market price at
@@ -18,7 +19,9 @@
 //    Keepers (JEG-2147): a keeper holds the rank slot this season's market
 //    gives him, so the sales fill the slots he leaves open. His cost never
 //    sets his rank (it is a contract, not a market price). The budget scale
-//    then compares money left with money left: see budgetScale.
+//    then compares money left with money left: see budgetScale. A kept K or
+//    DEF holds no slot (those positions are not compared), but his cost left
+//    the room's money like any other keeper's.
 // 3. heat (prototype heat()): this draft's own sales, each against the
 //    room's clearing price from the opponent model just before the sale,
 //    with no tendency in it (so heat never compounds on itself). Position
@@ -70,8 +73,9 @@
   // default past budget), label}.
   // -> {ok, draft: {label, budget, QB: [prices high to low], RB, WR, TE,
   //    and only when the auction had keepers: keep: [[player key ("" when the
-  //    list does not know him), cost]], teams (when the page lists them)},
-  //    counts: {QB, RB, WR, TE}, used, keepers, kdef, unread, unreadUsed,
+  //    list does not know him, or for a K or DEF), cost]], teams (when the
+  //    page lists them)}, counts: {QB, RB, WR, TE}, used, keepers (a kept K or
+  //    DEF included), kdef (the K/DEF sold, not kept), unread, unreadUsed,
   //    errors, warnings}
   function readPast(text, players, options) {
     var opts = options || {};
@@ -86,7 +90,7 @@
     var errors = (r.errors || []).slice();
     var over = [];
     var draft = { label: String(opts.label || "Past auction").slice(0, 40), budget: pastBudget, QB: [], RB: [], WR: [], TE: [] };
-    var keepers = 0, unreadUsed = 0, keep = [];
+    var keepers = 0, kdefSold = 0, unreadUsed = 0, keep = [];
     function addKeeper(s, key) {
       keepers += 1;
       if (s.price > Math.max(maxBudget, leagueBudget)) over.push(s);
@@ -105,6 +109,9 @@
       if (u.price > maxBudget) over.push(u);
       draft[m[1]].push(u.price);
       unreadUsed += 1;
+    });
+    (r.kdef || []).forEach(function (k) {
+      if (k.keeper) addKeeper(k, ""); else kdefSold += 1;
     });
     over.forEach(function (s) {
       errors.push({ lineNo: s.lineNo, text: s.text || s.name, reason: "cost $" + s.price + " over the past budget $" + Math.round(maxBudget) });
@@ -134,7 +141,7 @@
       counts[p] = draft[p].length; used += draft[p].length;
     });
     return { ok: errors.length === 0 && used > 0, draft: draft, counts: counts, used: used, keepers: keepers,
-      kdef: (r.kdef || []).length, unread: (r.unread || []).length, unreadUsed: unreadUsed,
+      kdef: kdefSold, unread: (r.unread || []).length, unreadUsed: unreadUsed,
       errors: errors, warnings: r.warnings || [] };
   }
 
@@ -219,8 +226,8 @@
   // keeper costs). Shares are of each league's own total (budget x teams), so
   // costs (league totals) and budgets (per team) never mix. Keepers at market
   // cost change nothing; bargain keepers leave extra money, which is not the
-  // room overpaying. When a keeper's cost or his market price is unknown, the
-  // side we know stands for both.
+  // room overpaying. When a keeper's cost or his market price is unknown (a K
+  // or DEF has none here), the side we know stands for both.
   function budgetScale(d, model, mc, league) {
     var budget = Number(league.budget) || 200;
     var scale = budget / d.budget;
