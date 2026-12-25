@@ -1,7 +1,7 @@
 // Node driver for the engine's source-neutral value pipeline (JEG-508).
 //
 // Usage:
-//   node tests/value_pipeline_driver.js <value-model.js> <input.json> [--bench-share X]
+//   node tests/value_pipeline_driver.js <value-model.js> <input.json> [--bench-share X] [--pie X]
 //
 // <input.json> is the worked-example shape (tests/fixtures/
 // value_pipeline_worked_example.json): {setting, players, inputs: {src:
@@ -56,9 +56,15 @@ const sources = {};
 Object.entries(doc.inputs || doc.sources).forEach(([key, s]) => {
   sources[key] = {family: s.family, status: s.status, values: s.values, label: s.label || key};
 });
+// JEG-1745: --pie X passes an explicit league total (input.pie); absent = the
+// engine's pie for setting.pie_basis (default 200 x teams; "per_slot_28" =
+// 28 x teams x starting slots). --setting '{"pie_basis": null}' takes the default.
+const pieFlag = args.indexOf("--pie");
+const pie = pieFlag !== -1 ? Number(args[pieFlag + 1]) : undefined;
 const result = ValueModel.runValuePipeline({
   setting, players: doc.players, sources,
   included: doc.included, compositeInputs: doc.compositeInputs, basisConfig, lineup,
+  ...(pie !== undefined ? {pie} : {}),
 });
 
 const intKeys = (keys) => keys.map(Number);

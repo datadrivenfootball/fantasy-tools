@@ -78,6 +78,12 @@ TEAM_COUNTS = (8, 10, 12, 14)
 PROJECTIONS = {"espn": "espn_ppg", "cbsros": "cbsros_ppg", "razzball": "rz_ppg"}
 CHARTS = ("fantasycalc", "usatoday", "fantasypros", "cbs")
 PIE_PER_STARTING_SLOT = 28.0
+# JEG-1745: the pie's total basis; $200 per team by default (Jeremy,
+# 2026-12-09); "per_slot_28" = the old 28 x teams x starting slots.
+PIE_BASIS_PER_SLOT = "per_slot_28"
+PIE_BASIS_PER_TEAM = "per_team"
+DEFAULT_PIE_BASIS = PIE_BASIS_PER_TEAM
+BUDGET_PER_TEAM = 200.0
 TOP_MOVERS = 30
 # First-pass assumptions (JEG-521 description), kept only for the sensitivity table.
 FIRST_PASS = {"m": {"QB": 0.11, "RB": 0.17, "WR": 0.14, "TE": 0.13}, "sigma_rel": 0.25}
@@ -292,11 +298,22 @@ class SourceLists:
         return [k for k, _ in self.lists[p]]
 
 
+def _pie(teams: int, spt: int, pie_basis: str = DEFAULT_PIE_BASIS,
+         budget_per_team: float = BUDGET_PER_TEAM) -> float:
+    """VP-5.1: budget x teams (per_team, the default), or 28 x teams x starting slots."""
+    if pie_basis == PIE_BASIS_PER_SLOT:
+        return PIE_PER_STARTING_SLOT * teams * spt
+    if pie_basis == PIE_BASIS_PER_TEAM:
+        return float(budget_per_team) * teams
+    raise ValueError(f"unknown pie basis {pie_basis!r}")
+
+
 def run_setting(sources: list, teams: int, params: dict, chart_sigma: dict, variant: str = "A",
-                form: str = "share") -> dict:
+                form: str = "share", pie_basis: str = DEFAULT_PIE_BASIS,
+                budget_per_team: float = BUDGET_PER_TEAM) -> dict:
     """sources: list of SourceLists (included set I). params: {pos: {m, sigma_rel,
     sigma_floor}, bye}. Returns adjusted values per source, DDF, weights, shares."""
-    pie = PIE_PER_STARTING_SLOT * teams * _starters_per_team()
+    pie = _pie(teams, _starters_per_team(), pie_basis, budget_per_team)
     bye = params["bye"]
     per_source = {}
     for src in sources:
@@ -619,7 +636,8 @@ def _projection_mean(sources: list) -> tuple[dict, dict]:
     return mean, pos_of
 
 
-def compare_setting(inp, hist, scoring: str, teams: int, params: dict, names: dict) -> dict:
+def compare_setting(inp, hist, scoring: str, teams: int, params: dict, names: dict,
+                    pie_basis: str = DEFAULT_PIE_BASIS, budget_per_team: float = BUDGET_PER_TEAM) -> dict:
     sources, pos_of = load_sources(inp, scoring, teams)
     chart_sigma = chart_sigma_from(sources, teams)
     mean_ppg, _ = _projection_mean(sources)
@@ -630,7 +648,7 @@ def compare_setting(inp, hist, scoring: str, teams: int, params: dict, names: di
             all_keys.update(src.keys(p))
     before = before_values(inp, hist, scoring, teams)
     spt = _starters_per_team()
-    pie = PIE_PER_STARTING_SLOT * teams * spt
+    pie = _pie(teams, spt, pie_basis, budget_per_team)
     # Before: tier on the before DDF values (convention rule 6)
     b_keys = {k for k in before["ddf"] if k in pos_of}
     b_total = sum(before["ddf"][k] for k in b_keys)
@@ -640,7 +658,8 @@ def compare_setting(inp, hist, scoring: str, teams: int, params: dict, names: di
            "chart_sigma": chart_sigma, "variants": {}}
     out["before"] = shares_and_ratio(before_scaled, before_tiers, teams)
     for variant, form in (("A", "share"), ("A-option", "option"), ("B", "share")):
-        run = run_setting(sources, teams, params, chart_sigma, variant[0], form)
+        run = run_setting(sources, teams, params, chart_sigma, variant[0], form,
+                          pie_basis=pie_basis, budget_per_team=budget_per_team)
         ddf = ddf_mean(run["adjusted"], sorted(all_keys))
         # Convention rule 6: tier on the DDF values being measured
         ddf_tiers = tiers_on_values(

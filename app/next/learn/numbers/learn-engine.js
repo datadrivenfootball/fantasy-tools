@@ -199,7 +199,8 @@
 
     var startSlots = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX'].reduce(function (t, k) { return t + (settings.roster[k] || 0); }, 0);
     var pie = finite(vp.pie);
-    var perSlot = pie !== null && settings.teams && startSlots ? pie / (settings.teams * startSlots) : null;
+    // JEG-1745: the pie is 200 per team by default (budget x teams).
+    var perTeam = pie !== null && settings.teams ? pie / settings.teams : null;
 
     var srcMeta = {};
     SOURCES.forEach(function (s) {
@@ -225,7 +226,7 @@
       settings: settings,
       meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
         ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
-      pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
+      pie: pie, perTeam: perTeam !== null && Math.abs(perTeam - Math.round(perTeam)) < 1e-6 ? Math.round(perTeam) : perTeam,
       startSlots: startSlots,
       family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
