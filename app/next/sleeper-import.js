@@ -311,14 +311,19 @@
       var key = name.toLowerCase(), n = 2;
       while (used[key]) { name = Array.from(name).slice(0, 36).join("") + " (" + n++ + ")"; key = name.toLowerCase(); }
       used[key] = 1;
-      var lines = [], unknown = [];
+      var lines = [], unknown = [], slots = {};
+      /* JEG-2141: players also lists the reserve (IR) and taxi players, who hold no roster spot */
+      var slotOf = {};
+      (Array.isArray(r.taxi) ? r.taxi : []).forEach(function (id) { slotOf[String(id)] = "TAXI"; });
+      (Array.isArray(r.reserve) ? r.reserve : []).forEach(function (id) { slotOf[String(id)] = "IR"; });
       (r.players || []).forEach(function (id) {
-        var p = map[String(id)];
-        if (p) lines.push(p[0] + " " + p[1] + (p[2] ? " " + p[2] : ""));
-        else if (/^[A-Z]{2,3}$/.test(String(id))) lines.push(String(id) + " Defense DEF");
-        else unknown.push("A player not in our list yet (Sleeper id " + id + ")");
+        var p = map[String(id)], line;
+        if (p) lines.push(line = p[0] + " " + p[1] + (p[2] ? " " + p[2] : ""));
+        else if (/^[A-Z]{2,3}$/.test(String(id))) lines.push(line = String(id) + " Defense DEF");
+        else unknown.push(line = "A player not in our list yet (Sleeper id " + id + ")");
+        if (slotOf[String(id)]) slots[line] = slotOf[String(id)];
       });
-      out.push({name: name, text: lines.join("\n"), unknown: unknown});
+      out.push({name: name, text: lines.join("\n"), unknown: unknown, slots: slots});
     });
     return out;
   }
@@ -340,6 +345,8 @@
           var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {table: opts.table, site: "sleeper", strategy: "sleeper-api"});
           res.teams.forEach(function (t, i) {
             blocks[i].unknown.forEach(function (line) { t.unmatched.push({line: line, reason: "missing", pos: ""}); res.missing++; });
+            /* the slot goes on the read player, never in the line, so every line is matched as before */
+            t.players.concat(t.unmatched).forEach(function (e) { if (blocks[i].slots[e.line]) e.slot = blocks[i].slots[e.line]; });
           });
           res.league = {leagueName: lg.name ? String(lg.name).slice(0, 60) : null, leagueId: String(id), platform: "sleeper", confidence: 1};
           if (!res.ok) return {ok: false, code: "empty"};
