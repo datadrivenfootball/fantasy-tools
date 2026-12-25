@@ -1,7 +1,7 @@
 """JEG-976: no render module may be left out of every run list.
 
 Every tests/test_*render*.py must be named in the Makefile (test-core,
-test-unit-modules or test-render-extra) or be listed below as known red with its
+test-unit-modules or test-render-extra) or in a tests/registry/*.txt run line or be listed below as known red with its
 ticket. Without this, a new render test that nobody wires runs nowhere, which is
 how 77 test files went unrun. A known-red entry that is already wired is also an
 error, so a fixed file is not left on the exemption list.
@@ -40,7 +40,9 @@ def problems(modules, makefile_text, known_red):
 class RenderSweepCoverageTest(unittest.TestCase):
     def setUp(self):
         self.modules = render_modules(ROOT / "tests")
-        self.makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        # JEG-1946: tests/registry/*.txt run lines are run lists too (make test-core ends with the registry runner).
+        registry = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "tests" / "registry").glob("*.txt")))
+        self.makefile = (ROOT / "Makefile").read_text(encoding="utf-8") + "\n" + registry
 
     def test_every_render_module_is_wired_or_known_red(self):
         self.assertEqual([], problems(self.modules, self.makefile, KNOWN_RED))
