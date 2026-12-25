@@ -25,11 +25,12 @@ from tests._dist_server import DIST, serve
 from tests.test_find_engine_parity import APPLY, READY, SET
 from tests.test_team_engine_parity import seed_script, seeded_league
 
-# Report the given charts as unavailable (what the page reads for a chart on hold) and search again.
+# Report the given charts as held by the engine (unavailable, with its reason) and search again. A chart that only has no
+# current week reads "has no values for this week" instead: tests/test_jeg2139_their_valuation_render.py.
 HOLD = r"""async (keys) => {
   const C = window.TradeValueCurveControls;
   if (!C.__orig) C.__orig = C.getSourceInfo;
-  C.getSourceInfo = o => C.__orig(o).map(i => keys.includes(i.key) ? Object.assign({}, i, {available: false}) : i);
+  C.getSourceInfo = o => C.__orig(o).map(i => keys.includes(i.key) ? Object.assign({}, i, {available: false, excludedReason: 'held: did not pass source validation'}) : i);
   await DDF.findPage.run(true);
   return true;
 }"""

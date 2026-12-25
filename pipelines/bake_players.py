@@ -97,6 +97,7 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 import projection_identity  # noqa: E402
 import nfl_universe  # noqa: E402
 from pull_player_status import check_snapshot  # noqa: E402
+from pull_sleeper_identity import MIN_FANTASY_PLAYERS  # noqa: E402
 
 SKILL_BIN = os.environ.get(
     "SUPABASE_FOOTBALL_SIGNAL_BIN",
@@ -213,7 +214,7 @@ def _resolve_team_abbr(espn_team, key, registry, team_abbr):
     Fallback: the canonical registry's team_id -> teams-table abbreviation
     (normalized through _STALE_TEAM_FIX) when the CSV is silent. No code
     here updates team_id after the insert, so the caller puts Sleeper's team
-    ahead of this fallback for every player in the NFL universe (JEG-2166).
+    ahead of this fallback for every player Sleeper lists (JEG-2166, JEG-2169).
     Returns "" only when neither source knows the team.
     """
     team = (espn_team or "").strip().upper()
@@ -594,6 +595,17 @@ def load_player_status(path):
     return status
 
 
+def sleeper_key(name, pos, registry):
+    """The skill player's player_key for a Sleeper name, or None."""
+    key = resolve(name, position=pos, registry=registry)
+    if key is None:
+        key = resolve_skill(name, registry=registry)
+    if key is None:
+        return None
+    entry = registry.by_key.get(key) or {}
+    return key if entry.get("position") in SKILL_POS else None
+
+
 def nfl_universe_keys(base, registry):
     """({player_key: universe record}, [records with no key]).
 
@@ -604,17 +616,7 @@ def nfl_universe_keys(base, registry):
     him, and meta.universe.nfl_active lists him meanwhile.
     """
     universe = nfl_universe.active_universe(base)
-
-    def resolve_key(name, pos):
-        key = resolve(name, position=pos, registry=registry)
-        if key is None:
-            key = resolve_skill(name, registry=registry)
-        if key is None:
-            return None
-        entry = registry.by_key.get(key) or {}
-        return key if entry.get("position") in SKILL_POS else None
-
-    keys = nfl_universe.assign_keys(universe, resolve_key)
+    keys = nfl_universe.assign_keys(universe, lambda name, pos: sleeper_key(name, pos, registry))
     out = {key: universe[sid] for sid, key in keys.items()}
     unkeyed = [universe[sid] for sid in sorted(universe) if sid not in keys]
     print(f"nfl universe: {len(universe)} active QB/RB/WR/TE "
@@ -914,8 +916,16 @@ def bake(args):
     # fully loaded and a reason elsewhere (row.missingReasons).
     identity_base = load_identity_base(getattr(args, "identity_base", None))
     universe, universe_unkeyed = nfl_universe_keys(identity_base, registry)
-    clubs = nfl_universe.with_newer_clubs(
-        universe, identity_base, load_player_status(getattr(args, "player_status", None)))
+    if nfl_universe.lost_its_clubs(identity_base):
+        print("::warning title=sleeper-clubs::the Sleeper identity base has almost no clubs; "
+              "no team is blanked and nobody is called a free agent on its word")
+        universe = nfl_universe.without_free_agents(
+            universe, lambda k: _resolve_team_abbr("", k, registry, team_abbr))
+    player_status = load_player_status(getattr(args, "player_status", None))
+    clubs = nfl_universe.with_newer_clubs(universe, identity_base, player_status)
+    # JEG-2169: the same answer for players outside the active universe.
+    listed_clubs = nfl_universe.listed_clubs(
+        identity_base, player_status, lambda name, pos: sleeper_key(name, pos, registry), MIN_FANTASY_PLAYERS)
     have = {k for k, _r, _s in skill_rows}
     skill_rows += [(k, {"comps": {}, "pos": (registry.by_key.get(k) or {}).get("position") or u["pos"],
                         "team": u["team"], "universe_only": True}, "absent")
@@ -932,6 +942,8 @@ def bake(args):
         # (JEG-2166: Aaron Rodgers showed PIT with status "Free agent").
         team = _resolve_team_abbr(espn_row["team"], key, registry,
                                   team_abbr)
+        if not (espn_row["team"] or "").strip():
+            team = listed_clubs.get(key, team)
         # Track whether ESPN itself placed this player on a team. Free
         # agents (team="" in the CSV) divide ROS by the window length, not
         # by a universe team's game count, matching load_espn_lists (the

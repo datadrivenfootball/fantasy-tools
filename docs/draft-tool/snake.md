@@ -21,7 +21,7 @@ pick n is entry n - 1, and its team is the order's team for pick n.
 | Auction to snake, snake to auction | Asks, then clears the picks or sales. No picks: no question |
 | Our slot, the round-1 order, reversal | Picks stay if each still belongs to its team (reversal while only rounds 1 and 2 are drafted, or slots that have not picked). Otherwise Setup asks, with buttons to clear the picks or keep them |
 | Number of teams | Asks, then clears the picks. The order stays: removed teams leave it, new teams go last |
-| Load a league (link or paste) | Asks, then clears the picks. It stays a snake draft with the same reversal. The same team names in the same order keep the draft order and our team; other teams reset the order to the league's list, and the page says so |
+| Load a league (link or paste) | Asks, then clears the picks. It stays a snake draft. A link to a Sleeper or ESPN snake league with its order set brings the round-1 order (and Sleeper's reversal). Otherwise the reversal stays, the same team names in the same order keep the draft order and our team; other teams reset the order to the league's list, and the page says so |
 | My team | Picks and order stay with their teams; our column, roster and suggestions move |
 | Roster slots | Picks stay. With more picks than slots the draft reads as done, says how many are extra, and still shows them all |
 | A link whose picks clash with its order | No suggestions and no picking. The board names the first clash; fix the order (picks stay) or clear from there on. Picks are never moved to another team |
@@ -29,8 +29,20 @@ pick n is entry n - 1, and its team is the order's team for pick n.
 
 **Suggestions.** `snakeRecompute` calls `DraftSnake.recompute` once per redraw
 and must pass `slots` and each team's `bench` counts (see Extra backups). Off
-the clock, each suggestion also shows the chance he goes before our pick: the
-recommendation does not take it into account (Known limits).
+the clock, each suggestion also shows the chance he goes before our pick, which
+its score already counts (section 3, Reach).
+
+**Draft order from the league.** `draft-league.js` returns `league.draft`
+(type, order, reversal, note). An order is used only when it names every team
+once. Choosing Snake after loading a league uses it too, for that visit.
+
+- **Sleeper:** `slot_to_roster_id`, else `draft_order` by owner or co-owner.
+  `reversal_round` 3 is third-round reversal; another round is only reported.
+  Linear drafts are reported, not supported.
+- **ESPN:** `pickOrder`. With `orderType` `DRAFT_START` ESPN draws the order when
+  the draft begins, so the list it shows before then is not used.
+- **Not read:** traded picks and keepers that use up a pick. Yahoo and pasted
+  settings carry no order.
 
 **"Ours"** is `model.prices.ours`, the pre-draft value, in the list, the pick
 card, the suggestions and Values. The auction board's `calc.rows[k].ours` and

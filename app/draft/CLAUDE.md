@@ -26,7 +26,7 @@ ticket. In short:
   then projection, then market) and never averages sources. Today the
   engine prices ours by surplus share: every valued slot gets the minimum
   bid, and the league's spare budget is split by DDF Value
-  (`pricesFromWeights`). The fixed conversion DDF x 200 / (28 x starting
-  slots) (Jeremy, 2026-12-01) is not implemented yet; JEG-1745 tracks that
-  switch. See `engine.md` and `learnings.md`.
+  (`pricesFromWeights`). DDF Values already sum to $200 x teams (JEG-1745,
+  live 2026-12-25), so never apply the old x 200 / (28 x starting slots)
+  conversion again. See `engine.md` and `learnings.md`.
 - Learnings: add a new file in `docs/draft-tool/learnings/YYYY-MM-DD-<slug>.md`; never append to `learnings.md` (JEG-2020, 2026-12-21).

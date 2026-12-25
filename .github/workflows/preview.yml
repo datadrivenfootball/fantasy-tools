@@ -255,7 +255,7 @@ jobs:
     needs: [docs-only, pr-state]
     if: needs.docs-only.outputs.docs_only != 'true' && needs.pr-state.outputs.run_expensive == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

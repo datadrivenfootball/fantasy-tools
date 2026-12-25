@@ -1949,6 +1949,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var cutoff = e.stale_after ? Date.parse(e.stale_after) : NaN;
       var stale = finalWeek === null && !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
       var isHeld = finalWeek === null && held.indexOf(k) >= 0 && !fresh;
+      /* JEG-2139: the new week arrived and a chain stage held it back, not only "nothing newer published" (the import
+         health codes STALE_VINTAGE and MISSED_WINDOW, which the chain also records as a hold). */
+      var d = detail[k] || {}, newWeekHeld = isHeld && Boolean(d.stage) && !/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail || '');
       var reason = '';
       if(fresh) reason = '';
       else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.';
@@ -1956,7 +1959,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
       else reason = 'Not yet published for Week ' + expected + '.';
-      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld,
+      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld, newWeekHeld:newWeekHeld,
         final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null};
     });
     /* Fresh is counted over the sources still publishing; final ones are named apart (JEG-1930). */

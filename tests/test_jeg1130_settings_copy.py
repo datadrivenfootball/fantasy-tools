@@ -27,6 +27,7 @@ PAGES = ("app/next/learn.html", "app/next/learn/numbers/numbers.js", "app/next/v
          "app/next/values-buysell.js", "app/next/team.html", "app/next/partners.html", "app/next/explore.html",
          "app/next/ddf-engine.js", "app/next/settings.html", "app/next/setup.html",
          "app/next/teams.html", "app/next/connect.html", "app/next/waivers.html", "app/next/find.html", "app/next/site.js",
+         "app/next/build.html", "app/next/build-trade.js", "app/next/build-offer.js", "app/next/find-page.js",
          "app/next/research/trade-value-audit.html", "app/next/research/trade-value-audit.js")
 PAGE_COMMENT = re.compile(r"<!--(?!<public>).*?-->|/\*(?!</?(?:public|private)>).*?\*/|(?m:(?:^|(?<=[\s;{}),]))//(?!/)[^\n]*$)", re.S)
 COMMENT = re.compile(r"(?m)(^|\s)//.*$")
@@ -147,6 +148,11 @@ class SettingsCopyGlossaryTests(unittest.TestCase):
             "app/next/partners.html": ("counts them at zero", "counts him at zero"),
             "app/next/values-search.js": ("This player has a DDF Value of 0.0", "He has a DDF Value of 0.0"),
             "app/next/team.html": ("counts them at zero", "counts him at zero"),
+            "app/next/build-trade.js": ("— add this player`", "— add him`"),
+            "app/next/build-offer.js": ("'in return'", "'for him'"),
+            "app/next/find-page.js": ("fills in their value", "fills him in"),
+            # Public-only text sits inside an HTML comment in the source.
+            "app/next/build.html": ('<!--<public><p data-ddf-values-state role="status">', '<!--<public><p data-ddf-values-state role="status">No value for him'),
         }.items():
             with self.subTest(name):
                 pages = self.pages()

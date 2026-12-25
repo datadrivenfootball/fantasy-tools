@@ -15,7 +15,7 @@
  *
  * API: window.DDF.find
  *   VALUATIONS             token -> {key, label, view, avg}
- *   context()              {shape, expected, weights, gate, analyst, analystMissing} from the engine (null before it loads);
+ *   context()              {shape, expected, weights, gate, analyst, analystMissing, available} from the engine (null before it loads);
  *                          analyst: the available analyst charts when at least MIN_ANALYST (2 of 3) are, else null
  *   chartNames(keys)       "USA Today", "CBS Sports and USA Today" (for the page's notes)
  *   searchPartner(ctx, mine, theirs, opts) -> {trades, total, sanityDropped, guardrailDropped, searched, partial, judged, unjudged}
@@ -28,7 +28,7 @@
  *   pickups(ctx, mineEntries, candEntries, token, open?) -> TradeValueWaivers.evaluateAll output (+ dd, roster entries)
  *   pickupsByBasis(results, basis, min) JEG-1648: the pickups listed under Starter gain / Bench gain / Both (see below)
  *   pickupsLoosened(results, basis, min) JEG-1759: pickupsByBasis, loosened step by step when it lists nothing
- *   entriesOf(team)        DDF.league team -> waivers-style entries [{key, name, pos, team}]
+ *   entriesOf(team)        DDF.league team -> waivers-style entries [{key, name, pos, team, offSpot?}] (offSpot: on IR or taxi)
  *   rowsOf(team)           DDF.league team -> engine rows (priced players only)
  */
 (function () {
@@ -68,8 +68,11 @@
     return {shape: shape, expected: depth ? depth.expected : null, weights: f.ui.benchWeights(),
       gate: f.CHART_KEYS.filter(function (k) { return available.has(k); }),
       analyst: analyst.length >= MIN_ANALYST ? analyst : null,
-      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })};
+      analystMissing: ANALYST.filter(function (k) { return !available.has(k); })/*<private>*/, available: available/*</private>*/};
   }
+  /*<private>*/// JEG-2139: a valuation with no values this week (the analyst average without its charts, or a single source that is not
+  // current) cannot judge an offer: its blanks would all count as 0.
+  function noValues(ctx, token) { var v = valuation(token); return v.avg ? !ctx.analyst : /^src:/.test(v.view) && !ctx.available.has(v.key); }/*</private>*/
   // The analyst charts' names, for the page's notes ("USA Today", "CBS Sports and USA Today").
   function chartNames(keys) {
     var names = (keys || []).map(function (k) {
@@ -83,16 +86,23 @@
   function rowsOf(team) {
     return (team ? team.players : []).filter(function (p) { return !p.unpriced && p.row; }).map(function (p) { return p.row; });
   }
+  // JEG-2200: the player keys of everyone on IR or taxi, for searchPartner's opts.offSpot: never a trade's throw-in.
+  function offSpotKeys(teams) {
+    return [].concat.apply([], (teams || []).map(function (t) { return (t.offSpot || []).filter(function (p) { return !p.unpriced; }).map(function (p) { return String(p.key); }); })).sort();
+  }
   function entriesOf(team) {
+    var off = (team && team.offSpot) || [];
     return (team ? team.players : []).map(function (p) {
-      if (!p.unpriced) return {key: p.key, name: p.n, pos: p.pos, team: p.team || ""};
-      if (p.pos === "K" || p.pos === "DEF" || p.pos === "DST") return {key: "x:" + p.pos + ":" + p.name, name: p.name, pos: p.pos, team: ""};
-      return null;   // a name that matched no player: not on the evaluated roster, never a 0
+      var e = !p.unpriced ? {key: p.key, name: p.n, pos: p.pos, team: p.team || ""}
+        : p.pos === "K" || p.pos === "DEF" || p.pos === "DST" ? {key: "x:" + p.pos + ":" + p.name, name: p.name, pos: p.pos, team: ""}
+          : null;   // a name that matched no player: not on the evaluated roster, never a 0
+      if (e && off.indexOf(p) >= 0) e.offSpot = true;
+      return e;
     }).filter(Boolean);
   }
 
   // One partner, searched the way the live league search searches a pairing. mine / theirs: engine rows (whole rosters).
-  // opts: {your, their, sizes:[1..4], minBench:{QB,RB,WR,TE}, held:Set(player_key),
+  // opts: {your, their, sizes:[1..4], minBench:{QB,RB,WR,TE}, held:Set(player_key), offSpot:[player_key] (offSpotKeys),
   //        waivers:[{row, starterDelta}] (the Waivers tab's results for your roster; JEG-1572)}.
   function searchPartner(ctx, mine, theirs, opts) {
     var f = F(), your = valuation(opts.your), their = valuation(opts.their);
@@ -104,13 +114,15 @@
     var mineS = your.avg ? widen(mine) : mine, theirS = your.avg ? widen(theirs) : theirs;
     var pool = mineS.filter(function (r) { return !held.has(keyOf(r)); });
     var minBench = opts.minBench || {};
-    var res = f.findTrades(pool, theirS, {ourKey: your.key, chartKeys: ctx.gate, maxSize: sizes[sizes.length - 1], limit: Infinity,
+    var res = f.findTrades(pool, theirS, {ourKey: your.key, chartKeys: ctx.gate, maxSize: sizes[sizes.length - 1], limit: Infinity, offSpot: opts.offSpot,
       guardrails: {protectedPositions: [], minBackups: {QB: +minBench.QB || 0, RB: +minBench.RB || 0, WR: +minBench.WR || 0, TE: +minBench.TE || 0},
         minDdfEdge: 0, minUserLineupGain: null, minTheirLineupGain: null, shape: ctx.shape, mine: mineS, theirs: theirS, chartKeys: ctx.gate, ourKey: your.key},
       sanity: ctx.shape ? {shape: ctx.shape, mine: mineS, theirs: theirS, keepMine: true, keepTheirs: true} : null});
-    var judged = Boolean(ctx.shape && ctx.expected && (!their.avg || canAvg) && (!your.avg || canAvg));
-    // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation) or "depth".
-    var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : "depth";
+    /*<private>*/var empty = noValues(ctx, opts.your) || noValues(ctx, opts.their);/*</private>*/
+    var judged = Boolean(ctx.shape && ctx.expected && (!their.avg || canAvg) && (!your.avg || canAvg)/*<private>*/ && !empty/*</private>*/);
+    // Why an offer has no fit label: "charts" (fewer than two analyst charts for an analyst-chart valuation), "source" (a
+    // single source without values) or "depth".
+    var unjudged = judged ? null : (your.avg || their.avg) && !canAvg ? "charts" : /*<private>*/empty ? "source" : /*</private>*/"depth";
     var fitCtx = judged ? {shape: ctx.shape, expected: ctx.expected, weights: ctx.weights, ourKey: your.key, marketKey: their.key,
       chartKeys: ctx.analyst || undefined, gateKeys: ctx.gate, z: f.FIT_Z} : null;
     var mineW = widen(mine), theirW = widen(theirs);
@@ -203,7 +215,7 @@
 
   // JEG-1759: open roster spots as the league shows them. A team holds every line entered for it: priced players, unmatched
   // names, and the kicker and defense lines a paste keeps apart (team.unmatched), less the lines that hold no spot (IR, a
-  // line read twice: team.notHeld, ddf-league.js). The league's roster size is the settings' spots, but no more than the
+  // line read twice: team.notHeld, ddf-league.js). A saved league keeps only the number of unmatched lines (team.unlisted, JEG-2197). The league's roster size is the settings' spots, but no more than the
   // largest roster at least a quarter of the teams (two or more) hold: a paste of full 15-player rosters read against the
   // 16-spot standard roster has no open spot, one rival over the size does not reopen it, and rivals a player short do not
   // close a real one. A size below my own roster says the rivals are only part entered, so the settings' spots stand.
@@ -213,7 +225,7 @@
   // null with no team or no size.
   function heldCount(team) {
     if (!team) return 0;
-    return Math.max(0, team.players.length + (Array.isArray(team.unmatched) ? team.unmatched.length : 0) - (finite(team.notHeld) ? team.notHeld : 0));
+    return Math.max(0, team.players.length + (Array.isArray(team.unmatched) ? team.unmatched.length : 0) + (finite(team.unlisted) ? team.unlisted : 0) - (finite(team.notHeld) ? team.notHeld : 0));
   }
   function leagueRoster(counts) {
     var need = Math.max(2, Math.ceil(counts.length / 4));
@@ -237,6 +249,8 @@
 
   // The live Waivers tab's evaluation for the reader's roster. mineEntries / candEntries: [{key, name, pos, team}].
   // open (optional, from openSpots): the roster spots the team really has free; without it, the settings' size less the evaluated rows.
+  // JEG-2196: a player on IR or taxi is never the drop (it frees no spot). With no spot free and nobody else to drop, the
+  // pickup cannot be made, so it is not in the results.
   function pickups(ctx, mineEntries, candEntries, token, open) {
     var w = WV(), C = window.TradeValueCurveControls;
     var byKey = new Map(C.getAllRows().map(function (r) { return [keyOf(r), r]; }));
@@ -246,9 +260,11 @@
     var view = w.viewFor(valuation(token).view, null);
     var size = finite(open) ? mine.rows.length + open : w.rosterSizeOf(ctx.shape);
     var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: size,
-      byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view};
+      byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view,
+      offSpot: new Set((mineEntries || []).filter(function (e) { return e.offSpot; }).map(function (e) { return String(e.key); }))};
     if (!mine.rows.length || !cands.rows.length) return {results: [], combos: [], dd: dd, mine: mine, cands: cands, view: view};
     var out = w.evaluateAll(wctx, mine.rows, cands.rows);
+    out.results = out.results.filter(function (r) { return r.drop || r.openSlot !== false; });
     out.dd = dd; out.mine = mine; out.cands = cands;
     return out;
   }
@@ -302,7 +318,8 @@
 
   var shown = function (n) { return Math.abs(n) < 0.05 ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
 
-  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,
+  DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context,/*<private>*/ noValues: noValues,/*</private>*/ searchPartner: searchPartner,
     classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
     chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
+  DDF.find.offSpotKeys = offSpotKeys;   // JEG-2200
 })();
