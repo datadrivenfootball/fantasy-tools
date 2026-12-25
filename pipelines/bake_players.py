@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import math
 import os
@@ -519,6 +520,11 @@ ESPN_ABSENT_REASON = "not on ESPN's list"
 IDENTITY_BASE = ROOT / "data" / "inputs" / "sleeper_identity_base.json"
 # JEG-2166: Sleeper's clubs, pulled twice a day; the identity base is Tue + Thu.
 PLAYER_STATUS = ROOT / "data" / "inputs" / "player_status.json"
+# JEG-1505: who has played, by id. The first is refreshed weekly and starts in
+# 2024; the second reaches back to 2015 and ends in 2025, keyed by gsis id.
+WEEKLY_ACTUALS = ROOT / "data" / "inputs" / "weekly_actuals_2024_2026.csv"
+WEEKLY_ACTUALS_HISTORY = ROOT / "data" / "inputs" / "weekly_actuals_nflverse_2015_2025.csv.gz"
+IDENTITY_SNAPSHOT = ROOT / "data" / "inputs" / "players_identity_snapshot.json"
 ROSTER_FIELDS = ("roster_status", "roster_status_label", "injury_status",
                  "depth_chart_position", "depth_chart_order", "sleeper_id")
 
@@ -550,6 +556,33 @@ def load_player_status(path):
         print(f"player status WARNING: {path} not used: {'; '.join(problems)}")
         return None
     return status
+
+
+def last_season_played(actuals, history, snapshot=IDENTITY_SNAPSHOT):
+    """{player_key: newest season with a game}, joined on ids only, never names.
+
+    {} (said in the log) when a file is missing or unreadable: nobody is added
+    this bake, and nobody already in players.json leaves (espn_zero_universe
+    keeps every key the comparison fixture holds)."""
+    if not actuals or not history:
+        return {}
+    out = {}
+    try:
+        by_gsis = {r["gsis_id"]: int(r["player_key"])
+                   for r in json.loads(Path(snapshot).read_text(encoding="utf-8")) if r.get("gsis_id")}
+        with open(actuals, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                key = int(r["player_key"])
+                out[key] = max(out.get(key, 0), int(r["season"]))
+        with gzip.open(history, "rt", newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                key = by_gsis.get(r["player_id"])
+                if key is not None:
+                    out[key] = max(out.get(key, 0), int(r["season"]))
+    except (OSError, EOFError, ValueError, KeyError, TypeError) as e:
+        print(f"::warning title=players-who-played::not used, no player added: {type(e).__name__}: {e}")
+        return {}
+    return out
 
 
 def sleeper_key(name, pos, registry):
@@ -880,6 +913,18 @@ def bake(args):
     skill_rows += [(k, {"comps": {}, "pos": (registry.by_key.get(k) or {}).get("position") or u["pos"],
                         "team": u["team"], "universe_only": True}, "absent")
                    for k, u in sorted(clubs.items()) if k not in have]
+    # JEG-1505: and everyone with a game in the last four seasons, so a player
+    # who comes back is already here. No status: nothing says where he stands.
+    # Only players Sleeper lists: for the rest (mostly fullbacks) the players
+    # table's old club would be the only team we have.
+    have |= set(clubs)
+    played = nfl_universe.played_recently(last_season_played(
+        getattr(args, "weekly_actuals", None), getattr(args, "weekly_actuals_history", None)))
+    returning = [k for k in sorted((played & set(listed_clubs)) - have)
+                 if (registry.by_key.get(k) or {}).get("position") in SKILL_POS]
+    skill_rows += [(k, {"comps": {}, "pos": registry.by_key[k]["position"], "team": ""}, "absent")
+                   for k in returning]
+    print(f"played in the last {nfl_universe.PLAYED_SEASONS} seasons: {len(returning)} players added")
 
     players = []
     n_unplaceable = 0
@@ -1380,6 +1425,10 @@ def main():
     ap.add_argument("--player-status", default=str(PLAYER_STATUS),
                     help="Sleeper's twice-daily club and injury file; its club "
                          "is used when it is newer than the identity base")
+    ap.add_argument("--weekly-actuals", default=str(WEEKLY_ACTUALS),
+                    help="weekly fantasy points since 2024 by player_key (JEG-1505: who has played)")
+    ap.add_argument("--weekly-actuals-history", default=str(WEEKLY_ACTUALS_HISTORY),
+                    help="the same from 2015 to 2025, by gsis id")
     ap.add_argument("--raw-sources-dir", default=str(RAW_SOURCES_DIR),
                     help="where the imported published-chart snapshots live "
                          "(GAP-UNIVERSE-CHART-ONLY: every player they price "
