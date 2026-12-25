@@ -52,6 +52,12 @@ RECENT_NEWS_DAYS = 365
 # long-gone names (Antonio Brown, T.Y. Hilton) drop out of search.
 FREE_AGENT_NEWS_DAYS = 90
 PLACEHOLDER_NAMES = {"duplicate player"}
+# JEG-1505 (Jeremy, 2026-11-04): "including all unretired players in the
+# universe as there will always be a few per season that reenter the picture."
+# Sleeper marks almost nobody retired, so the evidence is an NFL game this
+# season or in the three before it. That covers 142 of the 145 players who came
+# back in 2024-2026 after more than a year between games.
+PLAYED_SEASONS = 4
 # JEG-2169: 21% of Sleeper's fantasy-position players were on a club in every
 # pull from November to Christmas 2026. Well below that, the pull lost its teams.
 MIN_CLUB_SHARE = 0.15
@@ -223,6 +229,13 @@ def listed_clubs(base: dict, status: dict | None, resolve_key, min_players: int)
             club = (newer.get(sid) or {}).get("team") or entry.get("team")
             clubs.setdefault(int(key), set()).add(board_team(club))
     return {key: found.pop() for key, found in clubs.items() if len(found) == 1}
+
+
+def played_recently(last_season: dict[int, int]) -> set[int]:
+    """The player_keys with a game in the last PLAYED_SEASONS seasons, counted
+    from the newest season in the data. last_season is {player_key: season}."""
+    newest = max(last_season.values(), default=0)
+    return {key for key, season in last_season.items() if season > newest - PLAYED_SEASONS}
 
 
 def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
