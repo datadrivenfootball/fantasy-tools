@@ -367,6 +367,8 @@
   /*<private>*/const chartListed = (p, k) => k === 'cbs' ? p.cbs : k === 'usatoday' ? p.usat : k === 'fantasypros' ? p.fp : k === 'fantasycalc' ? p.fc : null;/*</private>*/
 
   /* ---------- init ---------- */
+  /* JEG-2224: what the reader did before the values came. init() starts the page from it: their own choice wins over a link's. */
+  const EARLY = {kind: '', typed: new Set()};
   function init() {
     reindex();
     L = readLeague();
@@ -377,7 +379,7 @@
     L.hasRoster = L.me >= 0 && leagueRosterKeys().length > 0;
     const st = L.st;
     const wv = S.wv || {min: 2, pos: 'All'};
-    S = {mode: 'any', kind: P.waivers || (st && st.view === 'waivers') ? 'waivers' : 'trade', any: {give: [], get: []}, lg: {give: new Set(), get: new Set()},
+    S = {mode: 'any', kind: EARLY.kind || (P.waivers || (st && st.view === 'waivers') ? 'waivers' : 'trade'), any: {give: [], get: []}, lg: {give: new Set(), get: new Set()},
       partner: L.partners.length ? L.partners[0] : -1, extras: {give: [], get: {}}, style: S.style || '', userStyle: Boolean(S.userStyle), chart: S.chart || '', chartUser: S.chartUser || '', dirty: false,
       wv: {drop: P.drop ? resolve(P.drop) : null, add: P.add ? resolve(P.add) : null, min: wv.min, pos: wv.pos, countKey: ''}, claimDirty: false};
     let note = '', partnerNote = '';
@@ -434,7 +436,7 @@
     /*<private>*/const offered = v => (v && [...$('their-valuation').options].some(o => o.value === v) ? v : null);
     PICK = offered(DDF.league.theirPick()); ASKED = offered(valTok(P.theirValuation)) || val(f.theirValuation) || null;/*</private>*/
     $('partner').innerHTML = L.partners.map(i => `<option value="${i}"${i === S.partner ? ' selected' : ''}>${esc(L.teams[i].name)}</option>`).join('');
-    for (const side of ['give', 'get']) { $('any-' + side + '-search').value = ''; $(side + '-search').value = ''; }
+    for (const id of ['any-give-search', 'any-get-search', 'give-search', 'get-search']) if (!EARLY.typed.has(id)) $(id).value = '';
     render();
   }
   const defaultConstraints = $('constraints').textContent;
@@ -1001,12 +1003,14 @@
   function press() {
     if (S.mode) document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
     if (S.kind) document.querySelectorAll('[data-pick-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pickKind === S.kind)));
+    if (S.wv) document.querySelectorAll('[data-min]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.min === S.wv.min)));
   }
   function changed() {
-    if (!L) return press();   // JEG-2222: the values are not in yet. The address keeps the choice, and init() reads it.
+    if (!L) return press();   // JEG-2222: the values are not in yet. init() reads the choice, from the address, EARLY or S.wv.
     $('copy-status').textContent = ''; render();
   }
   function wire() {
+    const onType = (id, draw) => { $(id).oninput = () => { if (L) draw(); else EARLY.typed.add(id); }; };
     $('copy').onclick = () => {
       if (DDF.track) DDF.track('trade-message-copied');   // JEG-1548: a fixed event name, never the message
       return DDF.copyText($('message').value, $('copy-status'), 'Message copied. Ready to paste into your league chat.');
@@ -1018,11 +1022,11 @@
       changed();
     });
     for (const side of ['give', 'get']) {
-      $('any-' + side + '-search').oninput = () => renderPick(side);
+      onType('any-' + side + '-search', () => renderPick(side));
       $('any-' + side + '-search').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const first = $('any-' + side + '-results').querySelector('button'); if (first) first.click(); } };
       $('any-' + side + '-results').onclick = e => { const b = e.target.closest('[data-add]'); if (!b) return; S.any[side].push(b.dataset.add); $('any-' + side + '-search').value = ''; changed(); $('any-' + side + '-search').focus(); };
       $('any-' + side + '-chosen').onclick = e => { const b = e.target.closest('[data-remove]'); if (!b) return; S.any[side] = S.any[side].filter(k => k !== b.dataset.remove); changed(); $('any-' + side + '-search').focus(); };
-      $(side + '-search').oninput = () => renderChooser(side);
+      onType(side + '-search', () => renderChooser(side));
       $(side + '-picker').onclick = e => {
         const b = e.target.closest('button[data-index]'); if (!b) return;
         const k = rosterKeys(side)[Number(b.dataset.index)];
@@ -1041,7 +1045,7 @@
       };
       const toggle = document.querySelector(`[aria-controls="${side}-outside"]`);
       toggle.onclick = () => { const panel = $(side + '-outside'), open = panel.hidden; panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); if (open) $(side + '-outside-search').focus(); };
-      $(side + '-outside-search').oninput = () => renderOutside(side);
+      onType(side + '-outside-search', () => renderOutside(side));
       $(side + '-outside-results').onclick = e => { const b = e.target.closest('[data-add]'); if (!b) return; addExtra(side, b.dataset.add); S.lg[side].add(b.dataset.add); $(side + '-outside-search').value = ''; changed(); };
     }
     $('suggest-give').onclick = () => { const k = $('suggest-give').dataset.key; if (k && !S.any.give.includes(k)) S.any.give.push(k); changed(); $('any-get-search').focus(); };
@@ -1058,6 +1062,7 @@
     document.querySelectorAll('[data-pick-kind]').forEach(b => b.onclick = () => {
       if (S.kind === b.dataset.pickKind) return;
       S.kind = b.dataset.pickKind;
+      if (!L) EARLY.kind = S.kind;
       setUrl(q => { q.delete('tab'); if (S.kind === 'waivers') q.set('waivers', '1'); else q.delete('waivers'); });
       changed();
     });
@@ -1077,7 +1082,7 @@
       $('wv-roster-status').textContent = 'Your roster is cleared.'; changed(); $('wv-roster-paste').focus();
     };
     $('wv-roster').onchange = e => { if (e.target.name !== 'wv-drop') return; S.wv.drop = e.target.value; S.wv.add = null; S.claimDirty = false; changed(); const again = $('wv-roster').querySelector('input:checked'); if (again) again.focus(); };
-    document.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.wv.min = +b.dataset.min; changed(); b.focus(); });
+    document.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.wv = S.wv || {pos: 'All'}; S.wv.min = +b.dataset.min; changed(); b.focus(); });
     $('wv-pos').onclick = e => { const b = e.target.closest('[data-pos]'); if (!b) return; S.wv.pos = b.dataset.pos; changed(); const again = $('wv-pos').querySelector(`[data-pos="${b.dataset.pos}"]`); if (again) again.focus(); };
     $('wv-adds').onclick = e => {
       const b = e.target.closest('[data-pick]'); if (!b) return;
@@ -1150,21 +1155,26 @@
   /* ---------- start ---------- */
   const hasLeague = () => Boolean(window.DDF && DDF.leagueMeta && DDF.leagueMeta.info());
   /* JEG-2222: the first render() decides which parts show. The parts that ask for a league are hidden in build.html until
-     then, so a reader who has a league is never told to add it while the values load or when they do not. */
-  const noLeague = () => {
-    if (!L && !hasLeague()) document.querySelectorAll('[data-only="league-off"],[data-only="any-noleague"],[data-only="roster-off"],#wv-roster-entry').forEach(el => { el.hidden = false; });
+     then, so a reader who has a league is never told to add it while the values load or when they do not. They follow the
+     league when another tab adds or clears it (JEG-2224). */
+  let gone = false;   // the page says that the values did not load
+  const waiting = () => {
+    if (L) return;
+    const has = hasLeague();
+    document.querySelectorAll('[data-only="league-off"],[data-only="any-noleague"],[data-only="roster-off"],#wv-roster-entry').forEach(el => { el.hidden = has; });
+    if (gone) sayFailed();
   };
-  const failed = err => {
-    if (err) console.error(err);
-    $('build-status').textContent = (hasLeague() ? 'The values' : 'The value engine') + ' did not load. Reload the page to try again.';
-  };
+  const sayFailed = () => { $('build-status').textContent = (hasLeague() ? 'The values' : 'The value engine') + ' did not load. Reload the page to try again.'; };
+  const failed = err => { if (err) console.error(err); gone = true; sayFailed(); };
   wire();
-  Promise.resolve(window.DDF && DDF.link && DDF.link.ready).then(noLeague, noLeague);   // a chat link's league is known once it is read
+  const linkRead = Promise.resolve(window.DDF && DDF.link && DDF.link.ready).catch(() => {});   // a chat link's league is known once it is read
+  linkRead.then(waiting);
+  addEventListener('storage', () => { linkRead.then(waiting); });
   if (!E()) { failed(); return; }
-  let late = false;   // the page has said that the values did not load; when they come after all, it starts as usual
-  E().ready.catch(err => { late = true; failed(err); return E().arrived; }).then(c => {
+  // When the values come after all, the page starts as usual.
+  E().ready.catch(err => { failed(err); return E().arrived; }).then(c => {
     const league = window.DDF && DDF.league;
-    return Promise.resolve(league && (late ? league.arrived : league.ready && league.ready.catch(() => null))).then(() => c);
+    return Promise.resolve(league && (gone ? league.arrived : league.ready && league.ready.catch(() => null))).then(() => c);
   }).then(c => {
     $('build-status').textContent = '';
     C = c;
