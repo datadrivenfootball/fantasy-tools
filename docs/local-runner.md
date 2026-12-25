@@ -521,9 +521,12 @@ GitHub run the same way. It copies the snapshot over the live data in the gate's
 throwaway checkout. Files the PR itself changes in those folders keep the
 PR's version, so a data PR is still tested on its own data. It writes
 `data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
-that has that file. `pages.yml`, the rebuild chain and the data jobs never apply
-the snapshot (`tests/test_preview_workflow_matches_pages.py` fails if pages.yml
-does), so production builds and checks live data as before.
+that has that file. In `pages.yml` only the `validate-shard` code tests apply it
+(JEG-1882); they publish nothing. Its build job, the rebuild chain and the data
+jobs never do, so production builds and checks live data as before
+(`tests/test_preview_workflow_matches_pages.py` fails if any other `pages.yml` job
+applies it). `full-suite.yml` runs test-core on live data each night, as a signal
+that blocks nothing.
 
 To run the same thing by hand in a scratch checkout:
 `python3 tests/use_data_snapshot.py --apply --force` (it overwrites live data).
