@@ -92,7 +92,7 @@
       if (pos === "K" || pos === "DEF") return { kdef: true, text: t };
       if (!namePart || /\d/.test(namePart)) return null;
       var hit = RP.matchCandidate({ name: expandNick(namePart), posHint: pos, teamHint: tp ? RP.normTeam(tp[1]) : null }, index, {});
-      if (hit && hit.match) return { key: String(hit.match.player_key), name: hit.match.name, pos: hit.match.pos };
+      if (hit && hit.match) return { key: String(hit.match.player_key), name: hit.match.name, pos: hit.match.pos, team: hit.match.team || null };
       // Two players fit even with this line's team and position: never saved
       // by name alone (Opus review of aa52d6dc6). A bare name line is left for
       // the next line's "Pit - WR" to decide (delta review of 90f7d95f2).
@@ -127,16 +127,26 @@
       var keeper = KEEPER.test(t.replace(TEAM_POS, " "));
       if (p && (p.key || p.kdef)) {
         if (pending) {
-          // A "Dal - K" or "Det - DEF" team-hint line after a listed K/DEF player is
-          // the multi-line position hint for that player, not a new player (JEG-2214).
-          // Mark pending.kdef so close() routes it to kdef instead of sales.
+          // A bare "Dal - K" or "Det - DEF" team-hint line (no name before it) whose
+          // team matches the pending listed K/DEF player is a multi-line position hint
+          // for that player, not a new player (JEG-2214). "Bare" means nothing but an
+          // optional pick number precedes the team code on this line. Team must match
+          // the player's listed team (RP.normTeam); refuse if no team or mismatch.
           if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
-            pending.kdef = true;
-            return;
+            var kdefTp = t.match(TEAM_POS);
+            var kdefBefore = kdefTp ? t.slice(0, kdefTp.index).replace(/^\s*\d{1,3}[.)]?\s*/, "").trim() : "";
+            var pendingTeam = pending.team ? RP.normTeam(String(pending.team)) : null;
+            var hintTeam = kdefTp ? RP.normTeam(kdefTp[1]) : null;
+            if (!kdefBefore && pendingTeam && hintTeam && pendingTeam === hintTeam) {
+              if (keeper) pending.keeper = true;
+              pending.kdef = true;
+              if (costs.length) close(i, costs[costs.length - 1], t, keeper);
+              return;
+            }
           }
           err(pending.lineNo - 1, pending.text, "no cost before the next player");
         }
-        pending = { key: p.key, name: p.name, pos: p.pos, kdef: !!p.kdef, text: t, lineNo: i + 1, keeper: keeper };
+        pending = { key: p.key, name: p.name, pos: p.pos, team: p.team || null, kdef: !!p.kdef, text: t, lineNo: i + 1, keeper: keeper };
         if (costs.length) close(i, costs[costs.length - 1], t, keeper);
         return;
       }

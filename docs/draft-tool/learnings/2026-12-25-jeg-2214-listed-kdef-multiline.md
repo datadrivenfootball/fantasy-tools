@@ -34,32 +34,57 @@ player directly.
 
 ## Fix
 
-In the main loop, before the existing "no cost before the next player" error,
-add a guard: when `p.kdef` is true and `pending` is a listed K or DEF player
-(`pending.key` is set and `pending.pos` is "K" or "DEF"), treat the team-hint
-line as belonging to the pending player—not as a new player. Mark
-`pending.kdef = true` so `close()` routes it to `kdef` (not `sales`), then
-return without error.
+The fix is in the `if (pending)` guard of the `p.kdef` branch in the main loop.
+The rule: **only a bare team/position line (nothing but an optional pick number
+before the team code) whose team matches the pending player's listed team may
+confirm that player.**
+
+Changes to `auction-paste.js`:
+1. `playerOn()` now returns `team` from the matched player object.
+2. `pending` stores the player's listed `team`.
+3. The kdef guard checks three conditions before accepting the team-hint line:
+   - `kdefBefore` is empty (bare line; "Cam Little (Jax - K)" has a name and is refused)
+   - `RP.normTeam(kdefTp[1])` equals `RP.normTeam(pending.team)` (team match)
+   - Both teams normalize to non-null (refuses if either is unknown)
+4. When the guard accepts the line, it also applies the keeper flag and cost from
+   that line before returning, so "Dal - K $2" and "Dal - K Keeper" work correctly.
 
 ```javascript
 if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
-    pending.kdef = true;
-    return;
+    var kdefTp = t.match(TEAM_POS);
+    var kdefBefore = kdefTp ? t.slice(0, kdefTp.index).replace(/^\s*\d{1,3}[.)]?\s*/, "").trim() : "";
+    var pendingTeam = pending.team ? RP.normTeam(String(pending.team)) : null;
+    var hintTeam = kdefTp ? RP.normTeam(kdefTp[1]) : null;
+    if (!kdefBefore && pendingTeam && hintTeam && pendingTeam === hintTeam) {
+        if (keeper) pending.keeper = true;
+        pending.kdef = true;
+        if (costs.length) close(i, costs[costs.length - 1], t, keeper);
+        return;
+    }
 }
 ```
-
-This is 4 lines added to the `if (pending)` block, touching no other path.
 
 ## Edge cases
 
 | Case | Behavior |
 |---|---|
-| Listed K, multi-line, sold | Goes to `kdef`, not `sales`. ✓ |
-| Listed DEF, multi-line, sold | Goes to `kdef`, not `sales`. ✓ |
-| Listed K, multi-line, Keeper mark | Goes to `kdef` with `keeper: true`. ✓ |
-| Listed K, name line + cost only (no team line) | Goes to `sales` (pre-existing behavior; no team hint to trigger the fix). |
-| Skill player no cost, then listed K multi-line | Errors on the skill player ("no cost before the next player"). K is correctly parsed after the error is recorded. ✓ |
-| Unlisted K/DEF (not on player list) | Unchanged: `prev` is set by the name line; team line sets `pending.kdef`; cost closes it into `kdef`. ✓ |
+| Listed K, multi-line, sold | kdef, ok, price/total right, not in sales ✓ |
+| Listed DEF, multi-line, sold | Same ✓ |
+| Listed K, Keeper on team line ("Dal - K Keeper" or "Dal - K K") | kdef with keeper=true ✓ |
+| Listed K, cost on team line ("Dal - K $2") | kdef at $2 ✓ |
+| Listed K, name line + cost only (no team line) | Goes to `sales` (pre-existing; no team hint to trigger the fix) |
+| Skill player no cost, then listed K multi-line | Errors on the skill player; K parsed after error ✓ |
+| Unlisted K/DEF | Unchanged: `prev` holds name, team line sets pending.kdef, cost closes to kdef ✓ |
+| Team mismatch (changed teams or wrong player): "Jax - K" for a DAL K | Refused; pending K errors; Jax-K becomes new kdef pending ✓ |
+| Inline line naming another player ("Cam Little (Jax - K) $1") | Not bare → not accepted; pending K errors; Cam Little's sale recorded in kdef ✓ |
+| Multi-line unlisted player between name and team hint ("Cam Little" then "Jax - K") | Cam Little is a manager line (pending set → prev not updated); "Jax - K" is bare but team is Jax≠Dal → refused; pending K errors ✓ |
+
+**Skill player keeper on team line (e.g., "Atl - RB Keeper") is silently dropped—
+pre-existing behavior, not changed in this PR.** The team line returns null from
+`playerOn` (empty namePart when prev is null), so the keeper flag is never applied.
+
+**A listed K player without a team line in the paste ("Brandon Aubrey\n$2") goes
+to `sales` with the player's key and pos="K". This is pre-existing behavior.**
 
 ## Callers
 
@@ -74,16 +99,21 @@ None of these change with this fix; `auction-paste.js` is the only file touched.
 
 ## Tests added
 
-### `tests/test_draft_auction_paste.py::ListedKDefMultiLine` (6 tests)
+### `tests/test_draft_auction_paste.py::ListedKDefMultiLine` (11 tests)
 
-| Test | What it checks |
-|---|---|
-| `test_listed_kicker_multi_line_ok_in_kdef` | Listed K in multi-line → ok, in kdef, price right, total right, not in sales |
-| `test_listed_def_multi_line_ok_in_kdef` | Listed DEF in multi-line → same |
-| `test_listed_kicker_multi_line_kept` | Keeper mark on listed K → kdef with keeper=True |
-| `test_listed_kicker_name_only_no_team_line` | K name + cost (no team line) → sales (documents existing behavior) |
-| `test_skill_no_cost_then_kicker_still_errors` | Skill player missing cost followed by listed K → errors on the skill player |
-| `test_all_three_in_full_paste_total_right` | Full paste with RB, listed K and listed DEF → total=65, 2 kdef, 1 sales |
+| Test | Fails on a930631a8? | What it checks |
+|---|---|---|
+| `test_listed_kicker_multi_line_ok_in_kdef` | Yes | Listed K in multi-line → ok, kdef, price/total right |
+| `test_listed_def_multi_line_ok_in_kdef` | Yes | Listed DEF in multi-line → same |
+| `test_listed_kicker_multi_line_kept` | Yes | Keeper mark on separate line → kdef keeper=True |
+| `test_listed_kicker_name_only_no_team_line` | No | K name + cost (no team line) → sales (documents existing) |
+| `test_skill_no_cost_then_kicker_still_errors` | No | Skill missing cost before listed K → errors on skill |
+| `test_all_three_in_full_paste_total_right` | Yes | RB + listed K + listed DEF total=65 |
+| `test_cost_on_team_line` | Yes | "Dal - K $2" applies $2, not dropped |
+| `test_keeper_on_team_line` | Yes | "Dal - K Keeper" and "Dal - K K" → keeper=True |
+| `test_team_mismatch_refuses_and_records_other_sale` | Yes | Jax≠Dal → error; Jax-K recorded in kdef |
+| `test_other_player_inline_before_kdef_line_errors_and_records_sale` | Yes | Inline "Cam Little (Jax - K) $1" → error on BA, kdef has Cam Little |
+| `test_multiline_wrong_player_then_kdef_line_errors_and_records_sale` | Yes | Multi-line "Cam Little / Jax - K" → error on BA, kdef has Jax-K |
 
 ### `tests/test_draft_tendencies.py::KeptKickersAndDefenses::test_listed_kicker_multi_line_loads_in_readpast`
 

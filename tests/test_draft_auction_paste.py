@@ -296,6 +296,59 @@ class ListedKDefMultiLine(unittest.TestCase):
         self.assertEqual(len(r["sales"]), 1)
         self.assertEqual(r["total"], 65)  # 60 + 2 + 3
 
+    def test_cost_on_team_line(self):
+        """Cost on the same line as the team hint ('Dal - K $2') is applied.
+        This matches how skill players handle 'Atl - RB $60' on a single line."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K $2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"]) for k in r["kdef"]], [("Brandon Aubrey", 2)])
+        self.assertEqual(r["total"], 62)
+
+    def test_keeper_on_team_line(self):
+        """Keeper mark on the team-hint line ('Dal - K Keeper') is captured.
+        A silently lost keeper is worse than an error."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K Keeper\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertTrue(r["kdef"][0]["keeper"], "keeper mark on team line must be preserved")
+        # 'Dal - K K' (K as keeper abbreviation) also works
+        r2 = parse(_MULTI_RB + "Brandon Aubrey\nDal - K K\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r2["ok"], r2["errors"])
+        self.assertTrue(r2["kdef"][0]["keeper"])
+
+    def test_team_mismatch_refuses_and_records_other_sale(self):
+        """A kdef team line whose team does not match the pending player's team
+        is NOT a hint for that player: the pending player errors ('no cost before
+        the next player') and the mismatching kdef line is treated as a new kdef
+        sale (same behavior as before the fix for unlisted players).
+        This covers the wrong-player case and the changed-teams-since-auction case."""
+        # Unlisted kicker on a different team (Jax vs Dal): Brandon Aubrey errors,
+        # Jax - K is a new kdef pending, $1 closes it.
+        players = _KDEF_PLAYERS + [{"player_key": 903, "name": "Jake Bates", "pos": "K", "team": "DET"}]
+        r = parse(_MULTI_RB[:-1] + "\n" + "Brandon Aubrey\nJax - K\n$1\n", players)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+    def test_other_player_inline_before_kdef_line_errors_and_records_sale(self):
+        """An inline 'Cam Little (Jax - K) $1' after a listed K with no cost:
+        errors on the listed K and records Cam Little's sale in kdef."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nCam Little (Jax - K) $1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+    def test_multiline_wrong_player_then_kdef_line_errors_and_records_sale(self):
+        """Multi-line unlisted player (Cam Little / Jax - K): Brandon Aubrey errors
+        (no cost), the kdef sale is correctly recorded (same as old code)."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nCam Little\nJax - K\n$1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
