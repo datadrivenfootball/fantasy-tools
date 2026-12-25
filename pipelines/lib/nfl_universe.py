@@ -52,6 +52,9 @@ RECENT_NEWS_DAYS = 365
 # long-gone names (Antonio Brown, T.Y. Hilton) drop out of search.
 FREE_AGENT_NEWS_DAYS = 90
 PLACEHOLDER_NAMES = {"duplicate player"}
+# JEG-2169: 21% of Sleeper's fantasy-position players were on a club in every
+# pull from November to Christmas 2026. Well below that, the pull lost its teams.
+MIN_CLUB_SHARE = 0.15
 
 # Sleeper team codes that differ from the board's (games_remaining aliases).
 _TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS"}
@@ -180,6 +183,46 @@ def with_newer_clubs(universe: dict, base: dict, status: dict | None) -> dict:
                    "depth_chart_position": None, "depth_chart_order": None}
         out[key] = rec
     return out
+
+
+def lost_its_clubs(base: dict) -> bool:
+    """True when too few players in the base are on a club for "no club" to mean released."""
+    entries = (base.get("by_sleeper_id") or {}).values()
+    return sum(1 for e in entries if e.get("team")) < MIN_CLUB_SHARE * len(entries)
+
+
+def without_free_agents(universe: dict, table_team) -> dict:
+    """The universe when the base lost its clubs: nobody is a free agent on its
+    word. table_team(key) fills the club; the roster status is unknown."""
+    return {key: rec if rec["team"] else {
+        **rec, "team": table_team(key), "roster_status": None,
+        "roster_status_label": None, "roster_status_inferred": False}
+        for key, rec in universe.items()}
+
+
+def listed_clubs(base: dict, status: dict | None, resolve_key, min_players: int) -> dict[int, str]:
+    """{player_key: Sleeper's club, "" when Sleeper lists him with none}, for
+    every QB/RB/WR/TE in the base, also those outside the universe (JEG-2169:
+    Tyler Lockett, LV on the players table, no club at Sleeper, last news in July).
+
+    A player Sleeper does not list is left out: that is no proof either way. So
+    is a key whose Sleeper records disagree. The club in player_status.json wins
+    when that file is newer. {} when the base is too small or lost its clubs.
+    """
+    entries = base.get("by_sleeper_id") or {}
+    if len(entries) < min_players or lost_its_clubs(base):
+        return {}
+    newer = status["by_sleeper_id"] if status and parse_iso_timestamp(
+        status["as_of"]) > parse_iso_timestamp(base["meta"]["pulled_at"]) else {}
+    clubs: dict[int, set[str]] = {}
+    for sid, entry in entries.items():
+        if entry.get("pos") not in UNIVERSE_POSITIONS:
+            continue
+        key = resolve_key(entry["name"], entry["pos"])
+        if key is not None:
+            club = (newer.get(sid) or {}).get("team") or entry.get("team")
+            clubs.setdefault(int(key), set()).add(board_team(club))
+    return {key: found.pop() for key, found in clubs.items() if len(found) == 1}
 
 
 def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
