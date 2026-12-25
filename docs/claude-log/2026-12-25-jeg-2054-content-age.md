@@ -12,3 +12,17 @@ pull-freshness behaviour.
 
 ### Claimed, not confirmed
 - pr-overlap.sh reported no conflicts (run after commit, before push).
+
+## 2026-12-25 - JEG-2054 content age review fixes (new commit)
+
+Contract: apply lead review corrections to fix 5 issues found in PR 2826.
+
+### Verified (check named)
+- 49 tests pass after fixes: `pytest tests/test_draft_pull_health.py -q` → 49 passed.
+- 4 new fix tests confirmed failing on a7c72cb30 before restoring new code (fixes 1, 3, 4).
+- Fix 2 (content unknown year-round): live output shows "content unknown" for espn and ffc_adp.
+- Fix 5 ((info) branch removed): confirmed limitDays/limitMs is null when failing=false; branch deleted.
+- Live run exits 0: `draft pull health: OK fantasypros_ecr ok 7.5h content 106.8d; espn ok 7.5h content unknown; ffc_adp ok 7.5h content unknown`
+
+### Claimed, not confirmed
+- pr-overlap.sh run after first commit still clean; not re-run after second commit (same files).

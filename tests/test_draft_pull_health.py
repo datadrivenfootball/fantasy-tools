@@ -45,12 +45,17 @@ def _run_health(rows, now_iso, *, expect_ok=True):
 
 
 def _ok_rows(*, now_iso, age_hours=1):
-    """Generate an ok row per source, each pulled age_hours before now_iso."""
+    """Generate an ok row per source, each pulled age_hours before now_iso.
+
+    fantasypros_ecr gets a fresh source_updated_at (1 h ago) so the
+    content-age check does not fail when the test runs in the Jun–Sep window.
+    """
     from datetime import datetime, timezone, timedelta
     now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
     pulled_at = (now - timedelta(hours=age_hours)).isoformat()
     return [
-        {"source": "fantasypros_ecr", "status": "ok", "rows": 100, "pulled_at": pulled_at},
+        {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+         "pulled_at": pulled_at, "source_updated_at": pulled_at},
         {"source": "espn", "status": "ok", "rows": 200, "pulled_at": pulled_at},
         {"source": "ffc_adp", "status": "ok", "rows": 1, "pulled_at": pulled_at},
     ]
@@ -350,12 +355,8 @@ class TestContentAgeOffSeason(unittest.TestCase):
 class TestContentAgeWindowBoundaries(unittest.TestCase):
     """Exact boundary dates: Jun 1, Aug 1, Sep 9/10."""
 
-    def test_may31_informational_old_content_exits_0(self):
-        # May 31 is off-season: even 90-day-old content exits 0.
-        rows = _ok_rows_with_content(now_iso="2027-05-31T23:00:00Z",
-                                     content_age_days=90)
-        out, code = _run_health(rows, "2027-05-31T23:00:00Z")
-        self.assertEqual(code, 0, msg=out)
+    # test_may31_informational_old_content_exits_0 removed: duplicate of
+    # TestContentAgeOffSeason.test_old_content_exits_0_may31.
 
     def test_jun1_window_starts_old_content_fails(self):
         # Jun 1: pre-draft window opens, limit 7d. 10 days → fail.
@@ -389,41 +390,206 @@ class TestContentAgeWindowBoundaries(unittest.TestCase):
 
 
 class TestContentAgeNullDate(unittest.TestCase):
-    """Null / missing source_updated_at: shown as unknown, never fails."""
+    """Null / missing source_updated_at behaviour by source type."""
 
-    def test_null_date_shown_as_unknown_in_window(self):
-        # In the Jun window, source_updated_at=None → "content unknown" in output,
-        # exit 0 (we can't assess age when source never records it).
-        rows = _ok_rows_with_content(now_iso="2026-07-01T12:00:00Z",
-                                     content_age_days=None)
-        # Manually set source_updated_at to null for the target source.
-        rows[0]["source_updated_at"] = None
-        out, code = _run_health(rows, "2026-07-01T12:00:00Z")
-        self.assertEqual(code, 0, msg=out)
-        self.assertIn("unknown", out)
-
-    def test_no_source_updated_at_key_shown_as_unknown(self):
-        # Row has no source_updated_at key at all (ffc_adp style).
+    def test_espn_null_date_shown_as_unknown_year_round(self):
+        # espn never records a source date; "content unknown" should appear
+        # in the output at all times (not only in-window).
         from datetime import datetime, timezone, timedelta
-        now_iso = "2026-07-01T12:00:00Z"
-        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
-        pulled_at = (now - timedelta(hours=1)).isoformat()
-        rows = [
-            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
-             "pulled_at": pulled_at},  # no source_updated_at key
-            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled_at},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled_at},
-        ]
-        out, code = _run_health(rows, now_iso)
-        self.assertEqual(code, 0, msg=out)
-        self.assertIn("unknown", out)
+        for now_iso in ("2026-07-01T12:00:00Z", "2026-12-25T12:00:00Z"):
+            now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+            pulled_at = (now - timedelta(hours=1)).isoformat()
+            rows = [
+                {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+                 "pulled_at": pulled_at, "source_updated_at": pulled_at},
+                {"source": "espn", "status": "ok", "rows": 50,
+                 "pulled_at": pulled_at},  # no source_updated_at → unknown
+                {"source": "ffc_adp", "status": "ok", "rows": 20,
+                 "pulled_at": pulled_at},
+            ]
+            out, code = _run_health(rows, now_iso)
+            self.assertIn("espn ok", out, msg=f"{now_iso}: {out}")
+            self.assertIn("content unknown", out, msg=f"{now_iso}: {out}")
 
-    def test_null_date_no_fail_outside_window(self):
-        # Off-season: null date exits 0 and no mention of "unknown" (noise suppressed).
+    def test_ffc_adp_no_key_shown_as_unknown_year_round(self):
+        # ffc_adp has no source_updated_at column; "content unknown" year-round.
+        from datetime import datetime, timezone, timedelta
+        for now_iso in ("2026-08-01T12:00:00Z", "2026-11-01T12:00:00Z"):
+            now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+            pulled_at = (now - timedelta(hours=1)).isoformat()
+            rows = [
+                {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+                 "pulled_at": pulled_at, "source_updated_at": pulled_at},
+                {"source": "espn", "status": "ok", "rows": 50,
+                 "pulled_at": pulled_at, "source_updated_at": None},
+                {"source": "ffc_adp", "status": "ok", "rows": 20,
+                 "pulled_at": pulled_at},  # no key
+            ]
+            out, code = _run_health(rows, now_iso)
+            self.assertIn("ffc_adp ok", out, msg=f"{now_iso}: {out}")
+            self.assertIn("content unknown", out, msg=f"{now_iso}: {out}")
+
+    def test_null_date_no_fail_outside_window_even_for_sources_with_date(self):
+        # Off-season: fantasypros_ecr null exits 0 (window not active).
         rows = _ok_rows_with_content(now_iso="2026-12-25T12:00:00Z",
                                      content_age_days=None)
         rows[0]["source_updated_at"] = None
         out, code = _run_health(rows, "2026-12-25T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+
+
+# ---------------------------------------------------------------------------
+# Fix-1: SOURCES_WITH_DATE null/missing fails in-window (JEG-2054 review)
+# ---------------------------------------------------------------------------
+
+class TestSourcesWithDateNullInWindow(unittest.TestCase):
+    """fantasypros_ecr null, absent, or unparseable source date → FAIL in window."""
+
+    NOW_JUN = "2026-07-01T12:00:00Z"
+
+    def _base_rows(self, now_iso):
+        from datetime import datetime, timezone, timedelta
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        return [
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+        ]
+
+    def test_null_source_updated_at_fails_in_window(self):
+        # Fix 1: fantasypros_ecr null → FAIL ("content date missing").
+        from datetime import datetime, timezone, timedelta
+        now = datetime.fromisoformat(self.NOW_JUN.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        rows = self._base_rows(self.NOW_JUN) + [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": None},
+        ]
+        out, code = _run_health(rows, self.NOW_JUN)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("content date missing", out)
+
+    def test_absent_key_fails_in_window(self):
+        # Fix 1: missing key (no source_updated_at) → FAIL.
+        from datetime import datetime, timezone, timedelta
+        now = datetime.fromisoformat(self.NOW_JUN.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        rows = self._base_rows(self.NOW_JUN) + [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled},  # key absent
+        ]
+        out, code = _run_health(rows, self.NOW_JUN)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("content date missing", out)
+
+    def test_espn_null_still_exits_0_in_window(self):
+        # Fix 1: espn is NOT in SOURCES_WITH_DATE → null never fails.
+        from datetime import datetime, timezone, timedelta
+        now = datetime.fromisoformat(self.NOW_JUN.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        rows = [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": pulled},
+            {"source": "espn", "status": "ok", "rows": 50,
+             "pulled_at": pulled, "source_updated_at": None},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+        ]
+        out, code = _run_health(rows, self.NOW_JUN)
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("content unknown", out)
+
+    def test_null_source_date_exits_0_off_season(self):
+        # Fix 1: off-season null still exits 0.
+        from datetime import datetime, timezone, timedelta
+        now_iso = "2026-10-01T12:00:00Z"
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        rows = self._base_rows(now_iso) + [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": None},
+        ]
+        out, code = _run_health(rows, now_iso)
+        self.assertEqual(code, 0, msg=out)
+
+
+# ---------------------------------------------------------------------------
+# Fix-3: raw ms comparison (JEG-2054 review)
+# ---------------------------------------------------------------------------
+
+class TestContentAgeMsComparison(unittest.TestCase):
+    """Limit is compared in raw ms; a fractional excess that rounds away must fail."""
+
+    def test_7days_plus_1_hour_fails_7day_limit(self):
+        # 7 days + 1 h = 169 h = 7.04d which rounds to 7.0 — old code passed it.
+        # Raw ms check: 7*864e5 + 3600000 > 7*864e5 → must fail.
+        from datetime import datetime, timezone, timedelta
+        now_iso = "2026-07-01T12:00:00Z"
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        src_updated = (now - timedelta(days=7, hours=1)).isoformat()
+        rows = [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": src_updated},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+        ]
+        out, code = _run_health(rows, now_iso)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("limit 7d", out)
+
+    def test_exactly_7_days_ok(self):
+        # Exactly 7*864e5 ms is NOT over the limit → ok.
+        from datetime import datetime, timezone, timedelta
+        now_iso = "2026-07-01T12:00:00Z"
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        src_updated = (now - timedelta(days=7)).isoformat()
+        rows = [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": src_updated},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+        ]
+        out, code = _run_health(rows, now_iso)
+        self.assertEqual(code, 0, msg=out)
+
+
+# ---------------------------------------------------------------------------
+# Fix-4: unparseable date treated as missing (JEG-2054 review)
+# ---------------------------------------------------------------------------
+
+class TestUnparseableSourceDate(unittest.TestCase):
+    """An unparseable source_updated_at must behave like null (missing)."""
+
+    def test_unparseable_date_fails_in_window_for_sources_with_date(self):
+        # Fix 4: "not-a-date" → NaN → treated as absent → FAIL for fantasypros_ecr.
+        from datetime import datetime, timezone, timedelta
+        now_iso = "2026-07-15T12:00:00Z"
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        rows = [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": "not-a-date"},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+        ]
+        out, code = _run_health(rows, now_iso)
+        self.assertNotEqual(code, 0, msg=out)
+        self.assertIn("content date missing", out)
+
+    def test_unparseable_date_exits_0_off_season(self):
+        # Fix 4: off-season unparseable → exits 0 (window not active).
+        from datetime import datetime, timezone, timedelta
+        now_iso = "2026-11-01T12:00:00Z"
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        pulled = (now - timedelta(hours=1)).isoformat()
+        rows = [
+            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
+             "pulled_at": pulled, "source_updated_at": "not-a-date"},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+        ]
+        out, code = _run_health(rows, now_iso)
         self.assertEqual(code, 0, msg=out)
 
 

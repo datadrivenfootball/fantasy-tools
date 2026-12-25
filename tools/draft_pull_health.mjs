@@ -19,21 +19,24 @@
 // Source coverage (verified 2026-12-25 via GET on draft_pulls and draft_adp):
 //   fantasypros_ecr: source_updated_at recorded in draft_pulls (column present
 //                    and populated). Currently shows 2026-09-10 since the ECR
-//                    has not changed in the off-season.
+//                    has not changed in the off-season. A null, missing, or
+//                    unparseable value from this source FAILS in the window
+//                    ("content date missing"), because a previously-working
+//                    date going absent is a signal worth acting on.
 //   espn:            source_updated_at column exists in draft_pulls but is
 //                    always null — ESPN pull does not capture a source date.
-//                    Shown as "content unknown".
+//                    Shown as "content unknown"; never fails.
 //   ffc_adp:         draft_adp has no source_updated_at column; FFC ADP rows
-//                    only carry pull timestamps. Shown as "content unknown".
+//                    only carry pull timestamps. Shown as "content unknown";
+//                    never fails.
 //
-// Null/missing source_updated_at policy: shown as "content unknown", never
-// treated as fresh, but does NOT fail in the window. Rationale: espn and
-// ffc_adp have never recorded a source date, so a null is a permanent
-// data-structure limitation, not an alert signal. Failing on null would create
-// constant off-season noise with no actionable path. If a previously-populated
-// source (fantasypros_ecr) starts returning null, that is worth investigating
-// but is handled by the existing stale-pull check since the pull itself would
-// still be occurring.
+// Null/missing source_updated_at policy:
+//   SOURCES_WITH_DATE sources (fantasypros_ecr): fail inside the window when
+//     the date is null, absent, or unparseable ("content date missing"). A
+//     fresh pull that loses its source date is a data-collection regression.
+//   All other sources (espn, ffc_adp): shown as "content unknown" year-round;
+//     never fail — these sources have never recorded a date, so absence is a
+//     permanent schema constraint, not a signal.
 //
 // Usage:
 //   node tools/draft_pull_health.mjs [--now <iso>] [--mock-data <json_file>]
@@ -44,7 +47,7 @@
 //              [{source, status, rows, pulled_at, source_updated_at?}, ...].
 //
 // Output: one line suitable for pasting into a Linear comment, e.g.:
-//   draft pull health: FAIL espn stale 40h (limit 36h); fantasypros_ecr ok 23h content 106d old
+//   draft pull health: OK fantasypros_ecr ok 23h content 106.8d; espn ok 23h content unknown; ffc_adp ok 23h content unknown
 // Exit 0 when all sources are ok; non-zero otherwise.
 
 // Publishable key: public by design, read-only through RLS (same value as
@@ -57,6 +60,10 @@ const SUPABASE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7";
 const LOGGED = ["fantasypros_ecr", "espn"];
 const SOURCES = [...LOGGED, "ffc_adp"];
 
+// Sources that are known to record source_updated_at. A null/missing/unparseable
+// date from one of these is treated as "content date missing" and fails in-window.
+const SOURCES_WITH_DATE = new Set(["fantasypros_ecr"]);
+
 // Stale limit in hours by month (1-based). Jan-May: weekly cadence → 8 days.
 // Jun-Dec: daily cadence → 36 h.
 function staleLimitHours(month) {
@@ -64,19 +71,19 @@ function staleLimitHours(month) {
 }
 
 // Content-age window and limit for a given UTC date.
-// Returns { limitDays: number|null, failing: boolean }
-//   limitDays: null means informational only (no limit enforced).
+// Returns { limitMs: number|null, failing: boolean }
+//   limitMs: null means informational only (no limit enforced).
 //   failing: true means the window is active and old content exits non-zero.
 export function contentAgeWindow(now) {
   const month = now.getUTCMonth() + 1; // 1-based
   const day   = now.getUTCDate();
 
   // Jun 1 – Jul 31: pre-draft window, 7-day limit
-  if (month === 6 || month === 7) return { limitDays: 7, failing: true };
+  if (month === 6 || month === 7) return { limitMs: 7 * 864e5, failing: true };
   // Aug 1 – Sep 9: active draft window, 3-day limit
-  if (month === 8 || (month === 9 && day <= 9)) return { limitDays: 3, failing: true };
+  if (month === 8 || (month === 9 && day <= 9)) return { limitMs: 3 * 864e5, failing: true };
   // All other dates (Sep 10 – May 31): informational only
-  return { limitDays: null, failing: false };
+  return { limitMs: null, failing: false };
 }
 
 function arg(name) {
@@ -117,7 +124,7 @@ export function checkHealth(rows, now) {
   // now: Date
   const month = now.getUTCMonth() + 1; // 1-based
   const limitH = staleLimitHours(month);
-  const { limitDays, failing: contentFailing } = contentAgeWindow(now);
+  const { limitMs, failing: contentFailing } = contentAgeWindow(now);
 
   const results = [];
   for (const source of SOURCES) {
@@ -144,37 +151,48 @@ export function checkHealth(rows, now) {
     }
 
     // Content age check (JEG-2054).
-    // "source_updated_at" in the row: undefined or null → unknown.
-    const srcUpdated = row.source_updated_at != null ? new Date(row.source_updated_at) : null;
-    let contentAge = null; // null = unknown
-    if (srcUpdated !== null) {
-      const contentAgeMs = now - srcUpdated;
-      contentAge = { days: Math.round(contentAgeMs / 864e5 * 10) / 10 }; // days, 1 decimal
+    // Parse source_updated_at. Treat null, undefined, or NaN as absent.
+    const rawDate = row.source_updated_at;
+    const srcUpdated = rawDate != null ? new Date(rawDate) : null;
+    const dateAbsent = srcUpdated === null || isNaN(srcUpdated.getTime());
+
+    // Sources that must record a date: fail in-window if the date is absent.
+    if (dateAbsent && SOURCES_WITH_DATE.has(source) && contentFailing) {
+      results.push({ source, ok: false, reason: "content_date_missing", ageH });
+      continue;
     }
 
-    // Does content age fail in this window?
-    let contentOld = false;
-    if (contentAge !== null && limitDays !== null && contentAge.days > limitDays) {
-      contentOld = true;
+    // For sources that never record a date (or in-window where the date is
+    // absent for a non-SOURCES_WITH_DATE source), contentAgeMs is unknown.
+    let contentAgeMs = null;
+    if (!dateAbsent) {
+      contentAgeMs = now.getTime() - srcUpdated.getTime();
     }
+
+    // Does content age exceed the limit? Compare raw ms (not rounded days).
+    const contentOld = contentAgeMs !== null && limitMs !== null && contentAgeMs > limitMs;
 
     if (contentFailing && contentOld) {
+      const contentAgeDays = Math.round(contentAgeMs / 864e5 * 10) / 10;
+      const limitDays = limitMs / 864e5;
       results.push({
         source,
         ok: false,
         reason: "content_old",
         ageH,
-        contentAgeDays: contentAge.days,
+        contentAgeDays,
         limitDays,
       });
     } else {
+      const contentAgeDays = contentAgeMs !== null
+        ? Math.round(contentAgeMs / 864e5 * 10) / 10
+        : null;
       results.push({
         source,
         ok: true,
         ageH,
-        contentAge,       // null | { days: number }
+        contentAgeDays,   // null = unknown; number = days (display only)
         contentFailing,
-        limitDays,
       });
     }
   }
@@ -189,19 +207,15 @@ function formatResult(health) {
       else if (r.reason === "empty") parts.push(`${r.source} empty (0 rows)`);
       else if (r.reason === "failed") parts.push(`${r.source} ${r.detail}`);
       else if (r.reason === "stale") parts.push(`${r.source} stale ${r.ageH}h (limit ${r.limitH}h)`);
+      else if (r.reason === "content_date_missing") parts.push(`${r.source} ok ${r.ageH}h content date missing`);
       else if (r.reason === "content_old") parts.push(`${r.source} ok ${r.ageH}h content ${r.contentAgeDays}d old (limit ${r.limitDays}d)`);
       else parts.push(`${r.source} ${r.reason}`);
     } else {
-      // Format the content age suffix.
-      let contentSuffix = "";
-      if (r.contentAge === null) {
-        // Only show "content unknown" when the window is active, to avoid noise.
-        if (r.contentFailing) contentSuffix = " content unknown";
-      } else {
-        // Always show content age; mark as "(info)" when outside failing window.
-        const infoFlag = !r.contentFailing && r.limitDays !== null ? " (info)" : "";
-        contentSuffix = ` content ${r.contentAge.days}d${infoFlag}`;
-      }
+      // Show content age or "content unknown" year-round so a bare "ok"
+      // is never read as confirming fresh content.
+      const contentSuffix = r.contentAgeDays !== null
+        ? ` content ${r.contentAgeDays}d`
+        : " content unknown";
       parts.push(`${r.source} ok ${r.ageH}h${contentSuffix}`);
     }
   }
