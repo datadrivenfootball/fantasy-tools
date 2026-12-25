@@ -7,8 +7,11 @@ check it has. The blank itself is checked on the live data by tests/test_week_hi
 tests/test_public_engine_parity.py, and on fixtures by tests/test_jeg2109_week17_cap.py."""
 from __future__ import annotations
 
+import atexit
 import contextlib
+import functools
 import json
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -23,11 +26,31 @@ def recorded(dist: Path) -> dict:
 
 def make_comparable(dist: Path) -> None:
     """Take the record out of a COPY of dist/ (never the built one)."""
-    if recorded(dist):
-        path = Path(dist) / INDEX
-        index = json.loads(path.read_text(encoding="utf-8"))
-        del index["window_changes"]
-        path.write_text(json.dumps(index), encoding="utf-8")
+    text = comparable_index(dist)
+    if text is not None:
+        (Path(dist) / INDEX).write_text(text, encoding="utf-8")
+
+
+def comparable_index(dist: Path) -> str | None:
+    """The built index without the record as text, or None when nothing is recorded."""
+    if not recorded(dist):
+        return None
+    index = json.loads((Path(dist) / INDEX).read_text(encoding="utf-8"))
+    del index["window_changes"]
+    return json.dumps(index)
+
+
+@functools.cache
+def comparable_history(dist: Path) -> Path:
+    """dist's history folder, or once per run a copy without the record: for a check that takes that folder."""
+    source, text = Path(dist) / INDEX.parent, comparable_index(dist)
+    if text is None:
+        return source
+    out = Path(tempfile.mkdtemp(prefix="comparable-history-"))
+    atexit.register(shutil.rmtree, out, True)
+    shutil.copytree(source, out, dirs_exist_ok=True)
+    (out / INDEX.name).write_text(text, encoding="utf-8")
+    return out
 
 
 @contextlib.contextmanager

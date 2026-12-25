@@ -46,6 +46,7 @@ sys.path.insert(0, str(ROOT))
 
 from tests import _dist_server, _render_env  # noqa: E402
 from tests._holds import without_holds  # noqa: E402
+from tests._window_change import recorded  # noqa: E402
 from tests._served_weeks import DETAIL, INDEX, pinned_documents  # noqa: E402
 from tests.test_week_history import _fixture_today  # noqa: E402
 
@@ -117,7 +118,12 @@ def pinned_files(transform=without_holds) -> dict[str, Path]:
     out = Path(tempfile.mkdtemp(prefix="edge-parity-pinned-"))
     atexit.register(shutil.rmtree, out, True)
     files = {}
-    for path, text in pinned_documents(ROOT / "dist", transform).items():
+    documents = pinned_documents(ROOT / "dist", transform)
+    if recorded(ROOT / "dist"):   # two comparable weeks for the parity of the prior week (JEG-2109)
+        index = json.loads(documents.get(INDEX) or (ROOT / "dist" / INDEX).read_text(encoding="utf-8"))
+        del index["window_changes"]
+        documents = {**documents, INDEX: json.dumps(index)}
+    for path, text in documents.items():
         files[path] = out / Path(path).name
         files[path].write_text(text, encoding="utf-8")
     return files
