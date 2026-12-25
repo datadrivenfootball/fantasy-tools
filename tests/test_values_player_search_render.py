@@ -192,7 +192,7 @@ class ValuesPlayerSearchTest(unittest.TestCase):
                 s = page.evaluate(SHOWN)
                 self.assertEqual("0.0", s["stats"][0])
                 self.assertEqual([], s["rows"])
-                self.assertEqual("He has a DDF Value of 0.0 at your league settings, so players valued about the same aren't listed.", s["empty"])
+                self.assertEqual("This player has a DDF Value of 0.0 at your league settings, so players valued about the same aren't listed.", s["empty"])
             # Clear removes the player and the hash token
             page.click("#vfind-clear")
             page.wait_for_timeout(200)

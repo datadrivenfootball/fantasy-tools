@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-25T03:49:43.002934+00:00",
+  "run_at": "2026-12-25T05:09:40.091490+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
-    "fantasycalc": "promoted 3/3",
+    "fantasycalc": "promoted 3/3 (WARNING list changed, filled in from other charts: fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-half-12-qb1-section half_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil | fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil | fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson)",
     "fantasypros": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: fantasypros-full-12-section: promote refused/failed: week lag (STALE_VINTAGE: content vintage Week 12 != current Week 16. No verified publication schedule for fantasypros; Believed to publish early in the NFL week (typically Monday/Tuesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
     "espn": "promoted 1/1",
     "cbs": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 13); candidate not promoted: cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -22,7 +22,15 @@
     "usatoday"
   ],
   "hold_severity": "red",
-  "list_changes": {},
+  "list_changes": {
+    "fantasycalc": [
+      "fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+      "fantasycalc-half-12-qb1-section half_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil",
+      "fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil",
+      "fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson"
+    ]
+  },
   "held_detail": {
     "cbs": {
       "detail": "cbs-full-12-section: promote refused/failed: stale', not 'ok' or a one-week lag (STALE_VINTAGE: content vintage Week 13 != current Week 16. No verified publication schedule for cbs; Believed to publish mid-week (typically Wednesday) based on industry pattern, but NOT verified against local snapshot history. Treated as unknown until verified.)\n",
@@ -134,10 +142,16 @@
       "source": "fantasycalc",
       "status": "ok",
       "stage": "complete",
-      "detail": "promoted 3/3",
+      "detail": "promoted 3/3; WARNING list changed, filled in from other charts (OC-5): fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-half-12-qb1-section half_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil | fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson | fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil | fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
       "promoted": 3,
       "sections": 3,
-      "list_change_warnings": []
+      "list_change_warnings": [
+        "fantasycalc-full-12-qb1-section full_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+        "fantasycalc-half-12-qb1-section half_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil",
+        "fantasycalc-half-12-qb1-section half_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/WR list 70 -> 71: dropped none; added reggie virgil",
+        "fantasycalc-standard-12-qb1-section standard_12_qb1/TE list 26 -> 27: dropped none; added juwan johnson"
+      ]
     },
     "fantasypros": {
       "source": "fantasypros",
@@ -294,7 +308,7 @@
     "fantasycalc": {
       "served_week": 16,
       "label_week": 16,
-      "published_at": "2026-12-24T22:10:03+00:00",
+      "published_at": "2026-12-25T05:06:15+00:00",
       "basis": "section_label",
       "expected_week": 16,
       "weeks_behind": 0,

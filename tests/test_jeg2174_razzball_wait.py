@@ -680,7 +680,7 @@ class TheText(unittest.TestCase):
             .map((x) => x.state === 'value' ? projects(x, '7.90') : x.state);
           process.stdout.write(JSON.stringify([run({rz_carried_from: '2026-12-23'}, false), run({}, false), run({rz_carried_from: '2026-12-23'}, true)]));""")
         plain = [" projects 7.90 points a game", "zero", " projects 7.90 points a game"]
-        self.assertEqual([[plain[0], "zero", " last projected him on 2026-12-23, at 7.90 points a game"], plain, plain], got)
+        self.assertEqual([[plain[0], "zero", " last projected this player on 2026-12-23, at 7.90 points a game"], plain, plain], got)
 
     def test_a_held_number_kept_after_the_drop_is_dated(self):
         held = {"player_key": RUDOLPH, "rz_held": "under 60%"}

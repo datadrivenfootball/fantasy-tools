@@ -48,7 +48,7 @@ allocation of VP-2.2, DDF 0 = waiver) instead of ValueModel.roleMap; a source's
 prior week is compared in the Adjusted tab, where its averaged value lives.
 
 JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): in a DDF average a projection that prices the player's position but does
-not list him counts 0, except one whose number for him we hold back (Razzball's rz_held, JEG-555) or whose holds are
+not list him counts 0, except one whose number for that player we hold back (Razzball's rz_held, JEG-555) or whose holds are
 unknown, which is skipped. The recompute here works that out itself (withImpliedZeros) from the Adjusted tab's values
 and the published players' rz_held, never from the engine's own list of zeros.
 JEG-2063: under 2 current charts DDF Value is the projections version; DdfOneChartWeekTest covers that week.

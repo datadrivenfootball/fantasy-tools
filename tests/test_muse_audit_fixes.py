@@ -102,8 +102,8 @@ class ValuesMethodologyWording(unittest.TestCase):
         self.assertNotIn("live market</a>: live market activity", self.page)
 
     def test_zero_and_dash_are_a_two_item_legend(self):
-        self.assertIn('<ul class="vlegend-zero"><li><strong>0.0</strong>: he’s past the end of that chart’s list', self.page)
-        self.assertIn("<li><strong>— (dash)</strong>: the engine filled him in from the other charts", self.page)
+        self.assertIn('<ul class="vlegend-zero"><li><strong>0.0</strong>: the player is past the end of that chart’s list', self.page)
+        self.assertIn("<li><strong>— (dash)</strong>: the engine filled the player in from the other charts", self.page)
         self.assertNotIn("indexed value shows 0.0 if he falls past", self.page)
 
 

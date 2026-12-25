@@ -526,6 +526,7 @@
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var teams = ws.teams.map(function (t, i) {
+      t = t || {};   // a damaged saved league still loads
       return {id: String(t.id), name: String(t.name || ("Team " + (i + 1))),
         keys: new Set((t.entries || []).filter(function (e) { return e && e.key !== undefined && e.key !== null; }).map(function (e) { return String(e.key); }))};
     });

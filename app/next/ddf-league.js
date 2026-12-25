@@ -151,7 +151,8 @@
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var me = null;
     var teams = ws.teams.map(function (t, i) {
-      if (String(t.id) === String(ws.myTeamId)) me = i;
+      t = t || {};   // a damaged saved league still loads
+      if (t.id && String(t.id) === String(ws.myTeamId)) me = i;
       var list = Array.isArray(t.entries) ? t.entries : [];
       return {index: i, name: String(t.name || ("Team " + (i + 1))), players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })), unmatched: [], count: list.length, notHeld: notHeld(list)};
     });

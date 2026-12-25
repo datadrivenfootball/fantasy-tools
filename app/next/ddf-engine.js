@@ -465,6 +465,7 @@
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var teams = ws.teams.map(function (t, i) {
+      t = t || {};   // a damaged saved league still loads
       return {id: String(t.id), name: String(t.name || ("Team " + (i + 1))),
         keys: new Set((t.entries || []).filter(function (e) { return e && e.key !== undefined && e.key !== null; }).map(function (e) { return String(e.key); }))};
     });
@@ -549,14 +550,14 @@
     var projections = inUse("ddf_value_projections", PROJECTION_NAMES), charts = inUse("ddf_value_charts", CHART_NAMES);
     var named = "the projections" + (projections.length ? " (" + projections.join(", ") + ")" : "");
     // JEG-2174: the one source whose number outlasts its list.
-    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops him" : "";
+    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops a player" : "";
     var text = {
       exception: "Right now " + (readerBasis ? "the default" : "it") + " is the average of the projections instead" + why,
       method: "Right now our method uses the average of " + named + why,
       pie: "Right now it splits across the projections instead" + why,
       weights: "Right now DDF Value uses the projections’ weights" + why,
       nochart: "Right now no trade chart is in DDF Value" + why,
-      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him" + kept + ". If we hold a projection back, it is left out of the average.",
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for that player" + kept + ". If we hold a projection back, it is left out of the average.",
       basis: "Right now the default is the average of " + named + " instead" + why,
       learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
     };
@@ -573,11 +574,12 @@
   }
 
   var ready = new Promise(function (resolve, reject) {
-    var started = Date.now();
+    var last = Date.now(), waited = 0;   // time the page was awake: a suspended tab does not use up the minute
     (function wait() {
       var c = window.TradeValueCurveControls;
       if (c && c.isReady && c.isReady()) { C = c; return resolve(c); }
-      if (Date.now() - started > 60000) return reject(new Error("The value engine did not load."));
+      var now = Date.now(); waited += Math.max(0, Math.min(now - last, 2000)); last = now;
+      if (waited > 60000) return reject(new Error("The value engine did not load."));
       setTimeout(wait, 60);
     })();
   }).then(function (c) {
