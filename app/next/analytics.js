@@ -70,6 +70,7 @@
   function pageLabel(){
     try{
       var f = location.pathname.split('/').pop() || 'index.html';
+      if(f.indexOf('.') < 0) f += '.html';   // the live site serves /values, not /values.html (JEG-2175)
       return Object.prototype.hasOwnProperty.call(PAGES, f) ? PAGES[f] : null;
     }catch(e){ return null; }
   }
