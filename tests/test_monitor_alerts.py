@@ -12,6 +12,7 @@ import json
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -298,6 +299,132 @@ class FidelityPulseAlertsTest(unittest.TestCase):
                 mock.patch.object(ma, "reconcile") as rec, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, ma.main(["--pulse", str(Path(d) / "missing.json")]))
             rec.assert_not_called()
+
+
+
+class FakeRepo:
+    """GitHub for one repo, behind urlopen: main's data commits and the issues."""
+
+    def __init__(self, *commits):
+        self.commits = [{"sha": f"{i:040d}", "at": at, "built": built} for i, (at, built) in enumerate(commits, 1)]
+        self.issues, self.calls, self.data_error = {}, [], None
+
+    def urlopen(self, req, timeout=None):
+        method, url = req.get_method(), urllib.parse.urlsplit(req.full_url)
+        path, query = url.path.removeprefix("/repos/o/r"), dict(urllib.parse.parse_qsl(url.query))
+        self.calls.append((method, path))
+        body = json.loads(req.data) if req.data else None
+        if path.startswith(("/commits", "/contents")) and self.data_error:
+            raise self.data_error
+        if path == "/commits":
+            assert (query["sha"], query["path"]) == ("main", ma.DATA_FILE), query
+            hit = [c for c in self.commits if c["at"] <= query["until"]][-1:]
+            return FakeResponse([{"sha": c["sha"], "commit": {"committer": {"date": c["at"]}}} for c in hit])
+        if path.startswith("/contents/"):
+            return FakeResponse({"built_at": next(c["built"] for c in self.commits if c["sha"] == query["ref"])})
+        if path == "/issues" and method == "GET":
+            return FakeResponse([i for i in self.issues.values() if i["state"] == "open"])
+        if path == "/issues":
+            n = len(self.issues) + 1
+            self.issues[n] = {"number": n, "state": "open", **body}
+        elif method == "PATCH":
+            self.issues[int(path.split("/")[2])].update(body)
+        return FakeResponse(self.issues if path == "/issues" else {"has_issues": True})
+
+    def state(self):
+        return [(ma.issue_key(i), i["state"]) for i in self.issues.values()]
+
+
+class SiteNotDeployedTest(unittest.TestCase):
+    """JEG-1725: the live site must serve the data main had 2 hours earlier. From 2026-12-17 19:02 to 12-20 the site
+    stayed on the 12-17 17:04 build while main got new data all day, and nothing said so."""
+
+    LIVE = "2026-12-17T17:04:44.368898+00:00"
+    COMMITS = (("2026-12-17T17:18:00Z", LIVE), ("2026-12-17T19:02:10Z", "2026-12-17T18:43:00+00:00"),
+               ("2026-12-17T20:05:32Z", "2026-12-17T19:48:00+00:00"), ("2026-12-17T21:18:26Z", "2026-12-17T21:00:00+00:00"))
+
+    def pulse(self, checked, live=LIVE, error=None, **statuses):
+        return {**pulse(**statuses), "checked_at": checked, "site": {"url": "u", "built_at": live, "error": error}}
+
+    def run_main(self, repo, doc, *args):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), \
+                mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t"}), \
+                mock.patch.dict("os.environ", {"ALERT_WEBHOOK_URL": "", "GITHUB_STEP_SUMMARY": ""}), \
+                mock.patch.object(ma.urllib.request, "urlopen", repo.urlopen):
+            (Path(d) / "p.json").write_text(json.dumps(doc))
+            self.assertEqual(0, ma.main(["--pulse", str(Path(d) / "p.json"), *args]))
+        return out.getvalue()
+
+    def test_opens_once_while_new_data_keeps_landing_and_closes_after_the_deploy(self):
+        repo = FakeRepo(*self.COMMITS)
+        self.run_main(repo, self.pulse("2026-12-17T18:40:00Z"))
+        self.assertEqual([], repo.state())
+        for checked in ("2026-12-17T21:40:00Z", "2026-12-18T00:40:00Z", "2026-12-18T03:40:00Z"):
+            self.run_main(repo, self.pulse(checked))
+            self.assertEqual([("site-not-deployed", "open")], repo.state(), checked)
+        self.run_main(repo, self.pulse("2026-12-18T06:40:00Z", live=self.COMMITS[-1][1]))
+        self.assertEqual([("site-not-deployed", "closed")], repo.state())
+
+    def test_data_under_two_hours_old_is_still_deploying(self):
+        for checked, opened in (("2026-12-17T21:02:09Z", 0), ("2026-12-17T21:02:10Z", 1)):
+            with self.subTest(checked=checked):
+                repo = FakeRepo(*self.COMMITS)
+                self.run_main(repo, self.pulse(checked))
+                self.assertEqual(opened, len(repo.issues))
+
+    def test_no_new_data_is_not_a_stall_however_old_the_build(self):
+        """A code-only commit does not touch the data file (FakeRepo checks the path asked for); one that edits the file
+        without a new build is not new data either."""
+        repo = FakeRepo(self.COMMITS[0], ("2026-12-17T19:00:00Z", self.LIVE))
+        self.run_main(repo, self.pulse("2026-12-19T12:40:00Z"))
+        self.assertEqual([], repo.state())
+        repo.commits.append({"sha": "f" * 40, "at": "2026-12-19T13:00:00Z", "built": "2026-12-19T12:45:00+00:00"})
+        self.run_main(repo, self.pulse("2026-12-19T15:40:00Z"))
+        self.assertEqual([("site-not-deployed", "open")], repo.state(), "real data two hours later does count")
+
+    def test_a_site_ahead_of_the_data_due_is_up_to_date(self):
+        repo = FakeRepo(*self.COMMITS)
+        self.run_main(repo, self.pulse("2026-12-17T21:40:00Z"))
+        self.run_main(repo, self.pulse("2026-12-17T21:50:00Z", live=self.COMMITS[-1][1]))
+        self.assertEqual([("site-not-deployed", "closed")], repo.state())
+
+    def test_an_unreadable_site_or_main_opens_nothing_and_closes_nothing(self):
+        """Unknown is neither stalled nor up to date. The run's other alerts still go out."""
+        down = OSError("down")
+        for name, doc, error in (
+                ("site", {"live": None, "error": "timed out"}, None), ("no build time", {"live": None}, None),
+                ("stale copy with an error", {"error": "timed out"}, None), ("main", {}, down)):
+            with self.subTest(unknown=name):
+                repo = FakeRepo(*self.COMMITS)
+                repo.data_error = error
+                out = self.run_main(repo, self.pulse("2026-12-17T21:40:00Z", **doc, cbs="red"))
+                self.assertEqual([("fidelity-red-cbs", "open")], repo.state())
+                self.assertIn("live site deploy unknown", out)
+                repo.data_error = None
+                self.run_main(repo, self.pulse("2026-12-18T00:40:00Z"))
+                repo.data_error = error
+                self.run_main(repo, self.pulse("2026-12-18T03:40:00Z", **doc))
+                self.assertEqual([("fidelity-red-cbs", "closed"), ("site-not-deployed", "open")], repo.state())
+
+    def test_main_without_data_that_old_is_unknown(self):
+        repo = FakeRepo(self.COMMITS[-1])
+        self.assertIn("live site deploy unknown", self.run_main(repo, self.pulse("2026-12-17T21:40:00Z")))
+        self.assertEqual([], repo.state())
+
+    def test_the_health_run_does_not_close_it(self):
+        gh = FakeIssues()
+        alert = ma.site_deploy_alert(self.pulse("2026-12-17T21:40:00Z"), lambda before: {
+            "sha": "a" * 40, "committed_at": self.COMMITS[1][0], "built_at": self.COMMITS[1][1]})
+        ma.reconcile([alert], gh, NOW, log=lambda *_: None, scope=ma.in_pulse_scope)
+        ma.reconcile([], gh, NOW, log=lambda *_: None)
+        self.assertEqual(([1], []), (gh.created, gh.closed))
+        self.assertIn("The Mac publishes the site unless", alert.body)
+
+    def test_the_check_only_reads_and_a_dry_run_opens_nothing(self):
+        repo = FakeRepo(*self.COMMITS)
+        self.assertIn("site-not-deployed", self.run_main(repo, self.pulse("2026-12-17T21:40:00Z"), "--dry-run"))
+        self.assertEqual({"GET"}, {method for method, _ in repo.calls})
 
 
 if __name__ == "__main__":
