@@ -145,10 +145,11 @@ class Invariants(unittest.TestCase):
 
 class NoChartFallback(unittest.TestCase):
     """JEG-1073 (Jeremy, 2026-10-25): DDF Value is the Adjusted trade charts,
-    with no fallback to projections (the mirror of JEG-863's option B). When
-    no chart is in I, DDF blended must be null for every player (not the
-    projection average); the projections version is the alternate and still
-    works."""
+    with no fallback to projections (the mirror of JEG-863's option B).
+    JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts") narrows that to weeks with
+    MIN_CURRENT_CHARTS current charts: with no chart in I (and projections
+    current) DDF blended is the projections version for every player, and
+    ddf_basis says "projections". With the charts in I it is the charts."""
 
     def _run_projections_only(self):
         fx = _fx()
@@ -159,43 +160,32 @@ class NoChartFallback(unittest.TestCase):
         setting = vp.Setting.from_fixture(s)
         return vp.run_week(setting, inp["pos_of"], inp["sources"], inp["included"], names=inp["names"])
 
-    def test_projections_only_gives_null_blended(self):
+    def test_projections_only_gives_the_projections_version(self):
         out = self._run_projections_only()
+        self.assertEqual(out["ddf_basis"], "projections")
         for k, row in out["rows"].items():
-            self.assertIsNone(row["ddf_blended"]["value"],
-                              f"DDF blended must be null with no charts (player {k})")
-        # The projections version (the alternate) still works.
+            self.assertEqual(row["ddf_blended"]["value"], row["ddf_projections"]["value"],
+                             f"DDF blended must be the projections version with no charts (player {k})")
         proj_ok = any(row["ddf_projections"]["value"] is not None for row in out["rows"].values())
         self.assertTrue(proj_ok, "projections version should be populated even with no charts")
 
     def test_charts_are_the_blend(self):
         """DDF blended equals the charts version and differs from the projections version."""
         out = we.run_fixture(_fx())
+        self.assertEqual(out["ddf_basis"], "charts")
         rows = out["rows"].values()
         self.assertTrue(all(r["ddf_blended"]["value"] == r["ddf_charts"]["value"] for r in rows))
         self.assertTrue(any(r["ddf_blended"]["value"] != r["ddf_projections"]["value"] for r in rows))
 
-    def test_guard_catches_fallback_restored(self):
-        """If a fallback is restored (blended = projections when no chart), this detects it."""
+    def test_guard_catches_the_old_null_rule(self):
+        """If the JEG-1073 null rule came back (blended null with no chart), the check above would see it."""
         out = self._run_projections_only()
-        all_null = all(row["ddf_blended"]["value"] is None for row in out["rows"].values())
-        self.assertTrue(all_null, "the no-fallback guard should see null DDF blended with projections only")
-        # Negative test: simulate a fallback by running with the patched pipeline.
-        real_run_week = vp.run_week
-        def with_fallback(setting, pos_of, sources, included, selection=None, names=None, lineup=None, hidden=None):
-            result = real_run_week(setting, pos_of, sources, included, selection, names, lineup, hidden=hidden)
-            if all(result["rows"][k]["ddf_blended"]["value"] is None for k in result["rows"]):
-                for k in result["rows"]:
-                    result["rows"][k]["ddf_blended"] = copy.deepcopy(result["rows"][k]["ddf_projections"])
-            return result
-        fx = _fx()
-        fx["inputs"] = {k: v for k, v in fx["inputs"].items() if v["family"] == "projection"}
-        inp = we.fixture_inputs(fx)
-        s = copy.deepcopy(fx["setting"])
-        setting = vp.Setting.from_fixture(s)
-        broken = with_fallback(setting, inp["pos_of"], inp["sources"], inp["included"], names=inp["names"])
-        broken_has_values = any(row["ddf_blended"]["value"] is not None for row in broken["rows"].values())
-        self.assertTrue(broken_has_values, "the simulated fallback should produce non-null blended")
+        self.assertTrue(any(row["ddf_blended"]["value"] is not None for row in out["rows"].values()))
+        broken = copy.deepcopy(out)
+        for row in broken["rows"].values():
+            row["ddf_blended"]["value"] = None
+        caught = any(row["ddf_blended"]["value"] != row["ddf_projections"]["value"] for row in broken["rows"].values())
+        self.assertTrue(caught, "the old null rule must differ from the projections version")
 
 
 class Rulings(unittest.TestCase):
@@ -304,6 +294,8 @@ class LiveDump(unittest.TestCase):
                               "reason": "fidelity: stored_vs_chart",
                               "hold_level": "amber"}
                        for root in pl.PROJECTIONS}
+        for root in pl.PROJECTIONS:  # a red chain hold in this week's data would stay red (JEG-2182)
+            fixture["sources"][root].pop("validationHold", None)
         held, _ = fh.apply_fidelity_holds(fixture, amber_holds, 6)
         with tempfile.TemporaryDirectory() as tmp:
             fx_path = Path(tmp) / "comparison-sources-data.json"

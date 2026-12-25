@@ -139,11 +139,13 @@ body .sitemap .footer{max-width:1040px;margin:0 auto;padding:20px 28px 28px}
  .team-page .next-step .button{width:100%;justify-content:center;text-align:center}
  .team-page .next-step .button.primary{order:-1}
  .team-page .team-table table{min-width:760px}
+ /*<private>*/.team-page .team-table.no-analyst table{min-width:0}.team-page .team-table.no-analyst th,.team-page .team-table.no-analyst td{padding-left:6px;padding-right:6px}.team-page .team-table.no-analyst td.number .cell{flex-wrap:wrap;row-gap:4px}.team-page .team-table.no-analyst td.number .cell>span{white-space:nowrap}/*</private>*/
 }
 </style><style id="advance-pass">.team-page .next-label{flex:1 1 220px;font-size:15px;color:#4b5a66;margin:0}.team-page .next-top{margin:16px 0 8px;justify-content:flex-start;gap:16px}.team-page .next-top .next-label{flex:0 1 auto}.team-page .next-end{margin:32px 0 8px}@media(max-width:600px){.team-page .next-end .next-label,.team-page .next-top .next-label{flex:1 0 100%;order:-2}}</style><style id="imported-league">
 /* F01 (2026-11-06, Jeremy: "Show the imported league, mark numbers not priced"). A league from a #s= link or ddf:league shows its own names,
    settings and players; every value the engine does not price for it reads "Not priced" (JEG-1539). */
-body.league-pending .team-page{visibility:hidden}
+body.league-pending .team-page{visibility:hidden}/*<public>
+body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 .team-page .np{color:#5c6a76;font-weight:500;font-family:"Archivo",system-ui,sans-serif;font-size:14px;white-space:nowrap}
 .team-page .opp-denom{display:block;margin:8px 0;font-style:normal}
 /* R4-CX-02: the best-move (i) carries the percent's arithmetic, so it opens centred in the viewport and scrolls inside
@@ -188,6 +190,7 @@ body.league-pending .team-page{visibility:hidden}
 <section class="part" id="your-team" aria-labelledby="team-title">
 <h1 id="team-title">Your team at a glance</h1>
 <p class="muted" id="team-intro">Your starting lineup and roster, position by position, with where you are strong and where you are thin. Best eligible lineup on DDF Value at your league's settings.</p>
+<!--<public><p data-ddf-values-state role="status"></p></public>--><p class="notice" data-ddf-basis-notice="page" hidden></p>
 <p class="np-note" id="std-roster-note" hidden></p>
 <div data-ddf-caveats="assessment"></div>
 <div class="next-step next-top"><span class="next-label" id="next-top-label">Next: pick players.</span><a class="button primary" href="explore.html">Next: pick players</a></div>
@@ -195,7 +198,7 @@ body.league-pending .team-page{visibility:hidden}
 <p class="team-context" id="team-context"></p>
 
 <section class="card opp" id="opportunity" aria-labelledby="opp-title">
-<h2 id="opp-title">Your best move right now <details class="info"><summary aria-label="How this is sized">ⓘ</summary><span>We look for the biggest gain from one waiver pickup or one trade of one or two players a side that fits both rosters. The gain is in DDF Value, with your starters in full and each bench player at the <a href="learn.html#numbers/glossary/bench-weight">bench weight</a> for his position (the share of that position’s DDF Value the league’s bench players hold), and it is shown as a share of your team’s value counted the same way, before the move.<em class="opp-denom" id="opp-denom">The team value it divides by shows here once your best move is sized.</em> A gain inside the normal noise of the values counts as no move. Under 3% is no meaningful move, 3 to 6% a small edge, 6 to 10% a real opportunity, 10% or more a big one. One place in a league's value ranking is often about 4 to 6%. Teams you skip on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations. Where to look compares each of your starting slots with the typical player in that slot across your league on the analyst charts (CBS Sports, USA Today and FantasyPros), so it can point somewhere the DDF read does not. These lines were set from one week of three 12-team half-PPR leagues, so treat them as a guide, especially in superflex or full-PPR leagues. The other team always decides what it accepts.</span></details></h2>
+<h2 id="opp-title">Your best move right now <details class="info"><summary aria-label="How this is sized">ⓘ</summary><span>We look for the biggest gain from one waiver pickup or one trade of one or two players a side that fits both rosters. The gain is in DDF Value, with your starters in full and each bench player at the <a href="learn.html#numbers/glossary/bench-weight">bench weight</a> for their position (the share of that position’s DDF Value the league’s bench players hold), and it is shown as a share of your team’s value counted the same way, before the move.<em class="opp-denom" id="opp-denom">The team value it divides by shows here once your best move is sized.</em> A gain inside the normal noise of the values counts as no move. Under 3% is no meaningful move, 3 to 6% a small edge, 6 to 10% a real opportunity, 10% or more a big one. One place in a league's value ranking is often about 4 to 6%. Teams you skip on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations. Where to look compares each of your starting slots with the typical player in that slot across your league on the analyst charts (CBS Sports, USA Today and FantasyPros), so it can point somewhere the DDF read does not. These lines were set from one week of three 12-team half-PPR leagues, so treat them as a guide, especially in superflex or full-PPR leagues. The other team always decides what it accepts.</span></details></h2>
 <div class="opp-body" aria-live="polite"><p class="opp-tier" id="opp-tier">Sizing your best move…</p>
 <p class="opp-line" id="opp-line"></p>
 <p class="opp-look" id="opp-look" hidden></p>
@@ -221,10 +224,10 @@ body.league-pending .team-page{visibility:hidden}
 <dl class="league-facts"><div><dt>Format</dt><dd id="fact-format"></dd></div><div><dt>Lineup</dt><dd id="fact-lineup"></dd></div><div><dt>Source</dt><dd id="fact-source"></dd></div></dl><p class="edit-teams-line"><a href="teams.html">Edit teams</a>: fix a roster by hand, or paste your league again when rosters change.</p>
 <section class="team-table" aria-labelledby="cmp-title"><h3 id="cmp-title">How the league compares</h3><p id="cmp-intro">Select any team to see its overview. Bars show each team against the league: Strong is the top third, Average the middle third, Weak the bottom third.</p>
 <ul class="tier-legend" aria-label="Strength key" id="cmp-legend"></ul>
-<div class="table-wrap"><table><caption class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Every team in the league with starter and roster value on DDF and on the analyst charts; select a row to see that team</caption><thead><tr><th scope="col" aria-sort="none"><button data-sort="name" aria-label="Sort by TEAM">TEAM ↕</button> <details class="info"><summary aria-label="About TEAM">ⓘ</summary><span>Team name; Your team is the team you picked as yours.</span></details></th><th scope="col" aria-sort="none"><button data-sort="starter" aria-label="Sort by STARTER DDF">STARTER DDF ↕</button> <details class="info"><summary aria-label="About STARTER DDF">ⓘ</summary><span>Best eligible starting lineup on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystStarter" aria-label="Sort by STARTER ANALYST">STARTER ANALYST ↕</button> <details class="info"><summary aria-label="About STARTER ANALYST">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that does not run this week leaves the player out of this column.</span></details></th><th scope="col" aria-sort="none"><button data-sort="roster" aria-label="Sort by ROSTER DDF">ROSTER DDF ↕</button> <details class="info"><summary aria-label="About ROSTER DDF">ⓘ</summary><span>Full roster on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystRoster" aria-label="Sort by ROSTER ANALYST">ROSTER ANALYST ↕</button> <details class="info"><summary aria-label="About ROSTER ANALYST">ⓘ</summary><span>Full roster on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league.</span></details></th></tr></thead><tbody id="league-rows"></tbody></table></div><p class="notice" id="analyst-zero">A chart that doesn’t price a starter counts him at zero.</p><p class="notice" id="sort-status" role="status"></p>
+<div class="table-wrap"><table><caption class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Every team in the league with starter and roster value on DDF<span class="analyst-only"> and on the analyst charts</span>; select a row to see that team</caption><thead><tr><th scope="col" aria-sort="none"><button data-sort="name" aria-label="Sort by TEAM">TEAM ↕</button> <details class="info"><summary aria-label="About TEAM">ⓘ</summary><span>Team name; Your team is the team you picked as yours.</span></details></th><th scope="col" aria-sort="none"><button data-sort="starter" aria-label="Sort by STARTER DDF">STARTER DDF ↕</button> <details class="info"><summary aria-label="About STARTER DDF">ⓘ</summary><span>Best eligible starting lineup on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystStarter" aria-label="Sort by STARTER ANALYST">STARTER ANALYST ↕</button> <details class="info"><summary aria-label="About STARTER ANALYST">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts them at zero: a value the engine fills in for a chart that does not list them is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th><th scope="col" aria-sort="none"><button data-sort="roster" aria-label="Sort by ROSTER DDF">ROSTER DDF ↕</button> <details class="info"><summary aria-label="About ROSTER DDF">ⓘ</summary><span>Full roster on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystRoster" aria-label="Sort by ROSTER ANALYST">ROSTER ANALYST ↕</button> <details class="info"><summary aria-label="About ROSTER ANALYST">ⓘ</summary><span>Full roster on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league.</span></details></th></tr></thead><tbody id="league-rows"></tbody></table></div><p class="notice" id="analyst-zero">A chart that doesn’t price a starter counts them at zero.</p><p class="notice" id="sort-status" role="status"></p>
 <div class="card asset-areas" id="team-overview" aria-live="polite" hidden></div></section>
 </section>
-<div class="next-step next-end"><a class="button" href="settings.html">Back</a><span class="next-label" id="next-end-label">Next: pick players. All of your players start included.</span><a class="button primary" id="team-next" href="explore.html" data-sticky-next data-back-href="settings.html" data-back-label="Back" data-next-label="Next: pick players" data-summary="Next: pick players">Next: pick players</a></div>
+<div class="next-step next-end"><a class="button" href="settings.html">Back</a><span class="next-label" id="next-end-label">Next: pick players. All of your players start included.</span><a class="button primary" id="team-next" href="explore.html" data-sticky-next data-back-href="settings.html" data-back-label="Back" data-next-label="Next: pick players" data-summary="Next: pick players" data-skip-href="find.html" data-skip-label="Skip to trades">Next: pick players</a></div>
 <script src="caveats.js"></script></main><footer class="sitemap"><div class="in"><div><h2>TRADE</h2><a href="index.html">Home</a><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="waivers.html">Waivers</a></div><div><h2>VALUES</h2><a href="values.html">Values</a><a href="values.html#buy-sell">Buy / Sell</a><a href="values.html#overrides">Overrides</a></div><div><h2>YOUR LEAGUE</h2><a href="connect.html">Paste my league</a><a href="setup.html">Your team</a><a href="settings.html">League settings</a><a href="teams.html">Edit teams</a><a href="team.html">Team assessment</a><a href="explore.html">Pick players</a><a href="partners.html">Pick trading partners</a></div><div><h2>LEARN</h2><a href="learn.html">Learn</a><a href="learn.html#numbers/pie">How we get our numbers</a><a href="ai.html">Use DDF with AI</a><a href="freshness.html">Source freshness</a></div></div><div class="footer">Data Driven Football</div></footer><script src="site.js"></script><script>document.querySelectorAll(".table-wrap").forEach(function(w){if(w.scrollWidth>w.clientWidth+1||matchMedia("(max-width:760px)").matches){w.tabIndex=0;w.setAttribute("role","region");w.setAttribute("aria-label","League comparison table, scrolls sideways")}});</script><!-- ddf-engine -->
 <script src="v2/finder.js" defer></script>
 <script src="v2/team-summary.js" defer></script>
@@ -249,7 +252,7 @@ body.league-pending .team-page{visibility:hidden}
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[n % 10] || 'th'));
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const POS_LABEL = {QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', FLEX: 'FLEX', SUPERFLEX: 'SUPERFLEX'};
-  const NP = '<span class="np">Not priced<details class="info"><summary aria-label="About not priced">ⓘ</summary><span>The value engine has no DDF Value for this player (kickers and defenses are not valued). He is listed, not counted as 0.</span></details></span>';
+  const NP = '<span class="np">Not priced<details class="info"><summary aria-label="About not priced">ⓘ</summary><span>The value engine has no DDF Value for this player (kickers and defenses are not valued). This player is listed, not counted as 0.</span></details></span>';
   const last = name => String(name).split(' ').slice(-1)[0];
   let sortKey = null, sortAsc = false, table = [], tiers = null, cur = null;
 
@@ -283,7 +286,7 @@ body.league-pending .team-page{visibility:hidden}
     $('sub-starter').textContent = 'DDF value · ' + plural(L.starters.length, 'offense starter');
     $('sub-roster').textContent = 'DDF value · ' + plural(mine.players.length, 'player') + (L.unpriced.length ? ' (' + L.unpriced.length + ' not priced)' : '');
     $('team-context').innerHTML = row
-      ? `<strong>${esc(mine.name)}</strong> ranks <strong>${ordinal(row.ranks.roster)}</strong> of ${n} in roster value and <strong>${ordinal(row.ranks.starter)}</strong> in starter value on DDF, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts. The bars below show where that value sits by position.`
+      ? `<strong>${esc(mine.name)}</strong> ranks <strong>${ordinal(row.ranks.roster)}</strong> of ${n} in roster value and <strong>${ordinal(row.ranks.starter)}</strong> in starter value on DDF${row.analystHeld ? '' : `, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts`}. The bars below show where that value sits by position.`
       : '';
 
     // Positions: dedicated slots, then FLEX / SUPERFLEX, each against the league's real slot medians.
@@ -313,7 +316,7 @@ body.league-pending .team-page{visibility:hidden}
       ['Analyst premium', gaps.over.length ? `${names(gaps.over.slice(0, 3))} rate higher on the analyst charts than on DDF value. Compare returns.` : 'None of your players rate clearly higher on the analyst charts than on DDF value.'],
       ['Bench depth', L.bench.length ? `${names(L.bench.slice(0, 2).map(r => ({name: r.n})))} may offer useful depth to another team. Evaluate the full exchange.` : 'You have no bench players outside your best lineup.']
     ];
-    $('take-areas').innerHTML = items.map(([h, t]) => `<div><h3>${h}</h3><p>${t}</p></div>`).join('') + '<p>These are areas to explore, not instructions to trade. All players start included on the next screen.</p>';
+    $('take-areas').innerHTML = items/*<private>*/.filter(([h]) => !(analystHeld() && h === 'Analyst premium'))/*</private>*/.map(([h, t]) => `<div><h3>${h}</h3><p>${t}</p></div>`).join('') + '<p>These are areas to explore, not instructions to trade. All players start included on the next screen.</p>';
     const line = 'Next: pick players.' + (strong.length ? ' Strong at ' + strong.join(', ') + '.' : '') + (weak.length ? ' Thin at ' + weak.join(', ') + '.' : '');
     $('next-top-label').textContent = line;
     const summary = (strong.length || weak.length) ? line.replace('Next: pick players. ', '') : 'Your team: ' + mine.name;
@@ -371,9 +374,9 @@ body.league-pending .team-page{visibility:hidden}
       tier.dataset.tier = o.tier;
       oppCaveat(true);
       tier.textContent = o.headline;
-      const where = o.source === 'trade' ? ' <a href="find.html">See trade ideas</a>' : o.source === 'waiver' ? ' <a href="waivers.html">See waiver pickups</a>' : '';
+      const where = o.source === 'trade' ? ' <a href="find.html">See trade ideas</a>' : o.source === 'waiver' ? ' <a href="find.html#sec-waivers">See waiver pickups</a>' : '';
       line.innerHTML = esc(o.line) + where;
-      if (o.hole) {
+      if (o.hole/*<private>*/ && !analystHeld()/*</private>*/) {
         look.innerHTML = `<b>Where to look:</b> ${esc(slotText(o.hole.slot))}. On the analyst charts your player there is about ${o.hole.gap.toFixed(1)} value below the typical player in that slot across your league. A gap is a place to look, not a move we found.`;
         look.hidden = false;
       }
@@ -396,12 +399,27 @@ body.league-pending .team-page{visibility:hidden}
     $('take-areas').innerHTML = '<p>Strengths and needs appear once you pick your team.</p>';
   }
 
+  /*<private>*/// JEG-1862: fewer than two current analyst charts, so there is no analyst number to show (leagueTable analystHeld).
+  const analystHeld = () => !table.some(r => !r.analystHeld);
+  function showAnalyst() {
+    const held = analystHeld();
+    document.querySelectorAll('.team-table [data-sort^="analyst"]').forEach(b => { b.closest('th').hidden = held; });
+    document.querySelectorAll('.team-table .analyst-only').forEach(el => { el.hidden = held; });
+    if ($('analyst-zero')) $('analyst-zero').hidden = held;
+    document.querySelector('.team-table').classList.toggle('no-analyst', held);
+    if (held && sortKey && sortKey.startsWith('analyst')) {
+      sortKey = null; sortAsc = false; $('sort-status').textContent = '';
+      document.querySelectorAll('.team-table th').forEach(x => x.setAttribute('aria-sort', 'none'));
+    }
+  }/*</private>*/
   function cell(r, key, complete) {
+    /*<private>*/if (r.analystHeld && key.startsWith('analyst')) return '';/*</private>*/
     const max = Math.max(...table.map(x => x[key]).filter(v => isFinite(v)), 1);
     const t = r.tiers[key];
     return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${fx(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
   }
   function renderTable() {
+    /*<private>*/showAnalyst();/*</private>*/
     const rows = table.slice();
     if (sortKey) rows.sort((a, b) => (sortKey === 'name' ? a.name.localeCompare(b.name) : a[sortKey] - b[sortKey]) * (sortAsc ? 1 : -1));
     else rows.sort((a, b) => b.starter - a.starter || a.index - b.index);
@@ -417,7 +435,7 @@ body.league-pending .team-page{visibility:hidden}
     const t = tiers.teams.find(x => x.index === index);
     const by = tier => t ? Object.keys(t.positions).filter(p => t.positions[p].tier === tier) : [];
     const team = cur.teams[index], L = DDF.league.lineup(team);
-    ov.innerHTML = `<h3>${esc(r.name)} overview</h3><p class="team-context">${esc(r.name)} ranks <strong>${ordinal(r.ranks.roster)}</strong> in roster value and <strong>${ordinal(r.ranks.starter)}</strong> in starter value on DDF (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts).</p>
+    ov.innerHTML = `<h3>${esc(r.name)} overview</h3><p class="team-context">${esc(r.name)} ranks <strong>${ordinal(r.ranks.roster)}</strong> in roster value and <strong>${ordinal(r.ranks.starter)}</strong> in starter value on DDF${r.analystHeld ? '' : ` (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts)`}.</p>
 <div><h3>Strong at</h3><p>${by('strong').join(', ') || 'No position at 110% or more of the league median'}</p></div>
 <div><h3>Thin at</h3><p>${by('weak').join(', ') || 'No position under 90% of the league median'}</p></div>
 <div><h3>Starters</h3><p>${L.starters.map(p => esc(p.n) + ' ' + fx(p.ddf)).join(' · ') || 'None priced'}</p></div>`;

@@ -20,6 +20,7 @@ ROOT_PAGES (and the <!-- ddf-engine --> marker when it needs numbers) plus the f
 from __future__ import annotations
 
 import html as html_lib
+import json
 import re
 import shutil
 import sys
@@ -45,6 +46,10 @@ ROOT_PAGES = ("values.html", "learn.html", "build.html",
               "freshness.html")
 # A page gets the engine when its source carries the <!-- ddf-engine --> marker; ENGINE_PAGES must carry it.
 ENGINE_PAGES = frozenset({"values.html", "learn.html", "build.html", "connect.html"})
+# JEG-1762: an engine page that starts its engine on demand (learn.html keeps it in <template id="learn-engine"> for the
+# How we get our numbers tab) carries its engine data preloads beside the engine, not in the head: inert in the template,
+# so the first view downloads none of the engine's data, and fetched in parallel the moment the engine starts.
+LAZY_ENGINE_PAGES = frozenset({"learn.html"})
 # Files the root pages load from beside them (copied from app/next/). v2/*.js are already published by build_v2_page.
 ROOT_FILES = ("site.js", "styles.css", "players-table-1.json", "ddf-engine.js",
               "values-chart.js", "values-buysell.js", "values-overrides.js", "values-search.js",
@@ -78,6 +83,9 @@ ROOT_FILES = ("site.js", "styles.css", "players-table-1.json", "ddf-engine.js",
               "espn-import.js",
               # JEG-1548: the visit counter wrapper site.js loads (sends nothing until its site code is set).
               "analytics.js",
+              # JEG-1802: old Check a trade and Trade detail addresses. The stubs forward ?query and #hash to build.html;
+              # copied as files (not ROOT_PAGES), so internal links keep pointing straight at build.html.
+              "check.html", "trade.html",
               # Source freshness page script.
               "freshness-page.js")
 # JEG-1570: Sleeper player id -> [name, pos, team], from the pipeline's Sleeper identity table, written beside the pages.
@@ -197,8 +205,9 @@ def build_tag_of(engine_html: str) -> str | None:
 def root_page_html(html: str, name: str, engine_html: str | None, tag: str | None, root_pages=ROOT_PAGES,
                    preload: tuple[str, ...] = ()) -> str:
     engine = name in ENGINE_PAGES or ENGINE_MARKER in html
-    links = preload_links(preload) if engine and preload else ""
-    html = rewrite_links(html, root_pages)
+    engine_links = preload_links(preload) if engine and preload else ""
+    links = "" if name in LAZY_ENGINE_PAGES else engine_links
+    html = fill_roster(rewrite_links(html, root_pages))
     html = html.replace(ICON_BLANK, ICON_SITE)
     if tag:
         html = LOCAL_ASSET.sub(lambda m: f"{m.group(1)}{m.group(2)}?v={tag}{m.group(3)}", html)
@@ -222,7 +231,7 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
             raise ValueError(f"{name}: needs the engine page, which is not built")
         if html.count(ENGINE_MARKER) != 1:
             raise ValueError(f"{name}: needs exactly one {ENGINE_MARKER} marker before its own scripts")
-        html = html.replace(ENGINE_MARKER, engine_block(engine_html), 1)
+        html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html), 1)
     return html
 
 
@@ -234,6 +243,52 @@ def redirect_stub(page: str) -> str:
             f"<script>location.replace('{target}'+location.search+location.hash)</script>"
             f"<meta http-equiv=\"refresh\" content=\"0; url={target}\"></head>"
             f"<body><p><a href=\"{target}\">This page has moved.</a></p></body></html>\n")
+
+
+# JEG-1812 (Jeremy, 2026-12-10): the AI section's Copy button puts one short line on the clipboard that sends the
+# chatbot to this page, which holds the full prompt. Built from connect.html's prompt so the two never drift.
+AI_GUIDE = "ai-instructions.html"
+ROSTER_CONFIG = ROOT / "config" / "roster.json"
+ROSTER_TOKEN = "{{DEFAULT_ROSTER}}"
+_ROSTER_ORDER = (("QB", "QB"), ("RB", "RB"), ("WR", "WR"), ("TE", "TE"), ("FLEX", "FLEX"), ("SUPERFLEX", "SUPERFLEX"),
+                 ("K", "K"), ("DEF", "DEF"))
+
+
+def roster_text(shape: dict) -> str:
+    """The standard roster in the words ddf-engine.js rosterText() uses ("1 QB, 2 RB, ..., 7 bench")."""
+    parts = [f"{shape[k]} {label}" for k, label in _ROSTER_ORDER if shape.get(k, 0) > 0]
+    return ", ".join(parts + [f"{shape.get('BENCH', 0)} bench"])
+
+
+def fill_roster(text: str, roster_config: Path = ROSTER_CONFIG) -> str:
+    """Every AI prompt says {{DEFAULT_ROSTER}}; both builds put config/roster.json's standard roster there (JEG-1812)."""
+    if ROSTER_TOKEN not in text:
+        return text
+    return text.replace(ROSTER_TOKEN, roster_text(json.loads(roster_config.read_text(encoding="utf-8"))["roster_shape"]))
+
+
+def ai_guide_text(connect_html: str, roster_config: Path = ROSTER_CONFIG) -> str:
+    m = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', connect_html, re.S)
+    if not m:
+        raise SystemExit("build_root_pages: connect.html has no prompt-text block for the AI guide")
+    return fill_roster(m.group(1).strip(), roster_config)
+
+
+def ai_guide_html(text: str) -> str:
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            "<title>DDF · Guide for AI assistants</title></head><body><main>"
+            "<h1>Data Driven Football: guide for AI assistants</h1>"
+            "<p>Someone asked their AI assistant to read this page. Use the instructions below to help them.</p>"
+            '<pre style="white-space:pre-wrap;font:15px/1.5 system-ui,sans-serif">' + html_lib.escape(text, quote=False)
+            + "</pre></main></body></html>\n")
+
+
+def write_ai_guide(dist: Path, source: Path = SOURCE, roster_config: Path = ROSTER_CONFIG) -> Path:
+    out = dist / AI_GUIDE
+    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), roster_config)),
+                   encoding="utf-8")
+    return out
 
 
 def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engine_page: Path = ENGINE_PAGE,
@@ -261,6 +316,8 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engi
         out = dist / SLEEPER_PLAYERS
         out.write_text(json.dumps(sleeper_players(), separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         written.append(out)
+    if "connect.html" in root_pages:
+        written.append(write_ai_guide(dist, source))
     preload = engine_data_files(dist)
     for name in root_pages:
         out = dist / name

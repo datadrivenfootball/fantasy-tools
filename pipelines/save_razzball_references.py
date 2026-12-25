@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 import identity_queue  # noqa: E402 -- unresolved names, counted per source (JEG-438)
 import projection_capture as pc  # noqa: E402 -- JEG-944 append-only forward-projection history
 import canonical_players  # noqa: E402 -- the one name -> player_key rule (JEG-438)
-from nfl_week import current_nfl_week  # noqa: E402
+from nfl_week import current_nfl_week, today_ny  # noqa: E402
 
 TABLE = "razzball_projections"  # bare name: PostgREST path is /rest/v1/<table>
 CONFLICT = "player_key,razzball_snapshot_date"
@@ -182,6 +182,10 @@ def build_razzball_rows(
     pulled_at = utc_now()
 
     for row in rows:
+        # JEG-2174: an imported snapshot also holds players Razzball no longer lists, on
+        # their last number. Saving one would make him look listed again, for good.
+        if row.get("carried_from"):
+            continue
         name = str(row.get("player_name") or row.get("player") or "").strip()
         pos = str(row.get("pos") or "").strip().upper() or None
         if not name:
@@ -234,14 +238,21 @@ def build_razzball_rows(
     return clean, review, vintage
 
 
+def capture_calendar(now: datetime) -> tuple[int, int]:
+    """(season, source_week) a capture made at `now` is filed under: the New
+    York day, the content week's own calendar (JEG-2044). The UTC day filed a
+    Monday-night capture under the next week."""
+    today = today_ny(now)
+    return season_for_vintage(today), current_nfl_week(today)
+
+
 def save_captures(clean: list[dict[str, Any]], vintage: str) -> None:
     """JEG-944: append Razzball's ROS rows to source_projection_captures. Never raises."""
     if upsert_rows is not _default_upsert:
         return  # the writer is stubbed (tests): never open a live client from here
     try:
         now = datetime.now(timezone.utc)
-        today = now.date()
-        season, source_week, phase = season_for_vintage(today), current_nfl_week(today), pc.capture_phase(now)
+        (season, source_week), phase = capture_calendar(now), pc.capture_phase(now)
         rows = pc.razzball_capture_rows(clean, season=season, source_week=source_week,
                                         capture_at=utc_now(), phase=phase,
                                         batch_id=pc.new_batch(), vintage=vintage)

@@ -95,6 +95,7 @@ from preseason_ecr import (  # noqa: E402
 sys.path.insert(0, str(ROOT / "pipelines"))
 import projection_identity  # noqa: E402
 import nfl_universe  # noqa: E402
+from pull_player_status import check_snapshot  # noqa: E402
 
 SKILL_BIN = os.environ.get(
     "SUPABASE_FOOTBALL_SIGNAL_BIN",
@@ -201,10 +202,10 @@ def _resolve_team_abbr(espn_team, key, registry, team_abbr):
 
     Primary: the ESPN CSV team, normalized through _TEAM_ABBR_FIX.
     Fallback: the canonical registry's team_id -> teams-table abbreviation
-    (normalized through _STALE_TEAM_FIX) when the CSV is silent — the
-    module docstring's long-standing contract. Returns "" only when neither
-    source knows the team; the caller treats "" as unknown (no per-game
-    fields), never as a guess.
+    (normalized through _STALE_TEAM_FIX) when the CSV is silent. No code
+    here updates team_id after the insert, so the caller puts Sleeper's team
+    ahead of this fallback for every player in the NFL universe (JEG-2166).
+    Returns "" only when neither source knows the team.
     """
     team = (espn_team or "").strip().upper()
     if team:
@@ -335,6 +336,18 @@ def _intake_razzball_snapshot(snapshot_path, registry):
           f"({n_rows} rows, {n_incomplete} partial-ppg excluded), "
           f"snapshot {vintage} ({snapshot_path}), {n_unres} unresolved")
     return med, vintage
+
+
+def razzball_carried(snapshot_path):
+    """{player_key: the date Razzball last listed him} for the snapshot's carried rows.
+
+    JEG-2174: a player Razzball dropped keeps his last number for 3 days. The import
+    decides who (lib/latest_save.py) and marks the row; the bake copies the mark.
+    """
+    if not snapshot_path:
+        return {}
+    snap = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+    return {r["player_key"]: r["carried_from"] for r in snap.get("rows", []) if r.get("carried_from")}
 
 
 def razzball_intake(args, registry):
@@ -503,6 +516,8 @@ ESPN_ABSENT_REASON = "not on ESPN's list"
 # JEG-502 (Jeremy GL-20, 2026-10-09): every active NFL QB/RB/WR/TE gets a row,
 # priced or not. Definition and roster statuses: pipelines/lib/nfl_universe.py.
 IDENTITY_BASE = ROOT / "data" / "inputs" / "sleeper_identity_base.json"
+# JEG-2166: Sleeper's clubs, pulled twice a day; the identity base is Tue + Thu.
+PLAYER_STATUS = ROOT / "data" / "inputs" / "player_status.json"
 ROSTER_FIELDS = ("roster_status", "roster_status_label", "injury_status",
                  "depth_chart_position", "depth_chart_order", "sleeper_id")
 
@@ -518,6 +533,22 @@ def load_identity_base(path=None):
         raise SystemExit(f"FAIL-CLOSED: identity base {path} has schema "
                          f"{base.get('schema')!r} or no players")
     return base
+
+
+def load_player_status(path):
+    """player_status.json, or None (said in the log) when it is missing or
+    fails its own check: the identity base then stands alone."""
+    if not path:
+        return None
+    try:
+        status = json.loads(Path(path).read_text(encoding="utf-8"))
+        problems = check_snapshot(status)
+    except (OSError, ValueError) as e:
+        problems = [f"{type(e).__name__}: {e}"]
+    if problems:
+        print(f"player status WARNING: {path} not used: {'; '.join(problems)}")
+        return None
+    return status
 
 
 def nfl_universe_keys(base, registry):
@@ -787,6 +818,7 @@ def bake(args):
 
     # ---- Other comparison intakes (unchanged) --------------------------------
     rz_med, rz_snapshot_date = razzball_intake(args, registry)
+    rz_carried = razzball_carried(getattr(args, "razzball_snapshot", None))
     cbsros_snapshot = args.cbsros_snapshot or _latest_cbsros_snapshot()
     cbsros_med, cbsros_snapshot_date = _intake_cbsros(cbsros_snapshot,
                                                       registry)
@@ -832,18 +864,22 @@ def bake(args):
     # fully loaded and a reason elsewhere (row.missingReasons).
     identity_base = load_identity_base(getattr(args, "identity_base", None))
     universe, universe_unkeyed = nfl_universe_keys(identity_base, registry)
+    clubs = nfl_universe.with_newer_clubs(
+        universe, identity_base, load_player_status(getattr(args, "player_status", None)))
     have = {k for k, _r, _s in skill_rows}
     skill_rows += [(k, {"comps": {}, "pos": (registry.by_key.get(k) or {}).get("position") or u["pos"],
                         "team": u["team"], "universe_only": True}, "absent")
-                   for k, u in sorted(universe.items()) if k not in have]
+                   for k, u in sorted(clubs.items()) if k not in have]
 
     players = []
     n_unplaceable = 0
     for key, espn_row, espn_status in skill_rows:
         v = espn_row["comps"]
         pos = espn_row["pos"]
-        # Team: ESPN CSV first (variant-normalized), canonical registry
-        # fallback when the CSV is silent.
+        # Team: the ESPN CSV, then Sleeper, then the players table. The
+        # players table is last because no code in this repo updates its team_id
+        # after the insert, so it keeps the club he was released from
+        # (JEG-2166: Aaron Rodgers showed PIT with status "Free agent").
         team = _resolve_team_abbr(espn_row["team"], key, registry,
                                   team_abbr)
         # Track whether ESPN itself placed this player on a team. Free
@@ -851,13 +887,12 @@ def bake(args):
         # by a universe team's game count, matching load_espn_lists (the
         # DDF leg).  The universe team still goes on the row for display.
         espn_has_team = bool((espn_row["team"] or "").strip())
-        uni = universe.get(key)
-        if espn_row.get("universe_only"):
-            # Sleeper is the only source for these: its team, never the
-            # players table's (possibly stale) one; "" for a free agent.
-            team = uni["team"]
-        elif not team and uni and uni["team"]:
-            # JEG-502: a row no source places on a team takes Sleeper's.
+        espn_team = team if espn_has_team else ""
+        uni = clubs.get(key)
+        if uni and (not espn_has_team or universe[key]["roster_status"] == "free_agent"):
+            # Sleeper's team, from the newer of its two files and the same
+            # record as roster_status: "" when neither has a club for him,
+            # also when ESPN still lists his last one.
             team = uni["team"]
 
         # ESPN-PRIMARY (2026-10-05, JEG-ECR-EXIT): the board's primary
@@ -929,13 +964,6 @@ def bake(args):
             # fixture): nothing prices him.
             row["universe_only"] = True
             row["unpriced_reason"] = nfl_universe.unpriced_reason(uni)
-            # JEG-606: Sleeper is the authoritative team for unpriced
-            # players. A player whose espn_row came from espn_zero (the
-            # comparison fixture) has team="" there; _resolve_team_abbr
-            # falls back to the registry, which can be stale. Override
-            # with the universe record's current team.
-            team = uni["team"]
-            row["team"] = team
 
         # games_remaining: the team's games inside the ESPN window (bye
         # excluded).  This is the display/Razzball value and must match
@@ -944,11 +972,11 @@ def bake(args):
         gr = games_left.get(canonical_team(team)) if team else (
             ros_window[1] - ros_window[0] + 1)
         row["games_remaining"] = gr
-        # ppg divisor: for players ESPN places on a team, same as
-        # games_remaining; for free agents (empty team in the CSV), use
-        # the window length — ESPN projects every ROS week for a teamless
-        # player.  This matches load_espn_lists in the DDF leg.
-        ppg_divisor = gr if espn_has_team else (
+        # ppg divisor: for players ESPN places on a team, that team's games;
+        # for free agents (empty team in the CSV), use the window length —
+        # ESPN projects every ROS week for a teamless player.  This matches
+        # load_espn_lists in the DDF leg.
+        ppg_divisor = games_left.get(canonical_team(espn_team)) if espn_has_team else (
             ros_window[1] - ros_window[0] + 1)
         # espn_expected_games = the count of ROS weeks where ESPN projects
         # any scoring stat for this player (JEG-535). Since JEG-702 it no
@@ -987,6 +1015,8 @@ def bake(args):
                 rz_held = razzball_outlier_reason(
                     z, espn_played_ppg,
                     {s: c[s] for s in SCORINGS} if cbsros_complete else None)
+                if key in rz_carried:   # JEG-2174: not on Razzball's list now
+                    row["rz_carried_from"] = rz_carried[key]
             if rz_held:
                 # JEG-555 fail-closed: held, not zeroed or filled.
                 row["rz_complete"] = False
@@ -1182,6 +1212,7 @@ def bake(args):
         "n_espn_complete": sum(1 for p in players if p["espn_complete"]),
         "n_rz_complete": sum(1 for p in players if p["rz_complete"]),
         "n_rz_held": sum(1 for p in players if p.get("rz_held")),
+        "n_rz_carried": sum(1 for p in players if p.get("rz_carried_from")),
         "n_cbsros_complete": sum(1 for p in players
                                  if p.get("cbsros_complete")),
         # GAP-UNIVERSE-CHART-ONLY (Jeremy, 2026-10-08): the universe is
@@ -1334,6 +1365,9 @@ def main():
     ap.add_argument("--identity-base", default=str(IDENTITY_BASE),
                     help="Sleeper identity base (JEG-502: the active NFL "
                          "universe every row set must cover)")
+    ap.add_argument("--player-status", default=str(PLAYER_STATUS),
+                    help="Sleeper's twice-daily club and injury file; its club "
+                         "is used when it is newer than the identity base")
     ap.add_argument("--raw-sources-dir", default=str(RAW_SOURCES_DIR),
                     help="where the imported published-chart snapshots live "
                          "(GAP-UNIVERSE-CHART-ONLY: every player they price "

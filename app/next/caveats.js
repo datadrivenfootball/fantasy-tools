@@ -34,6 +34,8 @@
     estimate: " The Analyst charts and Live market figures here use that estimate too."
   };
   function chartsText(mode) { return CHARTS_BASE + (CHARTS_TAIL[mode] || CHARTS_TAIL.zero); }
+  /* JEG-2102: shown only while DDF Value is on projections; site.js fills and unhides it from the engine's meta(). */
+  var BASIS_ITEM = '<li data-ddf-basis-wrap hidden><strong>Based on projections.</strong><span data-ddf-basis-notice="assumes" hidden></span></li>';
   var CSS = ".ddf-caveats{margin:14px 0 18px;padding:12px 16px;background:#f4f6f2;border:1px solid #dbe0dc;border-left:3px solid #176c4d;border-radius:8px;max-width:72ch;font-size:15px;line-height:1.5;color:#142b25}" +
     ".ddf-caveats__lead{margin:0}.ddf-caveats--entry{font-size:14px;margin:12px 0}" +
     ".ddf-caveats details{margin:6px 0 0}.ddf-caveats summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:#176c4d;font-weight:600;text-decoration:underline;text-underline-offset:4px}" +
@@ -50,13 +52,14 @@
     var html = '<p class="ddf-caveats__lead">' + esc(LEAD[variant]) + "</p>";
     if (variant !== "entry") {
       html += '<details class="ddf-caveats__more"><summary>What these numbers assume</summary><ul>' +
-        DETAILS.map(function (d) { return "<li><strong>" + esc(d[0]) + ".</strong> " + esc(d[1] === null ? chartsText(charts) : d[1]) + "</li>"; }).join("") + "</ul></details>";
+        BASIS_ITEM + DETAILS.map(function (d) { return "<li><strong>" + esc(d[0]) + ".</strong> " + esc(d[1] === null ? chartsText(charts) : d[1])/*<private>*/.replace("what the charts say", 'what the <span data-ddf-basis-alt="projections">charts</span> say')/*</private>*/ + "</li>"; }).join("") + "</ul></details>";
     }
     html += '<div class="ddf-caveats__slot"></div>';
     el.className = (el.className ? el.className + " " : "") + "ddf-caveats ddf-caveats--" + variant;
     el.setAttribute("role", "note");
     el.setAttribute("aria-label", "Before you act");
     el.innerHTML = html;
+    if (DDF.syncDdfBasisNotice) DDF.syncDdfBasisNotice(el);
   }
   DDF.caveats = {mount: mount, lead: LEAD, details: DETAILS, chartsText: chartsText};
   function run() { document.querySelectorAll("[data-ddf-caveats]").forEach(function (el) { mount(el, el.getAttribute("data-ddf-caveats")); }); }

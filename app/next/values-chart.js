@@ -12,7 +12,7 @@ const consOf=p=>CONS[p.cons]||null;</public>*/
 function load(){const e=E();if(!e||!e.controls())return;
  const list=e.players().filter(r=>r.ddf!==null).slice().sort((a,b)=>b.ddf-a.ddf);
 /*<private>*/ const meanOf=(r,ks)=>{const v=ks.map(k=>r[k]).filter(x=>typeof x==='number'&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};/*</private>*/
- /*<private>*/D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,star:yours.has(r.key),chg:null,was:null}));/*</private>*//*<public>D.length=0;list.forEach(r=>D.push({key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cons:r.consensus,mkt:r.perceived,vaw:r.vaw,star:yours.has(r.key),chg:null,was:null}));</public>*/
+ /*<private>*/D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,rs:rosterNote(r.row),star:yours.has(r.key),chg:null,was:null}));/*</private>*//*<public>D.length=0;list.forEach(r=>D.push({key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cons:r.consensus,mkt:r.perceived,vaw:r.vaw,rs:r.row.offRosterStatus||null,star:yours.has(r.key),chg:null,was:null}));</public>*/
  if(prior&&prior.available){const cur=prior.currentValues||{},was=prior.values||{};D.forEach(p=>{const a=cur[p.key],b=was[p.key];if(typeof a==='number'&&isFinite(a)&&typeof b==='number'&&isFinite(b)){p.chg=a-b;p.was=b;p.now=a}})}
 }
 function applyOverrides(){load()}
@@ -20,9 +20,13 @@ function applyOverrides(){load()}
 const SCORING={standard:'Standard',half_ppr:'Half PPR',ppr:'Full PPR'};
 const SLOTS=[['QB','QB',1,5],['RB','RB',1,5],['WR','WR',1,5],['TE','TE',1,5],['FLEX','FLEX',1,5],['BENCH','Bench',0,14]];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function updatedChip(iso){const at=typeof iso==='string'&&/T.*(Z|[+-]\d\d:?\d\d)$/.test(iso)?new Date(iso):null;if(!at||isNaN(at))return null;const p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(at).forEach(x=>{p[x.type]=x.value});return'Data updated '+p.month+' '+p.day+', '+p.hour+':'+p.minute+' '+p.dayPeriod}
 function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
  $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
+ /* JEG-1809 (Jeremy, Dec 10: A): when this data was built, in Central time, so two loads of Values can be told apart. The
+    data's own time (meta().builtAt), never the build tag's: that is the code commit, which moves with no new data. */
+ const ut=updatedChip(m.builtAt),uc=$('vchip-updated');if(ut){uc.textContent=ut;uc.title=m.buildTag?'Build '+m.buildTag:'';uc.hidden=false}
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;
@@ -30,7 +34,7 @@ function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings
  SLOTS.forEach(([k])=>{const i=$('slot-'+k);if(i&&document.activeElement!==i)i.value=st.roster[k]});
  $('star-legend').hidden=!D.some(p=>p.star)}
 function applySetting(partial,what){const e=E();if(!e||!e.controls())return;
- try{e.apply(partial);$('set-status').textContent=what+' updated. Every value on this page is recomputed.'}catch(err){$('set-status').textContent='That setting was not accepted.'}}
+ try{e.apply(partial);$('set-status').textContent=what+/*<private>*/' updated. Every value on this page is recomputed.'/*</private>*//*<public>' updated.'</public>*/}catch(err){$('set-status').textContent='That setting was not accepted.'}}
 $('set-scoring').addEventListener('change',()=>applySetting({scoring:$('set-scoring').value},'Scoring'));
 $('set-teams').addEventListener('change',()=>applySetting({teams:+$('set-teams').value},'Teams'));
 $('set-sf').addEventListener('change',()=>applySetting({superflex:$('set-sf').checked},'Superflex'));
@@ -105,6 +109,13 @@ function render(){
   if(k==='ddf')shown.forEach((o,i)=>{if(!o.p.ov)return;const px=x(i),py=y(o.p.ddf),pb=y(o.p.base),s=narrow?11:8;
    svg+=`<g class="vovr" aria-hidden="true"><path d="M${px} ${pb}V${py}" stroke="#a83e12" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="${px}" cy="${pb}" r="${r+1}" fill="#fff" stroke="#a83e12" stroke-width="1.5"/><path d="M${px} ${py-s}L${px+s} ${py}L${px} ${py+s}L${px-s} ${py}Z" fill="#a83e12" stroke="#fff" stroke-width="2"/><text x="${px+s+4}" y="${py+(pb<py?fs+6:-s-2)}" font-size="${fs}" font-family="Archivo,sans-serif" font-weight="700" fill="#a83e12" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">Override</text></g>`});
  });
+ /* JEG-1760: a star on every point of yours, on every checked series, at every count and zoom. The name labels above
+    are best-effort (DDF series only, dropped when they collide), so they cannot be the only mark. On an overridden DDF
+    point the star keeps its own rank (same x) and sits above or below the Override diamond, clear of the base circle. */
+ const SR=narrow?r+8:r+6,starD=(cx,cy)=>{let d='';for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,rr=j%2?SR*.45:SR;d+=(j?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'};
+ const starY=(py,pb)=>{const away=pb<py?1:-1,off=(narrow?11:8)+SR-(away<0?2:0),gap=SR+r+2;if(py<0||py>BL)return py+away*off;
+  const c=[py+away*off,py-away*off,pb-away*gap].find(q=>q-SR>=-3&&q+SR<=H-58&&Math.abs(q-pb)>=gap-.01);return c===undefined?py+away*off:c};
+ series.forEach(([k])=>shown.forEach((o,i)=>{if(!o.p.star)return;const v=pv(o.p,k);if(v===null)return;const ov=k==='ddf'&&o.p.ov;svg+=`<path class="vstar" data-k="${k}" data-i="${i}" d="${starD(x(i),ov?starY(y(v),y(o.p.base)):y(v))}" fill="#b9470f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" pointer-events="none" aria-hidden="true"/>`}));
  if(!few&&!series.some(s=>s[0]==='ddf')){shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<text x="${x(i)+dx(i)}" y="${y(pv(o.p,prim)||0)-16}" text-anchor="${anchor(i)}" paint-order="stroke" stroke="#fff" stroke-width="4" font-size="${fs}" font-weight="700" fill="#142b25">${label(o.p)}</text>`})}
  shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<circle cx="${x(i)}" cy="${y(pv(o.p,prim)||0)}" r="11" fill="none" stroke="#e96528" stroke-width="3"/>`});
  if(focusIdx>=n)focusIdx=Math.max(0,n-1);
@@ -135,16 +146,18 @@ function renderTable(){
  const c=cols();if(!c.some(k=>k[0]===sortKey))sortKey='ddf';
  $('head').innerHTML='<tr><th scope="col" class="pl">Player</th>'+c.map(([k,t])=>`<th scope="col" class="num" aria-sort="${k===sortKey?'descending':'none'}"><button type="button" class="sort" data-key="${k}">${t} <span class="arrow" aria-hidden="true">${k===sortKey?'▼':''}</span></button></th>`).join('')+'<th scope="col" class="ovcol">Override</th></tr>';
  const rows=shown.map((o,i)=>({o,i})).sort((a,b)=>val(b.o.p,sortKey)-val(a.o.p,sortKey));
- const grouped=groupByPos;
- const rowHtml=({o,i})=>{const p=o.p;return `<tr data-i="${i}" tabindex="0" class="${p.n===hl?'values-hl':''}${p.ov?' ov-row':''}" aria-label="${p.n}${grouped?'':', '+p.pos}${p.ov?', your override':''}, details on focus"><td class="pl"><span class="pn">${p.star?'<span class="pstar" aria-label="Your player">★</span> ':''}${p.n}</span>${grouped?'':` <span class="pos pos-${p.pos}">${p.pos}</span>`}</td>`+c.map(([k])=>k==='ddf'&&p.ov?`<td class="num ovcell"><span class="ov-was">DDF ${p.base.toFixed(1)} →</span> <span class="ov-now">Yours ${p.ddf.toFixed(1)}</span></td>`:/*<private>*/k==='dcbs'?`<td class="num ${dCbs(p)===null?'':dCbs(p)>=0?'dpos':'dneg'}">${sg(dCbs(p))}</td>`/*</private>*//*<public>k==='cons'?`<td class="num">${consOf(p)?`<span class="bs-tag ${consOf(p)[1]}">${consOf(p)[0]}</span>`:'—'}</td>`</public>*/:k==='vaw'?`<td class="num vaw-cell${vawOf(p)===null?' vaw-na':''}"${vawOf(p)===null?' title="No trade chart prices this player"':''}>${vawTxt(p)}</td>`:/*<private>*/`<td class="num"${k==='avg'?' style="white-space:nowrap"':''}>${fx(p[k])}${k==='avg'&&num(p.avg)?` <span class="avg-n">${p.avgN}/4</span>`:''}</td>`/*</private>*//*<public>`<td class="num">${fx(p[k])}</td>`</public>*/).join('')+ovCell(p)+'</tr>'};
+ const grouped=groupByPos;/*<private>*/const vawProj=(()=>{try{const m=E()&&E().meta?E().meta():null;return!!(m&&m.ddfBasis==='projections')}catch(e){return false}})();/*</private>*/
+ const rowHtml=({o,i})=>{const p=o.p;return `<tr data-i="${i}" tabindex="0" class="${p.n===hl?'values-hl':''}${p.ov?' ov-row':''}" aria-label="${p.n}${grouped?'':', '+p.pos}${p.ov?', your override':''}, details on focus"><td class="pl"><span class="pn">${p.star?'<span class="pstar" aria-label="Your player">★</span> ':''}${p.n}</span>${grouped?'':` <span class="pos pos-${p.pos}">${p.pos}</span>`}</td>`+c.map(([k])=>k==='ddf'&&p.ov?`<td class="num ovcell"><span class="ov-was">DDF ${p.base.toFixed(1)} →</span> <span class="ov-now">Yours ${p.ddf.toFixed(1)}</span></td>`:/*<private>*/k==='dcbs'?`<td class="num ${dCbs(p)===null?'':dCbs(p)>=0?'dpos':'dneg'}">${sg(dCbs(p))}</td>`/*</private>*//*<public>k==='cons'?`<td class="num">${consOf(p)?`<span class="bs-tag ${consOf(p)[1]}">${consOf(p)[0]}</span>`:'—'}</td>`</public>*/:k==='vaw'?`<td class="num vaw-cell${vawOf(p)===null?' vaw-na':''}"${vawOf(p)===null?/*<private>*/(vawProj?' title="No source prices this player"':/*</private>*/' title="No trade chart prices this player"'/*<private>*/)/*</private>*/:''}>${vawTxt(p)}</td>`:/*<private>*/`<td class="num"${k==='avg'?' style="white-space:nowrap"':''}>${fx(p[k])}${k==='avg'&&num(p.avg)?` <span class="avg-n">${p.avgN}/4</span>`:''}</td>`/*</private>*//*<public>`<td class="num">${fx(p[k])}</td>`</public>*/).join('')+ovCell(p)+'</tr>'};
  if(!grouped){$('rows').innerHTML=rows.map(rowHtml).join('');return}
  const groups=[...new Set(rows.map(r=>r.o.p.pos))].sort((a,b)=>{const x=POS_ORDER.indexOf(a),y=POS_ORDER.indexOf(b);return (x<0?99:x)-(y<0?99:y)||String(a).localeCompare(String(b))});
  $('rows').innerHTML=groups.map(g=>{const gr=rows.filter(r=>r.o.p.pos===g);return `<tr class="pos-grp"><th scope="rowgroup" colspan="${c.length+2}" class="pos-${g}">${g} <span class="pos-n">${gr.length}</span></th></tr>`+gr.map(rowHtml).join('')}).join('');
 }
 /* player card */
+/* JEG-2102: " · projection-based" beside the card's DDF value while DDF Value is on projections (engine meta().ddfLabel) */
+function basisTag(){const m=E()&&E().meta?E().meta():null;return m&&m.ddfLabel?` · ${m.ddfLabel}`:''}
 function cardHTML(o){const p=o.p,/*<private>*/g=gapOf(p),/*</private>*/v=$('vaw-on').checked,row=(t,x)=>`<dt>${t}</dt><dd>${fx(x)}</dd>`/*<public>,cs=consOf(p)</public>*/;
  const href=E()&&E().buildHref?E().buildHref(p.star?{give:[p]}:{get:[p]}):'build.html';
- /*<private>*/return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>#${o.rank}</dd>${p.ov?`<dt>DDF value</dt><dd>${p.base.toFixed(1)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}</dd>`:`<dt>DDF value</dt><dd>${p.ddf.toFixed(1)}</dd>`}${row('CBS Sports indexed',p.cbs)}${row('USA Today indexed',p.usat)}${row('FantasyPros indexed',p.fp)}${row('Live market (FantasyCalc) indexed',p.fc)}<dt>Trade chart average (${p.avgN}/4 charts)</dt><dd>${fx(p.avg)}</dd><dt>${gapLabel(p)}</dt><dd class="${g===null?'':g>=0?'vc-pos':'vc-neg'}">${sg(g)}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`/*</private>*//*<public>return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>#${o.rank}</dd>${p.ov?`<dt>DDF value</dt><dd>${p.base.toFixed(1)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}</dd>`:`<dt>DDF value</dt><dd>${p.ddf.toFixed(1)}</dd>`}<dt>Market Consensus</dt><dd>${fx(p.mkt)}</dd><dt>Agreement</dt><dd>${cs?cs[0]:'—'}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`</public>*/}
+ /*<private>*/return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>#${o.rank}</dd>${p.ov?`<dt>DDF value${basisTag()}</dt><dd>${p.base.toFixed(1)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}</dd>`:`<dt>DDF value${basisTag()}</dt><dd>${p.ddf.toFixed(1)}</dd>`}${row('CBS Sports indexed',p.cbs)}${row('USA Today indexed',p.usat)}${row('FantasyPros indexed',p.fp)}${row('Live market (FantasyCalc) indexed',p.fc)}<dt>Trade chart average (${p.avgN}/4 charts)</dt><dd>${fx(p.avg)}</dd><dt>${gapLabel(p)}</dt><dd class="${g===null?'':g>=0?'vc-pos':'vc-neg'}">${sg(g)}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`/*</private>*//*<public>return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>#${o.rank}</dd>${p.ov?`<dt>DDF value${basisTag()}</dt><dd>${p.base.toFixed(1)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}</dd>`:`<dt>DDF value${basisTag()}</dt><dd>${p.ddf.toFixed(1)}</dd>`}<dt>Market Consensus</dt><dd>${fx(p.mkt)}</dd><dt>Agreement</dt><dd>${cs?cs[0]:'—'}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`</public>*/}
 function placeAfter(){const c=$('values-card');if(!anchorEl||!document.contains(anchorEl)){return}const a=anchorEl.getBoundingClientRect(),w=c.offsetWidth,h=c.offsetHeight,vw=document.documentElement.clientWidth;let top=a.top-h-10;if(top<8)top=a.bottom+10;if(top+h>innerHeight-8)top=Math.max(8,innerHeight-h-8);let left=a.left+a.width/2-w/2;left=Math.max(8,Math.min(left,vw-w-8));c.style.top=top+'px';c.style.left=left+'px'}
 function refocus(a){if(a&&document.contains(a)){quiet=true;a.focus();quiet=false}}
 function showCard(i,el,pin){if(fsOpen){fsSelect(i);return}clearTimeout(hideT);if(quiet)return;const o=shown[i];if(!o)return;const c=$('values-card');if(pinned!==null&&!pin&&pinned!==i)return;cardIdx=i;anchorEl=el;if(pin)pinned=i;document.querySelectorAll('.values-hit.on').forEach(h=>h.classList.remove('on'));const he=hitEl(i);if(he)he.classList.add('on');c.innerHTML=cardHTML(o);c.hidden=false;placeAfter()}
@@ -290,13 +303,18 @@ function syncVaw(){const on=$('vaw-on').checked,sel=$('rank');let opt=sel.queryS
  if(on&&!opt){opt=document.createElement('option');opt.value='vaw';opt.textContent='Value above waivers';sel.appendChild(opt)}
  if(!on&&opt){if(sel.value==='vaw')sel.value='ddf';opt.remove()}
  const ch=$('vaw-chart');ch.disabled=!on;if(!on)ch.checked=false;$('vaw-legend').hidden=!(on&&ch.checked);
- $('vaw-note').textContent=on?'Shown as a column, in the player card and in Rank by. The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values. Your overrides change DDF Value, not this.':'Off. Turn it on to add a Value above waivers column and a Rank by option.';
+ $('vaw-note').textContent=on?'Shown as a column, in the player card and in Rank by. The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values. It follows DDF Value’s basis: in a week when DDF Value averages the projection-based values, so does this. Your overrides change DDF Value, not this.':'Off. Turn it on to add a Value above waivers column and a Rank by option.';
  hideCard(true);render()}
 $('vaw-on').addEventListener('change',syncVaw);$('vaw-chart').addEventListener('change',syncVaw);
 /* Esc closes an open (i) first, leaving Customize open */
 window.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const i=document.querySelector('.values-more .vinfo[open]');if(!i)return;e.stopPropagation();i.open=false;i.querySelector('summary').focus()},true);
 /* risers and fallers */
 function li(p){const up=p.chg>=0;return `<li><span class="vr-name">${p.n}<small>${p.pos}</small></span><span class="vr-was" title="DDF Value last week and now">${p.was.toFixed(1)} → ${p.now.toFixed(1)}</span><span class="vr-delta ${up?'up':'down'}"><span class="vr-arr" aria-hidden="true">${up?'▲':'▼'}</span> ${up?'+':'−'}<span data-countup="${Math.abs(p.chg).toFixed(1)}" data-decimals="1">${Math.abs(p.chg).toFixed(1)}</span><span class="sr" style="position:absolute;left:-9999px">${up?' up':' down'}</span></span><button type="button" data-n="${p.n}" aria-label="Inspect ${p.n} on the chart">Inspect</button></li>`}
+/* JEG-1814: a player who is not on an active roster (injured reserve, practice squad, free agent) gets that status named
+   on his Find a player card, so a 0.0 reads as his status and not as a missing number. Labels come from the baked rows.
+   A status the pipeline inferred (no depth-chart slot read as practice squad) is a guess, so it is never named. The
+   public tables carry the same answer (answer_tables.cjs offRosterStatus; the parity test is in test_muse_audit_fixes.py). */
+function rosterNote(row){return row&&row.roster_status&&row.roster_status!=='active_roster'&&!row.roster_status_inferred&&row.roster_status_label?String(row.roster_status_label):null}
 /* Risers and fallers: the engine prices last week's saved inputs at your current settings (getPriorWeek('ddf_value'));
    the change is this week's pipeline DDF Value minus that, per player (v2/movers.js rule: same series, |change| >= 0.05). */
 function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.05),up=movers.filter(p=>p.chg>0).sort((a,b)=>b.chg-a.chg),down=movers.filter(p=>p.chg<0).sort((a,b)=>a.chg-b.chg);
@@ -305,6 +323,8 @@ function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.
  $('risers').innerHTML=up.length?up.slice(0,5).map(li).join(''):none(why);$('fallers').innerHTML=down.length?down.slice(0,5).map(li).join(''):none(why)}
 document.querySelector('.values-risers').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;
  hl=b.dataset.n;$('search').value='';$('position').value='All positions';resetZoom();hideCard(true);render();
+ /* JEG-1807: a player outside the ranks on show widens the chart to All, so Inspect lands on him */
+ if(shown.findIndex(o=>o.p.n===hl)<0){const all=document.querySelector('.segmented [data-count="All"]');if(all)all.click()}
  const i=shown.findIndex(o=>o.p.n===hl),el=hitEl(i);chart.scrollIntoView({block:'center',behavior:'smooth'});
  setTimeout(()=>{const j=shown.findIndex(o=>o.p.n===hl);if(j>=0){pinned=null;showCard(j,hitEl(j),true);focusIdx=j}},450)});
 document.addEventListener('click',e=>{const b=e.target.closest('.vp-act');if(!b)return;const g=window.DDFValues&&window.DDFValues.go;if(g)g(b.dataset.act==='bs'?'buy-sell':'overrides',{player:b.dataset.n})});
@@ -312,20 +332,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('.vp-act');if(!b)
 $('copy-prompt').addEventListener('click',function(){var phone=window.matchMedia('(pointer: coarse)').matches||window.matchMedia('(max-width: 768px)').matches;var src=document.getElementById(phone?'prompt-text-short':'prompt-text').textContent;window.DDF.copyText(src,document.getElementById('copy-status'),'Prompt copied.')});
 syncVaw();
 
-window.DDFValues={D,render,fs:{open:fsOpenNow,close:fsClose,isOpen:()=>fsOpen},applyOverrides,hideCard:()=>hideCard(true),setYours:set=>{yours=new Set([...set].map(String));D.forEach(p=>p.star=yours.has(p.key));render()}};
+window.DDFValues={D,render,fs:{open:fsOpenNow,close:fsClose,isOpen:()=>fsOpen},applyOverrides,hideCard:()=>hideCard(true),setYours:set=>{yours=new Set([...set].map(String));D.forEach(p=>p.star=yours.has(p.key));$('star-legend').hidden=!D.some(p=>p.star);render()}};
 /* R7-CX-03: Sources & methodology names the reader's value basis (Values > Overrides) when it is not the default; read
    the way the Overrides tab reads it (engine basisInfo). No computation. */
 /*<private>*/function basisNoteText(){const b=E()&&E().basisInfo?E().basisInfo():null;
- if(!b||b.isDefault)return'';
- if(b.fellBackToDefault)return' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
+ /* JEG-2063 / JEG-2102: the captions say "by default ... the four charts"; while our method is on projections, that
+    needs its exception first (engine meta().ddfText.exception, '' on the charts basis) */
+ const m=E()&&E().meta?E().meta():null,now=m&&m.ddfText&&m.ddfText.exception?' '+m.ddfText.exception:'';
+ if(!b||b.isDefault)return now;
+ if(b.fellBackToDefault)return now+' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
  const names={cbs:'CBS Sports',usatoday:'USA Today',fantasypros:'FantasyPros',fantasycalc:'FantasyCalc'};(b.sourceStates||[]).forEach(s=>{if(!names[s.key])names[s.key]=s.label});const nm=k=>names[k]||k;
- if(b.mode==='single')return' Your current basis is '+nm(b.source)+' only, so the DDF Value shown is '+nm(b.source)+'’s adjusted value at your league settings.';
+ if(b.mode==='single')return now+' Your current basis is '+nm(b.source)+' only, so the DDF Value shown is '+nm(b.source)+'’s adjusted value at your league settings.';
  const pc=b.percents||{},keys=Object.keys(pc).filter(k=>pc[k]>0).sort((x,y)=>pc[y]-pc[x]);
- return' Your current basis is a blend ('+keys.map(k=>pc[k]+'% '+nm(k)).join(' + ')+'), so the DDF Value shown is that weighted average of their adjusted values at your league settings.'}/*</private>*//*<public>function basisNoteText(){return''}</public>*/
+ return now+' Your current basis is a blend ('+keys.map(k=>pc[k]+'% '+nm(k)).join(' + ')+'), so the DDF Value shown is that weighted average of their adjusted values at your league settings.'}/*</private>*//*<public>function basisNoteText(){return''}</public>*/
 function syncBasisNote(){const t=basisNoteText();document.querySelectorAll('.basis-now').forEach(el=>{el.textContent=t})}
 /* start: wait for the engine, then render; re-read after every rebuild (settings, basis, overrides) */
 const V0=window.DDFValues;
-V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
+/*<public>if(E())E().leagueReady.then(syncChips,()=>{});   // the league's own settings, not the built-in ones, while its values load
+</public>*/V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
  const lg=E().league();if(lg&&lg.mine){const t=lg.teams.find(t=>t.id===lg.mine);if(t)yours=new Set(t.keys)}
  load();syncChips();resetZoom();render();renderRisers();syncBasisNote();document.body.classList.add('values-live');
  E().on(()=>{load();syncChips();render();renderRisers();syncBasisNote();document.dispatchEvent(new CustomEvent('ddf:values-change'))});

@@ -9,6 +9,9 @@ value or start a rebuild. Phase is derived from the clock (Sunday -> sunday); th
 capture of a phase in a content week wins. A fault is printed as a ::error annotation and the
 exit code is 1, since this run does nothing else; check_projection_captures.py is the gate.
 
+A source whose pull was refused left no snapshot.json (JEG-2137). It, or one whose snapshot
+cannot be read, is named in a ::error, the other source is still captured, and the exit code is 1.
+
 A dry run (JEG-1377) builds both sources' capture rows exactly as a write would, writes
 nothing, and exits 1 when a horizon the source must hold comes in under its row floor
 (pc.MIN_ROWS), so a dispatch on a branch proves the Sunday job end to end.
@@ -33,20 +36,24 @@ import save_cbsros_references as sc  # noqa: E402
 import save_razzball_references as sr  # noqa: E402
 
 
-def plan(cbs_snap: Path, clean: list[dict], cbs_vintage, rz_vintage, registry, *, now=None) -> list[str]:
-    """Build both sources' capture rows as a write would and check each required horizon
-    against its floor. Writes nothing. -> problems (empty when every horizon clears)."""
+def plan(cbs_snap: Path | None, clean: list[dict] | None, cbs_vintage, rz_vintage, registry, *, now=None) -> list[str]:
+    """Build the capture rows as a write would and check each required horizon against its
+    floor. A source given as None was not pulled and is left out. Writes nothing.
+    -> problems (empty when every horizon clears)."""
     now = now or datetime.now(timezone.utc)
     common = dict(season=2026, source_week=0, capture_at=now.isoformat(),
                   phase=pc.capture_phase(now), batch_id="dry-run")
-    snap = json.loads(cbs_snap.read_text(encoding="utf-8"))
-    weekly_path = cbs_snap.with_name("weekly_snapshot.json")
-    weekly = json.loads(weekly_path.read_text(encoding="utf-8")) if weekly_path.exists() else None
-    cbs_rows, rep = sc.capture_rows(snap.get("rows", []), weekly, registry, vintage=cbs_vintage, **common)
-    rz_rows = pc.razzball_capture_rows(clean, vintage=rz_vintage, **common)
-    print(f"[dry-run] phase {common['phase']}; cbs plan {json.dumps(rep, default=str)}")
+    planned = {}
+    if cbs_snap is not None:
+        snap = json.loads(cbs_snap.read_text(encoding="utf-8"))
+        weekly_path = cbs_snap.with_name("weekly_snapshot.json")
+        weekly = json.loads(weekly_path.read_text(encoding="utf-8")) if weekly_path.exists() else None
+        planned["cbs"], rep = sc.capture_rows(snap.get("rows", []), weekly, registry, vintage=cbs_vintage, **common)
+        print(f"[dry-run] phase {common['phase']}; cbs plan {json.dumps(rep, default=str)}")
+    if clean is not None:
+        planned["razzball"] = pc.razzball_capture_rows(clean, vintage=rz_vintage, **common)
     problems = []
-    for source, rows in (("cbs", cbs_rows), ("razzball", rz_rows)):
+    for source, rows in planned.items():
         for h in pc.REQUIRED_HORIZONS[source]:
             n, floor = sum(1 for r in rows if r["horizon"] == h), pc.MIN_ROWS[(source, h)]
             print(f"[dry-run] {source} {h}: {n} rows planned (floor {floor})")
@@ -69,22 +76,38 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     cbs_snap, rz_snap = a.cbs / "snapshot.json", a.razzball / "snapshot.json"
-    clean, review, rz_vintage = sr.build_razzball_rows(rz_snap)
-    cbs_vintage = json.loads(cbs_snap.read_text(encoding="utf-8")).get("vintage_date")
-    print(f"razzball {rz_vintage}: {len(clean)} resolved rows ({len(review)} review); cbs {cbs_vintage}")
+    clean = rz_vintage = cbs_vintage = None
+    lost = []
+    for name, snap in (("cbs", cbs_snap), ("razzball", rz_snap)):
+        try:
+            if not snap.exists():
+                raise FileNotFoundError("no snapshot, its pull was refused or failed")
+            if name == "cbs":
+                cbs_vintage = json.loads(snap.read_text(encoding="utf-8")).get("vintage_date")
+                print(f"cbs {cbs_vintage}")
+            else:
+                clean, review, rz_vintage = sr.build_razzball_rows(snap)
+                print(f"razzball {rz_vintage}: {len(clean)} resolved rows ({len(review)} review)")
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 -- the other source is still captured
+            lost.append(name)
+            print(f"::error title=projection capture {name}::{type(exc).__name__}: {exc}; not captured this run")
+    if "cbs" in lost:
+        cbs_snap = None
     if a.dry_run:
-        problems = plan(cbs_snap, clean, cbs_vintage, rz_vintage, _cbs_registry())
+        problems = plan(cbs_snap, clean, cbs_vintage, rz_vintage, None if cbs_snap is None else _cbs_registry())
         for p in problems:
             print(f"::error title=projection capture dry run::{p}")
         print("[dry-run] nothing written")
-        return 1 if problems else 0
+        return 1 if problems or lost else 0
     buf = io.StringIO()
     with redirect_stdout(buf):
-        sc.save_captures(cbs_snap, cbs_vintage)
-        sr.save_captures(clean, rz_vintage)
+        if cbs_snap is not None:
+            sc.save_captures(cbs_snap, cbs_vintage)
+        if clean is not None:
+            sr.save_captures(clean, rz_vintage)
     out = buf.getvalue()
     print(out, end="")
-    return 1 if "::error" in out else 0
+    return 1 if lost or "::error" in out else 0
 
 
 if __name__ == "__main__":

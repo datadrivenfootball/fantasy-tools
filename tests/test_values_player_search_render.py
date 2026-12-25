@@ -174,8 +174,9 @@ class ValuesPlayerSearchTest(unittest.TestCase):
             page.wait_for_timeout(400)
             self.assertEqual(f"#player={jsn}", page.evaluate("location.hash"))
             self._check_card(page, jsn, 10, "all")
-            # dense bottom of the board: the list is cut to the 12 closest, then shows all
-            low = page.evaluate("() => { const a = DDFValues.D.filter(p => p.ddf > 0); return a[a.length - 1].key; }")
+            # dense bottom of the board: the list is cut to the 12 closest, then shows all. The lowest player who shows
+            # more than 0.0: at 0.0 the card has no list (JEG-1814, Jeremy 2026-12-10: A), checked just below.
+            low = page.evaluate("() => { const a = DDFValues.D.filter(p => Math.round(p.ddf * 10) > 0); return a[a.length - 1].key; }")
             page.evaluate("k => DDFValues.find.pick(k, {push: true})", low)
             page.wait_for_timeout(200)
             want, got = self._check_card(page, low, 10, "all")
@@ -183,6 +184,15 @@ class ValuesPlayerSearchTest(unittest.TestCase):
                 self.assertTrue(got["more"])
                 page.click("#vfind-all")
                 self.assertEqual(sorted(want["keys"]), sorted(r["key"] for r in page.evaluate(SHOWN)["rows"]))
+            # JEG-1814 (Jeremy, 2026-12-10: A): a player at 0.0 gets the approved sentence in place of the list
+            zero = page.evaluate("() => { const p = DDFValues.D.find(p => Math.round(p.ddf * 10) === 0); return p ? p.key : null; }")
+            if zero:
+                page.evaluate("k => DDFValues.find.pick(k, {push: true})", zero)
+                page.wait_for_timeout(200)
+                s = page.evaluate(SHOWN)
+                self.assertEqual("0.0", s["stats"][0])
+                self.assertEqual([], s["rows"])
+                self.assertEqual("This player has a DDF Value of 0.0 at your league settings, so players valued about the same aren't listed.", s["empty"])
             # Clear removes the player and the hash token
             page.click("#vfind-clear")
             page.wait_for_timeout(200)

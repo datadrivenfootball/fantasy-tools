@@ -23,7 +23,9 @@
  *   apply(partial)        set scoring / teams / superflex (bool) / superflexSlots (0-2, wins over the bool) / roster;
  *                         saves; returns settings()
  *   applyVisit(partial)   the same (plus weeks, week, adv, shares) for this visit only, never saved (a shared trade link's league)
- *   meta()                {buildTag, asOf, week}
+ *   meta()                {buildTag, builtAt (the data's own time, ISO), asOf, week, ddfBasis, ddfNotice, ddfLabel, ddfText, earlierWeek} (ddfBasis "charts", "projections" or
+ *                         null when unknown, JEG-2063; ddfNotice the page line and ddfLabel the short tag while the value
+ *                         shown is on projections, else null; ddfText the other sentences, see basisText below, JEG-2102)
  *   on(fn)                fn() after every rebuild (settings, basis or override change); returns an unsubscribe
  *   overrides.*           all(), get(key), set(key, value|{type:'adjustment', delta}), remove(key), clear(), count(),
  *                         replaceAll(map), session()
@@ -45,8 +47,10 @@
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var C = null, cache = null, listeners = [], state = {values: {}, names: {}, basis: {mode: "default"}, session: false};
 
-  function readJSON(store, key) { try { return JSON.parse(store.getItem(key) || "null"); } catch (e) { return null; } }
-  function writeJSON(store, key, value) { try { store.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  /* store: "localStorage" or "sessionStorage", by name: with storage blocked, reading the property itself throws. The page
+   * still works for the visit with the standard league (JEG-2171). */
+  function readJSON(store, key) { try { return JSON.parse(window[store].getItem(key) || "null"); } catch (e) { return null; } }
+  function writeJSON(store, key, value) { try { window[store].setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
 
   function normalizeEntry(entry) {
     var VL = window.DDFValueLink;
@@ -57,14 +61,31 @@
   }
 
   /* ---- page records ---- */
-  function record(row, vorp) {
+  // ins = the inspection's model row (vorp, ddfByVersion); ddfBasis = the pipeline's ddfBasis (JEG-2063);
+  function record(row, ins, ddfBasis) {
     var v = row.values || {}, est = row.estimated || {};
     var listed = function (k) { return finite(v[k]) && !est[k] ? v[k] : null; };
+    var vorp = ins ? ins.vorp : null;
     var vaw = null, vawN = 0;
     if (vorp) {
+      // JEG-1992 (Jeremy, 2026-12-22, "Yes, use projections too"): Value above waivers follows DDF Value's basis.
+      // On "charts" it is unchanged (the four charts' VORP); on "projections" it averages the projections version's
+      // own inputs (current, not hidden, pricing him). Under 2 inputs it is null (the Market Consensus rule).
+      // answer_tables.cjs valueAboveWaivers is the twin. On "projections" a projection that prices his position but
+      // does not list him counts 0 (projections are never missing); since JEG-2081 DDF Value's projections version
+      // counts that 0 too, so its sources are exactly the inputs. One held for him, or whose holds are unknown, is
+      // skipped there (value-model.js projectionHolds).
       var sum = 0;
-      CHARTS.forEach(function (k) { if (finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
-      vaw = vawN ? sum / vawN : null;
+      if (ddfBasis === "projections") {
+        var proj = (ins.ddfByVersion && ins.ddfByVersion.projections && ins.ddfByVersion.projections.sources) || [];
+        proj.forEach(function (k) { sum += finite(vorp[k]) ? vorp[k] : 0; vawN += 1; });
+      } else {
+        // JEG-2079 (Jeremy, 2026-12-22, "Leave them out"): only the charts DDF Value's charts version averages
+        // (not held), in CHARTS order.
+        var held = (ins.ddfByVersion && ins.ddfByVersion.charts && ins.ddfByVersion.charts.sources) || [];
+        CHARTS.forEach(function (k) { if (held.indexOf(k) >= 0 && finite(vorp[k])) { sum += vorp[k]; vawN += 1; } });
+      }
+      vaw = vawN >= 2 ? sum / vawN : null;
     }
     var spec = row.valueOverrideSpec || null;
     return {
@@ -83,9 +104,10 @@
     var rows = C.getAllRows();
     var inspect = null;
     try { inspect = C.getInspection ? C.getInspection() : null; } catch (e) { inspect = null; }
+    var ddfBasis = inspect && inspect.valuePipeline ? inspect.valuePipeline.ddfBasis : null;
     var list = rows.filter(function (r) { return POSITIONS.indexOf(r.pos) >= 0; }).map(function (r) {
       var ins = inspect && inspect.rows ? inspect.rows[String(r.player_key)] : null;
-      return record(r, ins ? ins.vorp : null);
+      return record(r, ins, ddfBasis);
     }).filter(function (p) {
       return p.ddf !== null || SOURCES.some(function (k) { return p[k === "usatoday" ? "usat" : k === "fantasypros" ? "fp" : k === "fantasycalc" ? "fc" : k] !== null; });
     });
@@ -275,7 +297,7 @@
   // JEG-1539 (review of PR #1345): a chat link's league (sessionStorage ddf:league, LINK-FORMAT settings) prices every
   // engine page in the tab the same way, for the visit only, so Values / Learn / Build agree with Team and Find.
   function chatLeague() {
-    var st = readJSON(sessionStorage, "ddf:league");
+    var st = readJSON("sessionStorage", "ddf:league");
     var s = st && st.settings;
     if (!s || ["standard", "half_ppr", "ppr"].indexOf(s.scoring) < 0 || !Array.isArray(s.slots) || s.slots.length !== 6) return null;
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
@@ -336,7 +358,7 @@
       try { sessionStorage.removeItem(LINK_KEY); } catch (e) { /* nothing stored */ }
       stripLinkContext();
     }
-    writeJSON(localStorage, OV_KEY, {v: 2, basis: state.basis, values: state.values, names: state.names});
+    writeJSON("localStorage", OV_KEY, {v: 2, basis: state.basis, values: state.values, names: state.names});
   }
   function stripLinkContext() {
     var q = location.hash.indexOf("?");
@@ -354,14 +376,14 @@
     mirror();
   }
   function load() {
-    var saved = readJSON(localStorage, OV_KEY);
+    var saved = readJSON("localStorage", OV_KEY);
     state.values = {}; state.names = {}; state.basis = {mode: "default"}; state.session = false;
     if (saved && (saved.v === 1 || saved.v === 2) && saved.values && typeof saved.values === "object") {
       Object.keys(saved.values).forEach(function (k) { var e = normalizeEntry(saved.values[k]); if (e !== null) state.values[k] = e; });
       state.names = saved.names && typeof saved.names === "object" ? saved.names : {};
       if (saved.v === 2) state.basis = cleanBasis(saved.basis);
     }
-    var link = readJSON(sessionStorage, LINK_KEY);
+    var link = readJSON("sessionStorage", LINK_KEY);
     if (link && typeof link === "object") {
       state.session = true;
       if (link.ours) { state.basis = {mode: "default"}; state.values = {}; }
@@ -381,13 +403,13 @@
     try { link = VL.readValueContext(params); } catch (e) { return false; }
     if (!link || !link.present || (link.complete && link.unread && link.unread.length)) return false;
     var sig = (link.complete ? "full:" : "") + (link.basisText || "") + "|" + (link.ovText || "");
-    var stored = readJSON(sessionStorage, LINK_KEY);
+    var stored = readJSON("sessionStorage", LINK_KEY);
     if (stored && stored.sig === sig) return false;   // already applied in this tab (load() restored it)
     state.session = true;
     if (link.complete) state.values = {};
     if (link.basis || link.complete) state.basis = cleanBasis(link.basis || {mode: "default"});
     if (link.overrides) Object.keys(link.overrides).forEach(function (k) { var e = normalizeEntry(link.overrides[k]); if (e !== null) state.values[k] = e; });
-    writeJSON(sessionStorage, LINK_KEY, {sig: sig, basis: state.basis, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: sig, basis: state.basis, values: state.values, replace: true});
     return true;
   }
   // A redesign chat link (#s=...) carries overrides by name; site.js moves them into 'ddf:overrides' when it arrives.
@@ -408,7 +430,7 @@
     });
     if (!Object.keys(values).length) return false;
     state.values = values; state.names = labels; state.session = true;
-    writeJSON(sessionStorage, LINK_KEY, {sig: "s:" + location.hash.length, basis: state.basis, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: "s:" + location.hash.length, basis: state.basis, values: state.values, replace: true});
     return true;
   }
   var overrides = {
@@ -438,11 +460,12 @@
 
   /* ---- league rosters (read-only from the live League tab) ---- */
   function league() {
-    var data = readJSON(localStorage, WS_KEY);
+    var data = readJSON("localStorage", WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var teams = ws.teams.map(function (t, i) {
+      t = t || {};   // a damaged saved league still loads
       return {id: String(t.id), name: String(t.name || ("Team " + (i + 1))),
         keys: new Set((t.entries || []).filter(function (e) { return e && e.key !== undefined && e.key !== null; }).map(function (e) { return String(e.key); }))};
     });
@@ -484,20 +507,84 @@
     try { view = C && C.getWeekState ? C.getWeekState() : null; } catch (e) { view = null; }
     var week = view && Number.isInteger(view.week) ? view.week
       : (C && C.getReferenceWeek ? C.getReferenceWeek() : null);
-    return {buildTag: tag ? tag.content : null, asOf: asOf, week: Number.isInteger(week) ? week : null};
+    // JEG-2063 (Jeremy, 2026-12-22): the family DDF Value averages this week (the week view's ddf_basis). With no week
+    // view (the history index did not load) the pipeline still knows it (JEG-2102). null = unknown: claim neither.
+    var ddfBasis = view && typeof view.ddf_basis === "string" ? view.ddf_basis : null;
+    if (!ddfBasis) {
+      try { ddfBasis = C.getInspection().valuePipeline.ddfBasis || null; } catch (e) { ddfBasis = null; }
+    }
+    // A reader's own basis (Values > Overrides) wins over ours, unless none of its sources is available this week:
+    // then the engine shows the default, so the notice is for him too (JEG-2102).
+    var basis = null;
+    try { basis = C && C.getBasis ? C.getBasis() : null; } catch (e) { basis = null; }
+    var readerBasis = !!(basis && basis.isDefault === false && !basis.fellBackToDefault);
+    // An earlier week, picked by the reader: that view can skip a projection that does not list a player, so nothing is
+    // said about why one is missing (JEG-2102).
+    var earlier = !!(view && Number.isInteger(view.week) && Number.isInteger(view.default_week) && view.week < view.default_week);
+    var text = basisText(ddfBasis, readerBasis, earlier);
+    // JEG-1809: when the data was built (the published sources file's own built_at), not the page's build tag.
+    var builtAt = null;
+    try { builtAt = window.TradeValueProductData.getSnapshot().built_at || null; } catch (e) { builtAt = null; }
+    return {buildTag: tag ? tag.content : null, builtAt: builtAt, asOf: asOf, week: Number.isInteger(week) ? week : null,
+      ddfBasis: ddfBasis, ddfNotice: text.page || null, ddfLabel: text.label || null, ddfText: text, earlierWeek: earlier};
+  }
+  /* JEG-2102 (Jeremy, 2026-12-23: "site needs to make it clear throughout that DDF is based on projections at this point
+     in the season"): every sentence the site shows about it, in one place. {} on the charts basis, so nothing shows.
+     Pages take one by kind: <p data-ddf-basis-notice="page" hidden> (site.js), or meta().ddfText from a script.
+       About the value shown (absent while a reader's own basis decides it): page, label, buysell, movers, assumes, same.
+       About our method (the exception after a sentence that says "four trade charts"): exception, method, pie, weights,
+       nochart, missing, basis, learn. On an unknown basis only exception and method, worded to be true on both. */
+  var PROJECTION_NAMES = {espn: "ESPN", cbsros: "CBS rest of season", razzball: "Razzball"};
+  var CHART_NAMES = {cbs: "CBS Sports", usatoday: "USA Today", fantasypros: "FantasyPros", fantasycalc: "FantasyCalc"};
+  function listed(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
+  function inUse(version, names) {
+    try { return C.getCompositeInputs(version).series.map(function (k) { return names[k] || k; }); } catch (e) { return []; }
+  }
+  function basisText(ddfBasis, readerBasis, earlier) {
+    if (ddfBasis === null) {
+      return {exception: "When fewer than two trade charts are publishing, it is the average of the projections instead.",
+        method: "When fewer than two trade charts are publishing, our method uses the average of the projections."};
+    }
+    if (ddfBasis !== "projections") return {};
+    var why = ", because too few trade charts are still publishing.";
+    var projections = inUse("ddf_value_projections", PROJECTION_NAMES), charts = inUse("ddf_value_charts", CHART_NAMES);
+    var named = "the projections" + (projections.length ? " (" + projections.join(", ") + ")" : "");
+    // JEG-2174: the one source whose number outlasts its list.
+    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops a player" : "";
+    var text = {
+      exception: "Right now " + (readerBasis ? "the default" : "it") + " is the average of the projections instead" + why,
+      method: "Right now our method uses the average of " + named + why,
+      pie: "Right now it splits across the projections instead" + why,
+      weights: "Right now DDF Value uses the projections’ weights" + why,
+      nochart: "Right now no trade chart is in DDF Value" + why,
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for that player" + kept + ". If we hold a projection back, it is left out of the average.",
+      basis: "Right now the default is the average of " + named + " instead" + why,
+      learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
+    };
+    if (earlier) delete text.missing;
+    if (readerBasis) return text;
+    text.same = "Right now DDF Value uses projections too, so the two are the same.";
+    text.page = "DDF Value is based on projections right now. Too few trade charts are still publishing.";
+    text.label = "projection-based";
+    text.buysell = charts.length ? "Right now this compares projections (DDF Value) with the trade charts still publishing: " + listed(charts) + "."
+      : "DDF Value is based on projections right now, and no trade chart is still publishing to compare it with.";
+    text.movers = "Last week’s numbers here use projections too, so they can differ from what the site showed last week.";
+    text.assumes = "DDF Value uses projections right now, so the chart estimates described here do not affect it.";
+    return text;
   }
 
   var ready = new Promise(function (resolve, reject) {
-    var started = Date.now();
+    var last = Date.now(), waited = 0;   // time the page was awake: a suspended tab does not use up the minute
     (function wait() {
       var c = window.TradeValueCurveControls;
       if (c && c.isReady && c.isReady()) { C = c; return resolve(c); }
-      if (Date.now() - started > 60000) return reject(new Error("The value engine did not load."));
+      var now = Date.now(); waited += Math.max(0, Math.min(now - last, 2000)); last = now;
+      if (waited > 60000) return reject(new Error("The value engine did not load."));
       setTimeout(wait, 60);
     })();
   }).then(function (c) {
     defaults = JSON.stringify(snapshot());
-    applySaved(readJSON(localStorage, LEAGUE_KEY));
+    applySaved(readJSON("localStorage", LEAGUE_KEY));
     var chat = chatLeague();
     if (chat) applyVisit(chat);
     var visit = hashLeague();   // an explicit link on this address wins over the tab's chat league
@@ -516,7 +603,7 @@
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON(localStorage, LEAGUE_KEY) || JSON.parse(defaults)); changed(); }
+      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults)); changed(); }
     });
     build();
     mirror();

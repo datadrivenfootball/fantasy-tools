@@ -180,9 +180,23 @@
     return parts.join(" · ");
   }
 
+  /* JEG-2102 (Jeremy, 2026-12-23): the notice while DDF Value is on projections, from grid.json's ddf_basis; null on the
+     other basis and when it is unknown. Every [data-ddf-basis-notice] element on the page shows it. */
+  function basisNotice() {
+    return grid && grid.ddf_basis === "projections" ? "DDF Value is based on projections right now. Too few weekly trade value lists are still publishing." : null;
+  }
+  function showBasis() {
+    var text = basisNotice();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-ddf-basis-notice]"), function (el) {
+      el.textContent = text || "";
+      el.hidden = !text;
+    });
+  }
+
   DDF.answers = {
+    basisNotice: basisNotice,
     label: label,
-    ready: ready.then(function () { changed(); return state; }),
+    ready: ready.then(function () { showBasis(); changed(); return state; }),
     settings: function () { var s = settingsNow(); return {scoring: s.scoring, teams: s.teams, roster: Object.assign({}, s.roster)}; },
     cell: function () { return state.cell; },
     offGrid: function () { return state.why.slice(); },

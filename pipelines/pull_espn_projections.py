@@ -89,6 +89,7 @@ WEEKLY_OUT = (Path(_args[_wk_idx + 1])
               if _wk_idx >= 0 and _wk_idx + 1 < len(_args) else None)
 
 sys.path.insert(0, str(BIN))
+from check_espn_bake_csv import ROW_FLOORS as ESPN_ROW_FLOORS  # noqa: E402
 # Migrated from waiver_wire/pipeline/bin/identity (archived 2026-10-07).
 # The legacy shim in pipelines/lib/ preserves the identical public API
 # (norm_name, IdentityMap, SNAP). New identity work uses layered_identity.
@@ -503,6 +504,16 @@ def main():
                            "season_blk": season_blk or {}})
 
     print(f"identity-resolved: {len(priced)} players", flush=True)
+
+    # Fail closed if any position is below its per-position floor.
+    # A short page would silently zero every missing player (JEG-2104).
+    for pos, floor in ESPN_ROW_FLOORS.items():
+        n = sum(1 for p in priced if p["pos"] == pos)
+        if n < floor:
+            log_line("FAILED", f"source=espn; {pos} only {n} players (floor {floor}); "
+                               "0 rows written; snapshot preserved")
+            print(f"FAILED: {pos} only {n} players (floor {floor})", file=sys.stderr)
+            return 1
 
     # ---- 3. weekly components -> ROS sums, scoring ----
     rcols = [c for _, c in STATMAP]

@@ -74,6 +74,11 @@ function owners(){
  return out;
 }
 const ownTag=o=>o?`<span class="vfind-own${o.mine?' mine':''}">${esc(o.name)}</span>`:'';
+const reads0=v=>num(v)&&Math.round(v*10)===0;
+/* JEG-1814: a known free agent has no team on the card, also when the team on his row is out of date */
+const cardTeam=p=>p.rs==='Free agent'?'':p.team||'';
+function isZero(p){return reads0(p.ddf)&&reads0(p.base)}   /* DDF Value itself is 0.0, not the reader's own override */
+const ZERO_NOTE='<p class="vfind-empty" id="vfind-zero">This player has a DDF Value of 0.0 at your league settings, so players valued about the same aren\'t listed.</p>';
 
 /* ---- type-ahead ---- */
 function optHTML(p,i){
@@ -122,14 +127,16 @@ function seg(name,label,items,cur){
  return `<div class="vfind-ctrl"><span class="range-title" id="vfind-${name}-l">${label}</span><div class="segmented" role="radiogroup" aria-labelledby="vfind-${name}-l">${items.map(([v,t,aria])=>`<button type="button" role="radio" data-${name}="${v}" aria-checked="${String(v)===String(cur)}" tabindex="${String(v)===String(cur)?0:-1}"${aria?` aria-label="${esc(aria)}"`:''}>${t}</button>`).join('')}</div></div>`;
 }
 function rowHTML(p,me,rk,own){
- const r=rk.get(p.key)||{},g=p.ddf-me.ddf,meta=[p.team||'Free agent','#'+r.rank,p.pos+r.posRank].join(' · ');
+ const r=rk.get(p.key)||{},g=p.ddf-me.ddf,meta=[cardTeam(p)||'Free agent','#'+r.rank,p.pos+r.posRank].join(' · ');
  const rel=Math.round(g*10)===0?'the same as':Math.abs(g).toFixed(1)+(g>0?' above ':' below ');
- return `<li><button type="button" data-key="${esc(p.key)}" aria-label="${esc(`${p.n}, ${p.pos}, ${p.team||'free agent'}, DDF Value ${f1(p.ddf)}, ${rel}${rel==='the same as'?' ':''}${me.n}, rank ${r.rank}, ${p.pos}${r.posRank}${own?', '+own.name:''}. Show his comparables.`)}"><span class="vfind-who"><span class="vfind-pn">${esc(p.n)}</span><span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span>${ownTag(own)}<span class="vfind-meta">${esc(meta)}</span></span><span class="vfind-num">${f1(p.ddf)}</span><span class="vfind-gap ${g>0.05?'up':g<-0.05?'down':''}">${sg(g)}</span></button></li>`;
+ return `<li><button type="button" data-key="${esc(p.key)}" aria-label="${esc(`${p.n}, ${p.pos}, ${cardTeam(p)||'free agent'}, DDF Value ${f1(p.ddf)}, ${rel}${rel==='the same as'?' ':''}${me.n}, rank ${r.rank}, ${p.pos}${r.posRank}${own?', '+own.name:''}. Show this player’s comparables.`)}"><span class="vfind-who"><span class="vfind-pn">${esc(p.n)}</span><span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span>${ownTag(own)}<span class="vfind-meta">${esc(meta)}</span></span><span class="vfind-num">${f1(p.ddf)}</span><span class="vfind-gap ${g>0.05?'up':g<-0.05?'down':''}">${sg(g)}</span></button></li>`;
 }
 function selfHTML(me,rk,own){
  const r=rk.get(me.key)||{};
- return `<li class="vfind-self" aria-label="${esc(me.n)}, the player you searched, DDF Value ${f1(me.ddf)}"><span class="vfind-who"><span class="vfind-pn">${esc(me.n)}</span><span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own)}<span class="vfind-meta">${esc([me.team||'Free agent','#'+r.rank,me.pos+r.posRank].join(' · '))} · you searched</span></span><span class="vfind-num">${f1(me.ddf)}</span><span class="vfind-gap">—</span></li>`;
+ return `<li class="vfind-self" aria-label="${esc(me.n)}, the player you searched, DDF Value ${f1(me.ddf)}"><span class="vfind-who"><span class="vfind-pn">${esc(me.n)}</span><span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own)}<span class="vfind-meta">${esc([cardTeam(me)||'Free agent','#'+r.rank,me.pos+r.posRank].join(' · '))} · you searched</span></span><span class="vfind-num">${f1(me.ddf)}</span><span class="vfind-gap">—</span></li>`;
 }
+/* JEG-2102: "projection-based" under DDF Value while DDF Value is on projections (engine meta().ddfLabel) */
+function basisLabel(){const E=window.DDF&&window.DDF.engine,m=E&&E.meta?E.meta():null;return(m&&m.ddfLabel)||''}
 function shownList(c){
  if(st.all||c.list.length<=SHOW)return{rows:c.list,cut:false};
  const near=c.list.slice().sort((a,b)=>Math.abs(a.ddf-c.me.ddf)-Math.abs(b.ddf-c.me.ddf)||b.ddf-a.ddf).slice(0,SHOW);
@@ -146,14 +153,16 @@ function render(){
  const items=sh.rows.slice();let at=items.findIndex(p=>p.ddf<me.ddf);if(at<0)at=items.length;
  const lis=items.map(p=>rowHTML(p,me,rk,own.get(p.key)));lis.splice(at,0,selfHTML(me,rk,own.get(me.key)));
  const scopeName={all:'all positions',same:me.pos+' only',other:'other positions'}[st.scope];
- const empty=!c.list.length?`<p class="vfind-empty">No ${st.scope==='same'?me.pos+'s':st.scope==='other'?'players at other positions':'other players'} are within ±${st.band} points of his ${f1(me.ddf)}.${st.band<BANDS[BANDS.length-1]?' Widen the band to see more.':''}</p>`:'';
- card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(me.team||'Free agent')} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
-<dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)})</small>`:''}</div><div><dt>Rank</dt><dd>#${r.rank}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${esc(me.pos)}${r.posRank}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists him':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
-<h3 class="vfind-h3" id="vfind-comp-h">Comparably valued</h3>
-<p class="vfind-basis" id="vfind-basis">Players within ±${st.band} DDF Value points of his ${f1(me.ddf)} (${f1(Math.max(0,c.lo))} to ${f1(c.hi)}), at your league settings. DDF Value runs from 0 to 100. Gap is each player’s DDF Value minus his.</p>
+ const empty=!c.list.length?`<p class="vfind-empty">No ${st.scope==='same'?me.pos+'s':st.scope==='other'?'players at other positions':'other players'} are within ±${st.band} points of this player’s ${f1(me.ddf)}.${st.band<BANDS[BANDS.length-1]?' Widen the band to see more.':''}</p>`:'';
+ /* JEG-1814: at 0.0 the band holds every unpriced player, so the card says so instead of listing them */
+ const zero=isZero(me);
+ card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(cardTeam(me)||'Free agent')}${me.rs&&me.rs!=='Free agent'?` · <strong class="vfind-rs">${esc(me.rs)}</strong>`:''} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
+<dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)}${basisLabel()?', '+basisLabel():''})</small>`:basisLabel()?`<small>${basisLabel()}</small>`:''}</div><div><dt>Rank</dt><dd>#${r.rank}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${esc(me.pos)}${r.posRank}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists this player':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
+${zero?ZERO_NOTE:`<h3 class="vfind-h3" id="vfind-comp-h">Comparably valued</h3>
+<p class="vfind-basis" id="vfind-basis">Players within ±${st.band} DDF Value points of this player’s ${f1(me.ddf)} (${f1(Math.max(0,c.lo))} to ${f1(c.hi)}), at your league settings. DDF Value runs from 0 to 100. Gap is each player’s DDF Value minus this player’s.</p>
 <div class="vfind-ctrls">${seg('band','Band',BANDS.map(b=>[b,'±'+b,'Within plus or minus '+b+' points']),st.band)}${seg('scope','Show',[['all','All '+c.counts.all],['same',esc(me.pos)+' '+c.counts.same],['other','Other '+c.counts.other,'Other positions '+c.counts.other]],st.scope)}</div>
 ${empty}${c.list.length?`<ul class="vfind-rows" aria-labelledby="vfind-comp-h" aria-describedby="vfind-basis">${lis.join('')}</ul>`:''}
-${sh.cut?`<p class="vfind-more"><button type="button" class="link-button" id="vfind-all">Show all ${c.list.length} in the band</button> <span class="vfind-meta">Showing the ${SHOW} closest in value, ${scopeName}.</span></p>`:''}`;
+${sh.cut?`<p class="vfind-more"><button type="button" class="link-button" id="vfind-all">Show all ${c.list.length} in the band</button> <span class="vfind-meta">Showing the ${SHOW} closest in value, ${scopeName}.</span></p>`:''}`}`;
  card.hidden=false;
 }
 card.addEventListener('click',e=>{

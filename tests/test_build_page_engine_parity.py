@@ -5,9 +5,9 @@ For 3 scorings x 10/12 teams x superflex off/on (the league arriving the way a s
 from the two rosters, the test reads the page and compares it to the engine read directly from
 TradeValueCurveControls (not through ddf-engine.js or the page script):
 
-- every "Difference by source" row (DDF Value, CBS Sports, FantasyPros, USA Today, Analyst charts = mean of the three
-  analyst charts the engine lists, Live market (FantasyCalc)): give, receive and net; a source is shown exactly when
-  the engine lists every player in the trade for it;
+- every "Difference by source" row (DDF Value, CBS Sports, FantasyPros, USA Today, Analyst charts = mean of the
+  current analyst charts, at least two of three, a fill-in estimate counting 0, Live market (FantasyCalc)): give, receive
+  and net; a source is shown exactly when the engine has a value for every player in the trade on it;
 - the verdict number equals the DDF Value row's net (Muse finding 3: one number for the verdict and its row);
 - the roster pickers' DDF and ANALYST cells for both teams;
 - the reference chart picker's sums are each chart's published (native, not filled-in) values from getInspection();
@@ -46,13 +46,19 @@ READ_JS = r"""([give, get]) => {
   const finite = v => typeof v === 'number' && isFinite(v);
   const rows = new Map(C.getAllRows().map(r => [String(r.player_key), r]));
   const listed = (r, k) => { const v = r.values || {}, e = r.estimated || {}; return finite(v[k]) && !e[k] ? v[k] : null; };
-  const analyst = r => { const a = ['cbs', 'usatoday', 'fantasypros'].map(k => listed(r, k)); return a.every(x => x !== null) ? (a[0] + a[1] + a[2]) / 3 : null; };
+  // The current charts, at least two of three (JEG-2132); a chart's fill-in estimate counts 0 (JEG-1577), a real null does not.
+  const info = C.getSourceInfo(), current = ['cbs', 'usatoday', 'fantasypros'].filter(k => info.some(x => x.key === k && x.available));
+  const analyst = r => { const a = current.map(k => (r.estimated || {})[k] ? 0 : listed(r, k));
+    return a.length >= 2 && a.every(x => x !== null) ? a.reduce((t, x) => t + x, 0) / a.length : null; };
   const VAL = {'DDF Value': r => finite(r.values.ddf_value) ? r.values.ddf_value : null, 'CBS Sports': r => listed(r, 'cbs'),
     'FantasyPros': r => listed(r, 'fantasypros'), 'USA Today': r => listed(r, 'usatoday'), 'Analyst charts': analyst,
     'Live market (FantasyCalc)': r => listed(r, 'fantasycalc')};
   const sum = (keys, f) => { let t = 0; for (const k of keys) { const v = f(rows.get(String(k))); if (v === null) return null; t += v; } return t; };
+  // JEG-1815 (Jeremy, 2026-12-11: A): the result is worked out from the two totals as shown (two decimals), so it always
+  // matches the screen. The totals themselves are still checked against the engine's sums.
+  const shown = v => Number(v.toFixed(2));
   const expected = {};
-  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: r - g}; });
+  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: shown(shown(r) - shown(g))}; });
   const num = t => Number(String(t).replace('−', '-').replace('+', '').trim());
   const page = {};
   document.querySelectorAll('#charts .tc-row').forEach(row => {

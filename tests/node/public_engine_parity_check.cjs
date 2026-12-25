@@ -33,7 +33,7 @@ const CELLS = ["ppr-12-sf0-q1w2f1-b7", "half_ppr-10-sf2-q2w3f2-b5", "standard-14
 // (emphasis, defaultEmphasis, emphasisBounds, setEmphasis), with the spec's tradeAgreement for v9's tradeConsensus, and
 // status() for the Q2 A working state.
 const CONTRACT = ["ready", "controls", "players", "player", "settings", "defaultRoster", "defaultTeams", "rosterText",
-  "isStandardRoster", "apply", "applyVisit", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
+  "isStandardRoster", "apply", "applyVisit", "endVisit", "leagueReady", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
   "setBasis", "priorWeek", "tradeAgreement", "buildHref", "PERCEIVED", "SOURCES"];
 const OVERRIDES = ["all", "get", "set", "remove", "clear", "replaceAll", "count", "session"];
 
@@ -66,7 +66,7 @@ function privateRows(cell) {
 function loadAdapter(source, dataDir, server) {
   const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
   const ctx = {
-    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout,
+    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout, clearTimeout, AbortController,
     localStorage: store(), sessionStorage: store(),
     location: { hash: "", pathname: "/values.html", search: "" },
     history: { state: null, replaceState() {} },
@@ -161,9 +161,16 @@ async function main() {
     const rec = E.players()[0];
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
     const m = E.meta();
-    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice"])) fail("meta keys");
+    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "builtAt", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
+      "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // builtAt: JEG-1809; the last two: JEG-2102
+    if (typeof m.builtAt !== "string" || !/T.*(Z|[+-]\d\d:\d\d)$/.test(m.builtAt) || m.builtAt.slice(0, 10) !== m.asOf) fail(`meta builtAt ${m.builtAt} asOf ${m.asOf}`);
     const basis = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "public_build", "market_basis.json"), "utf8"));
     if (m.mktBasis !== "projections" || m.notice !== basis.notice) fail(`meta basis/notice ${m.mktBasis} ${m.notice}`);
+    // JEG-2063: DDF Value's basis follows the grid, and its notice shows only on "projections".
+    const gridDoc = JSON.parse(fs.readFileSync(path.join(dataDir, "grid.json"), "utf8"));
+    if (m.ddfBasis !== gridDoc.ddf_basis || (m.ddfNotice !== null) !== (gridDoc.ddf_basis === "projections")) {
+      fail(`meta ddfBasis/ddfNotice ${m.ddfBasis} ${m.ddfNotice}`);
+    }
 
     // 3b. Market Consensus (Jeremy, 2026-12-11): projection inputs in this week's run only; fewer than 2 is null.
     const T = require(TABLES);

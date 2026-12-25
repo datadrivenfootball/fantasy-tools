@@ -63,17 +63,47 @@ def decide(chain_outcome: str, built_at, now: datetime, published: bool = False)
     return "open" if age is None or age >= STUCK_HOURS else "none"
 
 
+def failing_check(status: dict) -> str:
+    """One line naming what failed: post-validation tests, else failed sources.
+
+    The status file's top-level `detail` is rebuild_comparison_chain.py's
+    per-source result map ({source: {"status", "detail", ...}}), not a string.
+    JEG-2026: concatenating that dict raised TypeError, so every run that
+    failed before post-validation sent no alert.
+    """
+    prv = status.get("post_rebuild_validation") or {}
+    failing = prv.get("failed_tests") or ([prv["detail"]] if prv.get("detail") else [])
+    if failing:
+        return "; ".join(str(f) for f in failing)
+    per_source = status.get("detail")
+    if isinstance(per_source, str) and per_source:
+        return per_source  # older status files kept a one-line summary here
+    if not isinstance(per_source, dict):
+        per_source = {}
+    # Same rule as write_chain_status: any status but ok or held is a failure.
+    failed = status.get("failed") or sorted(
+        s for s, r in per_source.items()
+        if isinstance(r, dict) and r.get("status") not in ("ok", "held"))
+    parts = []
+    for name in failed:
+        # A source's reason is in the per-source map; chain-level entries
+        # such as `reindex_fixture` keep theirs at the top level.
+        result = per_source.get(name, status.get(name))
+        why = result.get("detail") if isinstance(result, dict) else None
+        parts.append(f"{name}: {why}" if why else str(name))
+    if parts:
+        return "; ".join(parts)
+    return "see the run log"
+
+
 def body(status: dict, history: dict, now: datetime) -> str:
     built = history.get("fixture_built_at")
     age = hours_since(built, now)
-    prv = status.get("post_rebuild_validation") or {}
-    failing = prv.get("failed_tests") or ([prv["detail"]] if prv.get("detail") else [])
     lines = [
         f"The rebuild chain has not published since {built or 'an unknown time'}"
         + (f" ({age:.0f} hours ago)." if age is not None else "."),
         "",
-        "Failing check: " + ("; ".join(failing) if failing else
-                             (status.get("detail") or "see the run log")),
+        "Failing check: " + failing_check(status),
     ]
     held = status.get("held") or []
     if held:

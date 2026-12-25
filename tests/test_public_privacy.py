@@ -56,11 +56,11 @@ def _valid_data_docs():
         "grid": {
             "v": 1, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
             "week": 14, "prior_week": 13, "held": False, "stamp": None,
-            "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"],
+            "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections",
         },
         "players": {
-            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team"],
-            "rows": [[1000 + i, f"Player {i}", "WR", "DET"] for i in range(N)],
+            "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team", "status"],
+            "rows": [[1000 + i, f"Player {i}", "WR", "DET", None] for i in range(N)],
         },
         CELL: {
             "v": 1, "cell": CELL, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
@@ -576,6 +576,16 @@ class PublicPrivacyImportCopy(unittest.TestCase):
         html = '<label for="pool">Paste the whole Free Agents (ESPN) or Players (Yahoo) page, or type</label>'
         self.assertEqual(self._platform_hits("waivers.html", html, False), [])
 
+    def test_ai_guide_passes_only_the_prompt_import_phrases(self):
+        # JEG-1812: ai-instructions.html is the public prompt as plain HTML, outside the #prompt-text script.
+        import html as html_lib
+        text = html_lib.escape(" Then go.\n".join(pp.AI_PROMPT_IMPORT_PHRASES), quote=False)
+        self.assertEqual(self._platform_hits("ai-instructions.html", f"<pre>{text}</pre>", False), [])
+        self.assertTrue(self._platform_hits("learn/guide.html", f"<pre>{text}</pre>", False))
+        for bad in ("Paste your league, then check it on CBS.", "Use the Yahoo rankings as a tiebreaker."):
+            with self.subTest(bad=bad):
+                self.assertEqual(len(self._platform_hits("ai-instructions.html", f"<pre>{text}\n{bad}</pre>", False)), 1)
+
     def test_phrase_in_another_file_fails(self):
         js = 'const siteWord=s=>s==="espn"?" on the ESPN page":"";\n'
         self.assertTrue(self._platform_hits("v2/trade.js", js, True))
@@ -662,7 +672,7 @@ class PublicPrivacyNonBlockingFixes(unittest.TestCase):
     def test_crash_exits_2_not_1(self):
         # Old: an exception escaped as a traceback with exit 1, the same code as "found N".
         original = pp.check_dir
-        pp.check_dir = lambda root: (_ for _ in ()).throw(RuntimeError("boom"))
+        pp.check_dir = lambda root, **kw: (_ for _ in ()).throw(RuntimeError("boom"))
         try:
             with tempfile.TemporaryDirectory() as d:
                 self.assertEqual(pp.main([d]), 2)
@@ -852,6 +862,180 @@ class PublicPrivacyCLI(unittest.TestCase):
         last_line = result.stdout.strip().splitlines()[-1]
         self.assertTrue(last_line.startswith("TOTAL ") and last_line != "TOTAL 0",
                         f"expected non-zero TOTAL, got {last_line!r}")
+
+
+class PublicPrivacyValuesAddress(unittest.TestCase):
+    """JEG-2161: the public site names its own endpoint once, in the engine file. Nothing wider passes."""
+
+    URL = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/get-values-public"
+
+    def _findings(self, name: str, text: str, url: str | None = None) -> list[list[str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, name).write_text(text, encoding="utf-8")
+            return [pp.check_dir(Path(tmp), values_url=url), pp.check_denylist_only(Path(tmp), url)]
+
+    def test_only_that_address_in_that_place(self):
+        engine, line = "ddf-engine-public.js", f'var VALUES_URL="{self.URL}";'
+        self.assertEqual(self._findings(engine, line, self.URL), [[], []])
+        other = self.URL.replace("abcdefghijklmnopqrst", "zzzzefghijklmnopqrst")
+        cases = {
+            "no address given": (engine, line, None),
+            "another file": ("site.js", line, self.URL),
+            "another project": (engine, line + f'var x="{other}";', self.URL),
+            "a longer address": (engine, f'var VALUES_URL="{self.URL}?apikey=1";', self.URL),
+            "named twice": (engine, line + line, self.URL),
+            "in a sentence": (engine, f'var x="Values from {self.URL}";', self.URL),
+        }
+        for label, (name, text, url) in cases.items():
+            with self.subTest(label):
+                full, legacy = self._findings(name, text, url)
+                self.assertTrue(full, "check_dir passed it")
+                self.assertTrue(legacy, "check_denylist_only passed it")
+
+    def test_the_command_reads_the_manifest(self):
+        self.assertEqual(pp.manifest_values_url(),
+                         json.loads((ROOT / "config/public_build/manifest.json").read_text(encoding="utf-8"))["addresses"]["values_url"])
+
+
+class PublicPrivacyPrivateDomain(unittest.TestCase):
+    """JEG-2163 fix 4: the private site's bare domain is flagged in plain text and in URL form."""
+
+    def test_bare_domain_in_html_fails(self):
+        findings = _check(
+            extra_html={"about.html": "<p>Visit ddf.galleryparkholdings.com for info</p>"}
+        )
+        self.assertTrue(
+            any("galleryparkholdings" in f for f in findings),
+            f"expected bare domain finding, got {findings}",
+        )
+
+    def test_uppercase_bare_domain_fails(self):
+        findings = _check(
+            extra_html={"about.html": "<p>Visit DDF.GALLERYPARKHOLDINGS.COM for info</p>"}
+        )
+        self.assertTrue(
+            any("galleryparkholdings" in f.lower() for f in findings),
+            f"expected case-insensitive bare domain finding, got {findings}",
+        )
+
+    def test_https_url_form_fails(self):
+        findings = _check(
+            extra_html={"about.html": '<a href="https://ddf.galleryparkholdings.com">site</a>'}
+        )
+        self.assertTrue(
+            any("galleryparkholdings" in f for f in findings),
+            f"expected https URL form finding, got {findings}",
+        )
+
+    def test_unrelated_text_passes(self):
+        findings = _check(
+            extra_html={"about.html": "<p>Visit our public site for more information.</p>"}
+        )
+        self.assertFalse(
+            any("galleryparkholdings" in f for f in findings),
+            f"clean text should pass, got {findings}",
+        )
+
+
+class PublicPrivacyLaunchMode(unittest.TestCase):
+    """JEG-2163: `--launch` passes only a build that carries the four real addresses."""
+
+    ADDRESSES = {"site_url": "https://public.example.com", "tool_url": "https://tool.example.com/mcp",
+                 "skill_url": "https://public.example.com/skill.zip", "values_url": "https://values.example.com/cell"}
+    ROBOTS = '<meta name="robots" content="noindex, nofollow">'
+
+    def _launch(self, addresses=None, built=None, extra="", noindex=True, placeholders=None, files=None):
+        """Findings for a build that has the `built` addresses, checked against a manifest with `addresses`."""
+        addresses = {**self.ADDRESSES, **(addresses or {})}
+        built = {**self.ADDRESSES, **(built or {})}
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "dist-public"
+            root.mkdir()
+            (root / "ai-instructions.html").write_text(f"{self.ROBOTS}<p>{built['site_url']}/connect.html {built['tool_url']} "
+                                          f"{built['skill_url']}</p>{extra}", encoding="utf-8")
+            links = "".join(f'<a href="{built[k]}">x</a>' for k in ("site_url", "tool_url", "skill_url"))
+            (root / "index.html").write_text(self.ROBOTS + links, encoding="utf-8")
+            (root / "ddf-engine-public.js").write_text(f'var VALUES_URL = "{built["values_url"]}";', encoding="utf-8")
+            (root / "_headers").write_text("/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
+            for name, text in (files or {}).items():
+                (root / name).write_text(text, encoding="utf-8")
+            manifest = Path(td) / "manifest.json"
+            manifest.write_text(json.dumps({"addresses": addresses, "noindex": noindex, "placeholders": placeholders or
+                                            {"site_url": "[public site address]", "values_url": ""}}), encoding="utf-8")
+            return pp.launch_findings(root, manifest)
+
+    def test_ready_build_passes(self):
+        self.assertEqual(self._launch(), [])
+
+    def test_each_unset_address_fails(self):
+        for key in self.ADDRESSES:
+            for value in (None, ""):
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(self._launch({key: value}), [f"launch: addresses.{key} is unset"])
+
+    def test_address_that_is_not_real_fails(self):
+        for value in ("TBD", "http://public.example.com", "https://localhost", "https://public.example.com/"):
+            with self.subTest(value=value):
+                found = self._launch({"site_url": value}, {"site_url": value})
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("site_url is not a plain https address", found[0])
+
+    def test_build_made_before_the_address_was_set_fails(self):
+        for key in self.ADDRESSES:
+            for old in ("", self.ADDRESSES[key] + "-old", self.ADDRESSES[key] + "/v1"):
+                with self.subTest(key=key, old=old):
+                    self.assertTrue(any(f"addresses.{key} " in f and "build again" in f
+                                        for f in self._launch(built={key: old})))
+
+    def test_address_in_the_wrong_field_fails(self):
+        """A values address that is really another public address: the pages have it, the engine file does not."""
+        for wrong in ("tool_url", "skill_url", "site_url"):
+            with self.subTest(wrong=wrong):
+                found = self._launch({"values_url": self.ADDRESSES[wrong]}, {"values_url": ""})
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("addresses.values_url", found[0])
+
+    def test_private_site_is_refused_in_every_field(self):
+        for key in self.ADDRESSES:
+            with self.subTest(key=key):
+                url = {key: "https://ddf.galleryparkholdings.com/get-values"}
+                self.assertEqual(self._launch(url, url), [f"launch: addresses.{key} is the private site: {url[key]}"])
+
+    def test_addresses_that_overlap_pass(self):
+        """One host for everything, and an address that starts like the site's connect page or like another address."""
+        site = "https://public.example.com"
+        for tool, values in (("/connect", "/c"), ("/mcp", "/mcp/values"), ("/api/tool", "/api")):
+            with self.subTest(tool=tool, values=values):
+                urls = {"site_url": site, "tool_url": site + tool, "values_url": site + values}
+                self.assertEqual(self._launch(urls, urls), [])
+
+    def test_placeholder_fails_however_it_is_written(self):
+        for text in ("[public DDF tool address]", "&#91;public DDF tool address&#93;", "[public <b>DDF</b> tool address]",
+                     r"\u005bpublic DDF tool address\u005d", "[public DDF\n tool address]"):
+            with self.subTest(text=text):
+                self.assertTrue(any("is left" in f for f in self._launch(extra=f"<p>{text}</p>")))
+        self.assertTrue(any("x.js.map" in f for f in self._launch(files={"x.js.map": '"[public site address]"'})))
+
+    def test_reworded_placeholder_fails(self):
+        found = self._launch(extra="<p>[set me]</p>", placeholders={"tool_url": "[set me]"})
+        self.assertEqual(found, ["ai-instructions.html: placeholder '[set me]' is left"])
+
+    def test_noindex_must_match_the_manifest(self):
+        self.assertEqual(len(self._launch(noindex=False)), 3)   # both pages and _headers
+        missing = {"404.html": self.ROBOTS}   # its source always has the tag
+        self.assertEqual(self._launch(files=missing), [])
+        self.assertFalse(any("404.html" in f for f in self._launch(noindex=False, files=missing)))
+        self.assertEqual(len(self._launch(files={"learn.html": "<p>no robots tag</p>"})), 1)
+
+    def test_cli_flag_runs_the_launch_check(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            _make_dir(Path(tmp), extra_html={"ai.html": "<p>[public site address]</p>"})
+            runs = [subprocess.run([sys.executable, "-m", "pipelines.public_privacy", tmp, *flag], cwd=str(ROOT),
+                                   capture_output=True, text=True) for flag in ([], ["--launch"])]
+        self.assertNotIn("is left", runs[0].stdout)
+        self.assertIn("ai.html: placeholder '[public site address]' is left", runs[1].stdout)
+        self.assertEqual(runs[1].returncode, 1)
 
 
 if __name__ == "__main__":

@@ -204,15 +204,16 @@
     var lg = DDF.league || {};
     var skip = new Set(lg.skipped ? lg.skipped() : []), held = new Set((lg.held ? lg.held() : []).map(String));
     var mineRows = DDF.find.rowsOf(mine), cand = candidates(cur);
+    var open = cand.length && root.TradeValueWaivers ? DDF.find.openSpots(cur, mine, ctx.shape) : null;   // JEG-1759
     var teams = cur.teams.map(function (t) { return {index: t.index, name: t.name, rows: DDF.find.rowsOf(t)}; }).filter(function (t) { return t.rows.length; });
     var partners = teams.filter(function (t) { return t.index !== mine.index && !skip.has(t.name); });
     var sig = JSON.stringify([DDF.engine.settings(), DDF.engine.basis ? DDF.engine.basis() : null, DDF.engine.overrides && DDF.engine.overrides.all ? DDF.engine.overrides.all() : null,
       ctx.gate, ctx.analyst, Boolean(ctx.expected), mine.index, Array.from(held).sort(), partners.map(function (t) { return t.index; }),
-      teams.map(function (t) { return [t.index, t.rows.map(keyOf)]; }), cand.map(function (c) { return c.key; })]);
+      teams.map(function (t) { return [t.index, t.rows.map(keyOf)]; }), cand.map(function (c) { return c.key; }), open]);
     if (cache.sig === sig) return cache.value;
     var w = worth(mineRows, ctx, OUR_KEY), waiver = null, trade = null, judged = 0;
     if (cand.length && root.TradeValueWaivers) {
-      var pk = DDF.find.pickups(ctx, DDF.find.entriesOf(mine), cand, "DDF");
+      var pk = DDF.find.pickups(ctx, DDF.find.entriesOf(mine), cand, "DDF", open);
       pk.results.forEach(function (r) { waiver = better(waiver, r.totalDelta, r.tau); });
     }
     for (var i = 0; i < partners.length; i++) {

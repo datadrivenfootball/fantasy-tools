@@ -197,7 +197,9 @@ RULES = {
                    "'Amber, then re-sync'): every such amber is 'update available' and the pulse dispatches the ESPN "
                    f"sync (one request per publisher version per {RESYNC_RETRY_HOURS} h); only a mismatch that "
                    "survives the re-sync is red. Stage 2: the chart's per-game native equals the stored snapshot it was built from, "
-                   "rounded half-up to the chart's printed decimals. Stage 3: chart snapshot older than "
+                   "rounded half-up to the chart's printed decimals; players our missed-games guard holds are left off, and "
+                   "when the hold list changed after the live chart was built (the chart's own ESPN and CBS rates "
+                   "explain the difference) it is amber, behind until the next update. Stage 3: chart snapshot older than "
                    f"{PROJECTION_AMBER_DAYS} d amber, {PROJECTION_RED_DAYS} d red, or the publisher's own update "
                    "date is newer than the chart's",
     "scrape_validity": "signals that a scrape may have missed (Jeremy 2026-10-09): a position's stored or chart "
@@ -649,6 +651,12 @@ class SupabaseStore:
         return self.sb.get_all(mod.STORED_TABLE, f"?select=id,_written_at,{mod.STORED_SELECT}"
                                                  f"&{mod.SNAPSHOT_COLUMN}=eq.{snapshot}")
 
+    def rows_before(self, mod, snapshot: str, listed: list[dict]) -> list[dict]:
+        """JEG-2174: the days before `snapshot`, for the players `listed` does not have."""
+        from latest_save import carry_filter  # noqa: PLC0415
+        return self.sb.get_all(mod.STORED_TABLE, f"?select=id,_written_at,{mod.STORED_SELECT}"
+                                                 + carry_filter(listed, snapshot, mod.SNAPSHOT_COLUMN))
+
     def probe_state(self, source: str) -> dict | None:
         rows = self.sb.get("source_probe_state", f"?select=*&source=eq.{source}")
         return rows[0] if rows else None
@@ -686,6 +694,9 @@ class OfflineStore:
 
     def snapshot_rows(self, mod, snapshot):
         return [r for r in self._doc(mod.SOURCE)["rows"] if str(r.get(mod.SNAPSHOT_COLUMN)) == str(snapshot)]
+
+    def rows_before(self, mod, snapshot, listed):
+        return [r for r in self._doc(mod.SOURCE)["rows"] if str(r.get(mod.SNAPSHOT_COLUMN) or "9") < str(snapshot)]
 
     def probe_state(self, source):
         p = self.dir / "probe_state.json"
@@ -766,6 +777,13 @@ def measured_site_identity(site_doc: dict | None, source: str) -> str | None:
         return None
     from fidelity_hold import section_identity  # noqa: PLC0415
     return section_identity(site_section(site_doc, source))
+
+
+def measured_built_at(site_doc: dict | None, source: str) -> str | None:
+    """When the live projection section was built, stamped on a red hold so the hold step can tell a rebuilt section
+    of the same snapshot from the one measured here (JEG-2152, fidelity_hold.rebuilt_since)."""
+    from fidelity_hold import section_built_at  # noqa: PLC0415
+    return section_built_at(site_section(site_doc, source))
 
 
 def site_grains(doc: dict, source: str, ident: Identity | None = None) -> tuple[dict, list[dict]]:
@@ -871,6 +889,11 @@ def worst_examples(cmp: dict, n: int = EXAMPLES) -> list[dict]:
 def players(items: list[dict]) -> int:
     """Distinct players among per-column entries."""
     return len({m["player_key"] for m in items})
+
+
+def player_names(items: list[dict]) -> str:
+    """The distinct players' names among per-column entries, cut for a summary line."""
+    return ", ".join(sorted({m.get("name") or str(m["player_key"]) for m in items}))[:200]
 
 
 def problem_count(cmp: dict) -> int:
@@ -1833,6 +1856,18 @@ def dedupe_snapshot(rows: list[dict], mod=None) -> list[dict]:
     return list(best.values())
 
 
+def carried_on(store, mod, snapshot: str, day_rows: list[dict]) -> list[dict]:
+    """JEG-2174: the players `snapshot` no longer lists whose last number the chart still
+    carries, by the import's own rule (lib/latest_save.py). `day_rows` = every stored row
+    of the date, earlier saves included. [] for a source without the rule."""
+    if not getattr(mod, "CARRIES_DROPPED", False) or store is None or not day_rows:
+        return []
+    from latest_save import carried_rows, latest_save_rows  # noqa: PLC0415
+    listed, superseded = latest_save_rows(day_rows, mod.SAVE_STAMP)
+    before = store.rows_before(mod, snapshot, listed)
+    return carried_rows(listed, superseded + before, snapshot, mod.SNAPSHOT_COLUMN)
+
+
 def fmt_dec(value: float, places: int, rounding=ROUND_HALF_UP) -> str:
     """`value` printed to `places`. Float storage noise is dropped first (read
     to 9 decimals, as equal_after_rounding does): (114.16 + 0.5 * 15.7) / 6 is
@@ -2170,8 +2205,59 @@ def read_projection_publisher(mod, fetch, rows: list[dict]) -> dict:
     return mod.read_publisher(fetch)
 
 
+def live_chart_drops(mod, rows: list[dict], site_doc: dict, ident: Identity | None) -> dict[int, str] | None:
+    """The players the chart's own rule drops by the reference rates the live chart itself prints (JEG-2150).
+
+    chart_drops reads main's players.json; the live chart was built from an earlier one whenever a data update has
+    landed and its deploy has not. The chart prints the ESPN and CBS rates of its own build, so the same rule on
+    those gives that build's hold list. None (no evidence, nothing more is explained) when a reference section is
+    missing or served from an older chart."""
+    refs_of = getattr(mod, "chart_guard_refs", None)
+    if not callable(refs_of):
+        return None
+    grains = {}
+    for section in mod.GUARD_REFERENCES:
+        if (site_section(site_doc, section).get("validationHold") or {}).get("restored_from"):
+            return None
+        grains[section] = projection_chart_grains(site_doc, section, ident)[0]
+        if not grains[section]:
+            return None
+    return mod.chart_drops(rows, refs=refs_of(grains))
+
+
+def split_guard_lag(cmp: dict, left: dict, right: dict, now_held: dict[int, str],
+                    chart_held: dict[int, str] | None) -> dict:
+    """JEG-2150: separate a hold list that moved after the live chart was built from a chart that is wrong.
+
+    now_held = the guard on main's players.json, chart_held = on the live chart's own rates. Moves the explained
+    absences to cmp['dropped_by_rule'], and returns {"lifted", "newly_held", "held_on_chart"}, all amber only:
+      off the chart, held by either list       explained; held only by the chart's own = lifted since (lag)
+      off the chart, held by neither           stays in cmp['missing'] (red)
+      on the chart, held only by main's        newly held since (lag)
+      on the chart, held by both               held_on_chart: never red, the printed rates cannot prove it
+    held_on_chart is not a fault by itself: ESPN's printed rate is rounded to 2 decimals, which moves a player across
+    the 60% line, and the chain can keep an older Razzball section beside newer ESPN and CBS ones. A rebuilt chart
+    prints main's rates, so an absence neither list explains is red. A player whose chart value differs from the
+    stored one is a mismatch, never judged here. chart_held None = no evidence of the chart's own list: main's
+    decides alone and no lag is claimed."""
+    exempt_chart_drops(cmp, {**(chart_held or {}), **now_held})
+    if chart_held is None:
+        return {"lifted": [], "newly_held": [], "held_on_chart": []}
+    lifted = [m for m in cmp["dropped_by_rule"] if m["player_key"] not in now_held]
+    differs = {m["player_key"] for m in cmp["mismatches"]}
+    newly_held, held_on_chart = [], []
+    for grain, cells in right.items():
+        stored = left.get(grain, {})
+        for key in sorted((now_held.keys() & cells.keys() & stored.keys()) - differs):
+            item = {"type": "extra", "grain": grain, "player_key": key, "name": stored[key].get("name"),
+                    "pos": stored[key].get("pos"), "left": None, "right": cells[key]["value"]}
+            (held_on_chart if key in chart_held else newly_held).append(item)
+    return {"lifted": lifted, "newly_held": newly_held, "held_on_chart": held_on_chart}
+
+
 def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now, latest, latest_rows,
-                           verified_keys: set[int] | None = None, acked_at: datetime | None = None):
+                           verified_keys: set[int] | None = None, acked_at: datetime | None = None,
+                           latest_carried: list[dict] | None = None):
     if site_doc is None:
         return stage("unknown", f"live chart not read: {site_error}"), {}
     if not site_section(site_doc, source):
@@ -2179,7 +2265,11 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     snap = chart_snapshot(site_doc, source)
     if snap is None:
         return stage("red", "live chart section names no snapshot date"), {}
-    rows = latest_rows if snap == latest else dedupe_snapshot(store.snapshot_rows(mod, snap), mod)
+    if snap == latest:
+        rows, carried = latest_rows, latest_carried or []
+    else:
+        day_rows = store.snapshot_rows(mod, snap)
+        rows, carried = dedupe_snapshot(day_rows, mod), carried_on(store, mod, snap, day_rows)
     if not rows and latest and latest_rows and snap < latest:
         # ESPN keeps one current set: a later sync re-dates it and the chart's older set is gone.
         # The chart is behind the stored set until the next chain run (2026-10-10 06:17Z: holding here
@@ -2196,21 +2286,32 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     team_of = chart_team_of(rows, snap) if callable(chart_team_of) else None
     if team_of is not None:
         ctx["team_of"] = team_of
-    left = projection_grains(rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
     right, unresolved = projection_chart_grains(site_doc, source, ident)
+    # JEG-2174: the chart also prices the players the save no longer lists, on their last
+    # number, so the stored side holds them too: a wrong number or a lost player is red.
+    # A chart built before the rule (its section has no `carried`) owes none of them.
+    chart_rows = rows + carried
+    if carried and "carried" not in site_section(site_doc, source):
+        on_chart = {k for g in right.values() for k in g}
+        chart_rows = rows + [r for r in carried if int(r["player_key"]) in on_chart]
+    left = projection_grains(chart_rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
     cmp = compare(left, right, printed=True)
     # JEG-807: a stored row the chart drops by its own rule (Razzball's
     # missed-games guard, JEG-555) is not a player missing from the chart.
     drops_of = getattr(mod, "chart_drops", None)
-    dropped = exempt_chart_drops(cmp, drops_of(rows) if callable(drops_of) else {})
+    now_held = drops_of(chart_rows) if callable(drops_of) else {}
+    lag = split_guard_lag(cmp, left, right, now_held, live_chart_drops(mod, chart_rows, site_doc, ident))
+    dropped = cmp["dropped_by_rule"]
     outside = split_universe(cmp, "missing", chart_universe(site_doc))
     n_bad = problem_count(cmp)
     status = "red" if n_bad or unresolved else "green"
     reasons = []
+    if len(chart_rows) > len(rows):
+        reasons.append(f"{len(chart_rows) - len(rows)} players the save no longer lists are checked on their last "
+                       "number (kept 3 days, JEG-2174)")
     if dropped:
         reasons.append(f"{players(dropped)} stored players are left off the chart by its own rule "
-                       f"(missed-games guard, JEG-555): "
-                       f"{', '.join(sorted({d['name'] or str(d['player_key']) for d in dropped}))[:200]}")
+                       f"(missed-games guard, JEG-555): {player_names(dropped)}")
     # A snapshot date is re-saved in place (upsert) when the publisher updates
     # the same day; the rows the chart was built from are then overwritten.
     # Differences on rows written after the chart's raw_built_at cannot be
@@ -2231,8 +2332,11 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     if acked_at and snap == latest and (last_write is None or acked_at > last_write):
         last_write = acked_at
     resaved_after_build = bool(built and verified_keys is not None and last_write and last_write > built)
+    # A player an earlier save of this date listed and the newest one dropped (carried from this very date)
+    # changed with the re-save too; stage 1 cannot verify him, the publisher no longer lists him.
+    same_day = {int(r["player_key"]) for r in carried if r["carried_from"] == snap}
     resaved = [m for m in cmp["mismatches"] + cmp["missing"]
-               if resaved_after_build and m["player_key"] in verified_keys]
+               if resaved_after_build and (m["player_key"] in verified_keys or m["player_key"] in same_day)]
     if resaved_after_build:
         resaved += cmp["extra"]
     if n_bad and resaved and len(resaved) == n_bad and not unresolved:
@@ -2245,6 +2349,20 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
         reasons.append(f"{len(cmp['mismatches'])} chart values differ from the stored snapshot, "
                        f"{players(cmp['missing'])} stored players not on the chart, "
                        f"{players(cmp['extra'])} chart players not stored")
+    guard_lag = {k: sorted({m["player_key"] for m in v}) for k, v in lag.items()} if any(lag.values()) else None
+    if guard_lag:
+        status = worst(status, "amber")
+        if lag["lifted"] or lag["newly_held"]:
+            reasons.append("the missed-games guard's hold list changed after the live chart was built; the chart is "
+                           "behind until the next update"
+                           + (f"; no longer held, not on the chart yet: {player_names(lag['lifted'])}"
+                              if lag["lifted"] else "")
+                           + (f"; newly held, still on the chart: {player_names(lag['newly_held'])}"
+                              if lag["newly_held"] else ""))
+        if lag["held_on_chart"]:
+            reasons.append("on the chart although the rates printed there would hold them (rounding, or sections from "
+                           f"different builds): {player_names(lag['held_on_chart'])}")
+        reasons.append("the hold list difference is a note only and hides no values")
     if unresolved:
         reasons.append(f"{len(unresolved)} chart names have no player key")
     if outside:
@@ -2254,7 +2372,7 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
                        f"{', ...' if len(outside) > 5 else ''})")
     behind = None
     if latest and latest > snap:
-        newer = projection_grains(latest_rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
+        newer = projection_grains(latest_rows + (latest_carried or []), lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
         diff = compare(left, newer, printed=True)
         if problem_count(diff):
             behind = {"snapshot": latest, "changed_values": len(diff["mismatches"]),
@@ -2276,11 +2394,12 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
               "compared": cmp["compared"], "matched": cmp["matched"], "mismatched": len(cmp["mismatches"]),
               "missing_on_chart": players(cmp["missing"]), "extra_on_chart": players(cmp["extra"]),
               "outside_universe": len(outside), "unresolved_names": len(unresolved),
-              "dropped_by_rule": players(dropped)}
+              "carried": len(chart_rows) - len(rows),
+              "dropped_by_rule": players(dropped), "guard_lag": sum(map(players, lag.values()))}
     summary = (f"{cmp['matched']}/{cmp['compared']} chart values equal stored snapshot {snap} "
                f"(per game, {mod.CHART_DECIMALS} decimals)" + (f"; {'; '.join(reasons)}" if reasons else ""))
-    return stage(status, summary, counts=counts, chart_snapshot=snap, behind=behind, grains=cmp["grains"],
-                 examples=worst_examples(cmp), outside_universe=outside[:EXAMPLES * 3],
+    return stage(status, summary, counts=counts, chart_snapshot=snap, behind=behind, guard_lag=guard_lag,
+                 grains=cmp["grains"], examples=worst_examples(cmp), outside_universe=outside[:EXAMPLES * 3],
                  unresolved=unresolved[:EXAMPLES]), dict(cmp, left_grains=left, right_grains=right)
 
 
@@ -2410,14 +2529,15 @@ def red_scope(stages: dict, red: list[str]) -> str | None:
 
 
 def hold_decision(result: dict, identity: str | None, held: dict | None, now: datetime,
-                   measured_site: str | None = None) -> dict | None:
+                   measured_site: str | None = None, built_at: str | None = None) -> dict | None:
     """JEG-520: a red in a holding stage holds the source; amber and unknown never do.
     JEG-726: a merely-lagging amber stage gets an amber hold (visible label,
     but the source stays in DDF Value and projection ordering).
     JEG-799: measured_site is the identity of the live page section that the
     pulse compared (snapshot_fetched_at for charts, snapshot@saved_at for
     projections).  apply_fidelity_holds uses it to skip holds that were
-    measured on a different build than the candidate."""
+    measured on a different build than the candidate.
+    JEG-2152: built_at (projections) goes on a red hold as measured_built_at."""
     red = [n for n in HOLD_STAGES if (result["stages"].get(n) or {}).get("status") == "red"]
     if red:
         first = red[0]
@@ -2426,6 +2546,8 @@ def hold_decision(result: dict, identity: str | None, held: dict | None, now: da
                 "measured_site": measured_site,
                 "since": (held or {}).get("since") if (held or {}).get("reason") == HOLD_PREFIX + first else iso(now),
                 "summary": str(result["stages"][first].get("summary") or "")[:300]}
+        if built_at:
+            hold["measured_built_at"] = built_at
         scope = red_scope(result["stages"], red)
         if scope:
             hold["scope"] = scope
@@ -2464,9 +2586,12 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     cmp2: dict = {}
     mod = projection_module(source)
     latest, latest_rows, saved_at, probe, pub = None, [], None, None, {}
+    latest_carried: list[dict] = []
     try:
         latest = store.latest_snapshot(mod)
-        latest_rows = dedupe_snapshot(store.snapshot_rows(mod, latest), mod) if latest else []
+        day_rows = store.snapshot_rows(mod, latest) if latest else []
+        latest_rows = dedupe_snapshot(day_rows, mod)
+        latest_carried = carried_on(store, mod, latest, day_rows)
         saved_at = max((t for t in map(written_at, latest_rows) if t is not None), default=None)
         probe = store.probe_state(source)
         read_error = None
@@ -2494,7 +2619,7 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
         else:
             stages["stored_vs_chart"], cmp2 = stage_projection_chart(
                 source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified_keys(cmp),
-                acked_at=parse_ts((probe or {}).get("acked_at")))
+                acked_at=parse_ts((probe or {}).get("acked_at")), latest_carried=latest_carried)
             divergences += [dict(d, stage="stored_vs_chart", source_url=SITE_FIXTURE) for d in divergence_items(cmp2)]
     except Exception as e:  # noqa: BLE001
         stages["stored_vs_chart"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
@@ -2521,7 +2646,8 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     # JEG-799: the live page section's identity, so the hold step can skip
     # holds measured on a different build than the candidate.
     _ms = measured_site_identity(site_doc, source)
-    result["hold"] = hold_decision(result, identity, held, now, measured_site=_ms)
+    result["hold"] = hold_decision(result, identity, held, now, measured_site=_ms,
+                                   built_at=measured_built_at(site_doc, source))
     return result, divergences
 
 
@@ -2663,6 +2789,16 @@ def last_good(sources, holds: dict, site_doc: dict | None, previous: dict | None
     return out
 
 
+def holds_changed(holds: dict, previous: dict | None, sources) -> bool:
+    """Whether the chain must run again to apply these holds: one started, ended, or changed its reason, level or
+    scope (JEG-2183: amber to red for the same reason takes the source out of DDF Value). The previous pulse is the
+    comparison, so a hold that stays as it is asks once, and a source that flips asks once per flip."""
+    def effect(by_source: dict) -> dict:
+        return {k: ((v or {}).get("reason"), (v or {}).get("hold_level") or "red", (v or {}).get("scope"))
+                for k, v in by_source.items() if k in sources}
+    return effect((previous or {}).get("holds") or {}) != effect(holds)
+
+
 def run(sources=SOURCES, *, fetch: Fetcher, store, ident: Identity, site_doc, site_error, report, report_where,
         now: datetime | None = None, extras: dict | None = None, universe: dict | None = None,
         previous: dict | None = None) -> tuple[dict, dict]:
@@ -2687,8 +2823,7 @@ def run(sources=SOURCES, *, fetch: Fetcher, store, ident: Identity, site_doc, si
     }
     doc["last_good"] = last_good(sources, doc["holds"], site_doc, previous)
     doc["resyncs"] = resync_requests(results, previous, now)
-    before = {k: (v or {}).get("reason") for k, v in ((previous or {}).get("holds") or {}).items() if k in sources}
-    doc["holds_changed"] = before != {k: v["reason"] for k, v in doc["holds"].items()}
+    doc["holds_changed"] = holds_changed(doc["holds"], previous, sources)
     return doc, divergences
 
 

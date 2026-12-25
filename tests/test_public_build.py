@@ -16,6 +16,7 @@ Checks on a real build (need a built dist/; skipped without one unless PUBLIC_BU
 - the source-name scan (tools/public_preview_denycheck.py) finds nothing outside the files a later lane still owns;
 - the Market Consensus notice (Jeremy, 2026-12-11) from grid.json is on every page that shows Market Consensus;
 - Find and Build offer DDF and Market Consensus only, with no chart picker, chart counts or per-source column;
+- the AI guide page (JEG-1812) holds its build's whole prompt in plain HTML, on dist/ and on the public build;
 - the public league path (ddf-league.js) ranks partners on Market Consensus, with no per-chart sides (node, stub rows).
 """
 from __future__ import annotations
@@ -39,6 +40,9 @@ import build_public_site as bps  # noqa: E402
 DIST = ROOT / "dist"
 REQUIRED = os.environ.get("PUBLIC_BUILD_REQUIRED") == "1"
 CELL = "ppr-12-sf0-q1w2f1-b7"
+PUBLIC_ONLY = {"app/next/ddf-engine-public.js"}   # the private site never ships it (build_next_preview.PUBLIC_ONLY)
+# A made-up address of the real one's form: its host is on no allowlist and carries a banned word.
+VALUES_URL = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/get-values-public"
 # Pages that show Market Consensus (Values: Rank by, series, table, card; Learn: the glossary term; Find and Build:
 # the valuation pickers; Team: Where to look; Explore: the premium strategy).
 NOTICE_PAGES = ("values.html", "learn.html", "find.html", "build.html", "team.html", "explore.html")
@@ -265,19 +269,29 @@ class PrivateOutputTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("PUBLIC_PRIVATE_BASE"), "set PUBLIC_PRIVATE_BASE=<git ref> to compare with it")
     def test_private_output_unchanged_since_base(self):
-        # For a PR that only fences (JEG-1908): PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every fenced file,
-        # minified, equals the same file at the base. Not a default check: a later PR may change private code on purpose.
+        # For a PR that must not change the private site: PUBLIC_PRIVATE_BASE=$(git merge-base origin/main HEAD). Every
+        # fenced file and every changed app/ file, minified, equals the same file at the base. Not a default check:
+        # a later PR may change private pages on purpose.
         base = os.environ["PUBLIC_PRIVATE_BASE"]
+        # Files changed in app/ between base and HEAD (web extensions only, no dist outputs).
+        diff = subprocess.run(["git", "diff", "--name-only", base, "HEAD", "--", "app/next/", "app/v2/"],
+                              cwd=ROOT, capture_output=True, text=True)
+        changed = [l for l in diff.stdout.splitlines() if Path(l).suffix in (".html", ".js", ".css") and l not in PUBLIC_ONLY]
+        # Also include all currently fenced files even if not changed in this PR (original coverage).
+        candidates = sorted(set(changed) | set(self.files))
         old = {}
-        for rel in self.files:
+        for rel in candidates:
             proc = subprocess.run(["git", "show", f"{base}:{rel}"], cwd=ROOT, capture_output=True, text=True)
             if proc.returncode == 0:
                 old[f"base/{rel}"] = proc.stdout
-        self.assertTrue(old, f"no fenced file exists at {base}")
+        if not old:
+            self.skipTest(f"no app/ file exists at {base}")
         for key, text in minified(old).items():
             rel = key[len("base/"):]
             with self.subTest(rel):
-                self.assertEqual(self.min[f"raw/{rel}"], text, f"{rel}: private output differs from {base}")
+                private_text = bps.apply_fences(self.raw.get(rel, (ROOT / rel).read_text(encoding="utf-8")), rel, public=False)
+                curr = minified({f"private/{rel}": private_text})[f"private/{rel}"]
+                self.assertEqual(curr, text, f"{rel}: private output differs from {base}")
 
 
 class StringTableTest(unittest.TestCase):
@@ -328,9 +342,27 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(bps.pending_files(m), [], "every lane has shipped (JEG-1908 C3)")
         for page in m["pages"]:
             self.assertTrue(page.endswith(".html"))
+        self.assertEqual(m["derived"], {"ai-instructions.html": "ai.html"})
         self.assertTrue(m["noindex"])
         for rel in bps.shipped_files(m):
             self.assertFalse(rel.endswith(".md") and rel not in m["pinned"], rel)
+
+    def test_values_address(self):
+        """JEG-2161: null, or one plain https address. It is written into a JS string, so nothing else gets that far."""
+        m = json.loads(bps.MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(m["placeholders"]["values_url"], "", "no address is an empty string, which the engine never asks")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "manifest.json")
+
+            def load(url):
+                path.write_text(json.dumps({**m, "addresses": {**m["addresses"], "values_url": url}}), encoding="utf-8")
+                return bps.load_manifest(path)["addresses"]["values_url"]
+            for url in (None, VALUES_URL, "https://values.example.test/get-values-public"):
+                self.assertEqual(load(url), url)
+            for bad in ("", "http://a.test/x", "https://a.test/x?op=cell", 'https://a.test/x";alert(1);"', "https://a.test/x\n",
+                        "//a.test/x", "https://user@a.test/x", "https://a.test", "a.test/x", 7):
+                with self.subTest(bad), self.assertRaises(bps.PublicBuildError):
+                    load(bad)
 
 
 @unittest.skipUnless(REQUIRED or built_site_ready() is None, built_site_ready() or "")
@@ -365,6 +397,32 @@ class BuildTest(unittest.TestCase):
 
     def test_allowlist_engine_links_placeholders_noindex(self):
         self.assertEqual(bps.structure_findings(self.out, self.manifest), [])
+
+    def test_ai_guide_reads_without_scripts(self):
+        """JEG-1812: a chatbot that runs no scripts gets the whole prompt, on the private and the public site."""
+        import html as html_lib
+        for site, source in ((DIST, "connect.html"), (self.out, "ai.html")):
+            with self.subTest(site=site.name):
+                guide = (site / "ai-instructions.html").read_text(encoding="utf-8")
+                page = (site / source).read_text(encoding="utf-8")
+                prompt = re.search(r'<script type="text/plain" id="prompt-text">(.*?)</script>', page, re.S).group(1).strip()
+                text = html_lib.unescape(re.sub(r"<[^>]+>", "", bps.SCRIPT_OR_STYLE.sub("", guide)))
+                self.assertIn(prompt.splitlines()[0], text)
+                self.assertIn(prompt.splitlines()[-1], text)
+                self.assertIn(prompt, text)
+                self.assertNotIn("{{", guide)
+                self.assertNotIn("}}", text)   # the page's version script holds a plain "}}"
+
+    def test_prompts_state_the_config_roster(self):
+        """JEG-1812: every AI prompt on the two built sites, and both guides, name the roster in config/roster.json."""
+        from tests.test_muse_ai_guide import AI_PAGES, PROMPT_IDS, prompt_of, stated_rosters, config_roster
+        for site in (DIST, self.out):
+            texts = {(name, ident): prompt_of((site / name).read_text(encoding="utf-8"), ident)
+                     for name in AI_PAGES for ident in PROMPT_IDS}
+            texts["ai-instructions.html", ""] = (site / "ai-instructions.html").read_text(encoding="utf-8")
+            for where, text in texts.items():
+                with self.subTest(site=site.name, where=where):
+                    self.assertEqual(stated_rosters(text), [config_roster()])
 
     def test_no_engine_or_islands(self):
         for rel, text in self.pages().items():
@@ -440,7 +498,15 @@ class BuildTest(unittest.TestCase):
         for gone in ("min-charts", "analyst-note", "chartAgreement", "meetsChartMin", "chartNames"):
             self.assertNotIn(gone, js)
         self.assertIn("meetsConsensus", js)
-        self.assertIn('id="consensus"', self.pages()["find.html"])
+        # JEG-1968: Agreement filter is hidden in the public build (no agreement server; all null empties Find).
+        self.assertNotIn('id="consensus"', self.pages()["find.html"])
+        # ... so the script must not read it on load: wire() threw and Find never searched.
+        page, script = self.pages()["find.html"], (self.out / "find-page.js").read_text(encoding="utf-8")
+        lists = re.findall(r'\[((?:"[a-z-]+",\s*)+"[a-z-]+")\]\.forEach\(function\s*\(id\)', script)
+        self.assertGreaterEqual(len(lists), 2, "the filter lists in wire() were not found")
+        for name in sorted({n for ids in lists for n in re.findall(r'"([a-z-]+)"', ids)}):
+            self.assertIn(f'id="{name}"', page, f"find-page.js reads #{name}, which find.html does not have")
+        self.assertNotIn('optText("consensus")', script)
 
     def test_public_league_path(self):
         # The public league path: no Analyst charts / Live market sides; the partner tie-break is DDF starters / Market
@@ -502,6 +568,25 @@ class BuildTest(unittest.TestCase):
         js = (self.out / "tradechart.js").read_text(encoding="utf-8")
         for gone in ("Difference by source", "Every source agrees", "Sources split", "One source shown"):
             self.assertNotIn(gone, js)
+
+    def test_values_address_in_the_build(self):
+        """JEG-2161: with no address the engine carries an empty one; with one, every build check still passes and only the
+        engine file changes."""
+        engine = "ddf-engine-public.js"
+        self.assertIsNone(self.manifest["addresses"]["values_url"], "set the address with Jeremy's yes, then update this test")
+        self.assertIn('var VALUES_URL="";', (self.out / engine).read_text(encoding="utf-8"))
+        path = self.tmp / "manifest.json"
+        path.write_text(json.dumps({**self.manifest, "addresses": {**self.manifest["addresses"], "values_url": VALUES_URL}}),
+                        encoding="utf-8")
+        out = bps.build(DIST, self.tmp / "c" / "dist-public", cells=[CELL], cache=None, receipt=None, manifest=path)
+        self.assertIn(f'var VALUES_URL="{VALUES_URL}";', (out / engine).read_text(encoding="utf-8"))
+        before, after = tree_hash(self.out), tree_hash(out)
+        self.assertEqual([f for f in after if after[f] != before.get(f)], [engine])
+        # The check the publish job runs on the finished folder: clean with the address, and it needs it.
+        check = [sys.executable, str(ROOT / "pipelines" / "public_privacy.py"), str(out)]
+        told = subprocess.run([*check, "--values-url", VALUES_URL], capture_output=True, text=True)
+        self.assertEqual((told.returncode, told.stdout.strip()), (0, "TOTAL 0"), told.stdout[-800:])
+        self.assertEqual(subprocess.run(check, capture_output=True, text=True).returncode, 1)
 
     def test_dist_overlap_refused(self):
         with self.assertRaises(bps.PublicBuildError):

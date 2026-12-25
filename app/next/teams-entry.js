@@ -47,8 +47,8 @@
         return {name: String((t && t.name) || "Team " + (i + 1)), players: (Array.isArray(t && t.players) ? t.players : []).map(linkPlayer), unmatched: [], countOnly: null};
       })};
     }
-    var rec = DDF.state && DDF.state.get("pasted", null);
-    if (rec && Array.isArray(rec.teams) && rec.teams.length) {
+    var rec = DDF.pastedLeague ? DDF.pastedLeague() : null;   /* site.js: the one rule (JEG-1806) */
+    if (rec) {
       return {kind: "pasted", source: rec.source || "paste", me: Number.isInteger(rec.me) ? rec.me : null, teams: rec.teams.map(function (t, i) {
         var list = Array.isArray(t && t.players) ? t.players : [];
         var un = Array.isArray(t && t.unmatched) ? t.unmatched : [];
@@ -90,7 +90,7 @@
         return true;
       }
       if (model.kind === "pasted") {
-        var rec = DDF.state.get("pasted", null); if (!rec || !Array.isArray(rec.teams)) return false;
+        var rec = DDF.pastedLeague(); if (!rec) return false;
         rec.teams = rec.teams.map(function (t, i) {
           var m = model.teams[i], o = Object.assign({}, t, {name: m.name});
           /* the name the platform uses, so a later paste of the same league still finds a renamed team */
@@ -288,6 +288,8 @@
     var p = src.players[i], dest = model.teams[current], line = pendingLine;
     change(function () {
       var moved = model.teams[from].players.splice(i, 1)[0];
+      /* JEG-2141: an IR or taxi slot is the old team's: on the new team the player holds a spot */
+      if (moved.raw && moved.raw.slot) moved = Object.assign({}, moved, {raw: Object.assign({}, moved.raw, {slot: ""})});
       model.teams[from].touched = true;
       model.teams[current].players.push(moved);
       if (line !== null && model.teams[current].unmatched[line]) model.teams[current].unmatched.splice(line, 1);
@@ -362,7 +364,7 @@
       if (d) dismissLine(Number(d.getAttribute("data-dismiss")));
     });
     $("tm-undo").addEventListener("click", undoLast);
-    if (DDF.engine && DDF.engine.ready) DDF.engine.ready.then(fillOptions, function () { /* the add box says values are loading */ });
+    if (DDF.engine && DDF.engine.ready) DDF.engine./*<private>*/ready/*</private>*//*<public>leagueReady</public>*/.then(fillOptions, function () { /* the add box says values are loading */ });
     else fillOptions();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

@@ -11,7 +11,10 @@ Hermetic: the pulse runs on the synthetic worlds of tests/test_fidelity_pulse.py
 """
 from __future__ import annotations
 
+import argparse
+import contextlib
 import copy
+import io
 import json
 import subprocess
 import sys
@@ -19,6 +22,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
@@ -951,6 +955,189 @@ class ScopedHoldNamesTheSaveItJudged(StoredSaveNewerThanTheLiveChart):
         self.assertFalse(fh.later_save("2026-10-27", "2026-10-27"))
         self.assertFalse(fh.later_save("2026-10-28", self.PULLED_AT))     # mixed: unclear
         self.assertFalse(fh.later_save("not a time T", self.PULLED_AT))
+
+
+class RebuiltSinceTheMeasurement(unittest.TestCase):
+    """JEG-2152 (2026-12-24, real files): the 12:02Z pulse measured the chart built at 10:32Z and held Razzball for two
+    players missing from it. The 12:09Z rebuild of the same snapshot had both, got the hold anyway, and Razzball left
+    DDF Value for everyone. A rebuilt section is now checked itself, by the pulse's own stored_vs_chart stage."""
+
+    def setUp(self):
+        load = lambda name: json.loads((ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8"))  # noqa: E731
+        self.real, lag = load("jeg2152_rebuilt_razzball.json"), load("jeg2150_guard_lag.json")
+        self.live = lag["charts"]["before"]["sources"]["razzball"]
+        self.section = self.real["candidate"]
+        self.fixture = {"player_keys": self.real["player_keys"],
+                        "sources": dict(lag["charts"]["rebuilt"]["sources"], razzball=self.section)}
+        self.players = lag["players"]["rebuilt"]
+        self.hold = dict(self.real["hold"], measured_built_at=self.live["lineage"]["raw_built_at"])
+        rows = [{"player_key": k, "player_norm": n, "pos": pos, "per_game_standard": std,
+                 "per_game_half_ppr": half, "per_game_ppr": full, "pulled_at": "2026-12-24T07:34:45Z",
+                 "razzball_snapshot_date": "2026-12-23"}
+                for k, n, pos, std, half, full in lag["stored"]]
+        self.saved, self.latest = {"2026-12-23": rows}, "2026-12-23"
+        self.reads = 0
+
+    def apply(self, hold=None):
+        """Run the chain's step on the fixture. Returns (razzball's hold level or None, log)."""
+        outer = self
+
+        class Store:
+            def players(self):
+                return T.PLAYERS + T.FILLER
+
+            def latest_snapshot(self, _mod):
+                outer.reads += 1
+                if isinstance(outer.latest, BaseException):
+                    raise outer.latest
+                return outer.latest
+
+            def snapshot_rows(self, _mod, snapshot):
+                return outer.saved.get(snapshot, [])
+
+            def rows_before(self, _mod, snapshot, _listed):
+                return [r for day, rows in outer.saved.items() if day < snapshot for r in rows]
+
+        pulse = {"checked_at": "2026-12-24T12:02:33Z", "holds": {"razzball": hold or self.hold}}
+        log = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for name, doc in (("pulse", pulse), ("fixture", self.fixture), ("players", self.players)):
+                (tmp / f"{name}.json").write_text(json.dumps(doc), encoding="utf-8")
+            with mock.patch.object(fh, "REPO", tmp), mock.patch.object(fh.vc, "FIXTURE_REL", "fixture.json"), \
+                    mock.patch.object(fh.vc, "STATUS", tmp / "status.json"), \
+                    mock.patch.object(fp, "PLAYERS_FIXTURE", tmp / "players.json"), \
+                    mock.patch.object(fp, "SupabaseStore", Store), contextlib.redirect_stdout(log):
+                fh.cmd_apply(argparse.Namespace(pulse=str(tmp / "pulse.json"), week=16))
+            out = json.loads((tmp / "fixture.json").read_text(encoding="utf-8"))["sources"]["razzball"]
+        self.assertEqual(self.section["combos"], out["combos"], "values are never changed")
+        return (out.get("validationHold") or {}).get("hold_level"), log.getvalue()
+
+    def slug(self, key):
+        return next(s for s, k in self.real["player_keys"].items() if k == key)
+
+    def assert_held_without_a_check(self, hold=None):
+        self.assertEqual("red", self.apply(hold)[0])
+        self.assertEqual(0, self.reads, "the rebuilt section must not even be checked")
+
+    def test_real_case_the_good_rebuild_is_not_held(self):
+        level, log = self.apply()
+        self.assertIsNone(level)
+        self.assertIn("the hold is not applied: green", log)
+
+    def test_an_older_hold_on_the_rebuilt_section_is_taken_off(self):
+        self.section["validationHold"] = {"reason": "fidelity: stored_vs_chart", "root": "razzball",
+                                          "hold_level": "red"}
+        self.assertIsNone(self.apply()[0])
+
+    def test_a_wrong_value_in_the_rebuild_is_held(self):
+        self.section["combos"]["half_12"]["native"][self.slug(217)] += 0.1  # Bijan Robinson
+        level, log = self.apply()
+        self.assertEqual("red", level)
+        self.assertIn("still held: red", log)
+        self.assertIn("mismatched 1", log)
+
+    def drop_ferguson(self, last_listed):
+        """JEG-2174: Razzball last listed Jake Ferguson on `last_listed`; the rebuild has him on that number."""
+        day = self.saved["2026-12-23"]
+        row = next(r for r in day if r["player_key"] == 3550)
+        self.saved["2026-12-23"] = [r for r in day if r is not row]
+        self.saved[last_listed] = [dict(row, razzball_snapshot_date=last_listed)]
+        self.section["carried"] = {self.slug(3550): last_listed}
+
+    def test_a_good_rebuild_with_a_player_razzball_dropped_is_not_held(self):
+        self.drop_ferguson("2026-12-21")
+        level, log = self.apply()
+        self.assertIsNone(level, log)
+        self.assertIn("the hold is not applied: green", log)
+
+    def test_a_dropped_player_on_a_wrong_number_is_held(self):
+        self.drop_ferguson("2026-12-21")
+        self.section["combos"]["half_12"]["native"][self.slug(3550)] += 0.1
+        level, log = self.apply()
+        self.assertEqual("red", level)
+        self.assertIn("mismatched 1", log)
+
+    def test_a_player_dropped_more_than_3_days_ago_is_held(self):
+        self.drop_ferguson("2026-12-19")
+        level, log = self.apply()
+        self.assertEqual("red", level)
+        self.assertIn("extra_on_chart 1", log)
+
+    def test_a_player_missing_from_the_rebuild_is_held(self):
+        for combo in self.section["combos"].values():
+            del combo["native"][self.slug(3550)]  # Jake Ferguson, still missing
+        self.assertEqual("red", self.apply()[0])
+
+    def test_the_build_the_pulse_measured_is_held(self):
+        self.section["lineage"]["raw_built_at"] = self.hold["measured_built_at"]
+        self.assert_held_without_a_check()
+
+    def test_a_section_restored_from_before_the_measurement_is_held(self):
+        self.section["lineage"]["raw_built_at"] = "2026-12-23T20:00:00Z"
+        self.assert_held_without_a_check()
+
+    def test_a_missing_or_unreadable_stamp_is_held(self):
+        self.assert_held_without_a_check(self.real["hold"])  # the published pulse, before the stamp existed
+        for stamp in (None, "", "today"):
+            with self.subTest(stamp=stamp):
+                self.assert_held_without_a_check(dict(self.hold, measured_built_at=stamp))
+        for lineage in (None, {}, {"raw_built_at": None}, {"raw_built_at": "2026-12-24T12:09:00"}):
+            with self.subTest(lineage=lineage):
+                self.section["lineage"] = lineage
+                self.assert_held_without_a_check()
+
+    def test_a_check_that_cannot_run_holds(self):
+        for error in (OSError("no network"), SystemExit("no credentials")):  # an exit would leave every source unheld
+            with self.subTest(error=type(error).__name__):
+                self.latest = error
+                level, log = self.apply()
+                self.assertEqual("red", level)
+                self.assertIn(f"the check did not run: {type(error).__name__}", log)
+
+    def test_nothing_to_compare_holds(self):
+        rows = self.saved["2026-12-23"]
+        # no rows at all, then the snapshot replaced by a newer one (amber on a live page: it only lags)
+        for saved in ({}, {"2026-12-24": rows}):
+            with self.subTest(saved=list(saved)):
+                self.saved, self.latest = saved, max(saved, default="2026-12-23")
+                level, log = self.apply()
+                self.assertEqual("red", level)
+                self.assertIn("still held: nothing was compared", log)
+
+    def test_a_wrong_value_the_pulse_would_call_stale_is_held(self):
+        """With a newer save the pulse calls a live chart's wrong value stale (amber). A new build has no such excuse."""
+        self.saved["2026-12-24"] = [dict(r, per_game_ppr=r["per_game_ppr"] + 1, razzball_snapshot_date="2026-12-24")
+                                    for r in self.saved["2026-12-23"]]
+        self.latest = "2026-12-24"
+        self.assertIsNone(self.apply()[0], "a build equal to its own save is good, though a newer save exists")
+        self.section["combos"]["half_12"]["native"][self.slug(217)] += 0.1
+        level, log = self.apply()
+        self.assertEqual("red", level)
+        self.assertIn("still held: amber", log)
+
+    def test_every_other_red_reason_holds_by_date(self):
+        for stages in (["publisher_vs_stored"], ["freshness"], ["scrape_validity"],
+                       ["publisher_vs_stored", "stored_vs_chart"], ["stored_vs_chart", "freshness"],
+                       ["stored_vs_chart", "scrape_validity"], None):
+            with self.subTest(stages=stages):
+                stage = (stages or ["stored_vs_chart"])[0]
+                self.assert_held_without_a_check(dict(self.hold, stage=stage, stages=stages,
+                                                      reason=f"fidelity: {stage}"))
+
+    def test_an_amber_label_stays(self):
+        self.assertEqual("amber", self.apply(dict(self.hold, hold_level="amber"))[0])
+        self.assertEqual(0, self.reads)
+
+    def test_the_pulse_stamps_the_build_it_measured_on_a_red_hold(self):
+        env = T.ProjEnv()
+        env.chart["sources"]["razzball"]["lineage"]["raw_built_at"] = "2026-10-08T13:00:00Z"
+        env.chart["sources"]["razzball"]["combos"]["half_12"]["native"][T.slug("Jahmyr Gibbs")] += 0.1
+        r, _ = env.run()
+        self.assertEqual(["stored_vs_chart"], r["hold"]["stages"])
+        self.assertEqual("2026-10-08T13:00:00Z", r["hold"]["measured_built_at"])
+        del env.chart["sources"]["razzball"]["lineage"]["raw_built_at"]
+        self.assertNotIn("measured_built_at", env.run()[0]["hold"])
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ Signals per source (measured 2026-10-08, docs/claude-log/2026-10-08-refresh-cade
                  own "Updated: <date> <time>" stamps + tables hash
 
 Usage:
-    source_probe.py probe [--sources a,b] [--state-file F | --supabase]
+    source_probe.py probe [--sources a,b] [--skip c] [--state-file F | --supabase]
                           [--dispatch-out F] [--dry-run]
     source_probe.py ack --source S --fingerprint FP [--state-file F | --supabase]
     source_probe.py show [--state-file F | --supabase]
@@ -770,6 +770,10 @@ def cmd_probe(args) -> int:
     state = store.load()
     now = datetime.now(timezone.utc)
     sources = [s.strip() for s in args.sources.split(",")] if args.sources else list(SOURCES)
+    skipped = {s.strip() for s in args.skip.split(",") if s.strip()}
+    if skipped - set(PROBES):
+        raise SystemExit(f"unknown source in --skip: {sorted(skipped - set(PROBES))}")
+    sources = [s for s in sources if s not in skipped]
     dispatches, results = [], []
     for src in sources:
         if src not in PROBES:
@@ -838,6 +842,13 @@ def dispatch_chain(reason: str, run=None, fields=()) -> str:
     A run already in progress may have read the database before this write,
     so it does not count.
 
+    Exception: when bake_players=true is in fields, the caller is a conflict
+    handoff carrying a forced player-list rebuild.  Dispatching replaces the
+    pending run with one that carries bake_players=true -- a strict superset of
+    what the pending run would have done (same chain logic plus the forced bake).
+    Without this, a forced rebuild that loses the commit race is silently
+    dropped whenever another run happens to be waiting.  (JEG-2178)
+
     fields: extra "key=value" workflow inputs (rebuild-chain.yml's own
     conflict handoff passes attempt=N and bake_players). Each key must be a
     declared workflow_dispatch input, or the API rejects the dispatch (422)."""
@@ -846,12 +857,16 @@ def dispatch_chain(reason: str, run=None, fields=()) -> str:
     out = run(["gh", "run", "list", "--workflow", "rebuild-chain.yml", "--limit", "20",
                "--json", "status,databaseId"])
     waiting = [r for r in json.loads(out or "[]") if r.get("status") in WAITING_STATUSES]
-    if waiting:
+    bake_forced = "bake_players=true" in (fields or ())
+    if waiting and not bake_forced:
         return f"skipped: rebuild-chain run {waiting[0].get('databaseId')} is already waiting"
     argv = ["gh", "workflow", "run", "rebuild-chain.yml", "-f", f"source={reason}"]
     for field in fields:
         argv += ["-f", field]
     run(argv)
+    if waiting and bake_forced:
+        return (f"dispatched with bake_players=true: "
+                f"replaced waiting run {waiting[0].get('databaseId')}")
     return "dispatched"
 
 
@@ -879,6 +894,8 @@ def main(argv: list[str] | None = None) -> int:
         g.add_argument("--supabase", action="store_true")
         if name == "probe":
             p.add_argument("--sources", default="")
+            p.add_argument("--skip", default="",
+                           help="comma-separated sources to leave out of --sources")
             p.add_argument("--dispatch-out", default="")
             p.add_argument("--out", default="",
                            help="write the JSON result lines here (stdout may carry other text)")

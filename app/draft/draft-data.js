@@ -17,7 +17,7 @@
 //   {pullDate, pulledAt, sourceUpdatedAt}}, projections, vegas, vegasSource},
 //   credits: [text], players: [{key, name, pos, team, bye, proj, vegas,
 //   ecr: {STD|HALF|PPR: {rank, tier, sd}}, espn: {STD, PPR, aav}}],
-//   dropped: {unnamedProjections, vegasUnmatched}}
+//   dropped: {unnamedProjections, vegasUnmatched, vegasRejected}}
 // A player's key is his projection player_key when he has a projection,
 // else "fp:<FantasyPros id>" or "espn:<ESPN id>".
 (function (root) {
@@ -48,10 +48,26 @@
     var u = String(p || "").toUpperCase();
     return u === "DEF" || u === "D/ST" ? "DST" : u;
   }
+  // FantasyPros uses JAC; ESPN and the NFL standard use JAX. All other codes
+  // match between sources in draft_market_latest (2026 season, verified JEG-2131).
+  function normTeam(t) {
+    var u = String(t || "").toUpperCase();
+    return u === "JAC" ? "JAX" : u;
+  }
   function numOrNull(x) {
     if (x === null || x === undefined || x === "") return null;
     var v = Number(x);
     return isFinite(v) ? v : null;
+  }
+
+  // A Vegas line is a number or a decimal string. Blank, hex, exponent and
+  // other readings Number() would accept ("  " is 0, "0x10" is 16) are rejects.
+  var DECIMAL = /^\s*[+-]?\d+(\.\d+)?\s*$/;
+  function vegasLine(x) {
+    if (x === null || x === undefined || x === "") return { missing: true };
+    if (typeof x === "number") return isFinite(x) ? { v: x } : { reject: true };
+    if (typeof x === "string" && DECIMAL.test(x)) return { v: Number(x) };
+    return { reject: true };
   }
 
   function latestPulls(pulls) {
@@ -75,11 +91,16 @@
       if (f[3]) names[f[3]] = { name: f[0], pos: f[1], team: f[2] };
     });
 
-    var players = [], byKey = {}, byName = {};
+    var players = [], byKey = {}, byName = {}, byTeam = {}, keyAliases = {};
     function add(p) {
       players.push(p); byKey[p.key] = p;
       var nk = normName(p.name) + "|" + p.pos;
       if (!byName[nk]) byName[nk] = p;
+      // Index DST players by team code so the second source finds the first.
+      if (p.pos === "DST" && p.team) {
+        var tk = normTeam(p.team) + "|DST";
+        if (!byTeam[tk]) byTeam[tk] = p;
+      }
       return p;
     }
     function blank(key, name, pos, team) {
@@ -104,6 +125,17 @@
       var pos = normPos(m.pos);
       if (SKILL.concat(["K", "DST"]).indexOf(pos) === -1) return;
       var p = byName[normName(m.player_name) + "|" + pos];
+      // DST: when names differ (ESPN "Bills D/ST" vs FP "Buffalo Bills"), join on
+      // team code instead. FantasyPros uses JAC; ESPN uses JAX; normTeam aligns them.
+      if (!p && pos === "DST" && m.team) {
+        p = byTeam[normTeam(m.team) + "|DST"] || null;
+        if (p) {
+          // Record the alias so a link saved before this fix (with the old source
+          // key) still resolves: draft-app.js moves its saved keys (migrateStateKeys).
+          var aliasKey = (m.source === "espn" ? "espn:" : "fp:") + m.source_player_id;
+          if (aliasKey !== p.key) { byKey[aliasKey] = p; keyAliases[aliasKey] = p.key; }
+        }
+      }
       if (!p) {
         var prefix = m.source === "espn" ? "espn:" : "fp:";
         // The same player from the other source joins on name and position.
@@ -122,6 +154,19 @@
       }
     });
 
+    // Average draft position (JEG-2156): shown on the snake board, never used
+    // in a price. It only adds to players already here. adp: {format: average
+    // overall pick}; bundle.adp: {format: dates of the drafts averaged}.
+    var adp = {};
+    (raw.adp || []).forEach(function (a) {
+      var pos = normPos(a.pos), v = numOrNull(a.adp);
+      var p = byName[normName(a.player_name) + "|" + pos] || (pos === "DST" && a.team ? byTeam[normTeam(a.team) + "|DST"] : null);
+      if (!p || v === null) return;
+      p.adp = p.adp || {};
+      p.adp[a.scoring] = v;
+      if (!adp[a.scoring]) adp[a.scoring] = { from: a.drafts_from || null, to: a.drafts_to || null, teams: numOrNull(a.teams) };
+    });
+
     // A projection row with no name in the player table is named by the one
     // market-only skill player of the same position and team, when exactly
     // one fits; otherwise it is left out and counted (never guessed).
@@ -138,10 +183,12 @@
 
     // Vegas season props: one line per player and market. Two books for the
     // same market are averaged (both are Vegas; no source is mixed in).
-    var vegasRows = raw.vegas || [], vegasUnmatched = 0, sums = {};
+    var vegasRows = raw.vegas || [], vegasUnmatched = 0, vegasRejected = 0, sums = {};
     vegasRows.forEach(function (v) {
-      var line = numOrNull(v.line);
-      if (line === null) return;
+      var r = vegasLine(v.line);
+      if (r.missing) return;
+      if (r.reject) { vegasRejected += 1; return; }
+      var line = r.v;
       var p = v.player_key != null ? byKey[String(v.player_key)] : null;
       if (!p) {
         var nk = normName(v.player_name);
@@ -170,7 +217,9 @@
         projections: raw.projectionSnapshot || null, vegas: raw.vegasSnapshot || null, vegasSource: raw.vegasSource || null },
       credits: Object.keys(credits).sort(),
       players: players,
-      dropped: { unnamedProjections: droppedUnnamed, vegasUnmatched: vegasUnmatched }
+      keyAliases: keyAliases,
+      adp: adp,
+      dropped: { unnamedProjections: droppedUnnamed, vegasUnmatched: vegasUnmatched, vegasRejected: vegasRejected }
     };
   }
 
@@ -205,6 +254,9 @@
     var o = opts || {};
     var f = o.fetch || root.fetch.bind(root);
     var raw = {};
+    // Extra, so the board loads without it when it fails.
+    var adp = getAll(f, "draft_adp_latest?select=scoring,teams,source_player_id,player_name,pos,team,adp,drafts_from,drafts_to&order=scoring,source_player_id")
+      .catch(function () { return []; });
     return getAll(f, "draft_pulls?select=pull_date,source,season,status,source_updated_at,pulled_at&status=eq.ok&order=pull_date.desc,source").then(function (pulls) {
       raw.pulls = pulls.slice(0, 20);
       raw.season = pulls.length ? pulls[0].season : null;
@@ -228,12 +280,15 @@
       });
     }).then(function (vegas) {
       raw.vegas = vegas;
+      return adp;
+    }).then(function (rows) {
+      raw.adp = rows;
       return assemble(raw);
     });
   }
 
-  var DraftData = { CONFIG: CONFIG, STALE_HOURS: STALE_HOURS, normName: normName, assemble: assemble,
-    staleness: staleness, loadSupabase: loadSupabase };
+  var DraftData = { CONFIG: CONFIG, STALE_HOURS: STALE_HOURS, normName: normName, normTeam: normTeam,
+    assemble: assemble, staleness: staleness, loadSupabase: loadSupabase };
   root.DraftData = DraftData;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftData;
 })(typeof globalThis !== "undefined" ? globalThis : this);

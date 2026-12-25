@@ -61,8 +61,13 @@
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
     if (r.pos === 'DST') r.pos = 'DEF';
-    /*<private>*/const an = [r.cbs, r.usat, r.fp];
-    r.an = an.every(finite) ? (an[0] + an[1] + an[2]) / 3 : null;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
+    /*<private>*/// The same analyst average as Pick players and Team (DDF.league.chartRows): the current charts, at least two of
+    // three (JEG-2132), a chart's fill-in estimate counting 0 (JEG-1577). null when a current chart has no value at all.
+    const an = r.row ? DDF.league.chartRows([r.row])[0].values[F().MARKET_KEY] : null;
+    r.an = finite(an) ? an : null;
+    // anListed: the same average, but null when a current chart does not list him. Only the offer message reads it: "not
+    // every player listed", "The charts favor you" and "as an add-in" say what the charts list, not an implied 0.
+    r.anListed = DDF.league.analystCharts().some(k => (r.est || {})[k]) ? null : r.an;/*</private>*//*<public>r.an = finite(r.perceived) ? r.perceived : null;</public>*/
     const row = ROWS.get(key), v = row && row.values;
     r.proj = v && finite(v.ddf_value_projections) ? v.ddf_value_projections : null;
     r.ddf = finite(r.ddf) ? r.ddf : null;
@@ -235,6 +240,9 @@
   const picked = side => S.mode === 'any' ? S.any[side].slice() : rosterKeys(side).filter(k => S.lg[side].has(k));
   const joinNames = list => list.length < 3 ? (list.join(' and ') || 'No players') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   const joinKeys = keys => joinNames(keys.map(nm));
+  /* JEG-1815 (Jeremy, 2026-12-10: A): a link that fills one side names that side ("you get Jahmyr Gibbs") instead of
+     "No players for Jahmyr Gibbs"; a link with both sides still reads "X for Y". */
+  const prefillText = (g, r) => g.length && !r.length ? 'you give ' + joinKeys(g) : r.length && !g.length ? 'you get ' + joinKeys(r) : joinKeys(g) + ' for ' + joinKeys(r);
   /* The injury flag (injury-flag.js, Jeremy 2026-11-22: a flag, not a stopper): a chip beside a player's name and one
      line under You give / You get. Display only: no pick, check, lineup, chart or value reads it. */
   const injFlag = (k, fr) => (window.DDFInjury && ROWS.get(String(k)) ? window.DDFInjury.flagOf(ROWS.get(String(k)), fr) : null);
@@ -354,7 +362,7 @@
     if (P.give.length || P.get.length) {
       const g = keysOf(P.give), r = keysOf(P.get).filter(k => !g.includes(k));
       S.lg = {give: new Set(g), get: new Set(r)}; S.any = {give: g, get: r};
-      note = (P.partner ? 'Prefilled from Trade & Waiver Recommendations: ' : 'Prefilled: ') + joinKeys(g) + ' for ' + joinKeys(r) + '.';
+      note = (P.partner ? 'Prefilled from Trade & Waiver Recommendations: ' : 'Prefilled: ') + prefillText(g, r) + '.';
       tidyAddress(g, r);
     }
     const unknown = S.any.give.concat(S.any.get).filter(k => rec(k).unknown).map(nm).concat(missing.map(t => 'player ' + t));
@@ -400,7 +408,7 @@
     return `${L.entered} of ${L.want} rosters entered` + (missing ? ` · <a href="connect.html">${missing} ${missing === 1 ? 'team' : 'teams'} missing, add ${missing === 1 ? 'it' : 'them'}</a>` : '');
   }
   function sellSuggestion() {
-    /* With your roster: the player the analyst charts price furthest above DDF Value (the Values page's Sell side). */
+    /* With your roster: the player the analyst charts price furthest above DDF Value (Pick players' analyst premium). */
     if (L.me < 0) return null;
     const mine = myRosterKeys().map(rec).filter(p => finite(p.ddf) && finite(p.an) && p.an > p.ddf);
     return mine.sort((a, b) => (b.an - b.ddf) - (a.an - a.ddf))[0] || null;
@@ -437,6 +445,7 @@
     if (any) { renderPick('give'); renderPick('get'); }
     else if (L.available) {
       renderChooser('give'); renderChooser('get');
+      /*<private>*/$('zero-note').hidden = !DDF.league.analystCharts().length;/*</private>*/
       $('get-title').textContent = partnerName() + ' · Pick players'; $('get-region').setAttribute('aria-label', partnerName() + ' players');
       if (L.full) { renderOutside('give'); renderOutside('get'); }
     }
@@ -496,7 +505,8 @@
     const query = $(side + '-outside-search').value, found = search(query, new Set(rosterKeys(side).concat(rosterKeys(side === 'give' ? 'get' : 'give'))));
     $(side + '-outside-results').innerHTML = found.map(p => matchRow(p, 'Include')).join('') || (query.trim() ? '<li class="pick-count">No players match.</li>' : '');
   }
-  /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values). */
+  /* Difference by source: each source the engine lists for every player in the trade (league-adjusted values); Analyst
+     charts counts a chart that does not list a player at 0 (r.an), as in the picker's column. */
   /*<private>*/const SOURCES = [
     ['DDF', 'DDF Value', p => p.ddf], ['CBS Sports', 'CBS Sports', p => p.cbs], ['FantasyPros', 'FantasyPros', p => p.fp], ['USA Today', 'USA Today', p => p.usat],
     ['Market', 'Analyst charts', p => p.an], ['FantasyCalc', 'Live market (FantasyCalc)', p => p.fc]
@@ -519,8 +529,10 @@
   }
   function renderCharts() {
     const {sources, missing, main} = tradeSources();
+    /*<private>*/const zeroText = sources.some(s => s.id === 'Market') && picked('give').concat(picked('get')).some(k => rec(k).anListed === null)
+      ? 'Analyst charts: a chart that doesn’t price a player counts him at zero. ' : '';/*</private>*/
     window.DDF_TC.render($('charts'), {sources, mainSourceIndex: main,
-      note: missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : '',
+      note: /*<private>*/zeroText + (/*</private>*/missing.length && sources.length ? 'Not shown for this package: ' + missing.join(', ') + ' (values not available for every selected player).' : ''/*<private>*/)/*</private>*/,
       emptyText: 'None of the sources has a value for every player in this trade yet, so there is no chart to draw.'});
   }
 
@@ -648,7 +660,7 @@
     const benchKeys = roster.filter(k => bench.has(k)).sort(byLow), starters = roster.filter(k => !bench.has(k)).sort(byLow);
     $('wv-roster').innerHTML = !roster.length ? '' : benchKeys.length ? `<p class="wv-group" aria-hidden="true">Bench · DDF</p>${benchKeys.map(opt).join('')}<p class="wv-group" aria-hidden="true">Starters · DDF</p>${starters.map(opt).join('')}` : `<p class="wv-group" aria-hidden="true">Your roster · DDF</p>${starters.map(opt).join('')}`;
     const avail = availableNow(), n = avail.length, empty = !n;
-    $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} ${W.inLeague ? 'in your league' : 'entered'} · <a href="waivers.html">Manage list</a>`;
+    $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} ${W.inLeague ? 'in your league' : 'entered'} · ${W.inLeague ? '<a href="find.html#sec-waivers">See waiver pickups</a>' : '<a href="waivers.html">Manage list</a>'}`;   // JEG-1765
     $('wv-empty').hidden = !empty; $('wv-filters').hidden = empty; $('wv-adds').hidden = empty;
     if (empty) { $('wv-adds').innerHTML = ''; return; }
     if (!roster.length) { $('wv-filters').hidden = true; $('wv-filter-note').textContent = ''; $('wv-adds').innerHTML = '<li class="wv-meta">Add your roster to see your best adds.</li>'; return; }
@@ -864,10 +876,14 @@
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
     const raw = keys => keys.map(k => ROWS.get(String(k))).filter(Boolean);
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
-    /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;</public>*/
+    /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
+    // JEG-1642: the Why and the roster % judge with the same valuations as tradeFit() above (the two selects), so the
+    // badge, the check lines and the Why agree for every "Their valuation" option.
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'chart_avg';/*</private>*//*<public>const mkt = X.mkt.length >= MIN_MKT ? X.mkt : null;
+    const ourKey = VALUATION_KEY[$('your-valuation').value] || 'ddf_value', theirKey = VALUATION_KEY[$('their-valuation').value] || 'perceived';</public>*/
     return {trade: {mine: raw(myRosterKeys()), theirs: raw(L.teams[S.partner].keys), give: raw(picked('give')), receive: raw(picked('get'))},
       ctx: {shape: X.shape, expected: depth ? depth.expected : X.expected, weights: ui && ui.benchWeights ? ui.benchWeights() : X.weights,
-        /*<private>*/analyst, chartKeys: analyst || undefined, senderKey: 'ddf_value', partnerKey: 'chart_avg'}};/*</private>*//*<public>mkt, chartKeys: mkt || undefined, senderKey: 'ddf_value', partnerKey: 'perceived'}};</public>*/
+        /*<private>*/analyst, chartKeys: analyst || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};/*</private>*//*<public>mkt, gate: X.gate, chartKeys: mkt || undefined, ourKey, marketKey: theirKey, senderKey: ourKey, partnerKey: theirKey}};</public>*/
   }
   function why() {
     const I = sharedInputs(), W = window.DDFWhy;
@@ -878,7 +894,7 @@
     const userChart = S.chartUser && S.chartUser !== 'none' ? S.chartUser : '';
     const league = S.mode === 'league' && L.available;
     const mine = league ? lineupStarters(myRosterKeys()) : null, theirs = league && S.partner >= 0 ? lineupStarters(L.teams[S.partner].keys) : null;
-    const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };
+    /*<private>*/const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.anListed, starter: starters ? starters.has(k) : null}; };/*</private>*//*<public>const player = (k, starters) => { const p = rec(k); return {n: p.n, pos: p.pos, ddf: p.ddf, an: p.an, starter: starters ? starters.has(k) : null}; };</public>*/
     const give = picked('give'), get = picked('get');
     const fit = league && S.fit ? {usStarter: S.fit.us.starterDelta, themStarter: S.fit.them.starterDelta, themNeed: S.fit.them.towardAt || []} : null;
     /*<private>*/const shopText = (() => {

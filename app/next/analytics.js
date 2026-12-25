@@ -25,7 +25,7 @@
   /* ---- The one switch. The GoatCounter site code: the "abc" in https://abc.goatcounter.com. Empty = off. ---- */
   var GOATCOUNTER_CODE = '';
   /* Counting happens only on the live site (not local copies, previews on other hosts, or tests). */
-  var HOSTS = ['ddf.galleryparkholdings.com', 'datadrivenfootball.github.io'];  // JEG-1748: custom domain
+  var HOSTS = ['ddf.galleryparkholdings.com'];
 
   /* Page file -> the fixed label sent as the page view. A page not listed sends no page view. */
   var PAGES = {
@@ -70,6 +70,7 @@
   function pageLabel(){
     try{
       var f = location.pathname.split('/').pop() || 'index.html';
+      if(f.indexOf('.') < 0) f += '.html';   // the live site serves /values, not /values.html (JEG-2175)
       return Object.prototype.hasOwnProperty.call(PAGES, f) ? PAGES[f] : null;
     }catch(e){ return null; }
   }

@@ -10,6 +10,7 @@ import json
 import re
 import sys
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -690,18 +691,50 @@ class ChainConcurrencyTest(unittest.TestCase):
         # one runs now, one waits (picks up everything written meanwhile), no more
         self.assertEqual(dispatched, 2)
 
-    def test_waiting_run_is_never_replaced(self):
+    def test_waiting_run_is_never_replaced_without_forced_bake(self):
+        # Normal source-change dispatch: skip when a run is waiting (no bake flag).
         run, calls = self.fake_gh(["in_progress", "pending"])
         self.assertTrue(sp.dispatch_chain("x", run).startswith("skipped"))
         self.assertFalse([c for c in calls if c[:3] == ["gh", "workflow", "run"]])
+
+    def test_forced_bake_replaces_waiting_run(self):
+        # JEG-2178: a conflict handoff with bake_players=true must not be lost
+        # when another run is already pending.  The new dispatch carries
+        # bake_players=true (superset of the pending run); GitHub cancels the
+        # older pending run and starts the new one.
+        run, calls = self.fake_gh(["in_progress", "pending"])
+        result = sp.dispatch_chain("regenerate-after-conflict", run,
+                                   fields=["attempt=2", "bake_players=true"])
+        self.assertIn("dispatched", result, "must dispatch, not skip")
+        self.assertIn("bake_players=true", result)
+        dispatched = [c for c in calls if c[:3] == ["gh", "workflow", "run"]]
+        self.assertEqual(len(dispatched), 1, "exactly one dispatch call")
+        flat = " ".join(dispatched[0])
+        self.assertIn("bake_players=true", flat)
+        self.assertIn("attempt=2", flat)
+
+    def test_forced_bake_no_waiting_run_dispatches_normally(self):
+        # When there is no pending run, bake_players=true dispatches as usual.
+        run, calls = self.fake_gh(["in_progress"])
+        result = sp.dispatch_chain("regenerate-after-conflict", run,
+                                   fields=["attempt=2", "bake_players=true"])
+        self.assertEqual(result, "dispatched")
+
+    def test_forced_bake_does_not_loop(self):
+        # A forced-bake dispatch replaces the pending run once; no extra call.
+        run, calls = self.fake_gh(["pending"])
+        sp.dispatch_chain("regenerate-after-conflict", run,
+                          fields=["attempt=2", "bake_players=true"])
+        dispatched = [c for c in calls if c[:3] == ["gh", "workflow", "run"]]
+        self.assertEqual(len(dispatched), 1, "exactly one dispatch, no loop")
 
     def test_in_progress_run_does_not_absorb_a_new_change(self):
         run, calls = self.fake_gh(["in_progress"])
         self.assertEqual(sp.dispatch_chain("x", run), "dispatched")
 
     def test_a_dispatch_that_ignores_waiting_runs_is_caught(self):
-        # Broken variant: always dispatch. Each extra dispatch would cancel the
-        # waiting run (possibly the daily bake).
+        # Broken variant: always dispatch without a bake flag. Each extra
+        # dispatch would cancel the waiting run (possibly the daily bake).
         def broken(reason, run):
             run(["gh", "workflow", "run", "rebuild-chain.yml", "-f", f"source={reason}"])
             return "dispatched"
@@ -745,6 +778,18 @@ class ProbeOutputTest(unittest.TestCase):
         for text in (stdout, written):
             rows = [json.loads(line) for line in text.splitlines() if line.strip()]
             self.assertEqual([(r["source"], r["ok"]) for r in rows], [("cbs", True)])
+
+    def test_skip_leaves_a_source_out(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            base = ["probe", "--dry-run", "--state-file", f"{d}/state.json", "--out", f"{d}/probe.jsonl"]
+            for sources in ("fantasysharks", "fantasysharks,cbs"):
+                with self.subTest(sources=sources), unittest.mock.patch.dict(sp.PROBES, {"cbs": self.chatty_probe}):
+                    self.assertEqual(sp.main(base + ["--sources", sources, "--skip", "fantasysharks"]), 0)
+                    rows = [json.loads(x) for x in Path(f"{d}/probe.jsonl").read_text(encoding="utf-8").splitlines()]
+                    self.assertEqual([r["source"] for r in rows], ["cbs"] if "cbs" in sources else [])
+            with self.assertRaises(SystemExit):
+                sp.main(base + ["--sources", "cbs", "--skip", "fantasyshark"])
 
     def test_the_workflow_reads_the_results_file_not_stdout(self):
         text = (WF / "source-probe.yml").read_text(encoding="utf-8")
