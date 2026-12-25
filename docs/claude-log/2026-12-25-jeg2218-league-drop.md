@@ -27,3 +27,16 @@ no value, and a row with no value does not count as bench.
 
 **Claimed, not confirmed**
 - The whole page suite and the pinned snapshot were not run.
+
+### After the review of e7b97c123 (tests only)
+
+- The tests took "my team" from a fixed draft order, so a data update could leave it without a bench. The team is now picked by
+  value from the engine's own list (`MY_TEAM`: the starting spots, then the four best players left), on both builds.
+- The same weakness from #2823 is fixed here: the Edit teams test needed 13 listed players to stay priced, the paste test
+  needed one, and the public tests took an unpriced player without checking that no priced player shares the surname.
+- One #2823 test could fail on timing: it left Waivers before the add was saved. It now waits for the "added" message. With the
+  names file held 300 ms, #2823's version fails and this one passes.
+
+**Verified (check named):** `test_search_everyone_render` (18) and the two public waiver tests pass on three data sets: today's,
+the gate's pinned snapshot (2026-12-06), and the data committed at 930074984 (2026-12-13). On each, the same-drop and chat link
+tests fail with 731c64ffe's page code. The public test fails on a public build of 731c64ffe, checked on today's data only.

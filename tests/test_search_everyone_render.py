@@ -35,15 +35,28 @@ CHOOSE = r"""() => {
   return held.concat(rest(st('free_agent')), rest(r => !r.roster_status))
     .map(r => ({name: r.name, key: String(r.player_key), pos: r.pos, team: r.team, status: r.roster_status, why: r.unpriced_reason}));
 }"""
-# A roster of exactly the starting spots, the two best players left over, and a priced bench player. Players come from the
-# engine's own list, a few places down it, so no name is fixed.
-WAIVER_LINES = r"""() => {
-  const shape = TradeValueCurveControls.getRosterShape(), all = DDF.engine.players().slice().sort((a, b) => b.ddf - a.ddf), free = all.slice(0, 2), left = all.slice(12), mine = [];
-  const take = (n, f) => { for (let i = 0; i < n; i++) mine.push(left.splice(left.findIndex(f), 1)[0]); };
+# My team by rule, from the engine's own list: the starting spots, then the four best players left, all far above 0.0 in
+# any week. It starts a dozen places down, so the two best players are free. A name two priced players share is passed over.
+TEAM_BY_RULE = r"""
+  const shape = TradeValueCurveControls.getRosterShape(), count = new Map(), team = [];
+  DDF.engine.players().forEach(p => count.set(p.n, (count.get(p.n) || 0) + 1));
+  const all = DDF.engine.players().filter(p => count.get(p.n) === 1 && p.n.length >= 5).sort((a, b) => b.ddf - a.ddf), left = all.slice(12);
+  const take = (n, f) => { for (let i = 0; i < n; i++) team.push(left.splice(left.findIndex(f), 1)[0]); };
   ['QB', 'RB', 'WR', 'TE'].forEach(pos => take(shape[pos] || 0, p => p.pos === pos));
   take(shape.FLEX || 0, p => p.pos !== 'QB'); take(shape.SUPERFLEX || 0, () => true);
-  const line = p => p.n + ' · ' + p.pos;
-  return {mine: mine.map(line), free: free.map(line), freeKeys: free.map(p => p.key), bench: line(left[0]), benchKey: left[0].key};
+  const starters = team.slice(), bench = left.slice(0, 4);"""
+MY_TEAM = "() => {" + TEAM_BY_RULE + r"""
+  return starters.concat(bench).map(p => ({name: p.n, key: p.key, pos: p.pos, team: p.team || '', slot: '', line: p.n}));
+}"""
+WAIVER_LINES = "() => {" + TEAM_BY_RULE + r"""
+  const free = all.slice(0, 2), line = p => p.n + ' · ' + p.pos;
+  return {mine: starters.map(line), free: free.map(line), freeKeys: free.map(p => p.key), bench: line(bench[0]), benchKey: bench[0].key};
+}"""
+# An unpriced player for the public build, by rule: one whose surname no priced player has, with a roster status if there is one.
+PUBLIC_PLAYER = r"""() => {
+  const last = n => n.split(' ').pop().normalize('NFD').replace(/[^A-Za-z]/g, ''), taken = new Set(DDF.engine.players().map(p => last(p.n)));
+  const list = DDF.engine.unpriced().filter(p => /^[A-Z][a-z]+ [A-Z][a-z]{3,}$/.test(p.n) && !taken.has(last(p.n))), p = list.find(p => p.row.offRosterStatus) || list[0];
+  return {name: p.n, key: p.key, pos: p.pos};
 }"""
 BOARD = r"""() => ({
   drop: (document.querySelector('#wv-roster input:checked') || {}).value || null, text: document.querySelector('#wv-adds').innerText,
@@ -135,7 +148,7 @@ class SearchEveryoneTest(unittest.TestCase):
         page.goto(cls.base + "/values.html", wait_until="domcontentloaded")
         page.wait_for_function(ENGINE, timeout=90000)
         cls.players = page.evaluate(CHOOSE)
-        cls.values = page.evaluate("() => Object.fromEntries(DDF.engine.players().map(p => [p.key, p.ddf]))")
+        cls.team = page.evaluate(MY_TEAM)
         ctx.close()
 
     def open(self, name, league=None, width=1280):
@@ -250,11 +263,11 @@ class SearchEveryoneTest(unittest.TestCase):
                 self.fits(page)
 
     def valued_league(self):
-        """sized_league with my team cut to players worth 1.0 or more, so a player at 0.0 is the only one there."""
-        league = sized_league(16)
-        mine = league["teams"][0]
-        mine["players"] = [e for e in mine["players"] if self.values.get(str(e["key"]), 0) >= 1]
-        self.assertGreater(len(mine["players"]), 7, "my team needs a bench")
+        """sized_league with my team picked by value (MY_TEAM), so a player at 0.0 is the only one there in any week."""
+        league, mine = sized_league(13), {e["name"] for e in self.team}
+        for team in league["teams"]:
+            team["players"] = [e for e in team["players"] if e["name"] not in mine]
+        league["teams"][0]["players"] = json.loads(json.dumps(self.team))
         return league
 
     def waivers_board(self, league, mode="league"):
@@ -329,13 +342,14 @@ class SearchEveryoneTest(unittest.TestCase):
         page = self.open("waivers.html")
         page.fill("#manual-name", p["name"])
         page.click("#manual-add")
+        page.wait_for_function("n => document.querySelector('#manual-status').textContent === n + ' added.'", arg=p["name"], timeout=20000)   # the add reads a file first
         page.goto(self.base + "/build.html?waivers=1", wait_until="domcontentloaded")
         page.wait_for_function("() => window.DDFBuild && !document.getElementById('waivers-ui').hidden", timeout=60000)
         self.assertRegex(page.text_content("#wv-count"), r"^1 available player ")
 
     def test_edit_teams_and_team_assessment(self):
         p = self.players[0]
-        page = self.open("teams.html", sized_league(13))
+        page = self.open("teams.html", self.valued_league())
         page.wait_for_function("n => [...document.querySelectorAll('#tm-options option')].some(o => o.value.startsWith(n))", arg=p["name"])
         page.fill("#tm-find", p["name"])
         page.click("#tm-add")
@@ -348,7 +362,7 @@ class SearchEveryoneTest(unittest.TestCase):
         page.goto(self.base + "/team.html", wait_until="domcontentloaded")
         page.wait_for_function("() => window.DDF && DDF.league && DDF.league.current && DDF.league.current()", timeout=60000)
         me = page.evaluate("() => { const t = DDF.league.myTeam(), L = DDF.league.lineup(t); return {n: t.players.length, unpriced: L.unpriced.map(p => p.name)}; }")
-        self.assertEqual(me, {"n": 14, "unpriced": [p["name"]]})
+        self.assertEqual(me, {"n": len(self.team) + 1, "unpriced": [p["name"]]})
 
     def test_waivers_and_typed_rosters_offer_the_names(self):
         names = [p["name"] for p in self.players]
@@ -363,7 +377,7 @@ class SearchEveryoneTest(unittest.TestCase):
     def test_a_paste_reads_as_before(self):
         """The paste matcher never sees these players (they would be new names to confuse it), so a line of one adds nobody."""
         page = self.open("connect.html")
-        priced = sized_league(5)["teams"][0]["players"][0]["name"]
+        priced = self.team[0]["name"]
         text = "\n\n".join(f"Team {c}\n{priced if c == 'A' else ''}\n{p['name']} {p['team'] if p['team'].isalpha() else 'FA'} - {p['pos']}" for c, p in zip("ABC", self.players))
         keys = page.evaluate("""text => { 
           const rows = DDF.engine.controls().getAllRows().map(r => ({player_key: r.player_key, name: r.name, pos: r.pos, team: r.team}));
