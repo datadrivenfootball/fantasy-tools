@@ -138,7 +138,7 @@ A Mac failure on that head blocks. A Mac gate that is still running does not.
    The PR gets a `local-gate` commit status (pending, then success or failure)
    and a comment with every step's result. To gate by hand instead:
    `bash ci/local/pr-gate.sh --pr <n> <head-sha>`. It queues behind earlier
-   gates in arrival order, and exits 3 if a gate for the same PR and sha is
+   gates in arrival order (draft-only gates go first), and exits 3 if a gate for the same PR and sha is
    already waiting or running (see "Gate lock and queue").
 3. Merge with `bash ci/local/merge-pr.sh <n>`. It refuses unless the PR is
    open, not a draft, mergeable, and either gate passed at its current head
@@ -304,8 +304,9 @@ lives in `ci/local/run-lock.sh`, sourced by `run-workflow.sh`.
   head waiter also removes stale `.new.<pid>` temp files left by SIGKILLed
   waiters (JEG-2036); live pids' temp files are never touched.
 - **Stale lock.** The head waiter clears `run.lock.d` when its `pid` is dead, or
-  when it has had no `pid` for 2 minutes. Only the head does this, so two
-  waiters never race to clear and retake it.
+  when it has had no `pid` for 2 minutes. The head can change while it does this
+  (JEG-2142), so the check and the removal are one step under a kernel lock on
+  `run.lock.d.recover`, which rechecks the owner (`gate.lock.d.recover` for gates).
 - **Release checks the owner.** A run removes `run.lock.d` only while its
   `pid` file holds the run's own pid. On 2026-12-01 a second release on the
   rebuild-chain follow-on path deleted a lock another run had just taken,
@@ -330,6 +331,15 @@ file), separate from the run lock above.
   only the head clears a stale holder, release checks the owner) apply to
   gates too. See the queue with `ls ~/ddf-runner/gates/gate-queue.d`. Polls
   every 15 s (`DDF_GATE_LOCK_POLL_S`).
+- **Draft-only gates go first (JEG-2142).** Jeremy, 2026-12-24: "A". A gate on a
+  PR that qualifies for the draft lane (about 2 minutes) queues ahead of every
+  waiting full gate (over an hour). It never interrupts the gate that is
+  running, and arrival order holds within each group. Its ticket key is the
+  arrival time minus 10^18, so `ls` shows it first, starting with `00`. If the
+  check fails, the gate queues in arrival order. Install this only while no gate
+  is waiting: a waiter from the older script clears a dead holder without the
+  recheck above, and could delete a draft gate's new lock. The cost: each draft gate
+  delays the waiting full gates by about 2 minutes.
 - **One gate per PR and sha.** A gate claims `gates/gate-claims.d/pr<N>-<sha>`
   (owner pid and start time) before it queues. A second submission for the
   same PR and sha, while the first is waiting or running, prints the owner's
@@ -511,9 +521,12 @@ GitHub run the same way. It copies the snapshot over the live data in the gate's
 throwaway checkout. Files the PR itself changes in those folders keep the
 PR's version, so a data PR is still tested on its own data. It writes
 `data/.pr-gate-snapshot`; `deploy-cloudflare.sh` refuses to deploy a checkout
-that has that file. `pages.yml`, the rebuild chain and the data jobs never apply
-the snapshot (`tests/test_preview_workflow_matches_pages.py` fails if pages.yml
-does), so production builds and checks live data as before.
+that has that file. In `pages.yml` only the `validate-shard` code tests apply it
+(JEG-1882); they publish nothing. Its build job, the rebuild chain and the data
+jobs never do, so production builds and checks live data as before
+(`tests/test_preview_workflow_matches_pages.py` fails if any other `pages.yml` job
+applies it). `full-suite.yml` runs test-core on live data each night, as a signal
+that blocks nothing.
 
 To run the same thing by hand in a scratch checkout:
 `python3 tests/use_data_snapshot.py --apply --force` (it overwrites live data).

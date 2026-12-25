@@ -70,11 +70,17 @@
         }).concat((t.unmatched || []).filter(function (u) { return u.reason === "kdef" && u.key; }).map(function (u) {
           var e = {key: String(u.key), name: String(u.line), pos: String(u.pos || "")};
           if (u.team) e.team = String(u.team);
+          if (u.slot) e.slot = String(u.slot);
           return e;
         }));
+        /* JEG-2197: the other lines are no players, but each still holds a roster spot (unless on IR, or a line read as a player too).
+           Their text is kept so Edit teams (teams-entry.js) can tell when the reader adds one of them by hand. */
+        var read = {};
+        (t.players || []).forEach(function (p) { if (p && p.key && p.line) read[p.line] = 1; });
+        var unlisted = (t.unmatched || []).filter(function (u) { return !(u.reason === "kdef" && u.key) && !/^(?:IR|TAXI)/i.test(u.slot || "") && !(u.line && read[u.line]); }).map(function (u) { return String(u.line || ""); });
         var unresolved = (t.unmatched || []).filter(function (u) { return u.reason !== "kdef"; }).length;
         var same = oldTeams[i] && oldTeams[i].name === String(t.name).slice(0, 40) ? oldTeams[i] : null;
-        var out = {id: same ? same.id : newId("team"), name: String(t.name).slice(0, 40), sourceText: "", sourceTeam: null, removed: [], entries: entries,
+        var out = {id: same ? same.id : newId("team"), name: String(t.name).slice(0, 40), sourceText: "", sourceTeam: null, removed: [], entries: entries, unlisted: unlisted,
           createdAt: same ? same.createdAt : now, updatedAt: now,
           provenance: rec.source === "paste" ? {unresolved: unresolved, observedAt: now, editedAt: null} : {unresolved: 0, editedAt: now}};
         /* JEG-1742: the platform's name for a team renamed on Edit teams, so a returning visitor's next paste finds it */
@@ -88,6 +94,9 @@
       /* JEG-1564: the league's name, roster date and (this device only) league ID */
       ws.name = rec.name || "My league";
       if (rec.enteredAt) ws.enteredAt = rec.enteredAt;
+      /* JEG-2167: the spot counts the import or paste gave, so a returning reader's league still knows whose roster size it is */
+      var read = (rec.importSettings && rec.importSettings.roster) || (rec.pasteSettings && rec.pasteSettings.roster);
+      if (read) ws.rosterRead = Object.assign({}, read); else delete ws.rosterRead;
       if (rec.leagueId) ws.leagueId = String(rec.leagueId); else delete ws.leagueId;
       localStorage.setItem(WS_KEY, JSON.stringify({v: 1, workspaces: [ws], activeId: ws.id}));
       DDF.state.set("bridgedWs", ws.id);

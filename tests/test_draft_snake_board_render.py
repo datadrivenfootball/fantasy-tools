@@ -197,6 +197,7 @@ class SnakeBoardPage(unittest.TestCase):
         # not confirmed: nothing changes, and the select shows the slot we still have
         page.select_option("#snake-slot", "3")
         self.assertIn("clears all 10 picks", page.inner_text("#snake-ask"))
+        self.assertRegex(page.inner_text("#snake-ask"), r"^Change to: \S.*\. That would change who")  # says which change
         self.assertEqual((self.state(page), page.input_value("#snake-slot")), (before, "1"))
         page.select_option("#snake-at-1", "3")
         self.assertEqual((self.state(page), page.input_value("#snake-at-1")), (before, "1"))
@@ -344,6 +345,23 @@ class SnakeBoardPage(unittest.TestCase):
         page.keyboard.press("Enter")
         self.assertEqual(self.picks(page), [[KEYS["DST"][0], 0, 0]])
 
+    def test_adp_column_only_when_the_pull_has_it(self):
+        page = self.open(state=snake_state())
+        heads = "[...document.querySelectorAll('#snake-list thead th')].map(t => t.textContent)"
+        self.assertNotIn("ADP", page.evaluate(heads))
+        self.assertNotIn("fantasyfootballcalculator", page.content())
+        before = page.evaluate("JSON.stringify([DraftApp.app.snakeCalc.rec, DraftApp.app.model.prices])")
+        first, second = page.evaluate("""() => { const a = DraftApp.app, ks = [...document.querySelectorAll('#rows tr')].map(r => r.dataset.key), f = a.model.formats.ecr;
+          a.bundle.adp = { [f]: { from: '2026-09-08', to: '2026-09-13', teams: 12 } };
+          a.model.players[ks[0]].adp = { [f]: 7 };
+          document.querySelector('[data-pos=ALL]').click(); return ks; }""")[:2]
+        self.assertEqual(page.evaluate(heads)[:5], ["Player", "Ours", "Rank", "ADP", "Tier"])
+        cell = lambda k: page.locator(f'#rows tr[data-key="{k}"] [data-f=adp]').text_content()
+        self.assertEqual((cell(first), cell(second)), ("7.0", "–"))
+        self.assertEqual(page.evaluate("[...new Set([...document.querySelectorAll('#rows tr')].map(r => r.cells.length))]"), [7])
+        self.assertEqual(page.get_attribute("a[href*=fantasyfootballcalculator]", "href"), "https://fantasyfootballcalculator.com")
+        self.assertEqual(page.evaluate("JSON.stringify([DraftApp.app.snakeCalc.rec, DraftApp.app.model.prices])"), before)  # reading only
+
     def test_search_keeps_the_snake_list(self):
         page = self.open(state=snake_state())
         page.keyboard.press("/")
@@ -397,6 +415,54 @@ class SnakeBoardPage(unittest.TestCase):
         self.assertEqual((len(before["picks"]), self.state(page)), (1, before))
         page.click("button[data-act=read-paste]")
         self.assertEqual((self.state(page)["league"]["platform"], self.state(page)["picks"], "snake" in self.state(page)), ("yahoo", [], True))
+
+    def test_draft_order_is_read_from_the_league(self):
+        fx = lambda name: json.loads((LEAGUE_FX / name).read_text())
+        lg, n = fx("sleeper_league.json"), fx("sleeper_league.json")["total_rosters"]
+        draft = {"draft_id": "9", "type": "snake", "settings": {"reversal_round": 3}, "slot_to_roster_id": {str(s): n + 1 - s for s in range(1, n + 1)}}
+        answers = {"/drafts": [draft], "/users": fx("sleeper_users.json"), "/rosters": [{"roster_id": i + 1, "owner_id": None} for i in range(n)]}
+
+        def sleeper(route):
+            body = next((v for k, v in answers.items() if route.request.url.endswith(k)), lg)
+            route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
+
+        def fetch(page, done):
+            page.fill("#league-ref", "https://sleeper.com/leagues/%s" % lg["league_id"])
+            page.click("button[data-act=fetch-league]")
+            page.wait_for_function(done)
+
+        want = {"draftType": "snake", "draftOrder": list(range(n - 1, -1, -1)), "thirdRoundReversal": True}
+        # already a snake draft
+        page = self.open(state=snake_state(), routes={"**/api.sleeper.app/**": sleeper})
+        page.keyboard.press("l")
+        fetch(page, "() => /third-round reversal are from Sleeper/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        self.assertEqual(self.state(page)["snake"], want)
+        # league first, then Snake
+        page = self.open(routes={"**/api.sleeper.app/**": sleeper})
+        page.keyboard.press("l")
+        fetch(page, "() => DraftApp.app.state.league.platform === 'sleeper'")
+        self.assertNotIn("snake", self.state(page))
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], want)
+        self.assertEqual(self.saved(page)["snake"], want)
+        # an order for teams that have since changed is not used
+        page.click("[data-act=draft-type-auction]")
+        page.evaluate("DraftApp.app.state.league.teams[0].name = 'Someone else'")
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        # a saved draft with the same team names is another draft: it does not get this league's order
+        fetch(page, "() => /third-round reversal are from Sleeper/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        page.click("[data-act=draft-type-auction]")
+        page.evaluate("async () => { const s = JSON.parse(JSON.stringify(DraftApp.app.state)); s.league.platform = 'espn'; await DraftApp.openLink('#s=' + await DraftCore.encodeState(s), true); }")
+        self.assertEqual(self.state(page)["league"]["platform"], "espn")
+        self.assertEqual(page.locator("#snake-msg").count(), 0)
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        self.assertNotIn("from", page.inner_text("#snake-msg"))
+        # not set yet: the page says so and keeps the list's order
+        draft.pop("slot_to_roster_id")
+        fetch(page, "() => /not set on Sleeper yet/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        self.assertEqual(self.state(page)["snake"]["draftOrder"], list(range(n)))
 
     def set_field(self, page, selector, value):
         page.fill(selector, str(value))

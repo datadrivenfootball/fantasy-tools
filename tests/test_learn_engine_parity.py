@@ -611,7 +611,7 @@ class LearnEngineParity(unittest.TestCase):
             self.assertIn(want, worked["Spread σ"]["how"], src)
             if cs["rostered"] != eng["rostered"]:
                 self.assertIn(f"not the league’s {eng['rostered']} rostered", worked["Spread σ"]["how"], src)
-            self.assertIn("his expected share of it in a lineup, after byes and injuries, so together less than the whole", intro)
+            self.assertIn("the player’s expected share of it in a lineup, after byes and injuries, so together less than the whole", intro)
             self.assertNotIn("split into a start-worthy part", intro)
             # R6-OP-07: the restatement, with both numbers, only when the subtraction differs.
             sub = eng["native"] - eng["waiver"]
@@ -642,8 +642,8 @@ class LearnEngineParity(unittest.TestCase):
         for term in ("g-starter-line", "g-availability", "g-ddf-weights"):
             self.assertIn(f'id="{term}"', html)
         self.assertIn("(1 − bye share) × (1 − the position’s missed-game rate)", html)
-        self.assertEqual(html.count("× his value above the waiver line × his chance of clearing"), 2)
-        self.assertNotIn("start-worthy part (his chance of clearing", html)
+        self.assertEqual(html.count("× the player’s value above the waiver line × the player’s chance of clearing"), 2)
+        self.assertNotIn("start-worthy part (the player’s chance of clearing", html)
         self.assertNotIn("filled in from the other charts is left out", html)
         self.assertEqual(html.count("from the other charts or, when none is usable, from the chart’s own values against projected points"), 2)
 

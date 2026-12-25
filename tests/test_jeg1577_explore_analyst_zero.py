@@ -32,7 +32,7 @@ TWO = ["cbs", "fantasypros"]
 FACTOR = {"cbs": 0.8, "usatoday": 1.0, "fantasypros": 1.3}
 HELD = 999.0
 NOISE_FLOOR = 2.0   # team-summary.js NOISE_FLOOR: the smallest gap that earns the analyst premium tag
-ZERO_LINE = "A chart that doesn’t price a player counts him at zero."
+ZERO_LINE = "A chart that doesn’t price a player counts them at zero."
 
 # cases: {player key: {ddf, est: [charts], none: [charts]}}; every other row gets ddf_value x FACTOR on each chart.
 PATCH = r"""([current, cases, factor, held, settings]) => {
@@ -194,17 +194,17 @@ class AnalystZeroTest(PageCase):
         got = build.evaluate(OFFER)
         self.assertIn("Analyst charts: not every player listed", got["shape"])
         self.assertNotIn("add-in", got["shape"] + got["message"] + " ".join(got["options"]))
-        self.assertIn("Analyst charts: a chart that doesn’t price a player counts him at zero.", got["charts"])
+        self.assertIn("Analyst charts: a chart that doesn’t price a player counts them at zero.", got["charts"])
         # Without him every player is listed: the trade chart drops the line and the message reads the charts again.
         build.click(f'#give-picker tr[data-key="{self.keys[2]}"] button')
         got = build.evaluate(OFFER)
         self.assertNotIn("not every player listed", got["shape"])
-        self.assertNotIn("counts him at zero", got["charts"])
+        self.assertNotIn("counts them at zero", got["charts"])
 
     def test_zero_line_fits_a_phone(self):
-        for page in (self.open("explore.html", width=390), self.open_build(width=390)):
+        for page, line in ((self.open("explore.html", width=390), ZERO_LINE), (self.open_build(width=390), ZERO_LINE)):
             self.patch(page, TWO, cases_for(self.keys, TWO))
-            self.assertEqual(page.evaluate(NOTE), ZERO_LINE)
+            self.assertEqual(page.evaluate(NOTE), line)
             box = page.evaluate("() => { const r = document.getElementById('zero-note').getBoundingClientRect(); return [r.left, r.right]; }")
             self.assertGreaterEqual(box[0], 0)
             self.assertLessEqual(box[1], 390)
@@ -228,11 +228,11 @@ RELATIVE = r"""() => { let bench = 0, below = 0; const fit = {};
 class GlossaryTest(PageCase):
     """The clause as worded, and that it holds at every position on the built data at all 12 settings."""
 
-    CLAUSE = ("So the better he ranks at his position, the higher his DDF Value tends to be relative to his value above "
+    CLAUSE = ("So the better they rank at their position, the higher their DDF Value tends to be relative to their value above "
               "waivers, and for most bench players it is below it")
 
     def test_value_above_waivers_clause(self):
-        for path in ("app/next/learn.html", "app/public-preview/learn.html", "config/public_build/strings.json"):
+        for path in ("app/next/learn.html", "config/public_build/strings.json"):   # app/public-preview is an older record
             text = (ROOT / path).read_text(encoding="utf-8")
             self.assertNotIn("top starters have a higher DDF Value than value above waivers", text, path)
             self.assertIn(self.CLAUSE, text, path)

@@ -47,8 +47,10 @@
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var C = null, cache = null, listeners = [], state = {values: {}, names: {}, basis: {mode: "default"}, session: false};
 
-  function readJSON(store, key) { try { return JSON.parse(store.getItem(key) || "null"); } catch (e) { return null; } }
-  function writeJSON(store, key, value) { try { store.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  /* store: "localStorage" or "sessionStorage", by name: with storage blocked, reading the property itself throws. The page
+   * still works for the visit with the standard league (JEG-2171). */
+  function readJSON(store, key) { try { return JSON.parse(window[store].getItem(key) || "null"); } catch (e) { return null; } }
+  function writeJSON(store, key, value) { try { window[store].setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
 
   function normalizeEntry(entry) {
     var VL = window.DDFValueLink;
@@ -295,7 +297,7 @@
   // JEG-1539 (review of PR #1345): a chat link's league (sessionStorage ddf:league, LINK-FORMAT settings) prices every
   // engine page in the tab the same way, for the visit only, so Values / Learn / Build agree with Team and Find.
   function chatLeague() {
-    var st = readJSON(sessionStorage, "ddf:league");
+    var st = readJSON("sessionStorage", "ddf:league");
     var s = st && st.settings;
     if (!s || ["standard", "half_ppr", "ppr"].indexOf(s.scoring) < 0 || !Array.isArray(s.slots) || s.slots.length !== 6) return null;
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
@@ -356,7 +358,7 @@
       try { sessionStorage.removeItem(LINK_KEY); } catch (e) { /* nothing stored */ }
       stripLinkContext();
     }
-    writeJSON(localStorage, OV_KEY, {v: 2, basis: state.basis, values: state.values, names: state.names});
+    writeJSON("localStorage", OV_KEY, {v: 2, basis: state.basis, values: state.values, names: state.names});
   }
   function stripLinkContext() {
     var q = location.hash.indexOf("?");
@@ -374,14 +376,14 @@
     mirror();
   }
   function load() {
-    var saved = readJSON(localStorage, OV_KEY);
+    var saved = readJSON("localStorage", OV_KEY);
     state.values = {}; state.names = {}; state.basis = {mode: "default"}; state.session = false;
     if (saved && (saved.v === 1 || saved.v === 2) && saved.values && typeof saved.values === "object") {
       Object.keys(saved.values).forEach(function (k) { var e = normalizeEntry(saved.values[k]); if (e !== null) state.values[k] = e; });
       state.names = saved.names && typeof saved.names === "object" ? saved.names : {};
       if (saved.v === 2) state.basis = cleanBasis(saved.basis);
     }
-    var link = readJSON(sessionStorage, LINK_KEY);
+    var link = readJSON("sessionStorage", LINK_KEY);
     if (link && typeof link === "object") {
       state.session = true;
       if (link.ours) { state.basis = {mode: "default"}; state.values = {}; }
@@ -401,13 +403,13 @@
     try { link = VL.readValueContext(params); } catch (e) { return false; }
     if (!link || !link.present || (link.complete && link.unread && link.unread.length)) return false;
     var sig = (link.complete ? "full:" : "") + (link.basisText || "") + "|" + (link.ovText || "");
-    var stored = readJSON(sessionStorage, LINK_KEY);
+    var stored = readJSON("sessionStorage", LINK_KEY);
     if (stored && stored.sig === sig) return false;   // already applied in this tab (load() restored it)
     state.session = true;
     if (link.complete) state.values = {};
     if (link.basis || link.complete) state.basis = cleanBasis(link.basis || {mode: "default"});
     if (link.overrides) Object.keys(link.overrides).forEach(function (k) { var e = normalizeEntry(link.overrides[k]); if (e !== null) state.values[k] = e; });
-    writeJSON(sessionStorage, LINK_KEY, {sig: sig, basis: state.basis, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: sig, basis: state.basis, values: state.values, replace: true});
     return true;
   }
   // A redesign chat link (#s=...) carries overrides by name; site.js moves them into 'ddf:overrides' when it arrives.
@@ -428,7 +430,7 @@
     });
     if (!Object.keys(values).length) return false;
     state.values = values; state.names = labels; state.session = true;
-    writeJSON(sessionStorage, LINK_KEY, {sig: "s:" + location.hash.length, basis: state.basis, values: state.values, replace: true});
+    writeJSON("sessionStorage", LINK_KEY, {sig: "s:" + location.hash.length, basis: state.basis, values: state.values, replace: true});
     return true;
   }
   var overrides = {
@@ -458,11 +460,12 @@
 
   /* ---- league rosters (read-only from the live League tab) ---- */
   function league() {
-    var data = readJSON(localStorage, WS_KEY);
+    var data = readJSON("localStorage", WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var teams = ws.teams.map(function (t, i) {
+      t = t || {};   // a damaged saved league still loads
       return {id: String(t.id), name: String(t.name || ("Team " + (i + 1))),
         keys: new Set((t.entries || []).filter(function (e) { return e && e.key !== undefined && e.key !== null; }).map(function (e) { return String(e.key); }))};
     });
@@ -547,14 +550,14 @@
     var projections = inUse("ddf_value_projections", PROJECTION_NAMES), charts = inUse("ddf_value_charts", CHART_NAMES);
     var named = "the projections" + (projections.length ? " (" + projections.join(", ") + ")" : "");
     // JEG-2174: the one source whose number outlasts its list.
-    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops him" : "";
+    var kept = projections.indexOf("Razzball") >= 0 ? ", and Razzball’s last number counts for 3 days after it drops a player" : "";
     var text = {
       exception: "Right now " + (readerBasis ? "the default" : "it") + " is the average of the projections instead" + why,
       method: "Right now our method uses the average of " + named + why,
       pie: "Right now it splits across the projections instead" + why,
       weights: "Right now DDF Value uses the projections’ weights" + why,
       nochart: "Right now no trade chart is in DDF Value" + why,
-      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for him" + kept + ". If we hold a projection back, it is left out of the average.",
+      missing: "Right now DDF Value uses projections: one that does not project a player counts as 0 for that player" + kept + ". If we hold a projection back, it is left out of the average.",
       basis: "Right now the default is the average of " + named + " instead" + why,
       learn: "DDF Value is based on projections right now. Where these pages describe trade charts feeding DDF Value, the projections do that job until two charts publish again."
     };
@@ -571,16 +574,17 @@
   }
 
   var ready = new Promise(function (resolve, reject) {
-    var started = Date.now();
+    var last = Date.now(), waited = 0;   // time the page was awake: a suspended tab does not use up the minute
     (function wait() {
       var c = window.TradeValueCurveControls;
       if (c && c.isReady && c.isReady()) { C = c; return resolve(c); }
-      if (Date.now() - started > 60000) return reject(new Error("The value engine did not load."));
+      var now = Date.now(); waited += Math.max(0, Math.min(now - last, 2000)); last = now;
+      if (waited > 60000) return reject(new Error("The value engine did not load."));
       setTimeout(wait, 60);
     })();
   }).then(function (c) {
     defaults = JSON.stringify(snapshot());
-    applySaved(readJSON(localStorage, LEAGUE_KEY));
+    applySaved(readJSON("localStorage", LEAGUE_KEY));
     var chat = chatLeague();
     if (chat) applyVisit(chat);
     var visit = hashLeague();   // an explicit link on this address wins over the tab's chat league
@@ -599,7 +603,7 @@
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON(localStorage, LEAGUE_KEY) || JSON.parse(defaults)); changed(); }
+      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults)); changed(); }
     });
     build();
     mirror();

@@ -90,24 +90,53 @@ FETCH_SHARE_SHIM = r"""  <script>
   (function () {
     var nativeFetch = window.fetch && window.fetch.bind(window);
     if (!nativeFetch) return;
-    var shared = new Map();
+    var shared = new Map();  // key: {p: Promise<Response>}
+    var failed = {};         // keys whose last request broke: the next one skips the browser cache
+    // A broken request must not answer the next caller: drop it, unless a newer one already took its place.
+    function forget(key, entry) {
+      if (shared.get(key) !== entry) return;
+      shared.delete(key);
+      failed[key] = true;
+    }
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       if (method !== "GET" || !/\.json(\?|$)/.test(url)) return nativeFetch(input, init);
       var key = new URL(url, document.baseURI).href;
       if (!shared.has(key)) {
-        var request = nativeFetch(key).catch(function (error) { shared.delete(key); throw error; });
-        shared.set(key, request);
+        var fresh = { p: null };
+        // "reload": Chrome holds a second request for an address while the first one still hangs, unless it skips the cache.
+        fresh.p = (failed[key] ? nativeFetch(key, { cache: "reload" }) : nativeFetch(key)).then(
+          function (response) {
+            if (!response.ok) { forget(key, fresh); return response; }
+            // The headers came, but the connection can still drop partway through the file.
+            response.clone().blob().then(function () { delete failed[key]; }, function () { forget(key, fresh); });
+            return response;
+          },
+          function (error) { forget(key, fresh); throw error; }
+        );
+        shared.set(key, fresh);
       }
+      var entry = shared.get(key);
       var signal = init && init.signal;
-      var mine = shared.get(key).then(function (response) { return response.clone(); });
+      var mine = entry.p.then(function (response) { return response.clone(); });
       if (!signal) return mine;
       return new Promise(function (resolve, reject) {
-        var abort = function () { reject(new DOMException("The operation was aborted.", "AbortError")); };
+        var done = false;
+        var abort = function () {
+          // Before the done check: a timeout while the file is arriving comes after done is set.
+          // Callers already waiting on this request keep it; only later calls make a new one.
+          forget(key, entry);
+          if (done) return;
+          done = true;
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        };
         if (signal.aborted) return abort();
-        signal.addEventListener("abort", abort, {once: true});
-        mine.then(resolve, reject);
+        signal.addEventListener("abort", abort, { once: true });
+        mine.then(
+          function (r) { if (!done) { done = true; resolve(r); } },
+          function (e) { if (!done) { done = true; reject(e); } }
+        );
       });
     };
   })();

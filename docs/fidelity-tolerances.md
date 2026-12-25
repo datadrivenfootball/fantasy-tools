@@ -36,8 +36,10 @@ site.
 **When holds start and end.** When a hold starts, ends or changes stage, the
 pulse dispatches the chain. The chain's completion re-runs the pulse, which
 sees the same holds, so the cycle stops there. A change of level (amber to red)
-or scope for the same reason dispatches it too (JEG-2183). A hold lasts while
-the pulse reports it.
+or scope for the same reason dispatches it too (JEG-2183). So does a red that
+repeats on a build from a later save, because the hold covers only the save it
+measured (JEG-2184). A rebuild of the same save, an amber hold and a hold with
+no measured save do not. A hold lasts while the pulse reports it.
 
 **Two owners on one source (JEG-2182).** The chain, the value check and the
 pulse share one field, `validationHold`, and the strictest hold stands: red

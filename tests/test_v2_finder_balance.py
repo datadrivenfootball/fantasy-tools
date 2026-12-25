@@ -156,7 +156,7 @@ MUTANTS = {
     "over rule one early": ("have > e.hi + 1 ? \"over\"", "have > e.hi ? \"over\""),
     "partial roster judged": ("includes(r.pos)).length >= slots &&", "includes(r.pos)).length >= 0 &&"),
     "market view reads fundamentals": ("r.values && finite(r.values[valueKey]) && r.values[valueKey] >= USABLE_MIN", "r.values && finite(r.values.ddf_value) && r.values.ddf_value >= USABLE_MIN"),
-    "throw-ins not wired into the search": ("const step = balanceCounts(work, balanceMine, balanceTheirs, balanceShape, ourKey, keys);", "const step = {balanced: false};"),
+    "throw-ins not wired into the search": ("const step = balanceCounts(work, balanceMine, balanceTheirs, balanceShape, ourKey, keys, offSpot);", "const step = {balanced: false};"),
     "throw-in may be a starter": ("&& !starterKeys.has(String(r.player_key)) && priced(r)", "&& priced(r)"),
     "only one throw-in added": ("while (work.give.length !== work.receive.length) {", "while (work.give.length < 1 && work.give.length !== work.receive.length) {"),
     "sentence drops the lineup": ("const value = sums ?", "const value = false ?"),

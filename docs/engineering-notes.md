@@ -136,6 +136,44 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - The JEG-1539 swap dropped the K/DEF steppers; JEG-1632 restored them on settings.html. Link format: `settings.kdef: [k, def]` in the JSON body, written only when not [1, 1] (absent = 1 and 1), so old links and 1/1 leagues keep their exact token. `DDF.link.kdefSlots(settings)` -> `{K, DST}` is the one mapping; every adapter (ddf-league.js toEngine, ddf-engine.js chat league, connect-entry.js, legacy-routes.js, team.html) uses it. Sleeper imports `K` and `DEF` roster positions.
 - A whole league's settings (a link) with no kdef means 1 K and 1 DEF, so a link league resets K/DST; a partial engine apply without K/DST leaves them alone.
 
+## Open roster spots: who holds one, and who gave the roster size (2026-12-24, JEG-1759 / JEG-2167 / JEG-2141)
+- `DDF.find.openSpots` (`app/next/find-engine.js`) = roster size less the lines my team holds. `team.notHeld`
+  (`ddf-league.js`) takes out IR and taxi players and kicker lines read twice. Nothing else on a page reads `slot`: values,
+  starters, totals and tiers count IR and taxi players like any other.
+- `notHeld` is worked out last, in `ddf-league.js build()`: the players still on the team that are in `team.offSpot`, plus the
+  unmatched lines that hold no spot. A roster move changes the players only, so the lines are counted as read. A move that
+  drops an IR or taxi player also takes them off `offSpot`: added back later, they hold a spot (JEG-1773).
+- `DDF.league.current().sizeKnown` says whether the league (an import's lineup, or a paste that showed the whole lineup) or
+  the reader (a changed spot count) gave the size. It is false for the standard 16 spots nobody changed, even after the
+  reader confirms them with "Looks right" (a 15-spot reader clicks through too), and for a link, even one with its own
+  settings (its teams carry no K or DEF). Then an open spot shows only when my roster is smaller than the one at least a quarter of the teams stay
+  at or under. Counts alone cannot tell a full 15 beside rivals with an IR player from a 15 in a 16-spot league, so the
+  card names a drop (kept on purpose, 2026-12-25).
+- What that costs when `sizeKnown` is false: some real open spots are hidden. In the review's simulation of PR #2807, 3 to
+  30% of them with 5% of teams a player short and no IR players (27 to 70% with IR players in a 15-spot league), and 48 to
+  82% in 15-spot leagues with 20% of teams short. A full roster read as open falls from up to 48% to at most 7%.
+- The saved copy keeps the spot counts the import or paste gave as `rosterRead` (`setup-entry.js bridge`), so a returning
+  reader gets the same `sizeKnown`. A league saved before that has none and is judged on its settings: at the standard 16
+  spots it takes the strict rule until it is entered again. It also holds no IR or taxi marks until then.
+- Who is on IR or taxi (`slot` on a stored player) comes from the Sleeper import (`reserve`, `taxi`), the ESPN import
+  (lineup slot 21) and, since JEG-2198, a pasted page whose rows print labels: `league-paste.js markReserve`, run after the
+  match. The shared `roster-paste.js extractPlayers` still gives every player `slot: ""`; it is not the place to change this,
+  the old shell and the one-team reader use it too. "IR" is also an injury status, so a team is marked only when every player
+  read on it has a label on its own line or on the line right above, and IR or NA right under a player's own line is that
+  player's status, never the next row's label. A paste without labels marks nobody.
+- A player on IR or taxi is never the drop of a pickup, because dropping one frees no spot (JEG-2196): `team.offSpot` ->
+  `entriesOf` -> `pickups` -> `waivers.js dropRanking`, and the suggested drop in Build a Trade. With no spot free and nobody
+  else to drop, the pickup is left out of the results.
+- Nor is one a trade's throw-in (JEG-2200): `DDF.find.offSpotKeys(teams)` -> `searchPartner` opts -> `finder.js findTrades`
+  `opts.offSpot`. The team that receives more players adds its cheapest active bench player instead, and an IR player worth
+  0.0 everywhere is no package's extra player. One with a value is still offered as a player to trade, although sending them
+  frees no spot. Callers that pass no `offSpot` (connector, league view) get the same results as before.
+- The saved copy keeps the lines that matched no player as `unlisted` (JEG-2197); each holds a spot. A league saved before
+  that uses the paste's `provenance.unresolved`, or none. On Edit teams, a player added by hand takes over the line that has
+  their full name. Adding anyone else, or editing a league that only has the count, leaves it alone: "added the missing
+  player, dropped another" and "dropped one, added another" leave the same roster size, so the page may hide a real open spot
+  but never shows one on a full roster. A new paste clears it.
+
 ## Build a Trade must read the league and the waiver list the workspace pages read (2026-11-13, JEG-1633)
 
 - Symptom (Jeremy, live, phone): "Evaluate pickup" on a Waivers Best add card opened Build a Trade in Add from waivers + My league showing "No rosters entered yet" and the "Add your roster" lock card.

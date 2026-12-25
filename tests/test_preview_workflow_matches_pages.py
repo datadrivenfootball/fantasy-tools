@@ -42,7 +42,9 @@ WORKFLOW_GUARDS = ("python3 -m unittest tests.test_validate_shards "
                    "tests.test_deploy_gate_unconditional tests.test_ci_speedup_workflows")
 SHARD_COMMANDS = ["make reference", "make sync", "make test-core-shard-${{ matrix.shard }}"]
 # JEG-1923: the one intended difference. PR checks build and test the PR's code on
-# the pinned data snapshot; production (pages.yml) always builds live data.
+# the pinned data snapshot; production (pages.yml `build`) always builds live data.
+# JEG-1882: pages.yml's validate-shard publishes nothing, so its code tests use the
+# snapshot like the PR shards. It may appear there and nowhere else in pages.yml.
 SNAPSHOT_COMMAND = "python3 tests/use_data_snapshot.py --apply"
 
 
@@ -101,8 +103,8 @@ def check_preview(preview_text, pages_text):
         return ["pages.yml must have a build job"]
     p_steps = build_steps(pages_build)
     v_steps = build_steps(build)
-    if SNAPSHOT_COMMAND in pages_text:
-        problems.append("pages.yml must never apply the PR-gate data snapshot "
+    if "use_data_snapshot" in pages_text.replace(job(pages_text, "validate-shard") or "", ""):
+        problems.append("pages.yml must never apply the PR-gate data snapshot outside validate-shard "
                         "(production builds and checks live data)")
     v_cmds = [c for c, _ in v_steps]
     if SNAPSHOT_COMMAND not in v_cmds or "make sync" not in v_cmds or \
@@ -141,8 +143,7 @@ def check_preview(preview_text, pages_text):
         # allowing only the intentional difference in checkout's commit expression.
         normalized = lambda text: [normalize_step(b).replace(
             "${{ github.event.pull_request.head.sha || github.sha }}", "${{ github.sha }}")
-            for b in steps(text) if "name: Recheck PR state before expensive work" not in b
-            and SNAPSHOT_COMMAND not in b]
+            for b in steps(text) if "name: Recheck PR state before expensive work" not in b]
         if normalized(preview_shard) != normalized(pages_shard):
             problems.append("preview and pages shard steps differ")
     if not re.search(r"^  pull_request:\s*$", preview_text, re.M):
@@ -199,7 +200,10 @@ def shard_problems(preview_text, name="preview-shard"):
         problems.append(f"{name} must set fail-fast: false")
     if not re.search(r"^        shard: \[\d", shard, re.M):
         problems.append(f"{name} must have a shard matrix")
-    expected = ([SNAPSHOT_COMMAND] if name == "preview-shard" else []) + SHARD_COMMANDS
+    # The step must run in the shard job, and the shard must upload nothing that could be published.
+    expected = [SNAPSHOT_COMMAND] + SHARD_COMMANDS
+    if "upload-artifact" in shard:
+        problems.append(f"{name} must not upload an artifact (it is built on the pinned snapshot)")
     if [c for c, _ in build_steps(shard)] != expected:
         problems.append(f"{name} commands must be {expected}, "
                         f"got {[c for c, _ in build_steps(shard)]}")
@@ -249,8 +253,20 @@ def check_full_suite(text):
         problems.append("full-suite.yml must accept workflow_dispatch")
     if not re.search(r"^\s+make test-unit\s*$", text, re.M):
         problems.append("full-suite.yml must run make test-unit")
-    if not re.search(r"^    continue-on-error: true$", text, re.M):
-        problems.append("the full-suite job must keep job-level continue-on-error")
+    for name in ("full-suite", "test-core-live"):
+        if not re.search(r"^    continue-on-error: true$", job(text, name) or "", re.M):
+            problems.append(f"the {name} job must keep job-level continue-on-error")
+    # JEG-1882: test-core's one live-data run; everywhere else it reads the pinned snapshot.
+    live = job(text, "test-core-live") or ""
+    code = "".join(line for line in live.splitlines(True) if not line.lstrip().startswith("#"))
+    required = ("          python3 tests/run_suite.py test-core\n", "          make reference\n          make sync\n",
+                "        shard: [1, 2, 3, 4, 5]\n", "          RUN_SUITE_SHARD_COUNT: 5\n",
+                "          RUN_SUITE_SHARD_INDEX: ${{ matrix.shard }}\n", "      fail-fast: false\n")
+    if (any(line not in code for line in required) or re.search(r"^\s+(- )?if:", code, re.M)
+            or re.search(r"use_data_snapshot|DDF_NOW|permissions:", code)):
+        problems.append("full-suite.yml must run test-core on live data (test-core-live)")
+    if re.search(r":\s*write\b", text):
+        problems.append("full-suite.yml must stay read-only")
     return problems
 
 
@@ -315,7 +331,44 @@ class PreviewMatchesPagesTest(unittest.TestCase):
 
     def test_production_applying_the_snapshot_is_caught(self):
         pages = PAGES.replace("      - run: make sync\n",
-                              f"      - run: {SNAPSHOT_COMMAND}\n      - run: make sync\n")
+                              f"      - run: {SNAPSHOT_COMMAND}\n      - run: make sync\n", 1)
+        self.assertNotEqual(PAGES, pages)
+        problems = check_preview(PREVIEW, pages)
+        self.assertTrue(any("pages.yml must never apply" in p for p in problems), problems)
+
+    def test_main_shards_use_the_snapshot_and_upload_nothing(self):
+        # JEG-1882: without the snapshot, a held source turned main's code tests red.
+        block = ("      - name: Pinned data snapshot (PR gate, JEG-1923)\n"
+                 f"        run: {SNAPSHOT_COMMAND}\n")
+        self.assertEqual(PAGES.count(block), 1)
+        problems = check_preview(PREVIEW, PAGES.replace(block, ""))
+        self.assertTrue(any("validate-shard commands must be" in p for p in problems), problems)
+        shard_run = "      - run: make test-core-shard-${{ matrix.shard }}\n"
+        uploads = PAGES.replace(shard_run, shard_run + "      - uses: actions/upload-artifact@v4\n")
+        self.assertNotEqual(PAGES, uploads)
+        problems = check_preview(PREVIEW, uploads)
+        self.assertTrue(any("must not upload an artifact" in p for p in problems), problems)
+
+    def test_test_core_keeps_one_live_data_run(self):
+        run = "          python3 tests/run_suite.py test-core\n"
+        self.assertEqual(FULL_SUITE.count(run), 1)
+        at = FULL_SUITE.index("\n  test-core-live:\n")
+        head, live = FULL_SUITE[:at], FULL_SUITE[at:]
+        for old, new in ((run, "          true\n"), (run, f"          {SNAPSHOT_COMMAND}\n" + run),
+                         (run, "          # python3 tests/run_suite.py test-core\n"),
+                         ("[1, 2, 3, 4, 5]", "[1, 2, 3, 4]"), ("SHARD_COUNT: 5", "SHARD_COUNT: 6"),
+                         ("          RUN_SUITE_SHARD_INDEX: ${{ matrix.shard }}\n", ""),
+                         ("          make sync\n", ""), ("      fail-fast: false\n", ""),
+                         ("    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    if: false\n"),
+                         (run, "          export DDF_NOW=2026-12-06\n" + run)):
+            with self.subTest(old=old, new=new):
+                self.assertIn(old, live)
+                self.assertTrue(any("test-core on live data" in p for p in check_full_suite(head + live.replace(old, new, 1))))
+        self.assertTrue(any("read-only" in p for p in check_full_suite(FULL_SUITE.replace("contents: read", "contents: write"))))
+
+    def test_the_deploy_job_applying_the_snapshot_is_caught(self):
+        step = "      - uses: actions/download-artifact@v4\n"
+        pages = PAGES.replace(step, f"      - run: {SNAPSHOT_COMMAND} --force\n" + step)
         self.assertNotEqual(PAGES, pages)
         problems = check_preview(PREVIEW, pages)
         self.assertTrue(any("pages.yml must never apply" in p for p in problems), problems)

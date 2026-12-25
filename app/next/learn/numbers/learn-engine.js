@@ -199,7 +199,8 @@
 
     var startSlots = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX'].reduce(function (t, k) { return t + (settings.roster[k] || 0); }, 0);
     var pie = finite(vp.pie);
-    var perSlot = pie !== null && settings.teams && startSlots ? pie / (settings.teams * startSlots) : null;
+    // JEG-1745: the pie is 200 per team by default (budget x teams).
+    var perTeam = pie !== null && settings.teams ? pie / settings.teams : null;
 
     var srcMeta = {};
     SOURCES.forEach(function (s) {
@@ -225,7 +226,7 @@
       settings: settings,
       meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
         ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
-      pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
+      pie: pie, perTeam: perTeam !== null && Math.abs(perTeam - Math.round(perTeam)) < 1e-6 ? Math.round(perTeam) : perTeam,
       startSlots: startSlots,
       family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
@@ -588,10 +589,19 @@
     var b = C.getBasis ? C.getBasis() : null;
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
+  /* JEG-1774: when assets/comparison-sources-data.json cannot be fetched, the engine never becomes ready and
+     ddf-engine.js gives up only after 60 seconds. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
+     that rejects the moment the detail asset has exhausted all its attempts. We race it against E.ready so the
+     error box appears immediately — no polling timer, no multiple-timer risk from repeated load() calls. */
+  function readyOrDataFailure(ready) {
+    var P = window.TradeValueProductData;
+    var fail = P && P.detailFailed ? P.detailFailed : null;
+    return fail ? Promise.race([ready, fail]) : ready;
+  }
   function load(settings) {
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return boot().then(function (E) { return E.ready; }).then(function (C) {
+    </public>*/return boot().then(function (E) { return readyOrDataFailure(E.ready); }).then(function (C) {
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);

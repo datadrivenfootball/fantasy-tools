@@ -997,6 +997,54 @@ class SleeperTeamsFromRosters(unittest.TestCase):
         self.assertEqual([t["name"] for t in self.out["noRosters"]["teams"]], [f"Team {i}" for i in range(1, 13)])
 
 
+class DraftOrderImport(unittest.TestCase):
+    """JEG-1959: the snake order is used only when it covers every team; otherwise the note says why."""
+
+    ROSTERS = [{"roster_id": 3, "owner_id": "u3"}, {"roster_id": 1, "owner_id": "u1", "co_owners": ["c1"]}, {"roster_id": 2, "owner_id": None}]
+
+    def sleeper(self, draft, rosters=None):
+        lg = {"league_id": "1", "total_rosters": 3, "roster_positions": ["QB"], "scoring_settings": {}}
+        return _run(f"process.stdout.write(JSON.stringify(DL.fromSleeper({json.dumps(lg)},[],{json.dumps([draft] if draft else [])},"
+                    f"{json.dumps(self.ROSTERS if rosters is None else rosters)}).draft))")
+
+    def test_sleeper_order_by_user_and_roster(self):
+        # teams are in roster order (1, 2, 3); roster 2 has no owner, so only slot_to_roster_id places it
+        full = self.sleeper({"type": "snake", "settings": {"reversal_round": 3}, "draft_order": {"u3": 1, "u1": 2}, "slot_to_roster_id": {"1": 3, "2": 1, "3": 2}})
+        self.assertEqual(full, {"type": "snake", "order": [2, 0, 1], "reversal": True, "note": ""})
+        co = self.sleeper({"type": "snake", "settings": {}, "draft_order": {"c1": 1, "u3": 2, "u2": 3}},
+                          [{"roster_id": 1, "owner_id": "u1", "co_owners": ["c1"]}, {"roster_id": 2, "owner_id": "u2"}, {"roster_id": 3, "owner_id": "u3"}])
+        self.assertEqual((co["order"], co["reversal"]), ([0, 2, 1], False))
+
+    def test_sleeper_without_a_usable_order(self):
+        for draft, note in (({"type": "snake", "settings": {}, "draft_order": None}, "not set on Sleeper yet"),
+                            ({"type": "snake", "settings": {}, "draft_order": {"u3": 1, "u1": 2}}, "does not cover every team"),
+                            ({"type": "snake", "settings": {}, "draft_order": {"u3": 1, "u1": 1}, "slot_to_roster_id": {"2": 1, "3": 1}}, "does not cover every team"),
+                            ({"type": "linear", "settings": {}, "draft_order": {"u3": 1}}, "linear draft"),
+                            ({"type": "auction", "settings": {"budget": 200}}, ""), (None, "")):
+            with self.subTest(note=note):
+                got = self.sleeper(draft)
+                self.assertIsNone(got["order"])
+                self.assertIn(note, got["note"])
+        odd = self.sleeper({"type": "snake", "settings": {"reversal_round": 5}, "slot_to_roster_id": {"1": 1, "2": 2, "3": 3}})
+        self.assertEqual((odd["order"], odd["reversal"]), ([0, 1, 2], False))
+        self.assertIn("reverses round 5", odd["note"])
+
+    def espn(self, draft):
+        js = {"id": 9, "settings": {"draftSettings": draft}, "teams": [{"id": 4, "location": "A"}, {"id": 7, "location": "B"}, {"id": 1, "location": "C"}]}
+        return _run(f"process.stdout.write(JSON.stringify(DL.fromEspn({json.dumps(js)}).draft))")
+
+    def test_espn_order(self):
+        self.assertEqual(self.espn({"type": "SNAKE", "orderType": "MANUAL", "pickOrder": [1, 4, 7]}), {"type": "snake", "order": [2, 0, 1], "reversal": False, "note": ""})
+        # drawn when the draft starts: until then pickOrder is a placeholder
+        drawn = self.espn({"type": "SNAKE", "orderType": "DRAFT_START", "pickOrder": [1, 4, 7]})
+        self.assertIsNone(drawn["order"])
+        self.assertIn("when the draft starts", drawn["note"])
+        for bad in ([], [1, 4], [1, 4, 4], [1, 4, 99], None):
+            got = self.espn({"type": "SNAKE", "orderType": "MANUAL", "pickOrder": bad})
+            self.assertEqual((got["order"], got["note"]), (None, "The draft order is not set on ESPN yet."), bad)
+        self.assertEqual(self.espn({"type": "AUCTION"}), {"type": "auction", "order": None, "reversal": False, "note": ""})
+
+
 class UnappliedScoringIsListed(unittest.TestCase):
     """Bonuses are read and listed as not applied, never dropped without a word; TE premium is applied (JEG-1838)."""
 

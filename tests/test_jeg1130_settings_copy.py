@@ -6,7 +6,8 @@
   * League names the reader's side "Your team" / "Your fit", not "Our" (Jeremy, 2026-10-30 6:29 PM CT, A);
   * copy refers to a generic player as "this player" or "they", never "he" (Jeremy, 2026-10-29 9:21 PM CT,
     audit decision 10, on JEG-1130): Overrides, the player-search empty states, the league levels note, the
-    Waivers legend, the audit glossary rows and the values explainer's prose.
+    Waivers legend, the audit glossary rows and the values explainer's prose. JEG-2187 adds the reader pages (PAGES):
+    their inline scripts and long HTML hold copy that STRINGS cannot cut out, so every line but the comments is read.
 
 Only copy is checked: comments in the scripts don't count. v2.js and shell.html (locked by JEG-1137 and
 JEG-1263), curve-widget.js and value-model.js (hot files) and values-fieldnotes.js (JEG-1265) are a later slice.
@@ -14,6 +15,7 @@ Discrimination: test_checks_fail_on_broken_builds restores each old string in a 
 """
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -21,6 +23,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("app/v2/overrides.js", "app/v2/league.js", "app/v2/waivers.js", "app/v2/finder.js",
          "app/v2/audit-pie.js", "app/values-explainer/template.html")
+PAGES = ("app/next/learn.html", "app/next/learn/numbers/numbers.js", "app/next/values.html", "app/next/values-search.js",
+         "app/next/values-buysell.js", "app/next/team.html", "app/next/partners.html", "app/next/explore.html",
+         "app/next/ddf-engine.js", "app/next/settings.html", "app/next/setup.html",
+         "app/next/teams.html", "app/next/connect.html", "app/next/waivers.html", "app/next/find.html", "app/next/site.js",
+         "app/next/build.html", "app/next/build-trade.js", "app/next/build-offer.js", "app/next/find-page.js",
+         "app/next/research/trade-value-audit.html", "app/next/research/trade-value-audit.js")
+PAGE_COMMENT = re.compile(r"<!--(?!<public>).*?-->|/\*(?!</?(?:public|private)>).*?\*/|(?m:(?:^|(?<=[\s;{}),]))//(?!/)[^\n]*$)", re.S)
 COMMENT = re.compile(r"(?m)(^|\s)//.*$")
 # A quoted copy string: "...", `...` or HTML text between tags. Comments are stripped first.
 STRINGS = re.compile(r'"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`|>([^<>]+)<')
@@ -32,7 +41,7 @@ RETIRED = {
 }
 # A bare "Our" inside a template's ${...} (the summary columns and filter rules) isn't a whole copy string.
 RETIRED_SOURCE = {"app/v2/league.js": [re.compile(r'"Our"')]}
-HE = re.compile(r"\b(he|him|his)\b", re.I)
+HE = re.compile(r"\b(he|him|his|himself)\b", re.I)
 # Each must be present: the new wording, so a revert that drops the sentence also fails.
 PRESENT = {
     "app/v2/overrides.js": ['{id: "default", text: "Default DDF Value"}', 'text: "Use the default DDF Value"',
@@ -74,6 +83,13 @@ def check(src: dict[str, str]) -> list[str]:
     return errors
 
 
+def check_pages(sources: dict[str, str]) -> list[str]:
+    """Every he/him/his outside a comment on the reader pages."""
+    return [f"{path} calls a generic player {m.group(0)!r}: {text[max(0, m.start() - 60):m.end() + 30]!r}"
+            for path, raw in sources.items()
+            for text in [PAGE_COMMENT.sub(" ", raw)] for m in HE.finditer(text)]
+
+
 MUTANTS = {
     "Use our methodology": ("app/v2/overrides.js", 'text: "Use the default DDF Value"', 'text: "Use our methodology"'),
     "preset label": ("app/v2/overrides.js", 'text: "Default DDF Value"}', 'text: "Our methodology"}'),
@@ -112,6 +128,37 @@ class SettingsCopyGlossaryTests(unittest.TestCase):
                 self.assertIn(old, s[target], f"mutant {name!r} no longer applies")
                 s[target] = s[target].replace(old, new, 1)
                 self.assertTrue(check(s), f"checks passed on a build with: {name}")
+
+    def pages(self):
+        return {name: (ROOT / name).read_text(encoding="utf-8") for name in PAGES}
+
+    def test_reader_pages_say_they(self):
+        self.assertEqual(check_pages(self.pages()), [])
+
+    def test_public_wording_says_they(self):
+        """The public build swaps in its own sentences (config/public_build/strings.json)."""
+        entries = json.loads((ROOT / "config/public_build/strings.json").read_text(encoding="utf-8"))["entries"]
+        said = [e["id"] for e in entries for k in ("find", "replace") if HE.search(PAGE_COMMENT.sub(" ", e.get(k) or ""))]
+        self.assertEqual(said, [])
+
+    def test_page_check_fails_on_the_old_wording(self):
+        for name, (old, new) in {
+            "app/next/learn.html": ("clearing it sets their start-worthy", "clearing it sets his start-worthy"),
+            "app/next/learn/numbers/numbers.js": ("no source prices this player", "no source prices him"),
+            "app/next/partners.html": ("counts them at zero", "counts him at zero"),
+            "app/next/values-search.js": ("This player has a DDF Value of 0.0", "He has a DDF Value of 0.0"),
+            "app/next/team.html": ("counts them at zero", "counts him at zero"),
+            "app/next/build-trade.js": ("— add this player`", "— add him`"),
+            "app/next/build-offer.js": ("'in return'", "'for him'"),
+            "app/next/find-page.js": ("fills in their value", "fills him in"),
+            # Public-only text sits inside an HTML comment in the source.
+            "app/next/build.html": ('<!--<public><p data-ddf-values-state role="status">', '<!--<public><p data-ddf-values-state role="status">No value for him'),
+        }.items():
+            with self.subTest(name):
+                pages = self.pages()
+                self.assertIn(old, pages[name])
+                pages[name] = pages[name].replace(old, new, 1)
+                self.assertEqual(len(check_pages(pages)), 1)
 
 
 if __name__ == "__main__":
