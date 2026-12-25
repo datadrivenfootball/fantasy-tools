@@ -113,8 +113,8 @@ These read per-input numbers and need a public version first. Each is a follow-u
 - `op=agreement` (trade Agreement labels), spec section 6 (JEG-1993).
 - `risers_fallers` (DDF Value series only, no disagreements) and `audit_values` (stays private).
 
-The public AI prompt (`config/public_build/prompts/`) lists `find_trades` among the tools; it answers "unknown tool"
-until the finder follow-up ships.
+The public AI prompts (`config/public_build/prompts/`) name only the tools in `PUBLIC_TOOL_NAMES`
+(`tests/test_public_tool_names.py`, JEG-2163). Put a tool's name back when it ships here.
 
 ## Checks
 
