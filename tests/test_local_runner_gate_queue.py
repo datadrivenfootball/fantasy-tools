@@ -246,6 +246,46 @@ class GateQueue(unittest.TestCase):
             self.assertEqual(1, p.wait(timeout=30), self._log())
         self.assertEqual(["full", "draft"], self._order(), self._log())
 
+    def test_a_slow_waiter_never_deletes_the_lock_a_draft_gate_just_took(self):
+        # Codex P1 on PR 2799: the ordinary head decides the dead holder's lock is stale, then a draft gate joins ahead,
+        # clears it and takes the lock. The first waiter's late removal must not delete the new holder's lock.
+        slow = self.tmp / "slow"
+        slow.mkdir()
+        started = self.tmp / "slow-started"
+        for tool, match in (("rm", "*gate.lock.d"), ("python3", "*flock*")):
+            f = slow / tool
+            f.write_text(f'#!/bin/sh\ncase "$*" in {match}) if [ ! -e "{started}" ]; then touch "{started}"; sleep 3; fi ;; esac\n'
+                         f'exec "{shutil.which(tool)}" "$@"\n')
+            f.chmod(0o755)
+        draft = self._commit("draft", "app/draft/a.js")
+        holder = self._sleeper()
+        self._hold_lock(holder.pid)
+        full = self._gate("full", 1, extra_bin=slow)
+        holder.kill()
+        holder.wait()
+        wait_for(started.exists, what=f"the first waiter to start clearing\n{self._log()}")
+        jumper = self._start("draft", 2, sha=draft, hold_s=5)
+        wait_for(lambda: "draft" in self._order(), timeout=2.8, what=f"the draft gate to take the lock\n{self._log()}")
+        time.sleep(4)  # the first waiter's removal has run by now, and the draft gate still holds the lock
+        self.assertIsNone(jumper.poll(), self._log())
+        self.assertEqual(["draft"], self._order(), "two gates ran at once\n" + self._log())
+        self.assertEqual(str(jumper.pid), (self.lock / "pid").read_text().strip())
+        for p in (jumper, full):
+            self.assertEqual(1, p.wait(timeout=30), self._log())
+        self.assertEqual(["draft", "full"], self._order(), self._log())
+        self.assertFalse(self.lock.exists())
+
+    def test_failed_temp_cleanup_does_not_stop_the_gate(self):
+        # Codex P2 on PR 2799.
+        failing = self.tmp / "failing-tmp-rm"
+        failing.mkdir()
+        rm = failing / "rm"
+        rm.write_text('#!/bin/sh\ncase "$*" in *"/tmp."*) exit 1 ;; esac\nexec /bin/rm "$@"\n')
+        rm.chmod(0o755)
+        gate = self._start("only", 1, extra_bin=failing, sha=self._commit("draft", "app/draft/a.js"))
+        self.assertEqual(1, gate.wait(timeout=30), self._log())
+        self.assertEqual(["only"], self._order(), self._log())
+
     def test_duplicate_submission_exits_while_waiting_or_running(self):
         holder = self._sleeper()
         self._hold_lock(holder.pid)

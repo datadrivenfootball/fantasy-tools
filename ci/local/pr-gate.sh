@@ -151,9 +151,9 @@ queue_front_if_draft_only() {
     RUN_QUEUE_FRONT=1
     log "Draft-only PR: queueing ahead of full gates"
   fi
-  rm -f "${list}"
+  rm -f "${list}" || true
 }
-queue_front_if_draft_only
+queue_front_if_draft_only || RUN_QUEUE_FRONT=0
 run_lock_acquire
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${REF}" = "HEAD" ]; then

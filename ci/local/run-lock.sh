@@ -114,8 +114,48 @@ _run_queue_head() {
   return 0
 }
 
+# Clears RUN_LOCK if it is stale: its pid is dead, or it has had no pid for 2
+# minutes (the taker died between mkdir and writing it; an empty pid file counts
+# as none). Prints the reason when it cleared the lock.
+#
+# The check and the removal are one step under flock on ${RUN_LOCK}.recover. A
+# front ticket can change the head at any moment, so two waiters can both decide
+# to clear the same dead holder; without the recheck the slower one deleted the
+# lock the faster one had just taken, and two gates ran at once (Codex P1 on PR
+# 2799). The kernel drops the flock when its process dies, so it cannot go stale.
+_run_lock_clear_stale() {
+  python3 -c '
+import fcntl, os, shutil, sys, time
+lock = sys.argv[1]
+guard = open(lock + ".recover", "a")
+fcntl.flock(guard, fcntl.LOCK_EX)
+try:
+    pid = open(os.path.join(lock, "pid")).read().strip()
+except OSError:
+    pid = ""
+try:
+    if pid:
+        try:
+            os.kill(int(pid), 0)
+            sys.exit(0)
+        except PermissionError:
+            sys.exit(0)
+        except (ProcessLookupError, ValueError, OverflowError):
+            pass
+        shutil.rmtree(lock)
+        print("pid %s is gone" % pid)
+    elif time.time() - os.stat(lock).st_mtime > 120:
+        if os.path.exists(os.path.join(lock, "pid")):
+            os.remove(os.path.join(lock, "pid"))
+        os.rmdir(lock)
+        print("no pid for 2+ minutes")
+except OSError:
+    pass
+' "${RUN_LOCK}" 2>/dev/null || true
+}
+
 run_lock_acquire() {
-  local holder ahead=0 t started
+  local holder cleared ahead=0 t started
   [ -n "${RUN_TICKET}" ] || run_queue_join
   for t in "${RUN_QUEUE}"/*; do
     if [ -e "${t}" ] && [ "${t}" \< "${RUN_TICKET}" ]; then ahead=$((ahead + 1)); fi
@@ -131,20 +171,16 @@ run_lock_acquire() {
         HOLD_RUN_LOCK=1
         break
       fi
-      # Only the head clears a stale lock, so two waiters never race to do it.
+      # Looks stale: clear it under the guard, which checks again. When nothing
+      # was cleared, fall through to the sleep, so this never spins.
       holder="$(cat "${RUN_LOCK}/pid" 2>/dev/null || echo "")"
-      if [ -z "${holder}" ] && [ -n "$(find "${RUN_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
-        # Taken but no pid for 2+ minutes: the taker died between mkdir and writing it.
-        # An empty pid file (from an older, non-atomic write) counts as no pid. On
-        # failure fall through to the sleep, so this never spins.
-        log "Removing stale ${RUN_LOCK_LABEL} (no pid for 2+ minutes)"
-        rm -f "${RUN_LOCK}/pid"
-        if rmdir "${RUN_LOCK}" 2>/dev/null; then continue; fi
-      fi
-      if [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; then
-        log "Removing stale ${RUN_LOCK_LABEL} (pid ${holder} is gone)"
-        rm -rf "${RUN_LOCK}"
-        continue
+      if { [ -n "${holder}" ] && ! kill -0 "${holder}" 2>/dev/null; } \
+          || { [ -z "${holder}" ] && [ -n "$(find "${RUN_LOCK}" -maxdepth 0 -mmin +2 2>/dev/null)" ]; }; then
+        cleared="$(_run_lock_clear_stale)"
+        if [ -n "${cleared}" ]; then
+          log "Removing stale ${RUN_LOCK_LABEL} (${cleared})"
+          continue
+        fi
       fi
     fi
     sleep "${RUN_LOCK_POLL_S}"
