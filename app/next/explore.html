@@ -203,19 +203,22 @@ function render(c) {
   if (DDF.growBars) DDF.growBars(body);
   update(false);
 }
+/* JEG-2211: the values did not load. A reader who has a league is told that, not to add one; values that come later replace it.
+   The public build says it in its [data-ddf-values-state] line. */
+function renderFailed() {
+  render(null);
+  if (!DDF.leagueMeta || !DDF.leagueMeta.info()) return;
+  const why = /*<private>*/'The values did not load. Reload the page to try again.'/*</private>*//*<public>DDF.engine.status().message</public>*/;
+  /*<private>*/$('no-league').textContent = why;/*</private>*//*<public>$('no-league').hidden = true;</public>*/
+  ddfGate([next], false, why, 'gate-reason');
+}
 $('select-all').onclick = () => { rows.forEach(r => { r.querySelector('input').checked = true; }); update(true); };
 const wrap = document.querySelector('.morewrap');
 const menuButton = wrap.querySelector('button');
 new MutationObserver(() => menuButton.setAttribute('aria-expanded', String(wrap.classList.contains('open')))).observe(wrap, {attributes: true, attributeFilter: ['class']});
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && wrap.classList.contains('open')) { wrap.classList.remove('open'); menuButton.focus(); } });
-DDF.league.ready.then(c => { render(c); DDF.league.on(render); }, e => {
-  console.error(e);
-  if (window.DDF && DDF.engine && DDF.engine.league && DDF.engine.league()) {
-    $('no-league').textContent = 'The values did not load. Reload the page to try again.';
-    $('no-league').hidden = false;
-    DDF.league.arrived.then(c => { $('no-league').hidden = true; render(c); DDF.league.on(render); }).catch(e => console.error(e));
-  } else { render(null); }
-});
+DDF.league.ready.catch(e => { console.error(e); renderFailed(); });
+DDF.league.arrived.then(c => { render(c); DDF.league.on(render); });
 })();
 </script>
 </body>

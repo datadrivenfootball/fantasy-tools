@@ -276,11 +276,13 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     if (window.DDF && DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, 'Add your league first');
   }
 
-  function renderValuesFailed() {
-    $('values-fail-note').hidden = false;
-    $('your-team').hidden = true; $('league').hidden = true;
-    document.querySelector('.next-end').hidden = true;
-    if (window.DDF && DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, 'The values did not load.');
+  /* JEG-2211: the values did not load. A reader who has a league is told that, not to add one; values that come later replace it. */
+  function renderFailed() {
+    renderEmpty();
+    if (!DDF.leagueMeta || !DDF.leagueMeta.info()) return;
+    const note = $('values-fail-note');
+    $('no-league').hidden = true; note.hidden = false;
+    if (DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, note.textContent);
   }
 
   function renderMine(c, mine) {
@@ -452,7 +454,9 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 
   function render(c) {
     cur = c;
+    $('values-fail-note').hidden = true;
     if (!c) { renderEmpty(); return; }
+    if (DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(null);
     $('no-league').hidden = true; $('your-team').hidden = false; $('league').hidden = false;
     document.querySelector('.next-end').hidden = false;
     table = DDF.league.leagueTable();
@@ -486,14 +490,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 
   document.body.classList.add('league-pending');
   const done = () => document.body.classList.remove('league-pending');
-  DDF.league.ready.then(c => { render(c); done(); DDF.league.on(render); }, e => {
-    console.error(e);
-    if (window.DDF && DDF.engine && DDF.engine.league && DDF.engine.league()) {
-      renderValuesFailed();
-      DDF.league.arrived.then(c => { $('values-fail-note').hidden = true; render(c); DDF.league.on(render); }).catch(e => console.error(e));
-    } else { renderEmpty(); }
-    done();
-  });
+  DDF.league.ready.catch(e => { console.error(e); renderFailed(); done(); });
+  DDF.league.arrived.then(c => { render(c); done(); DDF.league.on(render); });
 
   const more = document.querySelector('.morewrap'), moreButton = more && more.querySelector('button');
   if (moreButton) document.addEventListener('click', () => moreButton.setAttribute('aria-expanded', String(more.classList.contains('open'))));

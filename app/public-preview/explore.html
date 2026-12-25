@@ -198,14 +198,7 @@ const wrap = document.querySelector('.morewrap');
 const menuButton = wrap.querySelector('button');
 new MutationObserver(() => menuButton.setAttribute('aria-expanded', String(wrap.classList.contains('open')))).observe(wrap, {attributes: true, attributeFilter: ['class']});
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && wrap.classList.contains('open')) { wrap.classList.remove('open'); menuButton.focus(); } });
-DDF.league.ready.then(c => { render(c); DDF.league.on(render); }, e => {
-  console.error(e);
-  if (window.DDF && DDF.engine && DDF.engine.league && DDF.engine.league()) {
-    $('no-league').textContent = 'The values did not load. Reload the page to try again.';
-    $('no-league').hidden = false;
-    DDF.league.arrived.then(c => { $('no-league').hidden = true; render(c); DDF.league.on(render); }).catch(e => console.error(e));
-  } else { render(null); }
-});
+DDF.league.ready.then(c => { render(c); DDF.league.on(render); }, e => { console.error(e); render(null); });
 })();
 </script>
 </body>
