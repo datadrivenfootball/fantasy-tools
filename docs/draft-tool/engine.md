@@ -570,7 +570,7 @@ auction loaded nothing changes (state, link and board are byte-identical;
 `tests/test_draft_tendencies.py`, `tests/test_draft_tendencies_render.py`).
 
 - **Read:** a past results page (Yahoo, ESPN, Sleeper) through
-  `auction-paste.js`. Keeper and K/DEF prices are left out; a player the list
+  `auction-paste.js`. Keeper and K/DEF prices are not compared; a player the list
   does not know counts by the position on his line. Saved in the link as each
   position's prices (`state.tend`), at most 5 drafts. An auction with keepers
   also saves `keep: [[player key, cost]]` and, when the page lists them,
@@ -591,6 +591,9 @@ auction loaded nothing changes (state, link and board are byte-identical;
     keepers leave the room extra money; that is taken out, because the
     opponent model already inflates prices for money left. If a keeper's cost
     or market price is unknown, the known side stands for both.
+  - *Kept K or DEF (JEG-2206).* Saved as `["", cost]`. It holds no slot, and
+    its cost comes off both sides of the money, because K/DEF have no market
+    price here. A K or DEF that was sold, not kept, stays out entirely.
   - *Listed budgets.* When sales plus keepers come to more than the page's
     starting budgets, those budgets already had keeper costs taken out, so
     the costs are added back. A team listed at $0 shows the same,

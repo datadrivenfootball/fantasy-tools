@@ -508,7 +508,7 @@ if(v0){
 
 /* wait for engine then start */
 const vv=window.DDFValues;
-if(vv&&vv.ready&&typeof vv.ready.then==='function')vv.ready.then(start);
+if(vv&&vv.ready&&typeof vv.ready.then==='function')vv.arrived.then(start);   // the chart panel says so when the values do not load
 else{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start()}
 
 })();

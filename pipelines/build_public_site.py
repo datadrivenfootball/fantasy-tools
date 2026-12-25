@@ -11,7 +11,7 @@ Steps, in order (each a pure text transform; the whole build is idempotent for t
     is a comment, so the private output changes only in comment text.
  3. String table (config/public_build/strings.json), longest `find` first. Every entry pins its match count per file
     (a file it does not name pins 0); any other count fails the build.
- 4. Engine swap: the <!-- ddf-engine --> marker is dropped (no engine block, no players-data island, no preloads) and
+ 4. Engine swap: the <!-- ddf-engine --> marker becomes FETCH_SHARE_SHIM alone (no engine block, no players-data island, no preloads) and
     ddf-engine.js becomes ddf-engine-public.js.
  5. Shared root-page steps from build_root_pages: links, icon, ?v=<tag> stamps, the data version shim, the build meta.
  6. Addresses: {{public.site_url}}, {{public.tool_url}}, {{public.skill_url}}, {{public.values_url}} from the manifest (the bracket placeholder
@@ -61,6 +61,7 @@ TEXT_EXT = (".html", ".js", ".css", ".json", ".md", ".txt")
 sys.path.insert(0, str(ROOT / "pipelines"))
 from build_answers_pages import build_tag  # noqa: E402
 from build_next_preview import DATA_VERSION, LOCAL_ASSET, data_version_script  # noqa: E402
+from build_v2_page import FETCH_SHARE_SHIM  # noqa: E402
 from build_root_pages import BUILD_META, ENGINE_MARKER, ICON_BLANK, ICON_SITE, NO_REWRITE, ai_guide_html, fill_roster, rewrite_links  # noqa: E402
 from site_noindex import noindex_html  # noqa: E402
 
@@ -260,7 +261,8 @@ PLACEHOLDER = re.compile(r"\{\{public\.([a-z_]+)\}\}")
 def engine_swap(html: str, name: str) -> str:
     if html.count(ENGINE_MARKER) > 1:
         raise PublicBuildError(f"{name}: more than one {ENGINE_MARKER}")
-    html = html.replace(ENGINE_MARKER, "")
+    # JEG-2205: the shim alone, where the private build puts it before the engine: a data file that hangs is asked for again.
+    html = html.replace(ENGINE_MARKER, FETCH_SHARE_SHIM)
     return ENGINE_SCRIPT.sub('<script src="ddf-engine-public.js"', html)
 
 

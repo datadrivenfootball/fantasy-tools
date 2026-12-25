@@ -783,6 +783,38 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         self.assertEqual((saved["scoring"], saved["roster"]["QB"]), ("half_ppr", 3))
         page.context.close()
 
+    def test_add_from_waivers_with_an_unpriced_drop(self):
+        """JEG-1505: a player no source prices is worth 0.0 as the drop and as the add, and sits on the bench."""
+        from tests.test_search_everyone_render import PUBLIC_PLAYER, check_waiver_drop
+        page = self._open("build.html", qb=1)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.players().length > 100 && DDF.engine.unpriced().length", timeout=30000)   # before the values, everyone looks unpriced
+        p = page.evaluate(PUBLIC_PLAYER)
+        page.add_init_script("localStorage.removeItem('ddf.v2.workspaces')")   # no league: your roster is typed on this page
+        page.goto(self.base + "/build.html?waivers=1", wait_until="load")
+        page.wait_for_function("() => window.DDFBuild && !document.getElementById('waivers-ui').hidden", timeout=30000)
+        check_waiver_drop(self, page, p)
+
+    def test_my_league_with_an_unpriced_player(self):
+        """JEG-2218: a confirmed unpriced add joins the bench, and one already on my team is the suggested drop."""
+        from tests.test_search_everyone_render import BOARD, MY_TEAM, PUBLIC_PLAYER, check_my_league_adds_him
+        page = self._open("build.html", qb=1)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.players().length > 100 && DDF.engine.unpriced().length", timeout=30000)   # before the values, everyone looks unpriced
+        p, team = page.evaluate(PUBLIC_PLAYER), page.evaluate(MY_TEAM)
+        mine = """(() => { const w = JSON.parse(localStorage.getItem('ddf.v2.workspaces')), mine = %s, own = new Set(mine.map(p => String(p.key)));
+          w.workspaces[0].teams.forEach(t => { t.entries = t.entries.filter(e => !own.has(String(e.key))); });
+          w.workspaces[0].teams[0].entries = mine; localStorage.setItem('ddf.v2.workspaces', JSON.stringify(w)); })()"""
+        page.add_init_script(mine % json.dumps(team))
+        board = "() => window.DDFBuild && DDFBuild.state().mode === 'league' && document.querySelector('#wv-roster input:checked')"
+        page.goto(self.base + "/build.html?waivers=1", wait_until="load")
+        page.wait_for_function(board, timeout=30000)
+        check_my_league_adds_him(self, page, p)
+        page.add_init_script("sessionStorage.clear();" + mine % json.dumps(team + [p]))
+        page.goto(self.base + "/build.html?waivers=1&again=1", wait_until="load")
+        page.wait_for_function(board, timeout=30000)
+        got = page.evaluate(BOARD)
+        self.assertEqual(got["drop"], p["key"])
+        self.assertLess(got["groups"].index(p["key"]), got["groups"].index("Starters · DDF"))
+
     def test_player_names_do_not_wait_for_values(self):
         """Edit teams and Paste my league suggest every player while the values are on their way."""
         names = len(json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"])

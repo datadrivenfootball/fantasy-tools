@@ -16,6 +16,7 @@
  *
  * API: window.DDF.engine
  *   ready                 Promise<controls>, after the first build and the saved settings/overrides are applied
+ *   arrived               the same for a page that has shown its error already: resolves whenever the engine comes, never rejects
  *   controls()            window.TradeValueCurveControls (read-only use; settings go through apply)
  *   players()             page records for every priced player (see record below), cached per rebuild
  *   player(key)           one record
@@ -114,6 +115,25 @@
     var byKey = new Map(list.map(function (p) { return [p.key, p]; }));
     cache = {list: list, byKey: byKey};
     return cache;
+  }
+  /* JEG-1505: the players we hold that no chart or projection prices, by name, for search boxes and pick lists only. They
+     are not in players() or player(), so no rank, value list, league total or suggestion counts them. DDF Value is 0, as
+     the engine's search has always shown it (GL-20); why = the reason; no source has a number. */
+  function unpriced() {
+    build();
+    if (!cache.unpriced) {
+      cache.unpriced = (C.getUnpricedPlayers ? C.getUnpricedPlayers() : []).filter(function (r) { return !cache.byKey.has(String(r.player_key)); }).map(function (r) {
+        var values = Object.assign({}, r.values);
+        ["ddf_value", "ddf_value_charts", "ddf_value_projections"].forEach(function (k) { if (!finite(values[k])) values[k] = 0; });
+        var row = Object.assign({}, r, {values: values, team: r.team === "\u2014" ? "" : r.team});
+        var p = record(row, null, null);
+        ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball"].forEach(function (k) { p[k] = null; });
+        p.count = 0; p.ddf = p.base = 0; p.ov = false; p.ovSpec = null;   // a saved override on him is ignored, as before
+        p.unpriced = true; p.why = r.unpriced_reason || "No chart or projection prices this player.";
+        return p;
+      });
+    }
+    return cache.unpriced;
   }
   function changed() {
     cache = null;
@@ -573,14 +593,20 @@
     return text;
   }
 
-  var ready = new Promise(function (resolve, reject) {
-    var last = Date.now(), waited = 0;   // time the page was awake: a suspended tab does not use up the minute
+  /* After a minute `ready` rejects and the page says so, but not while a data file is still on its way (JEG-2205:
+     FETCH_SHARE_SHIM ends each one that hangs, and says how many are left), nor in the 15 seconds after the last one. An
+     engine that comes later still starts: `arrived` then resolves. */
+  var giveUp, gaveUp = false;
+  var late = new Promise(function (resolve, reject) { giveUp = reject; });
+  var begun = new Promise(function (resolve) {
+    var last = Date.now(), waited = 0, limit = 60000;   // time the page was awake: a suspended tab does not use up the minute
     (function wait() {
       var c = window.TradeValueCurveControls;
       if (c && c.isReady && c.isReady()) { C = c; return resolve(c); }
       var now = Date.now(); waited += Math.max(0, Math.min(now - last, 2000)); last = now;
-      if (waited > 60000) return reject(new Error("The value engine did not load."));
-      setTimeout(wait, 60);
+      if (window.DDFFilesLoading && window.DDFFilesLoading()) limit = Math.max(limit, waited + 15000);
+      if (!gaveUp && waited > limit) { gaveUp = true; giveUp(new Error("The value engine did not load.")); }
+      setTimeout(wait, gaveUp ? 500 : 60);
     })();
   }).then(function (c) {
     defaults = JSON.stringify(snapshot());
@@ -609,13 +635,16 @@
     mirror();
     return c;
   });
+  var ready = Promise.race([begun, late]);
   ready.catch(function (e) { console.error(e); });
+  var arrived = new Promise(function (resolve) { begun.then(resolve, function () { /* ready says so */ }); });
 
   DDF.engine = {
-    ready: ready,
+    ready: ready, arrived: arrived,
     controls: function () { return C; },
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
+    unpriced: unpriced,
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText, isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, meta: meta, league: league,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     overrides: overrides,

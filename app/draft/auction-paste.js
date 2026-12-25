@@ -44,7 +44,7 @@
 
   // players: engine rows [{player_key, name, pos, team}]. options: {budget}.
   // -> {ok, sales: [{key, name, pos, price, keeper, lineNo}], kdef: [{text,
-  //    price, keeper}], unread: [{name, price, keeper, lineNo, text}],
+  //    price, keeper, lineNo}], unread: [{name, price, keeper, lineNo, text}],
   //    teams: [{order, team, budget, lineNo}], errors: [{lineNo, text,
   //    reason}], warnings: [{lineNo, text, reason}], total, keepers}. total counts every sale, unread included.
   function parse(text, players, options) {
@@ -67,7 +67,7 @@
         seenUnread[u] = true;
         unread.push({ name: pending.unknown, price: price, keeper: isKeeper, lineNo: pending.lineNo, text: pending.text });
       } else if (pending.kdef) {
-        kdef.push({ text: pending.text, price: price, keeper: isKeeper });
+        kdef.push({ text: pending.text, price: price, keeper: isKeeper, lineNo: pending.lineNo });
       } else if (seen[pending.key]) {
         err(pending.lineNo - 1, pending.text, "sold twice: " + pending.name);
       } else {
