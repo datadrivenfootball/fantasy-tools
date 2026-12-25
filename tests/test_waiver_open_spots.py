@@ -581,6 +581,57 @@ class WaiverOpenSpotsTest(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_editing_a_saved_team_keeps_the_open_spots_right(self):
+        """JEG-2197: a returning reader edits a full 15-spot team, one of whose lines matched nobody, on teams.html.
+
+        Adding that very player by hand takes over the line, so dropping another then opens a spot. Adding anyone else, or
+        editing a league saved before the lines were kept, leaves the count alone: never an open spot on a full roster.
+        """
+        store = "JSON.parse(localStorage['ddf.v2.workspaces']).workspaces[0].teams[0]"
+        free = """() => { const on = new Set(JSON.parse(localStorage['ddf.v2.workspaces']).workspaces[0].teams.flatMap(t => t.entries.map(e => e.key)));
+          const all = DDF.engine.controls().getAllRows(), n = r => all.filter(x => x.name === r.name).length;
+          return all.filter(r => r.pos === 'WR' && !on.has(String(r.player_key)) && n(r) === 1).slice(0, 2).map(r => r.name); }"""
+        listed = "n => [...document.querySelectorAll('#tm-options option')].map(o => o.value).find(v => v.startsWith(n + ' ('))"
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for name, add, old, want in (("the player of that line", 0, False, 1), ("somebody else", 1, False, 0), ("a league saved before", 0, True, 0)):
+                    with self.subTest(added=name):
+                        record = sized_league(13)
+                        record["teams"][0]["players"].pop()
+                        for team in record["teams"]:   # the reader gives kickers and defenses a key, so the saved copy lists them
+                            for u in team["unmatched"]:
+                                u.setdefault("key", f"x:{u['pos']}:{u['line'].lower()}")
+                        record["teams"][0]["unmatched"].append({"line": "NAME WR", "pos": "", "reason": "missing"})
+                        record["pasteSettings"] = {"v": 1, "roster": dict(SIZE_15, SUPERFLEX=0)}
+                        page, errors = self._page(browser, base, "find.html", record)
+                        page.evaluate("r => { DDF.engine.apply({roster: r}); DDF.league.refresh(); }", SIZE_15)
+                        self.assertEqual(self._reload_saved(page, base), ["saved", True, 0])
+                        names = page.evaluate(free)
+                        page.evaluate("""([line, old]) => { const d = JSON.parse(localStorage['ddf.v2.workspaces']), t = d.workspaces[0].teams[0];
+                          if (old) delete t.unlisted; else if (Array.isArray(t.unlisted)) t.unlisted = t.unlisted.map(l => l.replace('NAME', line));
+                          localStorage['ddf.v2.workspaces'] = JSON.stringify(d); }""", [names[0], old])
+                        page.goto(f"{base}/teams.html", wait_until="domcontentloaded")
+                        page.wait_for_function("() => document.querySelectorAll('#tm-options option').length > 50", timeout=120000)
+                        before = page.evaluate(store)
+                        page.fill("#tm-find", page.evaluate(listed, names[add]))
+                        page.click("#tm-add")
+                        self.assertEqual(len(page.evaluate(store)["entries"]), len(before["entries"]) + 1)
+                        page.click("#tm-undo")
+                        self.assertEqual({k: v for k, v in page.evaluate(store).items() if k not in ("updatedAt", "provenance")},
+                                         {k: v for k, v in before.items() if k not in ("updatedAt", "provenance")}, "Undo puts the line back")
+                        page.fill("#tm-find", page.evaluate(listed, names[add]))
+                        page.click("#tm-add")
+                        page.click("#tm-rows button[data-remove]")
+                        page.goto(f"{base}/find.html", wait_until="domcontentloaded")
+                        page.wait_for_function(LEAGUE_READY, timeout=120000)
+                        page.wait_for_function("() => DDF.find && DDF.find.openSpots", timeout=120000)
+                        self.assertEqual(page.evaluate(SPOTS), ["saved", True, want])
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
     def test_guard_fails_without_the_strict_cap(self):
         src = (DIST / "find-engine.js").read_text()
         needle = "if (small !== null) return Math.max(0, Math.min(size, small) - mineHeld);"

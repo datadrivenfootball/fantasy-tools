@@ -70,7 +70,13 @@ test("IR as an injury status, or a page without a label on every row, marks nobo
   const labelled = two(["QB", "Jordan Love", "IR", "GB - QB", "BN", "Saquon Barkley", "PHI - RB", "BN", "CeeDee Lamb"]);   // a status on a labelled row
   assert.strictEqual(labelled.teams[0].players.length, 3);
   assert.deepStrictEqual(marks(labelled), [[], []]);
-  const slots = two(["QB", "Jordan Love", "TAXI", "Saquon Barkley", "NA", "CeeDee Lamb"]);
+  // a row without a label under a player whose status is IR or NA: the status is not that row's label
+  ["IR", "NA"].forEach(st => {
+    const gap = two(["QB", "Jordan Love", "RB", "Saquon Barkley", st, "Kyren Williams", "WR", "CeeDee Lamb"]);
+    assert.strictEqual(gap.teams[0].players.length, 4);
+    assert.deepStrictEqual(marks(gap), [[], []], st + " is Saquon Barkley's status");
+  });
+  const slots = two(["QB", "Jordan Love", "GB - QB", "TAXI", "Saquon Barkley", "PHI - RB", "NA", "CeeDee Lamb"]);
   assert.deepStrictEqual(marks(slots), [["Saquon Barkley TAXI", "CeeDee Lamb IR"], []]);
 });
 

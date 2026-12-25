@@ -73,10 +73,11 @@
           if (u.slot) e.slot = String(u.slot);
           return e;
         }));
-        /* JEG-2197: the other lines are not saved, but each still holds a roster spot (unless on IR, or a line read as a player too) */
+        /* JEG-2197: the other lines are no players, but each still holds a roster spot (unless on IR, or a line read as a player too).
+           Their text is kept so Edit teams (teams-entry.js) can tell when the reader adds one of them by hand. */
         var read = {};
         (t.players || []).forEach(function (p) { if (p && p.key && p.line) read[p.line] = 1; });
-        var unlisted = (t.unmatched || []).filter(function (u) { return !(u.reason === "kdef" && u.key) && !/^(?:IR|TAXI)/i.test(u.slot || "") && !(u.line && read[u.line]); }).length;
+        var unlisted = (t.unmatched || []).filter(function (u) { return !(u.reason === "kdef" && u.key) && !/^(?:IR|TAXI)/i.test(u.slot || "") && !(u.line && read[u.line]); }).map(function (u) { return String(u.line || ""); });
         var unresolved = (t.unmatched || []).filter(function (u) { return u.reason !== "kdef"; }).length;
         var same = oldTeams[i] && oldTeams[i].name === String(t.name).slice(0, 40) ? oldTeams[i] : null;
         var out = {id: same ? same.id : newId("team"), name: String(t.name).slice(0, 40), sourceText: "", sourceTeam: null, removed: [], entries: entries, unlisted: unlisted,

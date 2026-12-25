@@ -168,8 +168,8 @@
       if (t.id && String(t.id) === String(ws.myTeamId)) me = i;
       var list = Array.isArray(t.entries) ? t.entries : [];
       var own = rosterOf(list, ix);
-      // JEG-2197: lines that matched no player still hold a spot. unlisted (setup-entry.js) is their number; a league saved before it has the paste's own count.
-      var extra = Number.isInteger(t.unlisted) ? t.unlisted : t.provenance && t.provenance.unresolved;
+      // JEG-2197: lines that matched no player still hold a spot. unlisted (setup-entry.js) lists them; a league saved before it has the paste's own count.
+      var extra = Array.isArray(t.unlisted) ? t.unlisted.length : t.provenance && t.provenance.unresolved;
       return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length, notHeld: notHeld(list),
         unlisted: Number.isInteger(extra) && extra > 0 ? extra : 0};
     });

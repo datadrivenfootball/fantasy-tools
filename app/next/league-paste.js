@@ -234,7 +234,9 @@
   }
   /* JEG-2198: mark the players a rosters page lists on IR, taxi, reserve or NA (slot "IR" or "TAXI"; ddf-league.js notHeld).
      The label is the row's own: on the player's line or alone on the line right above. The same letters can be an injury
-     status under another player's name, so a team is marked only when every player read on it has a label. Only slot changes. */
+     status under another player's name, so IR or NA right under a player's own line is not the next row's label, and a
+     team is marked only when every player read on it has a label. Only slot changes. */
+  var STATUS_TOO = /^\s*\|?\s*(?:IR|NA)\s*\|?\s*$/i;
   var LABEL_ONLY = /^\s*\|?\s*(?:\S+|super flex)\s*\|?\s*$/i;   /* a line with one word: a label, not "IR Josh Allen" */
   function markReserve(text, teams) {
     var byName = {}, clip = function (l) { return String(l || "").trim().slice(0, 80); };
@@ -243,10 +245,13 @@
     teams.forEach(function (t) {
       var lines = byName[t.name] || [], at = {};
       lines.forEach(function (l, i) { if (at[clip(l)] === undefined) at[clip(l)] = i; });
+      var isPlayer = {};
+      t.players.concat(t.unmatched).forEach(function (e) { if (e.line) isPlayer[clip(e.line)] = 1; });
       var labels = function (e) {
-        var i = at[clip(e.line)];
+        var i = at[clip(e.line)], above = i > 0 ? lines[i - 1] : "";
         if (i === undefined) return null;
-        return labelOf(lines[i]) || (i > 0 && LABEL_ONLY.test(lines[i - 1]) ? labelOf(lines[i - 1]) : null);
+        if (STATUS_TOO.test(above) && i > 1 && isPlayer[clip(lines[i - 2])]) above = "";
+        return labelOf(lines[i]) || (LABEL_ONLY.test(above) ? labelOf(above) : null);
       };
       var own = t.players.map(labels);
       if (!own.length || own.some(function (s) { return !s; })) return;
