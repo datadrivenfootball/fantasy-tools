@@ -1523,7 +1523,7 @@
     su.msg = res.source === "rosters" ? "That is a rosters page: team names and roster slots were read. Scoring and budget are not on it, so check them below."
       : "Settings read from the paste. Check them below.";
     var done = applyLeague(res.league);
-    if (!done && isSnakeDraft()) return; // waiting for the confirm: nothing changes
+    if (!done) return; // waiting for the confirm: nothing changes (covers auction and snake)
     if (res.me != null && app.state.league.teams.length > res.me && app.state.league.name === (res.league.name || app.state.league.name)) {
       app.state.me = res.me;
       return commit();
