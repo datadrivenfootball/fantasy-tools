@@ -588,10 +588,19 @@
     var b = C.getBasis ? C.getBasis() : null;
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
+  /* JEG-1774: when assets/comparison-sources-data.json cannot be fetched, the engine never becomes ready and
+     ddf-engine.js gives up only after 60 seconds. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
+     that rejects the moment the detail asset has exhausted all its attempts. We race it against E.ready so the
+     error box appears immediately — no polling timer, no multiple-timer risk from repeated load() calls. */
+  function readyOrDataFailure(ready) {
+    var P = window.TradeValueProductData;
+    var fail = P && P.detailFailed ? P.detailFailed : null;
+    return fail ? Promise.race([ready, fail]) : ready;
+  }
   function load(settings) {
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return boot().then(function (E) { return E.ready; }).then(function (C) {
+    </public>*/return boot().then(function (E) { return readyOrDataFailure(E.ready); }).then(function (C) {
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
