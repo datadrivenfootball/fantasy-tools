@@ -522,7 +522,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
 </script><script>
 (function(){
   var ta=document.getElementById('rosters'),manual=document.getElementById('manual'),linked=false;
-  try{linked=!!(window.DDF&&DDF.state&&DDF.state.get('league',null))}catch(e){}
+  try{linked=!!(window.DDF&&DDF.state&&DDF.state.get('league',null)&&!DDF.settingsOnly())}catch(e){}
   function ddfGate(btns,ok,reason,rid){
     var r=document.getElementById(rid);if(r)r.textContent=ok?'':reason;
     btns.forEach(function(b){
@@ -543,7 +543,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
   function upd(){
     /* JEG-1806: setup.html needs two teams, so one typed team does not move on (DDF.pastedReady, site.js) */
     var kept=false;try{kept=DDF.pastedReady()}catch(e){}
-    try{linked=!!DDF.state.get('league',null)}catch(e){}
+    try{linked=!!DDF.state.get('league',null)&&!DDF.settingsOnly()}catch(e){}
     var has=!!(linked||kept);
     /* JEG-1696: a league kept from an earlier visit (the saved league) moves on too */
     if(!has){try{var lg=DDF.leagueMeta&&DDF.leagueMeta.info();has=!!(lg&&lg.source!=='pasted')}catch(e){}}

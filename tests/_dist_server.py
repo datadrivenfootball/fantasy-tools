@@ -51,9 +51,10 @@ def chromium_executable(playwright):
 
 
 @contextlib.contextmanager
-def serve(directory: Path = DIST, overrides: dict[str, bytes] | None = None):
+def serve(directory: Path = DIST, overrides: dict[str, bytes] | None = None, clean_urls: bool = False):
     """Yield the base URL of `directory`. overrides maps a served path
-    (e.g. "assets/curve-widget.js") to the body served in its place."""
+    (e.g. "assets/curve-widget.js") to the body served in its place.
+    clean_urls serves pages as the live site does: /values.html redirects (308) to /values."""
     overrides = overrides or {}
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -64,6 +65,17 @@ def serve(directory: Path = DIST, overrides: dict[str, bytes] | None = None):
             return engine_path(path) or super().translate_path(path)
 
         def do_GET(self):
+            if clean_urls:
+                page, _, query = self.path.partition("?")
+                if page.endswith(".html"):
+                    page = page[:-len("index.html")] if page.endswith("/index.html") else page[:-len(".html")]
+                    self.send_response(308)
+                    self.send_header("Location", page + ("?" + query if query else ""))
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                if "." not in page.rsplit("/", 1)[-1] and (directory / (page.lstrip("/") + ".html")).is_file():
+                    self.path = page + ".html" + ("?" + query if query else "")
             rel = self.path.split("?")[0].lstrip("/")
             for key, body in overrides.items():
                 if rel == key or rel.endswith("/" + key):
