@@ -152,10 +152,16 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - The saved copy keeps the spot counts the import or paste gave as `rosterRead` (`setup-entry.js bridge`), so a returning
   reader gets the same `sizeKnown`. A league saved before that has none and is judged on its settings: at the standard 16
   spots it takes the strict rule until it is entered again. It also holds no IR or taxi marks until then.
-- Slots per player reach the pages only from the Sleeper import (`reserve`, `taxi`). A pasted page prints IR on its own line,
-  and `inferSettings` counts those lines, but `roster-paste.js extractPlayers` gives every player `slot: ""`, so a pasted
-  IR player counts as holding a spot even when the paste had labels. The ESPN import does not mark IR either. Both errors
-  name a drop, never a false open spot.
+- Who is on IR or taxi (`slot` on a stored player) comes from the Sleeper import (`reserve`, `taxi`), the ESPN import
+  (lineup slot 21) and, since JEG-2198, a pasted page whose rows print labels: `league-paste.js markReserve`, run after the
+  match. The shared `roster-paste.js extractPlayers` still gives every player `slot: ""`; it is not the place to change this,
+  the old shell and the one-team reader use it too. "IR" is also an injury status, so a team is marked only when every player
+  read on it has a label on its own line or on the line right above. A paste without labels marks nobody.
+- A player on IR or taxi is never the drop of a pickup, because dropping one frees no spot (JEG-2196): `team.offSpot` ->
+  `entriesOf` -> `pickups` -> `waivers.js dropRanking`, and the suggested drop in Build a Trade. With no spot free and nobody
+  else to drop, the pickup is left out of the results.
+- The saved copy keeps the number of lines that matched no player as `unlisted` (JEG-2197); each holds a spot. A league saved
+  before that uses the paste's `provenance.unresolved`, or none.
 
 ## Build a Trade must read the league and the waiver list the workspace pages read (2026-11-13, JEG-1633)
 

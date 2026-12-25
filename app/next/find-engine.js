@@ -28,7 +28,7 @@
  *   pickups(ctx, mineEntries, candEntries, token, open?) -> TradeValueWaivers.evaluateAll output (+ dd, roster entries)
  *   pickupsByBasis(results, basis, min) JEG-1648: the pickups listed under Starter gain / Bench gain / Both (see below)
  *   pickupsLoosened(results, basis, min) JEG-1759: pickupsByBasis, loosened step by step when it lists nothing
- *   entriesOf(team)        DDF.league team -> waivers-style entries [{key, name, pos, team}]
+ *   entriesOf(team)        DDF.league team -> waivers-style entries [{key, name, pos, team, offSpot?}] (offSpot: on IR or taxi)
  *   rowsOf(team)           DDF.league team -> engine rows (priced players only)
  */
 (function () {
@@ -84,10 +84,13 @@
     return (team ? team.players : []).filter(function (p) { return !p.unpriced && p.row; }).map(function (p) { return p.row; });
   }
   function entriesOf(team) {
+    var off = (team && team.offSpot) || [];
     return (team ? team.players : []).map(function (p) {
-      if (!p.unpriced) return {key: p.key, name: p.n, pos: p.pos, team: p.team || ""};
-      if (p.pos === "K" || p.pos === "DEF" || p.pos === "DST") return {key: "x:" + p.pos + ":" + p.name, name: p.name, pos: p.pos, team: ""};
-      return null;   // a name that matched no player: not on the evaluated roster, never a 0
+      var e = !p.unpriced ? {key: p.key, name: p.n, pos: p.pos, team: p.team || ""}
+        : p.pos === "K" || p.pos === "DEF" || p.pos === "DST" ? {key: "x:" + p.pos + ":" + p.name, name: p.name, pos: p.pos, team: ""}
+          : null;   // a name that matched no player: not on the evaluated roster, never a 0
+      if (e && off.indexOf(p) >= 0) e.offSpot = true;
+      return e;
     }).filter(Boolean);
   }
 
@@ -203,7 +206,7 @@
 
   // JEG-1759: open roster spots as the league shows them. A team holds every line entered for it: priced players, unmatched
   // names, and the kicker and defense lines a paste keeps apart (team.unmatched), less the lines that hold no spot (IR, a
-  // line read twice: team.notHeld, ddf-league.js). The league's roster size is the settings' spots, but no more than the
+  // line read twice: team.notHeld, ddf-league.js). A saved league keeps only the number of unmatched lines (team.unlisted, JEG-2197). The league's roster size is the settings' spots, but no more than the
   // largest roster at least a quarter of the teams (two or more) hold: a paste of full 15-player rosters read against the
   // 16-spot standard roster has no open spot, one rival over the size does not reopen it, and rivals a player short do not
   // close a real one. A size below my own roster says the rivals are only part entered, so the settings' spots stand.
@@ -213,7 +216,7 @@
   // null with no team or no size.
   function heldCount(team) {
     if (!team) return 0;
-    return Math.max(0, team.players.length + (Array.isArray(team.unmatched) ? team.unmatched.length : 0) - (finite(team.notHeld) ? team.notHeld : 0));
+    return Math.max(0, team.players.length + (Array.isArray(team.unmatched) ? team.unmatched.length : 0) + (finite(team.unlisted) ? team.unlisted : 0) - (finite(team.notHeld) ? team.notHeld : 0));
   }
   function leagueRoster(counts) {
     var need = Math.max(2, Math.ceil(counts.length / 4));
@@ -237,6 +240,8 @@
 
   // The live Waivers tab's evaluation for the reader's roster. mineEntries / candEntries: [{key, name, pos, team}].
   // open (optional, from openSpots): the roster spots the team really has free; without it, the settings' size less the evaluated rows.
+  // JEG-2196: a player on IR or taxi is never the drop (it frees no spot). With no spot free and nobody else to drop, the
+  // pickup cannot be made, so it is not in the results.
   function pickups(ctx, mineEntries, candEntries, token, open) {
     var w = WV(), C = window.TradeValueCurveControls;
     var byKey = new Map(C.getAllRows().map(function (r) { return [keyOf(r), r]; }));
@@ -246,9 +251,11 @@
     var view = w.viewFor(valuation(token).view, null);
     var size = finite(open) ? mine.rows.length + open : w.rosterSizeOf(ctx.shape);
     var wctx = {shape: ctx.shape, weights: ctx.weights, expected: ctx.expected, chartKeys: ctx.analyst, rosterSize: size,
-      byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view};
+      byes: window.TradeValueByes ? window.TradeValueByes.byes : null, status: w.statusFreshness(window.TradeValueStatus || null, Date.now()), view: view,
+      offSpot: new Set((mineEntries || []).filter(function (e) { return e.offSpot; }).map(function (e) { return String(e.key); }))};
     if (!mine.rows.length || !cands.rows.length) return {results: [], combos: [], dd: dd, mine: mine, cands: cands, view: view};
     var out = w.evaluateAll(wctx, mine.rows, cands.rows);
+    out.results = out.results.filter(function (r) { return r.drop || r.openSlot !== false; });
     out.dd = dd; out.mine = mine; out.cands = cands;
     return out;
   }

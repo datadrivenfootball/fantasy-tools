@@ -232,6 +232,27 @@
     String(text || "").split(/\r?\n/).forEach(function (l) { var s = slotOf(l); if (s) { c[s]++; c.labels++; } else if (RESERVE_LINE.test(l)) c.RESERVE++; else if (EMPTY_LINE.test(l)) c.EMPTY++; });
     return c;
   }
+  /* JEG-2198: mark the players a rosters page lists on IR, taxi, reserve or NA (slot "IR" or "TAXI"; ddf-league.js notHeld).
+     The label is the row's own: on the player's line or alone on the line right above. The same letters can be an injury
+     status under another player's name, so a team is marked only when every player read on it has a label. Only slot changes. */
+  var LABEL_ONLY = /^\s*\|?\s*(?:\S+|super flex)\s*\|?\s*$/i;   /* a line with one word: a label, not "IR Josh Allen" */
+  function markReserve(text, teams) {
+    var byName = {}, clip = function (l) { return String(l || "").trim().slice(0, 80); };
+    var labelOf = function (l) { var r = RESERVE_LINE.exec(l), s = r ? null : slotOf(l); return r ? (/^T/i.test(r[1]) ? "TAXI" : "IR") : s; };
+    blocks(text, teams.map(function (t) { return t.name; })).forEach(function (b) { byName[b.name] = b.text.split(/\r?\n/).filter(function (l) { return l.trim(); }); });
+    teams.forEach(function (t) {
+      var lines = byName[t.name] || [], at = {};
+      lines.forEach(function (l, i) { if (at[clip(l)] === undefined) at[clip(l)] = i; });
+      var labels = function (e) {
+        var i = at[clip(e.line)];
+        if (i === undefined) return null;
+        return labelOf(lines[i]) || (i > 0 && LABEL_ONLY.test(lines[i - 1]) ? labelOf(lines[i - 1]) : null);
+      };
+      var own = t.players.map(labels);
+      if (!own.length || own.some(function (s) { return !s; })) return;
+      t.players.concat(t.unmatched).forEach(function (e) { var s = labels(e); if (s === "IR" || s === "TAXI") e.slot = s; });
+    });
+  }
   function inferSettings(text, res) {
     var teams = (res && res.teams) || [];
     /* a line read both as a player and as a kicker or defense (a kicker's name close to a skill player's) is one row */
@@ -309,6 +330,7 @@
       var sf = qbFlexSlots(raw, out.teams.length);
       if (sf !== null) out.superflexSlots = sf;
       out.pasteSettings = inferSettings(raw, out);
+      markReserve(raw, out.teams);
       return summarize(out);
     }
     /* one team's page (the reader copied My Team instead of the rosters page) */
@@ -339,7 +361,7 @@
     out.reason = out.ok ? null : "unreadable";
     var sf = out.ok ? qbFlexSlots(text, teams.length) : null;
     if (sf !== null) out.superflexSlots = sf;
-    if (out.ok) out.pasteSettings = inferSettings(String(text || ""), out);
+    if (out.ok) { out.pasteSettings = inferSettings(String(text || ""), out); markReserve(String(text || ""), out.teams); }
     return summarize(out);
   }
 
@@ -360,14 +382,17 @@
   }
 
   /* teams given as their own blocks of lines ({name, text}), read by the live matcher one team at a time: the same
-     reading as a paste, without finding team names in one long text (JEG-1570, Sleeper) */
+     reading as a paste, without finding team names in one long text (JEG-1570, Sleeper). slots (optional): {line: "IR" |
+     "TAXI"} for the players the platform lists there (JEG-2141, JEG-2198); it is never part of the text that is matched */
   function fromBlocks(list, rows, opts) {
     opts = opts || {};
     var p = P(), byKey = rowsByKey(rows), ids = tableIds(opts.table);
     var out = {ok: false, reason: "unreadable", site: opts.site || "unknown", strategy: opts.strategy || "blocks", names: [], teams: []};
     out.teams = (list || []).map(function (b) {
       var ex = p && p.extractPlayers ? p.extractPlayers(String(b.text || ""), rows) : {players: [], unmatched: []};
-      return team(b.name, ex.players, ex.unmatched, byKey, ids);
+      var t = team(b.name, ex.players, ex.unmatched, byKey, ids);
+      if (b.slots) t.players.concat(t.unmatched).forEach(function (e) { if (b.slots[e.line]) e.slot = b.slots[e.line]; });
+      return t;
     });
     out.names = out.teams.map(function (t) { return t.name; });
     out.ok = out.teams.length >= 2;

@@ -121,7 +121,8 @@
     const shared = window.DDF && DDF.league && DDF.league.current ? DDF.league.current() : null;
     if (shared && shared.teams && shared.teams.length) {
       const teams = shared.teams.map(t => ({id: String(t.index), name: t.name,
-        keys: (t.players || []).map(p => p && p.key != null ? String(p.key) : null).filter(k => k && ROWS.has(k))}));
+        keys: (t.players || []).map(p => p && p.key != null ? String(p.key) : null).filter(k => k && ROWS.has(k)),
+        offSpot: (t.offSpot || []).map(p => String(p.key))}));   // JEG-2196: on IR or taxi
       const me = Number.isInteger(shared.me) ? teams.findIndex(t => t.id === String(shared.me)) : -1;
       return summarize(shared.source === 'saved' ? 'live' : shared.source === 'link' ? 'pasted' : shared.source, shared.name || 'Your league', teams, me, (shared.settings && +shared.settings.teams) || teams.length);
     }
@@ -615,9 +616,11 @@
   }
   function suggestion() {
     /* The drop that costs your roster least (live Waivers dropRanking: the smallest loss in weighted worth). */
-    const X = fitBase(), keys = myRosterKeys(), bench = benchSet(), pool = keys.filter(k => bench.has(k)).length ? keys.filter(k => bench.has(k)) : keys;
+    /* A player on IR or taxi is never suggested: dropping one frees no roster spot (JEG-2196). */
+    const off = !anyWaivers() && L.me >= 0 && L.teams[L.me].offSpot || [], own = myRosterKeys(), active = own.filter(k => !off.includes(k));
+    const X = fitBase(), bench = benchSet(), keys = active.length ? active : own, pool = keys.filter(k => bench.has(k)).length ? keys.filter(k => bench.has(k)) : keys;
     if (!X || !pool.length) return null;
-    const roster = rowsOf(keys);
+    const roster = rowsOf(own);
     const loss = k => {
       const r = X.rows.get(k);
       if (!r) return Infinity;
