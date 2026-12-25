@@ -119,7 +119,20 @@ class GateQueue(unittest.TestCase):
     def _log(self):
         return "\n".join(f"--- {p.name}\n{p.read_text()}" for p in sorted(self.logs.glob("*")))
 
-    def _start(self, name, pr, poll_s=0.1, hold_s=0.3, extra_bin=None):
+    def _commit(self, branch, *paths):
+        """A pushed-from-main commit on its own branch that adds `paths`. Returns its sha."""
+        git(self.repo, "checkout", "-q", "-b", branch, "main")
+        for rel in paths:
+            f = self.repo / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(f"{branch}\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", branch)
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, check=True, capture_output=True, text=True).stdout.strip()
+        git(self.repo, "checkout", "-q", "main")
+        return sha
+
+    def _start(self, name, pr, poll_s=0.1, hold_s=0.3, extra_bin=None, sha=None):
         path = f"{self.bin}:{os.environ['PATH']}"
         if extra_bin:
             path = f"{extra_bin}:{path}"
@@ -128,7 +141,7 @@ class GateQueue(unittest.TestCase):
                    GATE_TEST_NAME=name, GATE_TEST_ORDER=str(self.out), GATE_TEST_HOLD=str(hold_s))
         log = open(self.logs / name, "w")
         self.addCleanup(log.close)
-        p = subprocess.Popen([BASH, str(PR_GATE_SH), "--pr", str(pr), self.sha], cwd=self.repo, env=env,
+        p = subprocess.Popen([BASH, str(PR_GATE_SH), "--pr", str(pr), sha or self.sha], cwd=self.repo, env=env,
                              stdout=log, stderr=subprocess.STDOUT)
         self.procs.append(p)
         return p
@@ -177,6 +190,61 @@ class GateQueue(unittest.TestCase):
         self.assertIn("skipping dead waiter", log)
         self.assertIn(f".{crashed.pid}", log)
         self.assertIn(f".{impostor.pid}", log)
+
+    def test_draft_only_gates_go_first_and_never_interrupt(self):
+        # JEG-2142: draft-only gates pass waiting full gates; arrival order holds within each group.
+        full = self._commit("full", "pipelines/x.py")
+        mixed = self._commit("mixed", "app/draft/a.js", "app/v2/b.js")  # one file outside the lane: a full gate
+        draft1 = self._commit("draft1", "app/draft/a.js", "docs/claude-log/n.md")
+        draft2 = self._commit("draft2", "tests/test_draft_x.py")
+        holder = self._sleeper()
+        self._hold_lock(holder.pid)
+        gates = [self._gate(n, i + 1, sha=s, poll_s=p) for i, (n, s, p) in enumerate(
+            (("full", full, 0.1), ("mixed", mixed, 0.1), ("draft1", draft1, 1.0), ("draft2", draft2, 0.1)))]
+        self.assertEqual([gates[i].pid for i in (2, 3, 0, 1)], [int(t.split(".")[1]) for t in self._tickets()], self._log())
+        time.sleep(0.5)
+        self.assertEqual([], self._order(), "a draft gate waits for the gate that is running")
+        self.assertTrue(self.lock.is_dir())
+        holder.kill()
+        holder.wait()
+        for p in gates:
+            self.assertEqual(1, p.wait(timeout=30), self._log())
+        self.assertEqual(["draft1", "draft2", "full", "mixed"], self._order(), self._log())
+        self.assertEqual(2, self._log().count("queueing ahead of full gates"), self._log())
+        self.assertEqual([], self._tickets())
+
+    def test_a_file_moved_into_the_draft_lane_does_not_jump(self):
+        (self.repo / "pipelines").mkdir()
+        (self.repo / "pipelines" / "old.py").write_text("same content\n" * 20)
+        git(self.repo, "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old")
+        git(self.repo, "push", "-q", "origin", "main")
+        git(self.repo, "checkout", "-q", "-b", "move")
+        (self.repo / "tools").mkdir()
+        git(self.repo, "mv", "pipelines/old.py", "tools/draft_new.py")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "move")
+        moved = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, check=True, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(1, self._start("move", 1, sha=moved).wait(timeout=30), self._log())
+        self.assertNotIn("queueing ahead", self._log())
+
+    def test_a_failed_lane_check_queues_in_arrival_order(self):
+        # No python3 for the check: the gate still runs, at its ordinary place.
+        broken = self.tmp / "broken"
+        broken.mkdir()
+        py = broken / "python3"
+        real = shutil.which("python3")
+        py.write_text(f'#!/bin/sh\ncase "$*" in *draft_gate.py*) exit 2 ;; esac\nexec "{real}" "$@"\n')
+        py.chmod(0o755)
+        draft = self._commit("draft", "app/draft/a.js")
+        holder = self._sleeper()
+        self._hold_lock(holder.pid)
+        full = self._gate("full", 1)
+        late = self._gate("draft", 2, sha=draft, extra_bin=broken)
+        holder.kill()
+        holder.wait()
+        for p in (full, late):
+            self.assertEqual(1, p.wait(timeout=30), self._log())
+        self.assertEqual(["full", "draft"], self._order(), self._log())
 
     def test_duplicate_submission_exits_while_waiting_or_running(self):
         holder = self._sleeper()

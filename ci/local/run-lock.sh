@@ -21,6 +21,8 @@
 #   run_lock_acquire   wait until this run is the oldest live waiter, take the lock
 #   run_queue_leave    drop this run's ticket; safe to call more than once
 #   run_lock_release   remove run.lock.d if this run holds it; safe to call twice
+# RUN_QUEUE_FRONT=1, set before joining, puts this ticket ahead of every ordinary
+# one and behind earlier front tickets (pr-gate.sh, draft-only gates, JEG-2142).
 # DDF_RUN_LOCK_POLL_S sets the poll interval in seconds (default 5).
 #
 # A second queue reuses these functions by setting RUN_LOCK, RUN_QUEUE,
@@ -32,6 +34,7 @@ RUN_QUEUE="${LOCK_DIR}/run-queue.d"
 RUN_TICKET=""
 RUN_QUEUE_HEAD=""
 HOLD_RUN_LOCK=0
+RUN_QUEUE_FRONT=0
 RUN_LOCK_POLL_S="${DDF_RUN_LOCK_POLL_S:-5}"
 RUN_LOCK_LABEL="run lock"
 
@@ -54,6 +57,11 @@ run_queue_join() {
   key="$(python3 -c 'import time; print("%020d" % time.time_ns())' 2>/dev/null || true)"
   # Without python3, fall back to whole seconds (same 20-digit width).
   [ -n "${key}" ] || key="$(printf '%011d000000000' "$(date +%s)")"
+  # Front tickets: the arrival key minus 10^18 ns (about 32 years). Still 20
+  # digits, so waiters running an older copy of this file sort them the same way.
+  if [ "${RUN_QUEUE_FRONT}" = "1" ]; then
+    key="$(printf '%020d' "$((10#${key} - 1000000000000000000))")"
+  fi
   RUN_TICKET="${RUN_QUEUE}/${key}.$$"
   _run_ticket_write "${RUN_TICKET}"
 }
@@ -83,7 +91,8 @@ _run_ticket_live() {
 # the shell glob * skips dot files, so they would otherwise accumulate.
 # Never removes a .new.<pid> whose pid is still alive (owner may be mid-rename).
 _run_queue_head() {
-  # Byte order: names are a 20-digit arrival key, so this is arrival order.
+  # Byte order: names are a 20-digit arrival key, so this is arrival order
+  # (front tickets first, see run_queue_join).
   local LC_ALL=C t pid
   RUN_QUEUE_HEAD=""
   # Sweep .new.<pid> temp files whose pid is dead before scanning tickets.
