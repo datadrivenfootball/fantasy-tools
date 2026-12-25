@@ -45,6 +45,20 @@ def without_held_sources(comparison: dict) -> dict:
     return out
 
 
+def strip_hold_flags(comparison: dict) -> dict:
+    """A copy of the fixture with hold flags removed but sections kept.
+
+    Unlike without_held_sources, sections are preserved so callers can re-seed
+    their own holds on top (JEG-2185: test_seeded_hold_build).
+    """
+    out = copy.deepcopy(comparison)
+    for section in (out.get("sources") or {}).values():
+        if isinstance(section, dict):
+            for f in HOLD_FIELDS:
+                section.pop(f, None)
+    return out
+
+
 # Backward compat aliases (part 1 callers)
 held_chart_roots = held_source_roots
 without_held_charts = without_held_sources

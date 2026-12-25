@@ -46,13 +46,15 @@ HOLDS = {root: {"stage": "publisher_vs_stored", "reason": "fidelity: publisher_v
 
 
 def seeded_build() -> tuple[dict, dict]:
-    # The build's own holds stay (JEG-1583). Stripping them un-held a chart the
-    # chain had held: its section is the last promoted one, indexed on the
-    # previous ESPN anchor, so the gate re-checked old data against a new
-    # anchor and failed every held build (2026-11-08, CBS held after an ESPN
-    # re-bake). The seeds are added on top; the direct test_static_export run
-    # already skips the real holds (tests/_holds.py).
-    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    # JEG-2185: strip the committed fixture's real holds before seeding so the
+    # test always has at least one unheld source to verify, regardless of which
+    # sources the fidelity pulse holds today.  The seeded holds (fantasycalc and
+    # razzball) are applied on top of the clean slate.  Sections are kept so the
+    # engine can still apply and check those holds; only the hold flags are removed.
+    # (Earlier approach kept real holds — JEG-1583 — but that blocked every PR on
+    # days when all five candidate-unheld sources happened to be red.)
+    from tests._holds import strip_hold_flags  # noqa: PLC0415
+    fixture = strip_hold_flags(json.loads(FIXTURE.read_text(encoding="utf-8")))
     held, report = fh.apply_fidelity_holds(fixture, HOLDS, 5)
     return fixture, held
 
