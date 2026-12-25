@@ -504,6 +504,95 @@ class DraftPage(unittest.TestCase):
         page.click("button[data-act=undo]")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
 
+    # ------------------------------------------------------------------ JEG-2207
+    def test_unconfirmed_paste_does_not_change_my_team_in_auction(self):
+        """Pasting a same-named league with a different me index must not apply
+        res.me (or any change) until the user confirms.  JEG-2207."""
+        b = bundle()
+        # 3-team auction state: me=2, one sale already recorded.
+        scoring = {"rec": 0.5, "pass_yds": 0.04, "pass_tds": 4, "ints": -2,
+                   "rush_yds": 0.1, "rush_tds": 6, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
+        league_name = "JEG-2207 Paste Guard Test"
+        injected_state = {
+            "v": 1,
+            "league": {
+                "platform": "manual", "leagueId": None, "name": league_name,
+                "teams": [{"name": "Team Alpha", "budget": 200},
+                           {"name": "Team Beta", "budget": 200},
+                           {"name": "Team Gamma", "budget": 200}],
+                "budget": 200, "minBid": 1,
+                "slots": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1,
+                          "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 6},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": []
+            },
+            "me": 2,  # I am Team Gamma
+            "picks": [["1001", 0, 50]],  # one sale: player 1001 to Team Alpha for $50
+            "overrides": {},
+            "ourFactor": "personal"
+        }
+        script = ("window.DRAFT_PREVIEW = { bundle: %s, lineup: %s, now: %s + 2 * 3600000, state: %s };"
+                  % (json.dumps(b), json.dumps(LINEUP), PULL_MS, json.dumps(injected_state)))
+        page = self.open(script=script)
+
+        # Patch parsePaste to return a controlled result: same league name, me=0.
+        # This simulates the paste detecting a different "my team" index.
+        paste_result = {
+            "ok": True,
+            "platform": "espn",
+            "source": "settings",
+            "found": ["name", "teams", "my team"],
+            "missing": [],
+            "unread": [],
+            "me": 0,  # paste says I am Team Alpha — different from current me=2
+            "league": {
+                "platform": "espn", "leagueId": None, "name": league_name,
+                "teams": [{"name": "Team Alpha", "budget": 200},
+                           {"name": "Team Beta", "budget": 200},
+                           {"name": "Team Gamma", "budget": 200}],
+                "budget": 200, "minBid": 1,
+                "slots": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1,
+                          "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 6},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": [],
+                "provenance": {}
+            }
+        }
+        page.evaluate("(r) => { window.DraftLeague.parsePaste = function() { return r; }; }",
+                      paste_result)
+
+        # Navigate to setup (league) view where the paste box lives.
+        page.keyboard.press("l")
+        page.wait_for_function("() => document.querySelector('#app[data-view=\"setup\"]')", timeout=3000)
+        page.fill("#league-paste", "fake paste text")
+
+        # First click: unconfirmed.  applyLeague returns undefined because
+        # picks.length > 0 and confirmed() returns false on first call.
+        page.click("button[data-act=read-paste]")
+        page.wait_for_function("() => DraftApp.app.setup.msg && DraftApp.app.setup.msg.includes('confirm')",
+                               timeout=3000)
+
+        state_before = page.evaluate("""() => ({
+            me: DraftApp.app.state.me,
+            picks: DraftApp.app.state.picks.length,
+            leagueName: DraftApp.app.state.league.name
+        })""")
+        self.assertEqual(state_before["me"], 2, "me must be unchanged before confirm")
+        self.assertEqual(state_before["picks"], 1, "sales must be unchanged before confirm")
+        self.assertEqual(state_before["leagueName"], league_name, "league name must be unchanged before confirm")
+
+        # Second click: confirmed.  applyLeague proceeds; res.me is applied.
+        page.click("button[data-act=read-paste]")
+        page.wait_for_function("() => DraftApp.app.state.picks.length === 0", timeout=3000)
+
+        state_after = page.evaluate("""() => ({
+            me: DraftApp.app.state.me,
+            picks: DraftApp.app.state.picks.length,
+            leagueName: DraftApp.app.state.league.name
+        })""")
+        self.assertEqual(state_after["me"], 0, "me must be updated to 0 after confirm")
+        self.assertEqual(state_after["picks"], 0, "sales must be cleared after confirm")
+        self.assertEqual(state_after["leagueName"], league_name, "league name must match paste")
+        self.assertEqual(self.errors, [])
+
 
 class DstKeyMigrationRender(unittest.TestCase):
     """JEG-2131: a link saved before the DST join fix (defense under fp:8030) is correctly
