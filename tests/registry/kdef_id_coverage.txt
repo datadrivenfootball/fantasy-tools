@@ -1,0 +1,4 @@
+# JEG-1738: K and DST external ID coverage
+# Requires SUPABASE_URL / SUPABASE_SERVICE_KEY (skips when absent, e.g. CI without DB credentials).
+shard: 4
+run: python3 -m unittest tests.test_kdef_id_coverage

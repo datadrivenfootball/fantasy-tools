@@ -15,7 +15,7 @@ Naming rules are in `docs/supabase-naming-conventions.md`; how scraped reference
 | `cbs_trade_values` | `save_espn_cbs_references.py` | `build_week_history.py`, `check_source_vintage.py`, `fidelity_pulse.py`, `import_supabase_references.py`, `verify_import_health.py` |
 | `consolidated_values` | `build_consolidated_values.py`, `load_ddf_leg_to_supabase.py`, `load_value_check.py` | `export_consolidated_json.py`, `per_source_rescale.py`, `sync_dashboard_artifacts.py`, `verify_cbsros_legs_vs_fixture.py` |
 | `espn_season_projections` | `save_espn_cbs_references.py` | `check_espn_bake_csv.py`, `check_source_vintage.py`, `espn.py`, `import_supabase_references.py`, `verify_import_health.py`, `writer_audit.py` |
-| `external_id_map` | none found | `player_key_index.py` |
+| `external_id_map` | `pipelines/backfill_kdef_external_ids.py` (JEG-1738, one-time backfill: K espn/yahoo from Sleeper cross-reference; DST espn/yahoo/sleeper by formula) | `player_key_index.py` |
 | `fidelity_divergences` | `fidelity_pulse.py` | none found |
 | `fidelity_runs` | `fidelity_pulse.py` | none found |
 | `fp_season_latest_norm` | none found | `annotate_cbsros_ppg.py`, `bake_players.py` |
