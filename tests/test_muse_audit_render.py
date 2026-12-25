@@ -319,7 +319,7 @@ class ValuesOnBothBuildsTest(Browser):
                     line = page.inner_text(".vfind-ctx").split(" · ")
                     self.assertEqual(want, line[:len(want)], r)
                     self.assertTrue(line[len(want)].startswith("WEEK"), f"nothing else before the week: {line}")
-            for blank in ("", "—"):   # JEG-2166: a free agent's row has no team; the public build writes "", the normal one a dash
+            for blank in ("", "—", "PIT"):   # JEG-2166: a free agent's row has no team; the public build writes "", the normal one a dash; an old team is not shown either
                 with self.subTest(build=build, blank=blank):
                     page.evaluate("""t => { const p = DDFValues.D.find(p => p.ddf > 1); p.rs = 'Free agent'; p.team = t; DDFValues.find.pick(p.key); }""", blank)
                     self.assertTrue(page.inner_text(".vfind-ctx").startswith("Free agent · WEEK"), page.inner_text(".vfind-ctx"))

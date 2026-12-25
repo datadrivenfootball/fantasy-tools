@@ -783,6 +783,17 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         self.assertEqual((saved["scoring"], saved["roster"]["QB"]), ("half_ppr", 3))
         page.context.close()
 
+    def test_add_from_waivers_with_an_unpriced_drop(self):
+        """JEG-1505: a player no source prices is worth 0.0 as the drop and as the add, and sits on the bench."""
+        from tests.test_search_everyone_render import check_waiver_drop
+        page = self._open("build.html", qb=1)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.unpriced().length", timeout=30000)
+        p = page.evaluate("() => { const p = DDF.engine.unpriced().find(p => p.n.length > 8 && p.row.offRosterStatus) || DDF.engine.unpriced()[0]; return {name: p.n, key: p.key, pos: p.pos}; }")
+        page.add_init_script("localStorage.removeItem('ddf.v2.workspaces')")   # no league: your roster is typed on this page
+        page.goto(self.base + "/build.html?waivers=1", wait_until="load")
+        page.wait_for_function("() => window.DDFBuild && !document.getElementById('waivers-ui').hidden", timeout=30000)
+        check_waiver_drop(self, page, p)
+
     def test_player_names_do_not_wait_for_values(self):
         """Edit teams and Paste my league suggest every player while the values are on their way."""
         names = len(json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"])

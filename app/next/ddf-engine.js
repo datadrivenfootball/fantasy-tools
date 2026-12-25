@@ -116,6 +116,25 @@
     cache = {list: list, byKey: byKey};
     return cache;
   }
+  /* JEG-1505: the players we hold that no chart or projection prices, by name, for search boxes and pick lists only. They
+     are not in players() or player(), so no rank, value list, league total or suggestion counts them. DDF Value is 0, as
+     the engine's search has always shown it (GL-20); why = the reason; no source has a number. */
+  function unpriced() {
+    build();
+    if (!cache.unpriced) {
+      cache.unpriced = (C.getUnpricedPlayers ? C.getUnpricedPlayers() : []).filter(function (r) { return !cache.byKey.has(String(r.player_key)); }).map(function (r) {
+        var values = Object.assign({}, r.values);
+        ["ddf_value", "ddf_value_charts", "ddf_value_projections"].forEach(function (k) { if (!finite(values[k])) values[k] = 0; });
+        var row = Object.assign({}, r, {values: values, team: r.team === "\u2014" ? "" : r.team});
+        var p = record(row, null, null);
+        ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball"].forEach(function (k) { p[k] = null; });
+        p.count = 0; p.ddf = p.base = 0; p.ov = false; p.ovSpec = null;   // a saved override on him is ignored, as before
+        p.unpriced = true; p.why = r.unpriced_reason || "No chart or projection prices this player.";
+        return p;
+      });
+    }
+    return cache.unpriced;
+  }
   function changed() {
     cache = null;
     listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
@@ -625,6 +644,7 @@
     controls: function () { return C; },
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
+    unpriced: unpriced,
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText, isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, meta: meta, league: league,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     overrides: overrides,
