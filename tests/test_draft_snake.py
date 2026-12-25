@@ -12,6 +12,8 @@ Gates covered here:
   module) and matched to the table in the doc;
 - recommendations: our value minus the expected best at his position at our next pick, one per position, no
   player we have no slot for, a last pick by value, and the one-line reasons;
+- off the clock (JEG-2170): each score weighted by the chance the player reaches our pick, against what is left after
+  the picks on both sides of ours; the second worked example, recomputed here in Python; on the clock nothing changes;
 - speed: a full 12-team, 16-round mock draft on the synthetic bundle, one recompute per pick (open slots derived as
   the board does), every recompute under 200 ms of CPU time and the wall-clock median under 50 ms (wall-clock
   spikes on a loaded gate machine come from other processes); also with third-round reversal;
@@ -356,6 +358,81 @@ class RecommendTests(unittest.TestCase):
         self.assertEqual(res["recs"][0]["reason"],
                          "RB drops from $30 now to about $23 at pick 10; 63% chance he is gone by then, so he can wait.")
         self.assertTrue(all("\n" not in c["reason"] for c in res["recs"]))
+
+
+# ---------------------------------------------------------------- off the clock (snake.md, second worked example)
+# 4 teams, plain snake, we are team 1 (picks 2, 7, 10, 15). Pick 3 is on the clock: picks 3-6 come before ours at 7,
+# picks 8 and 9 between it and our pick 10. No teams are passed, so every need is 1.
+OFF_PLAYERS = [("RB-A", "RB", 2, 40), ("WR-A", "WR", 3, 38), ("RB-B", "RB", 4, 34), ("QB-A", "QB", 5, 22), ("WR-B", "WR", 6, 33),
+               ("RB-C", "RB", 7, 31), ("WR-C", "WR", 8, 24), ("TE-A", "TE", 9, 18), ("RB-D", "RB", 10, 22), ("QB-B", "QB", 11, 20),
+               ("WR-D", "WR", 12, 21), ("RB-E", "RB", 13, 16), ("TE-B", "TE", 14, 9), ("WR-E", "WR", 15, 15), ("QB-C", "QB", 16, 17)]
+OFF_ORDER = {"teams": 4, "rounds": 4}
+# The table in snake.md: (key, chance he reaches us, expected best left at pick 10, score).
+OFF_RECS = [("WR-B", 0.6563, 25.0385, 5.2251), ("RB-C", 0.8303, 25.6069, 4.4777), ("TE-A", 0.9708, 16.2525, 1.6966)]
+
+
+def off_reference(rows, before, both):
+    """Independent off-the-clock scores: reach x (value - expected best after every rival pick before our next one)."""
+    ones = {"QB": 1, "RB": 1, "WR": 1, "TE": 1}
+    first, _ = reference(rows, before, ones)
+    second, _ = reference(rows, both, ones)
+    out = [{"key": a["key"], "pos": a["pos"], "value": a["value"], "reach": 1 - a["p"], "gone": b["p"], "wait": expected_best(second, a["pos"])}
+           for a, b in zip(first, second)]
+    for r in out:
+        r["score"] = r["reach"] * (r["value"] - r["wait"])
+    return out
+
+
+class OffTheClockTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.res = call("recompute", {"order": OFF_ORDER, "me": 1, "now": 3, "players": players(OFF_PLAYERS)})
+        cls.ref = off_reference(OFF_PLAYERS, 4, 6)
+
+    def test_scores_match_the_python_reference(self):
+        self.assertEqual((self.res["onClock"], self.res["ourPick"], self.res["afterPick"], self.res["picksBefore"]), (False, 7, 10, 4))
+        best = {}
+        for r in self.ref:
+            if r["pos"] not in best or r["score"] > best[r["pos"]]["score"]:
+                best[r["pos"]] = r
+        want = sorted(best.values(), key=lambda r: -r["score"])[:3]
+        self.assertEqual([c["key"] for c in self.res["recs"]], [r["key"] for r in want])
+        for c, r in zip(self.res["recs"], want):
+            for f, g in (("score", "score"), ("reach", "reach"), ("waitValue", "wait"), ("pWait", "gone")):
+                self.assertAlmostEqual(c[f], r[g], places=6, msg=f"{c['key']} {f}")
+
+    def test_doc_example(self):
+        got = [(c["key"], round(c["reach"], 4), round(c["waitValue"], 4), round(c["score"], 4)) for c in self.res["recs"]]
+        self.assertEqual(got, OFF_RECS)
+        doc = (ROOT / "docs/draft-tool/snake.md").read_text()
+        for key, reach, wait, score in OFF_RECS:
+            self.assertIn(f"| {reach:.4f} | {wait:.2f} | **{score:.2f}** |", doc, key)
+
+    def test_a_star_who_will_be_gone_is_not_the_suggestion(self):
+        gone = {r["key"]: r["pGone"] for r in self.res["rows"]}
+        # RB-A and WR-A are the best by value, and were the suggestions before JEG-2170.
+        self.assertGreater(min(gone["RB-A"], gone["WR-A"]), 0.95)
+        self.assertEqual([c["key"] for c in self.res["recs"][:2]], ["WR-B", "RB-C"])
+
+    def test_chances_gone_do_not_change(self):
+        first, _ = reference(OFF_PLAYERS, 4, {"QB": 1, "RB": 1, "WR": 1, "TE": 1})
+        for got, want in zip(self.res["rows"], first):
+            self.assertAlmostEqual(got["pGone"], want["p"], places=6)
+
+    def test_on_the_clock_every_player_reaches_us(self):
+        res = call("recompute", {"order": OFF_ORDER, "me": 1, "now": 7, "players": players(OFF_PLAYERS)})
+        gone = {r["key"]: r["pGone"] for r in res["rows"]}
+        for c in res["recs"]:
+            self.assertEqual((c["reach"], c["pWait"]), (1, gone[c["key"]]))
+            self.assertAlmostEqual(c["score"], c["value"] - c["waitValue"], places=9)
+
+    def test_before_our_last_pick(self):
+        res = call("recompute", {"order": OFF_ORDER, "me": 1, "now": 13, "players": players(OFF_PLAYERS)})
+        gone = {r["key"]: r["pGone"] for r in res["rows"]}
+        self.assertEqual((res["onClock"], res["ourPick"], res["afterPick"]), (False, 15, None))
+        top = res["recs"][0]
+        self.assertAlmostEqual(top["score"], max((1 - gone[k]) * v for k, _, _, v in OFF_PLAYERS), places=9)
+        self.assertEqual(top["reason"], f"Our last pick: ${top['value']}, the best bet for it.")
 
 
 class SpeedTests(unittest.TestCase):

@@ -1209,17 +1209,17 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var CLEARS = 'This clears your league, its teams, your picked team, the league name and settings, the waivers list and the roster date from this browser.';
   function wipe(opts){
     opts = opts || {};
-    var rm = function(store, k){ try{ store.removeItem(k); }catch(e){} };
+    var rm = function(store, k){ try{ window[store].removeItem(k); }catch(e){} };   /* by name: with storage blocked, reading the property throws */
     if(DDF.link && DDF.link.markConsumed) DDF.link.markConsumed();   /* before ddf:ctxlink goes */
-    KEYS.session.forEach(function(k){ rm(sessionStorage, k); });
+    KEYS.session.forEach(function(k){ rm('sessionStorage', k); });
     try{
       for(var i = sessionStorage.length - 1; i >= 0; i--){
         var k = sessionStorage.key(i);
-        if(k && KEYS.sessionPrefixes.some(function(p){ return k.indexOf(p) === 0; })) rm(sessionStorage, k);
+        if(k && KEYS.sessionPrefixes.some(function(p){ return k.indexOf(p) === 0; })) rm('sessionStorage', k);
       }
     }catch(e){}
-    KEYS.local.forEach(function(k){ rm(localStorage, k); });
-    if(opts.overrides){ KEYS.overridesSession.forEach(function(k){ rm(sessionStorage, k); }); KEYS.overridesLocal.forEach(function(k){ rm(localStorage, k); }); }
+    KEYS.local.forEach(function(k){ rm('localStorage', k); });
+    if(opts.overrides){ KEYS.overridesSession.forEach(function(k){ rm('sessionStorage', k); }); KEYS.overridesLocal.forEach(function(k){ rm('localStorage', k); }); }
     try{ if(/#/.test(location.href)) history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])edit=1(&|$)/, '$1').replace(/[?&]$/, '')); }catch(e){}
     try{ if(DDF.link && DDF.link.clear) DDF.link.clear(); }catch(e){}
     DDF.leagueKnown = false;
@@ -1312,8 +1312,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     return null;
   }
   function savedLeague(){
-    /*<public>try{ if(!localStorage) return null; }catch(e){ return null; }   // storage blocked: reading the property throws
-    </public>*/var data = json(localStorage, 'ddf.v2.workspaces');
+    try{ if(!localStorage) return null; }catch(e){ return null; }   // storage blocked: reading the property throws
+    var data = json(localStorage, 'ddf.v2.workspaces');
     if(!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.filter(function(w){ return w && w.id === data.activeId; })[0] || data.workspaces[0];
     return ws && Array.isArray(ws.teams) && ws.teams.length ? ws : null;
@@ -1853,8 +1853,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /* settings.html: Looks right / Settings saved = confirmed. Record the form's settings in the link state, then show the button. */
   var SC = {'PPR':'ppr','Half PPR':'half_ppr','Standard':'standard'};
   function confirmSettings(){
-    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; };
-    if(!g('scoring')) return;
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; }, ed = document.getElementById('editor');
+    if(!g('scoring') || (ed && ed.inert)) return;   /* inert: the form is not the reader's league yet */
     /* JEG-1571: the QB flex count (lineup-sf, 0-2) replaces the Superflex yes/no; 2 travels as superflexSlots */
     var sfn = Math.max(0, Math.min(2, Number(g('lineup-sf')) || 0));
     var form = {scoring:SC[g('scoring')] || g('scoring'), teams:Number(g('teams')), superflex:sfn > 0,

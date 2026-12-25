@@ -88,6 +88,9 @@
       /* JEG-1564: the league's name, roster date and (this device only) league ID */
       ws.name = rec.name || "My league";
       if (rec.enteredAt) ws.enteredAt = rec.enteredAt;
+      /* JEG-2167: the spot counts the import or paste gave, so a returning reader's league still knows whose roster size it is */
+      var read = (rec.importSettings && rec.importSettings.roster) || (rec.pasteSettings && rec.pasteSettings.roster);
+      if (read) ws.rosterRead = Object.assign({}, read); else delete ws.rosterRead;
       if (rec.leagueId) ws.leagueId = String(rec.leagueId); else delete ws.leagueId;
       localStorage.setItem(WS_KEY, JSON.stringify({v: 1, workspaces: [ws], activeId: ws.id}));
       DDF.state.set("bridgedWs", ws.id);

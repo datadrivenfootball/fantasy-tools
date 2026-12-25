@@ -197,6 +197,7 @@ class SnakeBoardPage(unittest.TestCase):
         # not confirmed: nothing changes, and the select shows the slot we still have
         page.select_option("#snake-slot", "3")
         self.assertIn("clears all 10 picks", page.inner_text("#snake-ask"))
+        self.assertRegex(page.inner_text("#snake-ask"), r"^Change to: \S.*\. That would change who")  # says which change
         self.assertEqual((self.state(page), page.input_value("#snake-slot")), (before, "1"))
         page.select_option("#snake-at-1", "3")
         self.assertEqual((self.state(page), page.input_value("#snake-at-1")), (before, "1"))
@@ -343,6 +344,23 @@ class SnakeBoardPage(unittest.TestCase):
             self.assertEqual(page.evaluate("DraftApp.app.sel"), KEYS[pos][0])  # Enter picks someone in the list
         page.keyboard.press("Enter")
         self.assertEqual(self.picks(page), [[KEYS["DST"][0], 0, 0]])
+
+    def test_adp_column_only_when_the_pull_has_it(self):
+        page = self.open(state=snake_state())
+        heads = "[...document.querySelectorAll('#snake-list thead th')].map(t => t.textContent)"
+        self.assertNotIn("ADP", page.evaluate(heads))
+        self.assertNotIn("fantasyfootballcalculator", page.content())
+        before = page.evaluate("JSON.stringify([DraftApp.app.snakeCalc.rec, DraftApp.app.model.prices])")
+        first, second = page.evaluate("""() => { const a = DraftApp.app, ks = [...document.querySelectorAll('#rows tr')].map(r => r.dataset.key), f = a.model.formats.ecr;
+          a.bundle.adp = { [f]: { from: '2026-09-08', to: '2026-09-13', teams: 12 } };
+          a.model.players[ks[0]].adp = { [f]: 7 };
+          document.querySelector('[data-pos=ALL]').click(); return ks; }""")[:2]
+        self.assertEqual(page.evaluate(heads)[:5], ["Player", "Ours", "Rank", "ADP", "Tier"])
+        cell = lambda k: page.locator(f'#rows tr[data-key="{k}"] [data-f=adp]').text_content()
+        self.assertEqual((cell(first), cell(second)), ("7.0", "–"))
+        self.assertEqual(page.evaluate("[...new Set([...document.querySelectorAll('#rows tr')].map(r => r.cells.length))]"), [7])
+        self.assertEqual(page.get_attribute("a[href*=fantasyfootballcalculator]", "href"), "https://fantasyfootballcalculator.com")
+        self.assertEqual(page.evaluate("JSON.stringify([DraftApp.app.snakeCalc.rec, DraftApp.app.model.prices])"), before)  # reading only
 
     def test_search_keeps_the_snake_list(self):
         page = self.open(state=snake_state())

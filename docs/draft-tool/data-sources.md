@@ -47,7 +47,7 @@ Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed st
 | Tables and view | `supabase/migrations/draft_tool_phase0_20261127.sql` (`draft_pulls`, `draft_market_values`, `draft_market_latest`) | Applied 2026-11-27 |
 | Original flat daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, `15 11 * * *`) | Applied 2026-11-27; superseded by cadence migration |
 | Seasonal cadence schedule | `supabase/migrations/draft_pull_cadence_20261217.sql` | Applied 2026-12-17 (JEG-1956) |
-| ADP table and view (JEG-2156) | `supabase/migrations/draft_adp_20261224.sql` (`draft_adp`, `draft_adp_latest`) | Not applied yet; apply it before deploying the function that writes it |
+| ADP table and view (JEG-2156) | `supabase/migrations/draft_adp_20261224.sql` (`draft_adp`, `draft_adp_latest`) | Applied 2026-12-24; `draft-pull` v7 deployed the same day |
 | Local runner | `tools/draft_pull.mjs` | Ran once 2026-11-27 |
 | Health check | `tools/draft_pull_health.mjs` | Added 2026-12-17 (JEG-1956) |
 

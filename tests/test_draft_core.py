@@ -347,6 +347,36 @@ def _dst_raw(espn_team: str = "BUF", fp_team: str = "BUF", extra_market: list | 
     return {"pulls": [], "projections": [], "market": market, "vegas": []}
 
 
+class AdpJoin(unittest.TestCase):
+    """JEG-1959: average draft position joins by name and position, defenses by team, and changes nothing else."""
+
+    ADP = [{"scoring": "HALF", "teams": 12, "player_name": "Bills Defense", "pos": "DST", "team": "BUF", "adp": 140.2, "drafts_from": "2026-09-08", "drafts_to": "2026-09-13"},
+           {"scoring": "PPR", "teams": 12, "player_name": "Nobody We Know", "pos": "RB", "team": "BUF", "adp": 9.1, "drafts_from": "2026-09-08", "drafts_to": "2026-09-15"}]
+
+    def test_joins_and_adds_no_player(self):
+        raw = _dst_raw()
+        plain = run("return D.assemble(input);", raw)
+        got = run("return D.assemble(input);", dict(raw, adp=self.ADP))
+        self.assertEqual(plain["adp"], {})
+        self.assertEqual(got["adp"], {"HALF": {"from": "2026-09-08", "to": "2026-09-13", "teams": 12}})  # no PPR player matched
+        dst = next(p for p in got["players"] if p["pos"] == "DST")
+        self.assertEqual(dst.pop("adp"), {"HALF": 140.2})
+        got["adp"] = {}
+        self.assertEqual(got, plain)  # nothing else moved, and the unknown player was not added
+
+    def test_failed_adp_request_still_loads_the_board(self):
+        r = run("""
+const asked = [];
+const page = adp => async url => { asked.push(url); if (/draft_adp_latest/.test(url)) return adp;
+  const rows = /draft_pulls/.test(url) ? input.pulls : /draft_market_latest/.test(url) ? input.market : [];
+  return { ok: true, status: 200, json: async () => rows, text: async () => '' }; };
+const good = await D.loadSupabase({ fetch: page({ ok: true, status: 200, json: async () => input.adp }) });
+const bad = await D.loadSupabase({ fetch: page({ ok: false, status: 500, json: async () => ({}), text: async () => 'no' }) });
+return { good: good.adp, bad: bad.adp, same: good.players.length === bad.players.length, asked: asked.filter(u => /draft_adp/.test(u)).length };
+""", dict(_dst_raw(), adp=self.ADP))
+        self.assertEqual((list(r["good"]), r["bad"], r["same"], r["asked"]), (["HALF"], {}, True, 2))
+
+
 class DstTeamJoin(unittest.TestCase):
     """JEG-2131: ESPN 'Bills D/ST' and FantasyPros 'Buffalo Bills' join to one player."""
 

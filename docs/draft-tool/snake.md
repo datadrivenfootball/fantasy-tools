@@ -116,19 +116,26 @@ For a window of `m` rival picks:
 ## 3. Pick recommendation
 
 For each position, the expected best value we would still get there at our
-next pick, with each player's P(gone) over the window from our upcoming pick
-to the one after (independent chances):
+next pick after this one, with each player's P(gone) over every rival pick
+from now until then (independent chances):
 
 `E[pos] = sum_i v_i x (1 - P_i) x prod_{j before i} P_j`, players by value.
 
-Score = `our need x (value - E[pos])`, where value is the board's ours price
+Score = `reach x our need x (value - E[pos])`, where value is the board's ours price
 (DDF draft dollars, `model.prices.ours`) and our need is 1 for an open starting
 slot, 0.5 for our first bench-only player at a position and less for later
 ones (Extra backups, below), 0 for no slot (never suggested). After our last pick, E = 0: best value left.
 
-Top three, **one per position**: the best player at a position always beats
-the next one there (same wait-cost, same need), so a second player at a
-position only fills in when fewer than three positions can be suggested.
+**Reach** is the chance he is still there at our upcoming pick: 1 on the
+clock, `1 - P(gone)` off it. Jeremy, 2026-12-24: "A", favor players likely to
+still be there (JEG-2170). Off the clock, E also counts the picks before ours.
+Otherwise players who will be gone would set the bar, and every realistic
+target would score below zero.
+
+Top three, **one per position**: the best score there. On the clock that is
+always the best player (same wait-cost, same need); off the clock it can be a
+lesser one who is likelier to reach us. A second player at a position only
+fills in when fewer than three positions can be suggested.
 Ties: our need, then value, then market rank.
 
 Each comes with a one-line reason, for example "RB drops from $30 now to about
@@ -245,6 +252,44 @@ WR-C 0.5 x (28 - 23.26) = **2.37**. Suggestions, in order:
 WR-C is worth less than RB-D but not by much; he is second on value, yet third
 here because we would bench him.
 
+## ADP column
+
+The list shows ADP after Rank when the pull has it for the league's format
+(`draft_adp_latest`, JEG-2156), with a link to Fantasy Football Calculator. It
+is the average overall pick in 12-team drafts. It is for reading only: P(gone),
+suggestions and prices do not use it. Without the data the column is left out.
+
+## Second worked example: off the clock
+
+4 teams, plain snake, we are team 1: picks 2, 7, 10, 15. Pick 3 is on the
+clock, so 4 rival picks come before ours at 7, and 6 before our pick at 10.
+Every need is 1. The 15 players are `OFF_PLAYERS` in the test, which recomputes
+all of this in Python.
+
+| Suggestion | Value | Reach pick 7 | E at pick 10 | Score |
+| --- | --- | --- | --- | --- |
+| WR-B | $33 | 0.6563 | 25.04 | **5.23** |
+| RB-C | $31 | 0.8303 | 25.61 | **4.48** |
+| TE-A | $18 | 0.9708 | 16.25 | **1.70** |
+
+RB-A ($40) and WR-A ($38) are worth more, but reach us 0.4% and 4% of the
+time, so they score 0.05 and 0.53.
+
+**Mock drafts on real 2026 inputs** (2026-12-24): 96 drafts, 12 teams, seats
+1, 4, 7 and 10. Rivals take the best market rank with noise. How often the top
+suggestion shown off the clock was still there at our pick:
+
+| Picks before ours | Before JEG-2170 | After |
+| --- | --- | --- |
+| 1-5 | 68.2% | 75.9% |
+| 6-11 | 37.0% | 57.5% |
+| 12 or more | 27.4% | 51.4% |
+| All | 46.0% | 62.7% |
+
+All 1,440 on-the-clock suggestions were identical before and after. The rivals
+draw their noise from the same spread the model assumes, so real rooms will
+differ.
+
 ## Speed
 
 `recompute` is about 0.5 ms per pick (median CPU) on the synthetic bundle (262
@@ -265,8 +310,8 @@ the driver collects that garbage before timing.
   same needs for his second pick.
 - **Rivals' bench need is flat.** A rival's third backup QB counts 0.6, the same
   as his first. Our own later backups count for less (Extra backups).
-- **Off the clock** the suggestions use today's board, so they can name a player
-  who is almost sure to be gone before our pick. The board prints that chance
-  beside each one.
+- **Off the clock** each suggestion is scored by itself: reach times what he
+  would add. It does not plan what to take if he is gone, and it changes as
+  picks are made.
 - **Kickers and defenses have no value of ours.** They score 0, so they are
   suggested only when nothing with a value fits, in market rank order.

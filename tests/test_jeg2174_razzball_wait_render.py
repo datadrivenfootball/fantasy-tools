@@ -21,7 +21,7 @@ from tests import test_v2_panels_render
 DAY = "2026-12-23"
 ISLAND = re.compile(r'(<script[^>]*id="players-data"[^>]*>)(.*?)(</script>)', re.S)
 BAD = re.compile(r"NaN|undefined|\b0 (?:trade )?charts|\(\s*\)|÷ 0(?![.\d])")
-RULE = "Razzball’s last number counts for 3 days after it drops him"
+RULE = "Razzball’s last number counts for 3 days after it drops a player"
 
 
 class Rendered(unittest.TestCase):
@@ -69,7 +69,7 @@ class Rendered(unittest.TestCase):
         page = self.open(self.base + "learn.html#numbers/pie")
         page.wait_for_function("() => window.DDFNumbers && DDFNumbers.snapshot()", timeout=90000)
         self.assertIn(RULE, page.text_content("#nx-sources"))
-        dated = f"Razzball last projected him on {DAY}, at"
+        dated = f"Razzball last projected this player on {DAY}, at"
         for view in ("pie", "trace"):
             for who, player in (("carried", self.carried), ("ordinary", self.ordinary), ("held", self.held)):
                 if player is None:
