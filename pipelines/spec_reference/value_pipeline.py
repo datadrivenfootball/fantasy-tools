@@ -1114,7 +1114,7 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
         S_raw, B_raw, bs_star, W = ddf_weights(priced, inc, bs, setting.position_shares,
                                                two_qb_native_share(setting.slots, setting.superflex))
     W_proj = ddf_weights(priced, split_projs, bs, None, False)[3] if split_projs else None
-    # JEG-1616 (VP-4.4): reader shares scale W_proj by the change made to W
+    # JEG-1616 (VP-4.6): reader shares scale W_proj by the change made to W
     # (reader share / W's own share), renormalized to 1.
     if W_proj is not None and setting.position_shares:
         W_own = ddf_weights(priced, split_charts, bs, None, False)[3]

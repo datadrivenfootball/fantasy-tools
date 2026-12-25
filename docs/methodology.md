@@ -510,7 +510,8 @@ that day). JEG-1393 R4 (OP-01, OP-11).
 4. **Reader position shares** (BE-2 / MR-16), when set:
    `W[p, r] = W[p, r] x share_p / (W[p, starter] + W[p, bench])`, skipped
    where that sum is 0. Applied after 3, so with position shares set the
-   bench total follows the shares.
+   bench total follows the shares. The projections' own split is scaled by
+   the reader's change instead (6, JEG-1616).
 5. On the old `"all"` split (see 6 for the live rule): every source in `I`
    counts once (four charts and three projections, so 7 at full strength). There is one weight set per league setting and week,
    shared by all three DDF versions (OC-6). The projections' mixes are in it,
@@ -845,7 +846,7 @@ that day). JEG-1393 R4 (OP-01, OP-11).
 | QB slots `>= 2` | The league allocation; the chart natives' superflex overlay, as with `SF >= 1` (JEG-1365). |
 | Bench per team `B` | Bench seats, so `N_p`, the rosterable set and the waiver line. Not the pie (OC-1). |
 | Bench share | Computed from the expected-starts parts by default (ES-15.1), not a fixed percentage. An explicit bench-share override replaces it (`benchShareOverride`, kept with the reader's saved league settings or carried in a shared Build a Trade link's `bso`; no current page has a bench-share slider). 15% (`bs`, OC-2) applies only to fixed-share mode (VP-3.4). JEG-1393 R5-CX-01. |
-| Reader position shares | Only when the reader sets them (VP-4.4). |
+| Reader position shares | Only when the reader sets them (VP-4.4; VP-4.6 for the projections' own split). |
 
 The charts' saved lists are 12-team lists. At every `T` and roster the same
 natives are deconstructed at the reader's setting. That is the publisher's

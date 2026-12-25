@@ -8,6 +8,8 @@ Before, any custom share put the projections on the charts' split. While DDF Val
   nothing; a 0.1-point edit moves no W_proj group by more than 0.005; raising a position raises it and lowers the rest.
 - The clean-room spec reference and the engine (built dist) equal the Python reference with shares set, on 1QB and
   superflex: both weight sets, DDF Value and DDF Projections.
+- Learn > How we get our numbers derives the engine's own weight for a chart and for a projection with shares set, and
+  its printed formula for the projection gives that weight.
 """
 from __future__ import annotations
 
@@ -131,6 +133,40 @@ class ShareScaling(unittest.TestCase):
                         self.assertAlmostEqual(got[key][g], v, places=9, msg=f"{key} {g}")
                 self.compare({str(k): v for k, v in edge(league).items()},
                              {str(k): v.get("ddf_value") for k, v in st.rows("adj").items()}, "ddf_value")
+
+    def test_learn_page_derives_the_engine_weight(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception as exc:
+            from tests import _render_env
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        from tests import _render_env
+        from tests._dist_server import serve
+        read = """(shares) => { const C = window.TradeValueCurveControls, L = window.DDFLearnEngine;
+          C.setPositionWeights(shares); const snap = L.snapshot(), ins = snap.inspection, out = [];
+          ['fantasycalc', 'espn'].forEach(s => ['QB', 'RB', 'WR', 'TE'].forEach(pos => {
+            const k = Object.keys(ins.players[s] || {}).find(k => ins.players[s][k].pos === pos), w = k && L.worked(snap, s, k);
+            if (w) out.push({s, pos, start: w.starterWeightInputs, fill: w.fillInWeightInputs}); }));
+          C.setPositionWeights(null); return out; }"""
+        with serve() as base, sync_playwright() as pw:
+            browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable(pw))
+            page = browser.new_page()
+            page.goto(base + "/learn.html#numbers/pie?scoring=ppr&teams=12", wait_until="load", timeout=60000)
+            page.wait_for_function("() => window.DDFNumbers && DDFNumbers.snapshot() && document.getElementById('nx-loading').hidden", timeout=60000)
+            got = page.evaluate(read, SHARES)
+            browser.close()
+        self.assertEqual({(g["s"], g["pos"]) for g in got}, {(s, p) for s in ("fantasycalc", "espn") for p in vr.POSITIONS})
+        for g in got:
+            for role in ("start", "fill"):
+                w = g[role]
+                with self.subTest(source=g["s"], pos=g["pos"], role=role):
+                    self.assertTrue(w["verified"], w)
+                    self.assertAlmostEqual(w["shares"]["share"], SHARES[g["pos"]], places=6)
+                    if g["s"] == "espn":
+                        sh = w["shares"]
+                        self.assertAlmostEqual(w["base"] * sh["share"] / sh["chartShare"] / sh["scaledSum"], w["weight"], delta=5e-4)
+                    else:
+                        self.assertIsNone(w["shares"]["chartShare"])
 
 
 if __name__ == "__main__":
