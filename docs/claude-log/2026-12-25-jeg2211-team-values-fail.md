@@ -33,4 +33,20 @@
 Neither message shows before the last request for the data has been given up. Until then Team is blank under the header, Pick
 players shows "0 players we can trade" and Partners an empty list, all as before.
 
-@@VERIFIED@@
+## Verified (check named)
+
+- `test_jeg2211_team_values_fail_render` (4) and the new test in `test_public_site_render` pass on today's data and on the gate's
+  pinned snapshot. With main's three pages, on today's data, every case with a league fails; the cases without one pass.
+- Late values give the same page and action bar as a normal load, with a saved league and without; the same after the league is
+  cleared from another tab. The only differences left out: attribute order, text inside hidden elements, and a `tabindex=0` on links.
+- 52 modules on today's data: every one that names one of the three pages, plus `test_public_preview` and `test_public_build_why`.
+  48 pass and `test_live_page_synthetic` skips. Three fail:
+  - `test_entry_pages`: read `DDF` before the script had run; passes on repeat and on the snapshot.
+  - `test_jeg1393_r7_wording`: Learn > Numbers timed out; passes on the snapshot.
+  - `test_team_partners_estimates`: "no estimated player in the engine rows", on the snapshot too, and the same with main's
+    three pages.
+- Looked at 1280 and 375 px (Team and Pick players at both, Partners at 1280).
+
+## Claimed, not confirmed
+
+- `test_live_page_synthetic` was not run: it skips on this machine.
