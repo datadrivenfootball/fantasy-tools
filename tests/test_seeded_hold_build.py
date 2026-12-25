@@ -91,13 +91,21 @@ class SeededHoldBuildTest(unittest.TestCase):
         self.assertEqual(hold["root"], PROJECTION)
 
     def test_unheld_source_keeps_its_combos(self):
-        """At least one unheld source must keep its combos intact."""
+        """Holding the seeded sources changes no other source. The committed
+        build's own holds are taken off for this check only: on a day when every
+        other source was held it found nothing to check and blocked every PR
+        (JEG-2185). The other tests keep them (JEG-1583, seeded_build)."""
+        clean = copy.deepcopy(self.current)
+        for section in clean["sources"].values():
+            if isinstance(section, dict):
+                section.pop("validationHold", None)
+        held, _ = fh.apply_fidelity_holds(clean, HOLDS, 5)
+        checked = 0
         for key in ("usatoday", "fantasypros", "cbs", "espn", "cbsros"):
-            section = self.held["sources"].get(key)
-            if isinstance(section, dict) and not section.get("validationHold"):
-                self.assertTrue(section.get("combos"), f"{key} combos should not be empty")
-                return
-        self.fail("no unheld source found to verify")
+            if isinstance(clean["sources"].get(key), dict) and clean["sources"][key].get("combos"):
+                self.assertEqual(held["sources"][key], clean["sources"][key], key)
+                checked += 1
+        self.assertGreater(checked, 0, "no unseeded source with combos to verify")
 
     def test_static_export_passes_on_the_held_build(self):
         env = {**os.environ, "STATIC_EXPORT_COMPARISON": str(self.path)}
