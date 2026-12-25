@@ -187,6 +187,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 <p>Paste your league's rosters and we will show your starters, your roster by position and how every team in the league compares, all at your league's settings.</p>
 <p><a class="button primary" href="connect.html">Add your league</a></p>
 </section>
+<p id="values-fail-note" class="notice" hidden role="alert">The values did not load. Reload the page to try again.</p>
 <section class="part" id="your-team" aria-labelledby="team-title">
 <h1 id="team-title">Your team at a glance</h1>
 <p class="muted" id="team-intro">Your starting lineup and roster, position by position, with where you are strong and where you are thin. Best eligible lineup on DDF Value at your league's settings.</p>
@@ -273,6 +274,13 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     $('your-team').hidden = true; $('league').hidden = true;
     document.querySelector('.next-end').hidden = true;
     if (window.DDF && DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, 'Add your league first');
+  }
+
+  function renderValuesFailed() {
+    $('values-fail-note').hidden = false;
+    $('your-team').hidden = true; $('league').hidden = true;
+    document.querySelector('.next-end').hidden = true;
+    if (window.DDF && DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, 'The values did not load.');
   }
 
   function renderMine(c, mine) {
@@ -478,7 +486,14 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 
   document.body.classList.add('league-pending');
   const done = () => document.body.classList.remove('league-pending');
-  DDF.league.ready.then(c => { render(c); done(); DDF.league.on(render); }, e => { console.error(e); renderEmpty(); done(); });
+  DDF.league.ready.then(c => { render(c); done(); DDF.league.on(render); }, e => {
+    console.error(e);
+    if (window.DDF && DDF.engine && DDF.engine.league && DDF.engine.league()) {
+      renderValuesFailed();
+      DDF.league.arrived.then(c => { $('values-fail-note').hidden = true; render(c); DDF.league.on(render); }).catch(e => console.error(e));
+    } else { renderEmpty(); }
+    done();
+  });
 
   const more = document.querySelector('.morewrap'), moreButton = more && more.querySelector('button');
   if (moreButton) document.addEventListener('click', () => moreButton.setAttribute('aria-expanded', String(more.classList.contains('open'))));
