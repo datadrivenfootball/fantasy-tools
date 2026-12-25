@@ -2793,6 +2793,16 @@ def last_good(sources, holds: dict, site_doc: dict | None, previous: dict | None
     return out
 
 
+def holds_changed(holds: dict, previous: dict | None, sources) -> bool:
+    """Whether the chain must run again to apply these holds: one started, ended, or changed its reason, level or
+    scope (JEG-2183: amber to red for the same reason takes the source out of DDF Value). The previous pulse is the
+    comparison, so a hold that stays as it is asks once, and a source that flips asks once per flip."""
+    def effect(by_source: dict) -> dict:
+        return {k: ((v or {}).get("reason"), (v or {}).get("hold_level") or "red", (v or {}).get("scope"))
+                for k, v in by_source.items() if k in sources}
+    return effect((previous or {}).get("holds") or {}) != effect(holds)
+
+
 def run(sources=SOURCES, *, fetch: Fetcher, store, ident: Identity, site_doc, site_error, report, report_where,
         now: datetime | None = None, extras: dict | None = None, universe: dict | None = None,
         previous: dict | None = None) -> tuple[dict, dict]:
@@ -2817,8 +2827,7 @@ def run(sources=SOURCES, *, fetch: Fetcher, store, ident: Identity, site_doc, si
     }
     doc["last_good"] = last_good(sources, doc["holds"], site_doc, previous)
     doc["resyncs"] = resync_requests(results, previous, now)
-    before = {k: (v or {}).get("reason") for k, v in ((previous or {}).get("holds") or {}).items() if k in sources}
-    doc["holds_changed"] = before != {k: v["reason"] for k, v in doc["holds"].items()}
+    doc["holds_changed"] = holds_changed(doc["holds"], previous, sources)
     return doc, divergences
 
 

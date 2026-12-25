@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-25T00:19:38.240312+00:00",
+  "run_at": "2026-12-25T02:11:32.981153+00:00",
   "nfl_week": 16,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 4 weeks behind current Week 16. usatoday publishes on Tue.)\n",
@@ -15,7 +15,7 @@
   "outcome": "published_with_holds",
   "held": [
     "cbs",
-    "espn",
+    "cbsros",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -65,16 +65,16 @@
       "hold_severity": "red",
       "rolled_back": 0
     },
-    "espn": {
+    "cbsros": {
       "reason": "fidelity: publisher_vs_stored",
       "held_series": [
-        "espn",
-        "espn_vorp"
+        "cbsros",
+        "cbsros_vorp"
       ],
       "sections": [
-        "espn"
+        "cbsros"
       ],
-      "detail": "1929/1929 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 16-18 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); 334 players without 2026 weekly projection blocks s",
+      "detail": "1044/1044 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 33 players at the page's last listed value swapped in or out (ties at the row cap: Cameron Latu, Carter Runyon, Colson Yankoff, Dallen Bentley, Dontayvion Wicks, E.J. Jenkins, Eli Heidenreich, Em",
       "hold_severity": "amber",
       "week": 16
     },
@@ -189,7 +189,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-24 -> 12 DDF legs -> section; review passed (7416 values)",
+      "detail": "snapshot 2026-12-24 -> 12 DDF legs -> section; review passed (7632 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -333,7 +333,7 @@
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "espn": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }
