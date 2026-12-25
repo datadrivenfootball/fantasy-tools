@@ -3,10 +3,12 @@
   * the tip's first line is "<Publisher>, Week N (original)" with the engine's native number
     (C.getPublishedMath), then the rescale factor, then the rescaled value equal to the cell text;
   * the cell is keyboard reachable (tabindex, aria-describedby) and Esc closes the tip;
+  * the shown arithmetic works for every chart in the first row, and with a factor of 0.005936 (FantasyCalc's size of
+    factor) whatever the week's data holds: published number x shown factor = the shown value, to its last digit;
   * no page errors.
 
-Discrimination: test_guard_fails_on_broken_builds serves a v2.js without the hook and one showing the wrong first
-line, and requires failures.
+Discrimination: test_guard_fails_on_broken_builds serves a v2.js without the hook, one showing the wrong first line and
+one rounding every factor to three decimals (the bug behind the nightly failure), and requires failures.
 """
 from __future__ import annotations
 
@@ -17,6 +19,31 @@ from pathlib import Path
 from tests import _render_env  # noqa: E402
 from tests.test_v2_names_render import _served  # noqa: E402
 from tests.test_published_league_settings_render import _chromium_executable  # noqa: E402
+
+# Hover each published-number cell of the first row and read the tip's published number, factor and value.
+ARITHMETIC_JS = """async () => {
+  const out = [];
+  for (const cell of document.querySelectorAll('.v2-table tbody tr:first-child td.has-math')) {
+    cell.dispatchEvent(new MouseEvent('mouseenter')); cell.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
+    await new Promise(r => setTimeout(r, 250));
+    const rows = [...document.querySelectorAll('#v2MathTip .row')].map(r => [...r.children].map(c => c.textContent.trim()));
+    if (rows.length > 2 && rows[0][0].includes('(original)')) out.push({source: cell.dataset.source, native: rows[0][1], factor: rows[1][1], value: rows[2][1]});
+  }
+  return out;
+}"""
+# A published chart in FantasyCalc's units, whatever this week's data holds.
+SMALL_FACTOR = {"native": 9900, "factor": 2320 / 390838, "anchorTotal": 2320, "chartTotal": 390838, "sharedPlayers": 200}
+
+
+def arithmetic_errors(tips, tag) -> list[str]:
+    """The value is shown to one decimal: published x shown factor may miss it by that rounding and the factor's own."""
+    errors = [] if tips else [f"[{tag}] no tip shows a published number"]
+    for t in tips:
+        native, factor, value = (float(t[k].replace(",", "")) for k in ("native", "factor", "value"))
+        if abs(native * factor - value) > 0.05 + 0.0005 * min(native, 100) + 1e-9:
+            errors.append(f"[{tag}] {t['source']}: {t['native']} x {t['factor']} = {native * factor:.2f}, but the tip says {t['value']}")
+    return errors
+
 
 V2_JS = Path(__file__).resolve().parents[1] / "app" / "v2" / "v2.js"
 
@@ -84,6 +111,10 @@ def run_checks(js_patch=None) -> list[str]:
                 if bad["out"] or not bad["withTotals"]:
                     errors.append(f"[values] engine totals {bad}")
                 page.keyboard.press("Escape")
+            errors += arithmetic_errors(page.evaluate(ARITHMETIC_JS), "values, engine numbers")
+            page.evaluate("m => { window.TradeValueCurveControls.getPublishedMath = () => m; }", SMALL_FACTOR)
+            small = [dict(t, value=f"{SMALL_FACTOR['native'] * SMALL_FACTOR['factor']:.1f}") for t in page.evaluate(ARITHMETIC_JS)]
+            errors += arithmetic_errors(small, "values, factor 0.005936")
             if page_errors:
                 errors.append(f"page errors {page_errors}")
         finally:
@@ -93,7 +124,8 @@ def run_checks(js_patch=None) -> list[str]:
 
 JS_PATCHES = {
     "hook dropped": ('if (col.source && sourceMeta(col.source).method === "indexed" && PUBLISHER_NAMES[col.source]) {', "if (false) {"),
-    "totals line dropped": ('lines.push(["× rescale factor", math.factor.toFixed(3), totalsNote]);', 'lines.push(["× rescale factor", math.factor.toFixed(3)]);'),
+    "totals line dropped": ('lines.push(["× rescale factor", fmtFactor(math.factor), totalsNote]);', 'lines.push(["× rescale factor", fmtFactor(math.factor)]);'),
+    "factor rounded to three decimals": ("Math.abs(f) < 0.1 ? f.toPrecision(4) : f.toFixed(3)", "f.toFixed(3)"),
     "wrong totals": ('${fmtTotal(math.anchorTotal)} (anchor total)', '${fmtTotal(math.chartTotal)} (anchor total)'),
     "wrong first line": ('lines.push([`${name}${week} (original)`, String(math.native)]);', 'lines.push([`${name}${week}`, String(math.native)]);'),
 }
