@@ -465,6 +465,7 @@
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var teams = ws.teams.map(function (t, i) {
+      t = t || {};   // a damaged saved league still loads
       return {id: String(t.id), name: String(t.name || ("Team " + (i + 1))),
         keys: new Set((t.entries || []).filter(function (e) { return e && e.key !== undefined && e.key !== null; }).map(function (e) { return String(e.key); }))};
     });
@@ -573,11 +574,12 @@
   }
 
   var ready = new Promise(function (resolve, reject) {
-    var started = Date.now();
+    var last = Date.now(), waited = 0;   // time the page was awake: a suspended tab does not use up the minute
     (function wait() {
       var c = window.TradeValueCurveControls;
       if (c && c.isReady && c.isReady()) { C = c; return resolve(c); }
-      if (Date.now() - started > 60000) return reject(new Error("The value engine did not load."));
+      var now = Date.now(); waited += Math.max(0, Math.min(now - last, 2000)); last = now;
+      if (waited > 60000) return reject(new Error("The value engine did not load."));
       setTimeout(wait, 60);
     })();
   }).then(function (c) {
