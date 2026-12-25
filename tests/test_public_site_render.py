@@ -787,7 +787,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         """JEG-1505: a player no source prices is worth 0.0 as the drop and as the add, and sits on the bench."""
         from tests.test_search_everyone_render import PUBLIC_PLAYER, check_waiver_drop
         page = self._open("build.html", qb=1)
-        page.wait_for_function("() => window.DDFBuild && DDF.engine.unpriced().length", timeout=30000)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.players().length > 100 && DDF.engine.unpriced().length", timeout=30000)   # before the values, everyone looks unpriced
         p = page.evaluate(PUBLIC_PLAYER)
         page.add_init_script("localStorage.removeItem('ddf.v2.workspaces')")   # no league: your roster is typed on this page
         page.goto(self.base + "/build.html?waivers=1", wait_until="load")
@@ -798,7 +798,7 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         """JEG-2218: a confirmed unpriced add joins the bench, and one already on my team is the suggested drop."""
         from tests.test_search_everyone_render import BOARD, MY_TEAM, PUBLIC_PLAYER, check_my_league_adds_him
         page = self._open("build.html", qb=1)
-        page.wait_for_function("() => window.DDFBuild && DDF.engine.unpriced().length", timeout=30000)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.players().length > 100 && DDF.engine.unpriced().length", timeout=30000)   # before the values, everyone looks unpriced
         p, team = page.evaluate(PUBLIC_PLAYER), page.evaluate(MY_TEAM)
         mine = """(() => { const w = JSON.parse(localStorage.getItem('ddf.v2.workspaces')), mine = %s, own = new Set(mine.map(p => String(p.key)));
           w.workspaces[0].teams.forEach(t => { t.entries = t.entries.filter(e => !own.has(String(e.key))); });

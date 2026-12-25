@@ -67,6 +67,7 @@ BOARD = r"""() => ({
 
 def check_waiver_drop(case, page, p):
     """Add from waivers with an unpriced player ({name, key, pos}): as the only bench player, as the chosen drop, and as an add."""
+    page.wait_for_function("() => DDF.engine.players().length > 100", timeout=60000)   # the values come after the page
     lines = page.evaluate(WAIVER_LINES)
     him = f"{p['name']} · {p['pos']}"
 
