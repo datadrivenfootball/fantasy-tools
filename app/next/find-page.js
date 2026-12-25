@@ -116,7 +116,7 @@
     var me = DDF.league.myTeam();
     return JSON.stringify([DDF.engine.settings(), DDF.engine.basis(), DDF.engine.overrides.count(), /*<private>*/ctx.gate, ctx.analyst, basis().yv/*</private>*//*<public>ctx.gate, ctx.perceived, basis().yv</public>*/, basis().tv, sizes(), minBench(),
       [].concat(held().size ? Array.from(held()).sort() : []), DDF.find.rowsOf(me).map(keyOf),
-      list.map(function (t) { return [t.index, t.name, DDF.find.rowsOf(t).map(keyOf)]; })]);
+      list.map(function (t) { return [t.index, t.name, DDF.find.rowsOf(t).map(keyOf)]; }), DDF.find.offSpotKeys(cur.teams)]);
   }
   var wait = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
   async function run(force) {
@@ -144,7 +144,7 @@
     if (!force && sig === S.sig) return render();
     S.sig = sig;
     var token = ++S.token;
-    var mine = DDF.find.rowsOf(me), opts = {your: basis().yv, their: basis().tv, sizes: sizes(), minBench: minBench(), held: held(), waivers: waiverPool()};
+    var mine = DDF.find.rowsOf(me), opts = {your: basis().yv, their: basis().tv, sizes: sizes(), minBench: minBench(), held: held(), waivers: waiverPool(), offSpot: DDF.find.offSpotKeys(cur.teams)};
     var groups = [], notes = {sanity: 0, guardrail: 0, partial: [], unjudged: false, unjudgedCharts: false, searchedTop: false};
     S.running = true;
     for (var i = 0; i < list.length; i++) {

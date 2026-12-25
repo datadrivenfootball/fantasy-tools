@@ -83,6 +83,10 @@
   function rowsOf(team) {
     return (team ? team.players : []).filter(function (p) { return !p.unpriced && p.row; }).map(function (p) { return p.row; });
   }
+  // JEG-2200: the player keys of everyone on IR or taxi, for searchPartner's opts.offSpot: never a trade's throw-in.
+  function offSpotKeys(teams) {
+    return [].concat.apply([], (teams || []).map(function (t) { return (t.offSpot || []).filter(function (p) { return !p.unpriced; }).map(function (p) { return String(p.key); }); })).sort();
+  }
   function entriesOf(team) {
     var off = (team && team.offSpot) || [];
     return (team ? team.players : []).map(function (p) {
@@ -95,7 +99,7 @@
   }
 
   // One partner, searched the way the live league search searches a pairing. mine / theirs: engine rows (whole rosters).
-  // opts: {your, their, sizes:[1..4], minBench:{QB,RB,WR,TE}, held:Set(player_key),
+  // opts: {your, their, sizes:[1..4], minBench:{QB,RB,WR,TE}, held:Set(player_key), offSpot:[player_key] (offSpotKeys),
   //        waivers:[{row, starterDelta}] (the Waivers tab's results for your roster; JEG-1572)}.
   function searchPartner(ctx, mine, theirs, opts) {
     var f = F(), your = valuation(opts.your), their = valuation(opts.their);
@@ -107,7 +111,7 @@
     var mineS = your.avg ? widen(mine) : mine, theirS = your.avg ? widen(theirs) : theirs;
     var pool = mineS.filter(function (r) { return !held.has(keyOf(r)); });
     var minBench = opts.minBench || {};
-    var res = f.findTrades(pool, theirS, {ourKey: your.key, chartKeys: ctx.gate, maxSize: sizes[sizes.length - 1], limit: Infinity,
+    var res = f.findTrades(pool, theirS, {ourKey: your.key, chartKeys: ctx.gate, maxSize: sizes[sizes.length - 1], limit: Infinity, offSpot: opts.offSpot,
       guardrails: {protectedPositions: [], minBackups: {QB: +minBench.QB || 0, RB: +minBench.RB || 0, WR: +minBench.WR || 0, TE: +minBench.TE || 0},
         minDdfEdge: 0, minUserLineupGain: null, minTheirLineupGain: null, shape: ctx.shape, mine: mineS, theirs: theirS, chartKeys: ctx.gate, ourKey: your.key},
       sanity: ctx.shape ? {shape: ctx.shape, mine: mineS, theirs: theirS, keepMine: true, keepTheirs: true} : null});
@@ -312,4 +316,5 @@
   DDF.find = {VALUATIONS: VALUATIONS, valuation: valuation, ANALYST: ANALYST, MIN_ANALYST: MIN_ANALYST, chartNames: chartNames, context: context, searchPartner: searchPartner,
     classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
     chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
+  DDF.find.offSpotKeys = offSpotKeys;   // JEG-2200
 })();

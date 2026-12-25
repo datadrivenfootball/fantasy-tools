@@ -161,6 +161,10 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - A player on IR or taxi is never the drop of a pickup, because dropping one frees no spot (JEG-2196): `team.offSpot` ->
   `entriesOf` -> `pickups` -> `waivers.js dropRanking`, and the suggested drop in Build a Trade. With no spot free and nobody
   else to drop, the pickup is left out of the results.
+- Nor is one a trade's throw-in (JEG-2200): `DDF.find.offSpotKeys(teams)` -> `searchPartner` opts -> `finder.js findTrades`
+  `opts.offSpot`. The team that receives more players adds its cheapest active bench player instead, and an IR player worth
+  0.0 everywhere is no package's extra player. One with a value is still offered as a player to trade, although sending them
+  frees no spot. Callers that pass no `offSpot` (connector, league view) get the same results as before.
 - The saved copy keeps the lines that matched no player as `unlisted` (JEG-2197); each holds a spot. A league saved before
   that uses the paste's `provenance.unresolved`, or none. On Edit teams, a player added by hand takes over the line that has
   their full name. Adding anyone else, or editing a league that only has the count, leaves it alone: "added the missing
