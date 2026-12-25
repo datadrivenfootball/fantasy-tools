@@ -114,11 +114,22 @@
   }
   // JEG-1759: lines on a pasted team that hold no roster spot: players on IR or taxi (slot IR / IR+ / TAXI), and a kicker or defense line
   // read both as a player and as an unmatched line (league-paste.js inferSettings drops the same repeats).
+  function onIr(e) { return /^(?:IR|TAXI)/i.test(String((e && e.slot) || "")); }
   function notHeld(list, unmatched) {
-    var lines = {}, n = 0, ir = function (e) { return /^(?:IR|TAXI)/i.test(String((e && e.slot) || "")); };
+    var lines = {}, n = 0, ir = onIr;
     (list || []).forEach(function (e) { if (!e) return; if (ir(e)) n++; if (e.line) lines[e.line] = 1; });
     (Array.isArray(unmatched) ? unmatched : []).forEach(function (u) { if (u && ((u.line && lines[u.line]) || ir(u))) n++; });
     return n;
+  }
+  // JEG-2196: the team's players on IR or taxi, by record, for find-engine.js entriesOf: they are never the drop of a pickup.
+  // -> {players, offSpot}
+  function rosterOf(list, ix) {
+    var off = [], recs = list.map(function (e) {
+      var rec = resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix);
+      if (onIr(e)) off.push(rec);
+      return rec;
+    });
+    return {players: dedupe(recs), offSpot: off};
   }
   // JEG-2167: does the settings' roster size come from the league or the reader? true: the import gave the lineup, the paste
   // showed the whole lineup, or the reader changed a spot count. false: the standard roster nobody changed, even if the reader
@@ -138,8 +149,8 @@
     if (!p) return null;
     var teams = p.teams.map(function (t, i) {
       var list = Array.isArray(t && t.players) ? t.players : [];
-      return {index: i, name: String((t && t.name) || ("Team " + (i + 1))),
-        players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })),
+      var own = rosterOf(list, ix);
+      return {index: i, name: String((t && t.name) || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot,
         unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
         notHeld: notHeld(list, t && t.unmatched)};
     });
@@ -156,7 +167,11 @@
       t = t || {};   // a damaged saved league still loads
       if (t.id && String(t.id) === String(ws.myTeamId)) me = i;
       var list = Array.isArray(t.entries) ? t.entries : [];
-      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })), unmatched: [], count: list.length, notHeld: notHeld(list)};
+      var own = rosterOf(list, ix);
+      // JEG-2197: lines that matched no player still hold a spot. unlisted (setup-entry.js) lists them; a league saved before it has the paste's own count.
+      var extra = Array.isArray(t.unlisted) ? t.unlisted.length : t.provenance && t.provenance.unresolved;
+      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length, notHeld: notHeld(list),
+        unlisted: Number.isInteger(extra) && extra > 0 ? extra : 0};
     });
     return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws)};
   }

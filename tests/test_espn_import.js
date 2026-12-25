@@ -55,6 +55,18 @@ test("link and ID forms", () => {
   assert.strictEqual(ES.seasonNow("2027-08-20T12:00:00Z"), 2027);
 });
 
+test("a player in the IR slot is marked, and nothing else about the read changes (JEG-2198)", async () => {
+  const body = FX("teams"), e = body.teams[0].roster.entries.filter(x => x.playerPoolEntry.player.defaultPositionId === 3)[0];
+  e.lineupSlotId = 21;
+  const o = {rows: ROWS, table: TABLE, now: NOW};
+  const out = await ES.load(ID, Object.assign({fetch: fakeFetch({teams: body})}, o)), plain = await ES.load(ID, Object.assign({fetch: fakeFetch({})}, o));
+  const marked = out.result.teams.map(t => t.players.concat(t.unmatched).filter(p => p.slot).map(p => [p.name, p.slot]));
+  assert.deepStrictEqual(marked[0], [[e.playerPoolEntry.player.fullName, "IR"]]);
+  assert.deepStrictEqual(marked.slice(1).flat(), []);
+  const bare = x => JSON.parse(JSON.stringify(x, (k, v) => (k === "slot" ? undefined : v)));
+  assert.deepStrictEqual(bare(out), bare(plain), "players, lines, counts and settings are as without the mark");
+});
+
 test("a loaded league reads like a paste of the same rosters", async () => {
   const calls = [];
   const progress = [];

@@ -21,11 +21,15 @@ What we guard:
   team really short of the others still shows one. A size the league or the reader gave is used as before.
 - JEG-2141: a player marked IR or TAXI by a league import holds no spot: 14 active players in a 15-spot league have one open
   spot, 15 have none. The marks change no value, starter or total.
+- JEG-2196: a player on IR or taxi is never the drop, on find.html, waivers.html, team.html and build.html's suggestion; with
+  nobody else to drop there is no card. JEG-2198: a labelled paste with an IR player shows a real open spot. JEG-2197: the
+  saved copy counts the lines that matched no player.
 - Drift: the checks fail when find-engine.js is served without the league cap, or without the stricter one.
 """
 from __future__ import annotations
 
 import json
+import re
 import unittest
 
 from tests import _render_env
@@ -143,6 +147,29 @@ LINKED = r"""() => {
 SPOTS = r"""() => {
   const cur = DDF.league.current();
   return [cur.source, cur.sizeKnown, DDF.find.openSpots(cur, DDF.league.myTeam(), DDF.find.context().shape)];
+}"""
+
+# every drop the page's own cards and the engine name for my roster, my IR and taxi players, and the two-for-two texts
+DROPS = r"""([box, basis, min]) => {
+  const b = document.querySelector(basis), m = document.querySelector(min);
+  b.value = 'both'; m.value = '0'; m.dispatchEvent(new Event('change', {bubbles: true}));
+  const cur = DDF.league.current(), me = DDF.league.myTeam(), ctx = DDF.find.context();
+  const cards = [...document.querySelectorAll(box + ' [data-pickup]')];
+  const out = DDF.find.pickups(ctx, DDF.find.entriesOf(me), cur.waivers.map(p => ({key: p.key, name: p.n, pos: p.pos, team: p.team})), 'DDF', DDF.find.openSpots(cur, me, ctx.shape));
+  return {cards: cards.map(c => c.dataset.drop), text: cards.map(c => c.textContent).join(' | '), results: out.results.map(r => r.drop && String(r.drop.player_key)).filter(Boolean),
+    combos: out.combos.flatMap(c => c.drops.map(d => String(d.player_key))), overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    note: (document.getElementById('pickup-note') || document.getElementById('adds-note')).textContent};
+}"""
+
+# team.html: the drops behind "Your best move right now" (DDFOpportunity.computeTeam reads DDF.find.pickups)
+TEAM_DROPS = r"""async () => {
+  const seen = [], real = DDF.find.pickups;
+  DDF.find.pickups = function () { const o = real.apply(this, arguments); seen.push(...o.results.map(r => r.drop && String(r.drop.player_key)).filter(Boolean)); return o; };
+  const cur = DDF.league.current(), mine = DDF.league.myTeam();
+  mine.players = mine.players.slice().reverse();   // another signature, so the page's cached answer is not used
+  const res = await DDFOpportunity.computeTeam(cur, mine);
+  DDF.find.pickups = real;
+  return {seen, waiver: Boolean(res && res.waiver)};
 }"""
 
 # everything the pages read off a roster, for every team
@@ -433,6 +460,175 @@ class WaiverOpenSpotsTest(unittest.TestCase):
                 self.assertIs(page.evaluate(SPOTS)[1], False)
                 self.assertIs(self._reload_saved(page, base)[1], False)
                 self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def test_ir_and_taxi_players_are_never_the_drop(self):
+        """JEG-2196: 15 active players in 15 spots plus two on IR and taxi, my two least valuable. A card names an active one."""
+        league = sized_league(13, {0: ["IR", "TAXI"], 4: ["IR"]}, **IMPORTED)
+        off = {p["key"] for p in league["teams"][0]["players"] if p["slot"]}
+        names = [p["name"] for p in league["teams"][0]["players"] if p["slot"]]
+        active = {p["key"] for p in league["teams"][0]["players"]} - off
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for url, width in (("find.html", 1280), ("find.html", 375), ("waivers.html", 1280), ("waivers.html", 375)):
+                    with self.subTest(page=url, width=width):
+                        page, errors = self._page(browser, base, url, league, width)
+                        page.evaluate("s => { DDF.engine.apply(s); }", league["importSettings"])
+                        page.wait_for_selector(f"{PICKUP_PAGES[url][0]} [data-pickup]", timeout=120000)
+                        got = page.evaluate(DROPS, list(PICKUP_PAGES[url]))
+                        self.assertTrue(got["cards"] and got["results"])
+                        self.assertEqual({k for k in got["cards"] + got["results"] + got["combos"]} - active, set(), "a drop that frees no roster spot")
+                        self.assertFalse([n for n in names if n in got["text"]])
+                        self.assertFalse(got["overflow"])
+                        self.assertEqual(errors, [])
+                        page.close()
+                with self.subTest(page="team.html"):
+                    page, errors = self._page(browser, base, "team.html", league)
+                    page.evaluate("s => { DDF.engine.apply(s); }", league["importSettings"])
+                    got = page.evaluate(TEAM_DROPS)
+                    self.assertTrue(got["seen"] and got["waiver"], got)
+                    self.assertEqual(set(got["seen"]) - active, set())
+                    self.assertEqual(errors, [])
+                    page.close()
+                for width in (1280, 375):
+                    with self.subTest(page="build.html", width=width):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script(seed_script(league))
+                        page.goto(f"{base}/build.html?mode=league&waivers=1", wait_until="domcontentloaded")
+                        page.wait_for_selector("#wv-roster input:checked", state="attached", timeout=120000)
+                        page.wait_for_function("() => /^Suggested/.test(document.getElementById('wv-suggest').textContent)", timeout=120000)
+                        self.assertIn(page.evaluate("() => document.querySelector('#wv-roster input:checked').value"), active)
+                        listed = set(page.evaluate("() => [...document.querySelectorAll('#wv-roster input')].map(i => i.value)"))
+                        self.assertTrue(off <= listed, "the reader can still pick any player")
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_no_card_when_only_ir_players_could_leave(self):
+        """JEG-2196: a full roster whose only valued players are on IR (the rest matched no player): no pickup can be made."""
+        league = sized_league(13, {0: ["IR", "IR"], 4: ["IR"]}, **IMPORTED)
+        mine = league["teams"][0]
+        for p in mine["players"][:13]:
+            mine["unmatched"].append({"line": "Not found " + p["name"][-3:], "pos": "", "reason": "missing"})
+        mine["players"] = mine["players"][13:]
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for url in PICKUP_PAGES:
+                    with self.subTest(page=url):
+                        page, errors = self._page(browser, base, url, league, 375)
+                        page.evaluate("s => { DDF.engine.apply(s); DDF.league.refresh(); }", league["importSettings"])
+                        self.assertEqual(page.evaluate(SPOTS)[2], 0)
+                        got = page.evaluate(DROPS, list(PICKUP_PAGES[url]))
+                        self.assertEqual([got["cards"], got["results"], got["combos"]], [[], [], []])
+                        self.assertIn("No available player improves your starters or your bench right now.", got["note"])
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_labelled_paste_shows_a_real_open_spot(self):
+        """JEG-2198: a Yahoo page that prints labels, one bench row taken off my team, my IR slot filled: one spot is open."""
+        text = (ROOT / "tests" / "fixtures" / "paste_defaults" / "yahoo-12team-superflex.txt").read_text()
+        row = re.search(r"^BN\n.+\n.+\n.+\n", text, re.M)   # my team is the first one read
+        short = text[:row.start()] + text[row.end():]
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for name, paste, want in (("full", text, 0), ("one bench row short", short, 1)):
+                    with self.subTest(case=name):
+                        page = browser.new_page()
+                        page.goto(f"{base}/connect.html", wait_until="domcontentloaded")
+                        page.wait_for_function("() => window.DDF && DDF.leaguePaste && DDF.engine && DDF.engine.controls && DDF.engine.controls() && DDF.engine.controls().getAllRows().length", timeout=120000)
+                        record = page.evaluate("t => Object.assign(DDF.leaguePaste.record(DDF.leaguePaste.read(t, DDF.engine.controls().getAllRows()), 'paste'), {me: 0, own: 0})", paste)
+                        page.close()
+                        self.assertEqual(sum(1 for p in record["teams"][0]["players"] if p["slot"] == "IR"), 1)
+                        page, errors = self._page(browser, base, "find.html", record)
+                        page.evaluate("r => { DDF.engine.apply({roster: r}); DDF.league.refresh(); }", record["pasteSettings"]["roster"])
+                        self.assertEqual(page.evaluate(SPOTS), ["pasted", True, want])
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_saved_copy_counts_lines_that_matched_no_player(self):
+        """JEG-2197: a full roster with one line that matched no player stays full for a returning reader."""
+        def league(*lines):
+            out = sized_league(13)
+            out["teams"][0]["players"].pop()
+            out["teams"][0]["unmatched"] += [dict({"line": f"Some Rookie {i} WR", "pos": "", "reason": "missing"}, **extra) for i, extra in enumerate(lines)]
+            return dict(out, pasteSettings={"v": 1, "roster": dict(SIZE_15, SUPERFLEX=0)})
+        cases = [("one line not matched", league({}), 0), ("that line is on IR", league({"slot": "IR"}), 1), ("nothing unmatched", league(), 1)]
+        drop = "k => { const d = JSON.parse(localStorage['ddf.v2.workspaces']); d.workspaces[0].teams.forEach(t => k.forEach(x => delete t[x])); localStorage['ddf.v2.workspaces'] = JSON.stringify(d); DDF.league.refresh(); }"
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for name, record, want in cases:
+                    with self.subTest(case=name):
+                        page, errors = self._page(browser, base, "find.html", record)
+                        page.evaluate("r => { DDF.engine.apply({roster: r}); DDF.league.refresh(); }", SIZE_15)
+                        self.assertEqual(page.evaluate(SPOTS), ["pasted", True, want])
+                        self.assertEqual(self._reload_saved(page, base), ["saved", True, want])
+                        if name == "one line not matched":
+                            page.evaluate(drop, ["unlisted"])   # saved before this change: the paste's own count is there
+                            self.assertEqual(page.evaluate(SPOTS), ["saved", True, 0])
+                            page.evaluate(drop, ["provenance"])   # older still: loads, and counts what it lists
+                            self.assertEqual(page.evaluate(SPOTS), ["saved", True, 1])
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_editing_a_saved_team_keeps_the_open_spots_right(self):
+        """JEG-2197: a returning reader edits a full 15-spot team, one of whose lines matched nobody, on teams.html.
+
+        Adding that very player by hand takes over the line, so dropping another then opens a spot. Adding anyone else, or
+        editing a league saved before the lines were kept, leaves the count alone: never an open spot on a full roster.
+        """
+        store = "JSON.parse(localStorage['ddf.v2.workspaces']).workspaces[0].teams[0]"
+        free = """() => { const on = new Set(JSON.parse(localStorage['ddf.v2.workspaces']).workspaces[0].teams.flatMap(t => t.entries.map(e => e.key)));
+          const all = DDF.engine.controls().getAllRows(), n = r => all.filter(x => x.name === r.name).length;
+          return all.filter(r => r.pos === 'WR' && !on.has(String(r.player_key)) && n(r) === 1).slice(0, 2).map(r => r.name); }"""
+        listed = "n => [...document.querySelectorAll('#tm-options option')].map(o => o.value).find(v => v.startsWith(n + ' ('))"
+        with serve(DIST) as base, self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                for name, add, old, want in (("the player of that line", 0, False, 1), ("somebody else", 1, False, 0), ("a league saved before", 0, True, 0)):
+                    with self.subTest(added=name):
+                        record = sized_league(13)
+                        record["teams"][0]["players"].pop()
+                        for team in record["teams"]:   # the reader gives kickers and defenses a key, so the saved copy lists them
+                            for u in team["unmatched"]:
+                                u.setdefault("key", f"x:{u['pos']}:{u['line'].lower()}")
+                        record["teams"][0]["unmatched"].append({"line": "NAME WR", "pos": "", "reason": "missing"})
+                        record["pasteSettings"] = {"v": 1, "roster": dict(SIZE_15, SUPERFLEX=0)}
+                        page, errors = self._page(browser, base, "find.html", record)
+                        page.evaluate("r => { DDF.engine.apply({roster: r}); DDF.league.refresh(); }", SIZE_15)
+                        self.assertEqual(self._reload_saved(page, base), ["saved", True, 0])
+                        names = page.evaluate(free)
+                        page.evaluate("""([line, old]) => { const d = JSON.parse(localStorage['ddf.v2.workspaces']), t = d.workspaces[0].teams[0];
+                          if (old) delete t.unlisted; else if (Array.isArray(t.unlisted)) t.unlisted = t.unlisted.map(l => l.replace('NAME', line));
+                          localStorage['ddf.v2.workspaces'] = JSON.stringify(d); }""", [names[0], old])
+                        page.goto(f"{base}/teams.html", wait_until="domcontentloaded")
+                        page.wait_for_function("() => document.querySelectorAll('#tm-options option').length > 50", timeout=120000)
+                        before = page.evaluate(store)
+                        page.fill("#tm-find", page.evaluate(listed, names[add]))
+                        page.click("#tm-add")
+                        self.assertEqual(len(page.evaluate(store)["entries"]), len(before["entries"]) + 1)
+                        page.click("#tm-undo")
+                        self.assertEqual({k: v for k, v in page.evaluate(store).items() if k not in ("updatedAt", "provenance")},
+                                         {k: v for k, v in before.items() if k not in ("updatedAt", "provenance")}, "Undo puts the line back")
+                        page.fill("#tm-find", page.evaluate(listed, names[add]))
+                        page.click("#tm-add")
+                        page.click("#tm-rows button[data-remove]")
+                        page.goto(f"{base}/find.html", wait_until="domcontentloaded")
+                        page.wait_for_function(LEAGUE_READY, timeout=120000)
+                        page.wait_for_function("() => DDF.find && DDF.find.openSpots", timeout=120000)
+                        self.assertEqual(page.evaluate(SPOTS), ["saved", True, want])
+                        self.assertEqual(errors, [])
+                        page.close()
             finally:
                 browser.close()
 

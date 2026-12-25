@@ -67,7 +67,7 @@
       var me = null;
       var teams = ws.teams.map(function (t, i) {
         if (t && ws.myTeamId !== null && ws.myTeamId !== undefined && String(t.id) === String(ws.myTeamId)) me = i;
-        return {name: String((t && t.name) || "Team " + (i + 1)), unmatched: [], countOnly: null,
+        return {name: String((t && t.name) || "Team " + (i + 1)), unmatched: [], countOnly: null, unlisted: Array.isArray(t && t.unlisted) ? t.unlisted : null,
           players: (Array.isArray(t && t.entries) ? t.entries : []).map(function (e) { return {name: String(e.name || ""), key: e.key ? String(e.key) : null, pos: String(e.pos || ""), team: String(e.team || ""), raw: e}; })};
       });
       return {kind: "saved", source: "saved", me: me, teams: teams};
@@ -114,6 +114,7 @@
           if (!changed) return t;
           var out = Object.assign({}, t, {name: m.name, entries: m.players.map(function (p) { return p.raw; }), updatedAt: now,
             provenance: Object.assign({}, t.provenance || {}, {editedAt: now})});
+          if (m.unlisted) out.unlisted = m.unlisted;
           if (m.name !== t.name && !t.pastedAs) out.pastedAs = t.name;
           return out;
         });
@@ -141,6 +142,16 @@
     try { var st = linkLeague(); t = (DDF.link && DDF.link.table && DDF.link.table((st && st.table) || 1)) || []; } catch (e) { t = []; }
     t.forEach(function (row, i) { var k = String(row).split("|")[3]; if (k && ids[k] === undefined) ids[k] = i; });
     return ids;
+  }
+  /* JEG-2197: a saved team keeps the lines of the paste that matched no player, each holding a roster spot. A player the
+     reader adds takes over the line with that full name. Anyone else leaves the lines alone: the two cases look the same
+     otherwise, and dropping a line then would show an open spot on a full roster. */
+  function words(s) {
+    return " " + String(s || "").replace(/([a-z]\.?)([A-Z])/g, "$1 $2").toLowerCase().replace(/['\u2019.]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/\b(?:jr|sr|ii|iii|iv|v)\b/g, " ").replace(/\s+/g, " ").trim() + " ";
+  }
+  function takeLine(team, name) {
+    var w = words(name), i = w.trim() ? (team.unlisted || []).findIndex(function (l) { return words(l).indexOf(w) >= 0; }) : -1;
+    if (i >= 0) team.unlisted.splice(i, 1);
   }
   /* a stored entry for a new player, in the shape of the league it joins */
   function newEntry(p) {
@@ -276,6 +287,7 @@
     change(function () {
       var team = model.teams[current];
       team.players.push(newEntry(p));
+      takeLine(team, p.name);
       if (line !== null && team.unmatched[line]) team.unmatched.splice(line, 1);
     }, "Added " + p.name + " to " + t.name + ".", true);
     clearFind();
@@ -292,6 +304,7 @@
       if (moved.raw && moved.raw.slot) moved = Object.assign({}, moved, {raw: Object.assign({}, moved.raw, {slot: ""})});
       model.teams[from].touched = true;
       model.teams[current].players.push(moved);
+      takeLine(model.teams[current], p.name);
       if (line !== null && model.teams[current].unmatched[line]) model.teams[current].unmatched.splice(line, 1);
     }, "Moved " + p.name + " from " + src.name + " to " + dest.name + ".", true);
     clearFind();
