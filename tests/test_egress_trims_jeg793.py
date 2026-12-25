@@ -135,6 +135,12 @@ def query(tables, table, params):
             rows = [r for r in rows if r.get(k) is not None]
         elif v.startswith("eq."):
             rows = [r for r in rows if str(r.get(k)) == v[3:]]
+        elif v.startswith("gte."):
+            rows = [r for r in rows if str(r.get(k)) >= v[4:]]
+        elif v.startswith("lt."):
+            rows = [r for r in rows if str(r.get(k)) < v[3:]]
+        elif v.startswith("not.in.("):
+            rows = [r for r in rows if str(r.get(k)) not in v[len("not.in.("):-1].split(",")]
         else:
             raise AssertionError(f"unsupported filter {k}={v}")
     if order:

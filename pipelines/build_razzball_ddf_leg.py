@@ -177,6 +177,8 @@ def load_razzball_lists(snapshot_path: Path, scoring: str, fixture_path: Path,
             "pos": pos,
             "team": str(row.get("team") or "").strip() or None,
             "x": float(x),
+            # JEG-2174: Razzball dropped him; this is his number from that date.
+            **({"carried_from": row["carried_from"]} if row.get("carried_from") else {}),
         })
     drop_duplicate_keys(resolved, review, "player")
     meta = {"razzball_vintage_date": vintage,
@@ -252,6 +254,7 @@ def build_leg(snapshot_path: Path, fixture_path: Path,
                 "tier": tier,
                 "raw_value": raw[key],
                 "value": raw[key] * scale,
+                **({"carried_from": d["carried_from"]} if d.get("carried_from") else {}),
             })
     values.sort(key=lambda v: (-v["value"], v["player_key"]))
 

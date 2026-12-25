@@ -399,7 +399,9 @@
     if (model.source === "cbsros") {
       return step("What CBS publishes", "CBS publishes rest-of-season points at non-PPR scoring and a games column. The bake adds 0.5 (half PPR) or 1 (PPR) per projected reception, then divides by CBS's games to get points per game. CBS's totals and games are not carried in the page data, so the trace starts at points per game.", []);
     }
-    return step("What Razzball publishes", "Razzball publishes points per game at each scoring, so the engine reads them as published. Razzball's own Games column (which counts each game twice) and its season totals are not used.",
+    // JEG-2174: a player Razzball dropped keeps his last number for 3 days.
+    const last = rec.rz_carried_from ? ` Razzball last listed him on ${rec.rz_carried_from}; that number is kept for 3 days.` : "";
+    return step("What Razzball publishes", "Razzball publishes points per game at each scoring, so the engine reads them as published. Razzball's own Games column (which counts each game twice) and its season totals are not used." + last,
       [metric("rawPerGame", "Razzball points/game as published", scoringValue(rec.rz_ppg, model), " PPG")]);
   }
 
