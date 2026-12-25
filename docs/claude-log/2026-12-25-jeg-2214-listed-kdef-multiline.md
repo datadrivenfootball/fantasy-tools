@@ -12,9 +12,10 @@ produces no match and sets `prev` instead.
 
 ### Fix
 
-Four lines in the `if (pending)` guard of the `p.kdef` branch in `auction-paste.js`:
+A check in the `if (pending)` guard of the `p.kdef` branch in `auction-paste.js`:
 when `p.kdef` is true and `pending` is a listed K/DEF player (`pending.key` set,
-`pending.pos === "K"` or `"DEF"`), mark `pending.kdef = true` and return—treating
+`pending.pos === "K"` or `"DEF"`), and the line is bare with the same position and
+team, keep any keeper mark and same-line cost, mark `pending.kdef = true` and return—treating
 the team-hint line as a position confirmation, not a new player. `close()` then
 routes the player to `kdef` (not `sales`).
 
@@ -26,8 +27,8 @@ routes the player to `kdef` (not `sales`).
 
 ### Files changed
 
-- `app/draft/auction-paste.js`: 4 lines added.
-- `tests/test_draft_auction_paste.py`: 6 new tests in `ListedKDefMultiLine`.
+- `app/draft/auction-paste.js`: the check above.
+- `tests/test_draft_auction_paste.py`: 13 new tests in `ListedKDefMultiLine`.
 - `tests/test_draft_tendencies.py`: 1 new test in `KeptKickersAndDefenses`.
 - `docs/draft-tool/learnings/2026-12-25-jeg-2214-listed-kdef-multiline.md`: this change.
 - `docs/claude-log/2026-12-25-jeg-2214-listed-kdef-multiline.md`: this file.

@@ -130,14 +130,16 @@
           // A bare "Dal - K" or "Det - DEF" team-hint line (no name before it) whose
           // team matches the pending listed K/DEF player is a multi-line position hint
           // for that player, not a new player (JEG-2214). "Bare" means nothing but an
-          // optional pick number precedes the team code on this line. Team must match
-          // the player's listed team (RP.normTeam); refuse if no team or mismatch.
+          // optional pick number precedes the team code on this line. Position and team
+          // must both match the listed player (RP.normTeam); otherwise it is another
+          // player's line (a same-team kicker after a defense) and the cost is missing.
           if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
             var kdefTp = t.match(TEAM_POS);
             var kdefBefore = kdefTp ? t.slice(0, kdefTp.index).replace(/^\s*\d{1,3}[.)]?\s*/, "").trim() : "";
             var pendingTeam = pending.team ? RP.normTeam(String(pending.team)) : null;
             var hintTeam = kdefTp ? RP.normTeam(kdefTp[1]) : null;
-            if (!kdefBefore && pendingTeam && hintTeam && pendingTeam === hintTeam) {
+            var hintPos = kdefTp ? kdefTp[2].replace(/D\/ST|DST/, "DEF") : null;
+            if (!kdefBefore && hintPos === pending.pos && pendingTeam && hintTeam && pendingTeam === hintTeam) {
               if (keeper) pending.keeper = true;
               pending.kdef = true;
               if (costs.length) close(i, costs[costs.length - 1], t, keeper);

@@ -296,6 +296,23 @@ class ListedKDefMultiLine(unittest.TestCase):
         self.assertEqual(len(r["sales"]), 1)
         self.assertEqual(r["total"], 65)  # 60 + 2 + 3
 
+    def test_same_team_other_position_still_errors(self):
+        """A listed DEF with no cost, then an unlisted same-team K (or the
+        reverse), must error: the second player's cost is not the first's."""
+        for text in ("Detroit Lions\nJake Bates\nDet - K\n$2\n", "Brandon Aubrey\nCowboys\nDal - DEF\n$2\n"):
+            with self.subTest(text=text):
+                r = parse(_MULTI_RB + text, _KDEF_PLAYERS)
+                self.assertFalse(r["ok"])
+                self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_dst_team_line_confirms_listed_def(self):
+        """'Det - D/ST' and 'Det - DST' name the same position as DEF."""
+        for pos in ("D/ST", "DST"):
+            with self.subTest(pos=pos):
+                r = parse(_MULTI_RB + "Detroit Lions\nDet - " + pos + "\n$3\n", _KDEF_PLAYERS)
+                self.assertTrue(r["ok"], r["errors"])
+                self.assertEqual([(k["text"], k["price"]) for k in r["kdef"]], [("Detroit Lions", 3)])
+
     def test_cost_on_team_line(self):
         """Cost on the same line as the team hint ('Dal - K $2') is applied.
         This matches how skill players handle 'Atl - RB $60' on a single line."""

@@ -36,14 +36,15 @@ player directly.
 
 The fix is in the `if (pending)` guard of the `p.kdef` branch in the main loop.
 The rule: **only a bare team/position line (nothing but an optional pick number
-before the team code) whose team matches the pending player's listed team may
+before the team code) whose position and team both match the pending player's may
 confirm that player.**
 
 Changes to `auction-paste.js`:
 1. `playerOn()` now returns `team` from the matched player object.
 2. `pending` stores the player's listed `team`.
-3. The kdef guard checks three conditions before accepting the team-hint line:
+3. The kdef guard checks four conditions before accepting the team-hint line:
    - `kdefBefore` is empty (bare line; "Cam Little (Jax - K)" has a name and is refused)
+   - the line's position (D/ST and DST read as DEF) equals `pending.pos`
    - `RP.normTeam(kdefTp[1])` equals `RP.normTeam(pending.team)` (team match)
    - Both teams normalize to non-null (refuses if either is unknown)
 4. When the guard accepts the line, it also applies the keeper flag and cost from
@@ -55,7 +56,8 @@ if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
     var kdefBefore = kdefTp ? t.slice(0, kdefTp.index).replace(/^\s*\d{1,3}[.)]?\s*/, "").trim() : "";
     var pendingTeam = pending.team ? RP.normTeam(String(pending.team)) : null;
     var hintTeam = kdefTp ? RP.normTeam(kdefTp[1]) : null;
-    if (!kdefBefore && pendingTeam && hintTeam && pendingTeam === hintTeam) {
+    var hintPos = kdefTp ? kdefTp[2].replace(/D\/ST|DST/, "DEF") : null;
+    if (!kdefBefore && hintPos === pending.pos && pendingTeam && hintTeam && pendingTeam === hintTeam) {
         if (keeper) pending.keeper = true;
         pending.kdef = true;
         if (costs.length) close(i, costs[costs.length - 1], t, keeper);
@@ -76,6 +78,7 @@ if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
 | Skill player no cost, then listed K multi-line | Errors on the skill player; K parsed after error ✓ |
 | Unlisted K/DEF | Unchanged: `prev` holds name, team line sets pending.kdef, cost closes to kdef ✓ |
 | Team mismatch (changed teams or wrong player): "Jax - K" for a DAL K | Refused; pending K errors; Jax-K becomes new kdef pending ✓ |
+| Same team, other position: "Detroit Lions" with no cost, then "Jake Bates" / "Det - K" / "$2" | Refused; the defense errors. Codex found this on `fde35f644`, where the $2 went to the defense with no error ✓ |
 | Inline line naming another player ("Cam Little (Jax - K) $1") | Not bare → not accepted; pending K errors; Cam Little's sale recorded in kdef ✓ |
 | Multi-line unlisted player between name and team hint ("Cam Little" then "Jax - K") | Cam Little is a manager line (pending set → prev not updated); "Jax - K" is bare but team is Jax≠Dal → refused; pending K errors ✓ |
 
@@ -85,6 +88,13 @@ pre-existing behavior, not changed in this PR.** The team line returns null from
 
 **A listed K player without a team line in the paste ("Brandon Aubrey\n$2") goes
 to `sales` with the player's key and pos="K". This is pre-existing behavior.**
+
+## Real league check (2026-12-25)
+
+The USO XVIII page rewritten one item per line, read with the live player list:
+11 blocked lines before, 1 after (159 sales, 21 K/DEF, $2,365, all right). The
+last one is Harrison Mevis, listed as a free agent, so no team can match. The
+page is still refused until JEG-2220 handles that.
 
 ## Callers
 
@@ -99,7 +109,7 @@ None of these change with this fix; `auction-paste.js` is the only file touched.
 
 ## Tests added
 
-### `tests/test_draft_auction_paste.py::ListedKDefMultiLine` (11 tests)
+### `tests/test_draft_auction_paste.py::ListedKDefMultiLine` (13 tests)
 
 | Test | Fails on a930631a8? | What it checks |
 |---|---|---|
@@ -114,6 +124,8 @@ None of these change with this fix; `auction-paste.js` is the only file touched.
 | `test_team_mismatch_refuses_and_records_other_sale` | Yes | Jax≠Dal → error; Jax-K recorded in kdef |
 | `test_other_player_inline_before_kdef_line_errors_and_records_sale` | Yes | Inline "Cam Little (Jax - K) $1" → error on BA, kdef has Cam Little |
 | `test_multiline_wrong_player_then_kdef_line_errors_and_records_sale` | Yes | Multi-line "Cam Little / Jax - K" → error on BA, kdef has Jax-K |
+| `test_same_team_other_position_still_errors` | No (fails on fde35f644) | Same team, other position → error, not a merged sale |
+| `test_dst_team_line_confirms_listed_def` | Yes | "Det - D/ST" and "Det - DST" confirm a listed DEF |
 
 ### `tests/test_draft_tendencies.py::KeptKickersAndDefenses::test_listed_kicker_multi_line_loads_in_readpast`
 
