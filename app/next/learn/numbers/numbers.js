@@ -92,8 +92,8 @@
   function basisNote(p) {
     if (!snap.basis.isDefault) return 'built from your value basis, ' + snap.basis.label;
     var have = p.ddfSources.map(label);
-    if (!have.length) return 'no source prices him right now';
-    return 'the average of the ' + have.length + ' chart' + (have.length === 1 ? '' : 's') + ' that price him: ' + have.join(', ');
+    if (!have.length) return 'no source prices this player right now';
+    return 'the average of the ' + have.length + ' chart' + (have.length === 1 ? '' : 's') + ' that price this player: ' + have.join(', ');
   }
   /* Which projections do not simply add their number for him, in words: '' when every one does, and on the charts basis. */
   function partsLine(p) {
@@ -102,13 +102,13 @@
     var zero = some(function (x) { return x.state === 'zero'; }), one = some(function (x) { return x.state === 'held' && !x.week; });
     var week = some(function (x) { return x.state === 'held' && x.week; }), none = some(function (x) { return x.state === 'none'; });
     /* An earlier week can skip a projection that does not list him, so it says what counts and not why (JEG-2102). */
-    if (snap.earlier) return [zero.length ? names(zero) + (zero.length === 1 ? ' counts' : ' each count') + ' as 0 for him.' : '',
-      none.length ? names(none) + (none.length === 1 ? ' is' : ' are') + ' not in the average for him.' : ''].filter(Boolean).join(' ');
+    if (snap.earlier) return [zero.length ? names(zero) + (zero.length === 1 ? ' counts' : ' each count') + ' as 0 for this player.' : '',
+      none.length ? names(none) + (none.length === 1 ? ' is' : ' are') + ' not in the average for this player.' : ''].filter(Boolean).join(' ');
     return [
-      zero.length ? names(zero) + (zero.length === 1 ? ' does not project him, so it counts' : ' do not project him, so each counts') + ' as 0.' : '',
-      one.length ? 'We are holding ' + names(one) + '’s number for him, so it is not in the average.' : '',
+      zero.length ? names(zero) + (zero.length === 1 ? ' does not project this player, so it counts' : ' do not project this player, so each counts') + ' as 0.' : '',
+      one.length ? 'We are holding ' + names(one) + '’s number for this player, so it is not in the average.' : '',
       week.length ? names(week) + (week.length === 1 ? ' is held this week, so it is' : ' are held this week, so they are') + ' not in the average.' : '',
-      none.length ? names(none) + (none.length === 1 ? ' has no number we can count for him, so it is' : ' have no number we can count for him, so they are') + ' not in the average.' : ''
+      none.length ? names(none) + (none.length === 1 ? ' has no number we can count for this player, so it is' : ' have no number we can count for this player, so they are') + ' not in the average.' : ''
     ].filter(Boolean).join(' ');
   }
   function names(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
@@ -146,13 +146,13 @@
   function link(view, arg) { return '#numbers/' + view + (arg !== undefined && arg !== '' ? '/' + arg : '') + state.query; }
 
   /*<private>*//* Razzball dropped him and his last number still counts (JEG-2174): the line gives the date. */
-  function projects(x, pts) { return x.lastListed ? ' last projected him on ' + x.lastListed + ', at ' + pts + ' points a game' : ' projects ' + pts + ' points a game'; }
-  function keptNote(lead) { return snap.inputs.indexOf('razzball') >= 0 ? lead + 'Razzball’s last number counts for 3 days after it drops him' : ''; }
+  function projects(x, pts) { return x.lastListed ? ' last projected this player on ' + x.lastListed + ', at ' + pts + ' points a game' : ' projects ' + pts + ' points a game'; }
+  function keptNote(lead) { return snap.inputs.indexOf('razzball') >= 0 ? lead + 'Razzball’s last number counts for 3 days after it drops a player' : ''; }
   function llmProjections(p) {
     var inputs = p.parts.map(function (x) {
       var r = p.sources[x.source];
       return label(x.source) + (x.state === 'value' ? projects(x, fPts(r.published)) + ' → adjusted ' + f1(r.adjusted)
-        : x.state === 'zero' ? (snap.earlier ? ': counts as 0' : ': does not project him, counts as 0') : x.state === 'held' ? ': held, not in the average' : ': no number, not in the average');
+        : x.state === 'zero' ? (snap.earlier ? ': counts as 0' : ': does not project this player, counts as 0') : x.state === 'held' ? ': held, not in the average' : ': no number, not in the average');
     }).join('; ');
     return 'DDF Value, ' + p.name + ' (' + p.pos + '), ' + settingsLine(snap.settings) + ', ' + snapshotLine() + '.\n' +
       'Basis: projections, because fewer than two trade charts are publishing.\n' +
@@ -200,7 +200,7 @@
     p.parts.forEach(function (x) {
       var r = p.sources[x.source];
       out[x.source] = { projected_points: r ? r.published : null, last_listed: x.lastListed, adjusted: r ? r.adjusted : null, counted_as: x.value,
-        status: { value: 'averaged', zero: snap.earlier ? 'counts as 0' : 'does not project him, counts as 0', held: 'held, not averaged', none: 'not averaged' }[x.state] };
+        status: { value: 'averaged', zero: snap.earlier ? 'counts as 0' : 'does not project this player, counts as 0', held: 'held, not averaged', none: 'not averaged' }[x.state] };
     });
     return out;
   }
@@ -334,7 +334,7 @@
        the label each source gives the player; a player labelled waiver can still carry a small averaged value, so that
        remainder has its own column and the three add up to the total. */
     var roleHead = '<th scope="col">Players labelled starter</th><th scope="col">Players labelled bench</th><th scope="col">Players labelled waiver</th><th scope="col">Total, every player</th>';
-    html += '<h3 class="nx-h3">Do sources agree on total value?</h3><p class="nx-hint">Each row is a source. Each player is counted under the role that source labels him (starter, bench or waiver), and the three columns add up to the total. The total is every player’s adjusted value and equals the value pie (' + f1(data.pie) + ') by construction. Starter totals should be similar across sources; bench totals differ because sources price bench players differently.</p>' +
+    html += '<h3 class="nx-h3">Do sources agree on total value?</h3><p class="nx-hint">Each row is a source. Each player is counted under the role that source gives them (starter, bench or waiver), and the three columns add up to the total. The total is every player’s adjusted value and equals the value pie (' + f1(data.pie) + ') by construction. Starter totals should be similar across sources; bench totals differ because sources price bench players differently.</p>' +
       '<div class="nx-scroll" tabindex="0" role="region" aria-label="Totals by source"><table class="nx-table nx-hc"><thead><tr><th scope="col">Source</th>' + roleHead + '<th scope="col">Per roster slot</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var off = totalsFlag.indexOf(r.src) >= 0 || Math.abs(r.totalAdjusted - data.pie) > 0.5;
@@ -348,7 +348,7 @@
             return '<tr><th scope="row">' + src(r) + '</th><td class="nx-n">' + f1(d.starterAdj) + '</td><td class="nx-n">' + f1(d.benchAdj) + '</td><td class="nx-n">' + f1(d.waiverAdj) + '</td><td class="nx-n">' + f1(d.posAdj) + '</td><td class="nx-n">' + f1(d.budget) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }).join('') + '</details>';
-    html += '<details class="nx-details"><summary>Are any players filled in?</summary><p class="nx-hint">A filled-in player is one the source did not list, so the engine ' + esc(FILL_RULE.replace(/^filled in/, 'filled him in')) + '.' + esc(fillCurveNote(rows)) + ' Each cell is filled-in players out of the rostered slots at that position; over 75% needs a look.</p>' +
+    html += '<details class="nx-details"><summary>Are any players filled in?</summary><p class="nx-hint">A filled-in player is one the source did not list, so the engine ' + esc(FILL_RULE.replace(/^filled in/, 'filled them in')) + '.' + esc(fillCurveNote(rows)) + ' Each cell is filled-in players out of the rostered slots at that position; over 75% needs a look.</p>' +
       '<div class="nx-scroll" tabindex="0" role="region" aria-label="Filled-in players by source"><table class="nx-table nx-hc"><thead><tr><th scope="col">Source</th>' + POS.map(function (p) { return '<th scope="col">' + p + '</th>'; }).join('') + '<th scope="col">All</th></tr></thead><tbody>' +
       rows.map(function (r) {
         return '<tr><th scope="row">' + src(r) + '</th>' + r.positions.map(function (d) {
@@ -412,7 +412,7 @@
       ? '<li><b>Published</b><span>The source’s own units. ' + esc(name) + ' lists ' + esc(ex.name) + ' at ' + fPub(src, ex.published) + '.</span></li>' +
         '<li><b>Indexed</b><span>Put on one scale: published × one factor for the chart, so the chart lines up with DDF Value. ' + factorText(src) + ' ' + fPub(src, ex.published) + ' × ' + fFactor(srcMeta && srcMeta.factor) + ' = ' + f1(ex.indexed) + '.</span></li>'
       : '<li><b>Projected points</b><span>' + esc(name) + ' projects ' + esc(ex.name) + ' at ' + fPts(ex.published) + ' points a game. A projection is not indexed to another chart.</span></li>';
-    explain += '<li><b>Adjusted</b><span>For your league settings: the ' + (chart ? 'published value' : 'projection') + ' minus the waiver line at his position, turned into a start-worthy part and a fill-in part (each scaled by availability and his chance of starting or filling in, so together they are his expected lineup share of it, not all of it), each paid at its group’s rate so the source’s total is the league’s value pie (' + esc(pieText()) + '). ' +
+    explain += '<li><b>Adjusted</b><span>For your league settings: the ' + (chart ? 'published value' : 'projection') + ' minus the waiver line at the player’s position, turned into a start-worthy part and a fill-in part (each scaled by availability and the player’s chance of starting or filling in, so together they are the player’s expected lineup share of it, not all of it), each paid at its group’s rate so the source’s total is the league’s value pie (' + esc(pieText()) + '). ' +
       (chart ? 'The waiver and starter lines and the parts are in the chart’s published units, so the step starts from the published value: ' + fPub(src, ex.published) + ' → ' : '') + f1(ex.adjusted) + '.' + (chart ? ' Starting from the indexed value (' + f1(ex.indexed) + ') with every line on that scale gives the same result: adjusted values do not depend on a chart’s scale, so indexing changes no DDF number.' : '') + ' The worked example below shows each step for one player.</span></li>';
     var exF = exP ? ' ' + esc(ex.name) + ': ' + esc(formula(exP)) + '.' + (partsLine(exP) ? ' ' + esc(partsLine(exP)) : '') : '';
     explain += onProj()
@@ -490,7 +490,7 @@
       out.fillInPart = fProb(w.availability) + ' × ' + units(w.aboveWaivers) + ' × ' + fProb(w.fillInChance) + ' ≈ ' + fApprox(w.availability * w.aboveWaivers * w.fillInChance);
     }
     var rate = function (budget, weight, total, moved) {
-      if (moved) return 'a budget moved between his position’s starter and fill-in groups at these settings; see Full value logic';
+      if (moved) return 'a budget moved between the position’s starter and fill-in groups at these settings; see Full value logic';
       if (![budget, weight, total].every(num) || total <= 0) return null;
       return '(' + fInt(w.pie) + ' × ' + (weight * 100).toFixed(2) + '% = ' + f1(budget) + ') ÷ ' + fGroup(src, total) + ' ≈ ' + fRate(budget / total);
     };
@@ -740,13 +740,13 @@
         '. <a href="' + link('logic') + '">Full value logic §1</a> gives the spread rule (at its own fixed setting).') +
       row('Chance above the starter line', w.startWorthy, 'pct', fx.chance ? withNums('= 1 − Φ((starter line − ' + (chart ? 'published' : 'projected points') + ') ÷ σ), where Φ is the standard normal cumulative probability (the chance a standard normal draw is at or below the number)', fx.chance) : '') +
       row('Expected lineup share', w.lineupShare, 'pct') +
-      row('Chance he fills in from the bench', w.fillInChance, 'pct', '= Σ over bench bands of P(his level is in the band) × P(enough of a team’s starters are out for that band to play); see Full value logic. Check: expected lineup share ÷ availability − chance above the starter line gives the same number') +
+      row('Chance of filling in from the bench', w.fillInChance, 'pct', '= Σ over bench bands of P(the player’s level is in the band) × P(enough of a team’s starters are out for that band to play); see Full value logic. Check: expected lineup share ÷ availability − chance above the starter line gives the same number') +
       row('Start-worthy part', w.starterPart, null, withNums('= availability × above the waiver line × chance above the starter line', fx.starterPart)) +
-      row('Fill-in part', w.fillInPart, null, withNums('= availability × above the waiver line × chance he fills in', fx.fillInPart)) +
+      row('Fill-in part', w.fillInPart, null, withNums('= availability × above the waiver line × chance of filling in', fx.fillInPart)) +
       row('Starter rate', w.starterRate, 'rate', withNums('= ' + r.pos + ' starter budget (value pie × DDF weight) ÷ ' + label(src) + '’s total of ' + r.pos + ' start-worthy parts', fx.starterRate) + '. ' + andThen(weightText(w.starterWeightInputs, r.pos, 'starter')) + rateNote(w)) +
       row('Fill-in rate', w.fillInRate, 'rate', withNums('= ' + r.pos + ' fill-in budget (value pie × DDF weight) ÷ ' + label(src) + '’s total of ' + r.pos + ' fill-in parts', fx.fillInRate) + '. ' + andThen(weightText(w.fillInWeightInputs, r.pos, 'fill-in')) + rateNote(w)) +
       '<tr><th scope="row">Adjusted = start-worthy part × starter rate + fill-in part × fill-in rate</th><td class="nx-n">' + esc(workedEquation(w)) + '</td></tr>' +
-      '</tbody></table></div><p class="nx-hint">The lines, the value above the waiver line and the parts are in ' + unitWord + '; value above waivers on the value pie is the site’s Value above waivers for this source. The league’s roster sets the waiver line and the starter line at his position; the engine works out each seat count the league can produce on its own and restates the value above the waiver line as value above waivers on the value pie ÷ the averaged value-pie factor, so ' + (chart ? 'the published value' : 'the projection') + ' minus the waiver line can differ a little from the value above the waiver line. ' +
+      '</tbody></table></div><p class="nx-hint">The lines, the value above the waiver line and the parts are in ' + unitWord + '; value above waivers on the value pie is the site’s Value above waivers for this source. The league’s roster sets the waiver line and the starter line at the player’s position; the engine works out each seat count the league can produce on its own and restates the value above the waiver line as value above waivers on the value pie ÷ the averaged value-pie factor, so ' + (chart ? 'the published value' : 'the projection') + ' minus the waiver line can differ a little from the value above the waiver line. ' +
       'The rates fund each position’s starter and fill-in budget from the value pie (' + esc(pieText()) + '). ' + partsNote() +
       (chart ? ' The chart is adjusted from its published numbers: multiplying them by one factor (indexing) would change the rates by the opposite factor and leave the adjusted value the same.' : '') +
       ' The engine keeps full precision; a dash means it does not expose that readout.</p></details>';
@@ -792,8 +792,8 @@
   /* Trace's first two steps while DDF Value is on projections (JEG-2102): the same path, from projected points. */
   function renderTraceProjections(p) {
     var n = counted(p).length, listed = p.parts.filter(function (x) { return x.state === 'value'; }).length, shared = null;
-    $('tr-step1').textContent = numWord(listed).replace(/^./, function (c) { return c.toUpperCase(); }) + ' projection' + (listed === 1 ? ' gives' : 's give') + ' his points a game; adjusted fits each to your league';
-    $('tr-step2').textContent = n === 1 ? 'Only one projection counts for him' : 'Average of the ' + numWord(n) + ' values that count';
+    $('tr-step1').textContent = numWord(listed).replace(/^./, function (c) { return c.toUpperCase(); }) + ' projection' + (listed === 1 ? ' gives' : 's give') + ' this player’s points a game; adjusted fits each to your league';
+    $('tr-step2').textContent = n === 1 ? 'Only one projection counts for this player' : 'Average of the ' + numWord(n) + ' values that count';
     var WORD = snap.earlier ? { zero: 'counts as 0 for ' + p.name + '.', none: 'is not in the average for ' + p.name + '.' }
       : { zero: 'does not project ' + p.name + ', so it counts as 0.', none: 'has no number we can count for ' + p.name + ', so it is not in the average.' };
     $('tr-adj-body').innerHTML = '<ul class="nx-adj-lines">' + p.parts.map(function (x) {
@@ -808,7 +808,7 @@
         (num(w.starterLine) ? '; ' + esc(p.pos) + ' starter line ' + u(w.starterLine) + (line ? ' = ' + esc(line) : '') : '') +
         traceParts(w, s, u) + '; adjusted = ' + esc(workedEquation(w)) +
         ' <a href="' + link('build-up', s) + '" data-worked="' + esc(String(p.player_key)) + '">every step</a></li>';
-    }).join('') + '</ul>' + (shared ? traceInputs(shared, p.pos) : '') + '<p class="nx-hint">Starter line = the midpoint of the last starter’s and the first non-starter’s values on that projection’s list at your league’s counts, never below the waiver line. Start-worthy part = availability × above the waiver line × chance above the starter line; fill-in part = availability × above the waiver line × chance he fills in; rate = the position group’s budget (value pie × DDF weight) ÷ this projection’s total of those parts. ' +
+    }).join('') + '</ul>' + (shared ? traceInputs(shared, p.pos) : '') + '<p class="nx-hint">Starter line = the midpoint of the last starter’s and the first non-starter’s values on that projection’s list at your league’s counts, never below the waiver line. Start-worthy part = availability × above the waiver line × chance above the starter line; fill-in part = availability × above the waiver line × chance of filling in; rate = the position group’s budget (value pie × DDF weight) ÷ this projection’s total of those parts. ' +
       'Adjusted = start-worthy part × starter rate + fill-in part × fill-in rate, in points a game. ' + partsNote() + '</p>';
     $('tr-pub').innerHTML = '<caption class="nx-sr">' + esc(p.name) + ': projected points and adjusted value by projection</caption><thead><tr><th scope="col">Projection</th><th scope="col">Projected points / game</th><th scope="col">Adjusted</th></tr></thead><tbody>' +
       p.parts.map(function (x) {
@@ -832,7 +832,7 @@
     $('tr-adj-body').innerHTML = '<ul class="nx-adj-lines">' + snap.charts.map(function (s) {
       var w = LE().worked(snap, s, p.player_key);
       var r = p.sources[s];
-      if (!w) return '<li><b>' + esc(label(s)) + '</b> does not list ' + esc(p.name) + (r && num(r.adjusted) ? '; its adjusted value is ' + f1(r.adjusted) + (r.adjusted === 0 ? ' (his value is at or below its waiver line)' : '') + '.' : '.') + '</li>';
+      if (!w) return '<li><b>' + esc(label(s)) + '</b> does not list ' + esc(p.name) + (r && num(r.adjusted) ? '; its adjusted value is ' + f1(r.adjusted) + (r.adjusted === 0 ? ' (the player’s value is at or below its waiver line)' : '') + '.' : '.') + '</li>';
       if (!shared) shared = w;
       var u = function (n) { return !num(n) ? DASH : s === 'fantasycalc' ? fInt(n) : n.toFixed(2); };
       var line = lineText(w, p.pos, u), wline = waiverText(w, p.pos, u), above = aboveText(w, u);
@@ -842,7 +842,7 @@
         (num(w.starterLine) ? '; ' + esc(p.pos) + ' starter line ' + u(w.starterLine) + (line ? ' = ' + esc(line) : '') : '') +
         traceParts(w, s, u) + '; adjusted = ' + esc(workedEquation(w)) +
         ' <a href="' + link('build-up', s) + '" data-worked="' + esc(String(p.player_key)) + '">every step</a></li>';
-    }).join('') + '</ul>' + (shared ? traceInputs(shared, p.pos) : '') + '<p class="nx-hint">Starter line = the midpoint of the last starter’s and the first non-starter’s values on that chart’s list at your league’s counts, never below the waiver line. Start-worthy part = availability × above the waiver line × chance above the starter line; fill-in part = availability × above the waiver line × chance he fills in; rate = the position group’s budget (value pie × DDF weight) ÷ this chart’s total of those parts. ' +
+    }).join('') + '</ul>' + (shared ? traceInputs(shared, p.pos) : '') + '<p class="nx-hint">Starter line = the midpoint of the last starter’s and the first non-starter’s values on that chart’s list at your league’s counts, never below the waiver line. Start-worthy part = availability × above the waiver line × chance above the starter line; fill-in part = availability × above the waiver line × chance of filling in; rate = the position group’s budget (value pie × DDF weight) ÷ this chart’s total of those parts. ' +
       'Adjusted = start-worthy part × starter rate + fill-in part × fill-in rate, in each chart’s own units. Indexing multiplies a chart by one factor, which the adjustment ignores, so it changes no DDF number. ' + partsNote() + '</p>';
     }
     Array.prototype.forEach.call($('tr-adj-body').querySelectorAll('a[data-worked]'), function (a) {
@@ -871,7 +871,7 @@
     if (!top) return;
     /*<private>*/var cbs = top.sources.cbs, fc = top.sources.fantasycalc;
     /*</private>*/var set = function (k, text) { Array.prototype.forEach.call(document.querySelectorAll('[data-gl="' + k + '"]'), function (el) { el.textContent = text; }); };
-    /*<private>*/set('published', cbs && fc && !cbs.estimated && !fc.estimated ? ' Right now CBS Sports lists ' + top.name + ' at ' + fPub('cbs', cbs.published) + ' and FantasyCalc lists him at ' + fPub('fantasycalc', fc.published) + '.' : '');
+    /*<private>*/set('published', cbs && fc && !cbs.estimated && !fc.estimated ? ' Right now CBS Sports lists ' + top.name + ' at ' + fPub('cbs', cbs.published) + ' and FantasyCalc lists them at ' + fPub('fantasycalc', fc.published) + '.' : '');
     /*</private>*/set('pie', ' (' + pieText() + ' at ' + settingsLine(snap.settings) + ')');
     /*<private>*/var vaw = top.sources && snap.inspection.rows[String(top.player_key)];
     /* JEG-1992: Value above waivers follows DDF Value's basis. On the projections it is the engine's own figure
@@ -965,12 +965,12 @@
     state.query = settingsQuery(st);
     $('nx-snapshot').textContent = snapshotLine();
     $('nx-settings').textContent = settingsLine(st) + ' · ' + overridesLine();
-    /*<private>*/$('nx-method').textContent = !snap.inputs.length ? 'No source is available at these settings right now, so there is no DDF Value to explain.' : 'DDF Value is the average of the ' + (onProj() ? inputWord() + ' (' + names(snap.inputs.map(label)) + ')' : chartWord() + ' trade charts (' + chartMix() + ')') + ', each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
-    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now.' + (snap.earlier ? '' : ' A projection that does not project a player counts as 0 for him' + keptNote(', and ') + '. One we hold, for the week or for one player, is left out of the average') + (snap.heldInputs.length && !snap.earlier ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + (snap.earlier ? '' : '.') +
+    /*<private>*/$('nx-method').textContent = !snap.inputs.length ? 'No source is available at these settings right now, so there is no DDF Value to explain.' : 'DDF Value is the average of the ' + (onProj() ? inputWord() + ' (' + names(snap.inputs.map(label)) + ')' : chartWord() + ' trade charts (' + chartMix() + ')') + ', each adjusted to your league: how much more a player is worth than a freely available one at the same position, turned into a start-worthy part and a fill-in part against your league’s starter line (their expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate.';
+    $('nx-sources').textContent = 'The analyst charts are CBS Sports, USA Today and FantasyPros; the live market is FantasyCalc. ' + (onProj() ? 'Too few of them are publishing to be in DDF Value right now.' + (snap.earlier ? '' : ' A projection that does not project a player counts as 0 for that player' + keptNote(', and ') + '. One we hold, for the week or for one player, is left out of the average') + (snap.heldInputs.length && !snap.earlier ? ' (held this week: ' + names(snap.heldInputs.map(label)) + ')' : '') + (snap.earlier ? '' : '.') +
         (snap.lateInputs.length ? ' ' + names(snap.lateInputs.map(label)) + (snap.lateInputs.length === 1 ? ' has' : ' have') + ' not posted ' + (snap.meta.week ? 'Week ' + snap.meta.week : 'this week') + ' yet, so ' + (snap.lateInputs.length === 1 ? 'it is' : 'they are') + ' left out until then.' : '')
       : 'A chart that is held this week is left out of the average, never counted as zero.');
     /* Source build-up opens on a source DDF Value uses, until the reader picks one. */
-    if (onProj() && !state.picked && snap.inputs.length) state.source = snap.inputs[0];/*</private>*//*<public>$('nx-method').textContent = 'DDF Value is ' + (snap.meta.ddfBasis === 'projections' ? 'based on projections right now' : 'a blend of expert and market signals') + ', each adjusted to your league: how much more a player is worth than a freely available one at his position, turned into a start-worthy part and a fill-in part against your league’s starter line (his expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate. Values update weekly.';</public>*/
+    if (onProj() && !state.picked && snap.inputs.length) state.source = snap.inputs[0];/*</private>*//*<public>$('nx-method').textContent = 'DDF Value is ' + (snap.meta.ddfBasis === 'projections' ? 'based on projections right now' : 'a blend of expert and market signals') + ', each adjusted to your league: how much more a player is worth than a freely available one at the same position, turned into a start-worthy part and a fill-in part against your league’s starter line (their expected share of it in a lineup, after byes and injuries, so together less than the whole), each paid at its group’s rate. Values update weekly.';</public>*/
     $('set-scoring').value = st.scoring;
     $('set-teams').value = String(st.teams);
     $('set-sf').checked = st.superflex;
