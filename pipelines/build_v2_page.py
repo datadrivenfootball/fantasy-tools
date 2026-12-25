@@ -120,13 +120,13 @@ FETCH_SHARE_SHIM = r"""  <script>
       return new Promise(function (resolve, reject) {
         var done = false;
         var abort = function () {
+          // Always clear the entry first: a body-stall abort fires after done=true
+          // (headers resolved mine, setting done), so the delete must come before
+          // the done guard. Other callers who captured mine in their closure are
+          // unaffected; only future callers and this caller's retry make a new request.
+          if (shared.get(key) === entry) shared.delete(key);
           if (done) return;
           done = true;
-          // Replace the shared entry so this caller's retry gets a fresh request,
-          // without breaking other callers who already hold a reference to mine.
-          // No entry.settled guard: a body-stall (headers received, body blocked)
-          // must also clear the entry, because cloning a stalled response stalls too.
-          if (shared.get(key) === entry) shared.delete(key);
           reject(new DOMException("The operation was aborted.", "AbortError"));
         };
         if (signal.aborted) return abort();

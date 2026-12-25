@@ -1,15 +1,12 @@
 """JEG-2201: FETCH_SHARE_SHIM retry behavior.
 
-Four cases:
+Five cases:
 1. 500 then success: a retry after an HTTP error gets a fresh request and succeeds.
 2. Hang then success: a retry after the caller aborts (pre-headers hang) gets a fresh request and succeeds.
-3. Shared download: several scripts requesting the same file cause exactly one network request.
-4. Abort isolation: a caller whose signal aborts does not cause other waiters to fail.
-
-Note on body-stall: the shim's outer Promise resolves (and sets done=true) as soon as headers arrive.
-Subsequent aborts on the body stream are not routed through the shim's abort handler, so the
-!entry.settled removal in the abort handler is a defensive cleanup (no known caller path produces
-it today) rather than a testable behavioural change.
+3. Body-stall abort: abort fires after headers arrive (done=true inside shim); entry must still be cleared
+   so the retry makes a new request. This is the likeliest real hang for a 2.3 MB file.
+4. Shared download: several scripts requesting the same file cause exactly one network request.
+5. Abort isolation: a caller whose signal aborts does not cause other waiters to fail.
 """
 from __future__ import annotations
 
@@ -150,6 +147,41 @@ class FetchShareShimTest(unittest.TestCase):
             }""")
             self.assertIn("second", result, "retry should get a fresh response")
             self.assertGreaterEqual(len(call_count), 2, "must have made at least 2 network requests")
+            browser.close()
+
+    def test_body_stall_abort_clears_entry(self):
+        """Abort fires after headers arrive (done=true); entry must still be deleted.
+
+        Sequence: fetch resolves (outer Promise settles, done=true), then ctrl.abort()
+        fires synchronously. Without the fix the abort handler returns early (done guard)
+        and the shared entry is kept; the retry gets the same (stalled) response clone.
+        With the fix the delete runs before the done guard.
+        """
+        with _serve_shim() as base, self.sync_playwright() as p:
+            browser = self._launch_browser(p)
+            page = browser.new_page(viewport={"width": 1024, "height": 768})
+            call_count = []
+
+            def handler(route):
+                call_count.append(1)
+                route.fulfill(status=200, content_type="application/json", body='{"n":' + str(len(call_count)) + '}')
+
+            page.route("**/bstall.json*", handler)
+            page.goto(base + "/")
+
+            result = page.evaluate("""async () => {
+                var ctrl = new AbortController();
+                // Await the response — by the time this resumes, done=true inside the shim.
+                var r1 = await fetch('/bstall.json', { signal: ctrl.signal });
+                // Abort post-headers (simulating a body-read timeout).
+                ctrl.abort();
+                // Let any pending microtasks settle.
+                await new Promise(res => setTimeout(res, 10));
+                // Retry: must make a new network request.
+                var r2 = await fetch('/bstall.json');
+                return await r2.json();
+            }""")
+            self.assertEqual(len(call_count), 2, "retry after post-headers abort must make a new network request")
             browser.close()
 
     def test_shared_download(self):
