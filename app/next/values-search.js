@@ -35,7 +35,8 @@ function loadMatcher(){
 const rows=()=>((V()&&V().D)||[]).filter(p=>POS.includes(p.pos)&&num(p.ddf));   // D is sorted by DDF Value, high to low
 /* JEG-1505: players we hold that no source prices: found by name, after every priced player; never in a rank or a band */
 const others=()=>(V()&&V().unpriced)?V().unpriced():[];
-const statusOf=p=>p.team||(!p.unpriced||p.rs==='Free agent'?'Free agent':'—');
+const noClub=p=>!p.unpriced||p.rs==='Free agent'?'Free agent':'—';
+const statusOf=p=>p.team||noClub(p);
 function ranks(all){const pos={},out=new Map();all.forEach((p,i)=>{pos[p.pos]=(pos[p.pos]||0)+1;out.set(p.key,{rank:i+1,posRank:pos[p.pos]})});return out}
 function nameHits(pool,text,exact){
  const M=S();
@@ -165,7 +166,7 @@ function render(){
  const empty=!c.list.length?`<p class="vfind-empty">No ${st.scope==='same'?me.pos+'s':st.scope==='other'?'players at other positions':'other players'} are within ±${st.band} points of this player’s ${f1(me.ddf)}.${st.band<BANDS[BANDS.length-1]?' Widen the band to see more.':''}</p>`:'';
  /* JEG-1814: at 0.0 the band holds every unpriced player, so the card says so instead of listing them */
  const zero=me.unpriced||isZero(me);
- card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(cardTeam(me)||statusOf(me))}${me.rs&&me.rs!=='Free agent'?` · <strong class="vfind-rs">${esc(me.rs)}</strong>`:''} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
+ card.innerHTML=`<div class="vfind-top"><div><h3 class="vfind-name" id="vfind-name" tabindex="-1">${esc(me.n)} <span class="pos pos-${esc(me.pos)}">${esc(me.pos)}</span>${ownTag(own.get(me.key))}</h3><p class="vfind-ctx">${esc(cardTeam(me)||noClub(me))}${me.rs&&me.rs!=='Free agent'?` · <strong class="vfind-rs">${esc(me.rs)}</strong>`:''} · ${esc(ctxText())}</p></div><button type="button" class="link-button vfind-clear" id="vfind-clear">Clear</button></div>
 <dl class="vfind-stats"><div><dt><a href="learn.html#numbers/glossary/ddf-value">DDF Value</a></dt><dd>${f1(me.ddf)}</dd>${me.ov?`<small>Your value (DDF ${f1(me.base)}${basisLabel()?', '+basisLabel():''})</small>`:basisLabel()?`<small>${basisLabel()}</small>`:''}</div><div><dt>Rank</dt><dd>${r.rank?'#'+r.rank:'—'}</dd><small>of ${all.length} by DDF Value</small></div><div><dt>Position rank</dt><dd>${r.posRank?esc(me.pos)+r.posRank:'—'}</dd></div><div><dt>Trade chart average</dt><dd>${f1(avg)}</dd><small>${avg===null?'No chart lists this player':'indexed, '+me.avgN+'/4 charts'}</small></div></dl>
 ${zero?ZERO_NOTE+(me.why?`<p class="vfind-empty" id="vfind-why">${esc(me.why)}</p>`:''):`<h3 class="vfind-h3" id="vfind-comp-h">Comparably valued</h3>
 <p class="vfind-basis" id="vfind-basis">Players within ±${st.band} DDF Value points of this player’s ${f1(me.ddf)} (${f1(Math.max(0,c.lo))} to ${f1(c.hi)}), at your league settings. DDF Value runs from 0 to 100. Gap is each player’s DDF Value minus this player’s.</p>
