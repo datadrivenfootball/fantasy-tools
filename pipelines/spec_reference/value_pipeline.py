@@ -1298,6 +1298,10 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     return out
 
 
+# VP-7.3: within this of 0 counts as 0 (twin of TIER_ZERO in value_reference.py, JEG-1854).
+TIER_ZERO = 1e-9
+
+
 def assign_tiers(rows: dict, pos_of: dict, slot_fill: dict, m: dict) -> None:
     """VP-7.3: each row's ddf_tier from its rank on the blended DDF Value."""
     for p in POSITIONS:
@@ -1306,7 +1310,7 @@ def assign_tiers(rows: dict, pos_of: dict, slot_fill: dict, m: dict) -> None:
                                    0 if k in m else 1, -m.get(k, 0.0), k))
         for rank, k in enumerate(ranked, start=1):
             v = rows[k]["ddf_blended"]["value"]
-            if v == 0:
+            if abs(v) <= TIER_ZERO:
                 t = "waiver"
             elif rank <= slot_fill[p]["starters"]:
                 t = "starter"

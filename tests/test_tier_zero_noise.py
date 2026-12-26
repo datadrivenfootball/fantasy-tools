@@ -4,15 +4,18 @@ VP-7.3 makes a DDF Value of 0 waiver wherever the player ranks. On
 2026-12-04 the week-transition sentinel (tests/test_week_history.py) failed on
 every PR gate: for one 12-team PPR player the engine computed a DDF Value of
 1.2e-18 and value_reference.py computed 0.0, so the engine called him bench
-(Hold) and the reference waiver (Drop). Both now treat a value within 1e-9 of
-0 (the engine/reference parity bound) as 0.
+(Hold) and the reference waiver (Drop). All three implementations now treat a
+value within 1e-9 of 0 (the engine/reference parity bound) as 0; the spec
+reference joined in JEG-1854.
 
-The engine (value-model.js under node) and the Python reference run the same
-rows: inside the seats, a 1.2e-18 value, a -1e-12 value and an exact 0 are
-waiver, and 1e-6 (a real, tiny value) stays bench.
+The engine (value-model.js under node), the Python reference and the spec
+reference (pipelines/spec_reference/value_pipeline.py) run the same rows:
+inside the seats, a 1.2e-18 value, a -1e-12 value and an exact 0 are waiver,
+and 1e-6 (a real, tiny value) stays bench.
 
 Discrimination: with the old `v === 0` / `v == 0` test, the 1.2e-18 player is
-bench in both implementations and test_noise_is_waiver fails.
+bench and test_noise_is_waiver_in_reference, _in_engine and _in_spec_reference
+fail for that implementation.
 
 Skips the engine part when node is missing, unless RENDER_TESTS_REQUIRED=1.
 """
@@ -30,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 
 import value_reference as R  # noqa: E402
+from spec_reference import value_pipeline as S  # noqa: E402
 
 VALUE_MODEL = ROOT / "app" / "trade-value-chart" / "assets" / "value-model.js"
 
@@ -59,6 +63,12 @@ def reference_tiers() -> dict:
     return {k: r["ddf_tier"] for k, r in rows.items()}
 
 
+def spec_reference_tiers() -> dict:
+    rows = {k: {"ddf_blended": {"value": v}} for k, v in VALUES.items()}
+    S.assign_tiers(rows, {k: "RB" for k in rows}, SLOTS, {})
+    return {k: r["ddf_tier"] for k, r in rows.items()}
+
+
 def engine_result() -> dict | None:
     node = shutil.which("node")
     if node is None:
@@ -74,18 +84,24 @@ class TierZeroNoise(unittest.TestCase):
     def test_noise_is_waiver_in_reference(self):
         self.assertEqual(reference_tiers(), EXPECTED)
 
+    def test_noise_is_waiver_in_spec_reference(self):
+        self.assertEqual(spec_reference_tiers(), EXPECTED)
+
     def test_noise_is_waiver_in_engine(self):
         res = engine_result()
         if res is None:
             self.skipTest("node not found")
         self.assertEqual(res["tiers"], EXPECTED)
 
-    def test_same_bound_in_both(self):
+    def test_same_bound_in_references(self):
+        self.assertEqual(R.TIER_ZERO, 1e-9)
+        self.assertEqual(S.TIER_ZERO, R.TIER_ZERO)
+
+    def test_same_bound_in_engine(self):
         res = engine_result()
         if res is None:
             self.skipTest("node not found")
         self.assertEqual(res["zero"], R.TIER_ZERO)
-        self.assertEqual(R.TIER_ZERO, 1e-9)
 
 
 if __name__ == "__main__":
