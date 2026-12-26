@@ -36,7 +36,18 @@ node tools/draft_pull_health.mjs [--now <iso>] [--mock-data <json_file>]
 ADP (`ffc_adp`) is read from `draft_adp`, because `draft_pulls` accepts only the
 other two names: a failed ADP day shows as stale, not failed.
 
-Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary).
+It also checks how old the content is, because a source can be pulled on time and still serve old numbers. The limit
+is 7 days in June and July and 3 days from August 1 to September 9; outside those dates the age only shows.
+
+| Source | Where its content date comes from |
+| --- | --- |
+| `fantasypros_ecr` | The date FantasyPros states (`draft_pulls.source_updated_at`) |
+| `ffc_adp` | The last day of the drafts behind the averages (`draft_adp.drafts_to`), the oldest of the three scorings |
+| `espn` | The feed states none. The newest pull's published value, average price paid and ADP are compared with earlier pulls: "unchanged 5d", or "8d+" when the oldest pull read was already the same |
+
+A source that loses its date fails the check inside those dates ("content date missing").
+
+Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary, content age, ESPN comparison, ADP dates).
 
 This tool runs by hand and records nothing, so the monitor does not yet prove that the pull ran. A daily check is
 proposed, not applied: `supabase/migrations/draft_pull_check_20261226.sql` (JEG-1603).

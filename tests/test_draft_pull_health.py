@@ -47,8 +47,8 @@ def _run_health(rows, now_iso, *, expect_ok=True):
 def _ok_rows(*, now_iso, age_hours=1):
     """Generate an ok row per source, each pulled age_hours before now_iso.
 
-    fantasypros_ecr gets a fresh source_updated_at (1 h ago) so the
-    content-age check does not fail when the test runs in the Jun–Sep window.
+    Each gets a fresh source_updated_at so the content-age check does not fail
+    when the test runs in the Jun–Sep window.
     """
     from datetime import datetime, timezone, timedelta
     now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
@@ -56,8 +56,10 @@ def _ok_rows(*, now_iso, age_hours=1):
     return [
         {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
          "pulled_at": pulled_at, "source_updated_at": pulled_at},
-        {"source": "espn", "status": "ok", "rows": 200, "pulled_at": pulled_at},
-        {"source": "ffc_adp", "status": "ok", "rows": 1, "pulled_at": pulled_at},
+        {"source": "espn", "status": "ok", "rows": 200, "pulled_at": pulled_at,
+             "source_updated_at": pulled_at},
+        {"source": "ffc_adp", "status": "ok", "rows": 1, "pulled_at": pulled_at,
+             "source_updated_at": pulled_at},
     ]
 
 
@@ -254,7 +256,8 @@ def _ok_rows_with_content(*, now_iso, pull_age_hours=1, content_age_days,
     other_sources = [s for s in ["fantasypros_ecr", "espn", "ffc_adp"] if s != source]
     rows = [row]
     for s in other_sources:
-        rows.append({"source": s, "status": "ok", "rows": 50, "pulled_at": pulled_at})
+        rows.append({"source": s, "status": "ok", "rows": 50, "pulled_at": pulled_at,
+                     "source_updated_at": pulled_at})
     return rows
 
 
@@ -392,42 +395,14 @@ class TestContentAgeWindowBoundaries(unittest.TestCase):
 class TestContentAgeNullDate(unittest.TestCase):
     """Null / missing source_updated_at behaviour by source type."""
 
-    def test_espn_null_date_shown_as_unknown_year_round(self):
-        # espn never records a source date; "content unknown" should appear
-        # in the output at all times (not only in-window).
-        from datetime import datetime, timezone, timedelta
-        for now_iso in ("2026-07-01T12:00:00Z", "2026-12-25T12:00:00Z"):
-            now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
-            pulled_at = (now - timedelta(hours=1)).isoformat()
-            rows = [
-                {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
-                 "pulled_at": pulled_at, "source_updated_at": pulled_at},
-                {"source": "espn", "status": "ok", "rows": 50,
-                 "pulled_at": pulled_at},  # no source_updated_at → unknown
-                {"source": "ffc_adp", "status": "ok", "rows": 20,
-                 "pulled_at": pulled_at},
-            ]
-            out, code = _run_health(rows, now_iso)
-            self.assertIn("espn ok", out, msg=f"{now_iso}: {out}")
-            self.assertIn("content unknown", out, msg=f"{now_iso}: {out}")
-
-    def test_ffc_adp_no_key_shown_as_unknown_year_round(self):
-        # ffc_adp has no source_updated_at column; "content unknown" year-round.
-        from datetime import datetime, timezone, timedelta
-        for now_iso in ("2026-08-01T12:00:00Z", "2026-11-01T12:00:00Z"):
-            now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
-            pulled_at = (now - timedelta(hours=1)).isoformat()
-            rows = [
-                {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
-                 "pulled_at": pulled_at, "source_updated_at": pulled_at},
-                {"source": "espn", "status": "ok", "rows": 50,
-                 "pulled_at": pulled_at, "source_updated_at": None},
-                {"source": "ffc_adp", "status": "ok", "rows": 20,
-                 "pulled_at": pulled_at},  # no key
-            ]
-            out, code = _run_health(rows, now_iso)
-            self.assertIn("ffc_adp ok", out, msg=f"{now_iso}: {out}")
-            self.assertIn("content unknown", out, msg=f"{now_iso}: {out}")
+    def test_espn_and_adp_without_a_date_show_unknown_off_season(self):
+        rows = _ok_rows(now_iso="2026-12-25T12:00:00Z")
+        for row in rows[1:]:
+            row["source_updated_at"] = None
+        out, code = _run_health(rows, "2026-12-25T12:00:00Z")
+        self.assertEqual(code, 0, msg=out)
+        self.assertIn("espn ok 1h content unknown", out)
+        self.assertIn("ffc_adp ok 1h content unknown", out)
 
     def test_null_date_no_fail_outside_window_even_for_sources_with_date(self):
         # Off-season: fantasypros_ecr null exits 0 (window not active).
@@ -452,8 +427,10 @@ class TestSourcesWithDateNullInWindow(unittest.TestCase):
         now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
         pulled = (now - timedelta(hours=1)).isoformat()
         return [
-            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled,
+             "source_updated_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled,
+             "source_updated_at": pulled},
         ]
 
     def test_null_source_updated_at_fails_in_window(self):
@@ -482,21 +459,17 @@ class TestSourcesWithDateNullInWindow(unittest.TestCase):
         self.assertNotEqual(code, 0, msg=out)
         self.assertIn("content date missing", out)
 
-    def test_espn_null_still_exits_0_in_window(self):
-        # Fix 1: espn is NOT in SOURCES_WITH_DATE → null never fails.
-        from datetime import datetime, timezone, timedelta
-        now = datetime.fromisoformat(self.NOW_JUN.replace("Z", "+00:00"))
-        pulled = (now - timedelta(hours=1)).isoformat()
-        rows = [
-            {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
-             "pulled_at": pulled, "source_updated_at": pulled},
-            {"source": "espn", "status": "ok", "rows": 50,
-             "pulled_at": pulled, "source_updated_at": None},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
-        ]
-        out, code = _run_health(rows, self.NOW_JUN)
-        self.assertEqual(code, 0, msg=out)
-        self.assertIn("content unknown", out)
+    def test_espn_and_adp_missing_date_fails_in_window(self):
+        # JEG-2219: both have a date now, so losing it is a regression too.
+        for source in ("espn", "ffc_adp"):
+            rows = _ok_rows(now_iso=self.NOW_JUN)
+            for row in rows:
+                if row["source"] == source:
+                    row["source_updated_at"] = None
+            out, code = _run_health(rows, self.NOW_JUN)
+            self.assertNotEqual(code, 0, msg=out)
+            self.assertIn(f"{source} ok 1h content date missing", out)
+            self.assertEqual(out.count("content date missing"), 1, msg=out)
 
     def test_null_source_date_exits_0_off_season(self):
         # Fix 1: off-season null still exits 0.
@@ -530,8 +503,10 @@ class TestContentAgeMsComparison(unittest.TestCase):
         rows = [
             {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
              "pulled_at": pulled, "source_updated_at": src_updated},
-            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled,
+             "source_updated_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled,
+             "source_updated_at": pulled},
         ]
         out, code = _run_health(rows, now_iso)
         self.assertNotEqual(code, 0, msg=out)
@@ -547,8 +522,10 @@ class TestContentAgeMsComparison(unittest.TestCase):
         rows = [
             {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
              "pulled_at": pulled, "source_updated_at": src_updated},
-            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled,
+             "source_updated_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled,
+             "source_updated_at": pulled},
         ]
         out, code = _run_health(rows, now_iso)
         self.assertEqual(code, 0, msg=out)
@@ -570,8 +547,10 @@ class TestUnparseableSourceDate(unittest.TestCase):
         rows = [
             {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
              "pulled_at": pulled, "source_updated_at": "not-a-date"},
-            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled,
+             "source_updated_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled,
+             "source_updated_at": pulled},
         ]
         out, code = _run_health(rows, now_iso)
         self.assertNotEqual(code, 0, msg=out)
@@ -586,11 +565,112 @@ class TestUnparseableSourceDate(unittest.TestCase):
         rows = [
             {"source": "fantasypros_ecr", "status": "ok", "rows": 100,
              "pulled_at": pulled, "source_updated_at": "not-a-date"},
-            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled},
-            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled},
+            {"source": "espn", "status": "ok", "rows": 50, "pulled_at": pulled,
+             "source_updated_at": pulled},
+            {"source": "ffc_adp", "status": "ok", "rows": 20, "pulled_at": pulled,
+             "source_updated_at": pulled},
         ]
         out, code = _run_health(rows, now_iso)
         self.assertEqual(code, 0, msg=out)
+
+
+# ---------------------------------------------------------------------------
+# JEG-2219: ESPN unchanged-for and the ADP draft dates
+# ---------------------------------------------------------------------------
+
+class TestEspnAndAdpContent(unittest.TestCase):
+    """Runs fetchRows against a fake API, then checkHealth on what it returns."""
+
+    SCRIPT = """
+import { checkHealth, fetchRows, formatResult } from %s;
+import { readFileSync } from "node:fs";
+const { now, pulls, prices, adp } = JSON.parse(readFileSync(0, "utf8"));
+const calls = [];
+const fake = async (url) => {
+  const u = new URL(url), q = u.searchParams, table = u.pathname.split("/").pop();
+  calls.push(table);
+  const eq = (k) => (q.get(k) || "").replace("eq.", "");
+  let out;
+  if (table === "draft_pulls") {
+    out = pulls.filter((p) => p.source === eq("source"));
+    if (q.get("status")) out = out.filter((p) => p.status === "ok");
+    if (q.get("pull_date")) out = out.filter((p) => p.pull_date < q.get("pull_date").replace("lt.", ""));
+    out = [...out].sort((a, b) => (a.pull_date < b.pull_date ? 1 : -1)).slice(0, +q.get("limit"));
+  } else if (table === "draft_market_values") {
+    const all = prices[eq("pull_date")] || [];
+    out = all.slice(+q.get("offset"), +q.get("offset") + +q.get("limit"));
+  } else if (q.get("select") === "drafts_to") {
+    out = eq("scoring") in adp.to ? [{ drafts_to: adp.to[eq("scoring")] }] : [];
+  } else out = [{ pull_date: adp.pull_date, pulled_at: adp.pulled_at }];
+  return { ok: true, status: 200, json: async () => structuredClone(out) };
+};
+const health = checkHealth(await fetchRows(fake), new Date(now));
+console.log(JSON.stringify({ ok: health.ok, line: formatResult(health), calls }));
+"""
+
+    NOW = "2026-07-20T12:00:00Z"
+
+    def _run(self, days_same, *, history=12, adp_to=None, rows=3, now=None):
+        """ESPN pulls daily to 2026-07-20; the newest `days_same` pulls hold the same prices."""
+        from datetime import date, timedelta
+        last = date(2026, 7, 20)
+        pulls = [{"source": "fantasypros_ecr", "status": "ok", "rows": 9, "pull_date": str(last),
+                  "pulled_at": f"{last}T11:15:00Z", "source_updated_at": f"{last}T10:00:00Z"}]
+        prices = {}
+        for back in range(history):
+            day = str(last - timedelta(days=back))
+            pulls.append({"source": "espn", "status": "ok", "rows": rows, "pull_date": day,
+                          "pulled_at": f"{day}T11:15:00Z", "source_updated_at": None})
+            changed = 0 if back < days_same else back
+            prices[day] = [{"scoring": "PPR", "source_player_id": str(i), "dollars": 5, "aav": 4,
+                            "adp": 10 + (changed if i == rows - 1 else 0)} for i in range(rows)]
+        adp = {"pull_date": str(last), "pulled_at": f"{last}T11:15:00Z",
+               "to": adp_to or {"STD": "2026-07-20", "HALF": "2026-07-20", "PPR": "2026-07-20"}}
+        res = subprocess.run(
+            [_node(), "--input-type=module", "-e", self.SCRIPT % json.dumps(HEALTH.as_uri())],
+            input=json.dumps({"now": now or self.NOW, "pulls": pulls, "prices": prices, "adp": adp}),
+            capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        return json.loads(res.stdout)
+
+    def test_prices_that_changed_today_are_fresh(self):
+        got = self._run(1)
+        self.assertTrue(got["ok"], got["line"])
+        self.assertIn("espn ok 0.8h unchanged 0d;", got["line"])
+
+    def test_unchanged_counts_from_the_first_identical_pull(self):
+        got = self._run(6)
+        self.assertTrue(got["ok"], got["line"])
+        self.assertIn("espn ok 0.8h unchanged 5d;", got["line"])
+
+    def test_frozen_prices_fail_in_season(self):
+        got = self._run(12)
+        self.assertFalse(got["ok"], got["line"])
+        self.assertIn("espn ok 0.8h unchanged 8d+ old (limit 7d)", got["line"])
+        # It stops once past the limit: 1 newest + 8 earlier pulls.
+        self.assertEqual(got["calls"].count("draft_market_values"), 9)
+
+    def test_short_history_is_marked_at_least(self):
+        self.assertIn("unchanged 2d+", self._run(3, history=3)["line"])
+
+    def test_a_change_on_the_second_page_counts(self):
+        # The API returns 1000 rows a request and only the last player moved.
+        self.assertIn("espn ok 0.8h unchanged 2d;", self._run(3, rows=1200)["line"])
+
+    def test_adp_uses_the_oldest_scoring(self):
+        got = self._run(1, adp_to={"STD": "2026-07-05", "HALF": "2026-07-20", "PPR": "2026-07-20"})
+        self.assertFalse(got["ok"], got["line"])
+        self.assertIn("ffc_adp ok 0.8h content 14.5d old (limit 7d)", got["line"])
+
+    def test_adp_scoring_without_a_date_fails(self):
+        for to in ({"STD": None, "HALF": "2026-07-20", "PPR": "2026-07-20"},
+                   {"HALF": "2026-07-20", "PPR": "2026-07-20"}):
+            got = self._run(1, adp_to=to)
+            self.assertFalse(got["ok"], got["line"])
+            self.assertIn("ffc_adp ok 0.8h content date missing", got["line"])
+
+    def test_adp_dated_today_is_not_in_the_future(self):
+        self.assertIn("ffc_adp ok 0.8h content 0d", self._run(1)["line"])
 
 
 if __name__ == "__main__":
