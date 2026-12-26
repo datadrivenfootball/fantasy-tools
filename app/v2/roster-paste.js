@@ -1308,7 +1308,9 @@
 
   // The main extraction function. Scans each line for player names using n-gram matching.
   // Returns {players, unmatched, matched, total, ignoredLines, mode:'extract'}.
-  function extractPlayers(text, playerIndex) {
+  // opts.others (JEG-2216): the players the site holds that no source prices. Then the result also has `extra`, what a second
+  // look at the lines that reached no player found (secondLook). players and unmatched never depend on it.
+  function extractPlayers(text, playerIndex, opts) {
     if (!text || typeof text !== "string" || !text.trim()) {
       return {players: [], unmatched: [], matched: 0, total: 0, ignoredLines: [], mode: "extract"};
     }
@@ -1329,6 +1331,7 @@
     var players = [];
     var unmatched = [];
     var ignoredLines = [];
+    var kinds = {};   // by line number, for secondLook: "hit" | "again" (a player already read) | "reported" | "unread"
 
     for (var lineIdx = 0; lineIdx < rawLines.length; lineIdx++) {
       var line = rawLines[lineIdx];
@@ -1346,6 +1349,7 @@
       var hints = lineHints(tokens);
       var foundOnLine = [];
       var consumed = {};
+      var again = false, unmatchedBefore = unmatched.length;
 
       // D/ST or DEF lines
       if (hints.posHint === "DEF" || /\bD\/?ST\b/i.test(trimmed)) {
@@ -1424,6 +1428,7 @@
             }
 
             var key = String(entry.row.player_key);
+            again = again || !!seen[key];
             if (seen[key]) {
               for (var mc = start; mc < start + winLen; mc++) consumed[mc] = true;
               continue;
@@ -1497,9 +1502,10 @@
           ignoredLines.push(trimmed);
         }
       }
+      kinds[lineIdx] = foundOnLine.length ? "hit" : again ? "again" : unmatched.length > unmatchedBefore || reported ? "reported" : "unread";
     }
 
-    return {
+    var out = {
       players: players,
       unmatched: unmatched,
       matched: players.length,
@@ -1507,6 +1513,172 @@
       ignoredLines: ignoredLines,
       mode: "extract",
     };
+    if (opts && opts.others) out.extra = secondLook(rawLines, kinds, unmatched, index, opts);
+    return out;
+  }
+
+  // ---- a second look at the lines that reached no player (JEG-2216) ----
+  // The players no source prices are not in the index above, so they can never take a line from a priced player. A line that
+  // reached nobody is read again here, against opts.others, and only as a roster row:
+  //   - the line is the player's whole name with nothing but slot, position, team, status and game cells around it;
+  //   - his position is confirmed by the line, by the "ATL RB" line under it or by the slot label over it, or the line is a
+  //     bare name between two other players (a list of names).
+  // A row that names nobody, or a name with no such proof, is reported, never added. Prose, headings and settings are neither.
+  // opts.rowPerLine: every line is one player (the Sleeper and ESPN imports), so every line left over is reported.
+  // -> {players:[{id, name, pos, team, sourceLine}], unmatched:[{line, reason, pos, team}], resolved:[line of ex.unmatched]}
+  var SKILL = {QB: 1, RB: 1, WR: 1, TE: 1};
+  var STATUS_RE = /^\(?(?:Q|O|D|P|IR|IR-R|SSPD|SUSP|PUP|PUP-R|PUP-P|NFI|NFI-R|NFI-A|DTD|NA|OUT|COV)\)?$/;
+  // Other cells of a roster row: game, points and projection. Any other word makes the line prose (a news line).
+  var ROW_WORD_RE = /^(?:[-–—|·•]+|@.{0,4}|\([^a-z]*|[\d.,%+:\-]+|vs\.?|(?:sun|mon|tue|wed|thu|fri|sat)[.,]?|[ap]m|bye|proj:?|projected)$/i;
+  var NAME_WORD_RE = /^[A-Z][A-Za-z.'’\-]*[a-z.][A-Za-z.'’\-]*$|^(?:[A-Z]{2}|II|III|IV|St\.?|de|la|van|von)$/;
+  // One cell of a row: {pos} (a skill position), {slot} (a slot label), {team} (an NFL code or FA), {skip} or null (a word).
+  function rowCell(raw) {
+    var t = String(raw).replace(/^[(|]+|[),|]+$/g, ""), bare = t.replace(/\d$/, "");
+    if (!t) return {skip: true};
+    if (SKILL[bare]) return {pos: bare};
+    if (isSlotLabel(t) && t !== "SF") return {slot: t.toUpperCase().replace(/\d$/, "")};
+    if (/^(?:TAXI|TX|RES)$/.test(bare)) return {slot: bare};
+    if (/^(?:FA|[A-Z]{2,3}|[A-Z][a-z]{1,2})$/.test(t) && (t === "FA" || normTeam(t))) return {team: normTeam(t) || "FA"};
+    if (STATUS_RE.test(t) || ROW_WORD_RE.test(raw)) return {skip: true};
+    return null;
+  }
+  // "ATL RB", "Atl - RB", "RB - FA": a team and a skill position and nothing else -> {pos: {RB: 1}, team}, else null.
+  function teamPosCell(line) {
+    var out = {pos: {}, team: ""}, words = String(line || "").replace(/[-–|·,]/g, " ").trim().split(/\s+/);
+    for (var i = 0; i < words.length; i++) {
+      var c = rowCell(words[i]);
+      if (!c || !(c.pos || c.team)) return null;
+      if (c.pos) out.pos[c.pos] = 1; else out.team = c.team;
+    }
+    return out.team && Object.keys(out.pos).length ? out : null;
+  }
+  function slotFits(slot, pos) {
+    if (SKILL[slot]) return slot === pos;
+    if (/^(?:K|DEF|D\/ST|DST)$/.test(slot)) return false;
+    return pos !== "QB" || !/^(?:FLEX|W\/R\/T|W\/R|RB\/WR|RB\/WR\/TE)$/.test(slot);
+  }
+  // The row's cells before the name: slot labels, a rank number, a bullet, Fantrax's "Active". -> {slot, at} (at = the name's first word)
+  function rowLead(tokens) {
+    var out = {slot: "", at: 0};
+    for (; out.at < tokens.length; out.at++) {
+      var t = tokens[out.at], c = rowCell(t);
+      if (/^(?:#?\d{1,3}[.)]?|Active|Reserve)$/.test(t) || (c && c.skip && !/[A-Za-z]/.test(t))) continue;
+      if (c && (c.pos || c.slot)) { out.slot = c.pos || c.slot; continue; }
+      break;
+    }
+    return out;
+  }
+  // The cells after the name -> {pos: {RB: 1} | null, team, whole (nothing follows), prose (a word that is no cell follows)}.
+  // Position and team are read up to the first word or time ("Det - RB Sun 1:00 pm @ Mia" is RB, DET).
+  function rowTail(tokens, from) {
+    var out = {pos: null, team: "", whole: from >= tokens.length, prose: false};
+    for (var i = from; i < tokens.length; i++) {
+      var c = rowCell(tokens[i]);
+      if (!c) { out.prose = true; break; }
+      if (c.pos) { out.pos = out.pos || {}; out.pos[c.pos] = 1; }
+      else if (c.team && !out.team) out.team = c.team;
+    }
+    return out;
+  }
+
+  function secondLook(rawLines, kinds, unmatched, index, opts) {
+    var held = buildIndex(opts.others).byName, out = {players: [], unmatched: [], resolved: []}, seen = {}, said = {};
+    var lines = rawLines.map(function (l) { return cleanESPNDoubled(cleanYahooName(l.trim())); });
+    // The nearest line above or below that says something (a status alone, or Yahoo's "Player Note", does not).
+    var near = function (i, step) {
+      for (var j = i + step; j >= 0 && j < lines.length; j += step) if (lines[j] && !STATUS_RE.test(lines[j])) return j;
+      return -1;
+    };
+    var add = function (h, line) {
+      var key = String(h.row.player_key);
+      if (seen[key]) return;
+      seen[key] = 1;
+      out.players.push({id: key, name: h.row.name, pos: h.pos, team: h.team || "", sourceLine: line});
+    };
+    var report = function (line, pos, team) {
+      if (said[line]) return;
+      said[line] = 1;
+      out.unmatched.push({line: line, reason: "not in the values", pos: SKILL[pos] ? pos : "", team: team || ""});
+    };
+    // The unpriced players whose whole name starts at tokens[at] -> {hits, tail} or null. A name a priced player has is his:
+    // only the second line with it on an imported roster is somebody else (again).
+    var nameAt = function (tokens, at, again) {
+      for (var n = Math.min(5, tokens.length - at); n >= 2; n--) {
+        var words = tokens.slice(at, at + n), key = normName(words.join(" "));
+        if (!held[key] && /,$/.test(words[0])) key = normName(words.slice(1).concat(words[0]).join(" "));   // "Sermon, Trey"
+        var hits = held[key] && (again || !index.byName[key]) ? held[key].filter(function (h) { return !!SKILL[h.pos]; }) : [];
+        if (hits.length) return {hits: hits, tail: rowTail(tokens, at + n)};
+      }
+      return null;
+    };
+    // Another player's own line (read, or reported as one), not a position, slot or team cell.
+    var isPlayer = function (j) { return j >= 0 && !!kinds[j] && kinds[j] !== "unread" && !teamPosCell(lines[j]) && !rowCell(lines[j]); };
+
+    for (var i = 0; i < lines.length; i++) {
+      var kind = kinds[i], line = rawLines[i].trim();
+      if (!kind) continue;
+      if (!opts.rowPerLine && kind === "hit") nameList(line);
+      if (kind === "hit" || (kind === "again" && !opts.rowPerLine)) continue;
+      var listed = kind === "reported" && unmatched.filter(function (u) { return u.line === line; });
+      if (listed && !listed.some(function (u) { return u.pos !== "K" && u.pos !== "DEF"; })) continue;   // a kicker or a defense
+
+      var tokens = extractTokens(lines[i]), lead = rowLead(tokens), found = nameAt(tokens, lead.at, kind === "again");
+      var above = near(i, -1), below = near(i, 1), under = below >= 0 ? teamPosCell(lines[below]) : null;
+      if (found) {
+        var tail = found.tail, bare = tail.whole && !lead.slot;   // the name alone: the lines around it say if it is a row
+        var over = bare && above >= 0 ? rowCell(lines[above]) : null;
+        var pos = tail.pos || (bare && under && under.pos), team = tail.team || (bare && under && under.team) || "";
+        var slot = lead.slot || (over && (over.pos || over.slot));
+        var fit = tail.prose ? [] : found.hits.filter(function (h) {
+          return pos ? !!pos[h.pos] : slot ? slotFits(slot, h.pos) : team ? h.team === team : bare && isPlayer(above) && isPlayer(below);
+        });
+        if (fit.length > 1 && team) { var there = fit.filter(function (h) { return h.team === team; }); if (there.length) fit = there; }
+        if (fit.length === 1) {
+          add(fit[0], line);
+          if (listed) out.resolved.push(line);
+        } else if (!listed && (opts.rowPerLine || !tail.prose || tail.pos)) report(line, Object.keys(pos || {})[0], team);
+        continue;
+      }
+      if (listed) continue;   // the reader already sees it
+      var cells = tokens.map(rowCell), tag = cells.filter(function (c) { return c && c.pos; }).pop();
+      if (opts.rowPerLine) { report(line, tag && tag.pos, ""); continue; }
+
+      // Nobody has this name. Only a plain roster row is reported: a name with a position and a team, on its line or under it.
+      var end = lead.at;
+      while (end < tokens.length && !cells[end] && NAME_WORD_RE.test(tokens[end])) end++;
+      if (end - lead.at < 2 || end - lead.at > 4 || TEAM_NAME_NOISE_RE.test(tokens.slice(lead.at, end).join(" "))) continue;   // "Free Agency", "View Team"
+      var rest = rowTail(tokens, end);
+      if (rest.prose) continue;
+      if (rest.team && (rest.pos || (lead.slot && ["QB", "RB", "WR", "TE"].some(function (p) { return slotFits(lead.slot, p); })))) {
+        report(line, Object.keys(rest.pos || {})[0] || lead.slot, rest.team);
+      } else if (rest.whole && under && !lead.slot && !isPlayer(above)) report(line, Object.keys(under.pos)[0], under.team);
+      // "RB Somebody" or "Somebody" in a list of lines like it: the lines over and under it are players written the same way.
+      else if (rest.whole || rest.pos) {
+        var marked = !!(lead.slot || rest.pos);
+        var like = function (j) { return isPlayer(j) && marked === extractTokens(lines[j]).map(rowCell).some(function (c) { return c && (c.pos || c.slot); }); };
+        if (marked ? (like(above) || above < 0) && (like(below) || below < 0) && above !== below : like(above) && like(below)) {
+          report(line, Object.keys(rest.pos || {})[0] || lead.slot, "");
+        }
+      }
+    }
+
+    // "Josh Allen, Trey Sermon, Bijan Robinson": a line of names, most of them read. The others on it are looked at too.
+    function nameList(line) {
+      var parts = line.replace(/^[^:,]{2,42}:\s*/, "").split(/\s*[,;]\s*/).filter(Boolean).map(extractTokens);
+      if (parts.length < 3 || parts.some(function (w) { return w.length > 5; })) return;
+      var left = parts.filter(function (w) {
+        for (var n = w.length; n >= 2; n--) if (tryNameMatch(w, 0, n, index)) return false;
+        return true;
+      });
+      if (parts.length - left.length < 2 || left.length * 2 > parts.length) return;
+      left.forEach(function (w) {
+        var p = w.join(" "), found = nameAt(w, 0, false);
+        if (found && found.hits.length === 1 && !found.tail.prose && (!found.tail.pos || found.tail.pos[found.hits[0].pos])) { add(found.hits[0], p); return; }
+        if (w.length < 2 || !w.every(function (x) { return NAME_WORD_RE.test(x); }) || defenseLineTeam(p, index)) return;
+        if (!unmatched.some(function (u) { return u.line === p; })) report(p, "", "");
+      });
+    }
+    return out;
   }
 
   // =========================================================================
@@ -1632,14 +1804,14 @@
     return out;
   }
 
-  function readBlocks(heads, lines, playerRows, index) {
+  function readBlocks(heads, lines, playerRows, index, opts) {
     var teams = [];
     for (var h = 0; h < heads.length; h++) {
       var from = heads[h].line + 1;
       var next = heads[h + 1];
       var to = next ? (next.nameLine !== undefined ? next.nameLine : next.line) : lines.length;
       var blockLines = lines.slice(from, to);
-      var ex = extractPlayers(blockLines.join("\n"), playerRows);
+      var ex = extractPlayers(blockLines.join("\n"), playerRows, opts);
       // The extractor also flags slot and position lines ("D/ST", "SEA K") as unmatched kickers and defenses: drop those,
       // undo ESPN's doubled names, and keep one entry per kicker or defense.
       var keyOf = function (u) { return u.pos + ":" + normName(String(u.line).replace(/\s*D\/?ST$/i, "")); };
@@ -1654,7 +1826,7 @@
         have[k] = true;
         return true;
       });
-      teams.push({teamName: heads[h].name, players: ex.players, unmatched: unmatched});
+      teams.push({teamName: heads[h].name, players: ex.players, unmatched: unmatched, extra: ex.extra ? [ex.extra] : []});
     }
     return teams;
   }
@@ -1665,10 +1837,11 @@
       if (foldSmall && prev && t.players.length < 3) {
         prev.players = prev.players.concat(t.players);
         prev.unmatched = prev.unmatched.concat(t.unmatched);
+        prev.extra = prev.extra.concat(t.extra);
         return;
       }
       if (!t.players.length) return;
-      out.push({teamName: t.teamName, players: t.players.slice(), unmatched: t.unmatched.slice()});
+      out.push({teamName: t.teamName, players: t.players.slice(), unmatched: t.unmatched.slice(), extra: t.extra});
     });
     // The same team twice (a nav list or a standings table with players): keep the fuller one.
     var byName = {};
@@ -1689,11 +1862,13 @@
       t.players = t.players.filter(function (p) { if (taken[p.id]) return false; taken[p.id] = true; return true; });
       t.matched = t.players.length;
       t.total = t.players.length + t.unmatched.length;
+      if (!t.extra.length) delete t.extra;   // only with opts.others (JEG-2216)
     });
     return result;
   }
 
-  function parseLeague(text, playerRows) {
+  // opts.others: as extractPlayers. A team then also has extra: [secondLook result]; which teams there are never depends on it.
+  function parseLeague(text, playerRows, opts) {
     var out = {site: "unknown", teams: [], sleeperLeagueId: null, espnLeagueId: null};
     if (!text || typeof text !== "string" || !text.trim()) return out;
     out.site = /sleeper\.(com|app)|^\s*Sleeper\s*$/im.test(text) ? "sleeper" : detectSite(text);
@@ -1704,9 +1879,9 @@
     if (!playerRows || !Array.isArray(playerRows) || !playerRows.length) return out;
     var index = buildIndex(playerRows);
     var lines = text.split(/\r?\n/);
-    var teams = finishTeams(readBlocks(recordHeaders(lines, index), lines, playerRows, index), false);
+    var teams = finishTeams(readBlocks(recordHeaders(lines, index), lines, playerRows, index, opts), false);
     if (teams.length < 2) {
-      var byMarker = finishTeams(readBlocks(markerHeaders(lines, index), lines, playerRows, index), true);
+      var byMarker = finishTeams(readBlocks(markerHeaders(lines, index), lines, playerRows, index, opts), true);
       if (byMarker.length > teams.length) teams = byMarker;
     }
     out.teams = teams.length >= 2 ? teams : [];
@@ -1731,7 +1906,7 @@
     parseESPNTeamPage: parseESPNTeamPage, parseESPNMatchupPage: parseESPNMatchupPage,
     extractTokens: extractTokens, tryNameMatch: tryNameMatch, disambiguate: disambiguate,
     lineHints: lineHints, buildFirstWords: buildFirstWords, tryDefenceOnLine: tryDefenceOnLine,
-    dstSearchNames: dstSearchNames, isSlotLabel: isSlotLabel, hasBNLine: hasBNLine,
+    dstSearchNames: dstSearchNames, isSlotLabel: isSlotLabel, teamPosCell: teamPosCell, hasBNLine: hasBNLine,
     NICK_MAP: NICK_MAP, NAME_ALIASES: NAME_ALIASES, CITY_TO_MASCOT: CITY_TO_MASCOT, MASCOT_TO_CITY: MASCOT_TO_CITY,
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }

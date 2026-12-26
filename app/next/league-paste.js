@@ -27,6 +27,10 @@
  *   -> {v:1, teamsRead, partial, rostered:{perTeam:[{name, count, slots?}], total, max}, teams: n|null,
  *       roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BENCH: n|null}, why:{teams|<slot>: 'partial'|'unsupported'|'mixed'|'no-labels'|'bounds'}}
  *   null = not inferred (the reader's current setting stays); record() keeps it on ddf:pasted.
+ * opts.others (JEG-2216): the players the site holds that no source prices [{player_key, name, pos, team}] (DDF.engine.unpriced()).
+ *   A line that reached no player is read again against them, and joins its team like any other; a roster row that still
+ *   names nobody is listed as 'missing'. Every line read without them stays the same. So do the teams, unless a player's
+ *   line had been taken for a team's name (teamNames).
  * opts.table: player table rows ("Name|POS|TEAM|player_key"), for the table id of each player (DDF.link IDs).
  */
 (function (root) {
@@ -127,13 +131,58 @@
     return out.filter(function (b) { return b.found; }).map(function (b) { return {name: b.name, text: b.lines.join("\n")}; });
   }
 
-  function byNames(text, names, rows, byKey, ids) {
+  function byNames(text, names, rows, byKey, ids, others) {
     var p = P();
     if (!p || !p.extractPlayers) return [];
     return blocks(text, names).map(function (b) {
-      var ex = p.extractPlayers(b.text, rows);
-      return team(b.name, ex.players, ex.unmatched, byKey, ids);
+      var ex = p.extractPlayers(b.text, rows, {others: others});
+      return withExtra(team(b.name, ex.players, ex.unmatched, byKey, ids), ex.extra ? [ex.extra] : []);
     });
+  }
+
+  /* JEG-2216: what the second look at a team's unread lines found (roster-paste.js secondLook) waits on the team as
+     `extra` until the teams are chosen, so it never decides how the paste is cut, then joins the team at the end. */
+  function withExtra(t, extra) { if (extra && extra.length) t.extra = extra; return t; }
+  function addExtra(teams, ids, everyLine) {
+    var taken = {};
+    teams.forEach(function (t) {
+      (t.extra || []).forEach(function (x) {
+        var lost = [];
+        x.players.forEach(function (p) {
+          if (taken[p.id]) { if (everyLine) lost.push({line: p.sourceLine, pos: p.pos}); return; }   /* one roster per player, as for the others */
+          taken[p.id] = 1;
+          t.players.push({name: p.name, key: p.id, pos: p.pos, team: p.team, slot: "", line: String(p.sourceLine).trim().slice(0, 80), id: ids[p.id] === undefined ? null : ids[p.id]});
+        });
+        var clip = function (l) { return String(l || "").trim().slice(0, 80); }, done = {};
+        x.resolved.forEach(function (l) { done[clip(l)] = 1; });
+        t.unmatched = t.unmatched.filter(function (u) { return u.reason === "kdef" || !done[u.line]; });
+        x.unmatched.concat(lost).forEach(function (u) {
+          var line = clip(u.line);
+          if (everyLine || !t.unmatched.some(function (o) { return o.line === line; })) t.unmatched.push({line: line, reason: "missing", pos: u.pos || ""});
+        });
+      });
+      delete t.extra;
+    });
+  }
+  /* Without a mark on its team names (a list of bare names, a Sleeper page), rosterparse.js can take the line of a player it
+     does not know for the next team's name. It knows opts.table; so when a "team" has the full name of a player we hold, or a
+     "RB - ATL" line under it, the names are read again with those players known. The first reading stays when that would put
+     two rosters on one team: then the line is a team that shares the name. */
+  function teamNames(raw, r, rows, byKey, ids, opts) {
+    var first = r ? r.parse(raw, {players: opts.table}) : {teams: [], strategy: "none"}, p = P();
+    if (!opts.others || !/^blocks/.test(first.strategy)) return first;
+    var held = {}, rowNames = {}, lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    (rows || []).concat(opts.others).forEach(function (o) { held[p.normName(o.name)] = 1; });
+    lines.forEach(function (l, i) { if (i + 1 < lines.length && p.teamPosCell(lines[i + 1])) rowNames[p.normName(l)] = 1; });
+    var wrong = first.teams.map(function (t) { return t.name; }).filter(function (n) { return held[p.normName(n)] || rowNames[p.normName(n)]; });
+    if (!wrong.length) return first;
+    var again = r.parse(raw, {players: (opts.table || []).concat(rows.concat(opts.others).map(function (o) { return o.name; }), wrong)});
+    if ((again.teams || []).length < 2) return first;
+    var sizes = function (teams) {
+      return byNames(raw, teams.map(function (t) { return t.name; }), rows, byKey, ids).map(function (t) { return t.players.length; }).sort(function (a, b) { return b - a; });
+    };
+    var now = sizes(again.teams), before = sizes(first.teams);   /* biggest roster first: as big as before, or as the middle one */
+    return now.length > 1 && (now[0] <= 1.25 * before[0] || now[0] <= 1.5 * now[Math.ceil((now.length - 1) / 2)]) ? again : first;
   }
 
   /* JEG-1844: players matched on one team, kickers and defenses included. A K or DEF line the reader identified is
@@ -318,19 +367,20 @@
     var raw = String(text || ""), out = {ok: false, reason: "empty", site: "unknown", strategy: "none", names: [], teams: []};
     if (!raw.trim()) return summarize(out);
     var p = P(), r = R(), byKey = rowsByKey(rows), ids = tableIds(opts.table);
-    var live = p && p.parseLeague ? p.parseLeague(raw, rows) : {site: "unknown", teams: []};
+    var live = p && p.parseLeague ? p.parseLeague(raw, rows, {others: opts.others}) : {site: "unknown", teams: []};
     out.site = live.site || "unknown";
-    var liveTeams = (live.teams || []).map(function (t) { return team(t.teamName, t.players, t.unmatched, byKey, ids); });
-    var parsed = r ? r.parse(raw, {players: opts.table}) : {teams: [], strategy: "none"};
+    var liveTeams = (live.teams || []).map(function (t) { return withExtra(team(t.teamName, t.players, t.unmatched, byKey, ids), t.extra); });
+    var parsed = teamNames(raw, r, rows, byKey, ids, opts);
     out.names = (parsed.teams || []).map(function (t) { return t.name; });
     out.league = r && r.league ? r.league(raw, {teams: parsed.teams || []}) : null;
-    var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids) : [];
+    var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids, opts.others) : [];
     var pick = null;
     if (withPlayers(liveTeams) >= 2) pick = {teams: liveTeams, how: "live"};
     if (withPlayers(named) >= 2 && (!pick || withPlayers(named) > withPlayers(pick.teams)
         || (withPlayers(named) === withPlayers(pick.teams) && matchedIn(named) > matchedIn(pick.teams)))) pick = {teams: named, how: "names:" + parsed.strategy};
     if (pick) {
       out.ok = true; out.reason = null; out.strategy = pick.how; out.teams = pick.teams;
+      addExtra(out.teams, ids);
       if (!out.names.length || pick.how === "live") out.names = pick.teams.map(function (t) { return t.name; });
       var sf = qbFlexSlots(raw, out.teams.length);
       if (sf !== null) out.superflexSlots = sf;
@@ -356,7 +406,8 @@
     var out = {ok: false, reason: "unreadable", site: P() ? P().detectSite(String(text || "")) : "unknown", strategy: "edited-names", names: list, teams: []};
     out.league = R() && R().league ? R().league(String(text || ""), {teams: list.map(function (n) { return {name: n}; })}) : null;
     if (list.length < 2) return summarize(out);
-    var teams = byNames(text, list, rows, byKey, ids);
+    var teams = byNames(text, list, rows, byKey, ids, opts.others);
+    addExtra(teams, ids);
     var found = {};
     teams.forEach(function (t) { found[t.name.toLowerCase()] = 1; });
     /* a typed name we could not find in the paste still counts as a team (no players yet) */
@@ -388,16 +439,20 @@
 
   /* teams given as their own blocks of lines ({name, text}), read by the live matcher one team at a time: the same
      reading as a paste, without finding team names in one long text (JEG-1570, Sleeper). slots (optional): {line: "IR" |
-     "TAXI"} for the players the platform lists there (JEG-2141, JEG-2198); it is never part of the text that is matched */
+     "TAXI"} for the players the platform lists there (JEG-2141, JEG-2198); it is never part of the text that is matched.
+     Every line is one player here, so a line that reaches nobody is always listed as 'missing' (JEG-2216) */
   function fromBlocks(list, rows, opts) {
     opts = opts || {};
     var p = P(), byKey = rowsByKey(rows), ids = tableIds(opts.table);
     var out = {ok: false, reason: "unreadable", site: opts.site || "unknown", strategy: opts.strategy || "blocks", names: [], teams: []};
     out.teams = (list || []).map(function (b) {
-      var ex = p && p.extractPlayers ? p.extractPlayers(String(b.text || ""), rows) : {players: [], unmatched: []};
-      var t = team(b.name, ex.players, ex.unmatched, byKey, ids);
-      if (b.slots) t.players.concat(t.unmatched).forEach(function (e) { if (b.slots[e.line]) e.slot = b.slots[e.line]; });
-      return t;
+      var ex = p && p.extractPlayers ? p.extractPlayers(String(b.text || ""), rows, {others: opts.others || [], rowPerLine: true}) : {players: [], unmatched: []};
+      return withExtra(team(b.name, ex.players, ex.unmatched, byKey, ids), ex.extra ? [ex.extra] : []);
+    });
+    addExtra(out.teams, ids, true);
+    out.teams.forEach(function (t, i) {
+      var slots = list[i].slots;
+      if (slots) t.players.concat(t.unmatched).forEach(function (e) { if (slots[e.line]) e.slot = slots[e.line]; });
     });
     out.names = out.teams.map(function (t) { return t.name; });
     out.ok = out.teams.length >= 2;

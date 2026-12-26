@@ -376,7 +376,7 @@ class SearchEveryoneTest(unittest.TestCase):
             self.assertEqual([n for n in names if values.count(n) != 1], [], name)
 
     def test_a_paste_reads_as_before(self):
-        """The paste matcher never sees these players (they would be new names to confuse it), so a line of one adds nobody."""
+        """The paste matcher sees these players only when a page hands them over (opts.others, JEG-2216); without that a line of one adds nobody."""
         page = self.open("connect.html")
         priced = self.team[0]["name"]
         text = "\n\n".join(f"Team {c}\n{priced if c == 'A' else ''}\n{p['name']} {p['team'] if p['team'].isalpha() else 'FA'} - {p['pos']}" for c, p in zip("ABC", self.players))

@@ -350,8 +350,18 @@ seeded and two real league rosters (PR for JEG-1639).
 - On a roster such a player holds a spot and shows as "Not priced". `ddf-league.js` resolves the entry by key first.
 - `ddf-league.js` keeps `key: null` for such a player, so nothing that values a team counts them, and puts the real key in
   `heldKey` (JEG-2218). Build a Trade's Add from waivers reads it to offer the player as a drop, never one on IR or taxi.
-- League paste and the Sleeper/ESPN import do not read the list. Their matcher (`extractPlayers`) drops an unknown QB, RB,
-  WR or TE line without reporting it (JEG-2216).
+- League paste and the Sleeper/ESPN import read the list since JEG-2216, as `opts.others`, and only for lines that reached no
+  priced player. `extractPlayers` (`app/v2/roster-paste.js`) reads the text as before; `secondLook` then reads what is left.
+  - A line joins the team when it is the player's whole name with only roster cells around it, and the position is confirmed
+    (on the line, on the "ATL RB" line under it, by the slot over it) or it sits between two players in a list of names.
+  - A roster row that names nobody, or a name with no such proof, is listed with the page's own "Not found". Prose, headings
+    and settings are left alone. On an import every line is one player, so every line left over is listed.
+  - The finds wait in `extra` until `league-paste.js` has chosen the teams (`addExtra`), so they never decide how a paste is cut.
+  - `rosterparse.js` guesses team names and can take a player it does not know for one. `teamNames` reads again when that
+    happened, and keeps the first reading if two rosters would land on one team.
+  - Without `opts.others` (the draft tool, the chat connector) both readers answer exactly as before.
+  - Not covered: an unpriced player whose full name shortens to a priced one's initial form is still read as the priced
+    player in a paste ("Tyler Johnson" as Ty Johnson). Imports, which carry the position, get it right.
 
 ## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
 - Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)
