@@ -350,8 +350,24 @@ seeded and two real league rosters (PR for JEG-1639).
 - On a roster such a player holds a spot and shows as "Not priced". `ddf-league.js` resolves the entry by key first.
 - `ddf-league.js` keeps `key: null` for such a player, so nothing that values a team counts them, and puts the real key in
   `heldKey` (JEG-2218). Build a Trade's Add from waivers reads it to offer the player as a drop, never one on IR or taxi.
-- League paste and the Sleeper/ESPN import do not read the list. Their matcher (`extractPlayers`) drops an unknown QB, RB,
-  WR or TE line without reporting it (JEG-2216).
+- League paste and the Sleeper/ESPN import read the list since JEG-2216, as `opts.others`, and only for lines that reached no
+  priced player. `extractPlayers` (`app/v2/roster-paste.js`) reads the text as before; `secondLook` then reads what is left.
+  - A pasted row joins the team when it is the player's whole name with only roster cells around it and says QB, RB, WR or TE
+    itself: on the line, or on the "ATL RB" line under it.
+  - The line under a name counts only when the page prints its players that way (`nameOverPosition`: two or more priced players
+    have their own position and team under them, and three times as many as have it over them). Where "RB - ATL" is over the
+    name, the line under a team's name is its first player's, and a team named like an unpriced player would be lost.
+  - A pasted line that is only a name is never a player and never listed: it can be a team or its manager. It reads as it does
+    without the list. A first version read bare names too, and a team named like an unpriced player lost its whole roster
+    (review of #2837). Players in a bare-name list are JEG-2230.
+  - A row with a position that names nobody is listed with the page's own "Not found". It never changes the lineup or bench
+    that `inferSettings` reads. On an import every line is one player, so every line left over is listed.
+  - The finds wait in `extra` until `league-paste.js` has chosen the teams (`addExtra`), so they never decide how a paste is cut.
+  - `rosterparse.js` can take his row on a Sleeper page for a team's name. `teamNames` drops that name only when it is an
+    unpriced player's and every line with it has "RB - ATL" under it.
+  - Without `opts.others` (the draft tool, the chat connector) both readers answer exactly as before.
+  - Not covered: an unpriced player whose full name shortens to a priced one's initial form is still read as the priced
+    player in a paste ("Tyler Johnson" as Ty Johnson). Imports, which carry the position, get it right.
 
 ## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
 - Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)

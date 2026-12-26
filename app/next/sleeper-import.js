@@ -14,7 +14,7 @@
  *     settings: {scoring, teams, superflex, superflexSlots?, roster:{QB,RB,WR,TE,FLEX,BENCH,K,DST}} read from the league, or null
  *       (superflexSlots: 2 when the league has 2+ SUPER_FLEX spots; DDF.engine.apply reads it)
  *     code: 'invalid' | 'notfound' | 'oldseason' | 'empty' | 'network'
- *     opts: {fetch, rows, table, playersUrl, leagueState, now, myTeamId} (fetch is injectable for tests)
+ *     opts: {fetch, rows, others (league-paste.js), table, playersUrl, leagueState, now, myTeamId} (fetch is injectable for tests)
  * DDF.sleeper.MESSAGES[code](info)  -> the plain-words message for an error
  *
  * By username (league entry, Jeremy 2026-11-24; research: 0.29 s from our page): Sleeper's public lookup turns a
@@ -342,7 +342,7 @@
         if (!Array.isArray(rosters) || rosters.filter(function (r) { return r && (r.players || []).length; }).length < 2) return {ok: false, code: "empty"};
         return loadPlayers(f, opts.playersUrl).then(function (map) {
           var blocks = asBlocks(users, rosters, map);
-          var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {table: opts.table, site: "sleeper", strategy: "sleeper-api"});
+          var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {others: opts.others, table: opts.table, site: "sleeper", strategy: "sleeper-api"});
           res.teams.forEach(function (t, i) {
             blocks[i].unknown.forEach(function (line) { t.unmatched.push({line: line, reason: "missing", pos: ""}); res.missing++; });
             /* the slot goes on the read player, never in the line, so every line is matched as before */
