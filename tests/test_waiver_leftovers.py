@@ -7,11 +7,13 @@
   with several moves. A list cleared since stays empty: one name would replace "everyone available".
 - Undo in a browser that keeps nothing says so.
 - Build a Trade, opened by a pickup whose drop it no longer has (a pickup confirmed there), says so. Any other pickup: no note.
+  The sentence goes once the reader picks a drop, confirms, or leaves for another tab, and only a fresh load brings it back.
 """
 from __future__ import annotations
 
 import re
 import unittest
+from urllib.parse import quote
 
 from tests import _render_env
 from tests._dist_server import DIST, serve
@@ -217,6 +219,43 @@ class WaiverLeftoversTest(unittest.TestCase):
                         self.assertFalse(page.evaluate("() => document.documentElement.scrollWidth > innerWidth + 1"))
                         self.assertEqual(page.errors, [])
                         page.close()
+
+    def test_build_drops_the_sentence_once_it_is_no_longer_true(self):
+        note = "() => document.querySelector('#prefill-note').hidden ? '' : document.querySelector('#prefill-note').textContent"
+        confirm = ["#wv-confirm"]
+        cases = {   # clicks, each followed by a look: the sentence is gone and stays gone
+            "another drop": ["#wv-roster label:has(input:not(:checked))"],
+            "confirm, then Undo": confirm + ["#wv-undo"],
+            "the trade tab and back": ["[data-pick-kind=trade]", "[data-pick-kind=waivers]"],
+        }
+        with serve(DIST) as base:
+            page = self._page(base, saved_script(spare_league("DEF")))
+            self._waivers(base, page)
+            add = page.locator("#adds [data-pickup] b").first.inner_text().split(" · ")[0]
+            gone = page.evaluate("() => DDF.league.current().teams[1].players[0].n")
+            link = f"{base}/build.html?mode=league&waivers=1&drop={quote(gone)}&add={quote(add)}"
+            for name, clicks in cases.items():
+                with self.subTest(name):
+                    page.goto(link, wait_until="domcontentloaded", timeout=60000)
+                    page.wait_for_function("() => document.querySelector('.wv-add.is-picked')", timeout=120000)
+                    self.assertEqual(page.evaluate(note), NOTE.format(gone), "a fresh load says it")
+                    page.click("[data-min='0']")
+                    self.assertEqual(page.evaluate(note), NOTE.format(gone), "a filter changes no drop")
+                    for selector in clicks:
+                        page.locator(selector).first.click()
+                        self.assertEqual(page.evaluate(note), "", selector)
+            with self.subTest("the Prefilled note stays"):
+                give = page.evaluate("() => DDF.league.myTeam().players[0].n")
+                page.goto(f"{base}/build.html?mode=league&give={quote(give)}&get={quote(gone)}", wait_until="domcontentloaded", timeout=60000)
+                page.wait_for_function(f"() => ({note})()", timeout=120000)
+                before = page.evaluate(note)
+                self.assertTrue(before.startswith("Prefilled: "), before)
+                page.click("[data-pick-kind=waivers]")
+                page.locator("#wv-roster label:has(input:not(:checked))").first.click()
+                page.click("[data-pick-kind=trade]")
+                self.assertEqual(page.evaluate(note), before)
+            self.assertEqual(page.errors, [])
+            page.close()
 
 
 if __name__ == "__main__":

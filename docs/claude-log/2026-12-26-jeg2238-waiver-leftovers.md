@@ -13,12 +13,14 @@ All four points of the review of #2846 reproduced on main (624e56adb).
   remembers who a move took off (`moved` in `ddf:available`). Clearing the list forgets them.
 - Undo in a browser that keeps nothing says "That did not save. Try again."
 - Build a Trade, opened by a pickup whose drop is no longer on its roster, says "Malik Washington is not on your roster on this page,
-  so a different player is picked to drop." Before, it named another drop without a word. Sharing moves between the pages is a
+  so a different player is picked to drop." Before, it named another drop without a word. The sentence goes once the
+  reader picks a drop, confirms, or switches tab, and only a fresh load brings it back. Sharing moves between the pages is a
   product decision and is not built.
 - `app/public-preview` is a separate copy and is unchanged.
 
 ### Verified (check named)
-- `tests/test_waiver_leftovers.py` (5 tests, Chromium): all pass on `dist/` and `dist-public`; all five fail on main's build.
+- `tests/test_waiver_leftovers.py` (6 tests, Chromium): all pass on `dist/` and `dist-public`. The first five fail on main's build; the
+  sixth, when Build's sentence goes, fails on 4756abfed in all three cases.
 - One-off, main's build against this branch in 4 leagues: open spots, pickups, trades and their gains are the same. Team's text differs
   only in the count and the "Not priced" row, and only for a pasted league.
 - Pass on this head: K/DEF drop and toggle, open spots, gain basis, one screen, status; edit teams and league, entry pages,
