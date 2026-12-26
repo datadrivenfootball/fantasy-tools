@@ -6,6 +6,7 @@ and not a broken list.
 """
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import shutil
@@ -90,6 +91,18 @@ class ApprovedFindingTest(unittest.TestCase):
         self.assertIn("exports", alert(sec).body)
         self.assertIsNotNone(alert(posture()), "not clean, and nothing says why")
 
+    def test_an_odd_shape_is_a_finding_and_stops_nothing(self):
+        """One TypeError here would stop every alert and the summary build."""
+        for odd in (5, True, 1.5, "x", {"a": 1}, [5], [None, {"a": 1}], [["x"]]):
+            for change in ({"new_cat": odd}, {"tables_without_rls": odd}, {"details": odd},
+                           {"details": {**approved_only()["details"], "new_cat": odd}},
+                           {"details": {**approved_only()["details"], "tables_without_rls": odd}},
+                           {"details": {"public_definer_views": odd}}):
+                with self.subTest(change=change):
+                    sec = {**approved_only(), **change}
+                    self.assertIsNotNone(alert(sec))
+                    self.assertIs(False, bms.security_snapshot(lambda: sec)["only_approved"])
+
     def test_the_run_prints_what_it_left_out(self):
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
             summary, health = Path(d) / "s.json", Path(d) / "h.json"
@@ -109,7 +122,8 @@ class BrokenListTest(unittest.TestCase):
         (self.root / "config").mkdir()
         self.doc = json.loads(LIST.read_text(encoding="utf-8"))
         self.entry = self.doc["approved"][0]
-        self.sql = self.root / self.entry["defined_in"]
+        self.first = self.entry["defined_in"]
+        self.sql = self.root / self.first
         self.enterContext(mock.patch.object(approvals(), "ROOT", self.root))
 
     def check(self, doc=None, text=None):
@@ -133,7 +147,9 @@ class BrokenListTest(unittest.TestCase):
                                                  ["public.a"], "public.other_view")]
         bad += [{**good, "approved_on": v} for v in ("", "soon", None)] + [{**good, "reason": " "}, {**good, "approved_by": ""}]
         bad += [{**good, "defined_in": v} for v in ("", "docs/x.sql", "supabase/migrations/none.sql", "supabase/migrations/../x.sql")]
-        bad += [{**good, "definition_sha256": "0" * 64}, {**good, "until": "2027"}, "public.x", None]
+        bad += [{**good, "files": v} for v in ({}, None, [self.first], {self.first: "0" * 64}, {self.first: None},
+                                               {**good["files"], "supabase/migrations/none.sql": "0" * 64})]
+        bad += [{**good, "until": "2027"}, "public.x", None]
         bad += [{k: v for k, v in good.items() if k != field} for field in good]
         for entry in bad:
             for entries in ([entry], [good, entry]):
@@ -142,21 +158,58 @@ class BrokenListTest(unittest.TestCase):
 
     def test_a_changed_definition_ends_the_approval(self):
         self.sql.write_text(self.sql.read_text().replace("f.team,", "f.team, n.email,"))
-        self.assertIn("changed since it was approved", self.check().body)
+        body = self.check().body
+        self.assertIn(f"{self.first} changed since the approval", body)
+        self.assertIn("Review the view again, then update its entry in config/security_approvals.json", body)
 
-    def test_a_later_migration_that_names_the_view_ends_the_approval(self):
-        for sql in (f"create or replace view {VIEW} as select * from public.players;",
-                    'CREATE VIEW "public"."Draft_Projections_Latest" as select 1;',
-                    "alter view public.other rename to draft_projections_latest;"):
-            with self.subTest(sql=sql):
-                (self.root / "supabase/migrations/later.sql").write_text(sql)
-                self.assertIn("later.sql also names", self.check().body)
+    def test_another_file_that_names_the_view_ends_the_approval(self):
+        """Every directory with SQL that gets applied, and any case of the extension."""
+        for rel, sql in (("supabase/migrations/later.sql", f"create or replace view {VIEW} as select * from public.players;"),
+                         ("supabase/migrations/later.SQL", 'CREATE VIEW "public"."Draft_Projections_Latest" as select 1;'),
+                         ("supabase/rollbacks/later.sql", "alter view public.other rename to draft_projections_latest;"),
+                         ("sql/migrations/later.sql", f"drop view {VIEW};"), ("sql/contract/later.Sql", f"-- {VIEW}"),
+                         ("pipelines/sql/later.sql", f"grant all on {VIEW} to anon;")):
+            with self.subTest(rel=rel):
+                path = self.root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(sql)
+                self.assertIn(f"{rel} is not in the approval", self.check().body)
+                path.unlink()
+                self.assertIsNone(self.check())
+
+    def test_a_redefined_view_can_be_approved_again(self):
+        """All files that name the view are reviewed together, also one that only mentions it."""
+        added = {"supabase/migrations/later.sql": f"create or replace view {VIEW} as select season from public.x;",
+                 "supabase/rollbacks/later.sql": f"-- puts back {VIEW}"}
+        for rel, sql in added.items():
+            (self.root / rel).parent.mkdir(exist_ok=True)
+            (self.root / rel).write_text(sql)
+            self.assertIsNotNone(self.check(), "not reviewed yet")
+            self.entry["files"][rel] = hashlib.sha256(sql.encode()).hexdigest()
+            self.entry["defined_in"] = "supabase/migrations/later.sql"
+            self.assertIsNone(self.check(), "reviewed")
+        for rel in (self.first, *added):
+            with self.subTest(changed=rel):
+                before = (self.root / rel).read_bytes()
+                (self.root / rel).write_bytes(before + b"\n")
+                self.assertIn(f"{rel} changed since the approval", self.check().body)
+                (self.root / rel).unlink()
+                self.assertIn(f"{rel} is gone or no longer names it", self.check().body)
+                (self.root / rel).write_bytes(before)
 
 
 class ListInTheRepoTest(unittest.TestCase):
     def test_every_approval_still_matches_its_definition(self):
         """Fails in the PR that changes an approved view, before the alert does."""
         self.assertEqual({("public_definer_views", VIEW)}, set(approvals().load()))
+
+    def test_the_check_reads_every_directory_with_sql_that_gets_applied(self):
+        """archive/, docs/ and tests/ hold SQL that nobody applies. A new SQL directory must be added to SQL_DIRS."""
+        listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        sql = [f for f in listed.split("\0") if f.lower().endswith(".sql")]
+        self.assertGreater(len(sql), 60)
+        self.assertEqual([], [f for f in sql if not f.startswith(
+            (*(f"{d}/" for d in approvals().SQL_DIRS), "archive/", "docs/", "tests/"))])
 
 
 class StatusPageTest(unittest.TestCase):
@@ -202,6 +255,7 @@ class StatusPageTest(unittest.TestCase):
                 self.assertEqual("bad", status)
                 self.assertIn("[bad 1]", body)
         self.assertEqual("bad", self.card(approved_only())[0], "a summary without the approval stays red")
+        self.assertEqual("bad", self.card(self.snapshot({**approved_only(), "details": {"public_definer_views": 5}}))[0])
 
 
 if __name__ == "__main__":

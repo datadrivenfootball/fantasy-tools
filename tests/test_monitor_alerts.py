@@ -262,11 +262,12 @@ class IssuesDisabledTest(unittest.TestCase):
 
 class HiddenIssuesTest(unittest.TestCase):
     """JEG-2234: from 2026-11-29 to 12-11 GitHub's issue list answered 200 [] for this repo while the issues were open
-    (JEG-1772; the search still found them). Every run took that for "nothing is open": 628 copies, and none closed."""
+    (JEG-1772; the search still found them). Every run took that for "nothing is open": 632 issues opened, none closed."""
 
     class Api:
-        def __init__(self, n_open, listed=True, search=True):
+        def __init__(self, n_open, listed=True, search=True, fails_at=None, incomplete=False):
             self.listed, self.search, self.calls, self.closed = listed, search, [], []
+            self.fails_at, self.incomplete = fails_at, incomplete
             self.issues = [{"number": n, "title": "t", "state": "open", "body": f"<!-- ops-alert-key: old-{n} -->"}
                            for n in range(2, n_open + 1)]
             self.issues.insert(0, {"number": 1, "title": "t", "state": "open",
@@ -278,11 +279,14 @@ class HiddenIssuesTest(unittest.TestCase):
             self.calls.append((method, url.path))
             newest_first = self.issues[::-1]
             at = (int(query.get("page", 1)) - 1) * 100
+            if method == "GET" and "page" in query and (at // 100 + 1 == self.fails_at or url.path == "/search/issues" and at >= 1000):
+                raise urllib.error.HTTPError(req.full_url, 422, "Only the first 1000 search results are available", {}, None)
             if url.path == "/search/issues":
                 if not self.search:
                     raise urllib.error.HTTPError(req.full_url, 503, "down", {}, None)
                 assert query["q"] == "repo:o/r is:issue is:open label:ops-alert" and query["sort"] == "created", query
-                return FakeResponse({"total_count": len(newest_first), "items": newest_first[at:at + 100]})
+                return FakeResponse({"total_count": len(newest_first), "incomplete_results": self.incomplete,
+                                     "items": [] if self.incomplete else newest_first[at:at + 100]})
             if method == "GET" and url.path.endswith("/issues"):
                 return FakeResponse(newest_first[at:at + 100] if self.listed else [])
             return FakeResponse({"number": 999, "has_issues": True})
@@ -309,6 +313,39 @@ class HiddenIssuesTest(unittest.TestCase):
         printed = self.reconcile(api, chain_alert())[2]
         self.assertEqual(1, api.opened(), "a copy is better than an alert nobody gets")
         self.assertIn("search failed", printed)
+
+    def test_an_incomplete_search_says_so(self):
+        api = self.Api(1, listed=False, incomplete=True)
+        self.assertIn("search was incomplete", self.reconcile(api, chain_alert())[2])
+        self.assertEqual(1, api.opened())
+
+    def test_a_cut_off_read_keeps_the_newest_and_touches_no_wrong_issue(self):
+        """GitHub's search ends at 1,000; a later page can fail; the list is read up to 5,000. Newest come first, so what
+        is missing is old. An alert whose only issue is missing opens again, once: then its issue is the newest."""
+        def alerts(*keys_):
+            return [ma.Alert(k, "t", "b") for k in keys_]
+        for name, n, options, oldest_read in (("search limit", 1200, {"listed": False}, 201),
+                                              ("search page 3 fails", 450, {"listed": False, "fails_at": 3}, 251),
+                                              ("list page 3 fails", 450, {"fails_at": 3}, 251),
+                                              ("list limit", 5100, {}, 101)):
+            with self.subTest(cut=name):
+                api = self.Api(n, **options)
+                copy_of_newest = f"<!-- ops-alert-key: old-{n} -->"
+                api.issues[oldest_read]["body"] = api.issues[1]["body"] = copy_of_newest   # older copies, read and not read
+                keep = [f"old-{i}" for i in range(oldest_read, n) if i != oldest_read + 1]
+                updated, closed, printed = self.reconcile(api, alerts(f"old-{n}", *keep))
+                self.assertEqual((n, 0, []), (updated[0], api.opened(), closed), "the newest copy is the one kept up to date")
+                self.assertIn("may open again", printed)
+                closed = self.reconcile(api, alerts(*keep))[1]
+                self.assertEqual([n], closed, "a cleared alert closes its newest copy and nothing else")
+                self.reconcile(api, alerts("old-3", f"old-{n}", *keep))
+                self.assertEqual(1, api.opened(), "an alert whose issue was not read still goes out")
+
+    def test_a_list_that_cannot_be_read_at_all_opens_nothing(self):
+        api = self.Api(1, fails_at=1)
+        with self.assertRaises(urllib.error.HTTPError):
+            self.reconcile(api, chain_alert())
+        self.assertEqual(0, api.opened())
 
     def test_an_issue_past_the_first_page_is_found(self):
         for n in (100, 101, 250):

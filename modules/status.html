@@ -553,7 +553,7 @@ function renderSecurity(feeds) {
   const approved = (f) => p.approved?.[f] || [];
   const open = (f) => count(p[f]) - approved(f).length;
   const st = worst(p.ok === true || p.only_approved === true ? "ok" : p.ok === false ? "bad" : "unk", feeds.summary.status, ageStatus(p.checked_at, 7, 25));
-  const names = (f) => [...(p.details?.[f] || []).filter(n => !approved(f).includes(n)).slice(0, 25),
+  const names = (f) => [...(Array.isArray(p.details?.[f]) ? p.details[f] : []).filter(n => !approved(f).includes(n)).slice(0, 25),
                         ...approved(f).map(n => `approved: ${n}`)].join(", ");
   card("backend", "security", "Supabase security posture", st,
     `<div class="asof">Checked ${when(p.checked_at)}</div><dl class="kv">${fields.map(f => `<dt>${esc(f.replace(/_/g, " "))}</dt><dd>${pill(open(f) ? "bad" : "ok", String(open(f)))}${names(f) ? ` <span class="why">${esc(names(f))}</span>` : ""}</dd>`).join("")}

@@ -4,9 +4,9 @@ config/security_approvals.json names findings that were approved on purpose. rev
 those and everything else. It fails closed: a list with any fault approves nothing, and whatever cannot be matched to
 an approval by exact category and exact name stays a finding.
 
-An approval covers the view as its file creates it. When that file changes, or another file under supabase/ names the
-view, load() raises until someone reviews the view again. A change made in the database without a file in the repo is
-not seen: the posture answer carries names only.
+An approval covers the view as the repo's SQL has it: the entry lists every file that names the view, with its hash.
+When one of them changes, or another file names the view, load() raises until someone reviews the view again and updates
+the entry. A change made in the database without a file in the repo is not seen: the posture answer carries names only.
 """
 from __future__ import annotations
 
@@ -18,8 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LIST = "config/security_approvals.json"
+SQL_DIRS = ("supabase", "sql", "pipelines/sql")   # where the repo keeps SQL that gets applied
 APPROVABLE = "public_definer_views"
-FIELDS = {"kind", "object", "approved_on", "approved_by", "reason", "defined_in", "definition_sha256"}
+FIELDS = {"kind", "object", "approved_on", "approved_by", "reason", "defined_in", "files"}
 # Every other key in a posture answer is a category of findings, known to this code or not.
 NOT_FINDINGS = {"schema", "checked_at", "ok", "details", "api_definer_views_accepted", "approved", "only_approved"}
 
@@ -43,25 +44,33 @@ def load():
     return {_check(entry) for entry in doc["approved"]}
 
 
+def _naming(name):
+    """{path: sha256} of every SQL file in the repo that names this view."""
+    bare, out = re.compile(rf"\b{re.escape(name.split('.')[-1])}\b", re.I), {}
+    for path in (p for d in SQL_DIRS for p in (ROOT / d).rglob("*") if p.suffix.lower() == ".sql"):
+        data = path.read_bytes()
+        if bare.search(data.decode("utf-8")):
+            out[path.relative_to(ROOT).as_posix()] = hashlib.sha256(data).hexdigest()
+    return out
+
+
 def _check(entry):
-    if not isinstance(entry, dict) or set(entry) != FIELDS or not all(isinstance(v, str) and v.strip() for v in entry.values()):
+    if not isinstance(entry, dict) or set(entry) != FIELDS or not isinstance(entry["files"], dict) or not all(
+            isinstance(v, str) and v.strip() for k, v in entry.items() if k != "files"):
         raise ValueError(f"an entry needs exactly these fields, all filled in: {', '.join(sorted(FIELDS))}")
-    name, rel = entry["object"], entry["defined_in"]
+    name, listed = entry["object"], entry["files"]
     if entry["kind"] != APPROVABLE:
         raise ValueError(f"{name}: {entry['kind']!r} cannot be approved, only {APPROVABLE}")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry["approved_on"]):
         raise ValueError(f"{name}: approved_on is not a date")
-    if not re.fullmatch(r"supabase/migrations/[A-Za-z0-9_-]+\.sql", rel):
-        raise ValueError(f"{name}: defined_in is not a migration")
-    data = (ROOT / rel).read_bytes()
-    if hashlib.sha256(data).hexdigest() != entry["definition_sha256"]:
-        raise ValueError(f"{name}: {rel} changed since it was approved")
-    if not re.search(rf"\bcreate (or replace )?view {re.escape(name)}\s", data.decode("utf-8"), re.I):
-        raise ValueError(f"{name}: {rel} does not create it")
-    bare = re.compile(rf"\b{name.split('.')[1]}\b", re.I)
-    for path in sorted((ROOT / "supabase").rglob("*.sql")):
-        if path != ROOT / rel and bare.search(path.read_text(encoding="utf-8")):
-            raise ValueError(f"{name}: {path.name} also names it")
+    found = _naming(name)
+    for rel in sorted(found.keys() | listed.keys()):
+        if found.get(rel) != listed.get(rel):
+            what = ("is not in the approval" if rel not in listed else "changed since the approval" if rel in found
+                    else "is gone or no longer names it")
+            raise ValueError(f"{name}: {rel} {what}. Review the view again, then update its entry in {LIST}")
+    if entry["defined_in"] not in listed:
+        raise ValueError(f"{name}: defined_in is not one of its files")
     return entry["kind"], name
 
 
@@ -70,7 +79,7 @@ def review(posture):
     try:
         approved, problem = load(), None
     except Exception as exc:  # noqa: BLE001 - a list that cannot be used approves nothing
-        approved, problem = set(), f"{type(exc).__name__}: {str(exc)[:200]}"
+        approved, problem = set(), f"{type(exc).__name__}: {str(exc)[:400]}"
     details = posture.get("details")
     details = details if isinstance(details, dict) else {}
     still_open, left_out = {}, {}
@@ -79,7 +88,7 @@ def review(posture):
         if not count and not names:
             continue
         if type(count) is not int or not isinstance(names, list):   # nothing to match an approval with
-            still_open[kind] = (count or len(names), names or [])
+            still_open[kind] = (count or (len(names) if isinstance(names, list) else 1), names or [])
             continue
         hits = [n for n in names if isinstance(n, str) and (kind, n) in approved]
         rest = [n for n in names if n not in hits]

@@ -418,24 +418,39 @@ class GitHubIssues:
                 "built_at": doc["built_at"]}
 
     @staticmethod
-    def _pages(fetch, max_pages=50):
-        rows = []
+    def _pages(fetch, max_pages):
+        """The rows of every page. A read that ends early keeps what it has: newest first, so only old issues are missing."""
+        rows, why = [], f"there are more than {max_pages * 100}"
         for page in range(1, max_pages + 1):
-            batch = fetch(f"&per_page=100&page={page}") or []
+            try:
+                batch = fetch(f"&per_page=100&page={page}") or []
+            except Exception as exc:  # noqa: BLE001 - from page 2 on, part of the list beats no alerts at all
+                if page == 1:
+                    raise
+                why = f"page {page} failed ({type(exc).__name__})"
+                break
             rows += batch
             if len(batch) < 100:
                 return rows
-        raise RuntimeError(f"more than {max_pages * 100} open {LABEL} issues")
+        print(f"::warning title=ops-alert::only the newest {len(rows)} open issues were read: {why}. "
+              "An alert with an older issue may open again")
+        return rows
+
+    def _search(self, page):
+        query = urllib.parse.quote(f"repo:{self.repo} is:issue is:open label:{LABEL}")
+        found = self._call("GET", f"/search/issues?q={query}&sort=created&order=desc{page}", base=self.api)
+        if found.get("incomplete_results"):
+            print("::warning title=ops-alert::GitHub's search was incomplete: an alert that is already open may open again")
+        return found["items"]
 
     def open_issues(self):
         """Every open alert issue, newest first. An empty list is checked with the search: from 2026-11-29 to 12-11
         the list answered [] while hundreds were open, and each run opened its alerts again (JEG-1772, JEG-2234)."""
-        found = self._pages(lambda page: self._call("GET", f"/issues?state=open&labels={LABEL}{page}"))
+        found = self._pages(lambda page: self._call(
+            "GET", f"/issues?state=open&labels={LABEL}&sort=created&direction=desc{page}"), 50)
         if not found:
-            query = urllib.parse.quote(f"repo:{self.repo} is:issue is:open label:{LABEL}")
             try:
-                found = self._pages(lambda page: self._call(
-                    "GET", f"/search/issues?q={query}&sort=created&order=desc{page}", base=self.api)["items"])
+                found = self._pages(self._search, 10)   # GitHub's search ends at 1,000 results
             except Exception as exc:  # noqa: BLE001 - a copy is better than an alert nobody gets
                 print(f"::warning title=ops-alert::the issue list is empty and the search failed ({type(exc).__name__}): "
                       "an alert that is already open may open again")
