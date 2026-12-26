@@ -354,6 +354,9 @@ seeded and two real league rosters (PR for JEG-1639).
   priced player. `extractPlayers` (`app/v2/roster-paste.js`) reads the text as before; `secondLook` then reads what is left.
   - A pasted row joins the team when it is the player's whole name with only roster cells around it and says QB, RB, WR or TE
     itself: on the line, or on the "ATL RB" line under it.
+  - The line under a name counts only when the page prints its players that way (`nameOverPosition`: two or more priced players
+    have their own position and team under them, and three times as many as have it over them). Where "RB - ATL" is over the
+    name, the line under a team's name is its first player's, and a team named like an unpriced player would be lost.
   - A pasted line that is only a name is never a player and never listed: it can be a team or its manager. It reads as it does
     without the list. A first version read bare names too, and a team named like an unpriced player lost its whole roster
     (review of #2837). Players in a bare-name list are JEG-2230.

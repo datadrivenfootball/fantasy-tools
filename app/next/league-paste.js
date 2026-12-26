@@ -131,11 +131,11 @@
     return out.filter(function (b) { return b.found; }).map(function (b) { return {name: b.name, text: b.lines.join("\n")}; });
   }
 
-  function byNames(text, names, rows, byKey, ids, others) {
+  function byNames(text, names, rows, byKey, ids, look) {
     var p = P();
     if (!p || !p.extractPlayers) return [];
     return blocks(text, names).map(function (b) {
-      var ex = p.extractPlayers(b.text, rows, {others: others});
+      var ex = p.extractPlayers(b.text, rows, look);
       return withExtra(team(b.name, ex.players, ex.unmatched, byKey, ids), ex.extra ? [ex.extra] : []);
     });
   }
@@ -170,10 +170,11 @@
   }
   /* Without a mark on its team names (a Sleeper page), rosterparse.js can take the line of a player it does not know for the
      next team's name. The name of a player no source prices with "RB - ATL" under it, wherever it is printed, is his row, so
-     it is not one of the names. Without that line it stays: a team or a manager can have a player's name. */
-  function teamNames(raw, r, opts) {
+     it is not one of the names. Only on a page that prints its players that way (look.under): where "RB - ATL" is over the
+     name, the line under a team's name is its first player's. Without that line it stays: a team or a manager can have a player's name. */
+  function teamNames(raw, r, opts, look) {
     var first = r ? r.parse(raw, {players: opts.table}) : {teams: [], strategy: "none"}, p = P();
-    if (!opts.others || !/^blocks/.test(first.strategy)) return first;
+    if (!look.others || !look.under || !/^blocks/.test(first.strategy)) return first;
     var held = {}, row = {}, lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
     opts.others.forEach(function (o) { held[p.normName(o.name)] = 1; });
     lines.forEach(function (l, i) { var k = p.normName(l); if (held[k]) row[k] = row[k] !== false && !!p.teamPosCell(lines[i + 1]); });
@@ -364,18 +365,20 @@
     }
     return out;
   }
+  /* what the second look needs: the players no source prices, and how the whole page prints a player */
+  function lookOf(text, rows, opts) { var p = P(); return {others: opts.others, under: !!(opts.others && p && p.nameOverPosition(text, rows))}; }
   function read(text, rows, opts) {
     opts = opts || {};
     var raw = String(text || ""), out = {ok: false, reason: "empty", site: "unknown", strategy: "none", names: [], teams: []};
     if (!raw.trim()) return summarize(out);
-    var p = P(), r = R(), byKey = rowsByKey(rows), ids = tableIds(opts.table);
-    var live = p && p.parseLeague ? p.parseLeague(raw, rows, {others: opts.others}) : {site: "unknown", teams: []};
+    var p = P(), r = R(), byKey = rowsByKey(rows), ids = tableIds(opts.table), look = lookOf(raw, rows, opts);
+    var live = p && p.parseLeague ? p.parseLeague(raw, rows, look) : {site: "unknown", teams: []};
     out.site = live.site || "unknown";
     var liveTeams = (live.teams || []).map(function (t) { return withExtra(team(t.teamName, t.players, t.unmatched, byKey, ids), t.extra); });
-    var parsed = teamNames(raw, r, opts);
+    var parsed = teamNames(raw, r, opts, look);
     out.names = (parsed.teams || []).map(function (t) { return t.name; });
     out.league = r && r.league ? r.league(raw, {teams: parsed.teams || []}) : null;
-    var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids, opts.others) : [];
+    var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids, look) : [];
     var pick = null;
     if (withPlayers(liveTeams) >= 2) pick = {teams: liveTeams, how: "live"};
     if (withPlayers(named) >= 2 && (!pick || withPlayers(named) > withPlayers(pick.teams)
@@ -404,11 +407,11 @@
   function readWithNames(text, names, rows, opts) {
     opts = opts || {};
     var list = (names || []).map(function (n) { return String(n).replace(/\s+/g, " ").trim(); }).filter(Boolean);
-    var byKey = rowsByKey(rows), ids = tableIds(opts.table);
+    var byKey = rowsByKey(rows), ids = tableIds(opts.table), look = lookOf(text, rows, opts);
     var out = {ok: false, reason: "unreadable", site: P() ? P().detectSite(String(text || "")) : "unknown", strategy: "edited-names", names: list, teams: []};
     out.league = R() && R().league ? R().league(String(text || ""), {teams: list.map(function (n) { return {name: n}; })}) : null;
     if (list.length < 2) return summarize(out);
-    var teams = byNames(text, list, rows, byKey, ids, opts.others);
+    var teams = byNames(text, list, rows, byKey, ids, look);
     var extra = addExtra(teams, ids);
     var found = {};
     teams.forEach(function (t) { found[t.name.toLowerCase()] = 1; });
@@ -448,7 +451,7 @@
     var p = P(), byKey = rowsByKey(rows), ids = tableIds(opts.table);
     var out = {ok: false, reason: "unreadable", site: opts.site || "unknown", strategy: opts.strategy || "blocks", names: [], teams: []};
     out.teams = (list || []).map(function (b) {
-      var ex = p && p.extractPlayers ? p.extractPlayers(String(b.text || ""), rows, {others: opts.others || [], rowPerLine: true}) : {players: [], unmatched: []};
+      var ex = p && p.extractPlayers ? p.extractPlayers(String(b.text || ""), rows, {others: opts.others || [], rowPerLine: true, under: false}) : {players: [], unmatched: []};
       return withExtra(team(b.name, ex.players, ex.unmatched, byKey, ids), ex.extra ? [ex.extra] : []);
     });
     addExtra(out.teams, ids, true);

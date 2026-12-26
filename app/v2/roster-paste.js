@@ -1513,7 +1513,10 @@
       ignoredLines: ignoredLines,
       mode: "extract",
     };
-    if (opts && opts.others) out.extra = secondLook(rawLines, kinds, unmatched, index, opts);
+    if (opts && opts.others) {
+      var under = opts.under === undefined ? nameOverPosition(text, playerIndex) : opts.under;   // a caller with one team's block knows the page
+      out.extra = secondLook(rawLines, kinds, unmatched, index, {others: opts.others, rowPerLine: opts.rowPerLine, under: under});
+    }
     return out;
   }
 
@@ -1522,6 +1525,7 @@
   // reached nobody is read again here, against opts.others, and only as a roster row:
   //   - the line is the player's whole name with nothing but slot, position, team, status and game cells around it;
   //   - the row says QB, RB, WR or TE itself: on the line or on the "ATL RB" line under it, and it is his position.
+  //     The line under it counts only on a page that prints its players that way (opts.under, nameOverPosition).
   // A row with a position that names nobody, or somebody at another position, is reported, never added. A name with no position
   // is left as it was: it can be a team or its manager ("Chris Evans"). Prose, headings and settings are neither.
   // opts.rowPerLine: every line is one player (the Sleeper and ESPN imports), so every line left over is reported.
@@ -1551,6 +1555,21 @@
       if (c.pos) out.pos[c.pos] = 1; else out.team = c.team;
     }
     return out.team && Object.keys(out.pos).length ? out : null;
+  }
+  // Does the page print a player's name first and "ATL RB" under it? A page can also print "RB - ATL" over the name, and then the
+  // line under a team's name is its first player's. The page's priced players tell: at least two have their own position and
+  // team on the line under them, and three times as many as have it on the line over them. Else no: no line under a name counts.
+  function nameOverPosition(text, playerIndex) {
+    var held = buildIndex(playerIndex || []).byName, under = 0, over = 0;
+    var lines = String(text || "").split(/\r?\n/).map(function (l) { return cleanESPNDoubled(cleanYahooName(l.trim())); })
+      .filter(function (l) { return l && !STATUS_RE.test(l); });
+    lines.forEach(function (l, i) {
+      var cell = teamPosCell(l), is = function (n) { return (held[normName(n || "")] || []).some(function (h) { return cell.pos[h.pos] && h.team === cell.team; }); };
+      if (!cell) return;
+      if (is(lines[i - 1])) under++;
+      if (is(lines[i + 1])) over++;
+    });
+    return under >= 2 && under >= 3 * over;
   }
   // The row's cells before the name: slot labels, a rank number, a bullet, Fantrax's "Active". -> {slot, at} (at = the name's first word)
   function rowLead(tokens) {
@@ -1618,7 +1637,7 @@
       if (listed && !listed.some(function (u) { return u.pos !== "K" && u.pos !== "DEF"; })) continue;   // a kicker or a defense
 
       var tokens = extractTokens(lines[i]), lead = rowLead(tokens), found = nameAt(tokens, lead.at, kind === "again");
-      var above = near(i, -1), below = near(i, 1), under = below >= 0 ? teamPosCell(lines[below]) : null;
+      var above = near(i, -1), below = near(i, 1), under = opts.under && below >= 0 ? teamPosCell(lines[below]) : null;
       if (found) {
         var tail = found.tail, own = tail.pos || (SKILL[lead.slot] && only(lead.slot)) || (tail.whole && under && under.pos) || null;
         if (!own && !opts.rowPerLine) continue;   // only a name: the first reading stands
@@ -1877,7 +1896,7 @@
     parseESPNTeamPage: parseESPNTeamPage, parseESPNMatchupPage: parseESPNMatchupPage,
     extractTokens: extractTokens, tryNameMatch: tryNameMatch, disambiguate: disambiguate,
     lineHints: lineHints, buildFirstWords: buildFirstWords, tryDefenceOnLine: tryDefenceOnLine,
-    dstSearchNames: dstSearchNames, isSlotLabel: isSlotLabel, teamPosCell: teamPosCell, hasBNLine: hasBNLine,
+    dstSearchNames: dstSearchNames, isSlotLabel: isSlotLabel, teamPosCell: teamPosCell, nameOverPosition: nameOverPosition, hasBNLine: hasBNLine,
     NICK_MAP: NICK_MAP, NAME_ALIASES: NAME_ALIASES, CITY_TO_MASCOT: CITY_TO_MASCOT, MASCOT_TO_CITY: MASCOT_TO_CITY,
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }

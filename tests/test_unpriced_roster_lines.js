@@ -35,8 +35,8 @@ const test = (name, fn) => tests.push([name, fn]);
 const read = text => LP.read(text, ROWS, {table: TABLE, others: OTHERS});
 const names = t => t.players.map(p => p.name);
 const lines = t => t.unmatched.filter(u => u.reason === "missing").map(u => u.line);
-// one team's lines, as a page's block is read
-const look = text => { const x = P.extractPlayers(text, ROWS, {others: OTHERS}).extra; return {players: x.players.map(p => p.name), listed: x.unmatched.map(u => u.line)}; };
+// one team's lines, read as a block of a page that prints a name first and "ATL RB" under it
+const look = text => { const x = P.extractPlayers(text, ROWS, {others: OTHERS, under: true}).extra; return {players: x.players.map(p => p.name), listed: x.unmatched.map(u => u.line)}; };
 
 // every fixture paste that reads as a league
 const PASTES = ["league_paste", "paste_defaults", "entry_flow", "defense_names", "entry_paste", "roster_paste", "noisy_paste", "draft_auction_paste"]
@@ -112,6 +112,35 @@ Object.keys(ROW_SHAPES).forEach(shape => {
       same(text, text);
     }))));
   });
+});
+
+// "RB - ATL" over the name: the line under a team's name is its first player's
+const POOL = ROWS.filter(r => r.team && /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(r.name));
+const league = (teams, size, order, at, name, first) => Array.from({length: teams}, (_, t) => {
+  const list = Array.from({length: size}, (_, k) => POOL[t + k * teams]);
+  if (first) list[0] = first;
+  return [t === at ? name : `Club Number ${"ABCDEFGHIJ"[t]}`].concat(...list.map(p => (order === "over" ? [`${p.pos} - ${p.team}`, p.name] : [p.name, `${p.pos} - ${p.team}`]))).join("\n");
+}).join("\n");
+const FIRST = {"a priced player": null, "an unpriced player": OTHERS[1], "a player nobody has": {name: NOBODY, pos: "WR", team: "DAL"}, "a kicker": {name: "Chris Boswell", pos: "K", team: "PIT"},
+  "a defense": {name: "Broncos", pos: "DEF", team: "DEN"}, "a player whose team changed": Object.assign({}, POOL[0], {team: POOL[0].team === "NYG" ? "NYJ" : "NYG"})};
+Object.keys(FIRST).forEach(first => {
+  test(`a page with "RB - ATL" over the name reads as before, a team with his name too, when each team starts with ${first}`, () => {
+    [[3, 2], [3, 4], [10, 15]].forEach(([teams, size]) => (first === "a priced player" ? NAMES : NAMES.slice(0, teams === 10 ? 1 : 4)).forEach(name => [0, teams >> 1, teams - 1].forEach(at => {
+      const text = league(teams, size, "over", at, name, FIRST[first]);
+      same(text, `${teams} teams of ${size}, team ${at + 1} is ${name}`);
+    })));
+  });
+});
+
+test("a page with \"RB - ATL\" under the name still adds him, beside a team with an unpriced player's name", () => {
+  [[3, 4], [10, 15]].forEach(([teams, size]) => [0, teams >> 1, teams - 1].forEach(at => NAMES.slice(5).forEach(name => {
+    const him = OTHERS[1], text = league(teams, size, "under", at, name).split("\n"), next = (at + 1) % teams, head = text.indexOf(`Club Number ${"ABCDEFGHIJ"[next]}`);
+    text.splice(head + 3, 0, him.name, "RB - ATL");
+    const got = read(text.join("\n")), i = got.teams.findIndex(t => t.name === `Club Number ${"ABCDEFGHIJ"[next]}`);
+    assert.strictEqual(got.teams.length, teams);
+    assert.deepStrictEqual(got.teams.map(t => t.players.length), got.teams.map((t, j) => size + (j === i ? 1 : 0)));
+    assert.ok(names(got.teams[i]).includes(him.name));
+  })));
 });
 
 test("a team renamed to an unpriced player reads as before, on the first, a middle and the last team of every rosters page", () => {
