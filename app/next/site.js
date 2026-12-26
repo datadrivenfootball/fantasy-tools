@@ -1331,6 +1331,17 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   }
   function pastedReady(){ var p = pastedLeague(); return !!p && p.teams.length > 1; }
   DDF.pastedLeague = pastedLeague; DDF.pastedReady = pastedReady;
+  /* JEG-2238: the players on a kept team, for every page that shows the number: a paste keeps its kicker and defense lines
+     (reason kdef) apart, and a line that was also read as a player counts once. The rule of league-paste.js teamCount. */
+  DDF.rosterKdef = function(t){
+    var lines = {};
+    (Array.isArray(t && t.players) ? t.players : []).forEach(function(p){ if(p && p.line) lines[p.line] = 1; });
+    return (Array.isArray(t && t.unmatched) ? t.unmatched : []).filter(function(u){ return u && u.reason === 'kdef' && !(u.line && lines[u.line]); });
+  };
+  DDF.rosterCount = function(t){
+    var list = t && (t.players || t.entries);   /* entries: the saved copy; a number: a paste whose names were not kept */
+    return Array.isArray(list) ? list.length + DDF.rosterKdef(t).length : Number(list) || 0;
+  };
   function info(){
     var out = null;
     try{

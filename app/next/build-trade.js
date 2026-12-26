@@ -33,6 +33,7 @@
   let L = null, S = {style: '', chart: ''}, W = null, P = null, linkNote = '';
   let AR = [];   // JEG-1635: the roster typed or pasted in Any players + Add from waivers (DDF.state 'anyroster')
   let KD = null;   // JEG-2237: the kicker or defense on my team that a pickup link names as the drop: {key, name, pos, added}
+  let otherNote = null;   // JEG-2238: the note without the sentence about the link's drop, while that sentence shows
   const undoLog = [];
 
   /* ---------- engine records ---------- */
@@ -425,6 +426,9 @@
       if (S.wv.drop && known(S.wv.drop) && !AR.includes(S.wv.drop)) AR = AR.concat([S.wv.drop]);
       if (S.wv.add && known(S.wv.add) && !AR.includes(S.wv.add) && !W.players.includes(S.wv.add)) W.players = W.players.concat([S.wv.add]);
     }
+    // JEG-2238: this page keeps its own roster, so a pickup confirmed here can already have dropped the player the link names.
+    otherNote = null;
+    if (P.drop && S.kind === 'waivers' && !anyWaivers() && L.hasRoster && !myRosterKeys().includes(S.wv.drop)) { otherNote = note; note += ` ${nm(S.wv.drop)} is not on your roster on this page, so a different player is picked to drop.`; }
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
     /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
     $('constraints').textContent = P.constraints ? relabel(P.constraints) : defaultConstraints;
@@ -1021,6 +1025,11 @@
     if (S.kind) document.querySelectorAll('[data-pick-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pickKind === S.kind)));
     if (S.wv) document.querySelectorAll('[data-min]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.min === S.wv.min)));
   }
+  /* JEG-2238: the sentence about the link's drop goes for good once the reader picks a drop, confirms or leaves for another tab. */
+  function endDropNote() {
+    if (otherNote === null) return;
+    $('prefill-note').hidden = !otherNote; $('prefill-note').textContent = otherNote.trim(); otherNote = null;
+  }
   function changed() {
     if (!L) return press();   // JEG-2222: the values are not in yet. init() reads the choice, from the address, EARLY or S.wv.
     $('copy-status').textContent = ''; render();
@@ -1033,7 +1042,7 @@
     };
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
       if (S.mode === b.dataset.mode) return;
-      S.mode = b.dataset.mode; S.dirty = false;
+      S.mode = b.dataset.mode; S.dirty = false; endDropNote();
       setUrl(q => q.set('mode', S.mode));
       changed();
     });
@@ -1078,7 +1087,7 @@
 
     document.querySelectorAll('[data-pick-kind]').forEach(b => b.onclick = () => {
       if (S.kind === b.dataset.pickKind) return;
-      S.kind = b.dataset.pickKind;
+      S.kind = b.dataset.pickKind; endDropNote();
       if (!L) EARLY.kind = S.kind;
       setUrl(q => { q.delete('tab'); if (S.kind === 'waivers') q.set('waivers', '1'); else q.delete('waivers'); });
       changed();
@@ -1098,7 +1107,7 @@
       AR = []; saveAnyRoster(); gainCache.clear(); S.wv.drop = null; S.wv.add = null;
       $('wv-roster-status').textContent = 'Your roster is cleared.'; changed(); $('wv-roster-paste').focus();
     };
-    $('wv-roster').onchange = e => { if (e.target.name !== 'wv-drop') return; S.wv.drop = e.target.value; S.wv.add = null; S.claimDirty = false; changed(); const again = $('wv-roster').querySelector('input:checked'); if (again) again.focus(); };
+    $('wv-roster').onchange = e => { if (e.target.name !== 'wv-drop') return; S.wv.drop = e.target.value; S.wv.add = null; endDropNote(); S.claimDirty = false; changed(); const again = $('wv-roster').querySelector('input:checked'); if (again) again.focus(); };
     document.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.wv = S.wv || {pos: 'All'}; S.wv.min = +b.dataset.min; changed(); b.focus(); });
     $('wv-pos').onclick = e => { const b = e.target.closest('[data-pos]'); if (!b) return; S.wv.pos = b.dataset.pos; changed(); const again = $('wv-pos').querySelector(`[data-pos="${b.dataset.pos}"]`); if (again) again.focus(); };
     $('wv-adds').onclick = e => {
@@ -1116,7 +1125,7 @@
       else W.roster = myRosterKeys().filter(k => k !== drop && !(KD && KD.added && k === KD.key)).concat([add]);
       W.players = W.players.filter(k => k !== add).concat([drop]);
       S.lg.give.delete(drop); saveWaivers(false); gainCache.clear();
-      S.wv.add = null; S.wv.drop = null; $('wv-copy-status').textContent = '';
+      S.wv.add = null; S.wv.drop = null; endDropNote(); $('wv-copy-status').textContent = '';
       $('wv-move-status').textContent = `Roster updated in this tab: added ${nm(add)}, dropped ${nm(drop)}. ${nm(drop)} is now in your available players.`;
       $('wv-undo').hidden = false; changed(); $('wv-undo').focus();
     };

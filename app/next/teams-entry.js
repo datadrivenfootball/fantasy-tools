@@ -214,17 +214,22 @@
     again.classList.toggle("primary", band !== "fresh");
   }
 
+  function countOf(t) {   // JEG-2238: the same number as the other pages
+    if (t.countOnly !== null && !t.touched) return t.countOnly;
+    var raws = function (kdef) { return t.players.filter(function (p) { return !!p.kdef === kdef; }).map(function (p) { return p.raw; }); };
+    return DDF.rosterCount({players: raws(false), unmatched: raws(true).concat(t.unmatched)});
+  }
   function render() {
     var teams = model.teams;
     if (!teams[current]) current = 0;
     $("tm-teams").innerHTML = teams.map(function (t, i) {
-      var n = t.countOnly !== null && !t.touched ? t.countOnly : t.players.length;
+      var n = countOf(t);
       return '<li><button type="button" data-team="' + i + '" aria-pressed="' + (i === current) + '">' + esc(t.name)
         + (i === model.me ? '<span class="tm-mine">Your team</span>' : "") + "<small>" + n + "</small></button></li>";
     }).join("");
     var t = teams[current];
     $("tm-editor-title").innerHTML = esc(t.name) + (current === model.me ? ' <span class="tm-mine">Your team</span>' : "");
-    var count = t.countOnly !== null && !t.touched ? t.countOnly : t.players.length;
+    var count = countOf(t);
     $("tm-editor-sub").textContent = t.countOnly !== null && !t.touched
       ? plural(count, "player") + " counted in your paste, but their names were not kept. Add players to list them here."
       : plural(count, "player") + (t.unmatched.length ? " · " + plural(t.unmatched.length, "line") + " to check" : "");
