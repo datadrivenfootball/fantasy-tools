@@ -16,8 +16,8 @@ two calibrate_feasible searches agree.
 
 Conventions
 - POSITIONS / DEFAULT_BENCH_SHARE / GLIDE_WIDTH_FRAC / REF_SLOTS /
-  REF_FLEX_COUNT / REF_FLEX_ELIGIBLE / WITHHELD_FLAG match the JS module
-  (TwoTier frozen at curve-widget.js:196-214).
+  REF_FLEX_COUNT / REF_FLEX_ELIGIBLE / WITHHELD_FLAG match the retired JS
+  module's frozen block and build_ddf_two_tier_leg.
 - Players are dicts {id, x}; x is per-game projection, id is a stable string
   used as a Set key (the JS code only needs them to be comparable, never
   numeric).
@@ -58,24 +58,25 @@ import math
 from typing import Any
 
 # ---------------------------------------------------------------------------
-# Constants (mirror TwoTier frozen block at curve-widget.js:196-214).
+# Constants (the retired TwoTier frozen block; match build_ddf_two_tier_leg).
 # ---------------------------------------------------------------------------
 POSITIONS = ["QB", "RB", "WR", "TE"]
 DEFAULT_BENCH_SHARE = 0.15
 GLIDE_WIDTH_FRAC = 0.25
-# Mirrors TwoTier.STEP_INSIDE_WINDOW (curve-widget.js) and
-# build_ddf_two_tier_leg.STEP_INSIDE_WINDOW (GAP-STEPUP-EDGE-PB0).
+# Mirrors build_ddf_two_tier_leg.STEP_INSIDE_WINDOW (GAP-STEPUP-EDGE-PB0).
 STEP_INSIDE_WINDOW = 0.01
 # JEG-1780: the downward (economics-break) search bisects [START, requested],
-# then [FLOOR, START] if the first pass finds nothing. Mirrors
-# build_ddf_two_tier_leg.FEASIBLE_SEARCH_START / FEASIBLE_SEARCH_FLOOR.
+# then [FLOOR, START] if the first pass finds nothing. JEG-1790: both passes
+# are steered by feasible_window (closed form); a midpoint at or below the
+# window's lower edge searches up. Mirrors build_ddf_two_tier_leg
+# FEASIBLE_SEARCH_START / FEASIBLE_SEARCH_FLOOR / feasible_window.
 FEASIBLE_SEARCH_START = 0.01
 FEASIBLE_SEARCH_FLOOR = 1e-4
 FEAS_TOL = 1e-4
 REF_BENCH_SLOTS = 7
 # Kept only as the regression anchor for the pinned-constant test (pre-JEG-563 values).
 LEGACY_BENCH_MIX_12 = {"QB": 10, "RB": 27, "WR": 33, "TE": 10}
-# JEG-392 (2026-10-05): 0.01 -> 0.0075, mirrors curve-widget.js (see comment there).
+# JEG-392 (2026-10-05): 0.01 -> 0.0075 (the retired curve-widget.js TwoTier block).
 FLOOR_SLOPE_FRAC = 0.0075
 FLOOR_WINDOW = 5
 REF_SLOTS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1}
@@ -83,7 +84,7 @@ REF_FLEX_COUNT = 1
 REF_FLEX_ELIGIBLE = ["RB", "WR", "TE"]
 WITHHELD_FLAG = "withheld: calibration failed closed"
 
-# Mirrors TwoTier.solveTierPrices exactness check (curve-widget.js:260).
+# The solveTierPrices exactness check (build_ddf_two_tier_leg.solve_tier_prices).
 _SOLVE_TOL_NUM = 1e-9
 
 
@@ -91,7 +92,7 @@ _SOLVE_TOL_NUM = 1e-9
 # softplus: log(1 + e^z), numerically stable. d/dz softplus = sigmoid.
 # ---------------------------------------------------------------------------
 def softplus(z: float) -> float:
-    """Mirror TwoTier.softplus (curve-widget.js:217)."""
+    """Port of the retired TwoTier.softplus (curve-widget.js before JEG-508)."""
     # JS: Math.log1p(Math.exp(-Math.abs(z))) + (z > 0 ? z : 0)
     return math.log1p(math.exp(-abs(z))) + (z if z > 0 else 0.0)
 
@@ -100,7 +101,7 @@ def softplus(z: float) -> float:
 # sliceExposures: returns [a, b] for one player's surplus.
 # ---------------------------------------------------------------------------
 def slice_exposures(x: float, rw: float, rs: float, tau: float) -> list[float]:
-    """Mirror TwoTier.sliceExposures (curve-widget.js:223-227)."""
+    """Port of the retired TwoTier.sliceExposures (curve-widget.js before JEG-508)."""
     if not (x > rw):
         return [0.0, 0.0]
     glide = tau * (softplus((x - rs) / tau) - softplus((rw - rs) / tau))
@@ -111,7 +112,7 @@ def slice_exposures(x: float, rw: float, rs: float, tau: float) -> list[float]:
 # check_share: throws unless share is strictly in (0, 1).
 # ---------------------------------------------------------------------------
 def check_share(share: Any, pos: str = "?") -> float:
-    """Mirror TwoTier.checkShare (curve-widget.js:230-236)."""
+    """Port of the retired TwoTier.checkShare (curve-widget.js before JEG-508)."""
     s = float(share)
     if not math.isfinite(s) or not (s > 0 and s < 1):
         raise ValueError(
@@ -132,7 +133,7 @@ def solve_tier_prices(
     pos: str = "?",
     bench_share: float = DEFAULT_BENCH_SHARE,
 ) -> dict[str, float]:
-    """Mirror TwoTier.solveTierPrices (curve-widget.js:245-266)."""
+    """Port of the retired TwoTier.solveTierPrices (curve-widget.js before JEG-508)."""
     share = check_share(bench_share, pos)
     starter_share = 1 - share
     if not (pie > 0):
@@ -178,7 +179,7 @@ def feasible_at(
     share: float,
     pos: str = "?",
 ) -> bool:
-    """Mirror TwoTier.feasibleAt (curve-widget.js:268-275)."""
+    """Port of the retired TwoTier.feasibleAt (curve-widget.js before JEG-508)."""
     try:
         solve_tier_prices(a_bench, b_bench, a_start, b_start, pie, pos, share)
         return True
@@ -194,7 +195,7 @@ def feasible_bench_share_interval(
     pie: float,
     pos: str = "?",
 ) -> list[float] | None:
-    """Mirror TwoTier.feasibleBenchShareInterval (curve-widget.js:281-297)."""
+    """Port of the retired TwoTier.feasibleBenchShareInterval (curve-widget.js before JEG-508)."""
     if not feasible_at(a_bench, b_bench, a_start, b_start, pie, DEFAULT_BENCH_SHARE, pos):
         return None
     lo = 1e-6
@@ -218,7 +219,7 @@ def feasible_bench_share_interval(
 
 
 def slider_bounds(intervals: dict[str, list[float] | None]) -> list[float] | None:
-    """Mirror TwoTier.sliderBounds (curve-widget.js:303-314)."""
+    """Port of the retired TwoTier.sliderBounds (curve-widget.js before JEG-508)."""
     lo = -float("inf")
     hi = float("inf")
     seen = 0
@@ -239,7 +240,7 @@ def slider_bounds(intervals: dict[str, list[float] | None]) -> list[float] | Non
 # round_half_even (banker's rounding, matches Python's default round()).
 # ---------------------------------------------------------------------------
 def round_half_even(x: float) -> int:
-    """Mirror TwoTier.roundHalfEven (curve-widget.js:317-322)."""
+    """Port of the retired TwoTier.roundHalfEven (curve-widget.js before JEG-508)."""
     # The JS code uses Math.floor + a manual half-even rule. The Python
     # `round()` builtin uses banker's rounding, which is the same rule for
     # positive numbers; we mirror the JS path explicitly so this stays
@@ -258,7 +259,7 @@ def round_half_even(x: float) -> int:
 # display_value: round-half-even of raw * scale, min 1 when above waiver.
 # ---------------------------------------------------------------------------
 def display_value(raw_value: float, scale: float, above_waiver: bool) -> int:
-    """Mirror TwoTier.displayValue (curve-widget.js:328-331)."""
+    """Port of the retired TwoTier.displayValue (curve-widget.js before JEG-508)."""
     if not above_waiver:
         return 0
     return max(1, round_half_even(raw_value * scale))
@@ -267,7 +268,7 @@ def display_value(raw_value: float, scale: float, above_waiver: bool) -> int:
 def normalize_then_round(
     raw_by_key: dict[str, float], above_waiver_by_key: Any
 ) -> dict[str, Any]:
-    """Mirror TwoTier.normalizeThenRound (curve-widget.js:336-343).
+    """Port of the retired TwoTier.normalizeThenRound (curve-widget.js before JEG-508).
 
     `above_waiver_by_key` may be a callable (JS: predicate over keys) or a
     dict; both reach the same predicate path.
@@ -290,7 +291,7 @@ def normalize_then_round(
 # ---------------------------------------------------------------------------
 def tail_floor(xs: list[float], frac: float = FLOOR_SLOPE_FRAC,
                win: int = FLOOR_WINDOW) -> int:
-    """Mirror TwoTier.tailFloor (curve-widget.js:348-356)."""
+    """Port of the retired TwoTier.tailFloor (curve-widget.js before JEG-508)."""
     if len(xs) <= win:
         return len(xs)
     thr = frac * (xs[0] - xs[-1])
@@ -314,7 +315,7 @@ def bench_mix_for(
     flex_eligible: list[str],
     pools: dict[str, list[float]],
 ) -> dict[str, int]:
-    """Mirror TwoTier.benchMixFor (curve-widget.js:369-415)."""
+    """Port of the retired TwoTier.benchMixFor (curve-widget.js before JEG-508)."""
     capacity = teams * bench_slots
     out: dict[str, int] = {pos: 0 for pos in POSITIONS}
     if capacity <= 0:
@@ -382,7 +383,7 @@ def bench_mix_for(
 # inward_bounds: round slider bounds INWARD to grid steps.
 # ---------------------------------------------------------------------------
 def inward_bounds(lo: float, hi: float, step: float = 0.001) -> list[float]:
-    """Mirror TwoTier.inwardBounds (curve-widget.js:419-421)."""
+    """Port of the retired TwoTier.inwardBounds (curve-widget.js before JEG-508)."""
     return [
         math.ceil(lo / step - 1e-12) * step,
         math.floor(hi / step + 1e-12) * step,
@@ -396,7 +397,7 @@ def build_position_tiers(
     lists: dict[str, list[dict[str, Any]]],
     cfg: dict[str, Any],
 ) -> dict[str, Any]:
-    """Mirror TwoTier.buildPositionTiers (curve-widget.js:429-480)."""
+    """Port of the retired TwoTier.buildPositionTiers (curve-widget.js before JEG-508)."""
     teams = cfg["teams"]
     slots = cfg["slots"]
     flex_count = cfg["flexCount"]
@@ -502,7 +503,7 @@ def calibrate_position(
     pie: float,
     bench_share: float = DEFAULT_BENCH_SHARE,
 ) -> dict[str, Any] | None:
-    """Mirror TwoTier.calibratePosition (curve-widget.js:486-502)."""
+    """Port of the retired TwoTier.calibratePosition (curve-widget.js before JEG-508)."""
     if tier is None:
         return None
     if not (tier["surplus"] > 0):
@@ -554,7 +555,7 @@ def calibrate_position_feasible(
     requested_share: float,
     pos: str = "?",
 ) -> dict[str, Any] | None:
-    """Mirror TwoTier.calibratePositionFeasible (curve-widget.js:513-532)."""
+    """Port of the retired TwoTier.calibratePositionFeasible (curve-widget.js before JEG-508)."""
     first = calibrate_position(tier, pie, requested_share)
     if first is None or not first.get("invalid"):
         if first is not None:
@@ -596,6 +597,8 @@ def calibrate_position_feasible(
         return {**best, "bench_share_used": hi}
     if not _ECON_BREAK_RE.search(reason):
         return first
+    window = feasible_window(tier)
+    window_lo = window[0] if window else None
     for lo, hi in ((FEASIBLE_SEARCH_START, float(requested_share)),
                    (FEASIBLE_SEARCH_FLOOR, FEASIBLE_SEARCH_START)):
         for _ in range(20):
@@ -603,12 +606,41 @@ def calibrate_position_feasible(
             attempt = calibrate_position(tier, pie, mid)
             if attempt is not None and not attempt.get("invalid"):
                 lo = mid
+            elif window_lo is not None and mid <= window_lo:
+                lo = mid  # below the window: search up (JEG-1790)
             else:
                 hi = mid
         best = calibrate_position(tier, pie, lo)
         if best is not None and not best.get("invalid"):
             return {**best, "bench_share_used": lo}
-    return first
+    where = (f"computed window ({window[0]:.6g}, {window[1]:.6g})"
+             if window else "computed window empty")
+    return {**first, "invalidReason": (
+        f"{reason}; no feasible bench share found searching down from "
+        f"{requested_share} to the search floor FEASIBLE_SEARCH_FLOOR="
+        f"{FEASIBLE_SEARCH_FLOOR:g} ({where})")}
+
+
+def feasible_window(tier: dict[str, Any] | None) -> tuple[float, float] | None:
+    """Mirror build_ddf_two_tier_leg.feasible_window: the open interval of
+    bench shares where pb > 0 and ps > pb, in closed form (both rates are
+    linear in the share). None when the tier is missing or degenerate or the
+    window is empty."""
+    try:
+        ab, bb = float(tier["aBench"]), float(tier["bBench"])
+        as_, bs = float(tier["aStart"]), float(tier["bStart"])
+    except (TypeError, KeyError, ValueError):
+        return None
+    det = ab * bs - as_ * bb
+    total = ab + bb + as_ + bs
+    if det == 0 or not (bb + bs > 0) or not (total > 0):
+        return None
+    pb_zero = bb / (bb + bs)
+    rates_equal = (ab + bb) / total
+    lo, hi = (pb_zero, rates_equal) if det > 0 else (rates_equal, pb_zero)
+    if not (lo < hi) or not all(map(math.isfinite, (lo, hi))):
+        return None
+    return lo, hi
 
 
 # Imported lazily to avoid regex dep in older runtimes; we use re at top.
@@ -622,7 +654,7 @@ _BENCH_NOT_POSITIVE_RE = re.compile(r"bench rate .* not positive", re.IGNORECASE
 # price_for_projection.
 # ---------------------------------------------------------------------------
 def price_for_projection(x: float, cal: dict[str, Any] | None) -> float:
-    """Mirror TwoTier.priceForProjection (curve-widget.js:537-542)."""
+    """Port of the retired TwoTier.priceForProjection (curve-widget.js before JEG-508)."""
     if not cal or cal.get("invalid") or cal.get("pb") is None:
         return 0.0
     if not (x > cal["rw"]):
@@ -635,13 +667,13 @@ def price_for_projection(x: float, cal: dict[str, Any] | None) -> float:
 # skill_bench_shares / skill_bench_share.
 # ---------------------------------------------------------------------------
 def skill_bench_shares(share: float) -> dict[str, float]:
-    """Mirror TwoTier.skillBenchShares (curve-widget.js:549-552)."""
+    """Port of the retired TwoTier.skillBenchShares (curve-widget.js before JEG-508)."""
     s = check_share(share)
     return {"default": s, "QB": s, "RB": s, "WR": s, "TE": s}
 
 
 def skill_bench_share(shares: dict[str, Any] | None, pos: str) -> float:
-    """Mirror TwoTier.skillBenchShare (curve-widget.js:553-560)."""
+    """Port of the retired TwoTier.skillBenchShare (curve-widget.js before JEG-508)."""
     if not isinstance(shares, dict):
         return DEFAULT_BENCH_SHARE
     v = shares.get(pos)
@@ -657,7 +689,7 @@ def skill_bench_share(shares: dict[str, Any] | None, pos: str) -> float:
 # legacy_bench_mix_for: scale LEGACY_BENCH_MIX_12 by team count.
 # ---------------------------------------------------------------------------
 def legacy_bench_mix_for(teams: int) -> dict[str, int]:
-    """Mirror TwoTier.legacyBenchMixFor (curve-widget.js:566-572)."""
+    """Port of the retired TwoTier.legacyBenchMixFor (curve-widget.js before JEG-508)."""
     return {
         pos: int(math.floor(LEGACY_BENCH_MIX_12[pos] * teams / 12 + 0.5))
         for pos in POSITIONS
