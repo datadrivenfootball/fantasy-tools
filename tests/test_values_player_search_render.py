@@ -106,7 +106,7 @@ class ValuesPlayerSearchTest(unittest.TestCase):
         got = page.evaluate(SHOWN)
         self.assertFalse(got["hidden"])
         self.assertIn(want["n"], got["name"])
-        self.assertEqual([want["ddf"], f"#{want['rank']}", f"{want['pos']}{want['posRank']}", want["avg"]], got["stats"])
+        self.assertEqual([want["ddf"] + "\u202fDD", f"#{want['rank']}", f"{want['pos']}{want['posRank']}", want["avg"]], got["stats"])
         self.assertIn(f"±{band} DDF Value points", got["basis"], "the band basis is stated in DDF Value points")
         self.assertIn(["±" + str(band), "true"], got["band"])
         self.assertEqual([f"All {want['counts']['all']}", f"{want['pos']} {want['counts']['same']}", f"Other {want['counts']['other']}"],
@@ -190,7 +190,7 @@ class ValuesPlayerSearchTest(unittest.TestCase):
                 page.evaluate("k => DDFValues.find.pick(k, {push: true})", zero)
                 page.wait_for_timeout(200)
                 s = page.evaluate(SHOWN)
-                self.assertEqual("0.0", s["stats"][0])
+                self.assertEqual("0.0\u202fDD", s["stats"][0])
                 self.assertEqual([], s["rows"])
                 self.assertEqual("This player has a DDF Value of 0.0 at your league settings, so players valued about the same aren't listed.", s["empty"])
             # Clear removes the player and the hash token
