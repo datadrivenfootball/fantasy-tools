@@ -886,6 +886,24 @@
       var n = T.SKILL.reduce(function (t, p) { return t + d[p].length; }, 0);
       return '<span class="chip on">' + esc(d.label) + " · " + n + ' sales <button type="button" data-tend-drop="' + i + '" aria-label="Remove ' + esc(d.label) + '">×</button></span>';
     }).join("") + "</div>";
+    var ps = hx.posShare;
+    if (ps) {
+      h += '<div class="tw"><table id="tend-share"><thead><tr><th>Position</th><th class="r">Room</th><th class="r">Market</th><th class="r">Gap (pp)</th></tr></thead><tbody>';
+      T.SKILL.forEach(function (pos) {
+        var pv = ps.pos[pos];
+        var room = pv && pv.room != null ? Math.round(pv.room * 100) : null;
+        var mkt = pv && pv.market != null ? Math.round(pv.market * 100) : null;
+        var gap = room != null && mkt != null ? room - mkt : null;
+        var perStr = ps.per.length > 1 ? ' <span class="small muted">' + ps.per.map(function (e) {
+          var v = e.pos[pos]; return esc(e.label) + " " + (v != null ? Math.round(v * 100) + "%" : "–");
+        }).join(" · ") + "</span>" : "";
+        h += "<tr><td>" + pos + perStr + '</td><td class="r num">' + (room != null ? room + "%" : "–") +
+          '</td><td class="r num">' + (mkt != null ? mkt + "%" : "–") +
+          '</td><td class="r num">' + (gap != null ? (gap > 0 ? "+" : gap < 0 ? "\u2212" : "") + Math.abs(gap) : "–") + "</td></tr>";
+      });
+      h += "</tbody></table></div>" +
+        '<p class="small muted">Share of the money spent on QB, RB, WR and TE, at the ranks compared below.</p>';
+    }
     h += '<div class="tw"><table id="tend-table"><thead><tr><th>Position and rank</th><th class="r">Paid vs market</th><th class="r">Past sales</th>' +
       '<th class="r">Prior</th><th class="r">This draft</th><th class="r">Heat now</th><th class="r">From history</th></tr></thead><tbody>';
     T.SKILL.forEach(function (pos) {

@@ -178,6 +178,46 @@ class TendenciesPage(unittest.TestCase):
         over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertLessEqual(over, 0)
 
+    def test_tend_share_table_renders_with_history(self):
+        """#tend-share appears with a past auction and shows all four positions with room, market and gap."""
+        page = self.open()
+        page.keyboard.press("l")
+        page.fill("#tend-label", "USO XVIII 2026")
+        page.fill("#tend-paste", USO_RAW)
+        page.click("[data-act=tend-read]")
+        page.wait_for_selector("#tend-share")
+        rows = page.evaluate("[...document.querySelectorAll('#tend-share tbody tr')].map(r => ({ pos: r.cells[0].textContent.trim().split(' ')[0], room: r.cells[1].textContent.trim(), market: r.cells[2].textContent.trim(), gap: r.cells[3].textContent.trim() }))")
+        self.assertEqual(len(rows), 4)
+        positions = [r["pos"] for r in rows]
+        self.assertEqual(positions, ["QB", "RB", "WR", "TE"])
+        for row in rows:
+            with self.subTest(pos=row["pos"]):
+                # room and market are percentages
+                self.assertTrue(row["room"].endswith("%"), row)
+                self.assertTrue(row["market"].endswith("%"), row)
+                # gap: "+" or unicode minus "−" (U+2212) or nothing, then digits
+                g = row["gap"]
+                self.assertRegex(g, r"^[+\u2212-]?\d+$", row)
+        # room percentages sum to 100 (rounded integers)
+        total = sum(int(r["room"].rstrip("%")) for r in rows)
+        self.assertAlmostEqual(total, 100, delta=2)
+
+    def test_tend_share_absent_without_history(self):
+        """#tend-share does not appear when no past auction is loaded."""
+        page = self.open()
+        page.keyboard.press("l")
+        self.assertIsNone(page.query_selector("#tend-share"))
+
+    def test_390px_no_horizontal_scroll_with_share_table(self):
+        """Card fits at 390px with no sideways page scroll, with #tend-share rendered."""
+        page = self.open(width=390)
+        page.keyboard.press("l")
+        page.fill("#tend-paste", USO_RAW)
+        page.click("[data-act=tend-read]")
+        page.wait_for_selector("#tend-share")
+        over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        self.assertLessEqual(over, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

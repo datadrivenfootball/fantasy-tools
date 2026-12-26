@@ -1910,15 +1910,17 @@ def chart_snapshot(site_doc: dict, source: str) -> str | None:
     return None
 
 
-def projection_chart_grains(site_doc: dict, source: str, ident: Identity | None) -> tuple[dict, list[dict]]:
-    """Projection sections carry 8/10/12/14-team combos with one per-game native; read the 12-team ones."""
+def projection_chart_grains(site_doc: dict, source: str, ident: Identity | None,
+                            field: str = "native") -> tuple[dict, list[dict]]:
+    """Projection sections carry 8/10/12/14-team combos with one per-game native; read the 12-team ones.
+    A combo without `field` is read by its native."""
     sec = site_section(site_doc, source)
     keys = {**((site_doc or {}).get("player_keys") or {})}
     grains, unresolved = {}, []
     for s, combo in SITE_COMBO.items():
         c = (sec.get("combos") or {}).get(combo) or {}
         ck = {**keys, **(c.get("player_keys") or {})}
-        for slug, val in (c.get("native") or {}).items():
+        for slug, val in (c.get(field) or c.get("native") or {}).items():
             if val is None:
                 continue
             key = ck.get(slug)
@@ -2219,7 +2221,9 @@ def live_chart_drops(mod, rows: list[dict], site_doc: dict, ident: Identity | No
     for section in mod.GUARD_REFERENCES:
         if (site_section(site_doc, section).get("validationHold") or {}).get("restored_from"):
             return None
-        grains[section] = projection_chart_grains(site_doc, section, ident)[0]
+        # JEG-2109: the guard compares with ESPN through Week 18, which a chart whose average ends at Week 17
+        # prints as hold_native. An older chart's native is that rate.
+        grains[section] = projection_chart_grains(site_doc, section, ident, field="hold_native")[0]
         if not grains[section]:
             return None
     return mod.chart_drops(rows, refs=refs_of(grains))
@@ -2286,6 +2290,10 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     team_of = chart_team_of(rows, snap) if callable(chart_team_of) else None
     if team_of is not None:
         ctx["team_of"] = team_of
+    # JEG-2192: the games the live chart itself spread a player's total over.
+    chart_games = getattr(mod, "chart_games", None)
+    if callable(chart_games):
+        ctx["chart_games"] = chart_games(site_doc, ident)
     right, unresolved = projection_chart_grains(site_doc, source, ident)
     # JEG-2174: the chart also prices the players the save no longer lists, on their last
     # number, so the stored side holds them too: a wrong number or a lost player is red.

@@ -18,9 +18,13 @@ The page prints the nonppr total; half/full are computed from the printed
 fpts and receptions with exact decimal arithmetic. Stored columns:
 ros_standard, ros_half_ppr, ros_ppr.
 
-Stage 2 (stored_vs_chart) unit: per-game points. The chart's native value is
-the stored per_game_* column (ROS total / gp, saved rounded to 3 decimals),
-printed by the chart with 3 decimals.
+Stage 2 (stored_vs_chart) unit: per-game points, compared at 6 decimals. The
+chart's native value is the stored per_game_* column (ROS total / gp, saved
+rounded to 3 decimals). For a player CBS projects for fewer games than the team
+has left it is the stored total / the team's games (JEG-2192); the chart's
+section lists those players and that count (`team_games`). A chart built before
+the rule has no list and is checked on per_game_* alone. A count the schedule
+does not allow for the snapshot's date is not used, so a wrong one stays red.
 
 Rows with gp 0 are skipped (per game is undefined; the ingest cannot store
 them) and counted in a note.
@@ -41,13 +45,15 @@ if str(_PIPELINES) not in sys.path:
     sys.path.insert(0, str(_PIPELINES))
 
 import fidelity_pulse as fp  # noqa: E402
+from lib.cbsros_games import schedule_range, spread_games, spread_rate  # noqa: E402
+from lib.games_remaining import load_byes  # noqa: E402
 
 SOURCE = "cbsros"
 STORED_TABLE = "cbs_ros_projections"
 SNAPSHOT_COLUMN = "cbs_snapshot_date"
 STORED_SELECT = ("player_key,ros_standard,ros_half_ppr,ros_ppr,per_game_standard,per_game_half_ppr,"
                  "per_game_ppr,gp,receptions,cbs_snapshot_date,created_at")
-CHART_DECIMALS = 3
+CHART_DECIMALS = 6  # the chart prints CBS's own 3 decimals, or 6 for a total we spread (JEG-2192)
 
 BASE = "https://www.cbssports.com/fantasy/football/stats/{pos}/2026/restofseason/projections/nonppr/"
 POSITIONS = ("QB", "RB", "WR", "TE")
@@ -199,6 +205,31 @@ def stored_publisher_values(row: dict) -> dict[str, float]:
     return _numbers(row, STORED_ROS)
 
 
+def chart_games(site_doc: dict, ident) -> dict[int, int]:
+    """{player_key: the team's games} the live chart spread that player's CBS total over (JEG-2192)."""
+    keys = (site_doc or {}).get("player_keys") or {}
+    out = {}
+    for slug, n in (fp.site_section(site_doc, SOURCE).get("team_games") or {}).items():
+        key = keys.get(slug)
+        if key is None and ident is not None:
+            key = ident.resolve_any(slug)
+        if key is not None:
+            out[int(key)] = n
+    return out
+
+
+def _team_count_allowed(n, day) -> bool:
+    """Whether some team can have `n` games left in a CBS capture of `day`."""
+    byes = load_byes()[0]
+    bounds = [schedule_range(t, str(day), byes) for t in byes]
+    return isinstance(n, int) and any(lo <= n <= hi for lo, hi in bounds)
+
+
 def stored_chart_values(row: dict, ctx: dict) -> dict[str, float]:
-    """Stage 2: per-game points, the stored per_game_* columns the chart's native values are built from."""
-    return _numbers(row, STORED_PER_GAME)
+    """Stage 2: per-game points, the stored columns the chart's native values are built from."""
+    per_game = _numbers(row, STORED_PER_GAME)
+    games = spread_games(row.get("gp"), (ctx.get("chart_games") or {}).get(int(row["player_key"])))
+    if not games or not _team_count_allowed(games["team"], row.get(SNAPSHOT_COLUMN)):
+        return per_game
+    totals = _numbers(row, STORED_ROS)
+    return {g: spread_rate(v, totals.get(g), games) for g, v in per_game.items()}

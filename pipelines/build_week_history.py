@@ -77,7 +77,7 @@ from nfl_week import content_week_start, current_nfl_week, today_ny  # noqa: E40
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
-from games_remaining import PPG_DECIMALS  # noqa: E402  (bake_players' per-game precision)
+from games_remaining import PPG_DECIMALS, window_end  # noqa: E402  (PPG_DECIMALS: bake_players' per-game precision)
 
 HISTORY_DIR = ROOT / "data" / "history"
 FIXTURE = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json"
@@ -388,6 +388,8 @@ def projection_entries_from_players(players: dict, origin: str) -> list[dict]:
             held = held_players(players, source)
             if held is not None:
                 entry["held"] = held   # not part of the fingerprint, which is the values only
+            if source == "espn" and meta.get("ros_weeks"):
+                entry["weeks_covered"] = meta["ros_weeks"]   # JEG-2109, not part of the fingerprint either
             out.append(entry)
     return out
 
@@ -410,7 +412,7 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
         date_ = snap.get("cd") or snap["snap"]
         table = {"razzball": "razzball_projections", "cbsros": "cbs_ros_projections"}[source]
         out.append(projection_entry(source, ppg, str(date_),
-                                    f"supabase:public.{table} snapshot {snap['snap']} (per_game_*, rounded to {PPG_DECIMALS} dp as bake_players)",
+                                    f"supabase:public.{table} snapshot {snap['snap']} (per-game rates as bake_players publishes them, {PPG_DECIMALS} dp)",
                                     "supabase", pulled_at=str(snap.get("pulled_at") or "") or None))
     return out
 
@@ -421,6 +423,30 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
 # before (lib/latest_save.py), as the import does. Older dates were priced and saved without
 # the rule: re-deriving them would only replace kept versions of frozen weeks.
 RZ_CARRY_SINCE = "2026-12-24"
+
+
+# JEG-2192: CBS rest-of-season snapshots from this date on are saved as the bake prices them,
+# the total spread over the games the team has left. Older dates were priced and saved on CBS's
+# own per-game number, and a saved week keeps what it was priced on. (A day off either way only
+# adds a superseded version: players.json outranks the table for the capture it serves.)
+CBS_SPREAD_SINCE = "2026-12-25"
+
+
+def spread_cbs_snapshots(snapshots: list[dict], players: dict) -> list[dict]:
+    """The table snapshots with CBS's rates as bake_players publishes them (lib/cbsros_games.py),
+    on the teams players.json shows. Without this a table read of the served capture would be a
+    second, different version of the same week."""
+    from lib.cbsros_games import spread_players  # noqa: PLC0415
+    team_of = {str(p.get("player_key")): p.get("team") for p in players.get("players") or []}
+    out = []
+    for snap in snapshots:
+        day = str(snap.get("cd") or snap["snap"])[:10]
+        if snap["src"] == "cbsros" and day >= CBS_SPREAD_SINCE and snap.get("cbs"):
+            rates = {k: dict(zip(SCORINGS, v)) for k, v in snap["ppg"].items() if None not in v}
+            rates = spread_players(rates, snap["cbs"], team_of, day)[0]
+            snap = {**snap, "ppg": {k: [v[s] for s in SCORINGS] for k, v in rates.items()}}
+        out.append(snap)
+    return out
 
 
 def carry_dropped_razzball(rows: list[dict]) -> list[dict]:
@@ -491,7 +517,8 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     for src, table, date_col in (("razzball", "razzball_projections", "razzball_snapshot_date"),
                                  ("cbsros", "cbs_ros_projections", "cbs_snapshot_date")):
         rows = paged(table, f"player_key,{date_col},source_content_date,pulled_at,"
-                            "per_game_standard,per_game_half_ppr,per_game_ppr", "id")
+                            "per_game_standard,per_game_half_ppr,per_game_ppr"
+                            + (",gp,ros_standard,ros_half_ppr,ros_ppr" if src == "cbsros" else ""), "id")
         for r in carry_dropped_razzball(rows) if src == "razzball" else rows:
             s = snaps.setdefault((src, r[date_col]), {"src": src, "snap": r[date_col], "cd": None,
                                                       "pulled_at": None, "ppg": {}})
@@ -499,6 +526,9 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
             s["pulled_at"] = max(filter(None, [s["pulled_at"], r.get("pulled_at")]), default=None)
             if r.get("player_key") is not None:
                 s["ppg"][str(r["player_key"])] = [r["per_game_standard"], r["per_game_half_ppr"], r["per_game_ppr"]]
+                if src == "cbsros":
+                    s.setdefault("cbs", {})[str(r["player_key"])] = {
+                        "gp": r.get("gp"), "ros": {c: r.get(f"ros_{c}") for c in SCORINGS}}
     return published, list(snaps.values())
 
 
@@ -666,6 +696,9 @@ def merge(docs: dict[int, dict], candidates: list[dict], content_week: int, log=
             if "held" in cand and not doc["frozen"] and have.get("held") != cand["held"]:
                 have["held"] = cand["held"]
                 log(f"holds {cand['source']} week {week}: {len(cand['held'])} player(s)")
+            if "weeks_covered" in cand and not doc["frozen"] and have.get("weeks_covered") != cand["weeks_covered"]:
+                have["weeks_covered"] = cand["weeks_covered"]
+                log(f"weeks covered {cand['source']} week {week}: {cand['weeks_covered']}")
             continue
         if doc["frozen"] and same_content_finer(have, cand):
             cand["captured_at"] = _stamp()
@@ -831,6 +864,39 @@ def kept_section_drops(entry: dict | None, served_natives: dict, universe: set[s
     return sorted(dropped, key=int)
 
 
+def window_changes(docs: dict[int, dict], served: dict) -> dict:
+    """JEG-2109: {"16": {"espn": {"from": 18, "to": 17}}}: the weeks whose saved average of a projection ends at
+    another NFL week than the week before's, by the entries' own weeks_covered. Comparing the two would show the
+    change of window as player movement, so every reader of the prior week shows no change there
+    (window_change_reason). The served week is judged by what the page serves. {} once both weeks end alike."""
+    def end(week, source):
+        rec = served.get(source) or {}
+        if rec.get("week") == week and rec.get("weeks_covered"):
+            return window_end(rec["weeks_covered"])
+        entry = (docs.get(week) or {}).get("sources", {}).get(source)
+        return window_end(entry.get("weeks_covered")) if entry else None
+
+    out: dict = {}
+    for week in sorted(docs):
+        for source in PROJECTION_FIELDS:
+            now, before = end(week, source), end(week - 1, source)
+            if now is not None and before is not None and now != before:
+                out.setdefault(str(week), {})[source] = {"from": before, "to": now}
+    return out
+
+
+def window_change_reason(index: dict | None, week: int, sources) -> str | None:
+    """Why week `week` shows no change from the week before, or None. `sources`: the ones that count. Names no
+    source: the public page prints it. Twins: curve-widget.js windowChangeReason, get-values/analysis.ts."""
+    changes = ((index or {}).get("window_changes") or {}).get(str(week)) or {}
+    for source in PROJECTION_FIELDS:
+        if source in changes and source in sources:
+            c = changes[source]
+            return (f"some projections behind the Week {week} values end at Week {c['to']}, but for Week {week - 1} they "
+                    f"ended at Week {c['from']}, so a change would not be player news")
+    return None
+
+
 def build_index(docs: dict[int, dict], fixture: dict, players: dict, content_week: int,
                 superseded: dict[int, dict] | None = None) -> dict:
     served = {}
@@ -913,6 +979,8 @@ def build_index(docs: dict[int, dict], fixture: dict, players: dict, content_wee
             if label is not None and label != rec["week"]:
                 rec["label_mismatch"] = (f"section label says Week {label}; the served inputs are "
                                          f"the saved Week {rec['week']} content")
+        if source == "espn" and rec["week"] is not None and (players.get("meta") or {}).get("ros_weeks"):
+            rec["weeks_covered"] = players["meta"]["ros_weeks"]
         served[source] = rec
     weeks = {}
     for week, doc in sorted(docs.items()):
@@ -924,7 +992,8 @@ def build_index(docs: dict[int, dict], fixture: dict, players: dict, content_wee
                             **({"pulled_at": e.get("pulled_at")} if e.get("pulled_at") else {})}
                         for s, e in sorted(doc["sources"].items())}}
     return {"schema": INDEX_SCHEMA, "season": SEASON, "content_week": content_week,
-            "fixture_built_at": fixture.get("built_at"), "weeks": weeks, "served": served}
+            "fixture_built_at": fixture.get("built_at"), "weeks": weeks, "served": served,
+            "window_changes": window_changes(docs, served)}
 
 
 SERVED_SCHEMA = "week-history-served/1"
@@ -1001,7 +1070,7 @@ def run_capture(argv=None) -> int:
     elif args.supabase or args.supabase_dump:
         published, snaps = fetch_supabase() if args.supabase else rows_from_dump(args.supabase_dump)
         candidates += published_entries_from_rows(published)
-        candidates += projection_entries_from_tables(snaps)
+        candidates += projection_entries_from_tables(spread_cbs_snapshots(snaps, players))
     backfill = [(rev, git_json(rev, "data/fixtures/current/players.json"), f"git {rev}") for rev in args.players_from_git]
     backfill += [(str(p), json.loads(p.read_text()), str(p.relative_to(ROOT) if p.is_absolute() and ROOT in p.parents else p))
                  for p in args.players_file]

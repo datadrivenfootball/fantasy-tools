@@ -9,7 +9,8 @@ bench_mix_for_teams). Only the INPUT layer differs:
 
   - ESPN reads data/inputs/espn_projections.csv (ROS components, fixed
     divisor 16). CBS reads data/raw/sources/cbsros/<date>/snapshot.json
-    (ROS totals + per-player gp; per-game = ROS / gp).
+    (ROS totals + CBS's own gp). Per-game = ROS / the games the team has
+    left, as players.json records it (lib/cbsros_games.py, JEG-2192).
   - CBS publishes nonppr totals only; half_ppr/ppr are CBS fpts + 0.5/1.0
     per reception (reception points are the only scoring difference --
     same rescoring pattern as the ESPN leg).
@@ -50,6 +51,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 import projection_identity  # noqa: E402
+from lib.cbsros_games import NOTE as PER_GAME_NOTE, baked_games, spread_rate, whole_games  # noqa: E402
 from build_ddf_two_tier_leg import (  # noqa: E402 -- the shared math, not duplicated
     FixtureIdentity,
     write_leg_json,
@@ -86,7 +88,8 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def load_cbsros_lists(snapshot_path: Path, scoring: str, fixture_path: Path):
+def load_cbsros_lists(snapshot_path: Path, scoring: str, fixture_path: Path,
+                      players_path: Path | None = None):
     """Return (resolved, review_rows, aliases_used, meta).
 
     resolved: {pos: [{player_key, player_norm, player, pos, team, x: per-game}]}.
@@ -94,6 +97,10 @@ def load_cbsros_lists(snapshot_path: Path, scoring: str, fixture_path: Path):
     with the shared verified aliases (lib/player_aliases) and suffix/nickname normalization
     (build_ddf_two_tier_leg.FixtureIdentity). Unresolvable or ambiguous ->
     review, never guessed.
+    x is CBS's per-game number, or its total spread over the team's games for
+    the players the bake spread (players.json cbsros_games, JEG-2192). The bake
+    decides, so the main table (this leg) and the chart (players.json
+    cbsros_ppg) price one rate, also while players.json is from an older bake.
     """
     if scoring not in SCORING_PG:
         raise SystemExit(f"Unknown scoring '{scoring}'")
@@ -103,6 +110,9 @@ def load_cbsros_lists(snapshot_path: Path, scoring: str, fixture_path: Path):
         raise SystemExit("Fail closed: CBS ROS snapshot has no vintage_date.")
     pg_key = SCORING_PG[scoring]
     ident = FixtureIdentity.from_fixture(fixture_path)
+    players_path = players_path or fixture_path.parent / "players.json"
+    spread = (baked_games(json.loads(players_path.read_text(encoding="utf-8")), vintage)
+              if players_path.is_file() else {})
 
     resolved: dict[str, list[dict[str, Any]]] = {pos: [] for pos in POSITIONS}
     review: list[dict[str, Any]] = []
@@ -128,6 +138,10 @@ def load_cbsros_lists(snapshot_path: Path, scoring: str, fixture_path: Path):
         if alias:
             aliases_used.append({"cbsros_norm": norm, "canonical_id": alias,
                                  "player_key": key})
+        games = spread.get(key)
+        if games and whole_games(row.get("gp")) != games["projected"]:
+            raise SystemExit(f"Fail closed: {name}: this snapshot projects {row.get('gp')} games, players.json was "
+                             f"baked from one that projects {games['projected']}; bake from this snapshot first.")
         resolved[pos].append({
             "player_key": key,
             # The fixture slug for the resolved key, so sections and leg checks
@@ -138,7 +152,8 @@ def load_cbsros_lists(snapshot_path: Path, scoring: str, fixture_path: Path):
             "pos": pos,
             "team": str(row.get("team") or "").strip() or None,
             "gp": row.get("gp"),
-            "x": float(x),
+            "x": spread_rate(x, row.get(f"ros_{scoring}"), games),
+            "team_games": games["team"] if games else None,
         })
     drop_duplicate_keys(resolved, review, "player")
     meta = {"cbsros_vintage_date": vintage,
@@ -210,6 +225,7 @@ def build_leg(snapshot_path: Path, fixture_path: Path,
                 "pos": pos,
                 "team": d["team"],
                 "ppg": d["x"],
+                **({"team_games": d["team_games"]} if d["team_games"] else {}),
                 "tier": tier,
                 "raw_value": raw[key],
                 "value": raw[key] * scale,
@@ -230,11 +246,7 @@ def build_leg(snapshot_path: Path, fixture_path: Path,
             "cbsros_snapshot_id": projection_identity.file_id(snapshot_path),
             "cbsros_snapshot_date": snap_meta["cbsros_vintage_date"],
             "cbsros_snapshot_rows": snap_meta["snapshot_rows"],
-            "per_game_note": ("per-game = CBS ROS total / gp (per-player games). "
-                              "CBS publishes nonppr totals only; half_ppr/ppr add "
-                              "0.5/1.0 per reception (reception points are the only "
-                              "scoring difference). Arithmetic on CBS components "
-                              "only; no expert blending."),
+            "per_game_note": PER_GAME_NOTE,
             "pies_note": ("Positional pies measured from the current CBS data "
                           "(tier surplus). No pies file: a static file goes stale "
                           "when the player pool changes."),

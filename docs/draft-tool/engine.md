@@ -734,6 +734,15 @@ auction loaded nothing changes (state, link and board are byte-identical;
   and room heat"); the board passes it once the Phase 2 wiring lands.
   The note goes once the draft settles: 36 sales of any position (K/DEF
   included), or 6 at his position.
+- **Position money share (JEG-2239):** `positionShare(pr, drafts)` takes the
+  output of `prior()` and returns `{pos: {room, market}, per}` where `room`
+  and `market` are each position's fraction of total skill-player (QB/RB/WR/TE)
+  paid and market dollars. `per` holds per-draft room shares when two or more
+  drafts are loaded (empty array for one draft). All fractions are null, not
+  zero, when the total is 0. `heat()` exposes the result as `posShare`.
+  Rendered as `#tend-share` (Position / Room / Market / Gap in pp) in
+  `tendHtml()`; display only — heat, hookFor, prior factors and board numbers
+  are unaffected.
 - **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
   auction results page yet.
 
