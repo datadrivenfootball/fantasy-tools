@@ -11,7 +11,8 @@ health-artifacts-live) and is the only thing that evaluates the checks: the
 RPC public.monitoring_refresh_summary() records pg_cron run history, runs the
 evaluator and returns the summary in one call. There are no 5-minute jobs.
 The snapshot carries `producer` (cadence and the age past which the page must
-treat it as unknown) and `security` (public.monitoring_security_posture()).
+treat it as unknown) and `security` (public.monitoring_security_posture(), with
+the approved findings named next to it, JEG-2234).
 
 Fail-closed: when Supabase cannot be reached or answers with something that is
 not a summary, the file is still written, with overall="red" and the reason, so
@@ -108,7 +109,12 @@ def security_snapshot(fetch_security):
         return {"read_error": f"{type(exc).__name__}: {str(exc)[:200]}"}
     if not isinstance(sec, dict) or sec.get("schema") != "ddf-security-posture-v1" or not isinstance(sec.get("ok"), bool):
         return {"read_error": "security posture is malformed"}
-    return sec
+    if sec["ok"]:
+        return sec
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from lib import security_approvals  # noqa: PLC0415
+    review = security_approvals.review(sec)
+    return {**sec, "approved": review.approved, "only_approved": review.only_approved}
 
 
 def _client():

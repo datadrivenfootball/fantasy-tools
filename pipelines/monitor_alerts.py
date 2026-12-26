@@ -17,7 +17,9 @@ and reconciles that set with what is already open:
     security-regression     public.monitoring_security_posture() reports a
                             table without RLS, an anon/authenticated write
                             grant, a public definer view, a mutable
-                            search_path or an anon-executable definer function
+                            search_path or an anon-executable definer function,
+                            and config/security_approvals.json does not name it
+                            (JEG-2234)
     identity-unmatched-<source>  more than identity_queue.OPEN_NAMES_ALERT
                             player names from one source seen in the last
                             week still resolve to no player (JEG-438)
@@ -55,6 +57,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -63,6 +66,7 @@ from pathlib import Path as _Path  # noqa: E402
 # `lib` lives in pipelines/; make it importable whatever the CWD, checkout path or
 # import order (tests import this module as pipelines.X without pipelines/ on sys.path).
 _sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from lib import security_approvals  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 from lib.repository import SITE_URL
 from pathlib import Path
@@ -191,16 +195,26 @@ def monitor_unreadable_alert(summary):
                  f"`public.monitoring_refresh_summary()` failed or the evaluator did not run: {reason}.")
 
 
-def security_alert(summary):
+def security_review(summary):
+    """What the posture found, split into open and approved (JEG-2234); None when it is clean or was not read."""
     sec = summary.get("security")
     if not isinstance(sec, dict) or sec.get("read_error") or sec.get("ok") is not False:
         return None
-    counts = {k: sec.get(k) for k in ("tables_without_rls", "anon_or_auth_write_grants", "public_definer_views",
-                                      "mutable_search_path_functions", "anon_executable_definer_functions")}
-    lines = "\n".join(f"- {k}: {v}" for k, v in counts.items() if v)
+    return security_approvals.review(sec)
+
+
+def security_alert(summary):
+    review = security_review(summary)
+    if not review or review.only_approved:
+        return None
+    lines = "\n".join(f"- {kind}: {count}" for kind, (count, _) in review.open.items())
+    names = {kind: names for kind, (_, names) in review.open.items()}
+    notes = "".join(f"Approved, not counted: {', '.join(v)} ({k}).\n\n" for k, v in review.approved.items())
+    if review.problem:
+        notes += f"The list of approved findings was not used ({security_approvals.LIST}): {review.problem}.\n\n"
     return Alert("security-regression", "Supabase security regression: a public table or grant is open",
                  f"`public.monitoring_security_posture()` is not clean:\n{lines}\n\n"
-                 f"Details: `{json.dumps(sec.get('details') or {}, sort_keys=True)[:1500]}`\n\n"
+                 f"Details: `{json.dumps(names, sort_keys=True)[:1500]}`\n\n{notes}"
                  "Fix pattern: supabase/migrations/20261008_security_lockdown.sql.")
 
 
@@ -367,10 +381,10 @@ class GitHubIssues:
     """Minimal REST client (GITHUB_TOKEN with issues: write)."""
 
     def __init__(self, repo, token, api="https://api.github.com"):
-        self.base, self.token = f"{api}/repos/{repo}", token
+        self.api, self.repo, self.base, self.token = api, repo, f"{api}/repos/{repo}", token
 
-    def _call(self, method, path, body=None, accept="application/vnd.github+json"):
-        req = urllib.request.Request(self.base + path, method=method,
+    def _call(self, method, path, body=None, accept="application/vnd.github+json", base=None):
+        req = urllib.request.Request((base or self.base) + path, method=method,
                                      data=json.dumps(body).encode() if body is not None else None)
         req.add_header("Authorization", f"Bearer {self.token}")
         req.add_header("Accept", accept)
@@ -403,9 +417,46 @@ class GitHubIssues:
         return {"sha": commit["sha"], "committed_at": commit["commit"]["committer"]["date"],
                 "built_at": doc["built_at"]}
 
+    @staticmethod
+    def _pages(fetch, max_pages):
+        """The rows of every page. A read that ends early keeps what it has: newest first, so only old issues are missing."""
+        rows, why = [], f"there are more than {max_pages * 100}"
+        for page in range(1, max_pages + 1):
+            try:
+                batch = fetch(f"&per_page=100&page={page}") or []
+            except Exception as exc:  # noqa: BLE001 - from page 2 on, part of the list beats no alerts at all
+                if page == 1:
+                    raise
+                why = f"page {page} failed ({type(exc).__name__})"
+                break
+            rows += batch
+            if len(batch) < 100:
+                return rows
+        print(f"::warning title=ops-alert::only the newest {len(rows)} open issues were read: {why}. "
+              "An alert with an older issue may open again")
+        return rows
+
+    def _search(self, page):
+        query = urllib.parse.quote(f"repo:{self.repo} is:issue is:open label:{LABEL}")
+        found = self._call("GET", f"/search/issues?q={query}&sort=created&order=desc{page}", base=self.api)
+        if found.get("incomplete_results"):
+            print("::warning title=ops-alert::GitHub's search was incomplete: an alert that is already open may open again")
+        return found["items"]
+
     def open_issues(self):
-        return [i for i in self._call("GET", f"/issues?state=open&labels={LABEL}&per_page=100") or []
-                if "pull_request" not in i]
+        """Every open alert issue, newest first. An empty list is checked with the search: from 2026-11-29 to 12-11
+        the list answered [] while hundreds were open, and each run opened its alerts again (JEG-1772, JEG-2234)."""
+        found = self._pages(lambda page: self._call(
+            "GET", f"/issues?state=open&labels={LABEL}&sort=created&direction=desc{page}"), 50)
+        if not found:
+            try:
+                found = self._pages(self._search, 10)   # GitHub's search ends at 1,000 results
+            except Exception as exc:  # noqa: BLE001 - a copy is better than an alert nobody gets
+                print(f"::warning title=ops-alert::the issue list is empty and the search failed ({type(exc).__name__}): "
+                      "an alert that is already open may open again")
+            if found:
+                print(f"::warning title=ops-alert::GitHub's issue list is empty but the search finds {len(found)}; using those")
+        return [i for i in found if "pull_request" not in i]
 
     def create(self, title, body):
         return self._call("POST", "/issues", {"title": f"[{LABEL}] {title}", "body": body, "labels": [LABEL]})
@@ -504,8 +555,11 @@ def main(argv=None) -> int:
         if not (args.summary and args.import_health):
             ap.error("--summary and --import-health are required without --pulse")
         health = _load(args.import_health)
-        alerts = evaluate(_load(args.summary), {} if health.get("read_error") else health, now,
-                          args.stuck_days, args.stale_hours)
+        summary = _load(args.summary)
+        alerts = evaluate(summary, {} if health.get("read_error") else health, now, args.stuck_days, args.stale_hours)
+        review = security_review(summary)
+        for kind, names in (review.approved if review else {}).items():
+            print(f"security: approved, no alert: {kind} {', '.join(names)}")
         scope, by = (lambda key: not in_pulse_scope(key)), "health-artifacts.yml"
     for a in alerts:
         print(f"::warning title=ops-alert {a.key}::{a.title}")
