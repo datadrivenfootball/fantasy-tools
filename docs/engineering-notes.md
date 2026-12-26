@@ -153,6 +153,11 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
   joins. Moves are a layer in `ddf:moves` (sessionStorage); the saved or pasted league itself is never written.
 - Build a Trade lists no kicker or defense in My league, except the one a pickup link names (`KD` in `build-trade.js`), with no
   value and never as the suggested drop.
+- A team's player count (JEG-2238) is `DDF.rosterCount(team)` (`site.js`) on a kept league, and `team.rostered` on
+  `DDF.league` teams (after roster moves). Both include every kicker and defense line, on IR too; never `players.length`.
+  Connect uses `league-paste.js teamCount`, the same rule, because that file also runs without `site.js`; a test compares them.
+- Build a Trade keeps its own roster and available list (`ddf:waivers`) after "Confirm roster move". Waivers' moves
+  (`ddf:moves`) and Build's don't know of each other; Build only says so when a link's drop is not on its roster.
 - The trade search's waiver comparison reads `teamPickups().all`, the pickups as before this rule, so the box changes no trade.
 
 ## Open roster spots: who holds one, and who gave the roster size (2026-12-24, JEG-1759 / JEG-2167 / JEG-2141)

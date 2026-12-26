@@ -294,7 +294,9 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     $('rank-starter').textContent = row ? '#' + row.ranks.starter + ' of ' + n : '';
     $('rank-roster').textContent = row ? '#' + row.ranks.roster + ' of ' + n : '';
     $('sub-starter').textContent = 'DDF value · ' + plural(L.starters.length, 'offense starter');
-    $('sub-roster').textContent = 'DDF value · ' + plural(mine.players.length, 'player') + (L.unpriced.length ? ' (' + L.unpriced.length + ' not priced)' : '');
+    // JEG-2238: a paste keeps its kicker and defense lines apart; they are on the team too
+    const noValue = L.unpriced.concat((mine.kdefLines || []).map(u => ({name: u.line || u.name, pos: u.pos})));
+    $('sub-roster').textContent = 'DDF value · ' + plural(mine.rostered, 'player') + (noValue.length ? ' (' + noValue.length + ' not priced)' : '');
     $('team-context').innerHTML = row
       ? `<strong>${esc(mine.name)}</strong> ranks <strong>${ordinal(row.ranks.roster)}</strong> of ${n} in roster value and <strong>${ordinal(row.ranks.starter)}</strong> in starter value on DDF${row.analystHeld ? '' : `, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts`}. The bars below show where that value sits by position.`
       : '';
@@ -309,7 +311,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
       return `<tr data-pos="${p}" data-tier="${x.tier}"><th scope="row"><span class="posname">${p}</span><span class="players">${names}</span></th><td class="num">${fx(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track" aria-hidden="true"><i class="fill ${x.tier}" data-grow="x" style="width:${width.toFixed(1)}%"></i><i class="median"></i></span><span><b class="tier ${x.tier}">${TIER_LABEL[x.tier]}</b><span class="pct">${Math.round(x.ratio * 100)}% of league median</span></span></div></td></tr>`;
     });
     const bench = L.bench.length ? `<tr><th scope="row"><span class="posname">Bench</span><span class="players full">${L.bench.map(r => esc(r.n) + ' ' + fx(r.ddf)).join(' · ')}</span></th><td class="num">${fx(L.benchValue)}</td><td class="strength-cell"><span class="pct">Not in the best lineup</span></td></tr>` : '';
-    const np = L.unpriced.length ? `<tr><th scope="row"><span class="posname">Not priced</span><span class="players full">${L.unpriced.map(p => esc(p.name) + (p.pos ? ' (' + esc(p.pos) + ')' : '')).join(' · ')}</span></th><td class="num">${NP}</td><td class="strength-cell"><span class="pct">Not counted</span></td></tr>` : '';
+    const np = noValue.length ? `<tr><th scope="row"><span class="posname">Not priced</span><span class="players full">${noValue.map(p => esc(p.name) + (p.pos ? ' (' + esc(p.pos) + ')' : '')).join(' · ')}</span></th><td class="num">${NP}</td><td class="strength-cell"><span class="pct">Not counted</span></td></tr>` : '';
     document.querySelector('#pos-grid tbody').innerHTML = rows.join('') + bench + np;
     if (DDF.growBars) DDF.growBars();
 

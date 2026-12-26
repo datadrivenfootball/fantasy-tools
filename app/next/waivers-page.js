@@ -14,14 +14,15 @@
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   var BUILD = "build.html";
   var SOURCE_WORD = {link: "From your chat", pasted: "Pasted", saved: "Saved league"};
-  var W = {players: []}, TABLE = null, pending = null, lastOut = null;
+  var W = {players: [], moved: []}, TABLE = null, pending = null, lastOut = null;
 
   function load() {
     var saved = null;
     try { saved = DDF.state.get("available", null); } catch (e) { saved = null; }
     W.players = saved && Array.isArray(saved.players) ? saved.players.filter(function (p) { return p && typeof p.n === "string"; }).map(function (p) { return {n: p.n, pos: p.pos || ""}; }) : [];
+    W.moved = saved && Array.isArray(saved.moved) ? saved.moved.filter(function (m) { return m && typeof m.n === "string"; }) : [];
   }
-  function save() { try { DDF.state.set("available", {source: "list", players: W.players}); } catch (e) { /* this visit only */ } }
+  function save() { try { DDF.state.set("available", Object.assign({source: "list", players: W.players}, W.moved.length ? {moved: W.moved} : {})); } catch (e) { /* this visit only */ } }
   function moves() { var m = DDF.state ? DDF.state.get("moves", []) : []; return Array.isArray(m) ? m : []; }
   function setMoves(list) {
     if (DDF.league && DDF.league.setMoves) return DDF.league.setMoves(list);
@@ -58,7 +59,7 @@
     $("status-title").textContent = n ? n + " available player" + (n === 1 ? "" : "s") + " entered"
       : cand.entries.length ? cand.entries.length + " available players in your league" : "No available players entered";
     $("status-source").textContent = n ? "Your best adds are judged on this list." : cand.source === "link" ? "From your chat link." : cand.source === "league" ? "Everyone with a value who is on no roster in your league. Paste your league site's list to use it instead." : "";
-    var roster = rosterNames().length + ((me && me.kdef) || []).length;   // JEG-2237: a paste keeps its kicker and defense lines apart
+    var roster = me ? me.rostered : 0;   // JEG-2238: the number every page shows
     $("roster-line").innerHTML = !cur ? 'Your league is not entered yet · <a href="connect.html">add it on Paste my league</a>'
       : me ? "Your roster: " + roster + ' players · <a href="connect.html">edit on Paste my league</a>' : 'Your team is not confirmed yet · <a href="setup.html">confirm your team</a>';
     $("list").innerHTML = W.players.map(function (p, i) { return "<li>" + esc(p.n) + (p.pos ? " <small>" + esc(p.pos) + "</small>" : "") + '<button type="button" data-remove="' + i + '" aria-label="Remove ' + esc(p.n) + '">✕</button></li>'; }).join("");
@@ -118,6 +119,8 @@
     pending = null;
     $("confirm-move").hidden = true;
     if (!setMoves(list)) { render(); $("moves-status").textContent = "That did not save. Try again."; return; }   // JEG-2237
+    // JEG-2238: kept with the list, for Undo: {add: his key, n, pos, at: his place on the list}
+    W.players.forEach(function (p, i) { if (p.n === done) W.moved.push({add: list[list.length - 1].add, n: p.n, pos: p.pos, at: i}); });
     W.players = W.players.filter(function (p) { return p.n !== done; });
     save();
     render();
@@ -193,7 +196,7 @@
       ($("list").querySelector("button") || $("pool")).focus();
     };
     $("clear-list").onclick = function () {
-      var n = W.players.length; W.players = []; save(); render();
+      var n = W.players.length; W.players = []; W.moved = []; save(); render();
       $("list-status").textContent = "List cleared: " + n + " player" + (n === 1 ? "" : "s") + " removed.";
       $("entry").open = true; $("pool").focus();
     };
@@ -208,7 +211,15 @@
     $("confirm-yes").onclick = confirmMove;
     $("undo-move").onclick = function () {
       var list = moves(); if (!list.length) return;
-      list.pop(); setMoves(list); render();
+      var last = list.pop();
+      if (!setMoves(list)) { render(); $("moves-status").textContent = "That did not save. Try again."; return; }   // JEG-2238
+      var back = W.moved[W.moved.length - 1];
+      if (back && back.add === last.add) {
+        W.moved.pop();
+        if (!W.players.some(function (p) { return p.n === back.n; })) W.players.splice(back.at, 0, {n: back.n, pos: back.pos});
+        save();
+      }
+      render();
       $("moves-status").textContent = "Last move undone.";
     };
     document.querySelectorAll("[data-provider]").forEach(function (b) {

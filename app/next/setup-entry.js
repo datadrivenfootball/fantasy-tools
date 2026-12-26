@@ -22,18 +22,18 @@
     var pasted = DDF.pastedReady() ? DDF.pastedLeague() : null;   /* site.js: the one rule (JEG-1806) */
     if (pasted) {
       return {kind: "pasted", rec: pasted, me: Number.isInteger(pasted.me) && pasted.teams[pasted.me] ? pasted.me : -1,
-        teams: pasted.teams.map(function (t) { return {name: t.name, count: Array.isArray(t.players) ? t.players.length : Number(t.players) || 0}; })};
+        teams: pasted.teams.map(function (t) { return {name: t.name, count: DDF.rosterCount(t)}; })};
     }
     var cur = null;
     try { cur = DDF.link && DDF.link.current && DDF.link.current(); } catch (e) { cur = null; }
     if (cur && Array.isArray(cur.teams) && cur.teams.length > 1) {
       return {kind: "link", me: Number.isInteger(cur.me) && cur.teams[cur.me] ? cur.me : -1,
-        teams: cur.teams.map(function (t, i) { return {name: t.name || "Team " + (i + 1), count: Array.isArray(t.players) ? t.players.length : 0}; })};
+        teams: cur.teams.map(function (t, i) { return {name: t.name || "Team " + (i + 1), count: DDF.rosterCount(t)}; })};
     }
     var store = readStore(), ws = store ? (store.workspaces.filter(function (w) { return w && w.id === store.activeId; })[0] || store.workspaces[0]) : null;
     if (ws && Array.isArray(ws.teams) && ws.teams.length > 1) {
       return {kind: "saved", ws: ws, me: -1,
-        teams: ws.teams.map(function (t, i) { return {name: (t && t.name) || "Team " + (i + 1), count: t && Array.isArray(t.entries) ? t.entries.length : 0}; })};
+        teams: ws.teams.map(function (t, i) { return {name: (t && t.name) || "Team " + (i + 1), count: DDF.rosterCount(t)}; })};
     }
     return null;
   }

@@ -23,7 +23,7 @@
  *   arrived          the same after DDF.engine.arrived: resolves even when ready was rejected, never rejects (JEG-2205)
  *   current()        {name, source:'link'|'pasted'|'saved', settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
  *                     me:index|null, teams:[{index, name, players:[record | {name, key:null, pos, unpriced:true}],
- *                     unmatched:[{line|name, reason}], count, notHeld?, kdef?}], waivers:[record], waiversFromLink:boolean,
+ *                     unmatched:[{line|name, reason}], count, rostered, notHeld?, kdef?, kdefLines?}], waivers:[record], waiversFromLink:boolean,
  *                     sizeKnown:boolean (the league or the reader gave the roster size, JEG-2167)} or null
  *                     (record = DDF.engine record; waivers = state.waivers when the link has them, else every priced
  *                     player on no roster, "available players", best DDF Value first)
@@ -166,7 +166,7 @@
       var own = rosterOf(list, ix);
       return {index: i, name: String((t && t.name) || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot,
         unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
-        linesNotHeld: linesNotHeld(list, t && t.unmatched), kdef: kdefHeld(list, t && t.unmatched)};
+        linesNotHeld: linesNotHeld(list, t && t.unmatched), kdef: kdefHeld(list, t && t.unmatched), kdefLines: DDF.rosterKdef(t)};
     });
     return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p)};
   }
@@ -220,6 +220,7 @@
     if (!held) return;
     mine.kdef = mine.kdef.filter(function (e) { return e !== held; });
     mine.unmatched = mine.unmatched.filter(function (u) { return u !== held.from; });
+    mine.kdefLines = mine.kdefLines.filter(function (u) { return u !== held.from; });
   }
   function applyMoves(lg, rostered) {
     var moves = readMoves();
@@ -254,7 +255,10 @@
     var rostered = new Set();
     lg.teams.forEach(function (t) { t.players.forEach(function (p) { if (!p.unpriced) rostered.add(p.key); }); });
     applyMoves(lg, rostered);
-    lg.teams.forEach(function (t) { if (t.offSpot) t.notHeld = notHeld(t); });
+    lg.teams.forEach(function (t) {
+      if (t.offSpot) t.notHeld = notHeld(t);
+      t.rostered = t.players.length + (t.kdefLines || []).length;   // JEG-2238
+    });
     var waivers = lg.linkWaivers || ix.recs.filter(function (r) { return r.ddf !== null && !rostered.has(r.key); })
       .sort(function (a, b) { return b.ddf - a.ddf || a.key.localeCompare(b.key); });
     var value = {name: lg.name, source: lg.source, settings: lg.source === "link" && lg.settings ? lg.settings : engineSettings(),

@@ -425,6 +425,8 @@
       if (S.wv.drop && known(S.wv.drop) && !AR.includes(S.wv.drop)) AR = AR.concat([S.wv.drop]);
       if (S.wv.add && known(S.wv.add) && !AR.includes(S.wv.add) && !W.players.includes(S.wv.add)) W.players = W.players.concat([S.wv.add]);
     }
+    // JEG-2238: this page keeps its own roster, so a pickup confirmed here can already have dropped the player the link names.
+    if (P.drop && S.kind === 'waivers' && !anyWaivers() && L.hasRoster && !myRosterKeys().includes(S.wv.drop)) note += ` ${nm(S.wv.drop)} is not on your roster on this page, so a different player is picked to drop.`;
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
     /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
     $('constraints').textContent = P.constraints ? relabel(P.constraints) : defaultConstraints;
