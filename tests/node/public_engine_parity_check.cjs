@@ -59,7 +59,7 @@ function privateRows(cell) {
   const doc = JSON.parse(out);
   const series = doc.prior && doc.prior.series && doc.prior.series.ddf_value;
   const prior = doc.prior && doc.prior.available && series && series.available ? series.values : {};
-  return { values: doc.values, tiers: doc.tiers, prior };
+  return { values: doc.values, tiers: doc.tiers, prior, reason: doc.prior && !doc.prior.available ? doc.prior.reason : null };
 }
 
 // A browser-like context with the adapter loaded over the data directory.
@@ -92,11 +92,14 @@ const settle = async (E) => {
   return E.status();
 };
 
+const noteOf = (dataDir) => JSON.parse(fs.readFileSync(path.join(dataDir, "grid.json"), "utf8")).prior_note;
+
 async function parityMismatches(source, dataDir, expected) {
   const ctx = loadAdapter(source, dataDir);
   const E = ctx.window.DDF.engine;
   await E.ready;
   const bad = [];
+  const note = noteOf(dataDir);
   for (const cell of CELLS) {
     E.apply(cellLeague(cell));
     const st = await settle(E);
@@ -104,6 +107,13 @@ async function parityMismatches(source, dataDir, expected) {
     if (st.state !== "ready" || st.cell !== cell) { bad.push(`${cell}: status ${JSON.stringify(st)}`); continue; }
     const got = new Map(E.players().map((p) => [p.key, p]));
     const keys = Object.keys(want.values);
+    // JEG-2109: a prior week blank for a recorded window change says so on both sides, in the same words.
+    if (note) {
+      const shown = await E.priorWeek();
+      if (shown.available || shown.reason !== note || want.reason !== note) {
+        bad.push(`${cell}: prior note ${note} but the page says ${shown.reason} and the private engine ${want.reason}`);
+      }
+    }
     if (got.size !== keys.length) bad.push(`${cell}: ${got.size} public players vs ${keys.length} priced privately`);
     for (const k of keys) {
       const p = got.get(k);
@@ -127,7 +137,12 @@ async function main() {
     const expected = Object.fromEntries(CELLS.map((c) => [c, privateRows(c)]));
     report.priced = Object.fromEntries(CELLS.map((c) => [c, Object.keys(expected[c].values).length]));
     report.with_prior = Object.fromEntries(CELLS.map((c) => [c, Object.keys(expected[c].prior).length]));
-    for (const c of CELLS) if (!report.priced[c] || !report.with_prior[c]) fail(`${c}: nothing to compare (priced or prior empty)`);
+    // JEG-2109: only the change the history index records for this week may leave the prior week empty.
+    const index = JSON.parse(fs.readFileSync(path.join(dist, "assets", "history", "index.json"), "utf8"));
+    const grid = JSON.parse(fs.readFileSync(path.join(dataDir, "grid.json"), "utf8"));
+    const blank = Boolean(grid.prior_note && (index.window_changes || {})[String(grid.week)]);
+    if (Boolean(grid.prior_note) !== blank) fail(`prior_note without a recorded window change: ${grid.prior_note}`);
+    for (const c of CELLS) if (!report.priced[c] || Boolean(report.with_prior[c]) === blank) fail(`${c}: nothing to compare (priced or prior empty), or a change shown across two windows`);
 
     // 1. Parity.
     const bad = await parityMismatches(source, dataDir, expected);

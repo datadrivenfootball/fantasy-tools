@@ -458,6 +458,8 @@ details.v2-cgroup > summary { cursor: pointer; min-height: 44px; }
 /* The pickers size to their longest option ("DDF Value, built from player projections only"), which pushed the
    Compare control onto a second filter row at 1440 and 1366. Cap them; the selected text is short (JEG-675). */
 @media (min-width: 768px) { #v2Targets .v2-tfilters .v2-field-rank select { max-width: 200px; text-overflow: ellipsis; } }
+/* JEG-2109: an option that says why it is off can be long; the picker must not widen the page. */
+@media (min-width: 768px) { #v2Risers .v2-field-rank select { max-width: 420px; text-overflow: ellipsis; } }
 .v2-tcompare { display: inline-flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; }
 .v2-tcaption { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--v2-muted); white-space: nowrap; }
 .v2-tlists { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; align-items: start; }

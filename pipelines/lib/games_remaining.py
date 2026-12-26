@@ -4,7 +4,9 @@ ESPN's rest-of-season projection (data/inputs/espn_projections.csv) sums the
 weekly projection blocks over the weeks it has not seen played; the CSV
 records that window per row as ``weeks_covered`` ("5-18"). A per-game rate is
 that sum divided by the games the team actually plays inside the same window:
-the window length, minus one if the team's bye falls inside it.
+the window length, minus one if the team's bye falls inside it. The window ends
+at LAST_COUNTED_WEEK (JEG-2109), so the label must say so: a sum through Week 17
+under an "N-18" label would divide by one game too many.
 
 This is the one place that number is computed. bake_players.py (players.json
 espn_ppg / blend_ppg / rz_ros, the browser's live pools) and
@@ -23,9 +25,22 @@ from __future__ import annotations
 import csv
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "pipelines") not in sys.path:
+    sys.path.append(str(ROOT / "pipelines"))
+from derive_lineup_parameters import DEFAULT_LEAGUE_WEEKS  # noqa: E402
+
+# The last NFL week DDF Value counts (JEG-2109, Jeremy 2026-12-24, "A"): the
+# engine's own season window ends with the fantasy playoffs, and ESPN's
+# rest-of-season average now ends there too. CBS and Razzball publish one
+# rest-of-season rate and stay as they are.
+LAST_COUNTED_WEEK = DEFAULT_LEAGUE_WEEKS["playoff_weeks"][1]
+# The last NFL regular-season week. The stored weekly rows run through it, and
+# so did every ESPN average saved before JEG-2109.
+LAST_NFL_WEEK = 18
 BYES_PATH = ROOT / "data" / "inputs" / "nfl_byes_2026.json"
 
 # Source spellings -> the bye table's (Supabase teams.abbreviation) spelling.
@@ -72,6 +87,12 @@ def parse_window(text):
     if not 1 <= start <= end <= 18:
         raise SystemExit(f"FAIL-CLOSED: weeks_covered {text!r} outside weeks 1-18.")
     return start, end
+
+
+def window_end(text):
+    """The last week a saved "16-17" label counts. No label = saved before the
+    label was kept (JEG-2109), when every average ran through LAST_NFL_WEEK."""
+    return parse_window(text)[1] if text else LAST_NFL_WEEK
 
 
 def window_from_rows(rows):

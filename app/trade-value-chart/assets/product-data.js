@@ -278,7 +278,7 @@
   const ESPN_ZERO_BADGE = Object.freeze({
     label: "ESPN: 0 (out)",
     symbol: "\u2298",
-    title: "ESPN lists this player but projects 0 points for the rest of the season (injured or out), so our ESPN value for him is 0.0. Trade charts keep each publisher's own ranking (rescaled to our point scale), so a chart that still pays for him is paying for a player ESPN expects to score nothing.",
+    title: "ESPN lists this player but projects 0 points for the weeks we count (injured or out), so our ESPN value for him is 0.0. Trade charts keep each publisher's own ranking (rescaled to our point scale), so a chart that still pays for him is paying for a player ESPN expects to score nothing.",
   });
   function espnProjectsZero(player) {
     if (player?.espn_status === "ineligible") return true;
@@ -309,6 +309,8 @@
         // Values auditing as the publisher's own number. Read only; no value
         // reads it.
         espn_ros: player.espn_ros || null,
+        // JEG-2109: the weeks that total covers, e.g. "16-17".
+        espn_weeks: playersPayload?.meta?.ros_weeks || null,
         rz_ppg: player.rz_ppg || null,
         // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null.
         rz_held: player.rz_held || null,

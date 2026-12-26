@@ -22,6 +22,8 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
+from tests._window_change import comparable_dist, recorded
+from tests.test_week_history import H, held_roots, recorded_window_change
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -52,13 +54,38 @@ class PublicEngineParityTest(unittest.TestCase):
     def setUpClass(cls):
         need_node()
 
-    def test_adapter_equals_private_engine_rows(self):
-        proc = subprocess.run([*NODE, str(CHECK), "--dist", str(DIST)], capture_output=True, text=True, timeout=600,
+    def check(self, dist):
+        proc = subprocess.run([*NODE, str(CHECK), "--dist", str(dist)], capture_output=True, text=True, timeout=600,
                               env=pinned_env())
         report = json.loads(proc.stdout.strip().splitlines()[-1]) if proc.stdout.strip() else {"failures": [proc.stderr[-1500:]]}
         self.assertEqual([], report["failures"])
         self.assertEqual(0, proc.returncode)
         self.assertTrue(all(n > 0 for n in report["mutants"].values()), report["mutants"])
+        return report
+
+    def test_adapter_equals_private_engine_rows(self):
+        report = self.check(DIST)
+        # JEG-2109: with a recorded window change both sides show no change, for the same reason (checked there); the
+        # prior-week values are then compared on the same data without the record.
+        if recorded(DIST) and not any(report["with_prior"].values()):
+            with comparable_dist(DIST) as dist:
+                report = self.check(dist)
+        self.assertTrue(all(report["with_prior"].values()), report["with_prior"])
+
+    def test_a_recorded_window_change_blanks_both_the_same(self):
+        with comparable_dist(DIST) as dist:
+            path = dist / "assets" / "history" / "index.json"
+            index = json.loads(path.read_text(encoding="utf-8"))
+            week = max(rec["week"] for rec in index["served"].values() if isinstance(rec.get("week"), int))
+            index["window_changes"] = {str(week): {p: {"from": 18, "to": 17} for p in H.PROJECTION_FIELDS}}
+            path.write_text(json.dumps(index), encoding="utf-8")
+            fixture = json.loads((dist / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
+            with_prior = set(self.check(dist)["with_prior"].values())
+            # A new week can open with one trade chart: no projection counts in it yet, so nothing is blanked.
+            if recorded_window_change(index, week, held_roots(fixture["sources"])):
+                self.assertEqual({0}, with_prior)
+            else:
+                self.assertNotIn(0, with_prior)
 
 
 class PublicDataTest(unittest.TestCase):
@@ -70,8 +97,8 @@ class PublicDataTest(unittest.TestCase):
         from answers_privacy import source_columns
         from public_data_schema import check_data_dir
         bundle = json.loads((DIST / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run([*NODE, str(TABLES), "--profile", "public", "--prior", "1", "--dist", str(DIST), "--out", tmp,
+        with tempfile.TemporaryDirectory() as tmp, comparable_dist(DIST) as dist:   # the --prior pass needs a prior week
+            subprocess.run([*NODE, str(TABLES), "--profile", "public", "--prior", "1", "--dist", str(dist), "--out", tmp,
                             "--cells", ",".join(SAMPLE_CELLS)], check=True, capture_output=True, timeout=300, env=pinned_env())
             self.assertEqual(sorted([*SAMPLE_CELLS, "grid", "players"]), sorted(p.stem for p in Path(tmp).iterdir()))
             self.assertEqual([], check_data_dir(Path(tmp), source_columns(bundle)))

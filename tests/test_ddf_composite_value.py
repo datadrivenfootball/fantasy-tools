@@ -661,6 +661,8 @@ def run(script: str, history_edit=None, data_edit=None, init_script=None, week_e
     index_path = DIST / "assets" / "history" / "index.json"
     if index_path.exists():
         hist_index = json.loads(index_path.read_text(encoding="utf-8"))
+        # JEG-2109: these tests need two comparable weeks whatever the data says; the recorded-change case adds its own.
+        hist_index.pop("window_changes", None)
         if history_edit:
             history_edit(hist_index)
         normalize_served_weeks(hist_index, fixture)
@@ -809,6 +811,28 @@ class DdfCompositeValueTest(unittest.TestCase):
         self.assertTrue(out["weekValuesMatch"], "getWeekValues(ddf_value, prior) differs from getPriorWeek")
         self.assertTrue(out["valuesGetterMatch"], "getCompositeValues differs from getPriorWeek")
         self.assertEqual(out["history"]["servedWeek"], out["versions"]["ddf_value"]["currentWeek"])
+
+    def test_a_recorded_window_change_shows_no_prior_week_and_moves_no_value(self):
+        """JEG-2109: this week's averages end at another NFL week than last week's. No version has a change to show,
+        each says why, and this week's values are the same numbers."""
+        week = str(page_week())
+
+        def edit(index):
+            index["window_changes"] = {week: {"espn": {"from": 18, "to": 17}}}
+        script = """async () => { const c = window.TradeValueCurveControls, out = {prior: {}, values: {}};
+          c.getAllRows().forEach(r => { out.values[r.player_key] = r.values.ddf_value ?? null; });
+          for (const v of ['ddf_value', 'ddf_value_charts', 'ddf_value_projections']) {
+            const p = await c.getPriorWeek(v); out.prior[v] = [p.available, p.reason, Object.keys(p.values || {}).length]; }
+          return out; }"""
+        plain, changed = run(script), run(script, history_edit=edit)
+        self.assertEqual((plain["pageErrors"], changed["pageErrors"]), ([], []))
+        self.assertEqual(changed["values"], plain["values"])
+        self.assertGreater(sum(v is not None for v in plain["values"].values()), 100)
+        for version in VERSIONS:
+            self.assertTrue(plain["prior"][version][0], plain["prior"])
+            available, reason, n = changed["prior"][version]
+            self.assertEqual((available, n), (False, 0), version)
+            self.assertIn(f"some projections behind the Week {week} values end at Week 17", reason)
 
     def test_inputs_without_the_prior_week_are_left_out_of_both_weeks(self):
         def edit(index):

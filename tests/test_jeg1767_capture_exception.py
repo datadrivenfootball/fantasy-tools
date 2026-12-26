@@ -25,7 +25,7 @@ def _full_counts(cells):
     for wk, ph in cells:
         for source, horizons in pc.REQUIRED_HORIZONS.items():
             for h in horizons:
-                out[source][(wk, ph, h)] = pc.MIN_ROWS[(source, h)]
+                out[source][(wk, ph, h)] = pc.min_rows(source, h, wk)
     return out
 
 

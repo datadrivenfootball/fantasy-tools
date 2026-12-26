@@ -2361,10 +2361,17 @@ class Setting:
                                          flex_bench_seats=self.flex_bench_seats, basis=self.basis)
         return self._current
 
+    def window_change(self) -> str | None:
+        """JEG-2109: why this week shows no change (a source in I averages through another NFL week than the week
+        before did), or None. I itself does not change."""
+        from build_week_history import window_change_reason  # noqa: PLC0415
+        st = self.state()
+        return window_change_reason(self.hist.index, st["current_week"], st["included"]) if st["prior"] else None
+
     def prior_result(self) -> dict | None:
         """VP-8: the same L, I and pie on the prior week's inputs."""
         st = self.state()
-        if not st["prior"]:
+        if not st["prior"] or self.window_change():
             return None
         if self._prior is None:
             now = self._sources(st["current"], st["saved_held"])
@@ -2488,7 +2495,7 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
                      "values": {i: v for i, v in pv.items() if v is not None},
                      "currentValues": {i: v for i, v in cv.items() if v is not None}}
         else:
-            entry = {"available": False, "sources": []}
+            entry = {"available": False, "sources": [], "reason": s.window_change()}
         for view in views:
             out["prior"].setdefault(view, {})[version] = entry
     out["composite_inputs"] = list(st["included"])
