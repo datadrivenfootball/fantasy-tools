@@ -226,5 +226,146 @@ class Tool(unittest.TestCase):
         self.assertFalse(f.exists())
 
 
+# Players with K and DEF for JEG-2214 tests.
+_K_PLAYER = {"player_key": 901, "name": "Brandon Aubrey", "pos": "K", "team": "DAL"}
+_DEF_PLAYER = {"player_key": 902, "name": "Detroit Lions", "pos": "DEF", "team": "DET"}
+_KDEF_PLAYERS = PLAYERS + [_K_PLAYER, _DEF_PLAYER]
+
+# A minimal paste with a RB, a listed K and a listed DEF all in multi-line format.
+_MULTI_RB = "Bijan Robinson\nAtl - RB\n$60\n"
+_MULTI_K = "Brandon Aubrey\nDal - K\n$2\n"
+_MULTI_DEF = "Detroit Lions\nDet - DEF\n$3\n"
+
+
+class ListedKDefMultiLine(unittest.TestCase):
+    """JEG-2214: a listed kicker or defense in multi-line format must load
+    without error; the sale goes to kdef (not sales), price and total are right.
+    Before the fix, the team-hint line "Dal - K" was misread as a new player
+    while the name line had already set a pending player, causing a parse error
+    that blocked the whole paste.
+    """
+
+    def test_listed_kicker_multi_line_ok_in_kdef(self):
+        """Listed K: name / 'Dal - K' / cost -> kdef, not sales, no error."""
+        r = parse(_MULTI_RB + _MULTI_K, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Brandon Aubrey", 2, False)])
+        self.assertFalse(any(s["key"] == str(_K_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 62)
+
+    def test_listed_def_multi_line_ok_in_kdef(self):
+        """Listed DEF: name / 'Det - DEF' / cost -> kdef, not sales, no error."""
+        r = parse(_MULTI_RB + _MULTI_DEF, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Detroit Lions", 3, False)])
+        self.assertFalse(any(s["key"] == str(_DEF_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 63)
+
+    def test_listed_kicker_multi_line_kept(self):
+        """Listed K marked Keeper still goes to kdef with keeper=True."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K\nKeeper\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertTrue(r["kdef"][0]["keeper"])
+        self.assertEqual(r["kdef"][0]["price"], 2)
+
+    def test_listed_kicker_name_only_no_team_line(self):
+        """K name line followed directly by cost (no team line) goes to sales.
+        This is existing behavior: without the team-hint line, the parser
+        matches the listed player by name and puts him in sales (pos='K').
+        The fix does not change this path.
+        """
+        r = parse(_MULTI_RB + "Brandon Aubrey\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        # Goes to sales with key 901, not kdef.
+        self.assertEqual(len(r["kdef"]), 0)
+        self.assertTrue(any(s["key"] == str(_K_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 62)
+
+    def test_skill_no_cost_then_kicker_still_errors(self):
+        """A skill player genuinely missing a cost before a listed kicker still errors."""
+        r = parse("Bijan Robinson\nBrandon Aubrey\nDal - K\n$2\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_all_three_in_full_paste_total_right(self):
+        """Listed K and DEF both multi-line, plus a skill player: total covers all three."""
+        r = parse(_MULTI_RB + _MULTI_K + _MULTI_DEF, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 2)
+        self.assertEqual(len(r["sales"]), 1)
+        self.assertEqual(r["total"], 65)  # 60 + 2 + 3
+
+    def test_same_team_other_position_still_errors(self):
+        """A listed DEF with no cost, then an unlisted same-team K (or the
+        reverse), must error: the second player's cost is not the first's."""
+        for text in ("Detroit Lions\nJake Bates\nDet - K\n$2\n", "Brandon Aubrey\nCowboys\nDal - DEF\n$2\n"):
+            with self.subTest(text=text):
+                r = parse(_MULTI_RB + text, _KDEF_PLAYERS)
+                self.assertFalse(r["ok"])
+                self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_dst_team_line_confirms_listed_def(self):
+        """'Det - D/ST' and 'Det - DST' name the same position as DEF."""
+        for pos in ("D/ST", "DST"):
+            with self.subTest(pos=pos):
+                r = parse(_MULTI_RB + "Detroit Lions\nDet - " + pos + "\n$3\n", _KDEF_PLAYERS)
+                self.assertTrue(r["ok"], r["errors"])
+                self.assertEqual([(k["text"], k["price"]) for k in r["kdef"]], [("Detroit Lions", 3)])
+
+    def test_cost_on_team_line(self):
+        """Cost on the same line as the team hint ('Dal - K $2') is applied.
+        This matches how skill players handle 'Atl - RB $60' on a single line."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K $2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"]) for k in r["kdef"]], [("Brandon Aubrey", 2)])
+        self.assertEqual(r["total"], 62)
+
+    def test_keeper_on_team_line(self):
+        """Keeper mark on the team-hint line ('Dal - K Keeper') is captured.
+        A silently lost keeper is worse than an error."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K Keeper\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertTrue(r["kdef"][0]["keeper"], "keeper mark on team line must be preserved")
+        # 'Dal - K K' (K as keeper abbreviation) also works
+        r2 = parse(_MULTI_RB + "Brandon Aubrey\nDal - K K\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r2["ok"], r2["errors"])
+        self.assertTrue(r2["kdef"][0]["keeper"])
+
+    def test_team_mismatch_refuses_and_records_other_sale(self):
+        """A kdef team line whose team does not match the pending player's team
+        is NOT a hint for that player: the pending player errors ('no cost before
+        the next player') and the mismatching kdef line is treated as a new kdef
+        sale (same behavior as before the fix for unlisted players).
+        This covers the wrong-player case and the changed-teams-since-auction case."""
+        # Unlisted kicker on a different team (Jax vs Dal): Brandon Aubrey errors,
+        # Jax - K is a new kdef pending, $1 closes it.
+        players = _KDEF_PLAYERS + [{"player_key": 903, "name": "Jake Bates", "pos": "K", "team": "DET"}]
+        r = parse(_MULTI_RB[:-1] + "\n" + "Brandon Aubrey\nJax - K\n$1\n", players)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+    def test_other_player_inline_before_kdef_line_errors_and_records_sale(self):
+        """An inline 'Cam Little (Jax - K) $1' after a listed K with no cost:
+        errors on the listed K and records Cam Little's sale in kdef."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nCam Little (Jax - K) $1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+    def test_multiline_wrong_player_then_kdef_line_errors_and_records_sale(self):
+        """Multi-line unlisted player (Cam Little / Jax - K): Brandon Aubrey errors
+        (no cost), the kdef sale is correctly recorded (same as old code)."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nCam Little\nJax - K\n$1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -505,6 +505,21 @@ return out;
         self.assertEqual(r[0], {"same": True, "keepers": [0, 0], "kdef": [0, 2], "keys": shape})
         self.assertEqual(r[1], {"same": True, "keepers": [1, 1], "kdef": [0, 2], "keys": shape + ["keep"]})
 
+    def test_listed_kicker_multi_line_loads_in_readpast(self):
+        """JEG-2214: a listed K player in multi-line format (name / 'Dal - K' / cost)
+        must load in readPast without error; it counts in kdef, not sales or unread."""
+        r = run("""
+const kplayers = [{ player_key: 'kk1', name: 'Listed Kicker', pos: 'K', team: 'DAL' },
+                  { player_key: 'rb1', name: 'Some Running Back', pos: 'RB', team: 'DET' }];
+const kpaste = 'Draft Results\\n1.\\tSome Running Back (Det - RB)\\t$30\\tT\\nListed Kicker\\nDal - K\\n$2\\n';
+const got = T.readPast(kpaste, kplayers, { budget: 200 });
+return { ok: got.ok, errors: got.errors || [], kdef: got.kdef, keepers: got.keepers };
+""")
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["kdef"], 1)
+        self.assertEqual(r["keepers"], 0)
+
 
 class NoPasteIsUnchanged(unittest.TestCase):
     def test_state_link_and_board_are_byte_identical(self):

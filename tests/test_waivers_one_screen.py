@@ -166,7 +166,7 @@ class WaiversOneScreenTest(unittest.TestCase):
         src = (DIST / "site.js").read_text()
         hook = "a.hidden = teams; a.style.display = teams ? 'none' : ''; });"
         self.assertIn(hook, src)
-        bad = src.replace(hook, "a.hidden = teams; });")   # the attribute alone: the footer link still shows
+        bad = src.replace(hook, "});")   # nothing hides the link (since JEG-2223 the attribute alone does)
         with serve(DIST, {"site.js": bad.encode()}) as base, self.sync_playwright() as pw:
             browser = _launch(pw)
             try:
