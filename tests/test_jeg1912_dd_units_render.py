@@ -273,9 +273,19 @@ class DdRender(unittest.TestCase):
         self.check(page, "#give-picker tr[data-key] td.number:nth-child(3)")
         self.assertFalse([t for t in page.evaluate(TEXT, "#give-picker tr[data-key] td.number:nth-child(4)") if "DD" in t])
         self.check(page, "[data-lineup-sum=you] .lu-d")
+        # Trade charts: the DDF rows and a DDF verdict have the unit, every chart's row has none.
+        rows = page.evaluate("""() => [...document.querySelectorAll('#charts .tc-row')].map(r => [r.querySelector('.tc-src strong').textContent,
+          ...['.tc-c-give', '.tc-c-recv', '.tc-net b'].map(s => r.querySelector(s).textContent.endsWith('DD'))])""")
+        self.assertTrue(any(r[0].startswith("DDF") for r in rows) and any(not r[0].startswith("DDF") for r in rows), rows)
+        for name, *units in rows:
+            self.assertEqual(units, [name.startswith("DDF")] * 3, name)
+        headline = "() => [document.querySelector('#charts .tc-eyebrow').textContent, !!document.querySelector('#charts .tc-headline .dd-unit')]"
+        self.assertEqual(page.evaluate(headline)[1], "by DDF" in page.evaluate(headline)[0])
         page.evaluate(SET, ["your-valuation", "FantasyCalc"])
         page.wait_for_function("() => document.querySelector('[data-lineup-sum=you]').textContent.includes('FantasyCalc')", timeout=60000)
         self.check(page, "[data-lineup-sum=you], [data-lineup-side=you]", unit=False)
+        page.wait_for_function("() => document.querySelector('#charts .tc-eyebrow').textContent.includes('FantasyCalc')", timeout=60000)
+        self.assertFalse(page.evaluate(headline)[1])
         page.evaluate(SET, ["your-valuation", "DDF (Projection based)"])
         page.wait_for_function("() => document.querySelector('[data-lineup-sum=you]').textContent.includes('DDF Value (projections)')", timeout=60000)
         self.check(page, "[data-lineup-sum=you] .lu-d")
