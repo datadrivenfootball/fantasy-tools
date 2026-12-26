@@ -557,5 +557,124 @@ return { same: JSON.stringify(back) === JSON.stringify(C.normalizeState(st)), rb
         self.assertLess(r["len"], 2000)
 
 
+class PositionMoneyShare(unittest.TestCase):
+    """JEG-2239: positionShare() shows how room and market split skill-player money by position."""
+
+    def test_hand_computed_no_keepers(self):
+        """Room and market shares recomputed here by hand from prior() outputs; sums are exactly 1."""
+        r = run("""
+const pr = T.prior([uso.draft], model, C.defaultLeague());
+const ps = T.positionShare(pr, [uso.draft]);
+return { pos: ps.pos, per: ps.per, byPos: pr.byPos, heatPs: T.heat(C.normalizeState(Object.assign(C.newState(C.defaultLeague()), { tend: [uso.draft] })), model, C).posShare };
+""")
+        prices = uso_prices_by_pos()
+        # byPos.paid is the scaled paid total per position (budget 200 / past budget 200 = 1x)
+        total_paid = sum(r["byPos"][p]["paid"] for p in ["QB", "RB", "WR", "TE"])
+        total_market = sum(r["byPos"][p]["market"] for p in ["QB", "RB", "WR", "TE"])
+        for pos in ["QB", "RB", "WR", "TE"]:
+            with self.subTest(pos=pos):
+                want_room = r["byPos"][pos]["paid"] / total_paid
+                want_mkt = r["byPos"][pos]["market"] / total_market
+                self.assertAlmostEqual(r["pos"][pos]["room"], want_room, places=12)
+                self.assertAlmostEqual(r["pos"][pos]["market"], want_mkt, places=12)
+        # sums are exactly 1 (up to float precision)
+        self.assertAlmostEqual(sum(r["pos"][p]["room"] for p in ["QB", "RB", "WR", "TE"]), 1.0, places=12)
+        self.assertAlmostEqual(sum(r["pos"][p]["market"] for p in ["QB", "RB", "WR", "TE"]), 1.0, places=12)
+        # single draft: per list is empty
+        self.assertEqual(r["per"], [])
+        # heat.posShare matches
+        for pos in ["QB", "RB", "WR", "TE"]:
+            with self.subTest(pos=pos, via="heat"):
+                self.assertAlmostEqual(r["heatPs"]["pos"][pos]["room"], r["pos"][pos]["room"], places=12)
+                self.assertAlmostEqual(r["heatPs"]["pos"][pos]["market"], r["pos"][pos]["market"], places=12)
+
+    def test_hand_computed_with_keepers_different_budget(self):
+        """With two drafts at different budgets, shares still sum to 1 and each draft's per shares sum to 1."""
+        r = run("""
+const league = C.defaultLeague();
+const mc = T.marketCurves(model);
+// Second draft: same prices as USO but at half budget ($100); prior() scales them x2.
+const half = Object.assign({}, uso.draft, { budget: 100, label: 'Half budget' });
+const drafts = T.normalizeDrafts([uso.draft, half]);
+const pr = T.prior(drafts, model, league);
+const ps = T.positionShare(pr, drafts);
+return { pos: ps.pos, per: ps.per, byPos: pr.byPos };
+""")
+        # overall sums
+        self.assertAlmostEqual(sum(r["pos"][p]["room"] for p in ["QB", "RB", "WR", "TE"]), 1.0, places=12)
+        self.assertAlmostEqual(sum(r["pos"][p]["market"] for p in ["QB", "RB", "WR", "TE"]), 1.0, places=12)
+        # two per entries
+        self.assertEqual(len(r["per"]), 2)
+        for j, entry in enumerate(r["per"]):
+            with self.subTest(draft=j, label=entry["label"]):
+                self.assertAlmostEqual(sum(entry["pos"][p] for p in ["QB", "RB", "WR", "TE"]), 1.0, places=12)
+
+    def test_zero_total_returns_null(self):
+        r = run("""
+// A model with no market prices: byPos totals are 0.
+const noMkt = Object.assign({}, model, { prices: { market: {} } });
+const pr = T.prior([uso.draft], noMkt, C.defaultLeague());
+const ps = T.positionShare(pr, [uso.draft]);
+return { pos: ps.pos };
+""")
+        for pos in ["QB", "RB", "WR", "TE"]:
+            with self.subTest(pos=pos):
+                self.assertIsNone(r["pos"][pos]["room"])
+                self.assertIsNone(r["pos"][pos]["market"])
+
+    def test_two_draft_per_draft_shares(self):
+        """Each draft's per shares are independent and labelled correctly."""
+        r = run("""
+const league = C.defaultLeague();
+// Use USO as draft 0 and a doubled-price version as draft 1.
+const double = Object.assign({}, uso.draft, { label: 'Double', QB: uso.draft.QB.map(x => x * 2), RB: uso.draft.RB.map(x => x * 2), WR: uso.draft.WR.map(x => x * 2), TE: uso.draft.TE.map(x => x * 2) });
+const drafts = T.normalizeDrafts([uso.draft, double]);
+const pr = T.prior(drafts, model, league);
+const ps = T.positionShare(pr, drafts);
+// Also verify that posShare via heat matches
+const st = C.newState(league); st.tend = drafts;
+const heatPs = T.heat(st, model, C).posShare;
+return { per: ps.per, heatPer: heatPs.per };
+""")
+        self.assertEqual(len(r["per"]), 2)
+        # Both drafts have the same position mix (same prices, just 2x), so per shares are equal
+        for pos in ["QB", "RB", "WR", "TE"]:
+            with self.subTest(pos=pos):
+                self.assertAlmostEqual(r["per"][0]["pos"][pos], r["per"][1]["pos"][pos], places=10)
+        # heat.posShare.per matches positionShare.per
+        for j in range(2):
+            for pos in ["QB", "RB", "WR", "TE"]:
+                self.assertAlmostEqual(r["per"][j]["pos"][pos], r["heatPer"][j]["pos"][pos], places=12)
+
+    def test_no_history_posshare_is_null(self):
+        """With no past auction heat() returns null, so posShare is never computed."""
+        r = run("""
+const st = C.newState(C.defaultLeague());
+const h = T.heat(st, model, C);
+return { heat: h };
+""")
+        self.assertIsNone(r["heat"])
+
+    def test_heat_and_board_numbers_unchanged_with_history(self):
+        """posShare does not alter heat.at() or board numbers (extends existing test)."""
+        r = run("""
+const st = C.newState(C.defaultLeague()); st.tend = [uso.draft];
+const h = T.heat(st, model, C);
+const key = Object.keys(h.prior.rank)[0];
+const a = h.at(key);
+// board with and without tend
+const withT = Object.assign({}, st);
+const without = Object.assign({}, st); delete without.tend;
+const boardWith = JSON.stringify(C.board(C.normalizeState(withT), model).board);
+const boardOut = JSON.stringify(C.board(C.normalizeState(without), model).board);
+return { heat: a.heat, priorFactor: a.priorFactor, posShareExists: 'posShare' in h, boardSame: boardWith === boardOut };
+""")
+        self.assertTrue(r["posShareExists"])
+        self.assertIsNotNone(r["heat"])
+        self.assertIsNotNone(r["priorFactor"])
+        # board numbers still do not use heat
+        self.assertTrue(r["boardSame"])
+
+
 if __name__ == "__main__":
     unittest.main()

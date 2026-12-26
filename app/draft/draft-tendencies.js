@@ -280,6 +280,41 @@
     return { bands: bands, byPos: byPos, n: total, rank: mc.rank };
   }
 
+  // Position money shares from a prior() result.
+  // -> {pos: {room, market}, per: [{label, pos: {room}}]} where values are
+  //    fractions 0-1, or null when the total is 0 (never shown as 0).
+  //    room: paid_pos / sum(paid). market: market_pos / sum(market).
+  //    per[j]: draft j's room share by position (null when draft j had no sales
+  //    in a position or the total across all positions was 0 for that draft).
+  function positionShare(pr, drafts) {
+    var totalPaid = 0, totalMarket = 0;
+    SKILL.forEach(function (p) { totalPaid += pr.byPos[p].paid; totalMarket += pr.byPos[p].market; });
+    var pos = {};
+    SKILL.forEach(function (p) {
+      pos[p] = {
+        room: totalPaid > 0 ? pr.byPos[p].paid / totalPaid : null,
+        market: totalMarket > 0 ? pr.byPos[p].market / totalMarket : null
+      };
+    });
+    // per-draft: sum paid across all bands for each (draft, position)
+    var n = drafts ? drafts.length : 0;
+    var per = [];
+    for (var j = 0; j < n; j += 1) {
+      var totJ = 0;
+      SKILL.forEach(function (p) {
+        pr.bands[p].forEach(function (b) { totJ += b.per[j].paid; });
+      });
+      var pj = { label: drafts[j].label, pos: {} };
+      SKILL.forEach(function (p) {
+        var paidJ = 0;
+        pr.bands[p].forEach(function (b) { paidJ += b.per[j].paid; });
+        pj.pos[p] = totJ > 0 ? paidJ / totJ : null;
+      });
+      per.push(pj);
+    }
+    return { pos: pos, per: n > 1 ? per : [] };
+  }
+
   // This draft's sales, each against the room's clearing price from the
   // opponent model just before it, with no tendency in it. core: DraftCore
   // (derive, engineState). -> {sales: [{key, pos, tier, paid, expected}],
@@ -360,7 +395,7 @@
             heat: clamp(b.factor + (ratio(atPos, b.factor) - b.factor) * n / (n + LIVE_WEIGHT_K)) };
         }) };
     }
-    return { drafts: drafts, prior: pr, live: lv, settled: settledAll, at: at, byPos: byPos };
+    return { drafts: drafts, prior: pr, live: lv, settled: settledAll, at: at, byPos: byPos, posShare: positionShare(pr, drafts) };
   }
 
   // opponentModel's tendency(teamId, pos) for one player: the room heat at
@@ -377,7 +412,8 @@
     SETTLED_TOTAL: SETTLED_TOTAL, SETTLED_AT_POS: SETTLED_AT_POS, MAX_DRAFTS: MAX_DRAFTS,
     HEAT_MIN: HEAT_MIN, HEAT_MAX: HEAT_MAX, LINE_MIN_GAP: LINE_MIN_GAP,
     bandOf: bandOf, bandLabel: bandLabel, readPast: readPast, normalizeDraft: normalizeDraft,
-    normalizeDrafts: normalizeDrafts, marketCurves: marketCurves, prior: prior, live: live, heat: heat, hookFor: hookFor
+    normalizeDrafts: normalizeDrafts, marketCurves: marketCurves, prior: prior, live: live, heat: heat, hookFor: hookFor,
+    positionShare: positionShare
   };
   root.DraftTendencies = DraftTendencies;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftTendencies;
