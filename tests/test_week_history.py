@@ -931,6 +931,14 @@ def collect(overrides=None):
                 if served is None:
                     failures += unmatched_prior(source, res)
                     continue
+                # Skip a source whose base is lagging to a week the page has no
+                # view for: ESPN_PRIOR calls setWeek(served) and then reads
+                # getAllRows(), but when the week has no view the row values are
+                # null, making changed=0 a false positive.  The main loop already
+                # noted the lag for the base source (JEG-1926).
+                lag = lagging_week(WEEK_STATE, _base(source))
+                if lag is not None and not has_view(WEEK_STATE, lag):
+                    continue
                 if not res["available"]:
                     if (source.split("_")[0] in index["weeks"].get(str(served - 1), {}).get("sources", {})):
                         failures.append(f"{source}: prior week unavailable ({res['reason']})")
@@ -958,6 +966,13 @@ def collect(overrides=None):
             served = [k for k in served if k not in no_view]
             self_results = {}
             for week, keys in by_served_week(index, served).items():
+                # JEG-1926: when a source is lagging to a week the page has no
+                # view for, setWeek(week) leaves all row values null and the
+                # served-week check produces false positives.  The main loop
+                # already noted the lag for the base source; skip the SELF and
+                # VIEW_SELF evaluations for this week group.
+                if week is not None and not has_view(WEEK_STATE, week):
+                    continue
                 self_results.update(page.evaluate(SELF, [keys, week]))
                 self_results.update(page.evaluate(VIEW_SELF, [[k for k in keys if k in H.PUBLISHED], week]))
             for source, res in self_results.items():
