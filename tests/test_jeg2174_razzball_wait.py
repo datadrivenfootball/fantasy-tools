@@ -79,7 +79,7 @@ def fake_fetch(rows: list[dict]):
                 out = [r for r in out if str(r[col]) not in drop]
             else:
                 op, _, want = test.partition(".")
-                keep = {"eq": str.__eq__, "gte": str.__ge__, "lt": str.__lt__, "gt": str.__gt__}[op]
+                keep = {"eq": str.__eq__, "gte": str.__ge__, "lte": str.__le__, "lt": str.__lt__, "gt": str.__gt__}[op]
                 out = [r for r in out if keep(str(r[col]), want)]
         return [{c: r[c] for c in (cols or r)} for r in out[:limit]]
     fetch.calls = calls
