@@ -63,7 +63,7 @@ def fake_fetch(rows: list[dict]):
     def fetch(name, params):
         assert name == "razzball_projections", name
         calls.append(params)
-        out, cols = list(rows), None
+        out, cols, limit = list(rows), None, None
         for part in params.lstrip("?").split("&"):
             col, _, test = part.partition("=")
             if col == "select":
@@ -71,7 +71,7 @@ def fake_fetch(rows: list[dict]):
             elif col == "order":
                 out.sort(key=lambda r: str(r[test.split(".")[0]]), reverse=test.endswith(".desc"))
             elif col == "limit":
-                out = out[:int(test)]
+                limit = int(test)      # last, as PostgREST does: the page's filter can come after it
             elif test == "not.is.null":
                 out = [r for r in out if r[col] is not None]
             elif test.startswith("not.in.("):
@@ -81,7 +81,7 @@ def fake_fetch(rows: list[dict]):
                 op, _, want = test.partition(".")
                 keep = {"eq": str.__eq__, "gte": str.__ge__, "lt": str.__lt__, "gt": str.__gt__}[op]
                 out = [r for r in out if keep(str(r[col]), want)]
-        return [{c: r[c] for c in (cols or r)} for r in out]
+        return [{c: r[c] for c in (cols or r)} for r in out[:limit]]
     fetch.calls = calls
     return fetch
 
@@ -451,6 +451,25 @@ class SavedWeeks(unittest.TestCase):
                 for r in table(FX["rekeyed"]) if r["razzball_snapshot_date"] == "2026-10-08"]
         self.assertEqual({1155, 4661}, {r["player_key"] for r in rows})
         self.assertEqual({"4661"}, self.same_as_the_import(rows, "2026-12-26"))
+
+    def test_a_player_dropped_between_two_saves_of_one_date_is_kept(self):
+        # No new ID: Barkley is in the date's first save and missing from its newest.
+        first = dict(next(r for r in self.ROWS if r["player_key"] == BARKLEY), id="f", pulled_at="2026-12-24T07:00:00Z",
+                     razzball_snapshot_date="2026-12-24", source_content_date="2026-12-24")
+        rows = [r for r in self.ROWS if r["player_key"] != BARKLEY] + [first]
+        self.assertIn(str(BARKLEY), self.same_as_the_import(rows, "2026-12-24"))
+
+    def test_every_page_of_both_reads_is_kept(self):
+        """1,200 players on a date without the rule and on one with it: two pages in each read."""
+        row = self.ROWS[0]
+        rows = [dict(row, id=f"{d}-{k:05d}", player_key=k, player_norm=f"p {k}", razzball_snapshot_date=d,
+                     source_content_date=d, pulled_at=d + "T20:00:00Z")
+                for d in ("2026-12-19", "2026-12-26") for k in range(1, 1201)]
+        entries = self.entries(rows)
+        self.assertEqual({"2026-12-19": 1200, "2026-12-26": 1200}, {d: len(e["ppg"]) for d, e in entries.items()})
+        pages = [c for c in self.fetch.calls if "id=gt." in c]
+        self.assertEqual(["lt.2026-12-21", "gte.2026-12-21"],
+                         [re.search(r"razzball_snapshot_date=([^&]+)", c).group(1) for c in pages])
 
     def test_two_players_with_one_name_are_both_saved(self):
         # Same name, other position: not one player under two IDs.

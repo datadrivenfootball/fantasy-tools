@@ -18,5 +18,6 @@ columns, so for up to 3 days a saved week could hold that player under both IDs.
 
 **Tests, `tests/test_jeg2174_razzball_wait.py`:** a player moved to a new ID on a later date, one moved between two saves
 of one date, and two players who share a name but not a position. Each compares the saved week with the import: same
-players, same numbers. The first two fail on the old code. The fake table now honors the reads' filters, because the two
+players, same numbers. The first two fail on the old code. Two more came
+from the review: a player dropped between two saves of one date with no new ID, and more than one page in each read. The fake table now honors the reads' filters, because the two
 Razzball reads must not overlap.
