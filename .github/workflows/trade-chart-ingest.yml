@@ -45,13 +45,13 @@ permissions:
   contents: read
   actions: write  # dispatch the rebuild chain after a probe-driven change
 
-# source-probe.yml starts one run per chart within seconds. By default GitHub
-# keeps only the newest waiting run, which cancelled the USA Today one every
-# time all three started together. `queue: max` keeps them all, one at a time.
+# One queue per chart (JEG-2243). source-probe.yml starts one run per chart
+# within seconds, and GitHub keeps only the newest waiting run in a group: with
+# one shared group the USA Today run was cancelled whenever all three started
+# together. Not `queue: max`: act, the Mac runner's engine, refuses that key.
 concurrency:
-  group: trade-chart-ingest
+  group: trade-chart-ingest-${{ github.event.inputs.source || 'both' }}
   cancel-in-progress: false
-  queue: max
 
 jobs:
   ingest:
