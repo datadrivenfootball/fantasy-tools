@@ -133,6 +133,8 @@
   // JEG-1689 (was JEG-1571's QB flex count alone): the settings a paste shows (league-paste.js inferSettings: team count,
   // lineup slots, bench, K and DEF) go to the engine, except a field the reader already confirmed or changed on
   // settings.html for this league. settings.html marks each one "From your paste" for the reader to check.
+  // JEG-1728: they stay on the league record (ddf:pasted.pasteSettings) when the paste is read and reach the engine on
+  // Next (applyPasted), as Sleeper and ESPN settings do (applyImported): editing, Keep my league leaves them as they were.
   function pastedSettings(record) {
     var patch = record && DDF.leaguePaste.enginePatch(record.pasteSettings, record.confirmed);
     if (!patch || !DDF.engine || !DDF.engine.apply) return;
@@ -360,6 +362,12 @@
     if (againMode()) return;   /* JEG-1740: loading the same league again keeps its settings */
     try { DDF.engine.apply(rec.importSettings); } catch (e) { /* settings.html asks */ }
   }
+  /* JEG-1728: the settings a paste shows (pastedSettings), on Next; only a paste read on this page (the read card is showing) */
+  function applyPasted() {
+    var rec = kept(), card = $("recognized");
+    if (!rec || rec.source !== "paste" || !rec.pasteSettings || !card || card.hidden) return;
+    pastedSettings(rec);
+  }
   /* "n/a" when the card does not ask (no read on this page, or not a paste); null until answered; else the token */
   function scoringChoice() {
     var box = $("scoring-pick"), card = $("recognized");
@@ -448,8 +456,7 @@
         hideEditNames();
         showResult(res);
         var rec = withConfirmed(DDF.leaguePaste.record(res, "paste"));
-        save(rec);
-        pastedSettings(rec);
+        save(rec);   /* its settings reach the league on Next (applyPasted, JEG-1728) */
         askBookmark(res);
         status("Check the list below, then pick your team.", "ok");
         if (scroll) $("recognized").scrollIntoView({block: "start"});
@@ -487,8 +494,7 @@
       hideEditNames();
       showResult(res);
       var rec = withConfirmed(DDF.leaguePaste.record(res, "paste"));
-      save(rec);
-      pastedSettings(rec);
+      save(rec);   /* its settings reach the league on Next (applyPasted, JEG-1728) */
       askBookmark(res);
       status("Check the list below, then pick your team.", "ok");
       $("recognized").scrollIntoView({block: "start"});
@@ -907,9 +913,10 @@
     });
     var scoringBox = $("scoring-pick");
     if (scoringBox) scoringBox.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-scoring]"); if (b) pickScoring(b.getAttribute("data-scoring")); });
-    /* Next (to the team page or League settings): the scoring picked on the card becomes the league's */
+    /* Next (to the team page or League settings): the scoring picked on the card becomes the league's, and so do the
+       settings read from the league or the paste */
     var scoringNext = $("connect-next");
-    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) { applyPickedScoring(); applyImported(); } });
+    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) { applyPickedScoring(); applyImported(); applyPasted(); } });
     $("edit-team-names").addEventListener("click", editNamesFromCard);
     $("manual-names").addEventListener("input", manualNames);
     $("manual-team").addEventListener("change", manualRender);
