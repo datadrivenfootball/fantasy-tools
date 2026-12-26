@@ -31,6 +31,7 @@ gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -598,6 +599,71 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             page = self._open("build.html", qb=1, hold="grid.json", saved=False)
             self._until(page, lambda: page.held and page.evaluate(SHOWN_CARDS), "it does not ask for a league")
             self.assertEqual(page.evaluate(SHOWN_CARDS), CARDS)
+            page.held[0].abort()
+            page.context.close()
+
+    def test_build_a_trade_controls_while_the_values_are_missing(self):
+        """JEG-2224: no control throws, what the reader did during the wait is kept, the cards follow the league."""
+        from tests import test_jeg2224_build_controls_render as steps
+        for saved in (True, False):
+            with self.subTest("no control throws", league=saved):
+                page = self._open("build.html", qb=1, break_file="grid.json", saved=saved)
+                thrown = []
+                page.on("pageerror", lambda e: thrown.append(str(e)))
+                self._wait_note(page, FAILED_TEXT)
+                self.assertGreater(page.evaluate(steps.USE_ALL), 15)
+                self.assertEqual(thrown, [])
+                page.context.close()
+            with self.subTest("the choices are kept", league=saved):
+                page = self._open("build.html", qb=1, hold="grid.json", saved=saved)
+                self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT), "the page never asked for its values")
+                steps.choose(page)
+                page.held[0].continue_()
+                self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+                steps.check_chosen(self, page)
+                page.context.close()
+        with self.subTest("a choice wins over the view of a chat link"):
+            page = self._open("ai.html", qb=1, saved=False)
+            self._until(page, lambda: page.evaluate("!!DDF.link && !!DDF.link.table(1)"), "the link code never came")
+            link = page.evaluate(steps.TOKEN, steps.PICKUP)
+            page.context.close()
+            page = self._open("build.html" + link, qb=1, hold="grid.json", saved=False)
+            self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT + " && !!DDF.leagueMeta.info()"), "the link was never read")
+            page.evaluate(steps.CLICK, "[data-pick-kind=trade]")
+            page.held[0].continue_()
+            self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+            self.assertEqual(page.evaluate(steps.PRESSED, "[data-pick-kind=trade]"), "true")
+            page.context.close()
+        page = self._open("ai.html", qb=1, saved=False)
+        self._until(page, lambda: page.evaluate("!!DDF.link && !!DDF.link.table(1)"), "the link code never came")
+        chat = page.evaluate(steps.TOKEN, steps.CHAT)
+        page.context.close()
+
+        @contextlib.contextmanager
+        def opened(address, kept, kind):
+            page = self._open("ai.html", qb=1, saved=bool(kind))
+            if kept:
+                page.evaluate(steps.REMEMBER, kept)
+            page.route(lambda url: "/data/grid.json" in url, lambda route: page.held.append(route))
+            page.goto(page.url.replace("ai.html", "build.html" + address), wait_until="load")
+            self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT), "the page never asked for its values")
+            yield page
+            page.context.close()
+
+        def start(page):
+            page.held[0].continue_()
+            self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+
+        steps.check_links(self, chat, opened, start)
+        with self.subTest("a league from another tab"):
+            page = self._open("build.html", qb=1, hold="grid.json", saved=False)
+            self._until(page, lambda: page.held and page.evaluate(steps.ASKING) == steps.ALL_ASK, "it does not ask for a league")
+            tab = page.context.new_page()
+            tab.goto(page.url.replace("build.html", "ai.html"), wait_until="load")
+            key, value = steps.league("saved")[1:]
+            for stored, asking in ((value, []), (None, steps.ALL_ASK)):
+                tab.evaluate(steps.OTHER_TAB, [key, stored])
+                self._until(page, lambda asking=asking: page.evaluate(steps.ASKING) == asking, "the cards stay as they were")
             page.held[0].abort()
             page.context.close()
 
