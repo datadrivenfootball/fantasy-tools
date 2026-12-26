@@ -95,7 +95,7 @@
     }).join("");
     box.hidden = !pass.length;
     box._list = pass;
-    note.textContent = (picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(basis, min) + ". " : "") + (!lastOut ? "" : !picked.total ? (got.onlyKDef ? "The only players you could drop are kickers and defenses. Check “Include kickers and defenses” to see adds." : basis === "starter" ? "No available player improves your starters right now."
+    note.textContent = (picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(basis, min) + ". " : "") + (!lastOut ? "" : !picked.total ? (got.onlyKDef ? "The only players you could drop are kickers and defenses. Check “Include kickers and defenses” to include them." : basis === "starter" ? "No available player improves your starters right now."
       : basis === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.")
       : below ? below + (below === 1 ? " more add sits" : " more adds sit") + " below the " + min + "-point bar. Lower the minimum gain to see " + (below === 1 ? "it" : "them") + "." : "");
     note.dataset.loosened = picked.loosened ? "1" : "";

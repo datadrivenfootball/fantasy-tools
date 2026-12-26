@@ -11,11 +11,11 @@ What we guard, on the rendered find.html and waivers.html:
 - Default: pickups are still listed on a full roster (hiding them after the ranking hid them all), each names a drop, and no
   card or two-for-two adds or drops a kicker or defense. The box is off, and its note says DDF doesn't value them yet.
 - Box on: the spare one is the drop, in a saved league and in a pasted one (whose K and DEF lines are kept apart). Box off
-  again: the first list again. The trades never change. The one kicker and one defense the league starts are never dropped.
+  again: the first list again. The trades never change. The one kicker and one defense the league starts are never dropped, with a second one on IR either.
 - Edge cases: no K or DEF slots, an open roster spot, a player on IR, and a roster where only a kicker or defense can go.
 - Jump to waivers: by mouse and keyboard, with the section closed or its box off, it shows the section below the sticky
-  header with the focus on its heading; a search that finishes later does not push it away, and does not pull back a reader
-  who has moved on. No league: no button.
+  header with the focus on its heading. A search that finishes later does not push it away, and does not pull back a reader
+  who has scrolled, clicked or moved the focus; once there, nothing holds the page. No league: no button.
 - 375, 390 and 1280 wide: no sideways scroll, and no new text under 12px.
 - Drift: the default check fails when find-engine.js is served without the rule.
 """
@@ -54,6 +54,11 @@ JUMPED = r"""() => {
 }"""
 
 
+# find-page.js waits with setTimeout(resolve, 0) between two teams (a promise's own resolve is native code): hold those
+SLOW_SEARCH = r"""(function(){ window.searchHeld = true; window.searchWaits = []; const real = window.setTimeout;
+  window.setTimeout = function (fn, ms) { if (window.searchHeld && ms === 0 && /\[native code\]/.test(String(fn))) { searchWaits.push(fn); return 0; } return real.apply(window, arguments); }; })();
+"""
+COUNT_JUMPS = "() => { const s = document.querySelector('#sec-waivers'), real = s.scrollIntoView; window.jumps = 0; s.scrollIntoView = function () { jumps += 1; return real.apply(s, arguments); }; }"
 TWO_FRAMES = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
 
 
@@ -173,6 +178,21 @@ class WaiverKDefToggleTest(unittest.TestCase):
                 self.assertEqual(self._shown(page, "waivers.html"), off)
                 page.close()
 
+    def test_a_player_on_ir_does_not_make_the_active_one_spare(self):
+        """Review of d2fcf5eff: one active kicker and one on IR left the active kicker "spare". The same for a defense."""
+        with serve(DIST) as base:
+            for pos in ("K", "DEF"):
+                def second_on_ir(teams):
+                    teams[0]["entries"].append({"key": f"x:{pos}:ir", "name": f"Hurt {pos}", "pos": pos, "slot": "IR"})  # noqa: B023
+                for name in PAGES:
+                    with self.subTest(pos=pos, page=name):
+                        page = self._open(base, name, saved_script(league(spare=False), second_on_ir))
+                        off = self._all(page, name)
+                        self.assertTrue(off["cards"])
+                        page.check(PAGES[name]["box"])
+                        self.assertEqual([c for c in self._shown(page, name)["cards"] if c[1].startswith("x:")], [], "the league starts the active one")
+                        page.close()
+
     def test_edge_rosters(self):
         def one_short(teams):   # an open spot: a pickup needs no drop, a two-for-two needs one
             teams[0]["entries"] = teams[0]["entries"][2:]
@@ -214,7 +234,7 @@ class WaiverKDefToggleTest(unittest.TestCase):
                     page = self._open(base, name, saved_script(league(), only_kdef))
                     s = self._all(page, name)
                     self.assertEqual(s["cards"], [])
-                    self.assertIn("The only players you could drop are kickers and defenses. Check “Include kickers and defenses”", s["note"])
+                    self.assertIn("The only players you could drop are kickers and defenses. Check “Include kickers and defenses” to include them.", s["note"])
                     page.check(box)
                     s = self._shown(page, name)
                     self.assertEqual(self._not_spare(s), [])
@@ -253,25 +273,63 @@ class WaiverKDefToggleTest(unittest.TestCase):
                     self.assertEqual(page.errors, [])
                     page.close()
 
-    def test_jump_holds_while_the_search_finishes(self):
+    def test_jump_during_a_slow_search(self):
+        """The search stops between two teams; the jump lands, and the trades are then drawn above the section."""
+        moved_on = {   # what a reader does before the trades are drawn: the page then leaves him where he is
+            "a scroll": "() => scrollTo({top: 300, behavior: 'instant'})",
+            "a click": "() => document.querySelector('#show-neutral').click()",
+            "the focus": "() => document.querySelector('#sort').focus({preventScroll: true})",
+        }
         with serve(DIST) as base:
-            page = self._open(base, "find.html", saved_script(league()), 390, 844, ready=False)
-            page.click("#jump-waivers")   # before the trades are drawn above the section
-            page.wait_for_function(READY["find.html"], timeout=180000)
-            page.wait_for_function(JUMPED, timeout=15000)
-            # the trades above change height (a box, by script so it is no reader's action): still there
-            flip = "() => { document.querySelector('#show-natural').click(); document.querySelector('#show-neutral').click(); }"
-            page.evaluate(flip)
-            page.wait_for_function("() => document.querySelector('#sec-neutral').hidden")
-            page.wait_for_function(JUMPED, timeout=15000)
-            # a reader who has moved on is left alone
-            page.keyboard.press("Home")
-            page.wait_for_function("() => scrollY === 0", timeout=15000)
-            page.evaluate(flip)
-            page.evaluate(TWO_FRAMES)
-            self.assertFalse(page.evaluate("() => document.querySelector('#sec-neutral').hidden"))
-            self.assertEqual(page.evaluate("() => scrollY"), 0)
-            self.assertEqual(page.errors, [])
+            for width, height in ((390, 844), (1280, 900)):
+                for name, act in ((None, None), ("nothing, from before the league has loaded", None), *moved_on.items()):
+                    with self.subTest(width=width, then=name):
+                        page = self._open(base, "find.html", SLOW_SEARCH + saved_script(league()), width, height, ready=False)
+                        early = bool(name) and not act
+                        if early:
+                            page.click("#jump-waivers")
+                        page.wait_for_function("() => window.searchWaits && searchWaits.length && /^Searching/.test(document.querySelector('#search-status').textContent)", timeout=120000)
+                        if not early:
+                            page.click("#jump-waivers")
+                            page.wait_for_function(JUMPED, timeout=15000)
+                        page.evaluate(COUNT_JUMPS)
+                        if act:
+                            page.evaluate(act)
+                            page.evaluate(TWO_FRAMES)
+                        page.evaluate("() => { window.searchHeld = false; searchWaits.splice(0).forEach(f => f()); }")
+                        page.wait_for_function(READY["find.html"], timeout=180000)
+                        if act:
+                            page.evaluate(TWO_FRAMES)
+                            self.assertEqual(page.evaluate("() => jumps"), 0, f"pulled back after {name}")
+                        else:
+                            self.assertTrue(page.evaluate("() => document.querySelectorAll('[data-offer]').length"))
+                            page.wait_for_function(JUMPED, timeout=15000)
+                        self.assertEqual(page.errors, [])
+                        page.close()
+
+    def test_jump_lets_go_once_it_has_arrived(self):
+        """Review of d2fcf5eff: after a jump and a scroll that was no wheel, touch or key, a box or a resize pulled the page back."""
+        box = "() => { const r = document.querySelector('#show-natural').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }"
+        with serve(DIST) as base:
+            for name in ("a box", "a resize"):
+                with self.subTest(then=name):
+                    page = self._open(base, "find.html", saved_script(league()))
+                    page.click("#jump-waivers")
+                    page.wait_for_function(JUMPED, timeout=15000)
+                    page.evaluate("() => scrollTo({top: 450, behavior: 'instant'})")
+                    page.evaluate(TWO_FRAMES)
+                    self.assertTrue(page.evaluate(box))
+                    if name == "a box":
+                        page.evaluate("() => { const b = document.querySelector('#show-natural'); b.focus({preventScroll: true}); b.click(); }")
+                    else:
+                        page.set_viewport_size({"width": 1000, "height": 900})
+                    page.evaluate(TWO_FRAMES)
+                    page.evaluate(TWO_FRAMES)
+                    self.assertLess(page.evaluate("() => scrollY"), 1000, f"{name} moved the page back to the waivers")
+                    if name == "a box":
+                        self.assertTrue(page.evaluate(box), "the box the reader is on stays on the screen")
+                    self.assertEqual(page.errors, [])
+                    page.close()
 
     def test_no_league_has_no_jump(self):
         with serve(DIST) as base:

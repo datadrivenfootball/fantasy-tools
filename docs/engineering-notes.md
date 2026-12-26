@@ -142,8 +142,10 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
   is worth 0, so it wins every tie in `v2/waivers.js dropRanking`. Hiding those pickups after the ranking hides all of them on
   a full roster, so the drop itself has to pass over kickers and defenses.
 - `DDF.find.teamPickups` (`app/next/find-engine.js`) does that for find.html and waivers.html by marking them `offSpot`, the
-  same mark as IR, unless the page's box is checked. The shared `v2/waivers.js` and `DDF.find.pickups` are unchanged, so
+  same mark as IR, unless the page's box is checked. `DDF.find.pickups` itself has no such rule, so
   Team's best move (`ddf-opportunity.js`) still counts a spare kicker or defense as the drop. It shows a gain and no name.
+- "Past the league's slots" counts active players only (`isRequiredSpecial`): a second kicker on IR cannot fill the slot, so
+  the active one is still needed.
 - Where they are held: a saved league or a link has them among `team.players`; a pasted league keeps them in
   `team.unmatched`, and `team.kdef` (`ddf-league.js`) lists the ones that hold a spot, read only when the box is checked.
 - The trade search's waiver comparison reads `teamPickups().all`, the pickups as before this rule, so the box changes no trade.

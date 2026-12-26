@@ -16,26 +16,39 @@ read for reference only.
   valued player to drop. On: a spare kicker or defense can be the drop, right after a paste too.
 - find.html: a "Jump to waivers" button under the page's first line. It turns the Waiver pickups box back on if it is off,
   opens the section, scrolls to it below the sticky header and puts the focus on its heading. It is hidden with no league or
-  no team, when there is no section. While a search is still drawing trades above it, the section is held in place until the
-  reader scrolls, taps or presses a key.
-- Values, `app/v2/waivers.js`, the trades and Team's best move are unchanged. `docs/engineering-notes.md` has the rule.
+  no team, when there is no section. If the first or a running search has yet to draw its trades above the section, the page
+  goes there once more when it has, unless the reader has clicked, scrolled or moved the focus since.
+- `app/v2/waivers.js`: a kicker or defense on IR or taxi no longer counts towards the league's slots, so the active one beside
+  him is not "spare". Main offered him as the drop too.
+- Values and trades are unchanged. `docs/engineering-notes.md` has the rule.
+
+### Review of d2fcf5eff, corrected
+- The jump kept hold of the page until a wheel, touch or key, so a later box or resize pulled it back (450 to 4535 px). The
+  hold is gone; see the button above.
+- With the box on, one active kicker or defense and one on IR: the active one was the drop on every pickup.
+- The "only players you could drop" note promised pickups. It now ends "to include them."
 
 ### Verified (check named)
-- `tests/test_waiver_kdef_toggle.py` (8 tests, Chromium): on main's build 7 fail, on the K/DEF drop or on the missing box
-  or button (no league means no button passes there too). On this branch 8 of 8 pass, and 7 of 8 pass on `dist-public` (the drift check looks for unminified source).
-- Same failures on this branch and on main's build, same messages, from today's data and not from this change:
-  `test_find_engine_parity` (1, trades only; no pickup differs in 12 settings), `test_injury_flag_render` (1),
-  `test_find_natural_fit2_render` (2), `test_jeg1393_r7_wording` (1), `test_waivers_view_render` (1).
-- Pass on this branch: waivers math, views, status, mutation specificity, paste render and one screen; open spots; gain basis;
-  find result boxes, waiver alternative, throw-in, chart links and min-charts (2); team opportunity render, `ddf_opportunity`,
-  team engine parity; skip to trades; K/DEF slots; mobile connect; root pages; public build and privacy; shard layout.
-- One-off, Chromium: team.html's best move reads the same on main and on this branch for four leagues (two from the tests, and
-  the full league with a spare defense, saved and pasted).
+- `tests/test_waiver_kdef_toggle.py` (10 tests, Chromium): all pass. Before the fix, 7 of the first 8 failed on main's build,
+  on the K/DEF drop or on the missing box or button. The four tests for the review's points failed on d2fcf5eff.
+  On `dist-public` 9 of 10 pass; the drift check looks for unminified source.
+- Pass on this head: waivers math, views, status, mutation specificity, render, paste render and one screen; open spots; gain
+  basis; find result boxes, waiver alternative and throw-in; K/DEF slots; team opportunity render and `ddf_opportunity`;
+  public build and privacy; shard layout.
+- Fail on this head and on main's build with the same messages: `test_find_engine_parity` (1, trades only; no pickup differs
+  in 12 settings), `test_waivers_view_render` (1), `test_public_copy_no_vorp` (1).
+- Run on d2fcf5eff only. Same failures as main's build: `test_injury_flag_render` (1), `test_find_natural_fit2_render` (2),
+  `test_jeg1393_r7_wording` (1). Pass: chart links, min-charts (2), team engine parity, skip to trades, mobile connect, root
+  pages.
+- One-off, Chromium, main's build against this branch in 18 leagues (the test leagues, a spare defense saved and pasted, and a
+  second kicker or defense on IR on each of the 12 rosters): every trade found is the same, with its gains and its waiver
+  comparison, and so is every word of Team's best move. Unrounded, Team's best pickup changes on 3 of the 12 rosters with both
+  on IR, by under 0.01 (5.062 to 5.054 at most), because the drop is now a valued player.
 - One-off: if Team followed the rule too, its gain in that league, for each of the 12 rosters plus a spare defense, would
   change on one of them, 12.50 to 12.47.
 
 ### Found, not changed
-- With a kicker or defense as the drop, "Add to my team" on waivers.html says he goes to Waivers but keeps him
+- JEG-2237: with a kicker or defense as the drop, "Add to my team" on waivers.html says he goes to Waivers but keeps him
   (`ddf-league.js applyMoves` skips unpriced players), and "Evaluate pickup" opens Build a Trade with another drop chosen.
   Main does both by default; now it takes the box.
 - `app/public-preview` is a separate copy and was left alone. The public site itself (`dist-public`) is built from `app/next`
