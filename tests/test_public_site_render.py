@@ -464,6 +464,16 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 check_range(self, page)
                 page.context.close()
 
+    def test_fullscreen_pinch_does_not_collapse_range_during_search(self):
+        """JEG-2227 bug 2, on the public page."""
+        from tests.test_jeg2215_values_range_render import LIVE, check_fullscreen_pinch_bug2
+        for width in (1280, 375):
+            with self.subTest(width=width):
+                page = self._open("values.html", qb=1, width=width)
+                page.wait_for_function(LIVE, timeout=60000)
+                check_fullscreen_pinch_bug2(self, page)
+                page.context.close()
+
     def test_no_values_message(self):
         """A 3-QB league the server does not answer for: every value page says so and drops what it cannot fill."""
         for name, gone in VALUE_PAGES.items():

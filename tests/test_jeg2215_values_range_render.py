@@ -1,6 +1,12 @@
 """JEG-2215: Values > the ranks on show come back when a search or a position filter is cleared. The range was cut to the
 number of players the search left and stayed there, so 25 players became 1. Built private page here; the public one is in
 test_public_site_render.py, with the same steps.
+
+JEG-2227 adds two fixes that change the expected values here:
+  Bug 1 — when a search or filter is active, lo is shown as 1 (best hits first) unless the reader explicitly moved lo in
+           that filter context. Assertions that previously checked lo=5 during a search now check lo=1.
+  Bug 2 — fsPinch.mid is clamped to curHi, so pinching in the U-player zone cannot collapse hi below the priced count.
+           Tested in check_fullscreen_pinch_bug2.
 """
 from __future__ import annotations
 
@@ -59,20 +65,21 @@ def check_range(test, page):
     shows(5, 12, "the reader's own range, after the search")
 
     # The whole of a short list is not a number: the reader's own last rank stays, past the 25 that are switched on or below.
+    # JEG-2227 bug 1: lo is forced to 1 when a search is active (best hits first), so the loop now checks lo=1 not lo=5.
     for last in (40, hits + 1):
         page.fill("#high-number", str(last))
         page.fill("#search", text)
-        test.assertEqual(page.evaluate(RANGE)[:4], [5, 5, hits, hits], "the reader's range, cut to the players found")
+        test.assertEqual(page.evaluate(RANGE)[:4], [1, 1, hits, hits], "JEG-2227 bug 1: best hits shown from rank 1")
         drag_over_the_chart(page)
-        test.assertEqual(page.evaluate(RANGE)[:4], [5, 5, hits, hits], "dragged over the whole chart")
+        test.assertEqual(page.evaluate(RANGE)[:4], [1, 1, hits, hits], "dragged over the whole chart")
         page.fill("#search", "")
-        shows(5, last, "the reader's own range, after the drag")
+        shows(1, last, "the reader's own range, after the drag")
         page.press("#high", "ArrowLeft")
-        shows(5, last - 1, "it can still be made smaller")
+        shows(1, last - 1, "it can still be made smaller")
         page.fill("#search", text)
         page.press("#high", "ArrowLeft")
         page.fill("#search", "")
-        shows(5, hits - 1, "made smaller during the search")
+        shows(1, hits - 1, "made smaller during the search")
     page.click("#reset")
     shows(1, 25, "reset")
 
@@ -93,6 +100,67 @@ def check_range(test, page):
     shows(1, total, "all players")
 
 
+# JEG-2227 bug 2: search with priced AND unpriced hits whose count is >= 4 (needed for the collapse to show).
+FIND_U_SEARCH = """() => {
+  const D = DDFValues.D, U = DDFValues.unpriced();
+  const names = [...new Set(D.map(p => p.n.split(' ')[1]).filter(Boolean))];
+  const box = document.getElementById('search'), high = document.getElementById('high');
+  for (const nm of names) {
+    if (nm.length < 2) continue;
+    box.value = nm;
+    box.dispatchEvent(new Event('input', {bubbles: true}));
+    const priced = +high.max;
+    if (priced < 4) continue;
+    const u_hits = U.filter(p => p.n.toLowerCase().includes(nm.toLowerCase())).length;
+    if (u_hits >= 1) { return {name: nm, priced}; }
+  }
+  box.value = ''; box.dispatchEvent(new Event('input', {bubbles: true}));
+  return null; }"""
+
+PINCH_AT = """([cx, cy]) => {
+  const chart = document.getElementById('vchart');
+  const fire = (t, id, x, y) => chart.dispatchEvent(new PointerEvent(t, {
+    pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch'
+  }));
+  /* Two fingers 20px apart centered on the U-player zone (right edge); then collapse to the same point.
+     d0=20, d→1 (||1 guard), f=1/20=0.05 (hard pinch-in = zoom-in direction).
+     Old code: mid.rank > priced, hi = round(mid+(priced-mid)/0.05) → collapses to ≤ 3.
+     New code: mid = min(U_rank, curHi=priced), hi = round(priced+0) = priced. */
+  fire('pointerdown', 20, cx - 10, cy);
+  fire('pointerdown', 21, cx + 10, cy);
+  fire('pointermove', 20, cx, cy);
+  fire('pointermove', 21, cx, cy);
+  fire('pointerup', 20, cx, cy);
+  fire('pointerup', 21, cx, cy);
+}"""
+
+
+def check_fullscreen_pinch_bug2(test, page):
+    """JEG-2227 bug 2: fsPinch.mid clamped to curHi; pinching at U-player zone cannot collapse hi below priced count."""
+    result = page.evaluate(FIND_U_SEARCH)
+    if result is None:
+        return  # no search with U players + priced >= 4; nothing to test
+    priced = result['priced']
+
+    page.evaluate("() => DDFValues.fs.open()")
+    page.wait_for_function("() => DDFValues.fs.isOpen()", timeout=5000)
+
+    chart_box = page.locator('#vchart').bounding_box()
+    # Place center at right edge of chart — idxAt clamps, so it reliably lands on the last shown player (a U player).
+    cx = chart_box['x'] + chart_box['width'] - 1
+    cy = chart_box['y'] + chart_box['height'] / 2
+
+    page.evaluate(PINCH_AT, [cx, cy])
+
+    hi_after = page.evaluate("() => +document.getElementById('high').value")
+    test.assertGreaterEqual(
+        hi_after, priced,
+        f"JEG-2227 bug 2: hi must not collapse below priced count ({priced}) after pinch in U-player zone, got {hi_after}",
+    )
+
+    page.evaluate("() => DDFValues.fs.close()")
+
+
 class ValuesRangeRenderTest(unittest.TestCase):
     def test_the_ranks_on_show_come_back_after_a_search_or_a_filter(self):
         try:
@@ -111,6 +179,30 @@ class ValuesRangeRenderTest(unittest.TestCase):
                         page.route(lambda u: not u.startswith(base), lambda r: r.abort())
                         page.goto(f"{base}/values.html", wait_until="load")
                         check_range(self, page)
+                        self.assertEqual(thrown, [])
+            finally:
+                browser.close()
+
+
+    def test_fullscreen_pinch_does_not_collapse_range_during_search(self):
+        """JEG-2227 bug 2: fsPinch.mid is clamped to curHi, so a pinch in the U-player zone cannot collapse hi."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        _render_env.ensure_built()
+        with serve() as base, sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=chromium_executable(pw), args=_render_env.HERMETIC_ARGS)
+            try:
+                for width in (1280, 375):
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        thrown = []
+                        page.on("pageerror", lambda e: thrown.append(str(e)))
+                        page.route(lambda u: not u.startswith(base), lambda r: r.abort())
+                        page.goto(f"{base}/values.html", wait_until="load")
+                        page.wait_for_function(LIVE, timeout=60000)
+                        check_fullscreen_pinch_bug2(self, page)
                         self.assertEqual(thrown, [])
             finally:
                 browser.close()
