@@ -549,10 +549,14 @@ function renderSecurity(feeds) {
   const fields = ["tables_without_rls", "anon_or_auth_write_grants", "public_definer_views",
                   "mutable_search_path_functions", "anon_executable_definer_functions"];
   const count = (v) => Array.isArray(v) ? v.length : Number(v ?? 0);
-  const st = worst(p.ok === true ? "ok" : p.ok === false ? "bad" : "unk", feeds.summary.status, ageStatus(p.checked_at, 7, 25));
-  const names = (f) => (p.details?.[f] || []).slice(0, 25).join(", ");
+  // JEG-2234: approved and only_approved come from build_monitoring_summary.py (config/security_approvals.json).
+  const approved = (f) => p.approved?.[f] || [];
+  const open = (f) => count(p[f]) - approved(f).length;
+  const st = worst(p.ok === true || p.only_approved === true ? "ok" : p.ok === false ? "bad" : "unk", feeds.summary.status, ageStatus(p.checked_at, 7, 25));
+  const names = (f) => [...(p.details?.[f] || []).filter(n => !approved(f).includes(n)).slice(0, 25),
+                        ...approved(f).map(n => `approved: ${n}`)].join(", ");
   card("backend", "security", "Supabase security posture", st,
-    `<div class="asof">Checked ${when(p.checked_at)}</div><dl class="kv">${fields.map(f => `<dt>${esc(f.replace(/_/g, " "))}</dt><dd>${pill(count(p[f]) ? "bad" : "ok", String(count(p[f])))}${names(f) ? ` <span class="why">${esc(names(f))}</span>` : ""}</dd>`).join("")}
+    `<div class="asof">Checked ${when(p.checked_at)}</div><dl class="kv">${fields.map(f => `<dt>${esc(f.replace(/_/g, " "))}</dt><dd>${pill(open(f) ? "bad" : "ok", String(open(f)))}${names(f) ? ` <span class="why">${esc(names(f))}</span>` : ""}</dd>`).join("")}
      ${p.api_definer_views_accepted != null ? `<dt>api definer views (accepted, info)</dt><dd>${esc(count(p.api_definer_views_accepted))}</dd>` : ""}</dl>`);
 }
 

@@ -260,6 +260,65 @@ class IssuesDisabledTest(unittest.TestCase):
         self.assertIn("Rebuild chain is failing", text)
 
 
+class HiddenIssuesTest(unittest.TestCase):
+    """JEG-2234: from 2026-11-29 to 12-11 GitHub's issue list answered 200 [] for this repo while the issues were open
+    (JEG-1772; the search still found them). Every run took that for "nothing is open": 628 copies, and none closed."""
+
+    class Api:
+        def __init__(self, n_open, listed=True, search=True):
+            self.listed, self.search, self.calls, self.closed = listed, search, [], []
+            self.issues = [{"number": n, "title": "t", "state": "open", "body": f"<!-- ops-alert-key: old-{n} -->"}
+                           for n in range(2, n_open + 1)]
+            self.issues.insert(0, {"number": 1, "title": "t", "state": "open",
+                                   "body": "<!-- ops-alert-key: rebuild-chain-failing -->"})
+
+        def urlopen(self, req, timeout=None):
+            method, url = req.get_method(), urllib.parse.urlsplit(req.full_url)
+            query = dict(urllib.parse.parse_qsl(url.query))
+            self.calls.append((method, url.path))
+            newest_first = self.issues[::-1]
+            at = (int(query.get("page", 1)) - 1) * 100
+            if url.path == "/search/issues":
+                if not self.search:
+                    raise urllib.error.HTTPError(req.full_url, 503, "down", {}, None)
+                assert query["q"] == "repo:o/r is:issue is:open label:ops-alert" and query["sort"] == "created", query
+                return FakeResponse({"total_count": len(newest_first), "items": newest_first[at:at + 100]})
+            if method == "GET" and url.path.endswith("/issues"):
+                return FakeResponse(newest_first[at:at + 100] if self.listed else [])
+            return FakeResponse({"number": 999, "has_issues": True})
+
+        def opened(self):
+            return self.calls.count(("POST", "/repos/o/r/issues"))
+
+    def reconcile(self, api, alerts):
+        out = []
+        with mock.patch.object(ma.urllib.request, "urlopen", api.urlopen), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            _, updated, closed = ma.reconcile(alerts, ma.GitHubIssues("o/r", "t"), NOW, log=out.append)
+        return [i["number"] for i, _ in updated], [i["number"] for i in closed], printed.getvalue()
+
+    def test_an_empty_list_is_checked_with_the_search_before_anything_opens(self):
+        api = self.Api(1, listed=False)
+        updated, _, printed = self.reconcile(api, chain_alert())
+        self.assertEqual((0, [1]), (api.opened(), updated))
+        self.assertIn("issue list is empty but the search finds 1", printed)
+        self.assertEqual([1], self.reconcile(self.Api(1, listed=False), [])[1], "and a cleared alert closes")
+
+    def test_a_failed_search_does_not_hold_the_alert_back(self):
+        api = self.Api(1, listed=False, search=False)
+        printed = self.reconcile(api, chain_alert())[2]
+        self.assertEqual(1, api.opened(), "a copy is better than an alert nobody gets")
+        self.assertIn("search failed", printed)
+
+    def test_an_issue_past_the_first_page_is_found(self):
+        for n in (100, 101, 250):
+            with self.subTest(open=n):
+                api = self.Api(n)
+                self.assertEqual([1], self.reconcile(api, chain_alert())[0])
+                self.assertEqual(0, api.opened())
+                self.assertNotIn(("GET", "/search/issues"), api.calls)
+
+
 def pulse(**statuses):
     return {"checked_at": "2026-10-08T23:00:00Z", "sources": [
         {"source": s, "label": s.upper(), "status": st, "stored_week": 5, "chart_week": 5,
