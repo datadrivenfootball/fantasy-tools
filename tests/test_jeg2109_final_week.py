@@ -30,6 +30,7 @@ for p in (REPO, REPO / "pipelines", REPO / "pipelines" / "lib"):
 
 import build_week_history as history  # noqa: E402
 import check_source_vintage as vintage  # noqa: E402
+import derive_lineup_parameters as lineup  # noqa: E402
 import fidelity_pulse as fp  # noqa: E402
 import games_remaining as gr  # noqa: E402
 import import_supabase_references as importer  # noqa: E402
@@ -269,6 +270,21 @@ class AfterWeek17(Clock):
             state = week_state.week_state([*served.items(), ("fantasycalc", analyst)])
             self.assertEqual(state["default_week"], 17)
 
+    def test_a_week_18_trade_chart_moves_no_value(self):
+        # The lineup weights follow the newest served week; a FantasyCalc Week 18 chart must leave them on Week 17.
+        config = json.loads((REPO / "config/lineup_parameters.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path, index = Path(tmp) / "lineup.json", Path(tmp) / "index.json"
+            got = []
+            for analyst in (17, 18):
+                path.write_text(json.dumps({**config, "content_week": 15}), encoding="utf-8")
+                index.write_text(json.dumps({"served": {**{s: {"week": 17} for s in final_week.PROJECTIONS},
+                                                        "fantasycalc": {"week": analyst}}}), encoding="utf-8")
+                lineup.advance_content_week(index, path)
+                got.append(json.loads(path.read_text(encoding="utf-8")))
+        self.assertEqual(got[0], got[1])
+        self.assertEqual(got[1]["resolved_default"]["window"], [17, 17])
+
     def test_history_takes_the_week_from_the_sites_own_build(self):
         raw = lambda day: {"src": "cbsros", "snap": day, "cd": day, "ppg": {"1": [1.0, 1.0, 1.0]}}  # noqa: E731
         got = history.projection_entries_from_tables([raw(d) for d in ("2026-12-28", "2026-12-29", "2027-01-04", "2027-01-05")])
@@ -372,14 +388,16 @@ SITE = (REPO / "app" / "next" / "site.js").read_text(encoding="utf-8")
 class Page(Clock):
     """The words a reader sees. The public build names no source and has no freshness page."""
 
-    LABEL = SITE[SITE.index("  var LAST_WEEK = "):SITE.index("  if(window.DDF.track) return;")]
+    @property
+    def label(self):
+        return SITE[SITE.index("  var LAST_WEEK = "):SITE.index("  if(window.DDF.track) return;")]
 
     def test_the_page_uses_the_pipelines_week_and_day(self):
-        week, day = re.search(r"LAST_WEEK = (\d+), LAST_DAY = '([\d-]+)'", self.LABEL).groups()
+        week, day = re.search(r"LAST_WEEK = (\d+), LAST_DAY = '([\d-]+)'", self.label).groups()
         self.assertEqual((int(week), day), (gr.LAST_COUNTED_WEEK, final_week.last_day().isoformat()))
 
     def test_final_from_the_tuesday_and_not_before(self):
-        got = node("const window={DDF:{}};" + self.LABEL + "const out={};for(const [d,w] of "
+        got = node("const window={DDF:{}};" + self.label + "const out={};for(const [d,w] of "
                    "[['2026-12-26',16],['2027-01-04',17],['2027-01-05',17],['2027-01-13',17],['2027-01-13',16]])"
                    "{window.TRADE_VALUE_TODAY=d;out[d+' '+w]=window.DDF.weekLabel(w)}console.log(JSON.stringify(out))")
         self.assertEqual(got, {"2026-12-26 16": "Week 16", "2027-01-04 17": "Week 17", "2027-01-05 17": "Final: Week 17",

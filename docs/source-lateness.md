@@ -108,3 +108,12 @@ Every other job here is scheduled by Supabase pg_cron (AGENTS.md "Supabase
 first"). This one is the watchdog for those schedules. On Oct 20 and 21, 2026
 the probes logged nothing for two days, a Tuesday included, and nothing
 noticed. A check that shares the scheduler it watches goes quiet with it.
+
+## Projections after the last counted week (JEG-2109)
+
+ESPN, CBS rest of season and Razzball are in the same file at Week 17, for
+another reason: DDF Value counts no later week, so the site keeps their last
+Week 17 captures (`pipelines/lib/final_week.py`, docs/methodology.md). They turn
+`final` on Tuesday 2027-01-05 by the calendar. From then on this monitor stops
+asking for a newer week from them. It still reports a change check that stopped
+or a save that is overdue, because the later captures are still saved.
