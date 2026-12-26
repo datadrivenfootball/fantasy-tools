@@ -4,8 +4,10 @@ when the values come; the parts that ask for a league follow the league when ano
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import unittest
+from urllib.parse import urlencode
 
 from tests.test_jeg2211_team_values_fail_render import FAILED, WHEN_TOLD, LeaguePages, league
 from tests.test_jeg2222_build_trade_load_render import CARDS, ENGINE_FAILED, LIVE, PAGE, STATUS
@@ -66,6 +68,72 @@ TOKEN = "async s => { const t = await DDF.link.encodeToken(s); return t.startsWi
 OTHER_TAB = """([key, value]) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value))"""
 
 
+# ---- What a reader chose, with a link that says something else ----
+
+GIVE, GET = "Josh Allen", "Jordan Love"
+CHAT = {**PICKUP, "trade": {"give": [GIVE], "get": [GET], "partner": 1}, "filters": {"yourValuation": "market", "theirValuation": "ddf"}}
+# What Find keeps for the page when a reader opens a trade there.
+FIND = {"give": [GIVE], "receive": [GET], "partner": "Team 2", "constraints": "", "yourValuation": "Market", "theirValuation": "DDF"}
+REMEMBER = "f => sessionStorage.setItem('ddf-recommendation', JSON.stringify(f))"
+VALUATIONS = "['your-valuation', 'their-valuation'].map(i => document.getElementById(i).value)"
+PICK = """([id, links]) => { const e = document.getElementById(id);   // the last one that is not the link's
+  e.value = [...e.options].map(o => o.value).filter(v => v !== links).pop(); e.dispatchEvent(new Event('change', {bubbles: true})); return e.value; }"""
+# Everything a reader can set on the page.
+SEEN = r"""() => { const all = s => [...document.querySelectorAll('main ' + s)], out = {};
+  for (const a of ['data-mode', 'data-pick-kind', 'data-min', 'data-wv-provider']) out[a] = all(`[${a}][aria-pressed=true]`).map(e => e.getAttribute(a)).join();
+  for (const e of all('input, textarea, select')) if (e.id && !['partner', 'ref-chart', 'message', 'claim'].includes(e.id)) out[e.id] = e.value;
+  for (const e of all('details[id]')) out['open ' + e.id] = e.open;
+  for (const e of all('[aria-expanded][aria-controls]')) out['open ' + e.getAttribute('aria-controls')] = !document.getElementById(e.getAttribute('aria-controls')).hidden;
+  return out; }"""
+
+
+def links(chat):
+    """Each kind of link to the page: (name, what follows build.html, what Find kept). The links say Market and DDF."""
+    trade = urlencode({"give": GIVE, "get": GET, "yv": "Market", "tv": "DDF"})
+    return (("address", f"?{trade}&mode=league", None), ("address, any players", f"?{trade}&mode=any", None),
+            ("pickup", "?" + urlencode({"waivers": 1, "drop": GIVE, "add": GET}), None), ("find", "", FIND), ("chat", chat, None))
+
+
+def choose_all(page, mode, kind):
+    """Every control that a reader can use during the wait."""
+    for button in (f"[data-mode={mode}]", f"[data-pick-kind={'trade' if kind == 'waivers' else 'waivers'}]", f"[data-pick-kind={kind}]", "[data-min='5']",
+                   "[aria-controls=give-outside]", "[aria-controls=get-outside]", "#wv-open-entry", "[data-wv-provider=yahoo]"):
+        page.evaluate(CLICK, button)
+    page.evaluate(PICK, ["your-valuation", "Market"])
+    page.evaluate(PICK, ["their-valuation", "DDF"])
+    for side in ("give", "get"):
+        for box in (f"any-{side}-search", f"{side}-search", f"{side}-outside-search"):
+            page.evaluate(TYPE, [box, "jo"])
+    page.evaluate("() => { for (const i of ['wv-paste', 'wv-roster-paste']) document.getElementById(i).value = 'a name'; for (const i of ['advanced', 'wv-roster-entry']) document.getElementById(i).open = true; }")
+
+
+def check_links(test, chat, opened, start):
+    """Every kind of link: the reader's choices are kept, and the link fills in what they did not choose. `opened(link, kept,
+    league)` is a context manager for the page during the wait, start(page) lets the values in."""
+    for link, address, kept in links(chat):
+        for league_kind in (None, "saved"):
+            for mode, kind in (("any", "trade"), ("league", "waivers"), ("any", "waivers")):
+                with test.subTest(link=link, league=league_kind, mode=mode, kind=kind), opened(address, kept, league_kind) as page:
+                    choose_all(page, mode, kind)
+                    chosen = page.evaluate(SEEN)
+                    test.assertEqual([chosen["data-mode"], chosen["data-pick-kind"], chosen["data-min"]], [mode, kind, "5"])
+                    start(page)
+                    if page.evaluate("DDFBuild.league().full"):
+                        chosen["data-mode"] = "league"   # with every roster in, the page has no "Any players" view
+                    seen = page.evaluate(SEEN)   # the start draws controls that were not there before
+                    test.assertEqual({k: seen.get(k) for k in chosen}, chosen)
+        if link == "pickup":
+            continue
+        for touched in ([], [0], [1]):
+            with test.subTest(link=link, touched=touched), opened(address, kept, None) as page:
+                expected = ["Market", "DDF"]
+                for i in touched:
+                    expected[i] = page.evaluate(PICK, [("your-valuation", "their-valuation")[i], expected[i]])
+                start(page)
+                test.assertEqual(page.evaluate(VALUATIONS), expected)
+                test.assertEqual(page.evaluate("DDFBuild.state().any.give.length"), 1, "the link's trade")
+
+
 class BuildControlsRenderTest(LeaguePages):
     def open(self, limits, kind=None, name=PAGE):
         return self.pages(limits, kind, names=(name,))
@@ -105,6 +173,29 @@ class BuildControlsRenderTest(LeaguePages):
                 page.evaluate("window.__go = true")
                 self.until(page, LIVE, "the page never started")
                 self.assertEqual(page.get_attribute(f"[data-pick-kind={kind}]", "aria-pressed"), "true")
+
+    def test_what_the_reader_chose_wins_over_every_kind_of_link(self):
+        with self.pages({}, names=("ai.html",)) as pages:
+            page = pages["ai.html"]
+            self.until(page, "!!DDF.link && !!DDF.link.table(1)", "the link code never came")
+            chat = page.evaluate(TOKEN, CHAT)
+
+        @contextlib.contextmanager
+        def opened(address, kept, kind):
+            with self.pages(WAITING, kind, names=("ai.html",)) as pages:
+                page = pages["ai.html"]
+                page.wait_for_load_state("load")
+                if kept:
+                    page.evaluate(REMEMBER, kept)
+                page.goto(page.url.replace("ai.html", PAGE + address), wait_until="load")
+                self.until(page, SCRIPT, "the page's script never ran")
+                yield page
+
+        def start(page):
+            page.evaluate("window.__go = true")
+            self.until(page, LIVE, "the page never started")
+
+        check_links(self, chat, opened, start)
 
     def test_the_cards_follow_a_league_from_another_tab(self):
         _, key, value = league("saved")

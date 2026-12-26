@@ -368,7 +368,7 @@
 
   /* ---------- init ---------- */
   /* JEG-2224: what the reader did before the values came. init() starts the page from it: their own choice wins over a link's. */
-  const EARLY = {kind: '', typed: new Set()};
+  const EARLY = {kind: '', typed: new Set(), chosen: new Set()};
   function init() {
     reindex();
     L = readLeague();
@@ -429,9 +429,8 @@
     /*<private>*/const VAL_ALIAS = {'analyst charts': 'Market', 'analyst': 'Market', 'market': 'Market', 'live market': 'FantasyCalc', 'live market (fantasycalc)': 'FantasyCalc', 'fantasycalc': 'FantasyCalc', 'ddf': 'DDF', 'ddf value': 'DDF'};/*</private>*//*<public>const VAL_ALIAS = {'market consensus': 'Market', 'market': 'Market', 'ddf': 'DDF', 'ddf value': 'DDF'};</public>*/
     const valTok = v => typeof v === 'string' && VAL_ALIAS[v.trim().toLowerCase()] || v;
     const f = st && st.filters || {}, /*<private>*/val = v => v === 'market' || v === 'analyst' ? 'Market' : v === 'fantasycalc' || v === 'live' ? 'FantasyCalc' : v === 'ddf' ? 'DDF' : null;/*</private>*//*<public>val = v => v === 'market' ? 'Market' : v === 'ddf' ? 'DDF' : null;</public>*/
-    if (val(f.yourValuation)) $('your-valuation').value = val(f.yourValuation);
-    if (val(f.theirValuation)) $('their-valuation').value = val(f.theirValuation);
-    const pick = (id, v) => { v = valTok(v); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; };
+    const pick = (id, v) => { v = valTok(v); if (v && !EARLY.chosen.has(id) && [...$(id).options].some(o => o.value === v)) $(id).value = v; };
+    pick('your-valuation', val(f.yourValuation)); pick('their-valuation', val(f.theirValuation));   // a chat link's, then the address's or Find's
     pick('your-valuation', P.yourValuation); pick('their-valuation', P.theirValuation);
     /*<private>*/const offered = v => (v && [...$('their-valuation').options].some(o => o.value === v) ? v : null);
     PICK = offered(DDF.league.theirPick()); ASKED = offered(valTok(P.theirValuation)) || val(f.theirValuation) || null;/*</private>*/
@@ -706,7 +705,8 @@
     const roster = myRosterKeys(), sug = suggestion(), bench = benchSet();
     const entry = $('wv-roster-entry');
     if (entry && anyWaivers()) {
-      if (entry.dataset.n !== String(roster.length)) { entry.open = !roster.length; entry.dataset.n = String(roster.length); }
+      // JEG-2224: the first draw does not close it on a reader who opened it during the wait.
+      if (entry.dataset.n !== String(roster.length)) { entry.open = !roster.length || (!entry.dataset.n && entry.open); entry.dataset.n = String(roster.length); }
       $('wv-roster-clear').hidden = !roster.length;
       $('wv-roster-summary').textContent = roster.length ? 'Add players to my roster' : 'Add my roster';
     }
@@ -1050,8 +1050,9 @@
     }
     $('suggest-give').onclick = () => { const k = $('suggest-give').dataset.key; if (k && !S.any.give.includes(k)) S.any.give.push(k); changed(); $('any-get-search').focus(); };
     $('partner').onchange = () => { S.partner = Number($('partner').value); S.lg.get = new Set(); $('get-search').value = ''; changed(); };
-    $('your-valuation').onchange = () => changed();
-    $('their-valuation').onchange = /*<private>*/() => { PICK = DDF.league.theirPick($('their-valuation').value); changed(); }/*</private>*//*<public>() => changed()</public>*/;
+    const onPick = id => { if (!L) EARLY.chosen.add(id); changed(); };
+    $('your-valuation').onchange = () => onPick('your-valuation');
+    $('their-valuation').onchange = () => { /*<private>*/PICK = DDF.league.theirPick($('their-valuation').value); /*</private>*/onPick('their-valuation'); };
     $('styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; S.style = b.dataset.style; S.userStyle = true; writeMessage(); const again = $('styles').querySelector(`[data-style="${b.dataset.style}"]`); if (again) again.focus(); };
     /*<private>*/$('ref-chart').onchange = () => { S.chart = $('ref-chart').value; S.chartUser = S.chart || 'none'; chartLive(); writeMessage(); };
     $('chart-live').onclick = e => { const b = e.target.closest('#chart-best'); if (!b) return; S.chart = b.dataset.chart; S.chartUser = S.chart; $('ref-chart').value = S.chart; chartLive(); writeMessage(); $('ref-chart').focus(); };/*</private>*/

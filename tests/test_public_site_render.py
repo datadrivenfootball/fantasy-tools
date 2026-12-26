@@ -31,6 +31,7 @@ gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -633,6 +634,27 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
             self.assertEqual(page.evaluate(steps.PRESSED, "[data-pick-kind=trade]"), "true")
             page.context.close()
+        page = self._open("ai.html", qb=1, saved=False)
+        self._until(page, lambda: page.evaluate("!!DDF.link && !!DDF.link.table(1)"), "the link code never came")
+        chat = page.evaluate(steps.TOKEN, steps.CHAT)
+        page.context.close()
+
+        @contextlib.contextmanager
+        def opened(address, kept, kind):
+            page = self._open("ai.html", qb=1, saved=bool(kind))
+            if kept:
+                page.evaluate(steps.REMEMBER, kept)
+            page.route(lambda url: "/data/grid.json" in url, lambda route: page.held.append(route))
+            page.goto(page.url.replace("ai.html", "build.html" + address), wait_until="load")
+            self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT), "the page never asked for its values")
+            yield page
+            page.context.close()
+
+        def start(page):
+            page.held[0].continue_()
+            self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+
+        steps.check_links(self, chat, opened, start)
         with self.subTest("a league from another tab"):
             page = self._open("build.html", qb=1, hold="grid.json", saved=False)
             self._until(page, lambda: page.held and page.evaluate(steps.ASKING) == steps.ALL_ASK, "it does not ask for a league")
