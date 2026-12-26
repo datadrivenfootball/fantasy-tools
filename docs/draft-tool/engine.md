@@ -406,7 +406,7 @@ so no noise could lift the price. After 54 sales every USO team could still
 bid $12 or more; in the old simulator half the teams were at $19 or less,
 three of them at $6 or less.
 
-**Change** (`RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
+**Change** (`EVEN_RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
 each other open slot (`reserve: 4`). When he is short of that, he spreads what
 is left evenly (`rivalCap`, whole dollars only). The lognormal +/-20% is unchanged. `--rivals old`
 runs the previous behavior (identical to main's simulator on 32 drafts).
@@ -487,9 +487,10 @@ Limits:
 
 ## Reserves that vary by rival (JEG-2111, 2026-12-26)
 
-**Status: available as `--rivals varied`, not the default.** It passed the
-acceptance rule below, but it fails one existing test as the default (see
-"Why it is not the default").
+**Status: the simulator's default since 2026-12-26** (Jeremy, 2026-12-26: "A",
+make varied rivals the default). It passed the acceptance rule below.
+`--rivals calibrated` runs $4 for all (`EVEN_RIVAL_BIDS`), `--rivals old` the
+rule before JEG-1979. Nothing on the draft page reads the simulator.
 
 **Change** (`VARIED_RIVAL_BIDS` in `tools/draft_sim.mjs`), two parts:
 
@@ -544,7 +545,7 @@ got worse by more than the limit):
 
 | Rule | Score | $15+ limit |
 | --- | --- | --- |
-| $4 for all (current) | 62.6 | - |
+| $4 for all (default until 2026-12-26) | 62.6 | - |
 | Uniform, mean $4, half / full spread | 52.8 / 28.8 | no / no |
 | Uniform, full spread, mean $3 / $5 / $6 | 19.5 / 47.2 / 66.1 | no / no / no |
 | 25% / 50% of rivals keep nothing, mean $4 | 49.8 / 15.0 | no / no |
@@ -584,12 +585,23 @@ today's code and actuals file.
 also on ours, and A keeps the market judge. Personal inflation still beats
 room inflation under B on all four judges.
 
-**Why it is not the default.** `test_cheap_players_sell_above_market_by_default`
-needs $1-5 players to sell above 1.2x market on a made-up 260-player pool.
-There, varied rivals pay $3.7 to $3.8 (1.0x; 60 drafts at each of 3 seeds),
-and $4 for all pays $4.4. On both real auctions varied is within $0.26 of
-the room's $1-5 price. Making it the default means changing that test, which is a
-reviewer's call, not a builder's.
+**The test that held it back.** `test_cheap_players_sell_above_market_by_default`
+needs $1-5 players to sell above 1.2x market. On its first made-up pool varied
+rivals paid $3.7 to $3.8 (1.0x; 60 drafts at each of 3 seeds) and failed; $4
+for all paid $4.4. That pool did not look like a real room: 30 players at $1-5
+and 41 at $5-15, where USO sold 43 and 27. The pool now has USO's count in
+every band, its $68.50 top price and its $3 mean for $1-5 players. The shape
+was fixed before any result was seen, and the 1.2x bar did not change. There,
+30 drafts at each of seeds 1, 5 and 9:
+
+| Rule | $1-5 (market $3) | Unpriced |
+| --- | --- | --- |
+| Old | $2.22 to $2.31 | $1.06 to $1.10 |
+| $4 for all | $4.43 to $4.51 | $1.57 to $1.61 |
+| Varied (default) | $3.67 to $3.87 | $1.62 to $1.75 |
+
+Varied clears the bar only narrowly on this pool. On USO's own prices it pays
+$4.35 to $4.46 against the room's $4.58.
 
 Limits:
 

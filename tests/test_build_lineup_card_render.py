@@ -170,13 +170,13 @@ class BuildLineupCardRenderTest(unittest.TestCase):
         page.wait_for_timeout(600)
         return page, errors
 
-    def assert_side_matches(self, label, got_sum, got_side, want):
+    def assert_side_matches(self, label, got_sum, got_side, want, dd=""):
         self.assertEqual((got_sum["before"], got_sum["after"]), (want["before"], want["after"]), f"{label}: totals vs the independent lineup")
         # The change is the unrounded difference shown to one decimal, as on the Find card and in the Why.
         self.assertEqual(got_sum["delta"], want["delta"], label)
         # JEG-1718: the data attributes alone can be right while the card draws something else; check what is drawn.
         drawn = got_sum["drawn"]
-        self.assertEqual({k: v["text"] for k, v in drawn.items()}, {k: want[k] for k in ("before", "after", "delta")}, f"{label}: drawn totals vs the independent lineup")
+        self.assertEqual({k: v["text"] for k, v in drawn.items()}, {"before": want["before"], "after": want["after"] + dd, "delta": want["delta"] + dd}, f"{label}: drawn totals vs the independent lineup")
         self.assertTrue(all(v["seen"] for v in drawn.values()), f"{label}: a total is hidden or drawn outside the card: {drawn}")
         changed = [r["name"] for r in got_side["changed"]]
         for name in want["into"]:
@@ -203,7 +203,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 self.assertIn("on DDF Value", you["text"])
                 self.assertIn("Team 9 starters", them["text"])
                 self.assertIn("on Analyst charts", them["text"])
-                self.assert_side_matches(f"{label} you", you, got["sides"]["you"], want["you"])
+                self.assert_side_matches(f"{label} you", you, got["sides"]["you"], want["you"], dd=" DD")   # JEG-1912: your side is on DDF Value
                 self.assert_side_matches(f"{label} them", them, got["sides"]["them"], want["them"])
                 self.assertTrue(want["you"]["into"] and want["them"]["into"], f"{label}: the fixture trade changes no lineup")
                 # Folded by default: unchanged starters and the bench, one line each.
@@ -211,7 +211,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                     s = got["sides"][who]
                     self.assertEqual((s["same"]["open"], s["bench"]["open"]), (False, False), f"{label} {who}: folds open by default")
                     self.assertRegex(s["same"]["summary"], r"^\d starters? unchanged, plus K and DEF$", f"{label} {who}")
-                    self.assertRegex(s["bench"]["summary"], r"^Bench · .+?\s*\d+\.\d → to \d+\.\d$", f"{label} {who}")
+                    self.assertRegex(s["bench"]["summary"], r"^Bench · .+?\s*\d+\.\d → to \d+\.\d" + (" DD$" if who == "you" else "$"), f"{label} {who}")
                     # K and DEF rows, marked not valued (inside the unchanged fold).
                     self.assertEqual([r["slot"] for r in s["unvalued"]], ["K", "DEF"], f"{label} {who}")
                     self.assertTrue(all("not valued" in r["text"] and not r["visible"] for r in s["unvalued"]), f"{label} {who}: {s['unvalued']}")
@@ -247,7 +247,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 self.assertFalse(got["hidden"], f"{label}: shop")
                 self.assertEqual(got["title"], "Your lineup without Denzel Boston")
                 self.assertIsNone(got["sums"]["them"], label)
-                self.assert_side_matches(f"{label} shop", got["sums"]["you"], got["sides"]["you"], want["you"])
+                self.assert_side_matches(f"{label} shop", got["sums"]["you"], got["sides"]["you"], want["you"], dd=" DD")   # JEG-1912: your side is on DDF Value
                 self.assertEqual(got["foot"], "Add a player to receive to see the full trade.")
                 self.assertFalse(got["overflow"], label)
                 self.assertEqual(errors, [])
@@ -256,7 +256,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 got = page.evaluate(READ)
                 want = page.evaluate(INDEPENDENT, [team_keys("3"), team_keys("9"), GIVE, GET])
                 self.assertFalse(got["hidden"], f"{label}: any players")
-                self.assert_side_matches(f"{label} any", got["sums"]["you"], got["sides"]["you"], want["you"])
+                self.assert_side_matches(f"{label} any", got["sums"]["you"], got["sides"]["you"], want["you"], dd=" DD")   # JEG-1912: your side is on DDF Value
                 self.assertTrue(got["sums"]["them"]["missing"], f"{label}: {got['sums']} {got['title']}")
                 self.assertIn("Pick a team in My league to see their lineup too.", got["sums"]["them"]["text"])
                 self.assertIsNone(got["sides"]["them"], label)

@@ -110,6 +110,9 @@ READ_TABLE_JS = """() => {
   const ci = k => thKeys.indexOf(k);
   const colDdf = ci('ddf'), colCbs = ci('cbs'), colFc = ci('fc');
 
+  // JEG-1912: a DDF number carries the DD unit, a dash does not.
+  const dd = t => t.endsWith('\u202FDD') ? t.slice(0, -3) : t === '—' ? t : t + ' (no DD unit)';
+
   /* ---- iterate visible table rows ---- */
   const rows = [];
   document.querySelectorAll('#rows tr[data-i]').forEach(tr => {
@@ -125,7 +128,7 @@ READ_TABLE_JS = """() => {
     if (!eng) return;
 
     /* cell text */
-    const ddfText = colDdf >= 0 && cells[colDdf] ? cells[colDdf].textContent.trim() : '';
+    const ddfText = colDdf >= 0 && cells[colDdf] ? dd(cells[colDdf].textContent.trim()) : '';
     const cbsText = colCbs >= 0 && cells[colCbs] ? cells[colCbs].textContent.trim() : '';
     const fcText  = colFc  >= 0 && cells[colFc]  ? cells[colFc].textContent.trim()  : '';
 
@@ -173,7 +176,8 @@ READ_BUYSELL_JS = r"""() => {
     const ddfEl = row.querySelector('.bs-ddf');
     const mktEl = row.querySelector('.bs-mkt');
     /* Charts cell text includes the src count badge (e.g. "32.14 3/4"); strip it */
-    const ddfText = ddfEl ? ddfEl.textContent.trim() : '';
+    // JEG-1912: a DDF number carries the DD unit
+    const ddfText = ddfEl ? ddfEl.textContent.trim().replace(/\u202FDD$/, '') + (/\u202FDD$/.test(ddfEl.textContent) ? '' : ' (no DD unit)') : '';
     const mktRaw  = mktEl ? mktEl.textContent.trim() : '';
     const mktText = mktRaw.replace(/[ \t]*\d+\/4[ \t]*$/, '').trim();
 
