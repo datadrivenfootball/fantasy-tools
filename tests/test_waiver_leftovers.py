@@ -19,7 +19,7 @@ from tests import _render_env
 from tests._dist_server import DIST, serve
 from tests.test_ddf_why import _launch
 from tests.test_team_engine_parity import seed_script
-from tests.test_waiver_kdef_drop import SPARE, spare_league
+from tests.test_waiver_kdef_drop import SPARE, good_free_agents, spare_league
 from tests.test_waiver_kdef_toggle import PAGES, READY, saved_script
 
 NOTE = "{} is not on your roster on this page, so a different player is picked to drop."
@@ -56,6 +56,7 @@ class WaiverLeftoversTest(unittest.TestCase):
             if not (DIST / page).exists():
                 raise _render_env.unavailable(f"dist/{page} is not built")
         cls.sync_playwright = staticmethod(sync_playwright)
+        cls.free = good_free_agents(sync_playwright)
 
     def setUp(self):
         self._pw = self.sync_playwright()
@@ -127,7 +128,7 @@ class WaiverLeftoversTest(unittest.TestCase):
 
     def test_the_count_follows_a_dropped_kicker_or_defense(self):
         with serve(DIST) as base:
-            page = self._page(base, seed_script(spare_league("DEF")))
+            page = self._page(base, seed_script(spare_league("DEF", self.free)))
             self._waivers(base, page, kdef=True)
             self._add(page)
             self.assertIn("Your roster: 16 players", page.inner_text("#roster-line"))
@@ -139,19 +140,20 @@ class WaiverLeftoversTest(unittest.TestCase):
 
     # ---------- Undo ----------
     def _entered(self, base, page):
-        """A list of three available players, each a pickup; returns their names in the list's order."""
+        """A list of three available players, each a pickup also after the other two are added; returns their names in the list's order."""
         self._waivers(base, page)
-        names = [t.split(" · ")[0] for t in page.locator("#adds [data-pickup] b:first-of-type").all_inner_texts() if " · " in t][:3]
+        names = page.evaluate("keys => keys.map(k => DDF.engine.player(k).n)", self.free)
         page.evaluate("() => { document.querySelector('#entry').open = true; }")
         page.fill("#pool", "\n".join(names))
         page.click("#paste-add")
         page.wait_for_function("() => document.querySelectorAll('#list li').length === 3", timeout=60000)
         self.assertEqual(sorted(page.evaluate(LIST)), sorted(names))
+        self.assertEqual(page.locator("#adds [data-pickup]").count(), 3, "each is a pickup")
         return page.evaluate(LIST)
 
     def test_undo_puts_the_player_back_on_the_entered_list(self):
         with serve(DIST) as base:
-            page = self._page(base, saved_script(spare_league("DEF")))
+            page = self._page(base, saved_script(spare_league("DEF", self.free)))
             names = self._entered(base, page)
             self._add(page, names[1])
             self.assertEqual(page.evaluate(LIST), [names[0], names[2]])
@@ -181,7 +183,7 @@ class WaiverLeftoversTest(unittest.TestCase):
 
     def test_undo_says_when_it_did_not_save(self):
         with serve(DIST) as base:
-            page = self._page(base, saved_script(spare_league("DEF")))
+            page = self._page(base, saved_script(spare_league("DEF", self.free)))
             names = self._entered(base, page)
             added = self._add(page)
             state = "() => [DDF.league.moves().length, DDF.league.myTeam().players.map(p => p.n || p.name)]"
@@ -206,11 +208,11 @@ class WaiverLeftoversTest(unittest.TestCase):
             for script in (saved_script, seed_script):
                 for kdef in (False, True):
                     with self.subTest(source=script.__name__, kdef=kdef):
-                        page = self._page(base, script(spare_league("DEF")))
+                        page = self._page(base, script(spare_league("DEF", self.free)))
                         self._waivers(base, page, kdef)
-                        links = page.evaluate("() => [...document.querySelectorAll('#adds [data-pickup]')].slice(0, 2).map(c => [c.querySelector('a').href, c.querySelectorAll('b')[1].textContent])")
-                        drop = links[0][1]
-                        self.assertEqual(links[1][1], drop, "the two pickups name the same drop")
+                        links = page.evaluate("() => [...document.querySelectorAll('#adds [data-pickup]')].map(c => [c.querySelector('a').href, c.querySelectorAll('b')[1].textContent])")
+                        drop = next(d for i, (_, d) in enumerate(links) if d in [x[1] for x in links[:i]])   # two pickups that name the same drop
+                        links = [x for x in links if x[1] == drop]
                         self.assertEqual(opened(page, links[0][0]), [drop, ""])
                         page.click("#wv-confirm")
                         picked, note = opened(page, links[1][0])
@@ -229,7 +231,7 @@ class WaiverLeftoversTest(unittest.TestCase):
             "the trade tab and back": ["[data-pick-kind=trade]", "[data-pick-kind=waivers]"],
         }
         with serve(DIST) as base:
-            page = self._page(base, saved_script(spare_league("DEF")))
+            page = self._page(base, saved_script(spare_league("DEF", self.free)))
             self._waivers(base, page)
             add = page.locator("#adds [data-pickup] b").first.inner_text().split(" · ")[0]
             gone = page.evaluate("() => DDF.league.current().teams[1].players[0].n")

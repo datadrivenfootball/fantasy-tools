@@ -35,14 +35,35 @@ BUILD = r"""() => { const on = document.querySelector('#wv-roster input:checked'
     charts: document.querySelector('#charts').textContent, overflow: document.documentElement.scrollWidth > innerWidth + 1}; }"""
 
 
-def spare_league(pos: str) -> dict:
-    """12 full rosters; mine has one spare kicker or defense."""
+# the best running backs and receivers in the build under test, by its own values
+BEST = "() => DDF.engine.players().filter(p => p.pos === 'RB' || p.pos === 'WR').sort((a, b) => b.ddf - a.ddf).map(p => p.key)"
+
+
+def good_free_agents(sync_playwright) -> list[str]:
+    """The three best running backs and receivers not on my team (keys). With no team holding them, each is a pickup in any
+    week's data, also after the other two are added. The players left over by the draft are not: some weeks one add ends them."""
+    with serve(DIST) as base, sync_playwright() as pw:
+        browser = _launch(pw)
+        page = browser.new_page()
+        page.route(lambda u: not u.startswith(base), lambda r: r.abort())
+        page.goto(f"{base}/waivers.html", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.controls() && DDF.engine.players().length > 100", timeout=180000)
+        mine = {p["key"] for p in league(spare=False)["teams"][0]["players"]}
+        free = [k for k in page.evaluate(BEST) if k not in mine][:3]
+        browser.close()
+    return free
+
+
+def spare_league(pos: str, free=()) -> dict:
+    """12 full rosters; mine has one spare kicker or defense. free: players (keys) no team holds."""
     lg = league(spare=False)
+    for t in lg["teams"]:
+        t["players"] = [p for p in t["players"] if p["key"] not in free]
     lg["teams"][0]["unmatched"].append({"line": SPARE[pos], "pos": pos, "team": "CHI", "key": f"x:{pos}:CHI", "reason": "kdef"})
     return lg
 
 
-SOURCES = {"saved": lambda pos: saved_script(spare_league(pos)), "pasted": lambda pos: seed_script(spare_league(pos))}
+SOURCES = {"saved": saved_script, "pasted": seed_script}
 
 
 class WaiverKDefDropTest(unittest.TestCase):
@@ -57,6 +78,7 @@ class WaiverKDefDropTest(unittest.TestCase):
             if not (DIST / page).exists():
                 raise _render_env.unavailable(f"dist/{page} is not built")
         cls.sync_playwright = staticmethod(sync_playwright)
+        cls.free = good_free_agents(sync_playwright)
 
     def setUp(self):
         self._pw = self.sync_playwright()
@@ -92,7 +114,7 @@ class WaiverKDefDropTest(unittest.TestCase):
             for source, script in SOURCES.items():
                 for pos, spare in SPARE.items():
                     with self.subTest(source=source, pos=pos):
-                        page = self._open(base, "waivers.html", script(pos))
+                        page = self._open(base, "waivers.html", script(spare_league(pos, self.free)))
                         before = page.evaluate(TEAM)
                         self.assertIn(spare, page.inner_text("#adds [data-pickup]"))
                         self.assertIn(f"Your roster: {len(before['names'])} players", before["line"], "the count holds kickers and defenses")
@@ -123,7 +145,7 @@ class WaiverKDefDropTest(unittest.TestCase):
         with serve(DIST) as base:
             for source, script in SOURCES.items():
                 with self.subTest(source=source):
-                    page = self._open(base, "waivers.html", script("DEF"))
+                    page = self._open(base, "waivers.html", script(spare_league("DEF", self.free)))
                     before = page.evaluate(TEAM)
                     add, drop = before["pickups"][0][:2]
                     owned = page.evaluate("() => DDF.league.current().teams[1].players[0].key")
@@ -143,7 +165,7 @@ class WaiverKDefDropTest(unittest.TestCase):
                     self.assertEqual(page.inner_text("#moves-status"), "That did not save. Try again.")
                     self.assertEqual(page.errors, [])
                     page.close()
-            page = self._open(base, "waivers.html", saved_script(spare_league("DEF"), with_ir))
+            page = self._open(base, "waivers.html", saved_script(spare_league("DEF", self.free), with_ir))
             before = page.evaluate(TEAM)
             page.click("#adds [data-add-move]")
             page.click("#confirm-yes")
@@ -158,7 +180,7 @@ class WaiverKDefDropTest(unittest.TestCase):
                 for pos, spare in SPARE.items():
                     for name, width in (("waivers.html", 1280), ("find.html", 375)):
                         with self.subTest(source=source, pos=pos, page=name):
-                            page = self._open(base, name, script(pos), width=width)
+                            page = self._open(base, name, script(spare_league(pos, self.free)), width=width)
                             card = page.locator(f"{PAGES[name]['cards']} [data-pickup]").first
                             self.assertTrue(card.get_attribute("data-drop").startswith("x:"))
                             gain = float(page.evaluate("n => (n === 'find.html' ? DDF.findPage.state.pickups : DDF.waiversPage.last()).results.find(r => r.drop).totalDelta", name))
@@ -183,7 +205,7 @@ class WaiverKDefDropTest(unittest.TestCase):
         with serve(DIST) as base:
             for source, script in SOURCES.items():
                 with self.subTest(source=source):
-                    page = self._open(base, "waivers.html", script("DEF"), include=False)
+                    page = self._open(base, "waivers.html", script(spare_league("DEF", self.free)), include=False)
                     card = page.locator("#adds [data-pickup]").first
                     drop = card.locator("b").nth(1).inner_text()
                     got = self._build(page, card.locator("a").evaluate("a => a.href"))

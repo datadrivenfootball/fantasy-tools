@@ -27,5 +27,9 @@ All four points of the review of #2846 reproduced on main (624e56adb).
   legacy links, view as; team engine parity, opportunity, unpriced roster; Build (any waivers, handoffs, parity, root pages,
   load, controls); search everyone; muse audit; public build, privacy and why; shard layout; league paste in node.
 - Fail with the same messages on main's build: `test_team_partners_estimates` (1), `test_jeg1571_qb_flex` (4).
+- GitHub's shard 2 failed on 70c991e4b: on the pinned data all three entered players were small gains at one position, so after one
+  add none was left ("No available player improves your starters or your bench right now", which is right). The tests here and in
+  `tests/test_waiver_kdef_drop.py` now leave the three best running backs and receivers off every other team, by the build's own
+  values. Both files pass on the pinned data (`tests/use_data_snapshot.py`) and on today's; the Undo test still fails on main's build.
 ### Claimed, not confirmed
 - The full gate, Safari and a real phone were not run.
