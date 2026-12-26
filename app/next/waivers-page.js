@@ -24,8 +24,10 @@
   function save() { try { DDF.state.set("available", {source: "list", players: W.players}); } catch (e) { /* this visit only */ } }
   function moves() { var m = DDF.state ? DDF.state.get("moves", []) : []; return Array.isArray(m) ? m : []; }
   function setMoves(list) {
-    if (DDF.league && DDF.league.setMoves) DDF.league.setMoves(list);
-    else { DDF.state.set("moves", list); if (DDF.league && DDF.league.refresh) DDF.league.refresh(); }
+    if (DDF.league && DDF.league.setMoves) return DDF.league.setMoves(list);
+    var kept = DDF.state.set("moves", list);
+    if (DDF.league && DDF.league.refresh) DDF.league.refresh();
+    return kept;
   }
   function myTeam() { return DDF.league && DDF.league.current() ? DDF.league.myTeam() : null; }
   function rosterNames() { var me = myTeam(); return me ? me.players.map(function (p) { return p.unpriced ? p.name : p.n; }) : []; }
@@ -56,7 +58,7 @@
     $("status-title").textContent = n ? n + " available player" + (n === 1 ? "" : "s") + " entered"
       : cand.entries.length ? cand.entries.length + " available players in your league" : "No available players entered";
     $("status-source").textContent = n ? "Your best adds are judged on this list." : cand.source === "link" ? "From your chat link." : cand.source === "league" ? "Everyone with a value who is on no roster in your league. Paste your league site's list to use it instead." : "";
-    var roster = rosterNames().length;
+    var roster = rosterNames().length + ((me && me.kdef) || []).length;   // JEG-2237: a paste keeps its kicker and defense lines apart
     $("roster-line").innerHTML = !cur ? 'Your league is not entered yet · <a href="connect.html">add it on Paste my league</a>'
       : me ? "Your roster: " + roster + ' players · <a href="connect.html">edit on Paste my league</a>' : 'Your team is not confirmed yet · <a href="setup.html">confirm your team</a>';
     $("list").innerHTML = W.players.map(function (p, i) { return "<li>" + esc(p.n) + (p.pos ? " <small>" + esc(p.pos) + "</small>" : "") + '<button type="button" data-remove="' + i + '" aria-label="Remove ' + esc(p.n) + '">✕</button></li>'; }).join("");
@@ -115,7 +117,7 @@
     var done = pending.name;
     pending = null;
     $("confirm-move").hidden = true;
-    setMoves(list);
+    if (!setMoves(list)) { render(); $("moves-status").textContent = "That did not save. Try again."; return; }   // JEG-2237
     W.players = W.players.filter(function (p) { return p.n !== done; });
     save();
     render();

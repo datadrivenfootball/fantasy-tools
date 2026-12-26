@@ -148,6 +148,11 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
   the active one is still needed.
 - Where they are held: a saved league or a link has them among `team.players`; a pasted league keeps them in
   `team.unmatched`, and `team.kdef` (`ddf-league.js`) lists the ones that hold a spot, read only when the box is checked.
+- Dropping one (JEG-2237): the move's `drop` is his `x:POS:name` or line key, and `ddf-league.js dropSpecial` takes out the
+  player entry or the line (`team.kdef` and `team.unmatched` both, so the open spots stay right). He leaves only when the add
+  joins. Moves are a layer in `ddf:moves` (sessionStorage); the saved or pasted league itself is never written.
+- Build a Trade lists no kicker or defense in My league, except the one a pickup link names (`KD` in `build-trade.js`), with no
+  value and never as the suggested drop.
 - The trade search's waiver comparison reads `teamPickups().all`, the pickups as before this rule, so the box changes no trade.
 
 ## Open roster spots: who holds one, and who gave the roster size (2026-12-24, JEG-1759 / JEG-2167 / JEG-2141)
