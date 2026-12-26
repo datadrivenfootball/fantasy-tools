@@ -248,6 +248,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fx = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
+  const ddf = v => fx(v) + (fx(v) === '—' ? '' : '<span class="dd-unit">\u202FDD</span>');   // JEG-1912: a DDF number with its DD unit; a dash has none
   const TIER_LABEL = {strong: 'Strong', average: 'Average', weak: 'Weak'};
   const SOURCE_LABEL = {link: 'From your chat', pasted: 'Pasted rosters', saved: 'Your saved league'};
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[n % 10] || 'th'));
@@ -289,8 +290,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     const L = DDF.league.lineup(mine);
     const row = table.find(r => r.index === mine.index);
     const n = table.length;
-    $('val-starter').textContent = fx(L.starterValue);
-    $('val-roster').textContent = fx(L.total);
+    $('val-starter').innerHTML = ddf(L.starterValue);
+    $('val-roster').innerHTML = ddf(L.total);
     $('rank-starter').textContent = row ? '#' + row.ranks.starter + ' of ' + n : '';
     $('rank-roster').textContent = row ? '#' + row.ranks.roster + ' of ' + n : '';
     $('sub-starter').textContent = 'DDF value · ' + plural(L.starters.length, 'offense starter');
@@ -303,12 +304,12 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     const mineTiers = tiers.teams.find(t => t.index === mine.index);
     const rows = Object.keys(POS_LABEL).filter(p => mineTiers && mineTiers.positions[p]).map(p => {
       const x = mineTiers.positions[p];
-      const names = x.players.map(r => esc(last(r.n)) + ' ' + fx(r.ddf)).join(' · ') + (x.empty ? (x.players.length ? ' · ' : '') + plural(x.empty, 'empty slot') : '');
-      if (x.ratio === null) return `<tr><th scope="row"><span class="posname">${p}</span><span class="players">${names || 'No starter'}</span></th><td class="num">${fx(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track neutral" aria-hidden="true"></span><span><b class="tier none">No tier</b><span class="pct">No league median yet</span></span></div></td></tr>`;
+      const names = x.players.map(r => esc(last(r.n)) + ' ' + ddf(r.ddf)).join(' · ') + (x.empty ? (x.players.length ? ' · ' : '') + plural(x.empty, 'empty slot') : '');
+      if (x.ratio === null) return `<tr><th scope="row"><span class="posname">${p}</span><span class="players">${names || 'No starter'}</span></th><td class="num">${ddf(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track neutral" aria-hidden="true"></span><span><b class="tier none">No tier</b><span class="pct">No league median yet</span></span></div></td></tr>`;
       const width = Math.min(x.ratio / 1.25, 1) * 100;
-      return `<tr data-pos="${p}" data-tier="${x.tier}"><th scope="row"><span class="posname">${p}</span><span class="players">${names}</span></th><td class="num">${fx(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track" aria-hidden="true"><i class="fill ${x.tier}" data-grow="x" style="width:${width.toFixed(1)}%"></i><i class="median"></i></span><span><b class="tier ${x.tier}">${TIER_LABEL[x.tier]}</b><span class="pct">${Math.round(x.ratio * 100)}% of league median</span></span></div></td></tr>`;
+      return `<tr data-pos="${p}" data-tier="${x.tier}"><th scope="row"><span class="posname">${p}</span><span class="players">${names}</span></th><td class="num">${ddf(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track" aria-hidden="true"><i class="fill ${x.tier}" data-grow="x" style="width:${width.toFixed(1)}%"></i><i class="median"></i></span><span><b class="tier ${x.tier}">${TIER_LABEL[x.tier]}</b><span class="pct">${Math.round(x.ratio * 100)}% of league median</span></span></div></td></tr>`;
     });
-    const bench = L.bench.length ? `<tr><th scope="row"><span class="posname">Bench</span><span class="players full">${L.bench.map(r => esc(r.n) + ' ' + fx(r.ddf)).join(' · ')}</span></th><td class="num">${fx(L.benchValue)}</td><td class="strength-cell"><span class="pct">Not in the best lineup</span></td></tr>` : '';
+    const bench = L.bench.length ? `<tr><th scope="row"><span class="posname">Bench</span><span class="players full">${L.bench.map(r => esc(r.n) + ' ' + ddf(r.ddf)).join(' · ')}</span></th><td class="num">${ddf(L.benchValue)}</td><td class="strength-cell"><span class="pct">Not in the best lineup</span></td></tr>` : '';
     const np = L.unpriced.length ? `<tr><th scope="row"><span class="posname">Not priced</span><span class="players full">${L.unpriced.map(p => esc(p.name) + (p.pos ? ' (' + esc(p.pos) + ')' : '')).join(' · ')}</span></th><td class="num">${NP}</td><td class="strength-cell"><span class="pct">Not counted</span></td></tr>` : '';
     document.querySelector('#pos-grid tbody').innerHTML = rows.join('') + bench + np;
     if (DDF.growBars) DDF.growBars();
@@ -392,8 +393,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
       }
       const wvText = !window.TradeValueWaivers || o.reason === 'unsized' ? '' : !o.candidates ? 'Waivers: no available players to check yet. Add them on the Waivers page.'
         : !o.waiver || o.waiver.gain <= 0.05 ? 'Waivers: nothing available beats your bench right now.'
-        : o.waiversEmpty ? `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} value, within the normal noise of the values.`
-        : o.source === 'waiver' ? '' : `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} value, less than the trade.`;
+        : o.waiversEmpty ? `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} DD value, within the normal noise of the values.`
+        : o.source === 'waiver' ? '' : `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} DD value, less than the trade.`;
       wv.textContent = wvText; wv.hidden = !wvText;
       if (o.skipped > 0 || o.held > 0) line.insertAdjacentHTML('beforeend', ` <span class="opp-note">Teams you skipped on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations.</span>`);
     }, e => { console.error(e); if (run === oppRun) tier.textContent = 'Your best move could not be sized here.'; });
@@ -426,7 +427,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     /*<private>*/if (r.analystHeld && key.startsWith('analyst')) return '';/*</private>*/
     const max = Math.max(...table.map(x => x[key]).filter(v => isFinite(v)), 1);
     const t = r.tiers[key];
-    return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${fx(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
+    return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${(key === 'starter' || key === 'roster' ? ddf : fx)(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
   }
   function renderTable() {
     /*<private>*/showAnalyst();/*</private>*/
@@ -448,7 +449,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     ov.innerHTML = `<h3>${esc(r.name)} overview</h3><p class="team-context">${esc(r.name)} ranks <strong>${ordinal(r.ranks.roster)}</strong> in roster value and <strong>${ordinal(r.ranks.starter)}</strong> in starter value on DDF${r.analystHeld ? '' : ` (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts)`}.</p>
 <div><h3>Strong at</h3><p>${by('strong').join(', ') || 'No position at 110% or more of the league median'}</p></div>
 <div><h3>Thin at</h3><p>${by('weak').join(', ') || 'No position under 90% of the league median'}</p></div>
-<div><h3>Starters</h3><p>${L.starters.map(p => esc(p.n) + ' ' + fx(p.ddf)).join(' · ') || 'None priced'}</p></div>`;
+<div><h3>Starters</h3><p>${L.starters.map(p => esc(p.n) + ' ' + ddf(p.ddf)).join(' · ') || 'None priced'}</p></div>`;
     ov.hidden = false;
   }
 

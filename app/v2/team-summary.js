@@ -230,7 +230,7 @@
       const under = depth ? depth.under : [];
       const shape = [over.length ? `over at ${listJoin(over)}` : "", under.length ? `under at ${listJoin(under)}` : ""].filter(Boolean).join(", ");
       const mkt = t.market ? `, ${money(t.market.starterValue)} charts` : "";
-      return `${subject ? "Your team" : t.name}: starters ${money(t.fund.starterValue)} DD${mkt}.${shape ? ` ${shape[0].toUpperCase()}${shape.slice(1)}.` : ""}`;
+      return `${subject ? "Your team" : t.name}: starters ${money(t.fund.starterValue)} DD DDF${mkt}.${shape ? ` ${shape[0].toUpperCase()}${shape.slice(1)}.` : ""}`;
     }
     if (mine) {
       const f = mine.rank.fund;

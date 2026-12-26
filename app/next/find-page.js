@@ -447,7 +447,7 @@
     /*<private>*/if (none && yoursOff()) none = notAvailable(B.you) + " this week, so pickups can’t be judged.";/*</private>*/
     var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
     note.textContent = loosenedText + (below.length && min > 0
-      ? below.length + (below.length === 1 ? " more pickup sits" : " more pickups sit") + " below the " + min + "-point bar: " + below.slice(0, 3).map(function (e) { return e.r.name + " (" + shown(e.gain) + ")"; }).join(", ") + (below.length > 3 ? " and more" : "") + ". Lower the minimum gain to see " + (below.length === 1 ? "it" : "them") + "."
+      ? below.length + (below.length === 1 ? " more pickup sits" : " more pickups sit") + " below the " + min + "-point bar: " + below.slice(0, 3).map(function (e) { return e.r.name + " (" + shown(e.gain) + (B.you === "DDF" ? " DD" : "") + ")"; }).join(", ") + (below.length > 3 ? " and more" : "") + ". Lower the minimum gain to see " + (below.length === 1 ? "it" : "them") + "."
       : none);
     note.dataset.loosened = picked.loosened ? "1" : "";
     var src = S.available ? S.available.source : null;

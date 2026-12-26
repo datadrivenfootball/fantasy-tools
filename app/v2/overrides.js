@@ -59,6 +59,9 @@
 
   const $ = id => document.getElementById(id);
   const finite = v => typeof v === "number" && Number.isFinite(v);
+  // JEG-1912: the DD unit (v2.css) after a DDF number, nothing after a dash
+  const ddMark = v => (finite(v) ? el("span", {class: "v2-dd-suf"}) : null);
+  const ddCell = v => el("td", {class: "num"}, [el("span", {text: fmt(v)}), ddMark(v)]);
   const fmt = v => (finite(v) ? (Math.abs(v) < 0.05 ? "0.0" : v.toFixed(1).replace("-", "−")) : "—");
   const signed = v => (finite(v) ? (Math.abs(v) < 0.05 ? "0.0" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1)) : "—");
   const round1 = v => Math.round(v * 10) / 10;
@@ -779,7 +782,7 @@
         list.append(el("li", {role: "option"}, [el("button", {type: "button", class: "v2-ov-hit",
           onclick: () => { select(row.player_key, row.name); }}, [
           el("span", {class: "v2-ov-hit-name", text: row.name}),
-          el("span", {class: "v2-ov-hit-meta", text: `${row.pos}${row.team ? " · " + row.team : ""} · DDF ${fmt(v)} DD${S.values[row.player_key] !== undefined ? " (yours)" : ""}`})])]));
+          el("span", {class: "v2-ov-hit-meta", text: `${row.pos}${row.team ? " · " + row.team : ""} · DDF ${fmt(v)}${finite(v) ? " DD" : ""}${S.values[row.player_key] !== undefined ? " (yours)" : ""}`})])]));
       });
     };
     input.addEventListener("input", fill);
@@ -942,11 +945,11 @@
           onclick: () => select(r.player_key, r.name)}),
           r.valueOverride !== null && r.valueOverride !== undefined ? el("span", {class: "v2-ov-mark", text: " yours"}) : null]),
         el("td", {text: r.pos}), el("td", {text: r.team || ""}),
-        el("td", {class: "num", "data-source": "ddf_value", text: fmt(r.values.ddf_value)}),
+        ddCell(r.values.ddf_value),
         el("td", {class: "num", text: signed(r.values.ddf_value - S.draft)})]));
       above.forEach(add);
       body.append(el("tr", {class: "v2-ov-self"}, [el("td", {text: `${row.name} (your value)`}), el("td", {text: row.pos}),
-        el("td", {text: row.team || ""}), el("td", {class: "num", "data-source": "ddf_value", text: fmt(S.draft)}), el("td", {class: "num", text: ""})]));
+        el("td", {text: row.team || ""}), ddCell(S.draft), el("td", {class: "num", text: ""})]));
       below.forEach(add);
       tbl.append(body);
       return tbl;
@@ -1067,14 +1070,14 @@
       .sort((a, b) => (b.effective || 0) - (a.effective || 0))
       .forEach(({key, row, effective}) => {
         const model = modelValue(row);
-        const yours = el("td", {class: "num v2-ov-yours-cell", "data-source": "ddf_value"}, [el("span", {text: fmt(effective)})]);
+        const yours = el("td", {class: "num v2-ov-yours-cell"}, [el("span", {text: fmt(effective)}), ddMark(effective)]);
         // JEG-1059: the badge that says the reader set this value.
         const badge = flag(row);
         if (badge) yours.append(badge);
         body.append(el("tr", {class: key === S.selected ? "is-selected" : null}, [
           el("td", {}, [el("button", {type: "button", class: "v2-ov-link", text: row ? row.name : (S.names[key] || `Player ${key}`), onclick: () => select(key, row && row.name)})]),
           el("td", {text: row ? row.pos : ""}),
-          el("td", {class: "num", "data-source": "ddf_value", text: fmt(model)}),
+          ddCell(model),
           yours,
           el("td", {class: "num", text: finite(model) && finite(effective) ? signed(effective - model) : "—"}),
           el("td", {}, [el("button", {type: "button", class: "v2-ov-link", text: "Remove", "aria-label": `Remove override for ${row ? row.name : key}`,

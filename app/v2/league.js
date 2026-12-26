@@ -1067,7 +1067,9 @@
     const alt = basis === "market" ? "fund" : "market";
     const ids = ["rank", "team", "rosterF", "starterF", "benchF", "rosterM", "starterM", "benchM", "altRank", "projRank", "disagree", "under", "over"];
     const thead = el("thead", {}, el("tr", {}, ...ids.map(id => sortTh(id, cols, state, onSort))));
-    const num = (v, extra) => el("td", {class: "num", ...(extra || {})}, v === null || v === undefined ? "—" : money(v));
+    // dd: a DDF number carries the DD unit (v2.css), an empty one stays a plain dash (JEG-1912)
+    const num = (v, {dd, ...extra} = {}) => (v === null || v === undefined ? el("td", {class: "num", ...extra}, "—")
+      : el("td", {class: "num", ...extra}, money(v), dd ? el("span", {class: "v2-dd-suf"}) : null));
     const tbodies = rows.map(t => {
       const none = !t.hasRoster;
       const mark = t.isMine ? "★ " : "";
@@ -1078,7 +1080,7 @@
       const main = el("tr", {class: "v2-lg-main", "data-team-id": t.id, "data-mine": String(t.isMine)},
         el("td", {class: "num", "data-cell": "rank"}, rk),
         el("th", {scope: "row"}, mark, t.name, t.partial ? el("span", {class: "v2-meta", text: " (partial)"}) : null, none ? el("span", {class: "v2-meta", text: " No roster entered"}) : null),
-        num(t.fund && t.fund.rosterValue, {"data-cell": "rosterF", "data-source": "ddf_value"}), num(t.fund && t.fund.starterValue, {"data-cell": "starterF", "data-source": "ddf_value"}), num(t.fund && t.fund.benchValue, {"data-cell": "benchF", "data-source": "ddf_value"}),
+        num(t.fund && t.fund.rosterValue, {"data-cell": "rosterF", dd: true}), num(t.fund && t.fund.starterValue, {"data-cell": "starterF", dd: true}), num(t.fund && t.fund.benchValue, {"data-cell": "benchF", dd: true}),
         num(t.market && t.market.rosterValue, {"data-cell": "rosterM"}), num(t.market && t.market.starterValue, {"data-cell": "starterM"}), num(t.market && t.market.benchValue, {"data-cell": "benchM"}),
         el("td", {class: "num", "data-cell": "altRank"}, same ? "=" : altText),
         el("td", {class: "num", "data-cell": "projRank"}, rankText(t.rank.proj, ranked)),

@@ -470,6 +470,13 @@
     return info;
   }
   // JEG-912: a rounding residue never shows a sign ("-0.0" is "0.0").
+  // JEG-1912: the DD unit (v2.css) after a DDF number. Nothing for another source or a missing value.
+  function appendDdUnit(node, v, key) {
+    if (!Number.isFinite(v) || !isDdfKey(key)) return;
+    const unit = document.createElement("span");
+    unit.className = "v2-dd-suf";
+    node.appendChild(unit);
+  }
   const fmt = v => { if (!Number.isFinite(v)) return "—"; const text = v.toFixed(1); return text === "-0.0" ? "0.0" : text.replace("-", "−"); };
 
   // JEG-502 (Jeremy, 2026-10-09): every active NFL player is searchable. A player no source
@@ -1979,6 +1986,7 @@
         if (col.cls === "num") {
           if (Number.isFinite(v)) {
             td.textContent = fmt(v);
+            appendDdUnit(td, v, col.source);
             appendLowConfidence(td, row, col.source);
             // JEG-1059: the badge next to the value the reader set (our DDF Value only).
             if (col.source === DDF_KEY) appendOverrideFlag(td, row);
@@ -2156,6 +2164,7 @@
     const v = row.values[key];
     if (Number.isFinite(v)) {
       big.textContent = fmt(v);
+      appendDdUnit(big, v, key);
       appendLowConfidence(big, row, key);
       // JEG-1059: the badge next to the value the reader set.
       if (key === DDF_KEY) appendOverrideFlag(big, row);
@@ -2300,6 +2309,7 @@
       td.className = "num";
       td.dataset.source = item.key;
       td.textContent = fmt(value);
+      appendDdUnit(td, value, item.key);
       appendLowConfidence(td, row, item.key);
       // JEG-1059: the badge on our composite, which is the value the reader set.
       if (ddf && item.key === DDF_KEY) appendOverrideFlag(td, row);
@@ -5614,7 +5624,7 @@
         line.append(document.createTextNode(`${row.name} `));
         if (Number.isFinite(v)) {
           const b = document.createElement("b");
-          b.textContent = fmt(v) + (result.key === DDF_KEY ? " DD" : "");
+          b.textContent = fmt(v) + (isDdfKey(result.key) ? " DD" : "");
           line.appendChild(b);
           appendLowConfidence(line, row, result.key);
           // JEG-1059: the badge next to the value the reader set.
@@ -5626,7 +5636,7 @@
       });
       const t = document.createElement("p");
       t.className = "v2-cbreak-total";
-      t.textContent = total === null ? "Total: incomplete" : `Total ${fmt(total)}${result.key === DDF_KEY ? " DD" : ""}`;
+      t.textContent = total === null ? "Total: incomplete" : `Total ${fmt(total)}${isDdfKey(result.key) ? " DD" : ""}`;
       col.appendChild(t);
       grid.appendChild(col);
     });
@@ -5634,7 +5644,7 @@
     sum.className = `v2-cbreak-net ${result.net === null ? "" : netLabel(result.net).cls}`;
     sum.textContent = result.net === null
       ? "Receive − give: incomplete. A missing value is never counted as zero."
-      : `Receive − give = ${fmtGap(result.net)}${result.key === DDF_KEY ? " DD" : ""} ${sourceMeta(result.key).method === "vorp" ? "value above waivers points" : "trade-value points"}`;
+      : `Receive − give = ${fmtGap(result.net)}${isDdfKey(result.key) ? " DD" : ""} ${sourceMeta(result.key).method === "vorp" ? "value above waivers points" : "trade-value points"}`;
     td.append(grid, sum);
     tr.appendChild(td);
     return tr;
@@ -5862,9 +5872,12 @@
         net.appendChild(node);
       } else {
         give.textContent = fmt(result.give);
+        appendDdUnit(give, result.give, result.key);
         get.textContent = fmt(result.receive);
+        appendDdUnit(get, result.receive, result.key);
         const n = netLabel(result.net);
         net.append(document.createTextNode(n.text));
+        appendDdUnit(net, result.net, result.key);
         const why = document.createElement("span");
         why.className = `delta ${n.cls}`;
         why.textContent = n.label;

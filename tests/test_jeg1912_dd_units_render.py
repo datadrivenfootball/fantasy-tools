@@ -5,19 +5,27 @@ Decisions (Jeremy):
 - 2026-12-14, caption A, once in each page header: "DDF value, worth $1 per DD of a $200 draft budget",
   with hover on DD: "1 DD = $1 of a $200 draft budget".
 
-Checks (no browser needed — static HTML/CSS/JS source):
-1. Each next-app HTML page has exactly one .ddf-dd-caption with the correct text and abbr title.
-2. app/next/styles.css has the ::after DD rule.
-3. app/draft/index.html has the caption; app/draft/draft.css has the .ddf-dd-caption rule.
-4. app/v2/shell.html has the .v2-dd-caption; app/v2/v2.css has the .v2-dd-caption rule.
-5. The JS files that surface DDF values include " DD" in the right places (spot-check).
-6. No DD suffix appears in contexts that must stay numeric (data-trade-value attr, aria-label for numeric fields).
+Checks:
+1. The caption is once in each page header (static).
+2. In a browser with a seeded league: every DDF number on Pick players, Team, Trading partners, Waivers, Trade & Waiver
+   Recommendations and Build a Trade has the unit, and no analyst chart number and no dash has it.
+3. The rules in Node: the lineup blocks and the Waivers sentences have the unit on DDF Value only.
+4. The word "DDF" stays where it was; the unit is added to it.
+5. The v2 pages mark numbers only: an empty cell gets no unit.
 """
 from __future__ import annotations
 
-import re
+import json
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
+
+from tests import _render_env
+from tests._dist_server import DIST, serve
+from tests._served_weeks import route_pinned_weeks
+from tests.test_team_engine_parity import APPLY, READY, seed_script, seeded_league
+from tests.test_waivers_views import PAYLOAD, WAIVERS_JS, node
 
 REPO = Path(__file__).resolve().parents[1]
 NEXT = REPO / "app" / "next"
@@ -65,12 +73,6 @@ class DdCaptionHtml(unittest.TestCase):
 class DdCaptionCss(unittest.TestCase):
     """styles.css and draft.css define .ddf-dd-caption."""
 
-    def test_next_styles_has_dd_after_rule(self):
-        css = (NEXT / "styles.css").read_text(encoding="utf-8")
-        self.assertIn('.ddf-dd-caption', css)
-        # The ::after rule for table cells
-        self.assertIn('content:"\\202FDD"', css.replace(' ', '').replace('"\\202F', '"\\202F'))
-
     def test_next_styles_has_ddf_dd_caption_abbr(self):
         css = (NEXT / "styles.css").read_text(encoding="utf-8")
         self.assertIn('.ddf-dd-caption abbr', css)
@@ -82,7 +84,6 @@ class DdCaptionCss(unittest.TestCase):
     def test_v2_css_has_v2_dd_caption(self):
         css = (V2 / "v2.css").read_text(encoding="utf-8")
         self.assertIn('.v2-dd-caption', css)
-        self.assertIn('.v2-dd-suf', css)
 
 
 class DdCaptionDraft(unittest.TestCase):
@@ -109,40 +110,162 @@ class DdV2Caption(unittest.TestCase):
                       if 'ddf-dd-caption' in CAPTION_INNER else CAPTION_INNER, html)
 
 
-class DdJsSpotCheck(unittest.TestCase):
-    """Spot-check JS files for DD suffix in DDF value display contexts."""
+LINEUP = r"""
+global.window = {}; require(process.argv[1]);
+const p = (name, value, tag) => ({name, pos: 'RB', value, tag});
+const lineup = key => ({key, before: 10, after: 14, delta: 4, flags: [], extra: [], moves: {in: [], out: []},
+  rows: [{slot: 'RB', changed: true, before: p('Out', 6), after: p('In', 10, 'arrives')}, {slot: 'WR', changed: false, before: p('Same', 4), after: p('Same', 4)},
+    {slot: 'TE', changed: true, before: p('None', null), after: p('Nil', null)}],
+  bench: {left: [], joined: [], valueBefore: 1, valueAfter: 2, after: [p('Ben', 2)]}});
+const L = window.DDFLineup, out = {};
+['ddf_value', 'chart_avg', 'fantasycalc', 'espn'].forEach(key => { const t = lineup(key), o = {who: 'you', title: 'T', basis: 'DDF'};
+  out[key] = [L.html(t, {...o, size: 'line'}), L.html(t, {...o, size: 'full'}), L.html(t, {...o, size: 'changes'}), L.summary(t, o)].map(h => h.replace(/<[^>]+>/g, '')); });
+console.log(JSON.stringify(out));
+"""
 
-    def test_find_page_trade_value_dd(self):
-        js = (NEXT / "find-page.js").read_text(encoding="utf-8")
-        self.assertIn('B.you === "DDF" ? " DD" : ""', js)
+WAIVERS = """
+const out = {};
+['ddf', 'basis', 'projections', 'market', 'src:fantasycalc', 'src:espn'].forEach(id => {
+  const r = W.evaluateAll(ctxFor(id), mine, cands);
+  out[id] = r.results.filter(x => x.totalDelta !== null).map(x => x.reason).concat(r.headline.text, r.combos.map(c => c.text));
+});
+return out;
+"""
 
-    def test_ddf_opportunity_dd(self):
-        js = (NEXT / "ddf-opportunity.js").read_text(encoding="utf-8")
-        self.assertIn('" DD value (', js)
 
-    def test_build_trade_matchrow_dd(self):
-        js = (NEXT / "build-trade.js").read_text(encoding="utf-8")
-        # matchRow should use '+ \' DD\'' not 'DDF '
-        self.assertIn("' DD'", js)
+class DdRules(unittest.TestCase):
+    """The unit is for DDF Value only, whatever the label beside the number says."""
 
-    def test_v2_v2js_dd(self):
-        js = (V2 / "v2.js").read_text(encoding="utf-8")
-        self.assertIn('result.key === DDF_KEY ? " DD" : ""', js)
+    def test_lineup_blocks(self):
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        got = json.loads(subprocess.run(["node", "-e", LINEUP, str(NEXT / "ddf-lineup.js")], check=True, capture_output=True, text=True).stdout)
+        for size in got.pop("ddf_value"):
+            self.assertIn("4.0 DD", size)
+            self.assertNotIn("— DD", size)
+        for key, sizes in got.items():
+            for size in sizes:
+                self.assertNotIn("DD", size.replace("DDF", ""), key)
 
-    def test_v2_waivers_dd(self):
-        js = (V2 / "waivers.js").read_text(encoding="utf-8")
-        self.assertIn('DD starter value', js)
+    def test_waivers_sentences(self):
+        got = node(WAIVERS_JS, WAIVERS, PAYLOAD)
+        for line in got.pop("ddf"):
+            self.assertIn(" DD", line.replace("DDF", ""))
+        for view, lines in got.items():
+            self.assertTrue(lines, view)
+            for line in lines:
+                self.assertNotIn(" DD", line.replace("DDF", ""), view)
 
-    def test_no_dd_suffix_on_data_trade_value_attr(self):
-        """data-trade-value= captures a machine-readable number; DD suffix must not bleed into it."""
-        js = (NEXT / "find-page.js").read_text(encoding="utf-8")
-        # The attr value ends at the closing " before > — verify the DD suffix only appears after
-        # the closing " of data-trade-value, not inside it.
-        # The pattern should be: data-trade-value="' + shown(t.edge) + '">' + shown(t.edge) + (... DD ...)
-        self.assertIn('data-trade-value="\'', js)
-        # DD suffix must not appear inside the attribute value (between data-trade-value=" and the next ")
-        attr_val_match = re.search(r'data-trade-value="[^"]*" DD', js)
-        self.assertIsNone(attr_val_match, "DD suffix leaked into data-trade-value attribute value")
+    def test_the_ddf_label_stays(self):
+        build = (NEXT / "build-trade.js").read_text(encoding="utf-8")
+        self.assertEqual(build.count("'DDF ' + p.ddf.toFixed(2) + ' DD'"), 2)
+        self.assertIn("starters ${money(t.fund.starterValue)} DD DDF${mkt}", (V2 / "team-summary.js").read_text(encoding="utf-8"))
+
+
+# A number with its unit ("12.3 DD"), or a dash. TEXT reads what a selector's elements show.
+WITH_UNIT = r"^[+\u2212\u00b1]?\d+\.\d+[\s\u202f]DD$"
+TEXT = "s => [...document.querySelectorAll(s)].map(e => e.textContent.trim())"
+SET = "([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', {bubbles: true})); }"
+
+
+class DdRender(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        _render_env.ensure_built()
+        cls.league = seeded_league()
+        del cls.league["teams"][0]["players"][1:3]   # two good players are available, so there are pickups
+        cls._serve = serve(DIST)
+        cls.base = cls._serve.__enter__()
+        cls.addClassCleanup(cls._serve.__exit__, None, None, None)
+        cls._pw = sync_playwright().start()
+        cls.addClassCleanup(cls._pw.stop)
+        cls.browser = cls._pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable())
+        cls.addClassCleanup(cls.browser.close)
+
+    def open(self, name, league=True):
+        page = self.browser.new_page(viewport={"width": 390, "height": 844})
+        self.addCleanup(page.close)
+        page.route(lambda u: not u.startswith(self.base), lambda r: r.abort())
+        route_pinned_weeks(page, DIST)
+        page.add_init_script(seed_script(self.league if league else None))
+        page.goto(f"{self.base}/{name}", wait_until="load", timeout=60000)
+        if league:
+            page.wait_for_function(READY, timeout=60000)
+            page.evaluate(APPLY, ["ppr", 12, False])
+        return page
+
+    def check(self, page, selector, unit=True):
+        got = [t for t in page.evaluate(TEXT, selector) if t != "—"]
+        self.assertTrue(got, f"{selector}: no number to check")
+        for text in got:
+            (self.assertRegex if unit else self.assertNotRegex)(text, WITH_UNIT if unit else "DD(?!F)", selector)
+        return got
+
+    def fits(self, page):
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+
+    def test_pick_players(self):
+        page = self.open("explore.html")
+        self.check(page, "#roster-rows td.ddf")
+        self.assertFalse([t for t in page.evaluate(TEXT, "#roster-rows td.mkt") if "DD" in t])
+        self.fits(page)
+
+    def test_team(self):
+        page = self.open("team.html")
+        self.check(page, "#val-starter, #val-roster, #pos-grid tr[data-pos] td.num, #league-rows td:nth-child(2) .cell > span")
+        lines = page.evaluate("() => [...document.querySelectorAll('#val-starter, #val-roster')].map(e => e.getClientRects()[0].height / parseFloat(getComputedStyle(e).fontSize))")
+        self.assertTrue(all(n < 2 for n in lines), f"a total and its unit are on two lines: {lines}")
+        self.fits(page)
+
+    def test_partners(self):
+        page = self.open("partners.html")
+        self.check(page, "[data-v=ddf]")
+        self.assertFalse([t for t in page.evaluate(TEXT, "[data-v=analyst], [data-v=live]") if "DD" in t])
+        self.fits(page)
+
+    def test_waivers(self):
+        page = self.open("waivers.html")
+        page.wait_for_selector("#adds [data-pickup]", timeout=60000)
+        self.check(page, "#adds .wa-gain b")
+        self.fits(page)
+
+    def test_recommendations_follow_your_valuation(self):
+        page = self.open("find.html")
+        page.wait_for_selector("#pickup-cards [data-pickup]", state="attached", timeout=60000)
+        self.check(page, "#pickup-cards .gain")
+        page.evaluate(SET, ["your-valuation", "FantasyCalc"])
+        page.wait_for_function("() => { const e = document.querySelector('#pickup-cards .pk-gain small'); return e && e.textContent.includes('FantasyCalc'); }", timeout=60000)
+        self.check(page, "#pickup-cards .gain", unit=False)
+
+    def test_build_a_trade(self):
+        give, get = (self.league["teams"][i]["players"][0]["name"].replace(" ", "%20") for i in (0, 1))
+        page = self.open(f"build.html?mode=league&partner=Team%2002&give={give}&get={get}")
+        page.wait_for_selector("[data-lineup-sum=you] .lu-d", timeout=60000)
+        self.check(page, "#give-picker tr[data-key] td.number:nth-child(3)")
+        self.assertFalse([t for t in page.evaluate(TEXT, "#give-picker tr[data-key] td.number:nth-child(4)") if "DD" in t])
+        self.check(page, "[data-lineup-sum=you] .lu-d")
+        page.evaluate(SET, ["your-valuation", "FantasyCalc"])
+        page.wait_for_function("() => document.querySelector('[data-lineup-sum=you]').textContent.includes('FantasyCalc')", timeout=60000)
+        self.check(page, "[data-lineup-sum=you], [data-lineup-side=you]", unit=False)
+        self.fits(page)
+
+    def test_v2_marks_numbers_only(self):
+        page = self.open("v2-app.html", league=False)
+        page.wait_for_selector("td.num[data-source=ddf_value]", state="attached", timeout=60000)
+        bad = page.evaluate(r"""() => [...document.querySelectorAll('td.num[data-source^=ddf_value]')].filter(td => {
+          const mark = td.querySelector('.v2-dd-suf'), number = /^\d/.test(td.textContent);
+          return Boolean(mark) !== number || (mark && !getComputedStyle(mark, '::after').content.includes('DD')); }).length""")
+        self.assertEqual(bad, 0)
+        # A dash or a blank in a DDF cell, on every kind of element the unit was once drawn on.
+        drawn = page.evaluate("""() => { const box = document.createElement('div'); document.body.append(box);
+          box.innerHTML = '<table><tr data-source="ddf_value"><td class="num" data-source="ddf_value">—</td><td class="num" data-source="ddf_value"></td>'
+            + '<td data-col="give">—</td><td data-col="receive">—</td><td data-col="net">—</td></tr></table><p class="v2-dhero-value" data-source="ddf_value">—</p>';
+          return [...box.querySelectorAll('td, p')].map(e => getComputedStyle(e, '::after').content); }""")
+        self.assertEqual(set(drawn), {"none"})
 
 
 if __name__ == "__main__":

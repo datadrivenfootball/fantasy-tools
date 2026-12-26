@@ -343,8 +343,12 @@ class DraftPage(unittest.TestCase):
         self.assertIn("$44 spent · $156 left", page.inner_text("#r-money"))
         self.assertTrue(page.is_visible("#r-open"))
         self.assertTrue(page.is_visible("#r-byes"))
-        self.assertGreater(float(page.inner_text("#r-roster-value")), 0)
-        self.assertGreaterEqual(float(page.inner_text("#r-roster-value")), float(page.inner_text("#r-starter-value")))
+        def ddf(selector):   # "123.4 DD": the number and its unit (JEG-1912)
+            text = page.inner_text(selector)
+            self.assertRegex(text, r"^\d+\.\d\s*DD$")
+            return float(text[:-2])
+        self.assertGreater(ddf("#r-roster-value"), 0)
+        self.assertGreaterEqual(ddf("#r-roster-value"), ddf("#r-starter-value"))
 
     def test_league_id_import_and_paste_fallback(self):
         if not (ROOT / "app" / "draft" / "draft-league.js").exists():

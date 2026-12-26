@@ -127,6 +127,7 @@ body.explore tr.prow.held :is(.vbar,.pdot){opacity:.4}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
+const ddf = v => fx(v) + (fx(v) === '—' ? '' : '<span class="dd-unit">\u202FDD</span>');   // JEG-1912: a DDF number with its DD unit; a dash has none
 const next = $('continue');
 let rows = [], noRows = '';   // noRows: why there are no players, for the Continue button
 function ddfGate(btns,ok,reason,rid){
@@ -190,7 +191,7 @@ function render(c) {
   const row = p => {
     const a = avg.get(p.key), prem = ctx.premium.has(p.key);
     const st = strategyFor(p, ctx);
-    return `<tr class="prow" data-key="${esc(p.key)}"><td class="pl"><span class="nm">${esc(p.n)}</span><span class="pos-m">${p.pos}</span><span class="vbar" aria-hidden="true"><i data-grow class="p-${p.pos}" style="width:${((p.ddf || 0) / max * 100).toFixed(1)}%"></i></span><small class="strat-m">${st}</small></td><td class="pcol"><span class="pdot p-${p.pos}"></span>${p.pos}</td><td class="num ddf">${fx(p.ddf)}</td><td class="num mkt">${fx(a)}${prem ? ' <span class="prem" title="Analyst charts rate this player above DDF value" aria-label="analyst premium">&#9650;</span>' : ''}</td><td class="strat">${st}</td><td class="tg"><label class="sw"><input type="checkbox"${held.has(p.key) ? '' : ' checked'} aria-label="Evaluate trades for ${esc(p.n)}"><span class="trk" aria-hidden="true"></span><span class="swt">Evaluate</span></label></td></tr>`;
+    return `<tr class="prow" data-key="${esc(p.key)}"><td class="pl"><span class="nm">${esc(p.n)}</span><span class="pos-m">${p.pos}</span><span class="vbar" aria-hidden="true"><i data-grow class="p-${p.pos}" style="width:${((p.ddf || 0) / max * 100).toFixed(1)}%"></i></span><small class="strat-m">${st}</small></td><td class="pcol"><span class="pdot p-${p.pos}"></span>${p.pos}</td><td class="num ddf">${ddf(p.ddf)}</td><td class="num mkt">${fx(a)}${prem ? ' <span class="prem" title="Analyst charts rate this player above DDF value" aria-label="analyst premium">&#9650;</span>' : ''}</td><td class="strat">${st}</td><td class="tg"><label class="sw"><input type="checkbox"${held.has(p.key) ? '' : ' checked'} aria-label="Evaluate trades for ${esc(p.n)}"><span class="trk" aria-hidden="true"></span><span class="swt">Evaluate</span></label></td></tr>`;
   };
   const others = priced.filter(p => !L.starters.includes(p));
   body.innerHTML = `<tr class="roster-section rs-start"><th colspan="6" scope="rowgroup">OFFENSE STARTERS <b>${L.starters.length}</b></th></tr>` + L.starters.map(row).join('')

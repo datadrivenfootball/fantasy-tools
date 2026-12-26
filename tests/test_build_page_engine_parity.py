@@ -70,7 +70,7 @@ READ_JS = r"""([give, get]) => {
   document.querySelectorAll('#give-picker tr[data-key], #get-picker tr[data-key]').forEach(tr => {
     const r = rows.get(tr.dataset.key), td = tr.querySelectorAll('td');
     const f = v => v === null ? '—' : v.toFixed(2);
-    cells.push({key: tr.dataset.key, ddf: td[2].textContent, ddfEng: f(VAL['DDF Value'](r)), an: td[3].textContent, anEng: f(analyst(r))});
+    cells.push({key: tr.dataset.key, ddf: td[2].textContent.replace(/^(\d.*) DD$/, '$1'), ddfEng: f(VAL['DDF Value'](r)), an: td[3].textContent, anEng: f(analyst(r))});
   });
   const ins = C.getInspection();
   const pub = (k, keys) => { let t = 0; for (const key of keys) { const p = ins.players[k] && ins.players[k][String(key)]; if (!p || p.estimated || !finite(p.native)) return null; t += p.native; } return t; };

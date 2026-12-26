@@ -118,6 +118,7 @@ body .sitemap .footer{padding:20px}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=v=>(typeof v==='number'&&isFinite(v))?v.toFixed(1):'—';
+const ddf=v=>fx(v)+(fx(v)==='—'?'':'<span class="dd-unit">\u202FDD</span>');   // JEG-1912: a DDF number with its DD unit; a dash has none
 const TOP=3;
 let teams=[],included=[],noTeams='';   // noTeams: why there are none, for the Continue button
 function ddfGate(btns,ok,reason,rid){
@@ -155,7 +156,7 @@ function details(t){
   const p=t.partner,a=p.analystComplete?p.analyst:null,l=p.liveComplete?p.live:null;
   const [ac,at]=verdict('Analyst charts',p.ratioAnalyst,p.tags),[lc,lt]=verdict('Live market',p.ratioLive,p.tags);
   return '<details class="more"><summary>Details</summary><dl>'+
-   '<div class="cmp"><dt>Their starters on DDF Value</dt><dd data-v="ddf">'+fx(p.ddf)+'</dd></div>'+
+   '<div class="cmp"><dt>Their starters on DDF Value</dt><dd data-v="ddf">'+ddf(p.ddf)+'</dd></div>'+
    '<div class="cmp"><dt>Same starters on the Analyst charts</dt><dd data-v="analyst">'+fx(a)+'</dd><p class="verdict '+ac+'">'+esc(at)+'</p></div>'+
    '<div class="cmp"><dt>Same starters on the Live market</dt><dd data-v="live">'+fx(l)+'</dd><p class="verdict '+lc+'">'+esc(lt)+'</p></div></dl>'+
    '<p class="zero-note">A chart that doesn’t price a starter counts them at zero.</p>'+
