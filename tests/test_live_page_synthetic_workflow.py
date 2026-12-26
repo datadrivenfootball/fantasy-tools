@@ -176,7 +176,7 @@ class LivePageSyntheticBridgeTest(unittest.TestCase):
 
 
 class ExpectedBuildTagsTest(unittest.TestCase):
-    """JEG-1604: the gate failed on all 14 runs from 2026-12-12 while the page was fine on 11 of them. It wanted
+    """JEG-1604: the gate failed on all 14 runs from 2026-12-12 while the live build was current on 11. It wanted
     HEAD or HEAD~1 only, but the Mac publishes minutes after a push and several commits land meanwhile. Runs the
     real step in a repo whose commits have known ages."""
 
