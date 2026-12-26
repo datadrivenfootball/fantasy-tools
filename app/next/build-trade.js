@@ -32,6 +32,7 @@
   let C = null, ROWS = new Map(), BYNAME = new Map(), OTHERS = new Map(), OTHER_NAMES = new Map(), RC = new Map(), INS = null, FX = null;
   let L = null, S = {style: '', chart: ''}, W = null, P = null, linkNote = '';
   let AR = [];   // JEG-1635: the roster typed or pasted in Any players + Add from waivers (DDF.state 'anyroster')
+  let KD = null;   // JEG-2237: the kicker or defense on my team that a pickup link names as the drop: {key, name, pos, added}
   const undoLog = [];
 
   /* ---------- engine records ---------- */
@@ -66,6 +67,7 @@
       /*<private>*/else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, cbs: null, usat: null, fp: null, fc: null, espn: null, cbsros: null, razzball: null};/*</private>*//*<public>else if (row) r = {key, n: row.name, pos: row.pos, team: row.team || '', ddf: null, perceived: null};</public>*/
       else r = {key, n: 'Player ' + key, pos: '', unknown: true};
     }
+    if (KD && key === KD.key) r = {key, n: KD.name, pos: KD.pos, unknown: true};
     if (r.pos === 'DST') r.pos = 'DEF';
     /*<private>*/// The same analyst average as Pick players and Team (DDF.league.chartRows): the current charts, at least two of
     // three (JEG-2132), a chart's fill-in estimate counting 0 (JEG-1577). null when a current chart has no value at all.
@@ -334,7 +336,8 @@
   const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k)) || (OTHERS.has(String(k)) ? otherRow(X, String(k)) : null)).filter(Boolean) : []; };
   const otherRow = (X, k) => X.Fd.withChartAverage([OTHERS.get(k).row], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
   // Add from waivers: a dropped or added player no source prices is worth 0.0 here, as shown; the public X.rows hold him without a value.
-  const waiverRow = (X, k) => (OTHERS.has(String(k)) ? otherRow(X, String(k)) : X.rows.get(String(k)));
+  // The kicker or defense a pickup drops (KD) has no value at all: he frees his spot and changes no number.
+  const waiverRow = (X, k) => (KD && String(k) === KD.key ? {player_key: KD.key, name: KD.name, pos: KD.pos, team: '', values: {}} : OTHERS.has(String(k)) ? otherRow(X, String(k)) : X.rows.get(String(k)));
   const waiverRoster = X => myRosterKeys().map(k => waiverRow(X, k)).filter(Boolean);
   function tradeFit() {
     const X = fitBase();
@@ -375,13 +378,14 @@
     P = readParams();
     W = loadWaivers();
     if (W.roster && L.me >= 0) L.teams[L.me] = Object.assign({}, L.teams[L.me], {keys: W.roster.slice()});
+    KD = linkedSpecial(P.drop); RC.clear();
     AR = loadAnyRoster();
     L.hasRoster = L.me >= 0 && leagueRosterKeys().length > 0;
     const st = L.st;
     const wv = S.wv || {min: 2, pos: 'All'};
     S = {mode: 'any', kind: EARLY.kind || (P.waivers || (st && st.view === 'waivers') ? 'waivers' : 'trade'), any: {give: [], get: []}, lg: {give: new Set(), get: new Set()},
       partner: L.partners.length ? L.partners[0] : -1, extras: {give: [], get: {}}, style: S.style || '', userStyle: Boolean(S.userStyle), chart: S.chart || '', chartUser: S.chartUser || '', dirty: false,
-      wv: {drop: P.drop ? resolve(P.drop) : null, add: P.add ? resolve(P.add) : null, min: wv.min, pos: wv.pos, countKey: ''}, claimDirty: false};
+      wv: {drop: KD ? KD.key : P.drop ? resolve(P.drop) : null, add: P.add ? resolve(P.add) : null, min: wv.min, pos: wv.pos, countKey: ''}, claimDirty: false};
     let note = '', partnerNote = '';
     const trade = st && st.trade && (present(st.trade.give) || present(st.trade.get)) ? st.trade : null;
     if (trade) {
@@ -635,6 +639,18 @@
   /* In Add from waivers my league roster also holds the players no source prices. A link's own name for one ('n:Name') is that
      player. After a confirmed move W.roster is the whole roster. */
   function waiverLeagueKeys() {
+    const own = ownWaiverKeys();
+    return KD && KD.added && !W.players.includes(KD.key) ? own.concat([KD.key]) : own;
+  }
+  /* JEG-2237: DDF doesn't value kickers and defenses, so this page doesn't list them, except the one a pickup link names. */
+  function linkedSpecial(token) {
+    const me = token && L.me >= 0 && DDF.league && DDF.league.current() ? DDF.league.myTeam() : null, own = ownWaiverKeys();
+    if (!me || own.includes(resolve(token)) && !resolve(token).startsWith('n:')) return null;
+    const hit = me.players.filter(p => p.unpriced && !(me.offSpot || []).includes(p)).concat(me.kdef || [])
+      .find(p => /^(K|DEF|DST)$/.test(p.pos) && normName(p.name) === normName(token));
+    return hit ? {key: 'n:' + hit.name, name: hit.name, pos: hit.pos, added: !own.includes('n:' + hit.name)} : null;
+  }
+  function ownWaiverKeys() {
     const held = L.me >= 0 && !(W && W.roster) && L.teams[L.me].held || [];
     if (!held.length) return leagueRosterKeys();
     const names = new Set(held.map(k => normName(nm(k))));
@@ -672,7 +688,7 @@
   function suggestion() {
     /* The drop that costs your roster least (live Waivers dropRanking: the smallest loss in weighted worth). */
     /* A player on IR or taxi is never suggested: dropping one frees no roster spot (JEG-2196). */
-    const off = !anyWaivers() && L.me >= 0 && L.teams[L.me].offSpot || [], own = myRosterKeys(), active = own.filter(k => !off.includes(k));
+    const off = !anyWaivers() && L.me >= 0 && L.teams[L.me].offSpot || [], own = myRosterKeys().filter(k => !KD || k !== KD.key), active = own.filter(k => !off.includes(k));
     const X = fitBase(), bench = benchSet(), keys = active.length ? active : own, pool = keys.filter(k => bench.has(k)).length ? keys.filter(k => bench.has(k)) : keys;
     if (!X || !pool.length) return null;
     const roster = waiverRoster(X);
@@ -716,7 +732,7 @@
     $('wv-suggest').textContent = sug ? 'Suggested: ' + sug.label : '';
     const opt = k => { const v = rec(k); return `<label class="wv-opt"><input type="radio" name="wv-drop" value="${esc(k)}"${k === drop ? ' checked' : ''}><span>${esc(v.n)}<small>${esc(v.pos)}</small></span>${sug && k === sug.k ? '<small class="wv-sugg-tag">Suggested</small>' : ''}<span class="wv-opt-val">${fmt(v.ddf)}<span class="sr-action"> DDF</span></span></label>`; };
     const byLow = (a, b) => (rec(a).ddf ?? -1) - (rec(b).ddf ?? -1) || nm(a).localeCompare(nm(b));
-    const benchKeys = roster.filter(k => bench.has(k)).sort(byLow), starters = roster.filter(k => !bench.has(k)).sort(byLow);
+    const onBench = k => bench.has(k) || Boolean(KD && k === KD.key), benchKeys = roster.filter(onBench).sort(byLow), starters = roster.filter(k => !onBench(k)).sort(byLow);
     $('wv-roster').innerHTML = !roster.length ? '' : benchKeys.length ? `<p class="wv-group" aria-hidden="true">Bench · DDF</p>${benchKeys.map(opt).join('')}<p class="wv-group" aria-hidden="true">Starters · DDF</p>${starters.map(opt).join('')}` : `<p class="wv-group" aria-hidden="true">Your roster · DDF</p>${starters.map(opt).join('')}`;
     const avail = availableNow(), n = avail.length, empty = !n;
     $('wv-count').innerHTML = empty ? '' : `${n} available player${n === 1 ? '' : 's'} ${W.inLeague ? 'in your league' : 'entered'} · ${W.inLeague ? '<a href="find.html#sec-waivers">See waiver pickups</a>' : '<a href="waivers.html">Manage list</a>'}`;   // JEG-1765
@@ -753,7 +769,7 @@
     const sources = [];
     for (const [, name, value] of SOURCES) { const d = value(drop), a = value(add); if (finite(d) && finite(a)) sources.push({name, give: [{n: drop.n, v: d}], receive: [{n: add.n, v: a}]}); }
     if (gain === null || !sources.length) {
-      window.DDF_TC.render($('charts'), {sources: [], emptyText: `There is no DDF Value yet for dropping ${drop.n} to add ${add.n}, so there is no chart to draw.`});
+      window.DDF_TC.render($('charts'), {sources: [], emptyText: KD && drop.key === KD.key ? 'DDF doesn’t value kickers and defenses yet, so there is nothing to draw here.' : `There is no DDF Value yet for dropping ${drop.n} to add ${add.n}, so there is no chart to draw.`});
       return;
     }
     const worth = gain > 0.05 && gain >= S.wv.min;
@@ -1097,7 +1113,7 @@
       const drop = S.wv.drop, add = S.wv.add;
       undoLog.push({players: W.players.slice(), roster: W.roster ? W.roster.slice() : null, any: anyWaivers() ? AR.slice() : null, drop, add});
       if (anyWaivers()) { AR = AR.filter(k => k !== drop).concat([add]); saveAnyRoster(); }
-      else W.roster = myRosterKeys().filter(k => k !== drop).concat([add]);
+      else W.roster = myRosterKeys().filter(k => k !== drop && !(KD && KD.added && k === KD.key)).concat([add]);
       W.players = W.players.filter(k => k !== add).concat([drop]);
       S.lg.give.delete(drop); saveWaivers(false); gainCache.clear();
       S.wv.add = null; S.wv.drop = null; $('wv-copy-status').textContent = '';

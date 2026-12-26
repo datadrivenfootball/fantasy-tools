@@ -132,7 +132,7 @@
   // JEG-1867: the kicker and defense lines a paste keeps apart that hold a spot, as entries for find-engine.js entriesOf.
   function kdefHeld(list, unmatched) {
     return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && /^(?:K|DEF|DST)$/.test(u.pos || "") && !linesNotHeld(list, [u]); })
-      .map(function (u) { var name = String(u.line || u.name || ""); return {key: String(u.key || "x:" + u.pos + ":" + name), name: name, pos: u.pos, team: u.team || ""}; });
+      .map(function (u) { var name = String(u.line || u.name || ""); return {key: String(u.key || "x:" + u.pos + ":" + name), name: name, pos: u.pos, team: u.team || "", from: u}; });
   }
   function notHeld(t) { return (t.linesNotHeld || 0) + t.players.filter(function (p) { return t.offSpot.indexOf(p) >= 0; }).length; }
   // JEG-2196: the team's players on IR or taxi, by record, for find-engine.js entriesOf: they are never the drop of a pickup.
@@ -211,6 +211,16 @@
     var m = DDF.state ? DDF.state.get("moves", []) : [];
     return Array.isArray(m) ? m.filter(function (x) { return x && x.add !== undefined && x.add !== null; }) : [];
   }
+  // JEG-2237: a kicker or defense leaves my team: the player entry of a saved league (entriesOf's x:POS:name), else the
+  // line a paste keeps apart. One on IR or taxi is never the drop, so his key never comes here.
+  function dropSpecial(mine, drop) {
+    var i = mine.players.findIndex(function (p) { return p.unpriced && /^(?:K|DEF|DST)$/.test(p.pos) && "x:" + p.pos + ":" + p.name === drop; });
+    if (i >= 0) { mine.players.splice(i, 1); return; }
+    var held = (mine.kdef || []).find(function (e) { return e.key === drop; });
+    if (!held) return;
+    mine.kdef = mine.kdef.filter(function (e) { return e !== held; });
+    mine.unmatched = mine.unmatched.filter(function (u) { return u !== held.from; });
+  }
   function applyMoves(lg, rostered) {
     var moves = readMoves();
     if (!moves.length || lg.me === null) return;
@@ -227,6 +237,7 @@
         if (lg.linkWaivers) { var dr = DDF.engine.player(drop); if (dr && dr.ddf !== null && !lg.linkWaivers.some(function (w) { return w.key === drop; })) lg.linkWaivers.push(dr); }
       }
       if (rec && !rostered.has(add)) {
+        if (drop !== null) dropSpecial(mine, drop);   // only with the add, so a repeated or unknown add loses nobody
         mine.players.push(rec);
         rostered.add(add);
         if (lg.linkWaivers) lg.linkWaivers = lg.linkWaivers.filter(function (w) { return w.key !== add; });
@@ -528,7 +539,7 @@
     partnerRank: partnerRank,
     tierOf: tierOf,
     moves: function () { return readMoves(); },
-    setMoves: function (list) { if (DDF.state) DDF.state.set("moves", Array.isArray(list) ? list : []); changed(); },
+    setMoves: function (list) { var kept = !!DDF.state && DDF.state.set("moves", Array.isArray(list) ? list : []); changed(); return kept; },
     held: function () { return getList("hold"); },
     setHeld: function (keys) { setList("hold", keys); },
     skipped: function () { return getList("skip"); },
