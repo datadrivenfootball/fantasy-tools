@@ -9,10 +9,11 @@ same problem on the Mac runner in November.
 `queue: max` was tried first and works on GitHub. The independent review found that `act` 0.2.99,
 which the Mac runner uses, refuses a file with that key.
 
-A `source=both` run (manual only) can now overlap a run for one chart.
+A `source=both` run (started by hand, or by a push to `ingest/dry-*` or `ingest/write-*`) can now
+overlap a run for one chart.
 
 ## Verified (check named)
-- `gh run list`: cancelled middle runs since 2026-11-27, 11 in the last 100 runs. For four of them
+- `gh run list`: cancelled middle runs since 2026-11-27, 11 in the last 100 runs. For all of them
   the probe's log shows the order CBS, USA Today, FantasyPros.
 - `act --validate` and `actionlint` accept the file.
 - `python -m unittest tests.test_trade_chart_ingest_ci`: passes, and the new test fails with one
