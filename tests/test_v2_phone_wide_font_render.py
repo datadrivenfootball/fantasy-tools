@@ -70,7 +70,7 @@ PROBE = """() => {
 
 def _run(css=None) -> dict:
     try:
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     except ImportError:
         raise _render_env.unavailable("playwright is not installed")
     exe = _render_env.chromium_executable()
@@ -100,6 +100,10 @@ def _run(css=None) -> dict:
                 if css is not None:
                     page.route("**/v2/v2.css*", lambda route: route.fulfill(status=200, content_type="text/css", body=css))
                 page.goto(base + "#" + tab, wait_until="networkidle")
+                if tab == "trade-targets":
+                    # JEG-2228: on a busy machine the table can take longer than the fixed wait. If it never comes, PROBE reports None.
+                    with contextlib.suppress(PlaywrightTimeout):
+                        page.wait_for_selector("#v2WeightTable tbody tr[data-group] td.w-signal", state="attached", timeout=20000)
                 page.wait_for_timeout(800)
                 out[(width, tab)] = page.evaluate(PROBE)
                 page.close()

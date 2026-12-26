@@ -464,6 +464,16 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 check_range(self, page)
                 page.context.close()
 
+    def test_values_a_search_has_a_range_of_its_own(self):
+        """JEG-2227, on the public page."""
+        from tests.test_jeg2215_values_range_render import check_pinch, check_search_range
+        for check in (check_search_range, check_pinch):
+            for width in (1280, 375):
+                with self.subTest(check=check.__name__, width=width):
+                    page = self._open("values.html", qb=1, width=width)
+                    check(self, page)
+                    page.context.close()
+
     def test_no_values_message(self):
         """A 3-QB league the server does not answer for: every value page says so and drops what it cannot fill."""
         for name, gone in VALUE_PAGES.items():
