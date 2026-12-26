@@ -45,9 +45,13 @@ permissions:
   contents: read
   actions: write  # dispatch the rebuild chain after a probe-driven change
 
+# source-probe.yml starts one run per chart within seconds. By default GitHub
+# keeps only the newest waiting run, which cancelled the USA Today one every
+# time all three started together. `queue: max` keeps them all, one at a time.
 concurrency:
   group: trade-chart-ingest
   cancel-in-progress: false
+  queue: max
 
 jobs:
   ingest:

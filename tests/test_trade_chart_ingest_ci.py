@@ -152,6 +152,19 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotEqual(WORKFLOW, mutated)
         self.assertIn("monitored check must be recorded only in write mode", static_problems(mutated))
 
+    def test_runs_started_together_all_wait_their_turn(self):
+        """JEG-2243: without `queue: max` GitHub cancels all but the newest waiting run."""
+        from collections import Counter
+        from pipelines.source_probe import INGEST
+        shared = [f for f, n in Counter(f for f, _ in INGEST.values()).items() if n > 1]
+        self.assertIn("trade-chart-ingest.yml", shared)
+        for name in shared:
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            block = re.search(r"^concurrency:\n((?:  .*\n)+)", text, re.M).group(1)
+            self.assertIn("  queue: max\n", block, name)
+            # GitHub rejects `queue: max` together with `cancel-in-progress: true`.
+            self.assertIn("  cancel-in-progress: false\n", block, name)
+
     def test_migration_dispatches_this_workflow_in_write_mode(self):
         self.assertIn("'trade-chart-ingest-live'", MIGRATION)
         self.assertIn("'7 12 * * *'", MIGRATION)
