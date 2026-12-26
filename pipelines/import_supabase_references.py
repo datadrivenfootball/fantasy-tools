@@ -368,10 +368,16 @@ def sealed_rows(sealed: dict[str, Any], date_key: str) -> list[dict[str, Any]]:
             for r in sealed["rows"]]
 
 
+def late_listed(review_rows: list[dict[str, Any]]) -> int:
+    """Players the newest save lists and this snapshot leaves out on purpose (final_week_rows below)."""
+    return sum(r["reason"] == "first_listed_after_kickoff" for r in review_rows)
+
+
 def final_week_rows(source: str, rows: list[dict[str, Any]], day: str | None, final, *, table: str, date_key: str,
-                    columns: tuple[str, ...], team_of: dict, table_week=None) -> list[dict[str, Any]]:
+                    columns: tuple[str, ...], team_of: dict, table_week=None, review_rows: list) -> list[dict[str, Any]]:
     """The save's rows, with every team past its last counted kickoff on its last number from before it
-    (JEG-2109, lib/final_week.py). Before that week, and without a FinalWeek, `rows` as they are."""
+    (JEG-2109, lib/final_week.py). Before that week, and without a FinalWeek, `rows` as they are.
+    review_rows: gets the players the source first listed after their team's kickoff, who have no number from before it."""
     if final is None or not final.active or day is None:
         return rows
     final.load_kickoffs(fetch_supabase_rows)
@@ -384,6 +390,7 @@ def final_week_rows(source: str, rows: list[dict[str, Any]], day: str | None, fi
     if n or none:
         print(f"{table}: {n} players on their last number before their team's Week {final_week.LAST_COUNTED_WEEK} "
               f"game; {len(none)} first listed after it, so without a number {none[:20]} (JEG-2109)")
+    review_rows += [{"reason": "first_listed_after_kickoff", "player_key": k} for k in none]
     final.keep(source, out, day, columns=columns, team_of=team_of, table_week=table_week)
     return out
 
@@ -961,16 +968,17 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
 
     content_vintage, vintage_note, table_week = derive_db_vintage(rows, date_column="cbs_snapshot_date")
     fixture_map = fixture_pos_team()
+    review_rows: list[dict[str, Any]] = []
     rows = sealed["rows"] if sealed else final_week_rows(
         "cbsros", rows, scoped_date, final, table="cbs_ros_projections", date_key="cbs_snapshot_date",
-        columns=CBSROS_KEEP_COLS, team_of={k: v[1] for k, v in fixture_map.items()}, table_week=table_week)
+        columns=CBSROS_KEEP_COLS, team_of={k: v[1] for k, v in fixture_map.items()}, table_week=table_week,
+        review_rows=review_rows)
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
     positions = fetch_player_positions(keys)
 
     clean_rows: list[dict[str, Any]] = []
-    review_rows: list[dict[str, Any]] = []
     for row in rows:
         key = canonical_player_key(row.get("player_key"))
         name = names.get(key) if key is not None else None
@@ -1039,7 +1047,7 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
                 "per_game_ppr": per_game["ppr"],
                 "receptions": parse_float(row.get("receptions")),
                 "raw_stats": row.get("raw_stats"),
-                **({"kept_from": row["kept_from"]} if row.get("kept_from") else {}),
+                **{k: row[k] for k in ("kept_from", "listed") if k in row},
             }
         )
     if not clean_rows:
@@ -1069,8 +1077,8 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
             "+ 0.5/1.0 per reception (reception points are the only scoring "
             "difference). per_game_* = ROS / gp."
         ),
-        # row_count / review_count are read by the manifest stamper.
-        "row_count": len(clean_rows),
+        # row_count / review_count are read by the manifest stamper; the health gate compares them with the table.
+        "row_count": sum(map(final_week.is_listed, clean_rows)) + late_listed(review_rows),
         "review_count": len(review_rows),
     }
     manifest_fields = {
@@ -1150,9 +1158,11 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
         )
         rows = rows + carried_rows(rows, superseded + before, scoped_date)
     fixture_map = fixture_pos_team()
+    review_rows: list[dict[str, Any]] = []
     rows = sealed["rows"] if sealed else final_week_rows(
         "razzball", rows, scoped_date, final, table="razzball_projections", date_key="razzball_snapshot_date",
-        columns=RAZZBALL_CARRY_COLS, team_of={k: v[1] for k, v in fixture_map.items()}, table_week=table_week)
+        columns=RAZZBALL_CARRY_COLS, team_of={k: v[1] for k, v in fixture_map.items()}, table_week=table_week,
+        review_rows=review_rows)
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
@@ -1164,7 +1174,6 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
         ("rz_ppr_ppg", "per_game_ppr"),
     )
     clean_rows: list[dict[str, Any]] = []
-    review_rows: list[dict[str, Any]] = []
     for row in rows:
         key = canonical_player_key(row.get("player_key"))
         if key is None:
@@ -1224,10 +1233,10 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
                 "games_reported": parse_float(row.get("games_reported")),
                 **per_game,
                 **({"carried_from": row["carried_from"]} if row.get("carried_from") else {}),
-                **({"kept_from": row["kept_from"]} if row.get("kept_from") else {}),
+                **{k: row[k] for k in ("kept_from", "listed") if k in row},
             }
         )
-    listed_rows = [r for r in clean_rows if not r.get("carried_from")]
+    listed_rows = [r for r in clean_rows if final_week.is_listed(r)]
     if not listed_rows:
         raise SystemExit(
             f"Fail closed: source 'razzball' resolved to zero clean rows "
@@ -1251,7 +1260,7 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
             "per-game columns (rz_*_ppg) are the canonical values the leg prices from."
         ),
         # What the newest save lists: the health gate compares it with the table.
-        "row_count": len(listed_rows),
+        "row_count": len(listed_rows) + late_listed(review_rows),
         "carried_count": len(clean_rows) - len(listed_rows),
         "review_count": len(review_rows),
         # Rows of the same date from an earlier save (players the publisher

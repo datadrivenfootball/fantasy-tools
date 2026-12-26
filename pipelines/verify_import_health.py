@@ -718,9 +718,9 @@ def verify_source(
             else:
                 # Same vintage: "hold only on big drops" (JEG-512).
                 try:
-                    # JEG-2174: a carried Razzball player is not in the newest save.
+                    # JEG-2174, JEG-2109: a player on an earlier number is not in the newest save.
                     snapshot_rows = [r for r in json.loads(snapshot_bytes).get("rows") or []
-                                     if not r.get("carried_from")]
+                                     if final_week.is_listed(r)]
                 except (ValueError, AttributeError):
                     snapshot_rows = []
                 drops = count_drops(

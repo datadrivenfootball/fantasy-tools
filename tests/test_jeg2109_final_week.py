@@ -523,6 +523,25 @@ class Checks(Clock):
                                  ("ok", "2027-01-04", 17), (source, moment, entry["failure_reason"]))
                 self.assertEqual(alerts, [])
 
+    def test_import_health_counts_the_newest_save_not_the_kept_players(self):
+        # In the week: a man dropped after the game is kept, a man first listed after it is left out. The table is as saved.
+        self.men[5] = ("Bal New", "WR", "BAL")
+        for source in SAVES:
+            saves = [(*s[:3], (5,) if n < 2 else (1, 2)) for n, s in enumerate(SAVES[source])]
+            self.path.unlink(missing_ok=True)
+            for moment in (THURSDAY, SUNDAY):
+                self.clock(moment)
+                tabs = self.tables(moment, **{source: saves})
+                with mock.patch.multiple(importer, fetch_supabase_rows=Backend(tabs),
+                                         fetch_player_names=lambda ks: {k: self.men[k][0] for k in ks},
+                                         fetch_player_positions=lambda ks: {k: self.men[k][1] for k in ks},
+                                         fixture_pos_team=lambda: {k: (v[1], v[2]) for k, v in self.men.items()}):
+                    importer.import_source(source, output_dir=self.dir / moment.date().isoformat(), final=final_week.FinalWeek(self.path))
+            with mock.patch.object(health, "fetch_table_summary", Backend(tabs)):
+                entry, _ = health.verify_source(source, sources_root=self.dir / moment.date().isoformat(), nfl_week=17,
+                                                check_date=moment.date(), prev_entry=None, checked_at="now")
+            self.assertEqual((entry["status"], entry["failure_reason"]), ("ok", None), source)
+
     def test_import_health_goes_on_flagging_a_source_last_saved_on_wednesday(self):
         for source in ("espn", "razzball"):      # CBS has no age rule here, on main neither; the pulse below has one
             self.imported(source, "2026-12-30")

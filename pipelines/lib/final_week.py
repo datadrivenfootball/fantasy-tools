@@ -196,10 +196,10 @@ class FinalWeek:
             if saved and saved < self.cut(team) and (old is None or saved > (_utc(old["saved_at"]) or saved)):
                 out.append(row)
             elif old:
-                out.append(_as_kept(old, date_key))
+                out.append({**_as_kept(old, date_key), "listed": not row.get("carried_from")})
             else:
                 none.append(key)
-        out += [_as_kept(r, date_key) for k, r in sorted(kept.items()) if k not in seen and self.locked(r["kickoff_team"])]
+        out += [{**_as_kept(r, date_key), "listed": False} for k, r in sorted(kept.items()) if k not in seen and self.locked(r["kickoff_team"])]
         return out, sorted(none)
 
     def _from_store(self, earlier, team_of, stamp_key, date_key) -> dict:
@@ -288,6 +288,12 @@ class FinalWeek:
 
 
 ESPN_CSV = ROOT / "data" / "inputs" / "espn_projections.csv"
+
+
+def is_listed(row: dict) -> bool:
+    """Whether the newest save lists the player. False for one on an earlier number because the source dropped
+    him (Razzball's 3 days, JEG-2174, or a team past its kickoff): the table's newest rows do not hold him."""
+    return row.get("listed", not row.get("carried_from"))
 
 
 def _carried(row: dict) -> dict:
