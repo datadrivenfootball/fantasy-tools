@@ -450,27 +450,43 @@ def spread_cbs_snapshots(snapshots: list[dict], players: dict) -> list[dict]:
 
 
 def carry_dropped_razzball(rows: list[dict]) -> list[dict]:
-    """`rows` of every saved Razzball date, plus each date's carried players as rows of that
-    date. A date's own rows include its earlier saves, which is day 0 of the same rule."""
-    from lib.latest_save import CARRY_DAYS, carried_rows  # noqa: PLC0415
+    """`rows` of every saved Razzball date, plus each date's carried players as rows of that date.
+
+    From RZ_CARRY_SINCE a date is its newest save, and the rows of its earlier saves are day 0 of the
+    same rule, as in the import: a player Razzball moved to a new ID is there once (JEG-2186)."""
+    from lib.latest_save import CARRY_DAYS, carried_rows, latest_save_rows  # noqa: PLC0415
     by_date: dict[str, list[dict]] = {}
     for r in rows:
         by_date.setdefault(str(r["razzball_snapshot_date"])[:10], []).append(r)
-    out = list(rows)
-    for day in sorted(d for d in by_date if d >= RZ_CARRY_SINCE):
+    out = []
+    for day, day_rows in by_date.items():
+        if day < RZ_CARRY_SINCE:
+            out += day_rows
+            continue
         first = (date.fromisoformat(day) - timedelta(days=CARRY_DAYS)).isoformat()
-        before = [r for d, day_rows in by_date.items() if first <= d < day for r in day_rows]
-        listed = by_date[day]
-        out += [{**r, "razzball_snapshot_date": listed[0]["razzball_snapshot_date"],
-                 "source_content_date": None, "pulled_at": None}
-                for r in carried_rows(listed, before, day)]
+        before = [r for d, older in by_date.items() if first <= d < day for r in older]
+        listed, superseded = latest_save_rows(day_rows)
+        out += listed + [{**r, "razzball_snapshot_date": listed[0]["razzball_snapshot_date"],
+                          "source_content_date": None, "pulled_at": None}
+                         for r in carried_rows(listed, superseded + before, day)]
     return out
+
+
+def razzball_reads() -> list[tuple[str, str]]:
+    """(extra columns, date filter) of the two reads that together are the whole Razzball table.
+
+    The rule needs a player's name and position to see one player under two IDs, only on the dates it
+    covers and the CARRY_DAYS before them. The older dates are read without them (JEG-793)."""
+    from lib.latest_save import CARRY_DAYS  # noqa: PLC0415
+    first = (date.fromisoformat(RZ_CARRY_SINCE) - timedelta(days=CARRY_DAYS)).isoformat()
+    return [("", f"&razzball_snapshot_date=lt.{first}"),
+            (",player_norm,pos", f"&razzball_snapshot_date=gte.{first}")]
 
 
 def fetch_supabase() -> tuple[list[dict], list[dict]]:
     import sbclient  # the CI shim (pipelines/gh_sbclient.py) or Muse's client
 
-    def paged(table, select, order, schema=None):
+    def paged(table, select, order, schema=None, where=""):
         # Keyset pagination on `id` (UUID primary key) avoids deep-offset
         # statement timeouts (JEG-2047). Requires the primary sort to be `id`
         # so that id=gt.{last_id} pages are contiguous in sorted order.
@@ -484,7 +500,7 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
         last_id = None
         while True:
             keyset = f"&id=gt.{last_id}" if last_id else ""
-            qs = f"?select={select_with_id}&order={order}&limit=1000{keyset}"
+            qs = f"?select={select_with_id}{where}&order={order}&limit=1000{keyset}"
             page = sbclient.get(table, qs, schema=schema) if schema else sbclient.get(table, qs)
             rows.extend(page)
             if len(page) < 1000:
@@ -516,9 +532,10 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     snaps: dict = {}
     for src, table, date_col in (("razzball", "razzball_projections", "razzball_snapshot_date"),
                                  ("cbsros", "cbs_ros_projections", "cbs_snapshot_date")):
-        rows = paged(table, f"player_key,{date_col},source_content_date,pulled_at,"
-                            "per_game_standard,per_game_half_ppr,per_game_ppr"
-                            + (",gp,ros_standard,ros_half_ppr,ros_ppr" if src == "cbsros" else ""), "id")
+        reads = razzball_reads() if src == "razzball" else [(",gp,ros_standard,ros_half_ppr,ros_ppr", "")]
+        rows = [r for extra, where in reads
+                for r in paged(table, f"player_key,{date_col},source_content_date,pulled_at,"
+                                      f"per_game_standard,per_game_half_ppr,per_game_ppr{extra}", "id", where=where)]
         for r in carry_dropped_razzball(rows) if src == "razzball" else rows:
             s = snaps.setdefault((src, r[date_col]), {"src": src, "snap": r[date_col], "cd": None,
                                                       "pulled_at": None, "ppg": {}})

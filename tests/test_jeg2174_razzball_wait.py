@@ -79,7 +79,7 @@ def fake_fetch(rows: list[dict]):
                 out = [r for r in out if str(r[col]) not in drop]
             else:
                 op, _, want = test.partition(".")
-                keep = {"eq": str.__eq__, "gte": str.__ge__, "lt": str.__lt__}[op]
+                keep = {"eq": str.__eq__, "gte": str.__ge__, "lt": str.__lt__, "gt": str.__gt__}[op]
                 out = [r for r in out if keep(str(r[col]), want)]
         return [{c: r[c] for c in (cols or r)} for r in out]
     fetch.calls = calls
@@ -412,15 +412,59 @@ class TheHoldOnACarriedNumber(unittest.TestCase):
 
 
 class SavedWeeks(unittest.TestCase):
-    ROWS = [{"id": f"{i:06d}", **{k: r[k] for k in ("player_key", "razzball_snapshot_date", "source_content_date", "pulled_at",
-             "per_game_standard", "per_game_half_ppr", "per_game_ppr")}} for i, r in enumerate(table())]
+    ROWS = table()
 
     def entries(self, rows) -> dict:
+        self.fetch = fake_fetch(rows)      # it honors every filter, so the two Razzball reads don't overlap
+
         def get(name, params="", schema=None):
-            return copy.deepcopy(rows) if name == "razzball_projections" and "id=gt." not in params else []
+            return copy.deepcopy(self.fetch(name, params)) if name == "razzball_projections" else []
         with mock.patch.dict(sys.modules, {"sbclient": types.SimpleNamespace(get=get)}):
             _, snaps = history.fetch_supabase()
         return {e["snapshot_date"]: e for e in history.projection_entries_from_tables(snaps)}
+
+    def same_as_the_import(self, rows, day) -> set[str]:
+        """The players of `day`, after checking the import has the same ones on the same numbers."""
+        got = self.entries(rows)[day]["ppg"]
+        snap = build([r for r in rows if r["razzball_snapshot_date"] <= day])[0]
+        self.assertEqual({str(r["player_key"]): [r["rz_std_ppg"], r["rz_half_ppr_ppg"], r["rz_ppr_ppg"]]
+                          for r in snap["rows"]}, got)
+        return set(got)
+
+    def test_a_player_moved_to_a_new_id_is_saved_once(self):
+        """JEG-2186. Barkley is listed on 12-23 as 313 and from 12-24 under a new ID."""
+        new = 990313
+        listed = next(r for r in self.ROWS if (r["player_key"], r["razzball_snapshot_date"]) == (BARKLEY, "2026-12-23"))
+        moved = [dict(listed, id=f"m{d}", player_key=new, razzball_snapshot_date=d, source_content_date=d,
+                      pulled_at=next(r["pulled_at"] for r in at(d) if r["razzball_snapshot_date"] == d), per_game_ppr=8.4)
+                 for d in ("2026-12-24", "2026-12-26")]
+        for day in ("2026-12-24", "2026-12-26"):
+            with self.subTest(day):
+                rows = at(day) + [r for r in moved if r["razzball_snapshot_date"] <= day]
+                saved = self.same_as_the_import(rows, day)
+                self.assertIn(str(new), saved)
+                self.assertNotIn(str(BARKLEY), saved)
+
+    def test_a_player_moved_between_two_saves_of_one_date_is_saved_once(self):
+        # Ben VanSumeren's own rows (1155, then 4661), on a date the rule covers.
+        rows = [dict(r, razzball_snapshot_date="2026-12-26", source_content_date="2026-12-26")
+                for r in table(FX["rekeyed"]) if r["razzball_snapshot_date"] == "2026-10-08"]
+        self.assertEqual({1155, 4661}, {r["player_key"] for r in rows})
+        self.assertEqual({"4661"}, self.same_as_the_import(rows, "2026-12-26"))
+
+    def test_two_players_with_one_name_are_both_saved(self):
+        # Same name, other position: not one player under two IDs.
+        rows = [dict(r, player_norm="same name", pos="RB" if r["player_key"] == BARKLEY else "WR")
+                if r["player_key"] in (BARKLEY, BROWN) else r for r in self.ROWS]
+        self.assertLessEqual({str(BARKLEY), str(BROWN)}, self.same_as_the_import(rows, "2026-12-24"))
+
+    def test_names_are_read_only_for_the_days_the_rule_needs(self):
+        self.entries(self.ROWS)
+        first, second = self.fetch.calls
+        self.assertIn("&razzball_snapshot_date=lt.2026-12-21&", first)
+        self.assertNotIn("player_norm", first)
+        self.assertIn("&razzball_snapshot_date=gte.2026-12-21&", second)
+        self.assertIn(",player_norm,pos&", second)
 
     def test_the_table_path_carries_the_same_players_as_the_import(self):
         entries = self.entries(self.ROWS)
