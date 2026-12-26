@@ -16,27 +16,18 @@
 //                                    end by Labor Day weekend, ~Sep 7)
 //   Sep 10 – May 31:  informational only (no failure, off-season)
 //
-// Source coverage (verified 2026-12-25 via GET on draft_pulls and draft_adp):
-//   fantasypros_ecr: source_updated_at recorded in draft_pulls (column present
-//                    and populated). Currently shows 2026-09-10 since the ECR
-//                    has not changed in the off-season. A null, missing, or
-//                    unparseable value from this source FAILS in the window
-//                    ("content date missing"), because a previously-working
-//                    date going absent is a signal worth acting on.
-//   espn:            source_updated_at column exists in draft_pulls but is
-//                    always null — ESPN pull does not capture a source date.
-//                    Shown as "content unknown"; never fails.
-//   ffc_adp:         draft_adp has no source_updated_at column; FFC ADP rows
-//                    only carry pull timestamps. Shown as "content unknown";
-//                    never fails.
+// Where each source's content date comes from (JEG-2219):
+//   fantasypros_ecr: draft_pulls.source_updated_at, the date FantasyPros states.
+//   ffc_adp:         draft_adp.drafts_to, the last day of the drafts behind the
+//                    averages; the oldest across the scorings, so one frozen
+//                    scoring is enough to show.
+//   espn:            the feed states no date, so the newest pull's prices are
+//                    compared with earlier pulls. Shown as "unchanged Nd": the
+//                    time since the first pull that had today's prices. "Nd+"
+//                    means they were already the same at the oldest pull read.
 //
-// Null/missing source_updated_at policy:
-//   SOURCES_WITH_DATE sources (fantasypros_ecr): fail inside the window when
-//     the date is null, absent, or unparseable ("content date missing"). A
-//     fresh pull that loses its source date is a data-collection regression.
-//   All other sources (espn, ffc_adp): shown as "content unknown" year-round;
-//     never fail — these sources have never recorded a date, so absence is a
-//     permanent schema constraint, not a signal.
+// A date that is null, missing or unparseable FAILS inside the window ("content
+// date missing"): all three sources have one, so losing it is a regression.
 //
 // Usage:
 //   node tools/draft_pull_health.mjs [--now <iso>] [--mock-data <json_file>]
@@ -44,11 +35,14 @@
 // --now <iso>   Override the current time (for tests and replays).
 // --mock-data <json_file>  Skip the Supabase fetch; read rows from this file
 //              instead. The file must be a JSON array of draft_pulls-like rows
-//              [{source, status, rows, pulled_at, source_updated_at?}, ...].
+//              [{source, status, rows, pulled_at, source_updated_at?, unchanged?, at_least?}, ...].
 //
 // Output: one line suitable for pasting into a Linear comment, e.g.:
-//   draft pull health: OK fantasypros_ecr ok 23h content 106.8d; espn ok 23h content unknown; ffc_adp ok 23h content unknown
+//   draft pull health: OK fantasypros_ecr ok 23h content 106.8d; espn ok 23h unchanged 8d+; ffc_adp ok 23h content 104.5d
 // Exit 0 when all sources are ok; non-zero otherwise.
+
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // Publishable key: public by design, read-only through RLS (same value as
 // app/draft/draft-data.js and the cron migration). Not a secret.
@@ -60,9 +54,11 @@ const SUPABASE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7";
 const LOGGED = ["fantasypros_ecr", "espn"];
 const SOURCES = [...LOGGED, "ffc_adp"];
 
-// Sources that are known to record source_updated_at. A null/missing/unparseable
-// date from one of these is treated as "content date missing" and fails in-window.
-const SOURCES_WITH_DATE = new Set(["fantasypros_ecr"]);
+// How far back the ESPN comparison reads: past the longest in-season limit (7 days).
+const LOOKBACK_MS = 8 * 864e5;
+// ESPN's prices. The player's team is left out: trades move it while the prices stay frozen.
+const PRICE_FIELDS = "scoring,source_player_id,dollars,aav,adp";
+const PAGE = 1000; // the API returns at most this many rows a request
 
 // Stale limit in hours by month (1-based). Jan-May: weekly cadence → 8 days.
 // Jun-Dec: daily cadence → 36 h.
@@ -91,36 +87,85 @@ function arg(name) {
   return i === -1 ? null : process.argv[i + 1];
 }
 
-// Fetch newest row per source from draft_pulls (includes source_updated_at).
-async function fetchRows(fetchFn) {
-  // One request per source: order by pulled_at desc, limit 1.
-  const rows = [];
-  for (const source of LOGGED) {
-    const url = `${SUPABASE_URL}/rest/v1/draft_pulls` +
-      `?source=eq.${encodeURIComponent(source)}&order=pulled_at.desc&limit=1`;
-    const r = await fetchFn(url, {
-      headers: {
-        "apikey": SUPABASE_KEY,
-        "Authorization": `Bearer ${SUPABASE_KEY}`,
-      },
-    });
-    if (!r.ok) throw new Error(`draft_pulls fetch for ${source}: HTTP ${r.status}`);
-    const data = await r.json();
-    if (data.length > 0) rows.push(data[0]);
-  }
-  const r = await fetchFn(`${SUPABASE_URL}/rest/v1/draft_adp?select=pulled_at&order=pulled_at.desc&limit=1`, {
+async function get(fetchFn, path) {
+  const r = await fetchFn(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
   });
-  if (!r.ok && r.status !== 404) throw new Error(`draft_adp fetch: HTTP ${r.status}`);
-  const adp = r.ok ? await r.json() : []; // 404: the table is not there, so the source is missing
-  // ffc_adp has no source_updated_at column; omit the field so it shows unknown.
-  if (adp.length > 0) rows.push({ source: "ffc_adp", status: "ok", rows: adp.length, pulled_at: adp[0].pulled_at });
+  if (r.ok) return r.json();
+  if (r.status === 404) return null;
+  throw new Error(`${path.split("?")[0]} fetch: HTTP ${r.status}`);
+}
+
+// One pull's prices as text, or null when the pull saved none.
+async function espnPrices(fetchFn, pullDate) {
+  const rows = [];
+  for (;;) {
+    const page = await get(fetchFn, `draft_market_values?source=eq.espn&pull_date=eq.${pullDate}` +
+      `&select=${PRICE_FIELDS}&order=scoring,source_player_id&limit=${PAGE}&offset=${rows.length}`);
+    if (!page) throw new Error("draft_market_values fetch: HTTP 404");
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+  return rows.length ? JSON.stringify(rows) : null;
+}
+
+// Since when ESPN's prices have been what the newest pull holds. Walks back from the
+// newest ok pull and stops at the first different one, or once past LOOKBACK_MS.
+// Returns { source_updated_at, unchanged, at_least }, or {} when the newest pull has no prices.
+export async function espnUnchangedSince(fetchFn, newest) {
+  const current = await espnPrices(fetchFn, newest.pull_date);
+  if (current === null) return {};
+  const earlier = await get(fetchFn, `draft_pulls?source=eq.espn&status=eq.ok&pull_date=lt.${newest.pull_date}` +
+    `&select=pull_date,pulled_at&order=pull_date.desc&limit=12`) || [];
+  let since = newest.pulled_at;
+  for (const pull of earlier) {
+    if (new Date(newest.pulled_at) - new Date(since) >= LOOKBACK_MS) break;
+    const prices = await espnPrices(fetchFn, pull.pull_date);
+    if (prices === null) continue; // nothing saved to compare
+    if (prices !== current) return { source_updated_at: since, unchanged: true, at_least: false };
+    since = pull.pulled_at;
+  }
+  return { source_updated_at: since, unchanged: true, at_least: true };
+}
+
+// The end of the oldest drafts_to day across the newest pull's scorings, or null
+// when any scoring has no date. Never later than the pull itself.
+async function adpContentDate(fetchFn, newest) {
+  let oldest = null;
+  for (const scoring of ["STD", "HALF", "PPR"]) {
+    const rows = await get(fetchFn, `draft_adp?source=eq.ffc_adp&pull_date=eq.${newest.pull_date}` +
+      `&scoring=eq.${scoring}&select=drafts_to&order=drafts_to.asc.nullsfirst&limit=1`);
+    const day = rows && rows[0] && rows[0].drafts_to;
+    if (!day) return null;
+    if (oldest === null || day < oldest) oldest = day;
+  }
+  const end = new Date(`${oldest}T23:59:59Z`);
+  return end > new Date(newest.pulled_at) ? newest.pulled_at : end.toISOString();
+}
+
+// The newest pull of each source, with its content date.
+export async function fetchRows(fetchFn) {
+  const rows = [];
+  for (const source of LOGGED) {
+    const data = await get(fetchFn, `draft_pulls?source=eq.${source}&order=pulled_at.desc&limit=1`);
+    if (!data) throw new Error("draft_pulls fetch: HTTP 404");
+    if (data.length === 0) continue;
+    const row = data[0];
+    if (source === "espn" && row.status === "ok") Object.assign(row, await espnUnchangedSince(fetchFn, row));
+    rows.push(row);
+  }
+  // null (404): the table is not there, so the source is missing
+  const adp = await get(fetchFn, "draft_adp?source=eq.ffc_adp&select=pull_date,pulled_at&order=pulled_at.desc&limit=1") || [];
+  if (adp.length > 0) {
+    rows.push({ source: "ffc_adp", status: "ok", rows: adp.length, pulled_at: adp[0].pulled_at,
+      source_updated_at: await adpContentDate(fetchFn, adp[0]) });
+  }
   return rows;
 }
 
 export function checkHealth(rows, now) {
   // rows: [{source, status, rows: number, pulled_at: iso_string,
-  //         source_updated_at?: iso_string|null}, ...]
+  //         source_updated_at?: iso_string|null, unchanged?: bool, at_least?: bool}, ...]
   // now: Date
   const month = now.getUTCMonth() + 1; // 1-based
   const limitH = staleLimitHours(month);
@@ -156,14 +201,13 @@ export function checkHealth(rows, now) {
     const srcUpdated = rawDate != null ? new Date(rawDate) : null;
     const dateAbsent = srcUpdated === null || isNaN(srcUpdated.getTime());
 
-    // Sources that must record a date: fail in-window if the date is absent.
-    if (dateAbsent && SOURCES_WITH_DATE.has(source) && contentFailing) {
+    // Every source has a date: fail in-window if it is absent.
+    if (dateAbsent && contentFailing) {
       results.push({ source, ok: false, reason: "content_date_missing", ageH });
       continue;
     }
 
-    // For sources that never record a date (or in-window where the date is
-    // absent for a non-SOURCES_WITH_DATE source), contentAgeMs is unknown.
+    // Off-season an absent date only shows as unknown.
     let contentAgeMs = null;
     if (!dateAbsent) {
       contentAgeMs = now.getTime() - srcUpdated.getTime();
@@ -182,6 +226,8 @@ export function checkHealth(rows, now) {
         ageH,
         contentAgeDays,
         limitDays,
+        unchanged: row.unchanged === true,
+        atLeast: row.at_least === true,
       });
     } else {
       const contentAgeDays = contentAgeMs !== null
@@ -192,6 +238,8 @@ export function checkHealth(rows, now) {
         ok: true,
         ageH,
         contentAgeDays,   // null = unknown; number = days (display only)
+        unchanged: row.unchanged === true,
+        atLeast: row.at_least === true,
         contentFailing,
       });
     }
@@ -199,7 +247,13 @@ export function checkHealth(rows, now) {
   return { ok: results.every((r) => r.ok), results, limitH, month };
 }
 
-function formatResult(health) {
+// "content 5d", or for a source judged by comparison "unchanged 5d" ("5d+" when the
+// oldest pull read was already the same).
+function contentText(r) {
+  return `${r.unchanged ? "unchanged" : "content"} ${r.contentAgeDays}d${r.atLeast ? "+" : ""}`;
+}
+
+export function formatResult(health) {
   const parts = [];
   for (const r of health.results) {
     if (!r.ok) {
@@ -208,13 +262,13 @@ function formatResult(health) {
       else if (r.reason === "failed") parts.push(`${r.source} ${r.detail}`);
       else if (r.reason === "stale") parts.push(`${r.source} stale ${r.ageH}h (limit ${r.limitH}h)`);
       else if (r.reason === "content_date_missing") parts.push(`${r.source} ok ${r.ageH}h content date missing`);
-      else if (r.reason === "content_old") parts.push(`${r.source} ok ${r.ageH}h content ${r.contentAgeDays}d old (limit ${r.limitDays}d)`);
+      else if (r.reason === "content_old") parts.push(`${r.source} ok ${r.ageH}h ${contentText(r)} old (limit ${r.limitDays}d)`);
       else parts.push(`${r.source} ${r.reason}`);
     } else {
       // Show content age or "content unknown" year-round so a bare "ok"
       // is never read as confirming fresh content.
       const contentSuffix = r.contentAgeDays !== null
-        ? ` content ${r.contentAgeDays}d`
+        ? ` ${contentText(r)}`
         : " content unknown";
       parts.push(`${r.source} ok ${r.ageH}h${contentSuffix}`);
     }
@@ -230,7 +284,6 @@ async function main() {
 
   let rows;
   if (mockFile) {
-    const { readFileSync } = await import("node:fs");
     rows = JSON.parse(readFileSync(mockFile, "utf8"));
   } else {
     rows = await fetchRows(fetch);
@@ -241,4 +294,7 @@ async function main() {
   if (!health.ok) process.exitCode = 1;
 }
 
-main().catch((e) => { process.stderr.write(String(e) + "\n"); process.exitCode = 1; });
+// Tests import the functions; only a direct run does the check.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((e) => { process.stderr.write(String(e) + "\n"); process.exitCode = 1; });
+}

@@ -46,7 +46,8 @@
       .map(function (r) { return {player_key: r.player_key, name: r.name, pos: r.pos || "", team: r.team || ""}; });
     return rowsCache;
   }
-  /* JEG-1505: the players we hold that no source prices, for adding by name: after every engine row, never instead of one */
+  /* JEG-1505: the players we hold that no source prices, for adding by name and for the lines of a paste or an import that
+     reach no engine row (JEG-2216): after every engine row, never instead of one */
   function others() {
     var E = DDF.engine, r = rows(), have = {};
     if (!r || !E || !E.unpriced) return [];
@@ -412,7 +413,7 @@
     if (!got.ok) { hideResult(); hideEditNames(); drop(); status(COPIED[got.code] || COPIED.notleague, "warn"); return Promise.resolve({ok: false, code: got.code}); }
     status("Reading your league from ESPN's data...", "");
     return whenRows().then(function (rows) {
-      var j = got.json, out = DDF.espn.fromLeague(j, j, j.id, {rows: rows, table: table(), strategy: "espn-copy"});
+      var j = got.json, out = DDF.espn.fromLeague(j, j, j.id, {rows: rows, others: others(), table: table(), strategy: "espn-copy"});
       if (!out.ok) { hideResult(); drop(); status(COPIED[out.code] || COPIED.notleague, "warn"); return out; }
       var res = out.result;
       hideEditNames();
@@ -442,7 +443,7 @@
     status("Reading your rosters...", "");
     return whenRows().then(function (r) {
       busy = false;
-      var res = DDF.leaguePaste.read(text, r, {table: table()});
+      var res = DDF.leaguePaste.read(text, r, {table: table(), others: others()});
       if (res.ok) {
         hideEditNames();
         showResult(res);
@@ -480,7 +481,7 @@
     var names = $("edit-names-input").value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (names.length < 2) { $("edit-names-status").textContent = "Add at least two team names, one per line."; return; }
     whenRows().then(function (r) {
-      var res = DDF.leaguePaste.readWithNames($("rosters").value, names, r, {table: table()});
+      var res = DDF.leaguePaste.readWithNames($("rosters").value, names, r, {table: table(), others: others()});
       if (!res.ok) { $("edit-names-status").textContent = "We still could not read this paste. Enter your rosters manually instead."; return; }
       $("edit-names-status").textContent = "";
       hideEditNames();
@@ -733,7 +734,7 @@
     sleeperBusy = true; el.btn.disabled = true; el.btn.setAttribute("aria-busy", "true");
     linkMsg("Loading your league from Sleeper...", "loading");
     return whenRows().then(function (rows) {
-      return DDF.sleeper.load(id, {rows: rows, table: table(), userId: byUser ? user.id : null}).then(function (out) {
+      return DDF.sleeper.load(id, {rows: rows, others: others(), table: table(), userId: byUser ? user.id : null}).then(function (out) {
         if (!current()) { if (seq === sleeperSeq) { sleeperDone(el); linkMsg("", ""); } return null; }   /* the field changed meanwhile */
         sleeperDone(el);
         if (!out || !out.ok) { sleeperLast = null; linkMsg(DDF.sleeper.MESSAGES[(out && out.code) || "network"](out), "error"); return out; }
@@ -808,7 +809,7 @@
       if (!current()) { stale(); return; }
       whenRows().then(function (rows) {
         if (!current()) { stale(); return null; }
-        return DDF.espn.load(id, {rows: rows, table: table(), season: ref.season || null, onProgress: function (p) {
+        return DDF.espn.load(id, {rows: rows, others: others(), table: table(), season: ref.season || null, onProgress: function (p) {
           if (!current()) return;
           espnProgress(id, [{text: "Found an ESPN league" + (p.name ? ": " + p.name : ""), done: true},
             {text: p.teams ? "Reading " + plural(p.teams, "roster") : "Reading every roster"}]);

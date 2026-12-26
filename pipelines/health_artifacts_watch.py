@@ -83,6 +83,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = SITE_URL + "modules/"
 MAX_AGE_MINUTES = 720  # twice the 6-hour heartbeat (BH-8); pg_cron health-artifacts-live, 2026-10-08
 OWNER = "health-artifacts.yml"
+# JEG-1604: Cloudflare answers Python's default User-Agent with 403 (error code 1010). Name the monitor honestly.
+REQUEST_HEADERS = {"User-Agent": "fantasy-tools-monitor/1.0", "Cache-Control": "no-cache"}
 
 EXIT_OK = 0
 EXIT_STALE = 1
@@ -151,14 +153,14 @@ def fetch_json(url, timeout=30):
             from monitoring_publication import fetch_artifact
 
             def get(object_url):
-                req = urllib.request.Request(object_url, headers={"Cache-Control": "no-cache"})
+                req = urllib.request.Request(object_url, headers=REQUEST_HEADERS)
                 with urllib.request.urlopen(req, timeout=timeout) as response:
                     return response.read()
 
             payload = fetch_artifact(channel, name, get)
             return payload, 200, int((time.monotonic() - started) * 1000)
         req = urllib.request.Request(f"{url}?cb={int(time.time())}",
-                                     headers={"Cache-Control": "no-cache"})
+                                     headers=REQUEST_HEADERS)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status = resp.status
             body = resp.read().decode("utf-8")

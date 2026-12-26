@@ -481,9 +481,123 @@ Limits:
   still go for $1.01 (USO $1.62, 34 sales).
 - **Rival cash is too even, and lasts too long.** Every rival keeps the same
   $4. After 135 sales the sim's top max bids are $16, $15 and $13; USO's were
-  $4, $4 and $2. Letting the reserve vary by rival is the next thing to try.
+  $4, $4 and $2. A reserve that varies by rival fixes this (next section).
 - One league, one season. Fitted and tested on the same auction; only the
   $15+ bands were held out.
+
+## Reserves that vary by rival (JEG-2111, 2026-12-26)
+
+**Status: available as `--rivals varied`, not the default.** It passed the
+acceptance rule below, but it fails one existing test as the default (see
+"Why it is not the default").
+
+**Change** (`VARIED_RIVAL_BIDS` in `tools/draft_sim.mjs`), two parts:
+
+1. Each rival draws his own reserve per draft, exponential with the same $4
+   mean. Many keep little, a few keep a lot. This adds no fitted number.
+2. With chance 0.3 a rival likes a player and will pay up to what he set aside
+   for one slot, whatever the published price (`like`, one fitted number).
+
+**Set before any candidate ran.** Fit on 40 drafts, seed 101. Pick the lowest
+sum of squared errors over both unpriced groups, $1-5 and $5-15 (in USO
+standard errors) plus late max bids (in $2 units), among rules that worsen
+neither $15+ band by over 0.1 USO SE. Accept if, over 300 drafts at each of
+seeds 2 and 3, the late max bids and both unpriced groups move closer to USO
+by over 2 paired SEs, the $15+ limit holds, the JEG-1979 score rises by at most
+1, and a second real auction fits no worse (at most +1).
+
+**USO 2026** (policy B, 300 drafts; simulation SE $0.14 or less):
+
+| Measure | USO (+/- SE) | $4 for all, seeds 2 / 3 | Varied, seeds 2 / 3 |
+| --- | --- | --- | --- |
+| Mean of top 3 max bids after 135 sales | $3.33 | $15.50 / $15.19 | **$3.81 / $3.34** |
+| Unpriced, ESPN lists a value (5 sales) | $2.60 +/- 0.93 | $5.30 / $5.29 | **$2.75 / $2.58** |
+| Unpriced, no price anywhere (34) | $1.62 +/- 0.16 | $1.02 / $1.01 | **$1.66 / $1.63** |
+| $1-5 (43) | $4.58 +/- 0.51 | $4.81 / $4.79 | $4.46 / $4.35 |
+| $5-15 (27) | $10.00 +/- 1.01 | $8.74 / $8.76 | $9.88 / $9.88 |
+| $15-35 (23) | $22.30 +/- 1.83 | $21.05 / $21.10 | $21.15 / $21.17 |
+| $35+ (27) | $47.41 +/- 2.74 | $49.25 / $49.24 | $48.44 / $48.61 |
+
+$15-35 did not really move: the gap shrinks by $0.10 +/- 0.07 and $0.07 +/-
+0.06. The JEG-1979 score goes from 1.9 to 0.3 and 0.2.
+
+Top-3 max bids at earlier points, never fitted (40 drafts, seed 101): after 54
+sales USO $69, $4 for all $63, varied $86; after 81, $42 / $29 / $40; after
+108, $20 / $22 / $16.
+
+**Hold-out: the 12-team ESPN keeper room** ([backtest.md](backtest.md)),
+standard scoring, 27 keepers on rosters at the start. Its file has no sale
+order, so only prices can be compared. Total squared error over the six groups
+falls from 14.5 to 4.4 (seed 2) and 14.8 to 4.6 (seed 3).
+
+| Band | Room (+/- SE) | $4 for all | Varied |
+| --- | --- | --- | --- |
+| Unpriced, ESPN lists a value (9) | $4.89 +/- 2.78 | $4.09 | $2.44 (worse) |
+| Unpriced, no price anywhere (17) | $1.76 +/- 0.25 | $1.03 | $1.94 |
+| $1-5 (38) | $4.26 +/- 0.55 | $4.93 | $4.52 |
+| $5-15 (19) | $12.32 +/- 1.36 | $9.56 | $10.04 |
+| $15-35 (17) | $21.53 +/- 2.47 | $21.57 | $21.39 |
+| $35+ (16) | $51.56 +/- 2.84 | $53.13 | $52.46 |
+
+**Every candidate** (40 drafts, seed 101; lower is better; "no" = a $15+ band
+got worse by more than the limit):
+
+| Rule | Score | $15+ limit |
+| --- | --- | --- |
+| $4 for all (current) | 62.6 | - |
+| Uniform, mean $4, half / full spread | 52.8 / 28.8 | no / no |
+| Uniform, full spread, mean $3 / $5 / $6 | 19.5 / 47.2 / 66.1 | no / no / no |
+| 25% / 50% of rivals keep nothing, mean $4 | 49.8 / 15.0 | no / no |
+| Exponential, mean $3 / $4 / $5 / $6 | 15.4 / 15.5 / 18.7 / 26.4 | yes / yes / no / no |
+| $4 for all; no market price counts as $1 in a rival's blend | 59.7 | yes |
+| $4 for all, like 0.1 / 0.2 / 0.3 / 0.4 | 45.4 / 65.9 / 96.0 / 133.9 | yes / no / no / no |
+| Uniform, mean $3, like 0.1 to 0.4 | 6.1 / 3.2 / 3.5 / 5.5 | no |
+| Uniform, mean $4, like 0.1 to 0.4 | 11.4 / 8.5 / 12.2 / 17.8 | no |
+| Uniform, mean $5, like 0.1 to 0.4 | 23.5 / 22.2 / 31.6 / 43.7 | no |
+| Exponential, mean $3, like 0.1 to 0.4 | 8.5 / 4.5 / 2.8 / 2.1 | yes |
+| **Exponential, mean $4, like** 0.1 / 0.2 / **0.3** / 0.4 | 4.5 / 1.0 / **0.6** / 2.1 | yes |
+| Exponential, mean $5, like 0.1 to 0.4 | 4.8 / 2.8 / 4.6 / 11.0 | no |
+
+The last six rows were also run with the $1 blend rule. It moved the score by
+3 or less and never beat 0.6 (best 0.7), so it was left out.
+
+**Each policy minus B under varied rivals** (300 drafts, seed 2, paired, mean
++/- SE; in brackets $4 for all, re-run on the same code):
+
+| Policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| **A, personal** | -2.1 +/- 0.8 (+0.6) | +8.5 +/- 1.0 (+11.3) | -3.6 +/- 0.5 (-3.8) | -18.1 +/- 3.3 (-28.6) | 0.7 |
+| Walk-away, room | -23.9 +/- 1.1 (-28.7) | -33.8 +/- 1.9 (-44.3) | -14.1 +/- 1.0 (-13.7) | -10.0 +/- 3.5 (-30.5) | 46.8 |
+| Walk-away, personal | -6.2 +/- 0.8 (-4.3) | -1.3 +/- 1.1 (+0.7) | -4.5 +/- 0.5 (-4.4) | -19.7 +/- 3.3 (-33.9) | 0.8 |
+| Walk-away, spend-down | -11.0 +/- 0.9 (-8.4) | -8.1 +/- 1.3 (-5.3) | -10.5 +/- 1.1 (-11.3) | -27.8 +/- 3.7 (-39.2) | 1.2 |
+| B, room | -36.4 +/- 1.1 (-31.2) | -58.3 +/- 1.7 (-47.2) | -11.0 +/- 0.9 (-10.6) | -42.4 +/- 3.5 (-35.3) | 82.7 |
+| B, spend-down | -8.0 +/- 0.9 (-9.4) | -9.1 +/- 1.6 (-12.6) | -6.9 +/- 1.0 (-6.9) | -15.6 +/- 3.5 (-31.2) | 11.3 |
+| C, personal | -0.3 +/- 0.2 (-0.3) | +0.1 +/- 0.3 (-0.5) | -3.4 +/- 0.4 (-1.6) | +0.5 +/- 1.1 (-1.8) | 2.9 |
+
+B means per draft, varied (bracket: $4 for all): 187.8 (186.5) ours, 151.5
+(150.0) market, 222.4 (219.8) truth, 236.0 (244.0) realized. The bracket
+differs from the JEG-1979 table on the ours, truth and realized judges, though
+the sale prices are the same to the cent: the judges' DDF values come from
+today's code and actuals file.
+
+**No policy conclusion changes.** B still beats A on truth and realized, now
+also on ours, and A keeps the market judge. Personal inflation still beats
+room inflation under B on all four judges.
+
+**Why it is not the default.** `test_cheap_players_sell_above_market_by_default`
+needs $1-5 players to sell above 1.2x market on a made-up 260-player pool.
+There, varied rivals pay $3.7 to $3.8 (1.0x; 60 drafts at each of 3 seeds),
+and $4 for all pays $4.4. On both real auctions varied is within $0.26 of
+the room's $1-5 price. Making it the default means changing that test, which is a
+reviewer's call, not a builder's.
+
+Limits:
+
+- Two rooms, one season. `like` was fitted to USO only.
+- The ESPN-value group is 5 sales in USO and 9 in the keeper room, and the two
+  rooms disagree about it ($2.60 and $4.89).
+- Teams leave too much unspent: rivals $56 in total against $35 for all of
+  USO (no change from $4 for all), and $62 in the keeper room ($41 before).
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 

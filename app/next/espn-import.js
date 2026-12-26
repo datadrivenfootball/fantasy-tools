@@ -19,7 +19,7 @@
  *     result: a DDF.leaguePaste result (teams, league {leagueName, leagueId, platform:'espn'}, fit, ...)
  *     settings: {scoring, teams, superflex, superflexSlots?, roster:{QB,RB,WR,TE,FLEX,BENCH,K,DST}} as sleeper-import.js
  *     code: 'invalid' | 'private' (401/403) | 'notfound' (404) | 'empty' | 'timeout' | 'network'
- *     opts: {fetch, rows, table, season, now, timeoutMs, onProgress} (fetch is injectable for tests)
+ *     opts: {fetch, rows, others (league-paste.js), table, season, now, timeoutMs, onProgress} (fetch is injectable for tests)
  *       onProgress({step:'settings', name, teams}) after the first call
  * DDF.espn.MESSAGES[code](info)  -> the plain-words message for an error
  */
@@ -156,7 +156,7 @@
     opts = opts || {};
     var blocks = asBlocks((body && body.teams) || []);
     if (blocks.filter(function (b) { return b.text; }).length < 2) return {ok: false, code: "empty"};
-    var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {table: opts.table, site: "espn", strategy: opts.strategy || "espn-api"});
+    var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {others: opts.others, table: opts.table, site: "espn", strategy: opts.strategy || "espn-api"});
     if (!res.ok) return {ok: false, code: "empty"};
     var name = lg && lg.settings && lg.settings.name;
     res.league = {leagueName: name ? String(name).slice(0, 60) : null, leagueId: id ? String(id) : null, platform: "espn", confidence: 1};
