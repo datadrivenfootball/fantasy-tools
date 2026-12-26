@@ -8,6 +8,7 @@
     audit decision 10, on JEG-1130): Overrides, the player-search empty states, the league levels note, the
     Waivers legend, the audit glossary rows, the audit trace and the values explainer's prose. JEG-2187 adds the reader pages (PAGES):
     their inline scripts and long HTML hold copy that STRINGS cannot cut out, so every line but the comments is read.
+    It also adds the AI tool's server code (every .ts under supabase/functions/mcp and mcp-public), read the same way.
 
 Only copy is checked: comments in the scripts don't count. v2.js and shell.html (locked by JEG-1137 and
 JEG-1263), curve-widget.js and value-model.js (hot files) and values-fieldnotes.js (JEG-1265) are a later slice.
@@ -29,6 +30,9 @@ PAGES = ("app/next/learn.html", "app/next/learn/numbers/numbers.js", "app/next/v
          "app/next/teams.html", "app/next/connect.html", "app/next/waivers.html", "app/next/find.html", "app/next/site.js",
          "app/next/build.html", "app/next/build-trade.js", "app/next/build-offer.js", "app/next/find-page.js",
          "app/next/research/trade-value-audit.html", "app/next/research/trade-value-audit.js")
+# The AI tool: every reply, tool description and instruction it can send.
+SERVER = tuple(sorted(p.relative_to(ROOT).as_posix() for d in ("mcp", "mcp-public")
+                      for p in (ROOT / "supabase/functions" / d).glob("**/*.ts")))
 PAGE_COMMENT = re.compile(r"<!--(?!<public>).*?-->|/\*(?!</?(?:public|private)>).*?\*/|(?m:(?:^|(?<=[\s;{}),]))//(?!/)[^\n]*$)", re.S)
 COMMENT = re.compile(r"(?m)(^|\s)//.*$")
 # A quoted copy string: "...", `...` or HTML text between tags. Comments are stripped first.
@@ -135,6 +139,30 @@ class SettingsCopyGlossaryTests(unittest.TestCase):
 
     def test_reader_pages_say_they(self):
         self.assertEqual(check_pages(self.pages()), [])
+
+    def server(self):
+        return {name: (ROOT / name).read_text(encoding="utf-8") for name in SERVER}
+
+    def test_ai_tool_says_they(self):
+        self.assertIn("supabase/functions/mcp/tools.ts", SERVER)
+        self.assertEqual(check_pages(self.server()), [])
+
+    def test_ai_tool_check_fails_on_the_old_wording(self):
+        for old, new in {
+            "no trade chart lists this player this week": "no trade chart lists him this week",
+            "every trade chart has this player at 0": "every trade chart has him at 0",
+            "trade charts have this player at 0": "trade charts have him at 0",
+            "the team that has them, or free agent": "the team that has him, or free agent",
+            "pick up for free at the same \" +": "pick up for free at his \" +",
+            "so the value can move": "so his value can move",
+            "how settled the value is": "how settled his value is",
+        }.items():
+            with self.subTest(new):
+                server = self.server()
+                hits = [n for n, text in server.items() if old in text]
+                self.assertEqual(len(hits), 1)
+                server[hits[0]] = server[hits[0]].replace(old, new, 1)
+                self.assertEqual(len(check_pages(server)), 1)
 
     def test_public_wording_says_they(self):
         """The public build swaps in its own sentences (config/public_build/strings.json)."""

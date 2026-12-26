@@ -158,15 +158,15 @@ s = opensWithSummary(r, "risers");
 assert.match(s, /^Week 10 to 11: biggest riser Free Agent Guy \+6\.0 \(free agent\); biggest faller Bo Nix -18\.0 \(Team 4\)\.$/);
 const nix = r.structuredContent.fallers.find((m) => m.name === "Bo Nix");
 assert.equal(nix.owner, "Team 4");
-assert.equal(nix.reason, "every trade chart has him at 0 this week (often an injury or a role change; check the news); projections 9 -> 9");
-assert.match(text(r), /^Bo Nix \(QB, Team 4\): 18\.0 → 0\.0 \(-18\.0\) — every trade chart has him at 0 this week/m);
+assert.equal(nix.reason, "every trade chart has this player at 0 this week (often an injury or a role change; check the news); projections 9 -> 9");
+assert.match(text(r), /^Bo Nix \(QB, Team 4\): 18\.0 → 0\.0 \(-18\.0\) — every trade chart has this player at 0 this week/m);
 assert.equal(r.structuredContent.risers.find((m) => m.name === "Free Agent Guy").reason, "4 of 4 trade charts up; projections 3 -> 3");
 // the market-vs-projections "buy" carries the reason first
-assert.match(text(r), /Bo Nix \(QB, Team 4\): trade charts -18\.0, projections \+0\.0\. Every trade chart has him at 0 this week .*, so read this first: Panic the projections don't share: buy/);
+assert.match(text(r), /Bo Nix \(QB, Team 4\): trade charts -18\.0, projections \+0\.0\. Every trade chart has this player at 0 this week .*, so read this first: Panic the projections don't share: buy/);
 assert.doesNotMatch(text(r), /injur(ed|y status)|is (out|injured)/, "never an injury claim");
 // get_player_value: a 0 who was not 0 last week
 r = await call("get_player_value", { names: "Bo Nix" });
-assert.match(opensWithSummary(r, "player"), /^Bo Nix \(QB\) is worth 0 DDF Value, tier starter \(was 18 in Week 10; every trade chart has him at 0 this week/);
+assert.match(opensWithSummary(r, "player"), /^Bo Nix \(QB\) is worth 0 DDF Value, tier starter \(was 18 in Week 10; every trade chart has this player at 0 this week/);
 assert.equal(r.structuredContent.results[0].prior_value, 18);
 
 // ---------- JEG-2102: the result says what DDF Value averages this week ----------
@@ -191,8 +191,8 @@ assert.equal(r.structuredContent.results[0].prior_value, 18);
   assert.equal(risers.structuredContent.fallers.find((m) => m.name === "Bo Nix").reason, undefined);
   assert.match(text(risers), /Bo Nix \(QB, Team 4\): trade charts -18\.0, projections \+0\.0\. Every trade chart/);
   const charts = await say(proj, "risers_fallers", { series: "ddf_value_charts", disagreements: false });
-  assert.match(charts.structuredContent.fallers.find((m) => m.name === "Bo Nix").reason, /^every trade chart has him at 0/);
-  assert.doesNotMatch(text(await say(proj, "get_player_value", { names: "Bo Nix" })), /trade chart has him/);
+  assert.match(charts.structuredContent.fallers.find((m) => m.name === "Bo Nix").reason, /^every trade chart has this player at 0/);
+  assert.doesNotMatch(text(await say(proj, "get_player_value", { names: "Bo Nix" })), /trade chart has this player/);
 }
 
 // ---------- trade_targets: an empty result says what to try; the team's weakest slot ----------

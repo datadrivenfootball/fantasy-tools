@@ -387,7 +387,7 @@ export const TOOLS = [
   {
     name: "risers_fallers",
     description:
-      "Who gained and lost value since last week, as the site's Risers & fallers shows it: one series at a time (DDF Value by default), Week N-1 to the week served now, both priced for the user's league. Also lists where the market (the trade charts' average) and the projections (DDF Value (projections)) disagree: one moved 2.5 points or more while the other moved 1.0 or less. A big move or a drop to 0 carries a reason from the trade charts and projections. With the league (or a state that saved it) each player is marked yours, the team that has him, or free agent.",
+      "Who gained and lost value since last week, as the site's Risers & fallers shows it: one series at a time (DDF Value by default), Week N-1 to the week served now, both priced for the user's league. Also lists where the market (the trade charts' average) and the projections (DDF Value (projections)) disagree: one moved 2.5 points or more while the other moved 1.0 or less. A big move or a drop to 0 carries a reason from the trade charts and projections. With the league (or a state that saved it) each player is marked yours, the team that has them, or free agent.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1395,10 +1395,10 @@ function moveReason(data: AnalysisResponse, row: PageRow, before: number, now: n
     const listed = charts.filter((k) => isNum(row.values?.[k]));
     const atZero = listed.filter((k) => (row.values[k] ?? 0) <= ZERO).length;
     const head = !listed.length
-      ? "no trade chart lists him this week"
+      ? "no trade chart lists this player this week"
       : atZero === listed.length
-      ? "every trade chart has him at 0 this week"
-      : `${atZero} of ${listed.length} trade charts have him at 0 this week`;
+      ? "every trade chart has this player at 0 this week"
+      : `${atZero} of ${listed.length} trade charts have this player at 0 this week`;
     return `${head} (often an injury or a role change; check the news)${proj ? `; ${proj}` : ""}`;
   }
   if (Math.abs(now - before) < move) return null;
@@ -1865,7 +1865,7 @@ async function findTradesHandler(
   const mineRes = resolveNames(chartPlayers, mineNames);
   const theirRes = resolveNames(chartPlayers, theirNames);
   if (!mineRes.matched.length) throw new ToolInputError(emptyRoster("your roster", mineRes));
-  // A player on both rosters stays on yours, so the search cannot trade him for himself.
+  // A player on both rosters stays on yours, so the search cannot trade a player for themselves.
   const shared = theirRes.matched.filter((p) => mineRes.matched.some((m) => m.player_key === p.player_key));
   const theirMatched = theirRes.matched.filter((p) => !shared.some((p2) => p2.player_key === p.player_key));
   if (!theirMatched.length) {
