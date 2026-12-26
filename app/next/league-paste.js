@@ -23,7 +23,7 @@
  * DDF.leaguePaste.readWithNames(text, names, rows, opts)   same, with team names the reader typed (the edit-names box)
  *   (read / readWithNames add superflexSlots 1-2 when the paste prints QB-eligible flex slot labels, JEG-1571)
  * DDF.leaguePaste.qbFlexSlots(text, teamCount) -> 0-2 QB flex slots per team from the paste's slot labels, or null
- * res.pasteSettings (read / readWithNames, JEG-1689): inferSettings(text, res), the league settings the paste shows
+ * res.pasteSettings (read / readWithNames, JEG-1689): inferSettings(text, res, extra), the league settings the paste shows
  *   -> {v:1, teamsRead, partial, rostered:{perTeam:[{name, count, slots?}], total, max}, teams: n|null,
  *       roster:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BENCH: n|null}, why:{teams|<slot>: 'partial'|'unsupported'|'mixed'|'no-labels'|'bounds'}}
  *   null = not inferred (the reader's current setting stays); record() keeps it on ddf:pasted.
@@ -143,9 +143,11 @@
   /* JEG-2216: what the second look at a team's unread lines found (roster-paste.js secondLook) waits on the team as
      `extra` until the teams are chosen, so it never decides how the paste is cut, then joins the team at the end. */
   function withExtra(t, extra) { if (extra && extra.length) t.extra = extra; return t; }
+  /* -> per team {players: added to it, missing: listed on it, rows: more lines read for it}, for inferSettings and markReserve */
   function addExtra(teams, ids, everyLine) {
     var taken = {};
-    teams.forEach(function (t) {
+    return teams.map(function (t) {
+      var had = t.players.length, rows = had + t.unmatched.length, missing = 0;
       (t.extra || []).forEach(function (x) {
         var lost = [];
         x.players.forEach(function (p) {
@@ -158,31 +160,25 @@
         t.unmatched = t.unmatched.filter(function (u) { return u.reason === "kdef" || !done[u.line]; });
         x.unmatched.concat(lost).forEach(function (u) {
           var line = clip(u.line);
-          if (everyLine || !t.unmatched.some(function (o) { return o.line === line; })) t.unmatched.push({line: line, reason: "missing", pos: u.pos || ""});
+          if (!everyLine && t.unmatched.some(function (o) { return o.line === line; })) return;
+          t.unmatched.push({line: line, reason: "missing", pos: u.pos || ""}); missing++;
         });
       });
       delete t.extra;
+      return {players: t.players.length - had, missing: missing, rows: Math.max(0, t.players.length + t.unmatched.length - rows)};
     });
   }
-  /* Without a mark on its team names (a list of bare names, a Sleeper page), rosterparse.js can take the line of a player it
-     does not know for the next team's name. It knows opts.table; so when a "team" has the full name of a player we hold, or a
-     "RB - ATL" line under it, the names are read again with those players known. The first reading stays when that would put
-     two rosters on one team: then the line is a team that shares the name. */
-  function teamNames(raw, r, rows, byKey, ids, opts) {
+  /* Without a mark on its team names (a Sleeper page), rosterparse.js can take the line of a player it does not know for the
+     next team's name. The name of a player no source prices with "RB - ATL" under it, wherever it is printed, is his row, so
+     it is not one of the names. Without that line it stays: a team or a manager can have a player's name. */
+  function teamNames(raw, r, opts) {
     var first = r ? r.parse(raw, {players: opts.table}) : {teams: [], strategy: "none"}, p = P();
     if (!opts.others || !/^blocks/.test(first.strategy)) return first;
-    var held = {}, rowNames = {}, lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-    (rows || []).concat(opts.others).forEach(function (o) { held[p.normName(o.name)] = 1; });
-    lines.forEach(function (l, i) { if (i + 1 < lines.length && p.teamPosCell(lines[i + 1])) rowNames[p.normName(l)] = 1; });
-    var wrong = first.teams.map(function (t) { return t.name; }).filter(function (n) { return held[p.normName(n)] || rowNames[p.normName(n)]; });
-    if (!wrong.length) return first;
-    var again = r.parse(raw, {players: (opts.table || []).concat(rows.concat(opts.others).map(function (o) { return o.name; }), wrong)});
-    if ((again.teams || []).length < 2) return first;
-    var sizes = function (teams) {
-      return byNames(raw, teams.map(function (t) { return t.name; }), rows, byKey, ids).map(function (t) { return t.players.length; }).sort(function (a, b) { return b - a; });
-    };
-    var now = sizes(again.teams), before = sizes(first.teams);   /* biggest roster first: as big as before, or as the middle one */
-    return now.length > 1 && (now[0] <= 1.25 * before[0] || now[0] <= 1.5 * now[Math.ceil((now.length - 1) / 2)]) ? again : first;
+    var held = {}, row = {}, lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    opts.others.forEach(function (o) { held[p.normName(o.name)] = 1; });
+    lines.forEach(function (l, i) { var k = p.normName(l); if (held[k]) row[k] = row[k] !== false && !!p.teamPosCell(lines[i + 1]); });
+    var teams = first.teams.filter(function (t) { return !row[p.normName(t.name)]; });
+    return teams.length > 1 ? {teams: teams, strategy: first.strategy, confidence: first.confidence} : first;
   }
 
   /* JEG-1844: players matched on one team, kickers and defenses included. A K or DEF line the reader identified is
@@ -284,14 +280,15 @@
   /* JEG-2198: mark the players a rosters page lists on IR, taxi, reserve or NA (slot "IR" or "TAXI"; ddf-league.js notHeld).
      The label is the row's own: on the player's line or alone on the line right above. The same letters can be an injury
      status under another player's name, so IR or NA right under a player's own line is not the next row's label, and a
-     team is marked only when every player read on it has a label. Only slot changes. */
+     team is marked only when every player read on it has a label (one from the second look, JEG-2216, does not count
+     against it). Only slot changes. */
   var STATUS_TOO = /^\s*\|?\s*(?:IR|NA)\s*\|?\s*$/i;
   var LABEL_ONLY = /^\s*\|?\s*(?:\S+|super flex)\s*\|?\s*$/i;   /* a line with one word: a label, not "IR Josh Allen" */
-  function markReserve(text, teams) {
+  function markReserve(text, teams, extra) {
     var byName = {}, clip = function (l) { return String(l || "").trim().slice(0, 80); };
     var labelOf = function (l) { var r = RESERVE_LINE.exec(l), s = r ? null : slotOf(l); return r ? (/^T/i.test(r[1]) ? "TAXI" : "IR") : s; };
     blocks(text, teams.map(function (t) { return t.name; })).forEach(function (b) { byName[b.name] = b.text.split(/\r?\n/).filter(function (l) { return l.trim(); }); });
-    teams.forEach(function (t) {
+    teams.forEach(function (t, n) {
       var lines = byName[t.name] || [], at = {};
       lines.forEach(function (l, i) { if (at[clip(l)] === undefined) at[clip(l)] = i; });
       var isPlayer = {};
@@ -302,12 +299,12 @@
         if (STATUS_TOO.test(above) && i > 1 && isPlayer[clip(lines[i - 2])]) above = "";
         return labelOf(lines[i]) || (LABEL_ONLY.test(above) ? labelOf(above) : null);
       };
-      var own = t.players.map(labels);
+      var own = t.players.slice(0, t.players.length - (extra && extra[n] ? extra[n].players : 0)).map(labels);
       if (!own.length || own.some(function (s) { return !s; })) return;
       t.players.concat(t.unmatched).forEach(function (e) { var s = labels(e); if (s === "IR" || s === "TAXI") e.slot = s; });
     });
   }
-  function inferSettings(text, res) {
+  function inferSettings(text, res, extra) {
     var teams = (res && res.teams) || [];
     /* a line read both as a player and as a kicker or defense (a kicker's name close to a skill player's) is one row */
     var counts = teams.map(function (t) {
@@ -315,8 +312,12 @@
       t.players.forEach(function (p) { if (p.line) lines[p.line] = 1; });
       return {name: t.name, count: t.players.length + t.unmatched.filter(function (u) { return !lines[u.line]; }).length};
     });
+    /* rows only the second look read (JEG-2216) are roster spots. One it lists as not found
+       never changes the lineup or bench: a row of a labelled page is counted by its label. */
+    var late = function (i, k) { return extra && extra[i] ? extra[i][k] : 0; };
     var most = counts.reduce(function (a, t) { return Math.max(a, t.count); }, 0);
-    var partial = teams.length < 2 || counts.some(function (t) { return t.count === 0 || t.count < most / 2; });
+    var cutOff = function (list) { var top = Math.max.apply(null, list.concat(0)); return list.some(function (n) { return n === 0 || n < top / 2; }); };
+    var partial = teams.length < 2 || (cutOff(counts.map(function (t) { return t.count; })) && cutOff(counts.map(function (t, i) { return t.count - late(i, "missing"); })));
     var out = {v: 1, teamsRead: teams.length, partial: partial,
       rostered: {perTeam: counts, total: counts.reduce(function (a, t) { return a + t.count; }, 0), max: most},
       teams: null, roster: {}, why: {}};
@@ -336,8 +337,9 @@
     /* JEG-1844: roster slots each team's rows print (lineup, bench, IR, taxi / reserve / NA), for the roster check */
     per.forEach(function (c, i) { if (c.labels > 0) counts[i].slots = c.labels + c.RESERVE - c.EMPTY; });
     /* a whole roster shows a label on every row (empty slots too) and a bench: anything less is not a lineup to read.
-       A taxi / reserve / NA row is a labelled row too, though not a lineup slot (JEG-1845). */
-    if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels + c.RESERVE >= counts[i].count; })) {
+       A taxi / reserve / NA row is a labelled row too, though not a lineup slot (JEG-1845). A row only the second look
+       read needs no label (JEG-2216). */
+    if (!per.every(function (c, i) { return c.BENCH > 0 && c.labels + c.RESERVE >= counts[i].count - late(i, "rows"); })) {
       none("no-labels");
       if (fallbackSf !== null) { out.roster.SUPERFLEX = fallbackSf; delete out.why.SUPERFLEX; }
       return out;
@@ -356,7 +358,7 @@
       var bench = per.reduce(function (a, c) { return Math.max(a, c.BENCH); }, 0);
       if (STARTERS.every(function (k) { return out.roster[k] !== null; })) {
         var starting = STARTERS.reduce(function (a, k) { return a + out.roster[k]; }, 0);
-        teams.forEach(function (t, i) { bench = Math.max(bench, counts[i].count - per[i].IR - per[i].RESERVE - starting); });
+        teams.forEach(function (t, i) { bench = Math.max(bench, counts[i].count - late(i, "missing") - per[i].IR - per[i].RESERVE - starting); });
       }
       if (within("BENCH", bench)) out.roster.BENCH = bench; else out.why.BENCH = "bounds";
     }
@@ -370,7 +372,7 @@
     var live = p && p.parseLeague ? p.parseLeague(raw, rows, {others: opts.others}) : {site: "unknown", teams: []};
     out.site = live.site || "unknown";
     var liveTeams = (live.teams || []).map(function (t) { return withExtra(team(t.teamName, t.players, t.unmatched, byKey, ids), t.extra); });
-    var parsed = teamNames(raw, r, rows, byKey, ids, opts);
+    var parsed = teamNames(raw, r, opts);
     out.names = (parsed.teams || []).map(function (t) { return t.name; });
     out.league = r && r.league ? r.league(raw, {teams: parsed.teams || []}) : null;
     var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids, opts.others) : [];
@@ -380,12 +382,12 @@
         || (withPlayers(named) === withPlayers(pick.teams) && matchedIn(named) > matchedIn(pick.teams)))) pick = {teams: named, how: "names:" + parsed.strategy};
     if (pick) {
       out.ok = true; out.reason = null; out.strategy = pick.how; out.teams = pick.teams;
-      addExtra(out.teams, ids);
+      var extra = addExtra(out.teams, ids);
       if (!out.names.length || pick.how === "live") out.names = pick.teams.map(function (t) { return t.name; });
       var sf = qbFlexSlots(raw, out.teams.length);
       if (sf !== null) out.superflexSlots = sf;
-      out.pasteSettings = inferSettings(raw, out);
-      markReserve(raw, out.teams);
+      out.pasteSettings = inferSettings(raw, out, extra);
+      markReserve(raw, out.teams, extra);
       return summarize(out);
     }
     /* one team's page (the reader copied My Team instead of the rosters page) */
@@ -407,7 +409,7 @@
     out.league = R() && R().league ? R().league(String(text || ""), {teams: list.map(function (n) { return {name: n}; })}) : null;
     if (list.length < 2) return summarize(out);
     var teams = byNames(text, list, rows, byKey, ids, opts.others);
-    addExtra(teams, ids);
+    var extra = addExtra(teams, ids);
     var found = {};
     teams.forEach(function (t) { found[t.name.toLowerCase()] = 1; });
     /* a typed name we could not find in the paste still counts as a team (no players yet) */
@@ -417,7 +419,7 @@
     out.reason = out.ok ? null : "unreadable";
     var sf = out.ok ? qbFlexSlots(text, teams.length) : null;
     if (sf !== null) out.superflexSlots = sf;
-    if (out.ok) { out.pasteSettings = inferSettings(String(text || ""), out); markReserve(String(text || ""), out.teams); }
+    if (out.ok) { out.pasteSettings = inferSettings(String(text || ""), out, extra); markReserve(String(text || ""), out.teams, extra); }
     return summarize(out);
   }
 

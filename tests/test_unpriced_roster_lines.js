@@ -2,9 +2,10 @@
 // imports and from a pasted roster, and a roster line that names nobody is listed, not dropped.
 // Run: node tests/test_unpriced_roster_lines.js
 // Before: extractPlayers (app/v2/roster-paste.js) put such a line with the page's headings and buttons, so the team was a
-// player short and the page did not say so. In a list of bare names his line even became the name of a new team.
-// Rules held here: a priced player keeps every line he had; prose, headings, settings and team names are never players; a
-// name the lines around it do not confirm is listed, not added; without opts.others the readers answer as before.
+// player short and the page did not say so.
+// Rules held here: a pasted row must say QB, RB, WR or TE itself; a line that is only a name reads exactly as it does without
+// opts.others (it can be a team or its manager); a priced player keeps every line he had; prose, headings and settings are
+// never players; a "Not found" row never costs the reader the lineup read from the page.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -37,12 +38,15 @@ const lines = t => t.unmatched.filter(u => u.reason === "missing").map(u => u.li
 // one team's lines, as a page's block is read
 const look = text => { const x = P.extractPlayers(text, ROWS, {others: OTHERS}).extra; return {players: x.players.map(p => p.name), listed: x.unmatched.map(u => u.line)}; };
 
+// every fixture paste that reads as a league
+const PASTES = ["league_paste", "paste_defaults", "entry_flow", "defense_names", "entry_paste", "roster_paste", "noisy_paste", "draft_auction_paste"]
+  .flatMap(d => fs.readdirSync(path.join(ROOT, "tests", "fixtures", d)).filter(f => f.endsWith(".txt")).map(f => `${d}/${f}`)).filter(f => LP.read(fixture(f), ROWS, {table: TABLE}).ok);
 const middle = res => { const n = res.teams.reduce((a, t, i) => (t.players.length > res.teams[a].players.length ? i : a), 0), p = res.teams[n].players; return [n, p[p.length >> 1]]; };
 
 const PAGES = ["league_paste/espn-league-rosters.txt", "league_paste/espn-league-rosters-split-record.txt", "league_paste/yahoo-league-rosters.txt",
   "paste_defaults/espn-10team.txt", "paste_defaults/sleeper-14team.txt", "paste_defaults/yahoo-12team-superflex.txt", "entry_flow/uso-rosters.txt",
-  "defense_names/uso-bare-names.txt", "defense_names/yahoo-screenshot-bare-names.txt", "entry_paste/01-yahoo-iphone.txt", "entry_paste/02-yahoo-markdown.txt",
-  "entry_paste/03-espn.txt", "entry_paste/04-owner-line.txt", "entry_paste/06-inline-lists.txt", "entry_paste/07-csv.txt", "entry_paste/12-sleeper-style.txt"];
+  "entry_paste/01-yahoo-iphone.txt", "entry_paste/02-yahoo-markdown.txt",
+  "entry_paste/03-espn.txt", "entry_paste/04-owner-line.txt", "entry_paste/07-csv.txt", "entry_paste/12-sleeper-style.txt"];
 
 PAGES.forEach(f => {
   test(`an unpriced player in a priced one's place joins that team and changes nothing else: ${f}`, () => {
@@ -59,8 +63,7 @@ PAGES.forEach(f => {
   });
 });
 
-["league_paste/espn-league-rosters.txt", "league_paste/yahoo-league-rosters.txt", "paste_defaults/sleeper-14team.txt", "entry_flow/uso-rosters.txt", "entry_paste/02-yahoo-markdown.txt",
-  "entry_paste/06-inline-lists.txt"].forEach(f => {
+["league_paste/espn-league-rosters.txt", "league_paste/yahoo-league-rosters.txt", "entry_flow/uso-rosters.txt", "entry_paste/02-yahoo-markdown.txt"].forEach(f => {
   test(`a roster row that names nobody is listed on its team: ${f}`, () => {
     const text = fixture(f), before = LP.read(text, ROWS, {table: TABLE}), [n, him] = middle(before);
     const after = read(text.split(him.name).join(NOBODY));
@@ -71,9 +74,9 @@ PAGES.forEach(f => {
 });
 
 test("the lines that make a player: his row, however the page prints it", () => {
-  ["Rufus Benchley RB ATL", "BN Rufus Benchley", "RB\nRufus Benchley", "BN\nRufus Benchley\nWR", "Rufus Benchley\nATL RB", "Rufus Benchley\nRB - FA", "Rufus BenchleyQ\nAtl - RB",
+  ["Rufus Benchley RB ATL", "RB Rufus Benchley", "RB Rufus Benchley ATL", "RB\nRufus Benchley\nATL RB", "BN Rufus Benchley\nATL RB", "Rufus Benchley\nATL RB", "Rufus Benchley\nRB - FA", "Rufus BenchleyQ\nAtl - RB",
     "Rufus BenchleyRufus Benchley\nATL RB", "Benchley, Rufus\tRB\tATL", "12  Rufus Benchley  ATL  RB  10  8  18  12.4", "| BN | Rufus Benchley Q Atl - RB Sun 1:00 pm @ Mia |",
-    "Active\tRB\tRufus Benchley\tATL\tvs MIA\t11.0\t8.7", "Josh Allen\nRufus Benchley\nPuka Nacua"].forEach(t => assert.deepStrictEqual(look(t), {players: ["Rufus Benchley"], listed: []}, t));
+    "Active\tRB\tRufus Benchley\tATL\tvs MIA\t11.0\t8.7"].forEach(t => assert.deepStrictEqual(look(t), {players: ["Rufus Benchley"], listed: []}, t));
 });
 
 test("a news line, a heading and a settings line are not players, beside a row that is", () => {
@@ -83,8 +86,59 @@ test("a news line, a heading and a settings line are not players, beside a row t
     .forEach(t => assert.deepStrictEqual(look(t + row), {players: ["Theo Practice"], listed: []}, t));
 });
 
-test("a name the page does not confirm is listed, never added", () => {
-  ["Rufus Benchley", "WR Rufus Benchley ATL", "Rufus Benchley RB ATL signs a new deal"].forEach(t => assert.deepStrictEqual(look(t), {players: [], listed: [t]}, t));
+test("a row at another position, or with news after it, is listed, never added", () => {
+  ["WR Rufus Benchley ATL", "Rufus Benchley RB ATL signs a new deal"].forEach(t => assert.deepStrictEqual(look(t), {players: [], listed: [t]}, t));
+});
+
+test("a line that is only a name is neither a player nor listed", () => {
+  ["Rufus Benchley", "BN Rufus Benchley", "Rufus Benchley ATL", "RB\nRufus Benchley\nWR", "Josh Allen\nRufus Benchley\nPuka Nacua", "Josh Allen, Rufus Benchley, Puka Nacua", NOBODY]
+    .forEach(t => assert.deepStrictEqual(look(t), {players: [], listed: []}, t));
+});
+
+// A team or its manager can have an unpriced player's name. These read as they do for a page that knows none of them.
+const NAMES = OTHERS.map(o => o.name).concat(["Chris Placeholder", "Mike Placeholder", "Dee Jay Sample", "A.J. Sampleton", "Amon-Ra St. Sample", "D'Test O'Sample", "Sample Mc Testface"]);
+const KNOWN = NAMES.map((name, i) => OTHERS[i] || {player_key: String(900001 + i), name, pos: ["QB", "RB", "WR", "TE"][i % 4], team: ""});
+const same = (text, msg) => assert.deepStrictEqual(LP.read(text, ROWS, {table: TABLE, others: KNOWN}), LP.read(text, ROWS, {table: TABLE}), msg);
+const LISTS = [["QB Josh Allen BUF", "RB Bijan Robinson ATL", "WR Puka Nacua LAR"], ["QB Jordan Love GB", "RB Saquon Barkley PHI", "WR CeeDee Lamb DAL"], ["QB Joe Burrow CIN", "RB Breece Hall NYJ", "WR Tee Higgins CIN"]];
+const ROW_SHAPES = {"on one line": (pos, name, team) => [`${pos} ${name} ${team}`], "position under the name": (pos, name, team) => [name, `${pos} - ${team}`],
+  "slot over, position under": (pos, name, team) => [pos, name, `${team} ${pos}`], "names only": (pos, name) => [name]};
+Object.keys(ROW_SHAPES).forEach(shape => {
+  test(`a team or a manager with his name stays what it was: rows with ${shape}`, () => {
+    NAMES.forEach(name => [0, 1, 2].forEach(at => ["team", "manager", "team under a manager"].forEach(line => (shape === "on one line" ? ["", " (1-0)"] : [""]).forEach(record => {
+      const text = LISTS.map((list, i) => {
+        const team = (i === at && line !== "manager" ? name : ["Hail Marys", "Bench Mob", "Air Raid"][i]) + record, manager = i === at && line === "manager" ? name : ["Sam", "Pat", "Max"][i];
+        return (line === "team" ? [team] : [manager, team]).concat(...list.map(l => { const w = l.split(" "); return ROW_SHAPES[shape](w[0], w.slice(1, -1).join(" "), w[w.length - 1]); })).join("\n");
+      }).join("\n");
+      same(text, text);
+    }))));
+  });
+});
+
+test("a team renamed to an unpriced player reads as before, on the first, a middle and the last team of every rosters page", () => {
+  let turn = 0;   // each page and place gets the next name
+  PASTES.forEach(f => {
+    // a player's row with "RB - ATL" under it, read as a team today, is not a team to rename
+    const text = fixture(f), all = text.split("\n").map(l => l.trim()).filter(Boolean), isRow = n => all.some((l, i) => l === n && P.teamPosCell(all[i + 1]));
+    const teams = LP.read(text, ROWS, {table: TABLE}).teams.map(t => t.name).filter(n => n && !isRow(n));
+    [...new Set([0, teams.length >> 1, teams.length - 1])].filter(i => teams[i]).forEach(i => {
+      const name = NAMES[turn++ % NAMES.length];
+      const page = text.split("\n").map(l => (l.replace(/^[\s|#*]*/, "").startsWith(teams[i]) ? l.replace(teams[i], name) : l)).join("\n"), after = LP.read(page, ROWS, {table: TABLE, others: KNOWN}), before = LP.read(page, ROWS, {table: TABLE});
+      assert.deepStrictEqual(after.teams.map(t => [t.name, t.players]), before.teams.map(t => [t.name, t.players]), `${f}: ${teams[i]} -> ${name}`);
+      assert.deepStrictEqual([after.strategy, after.names, after.pasteSettings.roster, after.pasteSettings.teams], [before.strategy, before.names, before.pasteSettings.roster, before.pasteSettings.teams], `${f}: ${teams[i]} -> ${name}`);
+    });
+  });
+  assert.ok(turn > 60, `${turn} pages read`);
+});
+
+test("a manager's name under the team, and a row nobody has, leave the lineup and bench read from the page", () => {
+  const text = fixture("paste_defaults/espn-10team.txt"), before = LP.read(text, ROWS, {table: TABLE}).pasteSettings.roster;
+  assert.ok(before.QB && before.BENCH, "the page shows its lineup");
+  const first = text.split("\n").findIndex(l => /\(\d+-\d+/.test(l));
+  const put = line => { const l = text.split("\n"); l.splice(first + 1, 0, line); return read(l.join("\n")); };
+  assert.deepStrictEqual(put("Rufus Benchley").pasteSettings.roster, before);
+  const listed = put(NOBODY + " WR DAL");
+  assert.ok(lines(listed.teams[0]).includes(NOBODY + " WR DAL"));
+  assert.deepStrictEqual(listed.pasteSettings.roster, before);
 });
 
 test("a priced player keeps his line when an unpriced one has the same name", () => {
@@ -96,13 +150,13 @@ test("a priced player keeps his line when an unpriced one has the same name", ()
   assert.deepStrictEqual(both.teams[0].players.map(p => p.key), [String(ROWS.find(r => r.name === "Josh Allen").player_key), "900099"]);
 });
 
-test("a list of bare names: his line is not the next team's name, and a team that has his name stays a team", () => {
-  const league = (second, fifth) => [["Alpha Dogs", ["Josh Allen", "Bijan Robinson", "Ja'Marr Chase", "Puka Nacua"]], [second, ["Jordan Love", "Saquon Barkley", "CeeDee Lamb", "Nico Collins"]],
-    ["Gamma Rays", ["Joe Burrow", fifth, "Tee Higgins", "Drake London"]]];
-  [league("Beta Blockers", "Rufus Benchley"), league("Rufus Benchley", "Breece Hall")].forEach(teams => {
-    const got = read(teams.map(([n, p]) => [n].concat(p).join("\n")).join("\n"));
-    assert.deepStrictEqual(got.teams.map(t => [t.name, names(t).sort()]), teams.map(([n, p]) => [n, p.slice().sort()]));
-  });
+test("a Sleeper page: his row is not the next team's name, unless a team has it too", () => {
+  const page = (second, fifth) => [["Alpha Dogs", ["Josh Allen", "QB - BUF", "Bijan Robinson", "RB - ATL", "Puka Nacua", "WR - LAR"]], [second, ["Jordan Love", "QB - GB", "Saquon Barkley", "RB - PHI"]],
+    ["Gamma Rays", ["Joe Burrow", "QB - CIN"].concat(fifth, ["Tee Higgins", "WR - CIN"])]].map(([n, p]) => [n].concat(p).join("\n")).join("\n");
+  const got = read(page("Beta Blockers", ["Rufus Benchley", "RB - ATL"]));
+  assert.deepStrictEqual(got.teams.map(t => [t.name, t.players.length]), [["Alpha Dogs", 3], ["Beta Blockers", 2], ["Gamma Rays", 3]]);
+  assert.ok(names(got.teams[2]).includes("Rufus Benchley"));
+  assert.ok(read(page("Rufus Benchley", ["Rufus Benchley", "RB - ATL"])).teams.some(t => t.name === "Rufus Benchley"));
 });
 
 test("one roster per player: a second team that lists him does not get him", () => {

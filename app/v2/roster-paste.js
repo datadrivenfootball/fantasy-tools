@@ -1521,9 +1521,9 @@
   // The players no source prices are not in the index above, so they can never take a line from a priced player. A line that
   // reached nobody is read again here, against opts.others, and only as a roster row:
   //   - the line is the player's whole name with nothing but slot, position, team, status and game cells around it;
-  //   - his position is confirmed by the line, by the "ATL RB" line under it or by the slot label over it, or the line is a
-  //     bare name between two other players (a list of names).
-  // A row that names nobody, or a name with no such proof, is reported, never added. Prose, headings and settings are neither.
+  //   - the row says QB, RB, WR or TE itself: on the line or on the "ATL RB" line under it, and it is his position.
+  // A row with a position that names nobody, or somebody at another position, is reported, never added. A name with no position
+  // is left as it was: it can be a team or its manager ("Chris Evans"). Prose, headings and settings are neither.
   // opts.rowPerLine: every line is one player (the Sleeper and ESPN imports), so every line left over is reported.
   // -> {players:[{id, name, pos, team, sourceLine}], unmatched:[{line, reason, pos, team}], resolved:[line of ex.unmatched]}
   var SKILL = {QB: 1, RB: 1, WR: 1, TE: 1};
@@ -1551,11 +1551,6 @@
       if (c.pos) out.pos[c.pos] = 1; else out.team = c.team;
     }
     return out.team && Object.keys(out.pos).length ? out : null;
-  }
-  function slotFits(slot, pos) {
-    if (SKILL[slot]) return slot === pos;
-    if (/^(?:K|DEF|D\/ST|DST)$/.test(slot)) return false;
-    return pos !== "QB" || !/^(?:FLEX|W\/R\/T|W\/R|RB\/WR|RB\/WR\/TE)$/.test(slot);
   }
   // The row's cells before the name: slot labels, a rank number, a bullet, Fantrax's "Active". -> {slot, at} (at = the name's first word)
   function rowLead(tokens) {
@@ -1611,13 +1606,13 @@
       }
       return null;
     };
+    var only = function (pos) { var o = {}; o[pos] = 1; return o; };
     // Another player's own line (read, or reported as one), not a position, slot or team cell.
     var isPlayer = function (j) { return j >= 0 && !!kinds[j] && kinds[j] !== "unread" && !teamPosCell(lines[j]) && !rowCell(lines[j]); };
 
     for (var i = 0; i < lines.length; i++) {
       var kind = kinds[i], line = rawLines[i].trim();
       if (!kind) continue;
-      if (!opts.rowPerLine && kind === "hit") nameList(line);
       if (kind === "hit" || (kind === "again" && !opts.rowPerLine)) continue;
       var listed = kind === "reported" && unmatched.filter(function (u) { return u.line === line; });
       if (listed && !listed.some(function (u) { return u.pos !== "K" && u.pos !== "DEF"; })) continue;   // a kicker or a defense
@@ -1625,18 +1620,15 @@
       var tokens = extractTokens(lines[i]), lead = rowLead(tokens), found = nameAt(tokens, lead.at, kind === "again");
       var above = near(i, -1), below = near(i, 1), under = below >= 0 ? teamPosCell(lines[below]) : null;
       if (found) {
-        var tail = found.tail, bare = tail.whole && !lead.slot;   // the name alone: the lines around it say if it is a row
-        var over = bare && above >= 0 ? rowCell(lines[above]) : null;
-        var pos = tail.pos || (bare && under && under.pos), team = tail.team || (bare && under && under.team) || "";
-        var slot = lead.slot || (over && (over.pos || over.slot));
-        var fit = tail.prose ? [] : found.hits.filter(function (h) {
-          return pos ? !!pos[h.pos] : slot ? slotFits(slot, h.pos) : team ? h.team === team : bare && isPlayer(above) && isPlayer(below);
-        });
+        var tail = found.tail, own = tail.pos || (SKILL[lead.slot] && only(lead.slot)) || (tail.whole && under && under.pos) || null;
+        if (!own && !opts.rowPerLine) continue;   // only a name: the first reading stands
+        var team = tail.team || (tail.whole && under && under.team) || "";
+        var fit = tail.prose ? [] : found.hits.filter(function (h) { return own ? !!own[h.pos] : !!team && h.team === team; });
         if (fit.length > 1 && team) { var there = fit.filter(function (h) { return h.team === team; }); if (there.length) fit = there; }
         if (fit.length === 1) {
           add(fit[0], line);
           if (listed) out.resolved.push(line);
-        } else if (!listed && (opts.rowPerLine || !tail.prose || tail.pos)) report(line, Object.keys(pos || {})[0], team);
+        } else if (!listed && (opts.rowPerLine || !tail.prose || tail.pos)) report(line, Object.keys(own || {})[0], team);
         continue;
       }
       if (listed) continue;   // the reader already sees it
@@ -1647,36 +1639,15 @@
       var end = lead.at;
       while (end < tokens.length && !cells[end] && NAME_WORD_RE.test(tokens[end])) end++;
       if (end - lead.at < 2 || end - lead.at > 4 || TEAM_NAME_NOISE_RE.test(tokens.slice(lead.at, end).join(" "))) continue;   // "Free Agency", "View Team"
-      var rest = rowTail(tokens, end);
+      var rest = rowTail(tokens, end), at = Object.keys(rest.pos || {})[0] || (SKILL[lead.slot] ? lead.slot : "");
       if (rest.prose) continue;
-      if (rest.team && (rest.pos || (lead.slot && ["QB", "RB", "WR", "TE"].some(function (p) { return slotFits(lead.slot, p); })))) {
-        report(line, Object.keys(rest.pos || {})[0] || lead.slot, rest.team);
-      } else if (rest.whole && under && !lead.slot && !isPlayer(above)) report(line, Object.keys(under.pos)[0], under.team);
-      // "RB Somebody" or "Somebody" in a list of lines like it: the lines over and under it are players written the same way.
-      else if (rest.whole || rest.pos) {
-        var marked = !!(lead.slot || rest.pos);
-        var like = function (j) { return isPlayer(j) && marked === extractTokens(lines[j]).map(rowCell).some(function (c) { return c && (c.pos || c.slot); }); };
-        if (marked ? (like(above) || above < 0) && (like(below) || below < 0) && above !== below : like(above) && like(below)) {
-          report(line, Object.keys(rest.pos || {})[0] || lead.slot, "");
-        }
+      if (at && rest.team) report(line, at, rest.team);
+      else if (rest.whole && under && !lead.slot && !isPlayer(above)) report(line, Object.keys(under.pos)[0], under.team);
+      // "RB Somebody" in a list of lines like it: the lines over and under it are players with a position or slot of their own.
+      else if (at) {
+        var like = function (j) { return j < 0 || (isPlayer(j) && extractTokens(lines[j]).map(rowCell).some(function (c) { return c && (c.pos || c.slot); })); };
+        if (like(above) && like(below) && above !== below) report(line, at, "");
       }
-    }
-
-    // "Josh Allen, Trey Sermon, Bijan Robinson": a line of names, most of them read. The others on it are looked at too.
-    function nameList(line) {
-      var parts = line.replace(/^[^:,]{2,42}:\s*/, "").split(/\s*[,;]\s*/).filter(Boolean).map(extractTokens);
-      if (parts.length < 3 || parts.some(function (w) { return w.length > 5; })) return;
-      var left = parts.filter(function (w) {
-        for (var n = w.length; n >= 2; n--) if (tryNameMatch(w, 0, n, index)) return false;
-        return true;
-      });
-      if (parts.length - left.length < 2 || left.length * 2 > parts.length) return;
-      left.forEach(function (w) {
-        var p = w.join(" "), found = nameAt(w, 0, false);
-        if (found && found.hits.length === 1 && !found.tail.prose && (!found.tail.pos || found.tail.pos[found.hits[0].pos])) { add(found.hits[0], p); return; }
-        if (w.length < 2 || !w.every(function (x) { return NAME_WORD_RE.test(x); }) || defenseLineTeam(p, index)) return;
-        if (!unmatched.some(function (u) { return u.line === p; })) report(p, "", "");
-      });
     }
     return out;
   }
