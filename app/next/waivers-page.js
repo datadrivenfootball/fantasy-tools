@@ -74,7 +74,8 @@
         : !cand.entries.length ? "Add the players available in your league below to see your best adds." : "";
     $("adds-empty").hidden = !$("adds-empty").innerHTML;
     var ctx = DDF.find.context();
-    lastOut = cur && me && ctx && cand.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), cand.entries, "DDF", DDF.find.openSpots(cur, me, ctx.shape)) : null;   // JEG-1759
+    var got = cur && me && ctx && cand.entries.length ? DDF.find.teamPickups(ctx, me, cand.entries, "DDF", DDF.find.openSpots(cur, me, ctx.shape), $("adds-kdef").checked) : null;   // JEG-1759, JEG-1867
+    lastOut = got && got.shown;
     var askedBasis = $("adds-basis").value, askedMin = +$("adds-min").value;
     // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
     // reader's choice (entries typed one at a time are judged on it again), and the note says what is shown.
@@ -94,7 +95,7 @@
     }).join("");
     box.hidden = !pass.length;
     box._list = pass;
-    note.textContent = (picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(basis, min) + ". " : "") + (!lastOut ? "" : !picked.total ? (basis === "starter" ? "No available player improves your starters right now."
+    note.textContent = (picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(basis, min) + ". " : "") + (!lastOut ? "" : !picked.total ? (got.onlyKDef ? "The only players you could drop are kickers and defenses. Check “Include kickers and defenses” to see adds." : basis === "starter" ? "No available player improves your starters right now."
       : basis === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.")
       : below ? below + (below === 1 ? " more add sits" : " more adds sit") + " below the " + min + "-point bar. Lower the minimum gain to see " + (below === 1 ? "it" : "them") + "." : "");
     note.dataset.loosened = picked.loosened ? "1" : "";
@@ -196,6 +197,7 @@
     };
     $("adds-min").addEventListener("change", render);
     $("adds-basis").addEventListener("change", render);
+    $("adds-kdef").addEventListener("change", render);
     $("adds").addEventListener("click", function (e) {
       var b = e.target.closest("[data-add-move]"); if (!b) return;
       var r = $("adds")._list[+b.dataset.addMove]; if (r) askMove(r);

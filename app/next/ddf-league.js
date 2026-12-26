@@ -23,7 +23,7 @@
  *   arrived          the same after DDF.engine.arrived: resolves even when ready was rejected, never rejects (JEG-2205)
  *   current()        {name, source:'link'|'pasted'|'saved', settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
  *                     me:index|null, teams:[{index, name, players:[record | {name, key:null, pos, unpriced:true}],
- *                     unmatched:[{line|name, reason}], count, notHeld?}], waivers:[record], waiversFromLink:boolean,
+ *                     unmatched:[{line|name, reason}], count, notHeld?, kdef?}], waivers:[record], waiversFromLink:boolean,
  *                     sizeKnown:boolean (the league or the reader gave the roster size, JEG-2167)} or null
  *                     (record = DDF.engine record; waivers = state.waivers when the link has them, else every priced
  *                     player on no roster, "available players", best DDF Value first)
@@ -129,6 +129,11 @@
     list.forEach(function (e) { if (e && e.line) lines[e.line] = 1; });
     return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && ((u.line && lines[u.line]) || onIr(u)); }).length;
   }
+  // JEG-1867: the kicker and defense lines a paste keeps apart that hold a spot, as entries for find-engine.js entriesOf.
+  function kdefHeld(list, unmatched) {
+    return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && /^(?:K|DEF|DST)$/.test(u.pos || "") && !linesNotHeld(list, [u]); })
+      .map(function (u) { var name = String(u.line || u.name || ""); return {key: String(u.key || "x:" + u.pos + ":" + name), name: name, pos: u.pos, team: u.team || ""}; });
+  }
   function notHeld(t) { return (t.linesNotHeld || 0) + t.players.filter(function (p) { return t.offSpot.indexOf(p) >= 0; }).length; }
   // JEG-2196: the team's players on IR or taxi, by record, for find-engine.js entriesOf: they are never the drop of a pickup.
   // -> {players, offSpot}
@@ -161,7 +166,7 @@
       var own = rosterOf(list, ix);
       return {index: i, name: String((t && t.name) || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot,
         unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
-        linesNotHeld: linesNotHeld(list, t && t.unmatched)};
+        linesNotHeld: linesNotHeld(list, t && t.unmatched), kdef: kdefHeld(list, t && t.unmatched)};
     });
     return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p)};
   }
