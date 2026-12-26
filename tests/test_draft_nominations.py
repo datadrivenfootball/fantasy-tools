@@ -5,7 +5,8 @@ Decisions (Jeremy, 2026-12-14, on JEG-1668):
   Endgame late; each suggestion labeled with its play.
 - N2 buy as soon as a target shows Uncontested; once a third of the room's money is spent, drain only when it does
   not delay a target.
-- N3 drain: clearing price at least $3 over our walk-away, and at least two rivals with a starting need can pay it.
+- N3 drain: at least two rivals with a starting need look willing to pay over our walk-away, the board's Drain flag
+  (Jeremy, 2026-12-26, option C on JEG-1676).
 - N4 top three suggestions, one per play where possible.
 - O1/O2 (the opponent model, JEG-1957): willingness = min(max bid, inflated market x need); clearing = second-highest
   willingness + $1, never past the top rival's own limit.
@@ -74,7 +75,7 @@ ROOM_U = {"budget": 20, "teams": [["A", 20, {"RB": 1, "WR": 1}], ["B", 12, {"RB"
 # Room R (drain). Open valued slots 4 (A 2, B 1, C 1). Ours 30+10+9+6 and market 30+10+9+6 over them, $51 above $1;
 # money 20+13+13+9 = 55 = 51 + 4: both factors 1.
 #   w1 WR, ours 10, market 30: B and C each will pay min(max bid 13, 30) = 13; clearing min(13, 13 + 1) = 13.
-#   Our walk-away 10. 13 >= 10 + 3 and both B and C (open WR, max bid 13) can pay 13: Drain, score 3. Push floor
+#   Our walk-away 10. B and C (open WR) will each pay 13, over 10: Drain, score 13 - 10 = 3. Push floor
 #   = min(buy limit 10, best rival max 13 - 1) = 10.
 ROOM_R = {"budget": 20, "teams": [["A", 20, {"RB": 1, "WR": 1}], ["B", 13, {"WR": 1}], ["C", 13, {"WR": 1}], ["D", 9, {}]],
           "players": {"r9": ["RB", 30, 10], "w1": ["WR", 10, 30], "w2": ["WR", 9, 9], "r1": ["RB", 6, 6], "w3": ["WR", 5, 5]}}
@@ -121,39 +122,50 @@ class UncontestedBuy(unittest.TestCase):
 
 
 class DrainN3(unittest.TestCase):
-    def test_clearing_three_over_walk_away_with_two_payers_drains(self):
+    def test_two_rivals_willing_over_walk_away_drains(self):
         r = run("return N.suggest(room(input.r));", {"r": ROOM_R})
         d = [s for s in r["suggestions"] if s["play"] == "drain"]
         self.assertEqual([s["key"] for s in d], ["w1"])
         self.assertEqual((d[0]["facts"]["clearing"], d[0]["facts"]["walkAway"], d[0]["score"], d[0]["stopAt"]), (13, 10, 3, 10))
-        self.assertTrue(d[0]["reason"].startswith("2 rivals with an open starter can pay about $13"))
+        self.assertTrue(d[0]["reason"].startswith(
+            "2 rivals with an open starter look willing to pay over our walk-away of $10; he should sell for about $13."))
 
-    def test_clearing_two_over_walk_away_does_not_drain(self):
-        # $1 each from B and C to the ballast: willingness 12, clearing 12 = walk-away 10 + 2.
-        rr = with_teams(ROOM_R, [["A", 20, {"RB": 1, "WR": 1}], ["B", 12, {"WR": 1}], ["C", 12, {"WR": 1}], ["D", 11, {}]])
-        r = run("const st = room(input.r); return [E.opponentFlags(st, 'w1').clearing, plays(N.suggest(st))];", {"r": rr})
-        self.assertEqual(r[0], 12)
-        self.assertNotIn("drain", [p for p, _ in r[1]])
+    def at_willingness(self, dollars):
+        # B and C each at a max bid of `dollars`, the rest of the $26 on the ballast. -> [walk-away, clearing, plays]
+        rr = with_teams(ROOM_R, [["A", 20, {"RB": 1, "WR": 1}], ["B", dollars, {"WR": 1}], ["C", dollars, {"WR": 1}],
+                                 ["D", 35 - 2 * dollars, {}]])
+        return run("const st = room(input.r); const f = E.opponentFlags(st, 'w1');"
+                   "return [f.walkAway, f.clearing, plays(N.suggest(st))];", {"r": rr})
 
-    def test_one_payer_does_not_drain(self):
+    def test_one_dollar_over_walk_away_drains(self):
+        # No $3 margin any more: both will pay 11, over our walk-away of 10.
+        r = self.at_willingness(11)
+        self.assertEqual(r[:2], [10, 11])
+        self.assertIn(["drain", "w1"], r[2])
+
+    def test_willing_to_pay_exactly_our_walk_away_does_not_drain(self):
+        r = self.at_willingness(10)
+        self.assertEqual(r[0], 10)
+        self.assertNotIn("drain", [p for p, _ in r[2]])
+
+    def test_one_willing_starter_does_not_drain(self):
         # A $12 (max bid 11, walk-away still 10), B $24 (open WR, willingness 24), C $19 with only a bench slot
-        # (willingness min(19, 0.6 x 30) = 18): clearing min(24, 18 + 1) = 19 >= 10 + 3, but only B has a starting
-        # need: one payer, no drain. Money is still $55.
+        # (willingness min(19, 0.6 x 30) = 18): both would pay over our walk-away of 10, but only B has a starting
+        # need, so no drain. Money is still $55.
         rr = with_teams(ROOM_R, [["A", 12, {"RB": 1, "WR": 1}], ["B", 24, {"WR": 1}], ["C", 19, {"BN": 1}], ["D", 0, {}]])
         r = run("const st = room(input.r); return [E.boardCache(st).market.factor, E.opponentFlags(st, 'w1').clearing, plays(N.suggest(st))];", {"r": rr})
         self.assertEqual(r[0], 1)
         self.assertEqual(r[1], 19)
         self.assertNotIn("drain", [p for p, _ in r[2]])
 
-    def test_capped_runner_up_cannot_pay_the_clearing_price(self):
-        # B $24 and C $19, both open at WR: willingness 24 and 19 (C at his max bid). Clearing 20: C cannot pay it,
-        # so one payer (reading of N3 "can pay it": max bid >= the clearing price; question in the PR).
+    def test_runner_up_going_all_in_counts(self):
+        # B $24 and C $19, both open at WR: willingness 24 and 19 (C at his max bid). Clearing 20 is past C's max
+        # bid, but both will pay over our walk-away of 10: a drain.
         rr = with_teams(ROOM_R, [["A", 12, {"RB": 1, "WR": 1}], ["B", 24, {"WR": 1}], ["C", 19, {"WR": 1}], ["D", 0, {}]])
         r = run("const st = room(input.r); return [E.boardCache(st).market.factor, E.opponentFlags(st, 'w1').clearing, plays(N.suggest(st))];", {"r": rr})
         self.assertEqual(r[0], 1)
         self.assertEqual(r[1], 20)
-        r = r[1:]
-        self.assertNotIn("drain", [p for p, _ in r[1]])
+        self.assertIn(["drain", "w1"], r[2])
 
     def test_a_target_is_never_drained(self):
         r = run("return N.suggest(room(input.r)).suggestions.filter(s => s.play === 'drain').map(s => s.key);", {"r": ROOM_U})
