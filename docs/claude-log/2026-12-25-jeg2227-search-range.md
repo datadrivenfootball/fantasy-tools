@@ -43,7 +43,7 @@ the search into their own range (5 to 40, a search, a drag: 1 to 40), and starte
 - On main's page both fail for the reasons above, private and public: 1 to 40 comes back as 1 to 25 after one down and one up, and
   the pinch ends on 1 to 3. Without the "other end" part the pinch test fails too. `0e5beee11` fails the range test (private page).
 - The new and the changed tests pass five times in a row, private and public.
-- All 57 modules that name `values-chart` or `values.html`, on today's data. Four fail, the same four as before this change:
+- All 56 modules that name `values-chart` or `values.html`, on today's data. Four fail, the same four as before this change:
   `test_injury_flag_render`, `test_jeg1393_r7_wording`, `test_values_chart_your_stars_render`, `test_values_page_engine_parity`. All
   four pass on the gate's pinned snapshot, and so do the range tests, `test_values_chart_fullscreen_render`, `test_answers_site` and
   `test_public_site_render`.
