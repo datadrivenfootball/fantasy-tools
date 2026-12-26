@@ -18,12 +18,17 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from nfl_week import content_week_start  # noqa: E402
 
 POSITIONS = ("QB", "RB", "WR", "TE")
 LAST_REGULAR_WEEK = 18
-# The Tuesday after 2026 week 18: no weekly projection is due after it.
-SEASON_END = date(2027, 1, 5)
+# The Tuesday after 2026 week 18 (JEG-2109: this was 2027-01-05, the Tuesday that
+# opens week 18, so week 18's own daily copies would not have been stored).
+SEASON_END = content_week_start(LAST_REGULAR_WEEK + 1)   # 2027-01-12
 
 # Rows per offered target week below which a pull is treated as truncated and
 # nothing is written for that source (fail closed). Measured 2026-11-14: ESPN

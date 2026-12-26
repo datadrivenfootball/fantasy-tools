@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import sys
 import uuid
+from collections import Counter
 from pathlib import Path
 from datetime import datetime, time, timedelta, timezone
 
@@ -40,10 +41,32 @@ REQUIRED_HORIZONS = {
     "razzball": ("ros",),
 }
 # Fewest rows a capture may hold per (source, horizon). Far below a real pull
-# (espn ~13k, cbs week ~1k, cbs ros ~1.1k, razzball ros ~1.9k): a floor that
-# catches a near-empty write, not a tuning knob.
-MIN_ROWS = {("espn", "week"): 3000, ("cbs", "week"): 300,
-            ("cbs", "ros"): 300, ("razzball", "ros"): 300}
+# (cbs week ~1k, cbs ros ~1.1k, razzball ros ~1.9k): a floor that catches a
+# near-empty write, not a tuning knob. ESPN's follows the weeks left: min_rows.
+MIN_ROWS = {("cbs", "week"): 300, ("cbs", "ros"): 300, ("razzball", "ros"): 300}
+# ESPN: fewest rows (players x 3 formats) for EACH week a capture holds. The 18
+# captures saved for weeks 7-16 of 2026 hold 1,776 to 1,926 rows a week, and Week 18
+# alone 1,935 (JEG-2109). One total for the whole capture (3,000 before) rejects a
+# good pull with one week left and lets a short one through with many.
+ESPN_ROWS_PER_WEEK = 1500
+
+
+def min_rows(source: str, horizon: str, source_week: int) -> int:
+    """Fewest rows the stored capture of `source_week` may hold. ESPN: ESPN_ROWS_PER_WEEK
+    for every later week, at least one. The capture's own week is not counted: a first
+    copy made after its games (Monday) holds only the weeks after it. The writer checks
+    every week it holds (espn_short_weeks)."""
+    if source == "espn":
+        return ESPN_ROWS_PER_WEEK * max(1, FINAL_WEEK - source_week)
+    return MIN_ROWS[(source, horizon)]
+
+
+def espn_short_weeks(rows: list[dict], unplayed_weeks, source_week: int) -> dict[int, int]:
+    """{week: rows} for each week under ESPN_ROWS_PER_WEEK in a planned ESPN capture: every
+    unplayed week, and every week after source_week whatever the pull calls played."""
+    need = set(unplayed_weeks) | set(range(source_week + 1, FINAL_WEEK + 1))
+    have = Counter(r["target_week"] for r in rows)
+    return {w: have[w] for w in sorted(need) if have[w] < ESPN_ROWS_PER_WEEK}
 
 
 def capture_phase(now: datetime) -> str:
@@ -123,13 +146,13 @@ def capture_exists(sb, source: str, season: int, source_week: int, phase: str, h
 
 def fetch_capture_counts(sb, season: int, cells) -> dict:
     """{source: {(week, phase, horizon): n}} for the (week, phase) cells asked, without
-    pulling rows: n is MIN_ROWS when the capture holds at least that many rows, 1 when
+    pulling rows: n is min_rows when the capture holds at least that many rows, 1 when
     it holds fewer, absent when empty. Two one-row offset probes per cell."""
     out: dict = {s: {} for s in SOURCES}
     for source in SOURCES:
         for wk, phase in cells:
             for horizon in REQUIRED_HORIZONS[source]:
-                floor = MIN_ROWS[(source, horizon)]
+                floor = min_rows(source, horizon, wk)
                 if sb.get(TABLE, _cell_params(source, season, wk, phase, horizon, floor - 1)):
                     out[source][(wk, phase, horizon)] = floor
                 elif capture_exists(sb, source, season, wk, phase, horizon):
@@ -205,7 +228,7 @@ def missing_captures(counts: dict, cells, *, season: int | None = None) -> list[
     """Problems with stored captures; empty list = every required capture is there.
 
     counts: {source: {(week, phase, horizon): rows}}; cells from required_cells.
-    Each source must hold every horizon it offers, at least MIN_ROWS rows, per cell.
+    Each source must hold every horizon it offers, at least min_rows rows, per cell.
     season: when given, EXCEPTED_GAPS entries for this season are silently skipped."""
     problems = []
     for source in SOURCES:
@@ -215,7 +238,7 @@ def missing_captures(counts: dict, cells, *, season: int | None = None) -> list[
                 if season is not None and (season, source, horizon, phase, wk) in EXCEPTED_GAPS:
                     continue
                 n = have.get((wk, phase, horizon), 0)
-                floor = MIN_ROWS[(source, horizon)]
+                floor = min_rows(source, horizon, wk)
                 what = f"{source} {horizon} {phase} capture for content week {wk}"
                 if n == 0:
                     problems.append(f"{what}: MISSING")
@@ -300,8 +323,8 @@ def save_capture_or_flag(sb, rows, source: str, season: int, source_week: int, p
                 lines.append(f"capture {source} {h} {phase} week {source_week}: already stored, first one wins")
                 continue
             part = [r for r in rows if r["horizon"] == h]
-            if len(part) < MIN_ROWS[(source, h)]:
-                raise RuntimeError(f"{len(part)} {h} rows planned, floor {MIN_ROWS[(source, h)]}; "
+            if len(part) < (floor := min_rows(source, h, source_week)):
+                raise RuntimeError(f"{len(part)} {h} rows planned, floor {floor}; "
                                    "nothing written for this horizon")
             lines.append(f"capture {source} {h} {phase} week {source_week}: {write_capture(sb, part)} rows written")
         except Exception as exc:  # noqa: BLE001

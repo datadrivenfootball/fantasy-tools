@@ -98,7 +98,7 @@ class PreKickoffDueTests(unittest.TestCase):
         seen = {}
         def fake_counts(_sb, _season, cells):
             seen["cells"] = cells
-            return {s: {(wk, ph, h): pc.MIN_ROWS[(s, h)]
+            return {s: {(wk, ph, h): pc.min_rows(s, h, wk)
                         for wk, ph in cells if ph == "midweek" for h in pc.REQUIRED_HORIZONS[s]}
                     for s in pc.SOURCES}
         saved = pc.fetch_capture_counts

@@ -100,8 +100,8 @@ def hold_reason(row: dict, ref: dict | None) -> str | None:
     """Why the bake holds this Razzball row (JEG-555), or None.
 
     The bake's own rule (bake_players.razzball_outlier_reason) on the row's
-    three per-game rates against the ESPN and CBS ROS rates baked on the
-    player's row, so the main table (this leg -> the chain's Razzball section)
+    three per-game rates against the ESPN (through Week 18, JEG-2109) and CBS
+    ROS rates baked on the player's row, so the main table (this leg -> the chain's Razzball section)
     and the chart (players.json rz_ppg) drop the same players (JEG-611).
     """
     if ref is None:
@@ -110,7 +110,7 @@ def hold_reason(row: dict, ref: dict | None) -> str | None:
     if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in z.values()):
         return None
     import bake_players  # lazy: only the rule is needed
-    return bake_players.razzball_outlier_reason(z, ref.get("espn_ppg"), ref.get("cbsros_ppg"))
+    return bake_players.razzball_outlier_reason(z, bake_players.hold_espn_ppg(ref), ref.get("cbsros_ppg"))
 
 
 def load_razzball_lists(snapshot_path: Path, scoring: str, fixture_path: Path,

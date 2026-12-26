@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pipelines"))
 
 from tests import _render_env  # noqa: E402
+from tests._window_change import comparable_history  # noqa: E402
 from tests.test_week_history import _fixture_today  # noqa: E402
 
 RUNNER = ROOT / "tests" / "_edge_pipeline_runner.cjs"
@@ -61,7 +62,7 @@ def edited_history(tmp, edit):
     """A copy of dist's week history with its index edited (JEG-1390 sentinels): fixture_built_at replaces the
     build stamp; served_null sets that source's served week to null (no saved week matches what it serves)."""
     out = Path(tmp) / "history"
-    shutil.copytree(HISTORY, out)
+    shutil.copytree(comparable_history(ROOT / "dist"), out)
     index = json.loads((out / "index.json").read_text(encoding="utf-8"))
     if "fixture_built_at" in edit:
         index["fixture_built_at"] = edit["fixture_built_at"]
@@ -73,14 +74,14 @@ def edited_history(tmp, edit):
 
 def run_edge(setting, mutate=None, drop_entry=None, history=None):
     """drop_entry: (week, source), that week's saved entry for that source left out of the history.
-    history: an edited_history() directory whose index replaces dist's."""
+    history: an edited_history() directory whose index replaces dist's. Both sides read two comparable weeks
+    (tests/_window_change.py): the blank of a recorded window change is tests.test_jeg2109_week17_cap's check."""
     scoring, teams, sf = setting
     args = NODE + [str(RUNNER), "--scoring", scoring, "--teams", str(teams), "--superflex", str(sf),
                    "--dist", str(ROOT / "dist"), "--include", "series,prior,audit"]
     if mutate:
         args += ["--mutate", mutate]
-    if history:
-        args += ["--history-index", str(Path(history) / "index.json")]
+    args += ["--history-index", str(Path(history or comparable_history(ROOT / "dist")) / "index.json")]
     if drop_entry:
         args += ["--drop-entry", f"{drop_entry[0]}:{drop_entry[1]}"]
     env = {**os.environ, "TRADE_VALUE_TODAY": _fixture_today()}
@@ -96,7 +97,7 @@ def run_reference(setting, drop_entry=None, history=None):
     import value_reference as ref
     today = date.fromisoformat(_fixture_today())
     inp = ref.Inputs.load(today=today)
-    hist = ref.History(Path(history) if history else HISTORY)
+    hist = ref.History(Path(history or comparable_history(ROOT / "dist")))
     if drop_entry:
         week, key = drop_entry
         del hist.week_doc(week)["sources"][key]

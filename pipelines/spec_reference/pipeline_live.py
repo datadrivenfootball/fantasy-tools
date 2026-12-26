@@ -310,6 +310,9 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         if s not in included:
             excluded.append({"key": s, "reason": "no prior week"})
             current[s]["status"] = "no prior week"
+    # JEG-2109: two weeks whose projections end at different NFL weeks are not compared; I does not change.
+    changed = ((data["index"].get("window_changes") or {}).get(str(data["content_week"])) or {})
+    has_prior = has_prior and not any(s in changed for s in included)
     res = vp.run(setting, data["pos_of"], current, prior if has_prior else None, included,
                  names=data["names"], lineup=lineup, hidden=hidden)
     cur = res["current"]
