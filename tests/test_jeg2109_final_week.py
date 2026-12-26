@@ -667,7 +667,7 @@ class Page(Clock):
         numbers = (REPO / "app/next/learn/numbers/numbers.js").read_text(encoding="utf-8")
         self.assertIn("DDF.weekLabel(m.week,m.builtAt).toUpperCase()", chart)
         self.assertIn("DDF.weekLabel(m.week, m.builtAt)", numbers)
-        self.assertIn("DDF.weekLabel(week, m.builtAt)", SITE)
+        self.assertIn("DDF.weekLabel(m.week, m.builtAt)", SITE)
         # The numbers page reads its own snapshot: both of its builders must hand the data's time on.
         engine = (REPO / "app/next/learn/numbers/learn-engine.js").read_text(encoding="utf-8")
         self.assertEqual(engine.count("builtAt: meta.builtAt || null"), engine.count("build: meta.buildTag || null"))

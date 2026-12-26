@@ -10,10 +10,10 @@
     var f = location.pathname.split('/').pop() || 'index.html';
     return f.indexOf('.') < 0 ? f + '.html' : f;
   };
-  /* JEG-2109: the last week DDF Value counts and its cutoff (pipelines/lib/final_week.py; tested). Final = data built after it. */
+  /* JEG-2109: week and cutoff of pipelines/lib/final_week.py. Final = data built after it. */
   var LAST_WEEK = 17, FINAL_AT = '2027-01-05T05:00:00Z';
   window.DDF.weekLabel = function(week, builtAt){
-    return (week === LAST_WEEK && Date.parse(builtAt) >= Date.parse(FINAL_AT) ? 'Final: ' : '') + 'Week ' + week;
+    return (week === LAST_WEEK && new Date(builtAt) >= new Date(FINAL_AT) ? 'Final: ' : '') + 'Week ' + week;
   };
   if(window.DDF.track) return;
   try{
@@ -1398,9 +1398,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   function cut(s, n){ s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }
   function title(i){
     i = i === undefined ? info() : i; if(!i) return null;
-    var week = null, m = null;
-    try{ m = DDF.engine && DDF.engine.meta && DDF.engine.meta(); week = m && m.week; }catch(e){ week = null; }
-    return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, Number.isInteger(week) ? DDF.weekLabel(week, m.builtAt) : null, BASE_TITLE].filter(Boolean).join(' – ');
+    var week = null;
+    try{ var m = DDF.engine.meta(); week = Number.isInteger(m.week) ? DDF.weekLabel(m.week, m.builtAt) : null; }catch(e){}
+    return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, week, BASE_TITLE].filter(Boolean).join(' – ');
   }
   function applyTitle(){
     if(!workspacePage() && DDF.pageFile() !== 'settings.html') return;
@@ -1942,7 +1942,6 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var STATUS_URL = new URL('modules/comparison-chain-status.json', base).href;
   var ORDER = ['cbs','usatoday','fantasypros','fantasycalc','espn','cbsros','razzball'];
   var LABELS = {cbs:'CBS Sports', usatoday:'USA Today', fantasypros:'FantasyPros', fantasycalc:'FantasyCalc', espn:'ESPN', cbsros:'CBS rest-of-season', razzball:'Razzball'};
-  var PROJECTIONS = ['espn','cbsros','razzball'];
   var DOT_TEXT = {all:'All sources fresh', some:'Some sources fresh', none:'No sources fresh'};
   function isWeek(n){ return typeof n === 'number' && isFinite(n); }
   /* status: the parsed status file. now: a Date. Returns null when the file has no per-source weeks. */
@@ -1971,8 +1970,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var d = detail[k] || {}, newWeekHeld = isHeld && Boolean(d.stage) && !/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail || '');
       var reason = '';
       if(fresh) reason = '';
-      else if(finalWeek !== null && PROJECTIONS.indexOf(k) >= 0) reason = 'Final: Week ' + finalWeek + (held.indexOf(k) >= 0 && d.hold_severity === 'red' ? ', but held: its last numbers did not pass our checks, so DDF Value leaves it out.' : '. DDF Value counts no later week, so it keeps the last Week ' + finalWeek + ' projections from ' + (LABELS[k] || k) + '.');
-      else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.';
+      else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + (ORDER.indexOf(k) < 4 /* a chart */ ? '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.'
+        : held.indexOf(k) >= 0 && d.hold_severity === 'red' ? ', but held: its last numbers did not pass our checks, so DDF Value leaves it out.'
+        : '. DDF Value counts no later week, so it keeps the last Week ' + finalWeek + ' projections from ' + LABELS[k] + '.');
       else if(served === null) reason = 'No week reported for this source.';
       else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
