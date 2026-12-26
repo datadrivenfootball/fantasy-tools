@@ -679,7 +679,7 @@
       if (!x.key) h += '<div class="slot open" data-slot="' + x.slot + '"><span class="pos">' + x.slot + "</span><span>Open</span><span></span><span></span></div>";
       else {
         h += '<div class="slot" data-slot="' + x.slot + '" data-key="' + esc(x.key) + '"><span class="pos">' + (x.slot === "OVER" ? "NO SLOT" : x.slot) + "</span><span>" + esc(x.name) +
-          ' <span class="muted small">' + esc(x.pos) + (x.bye ? " · bye " + x.bye : "") + '</span></span><span class="num muted small">' + (x.value == null ? "" : "DDF " + x.value.toFixed(1)) +
+          ' <span class="muted small">' + esc(x.pos) + (x.bye ? " · bye " + x.bye : "") + '</span></span><span class="num muted small">' + (x.value == null ? "" : "DDF " + x.value.toFixed(1) + "\u202FDD") +
           '</span><span class="num">' + (snake ? esc(snakePickOf(x.key)) : "$" + x.price) + "</span></div>";
       }
     });
