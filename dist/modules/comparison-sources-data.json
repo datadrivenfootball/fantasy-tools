@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-26T09:08:44.138793+00:00",
+  "built_at": "2026-12-26T11:48:18.109136+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -12759,7 +12759,16 @@
       "snapshot_id": "sha256:7656b44c54d7d3a601d7f356744404cc5002db76feb67de62c43bbb675bf0720",
       "source_url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
       "vintage": "2026-12-26",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 16,
+        "root": "cbsros",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-26@2026-12-26T07:26:26.803706Z",
+        "since": "2026-12-26T09:40:39.302767Z",
+        "hold_level": "amber"
+      }
     },
     "espn": {
       "claimed_settings": "ESPN season fantasy projections (Mike Clay model) where priced; ECR fills the rest. Valued through our pinned starter model.",
@@ -44754,7 +44763,7 @@
         "stale": false,
         "vintage": "2026-12-25"
       },
-      "fetched_at": "2026-12-26T09:08:50Z",
+      "fetched_at": "2026-12-26T11:48:25Z",
       "kind": "model projections, valued by our model",
       "lineage": {
         "raw_built_at": "2026-12-25T23:32:12Z",
@@ -46652,7 +46661,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-26T09:08:44Z",
+      "promoted_at": "2026-12-26T11:48:18Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-26T08:16:22+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46692,7 +46701,7 @@
         "snapshot_fetched_at": "2026-12-26T08:16:22+00:00",
         "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-16/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-26T09:04:18Z",
+        "source_pulled_at": "2026-12-26T11:46:13Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 16
