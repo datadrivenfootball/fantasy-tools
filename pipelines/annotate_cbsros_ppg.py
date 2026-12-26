@@ -33,30 +33,28 @@ from bake_players import (  # noqa: E402
     _latest_cbsros_snapshot,
 )
 from canonical_players import load_registry  # noqa: E402
+from cbsros_games import NOTE as CBSROS_NOTE, spread_players  # noqa: E402
 from games_remaining import PPG_DECIMALS  # noqa: E402
 
 FIXTURE = ROOT / "data" / "fixtures" / "current" / "players.json"
 SNAPSHOT_DIR = ROOT / "data" / "fixtures" / "snapshots"
 
-CBSROS_NOTE = ("cbsros_ppg = pure CBS rest-of-season per-game "
-               "projection read (per_game_standard / per_game_half_ppr / "
-               "per_game_ppr from the CBS ROS snapshot = ROS totals / gp). "
-               "CBS publishes nonppr totals only; half_ppr/ppr add 0.5/1.0 "
-               "per reception. The curve re-prices live from cbsros_ppg "
-               "through the shared two-tier value-above-waivers math "
-               "(source's own pool and pies, never ESPN's). K/DST have no "
-               "CBS ROS projections.")
-
 
 def main():
     registry = load_registry()
     snap_path = _latest_cbsros_snapshot()
-    cbsros_med, vintage = _intake_cbsros(snap_path, registry)
+    details = {}
+    cbsros_med, vintage = _intake_cbsros(snap_path, registry, details)
     if not cbsros_med:
         raise SystemExit("FAIL-CLOSED: cbsros intake priced 0 players.")
 
     payload = json.loads(FIXTURE.read_text())
     players = payload["players"]
+    # The bake's own rule (JEG-2192), on the teams the bake wrote.
+    cbsros_med, games, team_games, no_count = spread_players(
+        cbsros_med, details, {p.get("player_key"): p.get("team") for p in players}, vintage)
+    if no_count:
+        print("WARNING: no usable count of games left for: " + "; ".join(no_count))
     n = 0
     for p in players:
         key = p.get("player_key")
@@ -67,8 +65,11 @@ def main():
         p["cbsros_complete"] = bool(complete)
         p["cbsros_comp_count"] = len(covered)
         p["cbsros_covered"] = covered
+        p.pop("cbsros_games", None)
         if complete:
             p["cbsros_ppg"] = {s: round(c[s], PPG_DECIMALS) for s in SCORINGS}
+            if key in games:
+                p["cbsros_games"] = games[key]
             n += 1
         else:
             p.pop("cbsros_ppg", None)
@@ -76,6 +77,7 @@ def main():
     meta = payload["meta"]
     meta["cbsros_snapshot"] = str(vintage)
     meta["n_cbsros_complete"] = n
+    meta["cbsros_team_games"] = team_games
     meta["cbsros_note"] = CBSROS_NOTE
 
     # Snapshot the previous fixture before overwriting (same as the bake).

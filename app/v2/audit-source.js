@@ -376,8 +376,9 @@
 
   // The publisher's own projection before the bake turns it into points per
   // game, read from the player records the engine loads (product-data.js).
-  // Only ESPN's rest-of-season total is carried there; CBS ROS totals and
-  // games are not, and Razzball publishes per-game points. Nothing is derived.
+  // Only ESPN's rest-of-season total is carried there; CBS ROS totals are not
+  // (JEG-2192: total / the team's games left), and Razzball publishes per-game
+  // points. Nothing is derived.
   let playerRecords = null;
   function playerRecord(key) {
     if (!playerRecords) {
@@ -397,7 +398,7 @@
         [metric("rawTotal", "ESPN rest-of-season points", scoringValue(rec.espn_ros, model), " pts")]);
     }
     if (model.source === "cbsros") {
-      return step("What CBS publishes", "CBS publishes rest-of-season points at non-PPR scoring and a games column. The bake adds 0.5 (half PPR) or 1 (PPR) per projected reception, then divides by CBS's games to get points per game. CBS's totals and games are not carried in the page data, so the trace starts at points per game.", []);
+      return step("What CBS publishes", "CBS publishes rest-of-season points at non-PPR scoring and a games column. The bake adds 0.5 (half PPR) or 1 (PPR) per projected reception, then divides by the games the player's team has left, as CBS counts them, to get points per game. A player CBS projects for fewer games than the team has left gets a lower number for the games missed. CBS's totals are not carried in the page data, so the trace starts at points per game.", []);
     }
     // JEG-2174: a player Razzball dropped keeps his last number for 3 days.
     const last = rec.rz_carried_from ? ` Razzball last listed him on ${rec.rz_carried_from}; that number is kept for 3 days.` : "";
