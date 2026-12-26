@@ -1243,13 +1243,16 @@ def two_qb_native_weights(w: dict, details: dict, included: list, computed_share
 
 
 def ddf_weights(league: League, details: dict, included: list, computed_share: bool = False,
-                family: str = "chart") -> dict:
+                family: str = "chart", reader_base: dict | None = None) -> dict:
     """VP-4: the average of the included sources' mixes, bench fixed at bs.
     computed_share (ES-15.1): the mean of the sources' own 8-group weights,
     renormalized; the bench share applied is then an output.
     league.ddf_split "charts" (JEG-1569): only the included sources of
     `family` are averaged and the JEG-1366 2-QB rule is not applied (no such
-    source with weights: every source in I with the rule, as "all")."""
+    source with weights: every source in I with the rule, as "all").
+    reader_base (JEG-1616): the charts' weights before reader shares. Given
+    for the projections' own split, which the reader's shares then scale by
+    share / reader_base share, renormalized to 1, instead of replacing it."""
     split_src, two_qb_rule = included, True
     if league.ddf_split == "charts":
         fam = [k for k in included if details[k]["family"] == family and details[k]["weights"] is not None]
@@ -1296,15 +1299,21 @@ def ddf_weights(league: League, details: dict, included: list, computed_share: b
         w = two_qb_native_weights(w, details, included, computed_share, bs_eff)
         if computed_share:
             bs_eff = sum(w[f"{p}|bench"] for p in POSITIONS)
+    before = dict(w)
     if league.position_shares:
+        basis = reader_base if reader_base is not None else before
         for p in POSITIONS:
             share = league.position_shares.get(p)
-            tot = w[f"{p}|starter"] + w[f"{p}|bench"]
+            tot = basis[f"{p}|starter"] + basis[f"{p}|bench"]
             if share is None or tot == 0:
                 continue
             for r in ("starter", "bench"):
                 w[f"{p}|{r}"] = w[f"{p}|{r}"] * share / tot
-    return {"starter_mix_mean": s_raw, "bench_mix_mean": b_raw, "bench_share_applied": bs_eff, "weights": w}
+        if reader_base is not None and sum(w.values()) > 0:
+            total = sum(w.values())
+            w = {g: v / total for g, v in w.items()}
+    return {"starter_mix_mean": s_raw, "bench_mix_mean": b_raw, "bench_share_applied": bs_eff, "weights": w,
+            "weights_before_shares": before}
 
 
 def _price(detail: dict, budgets: dict, pie: float, timing_factor: float = 1.0) -> None:
@@ -1465,7 +1474,7 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
     if league.ddf_split == "charts" and any(details[k]["family"] == "chart" and details[k]["weights"] is not None for k in inc):
         if any(details[k]["family"] == "projection" and details[k]["weights"] is not None for k in inc):
             wts_proj = ddf_weights(league, details, inc, computed_share=es is not None and share_in is None,
-                                   family="projection")
+                                   family="projection", reader_base=wts["weights_before_shares"])
             budgets_proj = {g: pie * wts_proj["weights"][g] for g in GROUPS}
     # JEG-528: timing factor = remaining-season fraction.
     FULL_SEASON_WEEKS = 17  # LINEUP_DEFAULT_LEAGUE_WEEKS.playoff_weeks[1]
