@@ -187,6 +187,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 <p>Paste your league's rosters and we will show your starters, your roster by position and how every team in the league compares, all at your league's settings.</p>
 <p><a class="button primary" href="connect.html">Add your league</a></p>
 </section>
+<p id="values-fail-note" class="notice" hidden role="alert">The values did not load. Reload the page to try again.</p>
 <section class="part" id="your-team" aria-labelledby="team-title">
 <h1 id="team-title">Your team at a glance</h1>
 <p class="muted" id="team-intro">Your starting lineup and roster, position by position, with where you are strong and where you are thin. Best eligible lineup on DDF Value at your league's settings.</p>
@@ -273,6 +274,15 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     $('your-team').hidden = true; $('league').hidden = true;
     document.querySelector('.next-end').hidden = true;
     if (window.DDF && DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, 'Add your league first');
+  }
+
+  /* JEG-2211: the values did not load. A reader who has a league is told that, not to add one; values that come later replace it. */
+  function renderFailed() {
+    renderEmpty();
+    if (!DDF.leagueMeta || !DDF.leagueMeta.info()) return;
+    const note = $('values-fail-note');
+    $('no-league').hidden = true; note.hidden = false;
+    if (DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, note.textContent);
   }
 
   function renderMine(c, mine) {
@@ -444,7 +454,9 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 
   function render(c) {
     cur = c;
+    $('values-fail-note').hidden = true;
     if (!c) { renderEmpty(); return; }
+    if (DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(null);
     $('no-league').hidden = true; $('your-team').hidden = false; $('league').hidden = false;
     document.querySelector('.next-end').hidden = false;
     table = DDF.league.leagueTable();
@@ -478,7 +490,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 
   document.body.classList.add('league-pending');
   const done = () => document.body.classList.remove('league-pending');
-  DDF.league.ready.then(c => { render(c); done(); DDF.league.on(render); }, e => { console.error(e); renderEmpty(); done(); });
+  DDF.league.ready.catch(e => { console.error(e); renderFailed(); done(); });
+  DDF.league.arrived.then(c => { render(c); done(); DDF.league.on(render); });
 
   const more = document.querySelector('.morewrap'), moreButton = more && more.querySelector('button');
   if (moreButton) document.addEventListener('click', () => moreButton.setAttribute('aria-expanded', String(more.classList.contains('open'))));

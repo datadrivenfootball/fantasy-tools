@@ -32,6 +32,7 @@
   var COST = /\$\s?(\d{1,3})\b/g;
   var TEAM_POS = /\b([A-Z][A-Za-z]{1,3})\s*-\s*(QB|RB|WR|TE|K|DEF|D\/ST|DST)\b/;
   var KEEPER = /(^|\s|\()(K|Keeper)(\)|\s|$)/;
+  var MARK_ONLY = /^(\d{1,3}[.)]?\s+)?(K|Keeper)$/i; // nothing else but a pick number
   var NOMINATION_HEAD = /^Nomination Order\b/i;
   var NOMINATION_ROW = /^(\d{1,2})[.)]? (.+?) \$(\d{1,4})$/;
   // Nicknames the live matcher's NICK_MAP lacks (first word only).
@@ -92,7 +93,7 @@
       if (pos === "K" || pos === "DEF") return { kdef: true, text: t };
       if (!namePart || /\d/.test(namePart)) return null;
       var hit = RP.matchCandidate({ name: expandNick(namePart), posHint: pos, teamHint: tp ? RP.normTeam(tp[1]) : null }, index, {});
-      if (hit && hit.match) return { key: String(hit.match.player_key), name: hit.match.name, pos: hit.match.pos };
+      if (hit && hit.match) return { key: String(hit.match.player_key), name: hit.match.name, pos: hit.match.pos, team: hit.match.team || null };
       // Two players fit even with this line's team and position: never saved
       // by name alone (Opus review of aa52d6dc6). A bare name line is left for
       // the next line's "Pit - WR" to decide (delta review of 90f7d95f2).
@@ -101,9 +102,12 @@
     }
 
     var prev = null; // the last plain line (a possible name for "Det - RB")
+    var lastLineNo = 0; // the last line that wasn't blank
     lines.forEach(function (raw, i) {
       var t = raw.replace(/\t+/g, "  ").replace(/\s+/g, " ").trim();
       if (!t) return;
+      var lineAbove = lastLineNo;
+      lastLineNo = i + 1;
       if (NOMINATION_HEAD.test(t)) {
         if (pending) err(pending.lineNo - 1, pending.text, "no cost before the end of the sales");
         pending = null;
@@ -126,8 +130,36 @@
       var isPlain = !costs.length && !TEAM_POS.test(t);
       var keeper = KEEPER.test(t.replace(TEAM_POS, " "));
       if (p && (p.key || p.kdef)) {
-        if (pending) err(pending.lineNo - 1, pending.text, "no cost before the next player");
-        pending = { key: p.key, name: p.name, pos: p.pos, kdef: !!p.kdef, text: t, lineNo: i + 1, keeper: keeper };
+        if (pending) {
+          // A bare "Dal - K" or "Det - DEF" team-hint line (no name before it) whose
+          // team matches the pending listed K/DEF player is a multi-line position hint
+          // for that player, not a new player (JEG-2214). "Bare" means nothing but an
+          // optional pick number precedes the team code on this line. Position and team
+          // must both match the listed player (RP.normTeam); otherwise it is another
+          // player's line (a same-team kicker after a defense) and the cost is missing.
+          // One exception: kickers change teams between the auction and today's list,
+          // so a "- K" line directly under a listed kicker's name is his whatever the
+          // team (JEG-2220). With any line in between, the team must match. A defense
+          // never changes teams, so its team must always match.
+          if (p.kdef && pending.key && (pending.pos === "K" || pending.pos === "DEF")) {
+            var kdefTp = t.match(TEAM_POS);
+            var kdefBefore = kdefTp ? t.slice(0, kdefTp.index).replace(/^\s*\d{1,3}[.)]?\s*/, "").trim() : "";
+            var pendingTeam = pending.team ? RP.normTeam(String(pending.team)) : null;
+            var hintTeam = kdefTp ? RP.normTeam(kdefTp[1]) : null;
+            var hintPos = kdefTp ? kdefTp[2].replace(/D\/ST|DST/, "DEF") : null;
+            var sameTeam = pendingTeam && hintTeam && pendingTeam === hintTeam;
+            var underKicker = hintPos === "K" && lineAbove === pending.lineNo;
+            if (!kdefBefore && hintPos === pending.pos && (sameTeam || underKicker)) {
+              if (keeper) pending.keeper = true;
+              pending.kdef = true;
+              if (costs.length) close(i, costs[costs.length - 1], t, keeper);
+              return;
+            }
+          }
+          err(pending.lineNo - 1, pending.text, "no cost before the next player");
+        }
+        pending = { key: p.key, name: p.name, pos: p.pos, team: p.team || null, kdef: !!p.kdef, text: t, lineNo: i + 1, keeper: keeper };
+        prev = null; // a page heading above him is not the name for his "Det - RB" line
         if (costs.length) close(i, costs[costs.length - 1], t, keeper);
         return;
       }
@@ -144,7 +176,9 @@
         return;
       }
       if (costs.length) { close(i, costs[costs.length - 1], t, keeper); prev = null; return; }
-      if (pending && keeper && /^\(?(K|Keeper)\)?$/i.test(t)) { pending.keeper = true; return; }
+      // The mark on its own line, or on the player's team line ("Atl - RB Keeper",
+      // JEG-2220). The next cost goes to the pending player, so the mark does too.
+      if (pending && keeper && MARK_ONLY.test(t.replace(TEAM_POS, " ").replace(/[()]/g, " ").trim())) { pending.keeper = true; return; }
       // A plain line right after a player is his manager, not a new name.
       if (isPlain && !pending) prev = t;
     });

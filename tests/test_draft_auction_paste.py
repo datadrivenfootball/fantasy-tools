@@ -13,6 +13,7 @@ player (Tyreek Hill) missing from the projection list.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -224,6 +225,217 @@ class Tool(unittest.TestCase):
         out, f = self._run(SAMPLE + "\nTeam Six\n$12")
         self.assertEqual(out.returncode, 1)
         self.assertFalse(f.exists())
+
+
+# Players with K and DEF for JEG-2214 tests.
+_K_PLAYER = {"player_key": 901, "name": "Brandon Aubrey", "pos": "K", "team": "DAL"}
+_DEF_PLAYER = {"player_key": 902, "name": "Detroit Lions", "pos": "DEF", "team": "DET"}
+_KDEF_PLAYERS = PLAYERS + [_K_PLAYER, _DEF_PLAYER]
+
+# A minimal paste with a RB, a listed K and a listed DEF all in multi-line format.
+_MULTI_RB = "Bijan Robinson\nAtl - RB\n$60\n"
+_MULTI_K = "Brandon Aubrey\nDal - K\n$2\n"
+_MULTI_DEF = "Detroit Lions\nDet - DEF\n$3\n"
+
+
+class ListedKDefMultiLine(unittest.TestCase):
+    """JEG-2214: a listed kicker or defense in multi-line format must load
+    without error; the sale goes to kdef (not sales), price and total are right.
+    Before the fix, the team-hint line "Dal - K" was misread as a new player
+    while the name line had already set a pending player, causing a parse error
+    that blocked the whole paste.
+    """
+
+    def test_listed_kicker_multi_line_ok_in_kdef(self):
+        """Listed K: name / 'Dal - K' / cost -> kdef, not sales, no error."""
+        r = parse(_MULTI_RB + _MULTI_K, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Brandon Aubrey", 2, False)])
+        self.assertFalse(any(s["key"] == str(_K_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 62)
+
+    def test_listed_def_multi_line_ok_in_kdef(self):
+        """Listed DEF: name / 'Det - DEF' / cost -> kdef, not sales, no error."""
+        r = parse(_MULTI_RB + _MULTI_DEF, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Detroit Lions", 3, False)])
+        self.assertFalse(any(s["key"] == str(_DEF_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 63)
+
+    def test_listed_kicker_multi_line_kept(self):
+        """Listed K marked Keeper still goes to kdef with keeper=True."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K\nKeeper\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertTrue(r["kdef"][0]["keeper"])
+        self.assertEqual(r["kdef"][0]["price"], 2)
+
+    def test_listed_kicker_name_only_no_team_line(self):
+        """K name line followed directly by cost (no team line) goes to sales.
+        This is existing behavior: without the team-hint line, the parser
+        matches the listed player by name and puts him in sales (pos='K').
+        The fix does not change this path.
+        """
+        r = parse(_MULTI_RB + "Brandon Aubrey\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        # Goes to sales with key 901, not kdef.
+        self.assertEqual(len(r["kdef"]), 0)
+        self.assertTrue(any(s["key"] == str(_K_PLAYER["player_key"]) for s in r["sales"]))
+        self.assertEqual(r["total"], 62)
+
+    def test_skill_no_cost_then_kicker_still_errors(self):
+        """A skill player genuinely missing a cost before a listed kicker still errors."""
+        r = parse("Bijan Robinson\nBrandon Aubrey\nDal - K\n$2\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_all_three_in_full_paste_total_right(self):
+        """Listed K and DEF both multi-line, plus a skill player: total covers all three."""
+        r = parse(_MULTI_RB + _MULTI_K + _MULTI_DEF, _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 2)
+        self.assertEqual(len(r["sales"]), 1)
+        self.assertEqual(r["total"], 65)  # 60 + 2 + 3
+
+    def test_same_team_other_position_still_errors(self):
+        """A listed DEF with no cost, then an unlisted same-team K (or the
+        reverse), must error: the second player's cost is not the first's."""
+        for text in ("Detroit Lions\nJake Bates\nDet - K\n$2\n", "Brandon Aubrey\nCowboys\nDal - DEF\n$2\n"):
+            with self.subTest(text=text):
+                r = parse(_MULTI_RB + text, _KDEF_PLAYERS)
+                self.assertFalse(r["ok"])
+                self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_dst_team_line_confirms_listed_def(self):
+        """'Det - D/ST' and 'Det - DST' name the same position as DEF."""
+        for pos in ("D/ST", "DST"):
+            with self.subTest(pos=pos):
+                r = parse(_MULTI_RB + "Detroit Lions\nDet - " + pos + "\n$3\n", _KDEF_PLAYERS)
+                self.assertTrue(r["ok"], r["errors"])
+                self.assertEqual([(k["text"], k["price"]) for k in r["kdef"]], [("Detroit Lions", 3)])
+
+    def test_cost_on_team_line(self):
+        """Cost on the same line as the team hint ('Dal - K $2') is applied.
+        This matches how skill players handle 'Atl - RB $60' on a single line."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K $2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["text"], k["price"]) for k in r["kdef"]], [("Brandon Aubrey", 2)])
+        self.assertEqual(r["total"], 62)
+
+    def test_keeper_on_team_line(self):
+        """Keeper mark on the team-hint line ('Dal - K Keeper') is captured.
+        A silently lost keeper is worse than an error."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nDal - K Keeper\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertTrue(r["kdef"][0]["keeper"], "keeper mark on team line must be preserved")
+        # 'Dal - K K' (K as keeper abbreviation) also works
+        r2 = parse(_MULTI_RB + "Brandon Aubrey\nDal - K K\n$2\n", _KDEF_PLAYERS)
+        self.assertTrue(r2["ok"], r2["errors"])
+        self.assertTrue(r2["kdef"][0]["keeper"])
+
+    def test_kicker_who_changed_teams_is_confirmed_by_the_next_line(self):
+        """JEG-2220: the list has today's team, the paste has the auction's. A
+        "- K" line directly under the listed kicker's name is his."""
+        for team in ("DAL", "FA", None):
+            with self.subTest(listed_team=team):
+                players = PLAYERS + [dict(_K_PLAYER, team=team)]
+                r = parse(_MULTI_RB + "Brandon Aubrey\n\nJax - K\nTeam Six\n$1\n", players)
+                self.assertTrue(r["ok"], r["errors"])
+                self.assertEqual([(k["text"], k["price"], k["keeper"]) for k in r["kdef"]], [("Brandon Aubrey", 1, False)])
+                self.assertEqual(r["total"], 61)
+
+    def test_changed_team_kicker_keeps_mark_and_cost_on_the_team_line(self):
+        r = parse(_MULTI_RB + "Brandon Aubrey\nJax - K Keeper $1\n", _KDEF_PLAYERS)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(k["price"], k["keeper"]) for k in r["kdef"]], [(1, True)])
+
+    def test_changed_team_needs_the_line_directly_under_the_name(self):
+        """With another line in between, the team line may be another kicker's."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nTeam Six\nJax - K\n$1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_defense_team_mismatch_still_refuses(self):
+        r = parse(_MULTI_RB + "Detroit Lions\nChi - DEF\n$3\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]), r["errors"])
+
+    def test_other_player_inline_before_kdef_line_errors_and_records_sale(self):
+        """An inline 'Cam Little (Jax - K) $1' after a listed K with no cost:
+        errors on the listed K and records Cam Little's sale in kdef."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nCam Little (Jax - K) $1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+    def test_multiline_wrong_player_then_kdef_line_errors_and_records_sale(self):
+        """Multi-line unlisted player (Cam Little / Jax - K): Brandon Aubrey errors
+        (no cost), the kdef sale is correctly recorded (same as old code)."""
+        r = parse(_MULTI_RB + "Brandon Aubrey\nCam Little\nJax - K\n$1\n", _KDEF_PLAYERS)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("no cost before the next player" in e["reason"] for e in r["errors"]))
+        self.assertEqual(len(r["kdef"]), 1)
+        self.assertEqual(r["kdef"][0]["price"], 1)
+
+
+class KeeperMarkOnTeamLine(unittest.TestCase):
+    """JEG-2220: "Atl - RB Keeper" under a skill player's name kept its team
+    and lost the mark, so a keeper's price was compared as if it had been bid."""
+
+    def _bijan(self, text, players=None):
+        r = parse(text, players)
+        self.assertTrue(r["ok"], r["errors"])
+        return [(s["name"], s["price"], s["keeper"]) for s in r["sales"]]
+
+    def test_mark_is_kept(self):
+        for line in ("Atl - RB Keeper", "Atl - RB (Keeper)", "Atl - RB K", "Atl - RB (K)", "(Atl - RB) Keeper", "3. Atl - RB K"):
+            with self.subTest(line=line):
+                self.assertEqual(self._bijan("Bijan Robinson\n" + line + "\n$60\n"), [("Bijan Robinson", 60, True)])
+
+    def test_no_mark_is_not_a_keeper(self):
+        for text in ("Bijan Robinson\nAtl - RB\n$60\n", "Bijan Robinson\nAtl - RB\nSpecial K\n$60\n",
+                     "Bijan Robinson\nAtl - RB Special K\n$60\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self._bijan(text), [("Bijan Robinson", 60, False)])
+
+    def test_mark_does_not_reach_the_next_sale(self):
+        got = self._bijan("Bijan Robinson\nAtl - RB Keeper\n$60\nJosh Allen\nBuf - QB\n$12\n")
+        self.assertEqual(got, [("Bijan Robinson", 60, True), ("Josh Allen", 12, False)])
+
+
+class HeadingAboveTheFirstSale(unittest.TestCase):
+    """JEG-2220: a column heading was taken as the name for the first sale's
+    "Atl - RB" line, which refused the paste."""
+
+    def test_heading_is_not_a_player(self):
+        r = parse("Draft Results\nPick Player Salary Team\nBijan Robinson\nAtl - RB\nTeam Six\n$60\n")
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual([(s["name"], s["price"]) for s in r["sales"]], [("Bijan Robinson", 60)])
+        self.assertEqual(r["unread"], [])
+
+
+class UsoOneItemPerLine(unittest.TestCase):
+    """The real USO XVIII page rewritten one item per line, with every kicker
+    listed under another team, as after a year of moves."""
+
+    def test_reads_every_pick(self):
+        lines, names = [], []
+        for raw in USO_RAW.read_text().split("\n"):
+            m = re.match(r"^(\d+\.)\t(.+?) \(([A-Za-z]+ - [A-Z/]+)\)\t(\$\d+)\t(.*)$", raw)
+            if not m:
+                lines.append(raw)
+                continue
+            lines += [m[2], m[3], m[5], m[4]]
+            if m[3].endswith("- K"):
+                names.append(m[2])
+        self.assertGreater(len(names), 5)
+        players = USO_PLAYERS + [{"player_key": 9000 + i, "name": n, "pos": "K", "team": "FA"} for i, n in enumerate(names)]
+        r = parse("\n".join(lines), players)
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual((len(r["sales"]), len(r["kdef"]), len(r["unread"])), (158, 21, 1))
+        self.assertEqual(r["total"], 2365)
 
 
 if __name__ == "__main__":

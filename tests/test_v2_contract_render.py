@@ -719,9 +719,16 @@ PHONE_JS = "async (hash) => {" + COMMON + r"""
   }
   if (hash === '#compare-trade') {
     await addTrade();
-    scrollTo(0, document.documentElement.scrollHeight); await sleep(500);
-    const card = $('v2CVerdict').getBoundingClientRect();
-    out.bar = {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight};
+    // JEG-2228: the page can still grow after the first scroll, so scroll again until its end is in view with the
+    // card off screen (10 s at most). The bar then has the same 0.5 s as before to show.
+    const bar = () => { const card = $('v2CVerdict').getBoundingClientRect();
+      return {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight}; };
+    for (const end = Date.now() + 10000; Date.now() < end; ) {
+      scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'}); await sleep(100);
+      if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2 && bar().cardOff) break;
+    }
+    await sleep(500);
+    out.bar = bar();
     scrollTo(0, 0);
   }
   return out;

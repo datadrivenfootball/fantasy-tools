@@ -62,17 +62,18 @@ function vpActs(p,cls){if(p.unpriced)return '';const n=vpAttr(p.n);return `<span
 function ovCell(p){if(p.unpriced)return '<td class="ovcol"></td>';const n=vpAttr(p.n);return `<td class="ovcol"><button type="button" class="vp-act" data-act="own" data-n="${n}" aria-label="${p.ov?'Edit your value for ':'Set your own value for '}${n}">${p.ov?'Edit':'Set'}</button>${vpLeague()?`<button type="button" class="vp-act" data-act="bs" data-n="${n}" aria-label="Buy / Sell view for ${n}">Buy/Sell</button>`:''}</td>`}
 const POS_ORDER=['QB','RB','WR','TE'];
 let firstDraw=true,quiet=false,sortKey='ddf',shown=[],geo=[],hl=null,pinned=null,cardIdx=null,anchorEl=null,hideT=null,focusIdx=0,W=960;
+let ranks=[1,25];   // the rank range the reader chose: see syncRanks
+let own=ranks,sought='';   // during a text search: the reader's own range, kept for later, and the text
 let H=370,PL=95,PR=915,rot=false,fsOpen=false;
 /*<private>*/const SHORT={ddf:'DDF',cbs:'CBS',fc:'FantasyCalc',usat:'USA Today',fp:'FantasyPros',espn:'ESPN',cbsros:'CBS ROS',razzball:'Razzball',vaw:'Above waivers',avg:'Trade chart average'};/*</private>*//*<public>const SHORT={ddf:'DDF',mkt:'Market Consensus',vaw:'Above waivers'};</public>*/
 let lastSeries=[],selName=null,selIdx=null;
 function rankKey(){return $('rank').value}
 function render(){
- const lo=+$('low').value,hi=+$('high').value;let min=+$('min-value').value,max=+$('max-value').value;
+ let min=+$('min-value').value,max=+$('max-value').value;
  if(max<=min){max=min+1;$('max-value').value=max.toFixed(1)}
- $('low-number').value=lo;$('high-number').value=hi;
  const rk=rankKey(),q=$('search').value.toLowerCase(),ps=$('position').value;
  const pool=D.filter(p=>p.n.toLowerCase().includes(q)&&(ps==='All positions'||p.pos===ps)&&(rk==='ddf'||pv(p,rk)!==null)).sort((a,b)=>val(b,rk)-val(a,rk)).map((p,i)=>({p,rank:i+1}));
- syncRankMax(pool.length);
+ const [lo,hi]=syncRanks(pool.length);
  shown=pool.filter(o=>o.rank>=lo&&o.rank<=hi);
  if(q.trim().length>1&&rk==='ddf')U.filter(p=>p.n.toLowerCase().includes(q)&&(ps==='All positions'||p.pos===ps)).forEach((p,i)=>shown.push({p,rank:pool.length+i+1}));
  const n=shown.length,box=$('vchart').parentElement.clientWidth||960;if(fsOpen){W=Math.max(300,box);H=Math.max(150,$('vchart').parentElement.clientHeight||300)}else{W=box<600?420:960;H=370}const narrow=!fsOpen&&W<960,fs=fsOpen?13:narrow?19:12.5,L=fsOpen?58:narrow?76:95,R=W-(fsOpen?22:narrow?24:45);PL=L;PR=R;const BL=H-70,PH=H-100;
@@ -180,7 +181,7 @@ chart.addEventListener('pointermove',e=>{
  if(e.pointerType==='mouse'){const i=pickAt(e.clientX,e.clientY);if(i!==null){showCard(i,hitEl(i),false);chart.style.cursor='pointer'}else{chart.style.cursor='';if(cardIdx!==null)softHide()}}});
 chart.addEventListener('pointerleave',e=>{if(start===null&&e.pointerType==='mouse'&&cardIdx!==null)softHide()});
 chart.addEventListener('pointerup',e=>{if(fsOpen){fsUp(e);return}if(start===null)return;const s=start;start=null;
- if(dragged){const n=shown.length;if(n>1){const a=idxAt(s,e.clientY),z=idxAt(e.clientX,e.clientY);$('low').value=Math.min(shown[a].rank,shown[z].rank);$('high').value=Math.max(shown[a].rank,shown[z].rank);render()}return}
+ if(dragged){const n=shown.length;if(n>1){const a=idxAt(s,e.clientY),z=idxAt(e.clientX,e.clientY);setRanks(shown[a].rank,shown[z].rank);render()}return}
  const i=pickAt(e.clientX,e.clientY);if(i===null){hideCard(true);return}
  if(pinned===i){hideCard(true)}else{pinned=null;showCard(i,hitEl(i),true);focusIdx=i}});
 chart.addEventListener('pointercancel',e=>{start=null;if(fsOpen)fsUp(e,true)});
@@ -225,16 +226,20 @@ function setReadout(i){const r=$('vfs-readout'),o=i===null?null:shown[i];
  const p=o.p;r.innerHTML=`<strong class="ro-name">${p.star?'★ ':''}${p.n}</strong><span class="ro-meta">${p.pos}${p.team?' · '+p.team:''} · rank ${p.unpriced?'—':o.rank}</span>`+lastSeries.map(([k,c])=>{const v=pv(p,k);return `<span class="ro-chip"><i style="background:${c}"></i>${SHORT[k]||k} <b>${v===null?'n/a':v.toFixed(1)}</b>${/*<private>*/k==='avg'?' <small>('+p.avgN+'/4)</small>':''/*</private>*//*<public>''</public>*/}</span>`}).join('')}
 function fsSelect(i){const o=shown[i];if(!o)return;selName=o.p.n;selIdx=i;focusIdx=i;drawCursor();setReadout(i)}
 function fsDown(e){try{chart.setPointerCapture(e.pointerId)}catch(_){}fsPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(fsPts.size>=2){const [a,b]=[...fsPts.values()];fsDrag=null;const mid=shown[idxAt((a.x+b.x)/2,(a.y+b.y)/2)];fsPinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,lo:+$('low').value,hi:+$('high').value,mid:mid?mid.rank:+$('low').value,total:+$('high').max||1};return}
+ if(fsPts.size>=2){const [a,b]=[...fsPts.values()];fsDrag=null;const mid=shown[idxAt((a.x+b.x)/2,(a.y+b.y)/2)];fsPinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,lo:+$('low').value,hi:+$('high').value,mid:mid?Math.min(mid.rank,+$('high').value):+$('low').value,total:+$('high').max||1};return}
  if(fsTool==='zoom')fsDrag={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,moved:false};else fsSelect(idxAt(e.clientX,e.clientY))}
 function fsMove(e){const pt=fsPts.get(e.pointerId);if(!pt)return;pt.x=e.clientX;pt.y=e.clientY;
  if(fsPinch&&fsPts.size>=2){const [a,b]=[...fsPts.values()],f=(Math.hypot(a.x-b.x,a.y-b.y)||1)/fsPinch.d0,m=fsPinch.mid,t=fsPinch.total;
-  let lo=Math.round(m-(m-fsPinch.lo)/f),hi=Math.round(m+(fsPinch.hi-m)/f);lo=Math.max(1,lo);hi=Math.min(t,hi);if(hi-lo<2){hi=Math.min(t,lo+2);lo=Math.max(1,hi-2)}
-  $('low').value=lo;$('high').value=hi;if(!fsRaf)fsRaf=requestAnimationFrame(()=>{fsRaf=0;render()});return}
+  let lo=Math.round(m-(m-fsPinch.lo)/f),hi=Math.round(m+(fsPinch.hi-m)/f);
+  /* JEG-2227: a search also lists players without a value, after its last rank and often under the fingers. What a pinch out cannot
+     add at one end of the hits, it adds at the other, so it always gets back to every hit. */
+  if(sought){lo-=Math.max(0,hi-t);hi+=Math.max(0,1-lo)}
+  lo=Math.max(1,lo);hi=Math.min(t,hi);if(hi-lo<2){hi=Math.min(t,lo+2);lo=Math.max(1,hi-2)}
+  setRanks(lo,hi);if(!fsRaf)fsRaf=requestAnimationFrame(()=>{fsRaf=0;render()});return}
  if(fsDrag){fsDrag.cx=e.clientX;fsDrag.cy=e.clientY;if(Math.abs(e.clientX-fsDrag.x)+Math.abs(e.clientY-fsDrag.y)>10)fsDrag.moved=true;drawCursor();return}
  if(fsTool==='inspect'&&fsPts.size===1)fsSelect(idxAt(e.clientX,e.clientY))}
 function fsUp(e,cancel){fsPts.delete(e.pointerId);if(fsPinch){if(fsPts.size<2)fsPinch=null;if(fsPts.size===0)fsDrag=null;return}
- if(fsDrag){const d=fsDrag;fsDrag=null;if(!cancel&&d.moved&&shown.length>1){const a=shown[idxAt(d.x,d.y)],z=shown[idxAt(e.clientX,e.clientY)];$('low').value=Math.min(a.rank,z.rank);$('high').value=Math.max(a.rank,z.rank);render()}else if(!cancel&&!d.moved)fsSelect(idxAt(e.clientX,e.clientY));else drawCursor()}}
+ if(fsDrag){const d=fsDrag;fsDrag=null;if(!cancel&&d.moved&&shown.length>1){const a=shown[idxAt(d.x,d.y)],z=shown[idxAt(e.clientX,e.clientY)];setRanks(a.rank,z.rank);render()}else if(!cancel&&!d.moved)fsSelect(idxAt(e.clientX,e.clientY));else drawCursor()}}
 function fsInert(on){document.querySelectorAll('body > :not(#vfs):not(script):not(style)').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert')})}
 function fsLock(){fsY=window.scrollY;const b=document.body.style;fsSaved={position:b.position,top:b.top,left:b.left,right:b.right,width:b.width};
  b.position='fixed';b.top=-fsY+'px';b.left='0';b.right='0';b.width='100%';document.documentElement.classList.add('vfs-lock')}
@@ -292,14 +297,25 @@ document.querySelectorAll('.rank-nudge [data-t]').forEach(b=>{let tm=null,iv=nul
 /* controls */
 ['search','position','rank','ddf'/*<private>*/,'cbs','fantasycalc'/*</private>*/].forEach(id=>$(id).addEventListener('input',()=>{hideCard(true);render()}));
 document.addEventListener('change',e=>{if(e.target&&e.target.id&&e.target.id.startsWith('src-')){hideCard(true);render()}});
-document.querySelectorAll('.segmented [data-count]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.segmented [data-count]').forEach(o=>o.setAttribute('aria-checked',String(o===b)));$('player-count').value=b.dataset.count;$('low').value=1;$('high').value=countHigh();hideCard(true);render()});
+document.querySelectorAll('.segmented [data-count]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.segmented [data-count]').forEach(o=>o.setAttribute('aria-checked',String(o===b)));$('player-count').value=b.dataset.count;ranks=own=[1,countHigh()];hideCard(true);render()});
 $('head').addEventListener('click',e=>{const b=e.target.closest('.sort');if(b){sortKey=b.dataset.key;renderTable();const nb=$('head').querySelector('[data-key="'+sortKey+'"]');if(nb)nb.focus()}});
 let rw=0;addEventListener('resize',()=>{const w=chart.parentElement.clientWidth;if((w<600)!==(rw<600)){rw=w;render()}});
-function syncRankMax(total){if(!total)return;const m=total;['low','high','low-number','high-number'].forEach(id=>{$(id).max=m});if(+$('high').value>m)$('high').value=m;if(+$('low').value>m)$('low').value=m;$('low-number').value=$('low').value;$('high-number').value=$('high').value}
+/* JEG-2215: `ranks` is the range the reader chose. The inputs show it cut to the players that a filter leaves, so the range is
+   back when the filter is cleared.
+   JEG-2227: a text search has a range of its own, from its best hit to the count that is switched on, and starts again when the
+   text changes. The reader's own range waits in `own` until the search is cleared; the count buttons and Reset set both.
+   The end of a short list is not a number of its own: a range that already
+   reaches it stays as it was, a shorter one goes to the count that is switched on. */
+const lastRank=v=>{const end=+$('high').max;return v<end?v:ranks[1]>=end?ranks[1]:Math.max(end,countHigh())};
+function setRanks(a,b){ranks=[Math.min(a,b),lastRank(Math.max(a,b))]}
+function syncRanks(total){const q=$('search').value.trim().toLowerCase();
+ if(q!==sought){if(!sought)own=ranks;ranks=q?[1,countHigh()]:own;sought=q}
+ const m=total||+$('high').max,[lo,hi]=ranks.map(v=>Math.min(v,m));
+ [['low',lo],['low-number',lo],['high',hi],['high-number',hi]].forEach(([id,v])=>{$(id).max=m;$(id).value=v});return [lo,hi]}
 function countHigh(){const c=$('player-count').value;return c==='All'?1e6:+c}
-['low','high','low-number','high-number'].forEach(id=>$(id).oninput=()=>{const first=id.startsWith('low');const v=Math.max(1,Math.min(+$(id).max||1,+$(id).value||1));$(first?'low':'high').value=v;if(+$('low').value>+$('high').value)$(first?'high':'low').value=v;hideCard(true);render()});
+['low','high','low-number','high-number'].forEach(id=>$(id).oninput=()=>{const first=id.startsWith('low');const v=Math.max(1,Math.min(+$(id).max||1,+$(id).value||1));ranks=first?[v,Math.max(v,ranks[1])]:[Math.min(v,ranks[0]),lastRank(v)];hideCard(true);render()});
 ['value-high','value-low','max-value','min-value'].forEach(id=>$(id).oninput=()=>{const upper=id==='value-high'||id==='max-value';$(upper?'max-value':'min-value').value=(+$(id).value).toFixed(1);$(upper?'value-high':'value-low').value=$(id).value;hideCard(true);render()});
-function resetZoom(){$('low').value=1;$('high').value=countHigh();$('min-value').value='0.0';$('max-value').value='100.0';$('value-low').value=0;$('value-high').value=100}
+function resetZoom(){ranks=own=[1,countHigh()];$('min-value').value='0.0';$('max-value').value='100.0';$('value-low').value=0;$('value-high').value=100}
 $('reset').onclick=()=>{resetZoom();hl=null;hideCard(true);render()};
 /* value above waivers */
 function syncVaw(){const on=$('vaw-on').checked,sel=$('rank');let opt=sel.querySelector('option[value=vaw]');
