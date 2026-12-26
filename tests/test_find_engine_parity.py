@@ -25,12 +25,16 @@ SET = """([id, value]) => { const el = document.getElementById(id); el.value = v
 
 # The page's cards, as printed.
 READ_PAGE = r"""() => {
+  // The page can move their valuation to DDF itself, in a week with too few analyst charts.
+  const isDdf = id => document.getElementById(id).value.startsWith('DDF'), on = {you: isDdf('your-valuation'), them: isDdf('their-valuation')};
+  // JEG-1912: a number carries the DD unit when its side is on DDF, and only then.
+  const unit = (t, ddf) => !ddf || t === null ? t : t.endsWith(' DD') ? t.slice(0, -3) : t + ' (no DD unit)';
   const txt = (a, sel) => { const el = a.querySelector(sel); return el ? el.textContent.trim() : null; };
   const cards = sel => [...document.querySelectorAll(sel + ' [data-offer]')].map(a => ({
     partner: a.dataset.partner, give: a.dataset.give, receive: a.dataset.receive,
     // Natural fit 2 (Jeremy, 2026-11-19): each side's starters change is on the card's lineup block, trade value leads.
-    you: txt(a, '[data-lineup="you"] .lm-d'), them: txt(a, '[data-lineup="them"] .lm-d'), edge: txt(a, '[data-trade-value]')}));
-  const picks = [...document.querySelectorAll('#pickup-cards [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: a.querySelector('.gain').textContent.trim()}));
+    you: unit(txt(a, '[data-lineup="you"] .lm-d'), on.you), them: unit(txt(a, '[data-lineup="them"] .lm-d'), on.them), edge: unit(txt(a, '[data-trade-value]'), on.you)}));
+  const picks = [...document.querySelectorAll('#pickup-cards [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: unit(a.querySelector('.gain').textContent.trim(), on.you)}));
   return {natural: cards('#natural-table'), neutral: cards('#all-table'), picks, status: document.getElementById('search-status').textContent};
 }"""
 
@@ -135,7 +139,7 @@ ORACLE = r"""(o) => {
 }"""
 
 # waivers.html's best adds, as printed.
-READ_WAIVERS = r"""() => [...document.querySelectorAll('#adds [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: a.querySelector('.wa-gain b').textContent.trim()}))"""
+READ_WAIVERS = r"""() => [...document.querySelectorAll('#adds [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: a.querySelector('.wa-gain b').textContent.trim().replace(/ DD$/, '')}))"""
 
 VALUATION_CASES = [("DDF", "Market", "Analyst charts"), ("DDF (Projection based)", "FantasyCalc", "Live market (FantasyCalc)")]
 

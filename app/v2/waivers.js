@@ -33,6 +33,8 @@
     if (typeof id === "string" && id.startsWith("src:") && SOURCE_NAMES[id.slice(4)]) return {id, key: id.slice(4), label: SOURCE_NAMES[id.slice(4)], short: SOURCE_NAMES[id.slice(4)]};
     return {id: VIEW_DEFAULT, key: OUR_KEY, label: "DDF Value", short: "DDF Value"};
   }
+  // JEG-1912: the DD unit belongs to DDF Value and DDF Value (projections), never to a chart, one projection source or the reader's own Overrides basis.
+  const ddUnit = view => (!view || view.key === PROJ_KEY || (view.key === OUR_KEY && view.id !== "basis") ? " DD" : "");
   const CONTEXT_VIEWS = ["ddf", "projections", "market"];
   // A player's value in a view: null when the view cannot price him (a market value that shows 0.0 is no price).
   const viewValueOf = (row, key) => {
@@ -196,6 +198,7 @@
     }
     const free = openSlots(roster, ctx.rosterSize);
     const weights = ctx.weights || {};
+    const dd = ddUnit(view);
     const drop = free > 0 ? null : dropRanking(roster, ctx.shape, key, weights, ctx.offSpot)[0] || null;
     const leaving = drop ? [drop.row] : [];
     const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, key);
@@ -219,13 +222,13 @@
     const extras = (bye ? ` ${bye.text}` : "") + (injury ? ` ${injury.text}` : "");
     const deepens = awayAt.length ? awayAt.map(pos => `${fit.depth[pos].distAfter > fit.depth[pos].distBefore && fit.depth[pos].after > fit.depth[pos].before ? "deepens" : "thins"} ${pos}`).join(" and ") : "moves away from the expected depth";
     let reason;
-    if (verdict === VERDICT.pick) reason = `Pick up ${candidate.name}${dropClause}: ${fmt(impact.starterDelta)} starter value, ${fmt(benchDelta)} bench (weighted).${need}${stash}${extras}${marketText}`;
-    else if (verdict === VERDICT.force) reason = `Pick up ${candidate.name}${dropClause}: ${fmt(total)} total value, but ${deepens}.${stash}${extras}${marketText}`;
-    else if (verdict === VERDICT.consider) reason = `Consider ${candidate.name}${dropName ? ` for ${dropName}` : ""}: value is level (${fmt(total)}, inside the ${tau.toFixed(1)} noise floor), but fills ${towardAt.length ? `a need at ${towardAt[0]}` : "an open starting slot"}.${extras}${marketText}`;
+    if (verdict === VERDICT.pick) reason = `Pick up ${candidate.name}${dropClause}: ${fmt(impact.starterDelta)}${dd} starter value, ${fmt(benchDelta)}${dd} bench (weighted).${need}${stash}${extras}${marketText}`;
+    else if (verdict === VERDICT.force) reason = `Pick up ${candidate.name}${dropClause}: ${fmt(total)}${dd} total value, but ${deepens}.${stash}${extras}${marketText}`;
+    else if (verdict === VERDICT.consider) reason = `Consider ${candidate.name}${dropName ? ` for ${dropName}` : ""}: value is level (${fmt(total)}${dd}, inside the ${tau.toFixed(1)} noise floor), but fills ${towardAt.length ? `a need at ${towardAt[0]}` : "an open starting slot"}.${extras}${marketText}`;
     else if (verdict === VERDICT.hold) {
       const deep = DEPTH_POS.find(pos => fit.depth[pos] && fit.depth[pos].statusBefore === "over" && candidate.pos === pos);
-      reason = `No clear gain from ${candidate.name} (${fmt(total)}, inside the ${tau.toFixed(1)} noise floor).${deep ? ` Already deep at ${depthText(fit.depth, deep)}.` : ""}${marketText}`;
-    } else reason = `${candidate.name} does not improve the roster (${fmt(total)}${dropName ? ` against ${dropName}` : ""}).${marketText}`;
+      reason = `No clear gain from ${candidate.name} (${fmt(total)}${dd}, inside the ${tau.toFixed(1)} noise floor).${deep ? ` Already deep at ${depthText(fit.depth, deep)}.` : ""}${marketText}`;
+    } else reason = `${candidate.name} does not improve the roster (${fmt(total)}${dd}${dropName ? ` against ${dropName}` : ""}).${marketText}`;
     const context = contextFor(ctx, roster, leaving, candidate, view);
     if (key !== OUR_KEY || view.id === "basis") reason += ` Judged on ${view.label}.`;
     return {...base, context: context.text, contextItems: context.items, verdict, drop: drop ? drop.row : null, dropMarginal: drop ? drop.marginal : null, openSlot: free > 0,
@@ -258,6 +261,7 @@
     const free = openSlots(roster, ctx.rosterSize);
     const need = Math.max(0, 2 - free);
     const weights = ctx.weights || {};
+    const dd = ddUnit(ctx.view);
     const key = (ctx.view || viewFor(VIEW_DEFAULT)).key;
     const out = [];
     pairsOf(valued).forEach(([a, b]) => {
@@ -277,7 +281,7 @@
       const names = rows => rows.map(r => r.name).join(" + ");
       out.push({candidates: [a.candidate, b.candidate], drops: leaving, starterDelta: impact.starterDelta, benchDelta: impact.weightedBench,
         totalDelta: net, tau, bestSingle: best, impact,
-        text: `Pick up ${names(arriving)}${leaving.length ? `, drop ${names(leaving)}` : " (open roster slots)"}: ${fmt(net)} total value (${fmt(impact.starterDelta)} starters, ${fmt(impact.weightedBench)} bench, weighted).`});
+        text: `Pick up ${names(arriving)}${leaving.length ? `, drop ${names(leaving)}` : " (open roster slots)"}: ${fmt(net)}${dd} total value (${fmt(impact.starterDelta)}${dd} starters, ${fmt(impact.weightedBench)}${dd} bench, weighted).`});
     });
     return out.sort((x, y) => y.totalDelta - x.totalDelta);
   }
@@ -285,16 +289,16 @@
   // ---------- the whole tab ----------
   // The headline: the best single pickup in one sentence, else the best two-for-two, else "no pickup".
   function headlineFor(results, combos, view) {
-    const h = headlineBase(results, combos);
+    const h = headlineBase(results, combos, ddUnit(view));
     const on = view && (view.key !== OUR_KEY || view.id === "basis") ? ` (judged on ${view.label})` : "";
     return {...h, text: `${h.text}${on}`, context: h.best && h.best.context ? h.best.context : ""};
   }
-  function headlineBase(results, combos) {
+  function headlineBase(results, combos, dd) {
     const first = verdict => results.find(r => r.verdict === verdict);
     const pick = first(VERDICT.pick);
     const force = first(VERDICT.force);
     const consider = first(VERDICT.consider);
-    const gain = r => (r.starterDelta >= NET_FLOOR ? `${fmt(r.starterDelta)} starter value` : `${fmt(r.totalDelta)} bench value`);
+    const gain = r => (r.starterDelta >= NET_FLOOR ? `${fmt(r.starterDelta)}${dd} starter value` : `${fmt(r.totalDelta)}${dd} bench value`);
     const dropPart = r => (r.drop ? `, drop ${r.drop.name}` : " (open roster slot)");
     if (pick) return {state: "pick", text: `Pick up ${pick.name}${dropPart(pick)}: ${gain(pick)}`, best: pick};
     if (force) return {state: "force", text: `Pick up ${force.name}${dropPart(force)}: ${gain(force)}, but it moves you away from the expected depth`, best: force};
@@ -711,7 +715,7 @@
       return `${pos}: ${d.before} → ${d.after} counted (${d.range} expected)`;
     });
     body.append(el("p", {class: "v2-meta", text: r.fit.ready ? `Depth by position: ${depth.join("; ")}.` : "Depth by position is not judged until the roster has at least as many players as the league has starting slots."}));
-    body.append(el("p", {class: "v2-meta", text: `Bench change in raw DDF Value, before the bench weights: ${api.fmt(r.rawBenchDelta)}.`}));
+    body.append(el("p", {class: "v2-meta", text: `Bench change in raw DDF Value, before the bench weights: ${api.fmt(r.rawBenchDelta)}${ddUnit(viewFor(r.view))}.`}));
     if (r.bye) body.append(el("p", {class: "v2-meta", text: r.bye.text}));
     if (r.injury) body.append(el("p", {class: "v2-meta", text: r.injury.text}));
     if (UI() && UI().marketKeys()) body.append(marketTable(r, r.drop && !r.drop.notEvaluated ? r.drop : null));

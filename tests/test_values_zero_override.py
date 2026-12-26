@@ -88,7 +88,7 @@ class ZeroOverrideTest(unittest.TestCase):
                 self.assertEqual(s["engineDdf"], 0, "the engine prices the player at the override")
                 self.assertEqual(s["pageDdf"], 0, "parity: the page record equals the engine row")
                 self.assertTrue(s["pageOv"])
-                self.assertEqual(s["cur"], "0.0", "editor shows your value 0.0, not '= DDF'")
+                self.assertEqual(s["cur"], "0.0 DD", "editor shows your value 0.0, not '= DDF'")
                 self.assertEqual(s["button"], "Update override")
                 self.assertFalse(s["resetDisabled"], "Reset to DDF is available for a 0 override")
                 self.assertEqual(s["count"], "1")
@@ -100,7 +100,7 @@ class ZeroOverrideTest(unittest.TestCase):
                 self._open(page, base)
                 s = page.evaluate(STATE)
                 self.assertEqual(s["entry"], 0)
-                self.assertEqual(s["cur"], "0.0")
+                self.assertEqual(s["cur"], "0.0 DD")
                 self.assertEqual(s["button"], "Update override")
                 self.assertFalse(s["resetDisabled"])
                 self.assertEqual(float(s["field"]), 0.0, "the field reopens at the saved 0, not at DDF Value")
@@ -116,7 +116,7 @@ class ZeroOverrideTest(unittest.TestCase):
                 s = page.evaluate(STATE)
                 self.assertEqual(s["store"]["values"], {KEY: 12.5})
                 self.assertAlmostEqual(s["engineDdf"], 12.5)
-                self.assertEqual(s["cur"], "12.5")
+                self.assertEqual(s["cur"], "12.5 DD")
 
                 # back to 0, then reset
                 self._set(page, 0)

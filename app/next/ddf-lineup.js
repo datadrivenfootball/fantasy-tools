@@ -12,6 +12,8 @@
  *     size "full"    every slot, Before | After (the Why panel's table). opts {title, basis}.
  *   summary(lineup, opts) -> one totals line "Your starters on DDF Value 209.3 -> 220.1 +10.8"; opts {who, title, basis,
  *     note} (note: a line in place of the numbers when that side cannot be shown).
+ *   A side valued on DDF Value (lineup.key "ddf_value", or "ddf_value_projections" for DDF (Projection based)) shows the DD unit after its numbers; any other valuation shows none
+ *     (JEG-1912). The key decides, not opts.basis: that is a label, and the "changes" size has none.
  *   card(sides, opts) -> the Build a Trade card body: both totals first, then each side at "changes" size.
  *     sides: [{lineup|null, who, title, sumTitle, basis, note}], opts {foot}.
  */
@@ -23,8 +25,9 @@
   var one = function (n) { return finite(n) ? n.toFixed(1) : "—"; };
   var shown = function (n) { return !finite(n) ? "—" : Math.abs(n) < FLOOR ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
   var dirOf = function (n) { return !finite(n) || Math.abs(n) < FLOOR ? "flat" : n > 0 ? "up" : "down"; };
-  var arrow = function (a, b, cls) {
-    return '<span class="' + cls + '">' + one(a) + '</span> <span aria-hidden="true">&rarr;</span><span class="lu-sr"> to </span> <span class="' + cls + '">' + one(b) + "</span>";
+  var unit = function (t, v) { return /^ddf_value(_projections)?$/.test(t.key) && finite(v) ? " DD" : ""; };
+  var arrow = function (a, b, cls, dd) {
+    return '<span class="' + cls + '">' + one(a) + '</span> <span aria-hidden="true">&rarr;</span><span class="lu-sr"> to </span> <span class="' + cls + '">' + one(b) + (dd || "") + "</span>";
   };
   var valued = function (rows) { return rows.filter(function (r) { return !r.unvalued; }); };
   // The injury flag (injury-flag.js) on a starter, beside the name and outside .lu-nm / .why-nm: display only.
@@ -39,8 +42,8 @@
       : "No lineup change.";
     var flag = (t.flags || []).filter(function (f) { return !f.ok; })[0];
     return '<div class="lm" data-lineup="' + esc(o.who) + '" data-before="' + t.before.toFixed(1) + '" data-after="' + t.after.toFixed(1) + '">'
-      + '<div class="lm-top"><span class="lm-h">' + esc(o.title) + " <i>" + esc(o.basis) + '</i></span><span class="lm-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + "</span></div>"
-      + '<div class="lm-n">' + t.before.toFixed(1) + ' <span aria-hidden="true">&rarr;</span><span class="lm-sr"> to </span> ' + t.after.toFixed(1) + "</div>"
+      + '<div class="lm-top"><span class="lm-h">' + esc(o.title) + " <i>" + esc(o.basis) + '</i></span><span class="lm-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + unit(t, t.delta) + "</span></div>"
+      + '<div class="lm-n">' + t.before.toFixed(1) + ' <span aria-hidden="true">&rarr;</span><span class="lm-sr"> to </span> ' + t.after.toFixed(1) + unit(t, t.after) + "</div>"
       + '<p class="lm-mv">' + esc(moves) + "</p>"
       + (flag ? '<p class="lu-flags"><span class="lu-flag" data-flag="' + esc(flag.kind) + '">' + esc(flag.text) + "</span></p>" : "")
       + "</div>";
@@ -50,7 +53,7 @@
   function full(t, o) {
     var c = function (x, kdef) {
       if (!x) return kdef ? '<td class="why-pl"><span class="why-nm">—</span><span class="why-v">not valued</span></td>' : '<td class="why-pl why-empty">Empty</td>';
-      return '<td class="why-pl"><span class="why-nm">' + esc(x.name) + "</span>" + inj(x) + '<span class="why-v">' + (kdef ? "not valued" : one(x.value)) + "</span>"
+      return '<td class="why-pl"><span class="why-nm">' + esc(x.name) + "</span>" + inj(x) + '<span class="why-v">' + (kdef ? "not valued" : one(x.value) + unit(t, x.value)) + "</span>"
         + (x.tag ? '<span class="why-mv" data-tag="' + esc(x.tag) + '">' + esc(x.tag) + "</span>" : "") + "</td>";
     };
     var tr = function (r) {
@@ -60,27 +63,27 @@
     return '<div class="why-lu"><p class="why-lu-h"><b>' + esc(o.title) + "</b> <small>" + esc(o.basis) + "</small></p>"
       + '<table class="why-lt"><thead><tr><th scope="col"><span class="why-sr">Slot</span></th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody>'
       + t.rows.concat(t.extra || []).map(tr).join("")
-      + '</tbody></table><p class="why-tot" data-starters-before="' + one(t.before) + '" data-starters-after="' + one(t.after) + '"><span>Starters</span> <span class="why-n">' + one(t.before)
-      + '</span> to <span class="why-n">' + one(t.after) + '</span> <span class="why-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + "</span></p></div>";
+      + '</tbody></table><p class="why-tot" data-starters-before="' + one(t.before) + '" data-starters-after="' + one(t.after) + '"><span>Starters</span> <span class="why-n">' + one(t.before) + unit(t, t.before)
+      + '</span> to <span class="why-n">' + one(t.after) + unit(t, t.after) + '</span> <span class="why-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + unit(t, t.delta) + "</span></p></div>";
   }
 
   // ---------- "changes": the Build a Trade card ----------
   var valueOf = function (x) { return x && finite(x.value) ? x.value : 0; };   // an empty slot adds nothing to the starters
-  function changedRow(r) {
+  function changedRow(r, t) {
     var a = r.after, b = r.before, d = valueOf(a) - valueOf(b);
     var now = a
-      ? '<b class="lu-nm">' + esc(a.name) + "</b>" + inj(a) + ' <span class="lu-v">' + one(a.value) + "</span>" + (a.tag ? ' <span class="lu-tag" data-tag="' + esc(a.tag) + '">' + esc(a.tag) + "</span>" : "")
+      ? '<b class="lu-nm">' + esc(a.name) + "</b>" + inj(a) + ' <span class="lu-v">' + one(a.value) + unit(t, a.value) + "</span>" + (a.tag ? ' <span class="lu-tag" data-tag="' + esc(a.tag) + '">' + esc(a.tag) + "</span>" : "")
       : '<b class="lu-nm lu-empty">Empty</b>';
-    var was = b ? 'for <s>' + esc(b.name) + " " + one(b.value) + "</s>" + inj(b) : "an empty slot before";
+    var was = b ? 'for <s>' + esc(b.name) + " " + one(b.value) + unit(t, b.value) + "</s>" + inj(b) : "an empty slot before";
     return '<div class="lu-row lu-chg" data-slot="' + esc(r.slot) + '" data-changed><span class="lu-slot">' + esc(r.slot) + '</span><span class="lu-now">' + now + "</span>"
-      + '<span class="lu-d" data-dir="' + dirOf(d) + '">' + shown(d) + '</span><span class="lu-was">' + was + "</span></div>";
+      + '<span class="lu-d" data-dir="' + dirOf(d) + '">' + shown(d) + unit(t, d) + '</span><span class="lu-was">' + was + "</span></div>";
   }
-  function sameRow(r) {
+  function sameRow(r, t) {
     var a = r.after || r.before;
     // K / DEF are never valued: the row names who is rostered there (a dash when the league did not list one).
     var who = r.unvalued ? '<span class="lu-nm">' + esc(a ? a.name : "—") + '</span> <span class="lu-v">not valued</span>'
         + (r.changed && r.before && r.after ? ' <span class="lu-was">for ' + esc(r.before.name) + "</span>" : "")
-      : a ? '<span class="lu-nm">' + esc(a.name) + "</span>" + inj(a) + ' <span class="lu-v">' + one(a.value) + "</span>" : '<span class="lu-nm lu-empty">Empty</span>';
+      : a ? '<span class="lu-nm">' + esc(a.name) + "</span>" + inj(a) + ' <span class="lu-v">' + one(a.value) + unit(t, a.value) + "</span>" : '<span class="lu-nm lu-empty">Empty</span>';
     return '<div class="lu-row" data-slot="' + esc(r.slot) + '"' + (r.unvalued ? " data-unvalued" : "") + '><span class="lu-slot">' + esc(r.slot) + '</span><span class="lu-now">' + who + "</span></div>";
   }
   // "5 starters unchanged, plus K and DEF" (K and DEF are never valued, so they never count as starters here).
@@ -104,12 +107,12 @@
     var b = t.bench;
     var head = ch.length ? ch.length + " of " + rows.length + " slots change" : "No starting slot changes";
     return '<div class="lu-side" data-lineup-side="' + esc(o.who) + '"><p class="lu-head"><b>' + esc(o.title) + "</b><span>" + esc(head) + "</span></p>"
-      + ch.map(changedRow).join("")
+      + ch.map(function (r) { return changedRow(r, t); }).join("")
       + (same.length ? '<details class="lu-fold" data-fold="same"><summary><span>' + esc(sameWords(rows.length - ch.length, t.extra || [])) + "</span></summary>"
-        + same.map(sameRow).join("") + "</details>" : "")
+        + same.map(function (r) { return sameRow(r, t); }).join("") + "</details>" : "")
       + '<details class="lu-fold" data-fold="bench"><summary><span><b>Bench</b> · ' + esc(benchWords(b)) + '</span><span class="lu-n" data-bench-before="' + one(b.valueBefore) + '" data-bench-after="' + one(b.valueAfter) + '">'
-      + arrow(b.valueBefore, b.valueAfter, "lu-bn") + "</span></summary>"
-      + (b.after.length ? b.after.map(function (x) { return '<div class="lu-row"><span class="lu-slot">' + esc(x.pos) + '</span><span class="lu-now"><span class="lu-nm">' + esc(x.name) + '</span> <span class="lu-v">' + one(x.value) + "</span></span></div>"; }).join("")
+      + arrow(b.valueBefore, b.valueAfter, "lu-bn", unit(t, b.valueAfter)) + "</span></summary>"
+      + (b.after.length ? b.after.map(function (x) { return '<div class="lu-row"><span class="lu-slot">' + esc(x.pos) + '</span><span class="lu-now"><span class="lu-nm">' + esc(x.name) + '</span> <span class="lu-v">' + one(x.value) + unit(t, x.value) + "</span></span></div>"; }).join("")
         : '<p class="lu-none">No bench players after the trade.</p>')
       + "</details>"
       + flagsHtml(t.flags) + "</div>";
@@ -119,7 +122,7 @@
     var who = '<span class="lu-who">' + esc(o.title) + (o.basis ? "<small>on " + esc(o.basis) + "</small>" : "") + "</span>";
     if (!t) return '<div class="lu-sum" data-lineup-sum="' + esc(o.who) + '" data-missing>' + who + '<span class="lu-note">' + esc(o.note || "") + "</span></div>";
     return '<div class="lu-sum" data-lineup-sum="' + esc(o.who) + '" data-before="' + one(t.before) + '" data-after="' + one(t.after) + '" data-delta="' + shown(t.delta) + '">' + who
-      + '<span class="lu-n">' + arrow(t.before, t.after, "lu-tn") + '</span><span class="lu-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + "</span></div>";
+      + '<span class="lu-n">' + arrow(t.before, t.after, "lu-tn", unit(t, t.after)) + '</span><span class="lu-d" data-dir="' + dirOf(t.delta) + '">' + shown(t.delta) + unit(t, t.delta) + "</span></div>";
   }
   function card(sides, opts) {
     opts = opts || {};

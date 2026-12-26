@@ -193,10 +193,11 @@
       body = [el("b", {class: "cev-row-value"}, [tx(copy.missingValue)]), el("span", {class: "cev-row-detail"}, who)];
     } else {
       const d = direction(row.net, copy);
+      const dd = v => (row.key.startsWith("ddf_value") && Number.isFinite(v) ? " DD" : "");   // JEG-1912
       body = [
-        el("b", {class: "cev-row-value", "data-dir": d.cls}, [tx(fmtGap(row.net))]),
+        el("b", {class: "cev-row-value", "data-dir": d.cls}, [tx(fmtGap(row.net) + dd(row.net))]),
         el("span", {class: "cev-row-direction"}, [tx(d.label)]),
-        el("span", {class: "cev-row-detail"}, [tx(copy.give), tx(" "), tx(fmt(row.give)), tx(" · "), tx(copy.receive), tx(" "), tx(fmt(row.receive))]),
+        el("span", {class: "cev-row-detail"}, [tx(copy.give), tx(" "), tx(fmt(row.give) + dd(row.give)), tx(" · "), tx(copy.receive), tx(" "), tx(fmt(row.receive) + dd(row.receive))]),
         row.conflicting ? el("span", {class: "cev-row-flag"}, [tx(copy.conflicting)]) : null
       ];
     }

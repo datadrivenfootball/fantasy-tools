@@ -1954,8 +1954,8 @@
   },
   {
    "id": "finder.card-meta",
-   "find": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. ${favor.length} of ${e.pricedCharts} trade chart${e.pricedCharts === 1 ? \"\" : \"s\"} have them winning or even${favor.length ? `: ${favor.join(\", \")}` : \"\"}.`\n        + (e.pricedCharts < MIN_CHARTS ? \" Not enough charts to judge acceptance.\" : \"\")\n        + (unpriced ? ` ${unpriced} chart${unpriced === 1 ? \" does\" : \"s do\"} not price every player and ${unpriced === 1 ? \"is\" : \"are\"} not counted.` : \"\")",
-   "replace": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} for you. Market Consensus ${favor.length ? \"has them winning or even\" : \"does not have them winning or even\"}.`",
+   "find": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} DD for you. ${favor.length} of ${e.pricedCharts} trade chart${e.pricedCharts === 1 ? \"\" : \"s\"} have them winning or even${favor.length ? `: ${favor.join(\", \")}` : \"\"}.`\n        + (e.pricedCharts < MIN_CHARTS ? \" Not enough charts to judge acceptance.\" : \"\")\n        + (unpriced ? ` ${unpriced} chart${unpriced === 1 ? \" does\" : \"s do\"} not price every player and ${unpriced === 1 ? \"is\" : \"are\"} not counted.` : \"\")",
+   "replace": "      meta.textContent = `DDF Value edge ${fmt(e.edge)} DD for you. Market Consensus ${favor.length ? \"has them winning or even\" : \"does not have them winning or even\"}.`",
    "count": {
     "v2/finder.js": 1
    },

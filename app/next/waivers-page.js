@@ -88,8 +88,8 @@
       return '<li class="wa-card' + (i === 0 ? " is-best" : "") + '" data-pickup data-pickup-gain="' + (Math.round(e.gain * 10) / 10) + '" data-basis="' + e.basis + '" data-add="' + esc(r.candidate.player_key) + '" data-drop="' + esc(r.drop ? r.drop.player_key : "") + '">'
         + '<div class="wa-main">' + (i === 0 ? '<span class="wa-best">Best add</span>' : "") + '<p class="wa-move"><span><small>You add</small><b>' + esc(r.name) + " · " + esc(r.pos) + "</b></span>"
         + "<span><small>You drop</small><b>" + esc(drop || "Nobody (open roster spot)") + "</b></span></p>"
-        + '<p class="wa-meta">' + esc(r.verdict) + " · with bench " + DDF.find.shown(r.totalDelta) + '</p><p class="wa-basis">' + DDF.find.BASES[e.basis] + "</p></div>"
-        + '<div class="wa-gain"><small>' + (bench ? "Depth value (bench, DDF)" : "Your starters (DDF)") + "</small><b>" + DDF.find.shown(e.gain) + "</b></div>"
+        + '<p class="wa-meta">' + esc(r.verdict) + " · with bench " + DDF.find.shown(r.totalDelta) + ' DD</p><p class="wa-basis">' + DDF.find.BASES[e.basis] + "</p></div>"
+        + '<div class="wa-gain"><small>' + (bench ? "Depth value (bench, DDF)" : "Your starters (DDF)") + "</small><b>" + DDF.find.shown(e.gain) + " DD</b></div>"
         + '<div class="wa-act"><button type="button" data-add-move="' + i + '">Add to my team</button><a class="button" href="' + esc(href) + '">Evaluate pickup</a></div></li>';
     }).join("");
     box.hidden = !pass.length;
