@@ -113,7 +113,12 @@ noticed. A check that shares the scheduler it watches goes quiet with it.
 
 ESPN, CBS rest of season and Razzball are in the same file at Week 17, for
 another reason: DDF Value counts no later week, so the site keeps their last
-Week 17 captures (`pipelines/lib/final_week.py`, docs/methodology.md). They turn
-`final` on Tuesday 2027-01-05 by the calendar. From then on this monitor stops
-asking for a newer week from them. It still reports a change check that stopped
-or a save that is overdue, because the later captures are still saved.
+Week 17 numbers (`pipelines/lib/final_week.py`, docs/methodology.md). They turn
+`final` at one cutoff, Tuesday 2027-01-05 00:00 New York. From then on this
+monitor stops asking for a newer week from them. It still reports a change
+check that stopped or a save that is overdue, because later saves go on.
+
+The cutoff clears nothing. The import health check and the fidelity pulse
+measure age at the cutoff, so a source that had gone quiet before it stays
+flagged, and a red hold stays until `verified_copy` in
+`config/source_season_end.json` names the checked copy.

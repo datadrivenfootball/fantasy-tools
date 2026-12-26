@@ -138,7 +138,7 @@ class BookmarkFreshnessTest(unittest.TestCase):
         page = self.page(seed=seed_script(0))
         self.team(page)
         # "Week N", or "Final: Week 17" once the season's values are final (JEG-2109, tests/test_jeg2109_final_week.py).
-        week = page.evaluate("(w => w == null ? null : DDF.weekLabel(w))(DDF.engine.meta().week)")
+        week = page.evaluate("(w => w == null ? null : DDF.weekLabel(w, DDF.engine.meta().builtAt))(DDF.engine.meta().week)")
         want = "USO Season XVIII – Hail Marys – " + (f"{week} – " if week is not None else "") + "Data Driven Football"
         page.wait_for_function("t => document.title === t", arg=want, timeout=10000)
         unnamed = self.page(seed=seed_script(0, name=None))

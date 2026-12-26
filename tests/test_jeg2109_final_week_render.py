@@ -1,7 +1,7 @@
 """JEG-2109, PR 2: what a reader sees once the season's last counted week is over, in the real pages.
 
-The build under test is on some earlier week. So the page's own constants (LAST_WEEK, LAST_DAY in site.js; a Python test
-ties them to the pipeline) are set to the week it does show, over since yesterday: no date and no data is assumed.
+The build under test is on some earlier week. So the page's own constants (LAST_WEEK, FINAL_AT in site.js; a Python test
+ties them to the pipeline) are set to the week it does show and to a moment before that build: no date and no data is assumed.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import unittest
 from tests import test_source_freshness_render as freshness
 
 CHIP = "() => (document.getElementById('vchip-week') || {}).textContent || ''"
-SITE_CONSTANTS = re.compile(r"var LAST_WEEK = \d+, LAST_DAY = '[\d-]+';")
+SITE_CONSTANTS = re.compile(r"var LAST_WEEK = \d+, FINAL_AT = '[^']+';")
 setUpModule = freshness.setUpModule
 
 
@@ -20,14 +20,14 @@ class FinalWeekPages(unittest.TestCase):
     tearDownClass = classmethod(freshness.SourceFreshnessTest.tearDownClass.__func__)
 
     def page(self, name, last=None, width=1280):
-        """values.html or learn.html; `last` = (week, last day) for the page's constants."""
+        """values.html or learn.html; `last` = (week, day of the cutoff) for the page's constants."""
         context = self.browser.new_context(viewport={"width": width, "height": 812})
         self.addCleanup(context.close)
         page = context.new_page()
         page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda r: r.abort())
         if last:
             def site(route):
-                text, n = SITE_CONSTANTS.subn(f"var LAST_WEEK = {last[0]}, LAST_DAY = '{last[1]}';", route.fetch().text())
+                text, n = SITE_CONSTANTS.subn(f"var LAST_WEEK = {last[0]}, FINAL_AT = '{last[1]}T05:00:00Z';", route.fetch().text())
                 self.assertEqual(n, 1)
                 route.fulfill(status=200, content_type="text/javascript", body=text)
             page.route(re.compile(r"/site\.js(\?|$)"), site)
@@ -46,7 +46,7 @@ class FinalWeekPages(unittest.TestCase):
             page = self.page("values.html", (week, "2026-09-01"), width)
             self.assertEqual(self.chip(page), "FINAL: " + before)
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
-        self.assertEqual(self.chip(self.page("values.html", (week, "2999-01-01"))), before)       # still being played
+        self.assertEqual(self.chip(self.page("values.html", (week, "2999-01-01"))), before)       # data from before the cutoff
         self.assertEqual(self.chip(self.page("values.html", (week + 1, "2026-09-01"))), before)   # another week
         page = self.page("learn.html#numbers", (week, "2026-09-01"))
         page.wait_for_function("() => /Week \\d+/.test((document.getElementById('nx-snapshot') || {}).textContent || '')", timeout=30000)

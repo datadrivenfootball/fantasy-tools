@@ -224,7 +224,7 @@
 
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null, builtAt: meta.builtAt || null,
         ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
       pie: pie, perTeam: perTeam !== null && Math.abs(perTeam - Math.round(perTeam)) < 1e-6 ? Math.round(perTeam) : perTeam,
       startSlots: startSlots,
@@ -540,7 +540,7 @@
     players.forEach(function (p, i) { p.rank = i + 1; });
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, ddfBasis: meta.ddfBasis || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, builtAt: meta.builtAt || null, ddfBasis: meta.ddfBasis || null },
       players: players,
       overrides: players.filter(function (p) { return p.overrideSet; }).length
     };

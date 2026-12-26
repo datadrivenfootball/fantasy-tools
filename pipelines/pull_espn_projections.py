@@ -400,35 +400,24 @@ def write_weekly_blocks(out_dir, proj, acts, team_map, played, ros_weeks):
         print(f"weekly blocks: {name} {len(rows)} rows", flush=True)
 
 
-def final_vintage(path):
-    """The date of a CSV that is the season's final one (every row covers only the
-    last counted week, from a pull inside that week), or None."""
-    try:
-        with open(path, newline="", encoding="utf-8") as f:
-            seen = {(r.get("weeks_covered"), (r.get("espn_snapshot_date") or "")[:10]) for r in csv.DictReader(f)}
-    except OSError:
-        return None
-    week, day = next(iter(seen)) if len(seen) == 1 else (None, "")
-    inside = final_week.week_start().isoformat() <= day <= final_week.last_day().isoformat()
-    return day if inside and week == f"{LAST_COUNTED_WEEK}-{LAST_COUNTED_WEEK}" else None
-
-
 def keep_final():
-    """JEG-2109: after the last counted week the season's final CSV is handed on as it
-    is, so a later pull never changes a final value (ESPN moves and drops players after
-    the season). False while the site has no CSV of the week's last day: the pull then
-    runs, on the same week and stamped with that day, so a missed Monday is made up."""
-    day = final_vintage(COMMITTED_CSV)
-    if day != final_week.last_day().isoformat():
-        return False
+    """JEG-2109: from the season's cutoff on, the CSV the site is built from is handed on
+    as it is, whatever its date: a later pull must never change a final value (ESPN moves
+    a played week's projections and drops players). A pull that was missed stays missed;
+    the import health check goes on naming its age."""
+    with open(COMMITTED_CSV, newline="", encoding="utf-8") as f:
+        first = next(csv.DictReader(f))
     ensure_output_dirs()
     if SEASON_CSV.resolve() != COMMITTED_CSV.resolve():
         shutil.copyfile(COMMITTED_CSV, SEASON_CSV)
+    day, weeks = first["espn_snapshot_date"], first.get("weeks_covered") or ""
+    lo, _, hi = weeks.partition("-")
     META.write_text(json.dumps({"source": "espn", "vintage": day, "season_id": SEASON_ID,
-                                "ros_weeks": [LAST_COUNTED_WEEK], "final": True, "identity_unresolved": []}, indent=1))
+                                "ros_weeks": list(range(int(lo), int(hi) + 1)) if hi else [LAST_COUNTED_WEEK],
+                                "final": True, "identity_unresolved": []}, indent=1))
     log_line("SUCCESS", f"source=espn; Week {LAST_COUNTED_WEEK} is over; the final CSV of {day} is kept")
     print(f"Week {LAST_COUNTED_WEEK} is over: the season's final projections ({day}) are kept")
-    return True
+    return 0
 
 
 from content_observations import acquired, acquisition_entry
@@ -436,8 +425,8 @@ from content_observations import acquired, acquisition_entry
 
 @acquisition_entry('espn')
 def main():
-    if WEEKLY_OUT is None and final_week.is_final() and keep_final():
-        return 0
+    if WEEKLY_OUT is None and final_week.is_final():
+        return keep_final()
     problems = []
     t0 = time.time()
 
@@ -478,10 +467,10 @@ def main():
     counted_weeks = [w for w in ros_weeks if w <= LAST_COUNTED_WEEK]
     hold_weeks, counted_out = ros_weeks, not counted_weeks
     if counted_out and nfl_week.today_ny() >= final_week.week_start():
-        # The last counted week is the season's final one. ESPN keeps a played
-        # week's projection as it was, so the average stays on it: the same
-        # numbers on every later pull, and a game still to come (Monday night)
-        # keeps its updates.
+        # The last counted week is the season's final one, so the average stays on
+        # it: a game still to come (Monday night) keeps its updates. ESPN moves a
+        # played week's projection too; the build keeps those teams on their last
+        # number from before kickoff (lib/final_week.py espn_csv).
         counted_weeks = [LAST_COUNTED_WEEK]
         hold_weeks = list(range(LAST_COUNTED_WEEK, LAST_NFL_WEEK + 1))
 
@@ -647,8 +636,7 @@ def main():
             for c in rcols:
                 h.update(f"{w}:{c}:{p['weeks'][w][c]:.4f}|".encode())
     digest = h.hexdigest()[:32]
-    # A first pull after the last counted week is still that week's capture.
-    vintage = min(now_ct().date(), final_week.last_day()).isoformat()
+    vintage = now_ct().strftime("%Y-%m-%d")
 
     prev = {}
     try:

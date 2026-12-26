@@ -53,7 +53,6 @@ STORED_TABLE = "cbs_ros_projections"
 SNAPSHOT_COLUMN = "cbs_snapshot_date"
 STORED_SELECT = ("player_key,ros_standard,ros_half_ppr,ros_ppr,per_game_standard,per_game_half_ppr,"
                  "per_game_ppr,gp,receptions,cbs_snapshot_date,created_at")
-GAMES_COLUMN = "gp"  # games CBS still counts for the player (JEG-2109, lib/final_week.py)
 CHART_DECIMALS = 6  # the chart prints CBS's own 3 decimals, or 6 for a total we spread (JEG-2192)
 
 BASE = "https://www.cbssports.com/fantasy/football/stats/{pos}/2026/restofseason/projections/nonppr/"

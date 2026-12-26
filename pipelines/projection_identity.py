@@ -135,6 +135,17 @@ def latest_snapshot(source: str, repo=ROOT):
     return rebuild_comparison_chain.find_latest_snapshot(Path(repo), source)
 
 
+def espn_saved_at():
+    """When the newest stored ESPN set was pulled (the CSV handed in was checked against it), or None."""
+    try:
+        import sbclient  # noqa: PLC0415 - env-shimmed client
+        rows = sbclient.get("espn_season_projections", "?select=pulled_at&pulled_at=not.is.null&order=pulled_at.desc&limit=1")
+        return rows[0]["pulled_at"] if rows else None
+    except Exception as e:  # noqa: BLE001 - unknown counts as after kickoff (lib/final_week.py)
+        print(f"::warning title=final-week::ESPN save time not read ({type(e).__name__})", file=sys.stderr)
+        return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -153,6 +164,11 @@ def main(argv=None) -> int:
     inputs = {"espn": args.espn_csv or str(ROOT / "data" / "inputs" / "espn_projections.csv"),
               "cbsros": args.cbsros_snapshot or latest_snapshot("cbsros"),
               "razzball": args.razzball_snapshot or latest_snapshot("razzball")}
+    # JEG-2109: in the season's last counted week a team past its kickoff keeps the committed CSV's rows, and after
+    # the cutoff the committed CSV is the input, whatever a later pull says. Any other week: the CSV as given.
+    from lib import final_week  # noqa: PLC0415
+    inputs["espn"] = final_week.FinalWeek().espn_csv(
+        Path(inputs["espn"]), ROOT / "output" / "espn_projections_final_week.csv", saved_at=espn_saved_at)
     inputs = {k: (str(v) if v else None) for k, v in inputs.items()}
     bake, lines = decide(inputs, force=args.force == "true", players_path=args.players)
     for line in lines:

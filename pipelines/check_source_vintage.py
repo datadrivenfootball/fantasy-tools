@@ -82,14 +82,11 @@ def _latest_date_param(table: str, date_col: str) -> str:
     multi-vintage tables and keep only the newest date client-side
     (_select_latest_snapshot_date). Same selection from one limit=1 row;
     null dates never win (order=desc sorts NULLs first, so they are filtered).
-    Captures dated after the season's last counted week never win: the import does
-    not use them (JEG-2109, lib/final_week.py), so they are no change to rebuild for.
     Returns "" when no row carries a date; the caller then keeps the
     unscoped read and its week fallback exactly as before.
     """
-    cap = final_week.date_cap(date_col)
     top = _get_supabase_page(
-        table, f"?select={date_col}&{date_col}=not.is.null{cap}&order={date_col}.desc&limit=1")
+        table, f"?select={date_col}&{date_col}=not.is.null&order={date_col}.desc&limit=1")
     return f"&{date_col}=eq.{top[0][date_col]}" if top and top[0].get(date_col) else ""
 
 
@@ -346,6 +343,9 @@ def check_all_sources():
             continue
         sr["fixture_vintage"] = get_fixture_vintage(source, fixture_data)
         sr["changed"] = sr["current_vintage"] != sr["fixture_vintage"]
+        if source in final_week.final_weeks():
+            # JEG-2109: from the cutoff on no save is chosen any more, so none is a reason to rebuild.
+            sr["changed"] = False
         if sr["changed"]:
             results["changed"] = True
         results["sources"][source] = sr

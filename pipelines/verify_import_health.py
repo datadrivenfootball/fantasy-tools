@@ -654,15 +654,17 @@ def verify_source(
     # 4. DB sources: table row count / vintage still matches the manifest -----
     # (All six dashboard sources are DB-backed as of 2026-10-01; cbsros was
     # snapshot-only until its public.cbs_ros_projections table was created.)
-    if source not in SNAPSHOT_ONLY_SOURCES:
+    # JEG-2109: from the season's cutoff on, the build uses the rows the site already has
+    # (lib/final_week.py), so the table's later saves are not compared with them.
+    final = source in final_week.PROJECTIONS and final_week.is_final(check_date)
+    if source not in SNAPSHOT_ONLY_SOURCES and not final:
         config = SOURCE_CONFIGS[source]
         table_label = f"public.{config['api_table']}"
         try:
             # sbclient builds /rest/v1/<table> with PostgREST's default schema,
             # so it takes the bare table name; the manifest keeps the
             # schema-qualified name for the health JSON contract.
-            cap = final_week.date_cap(config["vintage_date_col"]) if source in final_week.PROJECTIONS else ""
-            rows = fetch_table_summary(config["api_table"], config["params"] + cap)
+            rows = fetch_table_summary(config["api_table"], config["params"])
         except Exception as exc:  # noqa: BLE001 -- any query failure fails closed
             return fail("IMPORT_FAILED", f"Supabase re-query of {table_label} failed: {exc}")
         expected = expected_table_rows(manifest, source)
@@ -760,17 +762,11 @@ def verify_source(
     # so its freshness window is the JEG-307 2d/6d bands driven from the snapshot
     # directory date, not the ESPN daily-live reference rule.
     verified_at = checked_at  # the snapshot landed and verified; record it
-    if (source in final_week.PROJECTIONS and vintage_week == final_week.LAST_COUNTED_WEEK
-            and final_week.is_final(check_date)):
-        # JEG-2109: the season's last counted week is over. This snapshot is the final one,
-        # so its age is no fault; later captures are saved and left out above.
-        entry["final_week"] = vintage_week
-        if source == "razzball":
-            freshness = razzball_freshness_entry(sources_root, check_date)
-            entry["vintage_date"], entry["age_days"] = freshness["vintage_date"], freshness["age_days"]
-        entry["status"] = "ok"
-        entry["last_successful_import"] = verified_at
-        return _with_count_drift(entry, count_drift_note), loud
+    if final:
+        # The clock stops at the cutoff: a save that was current then stays so, and a source
+        # that had already stopped by then stays flagged.
+        entry["final_week"] = final_week.LAST_COUNTED_WEEK
+        check_date, nfl_week = min(check_date, final_week.last_day()), min(nfl_week, final_week.LAST_COUNTED_WEEK)
     if source == "razzball":
         # JEG-307: Razzball freshness. The DB-backed verification above can pass
         # while the snapshot itself is stale (GAP-024: no CI puller refreshes it).
