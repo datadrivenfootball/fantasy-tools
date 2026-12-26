@@ -1,54 +1,56 @@
-# JEG-2227: Values page rank-range bugs during a search
+# JEG-2227: a search on Values has a rank range of its own
 
-**Branch:** `claude/jeg-2227-search-range`  
-**Date:** 2026-12-25
+**Branch:** `claude/jeg-2227-search-range` (PR #2836) · **Date:** 2026-12-25
 
-## Bugs addressed
+This replaces the first version of the branch (`0e5beee11`). That one showed a search from rank 1 but wrote what a reader did during
+the search into their own range (5 to 40, a search, a drag: 1 to 40), and started a position filter at rank 1 as well.
 
-### Bug 1 — range that does not start at 1 hides the best search hits (fixed)
+**Causes** (`app/next/values-chart.js`)
 
-**Root cause:** `syncRanks` applied `ranks[0]` (e.g. 5) as `lo` even when a search was active, so only
-hits ranked 5+ were shown when the reader's range started at rank 5.
+1. One range served both the full list and the hits of a search. Ranks 5 to 12 therefore hid the four best hits, and every
+   change during a search stayed after it: 5 to 40, one down and one up, and the search cleared gave 5 to 25.
+2. Full screen, pinch: a search also lists players without a value, numbered on after the last rank. With one of them between the
+   fingers, a pinch out worked from a rank past the end and gave ranks 1 to 3.
 
-**Fix:** When a search or position filter is active, `syncRanks` now forces `lo = 1` unless `slo` records
-that the reader explicitly moved lo in the current filter context. `slo` is a `[filterKey, lo]` pair set
-in the `low`/`low-number` oninput handler when a filter is active; it is cleared whenever the filter key
-changes (new search text or position change). This means: switching from "brown" to "jones" resets lo to 1
-for the new search; clearing the search restores `ranks[0]` (the reader's saved lo).
+**What it does now** (the coordinator's design)
 
-**Variables added:** `let slo = null;` (line 66, after `let ranks`)
+- A text search has a range of its own. It starts at the best hit and goes to the count that is switched on. Another text starts again.
+- Sliders, numbers, nudges, drag and pinch during a search change that range only. When the search is cleared, the reader's
+  own range is back as it was. The count buttons and Reset set both.
+- **Why the count and not the reader's own last rank:** a reader who looks at ranks 5 to 12, or zoomed in to 1 to 3, would get only the
+  first few hits and nothing that says so. The count is on the page, as the button that is switched on. The cost: with 5 to 40 and
+  the count at 25, a search with more than 25 hits shows 25 until the reader raises it.
+- A position filter alone works as it did: ranks 13 to 24 of the running backs are ranks 13 to 24. `lastRank` is still
+  needed for it, so it stays as it was.
+- Pinch: a player without a value counts as the last rank. That alone was not enough: after a pinch in on the middle of
+  the hits, a pinch out at the side of the chart moved only one end. During a search, what one end cannot take now goes to the
+  other, so a pinch out always gets back to every hit. Without a search, pinching works as before.
 
-**Verified (test named):** `test_the_ranks_on_show_come_back_after_a_search_or_a_filter` —
-five assertions updated from `lo=5` to `lo=1`, passing 5/5 at widths 1280 and 375.
+**Changed expectations in `check_range`** (JEG-2215's test; everything else in it is as on main)
 
-### Bug 2 — full-screen pinch at U-player zone jumps to ranks 1–3 (fixed)
+- 5 to 40 (and 5 to one more than the hits) with a search on: rank 1 to the last hit, before and after the drag. It was rank 5 on. A
+  search now shows its best hits.
+- "Made smaller during the search", then cleared: the reader's own range. It was the smaller one. A change during a search now
+  belongs to the search.
 
-**Root cause:** `fsPinch.mid` was set to `mid.rank` which could be a U (unpriced) player whose rank
-exceeds `high.max` (priced count). When `m > hi0` and `f < 1` (second finger approaches first after
-starting far apart), `hi = round(m + (hi0 - m) / f)` goes deeply negative, is clamped to the pool end,
-then the min-gap adjustment forces hi = 3.
+## Verified (check named)
 
-**Fix:** One-line change in `fsDown`: `curHi = +$('high').value`; `fsPinch.mid` is now
-`Math.min(mid.rank, curHi)`. This clamps mid to the current display hi, so `(hi0 - m) = 0` and hi is
-numerically stable at `curHi` regardless of f.
-
-**Verified (test named):** `test_fullscreen_pinch_does_not_collapse_range_during_search` — dispatches two
-PointerEvents that collapse to the same point (f → 0.05) with the center at the right edge of the chart
-(U-player zone). Old code: `hi = 3` (< priced). New code: `hi = priced`. Passes 5/5 at both widths.
-
-### Bug 3 — lower then raise hi during search loses the original hi (not fixed)
-
-**Left by #2832.** With range 5-40, search "brown", lower hi by 1 (to `hits`), raise back to `hits+1` (=
-9 → 10, but `lastRank(9)` with the pool end at 9 returns `countHigh()` = 25, not 40). A `savedHi`
-approach would require distinguishing "undo" from an intentional permanent change — state we do not track.
-Not simple to fix without introducing worse edge cases. Noted on the ticket.
-
-## Tests that mention values-chart.js
-
-- `tests/test_jeg2215_values_range_render.py` — Verified (5/5 at both widths, two test methods)
-- `tests/test_public_site_render.py` — Verified (`-k "values"` 16 passed, `-k "values_rank or fullscreen_pinch"` 2×5/5)
+- New, private, in `test_jeg2215_values_range_render`: `test_a_search_has_a_range_of_its_own` and
+  `test_a_pinch_out_during_a_search_ends_on_every_hit`. Public: `test_values_a_search_has_a_range_of_its_own` in
+  `test_public_site_render`, with the same steps. All at 1280 and 375, without timed waits.
+- The first one does eight things to the range during a search, each from four ranges, then text changes, count buttons,
+  Reset and the position filter. The pinch test fails when no last name has hits with and without a value; it does not skip.
+- On main's page both fail for the reasons above, private and public: 1 to 40 comes back as 1 to 25 after one down and one up, and
+  the pinch ends on 1 to 3. Without the "other end" part the pinch test fails too. `0e5beee11` fails the range test (private page).
+- The new and the changed tests pass five times in a row, private and public.
+- All 57 modules that name `values-chart` or `values.html`, on today's data. Four fail, the same four as before this change:
+  `test_injury_flag_render`, `test_jeg1393_r7_wording`, `test_values_chart_your_stars_render`, `test_values_page_engine_parity`. All
+  four pass on the gate's pinned snapshot, and so do the range tests, `test_values_chart_fullscreen_render`, `test_answers_site` and
+  `test_public_site_render`.
+- `make sync` works on this branch and on main's page, with `~/ddf-runner/gates/venv/bin` first on `PATH`. The first version of this log
+  said that it fails on main; that was the bare `python3` of this Mac: 3.9.6, which
+  cannot read a time that ends in `+00` (`build_week_history.py`). Tried both ways.
 
 ## Claimed, not confirmed
 
-- `make sync` skipped (pre-existing failure on `origin/main` at `sync_week_history`; confirmed identical failure before this branch's changes). `dist/` populated by copying main-repo dist and updating `dist/values-chart.js` from `app/next/values-chart.js`. Public build (`make sync-public`) ran clean (1816 files).
-- Full-screen requestFullscreen() not tested; `DDFValues.fs.open()` opens the overlay without it, which is what the test uses.
+- The full gate was not run. The pinch test sends pointer events to the page; it was not tried with fingers on a phone.
