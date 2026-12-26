@@ -49,6 +49,8 @@ roster" says that names were not found while the values are missing: JEG-2225, i
   check that a link still fills in what the reader did not choose. On `40052502c` they fail on the three bold rows and nothing
   else.
 - Second round: all 46 modules again on today's data, the same three fail, and those three pass on the gate's snapshot together with the new tests, `test_jeg2222_build_trade_load_render` and `test_public_site_render`. The new tests passed five times in a row.
+- After #2830 was merged, main was merged into this branch (its two conflicts were #2830's own lines). On the result the new tests,
+  `test_jeg2222_build_trade_load_render`, `test_public_site_render` and the shard and registry checks pass on today's data.
 
 ## Claimed, not confirmed
 
