@@ -38,6 +38,9 @@ other two names: a failed ADP day shows as stale, not failed.
 
 Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary).
 
+This tool runs by hand and records nothing, so the monitor does not yet prove that the pull ran. A daily check is
+proposed, not applied: `supabase/migrations/draft_pull_check_20261226.sql` (JEG-1603).
+
 ## The pull components
 
 | Piece | File | State |

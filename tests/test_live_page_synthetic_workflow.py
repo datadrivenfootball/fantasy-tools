@@ -174,5 +174,71 @@ class LivePageSyntheticBridgeTest(unittest.TestCase):
         self.assertIn("KeyError", r.stderr)
 
 
+
+class ExpectedBuildTagsTest(unittest.TestCase):
+    """JEG-1604: the gate failed on all 14 runs from 2026-12-12 while the page was fine on 11 of them. It wanted
+    HEAD or HEAD~1 only, but the Mac publishes minutes after a push and several commits land meanwhile. Runs the
+    real step in a repo whose commits have known ages."""
+
+    def tags(self, ages_in_minutes):
+        block = find_step(WORKFLOW, "Compute expected build tag(s) from HEAD")
+        script = script_of(block).replace("${{ github.event.inputs.expected_build }}", "")
+        self.assertNotIn("${{", script)
+        with tempfile.TemporaryDirectory() as td:
+            env = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": td, "GITHUB_OUTPUT": f"{td}/out",
+                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+            subprocess.run(["git", "init", "-q", td], env=env, check=True)
+            shas = {}
+            for age in ages_in_minutes:
+                at = (datetime.now(timezone.utc) - timedelta(minutes=age)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+                subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", str(age)], cwd=td, check=True,
+                               env={**env, "GIT_AUTHOR_DATE": at, "GIT_COMMITTER_DATE": at})
+                shas[subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=td, env=env, text=True).strip()] = age
+            subprocess.run(["bash", "-e", "-c", script], cwd=td, env=env, check=True, capture_output=True)
+            lines = Path(f"{td}/out").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(("tags<<EOF", "EOF"), (lines[0], lines[-1]))
+        return [next(age for sha, age in shas.items() if sha.startswith(t.rsplit("-", 1)[1])) for t in lines[1:-1]]
+
+    def test_every_tip_of_the_last_two_hours_is_accepted_newest_first(self):
+        # 300 was still the tip two hours ago (until 90 landed); 400 was not.
+        self.assertEqual([5, 20, 40, 90, 300], self.tags([400, 300, 90, 40, 20, 5]))
+
+    def test_a_quiet_main_accepts_only_its_head(self):
+        self.assertEqual([300], self.tags([500, 400, 300]))
+
+
+class LiveMatchTest(unittest.TestCase):
+    """tests/rendered_gate/live_match.mjs: the same build and the same page, spelled two ways."""
+
+    def match(self, fn, *args):
+        js = f"import({json.dumps((ROOT / 'tests/rendered_gate/live_match.mjs').as_uri())})" \
+             f".then(m => console.log(JSON.stringify(m.{fn}(...{json.dumps(args)}))))"
+        return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+
+    def test_a_longer_commit_id_is_the_same_build(self):
+        # Run 51783443829: the shallow CI clone wrote 7 characters, the Mac's full clone 9.
+        self.assertTrue(self.match("sameBuild", "tv-20261225-1203-982993e", "tv-20261225-1203-982993e4b"))
+        self.assertTrue(self.match("sameBuild", "tv-20261225-1203-982993e4b", "tv-20261225-1203-982993e"))
+
+    def test_another_commit_time_or_no_tag_is_not(self):
+        live = "tv-20261225-1203-982993e4b"
+        for other in ("tv-20261225-1203-982993f", "tv-20261225-1204-982993e", "tv-20261225-1203-9829", "tv-19700101-0000-deadbee",
+                      "", None):
+            self.assertFalse(self.match("sameBuild", other, live), other)
+
+    def test_html_suffix_does_not_make_another_page(self):
+        site = "https://example.invalid/"
+        self.assertTrue(self.match("samePage", site + "connect#s=AAAA", site + "connect.html"))
+        self.assertTrue(self.match("samePage", site + "values.html?x=1", site + "values.html"))
+        for landed in ("", "find", "values/", "classic/values"):
+            self.assertFalse(self.match("samePage", site + landed, site + "values.html"), landed)
+        self.assertFalse(self.match("samePage", "https://other.invalid/values", site + "values.html"))
+
+    def test_the_gate_uses_both(self):
+        live = (ROOT / "tests/rendered_gate/live.mjs").read_text(encoding="utf-8")
+        self.assertIn("expectedBuilds.some((tag) => sameBuild(tag, report.liveTag))", live)
+        self.assertIn("const landed = (u) => samePage(u, want);", live)
+
+
 if __name__ == "__main__":
     unittest.main()

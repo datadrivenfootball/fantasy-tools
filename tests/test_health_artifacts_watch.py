@@ -374,6 +374,31 @@ class PublicationArrivalTest(unittest.TestCase):
             self.assertEqual((None, None), w.fetch_json("https://example.invalid/x.json")[:2])
 
     # -- compatibility -----------------------------------------------------
+    def test_both_request_paths_name_the_monitor(self):
+        # JEG-1604: Cloudflare answers Python's default User-Agent with 403 "error code: 1010", so a fresh file read
+        # as unreachable on every run. This stand-in does the same: only a request that names itself is served.
+        body = json.dumps({"generated_at": iso(5)}).encode()
+
+        def cloudflare(req, timeout=None):
+            agent = req.get_header("User-agent") or "Python-urllib/3.12"
+            if agent.startswith("Python-urllib"):
+                raise w.urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+            self.assertNotIn("Mozilla", agent, "the monitor never imitates a browser")
+            return contextlib.closing(mock.Mock(status=200, read=lambda: body, close=lambda: None))
+
+        def through_channel(_channel, _name, get):
+            return json.loads(get("https://objects.invalid/latest.json"))
+
+        import monitoring_publication
+        for channel in ("", "https://channel.invalid"):
+            with self.subTest(channel=channel), \
+                 mock.patch.dict(os.environ, {"MONITORING_PUBLICATION_URL": channel}), \
+                 mock.patch.object(monitoring_publication, "fetch_artifact", through_channel), \
+                 mock.patch.object(w.urllib.request, "urlopen", side_effect=cloudflare):
+                payload, status, _ = w.fetch_json("https://example.invalid/pipeline-checkpoints.json")
+            self.assertEqual(200, status)
+            self.assertEqual({"generated_at": iso(5)}, payload)
+
     def test_without_await_nothing_is_expected(self):
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as td:

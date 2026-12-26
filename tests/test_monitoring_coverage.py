@@ -165,6 +165,13 @@ class CoverageManifestTest(unittest.TestCase):
                 "cron_jobs": [{"jobname": j, "active": True} for j in jobs]}
         self.assertEqual([], audit.audit(MANIFEST, live))
 
+    def test_tuesday_fast_probe_jobs_are_manifested(self):
+        # JEG-1603: both jobs dispatch source-probe.yml with the trade-chart sources (read from cron.job 2026-12-26), like
+        # source-probe-trade-charts. Known limit, as for its siblings: the hourly FantasyCalc run keeps source_probe fresh.
+        by_job = {p["pg_cron_job"]: p for p in MANIFEST["pipelines"] if p.get("pg_cron_job")}
+        for job in ("source-probe-trade-charts-tue-fast-a", "source-probe-trade-charts-tue-fast-b"):
+            self.assertEqual(by_job["source-probe-trade-charts"], {**by_job[job], "pg_cron_job": "source-probe-trade-charts"})
+
     def test_retired_pg_cron_job_in_the_manifest_is_caught(self):
         stale = json.loads(json.dumps(MANIFEST))
         stale["pipelines"].append({"workflow": "cbsros-supabase-sync.yml", "scheduler": "pg_cron",
