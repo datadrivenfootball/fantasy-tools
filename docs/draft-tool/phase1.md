@@ -143,6 +143,12 @@ and the board byte-identical to a session with no history.
 History is kept when a league is re-read; every past sale counts for the
 settled rule; past prices are checked against the richest team's budget.
 
+**Position money share (JEG-2239):** Setup section 6 shows a compact `#tend-share`
+table (Position / Room / Market / Gap in pp) under the drafts chips, using
+`positionShare(pr, drafts)` from `draft-tendencies.js`. With two or more drafts
+each position row also shows per-draft room shares in a small muted style.
+Display only; heat, hookFor, prior factors and board numbers are unaffected.
+
 ### Stale-banner fix (390px)
 
 `.warn` set `font-size: 13px`, which overrode `.tag`'s `11px` for
