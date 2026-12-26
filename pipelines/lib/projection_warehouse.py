@@ -96,6 +96,31 @@ def has_value(row: dict) -> bool:
                ("points_std", "points_half_ppr", "points_ppr", "source_points", "stats"))
 
 
+# JEG-1683: ESPN pads bye, out and no-role weeks with zero rows. This key in
+# `stats` says whether ESPN really projected the week (true) or padded it
+# (false). Stored in the existing jsonb so no migration is needed; the leading
+# underscore marks it as ours, like Sleeper's `_company`.
+ESPN_HAS_PROJECTION_KEY = "_has_projection"
+
+
+def espn_has_projection(row: dict) -> bool | None:
+    """The documented read rule for an ESPN warehouse row (JEG-1683).
+
+    True: ESPN projected the week (a 0 here is a real 0). False: a padded row,
+    treat it as no projection, never as 0 points. Rows written before the flag:
+    a non-zero ESPN appliedTotal (source_points) means projected; 0 or null
+    means not (on 2026-12-17 every padded block had appliedTotal 0 and every
+    real block a non-zero one). Non-ESPN rows: None (the rule does not apply;
+    their rows are projections as given)."""
+    if row.get("source") != "espn":
+        return None
+    flag = (row.get("stats") or {}).get(ESPN_HAS_PROJECTION_KEY)
+    if isinstance(flag, bool):
+        return flag
+    sp = row.get("source_points")
+    return sp is not None and float(sp) != 0
+
+
 def _key_of(hit):
     e, _how = hit
     return e["player_key"] if e else None
@@ -118,7 +143,11 @@ def espn_rows(rows, index, *, run_id, as_of, season, content_week, points_fn):
         if e is None:
             unresolved += 1
         sids = index.espn_to_sleeper.get(str(r["espn_id"])) or []
-        stats = r.get("stats") or {}
+        stats = dict(r.get("stats") or {})
+        if "has_projection" in r:
+            # JEG-1683: read rule in docs/weekly-projection-warehouse.md. A weekly
+            # file from before the flag leaves the key out (unknown), never false.
+            stats[ESPN_HAS_PROJECTION_KEY] = bool(r["has_projection"])
         out.append(projection_row(
             run_id=run_id, source="espn", as_of=as_of, season=season,
             content_week=content_week, target_week=wk, source_player_id=r["espn_id"],

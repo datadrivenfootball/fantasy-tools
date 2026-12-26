@@ -96,6 +96,58 @@ class EspnRows(unittest.TestCase):
         self.assertEqual([(r["week"], r["applied_total"]) for r in rows], [(11, 17.25), (12, None)])
 
 
+class EspnPadding(unittest.TestCase):
+    """JEG-1683: ESPN pads bye, out and no-role weeks with zero rows. A padded row
+    must be told apart from a real 0, and every row is still stored."""
+
+    FIXTURE = ROOT / "tests" / "fixtures" / "espn" / "weekly_padding_jeg1683.json"
+
+    def _rows(self):
+        fx = json.loads(self.FIXTURE.read_text())
+        team_map = {int(k): v for k, v in fx["team_map"].items()}
+        weekly, _ = ew.weekly_rows(fx["payload"], ew.PROJECTION, team_map)
+        rows, _ = pw.espn_rows(weekly, index(), content_week=16, points_fn=ew.points, **COMMON)
+        return weekly, {(r["source_player_id"], r["target_week"]): r for r in rows}
+
+    def test_weekly_rows_flag_empty_blocks(self):
+        weekly, _ = self._rows()
+        self.assertEqual({(r["espn_id"], r["week"]): r["has_projection"] for r in weekly},
+                         {("9001", 16): True, ("9001", 17): False, ("9002", 16): True, ("9002", 17): False})
+
+    def test_zero_rows_kept_and_distinguishable(self):
+        _, rows = self._rows()
+        self.assertEqual(len(rows), 4)  # nothing dropped: history is kept
+        # three rows score 0 under the stored formula; only the flag tells them apart
+        for key in (("9001", 17), ("9002", 16), ("9002", 17)):
+            self.assertEqual(rows[key]["points_half_ppr"], 0, key)
+        self.assertEqual({k: pw.espn_has_projection(r) for k, r in rows.items()},
+                         {("9001", 16): True, ("9001", 17): False,
+                          ("9002", 16): True,    # a real 0: ESPN projected the week
+                          ("9002", 17): False})  # padding: no projection, never 0 points
+        self.assertIs(rows[("9002", 16)]["stats"][pw.ESPN_HAS_PROJECTION_KEY], True)
+        self.assertIs(rows[("9001", 17)]["stats"][pw.ESPN_HAS_PROJECTION_KEY], False)
+
+    def test_old_weekly_file_without_flag_writes_no_key(self):
+        rows_in = [{"espn_id": "1", "name": "A B", "pos": "TE", "team": "BUF", "week": 16,
+                    "season": 2026, "stats": {"receptions": 0}, "applied_total": 0.0}]
+        rows, _ = pw.espn_rows(rows_in, index(), content_week=16, points_fn=ew.points, **COMMON)
+        self.assertNotIn(pw.ESPN_HAS_PROJECTION_KEY, rows[0]["stats"])
+        self.assertNotIn(pw.ESPN_HAS_PROJECTION_KEY, rows_in[0]["stats"])  # input not mutated
+
+    def test_read_rule_for_rows_written_before_the_flag(self):
+        def legacy(sp):
+            return {"source": "espn", "stats": {"receptions": 0}, "source_points": sp}
+        self.assertTrue(pw.espn_has_projection(legacy(9.41)))
+        self.assertFalse(pw.espn_has_projection(legacy(0)))
+        self.assertFalse(pw.espn_has_projection(legacy(None)))
+        self.assertIsNone(pw.espn_has_projection({"source": "sleeper", "points_ppr": 0.0}))
+
+    def test_rule_is_documented(self):
+        doc = (ROOT / "docs" / "weekly-projection-warehouse.md").read_text()
+        self.assertIn("stats->>'_has_projection'", doc)
+        self.assertIn("JEG-1683", doc)
+
+
 class Cbs(unittest.TestCase):
     def test_cbs_rows_tagged_with_the_served_week(self):
         weekly = {"weeks": {"9": [{"player_name": "Josh Allen", "player_norm": "josh allen", "pos": "QB",
