@@ -61,8 +61,6 @@ jobs:
 
       - name: Compute expected build tag(s) from HEAD
         id: build-tag
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           # JEG-263: the build tag is deterministic per commit: tv-YYYYMMDD-HHMM-<sha>
           # from HEAD's commit time -- the exact formula in
@@ -79,20 +77,15 @@ jobs:
             tag() { git show -s --format=%cd-%h "--date=format:%Y%m%d-%H%M" "$1" | sed 's/^/tv-/'; }
             {
               echo "tags<<EOF"
-              tag HEAD
-              # Deploy race: the live page may still serve the previous commit's
-              # build while a deploy is in flight. Accepting HEAD~1 keeps the
-              # gate from false-failing on that window; anything older still fails.
-              tag HEAD~1
-              # Bot commits pushed with GITHUB_TOKEN (e.g. the dispatched
-              # pipelines code-hash record) do not trigger a deploy, so the
-              # live page can legitimately serve an older commit than HEAD~1:
-              # also accept the commit of the last successful Pages deploy.
-              DEPLOYED=$(gh run list --workflow pages.yml --branch main --status success -L 1 \
-                --json headSha --jq '.[0].headSha' 2>/dev/null || true)
-              if [ -n "$DEPLOYED" ] && git cat-file -e "$DEPLOYED^{commit}" 2>/dev/null; then
-                tag "$DEPLOYED"
-              fi
+              # The Mac publishes minutes after a push, and several commits can land
+              # meanwhile. Accept each commit that was main's tip in the last 2 hours
+              # (as SITE_BEHIND_HOURS in pipelines/monitor_alerts.py), HEAD first;
+              # anything older still fails. GitHub's own "Deploy dashboard" runs only
+              # check the build, so they say nothing about what is live (JEG-1604).
+              for c in $(git rev-list --first-parent --since="2 hours ago" HEAD) \
+                       $(git rev-list --first-parent -n 1 --before="2 hours ago" HEAD); do
+                tag "$c"
+              done
               echo "EOF"
             } >> $GITHUB_OUTPUT
           fi

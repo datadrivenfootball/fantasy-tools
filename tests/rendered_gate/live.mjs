@@ -12,9 +12,9 @@
 //
 // Fetches the live page in headless Chromium, reads the trade-chart-build meta
 // tag (stamped by `make sync` in the deploy pipeline), and compares it against
-// the expected tag(s). The workflow passes the tag computed from HEAD's commit
-// time plus HEAD~1's tag, so a deploy still in flight (live serving the
-// previous build) does not false-fail. Exit 0 when the live tag matches ANY
+// the expected tag(s). The workflow passes the tags of the commits that were
+// main's tip in the last two hours, so a deploy still in flight (live serving an
+// earlier build) does not false-fail. Exit 0 when the live tag matches ANY
 // expected tag and the page loads without uncaught errors; exit 1 otherwise.
 // A JSON report is always written to --out (fail-closed: an unwritable or
 // missing --out is itself exit 1).
@@ -27,6 +27,7 @@
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
+import { sameBuild, samePage } from "./live_match.mjs";
 
 function usage() {
   console.error("usage: node live.mjs --url <url> --expected-build <tag> [--expected-build <tag2> ...] --out report.json");
@@ -97,10 +98,10 @@ async function check(url, expectedBuilds) {
     if (report.buildStamp && !report.buildStamp.includes(report.liveTag)) {
       report.problems.push(`#buildStamp ${JSON.stringify(report.buildStamp)} disagrees with meta tag ${report.liveTag}`);
     }
-    if (expectedBuilds.includes(report.liveTag)) {
-      // Deploy race note: live may legitimately serve HEAD~1 while a deploy
-      // is in flight. That is a pass, not a failure.
-      if (report.liveTag !== expectedBuilds[0]) {
+    if (expectedBuilds.some((tag) => sameBuild(tag, report.liveTag))) {
+      // Deploy race note: live may legitimately serve an earlier commit while a
+      // deploy is in flight. That is a pass, not a failure.
+      if (!sameBuild(report.liveTag, expectedBuilds[0])) {
         report.problems.push(`live serves previous build ${report.liveTag} (deploy in flight?) -- accepted`);
       }
     } else {
@@ -207,7 +208,7 @@ async function checkPages(browser, url, rootTag) {
     const result = { name: `redirect ${r.from}`, url: from, landedAt: null, pageErrors: [], problems: [] };
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
     page.on("pageerror", (e) => result.pageErrors.push(String(e).slice(0, 240)));
-    const landed = (u) => { const x = new URL(String(u)); x.hash = ""; x.search = ""; return x.toString() === want; };
+    const landed = (u) => samePage(u, want);
     try {
       await page.goto(from, { waitUntil: "commit", timeout: 60000 });
       await page.waitForURL(landed, { timeout: 20000 }).catch(() => {});
