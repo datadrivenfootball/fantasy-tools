@@ -345,7 +345,7 @@ class SearchEveryoneTest(unittest.TestCase):
         page.click("#manual-add")
         page.wait_for_function("n => document.querySelector('#manual-status').textContent === n + ' added.'", arg=p["name"], timeout=20000)   # the add reads a file first
         page.goto(self.base + "/build.html?waivers=1", wait_until="domcontentloaded")
-        page.wait_for_function("() => window.DDFBuild && !document.getElementById('waivers-ui').hidden", timeout=60000)
+        page.wait_for_function("() => document.body.classList.contains('build-live') && !document.getElementById('waivers-ui').hidden", timeout=60000)   # the panel shows before the values, its count still empty
         self.assertRegex(page.text_content("#wv-count"), r"^1 available player ")
 
     def test_edit_teams_and_team_assessment(self):
