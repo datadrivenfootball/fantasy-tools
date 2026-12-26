@@ -541,6 +541,13 @@ class Checks(Clock):
                 entry, _ = health.verify_source(source, sources_root=self.dir / moment.date().isoformat(), nfl_week=17,
                                                 check_date=moment.date(), prev_entry=None, checked_at="now")
             self.assertEqual((entry["status"], entry["failure_reason"]), ("ok", None), source)
+        # A row saved after the import is a note. The kept back must not make it look like a position that shrank.
+        rows = tabs["razzball_projections"]
+        newest = max(rows, key=lambda r: (r["razzball_snapshot_date"], r["pulled_at"]))
+        with mock.patch.object(health, "fetch_table_summary", Backend({**tabs, "razzball_projections": [*rows, {**newest, "player_key": 99, "pos": "TE"}]})):
+            entry, _ = health.verify_source("razzball", sources_root=self.dir / SUNDAY.date().isoformat(), nfl_week=17,
+                                            check_date=SUNDAY.date(), prev_entry=None, checked_at="now")
+        self.assertIn("COUNT_DRIFT (non-blocking)", entry["failure_reason"])
 
     def test_import_health_goes_on_flagging_a_source_last_saved_on_wednesday(self):
         for source in ("espn", "razzball"):      # CBS has no age rule here, on main neither; the pulse below has one
