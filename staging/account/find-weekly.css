@@ -1,0 +1,75 @@
+/* Trade & Waiver Recommendations, weekly numbers (JEG-1736, staging). Layout only: the "Your moves" panel, and a
+   compact block inside the live page's own .pkg cards. Colours are the live tokens (styles.css :root and find.html). */
+.fw{--fw-mono:"IBM Plex Mono",ui-monospace,monospace;min-width:0}
+.fw [hidden]{display:none!important}
+.fw h2{font-size:23px;margin:0 0 6px}
+.fw .fw-na{color:var(--muted);cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.fw .fw-msg{margin:20px 0}
+.fw .fw-below{margin:14px 0 0;font-size:13px;max-width:none}
+
+/* Your moves, in time order: one list, the deadline first */
+/* one collapsed line above the live filters; open, it shows the list */
+.fw-panel{background:var(--surface,#fff);border:1px solid var(--border);border-left:3px solid var(--green);border-radius:10px;margin:12px 0;min-width:0}
+.fw-panel>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;font-weight:600;font-size:14.5px}
+.fw-panel>summary::-webkit-details-marker{display:none}
+.fw-panel>summary::after{content:"+";margin-left:auto;font:400 20px/1 inherit;color:var(--muted)}
+.fw-panel[open]>summary::after{content:"\2212"}
+.fw-panel>.fw-moves,.fw-panel>.fw-below{margin:0;padding:0 14px 14px}
+.fw-new{font:600 10px/1 var(--fw-mono);letter-spacing:.08em;border-radius:3px;padding:3px 5px;background:#6b35c9;color:#fff}
+.fw-moves>p{margin:0 0 4px}
+.fw-movelist{list-style:none;margin:10px 0 0;padding:0}
+.fw-movelist li{display:grid;grid-template-columns:minmax(0,170px) auto minmax(0,1fr) auto;gap:6px 14px;align-items:baseline;padding:12px 0;border-top:1px solid var(--border)}
+.fw-when{font:600 12.5px/1.4 var(--fw-mono);color:#17364c}
+.fw-kind{justify-self:start;font:600 11px/1.5 var(--fw-mono);letter-spacing:.04em;text-transform:uppercase;border-radius:99px;padding:2px 9px;background:#eef1ec;color:#12202c;white-space:nowrap}
+.fw-kind[data-kind=add]{background:var(--attention);color:var(--attention-text)}
+.fw-kind[data-kind=start]{background:var(--green-soft);color:#0f5238}
+.fw-kind[data-kind=trade]{background:var(--hdr);color:#fff}
+.fw-what{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.fw-what small,.fw-gain small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+.fw-gain{text-align:right;white-space:nowrap}
+.fw-gain b{font:700 15px var(--fw-mono);font-variant-numeric:tabular-nums}
+.fw-gain b[data-dir=up]{color:var(--green)}
+.fw-gain b[data-dir=down]{color:#8f2c20}
+.fw-more{margin-top:14px;min-height:40px}
+
+/* the weekly block at the foot of a live offer or pickup card (.pkg, a grid): one full-width row after the live content */
+.fw-enrich{grid-column:1/-1;margin:0;padding:10px 0 0;border-top:1px dashed var(--border);min-width:0;--fw-mono:"IBM Plex Mono",ui-monospace,monospace}
+.fw-enrich .fw-line{margin:0;max-width:none;font-size:13px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.fw-enrich .fw-lab{font:600 11px/1.5 var(--fw-mono);letter-spacing:.04em;text-transform:uppercase;color:#39413b}
+.fw-enrich .fw-line b{font:700 15px var(--fw-mono);font-variant-numeric:tabular-nums;color:var(--ink,#12202c)}
+.fw-enrich .fw-line b[data-dir=up]{color:var(--green)}
+.fw-enrich .fw-line b[data-dir=down]{color:#8f2c20}
+.fw-enrich .fw-na{color:var(--muted);cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.fw-enrich .fw-chips{margin-top:6px}
+.fw-more-notes{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.fw-more-notes>summary{cursor:pointer;display:inline-block;padding:6px 0;font-weight:600;color:var(--green);list-style:none}
+.fw-more-notes>summary::-webkit-details-marker{display:none}
+.fw-more-notes>summary::after{content:" +"}
+.fw-more-notes[open]>summary::after{content:" \2212"}
+.fw-more-notes .fw-rivals{margin-top:2px}
+.fw-flag{margin:8px 0 0;max-width:none;font-size:13px;line-height:1.4;padding:6px 10px;border-radius:6px;background:#eef1ec;color:#12202c}
+.fw-flag[data-dir=up]{background:var(--attention);color:var(--attention-text)}
+.pkg.fw-moved{animation:none} /* a card moved by the sort does not replay the live entrance */
+
+/* per-week chips */
+.fw-chips{--fw-mono:"IBM Plex Mono",ui-monospace,monospace;list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0}
+.fw-chip{display:inline-flex;align-items:baseline;gap:6px;border-radius:99px;padding:3px 10px;font:500 12px/1.5 var(--fw-mono);font-variant-numeric:tabular-nums;background:#e9ecef;color:#39413b;white-space:nowrap}
+.fw-chip .fw-wk{font-weight:600;opacity:.8}
+.fw-chip b{font-weight:700}
+.fw-chip[data-dir=up]{background:#e3f1ea;color:#176c4d}
+.fw-chip[data-dir=down]{background:#f8e4e0;color:#8f2c20}
+.fw-chip[data-playoff]{box-shadow:inset 0 0 0 1px currentColor}
+.fw-chip .fw-win{font-weight:500}
+
+@media(max-width:760px){
+  .fw-movelist li{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px}
+  .fw-when{grid-column:1/-1}
+}
+.fw-rivals{margin:8px 0 0;max-width:none;font-size:13px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.fw-kind[data-kind="assumed"]{opacity:.65}
+.fw-sortnote{display:block;margin-top:6px}
+/* shown only because Optimize for is Prize money (Jeremy, 2026-11-29): gold tint and a "$" chip */
+.fw-money{background:#fbf1d6;color:#5c4300;border-radius:4px;padding:1px 6px}
+.fw-dollar{display:inline-block;font:700 10px/1 var(--fw-mono,ui-monospace,monospace);background:#b8860b;color:#fff;border-radius:3px;padding:2px 4px;vertical-align:1px}
+.fw-peak{color:var(--muted)}
+.fw-def{color:var(--muted)}
