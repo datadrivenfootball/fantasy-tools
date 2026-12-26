@@ -91,6 +91,7 @@ from games_remaining import (  # noqa: E402
     load_byes, schedule_problems, window_from_csv, games_by_team,
     canonical_team, PPG_DECIMALS,
 )
+from cbsros_games import NOTE as CBSROS_NOTE, spread_players  # noqa: E402
 from preseason_ecr import (  # noqa: E402
     load_preseason_ecr_ranks, annotate_rows, provenance_note as pecr_note,
 )
@@ -156,10 +157,12 @@ RZ_LEGS = (("rz_std_ppg", "standard"),
 
 # JEG-555: Razzball's per-game number is an expected value over the games it
 # thinks the player plays, so a player it expects to miss time (Lamar Jackson
-# "O", Mahomes' snaps/game down to 45) carries a missed-games discount that
-# ESPN and CBS ROS per-game rates (points per game played) do not. The ESPN
-# reference here is ESPN per game PLAYED (ROS / espn_expected_games), not the
-# per-team-game rate ESPN publishes since JEG-702. A Razzball
+# "O", Mahomes' snaps/game down to 45) carries a missed-games discount. The
+# ESPN reference here is ESPN per game PLAYED (ROS / espn_expected_games), not
+# the per-team-game rate ESPN publishes since JEG-702. The CBS reference is
+# the rate the site uses, CBS's total over the team's games (JEG-2192): with
+# CBS's own per-game number Davante Adams (CBS 14.4 in 1 of 3 games) stayed
+# held, and Jeremy approved the value without that hold. A Razzball
 # rate below RZ_OUTLIER_RATIO of the ESPN/CBS mean (references at least
 # RZ_OUTLIER_MIN_REF) is HELD: the Razzball number is dropped from the row and
 # the row says why (rz_held). Never filled, never zero.
@@ -218,7 +221,7 @@ def _resolve_team_abbr(espn_team, key, registry, team_abbr):
     abbr = (team_abbr.get(tid) or "").strip().upper() if tid else ""
     return _STALE_TEAM_FIX.get(abbr, abbr)
 
-# CBS ROS snapshot columns (pre-computed per-game rates: ROS totals / gp).
+# CBS ROS snapshot columns (CBS's own per-game rates: ROS totals / CBS's gp).
 CBSROS_LEGS = (("per_game_standard", "standard"),
                ("per_game_half_ppr", "half_ppr"),
                ("per_game_ppr", "ppr"))
@@ -388,11 +391,13 @@ def _latest_cbsros_snapshot():
     return best
 
 
-def _intake_cbsros(snapshot_path, registry):
+def _intake_cbsros(snapshot_path, registry, details=None):
     """CBS ROS snapshot intake -> {player_key: {scoring: per-game ppg}}.
 
     The snapshot carries pre-computed per-game rates (per_game_standard /
-    per_game_half_ppr / per_game_ppr = ROS totals / gp). Only rows with all
+    per_game_half_ppr / per_game_ppr = ROS totals / CBS's gp). `details`, when
+    given, is filled with {player_key: {"gp", "ros": {scoring: total}}}, what
+    lib/cbsros_games.py spreads the total with (JEG-2192). Only rows with all
     three scorings finite are priced (never partially). Identity is the
     row's player_key (the saver's verified key, carried by
     export_cbsros_snapshot.py and the Supabase import); a row without one
@@ -430,6 +435,9 @@ def _intake_cbsros(snapshot_path, registry):
                 print(f"cbsros intake WARNING: duplicate key: {key} "
                       f"({r.get('player_name')})")
             med[key] = ppg
+            if details is not None:
+                details[key] = {"gp": r.get("gp"),
+                                "ros": {s: r.get(f"ros_{s}") for s in SCORINGS}}
         else:
             n_incomplete += 1
     print(f"cbsros intake: {len(med)} priced players "
@@ -861,8 +869,9 @@ def bake(args):
     rz_med, rz_snapshot_date = razzball_intake(args, registry)
     rz_carried = razzball_carried(getattr(args, "razzball_snapshot", None))
     cbsros_snapshot = args.cbsros_snapshot or _latest_cbsros_snapshot()
+    cbsros_details = {}
     cbsros_med, cbsros_snapshot_date = _intake_cbsros(cbsros_snapshot,
-                                                      registry)
+                                                      registry, cbsros_details)
 
     # ---- Games remaining -----------------------------------------------------
     team_rows = query_all("teams", "?select=id,abbreviation&abbreviation=not.is.null")
@@ -932,11 +941,8 @@ def bake(args):
                    for k in returning]
     print(f"played in the last {nfl_universe.PLAYED_SEASONS} seasons: {len(returning)} players added")
 
-    players = []
-    n_unplaceable = 0
-    for key, espn_row, espn_status in skill_rows:
-        v = espn_row["comps"]
-        pos = espn_row["pos"]
+    def place(key, espn_row):
+        """(team on the row, ESPN's team or "") for one player."""
         # Team: the ESPN CSV, then Sleeper, then the players table. The
         # players table is last because no code in this repo updates its team_id
         # after the insert, so it keeps the club he was released from
@@ -957,6 +963,27 @@ def bake(args):
             # record as roster_status: "" when neither has a club for him,
             # also when ESPN still lists his last one.
             team = uni["team"]
+        return team, espn_team
+
+    # JEG-2192: CBS's total spread over the games the team has left, counted in
+    # CBS's own capture. From here on cbsros_med is the rate DDF Value uses.
+    cbsros_med, cbsros_games, cbsros_team_games, no_count = spread_players(
+        cbsros_med, cbsros_details, {k: place(k, r)[0] for k, r, _s in skill_rows},
+        cbsros_snapshot_date)
+    print(f"cbsros games: {len(cbsros_games)} players spread over their team's games left; "
+          f"{len(cbsros_team_games)} teams counted")
+    if no_count:
+        print("::warning title=cbsros-games::no usable count of games left, CBS's own per-game "
+              "number kept for: " + "; ".join(no_count))
+
+    players = []
+    n_unplaceable = 0
+    for key, espn_row, espn_status in skill_rows:
+        v = espn_row["comps"]
+        pos = espn_row["pos"]
+        team, espn_team = place(key, espn_row)
+        espn_has_team = bool(espn_team)
+        uni = clubs.get(key)
 
         # ESPN-PRIMARY (2026-10-05, JEG-ECR-EXIT): the board's primary
         # number IS the ESPN leg. ESPN is already rest-of-season so
@@ -1096,13 +1123,15 @@ def bake(args):
                         row["rz_filled_ros"]["ppr"] - row["espn_ros"]["ppr"], 2)
                     row["delta_rz_espn_ppg"] = round(
                         row["rz_filled_ppg"]["ppr"] - row["espn_ppg"]["ppr"], 2)
-            # CBS ROS: per-game rates are pre-computed in the snapshot
-            # (per_game_standard/half_ppr/ppr = ROS totals / gp). No ROS
-            # fill here: the curve re-prices live from cbsros_ppg via the
-            # two-tier math (JEG-33); the comparison dashboard reads the
-            # baked cbsros DDF leg.
+            # CBS ROS: CBS's total / the games the team has left (JEG-2192),
+            # which is CBS's own per-game number unless it projects the player
+            # for fewer games. No ROS fill here: the curve re-prices live
+            # from cbsros_ppg via the two-tier math (JEG-33); the comparison
+            # dashboard reads the baked cbsros DDF leg.
             if cbsros_complete:
                 row["cbsros_ppg"] = {s: round(c[s], PPG_DECIMALS) for s in SCORINGS}
+                if key in cbsros_games:
+                    row["cbsros_games"] = cbsros_games[key]
         if (espn_row.get("priced_elsewhere_only")
                 and key not in universe
                 and not any(src.split(":")[0] in PUBLISHED_CHART_SOURCES
@@ -1330,14 +1359,8 @@ def bake(args):
                     "public.razzball_projections (the same vintage the "
                     "comparison chain's Razzball section is built from); "
                     "rz_snapshot is its vintage."),
-        "cbsros_note": ("cbsros_ppg = pure CBS rest-of-season per-game "
-                        "projection read (per_game_standard / per_game_half_ppr "
-                        "/ per_game_ppr from the CBS ROS snapshot = ROS totals "
-                        "/ gp). CBS publishes nonppr totals only; half_ppr/ppr "
-                        "add 0.5/1.0 per reception. The curve re-prices live "
-                        "from cbsros_ppg through the shared two-tier "
-                        "value-above-waivers math (source's own pool and pies, "
-                        "never ESPN's)."),
+        "cbsros_team_games": cbsros_team_games,
+        "cbsros_note": CBSROS_NOTE,
         "method_note": ("Primary trade value (blend_ros/blend_ppg): JEG-ECR-EXIT "
                         "(2026-10-05) the primary value IS the ESPN leg — ESPN "
                         "season projections (already rest-of-season, no actuals "

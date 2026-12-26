@@ -50,7 +50,8 @@ inspectable. Record this discrepancy in the implementation handoff.
 
 References must share scoring and time units before their totals are averaged.
 A common unit conversion cancels; independently rescaling one reference changes
-its influence. ESPN divides ROS totals by16, CBS uses player games, and Razzball
+its influence. ESPN divides ROS totals by16, CBS uses player games
+(the team's games left since JEG-2192, 2026-12-24), and Razzball
 publishes PPG: these sample inputs are same labeled PPG units, but their remaining
 horizons/vintages differ. The sample demonstrates arithmetic, not certification
 that those horizons/coverage are production-comparable.

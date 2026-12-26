@@ -410,7 +410,7 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
         date_ = snap.get("cd") or snap["snap"]
         table = {"razzball": "razzball_projections", "cbsros": "cbs_ros_projections"}[source]
         out.append(projection_entry(source, ppg, str(date_),
-                                    f"supabase:public.{table} snapshot {snap['snap']} (per_game_*, rounded to {PPG_DECIMALS} dp as bake_players)",
+                                    f"supabase:public.{table} snapshot {snap['snap']} (per-game rates as bake_players publishes them, {PPG_DECIMALS} dp)",
                                     "supabase", pulled_at=str(snap.get("pulled_at") or "") or None))
     return out
 
@@ -421,6 +421,30 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
 # before (lib/latest_save.py), as the import does. Older dates were priced and saved without
 # the rule: re-deriving them would only replace kept versions of frozen weeks.
 RZ_CARRY_SINCE = "2026-12-24"
+
+
+# JEG-2192: CBS rest-of-season snapshots from this date on are saved as the bake prices them,
+# the total spread over the games the team has left. Older dates were priced and saved on CBS's
+# own per-game number, and a saved week keeps what it was priced on. (A day off either way only
+# adds a superseded version: players.json outranks the table for the capture it serves.)
+CBS_SPREAD_SINCE = "2026-12-25"
+
+
+def spread_cbs_snapshots(snapshots: list[dict], players: dict) -> list[dict]:
+    """The table snapshots with CBS's rates as bake_players publishes them (lib/cbsros_games.py),
+    on the teams players.json shows. Without this a table read of the served capture would be a
+    second, different version of the same week."""
+    from lib.cbsros_games import spread_players  # noqa: PLC0415
+    team_of = {str(p.get("player_key")): p.get("team") for p in players.get("players") or []}
+    out = []
+    for snap in snapshots:
+        day = str(snap.get("cd") or snap["snap"])[:10]
+        if snap["src"] == "cbsros" and day >= CBS_SPREAD_SINCE and snap.get("cbs"):
+            rates = {k: dict(zip(SCORINGS, v)) for k, v in snap["ppg"].items() if None not in v}
+            rates = spread_players(rates, snap["cbs"], team_of, day)[0]
+            snap = {**snap, "ppg": {k: [v[s] for s in SCORINGS] for k, v in rates.items()}}
+        out.append(snap)
+    return out
 
 
 def carry_dropped_razzball(rows: list[dict]) -> list[dict]:
@@ -491,7 +515,8 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
     for src, table, date_col in (("razzball", "razzball_projections", "razzball_snapshot_date"),
                                  ("cbsros", "cbs_ros_projections", "cbs_snapshot_date")):
         rows = paged(table, f"player_key,{date_col},source_content_date,pulled_at,"
-                            "per_game_standard,per_game_half_ppr,per_game_ppr", "id")
+                            "per_game_standard,per_game_half_ppr,per_game_ppr"
+                            + (",gp,ros_standard,ros_half_ppr,ros_ppr" if src == "cbsros" else ""), "id")
         for r in carry_dropped_razzball(rows) if src == "razzball" else rows:
             s = snaps.setdefault((src, r[date_col]), {"src": src, "snap": r[date_col], "cd": None,
                                                       "pulled_at": None, "ppg": {}})
@@ -499,6 +524,9 @@ def fetch_supabase() -> tuple[list[dict], list[dict]]:
             s["pulled_at"] = max(filter(None, [s["pulled_at"], r.get("pulled_at")]), default=None)
             if r.get("player_key") is not None:
                 s["ppg"][str(r["player_key"])] = [r["per_game_standard"], r["per_game_half_ppr"], r["per_game_ppr"]]
+                if src == "cbsros":
+                    s.setdefault("cbs", {})[str(r["player_key"])] = {
+                        "gp": r.get("gp"), "ros": {c: r.get(f"ros_{c}") for c in SCORINGS}}
     return published, list(snaps.values())
 
 
@@ -1001,7 +1029,7 @@ def run_capture(argv=None) -> int:
     elif args.supabase or args.supabase_dump:
         published, snaps = fetch_supabase() if args.supabase else rows_from_dump(args.supabase_dump)
         candidates += published_entries_from_rows(published)
-        candidates += projection_entries_from_tables(snaps)
+        candidates += projection_entries_from_tables(spread_cbs_snapshots(snaps, players))
     backfill = [(rev, git_json(rev, "data/fixtures/current/players.json"), f"git {rev}") for rev in args.players_from_git]
     backfill += [(str(p), json.loads(p.read_text()), str(p.relative_to(ROOT) if p.is_absolute() and ROOT in p.parents else p))
                  for p in args.players_file]

@@ -158,23 +158,32 @@ def load_cbsros_db_natives(sbclient=None):
         rows = sbclient.get_all(
             "cbs_ros_projections",
             params=(
-                "?select=player_norm,per_game_ppr,per_game_half_ppr,"
-                f"per_game_standard&cbs_snapshot_date=eq.{vintage}&limit=2000"
+                "?select=player_key,player_norm,per_game_ppr,per_game_half_ppr,"
+                "per_game_standard,ros_ppr,ros_half_ppr,ros_standard,gp"
+                f"&cbs_snapshot_date=eq.{vintage}&limit=2000"
             ),
         )
         if not rows:
             return {}, None
         pg_keys = {"ppr": "per_game_ppr", "half_ppr": "per_game_half_ppr",
                    "standard": "per_game_standard"}
+        # JEG-2192: the total of a player the bake spread is divided by the
+        # team's games it recorded in players.json.
+        import sys as _sys
+        _sys.path.insert(0, str(REPO / "pipelines" / "lib"))
+        from cbsros_games import baked_games, spread_games, spread_rate  # noqa: PLC0415
+        players = REPO / "data" / "fixtures" / "current" / "players.json"
+        spread = baked_games(json.loads(players.read_text()), vintage) if players.exists() else {}
         out = {}
         for row in rows:
             norm = str(row.get("player_norm", "")).strip()
             if not norm:
                 continue
+            games = spread_games(row.get("gp"), (spread.get(row.get("player_key")) or {}).get("team"))
             for scoring, pg_key in pg_keys.items():
                 val = row.get(pg_key)
                 if isinstance(val, (int, float)):
-                    out[(norm, scoring)] = float(val)
+                    out[(norm, scoring)] = spread_rate(val, row.get(f"ros_{scoring}"), games)
         if not out:
             return {}, None
         return out, vintage

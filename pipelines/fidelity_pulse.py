@@ -2286,6 +2286,10 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     team_of = chart_team_of(rows, snap) if callable(chart_team_of) else None
     if team_of is not None:
         ctx["team_of"] = team_of
+    # JEG-2192: the games the live chart itself spread a player's total over.
+    chart_games = getattr(mod, "chart_games", None)
+    if callable(chart_games):
+        ctx["chart_games"] = chart_games(site_doc, ident)
     right, unresolved = projection_chart_grains(site_doc, source, ident)
     # JEG-2174: the chart also prices the players the save no longer lists, on their last
     # number, so the stored side holds them too: a wrong number or a lost player is red.
