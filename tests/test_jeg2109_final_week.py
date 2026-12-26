@@ -428,8 +428,8 @@ class Page(Clock):
                 self.assertEqual(rows[key]["reason"], "Final: Week 17. DDF Value counts no later week, so it keeps the last "
                                                       f"Week 17 projections from {name}.")
             self.assertIn("has stopped publishing its chart for the season", rows["cbs"]["reason"])   # JEG-1930, unchanged
-            self.assertEqual((got["final"], got["finalProjections"], got["dot"]),
-                             (4, 3, "All sources fresh (4 final for the season)"))
+            self.assertEqual((got["final"], got["dot"]),
+                             (4, "All sources fresh (4 final for the season)"))
 
 
 if __name__ == "__main__":

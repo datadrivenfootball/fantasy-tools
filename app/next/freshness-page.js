@@ -43,7 +43,7 @@
     t.textContent = label;
     s.textContent = ' ' + sum.fresh + ' of ' + sum.total + ' are on ' + (sum.expected ? 'Week ' + sum.expected : 'the newest week') + '.'
       /* JEG-2109: projections are final by the calendar; their publishers have not stopped. */
-      + (sum.finalProjections ? ' ' + sum.final + ' are final for the season.' : sum.final ? ' ' + sum.final + (sum.final === 1 ? ' has' : ' have') + ' stopped publishing for the season (final).' : '');
+      + (sum.rows.some(function(r){ return r.final && /^(espn|cbsros|razzball)$/.test(r.key); }) ? ' ' + sum.final + ' are final for the season.' : sum.final ? ' ' + sum.final + (sum.final === 1 ? ' has' : ' have') + ' stopped publishing for the season (final).' : '');
     sum.rows.forEach(function(r){
       var li = el('li', 'fresh-item'); li.setAttribute('data-source', r.key);
       var head = el('div', 'fresh-head'); head.appendChild(el('h2', '', r.label));
