@@ -19,6 +19,8 @@ READY = "engineReady && performance.now() > 3500,"
 # The same page, with an engine that is ready only once the test says so: a clock would depend on how fast the machine is.
 WHEN_TOLD = {**LATE, "assets/curve-widget.js": [(old, new.replace(READY, "engineReady && !!window.__go,")) for old, new in LATE["assets/curve-widget.js"]]}
 NEVER = WHEN_TOLD
+# JEG-2223: the row on each page that is for a team's players, hidden when there are none.
+ROW = {"team.html": ".next-end", "explore.html": ".roster-heading"}
 NOTE = {"team.html": "#values-fail-note", "explore.html": "#no-league", "partners.html": "#no-league"}
 
 # What a reader is told: "failed", "add" (add your league), or null. It counts only what is on the screen.
@@ -45,7 +47,8 @@ def league(kind):
     return "localStorage", "ddf.v2.workspaces", {"v": 1, "activeId": "w", "workspaces": [{"id": "w", "name": "L", "myTeamId": "t0", "teams": teams}]}
 
 
-class TeamValuesFailRenderTest(unittest.TestCase):
+class LeaguePages(unittest.TestCase):
+    """The browser and the pages, for a reader with a league or without one. No tests of its own (JEG-2222 uses it too)."""
     maxDiff = 4000
 
     @classmethod
@@ -87,6 +90,8 @@ class TeamValuesFailRenderTest(unittest.TestCase):
         except PlaywrightTimeout:
             self.fail(f"{page.url}: {what}; it says {page.evaluate(SAID)!r}: {page.inner_text('main')[:300]!r}")
 
+
+class TeamValuesFailRenderTest(LeaguePages):
     def loaded(self, page):
         self.until(page, "!!DDF.league.current() || (DDF.engine.controls() && !DDF.engine.league())", "the values never came")
         page.wait_for_timeout(800)
@@ -107,10 +112,25 @@ class TeamValuesFailRenderTest(unittest.TestCase):
                             page.evaluate("DDF.league.setSkipped(['Team 05'])")
                             page.uncheck("#waivers-switch")
                             self.assertEqual(page.evaluate("DDF.league.skipped()"), ["Team 05"], "the reader's skipped teams are kept")
+                        if name in ROW:
+                            self.assertEqual(page.locator(ROW[name]).count(), 1)
+                            self.assertFalse(page.is_visible(ROW[name]), f"{ROW[name]} is marked hidden")
                         if name == "explore.html":   # with no players to include, the button still says why
-                            page.click("#select-all")
+                            page.evaluate("document.getElementById('select-all').click()")
                         self.assertEqual(page.inner_text(".ddf-actionbar__sum").strip(), FAILED)
                         self.assertEqual(page.get_attribute(".ddf-actionbar__next", "aria-disabled"), "true")
+
+    def test_include_everyone_before_the_first_draw(self):
+        """Pick players shows the button from the start. With no players yet it changes nothing: Next keeps working as it
+        did, and the players the reader held stay held."""
+        with self.pages(WHEN_TOLD, "saved", names=("explore.html",)) as pages:
+            page = pages["explore.html"]
+            self.until(page, "!!document.getElementById('select-all').onclick && !!DDF.league", "the page's script never ran")
+            page.evaluate("DDF.league.setHeld(['x'])")
+            state = "[document.getElementById('continue').outerHTML, document.getElementById('gate-reason').textContent, DDF.league.held().join()]"
+            before = page.evaluate(state)
+            page.evaluate("document.getElementById('select-all').click()")
+            self.assertEqual(page.evaluate(state), before)
 
     def test_without_a_league_the_pages_say_what_they_said(self):
         with self.pages(NEVER) as pages:
@@ -121,6 +141,8 @@ class TeamValuesFailRenderTest(unittest.TestCase):
                     self.assertEqual([s for s, _ in page.evaluate("window.__said")], ["add"])
                     self.assertTrue(page.is_visible("#no-league"))
                     self.assertTrue(page.is_visible("#no-league a[href='connect.html']"))
+                    if name in ROW:
+                        self.assertFalse(page.is_visible(ROW[name]), f"{ROW[name]} is marked hidden")
                     if name == "partners.html":
                         page.uncheck("#waivers-switch")
                     self.assertEqual(page.inner_text(".ddf-actionbar__sum").strip(), "Add your league first")
