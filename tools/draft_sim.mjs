@@ -5,7 +5,7 @@
 // Usage:
 //   node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
 //     --ecr-dir <dir> [--actuals weekly_actuals.csv] [--drafts 200] [--seed 1] \
-//     [--rivals calibrated|varied|old] > sim.json
+//     [--rivals varied|calibrated|old] > sim.json
 //
 // League: Jeremy's 2026 auction league settings (12 teams, half PPR with
 // Yahoo scoring, QB/2RB/3WR/TE/FLEX/K/DEF/5 bench). Budget $200 is assumed.
@@ -17,9 +17,10 @@
 // Rivals: each rival's limit for a player = room price now (engine opponent
 // model, market/platform blend, inflated) x its own seeded noise (lognormal,
 // sigma 0.2) x need (1 starting slot, 0.6 bench only), capped at its max bid
-// and at what it lets itself spend with $4 kept per other open slot
-// (RIVAL_BIDS, fitted to USO 2026 prices; JEG-1979). --rivals varied gives
-// each rival its own reserve and players it likes (VARIED_RIVAL_BIDS; JEG-2111).
+// and at what it lets itself spend with a reserve kept per other open slot.
+// By default each rival draws its own reserve (mean $4) and likes some players
+// (VARIED_RIVAL_BIDS; JEG-2111). --rivals calibrated keeps $4 for every rival
+// (EVEN_RIVAL_BIDS, fitted to USO 2026 prices; JEG-1979).
 // Rivals nominate by a two-exponential draw on rank among the players they
 // can roster (NOM_DRAW, fitted to the USO 2026 auction's real nomination
 // order by tools/draft_nom_calibrate.mjs; JEG-1739).
@@ -115,12 +116,13 @@ const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1 };
 // VARIED_RIVAL_BIDS (JEG-2111, 2026-12-26): with one equal reserve the top
 // rivals still held $13-16 bids after 135 sales (USO $2-4) and players with no
 // price anywhere sold for $1. Varying the reserve fixes the first, like the
-// second. Closer to both real auctions, not the default yet: see
-// docs/draft-tool/engine.md, "Reserves that vary by rival".
+// second. Closer to both real auctions, and the default since 2026-12-26
+// (Jeremy): see docs/draft-tool/engine.md, "Reserves that vary by rival".
 export const OLD_RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 0, varied: false, like: 0 }; // before JEG-1979
-export const RIVAL_BIDS = { ...OLD_RIVAL_BIDS, reserve: 4 };
-export const VARIED_RIVAL_BIDS = { ...RIVAL_BIDS, varied: true, like: 0.3 };
-export const RIVAL_BID_MODELS = { old: OLD_RIVAL_BIDS, calibrated: RIVAL_BIDS, varied: VARIED_RIVAL_BIDS };
+export const EVEN_RIVAL_BIDS = { ...OLD_RIVAL_BIDS, reserve: 4 };
+export const VARIED_RIVAL_BIDS = { ...EVEN_RIVAL_BIDS, varied: true, like: 0.3 };
+export const RIVAL_BID_MODELS = { old: OLD_RIVAL_BIDS, calibrated: EVEN_RIVAL_BIDS, varied: VARIED_RIVAL_BIDS };
+export const DEFAULT_RIVALS = "varied";
 // Bots are not the engine's opponent model (review of f662c66): each bot has
 // its own market/platform blend (uniform 0-1; the model assumes 0.5) and its
 // own position tendencies (lognormal, sigma 0.1), drawn per draft.
@@ -226,7 +228,7 @@ export function starterValue(roster, pos, val) {
 // keepers: [{key, team, price}] already rostered; team is an index, rotated by
 // draft so no seat always holds the same keepers. checkpoints: sale counts at
 // which to record every open team's max bid (result.maxBids).
-export function simulate({ prices: realPrices, league, policy: pol, draft, seed, teams = 12, truth = false, rivalBids = RIVAL_BIDS, keepers = [], checkpoints = [] }) {
+export function simulate({ prices: realPrices, league, policy: pol, draft, seed, teams = 12, truth = false, rivalBids = RIVAL_BID_MODELS[DEFAULT_RIVALS], keepers = [], checkpoints = [] }) {
   const prices = truth ? truthWorld(realPrices, seed, draft) : realPrices;
   const policy = pol.rule;
   const simLeague = { teams, budget: league.budget - (league.slots.K + league.slots.DST) * league.minBid,
@@ -449,7 +451,7 @@ function main() {
     "half_ppr", Number(a.weeks || 11), keys);
   const LINEUP = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "lineup_parameters.json"), "utf8"));
   prices.realized = E.ddfDraftValues({ league, players: prices.players, projections: { realized: pts }, lineupConfig: LINEUP }).values;
-  const rivals = a.rivals || "calibrated", rivalBids = RIVAL_BID_MODELS[rivals];
+  const rivals = a.rivals || DEFAULT_RIVALS, rivalBids = RIVAL_BID_MODELS[rivals];
   if (!rivalBids) throw new Error(`--rivals must be one of ${Object.keys(RIVAL_BID_MODELS).join(", ")}`);
   const results = {}, allRuns = {}, truthRuns = {}, truthResults = {};
   POLICIES.forEach(policy => {
