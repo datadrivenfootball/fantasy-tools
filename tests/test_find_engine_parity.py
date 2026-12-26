@@ -26,7 +26,7 @@ SET = """([id, value]) => { const el = document.getElementById(id); el.value = v
 # The page's cards, as printed.
 READ_PAGE = r"""() => {
   // The page can move their valuation to DDF itself, in a week with too few analyst charts.
-  const isDdf = id => document.getElementById(id).value === 'DDF', on = {you: isDdf('your-valuation'), them: isDdf('their-valuation')};
+  const isDdf = id => document.getElementById(id).value.startsWith('DDF'), on = {you: isDdf('your-valuation'), them: isDdf('their-valuation')};
   // JEG-1912: a number carries the DD unit when its side is on DDF, and only then.
   const unit = (t, ddf) => !ddf || t === null ? t : t.endsWith(' DD') ? t.slice(0, -3) : t + ' (no DD unit)';
   const txt = (a, sel) => { const el = a.querySelector(sel); return el ? el.textContent.trim() : null; };

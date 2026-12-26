@@ -12,7 +12,7 @@
  *     size "full"    every slot, Before | After (the Why panel's table). opts {title, basis}.
  *   summary(lineup, opts) -> one totals line "Your starters on DDF Value 209.3 -> 220.1 +10.8"; opts {who, title, basis,
  *     note} (note: a line in place of the numbers when that side cannot be shown).
- *   A side valued on DDF Value (lineup.key "ddf_value") shows the DD unit after its numbers; any other valuation shows none
+ *   A side valued on DDF Value (lineup.key "ddf_value", or "ddf_value_projections" for DDF (Projection based)) shows the DD unit after its numbers; any other valuation shows none
  *     (JEG-1912). The key decides, not opts.basis: that is a label, and the "changes" size has none.
  *   card(sides, opts) -> the Build a Trade card body: both totals first, then each side at "changes" size.
  *     sides: [{lineup|null, who, title, sumTitle, basis, note}], opts {foot}.
@@ -25,7 +25,7 @@
   var one = function (n) { return finite(n) ? n.toFixed(1) : "—"; };
   var shown = function (n) { return !finite(n) ? "—" : Math.abs(n) < FLOOR ? "0.0" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1); };
   var dirOf = function (n) { return !finite(n) || Math.abs(n) < FLOOR ? "flat" : n > 0 ? "up" : "down"; };
-  var unit = function (t, v) { return t.key === "ddf_value" && finite(v) ? " DD" : ""; };
+  var unit = function (t, v) { return /^ddf_value(_projections)?$/.test(t.key) && finite(v) ? " DD" : ""; };
   var arrow = function (a, b, cls, dd) {
     return '<span class="' + cls + '">' + one(a) + '</span> <span aria-hidden="true">&rarr;</span><span class="lu-sr"> to </span> <span class="' + cls + '">' + one(b) + (dd || "") + "</span>";
   };

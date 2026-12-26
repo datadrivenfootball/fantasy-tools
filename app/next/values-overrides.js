@@ -8,6 +8,7 @@ const V=()=>window.DDFValues;
 const VL=()=>window.DDFValueLink;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f1=v=>(typeof v==='number'&&isFinite(v))?v.toFixed(1):'—';
+const dd=v=>f1(v)+(f1(v)==='—'?'':' DD');   // JEG-1912: a DDF number with its unit; a dash has none
 const sg=v=>(typeof v==='number'&&isFinite(v))?(Math.abs(v)<0.05?'±':v>0?'+':'−')+Math.abs(v).toFixed(1):'—';
 const isAdj=e=>!!(e&&typeof e==='object'&&e.type==='adjustment');
 const NEAR=4,LINK_BUDGET=1800;
@@ -87,7 +88,7 @@ function openList(){
   const e=E();const oAll=e?e.overrides.all():{};
   opts=getAllPlayers().filter(p=>p.n.toLowerCase().includes(q)).slice(0,50);
   if(act>=opts.length)act=opts.length-1;
-  list.innerHTML=opts.length?opts.map((p,i)=>`<li role="option" id="ov-o${i}" data-k="${esc(p.key)}" aria-selected="${i===act}"><span>${esc(p.n)} <span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span>${oAll[p.key]!=null?'<span class="ov-badge">Yours</span>':''}</span><small>DDF ${f1(p.ddf)}</small></li>`).join(''):'<li class="none" role="option" aria-disabled="true" aria-selected="false">No player matches.</li>';
+  list.innerHTML=opts.length?opts.map((p,i)=>`<li role="option" id="ov-o${i}" data-k="${esc(p.key)}" aria-selected="${i===act}"><span>${esc(p.n)} <span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span>${oAll[p.key]!=null?'<span class="ov-badge">Yours</span>':''}</span><small>DDF ${dd(p.ddf)}</small></li>`).join(''):'<li class="none" role="option" aria-disabled="true" aria-selected="false">No player matches.</li>';
   list.hidden=false;inp.setAttribute('aria-expanded','true');
   if(act>=0){inp.setAttribute('aria-activedescendant','ov-o'+act);const el=$('ov-o'+act);if(el)el.scrollIntoView({block:'nearest'})}else inp.removeAttribute('aria-activedescendant');
 }
@@ -132,7 +133,7 @@ function comparablesHTML(key,effVal){
   const rank=replaced.findIndex(p=>p.key===String(key));if(rank<0)return'';
   const above=replaced.slice(Math.max(0,rank-NEAR),rank);
   const below=replaced.slice(rank+1,Math.min(replaced.length,rank+1+NEAR));
-  return[...above,{...replaced[rank],isSelf:true},...below].map(p=>`<li class="${p.isSelf?'ov-comp-self':''}">${esc(p.n)} <span class="pos pos-${esc(p.pos||'')} ov-comp-pos">${esc(p.pos||'')}</span> <span class="ov-comp-val">${f1(p.ddf)}</span></li>`).join('');
+  return[...above,{...replaced[rank],isSelf:true},...below].map(p=>`<li class="${p.isSelf?'ov-comp-self':''}">${esc(p.n)} <span class="pos pos-${esc(p.pos||'')} ov-comp-pos">${esc(p.pos||'')}</span> <span class="ov-comp-val">${dd(p.ddf)}</span></li>`).join('');
 }
 
 function preview(){
@@ -146,8 +147,8 @@ function preview(){
   const sorted=all.map(q=>q.key===String(cur)?{key:q.key,ddf:eff}:{key:q.key,ddf:q.ddf}).sort((a,b)=>b.ddf-a.ddf);
   const rank=sorted.findIndex(q=>q.key===String(cur))+1;
   const base=p.base!=null?p.base:p.ddf;
-  if(mode==='absolute')pre.textContent=Math.abs(v-(base||0))<0.005?'Same as DDF Value (rank #'+rank+').':'At '+f1(eff)+' ('+sg(eff-(base||0))+' vs DDF): rank #'+rank+' by DDF Value.';
-  else pre.textContent=Math.abs(v)<0.005?'No change.':'Adjust by '+sg(v)+': '+f1(base||0)+' → '+f1(eff)+' (rank #'+rank+').';
+  if(mode==='absolute')pre.textContent=Math.abs(v-(base||0))<0.005?'Same as DDF Value (rank #'+rank+').':'At '+dd(eff)+' ('+sg(eff-(base||0))+' vs DDF): rank #'+rank+' by DDF Value.';
+  else pre.textContent=Math.abs(v)<0.005?'No change.':'Adjust by '+sg(v)+': '+f1(base||0)+' → '+dd(eff)+' (rank #'+rank+').';
   if(comp){comp.innerHTML='<ul class="ov-comp-list">'+comparablesHTML(cur,eff)+'</ul>';comp.hidden=false}
 }
 
@@ -159,7 +160,7 @@ function renderEditor(keepField){
   if(pos){pos.className='pos pos-'+p.pos;pos.textContent=p.pos}
   if(team)team.textContent=p.team||'';
   const base=p.base!=null?p.base:p.ddf;
-  if(ddfEl)ddfEl.textContent=f1(base);
+  if(ddfEl)ddfEl.textContent=dd(base);
 /*<private>*/  if(mktEl){
     const D=V()&&V().D;const dp=D&&D.find(q=>q.key===String(cur));
     if(dp&&V().bs&&typeof V().bs.marketOf==='function')mktEl.textContent=f1(V().bs.marketOf(dp));
@@ -170,7 +171,7 @@ function renderEditor(keepField){
   if(curEl){
     if(!hasEntry)curEl.textContent='= DDF';
     else if(isAdj(curEntry))curEl.textContent=sg(curEntry.delta)+' adj.';
-    else curEl.textContent=f1(Number(curEntry));
+    else curEl.textContent=dd(Number(curEntry));
     curEl.className=hasEntry?'yours':'';
   }
   const mAbs=$('ov-mode-abs'),mAdj=$('ov-mode-adj');
@@ -222,7 +223,7 @@ $('ov-apply')&&$('ov-apply').addEventListener('click',()=>{
   }else{
     const base=p.base!=null?p.base:p.ddf;
     if(Math.abs(v-(base||0))<0.005){const ce=e.overrides.get(String(cur));if(ce!=null)e.overrides.remove(String(cur));const sv=$('ov-saved');if(sv)sv.hidden=true;const c=onChange();announce(p.n+' is back to DDF Value. '+c+(c===1?' change.':' changes.'));return}
-    e.overrides.set(String(cur),v);const c=onChange();showSaved(p.n,mode,v);announce('Override set: '+p.n+' '+f1(v)+'. '+c+(c===1?' change.':' changes.'));
+    e.overrides.set(String(cur),v);const c=onChange();showSaved(p.n,mode,v);announce('Override set: '+p.n+' '+dd(v)+'. '+c+(c===1?' change.':' changes.'));
   }
 });
 
@@ -236,7 +237,7 @@ function showSaved(n,m,v){
   const s=$('ov-saved');if(!s)return;
   const q=encodeURIComponent(n).replace(/%20/g,'+');
   if(m==='adjustment')s.innerHTML='Saved: '+esc(n)+' adjusted by '+sg(v)+'. <a href="#buy-sell?player='+q+'">See it in Buy / Sell</a>';
-  else s.innerHTML='Saved: '+esc(n)+' at '+f1(v)+'. <a href="#buy-sell?player='+q+'">See it in Buy / Sell</a> · <a href="find.html">See it in Trade &amp; Waiver Recommendations</a>';
+  else s.innerHTML='Saved: '+esc(n)+' at '+dd(v)+'. <a href="#buy-sell?player='+q+'">See it in Buy / Sell</a> · <a href="find.html">See it in Trade &amp; Waiver Recommendations</a>';
   s.hidden=false;
 }
 
@@ -257,9 +258,9 @@ function renderActive(){
     const p=pRec(key);const entry=oAll[key];const adj=isAdj(entry);
     if(!p)return`<li><div class="ov-who"><strong>${esc(key)}</strong><span>Player not in this build, so nothing is recomputed here.</span></div><div class="ov-acts"><button type="button" class="btn" data-rm="${esc(key)}" aria-label="Remove override">Remove</button></div></li>`;
     const name=p.n,base=p.base!=null?p.base:p.ddf;
-    const disp=adj?(sg(entry.delta)+' adjustment'):('Yours '+f1(Number(entry)));
+    const disp=adj?(sg(entry.delta)+' adjustment'):('Yours '+dd(Number(entry)));
     const dVal=adj?Number(entry.delta):(Number(entry)-(base||0));
-    return`<li><div class="ov-who"><strong>${esc(name)} <span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span></strong><span>DDF ${f1(base)} → ${adj?disp:disp} <span class="ov-d ${(typeof dVal==='number'&&dVal>=0)?'up':'dn'}">${sg(dVal)}</span></span></div><div class="ov-acts"><button type="button" class="btn" data-edit="${esc(key)}" aria-label="Edit override for ${esc(name)}">Edit</button><button type="button" class="btn" data-rm="${esc(key)}" aria-label="Remove override for ${esc(name)}">Remove</button></div></li>`;
+    return`<li><div class="ov-who"><strong>${esc(name)} <span class="pos pos-${esc(p.pos)}">${esc(p.pos)}</span></strong><span>DDF ${dd(base)} → ${adj?disp:disp} <span class="ov-d ${(typeof dVal==='number'&&dVal>=0)?'up':'dn'}">${sg(dVal)}</span></span></div><div class="ov-acts"><button type="button" class="btn" data-edit="${esc(key)}" aria-label="Edit override for ${esc(name)}">Edit</button><button type="button" class="btn" data-rm="${esc(key)}" aria-label="Remove override for ${esc(name)}">Remove</button></div></li>`;
   }).join('');
 }
 
@@ -453,7 +454,7 @@ function renderWhat(){
       let baseDB,effDB;try{baseDB=bs.makeDB(true);effDB=bs.makeDB(false)}catch(_){return}
       const b=fn(baseDB).slice(0,5),a=fn(effDB).slice(0,5);
       const bn=b.map(o=>o.p.n),an=a.map(o=>o.p.n);const L=side==='sell'?'Sell':'Buy';
-      /*<private>*/const gap=o=>(o&&o.g)?('gap '+f1(Math.abs(o.g.g))+' '+o.g.c):'';/*</private>*//*<public>const gap=o=>(o&&o.p)?('DDF '+f1(o.p.ddf)):'';</public>*/
+      /*<private>*/const gap=o=>(o&&o.g)?('gap '+f1(Math.abs(o.g.g))+' '+o.g.c):'';/*</private>*//*<public>const gap=o=>(o&&o.p)?('DDF '+dd(o.p.ddf)):'';</public>*/
       a.forEach((o,i)=>{const j=bn.indexOf(o.p.n);
         if(j<0)rows.push({area:L,what:o.p.n+' enters '+L+' top 5',before:'not in top 5',after:'#'+(i+1)+(gap(o)?' · '+gap(o):''),changed:true});
         /*<private>*/else if(b[j]&&o.g&&b[j].g&&Math.abs(b[j].g.g-o.g.g)>=0.005)rows.push({area:L,what:o.p.n+' gap changes',before:'#'+(j+1)+(b[j].g?' · '+gap(b[j]):''),after:'#'+(i+1)+(o.g?' · '+gap(o):''),changed:true});/*</private>*//*<public>else if(b[j]&&Math.abs(b[j].p.ddf-o.p.ddf)>=0.005)rows.push({area:L,what:o.p.n+' value changes',before:'#'+(j+1)+' · '+gap(b[j]),after:'#'+(i+1)+' · '+gap(o),changed:true});</public>*/

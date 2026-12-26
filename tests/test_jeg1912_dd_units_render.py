@@ -12,6 +12,8 @@ Checks:
 3. The rules in Node: the lineup blocks and the Waivers sentences have the unit on DDF Value only.
 4. The word "DDF" stays where it was; the unit is added to it.
 5. The v2 pages mark numbers only: an empty cell gets no unit.
+6. Values: the table, player card, chart readout, risers, search, Buy / Sell and Overrides have it on DDF numbers only.
+7. "DDF (Projection based)" is a DDF value too: it has the unit on Recommendations, Build a Trade and v2 Waivers.
 """
 from __future__ import annotations
 
@@ -118,7 +120,7 @@ const lineup = key => ({key, before: 10, after: 14, delta: 4, flags: [], extra: 
     {slot: 'TE', changed: true, before: p('None', null), after: p('Nil', null)}],
   bench: {left: [], joined: [], valueBefore: 1, valueAfter: 2, after: [p('Ben', 2)]}});
 const L = window.DDFLineup, out = {};
-['ddf_value', 'chart_avg', 'fantasycalc', 'espn'].forEach(key => { const t = lineup(key), o = {who: 'you', title: 'T', basis: 'DDF'};
+['ddf_value', 'ddf_value_projections', 'chart_avg', 'fantasycalc', 'espn'].forEach(key => { const t = lineup(key), o = {who: 'you', title: 'T', basis: 'DDF'};
   out[key] = [L.html(t, {...o, size: 'line'}), L.html(t, {...o, size: 'full'}), L.html(t, {...o, size: 'changes'}), L.summary(t, o)].map(h => h.replace(/<[^>]+>/g, '')); });
 console.log(JSON.stringify(out));
 """
@@ -140,7 +142,7 @@ class DdRules(unittest.TestCase):
         if not shutil.which("node"):
             self.skipTest("node is not installed")
         got = json.loads(subprocess.run(["node", "-e", LINEUP, str(NEXT / "ddf-lineup.js")], check=True, capture_output=True, text=True).stdout)
-        for size in got.pop("ddf_value"):
+        for size in got.pop("ddf_value") + got.pop("ddf_value_projections"):
             self.assertIn("4.0 DD", size)
             self.assertNotIn("— DD", size)
         for key, sizes in got.items():
@@ -149,7 +151,7 @@ class DdRules(unittest.TestCase):
 
     def test_waivers_sentences(self):
         got = node(WAIVERS_JS, WAIVERS, PAYLOAD)
-        for line in got.pop("ddf"):
+        for line in got.pop("ddf") + got.pop("projections"):
             self.assertIn(" DD", line.replace("DDF", ""))
         for view, lines in got.items():
             self.assertTrue(lines, view)
@@ -159,7 +161,27 @@ class DdRules(unittest.TestCase):
     def test_the_ddf_label_stays(self):
         build = (NEXT / "build-trade.js").read_text(encoding="utf-8")
         self.assertEqual(build.count("'DDF ' + p.ddf.toFixed(2) + ' DD'"), 2)
-        self.assertIn("starters ${money(t.fund.starterValue)} DD DDF${mkt}", (V2 / "team-summary.js").read_text(encoding="utf-8"))
+        # The one line without the unit: "starters 134.1 DDF, 100.2 charts" reads badly with it.
+        self.assertIn("starters ${money(t.fund.starterValue)} DDF${mkt}", (V2 / "team-summary.js").read_text(encoding="utf-8"))
+
+    def test_values_risers(self):
+        """In Node: a day's data can hold no change since last week, so the page can have no row to read."""
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        lines = (NEXT / "values-chart.js").read_text(encoding="utf-8").splitlines()
+        source = "\n".join(line for line in lines if line.startswith(("const num=", "const ddUnit=", "function li(")))
+        rows = json.loads(subprocess.run(["node", "-e", source + "\nconsole.log(JSON.stringify([[20, 22], [22, 20]].map(([was, now]) => li({n: 'A', pos: 'RB', was, now, chg: now - was}))))"],
+                                         check=True, capture_output=True, text=True).stdout)
+        unit = '<span class="dd-unit">\u202fDD</span>'
+        for row, change in zip(rows, ("20.0 → 22.0", "22.0 → 20.0")):
+            self.assertIn(change + unit + "</span>", row)
+            self.assertIn('data-decimals="1">2.0</span>' + unit, row, "the unit is outside the count-up span")
+
+    def test_values_table_cell_in_both_builds(self):
+        """The private and the public row are two code paths; only the private one is rendered below."""
+        js = (NEXT / "values-chart.js").read_text(encoding="utf-8")
+        self.assertEqual(js.count("${fx(p[k])}${k==='ddf'?ddUnit(p[k]):''}"), 2)
+        self.assertEqual(js.count("<dt>DDF value${basisTag()}</dt><dd>${p.ddf.toFixed(1)}${ddUnit(p.ddf)}</dd>"), 2)
 
 
 # A number with its unit ("12.3 DD"), or a dash. TEXT reads what a selector's elements show.
@@ -240,6 +262,9 @@ class DdRender(unittest.TestCase):
         page.evaluate(SET, ["your-valuation", "FantasyCalc"])
         page.wait_for_function("() => { const e = document.querySelector('#pickup-cards .pk-gain small'); return e && e.textContent.includes('FantasyCalc'); }", timeout=60000)
         self.check(page, "#pickup-cards .gain", unit=False)
+        page.evaluate(SET, ["your-valuation", "DDF (Projection based)"])
+        page.wait_for_function("() => { const e = document.querySelector('#pickup-cards .pk-gain small'); return e && e.textContent.includes('Projection based'); }", timeout=60000)
+        self.check(page, "#pickup-cards .gain")
 
     def test_build_a_trade(self):
         give, get = (self.league["teams"][i]["players"][0]["name"].replace(" ", "%20") for i in (0, 1))
@@ -251,6 +276,69 @@ class DdRender(unittest.TestCase):
         page.evaluate(SET, ["your-valuation", "FantasyCalc"])
         page.wait_for_function("() => document.querySelector('[data-lineup-sum=you]').textContent.includes('FantasyCalc')", timeout=60000)
         self.check(page, "[data-lineup-sum=you], [data-lineup-side=you]", unit=False)
+        page.evaluate(SET, ["your-valuation", "DDF (Projection based)"])
+        page.wait_for_function("() => document.querySelector('[data-lineup-sum=you]').textContent.includes('DDF Value (projections)')", timeout=60000)
+        self.check(page, "[data-lineup-sum=you] .lu-d")
+        self.fits(page)
+
+    def values(self, hash_=""):
+        page = self.open("values.html" + hash_)
+        page.wait_for_function("() => document.body.classList.contains('values-live') && DDFValues.D.length > 100 && !!DDFValues.find", timeout=60000)
+        return page
+
+    def test_values_table_and_card(self):
+        page = self.values()
+        page.evaluate("() => { const b = document.getElementById('fantasycalc'); if (!b.checked) b.click(); document.getElementById('vaw-on').click(); }")
+        self.check(page, "#rows td.num:nth-child(2)")
+        others = page.evaluate(TEXT, "#rows td.num:not(:nth-child(2))")
+        self.assertTrue(others)
+        self.assertFalse([t for t in others if "DD" in t], "a chart, above waivers or gap column has the unit")
+        card = page.evaluate("""() => { document.querySelector('#rows tr[data-i]').click();
+          return [...document.querySelectorAll('#values-card dt')].map(d => [d.textContent, d.nextElementSibling.textContent]); }""")
+        for label, text in card:
+            ddf = label.startswith(("DDF value", "Since last week"))
+            (self.assertRegex if ddf else self.assertNotRegex)(text, WITH_UNIT if ddf else "DD", label)
+        self.assertFalse([t for t in page.evaluate(TEXT, "#vchart text") if "DD" in t.replace("DDF", "")], "a chart label has the unit")
+        self.fits(page)
+
+    def test_values_readout(self):
+        page = self.values()
+        got = page.evaluate("""() => { DDFValues.fs.open(); const b = document.getElementById('vchart').getBoundingClientRect();
+          document.getElementById('vchart').dispatchEvent(new PointerEvent('pointerdown', {pointerId: 1, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, bubbles: true}));
+          return [...document.querySelectorAll('#vfs-readout .ro-chip')].map(e => [e.textContent.trim().split(' ')[0], e.querySelector('b').textContent]); }""")
+        self.assertIn("DDF", dict(got))
+        for name, text in got:
+            (self.assertRegex if name == "DDF" else self.assertNotRegex)(text, WITH_UNIT if name == "DDF" else "DD", name)
+
+    def test_values_search_buy_sell_and_overrides(self):
+        page = self.values()
+        name = page.evaluate("DDFValues.D[20].n")
+        page.fill("#vfind-q", name)
+        page.wait_for_selector("#vfind-list button[data-key]", timeout=20000)
+        self.check(page, "#vfind-list .vfind-num")
+        page.press("#vfind-q", "Enter")
+        page.wait_for_selector("#vfind-card .vfind-stats", timeout=20000)
+        self.check(page, "#vfind-card .vfind-num, #vfind-card .vfind-stats > div:first-child dd")
+        self.check(page, "#vfind-card .vfind-gap, #vfind-card .vfind-stats > div:last-child dd", unit=False)
+        self.fits(page)
+
+        page.evaluate("() => DDFValues.go('buy-sell')")
+        page.wait_for_selector("#bs-buy .bs-row", timeout=20000)
+        self.check(page, ".bs-row .bs-ddf")
+        self.check(page, ".bs-row .bs-mkt, .bs-row .bs-gap", unit=False)
+        self.fits(page)
+
+        page.evaluate("n => DDFValues.go('overrides', {player: n})", name)
+        page.wait_for_function("n => document.getElementById('ov-name').textContent === n", arg=name, timeout=20000)
+        self.check(page, "#ov-ddf")
+        self.check(page, "#ov-mkt", unit=False)
+        page.fill("#ov-num", "33")
+        self.check(page, "#ov-comparables .ov-comp-val")
+        page.click("#ov-apply")
+        page.wait_for_function("() => document.querySelector('#rows .ovcell')", timeout=20000)
+        self.assertEqual(page.evaluate(TEXT, "#ov-cur"), ["33.0 DD"])
+        self.assertRegex(page.evaluate(TEXT, "#rows .ov-was")[0], r"^DDF \d+\.\d\u202fDD →$")
+        self.assertEqual(page.evaluate(TEXT, "#rows .ov-now"), ["Yours 33.0\u202fDD"])
         self.fits(page)
 
     def test_v2_marks_numbers_only(self):

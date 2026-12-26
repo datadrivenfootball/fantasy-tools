@@ -209,7 +209,7 @@ class SearchEveryoneTest(unittest.TestCase):
                     page.press("#vfind-q", "Enter")
                     page.wait_for_function("n => document.querySelector('#vfind-card:not([hidden]) #vfind-name')?.textContent.includes(n)", arg=p["name"], timeout=10000)
                     stats = page.locator("#vfind-card .vfind-stats dd").all_text_contents()
-                    self.assertEqual(stats, ["0.0", "—", "—", "—"])
+                    self.assertEqual(stats, ["0.0\u202fDD", "—", "—", "—"])
                     self.assertEqual(page.text_content("#vfind-why"), p["why"] or "No chart or projection prices this player.")
                     self.fits(page)
             # a reload or a shared address opens the same card
@@ -233,7 +233,7 @@ class SearchEveryoneTest(unittest.TestCase):
             rows = page.locator("#rows tr[data-i]")
             self.assertEqual(rows.count(), 1, p)
             cells = [c.strip() for c in rows.first.locator("td.num").all_text_contents()]
-            self.assertEqual(cells[0], "0.0", cells)
+            self.assertEqual(cells[0], "0.0\u202fDD", cells)
             self.assertFalse([c for c in cells[1:] if c not in ("—", "n/a")], cells)
             self.assertEqual(rows.first.locator("td.pl").get_attribute("title"), p["why"] or "No chart or projection prices this player.")
         page.fill("#search", "")

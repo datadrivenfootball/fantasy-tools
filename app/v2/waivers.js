@@ -33,8 +33,8 @@
     if (typeof id === "string" && id.startsWith("src:") && SOURCE_NAMES[id.slice(4)]) return {id, key: id.slice(4), label: SOURCE_NAMES[id.slice(4)], short: SOURCE_NAMES[id.slice(4)]};
     return {id: VIEW_DEFAULT, key: OUR_KEY, label: "DDF Value", short: "DDF Value"};
   }
-  // JEG-1912: the DD unit belongs to DDF Value only, never to a chart, a projection source or the reader's own Overrides basis.
-  const ddUnit = view => (!view || (view.key === OUR_KEY && view.id !== "basis") ? " DD" : "");
+  // JEG-1912: the DD unit belongs to DDF Value and DDF Value (projections), never to a chart, one projection source or the reader's own Overrides basis.
+  const ddUnit = view => (!view || view.key === PROJ_KEY || (view.key === OUR_KEY && view.id !== "basis") ? " DD" : "");
   const CONTEXT_VIEWS = ["ddf", "projections", "market"];
   // A player's value in a view: null when the view cannot price him (a market value that shows 0.0 is no price).
   const viewValueOf = (row, key) => {

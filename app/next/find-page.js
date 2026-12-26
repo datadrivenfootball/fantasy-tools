@@ -22,6 +22,8 @@
 
   /* ---------- valuation labels (F08: every basis name follows the selects) ---------- */
   var optText = function (id) { var o = $(id).selectedOptions[0]; return o ? o.text : $(id).value; };
+  // JEG-1912: the DD unit is for the two DDF valuations (DDF, DDF (Projection based)), never for a chart or one projection source
+  function ddUnit(B) { return /^ddf_value/.test(DDF.find.valuation(B.yv).key) ? " DD" : ""; }
   function basis() { return {you: optText("your-valuation"), them: optText("their-valuation"), yv: $("your-valuation").value, tv: $("their-valuation").value}; }
   /*<private>*/var onBasis = function (b) { return /projections$/.test(b) ? b : b === "Analyst charts" ? "the analyst charts" : b === "Live market (FantasyCalc)" ? "live market (FantasyCalc) value" : b + " value"; };/*</private>*//*<public>var onBasis = function (b) { return /projections$/.test(b) || b === "Market Consensus" ? b : b + " value"; };</public>*/
   function updateBasisText() {
@@ -348,7 +350,7 @@
       + (t.unbalanced ? '<p class="muted pk-note">Uneven player counts: the team getting more players has no bench player left to add.</p>' : "")
       + (window.DDFWhy && t.fit ? '<details class="why" data-why data-group="' + esc(g.id) + '"><summary aria-label="Why this offer: ' + esc(names(t.give)) + " for " + esc(names(t.receive)) + '">Why</summary><div class="why-slot"></div></details>' : "")
       + "</div>"
-      + '<div class="pk-gain"><small>Trade value (' + esc(B.you) + ')</small><b class="gain" data-trade-value="' + shown(t.edge) + '">' + shown(t.edge) + (B.you === "DDF" ? " DD" : "") + "</b>"
+      + '<div class="pk-gain"><small>Trade value (' + esc(B.you) + ')</small><b class="gain" data-trade-value="' + shown(t.edge) + '">' + shown(t.edge) + ddUnit(B) + "</b>"
       + lineupMini(t, "you", "Your starters", B.you, fitTags(g.cls, t)) + lineupMini(t, "them", "Their starters", B.them, fitTags(g.cls, t)) + "</div>"
       + '<div class="pk-act"><a class="button" data-build href="' + esc(hrefFor(t, g.partner)) + '">Build a Trade <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
   }
@@ -438,8 +440,8 @@
         + '<div class="pk-main"><div class="pk-ex"><div class="pk-side"><small>You drop</small><b>' + esc(drop || "Nobody (open roster spot)") + "</b></div>"
         + '<span class="pk-arrow" aria-hidden="true">&rarr;</span><div class="pk-side"><small>You add</small><b>' + esc(r.name) + " · " + esc(r.pos) + "</b></div></div>"
         + '<div class="pk-meta"><span class="ptag wv">Waivers</span><span class="fit">' + esc(r.verdict) + '</span><span class="ptag" data-basis-tag>' + DDF.find.BASES[e.basis] + "</span></div></div>"
-        + '<div class="pk-gain"><small>' + (bench ? "Depth value (bench, " + esc(B.you) + ")" : "Your starters (" + esc(B.you) + ")") + '</small><b class="gain">' + shown(e.gain) + (B.you === "DDF" ? " DD" : "") + "</b>"
-        + '<small class="pk-total">With bench ' + shown(r.totalDelta) + (B.you === "DDF" ? " DD" : "") + "</small></div>"
+        + '<div class="pk-gain"><small>' + (bench ? "Depth value (bench, " + esc(B.you) + ")" : "Your starters (" + esc(B.you) + ")") + '</small><b class="gain">' + shown(e.gain) + ddUnit(B) + "</b>"
+        + '<small class="pk-total">With bench ' + shown(r.totalDelta) + ddUnit(B) + "</small></div>"
         + '<div class="pk-act"><a class="button" href="' + esc(href) + '">Evaluate pickup <span class="arr" aria-hidden="true">&rarr;</span></a></div></article>';
     }).join("");
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
@@ -447,7 +449,7 @@
     /*<private>*/if (none && yoursOff()) none = notAvailable(B.you) + " this week, so pickups can’t be judged.";/*</private>*/
     var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
     note.textContent = loosenedText + (below.length && min > 0
-      ? below.length + (below.length === 1 ? " more pickup sits" : " more pickups sit") + " below the " + min + "-point bar: " + below.slice(0, 3).map(function (e) { return e.r.name + " (" + shown(e.gain) + (B.you === "DDF" ? " DD" : "") + ")"; }).join(", ") + (below.length > 3 ? " and more" : "") + ". Lower the minimum gain to see " + (below.length === 1 ? "it" : "them") + "."
+      ? below.length + (below.length === 1 ? " more pickup sits" : " more pickups sit") + " below the " + min + "-point bar: " + below.slice(0, 3).map(function (e) { return e.r.name + " (" + shown(e.gain) + ddUnit(B) + ")"; }).join(", ") + (below.length > 3 ? " and more" : "") + ". Lower the minimum gain to see " + (below.length === 1 ? "it" : "them") + "."
       : none);
     note.dataset.loosened = picked.loosened ? "1" : "";
     var src = S.available ? S.available.source : null;
