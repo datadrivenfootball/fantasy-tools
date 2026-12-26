@@ -25,7 +25,7 @@ const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DE
 function updatedChip(iso){const at=typeof iso==='string'&&/T.*(Z|[+-]\d\d:?\d\d)$/.test(iso)?new Date(iso):null;if(!at||isNaN(at))return null;const p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(at).forEach(x=>{p[x.type]=x.value});return'Data updated '+p.month+' '+p.day+', '+p.hour+':'+p.minute+' '+p.dayPeriod}
 function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
- $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
+ $('vchip-week').textContent=[m.week?DDF.weekLabel(m.week).toUpperCase():'',d].filter(Boolean).join(' · ')||'Current values';
  /* JEG-1809 (Jeremy, Dec 10: A): when this data was built, in Central time, so two loads of Values can be told apart. The
     data's own time (meta().builtAt), never the build tag's: that is the code commit, which moves with no new data. */
  const ut=updatedChip(m.builtAt),uc=$('vchip-updated');if(ut){uc.textContent=ut;uc.title=m.buildTag?'Build '+m.buildTag:'';uc.hidden=false}

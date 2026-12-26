@@ -10,6 +10,14 @@
     var f = location.pathname.split('/').pop() || 'index.html';
     return f.indexOf('.') < 0 ? f + '.html' : f;
   };
+  /* JEG-2109: the last week DDF Value counts and that week's last day in New York (pipelines/lib/final_week.py; a test keeps
+     them equal, so both move with the season's calendar). From the next day on those values are the season's final ones. */
+  var LAST_WEEK = 17, LAST_DAY = '2027-01-04';
+  window.DDF.weekLabel = function(week){
+    var day = window.TRADE_VALUE_TODAY;
+    if(!day){ try{ day = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date()); }catch(e){ day = new Date().toISOString().slice(0, 10); } }
+    return (week === LAST_WEEK && String(day).slice(0, 10) > LAST_DAY ? 'Final: ' : '') + 'Week ' + week;
+  };
   if(window.DDF.track) return;
   try{
     var raw = location.search.replace(/^\?/, ''), parts = raw ? raw.split('&') : [], kept = [], tag = null;
@@ -1395,7 +1403,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     i = i === undefined ? info() : i; if(!i) return null;
     var week = null;
     try{ var m = DDF.engine && DDF.engine.meta && DDF.engine.meta(); week = m && m.week; }catch(e){ week = null; }
-    return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, Number.isInteger(week) ? 'Week ' + week : null, BASE_TITLE].filter(Boolean).join(' – ');
+    return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, Number.isInteger(week) ? DDF.weekLabel(week) : null, BASE_TITLE].filter(Boolean).join(' – ');
   }
   function applyTitle(){
     if(!workspacePage() && DDF.pageFile() !== 'settings.html') return;
@@ -1937,6 +1945,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var STATUS_URL = new URL('modules/comparison-chain-status.json', base).href;
   var ORDER = ['cbs','usatoday','fantasypros','fantasycalc','espn','cbsros','razzball'];
   var LABELS = {cbs:'CBS Sports', usatoday:'USA Today', fantasypros:'FantasyPros', fantasycalc:'FantasyCalc', espn:'ESPN', cbsros:'CBS rest-of-season', razzball:'Razzball'};
+  /* JEG-2109: final by the season's calendar (DDF Value counts no later week), not because the publisher stopped. */
+  var PROJECTIONS = ['espn','cbsros','razzball'];
   var DOT_TEXT = {all:'All sources fresh', some:'Some sources fresh', none:'No sources fresh'};
   function isWeek(n){ return typeof n === 'number' && isFinite(n); }
   /* status: the parsed status file. now: a Date. Returns null when the file has no per-source weeks. */
@@ -1965,6 +1975,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var d = detail[k] || {}, newWeekHeld = isHeld && Boolean(d.stage) && !/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail || '');
       var reason = '';
       if(fresh) reason = '';
+      else if(finalWeek !== null && PROJECTIONS.indexOf(k) >= 0) reason = 'Final: Week ' + finalWeek + '. DDF Value counts no later week, so it keeps the last Week ' + finalWeek + ' projections from ' + (LABELS[k] || k) + '.';
       else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.';
       else if(served === null) reason = 'No week reported for this source.';
       else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
@@ -1978,7 +1989,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var fresh = active.filter(function(r){ return r.fresh; }).length;
     var expectedWeek = rows.reduce(function(m, r){ return isWeek(r.expected) && r.expected > m ? r.expected : m; }, 0) || null;
     return {state: fresh === active.length ? 'all' : (fresh ? 'some' : 'none'), fresh:fresh, total:active.length,
-      final:rows.length - active.length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
+      final:rows.length - active.length, finalProjections:rows.filter(function(r){ return r.final && PROJECTIONS.indexOf(r.key) >= 0; }).length, expected:expectedWeek, rows:rows, runAt:status.run_at || null};
   }
   function dotLabel(sum){
     var parts = (sum.state === 'some' ? [sum.fresh + ' of ' + sum.total] : []).concat(sum.final ? [sum.final + ' final for the season'] : []);

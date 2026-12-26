@@ -47,6 +47,7 @@ SAVE_STAMP = "pulled_at"
 # JEG-2174: a player Razzball dropped keeps his last number for 3 days, on the chart
 # too (lib/latest_save.py). Only this source has the rule.
 CARRIES_DROPPED = True
+GAMES_COLUMN = "games_reported"  # games Razzball still counts for the player (JEG-2109, lib/final_week.py)
 CHART_DECIMALS = 1
 
 URL = "https://football.razzball.com/projections-{pos}-restofseason/"

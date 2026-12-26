@@ -76,6 +76,8 @@ from import_source_snapshot import (  # noqa: E402
     slug,
     utc_now,
 )
+from lib import final_week  # noqa: E402
+sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 
 DB_SOURCES = ("fantasycalc", "usatoday", "fantasypros", "espn", "cbs", "cbsros", "razzball")
 DASHBOARD_SOURCES = DB_SOURCES
@@ -347,15 +349,35 @@ def latest_date_param(table: str, date_key: str) -> str:
     The snapshot tables (ESPN, CBS ROS, Razzball) keep every dated save, but
     the importer only ever uses the newest snapshot date
     (_select_latest_snapshot_date still runs on the result, so the selection
-    is unchanged). One limit=1 row picks the date; NULL dates never win
+    is unchanged). Captures dated after the season's last counted week are saved
+    but never selected (JEG-2109, lib/final_week.py). One limit=1 row picks the date; NULL dates never win
     (order=desc sorts NULLs first, so they are filtered). Returns "" when no
     row carries a date: the unscoped read and its fail-closed paths are kept.
     """
     top = fetch_supabase_rows(
-        table, f"?select={date_key}&{date_key}=not.is.null&order={date_key}.desc&limit=1"
+        table, f"?select={date_key}&{date_key}=not.is.null{final_week.date_cap(date_key)}"
+               f"&order={date_key}.desc&limit=1"
     )
     dates = [r.get(date_key) for r in top if r.get(date_key)]
     return f"&{date_key}=eq.{max(dates)}" if dates else ""
+
+
+def keep_counted_week(rows: list[dict[str, Any]], day: str | None, *, table: str, date_key: str,
+                      games_key: str, columns: tuple[str, ...], team_of: dict,
+                      stamp_key: str | None = None) -> list[dict[str, Any]]:
+    """The capture's rows, with each team whose last counted game the source has already
+    dropped on its last capture before that (JEG-2109, lib/final_week.py). Before the last
+    counted week, and while nothing is dropped, this returns `rows` and reads nothing."""
+    if day is None or not final_week.played_out(rows, day, games_key=games_key, team_of=team_of):
+        return rows
+    earlier = fetch_supabase_rows(
+        table, f"?select={','.join(columns)}{final_week.week_filter(date_key, day)}")
+    kept = final_week.kept_rows(rows, earlier, day, date_key=date_key, games_key=games_key,
+                                team_of=team_of, stamp_key=stamp_key)
+    n = sum(1 for r in kept if r.get("kept_from"))
+    print(f"{table}: {n} players on their last number before their team's Week "
+          f"{final_week.LAST_COUNTED_WEEK} game (JEG-2109)")
+    return kept
 
 
 def _select_latest_week(
@@ -887,6 +909,12 @@ def build_cbs_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     return snapshot, manifest_fields
 
 
+# The columns a row kept from an earlier capture needs (JEG-2109); no raw_stats (JEG-793).
+CBSROS_KEEP_COLS = ("player_key", "player_norm", "gp", "ros_standard", "ros_half_ppr", "ros_ppr",
+                    "per_game_standard", "per_game_half_ppr", "per_game_ppr", "receptions",
+                    "cbs_snapshot_date", "pulled_at")
+
+
 def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     """CBS ROS: public.cbs_ros_projections -> NATIVE snapshot shape.
 
@@ -922,11 +950,14 @@ def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     )
 
     content_vintage, vintage_note, table_week = derive_db_vintage(rows, date_column="cbs_snapshot_date")
+    fixture_map = fixture_pos_team()
+    rows = keep_counted_week(rows, scoped_date, table="cbs_ros_projections", date_key="cbs_snapshot_date",
+                             games_key="gp", columns=CBSROS_KEEP_COLS,
+                             team_of={k: v[1] for k, v in fixture_map.items()})
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
     positions = fetch_player_positions(keys)
-    fixture_map = fixture_pos_team()
 
     clean_rows: list[dict[str, Any]] = []
     review_rows: list[dict[str, Any]] = []
@@ -998,6 +1029,7 @@ def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
                 "per_game_ppr": per_game["ppr"],
                 "receptions": parse_float(row.get("receptions")),
                 "raw_stats": row.get("raw_stats"),
+                **({"kept_from": row["kept_from"]} if row.get("kept_from") else {}),
             }
         )
     if not clean_rows:
@@ -1090,7 +1122,6 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     rows, scoped_date = _select_latest_snapshot_date(rows, date_key="razzball_snapshot_date")
     # GAP-RAZZBALL-CHART-BEHIND-STORED: a date re-saved in place keeps rows of
     # players the publisher dropped since; only the newest save is the snapshot.
-    sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
     from latest_save import carried_rows, carry_filter, latest_save_rows  # noqa: PLC0415
     rows, superseded = latest_save_rows(rows)
     date_scope_note = (
@@ -1107,11 +1138,14 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
             f"?select={','.join(RAZZBALL_CARRY_COLS)}{carry_filter(rows, scoped_date)}",
         )
         rows = rows + carried_rows(rows, superseded + before, scoped_date)
+    fixture_map = fixture_pos_team()
+    rows = keep_counted_week(rows, scoped_date, table="razzball_projections", date_key="razzball_snapshot_date",
+                             games_key="games_reported", columns=RAZZBALL_CARRY_COLS, stamp_key="pulled_at",
+                             team_of={k: v[1] for k, v in fixture_map.items()})
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
     positions = fetch_player_positions(keys)
-    fixture_map = fixture_pos_team()
 
     per_game_cols = (
         ("rz_std_ppg", "per_game_standard"),
@@ -1179,6 +1213,7 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
                 "games_reported": parse_float(row.get("games_reported")),
                 **per_game,
                 **({"carried_from": row["carried_from"]} if row.get("carried_from") else {}),
+                **({"kept_from": row["kept_from"]} if row.get("kept_from") else {}),
             }
         )
     listed_rows = [r for r in clean_rows if not r.get("carried_from")]

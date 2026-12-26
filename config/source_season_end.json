@@ -17,6 +17,24 @@
       "final_week": 13,
       "decided": "JEG-1930 2026-12-20, same pattern under the pick-minor-edge-cases rule (Jeremy 2026-12-02)",
       "evidence": "Supabase cbs_trade_values max week 13 (last pull 2026-12-01 20:28Z); cbs_trade_chart_ingest DISCOVERY_OVERDUE every day 2026-12-17 to 2026-12-21 (Week 15); no 2026 Week 14/15 chart found on the web"
+    },
+    "espn": {
+      "final_week": 17,
+      "projection": true,
+      "decided": "Jeremy 2026-12-24, JEG-2109 A: 'Freeze the last Week 17 values and label them final'",
+      "evidence": "pipelines/lib/games_remaining.py LAST_COUNTED_WEEK: DDF Value counts no week after 17. The week is final by the calendar (lib/final_week.py), not because the publisher stopped"
+    },
+    "cbsros": {
+      "final_week": 17,
+      "projection": true,
+      "decided": "Jeremy 2026-12-24, JEG-2109 A",
+      "evidence": "as espn; its later captures are Week 18 only, saved and not used"
+    },
+    "razzball": {
+      "final_week": 17,
+      "projection": true,
+      "decided": "Jeremy 2026-12-24, JEG-2109 A",
+      "evidence": "as espn; its later captures are Week 18 only, saved and not used"
     }
   }
 }

@@ -123,6 +123,8 @@ def source_stuck_alerts(import_health, now, stuck_days=SOURCE_STUCK_DAYS):
     out = []
     for source, entry in sorted((import_health.get("sources") or {}).items()):
         entry = entry or {}
+        if entry.get("final_week"):
+            continue  # JEG-2109: final for the season (verify_import_health.py); no newer data is used
         times = [parse_ts(entry.get("db_latest_arrived_at")), parse_ts(entry.get("vintage_date"))]
         cv = entry.get("content_vintage")
         if isinstance(cv, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", cv):

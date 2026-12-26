@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "pipelines"))
+from lib import final_week  # noqa: E402
 DEFAULT_FIXTURE_PATH = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json"
 # JEG-205: persisted code-version stamp for the hourly check. The workflow
 # records the pipelines/ hash here each time it dispatches on a code change;
@@ -80,11 +82,14 @@ def _latest_date_param(table: str, date_col: str) -> str:
     multi-vintage tables and keep only the newest date client-side
     (_select_latest_snapshot_date). Same selection from one limit=1 row;
     null dates never win (order=desc sorts NULLs first, so they are filtered).
+    Captures dated after the season's last counted week never win: the import does
+    not use them (JEG-2109, lib/final_week.py), so they are no change to rebuild for.
     Returns "" when no row carries a date; the caller then keeps the
     unscoped read and its week fallback exactly as before.
     """
+    cap = final_week.date_cap(date_col)
     top = _get_supabase_page(
-        table, f"?select={date_col}&{date_col}=not.is.null&order={date_col}.desc&limit=1")
+        table, f"?select={date_col}&{date_col}=not.is.null{cap}&order={date_col}.desc&limit=1")
     return f"&{date_col}=eq.{top[0][date_col]}" if top and top[0].get(date_col) else ""
 
 

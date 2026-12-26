@@ -80,6 +80,8 @@ if not (GOAL / "files").is_dir():
 FILES = GOAL / "files"
 HIDDEN = GOAL / "hidden_files"
 LOG = HIDDEN / "espn_projections_runs.log"
+# The CSV the site is built from; the season's final one once Week 17 is over (JEG-2109).
+COMMITTED_CSV = REPO / "data" / "inputs" / "espn_projections.csv"
 SEASON_CSV = Path(_args[_out_idx + 1]) if _out_idx >= 0 and _out_idx + 1 < len(_args) else FILES / "espn_projections.csv"
 WEEKLY_CSV = FILES / "espn_weekly_projections.csv"
 META = Path(_args[_meta_idx + 1]) if _meta_idx >= 0 and _meta_idx + 1 < len(_args) else HIDDEN / "espn_projections_meta.json"
@@ -98,7 +100,9 @@ from check_espn_bake_csv import ROW_FLOORS as ESPN_ROW_FLOORS  # noqa: E402
 # (norm_name, IdentityMap, SNAP). New identity work uses layered_identity.
 sys.path.insert(0, str(REPO / "pipelines" / "lib"))
 import legacy_identity as ident  # noqa: E402  (shared Supabase IdentityMap snapshot)
-from games_remaining import LAST_COUNTED_WEEK  # noqa: E402
+from games_remaining import LAST_COUNTED_WEEK, LAST_NFL_WEEK  # noqa: E402
+from lib import final_week  # noqa: E402
+import nfl_week  # noqa: E402
 
 # SNAP now points at data/inputs/ directly; the fallback path is kept for
 # any layout that still has an alternate snapshot.
@@ -396,11 +400,44 @@ def write_weekly_blocks(out_dir, proj, acts, team_map, played, ros_weeks):
         print(f"weekly blocks: {name} {len(rows)} rows", flush=True)
 
 
+def final_vintage(path):
+    """The date of a CSV that is the season's final one (every row covers only the
+    last counted week, from a pull inside that week), or None."""
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            seen = {(r.get("weeks_covered"), (r.get("espn_snapshot_date") or "")[:10]) for r in csv.DictReader(f)}
+    except OSError:
+        return None
+    week, day = next(iter(seen)) if len(seen) == 1 else (None, "")
+    inside = final_week.week_start().isoformat() <= day <= final_week.last_day().isoformat()
+    return day if inside and week == f"{LAST_COUNTED_WEEK}-{LAST_COUNTED_WEEK}" else None
+
+
+def keep_final():
+    """JEG-2109: after the last counted week the season's final CSV is handed on as it
+    is, so a later pull never changes a final value (ESPN moves and drops players after
+    the season). False while the site has no CSV of the week's last day: the pull then
+    runs, on the same week and stamped with that day, so a missed Monday is made up."""
+    day = final_vintage(COMMITTED_CSV)
+    if day != final_week.last_day().isoformat():
+        return False
+    ensure_output_dirs()
+    if SEASON_CSV.resolve() != COMMITTED_CSV.resolve():
+        shutil.copyfile(COMMITTED_CSV, SEASON_CSV)
+    META.write_text(json.dumps({"source": "espn", "vintage": day, "season_id": SEASON_ID,
+                                "ros_weeks": [LAST_COUNTED_WEEK], "final": True, "identity_unresolved": []}, indent=1))
+    log_line("SUCCESS", f"source=espn; Week {LAST_COUNTED_WEEK} is over; the final CSV of {day} is kept")
+    print(f"Week {LAST_COUNTED_WEEK} is over: the season's final projections ({day}) are kept")
+    return True
+
+
 from content_observations import acquired, acquisition_entry
 
 
 @acquisition_entry('espn')
 def main():
+    if WEEKLY_OUT is None and final_week.is_final() and keep_final():
+        return 0
     problems = []
     t0 = time.time()
 
@@ -439,6 +476,14 @@ def main():
     # week. ros_weeks stays every unplayed week: the stored weekly rows above
     # and the Razzball hold's reference (hold_*) still run through Week 18.
     counted_weeks = [w for w in ros_weeks if w <= LAST_COUNTED_WEEK]
+    hold_weeks, counted_out = ros_weeks, not counted_weeks
+    if counted_out and nfl_week.today_ny() >= final_week.week_start():
+        # The last counted week is the season's final one. ESPN keeps a played
+        # week's projection as it was, so the average stays on it: the same
+        # numbers on every later pull, and a game still to come (Monday night)
+        # keeps its updates.
+        counted_weeks = [LAST_COUNTED_WEEK]
+        hold_weeks = list(range(LAST_COUNTED_WEEK, LAST_NFL_WEEK + 1))
 
     # ---- 2. parse + identity (fail closed) ----
     registry = canonical_registry(problems)
@@ -552,11 +597,11 @@ def main():
         # JEG-2109: ESPN over every unplayed week, summed the same way. Only
         # the Razzball hold (JEG-555) reads it: Razzball's rate still covers
         # Week 18, so it is compared with an ESPN rate that does too.
-        hold = {c: round(sum(p["weeks"][w][c] for w in ros_weeks), 1) for c in rcols}
+        hold = {c: round(sum(p["weeks"][w][c] for w in hold_weeks), 1) for c in rcols}
         p["hold_half_ppr"] = round(sum(hold[c] * W[c] for c in rcols), 2)
         p["hold_receptions"] = hold["r_receptions"]
         p["hold_projected_games"] = sum(
-            1 for w in ros_weeks if any(p["weeks"][w][c] != 0 for c in rcols))
+            1 for w in hold_weeks if any(p["weeks"][w][c] != 0 for c in rcols))
         sb = p["season_blk"]
         sb_pts = sum(float(sb.get(sid, 0) or 0) * W[col]
                      for sid, col in STATMAP)
@@ -574,20 +619,21 @@ def main():
     acquired('espn', [dict(canon=p['canon'], pos=p['pos'], weeks=p['weekly'])
                       for p in priced], complete=not problems)
 
-    # JEG-2109: with every week through the last counted one played there is no
-    # average to write, so no CSV is ever written and the last good one stays.
-    # The weekly store asked only for the weekly blocks (written above): it goes
-    # on saving (Week 17 results, Week 18 projections, then Week 18 results).
-    # Here, after the row floors, so a short ESPN page still stops both.
-    if not counted_weeks:
+    # JEG-2109: the weekly store asked only for the weekly blocks (written above)
+    # and goes on saving after the last counted week (Week 17 results, Week 18
+    # projections, then Week 18 results). Here, after the row floors, so a short
+    # ESPN page still stops it. Every counted week played before the calendar
+    # reaches the last one is a bad page: no CSV, the last good one stays.
+    if counted_out:
         none_left = f"no unplayed week through Week {LAST_COUNTED_WEEK}"
         if WEEKLY_OUT is not None:
             log_line("SUCCESS", f"source=espn; {none_left}; weekly blocks written, no average")
             print(f"{none_left}: weekly blocks written, no rest-of-season average")
             return 0
-        log_line("FAILED", f"source=espn; {none_left}; 0 rows written; snapshot preserved")
-        print(f"FAILED: {none_left}", file=sys.stderr)
-        return 1
+        if not counted_weeks:
+            log_line("FAILED", f"source=espn; {none_left}; 0 rows written; snapshot preserved")
+            print(f"FAILED: {none_left}", file=sys.stderr)
+            return 1
 
     # ---- 4. change detection: hash of normalized payload ----
     h = hashlib.sha256()
@@ -601,7 +647,8 @@ def main():
             for c in rcols:
                 h.update(f"{w}:{c}:{p['weeks'][w][c]:.4f}|".encode())
     digest = h.hexdigest()[:32]
-    vintage = now_ct().strftime("%Y-%m-%d")
+    # A first pull after the last counted week is still that week's capture.
+    vintage = min(now_ct().date(), final_week.last_day()).isoformat()
 
     prev = {}
     try:
@@ -644,7 +691,7 @@ def main():
                         fmt2(p["season_block_half_ppr"]), vintage,
                         fmt2(p["hold_half_ppr"]), fmt1(p["hold_receptions"]),
                         str(p["hold_projected_games"]),
-                        f"{ros_weeks[0]}-{ros_weeks[-1]}"])
+                        f"{hold_weeks[0]}-{hold_weeks[-1]}"])
         tmp_season = tf.name
     weekly_cols = (["player", "pos", "team", "week"] + rcols +
                    ["half_ppr", "espn_snapshot_date"])

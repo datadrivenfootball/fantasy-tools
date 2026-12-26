@@ -52,6 +52,7 @@ from typing import Any, Callable
 
 # Source-specific publication windows for yellow/red status
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import final_week  # noqa: E402
 from lib.publication_windows import get_publication_status  # noqa: E402
 # Content-week calendar (flips Tuesday). GAP-WEEK-CALENDARS: never the
 # Thursday-flip ops/watchdog/_common.nfl_week.
@@ -660,7 +661,8 @@ def verify_source(
             # sbclient builds /rest/v1/<table> with PostgREST's default schema,
             # so it takes the bare table name; the manifest keeps the
             # schema-qualified name for the health JSON contract.
-            rows = fetch_table_summary(config["api_table"], config["params"])
+            cap = final_week.date_cap(config["vintage_date_col"]) if source in final_week.PROJECTIONS else ""
+            rows = fetch_table_summary(config["api_table"], config["params"] + cap)
         except Exception as exc:  # noqa: BLE001 -- any query failure fails closed
             return fail("IMPORT_FAILED", f"Supabase re-query of {table_label} failed: {exc}")
         expected = expected_table_rows(manifest, source)
@@ -758,6 +760,17 @@ def verify_source(
     # so its freshness window is the JEG-307 2d/6d bands driven from the snapshot
     # directory date, not the ESPN daily-live reference rule.
     verified_at = checked_at  # the snapshot landed and verified; record it
+    if (source in final_week.PROJECTIONS and vintage_week == final_week.LAST_COUNTED_WEEK
+            and final_week.is_final(check_date)):
+        # JEG-2109: the season's last counted week is over. This snapshot is the final one,
+        # so its age is no fault; later captures are saved and left out above.
+        entry["final_week"] = vintage_week
+        if source == "razzball":
+            freshness = razzball_freshness_entry(sources_root, check_date)
+            entry["vintage_date"], entry["age_days"] = freshness["vintage_date"], freshness["age_days"]
+        entry["status"] = "ok"
+        entry["last_successful_import"] = verified_at
+        return _with_count_drift(entry, count_drift_note), loud
     if source == "razzball":
         # JEG-307: Razzball freshness. The DB-backed verification above can pass
         # while the snapshot itself is stale (GAP-024: no CI puller refreshes it).
