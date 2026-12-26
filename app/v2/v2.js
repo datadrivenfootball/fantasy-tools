@@ -4319,6 +4319,9 @@
   let mathTipOwner = null;
   let mathTipOpenedAt = 0;
   const fmtTotal = n => n.toLocaleString("en-US", {maximumFractionDigits: 0});
+  // Three decimals turn a small factor into one digit (FantasyCalc prints thousands: 0.005936 read "0.006"), and
+  // published x factor no longer gave the value on the next line. Under 0.1 the tip shows four significant digits.
+  const fmtFactor = f => (Math.abs(f) < 0.1 ? f.toPrecision(4) : f.toFixed(3));
   function mathTipLines(p, chart, cell) {
     const name = PUBLISHER_NAMES[chart] || chart;
     const item = (targetsView && targetsView.infoByKey[chart]) || (view && view.infoByKey && view.infoByKey[chart]);
@@ -4334,7 +4337,7 @@
     lines.push([`${name}${week} (original)`, String(math.native)]);
     const totalsNote = math.anchorTotal !== null && math.chartTotal !== null
       ? `${fmtTotal(math.anchorTotal)} (anchor total) ÷ ${fmtTotal(math.chartTotal)} (${name} total)` : "";
-    lines.push(["× rescale factor", math.factor.toFixed(3), totalsNote]);
+    lines.push(["× rescale factor", fmtFactor(math.factor), totalsNote]);
     lines.push(["= rescaled value", fmt(cell.value)]);
     if (cell.gap !== null && Number.isFinite(p.ours)) {
       lines.push(["− our value", fmt(p.ours)]);
