@@ -104,7 +104,7 @@ class Rendered(unittest.TestCase):
                     page.select_option("#as-worked-player", value=str(player["player_key"]))
                     text = page.text_content(".as-projection")
                     self.assertIn("What Razzball publishes", text)
-                    self.assertEqual(who == "carried", f"Razzball last listed him on {DAY}; that number is kept for 3 days." in text)
+                    self.assertEqual(who == "carried", f"Razzball last listed this player on {DAY}; that number is kept for 3 days." in text)
             self.assertEqual([], self.errors)
 
 

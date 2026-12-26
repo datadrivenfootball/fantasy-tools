@@ -6,7 +6,7 @@
   * League names the reader's side "Your team" / "Your fit", not "Our" (Jeremy, 2026-10-30 6:29 PM CT, A);
   * copy refers to a generic player as "this player" or "they", never "he" (Jeremy, 2026-10-29 9:21 PM CT,
     audit decision 10, on JEG-1130): Overrides, the player-search empty states, the league levels note, the
-    Waivers legend, the audit glossary rows and the values explainer's prose. JEG-2187 adds the reader pages (PAGES):
+    Waivers legend, the audit glossary rows, the audit trace and the values explainer's prose. JEG-2187 adds the reader pages (PAGES):
     their inline scripts and long HTML hold copy that STRINGS cannot cut out, so every line but the comments is read.
 
 Only copy is checked: comments in the scripts don't count. v2.js and shell.html (locked by JEG-1137 and
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("app/v2/overrides.js", "app/v2/league.js", "app/v2/waivers.js", "app/v2/finder.js",
-         "app/v2/audit-pie.js", "app/values-explainer/template.html")
+         "app/v2/audit-pie.js", "app/v2/audit-source.js", "app/values-explainer/template.html")
 PAGES = ("app/next/learn.html", "app/next/learn/numbers/numbers.js", "app/next/values.html", "app/next/values-search.js",
          "app/next/values-buysell.js", "app/next/team.html", "app/next/partners.html", "app/next/explore.html",
          "app/next/ddf-engine.js", "app/next/settings.html", "app/next/setup.html",
@@ -103,6 +103,7 @@ MUTANTS = {
     "his in the league note": ("app/v2/league.js", "free agent at that position.", "free agent at his position."),
     "him in the Waivers legend": ("app/v2/waivers.js", "sources that price that player).", "sources that price him)."),
     "he in the audit glossary": ("app/v2/audit-pie.js", "starter if they would start,", "starter if he would start,"),
+    "him in the audit trace": ("app/v2/audit-source.js", "Razzball last listed this player on", "Razzball last listed him on"),
     "Our team fit column": ("app/v2/league.js", 'plainTh("Your team fit", two)', 'plainTh("Our team fit", two)'),
     "Our fit phone line": ("app/v2/league.js", "`Your fit: ${r.ours ?", "`Our fit: ${r.ours ?"),
     "Our team filter option": ("app/v2/league.js", '["mine", "Your team"]]', '["mine", "Our team"]]'),
