@@ -1012,7 +1012,7 @@ test-core:
 # 2026-11-22: mean tests-only minutes over preview runs 44937904678, 44937945880, 44947279886 were 16.2 / 18.6 / 21.5 / 16.4 / 20.5
 # for shards 1-5 (job = tests + about 5.5 min setup). Moved three modules (about 4.9 min) to land at 17.9 / 18.6 / 18.4 / 19.6 / 18.7.
 # 2026-12-25 (JEG-2226): shard 1 ran into its 45-minute job limit (preview run 51861055120: over 45 / 30 / 24 / 37 / 27 minutes for jobs 1-5).
-# Six registry browser tests, about 10 min, moved to shards 3 and 5 (tests/registry/*.txt). Shard 3 is the shortest after that; do not add to 1.
+# Six registry browser tests, about 10 min, moved to shards 3 and 5 (tests/registry/*.txt). Shard 2 is the shortest on average after that: add new tests there, not to 1.
 test-core-shard-1:
 	# 2026-11-25 rebalance (CI shard 1 hit its job limit): test_main_table_engine_parity, test_week_history and two v2_phone
 	# render modules (about 7 min) moved to shards 4, 3 and 2, leaving room for the league entry tests. test_seeded_hold_build is about 10.5 min alone.

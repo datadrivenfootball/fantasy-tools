@@ -35,3 +35,5 @@ left; every way to change the range (the number and slider controls, the count b
 
 - Zoom on the full-screen chart: its own test passes; zoom together with a search is JEG-2227 (older, not changed here).
 - The full gate was not run. `test_live_page_synthetic` skips on this machine.
+
+Also here: the JEG-2226 comment in the Makefile named the wrong shard as the shortest. On average it is shard 2.
