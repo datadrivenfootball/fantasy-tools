@@ -184,7 +184,7 @@ def _ms_iso(ms):
 def cbs_rows(weekly: dict, index, *, run_id, as_of, season, content_week):
     """pull_cbs_ros_projections.pull_weekly output -> rows for each week CBS
     really served (the puller drops a page whose title names another week)."""
-    out, unresolved = [], 0
+    out, unresolved, conflicts = [], 0, {}
     for wk, rows in sorted((weekly.get("weeks") or {}).items()):
         wk = int(wk)
         if wk < content_week:
@@ -193,9 +193,17 @@ def cbs_rows(weekly: dict, index, *, run_id, as_of, season, content_week):
             pos = (r.get("pos") or "").upper()
             if pos not in POSITIONS:
                 continue
-            e, _why = index.resolve_name(r.get("player_name", ""), pos)
+            e, why = index.resolve_name(r.get("player_name", ""), pos)
             if e is None:
                 unresolved += 1
+                # JEG-1684: CBS prints some fullbacks / RBs in its TE table
+                # (Heyward, Bredeson, Nowakowski). public.players holds them at
+                # RB, and the position is ESPN's or Sleeper's with no per-source
+                # exception (Jeremy 2026-10-12, JEG-539), so they stay unmatched
+                # (player_key null, row still stored). Name them in the detail
+                # so the unresolved count is explained, not a silent gap.
+                if "position_conflict" in str(why):
+                    conflicts[r.get("player_name", "")] = pos
             out.append(projection_row(
                 run_id=run_id, source="cbs", as_of=as_of, season=season,
                 content_week=content_week, target_week=wk,
@@ -207,7 +215,9 @@ def cbs_rows(weekly: dict, index, *, run_id, as_of, season, content_week):
                 full_name=r.get("player_name"), position=pos, team=r.get("team"),
                 points_std=r.get("points_standard"), points_half_ppr=r.get("points_half_ppr"),
                 points_ppr=r.get("points_ppr")))
-    return dedupe(out), {"unresolved_rows": unresolved}
+    return dedupe(out), {"unresolved_rows": unresolved,
+                         "position_conflict_players": [
+                             {"name": n, "cbs_position": p} for n, p in sorted(conflicts.items())]}
 
 
 # ---------------------------------------------------------------- nflverse
