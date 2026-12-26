@@ -21,7 +21,7 @@ independent of Muse:
 
 --await-published DIR (2026-10-08): when this run has just pushed new
 artifacts and dispatched the Pages deploy, the served copies are still the
-previous deploy's for the next ~10 minutes. Measuring them at once judged the
+previous deploy's until the next deploy lands (up to about 45 minutes). Measuring them at once judged the
 last run's output, not this one's: three runs in a row went red (37638759289,
 37645910631, 37779712658) while their own fresh artifacts were mid-deploy.
 With the flag the watch first polls until each served artifact carries at
@@ -45,7 +45,7 @@ and from source coverage:
                     arrival is unknown: not declared failed or recovered;
   * not_awaited  -- no --await-published, nothing was expected.
 
-The wait window is unchanged (--await-timeout-minutes, default 25). Each
+The wait window is AWAIT_TIMEOUT_MINUTES (--await-timeout-minutes). Each
 outcome describes the copy judged after the wait (the fetch freshness also
 reads), not the best copy the wait saw: a copy that lands late still arrives,
 and one seen during the wait but replaced by the previous deploy or denied at
@@ -83,6 +83,11 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = SITE_URL + "modules/"
 MAX_AGE_MINUTES = 720  # twice the 6-hour heartbeat (BH-8); pg_cron health-artifacts-live, 2026-10-08
 OWNER = "health-artifacts.yml"
+# How long a run waits for its own files to be live (JEG-1604). The Mac leaves 30 minutes between deploys while only data
+# changes (MIN_INTERVAL_MIN in ci/local/triggers.py), then builds for 6 minutes (median) to 15 (90th percentile). Its logs
+# for 2026-12-24 to 12-26: 173 of 183 data commits were live within 40 minutes, 177 within 45; 5 of the other 6 waited
+# behind failed deploys. Keep it under an hour: the later steps push with a token that expires then.
+AWAIT_TIMEOUT_MINUTES = 45.0
 # JEG-1604: Cloudflare answers Python's default User-Agent with 403 (error code 1010). Name the monitor honestly.
 REQUEST_HEADERS = {"User-Agent": "fantasy-tools-monitor/1.0", "Cache-Control": "no-cache"}
 
@@ -316,7 +321,7 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="do not write to Supabase")
     ap.add_argument("--await-published", type=Path, default=None, metavar="DIR",
                     help="first wait for the served copies to reach the artifacts this run published in DIR")
-    ap.add_argument("--await-timeout-minutes", type=float, default=25.0)
+    ap.add_argument("--await-timeout-minutes", type=float, default=AWAIT_TIMEOUT_MINUTES)
     ap.add_argument("--await-interval-seconds", type=float, default=60.0)
     ap.add_argument("--result-json", type=Path, default=None, metavar="PATH",
                     help="also write the freshness and publication-arrival outcome as JSON")
