@@ -46,6 +46,8 @@ Read `README.md` and `registry.json` in this folder first. A registry entry attr
 | Test | Symptom | Status |
 | --- | --- | --- |
 | `tests.test_values_zero_override` | `Page.goto` timeout on `networkidle` | Fixed: waits for readiness (61a3da59, JEG-1535) |
+| `tests.test_v2_desktop_menu_render` | `Page.goto` timeout on `networkidle` for a step that only changes the hash, right after Methodology (it loads an iframe) | Fixed in JEG-2231: such a step waits for `load`. Cause: `docs/claude-log/2026-12-25-jeg2231-menu-load.md` |
+| `tests.test_v2_phone_rank_overflow_render` | same, at `#writing/research` | Open: same cause (JEG-2231) |
 | `tests.test_entry_pages` | `networkidle` waits (6 sites) can outlast the timeout on a loaded runner | Open: switch to `domcontentloaded` plus readiness |
 | 44 px tap-target checks (`a.v2-srclink` at 43.0px, fieldnotes targets) | sub-pixel heights under 44 at some widths | Real by the test's rule, not a flake: check the CSS |
 | `tests.test_v2_chart_fit_render` | 60 s `wait_for_function` timeout | Not a flake: stale `/v2/` harness, fixed in JEG-1546 |

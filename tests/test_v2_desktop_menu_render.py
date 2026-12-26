@@ -115,7 +115,7 @@ def run_checks(css=None, js=None) -> list[str]:
             page.route("**/v2/v2.css*", lambda route: route.fulfill(status=200, content_type="text/css", body=css))
         if js is not None:
             page.route("**/v2/v2.js*", lambda route: route.fulfill(status=200, content_type="text/javascript", body=js))
-        page.goto(base + hash_, wait_until="load")  # JEG-2231: "load" not "networkidle"; the page keeps fetching JSON after DOMContentLoaded; TradeValueV2 below is the real ready signal
+        page.goto(base + hash_, wait_until="networkidle")
         page.wait_for_function("() => window.TradeValueV2", timeout=40000)
         page.wait_for_timeout(250)
         return page
@@ -187,8 +187,8 @@ def run_checks(css=None, js=None) -> list[str]:
                 page.mouse.click(size[0] - 8, size[1] - 8)
                 if page.evaluate(STATE)["expanded"] != "false":
                     errors.append(f"{tag}: a tap outside did not close the menu")
-                # Customize opens the sources dialog.
-                page.goto(base + "#player-values", wait_until="load")  # JEG-2231
+                # Customize opens the sources dialog. Only the hash changes, so the wait is "load": see DEEP_LINKS below.
+                page.goto(base + "#player-values", wait_until="load")
                 page.wait_for_function("() => window.TradeValueV2", timeout=40000)
                 page.wait_for_timeout(250)
                 page.click("#v2NavToggle")
@@ -201,8 +201,11 @@ def run_checks(css=None, js=None) -> list[str]:
             # Deep links (one size: routing does not depend on width).
             page = open_page(browser, base, SIZES[0], "")
             for hash_, (key, name) in DEEP_LINKS.items():
-                page.goto(base + hash_, wait_until="load")  # JEG-2231
-                page.reload(wait_until="load")  # JEG-2231
+                # JEG-2231: "load", not "networkidle", for a step that only changes the hash. Methodology starts an
+                # iframe; that cancels Playwright's network-idle mark on the page, and if the page fetched anything
+                # after it first went idle (a slow machine) the mark never returns and the next hash step times out.
+                page.goto(base + hash_, wait_until="load")
+                page.reload(wait_until="networkidle")
                 page.wait_for_function("() => window.TradeValueV2", timeout=40000)
                 page.wait_for_timeout(200)
                 s = page.evaluate(STATE)
