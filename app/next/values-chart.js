@@ -296,8 +296,9 @@ document.querySelectorAll('.segmented [data-count]').forEach(b=>b.onclick=()=>{d
 $('head').addEventListener('click',e=>{const b=e.target.closest('.sort');if(b){sortKey=b.dataset.key;renderTable();const nb=$('head').querySelector('[data-key="'+sortKey+'"]');if(nb)nb.focus()}});
 let rw=0;addEventListener('resize',()=>{const w=chart.parentElement.clientWidth;if((w<600)!==(rw<600)){rw=w;render()}});
 /* JEG-2215: `ranks` is the range the reader chose. The inputs show it cut to the players that a search or a filter leaves,
-   so the range is back when the search is cleared. The end of a short list means the end of the list, not that number. */
-const lastRank=v=>v>=+$('high').max?Math.max(v,countHigh()):v;
+   so the range is back when the search is cleared. The end of a short list is not a number of its own: a range that already
+   reaches it stays as it was, a shorter one goes to the count that is switched on. */
+const lastRank=v=>{const end=+$('high').max;return v<end?v:ranks[1]>=end?ranks[1]:Math.max(end,countHigh())};
 function setRanks(a,b){ranks=[Math.min(a,b),lastRank(Math.max(a,b))]}
 function syncRanks(total){const m=total||+$('high').max,[lo,hi]=ranks.map(v=>Math.min(v,m));
  [['low',lo],['low-number',lo],['high',hi],['high-number',hi]].forEach(([id,v])=>{$(id).max=m;$(id).value=v});return [lo,hi]}

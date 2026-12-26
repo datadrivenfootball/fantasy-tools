@@ -14,6 +14,25 @@ LIVE = "() => document.body.classList.contains('values-live') && !!window.DDFVal
 RANGE = """() => ['low', 'low-number', 'high', 'high-number'].map(i => +document.getElementById(i).value)
   .concat(document.querySelectorAll('#vchart .values-hit').length)"""
 
+# A last name that 7 to 20 players with a value share, fewer than the 25 on show at the start. The chart also lists the ones
+# without a value, whatever the range is, so the number of players on it is not checked during this search.
+SHARED = """() => { const box = document.getElementById('search'), high = document.getElementById('high');
+  const names = [...new Set(DDFValues.D.map(p => p.n.split(' ')[1]).filter(Boolean))];
+  const search = text => { box.value = text; box.dispatchEvent(new Event('input', {bubbles: true})); return +high.max; };
+  const found = names.find(n => { const hits = search(n); return hits >= 7 && hits <= 20; });
+  const hits = search(found); search(''); return [found, hits]; }"""
+
+
+def drag_over_the_chart(page):
+    page.locator("#vchart").scroll_into_view_if_needed()
+    box = page.locator("#vchart").bounding_box()
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + 2, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, y)
+    page.mouse.move(box["x"] + box["width"] - 2, y)
+    page.mouse.up()
+
 
 def check_range(test, page):
     """The steps of a reader. Every one draws the page at once, so nothing here waits."""
@@ -26,6 +45,7 @@ def check_range(test, page):
     quarterbacks = page.evaluate("DDFValues.D.filter(p => p.pos === 'QB').length")
 
     shows(1, 25, "at the start")
+    text, hits = page.evaluate(SHARED)
     page.fill("#search", name)
     shows(1, 1, "one player found")
     page.fill("#search", "")
@@ -37,6 +57,22 @@ def check_range(test, page):
     shows(1, 1, "one player found")
     page.fill("#search", "")
     shows(5, 12, "the reader's own range, after the search")
+
+    # The whole of a short list is not a number: the reader's own last rank stays, past the 25 that are switched on or below.
+    for last in (40, hits + 1):
+        page.fill("#high-number", str(last))
+        page.fill("#search", text)
+        test.assertEqual(page.evaluate(RANGE)[:4], [5, 5, hits, hits], "the reader's range, cut to the players found")
+        drag_over_the_chart(page)
+        test.assertEqual(page.evaluate(RANGE)[:4], [5, 5, hits, hits], "dragged over the whole chart")
+        page.fill("#search", "")
+        shows(5, last, "the reader's own range, after the drag")
+        page.press("#high", "ArrowLeft")
+        shows(5, last - 1, "it can still be made smaller")
+        page.fill("#search", text)
+        page.press("#high", "ArrowLeft")
+        page.fill("#search", "")
+        shows(5, hits - 1, "made smaller during the search")
     page.click("#reset")
     shows(1, 25, "reset")
 

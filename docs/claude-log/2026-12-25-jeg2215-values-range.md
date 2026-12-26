@@ -10,7 +10,10 @@ left; every way to change the range (the number and slider controls, the count b
 
 - The reader's own range comes back too, for example 5 to 12.
 - A range chosen while a filter is on is kept when the filter goes.
-- The last rank set to the end of a short list means "to the end": without the filter, at least the count that is switched on shows.
+- The last rank set to the end of a short list is not a number of its own. A range that already reaches the end of that list stays as
+  it was (5 to 40, a search with 9 hits, a drag over the whole chart: still 5 to 40; the first version made it 5 to 25). A range
+  that was shorter goes to the count that is switched on.
+- Any rank below the end of the list is taken as it is, so a range can always be made smaller, during the search and after it.
 - The same holds for "Rank by", where a source lists fewer players.
 
 ## Verified (check named)
@@ -24,7 +27,11 @@ left; every way to change the range (the number and slider controls, the count b
   ("no priced player has both CBS and FantasyCalc numbers this week"). All four pass on the gate's pinned snapshot, and so do
   the new tests, `test_public_site_render`, the full-screen chart, phone and player-search tests.
 
+- Second round, same two tests: ranges 5 to 40 and 5 to one more than the hits, a search, a drag over the whole chart, the search
+  cleared, then the range made smaller after and during the search. On `315784690` they fail with 5 to 25 instead of 5 to 40.
+- Second round: all 60 modules again on today's data, the same four fail, and those four pass on the gate's snapshot together with the new tests and `test_public_site_render`. The new tests passed five times in a row.
+
 ## Claimed, not confirmed
 
-- Zoom on the full-screen chart: its own test passes; zoom together with a search was not tried.
+- Zoom on the full-screen chart: its own test passes; zoom together with a search is JEG-2227 (older, not changed here).
 - The full gate was not run. `test_live_page_synthetic` skips on this machine.
