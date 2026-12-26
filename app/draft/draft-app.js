@@ -899,10 +899,10 @@
         }).join(" · ") + "</span>" : "";
         h += "<tr><td>" + pos + perStr + '</td><td class="r num">' + (room != null ? room + "%" : "–") +
           '</td><td class="r num">' + (mkt != null ? mkt + "%" : "–") +
-          '</td><td class="r num">' + (gap != null ? (gap > 0 ? "+" : "") + gap : "–") + "</td></tr>";
+          '</td><td class="r num">' + (gap != null ? (gap > 0 ? "+" : gap < 0 ? "\u2212" : "") + Math.abs(gap) : "–") + "</td></tr>";
       });
       h += "</tbody></table></div>" +
-        '<p class="small muted">Share of skill-player money (QB, RB, WR, TE only) by position. Room: what the room paid; market: what the market prices. Gap in percentage points.</p>';
+        '<p class="small muted">Share of the money spent on QB, RB, WR and TE, at the ranks compared below.</p>';
     }
     h += '<div class="tw"><table id="tend-table"><thead><tr><th>Position and rank</th><th class="r">Paid vs market</th><th class="r">Past sales</th>' +
       '<th class="r">Prior</th><th class="r">This draft</th><th class="r">Heat now</th><th class="r">From history</th></tr></thead><tbody>';

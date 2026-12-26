@@ -291,9 +291,10 @@
     SKILL.forEach(function (p) { totalPaid += pr.byPos[p].paid; totalMarket += pr.byPos[p].market; });
     var pos = {};
     SKILL.forEach(function (p) {
+      // null, never 0, when no sale was compared at this position
       pos[p] = {
-        room: totalPaid > 0 ? pr.byPos[p].paid / totalPaid : null,
-        market: totalMarket > 0 ? pr.byPos[p].market / totalMarket : null
+        room: (totalPaid > 0 && pr.byPos[p].n > 0) ? pr.byPos[p].paid / totalPaid : null,
+        market: (totalMarket > 0 && pr.byPos[p].n > 0) ? pr.byPos[p].market / totalMarket : null
       };
     });
     // per-draft: sum paid across all bands for each (draft, position)
@@ -308,7 +309,8 @@
       SKILL.forEach(function (p) {
         var paidJ = 0;
         pr.bands[p].forEach(function (b) { paidJ += b.per[j].paid; });
-        pj.pos[p] = totJ > 0 ? paidJ / totJ : null;
+        // null when this draft had no compared sale at the position
+        pj.pos[p] = (totJ > 0 && paidJ > 0) ? paidJ / totJ : null;
       });
       per.push(pj);
     }

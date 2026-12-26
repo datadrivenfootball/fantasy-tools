@@ -195,9 +195,9 @@ class TendenciesPage(unittest.TestCase):
                 # room and market are percentages
                 self.assertTrue(row["room"].endswith("%"), row)
                 self.assertTrue(row["market"].endswith("%"), row)
-                # gap is a signed integer or 0
+                # gap: "+" or unicode minus "−" (U+2212) or nothing, then digits
                 g = row["gap"]
-                self.assertRegex(g, r"^[+-]?\d+$", row)
+                self.assertRegex(g, r"^[+\u2212-]?\d+$", row)
         # room percentages sum to 100 (rounded integers)
         total = sum(int(r["room"].rstrip("%")) for r in rows)
         self.assertAlmostEqual(total, 100, delta=2)
