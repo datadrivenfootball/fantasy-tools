@@ -96,18 +96,19 @@
     return Math.max(0, settle(before - after));
   }
   // Kickers and defenses the league requires are not offered as drops (dropping the only kicker leaves a slot empty);
-  // a surplus one is. shape.K / shape.DST (the engine's slots) set how many are required.
-  function isRequiredSpecial(row, roster, shape) {
+  // a surplus one is. shape.K / shape.DST (the engine's slots) set how many are required. One on IR or taxi (offSpot) cannot
+  // fill the slot, so he does not make the active one surplus (JEG-1867).
+  function isRequiredSpecial(row, roster, shape, offSpot) {
     if (!isNotEvaluated(row)) return false;
     const group = row.pos === "K" ? "K" : "DST";
     const need = (shape && shape[group]) || 0;
-    const have = roster.filter(r => isNotEvaluated(r) && (r.pos === "K" ? "K" : "DST") === group).length;
+    const have = roster.filter(r => isNotEvaluated(r) && !(offSpot && offSpot.has(keyOf(r))) && (r.pos === "K" ? "K" : "DST") === group).length;
     return have <= need;
   }
   // Drop candidates, best first: lowest marginal value; then a kicker / defense; then lower DDF Value, lower market value, name.
   // offSpot (optional): a Set of the keys that hold no roster spot (IR, taxi). Dropping one frees nothing, so none is offered (JEG-2196).
   function dropRanking(roster, shape, key, weights, offSpot) {
-    const list = roster.filter(r => !isRequiredSpecial(r, roster, shape) && !(offSpot && offSpot.has(keyOf(r))))
+    const list = roster.filter(r => !isRequiredSpecial(r, roster, shape, offSpot) && !(offSpot && offSpot.has(keyOf(r))))
       .map(row => ({row, marginal: marginalValue(roster, row, shape, key, weights)}));
     // In a view other than DDF Value, a player that view cannot price (no value there) is not offered as a drop while a priced player is.
     const unpriced = r => key !== OUR_KEY && !isNotEvaluated(r) && viewValueOf(r, key) === null;

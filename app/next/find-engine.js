@@ -26,9 +26,12 @@
  *   openSpots(cur, me, shape) JEG-1759: the roster spots my team really has free (league-held rosters cap the settings' size,
  *                          more strictly when cur.sizeKnown is false, JEG-2167)
  *   pickups(ctx, mineEntries, candEntries, token, open?) -> TradeValueWaivers.evaluateAll output (+ dd, roster entries)
+ *   teamPickups(ctx, team, candEntries, token, open, includeKDef) JEG-1867: {all, shown, onlyKDef}: pickups for a team, with
+ *                          kickers and defenses left out of the drops unless included (see below)
  *   pickupsByBasis(results, basis, min) JEG-1648: the pickups listed under Starter gain / Bench gain / Both (see below)
  *   pickupsLoosened(results, basis, min) JEG-1759: pickupsByBasis, loosened step by step when it lists nothing
- *   entriesOf(team)        DDF.league team -> waivers-style entries [{key, name, pos, team, offSpot?}] (offSpot: on IR or taxi)
+ *   entriesOf(team, withLines?) DDF.league team -> waivers-style entries [{key, name, pos, team, offSpot?}] (offSpot: on IR or taxi;
+ *                          withLines: also a pasted team's kicker and defense lines)
  *   rowsOf(team)           DDF.league team -> engine rows (priced players only)
  */
 (function () {
@@ -90,15 +93,18 @@
   function offSpotKeys(teams) {
     return [].concat.apply([], (teams || []).map(function (t) { return (t.offSpot || []).filter(function (p) { return !p.unpriced; }).map(function (p) { return String(p.key); }); })).sort();
   }
-  function entriesOf(team) {
+  // withLines (JEG-1867): also the kicker and defense lines a pasted league keeps apart (team.kdef, ddf-league.js); a saved
+  // league has them among its players already.
+  function entriesOf(team, withLines) {
     var off = (team && team.offSpot) || [];
-    return (team ? team.players : []).map(function (p) {
+    var out = (team ? team.players : []).map(function (p) {
       var e = !p.unpriced ? {key: p.key, name: p.n, pos: p.pos, team: p.team || ""}
         : p.pos === "K" || p.pos === "DEF" || p.pos === "DST" ? {key: "x:" + p.pos + ":" + p.name, name: p.name, pos: p.pos, team: ""}
           : null;   // a name that matched no player: not on the evaluated roster, never a 0
       if (e && off.indexOf(p) >= 0) e.offSpot = true;
       return e;
     }).filter(Boolean);
+    return withLines && team && team.kdef ? out.concat(team.kdef) : out;
   }
 
   // One partner, searched the way the live league search searches a pairing. mine / theirs: engine rows (whole rosters).
@@ -269,6 +275,24 @@
     return out;
   }
 
+  // JEG-1867 (Jeremy, 2026-12-05: "Don't start waiver recommendations with trading out defenses and kickers, but you can have a
+  // toggle to include them noting we aren't evaluating their value yet"). A kicker or defense past the league's slots is worth 0
+  // here, so it wins every tie for the drop. Hiding those pickups would hide them all on a full roster, so the drop itself passes
+  // over kickers and defenses: marked offSpot, like a player on IR, they are never offered and the next player is.
+  //   shown     the pickups to list: includeKDef lets a spare kicker or defense be the drop
+  //   all       the pickups as before this rule, for the trade search's waiver comparison: the box never changes a trade
+  //   onlyKDef  nothing is shown, because a kicker or defense is the only player who could be dropped
+  function teamPickups(ctx, team, candEntries, token, open, includeKDef) {
+    var special = function (e) { return F().isNotEvaluated(e); };
+    var valued = function (out) { return out.results.some(function (r) { return finite(r.starterDelta); }); };
+    var entries = entriesOf(team), withLines = entriesOf(team, true);
+    var run = function (list) { return pickups(ctx, list, candEntries, token, open); };
+    var all = run(entries), full = function () { return withLines.length > entries.length ? run(withLines) : all; };
+    if (includeKDef) return {all: all, shown: full(), onlyKDef: false};
+    var shown = entries.some(special) ? run(entries.map(function (e) { return special(e) ? Object.assign({}, e, {offSpot: true}) : e; })) : all;
+    return {all: all, shown: shown, onlyKDef: !valued(shown) && valued(full())};
+  }
+
   // JEG-1648 (Max Logan's beta request): choose what a pickup's gain is measured against. No value math: both numbers are
   // the Waivers evaluation's own, computed with the drop it suggests (the bench player he replaces).
   //   starter  starterDelta, the change to your starting lineup (the default, as before)
@@ -322,4 +346,5 @@
     classify: classify, group: group, waiverAlternative: waiverAlternative, WAIVER_SHARE: WAIVER_SHARE, pickups: pickups, openSpots: openSpots, pickupsByBasis: pickupsByBasis, pickupsLoosened: pickupsLoosened, filterWords: filterWords, BASES: BASES, entriesOf: entriesOf, rowsOf: rowsOf, shown: shown, finite: finite,
     chartAgreement: chartAgreement, meetsChartMin: meetsChartMin};
   DDF.find.offSpotKeys = offSpotKeys;   // JEG-2200
+  DDF.find.teamPickups = teamPickups;   // JEG-1867
 })();

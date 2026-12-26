@@ -136,6 +136,20 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - The JEG-1539 swap dropped the K/DEF steppers; JEG-1632 restored them on settings.html. Link format: `settings.kdef: [k, def]` in the JSON body, written only when not [1, 1] (absent = 1 and 1), so old links and 1/1 leagues keep their exact token. `DDF.link.kdefSlots(settings)` -> `{K, DST}` is the one mapping; every adapter (ddf-league.js toEngine, ddf-engine.js chat league, connect-entry.js, legacy-routes.js, team.html) uses it. Sleeper imports `K` and `DEF` roster positions.
 - A whole league's settings (a link) with no kdef means 1 K and 1 DEF, so a link league resets K/DST; a partial engine apply without K/DST leaves them alone.
 
+## Kickers and defenses in waiver pickups (2026-12-26, JEG-1867)
+
+- They are never an add: only players with a DDF Value are judged. They could be the drop: one past the league's K / DST slots
+  is worth 0, so it wins every tie in `v2/waivers.js dropRanking`. Hiding those pickups after the ranking hides all of them on
+  a full roster, so the drop itself has to pass over kickers and defenses.
+- `DDF.find.teamPickups` (`app/next/find-engine.js`) does that for find.html and waivers.html by marking them `offSpot`, the
+  same mark as IR, unless the page's box is checked. `DDF.find.pickups` itself has no such rule, so
+  Team's best move (`ddf-opportunity.js`) still counts a spare kicker or defense as the drop. It shows a gain and no name.
+- "Past the league's slots" counts active players only (`isRequiredSpecial`): a second kicker on IR cannot fill the slot, so
+  the active one is still needed.
+- Where they are held: a saved league or a link has them among `team.players`; a pasted league keeps them in
+  `team.unmatched`, and `team.kdef` (`ddf-league.js`) lists the ones that hold a spot, read only when the box is checked.
+- The trade search's waiver comparison reads `teamPickups().all`, the pickups as before this rule, so the box changes no trade.
+
 ## Open roster spots: who holds one, and who gave the roster size (2026-12-24, JEG-1759 / JEG-2167 / JEG-2141)
 - `DDF.find.openSpots` (`app/next/find-engine.js`) = roster size less the lines my team holds. `team.notHeld`
   (`ddf-league.js`) takes out IR and taxi players and kicker lines read twice. Nothing else on a page reads `slot`: values,

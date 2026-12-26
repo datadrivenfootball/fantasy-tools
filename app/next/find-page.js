@@ -15,7 +15,7 @@
   var SOURCE_WORD = {link: "From your chat", pasted: "Pasted", saved: "Saved league"};
   var FIT_WORD = {natural: "Natural fit", neutral: "Partner neutral", force: "Force fit", unjudged: "Fit not judged"};
   var HEAVY_PARTNERS = 5;
-  var S = {pageSize: 10, sig: "", groups: [], partners: [], notes: [], pick: {}, token: 0, pickups: null, running: false, cur: null};
+  var S = {pageSize: 10, sig: "", groups: [], partners: [], notes: [], pick: {}, token: 0, pickups: null, running: false, cur: null, jump: null};
   var shown = function (n) { return DDF.find.shown(n); };
   var keyOf = function (r) { return String(r.player_key); };
   var names = function (rows) { return rows.map(function (r) { return r.name; }).join(", "); };
@@ -112,6 +112,26 @@
     $("sec-natural").hidden = blocked() || !$("show-natural").checked;
     $("sec-neutral").hidden = blocked() || !$("show-neutral").checked;
     $("sec-waivers").hidden = off || !$("see-waivers").checked;
+    $("jump-row").hidden = off;   // JEG-1867: no league or no team, so there is no section to jump to
+  }
+  // JEG-1867: "We should also have a button so the page just scrolls to the waivers." It turns the Waiver pickups box back on if
+  // it is off, opens the section, and puts the focus on its heading, so the next Tab is the section's first control. A first or
+  // running search still has to draw its trades above the section, so finish() goes there once more, unless the reader has
+  // clicked, scrolled or moved the focus since. After that nothing holds the page.
+  function toWaivers(smooth) { $("sec-waivers").scrollIntoView({block: "start", behavior: smooth ? "smooth" : "auto"}); }
+  function waiversHead() { return $("sec-waivers").querySelector("summary"); }
+  function jumpToWaivers() {
+    var searching = S.running || !S.sig;
+    if (!$("see-waivers").checked) $("see-waivers").click();
+    $("sec-waivers").open = true;
+    waiversHead().focus({preventScroll: true});
+    toWaivers(!searching && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    S.jump = searching ? {y: window.scrollY, top: waiversHead().getBoundingClientRect().top} : null;
+  }
+  // A note drawn above moves either the scroll position or the heading, never both; a scroll moves both.
+  function stillAtWaivers() {
+    return Boolean(S.jump) && document.activeElement === waiversHead()
+      && (Math.abs(window.scrollY - S.jump.y) < 2 || Math.abs(waiversHead().getBoundingClientRect().top - S.jump.top) < 2);
   }
   function showFromFit() { var f = $("fit").value; $("show-natural").checked = f === "all" || f === "natural"; $("show-neutral").checked = f === "all" || f === "neutral"; }
   function fitFromShow() {
@@ -133,9 +153,9 @@
     /*<private>*/setTheirs();/*</private>*/
     fillContext(cur);
     updateBasisText();
-    if (!cur) { flags("noleague"); S.groups = []; S.pickups = null; S.partners = []; return finish(); }
+    if (!cur) { flags("noleague"); S.groups = []; S.pickups = S.pickupsAll = null; S.partners = []; return finish(); }
     var me = DDF.league.myTeam();
-    if (!me) { flags("noteam"); S.groups = []; S.pickups = null; S.partners = []; return finish(); }
+    if (!me) { flags("noteam"); S.groups = []; S.pickups = S.pickupsAll = null; S.partners = []; return finish(); }
     var ctx = DDF.find.context();
     if (!ctx) return;
     /*<private>*/S.chartTotal = ctx.gate.length;/*</private>*/
@@ -177,7 +197,13 @@
     S.groups = groups; S.notes = notes; S.partners = list;
     finish();
   }
-  function finish() { $("search-status").textContent = statusText(); render(); }
+  function finish() {
+    var again = stillAtWaivers();
+    S.jump = null;
+    $("search-status").textContent = statusText();
+    render();
+    if (again) toWaivers(false);
+  }
   // Option A (Jeremy 2026-11-18): one analyst chart on hold, so an analyst-chart valuation uses the other two. Said in
   // plain words wherever that valuation is picked; nothing when it is not (DDF on both sides reads no analyst chart).
   /*<private>*/var usesAnalyst = function () { var B = basis(); return B.yv === "Market" || B.tv === "Market"; };
@@ -407,7 +433,8 @@
     var av = available(cur);
     S.available = av;
     document.querySelector(".flag-waivers").hidden = av.entries.length > 0;
-    S.pickups = av.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), av.entries, basis().yv, DDF.find.openSpots(cur, me, ctx.shape)) : null;   // JEG-1759
+    var got = av.entries.length ? DDF.find.teamPickups(ctx, me, av.entries, basis().yv, DDF.find.openSpots(cur, me, ctx.shape), $("pickup-kdef").checked) : null;   // JEG-1759, JEG-1867
+    S.pickups = got && got.shown; S.pickupsAll = got && got.all; S.onlyKDef = Boolean(got && got.onlyKDef);
   }
   var gainOf = function (r) { return Math.round(r.starterDelta * 10) / 10; };
   // JEG-1572: the pickups that improve your starters (the cards below), handed to the trade search as the waiver alternative.
@@ -415,7 +442,7 @@
     // A list typed on waivers.html is only checked against your roster: a player on any team here is not available.
     var rostered = new Set();
     ((S.cur && S.cur.teams) || []).forEach(function (t) { DDF.find.rowsOf(t).forEach(function (r) { rostered.add(keyOf(r)); }); });
-    return (S.pickups ? S.pickups.results : []).filter(function (r) { return r.starterDelta !== null && gainOf(r) > 0 && !rostered.has(keyOf(r.candidate)); })
+    return (S.pickupsAll ? S.pickupsAll.results : []).filter(function (r) { return r.starterDelta !== null && gainOf(r) > 0 && !rostered.has(keyOf(r.candidate)); })
       .map(function (r) { return {row: r.candidate, starterDelta: r.starterDelta}; });
   }
   function renderPickups() {
@@ -444,6 +471,7 @@
     }).join("");
     var none = !S.pickups ? "" : !res.length ? (gb === "starter" ? "No available player improves your starters right now."
       : gb === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.") : "";
+    if (none && S.onlyKDef) none = "The only players you could drop are kickers and defenses. Check “Include kickers and defenses” to include them.";   // JEG-1867
     /*<private>*/if (none && yoursOff()) none = notAvailable(B.you) + " this week, so pickups can’t be judged.";/*</private>*/
     var loosenedText = picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(gb, min) + ". " : "";
     note.textContent = loosenedText + (below.length && min > 0
@@ -517,6 +545,10 @@
     $("minimum-gain").addEventListener("change", renderPickups);
     $("see-waivers").addEventListener("change", function () { applyShow(); renderPickups(); });
     $("pickup-basis").addEventListener("change", renderPickups);
+    // JEG-1867: only the pickups are judged again; the trades do not change.
+    $("pickup-kdef").addEventListener("change", function () { var me = S.cur && DDF.league.myTeam(); if (me && S.ctx) { runPickups(S.cur, me, S.ctx); renderPickups(); } });
+    $("jump-waivers").addEventListener("click", jumpToWaivers);
+    window.addEventListener("click", function () { S.jump = null; }, true);   // runs before the button's own
     $("apply").addEventListener("click", function () { document.querySelector(".find-constraints").open = false; $("constraint-note").textContent = ""; run(false); });
     $("reset").addEventListener("click", function () {
       document.querySelectorAll(".size").forEach(function (x) { x.checked = S.defaultSizes.split(",").indexOf(x.value) >= 0; });
