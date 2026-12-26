@@ -39,7 +39,8 @@ and have the same weakness (JEG-1772).
 
 ### Verified (check named)
 - `tests/test_security_approvals.py` and `HiddenIssuesTest` in `tests/test_monitor_alerts.py`: fail on main's code, pass
-  here. The tests added after the first review fail on `e8a2bec91`. Breaking the new code in 28 ways makes them fail each time.
+  here. The tests added after the first review fail on `e8a2bec91`, except
+  the one that an unreadable list opens nothing, which already held. Breaking the new code in 28 ways makes them fail each time.
 - `monitor_alerts.py --dry-run` on the published summary of 2026-12-26 07:28 UTC: no security alert, the view is printed as
   approved, the three source alerts stay.
 - The new issue reading against GitHub, read only: 634 issues from the list and the same 634 from the search.
