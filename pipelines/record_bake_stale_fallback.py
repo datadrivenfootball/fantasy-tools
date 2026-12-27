@@ -19,6 +19,10 @@ page reads it from there):
                  and restart the 24 h clock, potentially clearing a real amber.
                  The check runs every 6 h, so one skipped observation is safe.
 
+The CSV compared is the one on main, not the one in the job's checkout: a run that
+baked the newest CSV and then failed, was paused or was handed to another attempt
+has it on disk only, and the site keeps the older one (JEG-2148).
+
 An anchor date newer than Supabase's latest is recorded as ok: the CSV was
 freshly baked and is ahead of the sync; that is not a stale-fallback state.
 
@@ -32,7 +36,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
+import subprocess
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -42,17 +49,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Reuse the pure-Python comparison from check_espn_bake_csv so the two checks
 # can't drift apart.  supabase_rows uses sbclient (env-shimmed to gh_sbclient.py
 # in rebuild-chain.yml) so there is no extra import at module load time.
-from check_espn_bake_csv import content_problems, supabase_rows  # noqa: E402
+from check_espn_bake_csv import content_problems, supabase_latest_vintage, supabase_rows  # noqa: E402
 import nfl_week  # noqa: E402
 from lib import final_week  # noqa: E402
+from lib.timestamps import parse_iso_timestamp  # noqa: E402
+from projection_identity import espn_saved_at  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ESPN_CSV = ROOT / "data" / "inputs" / "espn_projections.csv"
+ESPN_CSV = "data/inputs/espn_projections.csv"
 CHECK_ID = "rebuild_chain_bake_stale_fallback"
 RAN_OUTCOMES = ("success", "failure")
 
 
 # ---------------------------------------------------------------- helpers
+
+def _main_csv(folder: Path) -> Path:
+    """The ESPN CSV on main, copied into folder. When it can't be read the path does not exist (unknown)."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, timeout=120,
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    path = folder / "espn_projections.csv"
+    try:
+        # If this fails, origin/main is what the publish step last fetched or pushed: never newer than main.
+        git("fetch", "-q", "origin", "main")
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"::warning title=bake-stale-fallback::main not fetched ({type(exc).__name__})")
+    shown = git("show", f"origin/main:{ESPN_CSV}")
+    if shown.returncode == 0:
+        path.write_bytes(shown.stdout)
+    else:
+        print("::warning title=bake-stale-fallback::could not read the ESPN CSV on main")
+    return path
+
 
 def _anchor_date(espn_csv: Path) -> Optional[str]:
     """Return the unanimous espn_snapshot_date from the committed ESPN CSV,
@@ -70,25 +98,20 @@ def _anchor_date(espn_csv: Path) -> Optional[str]:
 def _supabase_latest() -> Optional[str]:
     """Latest espn_snapshot_date in Supabase's espn_season_projections table."""
     try:
-        import sbclient  # noqa: PLC0415 - env-shimmed client
-        rows = sbclient.get_all(
-            "espn_season_projections",
-            "?select=espn_snapshot_date&order=espn_snapshot_date.desc&limit=1",
-        )
-        return str(rows[0]["espn_snapshot_date"]) if rows else None
+        return supabase_latest_vintage()  # skips rows without a date (JEG-2148)
     except Exception as exc:  # noqa: BLE001
         print(f"::warning title=bake-stale-fallback::could not read Supabase latest ESPN date: {exc}")
         return None
 
 
-def _days_stale(anchor: str, latest: str) -> int:
-    """Days by which anchor trails latest (0 when equal or anchor is newer)."""
+def _days_stale(anchor: Optional[str], latest: Optional[str]) -> Optional[int]:
+    """Days by which anchor trails latest (0 when equal or anchor is newer), None when a date can't be read."""
     try:
         a = date.fromisoformat(anchor)
         b = date.fromisoformat(latest)
         return max(0, (b - a).days)
-    except ValueError:
-        return 0
+    except (TypeError, ValueError):
+        return None
 
 
 def _csv_rows(espn_csv: Path) -> Optional[list]:
@@ -150,9 +173,9 @@ def build_payload(anchor_date: Optional[str], latest_date: Optional[str], owner:
     An anchor date newer than latest_date is recorded as ok (freshly baked, ahead
     of the sync; not a stale-fallback state).
     """
-    if not anchor_date or not latest_date:
-        return None  # unknown: CSV or Supabase date unreadable
     days = _days_stale(anchor_date, latest_date)
+    if days is None:
+        return None  # unknown: CSV or Supabase date missing or unreadable
     if days > 0:
         error_code = f"STALE_FALLBACK_ESPN:anchor={anchor_date},latest={latest_date},days={days}"
         return {"p_check_id": CHECK_ID, "p_ok": False, "p_content_ok": False,
@@ -175,9 +198,9 @@ def stale_fallback_entry(anchor_date: Optional[str], latest_date: Optional[str],
 
     numbers_ok follows the same convention as build_payload (JEG-2146).
     """
-    if not anchor_date or not latest_date:
-        return None
     days = _days_stale(anchor_date, latest_date)
+    if days is None:
+        return None
     if days > 0:
         return {"source": "espn", "anchor_date": anchor_date,
                 "latest_date": latest_date, "days_stale": days}
@@ -189,11 +212,31 @@ def stale_fallback_entry(anchor_date: Optional[str], latest_date: Optional[str],
 
 # ---------------------------------------------------------------- main
 
+def _read(espn_csv: Path) -> tuple[Optional[str], Optional[str], Optional[bool]]:
+    """(anchor date, latest date, numbers match) for build_payload."""
+    anchor, latest = _anchor_date(espn_csv), _supabase_latest()
+    if final_week.is_final():
+        saved_at = espn_saved_at()
+        if not saved_at:
+            return anchor, None, None  # unknown
+        if parse_iso_timestamp(saved_at) >= final_week.cutoff():
+            # JEG-2109: from the season's cutoff on the committed CSV is the input on purpose, so a later save is no
+            # reason to call it stale. One that was already behind at the cutoff stays named, by its date.
+            cutoff_day = nfl_week.today_ny(final_week.cutoff()).isoformat()
+            return anchor, cutoff_day if _days_stale(cutoff_day, latest) else latest, True
+        # The newest save is from before the cutoff: it is the final one, and main must hold it (JEG-2148).
+
+    # When anchor date and Supabase date match, also compare the committed CSV's
+    # numbers against Supabase.  A same-date refusal (numbers differ) means the
+    # committed CSV is out of date even though the date stamp is current (JEG-2146).
+    return anchor, latest, _numbers_match(espn_csv, latest) if anchor and anchor == latest else None
+
+
 def run(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--owner", required=True, help="workflow file, e.g. rebuild-chain.yml")
     ap.add_argument("--chain-outcome", required=True, help="steps.chain.outcome")
-    ap.add_argument("--espn-csv", type=Path, default=DEFAULT_ESPN_CSV)
+    ap.add_argument("--espn-csv", type=Path, help="default: the CSV on main")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -201,40 +244,28 @@ def run(argv=None) -> int:
         print(f"chain outcome {args.chain_outcome!r}: stale-fallback check not recorded")
         return 0
 
-    anchor = _anchor_date(args.espn_csv)
-    latest = _supabase_latest()
-
-    # When anchor date and Supabase date match, also compare the committed CSV's
-    # numbers against Supabase.  A same-date refusal (numbers differ) means the
-    # committed CSV is out of date even though the date stamp is current (JEG-2146).
-    numbers_ok: Optional[bool] = None
-    if final_week.is_final():
-        # JEG-2109: from the season's cutoff on the committed CSV is the input on purpose, so a later save is no
-        # reason to call it stale. One that was already behind at the cutoff stays named, by its date.
-        latest = latest and min(latest, nfl_week.today_ny(final_week.cutoff()).isoformat())
-        numbers_ok = True
-    elif anchor and latest and anchor == latest:
-        numbers_ok = _numbers_match(args.espn_csv, latest)
+    with tempfile.TemporaryDirectory() as tmp:
+        anchor, latest, numbers_ok = _read(args.espn_csv or _main_csv(Path(tmp)))
 
     payload = build_payload(anchor, latest, args.owner, numbers_ok=numbers_ok)
     entry = stale_fallback_entry(anchor, latest, numbers_ok=numbers_ok)
 
     if payload is None:
         print("::warning title=bake-stale-fallback::check skipped: "
-              "could not determine whether the ESPN anchor is current; "
+              "could not determine whether the ESPN CSV on main is current; "
               "previous status stands")
         return 0
 
     if entry:
         if entry.get("numbers_differ"):
-            print(f"::warning title=bake-stale-fallback::ESPN baked from committed anchor "
-                  f"dated {anchor}; numbers differ from the latest data")
+            print(f"::warning title=bake-stale-fallback::the ESPN CSV on main is "
+                  f"dated {anchor}; its numbers differ from the latest data")
         else:
-            print(f"::warning title=bake-stale-fallback::ESPN baked from "
-                  f"data/inputs/espn_projections.csv dated {anchor}; Supabase's latest ESPN "
+            print(f"::warning title=bake-stale-fallback::{ESPN_CSV} on main "
+                  f"is dated {anchor}; Supabase's latest ESPN "
                   f"snapshot is {latest} ({entry['days_stale']} days newer)")
     else:
-        print(f"ESPN bake input {anchor} vs Supabase latest {latest}: not stale")
+        print(f"ESPN CSV on main {anchor} vs Supabase latest {latest}: not stale")
 
     line = (f"{CHECK_ID}: ok={payload['p_ok']} "
             f"{payload['p_error_code'] or ''}").rstrip()

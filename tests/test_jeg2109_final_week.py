@@ -329,14 +329,44 @@ class Bake(Clock):
         self.assertEqual(self.decide(THU_NIGHT, new, old, "2026-12-31T12:41:00+00:00"), ("new.csv", "true"))
         self.assertEqual(self.decide(SUNDAY, self.csv("x.csv", 300), new, "2026-12-31T12:41:00+00:00"), ("new.csv", "false"))
 
+    def stale_bake(self, moment, committed, latest, saved_at, numbers=None):
+        """What the stale-bake check records: its error code, "ok", or "unknown" when it records nothing."""
+        said = []
+        self.clock(moment)
+        with mock.patch.multiple(final_week, STATE_PATH=self.path), \
+                mock.patch.multiple(fallback, _supabase_latest=lambda: latest, espn_saved_at=lambda: saved_at, _numbers_match=lambda *a: numbers), \
+                mock.patch.dict("sys.modules", {"gh_sbclient": mock.Mock(rpc=lambda name, payload: said.append(payload))}), \
+                mock.patch("sys.stdout", io.StringIO()):
+            fallback.main(["--owner", "t", "--chain-outcome", "success", "--espn-csv", str(self.csv("c.csv", 1, committed))])
+        return (said[0]["p_error_code"] or "ok") if said else "unknown"
+
     def test_the_stale_bake_check_after_the_cutoff(self):
-        for committed, code in (("2026-12-31", None), ("2026-12-28", "STALE_FALLBACK_ESPN:anchor=2026-12-28,latest=2026-12-31,days=3")):
-            said = []
-            self.clock(TUESDAY)
-            with mock.patch.object(fallback, "_supabase_latest", lambda: "2027-01-05"), \
-                    mock.patch.object(fallback, "build_payload", lambda *a, _f=fallback.build_payload, **k: said.append(_f(*a, **k)) or said[-1]):
-                fallback.run(["--owner", "t", "--chain-outcome", "success", "--dry-run", "--espn-csv", str(self.csv("c.csv", 1, committed))])
-            self.assertEqual(said[0]["p_error_code"], code)
+        later = "2027-01-05T12:41:00+00:00"
+        self.assertEqual(self.stale_bake(TUESDAY, "2026-12-31", "2027-01-05", later), "ok")
+        self.assertEqual(self.stale_bake(TUESDAY, "2026-12-28", "2027-01-05", later),
+                         "STALE_FALLBACK_ESPN:anchor=2026-12-28,latest=2026-12-31,days=3")
+        # What the ESPN job saves from then on is main's own CSV again (keep_final), whatever its date.
+        for moment in LATER:
+            for day in ("2026-12-31", "2026-12-30"):
+                self.assertEqual(self.stale_bake(moment, day, day, "2027-01-01T02:00:00+00:00"), "ok", (moment, day))
+
+    def test_a_save_from_before_the_cutoff_must_have_reached_main(self):
+        thursday = "2026-12-31T23:30:00+00:00"        # 17:30 Central
+        for moment in LATER:
+            self.assertEqual(self.stale_bake(moment, "2026-12-31", "2026-12-31", thursday, numbers=True), "ok", moment)
+            self.assertEqual(self.stale_bake(moment, "2026-12-31", "2026-12-31", thursday, numbers=False),
+                             "STALE_FALLBACK_ESPN:anchor=2026-12-31,numbers_differ=true", moment)
+            self.assertEqual(self.stale_bake(moment, "2026-12-30", "2026-12-31", thursday),
+                             "STALE_FALLBACK_ESPN:anchor=2026-12-30,latest=2026-12-31,days=1", moment)
+        self.assertEqual(self.stale_bake(SUNDAY, "2026-12-31", "2026-12-31", None, numbers=True), "unknown")
+        for latest in (None, "None", "soon"):
+            for saved in (thursday, "2027-01-05T12:41:00+00:00"):
+                self.assertEqual(self.stale_bake(TUESDAY, "2026-12-31", latest, saved, numbers=True), "unknown", (latest, saved))
+
+    def test_a_final_source_nothing_new_arrives_for_raises_no_stale_bake_alert(self):
+        check = {"check_id": fallback.CHECK_ID, "last_ok_at": "2026-12-31T23:50:00+00:00", "obs_ok": True, "obs_error_code": None}
+        for state in ("healthy", "missed"):
+            self.assertEqual(monitor_alerts.stale_bake_fallback_alerts({"checks": [{**check, "state": state}]}, AFTER), [])
 
     def test_the_age_of_players_json_stops_at_the_cutoff(self):
         for made, color in (("2026-12-31", "green"), ("2026-12-25", "red")):
