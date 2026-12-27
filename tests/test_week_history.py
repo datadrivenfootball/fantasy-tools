@@ -79,6 +79,7 @@ DIST = ROOT / "dist"
 WIDGET = ROOT / "app" / "trade-value-chart" / "assets" / "curve-widget.js"
 BIJAN = 217
 DELTAS = {}  # source -> Bijan Robinson Δ at Full PPR / 12 (printed by the test)
+BLANK_CHECKED = set()  # series with no week view, checked to be priced nowhere (stale_shown)
 ZERO_ONLY = {}  # series -> players priced 0.0 on one side only (printed)
 UNMATCHED = {}  # base source -> why its served inputs match no saved week (warned)
 WEEK_STATE = {}  # the default week view the page resolved (JEG-1177; getWeekState)
@@ -640,9 +641,17 @@ ESPN_PRIOR = """async ([keys, week]) => {
   const c = window.TradeValueCurveControls;
   (""" + SET_WEEK + """)(c, week);
   c.setScoring('ppr'); c.setTeams(12);
+  const at = async (k, w) => {
+    const r = Number.isInteger(week) ? await c.getWeekValues(k, w) : {};
+    return r.available ? r.values : null;
+  };
+  // Players two sets of values disagree on (one side missing counts); null when a set is missing.
+  const differ = (a, b) => a && b && [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter(id => !(Math.abs(a[id] - b[id]) <= 1e-9)).length;
   const out = {};
   for (const k of keys) {
     const r = await c.getPriorWeek(k);
+    const [weekBefore, ownWeek] = [await at(k, week - 1), await at(k, week)];
     let changed = 0, shown = 0;
     c.getAllRows().forEach(row => {
       const now = row.values[k], before = r.values?.[row.player_key];
@@ -650,7 +659,8 @@ ESPN_PRIOR = """async ([keys, week]) => {
       if (now != null && before != null && Math.abs(now - before) > 1e-9) changed += 1;
     });
     out[k] = {available: r.available, reason: r.reason || null, week: r.week, priorWeek: r.priorWeek,
-              n: r.values ? Object.keys(r.values).length : 0, shown, changed, values: k === 'espn' ? r.values : null};
+              n: r.values ? Object.keys(r.values).length : 0, shown, changed,
+              offPrior: differ(r.values, weekBefore), offServed: differ(r.values, ownWeek), values: k === 'espn' ? r.values : null};
   }
   return out;
 }"""
@@ -836,11 +846,18 @@ def unmatched_prior(series, res):
     return []
 
 
-def recorded_window_change(index, served, held):
+def recorded_window_change(index, served, state=None):
     """JEG-2109: why the history index says Week `served` shows no change (a projection that counts ended its average at
-    another NFL week the week before), or None. A projection counts when it is not held and serves that week."""
-    counted = [p for p in H.PROJECTION_FIELDS
-               if p not in held and ((index.get("served") or {}).get(p) or {}).get("week") == served]
+    another NFL week the week before), or None. state: the page's getWeekState(); without it, Week `served` has a view.
+
+    A projection counts (it is in I, VP-1) in the week view the series is read in: the view of the week it serves, else
+    the default one. It is in I there when it serves that week, or a later one and that week is saved (JEG-2116: a chart
+    still on Week 16 is compared with projections already on Week 17). A held one counts too (VP-1, held sources)."""
+    view = served if not state or has_view(state, served) else state.get("week")
+    saved = (index["weeks"].get(str(view)) or {}).get("sources", {})
+    weeks = {p: ((index.get("served") or {}).get(p) or {}).get("week") for p in H.PROJECTION_FIELDS}
+    counted = [p for p, week in weeks.items()
+               if isinstance(week, int) and (week == view or (week > view and p in saved))]
     return H.window_change_reason(index, served, counted)
 
 
@@ -916,6 +933,7 @@ def collect(overrides=None):
     expected, failures = {}, []
     fixture_override = (overrides or {}).get(FIXTURE_ASSET)
     UNMATCHED.clear()
+    BLANK_CHECKED.clear()
     for source in H.PUBLISHED:
         served = served_week(index, source, UNMATCHED)
         if served and source in (index["weeks"].get(str(served - 1)) or {}).get("sources", {}):
@@ -960,7 +978,7 @@ def collect(overrides=None):
             for source, week in expected.items():
                 native = _saved_natives(source, week, index)
                 got = prior[source]["prior"]
-                changed = recorded_window_change(index, week + 1, held)
+                changed = recorded_window_change(index, week + 1, WEEK_STATE)
                 if changed:
                     failures += blank_prior(source, got, week + 1, changed)
                     continue
@@ -1010,7 +1028,7 @@ def collect(overrides=None):
                 if served is None:
                     failures += unmatched_prior(source, res)
                     continue
-                changed = recorded_window_change(index, served, held)
+                changed = recorded_window_change(index, served, WEEK_STATE)
                 if changed:
                     if source.split("_")[0] in index["weeks"].get(str(served - 1), {}).get("sources", {}):
                         failures += blank_prior(source, res, served, changed)
@@ -1021,6 +1039,13 @@ def collect(overrides=None):
                     continue
                 if res["priorWeek"] != served - 1 or res["n"] == 0:
                     failures.append(f"{source}: prior week {res['priorWeek']} with {res['n']} values")
+                # JEG-2116: whatever label it carries, it is the week before's
+                # values, and not the served week's.
+                if res["offPrior"] != 0:
+                    failures.append(f"{source}: prior week is not the saved Week {served - 1} "
+                                    f"({res['offPrior']} players differ)")
+                if not res["offServed"]:
+                    failures.append(f"{source}: prior week is the served Week {served}, or Week {served} is not priced")
                 # JEG-1910: with no week view the row is blank (stale_shown checks
                 # it), so there is no current value to tell the prior week from.
                 if no_view_week(source) is not None and res["shown"] == 0:
@@ -1052,6 +1077,7 @@ def collect(overrides=None):
                 elif res["zeroOnly"]:
                     ZERO_ONLY[source] = res["zeroOnly"]
             failures += stale_shown(page, no_view)
+            BLANK_CHECKED.update(no_view)
             failures += [f"page error: {e}" for e in errors]
             page.close()
         finally:
@@ -1276,6 +1302,32 @@ def write_replay_history(overrides, dest):
             (Path(dest) / Path(path).name).write_text(body, encoding="utf-8")
 
 
+def slugs_by_key(fixture):
+    slugs = {}
+    for slug, key in sorted((fixture.get("player_keys") or {}).items()):
+        slugs.setdefault(int(key), slug)
+    return slugs
+
+
+def serve_saved_week(index, fixture, source, week, entry, slug_of, corrupt=False):
+    """Make a replay's chart serve exactly `entry`, its saved Week `week`, with no hold."""
+    index["served"][source] = {"week": week, "version": "snapshot", "fingerprint": entry["fingerprint"],
+                               "label_week": week}
+    section = fixture["sources"][source]
+    section["week_designated"] = section["content_vintage"] = f"Week {week}"
+    for field in ("validationHold", "promotionHold"):
+        section.pop(field, None)
+    for scoring, prefix in SCORING_PREFIX.items():
+        natives = {slug_of[int(k)]: v for k, v in entry["natives"][scoring].items() if int(k) in slug_of}
+        if corrupt:
+            slug = slug_of.get(BIJAN) or sorted(natives)[0]
+            natives[slug] = natives[slug] * 1.07
+        combos = [k for k in section["combos"] if k.startswith(f"{prefix}_12")]
+        assert combos, f"{source} has no {prefix} 12-team combo"
+        for combo in combos:
+            section["combos"][combo]["native"] = dict(natives)
+
+
 def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, fixture=None,
                          keep_holds=False, pin_newest=()):
     """JEG-1177 sentinel: replay a week transition from committed data. The
@@ -1311,9 +1363,7 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
     index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
     fixture = (json.loads(json.dumps(fixture)) if fixture is not None
                else json.loads((DIST / FIXTURE_ASSET).read_text(encoding="utf-8")))
-    slug_of = {}
-    for slug, key in sorted((fixture.get("player_keys") or {}).items()):
-        slug_of.setdefault(int(key), slug)
+    slug_of = slugs_by_key(fixture)
     docs = {}
     for key in pin_newest:
         served = index["served"].get(key)
@@ -1350,24 +1400,31 @@ def transition_overrides(lagging=("cbs", "usatoday"), week=None, corrupt=None, f
         raise ReplayPremiseUnavailable(why)
     for src in lagging:
         entry = slide_history(index, docs, src, week)
-        index["served"][src] = {"week": week, "version": "snapshot", "fingerprint": entry["fingerprint"],
-                                "label_week": week}
-        section = fixture["sources"][src]
-        section["week_designated"] = section["content_vintage"] = f"Week {week}"
-        for field in ("validationHold", "promotionHold"):
-            section.pop(field, None)
-        for scoring, prefix in SCORING_PREFIX.items():
-            natives = {slug_of[int(k)]: v for k, v in entry["natives"][scoring].items() if int(k) in slug_of}
-            if src == corrupt:
-                slug = slug_of.get(BIJAN) or sorted(natives)[0]
-                natives[slug] = natives[slug] * 1.07
-            combos = [k for k in section["combos"] if k.startswith(f"{prefix}_12")]
-            assert combos, f"{src} has no {prefix} 12-team combo"
-            for combo in combos:
-                section["combos"][combo]["native"] = dict(natives)
+        serve_saved_week(index, fixture, src, week, entry, slug_of, corrupt=src == corrupt)
     return {"assets/history/index.json": json.dumps(index),
             **{f"assets/history/week-{at}.json": json.dumps(doc) for at, doc in docs.items()},
             FIXTURE_ASSET: json.dumps(fixture, separators=(",", ":"))}
+
+
+def late_overrides(late):
+    """JEG-2116: the built data with the `late` charts weeks late and nothing held, whatever the data itself holds: each
+    serves its last saved week the page has no view for (two or more before the newest week any other source serves).
+    Real saved weeks at their real numbers, so it can be built from any data with a few weeks of history, the PR gate's
+    pinned copy included. Returns (overrides, {chart: the week it serves})."""
+    index = json.loads((DIST / "assets" / "history" / "index.json").read_text(encoding="utf-8"))
+    fixture = without_holds(json.loads((DIST / FIXTURE_ASSET).read_text(encoding="utf-8")))
+    slug_of, weeks = slugs_by_key(fixture), {}
+    newest = max(rec["week"] for key, rec in index["served"].items()
+                 if key not in late and isinstance(rec.get("week"), int))
+    for source in late:
+        saved = {int(w) for w, rec in index["weeks"].items() if source in rec["sources"]}
+        weeks[source] = max(w for w in saved if w <= newest - 2 and w - 1 in saved)
+        for w in saved:
+            if w > weeks[source]:
+                del index["weeks"][str(w)]["sources"][source]   # a late chart has nothing saved since
+        serve_saved_week(index, fixture, source, weeks[source], _week(weeks[source])["sources"][source], slug_of)
+    return {"assets/history/index.json": json.dumps(index),
+            FIXTURE_ASSET: json.dumps(fixture, separators=(",", ":"))}, weeks
 
 
 class ReplayEntriesTest(unittest.TestCase):
@@ -1417,6 +1474,71 @@ class ReplayEntriesTest(unittest.TestCase):
         self.assertIn("still on Week 12", stale_shown(Page(691), ["fantasypros"])[0])
 
 
+class WindowChangeCountsTest(unittest.TestCase):
+    """JEG-2116, hermetic: which projections make a recorded window change blank a series' prior week."""
+
+    STATE = {"week": 17, "weeks": [17, 16]}
+
+    def reason(self, espn, week=16, state=STATE, saved=True):
+        index = {"served": {"espn": {"week": espn}, "fantasycalc": {"week": 16}},
+                 "weeks": {str(w): {"sources": {"espn": {}} if saved else {}} for w in (12, 15, 16, 17)},
+                 "window_changes": {str(week): {"espn": {"from": 18, "to": 17}}}}
+        return recorded_window_change(index, week, state)
+
+    def test_who_counts(self):
+        self.assertIn("Week 16", self.reason(16))
+        self.assertIn("Week 16", self.reason(17), "ESPN moved on; a chart still on Week 16 is priced with its saved copy")
+        self.assertIsNone(self.reason(17, saved=False), "nothing of ESPN's to price in the Week 16 view")
+        self.assertIsNone(self.reason(15), "ESPN is not in the Week 16 view yet")
+        self.assertIsNone(self.reason(None), "ESPN's served inputs match no saved week")
+        self.assertIn("Week 12", self.reason(17, week=12), "no Week 12 view: read in the default one, with ESPN in it")
+        self.assertIsNone(self.reason(15, week=12), "no Week 12 view, and ESPN is not in the default one")
+
+
+class LateChartsTest(unittest.TestCase):
+    """JEG-2116: charts that are weeks late, built from saved weeks so the checks run on any data. On the PR gate's
+    pinned copy no chart is far enough behind to have no week view, and on live data such a chart is usually held, so
+    neither looked at one. With every chart late, no published chart is on the newest week."""
+
+    EDITORIAL = ("usatoday", "fantasypros", "cbs")
+
+    def broken(self, old, new):
+        widget = WIDGET.read_text(encoding="utf-8")
+        self.assertEqual(widget.count(old), 1, old)
+        return {"assets/curve-widget.js": widget.replace(old, new)}
+
+    def test_late_charts_are_blank_and_keep_their_own_prior_week(self):
+        for late in (self.EDITORIAL, H.PUBLISHED):
+            with self.subTest(late=late):
+                overrides, weeks = late_overrides(late)
+                self.assertEqual(collect(overrides), [])
+                self.assertEqual({k: no_view_week(k) for k in late}, weeks, WEEK_STATE)
+                self.assertEqual(BLANK_CHECKED, {f"{k}{end}" for k in late for end in ("", "_adjusted")
+                                                 if f"{k}{end}" in served_sources(set())})
+
+    def test_one_late_chart_priced_anywhere_is_caught(self):
+        overrides, _ = late_overrides(H.PUBLISHED)
+        for chart in H.PUBLISHED:
+            with self.subTest(chart):
+                failures = collect({**overrides, **self.broken(
+                    "if (weekView && Number.isInteger(served) && served !== weekView.week) {",
+                    f'if (weekView && key !== "{chart}" && Number.isInteger(served) && served !== weekView.week) {{')})
+                stale = [f for f in failures if "with no week view, but the page prices it" in f]
+                self.assertEqual({f.split(":")[0].split("_")[0] for f in stale}, {chart}, failures[:3])
+
+    def test_a_wrong_prior_week_under_the_right_label_is_caught(self):
+        overrides = without_window_changes(late_overrides(H.PUBLISHED)[0])
+        answer = "return priorWeekSync(source, week, viewMode);"
+        for name, week, said in (("the served week", "found.served.week", "prior week is the served Week"),
+                                 ("two weeks before", "found.served.week - 2", "prior week is not the saved Week")):
+            with self.subTest(name):
+                failures = collect({**overrides, **self.broken(
+                    answer, 'if (source.endsWith("_adjusted")) return {...priorWeekSync(source, week, viewMode), '
+                            f"values: (await getWeekValues(source, {week})).values}}; {answer}")})
+                self.assertEqual({f.split(":")[0] for f in failures if said in f},
+                                 {f"{k}_adjusted" for k in H.PUBLISHED}, failures[:3])
+
+
 class WeekTransitionSentinelTest(unittest.TestCase):
     """JEG-1175 / JEG-1177: chain runs 40546427066 and 40555873437 failed
     post-rebuild validation ("cbs served week != chart", "usatoday served week
@@ -1436,6 +1558,29 @@ class WeekTransitionSentinelTest(unittest.TestCase):
         self.assertEqual(WEEK_STATE.get("weeks"), [n, n - 1], WEEK_STATE)
         self.assertEqual(WEEK_STATE["views"][str(n)]["missing_sources"], ["cbs", "usatoday"], WEEK_STATE)
         self.assertEqual(WEEK_STATE["views"][str(n - 1)]["missing_sources"], [], WEEK_STATE)
+
+    def test_a_window_change_counts_for_the_charts_a_week_behind(self):
+        """JEG-2116: the projections are on the newest week and the record is on the week before, the one the late charts
+        serve. The page prices those charts beside the projections' saved copy of that week, so it blanks their prior
+        week too. A red hold on ESPN changes nothing: held, it still counts (VP-1, held sources)."""
+        overrides = transition_overrides()
+        index = json.loads(overrides["assets/history/index.json"])
+        lag = newest_week() - 1
+        index["window_changes"] = {str(lag): {"espn": {"from": 18, "to": 17}}}
+        overrides["assets/history/index.json"] = json.dumps(index)
+        fixture = json.loads(overrides[FIXTURE_ASSET])
+        fixture["sources"]["espn"]["validationHold"] = {"reason": "test", "hold_level": "red", "root": "espn"}
+        held = {**overrides, FIXTURE_ASSET: json.dumps(fixture, separators=(",", ":"))}
+        call = "const windowChange = windowChangeReason(served.week, "
+        widget = WIDGET.read_text(encoding="utf-8")
+        self.assertEqual(widget.count(call), 1)
+        shown = {"assets/curve-widget.js": widget.replace(call, call.replace("= ", "= null && "))}
+        for name, serve in (("ESPN open", overrides), ("ESPN held", held)):
+            with self.subTest(name):
+                self.assertEqual(collect(serve), [])
+                failures = collect({**serve, **shown})
+                caught = {f.split(":")[0] for f in failures if "the index records a window change" in f}
+                self.assertLessEqual({"cbs", "usatoday", "cbs_adjusted", "usatoday_adjusted"}, caught, failures[:3])
 
     def test_corrupted_single_source_file_still_fails(self):
         failures = collect(transition_overrides(corrupt="cbs"))
@@ -1479,12 +1624,19 @@ class WeekTransitionSentinelTest(unittest.TestCase):
         report = vc.compare(engine["settings"], reference)
         bad = {k: a["examples"][:2] for k, a in report["series"].items() if a["mismatches"]}
         self.assertEqual(bad, {})
+        # Every source on the newest week (or past it) counts, every one behind it is out and named. JEG-2116: not
+        # FantasyCalc by name, which can be a week behind the projections itself.
+        served = {k: rec["week"] for k, rec in json.loads(overrides["assets/history/index.json"])["served"].items()
+                  if isinstance(rec.get("week"), int)}
+        self.assertEqual((served["cbs"], served["usatoday"]), (lag, lag))
         for sid, r in reference.items():
-            self.assertNotIn("cbs", r["composite_inputs"], sid)
-            self.assertNotIn("usatoday", r["composite_inputs"], sid)
-            self.assertIn("fantasycalc", r["composite_inputs"], sid)
-            self.assertTrue(r["composite_excluded"]["cbs"].startswith(f"not yet published for Week {newest_week()}"),
-                            sid)
+            for source, week in served.items():
+                if week > lag:
+                    self.assertIn(source, r["composite_inputs"], sid)
+                    continue
+                self.assertNotIn(source, r["composite_inputs"], sid)
+                self.assertTrue(r["composite_excluded"][source].startswith(f"not yet published for Week {lag + 1}"),
+                                f"{sid} {source}: {r['composite_excluded'][source]}")
 
 
 class FixtureTodayPinTest(unittest.TestCase):
@@ -1498,7 +1650,7 @@ class FixtureTodayPinTest(unittest.TestCase):
         fails when built_at is in a newer week than the data.  Writes a
         temporary fixture with a future built_at, calls _fixture_today on
         it, and verifies the pin is in the data's week."""
-        from nfl_week import content_week, content_week_start, section_content_week
+        from nfl_week import REGULAR_SEASON_WEEKS, content_week, content_week_start, section_content_week
         from datetime import date as _date, timedelta
         fixture_path = DIST / FIXTURE_ASSET
         fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
@@ -1507,6 +1659,9 @@ class FixtureTodayPinTest(unittest.TestCase):
         if not data_weeks:
             self.skipTest("no dated source sections")
         data_week = max(data_weeks)
+        if data_week == REGULAR_SEASON_WEEKS:   # JEG-2116: no week follows it, so stand on the week before
+            data_week -= 1
+            fixture["sources"] = {"fantasycalc": {"week_designated": f"Week {data_week}"}}
         original = fixture_path.read_text(encoding="utf-8")
         try:
             # Simulate a built_at one week ahead of the data.
