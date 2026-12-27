@@ -1888,11 +1888,16 @@ def page_behind_copy(source: str, final: final_week.FinalWeek, rows: list[dict],
                      previous: dict | None) -> tuple[set[int] | None, datetime | None]:
     """(verified_keys, acked_at) for stage_projection_chart after the cutoff (JEG-2109). The publisher is no longer
     read, so the kept copy counts as verified: a page built before that copy was saved is waiting for its deploy
-    (amber), a later page that differs is wrong (red). A page the last pulse already found wrong stays so."""
+    (amber), a later page that differs is wrong (red). A page the last pulse already found wrong stays so.
+    A page made after the cutoff comes from the kept copy and is never waiting, even when a section whose numbers did
+    not change keeps its old build time."""
     was = previous or {}
     known_wrong = ((was.get("stages") or {}).get("stored_vs_chart") or {}).get("status") == "red" and (
         (was.get("hold") or {}).get("measured_built_at") == measured_built_at(site_doc, source))
-    return None if known_wrong else {int(r["player_key"]) for r in rows}, final.saved_at(source)
+    kept_at, page_at = final.saved_at(source), parse_ts((site_doc or {}).get("built_at"))
+    if known_wrong or not kept_at or (page_at and page_at >= final.cutoff):
+        return None, None
+    return {int(r["player_key"]) for r in rows}, kept_at
 
 
 def verified_copy(source: str, copy_id: str | None) -> dict | None:

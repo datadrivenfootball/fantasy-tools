@@ -521,9 +521,9 @@ class Checks(Clock):
                 self.assertRegex(entry["failure_reason"], r"\b7 ?d")     # its age at the cutoff, not growing with the winter
                 self.assertEqual(len(alerts), 1, (source, moment))
 
-    def pulse(self, source, moment, previous=None, wrong=None, hold=None, store_until=None, page=None, built="2027-01-06T00:00:00+00:00"):
+    def pulse(self, source, moment, previous=None, wrong=None, hold=None, store_until=None, page=None, built="2027-01-06T00:00:00+00:00", page_built=None):
         """The pulse's result for a source whose chart shows the kept rows (`wrong`: one player's chart number is off), or
-        a `page` with other numbers ({player key: rate}). built: when the page's section was made."""
+        a `page` with other numbers ({player key: rate}). built: when the page's section was made; page_built: the page."""
         players = [{"player_key": k, "id": str(k), "full_name": n, "position": p, "active": True, "team_id": None}
                    for k, (n, p, _) in MEN.items()]
         keys = {n.lower(): k for k, (n, _, _) in MEN.items()}
@@ -534,7 +534,7 @@ class Checks(Clock):
                               for c in fp.SITE_COMBO.values()}}
         if hold:
             section["validationHold"] = hold
-        self.site_doc = {"player_keys": keys, "sources": {source: section}}
+        self.site_doc = {"built_at": page_built or built, "player_keys": keys, "sources": {source: section}}
         with mock.patch.object(importer, "fixture_pos_team", lambda: {k: (v[1], v[2]) for k, v in MEN.items()}), \
                 mock.patch.object(final_week, "STATE_PATH", self.path), \
                 self.espn(), \
@@ -605,6 +605,11 @@ class Checks(Clock):
             # Built after the kept save, and still not equal to it: wrong. So is a page the last pulse had found wrong.
             wrong = self.pulse(source, THU_NIGHT, good, page=page, built=after)
             self.assertEqual((self.reds(wrong), wrong["hold"]["hold_level"]), (["stored_vs_chart"], "red"), source)
+            same = self.pulse(source, THU_NIGHT, good, page=page, built=before, page_built=after)      # its section was not made again
+            self.assertEqual(self.reds(same), ["stored_vs_chart"], source)
+            # The save landed while the page's build ran: the page is stamped later and still does not have it.
+            during = self.pulse(source, THU_NIGHT, good, page=page, built=before, page_built="2026-12-31T23:40:00+00:00")
+            self.assertEqual(self.reds(during), [], source)
             known = {"stages": {**good["stages"], "stored_vs_chart": {"status": "red", "summary": "x"}}, "hold": {"measured_built_at": before}}
             self.assertEqual(self.reds(self.pulse(source, THU_NIGHT, known, page=page, built=before)), ["stored_vs_chart"], source)
             known["hold"]["measured_built_at"] = "2026-12-31T16:00:00+00:00"          # it judged the page before this one
