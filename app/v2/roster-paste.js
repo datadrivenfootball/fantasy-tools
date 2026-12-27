@@ -1709,6 +1709,7 @@
 
   // A team can be called what a roster slot is ("SF", "K", "Bench"). With its record on the line, or as the line right over
   // the record (a "@handle" may sit between), it is the team: no page prints a record on a slot (JEG-2251).
+  // Nor on a player: "Josh Allen (5-1)" is a team called that.
   function slotTeamName(line) {
     var t = cleanTeamName(line);
     return isSlotLabel(t) || /^(taxi|res|reserve|na)$/i.test(t);
@@ -1719,7 +1720,7 @@
       var t = lines[i].trim();
       if (!t) continue;
       var m = t.match(RECORD_INLINE_RE);
-      if (m && (plausibleTeamName(m[1], index) || slotTeamName(m[1]))) { heads.push({line: i, name: cleanTeamName(m[1])}); continue; }
+      if (m && (plausibleTeamName(m[1], index) || slotTeamName(m[1]) || (/\)$/.test(t) && lineIsPlayer(cleanTeamName(m[1]), index)))) { heads.push({line: i, name: cleanTeamName(m[1])}); continue; }
       if (RECORD_ALONE_RE.test(t)) {
         // The name is the nearest plain line above (skipping a "@handle" or manager line on Sleeper).
         for (var j = i - 1, seenLines = 0, right = true; j >= 0 && seenLines < 3; j--) {

@@ -181,7 +181,7 @@
   function pricedLines(raw, rows, p) {
     var held = {};
     (rows || []).forEach(function (x) { var k = p.normName(x.name); if (k) held[k] = 1; });
-    return raw.split(/\r?\n/).map(function (l) { return l.replace(/^[\s#*•·-]+/, "").trim(); }).filter(function (l) { return l && held[p.normName(l)]; });
+    return raw.split(/\r?\n/).map(function (l) { return l.replace(/(New |No new )?Player Notes?|Video Forecast/gi, " ").replace(/^[\s#*•·-]+/, "").trim(); }).filter(function (l) { return l && held[p.normName(l)]; });
   }
   function teamNames(raw, r, opts, look, rows) {
     var p = P(), first = r ? r.parse(raw, {players: opts.table, priced: p ? pricedLines(raw, rows, p) : []}) : {teams: [], strategy: "none"};

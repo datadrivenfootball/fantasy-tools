@@ -1,9 +1,10 @@
-"""JEG-2251 and JEG-2252 on connect.html: a team called "SF" or "K" keeps its roster, and a priced player the player table
-lacks stays on his team.
+"""JEG-2251, JEG-2252 and JEG-2260 on connect.html: a team called "SF" or "K" keeps its roster, a priced player the player
+table lacks stays on his team, and a Yahoo roster's defense above the bench is not a team.
 
-Before, both teams were lost with their players, and the player's line started a team of its own. The players are chosen by
+Before, both teams were lost with their players, and the player's line and the defense's each started a team of its own. The players are chosen by
 rule from the build under test, and the test takes one of them out of the page's player table, so no published data can change
-a result. The reader's rules for each line are in tests/test_team_names_paste.js.
+a result. The reader's rules for each line are in tests/test_team_names_paste.js and
+tests/test_defense_above_bench_paste.mjs.
 """
 from __future__ import annotations
 
@@ -47,8 +48,8 @@ class TeamNamesPasteTest(unittest.TestCase):
             raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
         cls.addClassCleanup(cls.browser.close)
 
-    def check(self, names, late=False):
-        """Paste four teams of six; late: the page's player table lacks the third player of the first team."""
+    def check(self, names, late=False, yahoo=False):
+        """Paste four teams of six; yahoo: its cells ("Tb - RB") and a defense above the bench; late: the page's player table lacks the third player of the first team."""
         page = self.browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
         self.addCleanup(page.close)
         errors = []
@@ -64,13 +65,17 @@ class TeamNamesPasteTest(unittest.TestCase):
         for t, name in enumerate(names):
             lines.append(f"{name} ({5 - t}-{1 + t})")
             for k, p in enumerate(teams[t]):
-                lines += [p["pos"] if k < 4 else "BN", p["name"], f"{p['pos']} - {p['team']}"]
+                if yahoo and k == 4:
+                    nick, code = (("Chiefs", "Kc"), ("Jets", "Nyj"), ("Ravens", "Bal"), ("Broncos", "Den"))[t]
+                    lines += ["DEF", nick, f"{code} - DEF"]
+                cell = f"{p['team'].capitalize()} - {p['pos']}" if yahoo else f"{p['pos']} - {p['team']}"
+                lines += [p["pos"] if k < 4 else "BN", p["name"], cell]
         page.fill("#rosters", "\n".join(lines))
         page.click("#recognize-button")
         page.wait_for_selector("#recognized:not([hidden])", timeout=30000)
         kept = page.evaluate("() => JSON.parse(sessionStorage.getItem('ddf:pasted')).teams")
         self.assertEqual([[t["name"], sorted(p["name"] for p in t["players"])] for t in kept], [[n, sorted(p["name"] for p in team)] for n, team in zip(names, teams)])
-        self.assertIn("4 teams and 24 players", page.text_content("#recognition-summary"))
+        self.assertIn(f"4 teams and {28 if yahoo else 24} players", page.text_content("#recognition-summary"))
         self.assertEqual(errors, [])
 
     def test_teams_called_sf_and_k(self):
@@ -78,6 +83,9 @@ class TeamNamesPasteTest(unittest.TestCase):
 
     def test_a_priced_player_the_table_lacks(self):
         self.check(["Alpha Dogs", "Beta Blockers", "Gamma Rays", "Delta Force"], late=True)
+
+    def test_a_yahoo_defense_above_the_bench(self):
+        self.check(["Alpha Dogs", "Beta Blockers", "Gamma Rays", "Delta Force"], yahoo=True)
 
 
 if __name__ == "__main__":

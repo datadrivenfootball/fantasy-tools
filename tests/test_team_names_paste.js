@@ -38,10 +38,12 @@ const RECORDS = Object.keys(HEAD).slice(0, 4), MARKED = Object.keys(HEAD).slice(
 const ROW = {"slot, name, position": (s, p) => [s, p.name, `${p.pos} - ${p.team}`], "slot, name, team": (s, p) => [s, p.name, `${p.team} ${p.pos}`], "name, slot": (s, p) => [p.name, s],
   "slot, name": (s, p) => [s, p.name], "name, team": (s, p) => [p.name, `${p.team} - ${p.pos}`], "one line": (s, p) => [`${s} ${p.name} ${p.team}`], "names only": (s, p) => [p.name]};
 const NAMES = ["Alpha Dogs", "Beta Blockers", "Gamma Rays", "Delta Force"];
-function page(head, row, {name, at = 1, flex = "FLEX", him} = {}) {
+// small: the team called `name` and the one before it have three players each
+function page(head, row, {name, at = 1, flex = "FLEX", him, small} = {}) {
   const names = NAMES.map((n, t) => (name && t === at ? name : n)), slots = ["", "", "", flex, "BN", "BN"];
   const teams = names.map((_, t) => slots.map((_, k) => POOL[t + k * 4]));
   if (him) teams[0].splice(2, 1, him);
+  if (small) [at - 1, at].forEach(t => { teams[t].length = 3; });
   return {names, text: names.map((n, t) => HEAD[head](n, t).concat(...teams[t].map((p, k) => ROW[row](slots[k] || p.pos, p))).join("\n")).join("\n"),
     want: names.map((n, t) => [n, teams[t].map(p => p.name).sort()])};
 }
@@ -68,8 +70,8 @@ test("a slot's name within a team's name, in a heading; SF and OP over a table",
 });
 
 test("\"SF\" as a slot label is a slot, also when a team is called SF", () => {
-  const rows = ["slot, name, position", "slot, name, team", "name, slot", "slot, name"];
-  each(Object.keys(HEAD), rows, (h, r, msg) => { reads(page(h, r, {flex: "SF"}), msg); reads(page(h, r, {flex: "SF", name: "SF"}), "a team SF: " + msg); });
+  const rows = ["slot, name, position", "slot, name, team", "name, slot", "slot, name", "one line"];
+  each(Object.keys(HEAD), rows, (h, r, msg) => { reads(page(h, r, {flex: "SF"}), msg); reads(page(h, r, {flex: "SF"}), "no table: " + msg, {}); reads(page(h, r, {flex: "SF", name: "SF"}), "a team SF: " + msg); });
 });
 
 test("\"KC - RB\" is a player's team, not the team called KC", () => {
@@ -92,6 +94,38 @@ test("a team that has such a player's name, or its words, is still read", () => 
     reads(page(h, r, {name: him.name}), `${him.name}: ${msg}`);
     if (h !== "nothing" || r !== "names only") reads(page(h, r, {name: him.name.replace(" Jr.", "") + " Time", him}), `${him.name} Time: ${msg}`);
   }));
+});
+
+test("a team with a player's name and its record beside it is a team, whether or not the table holds him", () => {
+  each(["a record beside it", "a record and a table"], Object.keys(ROW), (h, r, msg) => [LATE[0].name, POOL[40].name].forEach(name => reads(page(h, r, {name}), `${name}: ${msg}`)));
+});
+
+test("a team with a priced player's name and no mark, where the other teams are marked, is still a team", () => {
+  const without = (h, r, opts) => {
+    const p = page(h, r, Object.assign({at: 2}, opts)), mark = HEAD[h](opts.name, 2), at = p.text.indexOf(mark.join("\n"));
+    p.text = p.text.slice(0, at) + opts.name + p.text.slice(at + mark.join("\n").length);
+    return p;
+  };
+  const read = (p, msg, opts) => assert.deepStrictEqual(teams(LP.read(p.text, ROWS, opts)).map(t => [t[0].replace(/ \(\d-\d\)$/, ""), t[1]]), p.want, msg);
+  each(["a record beside it", "a record under it", "a manager", "a heading"], Object.keys(ROW), (h, r, msg) => LATE.forEach(him => [false, true].forEach(small => {
+    if (small && r === "names only") return;   // a short list of names with no marks can be one roster
+    read(without(h, r, {name: him.name, small}), `${him.name}: ${msg}; small ${small}`, {table: TABLE});
+  })));
+});
+
+test("unchanged: an empty slot at a roster's end is not the player under it, nor the team over a record", () => {
+  // "BN" with nothing in it, then the next team, called what a player is: no team is marked, so his name stays a team
+  const p = page("nothing", "slot, name", {name: LATE[0].name}), cut = p.text.lastIndexOf("\n", p.text.indexOf(LATE[0].name) - 1);
+  p.text = p.text.slice(0, cut) + "\nBN" + p.text.slice(cut);
+  assert.deepStrictEqual(teams(LP.read(p.text, ROWS, {table: TABLE})), p.want);
+  const two = page("nothing", "slot, name", {name: LATE[0].name, small: true});
+  two.text = two.text.replace("\n" + LATE[0].name, "\nBN\nBN\n" + LATE[0].name);
+  assert.deepStrictEqual(teams(LP.read(two.text, ROWS, {table: TABLE})), two.want);
+  // the line right over the record is a player's name in the table: the "BN" above it does not become the team
+  ["BN", "K", "IR", "Taxi"].forEach(slot => {
+    const q = page("a record under it", "slot, name, position"), text = q.text.replace("\nGamma Rays\n", `\n${slot}\n${POOL[40].name}\n`);
+    assert.ok(!teams(LP.read(text, ROWS, {table: TABLE})).some(t => t[0] === slot), slot);
+  });
 });
 
 test("unchanged: a line that can be either one reads as it did", () => {

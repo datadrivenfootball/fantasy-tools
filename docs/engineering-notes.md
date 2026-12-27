@@ -302,8 +302,17 @@ seeded and two real league rosters (PR for JEG-1639).
   heading, or a "Pos Player" table under it (`rosterparse.js headerMark`; over a table, or as the whole heading, only "SF"
   and "OP" count, because "K" or "Bench" can title a section). "SF" beside a player, where the page prints its labels, is a slot.
 - The player table lacks some priced players, and the chat connector passes no table. `league-paste.js pricedLines` sends their
-  lines along, and `markPriced` takes one for a player only when the page prints it as a player's row. Do not add those names
+  lines along, and `markPlayers` takes one for a player only when the page prints it as a player's row. Do not add those names
   to the known players: a team that has one of them would be lost. A list of bare names stays as it was (JEG-2230).
+- `league-paste.js read` keeps the reading with the most teams, so one line `rosterparse.js` wrongly takes for a team beats a
+  right reading. A page's own lines are ruled out by what is beside them, not by a list of names (JEG-2260): a nickname, city
+  or code over its "Kc - DEF" cell, any case (`defenseRows`); any line over a "Tb - RB" cell, also a player in no list
+  (`markPlayers`); "Empty", "Pos Kickers", ESPN's "Free Agency" under a player, "SF Josh Allen BUF" (`rowText`). Where the teams
+  are marked, a name with no mark is a roster line unless it splits a roster half again as long as the others (`byBlocks`).
+- Sending the connector more names switches `rosterparse.js` on for pages it could not read before, so check any change here
+  through `supabase/functions/mcp/league.ts readLeague` too. It loads these files from the live site: they ship at publish.
+- Test a change here with players and kickers in no list. The site prices about 770 and knows about 490 more; a page has others,
+  and each one read as a team is a wrong league. Fixtures and made-up leagues with only known names miss this.
 
 ## Connector league entry (2026-11-21, connector walkthrough)
 - Jeremy, 2026-11-21: "Do all recommendations" on the walkthrough page (decisions 2-5 took the recommended option).
