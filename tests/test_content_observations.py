@@ -12,10 +12,17 @@ from pipelines.lib.content_observations import Ledger, Scope, content_hash, verd
 from pipelines.lib.dataset_status import build_dataset_status
 
 
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = mock.patch("lib.final_week.is_final", lambda now=None: False)
+
+
 def setUpModule():
-    # Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must
-    # not follow the real clock.
-    unittest.enterModuleContext(mock.patch("lib.final_week.is_final", lambda now=None: False))
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
 
 
 class Observations(unittest.TestCase):
