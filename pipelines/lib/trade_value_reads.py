@@ -1,0 +1,90 @@
+"""Reads of public.source_trade_values that an index answers (JEG-2047).
+
+A REST read is cancelled at 8 s. Two plain requests on this table can get there:
+
+- `source=eq.X&order=week.desc&limit=1`: no index has week right after source, so it
+  reads every row the source ever saved (6,422 pages for FantasyCalc, 2026-12-27).
+- `...&order=id&limit=1000`: the ids are random, so Postgres walks the primary key and
+  throws away every other source's and week's rows until it has 1,000 (15,932 pages for
+  FantasyCalc's week, 28,208 for all of USA Today).
+
+source_trade_values_lookup_idx is (source, scoring, season, week, variant). Both reads
+here order by scoring first, which that index gives and the primary key does not.
+
+Scorings come from the table, never from a list: one nobody expected, or a null one
+(DESC puts it first), is read like the rest. A failed read raises.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Callable
+from urllib.parse import quote
+
+Read = Callable[[str], list[dict[str, Any]]]  # one request, no paging
+
+# cbs_trade_values has no such index and needs none (8,047 rows, 169 pages, 4 ms).
+INDEXED_TABLE = "source_trade_values"
+PAGE = 1000  # PostgREST's own cap
+
+
+def _selecting(params: str, *columns: str) -> str:
+    """`params` with `columns` in its select."""
+    chosen = re.search(r"[?&]select=([^&]*)", params).group(1).split(",")
+    missing = [] if "*" in chosen else [c for c in columns if c not in chosen]
+    return params.replace("select=", "select=" + "".join(f"{c}," for c in missing), 1)
+
+
+def newest_row_per_scoring(read: Read, params: str, season: int) -> list[dict[str, Any]]:
+    """One newest-week row for each scoring that has rows matching `params`.
+
+    `params` is the caller's own select and filter with no order or limit. Each request
+    takes the last scoring left and the next asks for those before it, until none is
+    left. The highest week of these rows is the highest week of all the rows.
+    """
+    found: list[dict[str, Any]] = []
+    before = ""
+    while True:
+        rows = read(f"{_selecting(params, 'week', 'scoring')}&season=eq.{season}{before}"
+                    "&order=scoring.desc,week.desc&limit=1")
+        if not rows:
+            return found
+        row = rows[0]
+        if "scoring" not in row or any(row["scoring"] == r["scoring"] for r in found):
+            raise SystemExit(f"Fail closed: the newest-week lookup got no new scoring from {row}; "
+                             "stopping here could pick an older week.")
+        found.append(row)
+        before = ("&scoring=not.is.null" if row["scoring"] is None
+                  else f"&scoring=lt.{quote(str(row['scoring']), safe='')}")
+
+
+def _after(row: dict[str, Any]) -> str:
+    """The filter for the rows behind `row` in scoring.desc,id order."""
+    if row["scoring"] is None:
+        return f"&or=(scoring.not.is.null,and(scoring.is.null,id.gt.{row['id']}))"
+    value = str(row["scoring"])
+    if not re.fullmatch(r"\w+", value, re.ASCII):  # inside or=() a comma or bracket needs quotes
+        value = quote('"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"', safe="")
+    return f"&or=(scoring.lt.{value},and(scoring.eq.{value},id.gt.{row['id']}))"
+
+
+def read_rows(read: Read, params: str) -> list[dict[str, Any]]:
+    """Every row matching `params`, in id order: what `order=id` paging returned.
+
+    Pages run through scoring.desc,id. (scoring, id) is unique, so the next page starts
+    right behind the last row, also when a page ends inside a scoring or on its last row.
+    Good for one week, or for a source with few rows: a page sorts one scoring's rows.
+    """
+    params = _selecting(params, "id", "scoring")
+    rows: list[dict[str, Any]] = []
+    seen: set[Any] = set()
+    after = ""
+    while True:
+        page = read(f"{params}{after}&order=scoring.desc,id&limit={PAGE}")
+        ids = {r["id"] for r in page if "id" in r}
+        if ids & seen:
+            raise SystemExit("Fail closed: a page of source_trade_values repeats rows of the page before it.")
+        seen |= ids
+        rows.extend(page)
+        if len(page) < PAGE:
+            return sorted(rows, key=lambda r: str(r.get("id")))  # uuid text sorts as the uuid does
+        after = _after(page[-1])

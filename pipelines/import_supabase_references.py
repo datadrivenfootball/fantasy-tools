@@ -77,7 +77,7 @@ from import_source_snapshot import (  # noqa: E402
     utc_now,
 )
 import nfl_week  # noqa: E402
-from lib import final_week, newest_week  # noqa: E402
+from lib import final_week, trade_value_reads  # noqa: E402
 
 DB_SOURCES = ("fantasycalc", "usatoday", "fantasypros", "espn", "cbs", "cbsros", "razzball")
 DASHBOARD_SOURCES = DB_SOURCES
@@ -331,22 +331,24 @@ def latest_week_param(table: str, params: str) -> str:
     carries a week (the unscoped read and its fail-closed paths are kept).
 
     JEG-2047: source_trade_values is asked scoring by scoring within this
-    season, which its index answers. With no row this season (before the first
-    save of a new one) the read over every season below decides, as before.
+    season, which its index answers, and the full read then keeps to the
+    season too. With no row this season (before the first save of a new one)
+    the read over every season below decides, as before.
     """
-    probe = (params.replace("select=*", "select=week,scoring,qb_slots", 1)
+    probe = (params.replace("select=*", "select=week,qb_slots", 1)
              + "&week=not.is.null&or=(qb_slots.is.null,qb_slots.eq.1)")
     top = []
-    if table == newest_week.INDEXED_TABLE:
-        top = newest_week.newest_row_per_scoring(
+    if table == trade_value_reads.INDEXED_TABLE:
+        top = trade_value_reads.newest_row_per_scoring(
             lambda p: fetch_supabase_rows(table, p), probe, nfl_week.SEASON)
+    season = f"&season=eq.{nfl_week.SEASON}" if top else ""
     if not top:
         top = fetch_supabase_rows(table, f"{probe}&order=week.desc&limit=1")
     weeks = [
         r.get("week") for r in top
         if r.get("week") is not None and parse_int(r.get("qb_slots")) in (None, 1)
     ]
-    return f"&week=eq.{max(weeks)}" if weeks else ""
+    return f"{season}&week=eq.{max(weeks)}" if weeks else ""
 
 
 def latest_date_param(table: str, date_key: str) -> str:
@@ -565,7 +567,7 @@ def build_source_trade_values_snapshot(source: str) -> tuple[dict[str, Any], dic
     """The big three: public.source_trade_values, variant='as_published' only."""
     params = f"?select=*&source=eq.{source}&variant=eq.as_published" + final_week.stopped_chart_cap(source)
     params += latest_week_param("source_trade_values", params)
-    raw_rows = fetch_supabase_rows("source_trade_values", params)
+    raw_rows = trade_value_reads.read_rows(lambda p: fetch_supabase_rows("source_trade_values", p), params)
 
     # ECR backstop: the SQL filter names the source, but even if it is widened
     # later, anything ECR-flavored is dropped here and can never be imported.

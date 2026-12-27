@@ -132,7 +132,7 @@ class ImportSupabaseReferencesTest(unittest.TestCase):
     def import_with(self, rows, source="fantasycalc", **kwargs):
         # A one-row lookup answers its filters; the full read hands the importer every row.
         mod.fetch_supabase_rows = lambda table, params: (
-            query({table: rows}, table, params) if "limit=" in params else rows)
+            query({table: rows}, table, params) if params.endswith("limit=1") else rows)
         return mod.import_source(source, output_dir=self.outdir, **kwargs)
 
     def snapshot_files(self):
@@ -713,7 +713,7 @@ class ServerSideLatestWeekTest(unittest.TestCase):
         fetch, calls = self.fake_postgrest(self.table(source))
         mod.fetch_supabase_rows = fetch
         result = mod.import_source(source, output_dir=self.outdir)
-        full_reads = [c for c in calls if "select=*" in c and "limit=" not in c]
+        full_reads = [c for c in calls if "select=*" in c and not c.endswith("limit=1")]
         self.assertEqual(len(full_reads), 1, calls)
         self.assertIn("&week=eq.4", full_reads[0])
         self.assertTrue(any("limit=1" in c and "week.desc" in c for c in calls), calls)

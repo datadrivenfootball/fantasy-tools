@@ -92,7 +92,7 @@ def import_snapshot(rows, source="fantasycalc"):
     saved = (importer.fetch_supabase_rows, importer.fetch_player_names)
     # A one-row lookup answers its filters; the full read hands the importer every row.
     importer.fetch_supabase_rows = lambda table, params: [dict(r) for r in (
-        query({table: rows}, table, params) if "limit=" in params else rows)]
+        query({table: rows}, table, params) if params.endswith("limit=1") else rows)]
     importer.fetch_player_names = lambda keys: {869: "Josh Allen", 2227: "Jahmyr Gibbs"}
     try:
         with tempfile.TemporaryDirectory() as tmp:

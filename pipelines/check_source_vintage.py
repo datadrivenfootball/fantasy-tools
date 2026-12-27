@@ -14,7 +14,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 import nfl_week  # noqa: E402
-from lib import final_week, newest_week  # noqa: E402
+from lib import final_week, trade_value_reads  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 DEFAULT_FIXTURE_PATH = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json"
 # JEG-205: persisted code-version stamp for the hourly check. The workflow
@@ -102,14 +102,15 @@ def _latest_week_param(table: str, params: str) -> str:
     season. Returns "" when no row carries a week (behaviour unchanged).
     JEG-2047: same index-backed lookup as the importer's latest_week_param.
     """
-    base = params.replace(f"select={VINTAGE_COLUMNS}", "select=week,scoring", 1) + "&week=not.is.null"
+    base = params.replace(f"select={VINTAGE_COLUMNS}", "select=week", 1) + "&week=not.is.null"
     top = []
-    if table == newest_week.INDEXED_TABLE:
-        top = newest_week.newest_row_per_scoring(
+    if table == trade_value_reads.INDEXED_TABLE:
+        top = trade_value_reads.newest_row_per_scoring(
             lambda p: _get_supabase_page(table, p), base, nfl_week.SEASON)
+    season = f"&season=eq.{nfl_week.SEASON}" if top else ""
     if not top:
         top = _get_supabase_page(table, f"{base}&order=week.desc&limit=1")
-    return f"&week=eq.{max(r['week'] for r in top)}" if top else ""
+    return f"{season}&week=eq.{max(r['week'] for r in top)}" if top else ""
 
 
 def _select_latest_week(rows):
@@ -175,7 +176,7 @@ def get_current_vintage(source):
         # qb_slots=eq.1: superflex rows (qb_slots = 2) never pick the vintage.
         params = f"{base_params}&source=eq.{source}&variant=eq.as_published&qb_slots=eq.1"
         params += _latest_week_param(table, params)
-        rows = _get_supabase_rows(table, params)
+        rows = trade_value_reads.read_rows(lambda p: _get_supabase_page(table, p), params)
         if not rows:
             raise SystemExit(f"Fail closed: source {source} returned zero rows")
         rows, _ = _select_latest_week(rows)

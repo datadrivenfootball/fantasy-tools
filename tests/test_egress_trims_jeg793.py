@@ -111,6 +111,43 @@ class GzipTest(unittest.TestCase):
 # In-memory PostgREST stand-in
 # --------------------------------------------------------------------------
 
+def split_list(text):
+    """'a,and(b,c),"d,e"' -> its three parts: PostgREST splits outside brackets and quotes."""
+    parts, depth, quoted, skip = [""], 0, False, False
+    for c in text:
+        if skip:
+            skip = False
+        elif c == "\\" and quoted:
+            skip = True
+        elif c == '"':
+            quoted = not quoted
+        elif not quoted:
+            depth += {"(": 1, ")": -1}.get(c, 0)
+            if c == "," and depth == 0:
+                parts.append("")
+                continue
+        parts[-1] += c
+    return parts
+
+
+def holds(row, condition):
+    """One condition of an or=() or and() list: column.operator.value."""
+    if condition.startswith("and("):
+        return all(holds(row, c) for c in split_list(condition[4:-1]))
+    col, op, value = condition.split(".", 2)
+    if op == "is":
+        return row.get(col) is None
+    if op == "not":
+        assert value == "is.null", condition
+        return row.get(col) is not None
+    if row.get(col) is None:
+        return False  # NULL matches no comparison
+    if value.startswith('"'):
+        value = value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    have = str(row[col])
+    return {"eq": have == value, "lt": have < value, "gt": have > value}[op]
+
+
 def query(tables, table, params):
     """Evaluate the PostgREST subset the trimmed readers use."""
     parts = [p for p in params.lstrip("?").split("&") if p]
@@ -130,8 +167,7 @@ def query(tables, table, params):
     rows = list(tables[table])
     for k, v in filters:
         if k == "or":
-            assert v == "(qb_slots.is.null,qb_slots.eq.1)", v
-            rows = [r for r in rows if r.get("qb_slots") in (None, 1)]
+            rows = [r for r in rows if any(holds(r, c) for c in split_list(v[1:-1]))]
         elif v == "not.is.null":
             rows = [r for r in rows if r.get(k) is not None]
         elif v.startswith("eq."):
@@ -140,6 +176,8 @@ def query(tables, table, params):
             rows = [r for r in rows if str(r.get(k)) >= v[4:]]
         elif v.startswith("lt."):
             rows = [r for r in rows if r.get(k) is not None and str(r[k]) < v[3:]]  # NULL matches no comparison
+        elif v.startswith("gt."):
+            rows = [r for r in rows if r.get(k) is not None and str(r[k]) > v[3:]]
         elif v.startswith("lte."):
             rows = [r for r in rows if r.get(k) is not None and r[k] <= type(r[k])(v[4:])]
         elif v.startswith("not.in.("):
@@ -154,7 +192,7 @@ def query(tables, table, params):
         rows = nulls + rest if direction == "desc" else rest + nulls  # PostgREST NULLS FIRST on desc
     if limit is not None:
         rows = rows[:limit]
-    if select != "*":
+    if "*" not in select.split(","):
         cols = select.split(",")
         rows = [{c: r.get(c) for c in cols if c in r} for r in rows]
     return rows

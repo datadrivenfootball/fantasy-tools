@@ -52,7 +52,7 @@ from typing import Any, Callable
 
 # Source-specific publication windows for yellow/red status
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import final_week  # noqa: E402
+from lib import final_week, trade_value_reads  # noqa: E402
 from lib.publication_windows import get_publication_status  # noqa: E402
 # Content-week calendar (flips Tuesday). GAP-WEEK-CALENDARS: never the
 # Thursday-flip ops/watchdog/_common.nfl_week.
@@ -272,9 +272,12 @@ def check_source(source: str) -> str:
 
 def _default_table_summary(table: str, params: str) -> list[dict[str, Any]]:
     sys.path.insert(0, os.path.expanduser("~/workspace/skills/supabase-football-signal/bin"))
-    from sbclient import get_all  # noqa: E402
+    from sbclient import get, get_all  # noqa: E402
 
-    rows = get_all(table, params=params)
+    if table == trade_value_reads.INDEXED_TABLE and "source=eq.fantasycalc" not in params:
+        rows = trade_value_reads.read_rows(lambda p: get(table, p), params)  # JEG-2047
+    else:  # FantasyCalc is about half of the table: walking it by id throws little away
+        rows = get_all(table, params=params)
     if not isinstance(rows, list):
         raise SystemExit(f"Unexpected Supabase response for {table}: {type(rows)}")
     return [row for row in rows if isinstance(row, dict)]
