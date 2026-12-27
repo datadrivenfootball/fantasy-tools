@@ -114,7 +114,9 @@
       }
       return -1;
     };
-    String(text || "").split(/\r?\n/).forEach(function (line) {
+    var all = String(text || "").split(/\r?\n/), r = R(), def = r && r.defenseRows ? r.defenseRows(all) : {};
+    all.forEach(function (line, i) {
+      if (def[i]) { if (cur >= 0) out[cur].lines.push(line); return; }   /* "DEF", "KC", "Chiefs" is a defense, also when a team is called KC (JEG-2229) */
       var h = headerOf(line);
       if (h >= 0) { cur = h; out[h].found = true; return; }
       var m = INLINE.exec(line.trim()), k = m ? keys.indexOf(nameKey(m[1])) : -1;

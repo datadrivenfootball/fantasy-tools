@@ -7,6 +7,7 @@
    CSV/TSV with a Team column, "Team: player, player, ..." one line per team, and "Team 02" style names.
    When nothing scores well the caller shows an edit box, so a bad guess never blocks the user.
    opts.players: optional array of known player names (lowercase ok). Defaults to the site's player table.
+   DDF.rosterParse.defenseRows(lines) -> {index: 1}, the lines that are a defense under its slot label (JEG-2229)
    DDF.rosterParse.league(text, {teams}) -> {leagueName, leagueId, platform, confidence} from the page header (below). */
 (function(){
   /* JEG-1571: QB-eligible flex labels first (Q/W/R/T, W/R/T/Q, QWRT, SUPER_FLEX) so they read as slots, not names */
@@ -52,7 +53,11 @@
      Only the nickname, "City Nickname" and "Nickname D/ST|DST|DEF|Defense" forms count; a city alone stays a possible
      name. strong = the line is a heading, sits above a table header or before a ":" list, or opens the paste, so a
      real team called "Lions" is still read there. */
-  var DEFENSE_NICK = 'cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|seahawks|buccaneers|titans|commanders';
+  var DEFENSE_CODES = {cardinals: 'ARI', falcons: 'ATL', ravens: 'BAL', bills: 'BUF', panthers: 'CAR', bears: 'CHI', bengals: 'CIN', browns: 'CLE',
+    cowboys: 'DAL', broncos: 'DEN', lions: 'DET', packers: 'GB', texans: 'HOU', colts: 'IND', jaguars: 'JAX|JAC', chiefs: 'KC', raiders: 'LV', chargers: 'LAC',
+    rams: 'LAR|LA', dolphins: 'MIA', vikings: 'MIN', patriots: 'NE', saints: 'NO', giants: 'NYG', jets: 'NYJ', eagles: 'PHI', steelers: 'PIT', '49ers': 'SF',
+    seahawks: 'SEA', buccaneers: 'TB', titans: 'TEN', commanders: 'WAS|WSH'};
+  var DEFENSE_NICK = Object.keys(DEFENSE_CODES).join('|');
   var DEFENSE_CITY = 'arizona|atlanta|baltimore|buffalo|carolina|chicago|cincinnati|cleveland|dallas|denver|detroit|green bay|houston|indianapolis|jacksonville|kansas city|las vegas|los angeles|miami|minnesota|new england|new orleans|new york|philadelphia|pittsburgh|san francisco|seattle|tampa bay|tennessee|washington' +
     /* JEG-1718: short forms ("NY Giants", "LA Rams", "KC Chiefs", "DET Lions") */
     '|ny|la|ari|atl|bal|buf|car|chi|cin|cle|dal|den|det|gb|hou|ind|jac|jax|kc|lv|lac|lar|mia|min|ne|no|nyg|nyj|phi|pit|sf|sea|tb|ten|was|wsh';
@@ -76,6 +81,31 @@
     return fits.length === 1;
   }
   function isDefenseLine(s){ return DEFENSE_LINE.test(String(s).toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\/ ]/g, '').trim()); }
+  /* JEG-2229: a defense printed under its slot label, as Sleeper does: "DEF", "NYJ", "Jets" (or "DEF", "New York Jets",
+     "DEF - NYJ"). Read alone, the code looks like the next team's name. Both lines must name the same NFL team, and the
+     page must print its players that way too ("QB", "Josh Allen", "QB - BUF"): where a label is under its player, a "KC"
+     below "DEF" is the next team. So a team called "KC" or "Jets" is still read.
+     lines: the paste's lines, blank ones allowed -> {index: 1} for the two lines under each such label. */
+  var LABEL_ALONE = new RegExp('^(' + SLOT + ')$', 'i');
+  var DEF_LABEL = /^(DEF|D\/ST|DST|BN|BE|BENCH)$/i;
+  var PLAYER_CELL = /^((QB|RB|WR|TE|K)[\s\-–]+[A-Z]{2,3}|[A-Z]{2,3}[\s\-–]+(QB|RB|WR|TE|K))$/i;
+  var DEF_CELL = /^(?:(?:DEF|D\/ST|DST)[\s\-–]+([A-Z]{2,3})|([A-Z]{2,3})[\s\-–]+(?:DEF|D\/ST|DST))$/;
+  function defenseRows(lines){
+    var at = [], out = {};
+    (lines || []).forEach(function(l, i){ var t = String(l).replace(/\s+/g, ' ').trim(); if (t) at.push({t: t, i: i}); });
+    if (!at.some(function(o, k){ return k + 2 < at.length && LABEL_ALONE.test(o.t) && PLAYER_CELL.test(at[k + 2].t); })) return out;
+    for (var k = 0; k + 2 < at.length; k++) {
+      if (!DEF_LABEL.test(at[k].t)) continue;
+      var a = at[k + 1], b = at[k + 2], cell = DEF_CELL.exec(b.t);
+      if (cell ? isDefenseOf(a.t, cell[1] || cell[2]) : isDefenseOf(b.t, a.t)) { out[a.i] = out[b.i] = 1; k += 2; }
+    }
+    return out;
+  }
+  /* "Jets", "New York Jets" and the code "NYJ" (capitals, as a page prints it) */
+  function isDefenseOf(line, code){
+    var nick = isDefenseLine(line) && new RegExp('(' + DEFENSE_NICK + ')').exec(String(line).toLowerCase());
+    return !!nick && DEFENSE_CODES[nick[1]].split('|').indexOf(code) >= 0;
+  }
   function candidate(line, set, strong){
     var s = clean(line);
     if (s.length < 2 || s.length > 42) return '';
@@ -106,8 +136,9 @@
 
   /* B: heading line (markdown # or a lone short line) before a block of player rows */
   function byBlocks(L, set, playersAsRows){
-    var out = [], seen = {}, cur = null, run = [], first = L[0], curDef = false;
+    var out = [], seen = {}, cur = null, run = [], first = L[0], curDef = false, def = defenseRows(L.map(function(o){ return o.t; }));
     L.forEach(function(o, i){
+      if (def[i]) { curDef = true; return; }   /* the slot label above them was the row */
       var line = o.t, rowLike = isRow(line) || (playersAsRows && set && hasKnownPlayer(line, set));
       if (rowLike) {
         if (run.length) curDef = false;
@@ -264,6 +295,6 @@
     return out;
   }
   window.DDF = window.DDF || {};
-  window.DDF.rosterParse = {parse: parse, teams: teams, league: league};
+  window.DDF.rosterParse = {parse: parse, teams: teams, league: league, defenseRows: defenseRows};
   if (typeof module !== 'undefined') module.exports = window.DDF.rosterParse;
 })();
