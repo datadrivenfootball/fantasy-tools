@@ -11,6 +11,7 @@ and from the state itself, never from the values the builder passes for that sen
   held    as `one`, one projection on a red hold
   held2   as `two`, one projection on a red hold
   chart   three charts, one of them on a red hold
+  none2   as `none`, one projection on a red hold
 
 Needs `make sync` and Chromium. About 1 min.
 """
@@ -36,6 +37,7 @@ STATES = {  # charts on this week, the source on a red hold
     "one": (("fantasycalc",), None), "none": ((), None), "two": (("fantasycalc", "cbs"), None),
     "moved": (("fantasycalc",), None), "held": (("fantasycalc",), "razzball"),
     "held2": (("fantasycalc", "cbs"), "razzball"), "chart": (("fantasycalc", "cbs", "usatoday"), "usatoday"),
+    "none2": ((), "razzball"),
 }
 RATE = re.compile(r"([\d.]+)% × \(([\d,]+) × ([\d.]+)% ÷ ([\d,.]+) = ([\d,.]+)\)")
 READ = """() => {
@@ -52,6 +54,7 @@ READ = """() => {
     const tables = [...document.querySelectorAll('#srcBody table')];
     const mix = tables.find(t => t.innerText.includes('DDF starter group share'));
     out.cards[b.dataset.k] = {text: text(document.querySelector('#srcBody')), rates: all('#srcBody details.rates > .formula', text),
+      versions: b.dataset.k === 'ddf' ? [...tables.find(t => t.innerText.includes('Version')).tBodies[0].rows].map(r => r.innerText) : [],
       mix: mix ? [...mix.tBodies[0].rows].map(r => [...r.cells].map(c => c.innerText)) : []}; });
   return out; }"""
 TRACE = """names => names.map(n => {
@@ -62,8 +65,14 @@ TRACE = """names => names.map(n => {
   return {name: n, head: panels[0].innerText, steps, last: panels[panels.length - 1].innerText, text: document.querySelector('#traceBody').innerText}; })"""
 
 
-def pct(x: float, d: int = 1) -> str:
-    return f"{x * 100:.{d}f}%"
+def named(text: str) -> list[str]:
+    """The sources a text names ("CBS rest of season" is not also CBS)."""
+    found = []
+    for key in sorted(NAMES, key=lambda k: -len(NAMES[k])):
+        if NAMES[key] in text:
+            found.append(key)
+            text = text.replace(NAMES[key], "")
+    return sorted(found)
 
 
 def each_state(test):
@@ -191,6 +200,14 @@ class ValueLogicStates(unittest.TestCase):
         return [p["n"] for p in rows if p["p"] in ("QB", "RB", "WR", "TE")
                 and any("doesn't project" in str(p["why"].get(k)) for k in cls.counted(state, False))]
 
+    def assertShows(self, pattern: str, values: list[float], text: str, msg: str = ""):
+        """`text` has the pattern, and each {} in it is the value to one decimal. Python and the browser round a last 5
+        differently (58.25: "58.2" and "58.3"), so the numbers are compared as numbers."""
+        found = re.search(re.escape(pattern).replace(r"\{\}", r"([\d,.]+?)"), text)
+        self.assertIsNotNone(found, f"{msg} {pattern!r} is not in: {text[:600]}")
+        for shown, value in zip(found.groups(), values, strict=True):
+            self.assertAlmostEqual(number(shown), value, delta=0.051, msg=msg)
+
     @each_state
     def test_the_states_are_what_they_say(self, state, data, read):
         self.assertEqual(data["vp"]["ddfBasis"], "projections" if self.on_projections(state) else "charts")
@@ -220,7 +237,8 @@ class ValueLogicStates(unittest.TestCase):
         for source in data["vp"]["sources"]:
             want = self.paid_on(state, source)
             for pos, _, _, _, starter, _, bench in read["cards"][source]["mix"]:
-                self.assertEqual((starter, bench), (pct(want[f"{pos}|starter"]), pct(want[f"{pos}|bench"])), f"{source} {pos}")
+                for shown, group in ((starter, "starter"), (bench, "bench")):
+                    self.assertAlmostEqual(number(shown), want[f"{pos}|{group}"] * 100, delta=0.051, msg=f"{source} {pos} {group}")
             row = next(i for i, cells in enumerate(read["weights"]) if cells[0].strip().startswith(NAMES[source]) and
                        (source != "cbs" or "rest" not in cells[0]))
             for group, title in zip(GROUPS, read["tints"][row][1:]):
@@ -236,18 +254,76 @@ class ValueLogicStates(unittest.TestCase):
         titles = dict(read["obs"])
         self.assertIn(want, titles)
         _, source, group = max(gaps)
-        self.assertIn(f"{NAMES[source]} {group.replace('|', ' ')} {pct(data['vp']['sources'][source]['weights'][group])} vs "
-                      f"{pct(self.paid_on(state, source)[group])}", titles[want])
+        self.assertShows(f"{NAMES[source]} {group.replace('|', ' ')} {{}}% vs {{}}%",
+                         [data["vp"]["sources"][source]["weights"][group] * 100, self.paid_on(state, source)[group] * 100], titles[want])
         self.assertFalse([t for t in titles if "within 5 points of the DDF weights" in t or "far from the DDF weights" in t])
         self.assertEqual(read["weightsHead"].endswith("the averages that do"), bool(STATES[state][0]))
 
     @each_state
     def test_bench_share_names_both_families(self, state, data, read):
-        share = {k: pct(sum(w for g, w in self.paid_on(state, k).items() if g.endswith("bench"))) for k in ("espn", "fantasycalc")
-                 if k == "espn" or STATES[state][0]}
-        text = (f"{share['fantasycalc']} for the trade charts, {share['espn']} for the projections" if "fantasycalc" in share
-                else f"bench groups' share of the pie {share['espn']}")
-        self.assertIn(text, read["strip"])
+        charts, held = STATES[state]
+        share = {k: sum(w for g, w in self.paid_on(state, k).items() if g.endswith("bench")) * 100 for k in ("espn", "fantasycalc")
+                 if k == "espn" or charts}
+        if charts:
+            self.assertShows("{}% for the trade charts, {}% for the projections", [share["fantasycalc"], share["espn"]], read["strip"])
+        else:
+            self.assertShows("bench groups' share of the pie {}%", [share["espn"]], read["strip"])
+        note = re.search(r"\(the header's .*?Each source card below", read["page"], re.S)[0]
+        self.assertIn("every included trade chart, hidden ones too" if charts else "every included source, hidden ones too", note)
+        averaged = re.search(r"hidden ones too(?: \((.*?)\))?\.", note)[1] or ""
+        self.assertEqual(named(averaged), [held] if held and (held in CHARTS or not charts) else [])
+        self.assertEqual("The projections have their own average" in note, bool(charts))
+        if charts:
+            self.assertShows("with bench at {}%", [share["espn"]], note)
+        paid = bool(charts) and self.on_projections(state)
+        self.assertEqual("DDF Value is paid on that one right now" in note, paid)
+        self.assertEqual("That is the one DDF Value is paid on right now." in
+                         next(t for k, t in read["steps"].items() if k.startswith("DDF weights")), paid)
+
+    @each_state
+    def test_the_page_says_who_is_paid_on_what(self, state, data, read):
+        charts = STATES[state][0]
+        title, step = next((k, t) for k, t in read["steps"].items() if k.startswith("Fixed league pie"))
+        self.assertEqual(title, "Fixed league pie, paid on the DDF weights" + (" (projections: on their own average)" if charts else ""))
+        both = "a trade chart by the charts' average, a projection by the projections' average"
+        self.assertIn(f"split exactly by the weights it is paid on: {both}." if charts else "split exactly by the DDF weights.", step)
+        gaps = next(t for k, t in read["obs"] if "own weights" in k)
+        self.assertIn("Adjusted values pay every " + ("trade chart on the charts' average and every projection on the projections' average"
+                      if charts else "source on the DDF weights"), gaps)
+        self.assertIn("The projections' Adjusted values are paid out on the projections' own average" if charts else
+                      "Every source's Adjusted values are paid out on the DDF weights", read["page"])
+        for source in data["vp"]["sources"]:
+            card, own = read["cards"][source]["text"], bool(charts) and source in PROJECTIONS
+            self.assertIn("Pay the pie on the DDF weights" + (" (the projections' own average)\n" if own else "\n"), card, source)
+            self.assertIn(f"rate[group] = pie × {'W_proj' if own else 'W'}[group] ÷ group total", card, source)
+            self.assertIn("(the DDF ones are " + ("the projections' average, W_proj, which pays this source)" if own else
+                          "the DDF weights W)"), card, source)
+        families = next((t for k, t in read["obs"] if k.startswith("Trade charts and projections disagree")), None)
+        if charts and families:   # shown when the two are 3 points apart
+            lists = re.search(r"In the DDF weights: (.*?)\. In the projections' own: (.*?)\.", families)
+            self.assertEqual([named(x) for x in lists.groups()], [sorted(charts), sorted(PROJECTIONS)])
+
+    @each_state
+    def test_the_sources_in_use_and_held_back(self, state, data, read):
+        held, on = STATES[state][1], self.on_projections(state)
+        use = {chart: self.counted(state, chart) for chart in (True, False)}
+        back = {chart: [held] if held and (held in CHARTS) == chart else [] for chart in (True, False)}
+        text = read["cards"]["ddf"]["text"]
+        line = re.search(r"Trade charts in use: (.*?)\.(?: Held back: (.*?)\.)? Projections in use: (.*?)\.(?: Held back: (.*?)\.)?\n\n", text, re.S)
+        self.assertEqual([named(x or "") for x in line.groups()], [sorted(x) for x in (use[True], back[True], use[False], back[False])])
+        for row, chart in zip(read["cards"]["ddf"]["versions"], (not on, True, False), strict=True):
+            counted, _, hidden = row.partition("(held back:")
+            self.assertEqual((named(counted), named(hidden)), (sorted(use[chart]), sorted(back[chart])), row)
+        self.assertEqual("held back" in read["strip"], bool(held))
+        if held:
+            source = "DDF Value" if held in CHARTS or on else "DDF Value · projections"
+            self.assertRegex(read["strip"], rf"held back: {NAMES[held]} from {source}(?: \(|$|\n)")
+            self.assertRegex(read["cards"][held]["text"], rf"held back from {source} \(")
+            traced = "".join(t["text"] for t in self.trace[state])
+            self.assertRegex(traced, rf"held back from {source}\n")
+            self.assertIn(f"{NAMES[held]} held back this week, not counted", traced)
+        else:
+            self.assertNotIn("held back", "".join(t["text"] for t in self.trace[state]))
 
     @each_state
     def test_the_table_of_views_and_the_step_follow_the_basis(self, state, data, read):
@@ -272,7 +348,7 @@ class ValueLogicStates(unittest.TestCase):
         for shown in self.trace[state]:
             value, count = by_name[shown["name"]]["ddf"]["blended"][:2]
             noun = "projection" if on else "trade chart"
-            self.assertRegex(shown["head"], rf"DDF Value {value:.1f} from {count} {noun}{'' if count == 1 else 's'}\b")
+            self.assertShows(f"DDF Value {{}} from {count} {noun}{'' if count == 1 else 's'}", [value], shown["head"])
             parts, result = shown["steps"][:-1], shown["steps"][-1]
             self.assertEqual(len(parts), count, shown)
             self.assertLessEqual({k for k, _ in parts}, {NAMES[k] for k in family})
@@ -314,7 +390,7 @@ class ValueLogicStates(unittest.TestCase):
         card = read["cards"][held]["text"]
         self.assertIn(f"left out of {left_out}" + (", the Indexed basis" if held in CHARTS else " (projections" if not on else ", but"), card)
         self.assertIn("counted in the DDF weights and the pie" if held in CHARTS else
-                      "counted in the league allocation and the projections' own weights", card)
+                      "counted in the league allocation and " + ("the projections' own weights" if STATES[state][0] else "the DDF weights"), card)
         self.assertIn("a hidden projection from " + ("DDF Value and DDF Value · projections" if on else "DDF Value · projections only"),
                       titles["Hidden sources this week"])
         self.assertIn(f"since it still helps set {moves} it still moves DDF Value", titles["Hidden sources this week"])
