@@ -1,14 +1,15 @@
 # Draft tool (JEG-1667)
 
-Live auction tool for season-long redraft leagues (snake in Phase 2). Brief:
+Live auction and snake draft tool for season-long redraft leagues. Brief:
 the private Claude doc linked on JEG-1667. Live at `/draft/`, unlinked and
 noindex (Jeremy, 2026-12-04). The 2026-11-16 hold was lifted on 2026-12-02.
 **How we work: [process.md](process.md)** (JEG-1952): Claude runs the queue,
-all phases by 2027-01-14. Last updated 2026-12-14.
+all phases by 2027-01-14. Last updated 2026-12-26.
 
 | Doc | What it is |
 | --- | --- |
 | [process.md](process.md) | Development process: autonomy, lanes, git, gates, review tiers, Supabase, Linear, milestones, digest |
+| [maintenance.md](maintenance.md) | What to do and when, January to August 2027: season rollover, projections, Vegas lines, dress rehearsal, backtests |
 | [accounts.md](accounts.md) | Accounts and credentials inventory (names only) |
 | [engine.md](engine.md) | Price engine: ours, market, platform; inflation, max bid, walk-away; the push floor thought through with the opponent model and the 300-draft simulation (`tools/draft_sim.mjs`); the hand-checked worked example |
 | [data-sources.md](data-sources.md) | The daily pull (live in Supabase since 2026-11-27, `draft_` objects), every source and when it publishes, licensed odds feeds and the Vegas paste path |
