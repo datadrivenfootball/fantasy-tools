@@ -421,3 +421,11 @@ seeded and two real league rosters (PR for JEG-1639).
 - Under heavy load (load average 60 to 120 that morning) render tests fail on timing, not on the product: the sync's
   values-explainer build hits its 120 s limit, and pages read after a fixed 1.2 s wait come back unrendered. Check
   `uptime` before calling a red render test a regression, and rerun when the load drops.
+
+## Full value logic page: a new engine key must be added to the builder (JEG-2110, 2026-12-27)
+- `build_values_explainer.py` copies a fixed list of pipeline keys (`trim_pipeline`). A key left out reads as undefined on
+  the page, which then picks the wrong text without an error: `ddfSplit` was missing from 2026-11-11, so the page
+  described the retired all-source split until 2026-12-27. `tests/test_jeg1393_values_explainer_logic.py` now fails when
+  the template reads a `VP.` key the builder drops.
+- To review the page: rebuild it on a synced tree with `--skip-sync --out <file> --data-out <file>`, and compare each
+  player's shown average with `players[*].ddf` in the data file.

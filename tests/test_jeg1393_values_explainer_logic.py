@@ -7,6 +7,7 @@ plus the render checks in the JEG-1393 handback.
 """
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -318,8 +319,9 @@ class Round4Test(unittest.TestCase):
     def test_held_reason_in_plain_words(self):
         self.assertIn('"held: fidelity: scrape_validity": "its latest scrape failed validation"', TEMPLATE)
         # JEG-2102: "projections never feed DDF Value" is false while DDF Value is on projections, so it is dropped then.
+        # JEG-2110: on the charts-only split a projection counts in the projections' own weights, not the DDF weights.
         self.assertIn('${ON_PROJ ? "" : " (projections never feed DDF Value)"}, but still counted in the league allocation'
-                      " and the DDF weights", TEMPLATE)
+                      ' and ${VP.ddfSplit === "charts" ? "the projections\' own weights" : "the DDF weights"}', TEMPLATE)
         self.assertNotIn("hidden: ${esc(hiddenReason(src)", TEMPLATE)
 
     def test_methodology_marks_vp4_fixed_share_and_phi(self):
@@ -377,6 +379,39 @@ class Round4Test(unittest.TestCase):
         self.assertEqual(TEMPLATE.count(': op("=")) + step("v", fmtN(v))'), 1)
         # R8-CX-01: below the waiver line the chain shows the zero floor, max(0, native − waiver).
         self.assertIn('nat - x.waiver < 0 ? op(`= max(0, ${fmtN(nat - x.waiver)}) =`)', TEMPLATE)
+
+
+class ChartsOnlySplitTest(unittest.TestCase):
+    """JEG-2110: the page kept describing the retired all-source split because trim_pipeline dropped the split's keys."""
+
+    def test_trim_keeps_the_split_and_the_projections_weights(self):
+        vp = {"sources": {}, "ddfSplit": "charts", "ddfWeights": {"RB|starter": 0.37},
+              "ddfWeightsProjections": {"RB|starter": 0.47}}
+        out = bve.trim_pipeline(vp, full=False)
+        self.assertEqual((out["ddfSplit"], out["ddfWeightsProjections"]), ("charts", {"RB|starter": 0.47}))
+
+    def test_every_pipeline_key_the_page_reads_is_exported(self):
+        # The page reads VP.<key>; a key the builder does not keep reads as undefined and picks the wrong text.
+        read = set(re.findall(r"\bVP\.([A-Za-z]+)", TEMPLATE))
+        self.assertIn("ddfSplit", read)
+        self.assertEqual(sorted(read - set(bve.trim_pipeline({}))), [])
+
+    def test_a_projections_rate_uses_the_projections_weights(self):
+        raw = Round4Test.rate_bundle()
+        raw["inspection"]["valuePipeline"]["sources"]["cbs"]["family"] = "projection"
+        for run in raw["extra"]["vorpRuns"]:
+            run["ddfWeightsProjections"] = run["ddfWeights"]
+            run["ddfWeights"] = {"RB|bench": 0.5, "RB|starter": 0.5}
+        group = bve.rate_runs(raw)["cbs"]["groups"]["RB|bench"]
+        self.assertTrue(group["budget"])
+        self.assertEqual([x[1] for x in group["runs"]], [0.1, 0.2])
+        raw["inspection"]["valuePipeline"]["sources"]["cbs"]["family"] = "chart"
+        self.assertFalse(bve.rate_runs(raw)["cbs"]["groups"]["RB|bench"]["budget"])
+
+    def test_the_trace_counts_an_unlisted_projection_as_zero(self):
+        self.assertIn('**({"zero": row["impliedZero"]} if row.get("impliedZero") else {})',
+                      (ROOT / "pipelines" / "build_values_explainer.py").read_text(encoding="utf-8"))
+        self.assertIn("else if (zero) adjs.push([src, 0]);", TEMPLATE)
 
 
 if __name__ == "__main__":
