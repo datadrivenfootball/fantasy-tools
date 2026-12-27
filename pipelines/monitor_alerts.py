@@ -159,13 +159,16 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
     CHECK = "rebuild_chain_bake_stale_fallback"
     check = next((c for c in (summary.get("checks") or [])
                   if c.get("check_id") == CHECK), None)
-    if not check or check.get("state") not in ("error",):
+    # An unknown result is not recorded, so after a cadence without one the check reads "missed".
+    # If the last recorded result was a failure, nothing says it has cleared (JEG-2148).
+    unknown = check and check.get("state") == "missed" and check.get("obs_ok") is False
+    if not check or not (check.get("state") == "error" or unknown):
         return []
     last_ok = parse_ts(check.get("last_ok_at"))
     if last_ok and now - last_ok <= timedelta(hours=stale_hours):
         return []
     age = "unknown" if last_ok is None else f"{int((now - last_ok).total_seconds() // 3600)} h"
-    error_code = check.get("reason") or check.get("error_code") or ""
+    error_code = (check.get("obs_error_code") if unknown else check.get("reason") or check.get("error_code")) or ""
     # Pull anchor/latest from the error_code if present.
     # Formats:
     #   STALE_FALLBACK_ESPN:anchor=YYYY-MM-DD,latest=YYYY-MM-DD,days=N  (older date)
@@ -173,6 +176,8 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
     extra = ""
     if "anchor=" in error_code:
         extra = f"\nLast recorded: `{error_code}`"
+    if unknown:
+        extra += f"\nNo run since {_fmt(parse_ts(check.get('obs_run_at')))} could tell whether this has cleared."
     return [Alert(
         "stale-bake-fallback-espn",
         "ESPN bake has used a stale committed anchor for over 24 h",
@@ -182,7 +187,8 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
         f"Last ok: {_fmt(last_ok)}.{extra}\n\n"
         "Causes seen: the chain could not find the newest scrape's CSV (JEG-1780: the "
         "local-runner artifact lookup), the scrape failed (`espn-supabase-sync.yml`), "
-        "or an ESPN hold re-baked on the committed anchor. The next chain run that "
+        "an ESPN hold re-baked on the committed anchor, or the run that baked the newest CSV "
+        "did not publish it (it failed, was paused or was handed to another attempt). The next chain run that "
         "bakes a CSV matching Supabase's latest clears this.")]
 
 
