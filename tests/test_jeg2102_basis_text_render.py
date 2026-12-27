@@ -33,12 +33,13 @@ NOTICES = """() => [...document.querySelectorAll('[data-ddf-basis-notice]')].fil
 BAD = re.compile(r"NaN|undefined|\b0 (?:trade )?charts|\(\s*\)|÷ 0\b")
 
 
-def documents(basis: str) -> dict[str, str]:
+def documents(basis: str, charts: tuple[str, ...] | None = None) -> dict[str, str]:
+    """`charts`: the charts that are current, instead of the ones the basis names (test_jeg2110_value_logic_render.py)."""
     index = json.loads((DIST / INDEX).read_text(encoding="utf-8"))
     detail = json.loads((DIST / DETAIL).read_text(encoding="utf-8"))
     week = newest_served_week(index)
     before = json.loads((DIST / f"assets/history/week-{week - 1}.json").read_text(encoding="utf-8"))
-    current = PROJECTIONS + (CHARTS if basis == "charts" else ("fantasycalc",))
+    current = PROJECTIONS + (charts if charts is not None else CHARTS if basis == "charts" else ("fantasycalc",))
     for key in CHARTS + PROJECTIONS:
         last = index["served"][key]["week"]
         at = week if key in current else week - 3
