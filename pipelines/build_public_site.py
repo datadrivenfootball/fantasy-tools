@@ -63,6 +63,7 @@ from build_answers_pages import build_tag  # noqa: E402
 from build_next_preview import DATA_VERSION, LOCAL_ASSET, data_version_script  # noqa: E402
 from build_v2_page import FETCH_SHARE_SHIM  # noqa: E402
 from build_root_pages import BUILD_META, ENGINE_MARKER, ICON_BLANK, ICON_SITE, NO_REWRITE, ai_guide_html, fill_roster, rewrite_links  # noqa: E402
+from lib import final_week  # noqa: E402
 from site_noindex import noindex_html  # noqa: E402
 
 
@@ -482,6 +483,8 @@ def transform(m: dict, entries: list[dict], dist: Path, tag: str | None, notice:
             raw[rel] = src   # images, the sha-pinned manifesto: copied as they are
             continue
         text = apply_fences(src.read_text(encoding="utf-8"), rel)
+        if rel == "site.js":
+            text = final_week.page_text(text)
         text, f = apply_strings(text, rel, entries)
         findings += f
         if rel.endswith(".html"):

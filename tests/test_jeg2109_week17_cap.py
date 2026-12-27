@@ -21,7 +21,6 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
-from zoneinfo import ZoneInfo
 
 REPO = Path(__file__).resolve().parents[1]
 for p in (REPO, REPO / "pipelines", REPO / "pipelines" / "lib"):
@@ -33,7 +32,6 @@ import build_razzball_ddf_leg as rz_leg  # noqa: E402
 import build_week_history as history  # noqa: E402
 import fidelity_pulse as fp  # noqa: E402
 import games_remaining as gr  # noqa: E402
-import nfl_week  # noqa: E402
 import public_data_schema as ps  # noqa: E402
 import save_espn_weekly as store  # noqa: E402
 from canonical_players import Registry  # noqa: E402
@@ -47,6 +45,12 @@ pull = pulltest.pull
 TEAM_IDS = pulltest.TEAM_IDS
 # Rush yards ESPN projects per week: 50 (5 points), except Week 18's 200 (20 points).
 YARDS = {w: 50.0 for w in range(1, 18)} | {18: 200.0}
+
+
+def setUpModule():
+    # Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must
+    # not follow the real clock.
+    unittest.enterModuleContext(mock.patch("lib.final_week.is_final", lambda now=None: False))
 
 
 def run_pull(played_through: int, yards=None, **patches):
@@ -122,13 +126,9 @@ class Pull(unittest.TestCase):
                          {("False", "0", 20.0)})
 
     def test_nothing_left_to_count_fails_and_writes_nothing(self):
-        # A page that calls Week 17 played before Week 17 has begun is broken. The last good files stay. From Week 17 on
-        # it is true, and the average stays on Week 17 (tests/test_jeg2109_final_week.py), so the clock is fixed here.
-        early = datetime(2026, 12, 26, 12, tzinfo=ZoneInfo("America/Chicago"))
-        nfl_week.set_clock(early)
-        self.addCleanup(nfl_week.set_clock, None)
+        # Every game through Week 17 is played: ESPN has only Week 18, then nothing. The last good files stay.
         for played in (17, 18):
-            with self.subTest(played=played), mock.patch.object(pull, "now_ct", lambda: early):
+            with self.subTest(played=played):
                 code, rows, weekly, meta = run_pull(played)
                 self.assertNotEqual(code, 0)
                 self.assertEqual((rows, weekly, meta), (None, None, None))

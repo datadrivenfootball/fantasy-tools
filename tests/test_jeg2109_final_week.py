@@ -1,10 +1,11 @@
-"""JEG-2109, PR 2 (Jeremy, 2026-12-24, "A"): "Freeze the last Week 17 values and label them final."
+"""JEG-2109, PR 2 (Jeremy, 2026-12-26, "B"): "Thursday's kickoff, for everyone. It's one moment for all players, but it
+ignores any news from Friday on."
 
 The end of the 2026 season, with every clock injected and every save made up here.
 
-  Week 17 = Tuesday 2026-12-29 to Monday 2027-01-04. BAL plays Thursday, DET Sunday 16:25, HOU Monday 20:15 (New York).
-  Kickoff: from its own kickoff a team stays on the last number SAVED before it, whatever date a source prints on a save.
-  Cutoff:  from Tuesday 00:00 New York nothing is chosen any more, and only then does the site say "Final".
+  Week 17 = Tuesday 2026-12-29 to Monday 2027-01-04. Its first game is Thursday 20:15 New York (19:15 Central): the cutoff.
+  Until then the site follows the newest save. From then on it keeps the last save made before it, whatever date a source
+  prints on a later one, and the first build after it says "Final".
 
 Every save has its own numbers, so a value also says which save it came from. No network, no Supabase, no dist. Node for
 the page's own functions.
@@ -12,13 +13,14 @@ the page's own functions.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -28,6 +30,7 @@ for p in (REPO, REPO / "pipelines", REPO / "pipelines" / "lib"):
     sys.path.insert(0, str(p))
 
 import build_week_history as history  # noqa: E402
+import check_reference_freshness as reference_freshness  # noqa: E402
 import check_source_vintage as vintage  # noqa: E402
 import derive_lineup_parameters as lineup  # noqa: E402
 import fidelity_pulse as fp  # noqa: E402
@@ -35,6 +38,7 @@ import games_remaining as gr  # noqa: E402
 import import_supabase_references as importer  # noqa: E402
 import monitor_alerts  # noqa: E402
 import nfl_week  # noqa: E402
+import projection_identity as identity  # noqa: E402
 import record_bake_stale_fallback as fallback  # noqa: E402
 import source_lateness  # noqa: E402
 import verify_import_health as health  # noqa: E402
@@ -45,8 +49,9 @@ from tests.test_jeg2109_week17_cap import pull, run_pull  # noqa: E402
 
 CT = ZoneInfo("America/Chicago")
 at = lambda y, m, d, h=12, mi=0: datetime(y, m, d, h, mi, tzinfo=CT)  # noqa: E731
-THU_NIGHT, SUN_NIGHT = at(2026, 12, 31, 23), at(2027, 1, 3, 22)
-MON_NIGHT = at(2027, 1, 4, 22, 45)          # the last game is over, still Monday in New York
+CUTOFF = at(2026, 12, 31, 19, 15)
+BEFORE, THU_NIGHT = at(2026, 12, 31, 19, 14), at(2026, 12, 31, 21, 40)     # the last minute, and the first build after it
+SUNDAY, SUN_NIGHT = at(2027, 1, 3, 10), at(2027, 1, 3, 22)
 TUESDAY = at(2027, 1, 5, 9)
 AFTER = at(2027, 1, 13, 9)                  # Week 18 and the season are over
 
@@ -54,36 +59,30 @@ AFTER = at(2027, 1, 13, 9)                  # Week 18 and the season are over
 MEN = {1: ("Bal One", "RB", "BAL"), 2: ("Bal Two", "WR", "BAL"), 3: ("Bal Three", "WR", "BAL"), 4: ("Bal Four", "TE", "BAL"),
        11: ("Det One", "RB", "DET"), 12: ("Det Two", "WR", "DET"), 13: ("Det Three", "WR", "DET"),
        21: ("Hou One", "RB", "HOU"), 22: ("Hou Two", "WR", "HOU"), 23: ("Hou Three", "WR", "HOU")}
-SCHEDULE = [{"season": 2026, "week": 17, "game_type": "REG", "as_of": "2026-12-26T13:31:01+00:00", "gameday": d, "gametime": t,
-             "away_team": a, "home_team": h} for d, t, a, h in (("2026-12-31", "20:15", "BAL", "CIN"),
-                                                                ("2027-01-03", "16:25", "DET", "CHI"),
-                                                                ("2027-01-04", "20:15", "HOU", "GB"))]
-ALL = ("BAL", "DET", "HOU")
-# (printed date, saved at (UTC), teams whose Week 17 game is out of the numbers, players left out). The number of the save
-# in this list is in its rates (rate()). CBS overwrites one date all day; Razzball re-saves an old date days later.
-CBS = [("2026-12-28", "2026-12-28T15:26:00+00:00", ()),
-       ("2026-12-31", "2026-12-31T15:26:00+00:00", ()),
-       ("2027-01-02", "2027-01-02T15:26:00+00:00", ("BAL",)),
-       ("2027-01-03", "2027-01-03T15:26:00+00:00", ("BAL",)),
-       ("2027-01-03", "2027-01-03T23:26:00+00:00", ("BAL", "DET")),      # the same date, over the morning's rows
-       ("2027-01-04", "2027-01-04T23:26:00+00:00", ("BAL", "DET")),
-       ("2027-01-05", "2027-01-05T15:26:00+00:00", ALL),
-       ("2027-01-12", "2027-01-12T15:26:00+00:00", ALL)]
-RAZZBALL = [("2026-12-28", "2026-12-28T15:26:00+00:00", ()),
-            ("2026-12-30", "2026-12-30T15:26:00+00:00", ()),
-            ("2027-01-02", "2027-01-02T15:26:00+00:00", ()),
-            ("2027-01-02", "2027-01-04T07:26:00+00:00", ()),             # Saturday's date, saved after Sunday's games
-            ("2027-01-04", "2027-01-05T03:26:00+00:00", ()),             # Monday's date, saved after Monday's kickoff
-            ("2027-01-04", "2027-01-05T19:26:00+00:00", ()),             # Monday's date, saved Tuesday afternoon
-            ("2027-01-06", "2027-01-06T15:26:00+00:00", ALL)]
+game = lambda day, time, as_of="2026-12-31T13:31:01+00:00": {  # noqa: E731
+    "season": 2026, "week": 17, "game_type": "REG", "as_of": as_of, "gameday": day, "gametime": time}
+SCHEDULE = [game("2026-12-31", "20:15"), *[game("2027-01-03", "13:00")] * 14, game("2027-01-04", "20:15")]
+# (printed date, saved at (UTC)). The number of the save in this list is in its rates (rate()). CBS overwrites one date all
+# day, so Thursday 21:26 Central lands on the rows of 17:26. Razzball saves an old date again days later.
+CBS = [("2026-12-28", "2026-12-28T15:26:00+00:00"),
+       ("2026-12-31", "2026-12-31T15:26:00+00:00"),
+       ("2026-12-31", "2026-12-31T23:26:00+00:00"),      # 2: 17:26 Central, the last one before the cutoff
+       ("2026-12-31", "2027-01-01T03:26:00+00:00"),      # 3: 21:26, the same date
+       ("2027-01-03", "2027-01-03T15:26:00+00:00"),
+       ("2027-01-05", "2027-01-05T15:26:00+00:00"),
+       ("2027-01-12", "2027-01-12T15:26:00+00:00")]
+RAZZBALL = [("2026-12-28", "2026-12-28T15:26:00+00:00"),
+            ("2026-12-29", "2026-12-30T15:26:00+00:00"),
+            ("2026-12-30", "2026-12-31T23:26:00+00:00"),  # 2
+            ("2026-12-30", "2027-01-02T15:26:00+00:00"),  # 3: Wednesday's date, saved on Saturday
+            ("2027-01-02", "2027-01-04T07:26:00+00:00"),
+            ("2027-01-06", "2027-01-06T15:26:00+00:00")]
 SAVES = {"cbsros": CBS, "razzball": RAZZBALL}
-# Which save (its number) each team ends the season on.
-FINAL = {"cbsros": {"BAL": 1, "DET": 3, "HOU": 5}, "razzball": {"BAL": 1, "DET": 2, "HOU": 3}}
-rate = lambda key, save, played=False: round((5.0 if played else 20.0) + key + save / 10, 1)  # noqa: E731
-# The builds of the week: one after each save.
-THURSDAY, SUNDAY = at(2026, 12, 31, 10), at(2027, 1, 3, 10)
-BUILDS = (at(2026, 12, 29, 9), at(2026, 12, 30, 10), THURSDAY, at(2027, 1, 2, 10), SUNDAY, SUN_NIGHT, at(2027, 1, 4, 18), MON_NIGHT)
-LATER = (TUESDAY, at(2027, 1, 5, 14), AFTER)
+LAST = 2                                                 # the save both end the season on
+rate = lambda key, save: round(20.0 + key + save / 10, 1)  # noqa: E731
+want = lambda save=LAST: {k: rate(k, save) for k in MEN}  # noqa: E731
+BUILDS = (at(2026, 12, 29, 10), at(2026, 12, 31, 10), at(2026, 12, 31, 18))
+LATER = (THU_NIGHT, at(2027, 1, 1, 10), SUNDAY, SUN_NIGHT, TUESDAY, at(2027, 1, 6, 12), AFTER)
 
 
 class Clock(unittest.TestCase):
@@ -103,16 +102,13 @@ class Clock(unittest.TestCase):
         """The table as the saves up to `moment` left it: one row per player and printed date."""
         table = {"cbsros": ("cbs_snapshot_date", "gp"), "razzball": ("razzball_snapshot_date", "games_reported")}[source]
         rows = {}
-        for n, (day, saved, played, *left_out) in enumerate(saves or SAVES[source]):
+        for n, (day, saved) in enumerate(saves or SAVES[source]):
             if datetime.fromisoformat(saved) > moment:
                 continue
             if source == "cbsros":
                 rows = {k: r for k, r in rows.items() if k[0] != day}
             for k, (name, pos, team) in self.men.items():
-                if k in (left_out[0] if left_out else ()):
-                    continue
-                gone = MEN.get(k, (0, 0, team))[2] in played
-                r, games = rate(k, n, gone), 1.0 if gone else 2.0
+                r, games = rate(k, n), 2.0
                 rows[day, k] = {"id": f"{day}-{k:03d}", "player_key": k, "player_norm": name.lower(), "pos": pos, "team": team,
                                 "week": 2, table[0]: day, "source_content_date": day, table[1]: games, "receptions": 0,
                                 "pulled_at": saved, "created_at": saved, "_written_at": saved, "raw_stats": None, "health": None,
@@ -125,42 +121,81 @@ class Clock(unittest.TestCase):
                 "razzball_projections": self.store("razzball", moment, saves.get("razzball")),
                 final_week.SCHEDULE_TABLE: self.schedule}
 
-    def build(self, source, moment, saves=None, final=True, tables=None):
-        """One build's import of a source: its snapshot. The kept rows are saved, as a build that succeeds commits them."""
+    def build(self, source, moment, saves=None, tables=None):
+        """One build's import of a source: its snapshot. The kept copy is saved, as a build that succeeds commits it."""
         self.clock(moment)
-        keeper = final_week.FinalWeek(self.path) if final else None
-        tables = tables or self.tables(moment, **({source: saves} if saves else {}))
-        with mock.patch.multiple(importer, fetch_supabase_rows=Backend(tables),
+        with mock.patch.multiple(importer, fetch_supabase_rows=Backend(tables or self.tables(moment, **({source: saves} if saves else {}))),
                                  fetch_player_names=lambda ks: {k: self.men[k][0] for k in ks},
                                  fetch_player_positions=lambda ks: {k: self.men[k][1] for k in ks},
-                                 fixture_pos_team=lambda: {k: (v[1], v[2]) for k, v in self.men.items()}):
-            got = {"cbsros": importer.build_cbsros_snapshot, "razzball": importer.build_razzball_snapshot}[source](keeper)[0]
-        if keeper:
-            keeper.save()
-        return got
+                                 fixture_pos_team=lambda: {k: (v[1], v[2]) for k, v in self.men.items()}), \
+                tempfile.TemporaryDirectory() as out:
+            got = importer.import_source(source, output_dir=Path(out), final=final_week.FinalWeek(self.path))
+            return json.loads(Path(got["snapshot_path"]).read_text())
 
-    def week(self, source, until=MON_NIGHT, saves=None):
-        """Every build of the week up to `until`; the last one's snapshot."""
+    def week(self, source, saves=None):
+        """Every build before the cutoff; the last one's snapshot."""
         for moment in BUILDS:
-            if moment <= until:
-                got = self.build(source, moment, saves)
+            got = self.build(source, moment, saves)
         return got
-
-    def final_rates(self, source):
-        return {k: rate(k, FINAL[source][v[2]]) for k, v in MEN.items()}
 
 
 def rates(snapshot):
     return {r["player_key"]: r.get("per_game_half_ppr", r.get("rz_half_ppr_ppg")) for r in snapshot["rows"]}
 
 
-class Calendar(Clock):
-    def test_the_dates_come_from_the_season_calendar(self):
-        self.assertEqual((final_week.week_start(), final_week.last_day()), (date(2026, 12, 29), date(2027, 1, 4)))
-        for moment, final in ((THU_NIGHT, False), (SUN_NIGHT, False), (MON_NIGHT, False), (TUESDAY, True), (AFTER, True)):
+class Cutoff(Clock):
+    def test_it_is_the_first_kickoff_and_one_moment_for_all(self):
+        self.assertEqual((final_week.week_start(), final_week.usual_kickoff()), (date(2026, 12, 29), CUTOFF))
+        for moment, final in ((BEFORE, False), (CUTOFF, True), *((m, True) for m in LATER)):
             self.clock(moment)
             self.assertEqual(final_week.is_final(), final, moment)
-        self.assertEqual(final_week.final_at(), at(2027, 1, 4, 23))   # one cutoff: Monday 23:00 Central
+            self.assertEqual(final_week.final_weeks(), {s: 17 for s in final_week.PROJECTIONS} if final else {})
+
+    def follow(self, moment, schedule):
+        final = final_week.FinalWeek(self.path, now=moment)
+        final.follow_schedule(schedule if callable(schedule) else lambda table, query: schedule)
+        final.save()
+        return final_week.FinalWeek(self.path, now=moment).cutoff
+
+    def test_it_follows_a_moved_game_until_the_old_kickoff_has_passed(self):
+        moved = lambda day, time: [game(day, time), *SCHEDULE[1:]]  # noqa: E731
+        noon = at(2026, 12, 31, 12)
+        self.assertEqual(self.follow(at(2026, 12, 29, 10), SCHEDULE), CUTOFF)
+        self.assertEqual(self.follow(noon, moved("2026-12-31", "16:30")), at(2026, 12, 31, 15, 30))     # earlier
+        self.assertEqual(self.follow(noon, moved("2027-01-01", "20:15")), at(2027, 1, 1, 19, 15))       # a day later
+        self.assertEqual(self.follow(noon, moved("2027-01-05", "20:15")), at(2027, 1, 3, 12))           # another game is first
+        self.assertEqual(self.follow(noon, SCHEDULE), CUTOFF)
+        # Postponed that evening: the schedule we read says so on Friday morning. The values have stopped, and stay so.
+        for moment in (CUTOFF, at(2027, 1, 1, 10), AFTER):
+            self.assertEqual(self.follow(moment, moved("2027-01-08", "20:15")), CUTOFF)
+
+    def test_without_a_whole_schedule_the_last_kickoff_read_stands_and_then_thursdays(self):
+        def down(table, query):
+            raise OSError("no route")
+        noon, bad = at(2026, 12, 31, 12), (down, [], SCHEDULE[1:], [game(None, None), *SCHEDULE[1:]])
+        for schedule in bad:
+            self.assertEqual(self.follow(noon, schedule), CUTOFF)
+        early = [game("2026-12-31", "16:30"), *SCHEDULE[1:]]
+        self.follow(noon, early)
+        for schedule in bad:
+            self.assertEqual(self.follow(noon, schedule), at(2026, 12, 31, 15, 30))
+        # Two captures: the newest one counts. A game day without a time: that day's first slot, never too late.
+        old = [game("2026-12-31", "20:15", "2026-12-30T13:31:01+00:00"), *[game("2027-01-03", "13:00", "2026-12-30T13:31:01+00:00")] * 15]
+        self.assertEqual(final_week.first_kickoff(early + old), at(2026, 12, 31, 15, 30))
+        self.assertEqual(final_week.first_kickoff([game("2026-12-31", None), *SCHEDULE[1:]]), at(2026, 12, 31, 8, 30))
+
+    def test_a_moved_game_moves_the_values_and_the_page(self):
+        self.schedule = [game("2027-01-01", "20:15"), *SCHEDULE[1:]]
+        for moment in (*BUILDS, THU_NIGHT):
+            got = self.build("cbsros", moment)
+        self.assertEqual(rates(got), want(3))                                      # Thursday 21:26 is before Friday's kickoff
+        self.assertEqual(rates(self.build("cbsros", SUNDAY)), want(3))
+        with mock.patch.object(final_week, "STATE_PATH", self.path):
+            self.clock(THU_NIGHT)
+            self.assertFalse(final_week.is_final())
+            self.assertIn("FINAL_AT = '2027-01-02T01:15:00Z'", final_week.page_text(SITE))
+        self.clock(AFTER)
+        self.assertEqual(final_week.page_text(SITE), SITE)                         # as scheduled: published as it is written
 
     def test_moving_the_calendar_to_the_next_season_ends_it(self):
         self.clock(at(2027, 9, 14))
@@ -168,7 +203,6 @@ class Calendar(Clock):
         with mock.patch.multiple(nfl_week, SEASON=2027, CONTENT_WEEK_1_START=date(2027, 9, 7)):
             self.assertFalse(final_week.is_final())
             self.assertFalse(final_week.FinalWeek(self.path).active)
-            self.assertEqual(final_week.final_weeks(), {})
             self.assertEqual(week_state.season_end(), {})   # the config is the 2026 season's
 
     def test_the_config_names_the_same_week_and_sources(self):
@@ -177,173 +211,114 @@ class Calendar(Clock):
                          {s: gr.LAST_COUNTED_WEEK for s in final_week.PROJECTIONS})
 
 
-class DuringWeek17(Clock):
-    def test_each_team_stays_on_the_last_save_before_its_own_kickoff(self):
-        # Every build checked, not only the last: a team moves with each save until it kicks off, and never after.
-        for source, saves in SAVES.items():
-            self.path.unlink(missing_ok=True)
-            for moment in BUILDS:
-                got = rates(self.build(source, moment))
-                want = {}
-                for k, (_, _, team) in MEN.items():
-                    done = [n for n, s in enumerate(saves) if datetime.fromisoformat(s[1]) <= moment]
-                    want[k] = rate(k, min(done[-1], FINAL[source][team]))
-                self.assertEqual(got, want, (source, moment))
-            self.assertEqual(got, self.final_rates(source))
+class Imports(Clock):
+    """CBS and Razzball: which save a build uses."""
 
-    def test_a_date_saved_again_after_kickoff_is_not_used(self):
-        # Razzball: Saturday's date is saved again on Sunday night with new numbers. The printed date alone would take them.
-        self.week("razzball", SUNDAY)
-        got = self.build("razzball", at(2027, 1, 4, 10))
-        self.assertEqual({r["snapshot_date"] if "snapshot_date" in r else got["vintage_date"] for r in got["rows"]}, {"2027-01-02"})
-        self.assertEqual({k: v for k, v in rates(got).items() if MEN[k][2] == "DET"}, {k: rate(k, 2) for k in (11, 12, 13)})
-        self.assertEqual({k: v for k, v in rates(got).items() if MEN[k][2] == "HOU"}, {k: rate(k, 3) for k in (21, 22, 23)})
-
-    def test_before_the_first_kickoff_nothing_differs(self):
+    def test_before_week_17_nothing_is_read_or_kept(self):
+        tabs = self.tables(at(2026, 12, 28, 18))
+        del tabs[final_week.SCHEDULE_TABLE]
         for source in SAVES:
-            for moment in (at(2026, 12, 28, 10), *BUILDS[:3]):
-                self.assertEqual(self.build(source, moment)["rows"], self.build(source, moment, final=False)["rows"], (source, moment))
-
-    def test_before_the_last_counted_week_nothing_is_read_or_kept(self):
-        tables = self.tables(at(2026, 12, 28, 10))
-        del tables[final_week.SCHEDULE_TABLE]    # reading the schedule would fail
-        self.build("cbsros", at(2026, 12, 28, 10), tables=tables)
+            self.assertEqual(rates(self.build(source, at(2026, 12, 28, 18), tables=tabs)), want(0))
         self.assertFalse(self.path.exists())
 
-    def test_a_game_the_newest_schedule_lacks_stays_played(self):
-        # Sunday's capture has Thursday's game without a date, or not at all: BAL keeps its numbers from before kickoff.
-        for games in ([{**g, "gameday": None} if g["home_team"] == "CIN" else g for g in SCHEDULE],
-                      [g for g in SCHEDULE if g["home_team"] != "CIN"]):
-            for source in SAVES:
-                self.path.unlink(missing_ok=True)
-                self.schedule = SCHEDULE
-                self.week(source, THU_NIGHT)
-                self.schedule = [{**g, "as_of": "2027-01-03T13:31:01+00:00"} for g in games]
-                for moment in (SUNDAY, MON_NIGHT):
-                    got = self.build(source, moment)
-                    self.assertEqual({k: v for k, v in rates(got).items() if MEN[k][2] == "BAL"},
-                                     {k: v for k, v in self.final_rates(source).items() if MEN[k][2] == "BAL"}, (source, moment))
-
-    def test_a_postponed_game_follows_the_newest_save_until_the_cutoff(self):
-        self.schedule = [{**g, "gameday": "2027-01-06"} if g["home_team"] == "GB" else g for g in SCHEDULE]
-        self.week("razzball")
-        got = self.build("razzball", MON_NIGHT)
-        hou = {k: v for k, v in rates(got).items() if MEN[k][2] == "HOU"}
-        self.assertEqual(hou, {k: rate(k, 4) for k in (21, 22, 23)})      # Monday night's save: the game is still to come
-        for moment in LATER:                                              # and nothing after the cutoff, though not yet played
-            self.assertEqual(rates(self.build("razzball", moment)), rates(got), moment)
-
-    def test_a_game_moved_during_the_week_is_followed(self):
-        self.week("cbsros", SUNDAY)
-        self.schedule = [{**g, "gameday": "2027-01-04", "as_of": "2027-01-03T18:00:00+00:00"} if g["home_team"] == "CHI" else g
-                         for g in SCHEDULE]
-        # Sunday 22:00: DET has not played after all, so it is on the newest save.
-        self.assertEqual(rates(self.build("cbsros", SUN_NIGHT, [(*s[:2], tuple(t for t in s[2] if t != "DET")) for s in CBS]))[11],
-                         rate(11, 4))
-
-    def test_a_player_dropped_after_kickoff_keeps_his_number_and_one_first_listed_after_it_has_none(self):
-        self.men[5] = ("Bal New", "WR", "BAL")
-        saves = [(*s[:3], ((5,) if n < 2 else (1,))) for n, s in enumerate(CBS)]    # after Thursday 5 is listed and 1 is not
-        got = rates(self.week("cbsros", SUNDAY, saves))
-        self.assertEqual(got[1], rate(1, 1))
-        self.assertNotIn(5, got)
-
-    def test_a_player_who_changes_team_stays_with_the_game_he_was_kept_for(self):
-        self.week("cbsros", THURSDAY)
-        self.men[1] = ("Bal One", "RB", "HOU")
-        self.assertEqual(rates(self.build("cbsros", SUN_NIGHT))[1], rate(1, 1))
-
-    def test_without_kept_rows_the_store_is_judged_by_save_time_too(self):
-        # First build on Sunday night: Sunday morning's CBS save is already overwritten, so the last one still there counts.
-        self.assertEqual(rates(self.build("cbsros", SUN_NIGHT)), {k: rate(k, {"BAL": 1, "DET": 2, "HOU": 4}[v[2]]) for k, v in MEN.items()})
-
-    def test_the_schedule_is_needed_and_the_last_one_read_is_enough(self):
-        tables = {**self.tables(SUN_NIGHT), final_week.SCHEDULE_TABLE: []}
-        with self.assertRaises(SystemExit):
-            self.build("cbsros", SUN_NIGHT, tables=tables)
-        self.week("cbsros", SUNDAY)
-        self.assertEqual(rates(self.build("cbsros", SUN_NIGHT, tables=tables)), {k: rate(k, {"BAL": 1, "DET": 3, "HOU": 4}[v[2]]) for k, v in MEN.items()})
-
-    def test_the_pulse_checks_the_same_rows_the_import_prices(self):
+    def test_every_build_follows_the_newest_save_up_to_the_cutoff_and_none_after_it(self):
         for source in SAVES:
             self.path.unlink(missing_ok=True)
-            built = rates(self.week(source, SUN_NIGHT))
-            mod, final = fp.projection_module(source), final_week.FinalWeek(self.path, now=SUN_NIGHT)
-            stored = self.store(source, SUN_NIGHT)
-            rows = [r for r in stored if r[mod.SNAPSHOT_COLUMN] == max(x[mod.SNAPSHOT_COLUMN] for x in stored)]
-            with mock.patch.object(importer, "fixture_pos_team", lambda: {k: (v[1], v[2]) for k, v in MEN.items()}):
-                got = fp.counted_rows(mod, rows, final, None)
-            self.assertEqual({r["player_key"]: r["per_game_half_ppr"] for r in got}, built, source)
+            self.assertEqual([rates(self.build(source, m)) for m in (*BUILDS, BEFORE)], [want(0), want(1), want(2), want(2)])
+            last = self.build(source, BEFORE)
+            for moment in (CUTOFF, *LATER, THU_NIGHT):
+                self.assertEqual(self.build(source, moment), last, (source, moment))
+
+    def test_a_late_save_with_an_early_date_is_judged_by_when_it_was_saved(self):
+        # Thursday 21:26 wrote over CBS's Thursday rows; Razzball's Wednesday date came again on Saturday.
+        table = {(r["player_key"]): r["per_game_ppr"] for r in self.store("cbsros", THU_NIGHT) if r["cbs_snapshot_date"] == "2026-12-31"}
+        self.assertEqual(table, want(3))
+        self.week("cbsros")
+        self.assertEqual(rates(self.build("cbsros", THU_NIGHT)), want(2))
+        self.week("razzball")
+        self.assertEqual(rates(self.build("razzball", SUNDAY)), want(2))
+
+    def test_the_last_save_before_the_cutoff_counts_when_its_own_build_failed(self):
+        # No build after the 17:26 save. Still in the table at 19:40: used. Written over by 21:26: the last build's stay.
+        for moment, save in ((at(2026, 12, 31, 19, 40), 2), (THU_NIGHT, 1)):
+            self.path.unlink(missing_ok=True)
+            self.build("cbsros", BUILDS[1])
+            for later in (moment, *LATER):
+                self.assertEqual(rates(self.build("cbsros", later)), want(save), later)
+
+    def test_after_the_first_build_nothing_but_the_kept_copy_is_read(self):
+        def read(*a, **k):
+            raise AssertionError("read after the cutoff")
+        self.week("razzball")
+        last, kept = self.build("razzball", THU_NIGHT), self.path.read_bytes()
+        self.men[1] = ("Bal One", "WR", "FA")                                      # cut, and another position
+        for moment in LATER:
+            self.clock(moment)
+            with mock.patch.object(importer, "fetch_supabase_rows", read), tempfile.TemporaryDirectory() as out:
+                got = importer.import_source("razzball", output_dir=Path(out), final=final_week.FinalWeek(self.path))
+                self.assertEqual(json.loads(Path(got["snapshot_path"]).read_text()), last)
+            self.assertEqual(self.path.read_bytes(), kept)
+
+    def test_no_copy_from_before_the_cutoff_stops_the_import(self):
+        with self.assertRaisesRegex(SystemExit, "no cbsros copy from before"):
+            self.build("cbsros", SUNDAY)
+        self.assertFalse(self.path.exists())
+
+    def test_a_copy_corrected_by_hand_is_used_and_asks_for_a_bake(self):
+        self.week("cbsros")
+        first = self.build("cbsros", THU_NIGHT)
+        doc = json.loads(self.path.read_text())
+        doc["sources"]["cbsros"]["snapshot"]["rows"][0]["per_game_half_ppr"] = 7.5
+        self.path.write_text(json.dumps(doc))
+        got = self.build("cbsros", SUNDAY)
+        self.assertEqual(got["rows"][0]["per_game_half_ppr"], 7.5)
+        self.assertNotEqual(identity.snapshot_doc_id(got), identity.snapshot_doc_id(first))
 
 
-class EspnCsv(Clock):
-    """The CSV the build takes: ESPN moves a played week's projection too, so the same rule holds for it."""
+class Bake(Clock):
+    """projection_identity.decide: which ESPN CSV, and whether players.json is baked again."""
 
-    def csv(self, name, value, day, weeks="17-17", men=MEN):
+    def csv(self, name, value, day="2026-12-31"):
         path = self.dir / name
         with path.open("w", newline="") as f:
             w = csv.writer(f, lineterminator="\n")
             w.writerow(["player", "player_norm", "pos", "team", "ros_half_ppr", "weeks_covered", "espn_snapshot_date"])
-            w.writerows([n, n.lower(), p, t, value + k, weeks, day] for k, (n, p, t) in men.items())
+            w.writerows([n, n.lower(), p, t, value + k, "17-17", day] for k, (n, p, t) in MEN.items())
         return path
 
-    def take(self, moment, new, committed, saved_at):
-        final = final_week.FinalWeek(self.path, now=moment)
-        final.doc["kickoffs"] = final_week.kickoffs_from(SCHEDULE)
-        out = final.espn_csv(new, self.dir / "out.csv", committed, saved_at=saved_at)
-        with out.open(newline="") as f:
-            return out, {r["player"]: (float(r["ros_half_ppr"]), r.get("kept_from") or "") for r in csv.DictReader(f)}
+    def decide(self, moment, new, committed, pulled, force="true"):
+        self.clock(moment)
+        snapshots = {}
+        for s in SAVES:
+            snapshots[s] = self.dir / f"{s}.json"
+            snapshots[s].write_text(json.dumps({"vintage_date": "2026-12-31", "rows": [{"player_key": 1}]}))
+        players, out = self.dir / "players.json", self.dir / "github_output"
+        players.write_text(json.dumps({"meta": {identity.META_KEYS["espn"]: identity.file_id(committed),
+                                                **{identity.META_KEYS[s]: identity.file_id(p) for s, p in snapshots.items()}}}))
+        out.write_text("")
+        with mock.patch.multiple(final_week, STATE_PATH=self.path, ESPN_CSV=committed), \
+                mock.patch.object(identity, "espn_saved_at", lambda: pulled), \
+                mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(out)}), mock.patch("sys.stdout", io.StringIO()) as said:
+            identity.main(["decide", "--espn-csv", str(new), "--force", force, "--players", str(players),
+                           "--cbsros-snapshot", str(snapshots["cbsros"]), "--razzball-snapshot", str(snapshots["razzball"])])
+        got = dict(line.split("=", 1) for line in (out.read_text() + said.getvalue()).splitlines() if re.match(r"\w+=", line))
+        return Path(got["espn_csv"]).name, got["bake"]
 
-    def test_a_team_past_its_kickoff_keeps_the_committed_rows(self):
-        old, new = self.csv("old.csv", 100, "2027-01-02"), self.csv("new.csv", 200, "2027-01-03")
-        _, got = self.take(SUN_NIGHT, new, old, "2027-01-04T02:00:00+00:00")
-        self.assertEqual((got["Bal One"], got["Det One"], got["Hou One"]), ((101, "2027-01-02"), (111, "2027-01-02"), (221, "")))
-        # Pulled Sunday morning, built Sunday night: that pull is still DET's last one before its game.
-        _, got = self.take(SUN_NIGHT, new, old, "2027-01-03T15:00:00+00:00")
-        self.assertEqual((got["Bal One"], got["Det One"], got["Hou One"]), ((101, "2027-01-02"), (211, ""), (221, "")))
-        # A pull whose time is not known counts as after the kickoff.
-        self.assertEqual(self.take(SUN_NIGHT, new, old, None)[1]["Det One"], (111, "2027-01-02"))
+    def test_the_daily_bake_stops_at_the_cutoff_and_a_later_pull_is_not_used(self):
+        old, new = self.csv("old.csv", 100), self.csv("new.csv", 200)
+        self.assertEqual(self.decide(BEFORE, new, old, "2026-12-31T12:41:00+00:00"), ("new.csv", "true"))
+        self.assertEqual(self.decide(BEFORE, old, old, "2026-12-31T12:41:00+00:00"), ("old.csv", "true"))     # forced: daily
+        for moment in LATER:      # a roster, injury or position change reaches a value only through a bake
+            self.assertEqual(self.decide(moment, new, old, "2027-01-01T12:41:00+00:00"), ("old.csv", "false"), moment)
+        self.assertEqual(self.decide(THU_NIGHT, new, old, None), ("old.csv", "false"))
 
-    def test_the_first_pull_of_the_week_and_the_pulls_before_a_kickoff_are_taken_whole(self):
-        old, new = self.csv("old.csv", 100, "2026-12-28", "16-17"), self.csv("new.csv", 200, "2026-12-30")
-        self.assertEqual(self.take(at(2026, 12, 30), new, old, "2026-12-30T15:00:00+00:00")[0], new)
-        self.assertEqual(self.take(THURSDAY, new, self.csv("same.csv", 100, "2026-12-29"), "2026-12-31T15:00:00+00:00")[0], new)
-        self.assertEqual(self.take(at(2026, 12, 28), new, old, None)[0], new)
-
-    def test_after_the_cutoff_the_committed_csv_is_the_input(self):
-        old, new = self.csv("old.csv", 100, "2027-01-03"), self.csv("new.csv", 200, "2027-01-05")
-        for moment in LATER:
-            self.assertEqual(self.take(moment, new, old, "2027-01-05T15:00:00+00:00")[0], old)
-
-    def test_the_pulse_checks_espn_on_the_rows_of_the_csv(self):
-        old, new = self.csv("old.csv", 100, "2027-01-02"), self.csv("new.csv", 200, "2027-01-03")
-        self.take(SUN_NIGHT, new, old, "2027-01-04T02:00:00+00:00")
-        text = (self.dir / "out.csv").read_text().splitlines()
-        site = self.dir / "site.csv"
-        site.write_text("\n".join([text[0] + ",has_espn_projection,r_receptions"] + [t + ",True,0" for t in text[1:]]) + "\n")
-        mod, final = fp.projection_module("espn"), final_week.FinalWeek(self.path, now=SUN_NIGHT)
-        final.doc["kickoffs"] = final_week.kickoffs_from(SCHEDULE)
-        stored = [{"player_key": k, "player_norm": v[0].lower(), "ros_half_ppr": 200.0 + k} for k, v in MEN.items()]
-        stored.append({"player_key": 5, "player_norm": "bal new", "ros_half_ppr": 205.0})
-        # Our own team list is behind on Hou Two: it says BAL. ESPN's team, HOU, still has to play, so he is on the new pull.
-        teams = {**{k: (v[1], v[2]) for k, v in MEN.items()}, 5: ("WR", "BAL"), 22: ("WR", "BAL")}
-        with mock.patch.object(mod, "ESPN_CSV", site), mock.patch.object(importer, "fixture_pos_team", lambda: teams):
-            got = {r["player_key"]: r["ros_half_ppr"] for r in fp.counted_rows(mod, stored, final, None)}
-        self.assertEqual(got, {k: (200.0 if v[2] == "HOU" else 100.0) + k for k, v in MEN.items()})
-
-    def test_a_kept_player_is_no_reason_to_call_the_bake_stale(self):
-        old, new = self.csv("old.csv", 100, "2027-01-02"), self.csv("new.csv", 200, "2027-01-03")
-        self.take(SUN_NIGHT, new, old, "2027-01-04T02:00:00+00:00")
-        seen = []
-        self.clock(SUN_NIGHT)
-        with mock.patch.object(fallback, "supabase_rows", lambda v: [{"player_norm": v[0].lower()} for v in MEN.values()]), \
-                mock.patch.object(final_week.FinalWeek, "locked", lambda self, team, now=None: team != "HOU"), \
-                mock.patch.object(fallback, "content_problems", lambda rows, saved: seen.append((rows, saved)) or []):
-            self.assertTrue(fallback._numbers_match(self.dir / "out.csv", "2027-01-03"))
-        self.assertEqual([{r["player_norm"] for r in side} for side in seen[0]], [{"hou one", "hou two", "hou three"}] * 2)
+    def test_thursdays_pull_counts_when_its_own_build_failed_and_only_once(self):
+        old, new = self.csv("old.csv", 100, "2026-12-30"), self.csv("new.csv", 200)
+        self.assertEqual(self.decide(THU_NIGHT, new, old, "2026-12-31T12:41:00+00:00"), ("new.csv", "true"))
+        self.assertEqual(self.decide(SUNDAY, self.csv("x.csv", 300), new, "2026-12-31T12:41:00+00:00"), ("new.csv", "false"))
 
     def test_the_stale_bake_check_after_the_cutoff(self):
-        for committed, code in (("2027-01-04", None), ("2026-12-30", "STALE_FALLBACK_ESPN:anchor=2026-12-30,latest=2027-01-04,days=5")):
+        for committed, code in (("2026-12-31", None), ("2026-12-28", "STALE_FALLBACK_ESPN:anchor=2026-12-28,latest=2026-12-31,days=3")):
             said = []
             self.clock(TUESDAY)
             with mock.patch.object(fallback, "_supabase_latest", lambda: "2027-01-05"), \
@@ -351,9 +326,17 @@ class EspnCsv(Clock):
                 fallback.run(["--owner", "t", "--chain-outcome", "success", "--dry-run", "--espn-csv", str(self.csv("c.csv", 1, committed))])
             self.assertEqual(said[0]["p_error_code"], code)
 
+    def test_the_age_of_players_json_stops_at_the_cutoff(self):
+        for made, color in (("2026-12-31", "green"), ("2026-12-25", "red")):
+            (self.dir / "players.json").write_text(json.dumps({"meta": {"as_of": made, "espn_snapshot": made}}))
+            (self.dir / "comparison-sources-data.json").write_text(json.dumps({"built_at": "2027-01-12T10:00:00+00:00", "sources": {}}))
+            self.clock(AFTER)
+            got = reference_freshness.build_report(self.dir, self.dir / "out.json", AFTER.date())
+            self.assertEqual({i["key"]: i["color"] for i in got["chart_inputs"]}, {"players.as_of": color})
+
 
 class EspnPull(Clock):
-    """b, c and d for the pull that writes the CSV the site is built from."""
+    """The pull that writes the CSV the site is built from."""
 
     def pull(self, played, moment, committed=None, **patches):
         self.clock(moment)
@@ -367,96 +350,50 @@ class EspnPull(Clock):
             with mock.patch.object(pull, "now_ct", lambda: moment):
                 return run_pull(played, COMMITTED_CSV=path, **patches)
 
-    def test_b_the_average_stays_on_week_17_once_every_game_is_played(self):
-        before = self.pull(16, THU_NIGHT)[1]
-        for moment in (SUN_NIGHT, MON_NIGHT):
-            code, rows, _, meta = self.pull(17, moment)
-            self.assertEqual(code, 0)
-            self.assertEqual({r["weeks_covered"] for r in rows}, {"17-17"})
-            self.assertEqual({r["hold_weeks_covered"] for r in rows}, {"17-18"})
-            self.assertEqual({r["espn_snapshot_date"] for r in rows}, {moment.date().isoformat()})
-            same = lambda rs: [(r["player"], r["ros_half_ppr"], r["hold_half_ppr"]) for r in rs]  # noqa: E731
-            self.assertEqual(same(rows), same(before))
-            self.assertEqual(meta["ros_weeks"], [17])
-
     def test_after_the_cutoff_the_committed_csv_is_handed_on_unchanged_whatever_its_date(self):
-        for made in (MON_NIGHT, at(2027, 1, 2), at(2026, 12, 30)):    # also after a missed Monday
-            final = self.pull(17 if made == MON_NIGHT else 16, made)[1]
+        for made in (BEFORE, at(2026, 12, 30)):
+            final = self.pull(16, made)[1]
             for moment in LATER:
-                for played in (17, 18):
+                for played in (16, 17, 18):
                     with mock.patch.object(pull, "api_get", side_effect=AssertionError("ESPN must not be read")):
                         code, rows, _, meta = self.pull(played, moment, final)
                     self.assertEqual((code, rows, meta["vintage"], meta["ros_weeks"]), (0, final, made.date().isoformat(), [17]))
 
-    def test_a_page_that_calls_week_17_played_before_week_17_still_fails(self):
-        code, rows, weekly, meta = self.pull(17, at(2026, 12, 26))
-        self.assertNotEqual(code, 0)
-        self.assertEqual((rows, weekly, meta), (None, None, None))
-
     def test_the_weekly_store_goes_on_saving(self):
-        final = self.pull(17, MON_NIGHT)[1]
-        for moment in (MON_NIGHT, *LATER):
+        final = self.pull(16, BEFORE)[1]
+        for moment in LATER:
             with tempfile.TemporaryDirectory() as out:
                 code, rows, _, _ = self.pull(17, moment, final, WEEKLY_OUT=Path(out))
                 self.assertEqual((code, rows), (0, None))
                 self.assertTrue(list(Path(out).iterdir()))
 
 
-class AfterWeek17(Clock):
-    def test_a_kept_row_corrected_by_hand_is_used_and_stays(self):
-        # A bad last save before a kickoff: someone edits the row in rows.json, during the week or after the cutoff.
-        for source in SAVES:
-            for edited_after in (SUNDAY, TUESDAY):
-                self.path.unlink(missing_ok=True)
-                for moment in (*BUILDS, *LATER):
-                    got = self.build(source, moment)
-                    if moment == edited_after:
-                        doc = json.loads(self.path.read_text())
-                        row = next(r for r in doc["sources"][source]["rows"] if r["player_key"] == 1)
-                        row.update({f"per_game_{s}": 7.5 for s in ("standard", "half_ppr", "ppr")})
-                        self.path.write_text(json.dumps(doc))
-                    if moment > edited_after:
-                        self.assertEqual(rates(got)[1], 7.5, (source, edited_after, moment))
-                self.assertEqual(rates(got), {**self.final_rates(source), 1: 7.5}, (source, edited_after))
+class Triggers(Clock):
+    """What still starts a build, and what a build may still move."""
 
-    """From the cutoff on: the numbers the site already has, whatever job runs late or twice."""
+    def test_one_build_is_due_after_the_cutoff_and_later_saves_ask_for_none(self):
+        fixture = self.dir / "fixture.json"
+        for moment, built, due in ((BEFORE, "2026-12-31T23:40:00+00:00", True), (THU_NIGHT, "2026-12-31T23:40:00+00:00", True),
+                                   (THU_NIGHT, "2027-01-01T01:40:00+00:00", False), (AFTER, "2027-01-01T01:40:00+00:00", False)):
+            fixture.write_text(json.dumps({"built_at": built}))
+            self.clock(moment)
+            with mock.patch.object(vintage, "DEFAULT_FIXTURE_PATH", fixture), \
+                    mock.patch.object(vintage, "get_current_vintage", lambda s: "2027-01-05"), \
+                    mock.patch.object(vintage, "get_fixture_vintage", lambda s, d: "2027-01-04"):
+                got = vintage.check_all_sources()["sources"]
+            self.assertEqual({got[s]["changed"] for s in final_week.PROJECTIONS}, {due}, (moment, built))
+            self.assertTrue(got["fantasycalc"]["changed"])
 
-    def test_nothing_saved_later_is_used(self):
-        for source in SAVES:
-            self.path.unlink(missing_ok=True)
-            last = self.week(source)
-            kept = self.path.read_bytes()
-            self.assertEqual(rates(last), self.final_rates(source))
-            for moment in (*LATER, TUESDAY):
-                got = self.build(source, moment)
-                self.assertEqual(rates(got), rates(last), (source, moment))
-                self.assertEqual(got["vintage_date"], last["vintage_date"])
-                self.assertEqual(self.path.read_bytes(), kept)
-
-    def test_a_week_of_failed_jobs_ends_on_what_the_site_has(self):
-        # No build after Sunday morning: HOU stays on the Sunday number the site shows, not on one it never showed.
-        shown = self.week("cbsros", SUNDAY)
-        for moment in LATER:
-            self.assertEqual(rates(self.build("cbsros", moment)), rates(shown))
-
-    def test_a_first_build_after_the_cutoff_takes_what_was_saved_before_it(self):
-        # Kept rows lost, and HOU's game postponed: the store's saves from before the cutoff, never Tuesday's.
-        self.schedule = [{**g, "gameday": "2027-01-06"} if g["home_team"] == "GB" else g for g in SCHEDULE]
-        for source, want in (("cbsros", {"BAL": 1, "DET": 2, "HOU": 5}), ("razzball", {"BAL": 1, "DET": 1, "HOU": 3})):
-            self.path.unlink(missing_ok=True)
-            first = self.build(source, at(2027, 1, 5, 14))
-            self.assertEqual(rates(first), {k: rate(k, want[v[2]]) for k, v in MEN.items()}, source)
-            for moment in (at(2027, 1, 5, 15), AFTER):
-                self.assertEqual(rates(self.build(source, moment)), rates(first))
-
-    def test_a_later_save_asks_for_no_rebuild(self):
-        self.clock(TUESDAY)
-        with mock.patch.object(vintage, "check_source", lambda s: {"current_vintage": "2027-01-05"}, create=True), \
-                mock.patch.object(vintage, "get_current_vintage", lambda s: "2027-01-05"), \
-                mock.patch.object(vintage, "get_fixture_vintage", lambda s, d: "2027-01-04"):
-            got = vintage.check_all_sources()["sources"]
-        self.assertEqual({s: got[s]["changed"] for s in final_week.PROJECTIONS}, {s: False for s in final_week.PROJECTIONS})
-        self.assertTrue(got["fantasycalc"]["changed"])
+    def test_a_stopped_chart_that_comes_back_after_the_cutoff_stays_on_its_week(self):
+        # Two current trade charts would move every DDF Value from the projections to the charts.
+        index = self.dir / "index.json"
+        for served, cap in ((13, "&week=lte.13"), (17, "&week=lte.17")):           # 17: it was back before the cutoff
+            index.write_text(json.dumps({"served": {"cbs": {"week": served}}}))
+            with mock.patch.object(final_week, "HISTORY_INDEX", index):
+                for moment, wanted in ((BEFORE, ""), (THU_NIGHT, cap), (AFTER, cap)):
+                    self.clock(moment)
+                    self.assertEqual(final_week.stopped_chart_cap("cbs"), wanted)
+                    self.assertEqual(final_week.stopped_chart_cap("fantasycalc"), "")      # still publishing: free to move on
 
     def test_the_sites_week_stays_17(self):
         served = {"espn": 17, "cbsros": 17, "razzball": 17}
@@ -481,7 +418,7 @@ class AfterWeek17(Clock):
 
     def test_history_takes_the_week_from_the_sites_own_build(self):
         raw = lambda day: {"src": "cbsros", "snap": day, "cd": day, "ppg": {"1": [1.0, 1.0, 1.0]}}  # noqa: E731
-        got = history.projection_entries_from_tables([raw(d) for d in ("2026-12-28", "2026-12-29", "2027-01-04", "2027-01-05")])
+        got = history.projection_entries_from_tables([raw(d) for d in ("2026-12-28", "2026-12-29", "2027-01-01", "2027-01-05")])
         self.assertEqual([e["snapshot_date"] for e in got], ["2026-12-28"])
 
 
@@ -509,8 +446,10 @@ class Checks(Clock):
 
     def test_the_week_state_is_final_and_an_analyst_chart_keeps_its_rule(self):
         weeks = {s: {"served_week": 17} for s in (*final_week.PROJECTIONS, "fantasycalc")}
-        self.assertEqual({e["state"] for e in week_state.annotate_source_weeks(weeks, MON_NIGHT).values()}, {"current"})
-        for moment, other in ((TUESDAY, "lagging"), (AFTER, "stale")):
+        self.assertEqual({e["state"] for e in week_state.annotate_source_weeks(weeks, BEFORE).values()}, {"current"})
+        behind = week_state.annotate_source_weeks({"espn": {"served_week": 16}}, SUNDAY)
+        self.assertEqual(behind["espn"]["state"], "stale")                          # not on the final week: a fault, not final
+        for moment, other in ((THU_NIGHT, "current"), (SUN_NIGHT, "current"), (TUESDAY, "lagging"), (AFTER, "stale")):
             got = week_state.annotate_source_weeks(weeks, moment)
             self.assertEqual({s: e["state"] for s, e in got.items()},
                              {"espn": "final", "cbsros": "final", "razzball": "final", "fantasycalc": other})
@@ -526,66 +465,46 @@ class Checks(Clock):
 
     def health(self, source, moment):
         with mock.patch.object(health, "fetch_table_summary", side_effect=AssertionError("later saves are not compared")):
-            entry, _ = health.verify_source(source, sources_root=self.dir / "raw", nfl_week=18, check_date=moment.date(),
+            entry, _ = health.verify_source(source, sources_root=self.dir / "raw", nfl_week=nfl_week.content_week(moment.date()), check_date=moment.astimezone(timezone.utc).date(),
                                             prev_entry=None, checked_at="now")
-        old = {"sources": {source: {**entry, "db_latest_arrived_at": "2027-01-04T18:00:00+00:00"}}}
+        old = {"sources": {source: {**entry, "db_latest_arrived_at": "2026-12-31T18:00:00+00:00"}}}
         return entry, monitor_alerts.source_stuck_alerts(old, at(2027, 2, 1))
 
     def imported(self, source, day):
-        self.clock(TUESDAY)
+        self.clock(THU_NIGHT)
         espn = [{"id": k, "player_key": k, "player_norm": v[0].lower(), "week": 2, "scoring": "half_ppr", "ros_half_ppr": 20.0 + k,
                  "r_receptions": 0.0, "weeks_covered": "17-17", "espn_snapshot_date": day, "source_content_date": None,
                  "created_at": f"{day}T18:00:00+00:00", "_written_at": f"{day}T18:00:00+00:00", "pulled_at": f"{day}T18:00:00+00:00"}
                 for k, v in MEN.items()]
-        saves = [(day, f"{day}T15:26:00+00:00", ())]
-        tabs = {**self.tables(TUESDAY, cbsros=saves, razzball=saves), "espn_season_projections": espn}
+        saves = [(day, f"{day}T15:26:00+00:00")]
+        tabs = {**self.tables(THU_NIGHT, cbsros=saves, razzball=saves), "espn_season_projections": espn}
         with mock.patch.multiple(importer, fetch_supabase_rows=Backend(tabs), fetch_player_names=lambda ks: {k: MEN[k][0] for k in ks},
                                  fetch_player_positions=lambda ks: {k: MEN[k][1] for k in ks},
                                  fixture_pos_team=lambda: {k: (v[1], v[2]) for k, v in MEN.items()}):
-            importer.import_source(source, output_dir=self.dir / "raw")
+            importer.import_source(source, output_dir=self.dir / "raw", final=final_week.FinalWeek(self.path))
 
     def test_import_health_stays_ok_for_a_source_that_was_current_at_the_cutoff(self):
         for source in final_week.PROJECTIONS:
-            self.imported(source, "2027-01-04")
+            self.path.unlink(missing_ok=True)
+            self.imported(source, "2026-12-31")
+            if source == "espn":        # the first build has settled it (decide): the next one imports it all the same
+                final = final_week.FinalWeek(self.path, now=THU_NIGHT)
+                final.espn_csv(Path("new.csv"), Path("old.csv"), None)
+                final.save()
+                self.imported(source, "2026-12-31")
             for moment in LATER:
                 entry, alerts = self.health(source, moment)
                 self.assertEqual((entry["status"], entry["content_vintage"], entry.get("final_week")),
-                                 ("ok", "2027-01-04", 17), (source, moment, entry["failure_reason"]))
+                                 ("ok", "2026-12-31", 17), (source, moment, entry["failure_reason"]))
                 self.assertEqual(alerts, [])
 
-    def test_import_health_counts_the_newest_save_not_the_kept_players(self):
-        # In the week: a man dropped after the game is kept, a man first listed after it is left out. The table is as saved.
-        self.men[5] = ("Bal New", "WR", "BAL")
-        for source in SAVES:
-            saves = [(*s[:3], (5,) if n < 2 else (1, 2)) for n, s in enumerate(SAVES[source])]
-            self.path.unlink(missing_ok=True)
-            for moment in (THURSDAY, SUNDAY):
-                self.clock(moment)
-                tabs = self.tables(moment, **{source: saves})
-                with mock.patch.multiple(importer, fetch_supabase_rows=Backend(tabs),
-                                         fetch_player_names=lambda ks: {k: self.men[k][0] for k in ks},
-                                         fetch_player_positions=lambda ks: {k: self.men[k][1] for k in ks},
-                                         fixture_pos_team=lambda: {k: (v[1], v[2]) for k, v in self.men.items()}):
-                    importer.import_source(source, output_dir=self.dir / moment.date().isoformat(), final=final_week.FinalWeek(self.path))
-            with mock.patch.object(health, "fetch_table_summary", Backend(tabs)):
-                entry, _ = health.verify_source(source, sources_root=self.dir / moment.date().isoformat(), nfl_week=17,
-                                                check_date=moment.date(), prev_entry=None, checked_at="now")
-            self.assertEqual((entry["status"], entry["failure_reason"]), ("ok", None), source)
-        # A row saved after the import is a note. The kept back must not make it look like a position that shrank.
-        rows = tabs["razzball_projections"]
-        newest = max(rows, key=lambda r: (r["razzball_snapshot_date"], r["pulled_at"]))
-        with mock.patch.object(health, "fetch_table_summary", Backend({**tabs, "razzball_projections": [*rows, {**newest, "player_key": 99, "pos": "TE"}]})):
-            entry, _ = health.verify_source("razzball", sources_root=self.dir / SUNDAY.date().isoformat(), nfl_week=17,
-                                            check_date=SUNDAY.date(), prev_entry=None, checked_at="now")
-        self.assertIn("COUNT_DRIFT (non-blocking)", entry["failure_reason"])
-
-    def test_import_health_goes_on_flagging_a_source_last_saved_on_wednesday(self):
+    def test_import_health_goes_on_flagging_a_source_that_had_stopped_before_it(self):
         for source in ("espn", "razzball"):      # CBS has no age rule here, on main neither; the pulse below has one
-            self.imported(source, "2026-12-30")
+            self.imported(source, "2026-12-24")
             for moment in LATER:
                 entry, alerts = self.health(source, moment)
                 self.assertNotEqual(entry["status"], "ok", (source, moment))
-                self.assertIn("5", entry["failure_reason"])     # its age at the cutoff, not growing with the winter
+                self.assertRegex(entry["failure_reason"], r"\b8 ?d")     # its age at the cutoff, not growing with the winter
                 self.assertEqual(len(alerts), 1, (source, moment))
 
     def pulse(self, source, moment, previous=None, wrong=None, hold=None, store_until=None):
@@ -594,15 +513,15 @@ class Checks(Clock):
                    for k, (n, p, _) in MEN.items()]
         keys = {n.lower(): k for k, (n, _, _) in MEN.items()}
         entry = json.loads(self.path.read_text())["sources"][source]
-        served = {r["player_key"]: r["per_game_half_ppr"] for r in entry["rows"]}
-        section = {"lineage": {"raw_vintage": entry["vintage"], "raw_built_at": "2027-01-06T00:00:00+00:00"}, "carried": [],
+        served = rates(entry["snapshot"])
+        section = {"lineage": {"raw_vintage": entry["snapshot"]["vintage_date"], "raw_built_at": "2027-01-06T00:00:00+00:00"}, "carried": [],
                    "combos": {c: {"native": {n: served[k] - (3 if k == wrong else 0) for n, k in keys.items()}}
                               for c in fp.SITE_COMBO.values()}}
         if hold:
             section["validationHold"] = hold
         with mock.patch.object(importer, "fixture_pos_team", lambda: {k: (v[1], v[2]) for k, v in MEN.items()}), \
                 mock.patch.object(final_week, "STATE_PATH", self.path), \
-                mock.patch.object(fp, "read_projection_publisher", side_effect=AssertionError("Week 18 is nothing to compare with")), \
+                mock.patch.object(fp, "read_projection_publisher", side_effect=AssertionError("a later page is nothing to compare with")), \
                 mock.patch.object(fp.projection_module(source), "chart_drops", lambda rows, *a, **k: {}, create=True):
             return fp.check_projection(source, fetch=None, store=Store(self.tables(store_until or moment)),
                                        ident=fp.Identity.load(players), site_doc={"player_keys": keys, "sources": {source: section}},
@@ -611,7 +530,7 @@ class Checks(Clock):
     GOOD = {"stages": {n: {"status": "green", "summary": "before"} for n in ("publisher_vs_stored", "freshness", "scrape_validity")}}
     reds = staticmethod(lambda result: [n for n, s in result["stages"].items() if s["status"] == "red"])
 
-    def test_the_pulse_raises_nothing_for_week_18_numbers_or_age_and_still_sees_a_wrong_chart(self):
+    def test_the_pulse_raises_nothing_for_later_numbers_or_age_and_still_sees_a_wrong_chart(self):
         for source in SAVES:
             self.path.unlink(missing_ok=True)
             self.week(source)
@@ -621,11 +540,11 @@ class Checks(Clock):
                     self.assertEqual(self.reds(got), [] if wrong is None else ["stored_vs_chart"], (source, moment, got["stages"]))
                     self.assertIsNone(got["hold"]) if wrong is None else self.assertEqual(got["hold"]["stage"], "stored_vs_chart")
 
-    def test_a_red_hold_goes_into_the_freeze_and_only_a_verified_copy_ends_it(self):
+    def test_a_red_hold_at_the_cutoff_stays_and_only_a_verified_copy_ends_it(self):
         self.week("cbsros")
         red = {"stages": {**self.GOOD["stages"], "publisher_vs_stored": {"status": "red", "summary": "6.0 points off"}}}
         hold = {"reason": fp.HOLD_PREFIX + "publisher_vs_stored", "stage": "publisher_vs_stored", "hold_level": "red",
-                "since": "2027-01-04T20:00:00+00:00", "restored_from": "2027-01-03"}
+                "since": "2026-12-31T20:00:00+00:00", "restored_from": "2026-12-30"}
         previous = red
         for moment in (*LATER, at(2027, 2, 1)):       # pulse after pulse, each reading the one before
             previous = self.pulse("cbsros", moment, previous, hold=hold)
@@ -648,13 +567,13 @@ class Checks(Clock):
             self.assertEqual(self.reds(got), reds, note)
             self.assertEqual(got["hold"] is None, not reds)
 
-    def test_a_source_last_saved_on_wednesday_stays_red_after_the_cutoff(self):
-        old = [s for s in CBS if s[0] <= "2026-12-30"] + [("2026-12-30", "2026-12-30T15:26:00+00:00", ())]
+    def test_a_source_that_had_stopped_before_the_cutoff_stays_red(self):
+        old = CBS[:1]
         self.week("cbsros", saves=old)
         for moment in LATER:
             got = self.pulse("cbsros", moment, self.GOOD)
             self.assertEqual(self.reds(got), ["freshness"], moment)
-            self.assertIn("5 d old", got["stages"]["freshness"]["summary"])
+            self.assertIn("4 d old", got["stages"]["freshness"]["summary"])
 
     def test_nothing_known_from_before_the_cutoff_is_never_green(self):
         self.week("cbsros")
@@ -680,17 +599,21 @@ class Page(Clock):
 
     def test_the_page_uses_the_pipelines_week_and_cutoff(self):
         week, moment = re.search(r"LAST_WEEK = (\d+), FINAL_AT = '([^']+)'", self.label).groups()
-        self.assertEqual((int(week), datetime.fromisoformat(moment)), (gr.LAST_COUNTED_WEEK, final_week.final_at()))
+        self.assertEqual((int(week), datetime.fromisoformat(moment)), (gr.LAST_COUNTED_WEEK, final_week.usual_kickoff()))
 
     def test_final_is_said_of_data_built_after_the_cutoff_and_not_by_the_readers_clock(self):
-        # A build from Monday 22:59 Central is not called final on Tuesday: the next one is, on the same numbers.
+        # Built Thursday 19:14 Central: not called final on Sunday. The next build is, on the same numbers.
         got = node("const window={DDF:{}};" + self.label + "Date.now=()=>Date.parse('2027-03-01');const out={};for(const [w,t] of "
-                   "[[17,'2027-01-05T04:59:59Z'],[17,'2027-01-05T05:00:00Z'],[17,'2027-01-04T23:30:00-06:00'],"
+                   "[[17,'2027-01-01T01:14:59Z'],[17,'2027-01-01T01:15:00Z'],[17,'2026-12-31T19:40:00-06:00'],"
                    "[17,'2027-01-13T15:00:00Z'],[16,'2027-01-13T15:00:00Z'],[17,null],[17,undefined]])"
                    "out[w+' '+t]=window.DDF.weekLabel(w,t);console.log(JSON.stringify(out))")
-        self.assertEqual(got, {"17 2027-01-05T04:59:59Z": "Week 17", "17 2027-01-05T05:00:00Z": "Final: Week 17",
-                               "17 2027-01-04T23:30:00-06:00": "Final: Week 17", "17 2027-01-13T15:00:00Z": "Final: Week 17",
+        self.assertEqual(got, {"17 2027-01-01T01:14:59Z": "Week 17", "17 2027-01-01T01:15:00Z": "Final: Week 17",
+                               "17 2026-12-31T19:40:00-06:00": "Final: Week 17", "17 2027-01-13T15:00:00Z": "Final: Week 17",
                                "16 2027-01-13T15:00:00Z": "Week 16", "17 null": "Week 17", "17 undefined": "Week 17"})
+
+    def test_every_published_copy_of_the_page_gets_the_cutoff_in_force(self):
+        for builder in ("build_next_preview", "build_root_pages", "build_public_site"):
+            self.assertEqual((REPO / "pipelines" / f"{builder}.py").read_text(encoding="utf-8").count("final_week.page_text("), 1, builder)
 
     def test_every_place_that_states_the_week_says_it(self):
         chart = (REPO / "app/next/values-chart.js").read_text(encoding="utf-8")
@@ -713,13 +636,13 @@ class Page(Clock):
 
     def test_the_freshness_page_calls_projections_final_and_never_stale(self):
         for moment in LATER:
-            got = self.summary(moment, 18)
+            got = self.summary(moment, nfl_week.content_week(moment.date()))
             rows = {r["key"]: r for r in got["rows"]}
             for key, name in (("espn", "ESPN"), ("cbsros", "CBS rest-of-season"), ("razzball", "Razzball")):
                 self.assertTrue(rows[key]["final"])
                 self.assertFalse(rows[key]["stale"])
-                self.assertEqual(rows[key]["reason"], "Final: Week 17. DDF Value counts no later week, so it keeps the last "
-                                                      f"Week 17 projections from {name}.")
+                self.assertEqual(rows[key]["reason"], f"Final: Week 17. DDF Value keeps the projections from {name} "
+                                                      "saved before the first Week 17 kickoff.")
             self.assertIn("has stopped publishing its chart for the season", rows["cbs"]["reason"])   # JEG-1930, unchanged
             self.assertEqual((got["final"], got["dot"]),
                              (4, "All sources fresh (4 final for the season)"))
@@ -727,7 +650,7 @@ class Page(Clock):
     def test_the_freshness_page_says_when_a_final_source_is_held(self):
         rows = {r["key"]: r["reason"] for r in self.summary(TUESDAY, 18, cbsros="red", razzball="amber", cbs="red")["rows"]}
         self.assertEqual(rows["cbsros"], "Final: Week 17, but held: its last numbers did not pass our checks, so DDF Value leaves it out.")
-        self.assertIn("keeps the last Week 17 projections from Razzball", rows["razzball"])    # amber: still in DDF Value
+        self.assertIn("keeps the projections from Razzball", rows["razzball"])    # amber: still in DDF Value
         self.assertIn("has stopped publishing its chart for the season", rows["cbs"])
 
 

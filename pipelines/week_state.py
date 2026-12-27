@@ -237,14 +237,15 @@ def season_end(repo=None, season=None) -> dict:
     return out
 
 
-def final_status(status: dict, final_week: int | None) -> dict:
+def final_status(status: dict, final_week: int | None, now_final: bool = False) -> dict:
     """source_week_status() output, marked final when the source's publisher
     stopped at final_week, the source serves exactly that week and the calendar
     has moved past it. Otherwise unchanged: an earlier week (a replay) or a later
-    one (the publisher came back) follows the usual rule."""
+    one (the publisher came back) follows the usual rule. now_final: a projection
+    after the season's cutoff (JEG-2109), final while its week is still being played."""
     served, expected = status.get("served_week"), status.get("expected_week")
     if (final_week is None or not isinstance(served, int) or served != final_week
-            or not isinstance(expected, int) or expected <= served):
+            or not (now_final or isinstance(expected, int) and expected > served)):
         return status
     return {**status, "state": "final", "stale": False, "stale_after": None, "final_week": final_week}
 
@@ -256,10 +257,12 @@ def annotate_source_weeks(weeks: dict, now=None, final_weeks: dict | None = None
     import nfl_week
     now = now or nfl_week.now_utc()
     final_weeks = season_end() if final_weeks is None else final_weeks
+    from lib import final_week
+    projections = final_week.final_weeks(now)
     out = {}
     for source, entry in sorted((weeks or {}).items()):
         entry = dict(entry) if isinstance(entry, dict) else {}
-        status = final_status(source_week_status(entry.get("served_week"), now), final_weeks.get(source))
+        status = final_status(source_week_status(entry.get("served_week"), now), final_weeks.get(source), source in projections)
         out[source] = {**entry, **status}
     return out
 

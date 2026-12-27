@@ -1,4 +1,4 @@
-"""JEG-2109, PR 2: what a reader sees once the season's last counted week is over, in the real pages.
+"""JEG-2109, PR 2: what a reader sees once the season's values are final, in the real pages.
 
 The build under test is on some earlier week. So the page's own constants (LAST_WEEK, FINAL_AT in site.js; a Python test
 ties them to the pipeline) are set to the week it does show and to a moment before that build: no date and no data is assumed.
@@ -27,7 +27,7 @@ class FinalWeekPages(unittest.TestCase):
         page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda r: r.abort())
         if last:
             def site(route):
-                text, n = SITE_CONSTANTS.subn(f"var LAST_WEEK = {last[0]}, FINAL_AT = '{last[1]}T05:00:00Z';", route.fetch().text())
+                text, n = SITE_CONSTANTS.subn(f"var LAST_WEEK = {last[0]}, FINAL_AT = '{last[1]}T01:15:00Z';", route.fetch().text())
                 self.assertEqual(n, 1)
                 route.fulfill(status=200, content_type="text/javascript", body=text)
             page.route(re.compile(r"/site\.js(\?|$)"), site)
@@ -53,7 +53,7 @@ class FinalWeekPages(unittest.TestCase):
         self.assertRegex(page.evaluate("() => document.getElementById('nx-snapshot').textContent"), rf"^Final: Week {week} · ")
 
     def test_the_freshness_page(self):
-        body = freshness.status({"espn": 17, "cbsros": 17, "razzball": 17, "cbs": 13}, stale_after=freshness.ALREADY_STALE, expected=18)
+        body = freshness.status({"espn": 17, "cbsros": 17, "razzball": 17, "cbs": 13}, stale_after=freshness.ALREADY_STALE, expected=17)
         for key, week in (("espn", 17), ("cbsros", 17), ("razzball", 17), ("cbs", 13)):
             body["source_weeks"][key].update({"state": "final", "final_week": week, "stale": False, "stale_after": None})
         page = freshness.SourceFreshnessTest.open(self, "freshness", body)
@@ -61,12 +61,13 @@ class FinalWeekPages(unittest.TestCase):
             item = page.locator(f'.fresh-item[data-source="{key}"]')
             self.assertEqual(item.locator(".fresh-chip").inner_text().strip(), "Final: Week 17")
             text = item.inner_text()
-            self.assertIn(f"Final: Week 17. DDF Value counts no later week, so it keeps the last Week 17 projections from {name}.", text)
-            for word in ("Stale", "stopped publishing", "leaves it out"):
+            self.assertIn(f"Final: Week 17. DDF Value keeps the projections from {name} saved before the first Week 17 kickoff.", text)
+            self.assertIn("None, final for the season", text)
+            for word in ("Stale", "stopped publishing", "leaves it out", "season over"):
                 self.assertNotIn(word, text)
         self.assertIn("stopped publishing its chart for the season", page.locator('.fresh-item[data-source="cbs"]').inner_text())
         self.assertEqual(" ".join(page.inner_text("#fresh-sum").split()),
-                         "All sources fresh (4 final for the season) 3 of 3 are on Week 18. 4 are final for the season.")
+                         "All sources fresh (4 final for the season) 3 of 3 are on Week 17. 4 are final for the season.")
 
 
 if __name__ == "__main__":

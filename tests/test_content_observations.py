@@ -2,11 +2,20 @@
 import sqlite3
 from dataclasses import asdict
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines"))
 from pipelines.lib.content_observations import Ledger, Scope, content_hash, verdict
 from pipelines.lib.dataset_status import build_dataset_status
+
+
+def setUpModule():
+    # Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must
+    # not follow the real clock.
+    unittest.enterModuleContext(mock.patch("lib.final_week.is_final", lambda now=None: False))
 
 
 class Observations(unittest.TestCase):

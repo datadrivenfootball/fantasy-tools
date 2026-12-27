@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # can't drift apart.  supabase_rows uses sbclient (env-shimmed to gh_sbclient.py
 # in rebuild-chain.yml) so there is no extra import at module load time.
 from check_espn_bake_csv import content_problems, supabase_rows  # noqa: E402
+import nfl_week  # noqa: E402
 from lib import final_week  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,10 +113,6 @@ def _numbers_match(espn_csv: Path, vintage: str) -> Optional[bool]:
     rows = _csv_rows(espn_csv)
     if rows is None:
         return None
-    # JEG-2109: in the season's last counted week the players of a team past its kickoff stay on their last
-    # number from before it (lib/final_week.py), on purpose; only the others must equal the newest save.
-    kept = {r["player_norm"] for r in rows if r.get(final_week.KEPT)}
-    locked = kept and final_week.FinalWeek()
     try:
         saved = supabase_rows(vintage)
     except Exception as exc:  # noqa: BLE001
@@ -127,10 +124,6 @@ def _numbers_match(espn_csv: Path, vintage: str) -> Optional[bool]:
         print(f"::warning title=bake-stale-fallback::Supabase returned no ESPN rows for "
               f"{vintage}; skipping numbers comparison")
         return None
-    if kept:
-        rows = [r for r in rows if r["player_norm"] not in kept and not locked.locked(r.get("team"))]
-        names = {r["player_norm"] for r in rows}
-        saved = [r for r in saved if r["player_norm"] in names]
     try:
         return len(content_problems(rows, saved)) == 0
     except Exception as exc:  # noqa: BLE001
@@ -218,7 +211,7 @@ def run(argv=None) -> int:
     if final_week.is_final():
         # JEG-2109: from the season's cutoff on the committed CSV is the input on purpose, so a later save is no
         # reason to call it stale. One that was already behind at the cutoff stays named, by its date.
-        latest = latest and min(latest, final_week.last_day().isoformat())
+        latest = latest and min(latest, nfl_week.today_ny(final_week.cutoff()).isoformat())
         numbers_ok = True
     elif anchor and latest and anchor == latest:
         numbers_ok = _numbers_match(args.espn_csv, latest)

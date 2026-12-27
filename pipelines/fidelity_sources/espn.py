@@ -415,9 +415,8 @@ def chart_team_of(rows: list[dict], snapshot: str | None, csv_path: Path = ESPN_
 
 
 def site_rows(rows: list[dict], ident, csv_path: Path | None = None) -> tuple[list[dict], str | None]:
-    """(the committed CSV's players as stored rows, its date), for the season's last counted week (JEG-2109):
-    the CSV is what the site was built from and the only copy of a number ESPN changed after kickoff. A row
-    whose team is past its kickoff has ``kept_from`` (lib/final_week.py). `rows` name the keys (as chart_team_of)."""
+    """(the committed CSV's players as stored rows, its date): what the site keeps once the season's values are
+    final (JEG-2109, lib/final_week.py). `rows` name the keys (as chart_team_of)."""
     import csv  # noqa: PLC0415
     with Path(csv_path or ESPN_CSV).open(newline="", encoding="utf-8") as handle:
         csv_rows = [r for r in csv.DictReader(handle)
@@ -432,8 +431,7 @@ def site_rows(rows: list[dict], ident, csv_path: Path | None = None) -> tuple[li
         key = next(iter(known)) if len(known) == 1 else ident.resolve(r["player"], r["pos"])[0]
         if key is not None:
             out.append({"player_key": int(key), "player_norm": r["player_norm"], "scoring": "half_ppr", "team": r.get("team"),
-                        **{c: _float(r.get(c)) for c in ("ros_half_ppr", "r_receptions")}, "kept_from": r.get("kept_from") or None,
-                        "weeks_covered": r["weeks_covered"], SNAPSHOT_COLUMN: r["espn_snapshot_date"]})
+                        **{c: _float(r.get(c)) for c in ("ros_half_ppr", "r_receptions")}, "weeks_covered": r["weeks_covered"], SNAPSHOT_COLUMN: r["espn_snapshot_date"]})
     return out, (csv_rows[0]["espn_snapshot_date"] if csv_rows else None)
 
 

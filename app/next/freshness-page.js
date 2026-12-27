@@ -52,7 +52,7 @@
       head.appendChild(chip); li.appendChild(head);
       var dl = el('dl', 'fresh-facts');
       [['Data is on', r.served === null ? 'Not reported' : 'Week ' + r.served],
-       ['Newest expected', r.final ? 'None, season over' : (r.expected === null ? 'Not reported' : 'Week ' + r.expected)],
+       ['Newest expected', r.final ? (/^(espn|cbsros|razzball)$/.test(r.key) ? 'None, final for the season' : 'None, season over') : (r.expected === null ? 'Not reported' : 'Week ' + r.expected)],
        ['Last updated', fmt(r.updated, true)]].forEach(function(f){
         var d = el('div'); d.appendChild(el('dt', '', f[0])); d.appendChild(el('dd', '', f[1])); dl.appendChild(d);
       });

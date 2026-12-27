@@ -654,9 +654,9 @@ def verify_source(
     # 4. DB sources: table row count / vintage still matches the manifest -----
     # (All six dashboard sources are DB-backed as of 2026-10-01; cbsros was
     # snapshot-only until its public.cbs_ros_projections table was created.)
-    # JEG-2109: from the season's cutoff on, the build uses the rows the site already has
+    # JEG-2109: from the season's cutoff on, the build uses the copy the site already has
     # (lib/final_week.py), so the table's later saves are not compared with them.
-    final = source in final_week.PROJECTIONS and final_week.is_final(check_date)
+    final = source in final_week.PROJECTIONS and final_week.is_final() and check_date >= final_week.cutoff().date()
     if source not in SNAPSHOT_ONLY_SOURCES and not final:
         config = SOURCE_CONFIGS[source]
         table_label = f"public.{config['api_table']}"
@@ -718,9 +718,9 @@ def verify_source(
             else:
                 # Same vintage: "hold only on big drops" (JEG-512).
                 try:
-                    # JEG-2174, JEG-2109: a player on an earlier number is not in the newest save.
+                    # JEG-2174: a carried Razzball player is not in the newest save.
                     snapshot_rows = [r for r in json.loads(snapshot_bytes).get("rows") or []
-                                     if final_week.is_listed(r)]
+                                     if not r.get("carried_from")]
                 except (ValueError, AttributeError):
                     snapshot_rows = []
                 drops = count_drops(
@@ -766,7 +766,7 @@ def verify_source(
         # The clock stops at the cutoff: a save that was current then stays so, and a source
         # that had already stopped by then stays flagged.
         entry["final_week"] = final_week.LAST_COUNTED_WEEK
-        check_date, nfl_week = min(check_date, final_week.last_day()), min(nfl_week, final_week.LAST_COUNTED_WEEK)
+        check_date, nfl_week = min(check_date, final_week.cutoff().date()), min(nfl_week, final_week.LAST_COUNTED_WEEK)
     if source == "razzball":
         # JEG-307: Razzball freshness. The DB-backed verification above can pass
         # while the snapshot itself is stale (GAP-024: no CI puller refreshes it).

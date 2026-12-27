@@ -177,7 +177,7 @@ def judge(source: str, row: dict[str, Any] | None, served: int | None, now: date
     # stays 18, and an offseason with no new charts must not hold the alert.
     in_week = now.astimezone(CT).date() < nfl_week.content_week_start(week) + timedelta(days=7)
     # JEG-2109: a projection on its final week is where it belongs; its saves are still checked above.
-    final = final_week.final_weeks(nfl_week.today_ny(now)).get(source)
+    final = final_week.final_weeks(now).get(source)
     if due is not None and now >= due and week > 1 and in_week and (final is None or served != final):
         if rule.kind == "weekly":
             seen = seen_week(row)

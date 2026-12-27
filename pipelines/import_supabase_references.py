@@ -77,7 +77,6 @@ from import_source_snapshot import (  # noqa: E402
     utc_now,
 )
 from lib import final_week  # noqa: E402
-sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 
 DB_SOURCES = ("fantasycalc", "usatoday", "fantasypros", "espn", "cbs", "cbsros", "razzball")
 DASHBOARD_SOURCES = DB_SOURCES
@@ -349,50 +348,15 @@ def latest_date_param(table: str, date_key: str) -> str:
     The snapshot tables (ESPN, CBS ROS, Razzball) keep every dated save, but
     the importer only ever uses the newest snapshot date
     (_select_latest_snapshot_date still runs on the result, so the selection
-    is unchanged). Captures dated after the season's last counted week are saved
-    but never selected (JEG-2109, lib/final_week.py). One limit=1 row picks the date; NULL dates never win
+    is unchanged). One limit=1 row picks the date; NULL dates never win
     (order=desc sorts NULLs first, so they are filtered). Returns "" when no
     row carries a date: the unscoped read and its fail-closed paths are kept.
     """
     top = fetch_supabase_rows(
-        table, f"?select={date_key}&{date_key}=not.is.null{final_week.date_cap(date_key)}"
-               f"&order={date_key}.desc&limit=1"
+        table, f"?select={date_key}&{date_key}=not.is.null&order={date_key}.desc&limit=1"
     )
     dates = [r.get(date_key) for r in top if r.get(date_key)]
     return f"&{date_key}=eq.{max(dates)}" if dates else ""
-
-
-def sealed_rows(sealed: dict[str, Any], date_key: str) -> list[dict[str, Any]]:
-    """The kept rows under the snapshot's own date and week, for the vintage: each kept row has the date of its save."""
-    return [{**r, date_key: sealed["vintage"], "source_content_date": None, "week": sealed["table_week"], "pulled_at": None}
-            for r in sealed["rows"]]
-
-
-def late_listed(review_rows: list[dict[str, Any]]) -> int:
-    """Players the newest save lists and this snapshot leaves out on purpose (final_week_rows below)."""
-    return sum(r["reason"] == "first_listed_after_kickoff" for r in review_rows)
-
-
-def final_week_rows(source: str, rows: list[dict[str, Any]], day: str | None, final, *, table: str, date_key: str,
-                    columns: tuple[str, ...], team_of: dict, table_week=None, review_rows: list) -> list[dict[str, Any]]:
-    """The save's rows, with every team past its last counted kickoff on its last number from before it
-    (JEG-2109, lib/final_week.py). Before that week, and without a FinalWeek, `rows` as they are.
-    review_rows: gets the players the source first listed after their team's kickoff, who have no number from before it."""
-    if final is None or not final.active or day is None:
-        return rows
-    final.load_kickoffs(fetch_supabase_rows)
-    earlier: list[dict[str, Any]] = []
-    if final.entry(source) is None and any(final.locked(t) for t in final.doc["kickoffs"]):
-        earlier = fetch_supabase_rows(table, f"?select={','.join(columns)}&{date_key}=gte.{final_week.week_start()}"
-                                             + final_week.date_cap(date_key))
-    out, none = final.choose(source, rows, team_of=team_of, earlier=earlier, date_key=date_key)
-    n = sum(1 for r in out if r.get(final_week.KEPT))
-    if n or none:
-        print(f"{table}: {n} players on their last number before their team's Week {final_week.LAST_COUNTED_WEEK} "
-              f"game; {len(none)} first listed after it, so without a number {none[:20]} (JEG-2109)")
-    review_rows += [{"reason": "first_listed_after_kickoff", "player_key": k} for k in none]
-    final.keep(source, out, day, columns=columns, team_of=team_of, table_week=table_week)
-    return out
 
 
 def _select_latest_week(
@@ -575,7 +539,7 @@ def attach_superflex(
     )
 
 
-def build_db_snapshot(source: str, final=None) -> tuple[dict[str, Any], dict[str, Any]]:
+def build_db_snapshot(source: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Pull a DB-backed source and return (snapshot, manifest_fields)."""
     if source in ("fantasycalc", "usatoday", "fantasypros"):
         return build_source_trade_values_snapshot(source)
@@ -584,15 +548,15 @@ def build_db_snapshot(source: str, final=None) -> tuple[dict[str, Any], dict[str
     if source == "cbs":
         return build_cbs_snapshot()
     if source == "cbsros":
-        return build_cbsros_snapshot(final)
+        return build_cbsros_snapshot()
     if source == "razzball":
-        return build_razzball_snapshot(final)
+        return build_razzball_snapshot()
     raise SystemExit(f"No DB importer defined for source '{source}'")  # unreachable
 
 
 def build_source_trade_values_snapshot(source: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """The big three: public.source_trade_values, variant='as_published' only."""
-    params = f"?select=*&source=eq.{source}&variant=eq.as_published"
+    params = f"?select=*&source=eq.{source}&variant=eq.as_published" + final_week.stopped_chart_cap(source)
     params += latest_week_param("source_trade_values", params)
     raw_rows = fetch_supabase_rows("source_trade_values", params)
 
@@ -829,7 +793,7 @@ def build_cbs_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     save_espn_cbs_references.py); they flow into the standard/half_ppr/ppr
     combos exactly like the live fixture's cbs section.
     """
-    params = "?select=*&source=eq.cbs&variant=eq.as_published"
+    params = "?select=*&source=eq.cbs&variant=eq.as_published" + final_week.stopped_chart_cap("cbs")
     params += latest_week_param("cbs_trade_values", params)
     rows = fetch_supabase_rows("cbs_trade_values", params)
     ecr_dropped = [r for r in rows if is_ecr_flavored(r.get("source"))]
@@ -924,13 +888,7 @@ def build_cbs_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     return snapshot, manifest_fields
 
 
-# The columns a row kept from an earlier capture needs (JEG-2109); no raw_stats (JEG-793).
-CBSROS_KEEP_COLS = ("player_key", "player_norm", "gp", "ros_standard", "ros_half_ppr", "ros_ppr",
-                    "per_game_standard", "per_game_half_ppr", "per_game_ppr", "receptions",
-                    "cbs_snapshot_date", "pulled_at")
-
-
-def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
+def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     """CBS ROS: public.cbs_ros_projections -> NATIVE snapshot shape.
 
     cbsros does NOT go through the generic match -> reference -> section ->
@@ -946,9 +904,7 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
     players.json map (public.players carries no team column) -- documented
     in fixture_pos_team.
     """
-    # JEG-2109: after the season's cutoff the rows the site already has, whatever the store holds.
-    sealed = final.sealed("cbsros") if final else None
-    rows = sealed_rows(sealed, "cbs_snapshot_date") if sealed else fetch_supabase_rows(
+    rows = fetch_supabase_rows(
         "cbs_ros_projections",
         "?select=*" + latest_date_param("cbs_ros_projections", "cbs_snapshot_date"),
     )
@@ -967,18 +923,14 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
     )
 
     content_vintage, vintage_note, table_week = derive_db_vintage(rows, date_column="cbs_snapshot_date")
-    fixture_map = fixture_pos_team()
-    review_rows: list[dict[str, Any]] = []
-    rows = sealed["rows"] if sealed else final_week_rows(
-        "cbsros", rows, scoped_date, final, table="cbs_ros_projections", date_key="cbs_snapshot_date",
-        columns=CBSROS_KEEP_COLS, team_of={k: v[1] for k, v in fixture_map.items()}, table_week=table_week,
-        review_rows=review_rows)
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
     positions = fetch_player_positions(keys)
+    fixture_map = fixture_pos_team()
 
     clean_rows: list[dict[str, Any]] = []
+    review_rows: list[dict[str, Any]] = []
     for row in rows:
         key = canonical_player_key(row.get("player_key"))
         name = names.get(key) if key is not None else None
@@ -1047,7 +999,6 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
                 "per_game_ppr": per_game["ppr"],
                 "receptions": parse_float(row.get("receptions")),
                 "raw_stats": row.get("raw_stats"),
-                **{k: row[k] for k in ("kept_from", "listed") if k in row},
             }
         )
     if not clean_rows:
@@ -1077,11 +1028,13 @@ def build_cbsros_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
             "+ 0.5/1.0 per reception (reception points are the only scoring "
             "difference). per_game_* = ROS / gp."
         ),
-        # row_count / review_count are read by the manifest stamper; the health gate compares them with the table.
-        "row_count": sum(map(final_week.is_listed, clean_rows)) + late_listed(review_rows),
+        # row_count / review_count are read by the manifest stamper.
+        "row_count": len(clean_rows),
         "review_count": len(review_rows),
     }
     manifest_fields = {
+        # When we saved it (JEG-2109, taken out again by import_source).
+        "saved_at": max((str(r["pulled_at"]) for r in rows if r.get("pulled_at")), default=None),
         "supabase_table": SOURCE_TABLES["cbsros"],
         "from_file": None,
         "filter": (
@@ -1111,7 +1064,7 @@ RAZZBALL_CARRY_COLS = ("player_key", "player_norm", "pos", "team", "health", "ga
                        "razzball_snapshot_date", "pulled_at")
 
 
-def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]:
+def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     """Razzball: public.razzball_projections -> NATIVE snapshot shape (JEG-18).
 
     Like cbsros, Razzball does not go through the generic match chain. Its
@@ -1128,8 +1081,7 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
     CARRY_DAYS days (lib/latest_save.py). His row says ``carried_from``, the date
     Razzball last listed him. ``row_count`` and ``summary`` count listed rows only.
     """
-    sealed = final.sealed("razzball") if final else None  # JEG-2109, as CBS rest of season above
-    rows = sealed_rows(sealed, "razzball_snapshot_date") if sealed else fetch_supabase_rows(
+    rows = fetch_supabase_rows(
         "razzball_projections",
         "?select=*" + latest_date_param("razzball_projections", "razzball_snapshot_date"),
     )
@@ -1141,6 +1093,7 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
     rows, scoped_date = _select_latest_snapshot_date(rows, date_key="razzball_snapshot_date")
     # GAP-RAZZBALL-CHART-BEHIND-STORED: a date re-saved in place keeps rows of
     # players the publisher dropped since; only the newest save is the snapshot.
+    sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
     from latest_save import carried_rows, carry_filter, latest_save_rows  # noqa: PLC0415
     rows, superseded = latest_save_rows(rows)
     date_scope_note = (
@@ -1151,22 +1104,17 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
         rows, date_column="razzball_snapshot_date"
     )
     # JEG-2174, after the vintage: a carried row never dates the snapshot.
-    if scoped_date is not None and not sealed:
+    if scoped_date is not None:
         before = fetch_supabase_rows(
             "razzball_projections",
             f"?select={','.join(RAZZBALL_CARRY_COLS)}{carry_filter(rows, scoped_date)}",
         )
         rows = rows + carried_rows(rows, superseded + before, scoped_date)
-    fixture_map = fixture_pos_team()
-    review_rows: list[dict[str, Any]] = []
-    rows = sealed["rows"] if sealed else final_week_rows(
-        "razzball", rows, scoped_date, final, table="razzball_projections", date_key="razzball_snapshot_date",
-        columns=RAZZBALL_CARRY_COLS, team_of={k: v[1] for k, v in fixture_map.items()}, table_week=table_week,
-        review_rows=review_rows)
 
     keys = sorted({k for k in (canonical_player_key(r.get("player_key")) for r in rows) if k is not None})
     names = fetch_player_names(keys)
     positions = fetch_player_positions(keys)
+    fixture_map = fixture_pos_team()
 
     per_game_cols = (
         ("rz_std_ppg", "per_game_standard"),
@@ -1174,6 +1122,7 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
         ("rz_ppr_ppg", "per_game_ppr"),
     )
     clean_rows: list[dict[str, Any]] = []
+    review_rows: list[dict[str, Any]] = []
     for row in rows:
         key = canonical_player_key(row.get("player_key"))
         if key is None:
@@ -1233,10 +1182,9 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
                 "games_reported": parse_float(row.get("games_reported")),
                 **per_game,
                 **({"carried_from": row["carried_from"]} if row.get("carried_from") else {}),
-                **{k: row[k] for k in ("kept_from", "listed") if k in row},
             }
         )
-    listed_rows = [r for r in clean_rows if final_week.is_listed(r)]
+    listed_rows = [r for r in clean_rows if not r.get("carried_from")]
     if not listed_rows:
         raise SystemExit(
             f"Fail closed: source 'razzball' resolved to zero clean rows "
@@ -1260,7 +1208,7 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
             "per-game columns (rz_*_ppg) are the canonical values the leg prices from."
         ),
         # What the newest save lists: the health gate compares it with the table.
-        "row_count": len(listed_rows) + late_listed(review_rows),
+        "row_count": len(listed_rows),
         "carried_count": len(clean_rows) - len(listed_rows),
         "review_count": len(review_rows),
         # Rows of the same date from an earlier save (players the publisher
@@ -1272,6 +1220,8 @@ def build_razzball_snapshot(final=None) -> tuple[dict[str, Any], dict[str, Any]]
         ],
     }
     manifest_fields = {
+        # When we saved it (JEG-2109, taken out again by import_source).
+        "saved_at": max((str(r["pulled_at"]) for r in rows if r.get("pulled_at") and not r.get("carried_from")), default=None),
         "supabase_table": SOURCE_TABLES["razzball"],
         "from_file": None,
         "filter": (
@@ -1345,9 +1295,14 @@ def import_source(
     final=None,
 ) -> dict[str, Any]:
     """Run the import. Returns a result dict; raises SystemExit fail-closed.
-    final: this job's final_week.FinalWeek (JEG-2109); None prices the newest save, as every week but the last."""
+    final: this job's final_week.FinalWeek (JEG-2109); None takes the newest save, as every week but the last."""
     name = check_source(source)
-    snapshot, fields = build_db_snapshot(name, final)
+    kept = final.sealed(name) if final else None
+    snapshot, fields = kept or build_db_snapshot(name)
+    saved_at = fields.pop("saved_at", None)
+    if final and not kept and name in ("cbsros", "razzball"):
+        final.follow_schedule(fetch_supabase_rows)
+        snapshot, fields = final.settle(name, snapshot, fields, saved_at)
 
     if not snapshot["rows"]:
         raise SystemExit(f"Fail closed: source '{name}' resolved to zero rows. Never writing an empty snapshot.")
@@ -1410,7 +1365,7 @@ def import_source(
         if isinstance(prior, dict) and prior.get("supersedes"):
             manifest["supersedes"] = prior["supersedes"]
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    if final is not None:
+    if final:
         final.save()
 
     return {

@@ -1879,33 +1879,9 @@ def fmt_dec(value: float, places: int, rounding=ROUND_HALF_UP) -> str:
     return str(clean.quantize(Decimal(1).scaleb(-places), rounding=rounding))
 
 
-def counted_rows(mod, rows: list[dict], final: final_week.FinalWeek | None, ident: Identity) -> list[dict]:
-    """JEG-2109: `rows` as the build prices them in the season's last counted week: a team past its kickoff on
-    its last number from before it, from the rows committed with the build (lib/final_week.py). Unchanged in
-    every other week, and for a source the build has no kept rows of."""
-    if final is None or not final.active or not rows:
-        return rows
-    from import_supabase_references import fixture_pos_team  # noqa: PLC0415
-    team_of = {k: v[1] for k, v in fixture_pos_team().items()}
-    if mod.SOURCE == "espn":
-        site = {r["player_key"]: r for r in mod.site_rows(rows, ident)[0]}
-        kept = {k: r for k, r in site.items() if r["kept_from"]}
-        # A player first listed after his team's kickoff is not in the CSV. One who is, without kept_from, is on a team
-        # still to play by ESPN's own team, which players.json can disagree with.
-        return [r for r in rows if int(r["player_key"]) not in kept and (
-            int(r["player_key"]) in site or not final.locked(team_of.get(int(r["player_key"]))))] + list(kept.values()) if kept else rows
-    if final.entry(mod.SOURCE) is None:
-        return rows
-    stamped = [{**r, "saved": iso(written_at(r))} for r in rows]
-    return final.choose(mod.SOURCE, stamped, team_of=team_of, stamp_key="saved", date_key=mod.SNAPSHOT_COLUMN)[0]
-
-
 def site_copy(mod, stored: list[dict], final: final_week.FinalWeek, ident: Identity) -> tuple[list[dict], str | None]:
     """(rows, snapshot date) the site keeps from the season's cutoff on (JEG-2109). No kept rows: ([], None)."""
-    if mod.SOURCE == "espn":
-        return mod.site_rows(stored, ident)
-    entry = final.entry(mod.SOURCE) or {"rows": [], "vintage": None}
-    return entry["rows"], entry["vintage"]
+    return mod.site_rows(stored, ident) if mod.SOURCE == "espn" else final.stored_rows(mod.SOURCE)
 
 
 def verified_copy(source: str, copy_id: str | None) -> dict | None:
@@ -2322,7 +2298,7 @@ def split_guard_lag(cmp: dict, left: dict, right: dict, now_held: dict[int, str]
 
 def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now, latest, latest_rows,
                            verified_keys: set[int] | None = None, acked_at: datetime | None = None,
-                           latest_carried: list[dict] | None = None, final: final_week.FinalWeek | None = None):
+                           latest_carried: list[dict] | None = None):
     if site_doc is None:
         return stage("unknown", f"live chart not read: {site_error}"), {}
     if not site_section(site_doc, source):
@@ -2363,7 +2339,6 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
     if carried and "carried" not in site_section(site_doc, source):
         on_chart = {k for g in right.values() for k in g}
         chart_rows = rows + [r for r in carried if int(r["player_key"]) in on_chart]
-    chart_rows = counted_rows(mod, chart_rows, final, ident)
     left = projection_grains(chart_rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
     cmp = compare(left, right, printed=True)
     # JEG-807: a stored row the chart drops by its own rule (Razzball's
@@ -2442,8 +2417,7 @@ def stage_projection_chart(source, mod, site_doc, site_error, store, ident, now,
                        f"{', ...' if len(outside) > 5 else ''})")
     behind = None
     if latest and latest > snap:
-        newer_rows = counted_rows(mod, latest_rows + (latest_carried or []), final, ident)
-        newer = projection_grains(newer_rows, lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
+        newer = projection_grains(latest_rows + (latest_carried or []), lambda r: mod.stored_chart_values(r, ctx), mod.CHART_DECIMALS, ident)
         diff = compare(left, newer, printed=True)
         if problem_count(diff):
             behind = {"snapshot": latest, "changed_values": len(diff["mismatches"]),
@@ -2694,10 +2668,8 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
             stages["stored_vs_chart"] = held_chart_stage(held, identity)
         else:
             stages["stored_vs_chart"], cmp2 = stage_projection_chart(
-                source, mod, site_doc, site_error, store, ident, now, latest, latest_rows,
-                verified_keys(cmp),
-                acked_at=parse_ts((probe or {}).get("acked_at")), latest_carried=latest_carried,
-                final=None if final.final else final)
+                source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified_keys(cmp),
+                acked_at=parse_ts((probe or {}).get("acked_at")), latest_carried=latest_carried)
             divergences += [dict(d, stage="stored_vs_chart", source_url=SITE_FIXTURE) for d in divergence_items(cmp2)]
     except Exception as e:  # noqa: BLE001
         stages["stored_vs_chart"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
@@ -2705,15 +2677,14 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
         # A held chart serves the kept section: judge what the next build would serve (the stored snapshot).
         fresh_doc = {"sources": {source: {"lineage": {"raw_vintage": latest}}}} if kept_old and latest else site_doc
         stages["freshness"] = stage_projection_freshness(
-            source, fresh_doc, pub, latest, final_week.judged_at(now) if final.final else now)
+            source, fresh_doc, pub, latest, final_week.judged_at(now))
     except Exception as e:  # noqa: BLE001
         stages["freshness"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
     stages["reference_vs_engine"] = stage_reference(source, report, report_where)
     try:
         stages["scrape_validity"] = stage_scrape_validity(
             source, extras or {}, ident, publisher=cmp.get("left_grains"),
-            stored=projection_grains(latest_rows if final.final else counted_rows(mod, latest_rows, final, ident),
-                                     mod.stored_publisher_values, ident=ident) if latest_rows else None,
+            stored=projection_grains(latest_rows, mod.stored_publisher_values, ident=ident) if latest_rows else None,
             chart=cmp2.get("right_grains"), chart_week=None, now=now, universe=chart_universe(site_doc))
     except Exception as e:  # noqa: BLE001
         stages["scrape_validity"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")

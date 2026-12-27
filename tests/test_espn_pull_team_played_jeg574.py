@@ -24,6 +24,12 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 
 
+def setUpModule():
+    # Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must
+    # not follow the real clock.
+    unittest.enterModuleContext(mock.patch("lib.final_week.is_final", lambda now=None: False))
+
+
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)

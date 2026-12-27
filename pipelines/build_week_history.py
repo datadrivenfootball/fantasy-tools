@@ -412,8 +412,8 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
             continue
         date_ = snap.get("cd") or snap["snap"]
         if str(date_)[:10] >= final_week.week_start().isoformat():
-            # JEG-2109: from the last counted week on, the site's own build says which capture
-            # each team is priced on (players.json); a whole table capture can be Week 18 only.
+            # JEG-2109: from the last counted week on, the site's own build (players.json) says which
+            # capture is priced; a later one can be from after the cutoff, or Week 18 only.
             continue
         table = {"razzball": "razzball_projections", "cbsros": "cbs_ros_projections"}[source]
         out.append(projection_entry(source, ppg, str(date_),

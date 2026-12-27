@@ -10,8 +10,8 @@
     var f = location.pathname.split('/').pop() || 'index.html';
     return f.indexOf('.') < 0 ? f + '.html' : f;
   };
-  /* JEG-2109: week and cutoff of pipelines/lib/final_week.py. Final = data built after it. */
-  var LAST_WEEK = 17, FINAL_AT = '2027-01-05T05:00:00Z';
+  /* JEG-2109: lib/final_week.py's week and cutoff (rewritten at publish). Final = data built after it. */
+  var LAST_WEEK = 17, FINAL_AT = '2027-01-01T01:15:00Z';
   window.DDF.weekLabel = function(week, builtAt){
     return (week === LAST_WEEK && new Date(builtAt) >= new Date(FINAL_AT) ? 'Final: ' : '') + 'Week ' + week;
   };
@@ -1972,7 +1972,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       if(fresh) reason = '';
       else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + (ORDER.indexOf(k) < 4 /* a chart */ ? '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.'
         : held.indexOf(k) >= 0 && d.hold_severity === 'red' ? ', but held: its last numbers did not pass our checks, so DDF Value leaves it out.'
-        : '. DDF Value counts no later week, so it keeps the last Week ' + finalWeek + ' projections from ' + LABELS[k] + '.');
+        : '. DDF Value keeps the projections from ' + LABELS[k] + ' saved before the first Week ' + finalWeek + ' kickoff.');
       else if(served === null) reason = 'No week reported for this source.';
       else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';

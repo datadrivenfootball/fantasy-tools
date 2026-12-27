@@ -137,8 +137,6 @@ def query(tables, table, params):
             rows = [r for r in rows if str(r.get(k)) == v[3:]]
         elif v.startswith("gte."):
             rows = [r for r in rows if str(r.get(k)) >= v[4:]]
-        elif v.startswith("lte."):
-            rows = [r for r in rows if r.get(k) is not None and str(r.get(k)) <= v[4:]]
         elif v.startswith("lt."):
             rows = [r for r in rows if str(r.get(k)) < v[3:]]
         elif v.startswith("not.in.("):

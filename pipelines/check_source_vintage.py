@@ -14,6 +14,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 from lib import final_week  # noqa: E402
+from lib.timestamps import parse_iso_timestamp  # noqa: E402
 DEFAULT_FIXTURE_PATH = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json"
 # JEG-205: persisted code-version stamp for the hourly check. The workflow
 # records the pipelines/ hash here each time it dispatches on a code change;
@@ -344,8 +345,9 @@ def check_all_sources():
         sr["fixture_vintage"] = get_fixture_vintage(source, fixture_data)
         sr["changed"] = sr["current_vintage"] != sr["fixture_vintage"]
         if source in final_week.final_weeks():
-            # JEG-2109: from the cutoff on no save is chosen any more, so none is a reason to rebuild.
-            sr["changed"] = False
+            # JEG-2109: from the cutoff on no save is a reason to rebuild. One build is still due: the first after it.
+            built = parse_iso_timestamp(str(fixture_data.get("built_at")))
+            sr["changed"] = built is None or built < final_week.cutoff()
         if sr["changed"]:
             results["changed"] = True
         results["sources"][source] = sr
