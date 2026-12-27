@@ -58,6 +58,7 @@ import save_usatoday_references as usat  # noqa: E402
 import verify_import_health as health_mod  # noqa: E402
 from tests import _render_env  # noqa: E402
 from tests._week_view import own_week_reads  # noqa: E402
+from tests.test_egress_trims_jeg793 import query  # noqa: E402
 
 FIXTURE = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json"
 PLAYERS = ROOT / "data" / "fixtures" / "current" / "players.json"
@@ -89,7 +90,9 @@ TABLE = [
 
 def import_snapshot(rows, source="fantasycalc"):
     saved = (importer.fetch_supabase_rows, importer.fetch_player_names)
-    importer.fetch_supabase_rows = lambda table, params: [dict(r) for r in rows]
+    # A one-row lookup answers its filters; the full read hands the importer every row.
+    importer.fetch_supabase_rows = lambda table, params: [dict(r) for r in (
+        query({table: rows}, table, params) if params.endswith("limit=1") else rows)]
     importer.fetch_player_names = lambda keys: {869: "Josh Allen", 2227: "Jahmyr Gibbs"}
     try:
         with tempfile.TemporaryDirectory() as tmp:
