@@ -79,6 +79,7 @@ DIST = ROOT / "dist"
 WIDGET = ROOT / "app" / "trade-value-chart" / "assets" / "curve-widget.js"
 BIJAN = 217
 DELTAS = {}  # source -> Bijan Robinson Δ at Full PPR / 12 (printed by the test)
+PRIORS = {}  # series -> (the week before the one it serves, the engine's values for it), for reference_failures
 BLANK_CHECKED = set()  # series with no week view, checked to be priced nowhere (stale_shown)
 ZERO_ONLY = {}  # series -> players priced 0.0 on one side only (printed)
 UNMATCHED = {}  # base source -> why its served inputs match no saved week (warned)
@@ -660,7 +661,7 @@ ESPN_PRIOR = """async ([keys, week]) => {
     });
     out[k] = {available: r.available, reason: r.reason || null, week: r.week, priorWeek: r.priorWeek,
               n: r.values ? Object.keys(r.values).length : 0, shown, changed,
-              offPrior: differ(r.values, weekBefore), offServed: differ(r.values, ownWeek), values: k === 'espn' ? r.values : null};
+              offPrior: differ(r.values, weekBefore), offServed: differ(r.values, ownWeek), values: r.values || null};
   }
   return out;
 }"""
@@ -668,9 +669,9 @@ ESPN_PRIOR = """async ([keys, week]) => {
 # served/prior pair. Run 568 (2026-10-17): once every chart served Week 6,
 # no chart's prior was Week 4, so a relabelled week-4.json went unread by
 # the guard although the page still serves it to getWeekValues.
-ALL_WEEKS = """async (pairs) => {
+ALL_WEEKS = """async ([pairs, view]) => {
   const c = window.TradeValueCurveControls;
-  (""" + SET_WEEK + """)(c, null);
+  (""" + SET_WEEK + """)(c, view);
   c.setScoring('ppr'); c.setTeams(12);
   const out = {};
   for (const [k, week] of pairs) {
@@ -682,13 +683,18 @@ ALL_WEEKS = """async (pairs) => {
 }"""
 
 
+@functools.cache
+def _positions():
+    from tests.test_published_league_settings_engine import browser_players
+    return browser_players()
+
+
 def _saved_natives(source, week, index=None):
     """A saved week's natives at Full PPR over the charted players. In a
     transition replay the index can say a chart's week is a copy of an older
     saved one ("replay_of", transition_overrides): the store's own natives for
     that older week are what the page must price."""
-    from tests.test_published_league_settings_engine import browser_players
-    pos_of = browser_players()
+    pos_of = _positions()
     rec = (((index or {}).get("weeks") or {}).get(str(week)) or {}).get("sources", {}).get(source) or {}
     natives = _week(rec.get("replay_of", week))["sources"][source]["natives"]["ppr"]
     return {int(k): float(v) for k, v in natives.items() if int(k) in pos_of}
@@ -846,19 +852,43 @@ def unmatched_prior(series, res):
     return []
 
 
-def recorded_window_change(index, served, state=None):
+def view_of(state, served):
+    """The week view a series serving Week `served` is read in: its own week's, else the default one."""
+    return served if has_view(state, served) else (state or {}).get("week") or served
+
+
+def counted_sources(index, view):
+    """I in the view of Week `view` (VP-1), from the history index: every source that serves that week, or a later one
+    and has that week saved (JEG-2116: a chart still on Week 16 is priced beside projections already on Week 17), held
+    ones included (VP-1, held sources). When any of them has the week before, only those that do (VP-1.2)."""
+    def has(source, week):
+        return source in (index["weeks"].get(str(week)) or {}).get("sources", {})
+    served = {s: (rec or {}).get("week") for s, rec in (index.get("served") or {}).items()}
+    eligible = [s for s, week in served.items()
+                if isinstance(week, int) and (week == view or (week > view and has(s, view)))]
+    return [s for s in eligible if has(s, view - 1)] or eligible
+
+
+def indexable(index, view, week, held):
+    """Can a published chart show Indexed values for a saved week in the view of Week `view`? That takes one open source
+    of the view with the week saved, for the chart to be put on the scale of (VP-6.4)."""
+    return any(s not in held for s in counted_sources(index, view)
+               if s in (index["weeks"].get(str(week)) or {}).get("sources", {}))
+
+
+def unindexed_failures(chart, week, view, res):
+    """JEG-2116: a chart that cannot be indexed is blank there, and says so."""
+    if not res["available"] and (res["reason"] or "").startswith(f"no Full PPR values for Week {week}"):
+        return []
+    return [f"{chart} Week {week}: no open source of the Week {view} view has it saved to index it by, but the page says "
+            f"available={res['available']}, reason={res.get('reason')!r}"]
+
+
+def recorded_window_change(index, served, state=None, source=None):
     """JEG-2109: why the history index says Week `served` shows no change (a projection that counts ended its average at
     another NFL week the week before), or None. state: the page's getWeekState(); without it, Week `served` has a view.
-
-    A projection counts (it is in I, VP-1) in the week view the series is read in: the view of the week it serves, else
-    the default one. It is in I there when it serves that week, or a later one and that week is saved (JEG-2116: a chart
-    still on Week 16 is compared with projections already on Week 17). A held one counts too (VP-1, held sources)."""
-    view = served if not state or has_view(state, served) else state.get("week")
-    saved = (index["weeks"].get(str(view)) or {}).get("sources", {})
-    weeks = {p: ((index.get("served") or {}).get(p) or {}).get("week") for p in H.PROJECTION_FIELDS}
-    counted = [p for p, week in weeks.items()
-               if isinstance(week, int) and (week == view or (week > view and p in saved))]
-    return H.window_change_reason(index, served, counted)
+    source: the series' own source, which always counts for its own change, also when no view has it in I."""
+    return H.window_change_reason(index, served, {*counted_sources(index, view_of(state or {"weeks": [served]}, served)), source})
 
 
 def blank_prior(series, res, served, reason):
@@ -882,13 +912,72 @@ def without_window_changes(overrides=None):
     return {**overrides, "assets/history/index.json": json.dumps(index)}
 
 
+def keep_prior(series, served, res):
+    if res.get("available"):
+        PRIORS[series] = (served - 1, view_of(WEEK_STATE, served), {int(k): v for k, v in res["values"].items()})
+
+
+def reference_setting(fixture, history, week=None):
+    """The Python reference (pipelines/value_reference.py) at the page's opening setting on a served fixture (a path) and
+    a history folder, as the chain's own comparison sets it up (value_check.run_reference). week: the view to price."""
+    import value_reference as R
+    from datetime import date as _date
+    inputs = R.Inputs.load(fixture, today=_date.fromisoformat(_fixture_today(json.loads(Path(fixture).read_text("utf-8")))))
+    excluded = R.load_divergence_exclusions(week=R.freshness(inputs)["current_week"])
+    return R.Setting(inputs, "ppr", 12, hist=R.History(history), week=week, divergence_exclusions=excluded)
+
+
+def reference_failures(overrides):
+    """JEG-2116: the prior weeks the last collect(overrides) read, against the Python reference, which prices the same
+    saved files with its own code. The page's two readers of a saved week share one function, so comparing them with each
+    other, or an Indexed column with the saved natives times ANY one factor, cannot see a value that is wrong by the same
+    share in both. The I, the weights and the holds are those of the view the series was read in (VP-8)."""
+    import value_reference as R
+
+    def priced(setting, week):
+        """{player: row} with every source that has Week `week` saved."""
+        state, natives, held = setting.state(), {}, {}
+        now = setting._sources(state["current"], state["saved_held"])
+        for source in R.SOURCES:
+            entry, _ = R.history_entry(setting.hist, source, week)
+            if entry and setting.inp.section(source) is not None:
+                natives[source] = R.snapshot_natives(setting.inp, source, entry, setting.scoring)
+                if R.FAMILY[source] == "projection":
+                    held[source] = R.saved_projection_holds(source, entry.get("held"), now.get(source))
+        return R.run_pipeline(setting.league, setting._sources(natives, held), setting.pos_of,
+                              [k for k in state["included"] if k in natives], setting.selection, lineup=setting.lineup,
+                              hidden=state["hidden"], promotion_model=setting.promotion_model,
+                              flex_bench_seats=setting.flex_bench_seats, basis=setting.basis)["rows"]
+
+    failures = []
+    with tempfile.TemporaryDirectory() as tmp:
+        history, fixture = Path(tmp) / "history", Path(tmp) / "fixture.json"
+        write_replay_history(overrides, history)
+        fixture.write_text(overrides.get(FIXTURE_ASSET) or (DIST / FIXTURE_ASSET).read_text("utf-8"), encoding="utf-8")
+        rows = {pair: priced(reference_setting(fixture, history, week=pair[1]), pair[0])
+                for pair in {(week, view) for week, view, _ in PRIORS.values()}}
+    for series, (week, view, values) in PRIORS.items():
+        field = "vorp_vs_waivers" if series.endswith("_vorp") else "indexed" if series in H.PUBLISHED else "adjusted"
+        want = {k: row[field][_base(series)] for k, row in rows[week, view].items()
+                if row[field].get(_base(series)) is not None}
+        off = [k for k in {*want, *values} if k not in want or k not in values or abs(want[k] - values[k]) > 1e-6]
+        if off or not want:
+            failures.append(f"{series}: prior Week {week} is not the Python reference's ({len(off)} of {len(want)} "
+                            f"players differ, e.g. {[(k, values.get(k), want.get(k)) for k in off[:2]]})")
+    return failures
+
+
 def saved_week_failures(page, index, held):
     """JEG-714: every saved week in the index, read through the engine's
     getWeekValues at Full PPR / 12, must load under its own label and, for a
     published chart, price the STORE's natives for that week (data/history,
     not the served copy) times one factor (VP-6.4). A served week file that is
     relabelled or carries another week's content fails here whichever week the
-    charts serve now."""
+    charts serve now.
+
+    A chart's Indexed values need one open source of the week view with the saved week too (VP-6.4). When the default
+    view has none, the page must price nobody there and say so, and the chart is read in the other view (JEG-2116:
+    projections on Week 17, FantasyCalc on 16 and ESPN held; of the projections only ESPN has Week 2)."""
     charted = json.loads((ROOT / "data" / "fixtures" / "current" /
                           "comparison-sources-data.json").read_text(encoding="utf-8"))["sources"]
     pairs = sorted((src, int(week)) for week, rec in (index.get("weeks") or {}).items()
@@ -896,10 +985,20 @@ def saved_week_failures(page, index, held):
                    if src in charted and src not in held)
     if not pairs:
         return ["no saved week to check"]
-    failures = []
-    results = page.evaluate(ALL_WEEKS, [list(p) for p in pairs])
-    for (src, week) in pairs:
-        res = results[f"{src}@{week}"]
+    failures, results, left = [], {}, pairs
+    for view in sorted(WEEK_STATE.get("weeks") or [None], key=lambda w: w != WEEK_STATE.get("week")):  # the default first
+        read = page.evaluate(ALL_WEEKS, [[list(pair) for pair in left], view])
+        blank = [(src, week) for src, week in left
+                 if view and src in H.PUBLISHED and not indexable(index, view, week, held)]
+        for src, week in blank:
+            failures += unindexed_failures(src, week, view, read[f"{src}@{week}"])
+        results.update({pair: read["{}@{}".format(*pair)] for pair in left if pair not in blank})
+        left = blank
+        if not left:
+            break
+    if left:
+        print(f"week history: no week view has an open source to index {left} by; checked blank", file=sys.stderr)
+    for (src, week), res in results.items():
         if not res["available"]:
             failures.append(f"{src} Week {week}: saved week unavailable ({res['reason']})")
             continue
@@ -916,9 +1015,12 @@ def saved_week_failures(page, index, held):
     return failures
 
 
-def collect(overrides=None):
+def collect(overrides=None, read=None, prior_only=False):
     """Failures of the Δ checks against the built dist/ (with optional
-    served-file overrides that simulate a broken state)."""
+    served-file overrides that simulate a broken state).
+    read: return read(page) from the ready page instead, for a check that needs
+    no other. prior_only: stop after the prior weeks, for a planted break that
+    only those checks look for."""
     try:
         from playwright.sync_api import Error as PlaywrightError, sync_playwright
     except Exception as exc:
@@ -934,6 +1036,7 @@ def collect(overrides=None):
     fixture_override = (overrides or {}).get(FIXTURE_ASSET)
     UNMATCHED.clear()
     BLANK_CHECKED.clear()
+    PRIORS.clear()
     for source in H.PUBLISHED:
         served = served_week(index, source, UNMATCHED)
         if served and source in (index["weeks"].get(str(served - 1)) or {}).get("sources", {}):
@@ -968,6 +1071,8 @@ def collect(overrides=None):
                     f"but data only has week {max(served_weeks)}")
             WEEK_STATE.clear()
             WEEK_STATE.update(page.evaluate("() => window.TradeValueCurveControls.getWeekState?.() || {}") or {})
+            if read:
+                return read(page)
             # The holds the page saw: a served fixture override's, else the committed fixture's.
             held = held_roots(json.loads(fixture_override)["sources"]) if fixture_override else held_roots()
             prior = {}
@@ -978,9 +1083,14 @@ def collect(overrides=None):
             for source, week in expected.items():
                 native = _saved_natives(source, week, index)
                 got = prior[source]["prior"]
-                changed = recorded_window_change(index, week + 1, WEEK_STATE)
+                keep_prior(source, week + 1, got)
+                changed = recorded_window_change(index, week + 1, WEEK_STATE, source)
                 if changed:
                     failures += blank_prior(source, got, week + 1, changed)
+                    continue
+                view = view_of(WEEK_STATE, week + 1)
+                if not indexable(index, view, week, held):
+                    failures += unindexed_failures(source, week, view, got)
                     continue
                 if not got.get("available"):
                     failures.append(f"{source}: prior week unavailable ({got.get('reason')})")
@@ -1028,7 +1138,8 @@ def collect(overrides=None):
                 if served is None:
                     failures += unmatched_prior(source, res)
                     continue
-                changed = recorded_window_change(index, served, WEEK_STATE)
+                keep_prior(source, served, res)
+                changed = recorded_window_change(index, served, WEEK_STATE, source.split("_")[0])
                 if changed:
                     if source.split("_")[0] in index["weeks"].get(str(served - 1), {}).get("sources", {}):
                         failures += blank_prior(source, res, served, changed)
@@ -1053,6 +1164,8 @@ def collect(overrides=None):
                 if res["changed"] == 0:  # the served week passed off as the prior one
                     failures.append(f"{source}: prior week identical to the served values")
 
+            if prior_only:
+                return failures
             failures += saved_week_failures(page, index, held)
 
             # An unmatched source has no served week to reproduce.
@@ -1100,6 +1213,7 @@ class HeldRootsTest(unittest.TestCase):
 class DeltaRecomputeTest(unittest.TestCase):
     def test_prior_week_is_engine_math_on_saved_inputs(self):
         self.assertEqual(collect(), [])
+        self.assertEqual(reference_failures({}), [])
         print(f"Bijan Robinson Δ (Full PPR, 12 teams): {DELTAS}")
         if ZERO_ONLY:
             print(f"0.0-only membership differences (reported): {ZERO_ONLY}")
@@ -1108,7 +1222,9 @@ class DeltaRecomputeTest(unittest.TestCase):
         # JEG-2109: a recorded window change blanks the prior week, as checked above. The numbers under the blank are
         # still the engine's math on the saved inputs.
         if recorded(DIST):
-            self.assertEqual(collect(without_window_changes()), [])
+            comparable = without_window_changes()
+            self.assertEqual(collect(comparable), [])
+            self.assertEqual(reference_failures(comparable), [])
 
     def test_a_blank_prior_week_needs_the_recorded_window_change(self):
         """JEG-2109, whatever the live data holds: the index records that ESPN's average ended elsewhere the week before."""
@@ -1132,11 +1248,11 @@ class DeltaRecomputeTest(unittest.TestCase):
         }
         for name, body in broken.items():
             with self.subTest(name):
-                failures = collect({**serve, "assets/curve-widget.js": body})
+                failures = collect({**serve, "assets/curve-widget.js": body}, prior_only=True)
                 self.assertTrue([f for f in failures if "the index records a window change" in f], failures[:3])
         with self.subTest("blank although nothing is recorded"):
             failures = collect({**without_window_changes(serve),
-                                "assets/curve-widget.js": broken["blank with another reason"]})
+                                "assets/curve-widget.js": broken["blank with another reason"]}, prior_only=True)
             self.assertTrue([f for f in failures if "prior week unavailable (history is unavailable)" in f], failures[:3])
 
     def test_delta_guard_fails_on_broken_states(self):
@@ -1211,11 +1327,13 @@ class DeltaRecomputeTest(unittest.TestCase):
 
     def test_unmatched_guard_fails_when_the_engine_guesses_a_week(self):
         widget = WIDGET.read_text(encoding="utf-8")
-        # The engine guesses the newest saved week for an unmatched source.
+        # The engine guesses the newest week saved for an unmatched source (its own: with FantasyCalc on Week 18 and ESPN
+        # on 16, a guess of 18 finds nothing saved to show and is no break, JEG-2116).
         guesses = widget.replace(
             "if (!served || !Number.isInteger(served.week)) {",
             "if (served && !Number.isInteger(served.week)) "
-            "return {served: {...served, week: Math.max(...Object.keys(index.weeks || {}).map(Number))}}; "
+            "return {served: {...served, week: Math.max(...Object.keys(index.weeks || {}).filter(w => "
+            "index.weeks[w].sources?.[seriesSource(source) || source]).map(Number))}}; "
             "if (!served) {")
         self.assertNotEqual(guesses, widget)
         # Without a recorded window change (JEG-2109): its blank would hide the guess, so the guess must be caught without it.
@@ -1479,11 +1597,11 @@ class WindowChangeCountsTest(unittest.TestCase):
 
     STATE = {"week": 17, "weeks": [17, 16]}
 
-    def reason(self, espn, week=16, state=STATE, saved=True):
+    def reason(self, espn, week=16, state=STATE, saved=True, source=None):
         index = {"served": {"espn": {"week": espn}, "fantasycalc": {"week": 16}},
                  "weeks": {str(w): {"sources": {"espn": {}} if saved else {}} for w in (12, 15, 16, 17)},
                  "window_changes": {str(week): {"espn": {"from": 18, "to": 17}}}}
-        return recorded_window_change(index, week, state)
+        return recorded_window_change(index, week, state, source)
 
     def test_who_counts(self):
         self.assertIn("Week 16", self.reason(16))
@@ -1493,6 +1611,9 @@ class WindowChangeCountsTest(unittest.TestCase):
         self.assertIsNone(self.reason(None), "ESPN's served inputs match no saved week")
         self.assertIn("Week 12", self.reason(17, week=12), "no Week 12 view: read in the default one, with ESPN in it")
         self.assertIsNone(self.reason(15, week=12), "no Week 12 view, and ESPN is not in the default one")
+        self.assertIn("Week 16", self.reason(16, state={"week": 17, "weeks": [18, 17]}, source="espn"),
+                      "FantasyCalc on 18, ESPN still on 16: no view has ESPN in it, and its own change still counts")
+        self.assertIsNone(self.reason(16, state={"week": 17, "weeks": [18, 17]}, source="cbsros"))
 
 
 class LateChartsTest(unittest.TestCase):
@@ -1512,17 +1633,32 @@ class LateChartsTest(unittest.TestCase):
             with self.subTest(late=late):
                 overrides, weeks = late_overrides(late)
                 self.assertEqual(collect(overrides), [])
+                self.assertEqual(reference_failures(overrides), [])
                 self.assertEqual({k: no_view_week(k) for k in late}, weeks, WEEK_STATE)
-                self.assertEqual(BLANK_CHECKED, {f"{k}{end}" for k in late for end in ("", "_adjusted")
-                                                 if f"{k}{end}" in served_sources(set())})
+                # A source of the data's own can be that late too (ESPN on Week 16 with FantasyCalc on 18).
+                served = json.loads(overrides["assets/history/index.json"])["served"]
+                behind = {k for k, rec in served.items() if rec.get("week") not in (None, *WEEK_STATE["weeks"])}
+                self.assertLessEqual({*late}, behind)
+                self.assertEqual(BLANK_CHECKED, {k for k in served_sources(set()) if k.split("_")[0] in behind})
+
+    def test_a_prior_week_2_percent_too_high_in_both_history_readers_is_caught(self):
+        """getPriorWeek and getWeekValues share the function broken here, so they agree with each other."""
+        overrides = without_window_changes(late_overrides(self.EDITORIAL)[0])
+        right = "const values = mapToValues(seriesValuesFrom(run.result, source, view));"
+        collect({**overrides, **self.broken(
+            right, right + " Object.keys(values).forEach(k => { values[k] *= 1.02; });")}, prior_only=True)
+        self.assertLessEqual({*H.PUBLISHED, *(f"{k}_adjusted" for k in self.EDITORIAL), "espn", "espn_vorp"}, {*PRIORS})
+        self.assertEqual({f.split(":")[0] for f in reference_failures(overrides)}, {*PRIORS})
 
     def test_one_late_chart_priced_anywhere_is_caught(self):
         overrides, _ = late_overrides(H.PUBLISHED)
+        late = [f"{k}{end}" for k in H.PUBLISHED for end in ("", "_adjusted")]
         for chart in H.PUBLISHED:
             with self.subTest(chart):
                 failures = collect({**overrides, **self.broken(
                     "if (weekView && Number.isInteger(served) && served !== weekView.week) {",
-                    f'if (weekView && key !== "{chart}" && Number.isInteger(served) && served !== weekView.week) {{')})
+                    f'if (weekView && key !== "{chart}" && Number.isInteger(served) && served !== weekView.week) {{')},
+                    read=lambda page: stale_shown(page, late))
                 stale = [f for f in failures if "with no week view, but the page prices it" in f]
                 self.assertEqual({f.split(":")[0].split("_")[0] for f in stale}, {chart}, failures[:3])
 
@@ -1534,7 +1670,7 @@ class LateChartsTest(unittest.TestCase):
             with self.subTest(name):
                 failures = collect({**overrides, **self.broken(
                     answer, 'if (source.endsWith("_adjusted")) return {...priorWeekSync(source, week, viewMode), '
-                            f"values: (await getWeekValues(source, {week})).values}}; {answer}")})
+                            f"values: (await getWeekValues(source, {week})).values}}; {answer}")}, prior_only=True)
                 self.assertEqual({f.split(":")[0] for f in failures if said in f},
                                  {f"{k}_adjusted" for k in H.PUBLISHED}, failures[:3])
 
@@ -1559,28 +1695,30 @@ class WeekTransitionSentinelTest(unittest.TestCase):
         self.assertEqual(WEEK_STATE["views"][str(n)]["missing_sources"], ["cbs", "usatoday"], WEEK_STATE)
         self.assertEqual(WEEK_STATE["views"][str(n - 1)]["missing_sources"], [], WEEK_STATE)
 
-    def test_a_window_change_counts_for_the_charts_a_week_behind(self):
-        """JEG-2116: the projections are on the newest week and the record is on the week before, the one the late charts
-        serve. The page prices those charts beside the projections' saved copy of that week, so it blanks their prior
-        week too. A red hold on ESPN changes nothing: held, it still counts (VP-1, held sources)."""
-        overrides = transition_overrides()
+    def test_a_window_change_counts_for_a_chart_a_week_behind(self):
+        """JEG-2116: the projections are on the newest week and the record is on the week before, the one a late chart
+        serves. The page prices that chart beside the projections' saved copy of that week, so it blanks its prior
+        week too. A red hold on that projection changes nothing: held, it still counts (VP-1, held sources). Only CBS
+        is late, so two sources on the newest week are enough: the replay forms with FantasyCalc and ESPN on any week."""
+        overrides = transition_overrides(lagging=("cbs",))
         index = json.loads(overrides["assets/history/index.json"])
-        lag = newest_week() - 1
-        index["window_changes"] = {str(lag): {"espn": {"from": 18, "to": 17}}}
+        lag = index["served"]["cbs"]["week"]
+        moved = next(p for p in H.PROJECTION_FIELDS if index["served"][p]["week"] == lag + 1)
+        index["window_changes"] = {str(lag): {moved: {"from": 18, "to": 17}}}
         overrides["assets/history/index.json"] = json.dumps(index)
         fixture = json.loads(overrides[FIXTURE_ASSET])
-        fixture["sources"]["espn"]["validationHold"] = {"reason": "test", "hold_level": "red", "root": "espn"}
+        fixture["sources"][moved]["validationHold"] = {"reason": "test", "hold_level": "red", "root": moved}
         held = {**overrides, FIXTURE_ASSET: json.dumps(fixture, separators=(",", ":"))}
         call = "const windowChange = windowChangeReason(served.week, "
         widget = WIDGET.read_text(encoding="utf-8")
         self.assertEqual(widget.count(call), 1)
         shown = {"assets/curve-widget.js": widget.replace(call, call.replace("= ", "= null && "))}
-        for name, serve in (("ESPN open", overrides), ("ESPN held", held)):
+        for name, serve in ((f"{moved} open", overrides), (f"{moved} held", held)):
             with self.subTest(name):
                 self.assertEqual(collect(serve), [])
-                failures = collect({**serve, **shown})
+                failures = collect({**serve, **shown}, prior_only=True)
                 caught = {f.split(":")[0] for f in failures if "the index records a window change" in f}
-                self.assertLessEqual({"cbs", "usatoday", "cbs_adjusted", "usatoday_adjusted"}, caught, failures[:3])
+                self.assertLessEqual({"cbs", "cbs_adjusted"}, caught, failures[:3])
 
     def test_corrupted_single_source_file_still_fails(self):
         failures = collect(transition_overrides(corrupt="cbs"))

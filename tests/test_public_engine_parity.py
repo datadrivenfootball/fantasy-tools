@@ -23,7 +23,7 @@ from pathlib import Path
 
 from tests import _render_env
 from tests._window_change import comparable_dist, recorded
-from tests.test_week_history import H, recorded_window_change
+from tests.test_week_history import FIXTURE_ASSET, H, recorded_window_change, reference_setting
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -76,7 +76,9 @@ class PublicEngineParityTest(unittest.TestCase):
         with comparable_dist(DIST) as dist:
             path = dist / "assets" / "history" / "index.json"
             index = json.loads(path.read_text(encoding="utf-8"))
-            week = max(rec["week"] for rec in index["served"].values() if isinstance(rec.get("week"), int))
+            # The week the page opens on, from the Python reference (JEG-2116): not the newest one served. While half the
+            # sources or fewer are on the newest week, the default view is the week before.
+            week = reference_setting(dist / FIXTURE_ASSET, path.parent).week_view()["week"]
             index["window_changes"] = {str(week): {p: {"from": 18, "to": 17} for p in H.PROJECTION_FIELDS}}
             path.write_text(json.dumps(index), encoding="utf-8")
             with_prior = set(self.check(dist)["with_prior"].values())
@@ -107,7 +109,11 @@ class PublicDataTest(unittest.TestCase):
             basis = json.loads((ROOT / "config" / "public_build" / "market_basis.json").read_text())
             self.assertEqual((basis["basis"], basis["notice"]), (grid["mkt_basis"], grid["notice"]))
             mkt = cell["fields"].index("mkt")
-            self.assertTrue(any(r[mkt] is not None for r in cell["rows"]), "no Market Consensus at all")
+            # Two open projections or more in the week shown, by the Python reference, or no Market Consensus for anybody
+            # (JEG-2116: FantasyCalc on Week 18 while every projection is still on 16).
+            state = reference_setting(dist / FIXTURE_ASSET, dist / "assets" / "history").state()
+            projections = [k for k in state["included"] if k in H.PROJECTION_FIELDS and k not in state["hidden"]]
+            self.assertEqual(len(projections) >= 2, any(r[mkt] is not None for r in cell["rows"]), projections)
 
     def test_answers_profile_unchanged(self):
         answers = DIST / "answers" / "data" / f"{SAMPLE_CELLS[0]}.json"

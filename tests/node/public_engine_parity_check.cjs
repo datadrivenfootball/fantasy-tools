@@ -203,12 +203,16 @@ async function main() {
     if (T.marketConsensus({ ...row, estimated: { cbsros: "x", razzball: "y" } }, all3) !== null) fail("estimated inputs count");
 
     // 3c. A real cell where only 1 projection source is current ships mkt (and mkt_sd) null for every player: the other
-    // two have no served week, so the week rule leaves them out of the run.
+    // two have no served week, so the week rule leaves them out of the run. No other source is on a later week than
+    // ESPN: with FantasyCalc on Week 18 the default view would leave out ESPN, still on 16 (JEG-2116).
     const { todayIso } = require(path.join(ROOT, "supabase", "functions", "get-values", "pipeline.ts"));
     const today = process.env.TRADE_VALUE_TODAY || todayIso();
     const loaded = T.loadBundle(dist);
     const served = loaded.bundle.history.index.served;
-    for (const k of ["cbsros", "razzball"]) served[k] = { ...served[k], week: null };
+    for (const k of Object.keys(served)) {
+      if (k === "cbsros" || k === "razzball") served[k] = { ...served[k], week: null };
+      else if (served[k].week > served.espn.week) served[k] = { ...served[k], week: served.espn.week };
+    }
     const thin = T.parseCell(CELLS[0]);
     const included = T.runCell(loaded, thin, today).pipeline.included;
     const projIn = ["espn", "cbsros", "razzball"].filter((k) => included.includes(k));
