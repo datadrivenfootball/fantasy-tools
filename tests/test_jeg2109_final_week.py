@@ -259,6 +259,14 @@ class Imports(Clock):
                 self.assertEqual(json.loads(Path(got["snapshot_path"]).read_text()), last)
             self.assertEqual(self.path.read_bytes(), kept)
 
+    def test_a_save_the_last_build_already_used_is_not_read_again(self):
+        # The same rows after a roster change would give another snapshot, a bake, and moved values.
+        for source, moment in (("cbsros", at(2026, 12, 31, 19, 40)), ("razzball", THU_NIGHT)):
+            last = self.build(source, BEFORE)
+            self.men[1] = ("Bal One", "WR", "FA")
+            self.assertEqual(self.build(source, moment), last, source)
+            self.men[1] = MEN[1]
+
     def test_no_copy_from_before_the_cutoff_stops_the_import(self):
         with self.assertRaisesRegex(SystemExit, "no cbsros copy from before"):
             self.build("cbsros", SUNDAY)
