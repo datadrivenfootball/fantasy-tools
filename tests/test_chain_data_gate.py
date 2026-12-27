@@ -64,6 +64,7 @@ REPLAYS = (
     "tests.test_seeded_hold_build.SourceScenarioRenderTest",
     "tests.test_view_invariants.ViewInvariants.test_every_unheld_series_is_measured",
     "tests.test_week_history.WeekTransitionSentinelTest",
+    "tests.test_week_history.LateChartsTest",
     "tests.test_week_history.DeltaRecomputeTest.test_delta_guard_fails_on_broken_states",
     "tests.test_week_history.DeltaRecomputeTest.test_unmatched_served_week_is_a_warning_not_a_crash",
 )
