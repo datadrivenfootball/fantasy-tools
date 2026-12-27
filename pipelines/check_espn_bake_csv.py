@@ -133,6 +133,20 @@ def supabase_rows(vintage):
         f"?select=player_norm,{','.join(NUMBER_COLUMNS)}&espn_snapshot_date=eq.{vintage}")
 
 
+def is_newest_save(path):
+    """Whether a CSV holds the newest set Supabase has (date and numbers); None when either can't be read."""
+    try:
+        with Path(path).open(newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        vintage = supabase_latest_vintage()
+        if not rows or not vintage:
+            return None
+        return {r.get("espn_snapshot_date") for r in rows} == {vintage} and not content_problems(rows, supabase_rows(vintage))
+    except Exception as e:  # noqa: BLE001 - unknown is an answer (lib/final_week.py)
+        print(f"::warning title=final-week::ESPN's CSV not compared with its newest save ({type(e).__name__})", file=sys.stderr)
+        return None
+
+
 def main(argv):
     if len(argv) != 2:
         print("usage: check_espn_bake_csv.py <espn_projections.csv>", file=sys.stderr)

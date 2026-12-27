@@ -43,6 +43,7 @@ import identity_queue  # noqa: E402 -- unresolved names, counted per source (JEG
 import canonical_players  # noqa: E402 -- the one name -> player_key rule (JEG-438)
 import projection_capture as pc  # noqa: E402 -- JEG-944 append-only forward-projection history
 from nfl_week import current_nfl_week, today_ny  # noqa: E402
+from lib import final_week  # noqa: E402 -- the season's cutoff (JEG-2109)
 
 
 def season_for_vintage(vintage_date: date) -> int:
@@ -316,6 +317,10 @@ def main() -> None:
 
     if not clean:
         raise SystemExit("Fail closed: zero clean rows, not writing.")
+
+    if final_week.save_closed("cbsros", clean[0]["pulled_at"]):
+        save_captures(snapshot_path, vintage)  # the history of projections goes on
+        return
 
     # Upsert the clean rows first
     upsert_rows(table, clean, conflict)

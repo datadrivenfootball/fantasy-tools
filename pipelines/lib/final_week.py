@@ -12,9 +12,13 @@ Razzball saves an old date again days later).
 - Before the cutoff every build uses the newest save, as in any week, and keeps a
   copy of it: the whole snapshot (CBS, Razzball) in STATE_PATH, ESPN in the committed
   CSV. rebuild-chain commits both with the build that used them, never when it fails.
+- From the cutoff on the jobs that save these sources leave the tables alone
+  (save_closed), so the last save from before it waits there until a build has used it.
 - The first build after the cutoff takes a save from before it that no build had used
   yet, else the kept copy, and seals the source. From then on nothing is read or
   chosen, and players.json is not baked again (projection_identity.decide).
+  ESPN is sealed only on the CSV that holds that last save. A build that does not have
+  it, or cannot tell, uses the committed CSV and leaves the choice to the next build.
 
 The kickoff comes from the NFL schedule, read at every import. The cutoff follows it
 until the kickoff it had has passed; then it stays. If the schedule cannot be read, or
@@ -81,6 +85,10 @@ def first_kickoff(rows: list[dict]) -> datetime | None:
     return parse_iso_timestamp(first).replace(tzinfo=nfl_week.NEW_YORK).astimezone(timezone.utc)
 
 
+def _digest(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
 class FinalWeek:
     """The cutoff, the kept copies and the clock of one job. Before the last counted week it changes nothing."""
 
@@ -143,23 +151,39 @@ class FinalWeek:
                                      f"({self.cutoff.isoformat()}); the newest save is from {saved_at}.")
                 snapshot, fields, saved_at = kept["snapshot"], kept["fields"], kept["saved_at"]
             print(f"{source}: final for the season on the save of {saved_at} (JEG-2109)")
-        self.doc["sources"][source] = {"saved_at": saved_at, "sealed": self.final, "fields": fields, "snapshot": snapshot}
+            if not saved:
+                print(f"::warning title=final-week::{source}: save time not read; the next build looks again")
+        self.doc["sources"][source] = {"saved_at": saved_at, "sealed": self.final and bool(saved), "fields": fields, "snapshot": snapshot}
         self.changed = True
         return snapshot, fields
 
-    def espn_csv(self, new: Path, committed: Path | None = None, saved_at=None) -> Path:
-        """The CSV to build from: `new`, and after the cutoff the committed one, unless `new` was pulled before it
-        (saved_at: that moment, or a function that reads it; unknown counts as after)."""
+    def espn_csv(self, new: Path, committed: Path | None = None, saved_at=None, is_newest=lambda path: None) -> Path:
+        """The CSV to build from: `new`, and after the cutoff the committed one, unless `new` holds the last save from
+        before it. saved_at: when the newest stored save was made, or a function that reads it. is_newest(path):
+        whether a CSV holds that save, None when that cannot be read."""
         committed, new = Path(committed or ESPN_CSV), Path(new)
         kept = self.entry("espn")
         if not self.active:
             return new
-        if self.final and kept.get("sealed"):
+        # "replaces" is the CSV that the sealed one took the place of. Still there: that build did not publish its CSV.
+        if self.final and kept.get("sealed") and (not kept.get("replaces") or kept["replaces"] != _digest(committed)):
             return committed
         pulled = _utc(saved_at() if callable(saved_at) else saved_at)
-        use_new = not self.final or bool(pulled and pulled < self.cutoff)
-        stamp = pulled.isoformat() if pulled and use_new else kept.get("saved_at")
-        self.doc["sources"]["espn"], self.changed = {"saved_at": stamp, "sealed": self.final}, True
+        entry = {"saved_at": pulled.isoformat() if pulled else kept.get("saved_at"), "sealed": self.final}
+        use_new = not self.final
+        if self.final:
+            before = bool(pulled and pulled < self.cutoff)
+            use_new = before and is_newest(new) is True
+            if use_new:
+                if _digest(new) != _digest(committed):
+                    entry["replaces"] = _digest(committed)
+            else:
+                # A save from after the cutoff in the table: the one before it is gone, and there is nothing to wait for.
+                entry = {"saved_at": kept.get("saved_at"), "sealed": bool(pulled) and not before}
+                if not entry["sealed"]:
+                    print("::warning title=final-week::ESPN: the CSV of the last save before the cutoff was not found, or "
+                          "that could not be checked; the committed CSV stays and the next build looks again")
+        self.doc["sources"]["espn"], self.changed = entry, True
         return new if use_new else committed
 
     def save(self) -> None:
@@ -197,6 +221,15 @@ def cutoff() -> datetime:
 
 def is_final(now: datetime | None = None) -> bool:
     return FinalWeek(now=now).final
+
+
+def save_closed(source: str, stamp) -> bool:
+    """Whether a save stamped `stamp` (its rows' pulled_at) comes too late to count. It must not be written then: it would
+    take the place of the last save from before the cutoff, which a build may still have to use."""
+    closed = is_final(_utc(stamp))
+    if closed:
+        print(f"{source}: final for the season; the save of {stamp} is not written, the last one from before the cutoff stays (JEG-2109)")
+    return closed
 
 
 def final_weeks(now: datetime | None = None) -> dict[str, int]:

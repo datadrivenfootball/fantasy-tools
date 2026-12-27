@@ -402,7 +402,9 @@ def write_weekly_blocks(out_dir, proj, acts, team_map, played, ros_weeks):
 def keep_final():
     """JEG-2109: from the season's cutoff on, the CSV the site is built from is handed on
     as it is, whatever its date: a later pull must never change a final value. A pull that
-    was missed before it stays missed; the import health check goes on naming its age."""
+    was missed before it stays missed; the import health check goes on naming its age.
+    It may be older than the last save, so it is neither saved (final_week.save_closed) nor
+    uploaded for the bake (`final` below): both would hide that save from the next build."""
     with open(COMMITTED_CSV, newline="", encoding="utf-8") as f:
         first = next(csv.DictReader(f))
     ensure_output_dirs()
@@ -413,6 +415,9 @@ def keep_final():
     META.write_text(json.dumps({"source": "espn", "vintage": day, "season_id": SEASON_ID,
                                 "ros_weeks": list(range(int(lo), int(hi) + 1)) if hi else [LAST_COUNTED_WEEK],
                                 "final": True, "identity_unresolved": []}, indent=1))
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write("final=true\n")
     log_line("SUCCESS", f"source=espn; final for the season; the CSV of {day} is kept")
     print(f"The season's final projections ({day}) are kept")
     return 0

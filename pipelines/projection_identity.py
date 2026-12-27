@@ -166,9 +166,10 @@ def main(argv=None) -> int:
               "razzball": args.razzball_snapshot or latest_snapshot("razzball")}
     # JEG-2109: from the season's cutoff on the committed CSV is the input, and the daily bake no longer runs by itself:
     # a roster or position change would move a final value.
+    from check_espn_bake_csv import is_newest_save  # noqa: PLC0415
     from lib import final_week  # noqa: PLC0415
     final = final_week.FinalWeek()
-    inputs["espn"] = final.espn_csv(Path(inputs["espn"]), saved_at=espn_saved_at)
+    inputs["espn"] = final.espn_csv(Path(inputs["espn"]), saved_at=espn_saved_at, is_newest=is_newest_save)
     final.save()
     inputs = {k: (str(v) if v else None) for k, v in inputs.items()}
     bake, lines = decide(inputs, force=args.force == "true" and not final.final, players_path=args.players)
