@@ -115,6 +115,13 @@ class ValueLogicStates(unittest.TestCase):
         docs = documents("projections", charts)
         if state == "moved":
             index = json.loads(docs[INDEX])
+            last = json.loads((DIST / INDEX).read_text(encoding="utf-8"))["served"]["fantasycalc"]["week"]
+            if last < cls.week:   # it has not posted this week yet: its last saved week stands in for its copy of this one
+                name = f"assets/history/week-{cls.week}.json"
+                saved, now = (json.loads((DIST / f"assets/history/week-{w}.json").read_text(encoding="utf-8")) for w in (last, cls.week))
+                now["sources"]["fantasycalc"] = {**saved["sources"]["fantasycalc"], "week": cls.week}
+                index["weeks"][str(cls.week)]["sources"]["fantasycalc"] = index["weeks"][str(last)]["sources"]["fantasycalc"]
+                docs[name] = json.dumps(now)
             index["served"]["fantasycalc"].update(week=cls.week + 1, label_week=cls.week + 1)
             docs[INDEX] = json.dumps(index)
         if held:
