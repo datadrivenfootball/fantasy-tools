@@ -152,6 +152,17 @@ expected a blank only from an open projection serving that very week, so it woul
 have stopped publishing whenever FantasyCalc was a week behind, or ESPN was on a
 red hold in Week 16. `test_week_history.recorded_window_change` now follows the
 week view. `late_overrides` in the same file puts charts weeks late on any data.
+A series' own source always counts for its own change, even in no view (ESPN on
+16 with FantasyCalc on 18).
+**A held source alone on its week makes no transition** (JEG-2116, 2026-12-27).
+With the projections on Week 17 and FantasyCalc on 16, a red hold decides what
+the page can show: FantasyCalc held, there is no Week 16 view and it is shown
+nowhere; ESPN held, a chart's Week 2 has no open source to be indexed by in the
+Week 17 view. Both blanks are honest. A gate test that reads a chart must first
+ask which view can show it, check the blank where none can, and read it where
+one can. The gate's prior weeks are also priced by `value_reference.py`
+(`test_week_history.reference_failures`): the page's two history readers share
+one function, so they cannot check each other.
 
 **Synthetic replays are code tests, not data checks** (JEG-1628, Jeremy
 2026-11-12). A test that builds a scenario from the week's data and asserts its
