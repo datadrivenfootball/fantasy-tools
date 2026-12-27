@@ -5,13 +5,14 @@
 //
 // DraftData.loadSupabase({fetch}) -> Promise<bundle>
 //   Public-read tables only, with the project's publishable key (not a
-//   secret): draft_pulls, draft_market_latest, draft_projections_latest
+//   secret): draft_pulls, draft_market_latest (draft_market_values while
+//   only one source has moved to a new season), draft_projections_latest
 //   (the latest projection snapshot with player names; Jeremy, 2026-11-28),
 //   draft_vegas_lines (else vegas_season_totals). Nothing is written.
 // DraftData.assemble(raw) -> bundle (pure; raw = the rows of those tables
 //   plus, optionally, names: player table rows "Name|POS|TEAM|player_key"
 //   for projection rows that carry no player_name)
-// DraftData.staleness(bundle, now) -> {stale, hours, pullDate, label}
+// DraftData.staleness(bundle, now) -> {stale, hours, limitHours, pullDate, label}
 //
 // bundle = {v: 1, season, asOf: {pullDate, pulledAt, sources: {source:
 //   {pullDate, pulledAt, sourceUpdatedAt}}, projections, vegas, vegasSource},
@@ -30,6 +31,8 @@
   };
   var SKILL = ["QB", "RB", "WR", "TE"];
   var STALE_HOURS = 25; // "older than a day", with an hour for the daily job to finish
+  var STALE_HOURS_WEEKLY = 192; // January to May the pull is weekly (JEG-1956); same limit as tools/draft_pull_health.mjs
+  var MARKET_SOURCES = ["fantasypros_ecr", "espn"]; // the board needs both, from one season
   var STAT_COLUMNS = {
     pass_yds: "passing_yards", pass_tds: "passing_tds", ints: "interceptions",
     rush_yds: "rushing_yards", rush_tds: "rushing_tds", rec: "receptions",
@@ -81,6 +84,29 @@
       }
     });
     return out;
+  }
+
+  // The newest season every market source has pulled, with each source's newest
+  // pull in it. At a rollover the sources change season on different days, and
+  // one source's new ranks must never be priced on another's old dollars
+  // (JEG-2247). No season with every source: the newest pull's season.
+  function seasonPulls(pulls) {
+    var ok = (pulls || []).filter(function (p) { return p.status === "ok"; });
+    var bySeason = {};
+    ok.forEach(function (p) { (bySeason[p.season] = bySeason[p.season] || []).push(p); });
+    var seasons = Object.keys(bySeason).sort(function (a, b) { return Number(b) - Number(a); });
+    var full = seasons.filter(function (s) {
+      var has = latestPulls(bySeason[s]);
+      return MARKET_SOURCES.every(function (src) { return has[src]; });
+    });
+    var pick = full.length ? full[0] : seasons[0];
+    if (pick === undefined) return { season: null, pulls: [], newest: true };
+    var latest = latestPulls(ok), mine = latestPulls(bySeason[pick]);
+    return {
+      season: bySeason[pick][0].season,
+      pulls: bySeason[pick],
+      newest: Object.keys(latest).every(function (src) { return mine[src] && mine[src].pullDate === latest[src].pullDate; })
+    };
   }
 
   function assemble(raw) {
@@ -230,7 +256,8 @@
     if (!isFinite(at)) return { stale: true, hours: null, pullDate: null, label: "No pull found" };
     var t = now == null ? Date.now() : (typeof now === "number" ? now : Date.parse(now));
     var hours = (t - at) / 3600000;
-    return { stale: hours > STALE_HOURS, hours: hours, pullDate: asOf.pullDate,
+    var limit = new Date(t).getUTCMonth() < 5 ? STALE_HOURS_WEEKLY : STALE_HOURS;
+    return { stale: hours > limit, hours: hours, limitHours: limit, pullDate: asOf.pullDate,
       label: "Updated " + asOf.pullDate };
   }
 
@@ -258,9 +285,16 @@
     var adp = getAll(f, "draft_adp_latest?select=scoring,teams,source_player_id,player_name,pos,team,adp,drafts_from,drafts_to&order=scoring,source_player_id")
       .catch(function () { return []; });
     return getAll(f, "draft_pulls?select=pull_date,source,season,status,source_updated_at,pulled_at&status=eq.ok&order=pull_date.desc,source").then(function (pulls) {
-      raw.pulls = pulls.slice(0, 20);
-      raw.season = pulls.length ? pulls[0].season : null;
-      return getAll(f, "draft_market_latest?select=source,scoring,source_player_id,player_name,pos,team,bye,rank_overall,tier,rank_sd,dollars,aav,credit&order=source,scoring,source_player_id");
+      var use = seasonPulls(pulls);
+      raw.pulls = use.pulls;
+      raw.season = use.season;
+      var select = "select=source,scoring,source_player_id,player_name,pos,team,bye,rank_overall,tier,rank_sd,dollars,aav,credit";
+      var order = "&order=source,scoring,source_player_id";
+      if (use.newest) return getAll(f, "draft_market_latest?" + select + order);
+      var latest = latestPulls(use.pulls);
+      return Promise.all(Object.keys(latest).sort().map(function (src) {
+        return getAll(f, "draft_market_values?" + select + "&source=eq." + src + "&pull_date=eq." + latest[src].pullDate + order);
+      })).then(function (parts) { return [].concat.apply([], parts); });
     }).then(function (market) {
       raw.market = market;
       var cols = ["snapshot_date", "player_key", "player_name", "position", "team"].concat(Object.keys(STAT_COLUMNS).map(function (k) { return STAT_COLUMNS[k]; }));
@@ -282,7 +316,8 @@
       raw.vegas = vegas;
       return adp;
     }).then(function (rows) {
-      raw.adp = rows;
+      // ADP states no season; its draft dates do.
+      raw.adp = rows.filter(function (r) { return !raw.season || !r.drafts_to || String(r.drafts_to).slice(0, 4) === String(raw.season); });
       return assemble(raw);
     });
   }

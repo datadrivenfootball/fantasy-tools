@@ -617,7 +617,7 @@
     var m = app.model, s = app.state, st = D.staleness(app.bundle, app.now), asOf = app.bundle.asOf || {};
     var nOver = Object.keys(s.overrides).length;
     var h = valuesFlowHtml(s.league, !!s.snake) + '<div class="status"><span class="tag" id="v-updated">Updated ' + esc(asOf.pullDate || "unknown") + "</span>";
-    if (st.stale) h += '<span class="tag warn" id="v-stale" role="status">Stale: the daily pull is more than a day old</span>';
+    if (st.stale) h += '<span class="tag warn" id="v-stale" role="status">Stale: the last pull is more than ' + (st.limitHours > 48 ? "a week" : "a day") + " old</span>";
     if (asOf.projections) h += '<span class="tag">Projections ' + esc(asOf.projections) + "</span>";
     if (asOf.vegas) h += '<span class="tag">Vegas lines ' + esc(asOf.vegas) + "</span>";
     var counts = m.counts || {};
