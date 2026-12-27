@@ -74,6 +74,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 from nfl_week import content_week_start, current_nfl_week, today_ny  # noqa: E402
+from lib import final_week  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
@@ -410,6 +411,10 @@ def projection_entries_from_tables(snapshots: list[dict]) -> list[dict]:
         if not ppg:
             continue
         date_ = snap.get("cd") or snap["snap"]
+        if str(date_)[:10] >= final_week.week_start().isoformat():
+            # JEG-2109: from the last counted week on, the site's own build (players.json) says which
+            # capture is priced; a later one can be from after the cutoff, or Week 18 only.
+            continue
         table = {"razzball": "razzball_projections", "cbsros": "cbs_ros_projections"}[source]
         out.append(projection_entry(source, ppg, str(date_),
                                     f"supabase:public.{table} snapshot {snap['snap']} (per-game rates as bake_players publishes them, {PPG_DECIMALS} dp)",

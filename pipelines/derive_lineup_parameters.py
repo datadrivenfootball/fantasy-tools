@@ -444,13 +444,17 @@ def advance_content_week(index_path: Path = HISTORY / "index.json", config_path:
     games, so the newest served content week N means content_week N-1. Only
     ever advances; rewrites content_week and resolved_default in the config's
     own format. Returns the content_week in effect, or None when nothing is
-    served."""
+    served.
+
+    JEG-2109: never past the season window's last week. A Week 18 chart would
+    leave no counted week, and the final values would move with it."""
     served = [s.get("week") for s in json.loads(index_path.read_text(encoding="utf-8")).get("served", {}).values()]
     served = [w for w in served if isinstance(w, int)]
     if not served:
         return None
     cfg = json.loads(config_path.read_text(encoding="utf-8"))
-    target = max(served) - 1
+    last_week = objective_window("season", 0, cfg["defaults"]["league_weeks"])[1]
+    target = min(max(served), last_week) - 1
     if target > cfg["content_week"]:
         cfg["content_week"] = target
         cfg["resolved_default"] = resolve(cfg)

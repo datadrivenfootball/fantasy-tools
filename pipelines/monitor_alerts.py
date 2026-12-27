@@ -128,7 +128,10 @@ def source_stuck_alerts(import_health, now, stuck_days=SOURCE_STUCK_DAYS):
         if isinstance(cv, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", cv):
             times.append(parse_ts(cv))
         newest = max((t for t in times if t), default=None)
-        if newest is not None and now - newest <= timedelta(days=stuck_days):
+        # JEG-2109: a source final for the season gets no new data on purpose. It is quiet only when it was
+        # current at the cutoff (verify_import_health.py stops its age there); else it stays named.
+        if entry["status"] == "ok" if entry.get("final_week") else (
+                newest is not None and now - newest <= timedelta(days=stuck_days)):
             continue
         age = "unknown age" if newest is None else f"{(now - newest).days} days"
         out.append(Alert(

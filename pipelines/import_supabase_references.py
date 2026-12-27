@@ -76,6 +76,7 @@ from import_source_snapshot import (  # noqa: E402
     slug,
     utc_now,
 )
+from lib import final_week  # noqa: E402
 
 DB_SOURCES = ("fantasycalc", "usatoday", "fantasypros", "espn", "cbs", "cbsros", "razzball")
 DASHBOARD_SOURCES = DB_SOURCES
@@ -555,7 +556,7 @@ def build_db_snapshot(source: str) -> tuple[dict[str, Any], dict[str, Any]]:
 
 def build_source_trade_values_snapshot(source: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """The big three: public.source_trade_values, variant='as_published' only."""
-    params = f"?select=*&source=eq.{source}&variant=eq.as_published"
+    params = f"?select=*&source=eq.{source}&variant=eq.as_published" + final_week.stopped_chart_cap(source)
     params += latest_week_param("source_trade_values", params)
     raw_rows = fetch_supabase_rows("source_trade_values", params)
 
@@ -792,7 +793,7 @@ def build_cbs_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     save_espn_cbs_references.py); they flow into the standard/half_ppr/ppr
     combos exactly like the live fixture's cbs section.
     """
-    params = "?select=*&source=eq.cbs&variant=eq.as_published"
+    params = "?select=*&source=eq.cbs&variant=eq.as_published" + final_week.stopped_chart_cap("cbs")
     params += latest_week_param("cbs_trade_values", params)
     rows = fetch_supabase_rows("cbs_trade_values", params)
     ecr_dropped = [r for r in rows if is_ecr_flavored(r.get("source"))]
@@ -1032,6 +1033,8 @@ def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
         "review_count": len(review_rows),
     }
     manifest_fields = {
+        # When we saved it (JEG-2109, taken out again by import_source).
+        "saved_at": max((str(r["pulled_at"]) for r in rows if r.get("pulled_at")), default=None),
         "supabase_table": SOURCE_TABLES["cbsros"],
         "from_file": None,
         "filter": (
@@ -1217,6 +1220,8 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
         ],
     }
     manifest_fields = {
+        # When we saved it (JEG-2109, taken out again by import_source).
+        "saved_at": max((str(r["pulled_at"]) for r in rows if r.get("pulled_at") and not r.get("carried_from")), default=None),
         "supabase_table": SOURCE_TABLES["razzball"],
         "from_file": None,
         "filter": (
@@ -1287,10 +1292,17 @@ def import_source(
     source: str,
     *,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
+    final=None,
 ) -> dict[str, Any]:
-    """Run the import. Returns a result dict; raises SystemExit fail-closed."""
+    """Run the import. Returns a result dict; raises SystemExit fail-closed.
+    final: this job's final_week.FinalWeek (JEG-2109); None takes the newest save, as every week but the last."""
     name = check_source(source)
-    snapshot, fields = build_db_snapshot(name)
+    kept = final.sealed(name) if final else None
+    snapshot, fields = kept or build_db_snapshot(name)
+    saved_at = fields.pop("saved_at", None)
+    if final and not kept and name in ("cbsros", "razzball"):
+        final.follow_schedule(fetch_supabase_rows)
+        snapshot, fields = final.settle(name, snapshot, fields, saved_at)
 
     if not snapshot["rows"]:
         raise SystemExit(f"Fail closed: source '{name}' resolved to zero rows. Never writing an empty snapshot.")
@@ -1353,6 +1365,8 @@ def import_source(
         if isinstance(prior, dict) and prior.get("supersedes"):
             manifest["supersedes"] = prior["supersedes"]
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if final:
+        final.save()
 
     return {
         "source": name,
@@ -1374,7 +1388,7 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     args = parser.parse_args()
 
-    result = import_source(args.source, output_dir=args.output_dir)
+    result = import_source(args.source, output_dir=args.output_dir, final=final_week.FinalWeek())
     status = "already stamped" if result["already_stamped"] else "stamped"
     print(
         f"{status}: {result['row_count']} {result['source']} rows "

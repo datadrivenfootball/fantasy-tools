@@ -41,6 +41,19 @@ NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
 OWNER = "rebuild-chain.yml"
 
 
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = mock.patch("lib.final_week.is_final", lambda now=None: False)
+
+
+def setUpModule():
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
+
+
 def _make_csv(snapshot_date: str) -> str:
     """Minimal ESPN CSV with the given snapshot_date."""
     rows = [

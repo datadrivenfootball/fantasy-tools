@@ -31,6 +31,7 @@ SOURCE = ROOT / "app" / "next"
 DIST = ROOT / "dist"
 sys.path.insert(0, str(ROOT / "pipelines"))
 from build_next_preview import DATA_VERSION, LOCAL_ASSET, data_version_script  # noqa: E402
+from lib import final_week  # noqa: E402
 from build_v2_page import ENGINE_PAGE, ENGINE_SCRIPT_MARKER, FETCH_SHARE_SHIM  # noqa: E402
 
 ROOT_PAGES = ("values.html", "learn.html", "build.html",
@@ -307,7 +308,10 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, engi
                 shutil.rmtree(out)
             shutil.copytree(src, out, ignore=shutil.ignore_patterns("README.md", ".DS_Store"))
         elif name.endswith(".js") and name not in NO_REWRITE:
-            out.write_text(rewrite_links(src.read_text(encoding="utf-8"), root_pages), encoding="utf-8")
+            text = src.read_text(encoding="utf-8")
+            if name == "site.js":
+                text = final_week.page_text(text)
+            out.write_text(rewrite_links(text, root_pages), encoding="utf-8")
         else:
             shutil.copy2(src, out)
         written.append(out)

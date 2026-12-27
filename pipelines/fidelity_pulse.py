@@ -95,6 +95,7 @@ ROOT = Path(__file__).resolve().parents[1]
 for _p in (ROOT / "pipelines", ROOT / "pipelines" / "lib"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
+from lib import final_week  # noqa: E402
 
 SCHEMA = "fidelity-pulse/1"
 CHECK_NAME = "fidelity_pulse"
@@ -1878,6 +1879,61 @@ def fmt_dec(value: float, places: int, rounding=ROUND_HALF_UP) -> str:
     return str(clean.quantize(Decimal(1).scaleb(-places), rounding=rounding))
 
 
+def site_copy(mod, stored: list[dict], final: final_week.FinalWeek, ident: Identity) -> tuple[list[dict], str | None]:
+    """(rows, snapshot date) the site keeps from the season's cutoff on (JEG-2109). No kept rows: ([], None)."""
+    return mod.site_rows(stored, ident) if mod.SOURCE == "espn" else final.stored_rows(mod.SOURCE)
+
+
+def page_behind_copy(source: str, final: final_week.FinalWeek, rows: list[dict], site_doc: dict | None,
+                     previous: dict | None) -> tuple[set[int] | None, datetime | None]:
+    """(verified_keys, acked_at) for stage_projection_chart after the cutoff (JEG-2109). The publisher is no longer
+    read, so the kept copy counts as verified: a page built before that copy was saved is waiting for its deploy
+    (amber), a later page that differs is wrong (red). A page the last pulse already found wrong stays so.
+    A page made after the cutoff comes from the kept copy and is never waiting, even when a section whose numbers did
+    not change keeps its old build time."""
+    was = previous or {}
+    known_wrong = ((was.get("stages") or {}).get("stored_vs_chart") or {}).get("status") == "red" and (
+        (was.get("hold") or {}).get("measured_built_at") == measured_built_at(site_doc, source))
+    kept_at, page_at = final.saved_at(source), parse_ts((site_doc or {}).get("built_at"))
+    if known_wrong or not kept_at or (page_at and page_at >= final.cutoff):
+        return None, None
+    return {int(r["player_key"]) for r in rows}, kept_at
+
+
+def verified_copy(source: str, copy_id: str | None) -> dict | None:
+    """The release of a source that was red at the cutoff: `verified_copy` in config/source_season_end.json, by
+    someone who checked the numbers. It names the exact copy, so other numbers are not released by it."""
+    try:
+        doc = json.loads((ROOT / "config" / "source_season_end.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    note = ((doc.get("sources") or {}).get(source) or {}).get("verified_copy")
+    good = isinstance(note, dict) and doc.get("season") == SEASON and copy_id and note.get("id") == copy_id
+    return note if good and note.get("by") and note.get("evidence") else None
+
+
+def carried_stage(name: str, computed: dict | None, previous: dict | None, held: dict | None, note: dict | None) -> dict:
+    """A stage from the season's cutoff on (JEG-2109). The publisher now shows a week DDF Value does not count, so it
+    can no longer clear or raise anything: its last verdict before the cutoff stands. `computed` is what can still be
+    judged (age at the cutoff, our own rows); a red from before is never dropped for it. Only `note` releases one."""
+    before = ((previous or {}).get("stages") or {}).get(name)
+    # The page's own hold counts only when the last pulse gave no verdict: one it had cleared is still on a page built
+    # before that, and must not come back for good.
+    judged = (before or {}).get("status") in ("green", "amber", "red")
+    if (held or {}).get("stage") == name and (held.get("hold_level") or "red") == "red" and not judged:
+        before = stage("red", f"held on the site since {held.get('since')}")
+    if note and name != "scrape_validity":
+        return stage("green", f"released: copy {note['id'][:12]} verified by {note['by']} on {note.get('date')}: "
+                              f"{note['evidence']}", verified_copy=note)
+    if note:
+        return computed or stage("unknown", "not computed")
+    if before and (computed is None or (before.get("status") == "red" and computed["status"] != "red")):
+        said = before.get("at_cutoff") or before.get("summary") or ""
+        return {**{k: v for k, v in before.items() if k != "resync"}, "at_cutoff": said,
+                "summary": f"final for the season, as last judged before the cutoff: {said}"}
+    return computed or stage("unknown", "final for the season; no verdict from before the cutoff was found")
+
+
 def projection_grains(rows: list[dict], fn, places: int | None = None, ident: Identity | None = None) -> dict:
     """{grain: {player_key: cell}} from a module's stored-value function. With
     `places`, the stored value is rounded half-up to the chart's printed
@@ -2587,7 +2643,8 @@ def _content_week(now: datetime) -> int:
 
 
 def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, report, report_where,
-                     now, extras: dict | None = None) -> tuple[dict, list[dict]]:
+                     now, extras: dict | None = None, previous: dict | None = None) -> tuple[dict, list[dict]]:
+    """previous: this source's result in the last published pulse (only read from the season's cutoff on)."""
     stages: dict[str, dict] = {}
     divergences: list[dict] = []
     cmp: dict = {}
@@ -2595,11 +2652,15 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     mod = projection_module(source)
     latest, latest_rows, saved_at, probe, pub = None, [], None, None, {}
     latest_carried: list[dict] = []
+    final = final_week.FinalWeek(now=now)
     try:
         latest = store.latest_snapshot(mod)
         day_rows = store.snapshot_rows(mod, latest) if latest else []
         latest_rows = dedupe_snapshot(day_rows, mod)
         latest_carried = carried_on(store, mod, latest, day_rows)
+        if final.final:  # JEG-2109: what the site keeps, not what was saved since
+            latest_rows, latest = site_copy(mod, latest_rows, final, ident)
+            latest_carried = []
         saved_at = max((t for t in map(written_at, latest_rows) if t is not None), default=None)
         probe = store.probe_state(source)
         read_error = None
@@ -2607,7 +2668,7 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
         read_error = f"{type(e).__name__}: {e}"
     if read_error:
         stages["publisher_vs_stored"] = stage("unknown", f"stored rows not read: {read_error}")
-    else:
+    elif not final.final:
         try:
             pub = read_projection_publisher(mod, fetch, latest_rows)
             live = getattr(store, "live_fingerprint", None)
@@ -2621,20 +2682,24 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     # A held section the chain kept (not restored from an older chart) is this build's: check it as usual.
     kept_old = bool(held and held.get("restored_from"))
     identity = f"{latest}@{iso(saved_at)}" if latest else None
+    verified, acked_at = verified_keys(cmp), parse_ts((probe or {}).get("acked_at"))
+    if final.final:
+        verified, acked_at = page_behind_copy(source, final, latest_rows, site_doc, previous)
     try:
         if kept_old:
             stages["stored_vs_chart"] = held_chart_stage(held, identity)
         else:
             stages["stored_vs_chart"], cmp2 = stage_projection_chart(
-                source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified_keys(cmp),
-                acked_at=parse_ts((probe or {}).get("acked_at")), latest_carried=latest_carried)
+                source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified,
+                acked_at=acked_at, latest_carried=latest_carried)
             divergences += [dict(d, stage="stored_vs_chart", source_url=SITE_FIXTURE) for d in divergence_items(cmp2)]
     except Exception as e:  # noqa: BLE001
         stages["stored_vs_chart"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
     try:
         # A held chart serves the kept section: judge what the next build would serve (the stored snapshot).
         fresh_doc = {"sources": {source: {"lineage": {"raw_vintage": latest}}}} if kept_old and latest else site_doc
-        stages["freshness"] = stage_projection_freshness(source, fresh_doc, pub, latest, now)
+        stages["freshness"] = stage_projection_freshness(
+            source, fresh_doc, pub, latest, final_week.judged_at(now))
     except Exception as e:  # noqa: BLE001
         stages["freshness"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
     stages["reference_vs_engine"] = stage_reference(source, report, report_where)
@@ -2645,6 +2710,10 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
             chart=cmp2.get("right_grains"), chart_week=None, now=now, universe=chart_universe(site_doc))
     except Exception as e:  # noqa: BLE001
         stages["scrape_validity"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
+    if final.final:
+        note = verified_copy(source, final.copy_id(source))
+        for name in ("publisher_vs_stored", "freshness", "scrape_validity"):
+            stages[name] = carried_stage(name, stages.get(name), previous, held, note)
     status = worst(*(rollup(s["status"]) for s in stages.values()))
     examples = [{"stage": n, **ex} for n in STAGES for ex in (stages[n].get("examples") or [])]
     result = {"source": source, "label": LABEL[source], "status": status,
@@ -2673,12 +2742,13 @@ def load_stored(source: str, store) -> dict:
 
 
 def check_source(source: str, *, fetch: Fetcher, store, ident: Identity, site_doc, site_error, report,
-                 report_where, now: datetime, extras: dict | None = None) -> tuple[dict, list[dict]]:
+                 report_where, now: datetime, extras: dict | None = None,
+                 previous: dict | None = None) -> tuple[dict, list[dict]]:
     """All four stages for one source. Returns (source result, divergence rows)."""
     if source in PROJECTIONS:
         return check_projection(source, fetch=fetch, store=store, ident=ident, site_doc=site_doc,
                                 site_error=site_error, report=report, report_where=report_where, now=now,
-                                extras=extras)
+                                extras=extras, previous=previous)
     stages: dict[str, dict] = {}
     divergences: list[dict] = []
     cmp1: dict = {}
@@ -2834,7 +2904,9 @@ def run(sources=SOURCES, *, fetch: Fetcher, store, ident: Identity, site_doc, si
     for source in sources:
         res, div = check_source(source, fetch=fetch, store=store, ident=ident, site_doc=site_doc,
                                 site_error=site_error, report=report, report_where=report_where, now=now,
-                                extras=extras)
+                                extras=extras,
+                                previous=next((r for r in (previous or {}).get("sources") or []
+                                               if r.get("source") == source), None))
         results.append(res)
         divergences[source] = div
     doc = {

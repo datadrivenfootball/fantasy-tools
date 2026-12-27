@@ -43,6 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # can't drift apart.  supabase_rows uses sbclient (env-shimmed to gh_sbclient.py
 # in rebuild-chain.yml) so there is no extra import at module load time.
 from check_espn_bake_csv import content_problems, supabase_rows  # noqa: E402
+import nfl_week  # noqa: E402
+from lib import final_week  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ESPN_CSV = ROOT / "data" / "inputs" / "espn_projections.csv"
@@ -206,7 +208,12 @@ def run(argv=None) -> int:
     # numbers against Supabase.  A same-date refusal (numbers differ) means the
     # committed CSV is out of date even though the date stamp is current (JEG-2146).
     numbers_ok: Optional[bool] = None
-    if anchor and latest and anchor == latest:
+    if final_week.is_final():
+        # JEG-2109: from the season's cutoff on the committed CSV is the input on purpose, so a later save is no
+        # reason to call it stale. One that was already behind at the cutoff stays named, by its date.
+        latest = latest and min(latest, nfl_week.today_ny(final_week.cutoff()).isoformat())
+        numbers_ok = True
+    elif anchor and latest and anchor == latest:
         numbers_ok = _numbers_match(args.espn_csv, latest)
 
     payload = build_payload(anchor, latest, args.owner, numbers_ok=numbers_ok)

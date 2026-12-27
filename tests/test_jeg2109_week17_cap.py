@@ -47,6 +47,19 @@ TEAM_IDS = pulltest.TEAM_IDS
 YARDS = {w: 50.0 for w in range(1, 18)} | {18: 200.0}
 
 
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = mock.patch("lib.final_week.is_final", lambda now=None: False)
+
+
+def setUpModule():
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
+
+
 def run_pull(played_through: int, yards=None, **patches):
     """pull.main() with every team's games through `played_through` played: (exit code, season rows, weekly rows, meta)."""
     yards = yards or (lambda tid, k: YARDS)

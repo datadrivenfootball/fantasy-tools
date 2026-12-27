@@ -131,7 +131,7 @@
   }
   function snapshotLine() {
     var m = snap.meta;
-    return [m.week ? 'Week ' + m.week : null, m.asOf ? 'as of ' + m.asOf : null, m.build ? 'build ' + m.build : null].filter(Boolean).join(' · ');
+    return [m.week ? DDF.weekLabel(m.week, m.builtAt) : null, m.asOf ? 'as of ' + m.asOf : null, m.build ? 'build ' + m.build : null].filter(Boolean).join(' · ');
   }
   /* Learn shows the model's own DDF Value at the default basis; the reader's overrides and basis apply on the other pages. */
   function overridesLine() {

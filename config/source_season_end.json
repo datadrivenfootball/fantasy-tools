@@ -17,6 +17,24 @@
       "final_week": 13,
       "decided": "JEG-1930 2026-12-20, same pattern under the pick-minor-edge-cases rule (Jeremy 2026-12-02)",
       "evidence": "Supabase cbs_trade_values max week 13 (last pull 2026-12-01 20:28Z); cbs_trade_chart_ingest DISCOVERY_OVERDUE every day 2026-12-17 to 2026-12-21 (Week 15); no 2026 Week 14/15 chart found on the web"
+    },
+    "espn": {
+      "final_week": 17,
+      "projection": true,
+      "decided": "Jeremy 2026-12-26, JEG-2109 B: 'Thursday's kickoff, for everyone. It's one moment for all players, but it ignores any news from Friday on.'",
+      "evidence": "pipelines/lib/games_remaining.py LAST_COUNTED_WEEK: DDF Value counts no week after 17. It is final from the first Week 17 kickoff (lib/final_week.py), not because the publisher stopped"
+    },
+    "cbsros": {
+      "final_week": 17,
+      "projection": true,
+      "decided": "Jeremy 2026-12-26, JEG-2109 B",
+      "evidence": "as espn; its later saves are stored and not used. A red hold at the cutoff is released by a verified_copy {id, by, date, evidence} here, unless it was our own chart not matching the kept copy: that clears itself (docs/methodology.md)"
+    },
+    "razzball": {
+      "final_week": 17,
+      "projection": true,
+      "decided": "Jeremy 2026-12-26, JEG-2109 B",
+      "evidence": "as espn; its later saves are stored and not used. A red hold at the cutoff is released by a verified_copy {id, by, date, evidence} here, unless it was our own chart not matching the kept copy: that clears itself (docs/methodology.md)"
     }
   }
 }

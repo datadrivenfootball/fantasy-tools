@@ -80,6 +80,8 @@ if not (GOAL / "files").is_dir():
 FILES = GOAL / "files"
 HIDDEN = GOAL / "hidden_files"
 LOG = HIDDEN / "espn_projections_runs.log"
+# The CSV the site is built from; the season's final one from the first Week 17 kickoff on (JEG-2109).
+COMMITTED_CSV = REPO / "data" / "inputs" / "espn_projections.csv"
 SEASON_CSV = Path(_args[_out_idx + 1]) if _out_idx >= 0 and _out_idx + 1 < len(_args) else FILES / "espn_projections.csv"
 WEEKLY_CSV = FILES / "espn_weekly_projections.csv"
 META = Path(_args[_meta_idx + 1]) if _meta_idx >= 0 and _meta_idx + 1 < len(_args) else HIDDEN / "espn_projections_meta.json"
@@ -99,6 +101,7 @@ from check_espn_bake_csv import ROW_FLOORS as ESPN_ROW_FLOORS  # noqa: E402
 sys.path.insert(0, str(REPO / "pipelines" / "lib"))
 import legacy_identity as ident  # noqa: E402  (shared Supabase IdentityMap snapshot)
 from games_remaining import LAST_COUNTED_WEEK  # noqa: E402
+from lib import final_week  # noqa: E402
 
 # SNAP now points at data/inputs/ directly; the fallback path is kept for
 # any layout that still has an alternate snapshot.
@@ -396,11 +399,32 @@ def write_weekly_blocks(out_dir, proj, acts, team_map, played, ros_weeks):
         print(f"weekly blocks: {name} {len(rows)} rows", flush=True)
 
 
+def keep_final():
+    """JEG-2109: from the season's cutoff on, the CSV the site is built from is handed on
+    as it is, whatever its date: a later pull must never change a final value. A pull that
+    was missed before it stays missed; the import health check goes on naming its age."""
+    with open(COMMITTED_CSV, newline="", encoding="utf-8") as f:
+        first = next(csv.DictReader(f))
+    ensure_output_dirs()
+    if SEASON_CSV.resolve() != COMMITTED_CSV.resolve():
+        shutil.copyfile(COMMITTED_CSV, SEASON_CSV)
+    day, weeks = first["espn_snapshot_date"], first.get("weeks_covered") or ""
+    lo, _, hi = weeks.partition("-")
+    META.write_text(json.dumps({"source": "espn", "vintage": day, "season_id": SEASON_ID,
+                                "ros_weeks": list(range(int(lo), int(hi) + 1)) if hi else [LAST_COUNTED_WEEK],
+                                "final": True, "identity_unresolved": []}, indent=1))
+    log_line("SUCCESS", f"source=espn; final for the season; the CSV of {day} is kept")
+    print(f"The season's final projections ({day}) are kept")
+    return 0
+
+
 from content_observations import acquired, acquisition_entry
 
 
 @acquisition_entry('espn')
 def main():
+    if WEEKLY_OUT is None and final_week.is_final():
+        return keep_final()
     problems = []
     t0 = time.time()
 
