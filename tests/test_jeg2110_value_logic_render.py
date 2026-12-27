@@ -212,8 +212,8 @@ class ValueLogicStates(unittest.TestCase):
 
     def test_the_final_sentence_shows_only_once_the_values_are_final(self):
         shown = self.final.pop("final")
-        self.assertEqual(shown, "These are the season's final values. They use the projections saved before the first Week 17 kickoff "
-                                "(Thursday, December 31, 7:15 PM CT) and do not change after that.")
+        self.assertEqual(shown, "DDF Value is final for the season. It uses the projections saved before the first Week 17 kickoff "
+                                "(Thursday, December 31, 7:15 PM CT).")
         for state in STATES:
             if not self.data[state]["final"]:
                 self.assertIsNone(self.final[state], state)
