@@ -49,7 +49,11 @@ The page reads, client side and read only: `draft_pulls`,
   else to the one market-only player of the same position and team, else it
   is left out and counted.
 - Stale: the warning shows when the oldest of the sources' latest ok pulls is
-  more than 25 hours old (a day, plus an hour for the daily job).
+  more than 25 hours old (a day, plus an hour for the daily job). January to
+  May, when the pull is weekly, the limit is 8 days (JEG-2247).
+- One season: the board uses the newest season that both FantasyPros and ESPN
+  have pulled. Until both have moved to a new season it stays on the old one,
+  and average draft position from another season is left out (JEG-2247).
 
 ## Board
 
