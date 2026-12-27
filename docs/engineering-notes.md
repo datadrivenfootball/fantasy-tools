@@ -297,6 +297,13 @@ seeded and two real league rosters (PR for JEG-1639).
   page that prints players the same way ("QB", "Josh Allen", "QB - BUF"); `league-paste.js blocks` skips them too, so a
   team really called "KC" is not cut at another team's Chiefs. Test paste readers with a player table: without one,
   `rosterparse.js` finds no team on such a page, and `league-paste.js` never gets a second reading to choose.
+- A team can be called what a slot is ("SF", "K", "Bench", "Special K") or have a player's name, so a line alone does not say
+  which it is (JEG-2251, JEG-2252). A mark makes it the team: a record beside or under it, an "@handle" under it, a "#"
+  heading, or a "Pos Player" table under it (`rosterparse.js headerMark`; over a table, or as the whole heading, only "SF"
+  and "OP" count, because "K" or "Bench" can title a section). "SF" beside a player, where the page prints its labels, is a slot.
+- The player table lacks some priced players, and the chat connector passes no table. `league-paste.js pricedLines` sends their
+  lines along, and `markPriced` takes one for a player only when the page prints it as a player's row. Do not add those names
+  to the known players: a team that has one of them would be lost. A list of bare names stays as it was (JEG-2230).
 
 ## Connector league entry (2026-11-21, connector walkthrough)
 - Jeremy, 2026-11-21: "Do all recommendations" on the walkthrough page (decisions 2-5 took the recommended option).

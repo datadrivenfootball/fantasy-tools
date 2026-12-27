@@ -1707,21 +1707,29 @@
     return !lineIsPlayer(t, index);
   }
 
+  // A team can be called what a roster slot is ("SF", "K", "Bench"). With its record on the line, or as the line right over
+  // the record (a "@handle" may sit between), it is the team: no page prints a record on a slot (JEG-2251).
+  function slotTeamName(line) {
+    var t = cleanTeamName(line);
+    return isSlotLabel(t) || /^(taxi|res|reserve|na)$/i.test(t);
+  }
   function recordHeaders(lines, index) {
     var heads = [];
     for (var i = 0; i < lines.length; i++) {
       var t = lines[i].trim();
       if (!t) continue;
       var m = t.match(RECORD_INLINE_RE);
-      if (m && plausibleTeamName(m[1], index)) { heads.push({line: i, name: cleanTeamName(m[1])}); continue; }
+      if (m && (plausibleTeamName(m[1], index) || slotTeamName(m[1]))) { heads.push({line: i, name: cleanTeamName(m[1])}); continue; }
       if (RECORD_ALONE_RE.test(t)) {
         // The name is the nearest plain line above (skipping a "@handle" or manager line on Sleeper).
-        for (var j = i - 1, seenLines = 0; j >= 0 && seenLines < 3; j--) {
+        for (var j = i - 1, seenLines = 0, right = true; j >= 0 && seenLines < 3; j--) {
           var u = lines[j].trim();
           if (!u) continue;
           seenLines++;
           if (u.charAt(0) === "@") continue;
-          if (plausibleTeamName(u, index)) { heads.push({line: j, name: cleanTeamName(u)}); break; }
+          var over = right;
+          right = false;
+          if (plausibleTeamName(u, index) || (over && slotTeamName(u))) { heads.push({line: j, name: cleanTeamName(u)}); break; }
         }
       }
     }
@@ -1740,6 +1748,10 @@
         if (lineIsPlayer(u, index)) break;          // ran into the previous team's table
         if (plausibleTeamName(u, index)) { name = cleanTeamName(u); break; }
       }
+      // The line right over a "Pos Player" table is a team called "SF" or "OP" too (JEG-2251). "K", "QB" or "Bench" there can
+      // be the title of a section, so those stay unread.
+      for (var up = i - 1; up >= 0 && !lines[up].trim();) up--;
+      if (up >= 0 && /^(SF|OP)$/.test(lines[up].trim()) && !/kicker|defen[cs]e/i.test(lines[i])) { name = lines[up].trim(); j = up; }
       // nameLine: when the team name sits right above its table (only blank lines between), the previous team's block
       // ends above that name, so a name like "Jackson My Purdy Brock" is never read as a player on the team above
       // (JEG-1843). Kickers / Defense tables keep the old boundary: the line above them is the previous table's player,

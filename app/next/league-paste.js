@@ -97,7 +97,8 @@
      that is a team name goes to that team. Other lines belong to the block they sit in. */
   var INLINE = /^(.{2,42}?)\s*(?::|\s[-–—]\s)\s*(.+)$/;
   function nameKey(s) { return keyText(String(s || "").replace(/^\s*[#*\s]*\d{1,2}[.)]\s+/, "")); }
-  function blocks(text, names) {
+  /* players (optional): the names the site knows, to tell the slot "SF" from a team called SF (JEG-2251) */
+  function blocks(text, names, players) {
     var keys = names.map(nameKey), out = names.map(function (n) { return {name: n, lines: [], found: false}; }), cur = -1;
     var headerOf = function (line) {
       var have = nameKey(line);
@@ -114,9 +115,9 @@
       }
       return -1;
     };
-    var all = String(text || "").split(/\r?\n/), r = R(), def = r && r.defenseRows ? r.defenseRows(all) : {};
+    var all = String(text || "").split(/\r?\n/), r = R(), def = r && r.defenseRows ? r.defenseRows(all) : {}, slot = r && r.slotRows ? r.slotRows(all, {names: names, players: players}) : {};
     all.forEach(function (line, i) {
-      if (def[i]) { if (cur >= 0) out[cur].lines.push(line); return; }   /* "DEF", "KC", "Chiefs" is a defense, also when a team is called KC (JEG-2229) */
+      if (def[i] || slot[i]) { if (cur >= 0) out[cur].lines.push(line); return; }   /* "DEF", "KC", "Chiefs" is a defense, also when a team is called KC (JEG-2229) */
       var h = headerOf(line);
       if (h >= 0) { cur = h; out[h].found = true; return; }
       var m = INLINE.exec(line.trim()), k = m ? keys.indexOf(nameKey(m[1])) : -1;
@@ -133,10 +134,11 @@
     return out.filter(function (b) { return b.found; }).map(function (b) { return {name: b.name, text: b.lines.join("\n")}; });
   }
 
-  function byNames(text, names, rows, byKey, ids, look) {
+  function playerNames(rows, opts) { return ((opts && opts.table) || []).concat((rows || []).map(function (x) { return x.name; })); }
+  function byNames(text, names, rows, byKey, ids, look, players) {
     var p = P();
     if (!p || !p.extractPlayers) return [];
-    return blocks(text, names).map(function (b) {
+    return blocks(text, names, players).map(function (b) {
       var ex = p.extractPlayers(b.text, rows, look);
       return withExtra(team(b.name, ex.players, ex.unmatched, byKey, ids), ex.extra ? [ex.extra] : []);
     });
@@ -174,8 +176,15 @@
      next team's name. The name of a player no source prices with "RB - ATL" under it, wherever it is printed, is his row, so
      it is not one of the names. Only on a page that prints its players that way (look.under): where "RB - ATL" is over the
      name, the line under a team's name is its first player's. Without that line it stays: a team or a manager can have a player's name. */
-  function teamNames(raw, r, opts, look) {
-    var first = r ? r.parse(raw, {players: opts.table}) : {teams: [], strategy: "none"}, p = P();
+  /* JEG-2252: the player table does not hold every player the site prices. Lines that are one of their names go along as
+     `priced`; rosterparse.js takes one for a player only when the page prints it as one. */
+  function pricedLines(raw, rows, p) {
+    var held = {};
+    (rows || []).forEach(function (x) { var k = p.normName(x.name); if (k) held[k] = 1; });
+    return raw.split(/\r?\n/).map(function (l) { return l.replace(/^[\s#*•·-]+/, "").trim(); }).filter(function (l) { return l && held[p.normName(l)]; });
+  }
+  function teamNames(raw, r, opts, look, rows) {
+    var p = P(), first = r ? r.parse(raw, {players: opts.table, priced: p ? pricedLines(raw, rows, p) : []}) : {teams: [], strategy: "none"};
     if (!look.others || !look.under || !/^blocks/.test(first.strategy)) return first;
     var held = {}, row = {}, lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
     opts.others.forEach(function (o) { held[p.normName(o.name)] = 1; });
@@ -287,10 +296,10 @@
      against it). Only slot changes. */
   var STATUS_TOO = /^\s*\|?\s*(?:IR|NA)\s*\|?\s*$/i;
   var LABEL_ONLY = /^\s*\|?\s*(?:\S+|super flex)\s*\|?\s*$/i;   /* a line with one word: a label, not "IR Josh Allen" */
-  function markReserve(text, teams, extra) {
+  function markReserve(text, teams, extra, players) {
     var byName = {}, clip = function (l) { return String(l || "").trim().slice(0, 80); };
     var labelOf = function (l) { var r = RESERVE_LINE.exec(l), s = r ? null : slotOf(l); return r ? (/^T/i.test(r[1]) ? "TAXI" : "IR") : s; };
-    blocks(text, teams.map(function (t) { return t.name; })).forEach(function (b) { byName[b.name] = b.text.split(/\r?\n/).filter(function (l) { return l.trim(); }); });
+    blocks(text, teams.map(function (t) { return t.name; }), players).forEach(function (b) { byName[b.name] = b.text.split(/\r?\n/).filter(function (l) { return l.trim(); }); });
     teams.forEach(function (t, n) {
       var lines = byName[t.name] || [], at = {};
       lines.forEach(function (l, i) { if (at[clip(l)] === undefined) at[clip(l)] = i; });
@@ -307,7 +316,7 @@
       t.players.concat(t.unmatched).forEach(function (e) { var s = labels(e); if (s === "IR" || s === "TAXI") e.slot = s; });
     });
   }
-  function inferSettings(text, res, extra) {
+  function inferSettings(text, res, extra, players) {
     var teams = (res && res.teams) || [];
     /* a line read both as a player and as a kicker or defense (a kicker's name close to a skill player's) is one row */
     var counts = teams.map(function (t) {
@@ -335,7 +344,7 @@
     var none = function (why) { Object.keys(out.roster).forEach(function (k) { out.why[k] = why; }); };
     if (partial) { none("partial"); return out; }
     var byName = {};
-    blocks(text, teams.map(function (t) { return t.name; })).forEach(function (b) { byName[b.name] = labelCounts(b.text); });
+    blocks(text, teams.map(function (t) { return t.name; }), players).forEach(function (b) { byName[b.name] = labelCounts(b.text); });
     var per = teams.map(function (t) { return byName[t.name] || labelCounts(""); });
     /* JEG-1844: roster slots each team's rows print (lineup, bench, IR, taxi / reserve / NA), for the roster check */
     per.forEach(function (c, i) { if (c.labels > 0) counts[i].slots = c.labels + c.RESERVE - c.EMPTY; });
@@ -377,10 +386,10 @@
     var live = p && p.parseLeague ? p.parseLeague(raw, rows, look) : {site: "unknown", teams: []};
     out.site = live.site || "unknown";
     var liveTeams = (live.teams || []).map(function (t) { return withExtra(team(t.teamName, t.players, t.unmatched, byKey, ids), t.extra); });
-    var parsed = teamNames(raw, r, opts, look);
+    var parsed = teamNames(raw, r, opts, look, rows), players = playerNames(rows, opts);
     out.names = (parsed.teams || []).map(function (t) { return t.name; });
     out.league = r && r.league ? r.league(raw, {teams: parsed.teams || []}) : null;
-    var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids, look) : [];
+    var named = out.names.length > 1 ? byNames(raw, out.names, rows, byKey, ids, look, players) : [];
     var pick = null;
     if (withPlayers(liveTeams) >= 2) pick = {teams: liveTeams, how: "live"};
     if (withPlayers(named) >= 2 && (!pick || withPlayers(named) > withPlayers(pick.teams)
@@ -391,8 +400,8 @@
       if (!out.names.length || pick.how === "live") out.names = pick.teams.map(function (t) { return t.name; });
       var sf = qbFlexSlots(raw, out.teams.length);
       if (sf !== null) out.superflexSlots = sf;
-      out.pasteSettings = inferSettings(raw, out, extra);
-      markReserve(raw, out.teams, extra);
+      out.pasteSettings = inferSettings(raw, out, extra, players);
+      markReserve(raw, out.teams, extra, players);
       return summarize(out);
     }
     /* one team's page (the reader copied My Team instead of the rosters page) */
@@ -413,7 +422,7 @@
     var out = {ok: false, reason: "unreadable", site: P() ? P().detectSite(String(text || "")) : "unknown", strategy: "edited-names", names: list, teams: []};
     out.league = R() && R().league ? R().league(String(text || ""), {teams: list.map(function (n) { return {name: n}; })}) : null;
     if (list.length < 2) return summarize(out);
-    var teams = byNames(text, list, rows, byKey, ids, look);
+    var players = playerNames(rows, opts), teams = byNames(text, list, rows, byKey, ids, look, players);
     var extra = addExtra(teams, ids);
     var found = {};
     teams.forEach(function (t) { found[t.name.toLowerCase()] = 1; });
@@ -424,7 +433,7 @@
     out.reason = out.ok ? null : "unreadable";
     var sf = out.ok ? qbFlexSlots(text, teams.length) : null;
     if (sf !== null) out.superflexSlots = sf;
-    if (out.ok) { out.pasteSettings = inferSettings(String(text || ""), out, extra); markReserve(String(text || ""), out.teams, extra); }
+    if (out.ok) { out.pasteSettings = inferSettings(String(text || ""), out, extra, players); markReserve(String(text || ""), out.teams, extra, players); }
     return summarize(out);
   }
 
