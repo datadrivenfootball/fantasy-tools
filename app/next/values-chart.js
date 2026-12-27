@@ -29,6 +29,8 @@ function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings
  /* JEG-1809 (Jeremy, Dec 10: A): when this data was built, in Central time, so two loads of Values can be told apart. The
     data's own time (meta().builtAt), never the build tag's: that is the code commit, which moves with no new data. */
  const ut=updatedChip(m.builtAt),uc=$('vchip-updated');if(ut){uc.textContent=ut;uc.title=m.buildTag?'Build '+m.buildTag:'';uc.hidden=false}
+ const fin=m.week?DDF.weekLabel(m.week,m.builtAt):'',isFinal=fin.startsWith('Final');
+ $('vfinal').textContent=isFinal?`${fin}. Values stopped at ${new Date(DDF.finalAt).toLocaleDateString('en-US',{weekday:'long',timeZone:'America/Chicago'})}'s kickoff.`:'';$('vfinal').hidden=!isFinal;
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;

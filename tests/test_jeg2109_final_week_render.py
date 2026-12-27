@@ -10,6 +10,7 @@ import unittest
 
 from tests import test_source_freshness_render as freshness
 
+LINE = "() => { const p = document.getElementById('vfinal'); return p.offsetParent === null ? null : p.textContent; }"
 CHIP = "() => (document.getElementById('vchip-week') || {}).textContent || ''"
 SITE_CONSTANTS = re.compile(r"var LAST_WEEK = \d+, FINAL_AT = '[^']+';")
 setUpModule = freshness.setUpModule
@@ -45,9 +46,12 @@ class FinalWeekPages(unittest.TestCase):
         for width in (375, 1280):
             page = self.page("values.html", (week, "2026-09-01"), width)
             self.assertEqual(self.chip(page), "FINAL: " + before)
+            self.assertEqual(page.evaluate(LINE), f"Final: Week {week}. Values stopped at Monday's kickoff.")   # 2026-08-31 in Chicago
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
-        self.assertEqual(self.chip(self.page("values.html", (week, "2999-01-01"))), before)       # data from before the cutoff
-        self.assertEqual(self.chip(self.page("values.html", (week + 1, "2026-09-01"))), before)   # another week
+        for last in ((week, "2999-01-01"), (week + 1, "2026-09-01")):   # data from before the cutoff; another week
+            page = self.page("values.html", last)
+            self.assertEqual(self.chip(page), before)
+            self.assertIsNone(page.evaluate(LINE))
         page = self.page("learn.html#numbers", (week, "2026-09-01"))
         page.wait_for_function("() => /Week \\d+/.test((document.getElementById('nx-snapshot') || {}).textContent || '')", timeout=30000)
         self.assertRegex(page.evaluate("() => document.getElementById('nx-snapshot').textContent"), rf"^Final: Week {week} · ")
