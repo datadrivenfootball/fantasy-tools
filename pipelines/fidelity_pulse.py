@@ -1884,6 +1884,17 @@ def site_copy(mod, stored: list[dict], final: final_week.FinalWeek, ident: Ident
     return mod.site_rows(stored, ident) if mod.SOURCE == "espn" else final.stored_rows(mod.SOURCE)
 
 
+def page_behind_copy(source: str, final: final_week.FinalWeek, rows: list[dict], site_doc: dict | None,
+                     previous: dict | None) -> tuple[set[int] | None, datetime | None]:
+    """(verified_keys, acked_at) for stage_projection_chart after the cutoff (JEG-2109). The publisher is no longer
+    read, so the kept copy counts as verified: a page built before that copy was saved is waiting for its deploy
+    (amber), a later page that differs is wrong (red). A page the last pulse already found wrong stays so."""
+    was = previous or {}
+    known_wrong = ((was.get("stages") or {}).get("stored_vs_chart") or {}).get("status") == "red" and (
+        (was.get("hold") or {}).get("measured_built_at") == measured_built_at(site_doc, source))
+    return None if known_wrong else {int(r["player_key"]) for r in rows}, final.saved_at(source)
+
+
 def verified_copy(source: str, copy_id: str | None) -> dict | None:
     """The release of a source that was red at the cutoff: `verified_copy` in config/source_season_end.json, by
     someone who checked the numbers. It names the exact copy, so other numbers are not released by it."""
@@ -1901,7 +1912,10 @@ def carried_stage(name: str, computed: dict | None, previous: dict | None, held:
     can no longer clear or raise anything: its last verdict before the cutoff stands. `computed` is what can still be
     judged (age at the cutoff, our own rows); a red from before is never dropped for it. Only `note` releases one."""
     before = ((previous or {}).get("stages") or {}).get(name)
-    if (held or {}).get("stage") == name and (held.get("hold_level") or "red") == "red" and (before or {}).get("status") != "red":
+    # The page's own hold counts only when the last pulse gave no verdict: one it had cleared is still on a page built
+    # before that, and must not come back for good.
+    judged = (before or {}).get("status") in ("green", "amber", "red")
+    if (held or {}).get("stage") == name and (held.get("hold_level") or "red") == "red" and not judged:
         before = stage("red", f"held on the site since {held.get('since')}")
     if note and name != "scrape_validity":
         return stage("green", f"released: copy {note['id'][:12]} verified by {note['by']} on {note.get('date')}: "
@@ -2663,13 +2677,16 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
     # A held section the chain kept (not restored from an older chart) is this build's: check it as usual.
     kept_old = bool(held and held.get("restored_from"))
     identity = f"{latest}@{iso(saved_at)}" if latest else None
+    verified, acked_at = verified_keys(cmp), parse_ts((probe or {}).get("acked_at"))
+    if final.final:
+        verified, acked_at = page_behind_copy(source, final, latest_rows, site_doc, previous)
     try:
         if kept_old:
             stages["stored_vs_chart"] = held_chart_stage(held, identity)
         else:
             stages["stored_vs_chart"], cmp2 = stage_projection_chart(
-                source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified_keys(cmp),
-                acked_at=parse_ts((probe or {}).get("acked_at")), latest_carried=latest_carried)
+                source, mod, site_doc, site_error, store, ident, now, latest, latest_rows, verified,
+                acked_at=acked_at, latest_carried=latest_carried)
             divergences += [dict(d, stage="stored_vs_chart", source_url=SITE_FIXTURE) for d in divergence_items(cmp2)]
     except Exception as e:  # noqa: BLE001
         stages["stored_vs_chart"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")

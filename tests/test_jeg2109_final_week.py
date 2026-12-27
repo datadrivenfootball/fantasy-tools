@@ -33,6 +33,7 @@ import build_week_history as history  # noqa: E402
 import check_reference_freshness as reference_freshness  # noqa: E402
 import check_source_vintage as vintage  # noqa: E402
 import derive_lineup_parameters as lineup  # noqa: E402
+import fidelity_hold as hold_step  # noqa: E402
 import fidelity_pulse as fp  # noqa: E402
 import games_remaining as gr  # noqa: E402
 import import_supabase_references as importer  # noqa: E402
@@ -315,10 +316,13 @@ class Bake(Clock):
     def test_the_daily_bake_stops_at_the_cutoff_and_a_later_pull_is_not_used(self):
         old, new = self.csv("old.csv", 100), self.csv("new.csv", 200)
         self.assertEqual(self.decide(BEFORE, new, old, "2026-12-31T12:41:00+00:00"), ("new.csv", "true"))
+        self.assertEqual(self.decide(BEFORE, new, old, None), ("new.csv", "true"))            # pull time not read: used all the same
         self.assertEqual(self.decide(BEFORE, old, old, "2026-12-31T12:41:00+00:00"), ("old.csv", "true"))     # forced: daily
         for moment in LATER:      # a roster, injury or position change reaches a value only through a bake
             self.assertEqual(self.decide(moment, new, old, "2027-01-01T12:41:00+00:00"), ("old.csv", "false"), moment)
         self.assertEqual(self.decide(THU_NIGHT, new, old, None), ("old.csv", "false"))
+        # When the numbers it keeps were pulled: the pulse compares the live page's build with it.
+        self.assertEqual(final_week.FinalWeek(self.path).saved_at("espn"), at(2026, 12, 31, 6, 41))
 
     def test_thursdays_pull_counts_when_its_own_build_failed_and_only_once(self):
         old, new = self.csv("old.csv", 100, "2026-12-30"), self.csv("new.csv", 200)
@@ -517,25 +521,41 @@ class Checks(Clock):
                 self.assertRegex(entry["failure_reason"], r"\b7 ?d")     # its age at the cutoff, not growing with the winter
                 self.assertEqual(len(alerts), 1, (source, moment))
 
-    def pulse(self, source, moment, previous=None, wrong=None, hold=None, store_until=None):
-        """The pulse's result for a source whose chart shows the kept rows (`wrong`: one player's chart number is off)."""
+    def pulse(self, source, moment, previous=None, wrong=None, hold=None, store_until=None, page=None, built="2027-01-06T00:00:00+00:00"):
+        """The pulse's result for a source whose chart shows the kept rows (`wrong`: one player's chart number is off), or
+        a `page` with other numbers ({player key: rate}). built: when the page's section was made."""
         players = [{"player_key": k, "id": str(k), "full_name": n, "position": p, "active": True, "team_id": None}
                    for k, (n, p, _) in MEN.items()]
         keys = {n.lower(): k for k, (n, _, _) in MEN.items()}
         entry = json.loads(self.path.read_text())["sources"][source]
-        served = rates(entry["snapshot"])
-        section = {"lineage": {"raw_vintage": entry["snapshot"]["vintage_date"], "raw_built_at": "2027-01-06T00:00:00+00:00"}, "carried": [],
+        served = page or rates(entry["snapshot"])
+        section = {"lineage": {"raw_vintage": self.vintage(source), "raw_built_at": built}, "carried": [],
                    "combos": {c: {"native": {n: served[k] - (3 if k == wrong else 0) for n, k in keys.items()}}
                               for c in fp.SITE_COMBO.values()}}
         if hold:
             section["validationHold"] = hold
+        self.site_doc = {"player_keys": keys, "sources": {source: section}}
         with mock.patch.object(importer, "fixture_pos_team", lambda: {k: (v[1], v[2]) for k, v in MEN.items()}), \
                 mock.patch.object(final_week, "STATE_PATH", self.path), \
+                self.espn(), \
                 mock.patch.object(fp, "read_projection_publisher", side_effect=AssertionError("a later page is nothing to compare with")), \
                 mock.patch.object(fp.projection_module(source), "chart_drops", lambda rows, *a, **k: {}, create=True):
-            return fp.check_projection(source, fetch=None, store=Store(self.tables(store_until or moment)),
-                                       ident=fp.Identity.load(players), site_doc={"player_keys": keys, "sources": {source: section}},
+            self.pulse_store = Store({**self.tables(store_until or moment, **self.saves), "espn_season_projections": self.espn_table})
+            self.ident = fp.Identity.load(players)
+            return fp.check_projection(source, fetch=None, store=self.pulse_store, ident=self.ident, site_doc=self.site_doc,
                                        site_error=None, report=None, report_where="none", now=moment, extras={}, previous=previous)[0]
+
+    saves, espn_table = {}, ()
+
+    def espn(self):
+        """The ESPN module on this test's committed CSV."""
+        mod, path = fp.projection_module("espn"), self.dir / "committed.csv"
+        return mock.patch.multiple(mod, ESPN_CSV=path, chart_team_of=lambda rows, day, _f=mod.chart_team_of: _f(rows, day, path))
+
+    def vintage(self, source):
+        if source == "espn":
+            return "2026-12-31"
+        return json.loads(self.path.read_text())["sources"][source]["snapshot"]["vintage_date"]
 
     GOOD = {"stages": {n: {"status": "green", "summary": "before"} for n in ("publisher_vs_stored", "freshness", "scrape_validity")}}
     reds = staticmethod(lambda result: [n for n, s in result["stages"].items() if s["status"] == "red"])
@@ -550,6 +570,74 @@ class Checks(Clock):
                     self.assertEqual(self.reds(got), [] if wrong is None else ["stored_vs_chart"], (source, moment, got["stages"]))
                     self.assertIsNone(got["hold"]) if wrong is None else self.assertEqual(got["hold"]["stage"], "stored_vs_chart")
 
+    def last_save_built_only_after_the_cutoff(self, source):
+        """The builds between 17:26 and the cutoff failed: the live page has the 13:26 numbers of the same date (returned),
+        the first final build has taken those of 17:26, and 21:26 has written over both."""
+        day = "2026-12-31"
+        self.path.unlink(missing_ok=True)
+        self.saves = {source: [(day, "2026-12-31T19:26:00+00:00"), (day, "2026-12-31T23:26:00+00:00"), (day, "2027-01-01T03:26:00+00:00")]}
+        if source != "espn":
+            for moment in (at(2026, 12, 31, 14), at(2026, 12, 31, 19, 40)):
+                self.build(source, moment, self.saves[source])
+            return want(0)
+        def rows(save):
+            return [{"player": n, "player_norm": n.lower(), "pos": p, "team": t, "has_espn_projection": "True", "ros_half_ppr": rate(k, save),
+                     "r_receptions": 0.0, "weeks_covered": "17-17", "espn_snapshot_date": day} for k, (n, p, t) in MEN.items()]
+        self.espn_table = [{**r, "player_key": k, "scoring": "half_ppr", "pulled_at": self.saves[source][2][1]} for k, r in zip(MEN, rows(2))]
+        with (self.dir / "committed.csv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows(1)[0]))
+            w.writeheader()
+            w.writerows(rows(1))
+        final = final_week.FinalWeek(self.path, now=at(2026, 12, 31, 19, 40))
+        self.assertEqual(final.espn_csv(Path("new.csv"), Path("old.csv"), self.saves[source][1][1]), Path("new.csv"))
+        final.save()
+        return want(0)
+
+    def test_a_page_older_than_the_kept_save_waits_for_its_deploy_and_a_wrong_page_is_red(self):
+        before, after = "2026-12-31T20:05:00+00:00", "2027-01-01T01:45:00+00:00"      # the page's build: 14:05, and 19:45
+        good = {"stages": {**self.GOOD["stages"], "stored_vs_chart": {"status": "green", "summary": "equal"}}, "hold": None}
+        for source in final_week.PROJECTIONS:
+            page = self.last_save_built_only_after_the_cutoff(source)
+            got = self.pulse(source, THU_NIGHT, good, page=page, built=before)
+            self.assertEqual((self.reds(got), got["stages"]["stored_vs_chart"]["status"]), ([], "amber"), (source, got["stages"]))
+            self.assertNotEqual((got["hold"] or {}).get("hold_level"), "red", source)
+            self.assertEqual(got["stages"]["stored_vs_chart"]["counts"]["compared"], got["stages"]["stored_vs_chart"]["counts"]["mismatched"])
+            # Built after the kept save, and still not equal to it: wrong. So is a page the last pulse had found wrong.
+            wrong = self.pulse(source, THU_NIGHT, good, page=page, built=after)
+            self.assertEqual((self.reds(wrong), wrong["hold"]["hold_level"]), (["stored_vs_chart"], "red"), source)
+            known = {"stages": {**good["stages"], "stored_vs_chart": {"status": "red", "summary": "x"}}, "hold": {"measured_built_at": before}}
+            self.assertEqual(self.reds(self.pulse(source, THU_NIGHT, known, page=page, built=before)), ["stored_vs_chart"], source)
+            known["hold"]["measured_built_at"] = "2026-12-31T16:00:00+00:00"          # it judged the page before this one
+            self.assertEqual(self.reds(self.pulse(source, THU_NIGHT, known, page=page, built=before)), [], source)
+            self.assertEqual(self.reds(self.pulse(source, THU_NIGHT, good, page=want(1), built=after)), [], source)
+
+    def test_a_rebuild_is_judged_by_the_kept_save_and_not_by_a_later_one(self):
+        for source in final_week.PROJECTIONS:
+            self.last_save_built_only_after_the_cutoff(source)
+            for save, clean in ((1, True), (2, False), (0, False)):                   # 2: what the table holds now
+                self.pulse(source, THU_NIGHT, page=want(save), built="2027-01-01T01:45:00+00:00")
+                self.clock(THU_NIGHT)
+                with mock.patch.object(final_week, "STATE_PATH", self.path), self.espn(), \
+                        mock.patch.object(fp.projection_module(source), "chart_drops", lambda rows, *a, **k: {}, create=True):
+                    got = hold_step.judge_section(source, self.site_doc, self.pulse_store, self.ident)
+                self.assertEqual(got[0], clean, (source, save, got))
+
+    def test_a_hold_released_before_the_cutoff_does_not_come_back_from_an_old_page(self):
+        self.week("cbsros")
+        for name in ("publisher_vs_stored", "scrape_validity", "freshness"):
+            hold = {"reason": fp.HOLD_PREFIX + name, "stage": name, "hold_level": "red", "since": "2026-12-31T20:00:00+00:00"}
+            for verdict in ("green", "amber"):                                        # 18:40: cleared. The page still has the hold.
+                previous = {"stages": {**self.GOOD["stages"], name: {"status": verdict, "summary": "read again"}}, "hold": None}
+                for moment in LATER:
+                    previous = self.pulse("cbsros", moment, previous, hold=hold)
+                    self.assertEqual((self.reds(previous), previous["hold"]), ([], None), (name, verdict, moment))
+            for verdict in ("red", "unknown", None):                                  # active, or nothing said it was over
+                stages = {**self.GOOD["stages"], name: {"status": verdict, "summary": "x"}}
+                previous = {"stages": stages} if verdict else None
+                for moment in LATER:
+                    previous = self.pulse("cbsros", moment, previous, hold=hold)
+                    self.assertEqual(self.reds(previous), [name], (name, verdict, moment))
+
     def test_a_red_hold_at_the_cutoff_stays_and_only_a_verified_copy_ends_it(self):
         self.week("cbsros")
         red = {"stages": {**self.GOOD["stages"], "publisher_vs_stored": {"status": "red", "summary": "6.0 points off"}}}
@@ -562,9 +650,8 @@ class Checks(Clock):
             self.assertEqual((previous["hold"]["stage"], previous["hold"].get("hold_level", "red")), ("publisher_vs_stored", "red"))
             self.assertEqual(previous["stages"]["publisher_vs_stored"]["summary"],
                              "final for the season, as last judged before the cutoff: 6.0 points off")
-        # The site's own hold is enough when the pulse before is lost or was never red.
-        for lost in (None, self.GOOD):
-            self.assertEqual(self.reds(self.pulse("cbsros", TUESDAY, lost, hold=hold)), ["publisher_vs_stored"])
+        # The site's own hold is enough when the pulse before is lost.
+        self.assertEqual(self.reds(self.pulse("cbsros", TUESDAY, None, hold=hold)), ["publisher_vs_stored"])
         copy = final_week.FinalWeek(self.path, now=TUESDAY).copy_id("cbsros")
         config = self.dir / "config" / "source_season_end.json"
         config.parent.mkdir()

@@ -151,14 +151,16 @@ class FinalWeek:
         """The CSV to build from: `new`, and after the cutoff the committed one, unless `new` was pulled before it
         (saved_at: that moment, or a function that reads it; unknown counts as after)."""
         committed, new = Path(committed or ESPN_CSV), Path(new)
-        if not self.final:
+        kept = self.entry("espn")
+        if not self.active:
             return new
-        if not self.entry("espn").get("sealed"):
-            pulled = _utc(saved_at() if callable(saved_at) else saved_at)
-            self.doc["sources"]["espn"], self.changed = {"sealed": True}, True
-            if pulled and pulled < self.cutoff:
-                return new
-        return committed
+        if self.final and kept.get("sealed"):
+            return committed
+        pulled = _utc(saved_at() if callable(saved_at) else saved_at)
+        use_new = not self.final or bool(pulled and pulled < self.cutoff)
+        stamp = pulled.isoformat() if pulled and use_new else kept.get("saved_at")
+        self.doc["sources"]["espn"], self.changed = {"saved_at": stamp, "sealed": self.final}, True
+        return new if use_new else committed
 
     def save(self) -> None:
         if self.changed:
@@ -166,6 +168,10 @@ class FinalWeek:
             self.path.write_text(json.dumps(self.doc, indent=0, sort_keys=True, default=str) + "\n", encoding="utf-8")
 
     # -- for the checks
+    def saved_at(self, source: str) -> datetime | None:
+        """When the copy the site keeps was saved; None when that is not known."""
+        return _utc(self.entry(source).get("saved_at"))
+
     def stored_rows(self, source: str) -> tuple[list[dict], str | None]:
         """(the kept CBS or Razzball snapshot as rows of its table, its date), for the fidelity pulse."""
         snapshot = self.entry(source).get("snapshot") or {}
