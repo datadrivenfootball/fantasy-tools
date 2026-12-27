@@ -76,7 +76,8 @@ from import_source_snapshot import (  # noqa: E402
     slug,
     utc_now,
 )
-from lib import final_week  # noqa: E402
+import nfl_week  # noqa: E402
+from lib import final_week, newest_week  # noqa: E402
 
 DB_SOURCES = ("fantasycalc", "usatoday", "fantasypros", "espn", "cbs", "cbsros", "razzball")
 DASHBOARD_SOURCES = DB_SOURCES
@@ -328,13 +329,19 @@ def latest_week_param(table: str, params: str) -> str:
     so the selection is unchanged. Superflex rows (qb_slots = 2) never pick
     the week (split_qb_slots: NULL counts as 1). Returns "" when no row
     carries a week (the unscoped read and its fail-closed paths are kept).
+
+    JEG-2047: source_trade_values is asked scoring by scoring within this
+    season, which its index answers. With no row this season (before the first
+    save of a new one) the read over every season below decides, as before.
     """
-    probe = params.replace("select=*", "select=week,qb_slots", 1)
-    top = fetch_supabase_rows(
-        table,
-        f"{probe}&week=not.is.null&or=(qb_slots.is.null,qb_slots.eq.1)"
-        "&order=week.desc&limit=1",
-    )
+    probe = (params.replace("select=*", "select=week,scoring,qb_slots", 1)
+             + "&week=not.is.null&or=(qb_slots.is.null,qb_slots.eq.1)")
+    top = []
+    if table == newest_week.INDEXED_TABLE:
+        top = newest_week.newest_row_per_scoring(
+            lambda p: fetch_supabase_rows(table, p), probe, nfl_week.SEASON)
+    if not top:
+        top = fetch_supabase_rows(table, f"{probe}&order=week.desc&limit=1")
     weeks = [
         r.get("week") for r in top
         if r.get("week") is not None and parse_int(r.get("qb_slots")) in (None, 1)

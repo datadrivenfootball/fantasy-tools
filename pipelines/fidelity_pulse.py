@@ -95,7 +95,7 @@ ROOT = Path(__file__).resolve().parents[1]
 for _p in (ROOT / "pipelines", ROOT / "pipelines" / "lib"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
-from lib import final_week  # noqa: E402
+from lib import final_week, newest_week  # noqa: E402
 
 SCHEMA = "fidelity-pulse/1"
 CHECK_NAME = "fidelity_pulse"
@@ -630,10 +630,14 @@ class SupabaseStore:
         self.sb = sb
 
     def latest_week(self, source: str) -> int | None:
-        rows = self.sb.get(stored_table(source),
-                           f"?select=week&source=eq.{source}&variant=eq.as_published&season=eq.{SEASON}"
-                           "&or=(qb_slots.is.null,qb_slots.eq.1)&week=not.is.null&order=week.desc&limit=1")
-        return int(rows[0]["week"]) if rows else None
+        table = stored_table(source)
+        params = (f"?select=week,scoring&source=eq.{source}&variant=eq.as_published"
+                  "&or=(qb_slots.is.null,qb_slots.eq.1)&week=not.is.null")
+        if table == newest_week.INDEXED_TABLE:  # JEG-2047
+            rows = newest_week.newest_row_per_scoring(lambda p: self.sb.get(table, p), params, SEASON)
+        else:
+            rows = self.sb.get(table, f"{params}&season=eq.{SEASON}&order=week.desc&limit=1")
+        return max(int(r["week"]) for r in rows) if rows else None
 
     def rows(self, source: str, week: int) -> list[dict]:
         return self.sb.get_all(stored_table(source),

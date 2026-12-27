@@ -191,6 +191,12 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   was retired (sql/migrations/006) after all three as-published savers
   (usatoday, fantasypros, fantasycalc) moved to the versioned grain; the
   legacy player_norm grain was made bake-aware (sql/migrations/005).
+- Finding the newest week (JEG-2047): `order=week.desc&limit=1` with only
+  source in the filter reads the source's whole range, because no index has
+  week right after source. On `source_trade_values` use
+  `pipelines/lib/newest_week.py`: this season, ordered by scoring then week,
+  one row per scoring, which `source_trade_values_lookup_idx` (source,
+  scoring, season, week, variant) answers in about 10 pages.
 
 ## 8. Import health gates fixture updates
 

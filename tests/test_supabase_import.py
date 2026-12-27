@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PIPELINES = ROOT / "pipelines"
+sys.path.insert(0, str(ROOT))
+from tests.test_egress_trims_jeg793 import query  # noqa: E402
 
 spec = importlib.util.spec_from_file_location(
     "import_supabase_references", PIPELINES / "import_supabase_references.py"
@@ -128,7 +130,9 @@ class ImportSupabaseReferencesTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def import_with(self, rows, source="fantasycalc", **kwargs):
-        mod.fetch_supabase_rows = lambda table, params: rows
+        # A one-row lookup answers its filters; the full read hands the importer every row.
+        mod.fetch_supabase_rows = lambda table, params: (
+            query({table: rows}, table, params) if "limit=" in params else rows)
         return mod.import_source(source, output_dir=self.outdir, **kwargs)
 
     def snapshot_files(self):
@@ -684,27 +688,12 @@ class ServerSideLatestWeekTest(unittest.TestCase):
         mod.fixture_pos_team = lambda: {2227: ("RB", "DET"), 869: ("QB", "BUF")}
 
     def fake_postgrest(self, table_rows):
-        """Honours the filters the importer sends (week, qb_slots or, order,
-        limit) and records every read."""
+        """Honours the filters the importer sends and records every read."""
         calls = []
 
         def fetch(table, params):
             calls.append(params)
-            parts = params.lstrip("?").split("&")
-            rows = list(table_rows)
-            for part in parts:
-                if part.startswith("week=eq."):
-                    rows = [r for r in rows if r.get("week") == int(part[8:])]
-                elif part == "week=not.is.null":
-                    rows = [r for r in rows if r.get("week") is not None]
-                elif part == "or=(qb_slots.is.null,qb_slots.eq.1)":
-                    rows = [r for r in rows if r.get("qb_slots") in (None, 1)]
-                elif part == "order=week.desc":
-                    rows.sort(key=lambda r: r.get("week"), reverse=True)
-            for part in parts:
-                if part.startswith("limit="):
-                    rows = rows[: int(part[6:])]
-            return [dict(r) for r in rows]
+            return [dict(r) for r in query({table: table_rows}, table, params)]
 
         return fetch, calls
 
@@ -727,7 +716,7 @@ class ServerSideLatestWeekTest(unittest.TestCase):
         full_reads = [c for c in calls if "select=*" in c and "limit=" not in c]
         self.assertEqual(len(full_reads), 1, calls)
         self.assertIn("&week=eq.4", full_reads[0])
-        self.assertTrue(any("limit=1" in c and "order=week.desc" in c for c in calls), calls)
+        self.assertTrue(any("limit=1" in c and "week.desc" in c for c in calls), calls)
         snapshot = json.loads(result["snapshot_path"].read_text(encoding="utf-8"))
         self.assertEqual(snapshot["row_count"], 2)
         manifest = json.loads(result["manifest_path"].read_text(encoding="utf-8"))

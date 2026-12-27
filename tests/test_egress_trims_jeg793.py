@@ -18,6 +18,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 PIPELINES = ROOT / "pipelines"
@@ -125,7 +126,7 @@ def query(tables, table, params):
         elif k == "offset":
             continue
         else:
-            filters.append((k, v))
+            filters.append((k, unquote(v)))
     rows = list(tables[table])
     for k, v in filters:
         if k == "or":
@@ -138,13 +139,15 @@ def query(tables, table, params):
         elif v.startswith("gte."):
             rows = [r for r in rows if str(r.get(k)) >= v[4:]]
         elif v.startswith("lt."):
-            rows = [r for r in rows if str(r.get(k)) < v[3:]]
+            rows = [r for r in rows if r.get(k) is not None and str(r[k]) < v[3:]]  # NULL matches no comparison
+        elif v.startswith("lte."):
+            rows = [r for r in rows if r.get(k) is not None and r[k] <= type(r[k])(v[4:])]
         elif v.startswith("not.in.("):
             rows = [r for r in rows if str(r.get(k)) not in v[len("not.in.("):-1].split(",")]
         else:
             raise AssertionError(f"unsupported filter {k}={v}")
-    if order:
-        col, _, direction = order.partition(".")
+    for key in reversed((order or "").split(",") if order else []):  # last key first: the sort is stable
+        col, _, direction = key.partition(".")
         nulls = [r for r in rows if r.get(col) is None]
         rest = sorted((r for r in rows if r.get(col) is not None),
                       key=lambda r: r[col], reverse=direction == "desc")
@@ -172,6 +175,7 @@ class Backend:
 
 def stv(source, week, bake, created, n=3, qb_slots=1, content_date=None, value=100.0):
     return [{"source": source, "variant": "as_published", "qb_slots": qb_slots, "week": week,
+             "season": 2026, "scoring": ("std", "half", "full")[i % 3],
              "bake_id": bake, "created_at": created, "source_content_date": content_date,
              "player_key": 1000 + i, "value": value + i, "position": "RB", "extra": "x" * 50}
             for i in range(n)]
