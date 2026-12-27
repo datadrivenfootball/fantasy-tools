@@ -463,9 +463,9 @@ class Checks(Clock):
             self.assertTrue(source_lateness.judge(source, {}, 17, wednesday)["late"])   # its saves stopped: a fault
         self.assertTrue(source_lateness.judge("fantasycalc", ok, 17, wednesday)["late"])
 
-    def health(self, source, moment):
+    def health(self, source, moment, zone=timezone.utc):
         with mock.patch.object(health, "fetch_table_summary", side_effect=AssertionError("later saves are not compared")):
-            entry, _ = health.verify_source(source, sources_root=self.dir / "raw", nfl_week=nfl_week.content_week(moment.date()), check_date=moment.astimezone(timezone.utc).date(),
+            entry, _ = health.verify_source(source, sources_root=self.dir / "raw", nfl_week=nfl_week.content_week(moment.date()), check_date=moment.astimezone(zone).date(),
                                             prev_entry=None, checked_at="now")
         old = {"sources": {source: {**entry, "db_latest_arrived_at": "2026-12-31T18:00:00+00:00"}}}
         return entry, monitor_alerts.source_stuck_alerts(old, at(2027, 2, 1))
@@ -497,6 +497,8 @@ class Checks(Clock):
                 self.assertEqual((entry["status"], entry["content_vintage"], entry.get("final_week")),
                                  ("ok", "2026-12-31", 17), (source, moment, entry["failure_reason"]))
                 self.assertEqual(alerts, [])
+                # On Thursday evening it is already Friday in UTC; a check dated in New York must say the same.
+                self.assertEqual(self.health(source, moment, nfl_week.NEW_YORK)[0]["status"], "ok", (source, moment))
 
     def test_import_health_goes_on_flagging_a_source_that_had_stopped_before_it(self):
         for source in ("espn", "razzball"):      # CBS has no age rule here, on main neither; the pulse below has one
@@ -504,7 +506,7 @@ class Checks(Clock):
             for moment in LATER:
                 entry, alerts = self.health(source, moment)
                 self.assertNotEqual(entry["status"], "ok", (source, moment))
-                self.assertRegex(entry["failure_reason"], r"\b8 ?d")     # its age at the cutoff, not growing with the winter
+                self.assertRegex(entry["failure_reason"], r"\b7 ?d")     # its age at the cutoff, not growing with the winter
                 self.assertEqual(len(alerts), 1, (source, moment))
 
     def pulse(self, source, moment, previous=None, wrong=None, hold=None, store_until=None):

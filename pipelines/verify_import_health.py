@@ -56,7 +56,7 @@ from lib import final_week  # noqa: E402
 from lib.publication_windows import get_publication_status  # noqa: E402
 # Content-week calendar (flips Tuesday). GAP-WEEK-CALENDARS: never the
 # Thursday-flip ops/watchdog/_common.nfl_week.
-from nfl_week import content_week_or_none, current_nfl_week  # noqa: E402
+from nfl_week import content_week_or_none, current_nfl_week, today_ny  # noqa: E402
 
 # Canonical bake-aware selection pattern (JEG-90): a week may hold multiple
 # immutable bakes; never blend them. Imported, not reimplemented -- single
@@ -656,7 +656,7 @@ def verify_source(
     # snapshot-only until its public.cbs_ros_projections table was created.)
     # JEG-2109: from the season's cutoff on, the build uses the copy the site already has
     # (lib/final_week.py), so the table's later saves are not compared with them.
-    final = source in final_week.PROJECTIONS and final_week.is_final() and check_date >= final_week.cutoff().date()
+    final = source in final_week.PROJECTIONS and final_week.is_final() and check_date >= today_ny(final_week.cutoff())
     if source not in SNAPSHOT_ONLY_SOURCES and not final:
         config = SOURCE_CONFIGS[source]
         table_label = f"public.{config['api_table']}"
@@ -766,7 +766,7 @@ def verify_source(
         # The clock stops at the cutoff: a save that was current then stays so, and a source
         # that had already stopped by then stays flagged.
         entry["final_week"] = final_week.LAST_COUNTED_WEEK
-        check_date, nfl_week = min(check_date, final_week.cutoff().date()), min(nfl_week, final_week.LAST_COUNTED_WEEK)
+        check_date, nfl_week = min(check_date, today_ny(final_week.cutoff())), min(nfl_week, final_week.LAST_COUNTED_WEEK)
     if source == "razzball":
         # JEG-307: Razzball freshness. The DB-backed verification above can pass
         # while the snapshot itself is stale (GAP-024: no CI puller refreshes it).
