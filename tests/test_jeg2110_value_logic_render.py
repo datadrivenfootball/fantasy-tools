@@ -180,9 +180,16 @@ class ValueLogicStates(unittest.TestCase):
         rows = sorted(cls.data[state]["players"].values(), key=lambda p: -(p["ddf"]["blended"][0] or 0))
         rows = [p for p in rows if p["p"] in ("QB", "RB", "WR", "TE")]
         names = [p["n"] for p in rows[:3]]
-        for why in ("doesn't project", "hold its number back"):
-            names += [p["n"] for p in rows if any(why in str(w) for w in p["why"].values())][:1]
+        names += cls.unlisted(state)[:1]
+        names += [p["n"] for p in rows if any("hold its number back" in str(w) for w in p["why"].values())][:1]
         return list(dict.fromkeys(names))
+
+    @classmethod
+    def unlisted(cls, state: str) -> list[str]:
+        """Players a projection that counts does not project, best first. Some weeks have none."""
+        rows = sorted(cls.data[state]["players"].values(), key=lambda p: -(p["ddf"]["blended"][0] or 0))
+        return [p["n"] for p in rows if p["p"] in ("QB", "RB", "WR", "TE")
+                and any("doesn't project" in str(p["why"].get(k)) for k in cls.counted(state, False))]
 
     @each_state
     def test_the_states_are_what_they_say(self, state, data, read):
@@ -274,7 +281,8 @@ class ValueLogicStates(unittest.TestCase):
             self.assertNotIn("engine shows", shown["text"])
             unlisted += "Counts 0 in the average." in shown["text"]
             self.assertEqual("the same trade charts as DDF Value" in shown["last"], not on)
-        self.assertGreater(unlisted, 0)
+        if on and self.unlisted(state):
+            self.assertGreater(unlisted, 0)
 
     @each_state
     def test_each_source_shows_the_week_it_is_priced_on(self, state, data, read):
