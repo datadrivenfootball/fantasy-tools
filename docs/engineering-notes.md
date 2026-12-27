@@ -292,6 +292,11 @@ seeded and two real league rosters (PR for JEG-1639).
   and not sit next to an initial, so the slot label "K Jason Sanders" stays a tag. A city alone ("Washington",
   "Dallas") is a defense only when no player's name holds that word. Otherwise it is ambiguous, listing those players
   and the defense as an option. A paste also reads spaced initials ("J. K. Dobbins" as J.K. Dobbins).
+- Sleeper prints a defense on three lines ("DEF", "NYJ", "Jets"), and the code alone looks like a team's name (JEG-2229).
+  `rosterparse.js defenseRows` marks the two lines under a DEF or bench label when both name the same NFL team, only on a
+  page that prints players the same way ("QB", "Josh Allen", "QB - BUF"); `league-paste.js blocks` skips them too, so a
+  team really called "KC" is not cut at another team's Chiefs. Test paste readers with a player table: without one,
+  `rosterparse.js` finds no team on such a page, and `league-paste.js` never gets a second reading to choose.
 
 ## Connector league entry (2026-11-21, connector walkthrough)
 - Jeremy, 2026-11-21: "Do all recommendations" on the walkthrough page (decisions 2-5 took the recommended option).
