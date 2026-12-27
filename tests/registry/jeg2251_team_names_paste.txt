@@ -1,0 +1,6 @@
+# JEG-2251, JEG-2252, JEG-2260: a pasted team called "SF" or "K" keeps its roster; a priced player the player table lacks, or a
+# defense above the bench, is no team (on the site and through the chat connector's readLeague)
+shard: 2
+run: node tests/test_team_names_paste.js
+run: node --experimental-strip-types --no-warnings tests/test_defense_above_bench_paste.mjs
+run: python3 -m unittest tests.test_team_names_paste_render
