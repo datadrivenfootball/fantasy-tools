@@ -29,6 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 for p in (REPO, REPO / "pipelines", REPO / "pipelines" / "lib"):
     sys.path.insert(0, str(p))
 
+import build_values_explainer  # noqa: E402
 import build_week_history as history  # noqa: E402
 import check_reference_freshness as reference_freshness  # noqa: E402
 import check_source_vintage as vintage  # noqa: E402
@@ -712,6 +713,12 @@ class Page(Clock):
         self.assertEqual(got, {"17 2027-01-01T01:14:59Z": "Week 17", "17 2027-01-01T01:15:00Z": "Final: Week 17",
                                "17 2026-12-31T19:40:00-06:00": "Final: Week 17", "17 2027-01-13T15:00:00Z": "Final: Week 17",
                                "16 2027-01-13T15:00:00Z": "Week 16", "17 null": "Week 17", "17 undefined": "Week 17"})
+
+    def test_the_full_value_logic_tab_calls_values_final_on_the_same_data(self):
+        for week, built, final in ((17, "2027-01-01T01:14:59Z", False), (17, "2027-01-01T01:15:00Z", True), (17, "2027-01-13T15:00:00Z", True),
+                                   (16, "2027-01-13T15:00:00Z", False), (17, None, False), (None, "2027-01-13T15:00:00Z", False)):
+            got = build_values_explainer.final_values({"viewWeek": week, "dataBuiltAt": built})
+            self.assertEqual(got, {"week": 17, "cutoff": "2027-01-01T01:15:00+00:00"} if final else None, (week, built))
 
     def test_every_published_copy_of_the_page_gets_the_cutoff_in_force(self):
         for builder in ("build_next_preview", "build_root_pages", "build_public_site"):

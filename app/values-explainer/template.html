@@ -272,6 +272,7 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
     <div class="eyebrow"><a href="../#writing/how-values">Data Driven Football · How values work</a></div>
     <h1>DDF Value Logic</h1>
     <p class="lede">How each source turns into a value on the trade chart, with the chart engine's own numbers. Read it to decide whether you agree with each step, and use the checks and the list at the bottom to spot what looks wrong.</p>
+    <p class="lede" id="finalNote" hidden></p>
     <div class="strip" id="strip"></div>
     <div class="chips" id="weeks"></div>
   </header>
@@ -657,6 +658,11 @@ const isEst = (k, pk) => !!SRC[k]?.[pk]?.[1];
     `<span>Commit <b class="mono">${esc(m.commit)}</b> · build <span class="mono">${esc(m.build_tag || "—")}</span></span>`,
     `<span>Generated <b>${esc(new Date(m.generated_at).toLocaleString("en-US", {dateStyle: "medium", timeStyle: "short"}))}</b></span>`
   ].join("");
+  if (D.final) {   // JEG-2109: from the first Week 17 kickoff on
+    const at = o => new Date(D.final.cutoff).toLocaleString("en-US", {...o, timeZone: "America/Chicago"});
+    $("finalNote").textContent = `These are the season's final values. They use the projections saved before the first Week ${D.final.week} kickoff (${at({weekday: "long", month: "long", day: "numeric"})}, ${at({hour: "numeric", minute: "2-digit"})} CT) and do not change after that.`;
+    $("finalNote").hidden = false;
+  }
   $("weeks").innerHTML = [...CHARTS, ...PROJ].map(k => {
     const s = (D.info || []).find(x => x.key === k) || {};
     const wk = s.week ? `Week ${weekOf[k]}` : "projections";
