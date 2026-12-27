@@ -1064,7 +1064,13 @@ def collect(overrides=None, read=None, prior_only=False):
             # week -- the bug this guards is the real clock advancing past it.
             page_week = page.evaluate(
                 "() => window.TradeValueProductData?.getSourceFreshness?.()?.current_content_week")
-            served_weeks = {s.get("week") for s in index.get("served", {}).values()} - {None}
+            # A source whose served inputs match no saved week counts by its own label: it can be the only one on the new
+            # week (JEG-2116).
+            from nfl_week import section_content_week
+            sections = (json.loads(fixture_override) if fixture_override else
+                        json.loads((DIST / FIXTURE_ASSET).read_text(encoding="utf-8")))["sources"]
+            served_weeks = {rec.get("week") or section_content_week(sections.get(source) or {})
+                            for source, rec in index.get("served", {}).items()} - {None}
             if page_week and served_weeks and page_week > max(served_weeks):
                 failures.append(
                     f"content-week pin failed: page sees week {page_week} "
