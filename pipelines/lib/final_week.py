@@ -153,15 +153,15 @@ class FinalWeek:
         return self.active and self.cut(team) <= (now or self.now)
 
     def load_kickoffs(self, fetch) -> None:
-        """Today's schedule, or the last one a build read. Neither: stop, or a played team would look unplayed."""
+        """Today's schedule over the last one a build read. Neither: stop, or a played team would look unplayed.
+        A game the newest capture lacks, or has without a date, keeps the kickoff we had: its teams stay done."""
         try:
             fresh = read_kickoffs(fetch)
         except Exception as e:  # noqa: BLE001 - any failed read falls back to the kept copy
             print(f"::warning title=final-week::schedule not read ({type(e).__name__}); the last kickoffs are used")
             fresh = {}
-        if fresh:
-            self.doc["kickoffs"] = dict(sorted(fresh.items()))
-        elif not self.doc["kickoffs"]:
+        self.doc["kickoffs"] = dict(sorted({**self.doc["kickoffs"], **fresh}.items()))
+        if not self.doc["kickoffs"]:
             raise SystemExit(f"Fail closed: no Week {LAST_COUNTED_WEEK} kickoffs; cannot tell which teams have played.")
 
     # -- CBS and Razzball

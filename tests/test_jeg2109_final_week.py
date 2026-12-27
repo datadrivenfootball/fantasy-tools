@@ -210,6 +210,20 @@ class DuringWeek17(Clock):
         self.build("cbsros", at(2026, 12, 28, 10), tables=tables)
         self.assertFalse(self.path.exists())
 
+    def test_a_game_the_newest_schedule_lacks_stays_played(self):
+        # Sunday's capture has Thursday's game without a date, or not at all: BAL keeps its numbers from before kickoff.
+        for games in ([{**g, "gameday": None} if g["home_team"] == "CIN" else g for g in SCHEDULE],
+                      [g for g in SCHEDULE if g["home_team"] != "CIN"]):
+            for source in SAVES:
+                self.path.unlink(missing_ok=True)
+                self.schedule = SCHEDULE
+                self.week(source, THU_NIGHT)
+                self.schedule = [{**g, "as_of": "2027-01-03T13:31:01+00:00"} for g in games]
+                for moment in (SUNDAY, MON_NIGHT):
+                    got = self.build(source, moment)
+                    self.assertEqual({k: v for k, v in rates(got).items() if MEN[k][2] == "BAL"},
+                                     {k: v for k, v in self.final_rates(source).items() if MEN[k][2] == "BAL"}, (source, moment))
+
     def test_a_postponed_game_follows_the_newest_save_until_the_cutoff(self):
         self.schedule = [{**g, "gameday": "2027-01-06"} if g["home_team"] == "GB" else g for g in SCHEDULE]
         self.week("razzball")
@@ -389,6 +403,22 @@ class EspnPull(Clock):
 
 
 class AfterWeek17(Clock):
+    def test_a_kept_row_corrected_by_hand_is_used_and_stays(self):
+        # A bad last save before a kickoff: someone edits the row in rows.json, during the week or after the cutoff.
+        for source in SAVES:
+            for edited_after in (SUNDAY, TUESDAY):
+                self.path.unlink(missing_ok=True)
+                for moment in (*BUILDS, *LATER):
+                    got = self.build(source, moment)
+                    if moment == edited_after:
+                        doc = json.loads(self.path.read_text())
+                        row = next(r for r in doc["sources"][source]["rows"] if r["player_key"] == 1)
+                        row.update({f"per_game_{s}": 7.5 for s in ("standard", "half_ppr", "ppr")})
+                        self.path.write_text(json.dumps(doc))
+                    if moment > edited_after:
+                        self.assertEqual(rates(got)[1], 7.5, (source, edited_after, moment))
+                self.assertEqual(rates(got), {**self.final_rates(source), 1: 7.5}, (source, edited_after))
+
     """From the cutoff on: the numbers the site already has, whatever job runs late or twice."""
 
     def test_nothing_saved_later_is_used(self):
