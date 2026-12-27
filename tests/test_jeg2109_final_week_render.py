@@ -46,7 +46,7 @@ class FinalWeekPages(unittest.TestCase):
         for width in (375, 1280):
             page = self.page("values.html", (week, "2026-09-01"), width)
             self.assertEqual(self.chip(page), "FINAL: " + before)
-            self.assertEqual(page.evaluate(LINE), f"Final: Week {week}. Values stopped at Monday's kickoff.")   # 2026-08-31 in Chicago
+            self.assertEqual(page.evaluate(LINE), f"Final: Week {week}. DDF Value uses projections saved before Monday's kickoff.")   # 2026-08-31 in Chicago
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
         for last in ((week, "2999-01-01"), (week + 1, "2026-09-01")):   # data from before the cutoff; another week
             page = self.page("values.html", last)
