@@ -30,6 +30,7 @@ for p in (REPO, REPO / "pipelines", REPO / "pipelines" / "lib"):
     sys.path.insert(0, str(p))
 
 import build_week_history as history  # noqa: E402
+import check_espn_bake_csv as csv_check  # noqa: E402
 import check_reference_freshness as reference_freshness  # noqa: E402
 import check_source_vintage as vintage  # noqa: E402
 import derive_lineup_parameters as lineup  # noqa: E402
@@ -307,6 +308,7 @@ class Bake(Clock):
         out.write_text("")
         with mock.patch.multiple(final_week, STATE_PATH=self.path, ESPN_CSV=committed), \
                 mock.patch.object(identity, "espn_saved_at", lambda: pulled), \
+                mock.patch.object(csv_check, "is_newest_save", lambda path: path == new), \
                 mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(out)}), mock.patch("sys.stdout", io.StringIO()) as said:
             identity.main(["decide", "--espn-csv", str(new), "--force", force, "--players", str(players),
                            "--cbsros-snapshot", str(snapshots["cbsros"]), "--razzball-snapshot", str(snapshots["razzball"])])
@@ -619,7 +621,7 @@ class Checks(Clock):
             w.writeheader()
             w.writerows(rows(1))
         final = final_week.FinalWeek(self.path, now=at(2026, 12, 31, 19, 40))
-        self.assertEqual(final.espn_csv(Path("new.csv"), Path("old.csv"), self.saves[source][1][1]), Path("new.csv"))
+        self.assertEqual(final.espn_csv(Path("new.csv"), Path("old.csv"), self.saves[source][1][1], lambda path: True), Path("new.csv"))
         final.save()
         return want(0)
 

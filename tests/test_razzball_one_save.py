@@ -223,6 +223,9 @@ class ImportHealthCountsTheNewestSave(unittest.TestCase):
 
 class SaverStampsAndChecksItsOwnSave(unittest.TestCase):
     def setUp(self):
+        # A save made in the season: from its cutoff on the saver writes nothing (JEG-2109).
+        self.addCleanup(setattr, saver, "utc_now", saver.utc_now)
+        saver.utc_now = lambda: "2026-10-01T12:00:00+00:00"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         saved = (saver.fetch_players, saver.upsert_rows, saver.count_rows)

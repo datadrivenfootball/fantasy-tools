@@ -44,6 +44,7 @@ import identity_queue  # noqa: E402 -- unresolved names, counted per source (JEG
 import projection_capture as pc  # noqa: E402 -- JEG-944 append-only forward-projection history
 import canonical_players  # noqa: E402 -- the one name -> player_key rule (JEG-438)
 from nfl_week import current_nfl_week, today_ny  # noqa: E402
+from lib import final_week  # noqa: E402 -- the season's cutoff (JEG-2109)
 
 TABLE = "razzball_projections"  # bare name: PostgREST path is /rest/v1/<table>
 CONFLICT = "player_key,razzball_snapshot_date"
@@ -305,6 +306,10 @@ def main() -> None:
         print(f"  deduplicated {len(clean)} -> {len(deduped)} rows "
               f"({len(dupes)} collisions: {'; '.join(dupes[:5])})")
         clean = deduped
+
+    if final_week.save_closed("razzball", clean[0]["pulled_at"]):
+        save_captures(clean, vintage)  # the history of projections goes on
+        return
 
     upsert_rows(TABLE, clean, CONFLICT)
 
