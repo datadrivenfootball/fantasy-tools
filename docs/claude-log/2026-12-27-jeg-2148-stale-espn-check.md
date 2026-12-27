@@ -32,9 +32,9 @@ over without publishing it, and recorded ok. Main kept the older numbers (7e2f6a
 
 ### Verified (check named)
 - **`test_bake_stale_fallback`, `test_jeg2109_final_week`, `test_monitor_alerts`:** 117 tests pass.
-- **76 test files that touch this code, dates or the rebuild workflow** (no render tests), one by one: 69 pass. Five fail with the same counts on main's
-  code (`test_check_weekly_freshness`, `test_connector_analyses`, `test_jeg1569_charts_only_split`, `test_jeg1571_qb_flex`, `test_value_check`).
-  `test_seeded_hold_build` ran past 2 minutes here and was stopped, so it is not checked.
+- **76 test files that touch this code, dates or the rebuild workflow** (no render tests), one by one: 70 pass. Six fail, and fail on main's
+  code too: `test_check_weekly_freshness`, `test_connector_analyses`, `test_jeg1569_charts_only_split`, `test_jeg1571_qb_flex` and `test_value_check`
+  with the same counts, `test_seeded_hold_build` in the same test.
 - **Main's code fails 8 of the new or changed tests,** at least one per gap. 9 of 10 one-line breaks of the fix are caught. The tenth removes a
   guard whose absence also ends in "unknown".
 - **Replay with the real CSVs of 2026-12-24:** main's copy gives `numbers_differ=true`, the unpublished one ok.
