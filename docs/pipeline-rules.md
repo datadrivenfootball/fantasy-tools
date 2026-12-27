@@ -191,6 +191,12 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   was retired (sql/migrations/006) after all three as-published savers
   (usatoday, fantasypros, fantasycalc) moved to the versioned grain; the
   legacy player_norm grain was made bake-aware (sql/migrations/005).
+- Reads of `source_trade_values` (JEG-2047): `order=week.desc&limit=1` reads
+  the source's whole range, and `order=id` for one week or a small source
+  walks the primary key past every other row. Both can reach the 8 s REST
+  limit. Use `pipelines/lib/trade_value_reads.py`, which orders by scoring
+  first so `source_trade_values_lookup_idx` (source, scoring, season, week,
+  variant) answers. The `[sbclient-retry]` log line names the request.
 
 ## 8. Import health gates fixture updates
 

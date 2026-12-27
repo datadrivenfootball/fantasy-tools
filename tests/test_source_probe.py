@@ -15,11 +15,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "ops" / "watchdog"))
 
 import source_probe as sp  # noqa: E402
 import check_source_vintage as csv_mod  # noqa: E402
+from tests.test_egress_trims_jeg793 import query  # noqa: E402
 
 WF = ROOT / ".github" / "workflows"
 MIGRATION = ROOT / "supabase" / "migrations" / "source_probe_schedules_20261008.sql"
@@ -525,11 +527,11 @@ class VintageCheckTest(unittest.TestCase):
 
     ROWS = {
         "source_trade_values": [
-            {"id": 1, "source": "fantasycalc", "variant": "as_published", "week": 4, "bake_id": "a",
+            {"id": 1, "source": "fantasycalc", "variant": "as_published", "season": 2026, "scoring": "half", "qb_slots": 1, "week": 4, "bake_id": "a",
              "created_at": "2026-10-05T15:00:00Z", "source_content_date": None},
-            {"id": 2, "source": "fantasycalc", "variant": "as_published", "week": 5, "bake_id": "b",
+            {"id": 2, "source": "fantasycalc", "variant": "as_published", "season": 2026, "scoring": "half", "qb_slots": 1, "week": 5, "bake_id": "b",
              "created_at": "2026-10-06T14:20:00Z", "source_content_date": None},
-            {"id": 3, "source": "fantasycalc", "variant": "as_published", "week": None,
+            {"id": 3, "source": "fantasycalc", "variant": "as_published", "season": 2026, "scoring": "half", "qb_slots": 1, "week": None,
              "bake_id": "z", "created_at": "2026-10-07T00:00:00Z", "source_content_date": None},
         ],
     }
@@ -537,13 +539,7 @@ class VintageCheckTest(unittest.TestCase):
     def fake_client(self, table, params):
         if "." in table:  # PostgREST: "public.x" is looked up as public."public.x"
             raise SystemExit(f"404 Could not find the table 'public.{table}'")
-        rows = [r for r in self.ROWS[table] if f"source=eq.{r['source']}" in params]
-        m = re.search(r"&week=eq\.(\d+)", params)
-        if m:
-            rows = [r for r in rows if r["week"] == int(m.group(1))]
-        if "week=not.is.null" in params:
-            rows = sorted((r for r in rows if r["week"] is not None), key=lambda r: -r["week"])[:1]
-        return rows
+        return query(self.ROWS, table, params)
 
     def setUp(self):
         self.saved = (csv_mod._get_supabase_rows, csv_mod._get_supabase_page, dict(csv_mod.SOURCE_TABLES))
