@@ -350,6 +350,21 @@ class DraftPage(unittest.TestCase):
         self.assertGreater(ddf("#r-roster-value"), 0)
         self.assertGreaterEqual(ddf("#r-roster-value"), ddf("#r-starter-value"))
 
+    def test_espn_league_from_another_season_says_so(self):
+        body = (LEAGUE_FX / "espn_league.json").read_text()
+        asked = []
+
+        def espn(route):
+            asked.append(route.request.url)
+            route.fulfill(status=200, content_type="application/json", body=body, headers={"access-control-allow-origin": "*"})
+
+        page = self.open(routes={"**/lm-api-reads.fantasy.espn.com/**": espn})
+        page.fill("#league-ref", "https://fantasy.espn.com/football/league?leagueId=123456&seasonId=2024")
+        page.click("button[data-act=fetch-league]")
+        page.wait_for_function("() => DraftApp.app.state.league.platform === 'espn'")
+        self.assertIn("/seasons/2024/", asked[0])
+        self.assertIn("These are its 2024 settings.", page.inner_text("#league-msg"))
+
     def test_league_id_import_and_paste_fallback(self):
         if not (ROOT / "app" / "draft" / "draft-league.js").exists():
             self.skipTest("draft-league.js is not built")

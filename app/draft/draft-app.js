@@ -1519,7 +1519,8 @@
     su.ok = true; su.msg = "Reading the league from " + ref.platform + "…"; su.url = null; render();
     return L.load(ref).then(function (res) {
       if (res.ok) {
-        su.ok = true; su.msg = "Read " + res.league.name + ": " + res.league.teams.length + " teams, " + (isSnakeDraft() ? "" : "$" + res.league.budget + " budget, ") + (res.league.scoringLabel || "") + ". Check the settings below.";
+        su.ok = true; su.msg = "Read " + res.league.name + ": " + res.league.teams.length + " teams, " + (isSnakeDraft() ? "" : "$" + res.league.budget + " budget, ") + (res.league.scoringLabel || "") + "." +
+          (res.season && Number(res.season) !== new Date().getFullYear() ? " These are its " + res.season + " settings." : "") + " Check the settings below.";
         su.url = null;
         return applyLeague(res.league);
       }

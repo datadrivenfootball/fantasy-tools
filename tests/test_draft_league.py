@@ -74,6 +74,10 @@ class ParseRef(unittest.TestCase):
         self.assertEqual(r["id"], "12345")
         self.assertNotIn("season", r or {})
 
+    def test_espn_url_with_season_before_league(self):
+        r = self._ref("https://fantasy.espn.com/football/league?seasonId=2026&leagueId=336358")
+        self.assertEqual(r, {"platform": "espn", "id": "336358", "season": "2026"})
+
     def test_yahoo_url(self):
         r = self._ref("https://football.fantasysports.yahoo.com/f1/848938")
         self.assertEqual(r["platform"], "yahoo")
@@ -543,6 +547,59 @@ class Load(unittest.TestCase):
         r = self._load({"platform": "espn", "id": "999"}, fetch_js)
         self.assertFalse(r["ok"])
         self.assertEqual(r["code"], "notfound")
+
+    def _espn_in_january(self, ref: dict, status_by_season: dict) -> dict:
+        """load() with the clock in January 2027; ESPN answers by season (404 if unlisted)."""
+        espn_fix = json.loads((FIX / "espn_league.json").read_text())
+        return _run(
+            "Date.prototype.getFullYear=function(){return 2027};"
+            f"const body={json.dumps(espn_fix)},by={json.dumps(status_by_season)},asked=[];"
+            "const f=function(url){const y=url.split('/seasons/')[1].slice(0,4);asked.push(y);"
+            "return Promise.resolve({status:by[y]||404,json:function(){return Promise.resolve(body)}})};"
+            f"DL.load({json.dumps(ref)},{{fetch:f}}).then(function(r){{"
+            "process.stdout.write(JSON.stringify({asked:asked,r:r}))});"
+        )
+
+    def test_espn_uses_the_season_in_the_link(self):
+        ref = _run("process.stdout.write(JSON.stringify(DL.parseRef("
+                   "'https://fantasy.espn.com/football/league?leagueId=12345&seasonId=2026')))")
+        out = self._espn_in_january(ref, {"2026": 200, "2027": 200})
+        self.assertEqual(out["asked"], ["2026"])
+        self.assertTrue(out["r"]["ok"], out)
+        self.assertEqual(out["r"]["season"], "2026")
+
+    def test_espn_link_season_not_found_does_not_try_another(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345", "season": "2025"}, {"2026": 200, "2027": 200})
+        self.assertEqual(out["asked"], ["2025"])
+        self.assertEqual(out["r"]["code"], "notfound")
+
+    def test_espn_without_a_season_falls_back_a_year_in_january(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2026": 200})
+        self.assertEqual(out["asked"], ["2027", "2026"])
+        self.assertTrue(out["r"]["ok"], out)
+        self.assertEqual(out["r"]["season"], "2026")
+
+    def test_espn_without_a_season_takes_the_renewed_league(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2026": 200, "2027": 200})
+        self.assertEqual(out["asked"], ["2027"])
+        self.assertEqual(out["r"]["season"], "2027")
+
+    def test_espn_missing_in_both_seasons(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {})
+        self.assertEqual(out["asked"], ["2027", "2026"])
+        self.assertEqual(out["r"]["code"], "notfound")
+        self.assertIn("2027 or 2026", out["r"]["message"])
+
+    def test_espn_private_last_season_links_that_season(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2026": 401})
+        self.assertEqual(out["r"]["code"], "private")
+        self.assertIn("seasonId=2026", out["r"]["settingsUrl"])
+
+    def test_espn_private_or_down_this_season_does_not_fall_back(self):
+        for status, code in ((401, "private"), (500, "network")):
+            out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2027": status, "2026": 200})
+            self.assertEqual(out["asked"], ["2027"])
+            self.assertEqual(out["r"]["code"], code)
 
     def test_no_credentials_sent_to_sleeper(self):
         """The injected fetch must receive no authorization/cookie headers."""
