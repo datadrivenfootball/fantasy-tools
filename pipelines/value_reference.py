@@ -69,6 +69,19 @@ PLAYERS = REPO / "data" / "fixtures" / "current" / "players.json"
 HISTORY = REPO / "dist" / "assets" / "history"
 DIVERGENCE_RESOLUTIONS = REPO / "data" / "source-divergence-resolutions.json"
 
+
+def sum(values):  # noqa: A001 - on purpose, so every total in this module adds the way the page does
+    """Left to right, one rounding per step: the additions value-model.js makes.
+
+    From Python 3.12 the built-in sum() carries the rounding error along, so its last bit can differ from the page's.
+    That bit decides an exact tie: two players on the same projected points swapped places here only, and the last
+    rosterable spot went to another player than on the page (JEG-2109, tests/test_value_reference_ties.py)."""
+    total = 0
+    for v in values:
+        total += v
+    return total
+
+
 # ---------------------------------------------------------------------------
 # VP-0 definitions and constants
 # ---------------------------------------------------------------------------

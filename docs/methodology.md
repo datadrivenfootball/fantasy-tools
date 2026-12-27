@@ -104,6 +104,10 @@ implementation follows the rule as written.
 
 - **Positions** are QB, RB, WR, TE. Where a tie is broken by "position
   order", it is this order.
+- **Totals add left to right**, one rounding per step, as `value-model.js`
+  does. Python 3.12's built-in `sum()` does not (it carries the rounding
+  error along), so its last bit can break an exact tie the other way:
+  `value_reference.py` has its own `sum` (JEG-2109).
 - **League setting L.** scoring; teams `T`; dedicated slots per team `D_p`;
   flex slots per team `F` (RB/WR/TE eligible); superflex slots per team `SF`
   (QB/RB/WR/TE eligible); bench slots per team `B` (default 7); bench share
