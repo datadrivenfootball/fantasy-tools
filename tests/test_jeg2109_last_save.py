@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import shutil
 import sys
 import unittest
@@ -32,7 +33,7 @@ from lib import final_week  # noqa: E402
 from tests.test_egress_trims_jeg793 import query  # noqa: E402
 from tests.test_jeg2109_final_week import CUTOFF, MEN, SCHEDULE, THU_NIGHT, Clock, at, rates  # noqa: E402
 from tests.test_jeg2109_week17_cap import pull  # noqa: E402
-from tests.test_rebuild_chain_workflow import find_step  # noqa: E402
+from tests.test_rebuild_chain_workflow import find_step, script_of, step_blocks  # noqa: E402
 
 ESPN_WORKFLOW = (REPO / ".github" / "workflows" / "espn-supabase-sync.yml").read_text(encoding="utf-8")
 MORNING, LAST, LATE = at(2026, 12, 31, 6, 42), at(2026, 12, 31, 18, 42), at(2026, 12, 31, 19, 20)
@@ -248,6 +249,42 @@ class Espn(Season):
         for row in self.db.tables["espn_season_projections"]:
             row["pulled_at"] = stamp(LAST)
         self.assertEqual((self.rebuild(DAYS[1]), self.sealed()), (200, True))
+
+    def test_when_the_csv_cannot_be_compared_with_the_last_save_nothing_is_sealed(self):
+        # The save and its time are known. Only its rows, or its date, cannot be read: main's CSV must not pass for it.
+        def down(*a):
+            raise OSError("no route")
+        for reads in ({"supabase_rows": down}, {"supabase_latest_vintage": down}, {"supabase_latest_vintage": lambda: None}):
+            self.setUp()
+            self.before_the_cutoff()
+            with mock.patch.multiple(csv_check, **reads):
+                self.assertIsNone(self.quiet(csv_check.is_newest_save, self.main))
+                self.assertEqual((self.rebuild(THU_NIGHT, sees_uploads=False), self.sealed()), (100, False), reads)
+            self.assertEqual((self.rebuild(DAYS[0]), self.sealed()), (200, True), reads)
+
+    def test_the_upload_condition_reads_the_step_that_pulls(self):
+        # An id that names no step, or another one, is an empty output on the runner: the condition would always hold.
+        condition = re.search(r"^\s*if: (.+)$", find_step(ESPN_WORKFLOW, "Upload saved ESPN CSV for the anchor bake"), re.M).group(1)
+        named = re.search(r"steps\.([\w-]+)\.outputs\.final != 'true'", condition).group(1)
+        steps = [b for b in step_blocks(ESPN_WORKFLOW) if re.search(rf"^\s*(- )?id:\s*{re.escape(named)}\s*$", b, re.M)]
+        self.assertEqual(len(steps), 1, named)
+        self.assertIn("python3 pipelines/pull_espn_projections.py", script_of(steps[0]))
+
+    def test_cbss_trade_chart_is_saved_after_the_cutoff_too(self):
+        # The same script saves it. A trade chart is no projection and goes on into Week 18.
+        chart = self.dir / "cbs.json"
+        chart.write_text(json.dumps({"url": "https://example.com/week-18", "tables": [
+            {"title": "Running back trade values", "headers": ["Player", "Team", "Non", "0.5", "PPR"],
+             "rows": [[n, t, "20", "21", "22"] for n, p, t in MEN.values() if p == "RB"]}]}))
+        backs = sum(p == "RB" for _, p, _ in MEN.values())
+        for n, moment in enumerate((LAST, LATE, *DAYS), 1):
+            self.clock(moment)
+            with mock.patch.object(save_espn, "utc_now", lambda: stamp(moment)), \
+                    mock.patch.object(save_espn, "cbs_bake_id", lambda week: f"bake-{n}"), \
+                    mock.patch("sys.argv", ["save", "--source", "cbs", "--week", "18", "--cbs-json", str(chart)]):
+                self.assertEqual(self.quiet(save_espn.main), 0)
+            saved = [r for r in self.db.tables["cbs_trade_values"] if r["bake_id"] == f"bake-{n}"]
+            self.assertEqual((len(saved), {r["pulled_at"] for r in saved}), (3 * backs, {stamp(moment)}), moment)
 
     def test_a_csv_corrected_by_hand_after_the_cutoff_stays(self):
         self.before_the_cutoff()
