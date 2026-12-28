@@ -182,6 +182,8 @@ def query(tables, table, params):
             rows = [r for r in rows if r.get(k) is not None and r[k] <= type(r[k])(v[4:])]
         elif v.startswith("not.in.("):
             rows = [r for r in rows if str(r.get(k)) not in v[len("not.in.("):-1].split(",")]
+        elif v.startswith("in.("):
+            rows = [r for r in rows if str(r.get(k)) in v[len("in.("):-1].split(",")]
         else:
             raise AssertionError(f"unsupported filter {k}={v}")
     for key in reversed((order or "").split(",") if order else []):  # last key first: the sort is stable

@@ -210,6 +210,18 @@ def build_fantasycalc_rows_final(
     return clean, review, pulled_at
 
 
+def saved_rows_params(week: int, bake_id: str) -> str:
+    """The read that counts a save's rows back.
+
+    scoring, league_teams and qb_slots name every list this saver writes, so they leave no row
+    of the save out. They are there for source_trade_values_bake_version_uidx, which has them
+    before season and week: without them the read walks FantasyCalc's whole season (JEG-2271).
+    """
+    return ("?select=player_key&source=eq.fantasycalc&variant=eq.as_published"
+            f"&scoring=in.({','.join(FC_COMBOS.values())})&league_teams=eq.12&qb_slots=in.(1,2)"
+            f"&season=eq.{SEASON}&week=eq.{week}&bake_id=eq.{bake_id}")
+
+
 def save_fantasycalc(
     *,
     dry_run: bool,
@@ -250,11 +262,7 @@ def save_fantasycalc(
         }
 
     upsert_rows("source_trade_values", clean, USAT_UPSERT_CONFLICT_VERSIONED)
-    live = count_rows(
-        "source_trade_values",
-        f"?select=player_key&source=eq.fantasycalc&variant=eq.as_published"
-        f"&bake_id=eq.{bake_id}&season=eq.{SEASON}&week=eq.{week}",
-    )
+    live = count_rows("source_trade_values", saved_rows_params(week, bake_id))
     if live != len(clean):
         raise SystemExit(
             f"Fail closed: source_trade_values holds {live} rows for the "
