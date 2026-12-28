@@ -8,6 +8,17 @@ model), JEG-1676 (nominations). Paste import: JEG-1672 (Done).
 Labels: **Verified** = observed this session by the check named. **Documented** = from a
 public doc or community client, not observed. **Assumed** = my estimate, to measure.
 
+> **Status, 2026-12-28.** This note describes the code as of 2026-12-17, and its file and
+> line references are to that version. Since then:
+>
+> - **Gap 1 is fixed.** Keepers now hold their market rank slot (JEG-2147, PR 2762, merged
+>   2026-12-24).
+> - **Position share** of the room's money is shown in league history (JEG-2239, PR 2847,
+>   merged 2026-12-26).
+> - The ESPN and Sleeper loaders still wait on real league samples (JEG-1677).
+>
+> For how it works today, read "League tendencies" in `docs/draft-tool/engine.md`.
+
 ## 0. What already exists (read first)
 
 JEG-1838 shipped a first version: `app/draft/draft-tendencies.js` (Setup section 5, up to 5
