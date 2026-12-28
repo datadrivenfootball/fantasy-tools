@@ -1,5 +1,6 @@
-"""JEG-2251, JEG-2252 and JEG-2260 on connect.html: a team called "SF" or "K" keeps its roster, a priced player the player
+"""JEG-2251, JEG-2252, JEG-2260 and JEG-2261 on connect.html: a team called "SF" or "K" keeps its roster, a priced player the player
 table lacks stays on his team, and a Yahoo roster's defense above the bench is not a team.
+A team whose name starts with a number is read on a page with no records.
 
 Before, both teams were lost with their players, and the player's line and the defense's each started a team of its own. The players are chosen by
 rule from the build under test, and the test takes one of them out of the page's player table, so no published data can change
@@ -48,7 +49,7 @@ class TeamNamesPasteTest(unittest.TestCase):
             raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
         cls.addClassCleanup(cls.browser.close)
 
-    def check(self, names, late=False, yahoo=False):
+    def check(self, names, late=False, yahoo=False, records=True):
         """Paste four teams of six; yahoo: its cells ("Tb - RB") and a defense above the bench; late: the page's player table lacks the third player of the first team."""
         page = self.browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
         self.addCleanup(page.close)
@@ -63,7 +64,7 @@ class TeamNamesPasteTest(unittest.TestCase):
             page.evaluate(WITHOUT, teams[0][2]["name"])
         lines = []
         for t, name in enumerate(names):
-            lines.append(f"{name} ({5 - t}-{1 + t})")
+            lines.append(f"{name} ({5 - t}-{1 + t})" if records else name)
             for k, p in enumerate(teams[t]):
                 if yahoo and k == 4:
                     nick, code = (("Chiefs", "Kc"), ("Jets", "Nyj"), ("Ravens", "Bal"), ("Broncos", "Den"))[t]
@@ -86,6 +87,9 @@ class TeamNamesPasteTest(unittest.TestCase):
 
     def test_a_yahoo_defense_above_the_bench(self):
         self.check(["Alpha Dogs", "Beta Blockers", "Gamma Rays", "Delta Force"], yahoo=True)
+
+    def test_names_that_start_with_a_number(self):
+        self.check(["Alpha Dogs", "1st and Ten", "12 Monkeys", "Delta Force"], yahoo=True, records=False)
 
 
 if __name__ == "__main__":

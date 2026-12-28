@@ -176,12 +176,12 @@
      next team's name. The name of a player no source prices with "RB - ATL" under it, wherever it is printed, is his row, so
      it is not one of the names. Only on a page that prints its players that way (look.under): where "RB - ATL" is over the
      name, the line under a team's name is its first player's. Without that line it stays: a team or a manager can have a player's name. */
-  /* JEG-2252: the player table does not hold every player the site prices. Lines that are one of their names go along as
+  /* JEG-2252: the player table does not hold every player the site prices. Lines that are one of their names, also after a number ("1 Josh Allen"), go along as
      `priced`; rosterparse.js takes one for a player only when the page prints it as one. */
   function pricedLines(raw, rows, p) {
     var held = {};
     (rows || []).forEach(function (x) { var k = p.normName(x.name); if (k) held[k] = 1; });
-    return raw.split(/\r?\n/).map(function (l) { return l.replace(/(New |No new )?Player Notes?|Video Forecast/gi, " ").replace(/^[\s#*•·-]+/, "").trim(); }).filter(function (l) { return l && held[p.normName(l)]; });
+    return raw.split(/\r?\n/).map(function (l) { return l.replace(/(New |No new )?Player Notes?|Video Forecast/gi, " ").replace(/^[\s#*•·-]+/, "").replace(/^[\d.,]+[.)]?\s+/, "").trim(); }).filter(function (l) { return l && held[p.normName(l)]; });
   }
   function teamNames(raw, r, opts, look, rows) {
     var p = P(), first = r ? r.parse(raw, {players: opts.table, priced: p ? pricedLines(raw, rows, p) : []}) : {teams: [], strategy: "none"};

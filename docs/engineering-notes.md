@@ -309,6 +309,16 @@ seeded and two real league rosters (PR for JEG-1639).
   or code over its "Kc - DEF" cell, any case (`defenseRows`); any line over a "Tb - RB" cell, also a player in no list
   (`markPlayers`); "Empty", "Pos Kickers", ESPN's "Free Agency" under a player, "SF Josh Allen BUF" (`rowText`). Where the teams
   are marked, a name with no mark is a roster line unless it splits a roster half again as long as the others (`byBlocks`).
+- A deep roster is that long on its own (JEG-2262). Rosters open the same way, mostly with a QB, so a line with another
+  position after it is inside a roster however deep that is (`insideRoster`). It is used where players have no cells.
+  A stray "2 trades" is told from a team called "2 Legit" the same way, but only where three in four rosters open alike.
+- `rosterparse.js clean` may cut from a name only what `league-paste.js nameKey` cuts, "1. " or "1) ". It cut every leading
+  number, so "1st and Ten" or "12 Monkeys" was looked up as "st and Ten", never found, and its players joined the team above
+  (JEG-2261). A fix that lets the second reader find more teams also lets its wrong names win: that lost name had kept pages
+  with a stray "98% rostered" right by luck. Put stray lines in the made-up leagues when you change what counts as a name.
+- A page can print a number before every player ("1 Josh Allen", "#17 Josh Allen", "24.5 Josh Allen"). A player looked up by his
+  whole line is then not found, so `pricedLines`, `markPlayers` and the defense checks look without it (`unnumbered`). Test such
+  pages without kickers: one known kicker shows the chat reader, which has no player table, how the page prints a player.
 - Sending the connector more names switches `rosterparse.js` on for pages it could not read before, so check any change here
   through `supabase/functions/mcp/league.ts readLeague` too. It loads these files from the live site: they ship at publish.
 - Test a change here with players and kickers in no list. The site prices about 770 and knows about 490 more; a page has others,
