@@ -722,6 +722,8 @@ def group_bakes(rows: list[dict]) -> list[dict]:
         bakes.setdefault(r.get("bake_id"), []).append(r)
     out = []
     for bid, rs in bakes.items():
+        if trade_value_reads.is_unfinished(bid, rs):  # JEG-2258: the import skips it too
+            continue
         urls = {r.get("source_url") for r in rs if r.get("source_url")}
         out.append({"bake_id": bid,
                     "saved_at": max((parse_ts(r.get("created_at")) for r in rs if r.get("created_at")),

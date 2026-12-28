@@ -402,10 +402,20 @@ def _select_latest_bake(
     Fail-closed when no row carries created_at -- recency would be a guess.
     Rows with bake_id NULL (pre-versioning writes) form their own bake and
     lose to any timestamped bake.
+
+    JEG-2258: a bake with fewer rows than its bake_id says is still being
+    written, or its save died halfway. It is not a version of the week yet,
+    so the newest whole bake is used; with none, fail closed.
     """
     bakes: dict[Any, list[dict[str, Any]]] = {}
     for r in rows:
         bakes.setdefault(r.get("bake_id"), []).append(r)
+    unfinished = [b for b, rs in bakes.items() if trade_value_reads.is_unfinished(b, rs)]
+    for b in unfinished:
+        print(f"::warning title=unfinished save skipped::{b}: {len(bakes.pop(b))} rows read", file=sys.stderr)
+    if unfinished and not bakes:
+        raise SystemExit(f"Fail closed: the week's only save is unfinished ({', '.join(map(str, unfinished))}).")
+    rows = [r for r in rows if r.get("bake_id") in bakes] if unfinished else rows
     if len(bakes) == 1:
         return rows, next(iter(bakes))
     stamps = {

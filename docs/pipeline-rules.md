@@ -183,6 +183,13 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   tie-broken by greatest bake_id; fail-closed when no created_at exists).
   `import_supabase_references._select_latest_bake` is the single choke
   point; every reader of a versioned table goes through it.
+- A FantasyCalc save takes three requests, and one that dies halfway leaves
+  its rows behind (2 of 306 saves in 2026, JEG-2258). Its `bake_id` ends in
+  its 1-QB row count (`..._v1_n565`; superflex rows are posted first), and
+  the import, import health, the fidelity pulse and week history skip a save
+  with fewer rows (`lib/trade_value_reads.is_unfinished`). An id without a
+  count is trusted as before: USA Today and FantasyPros also save in two
+  requests and do not carry one yet; CBS fits in one.
 - Post-write verification counts are scoped to the new bake_id, never the
   whole week grain (which now legitimately holds multiple versions).
 - Unique index: `source_trade_values_bake_version_uidx` on
