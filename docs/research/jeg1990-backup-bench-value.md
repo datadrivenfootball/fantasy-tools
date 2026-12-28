@@ -11,11 +11,23 @@ used. The synthetic bundle values QBs well above their market rank
 The sizes below show direction and order of magnitude, not what a real draft
 would show.
 
+> **Status, 2026-12-28: shipped for snake drafts only.** PR 2747 (merged 2026-12-24) gives
+> extra backups the option A decay in `draft-snake.js`. The auction keeps 0.5 for every
+> backup. The rest of this note describes the code as of 2026-12-17, and its line references
+> are to that version (PR 2660 has since merged).
+
 ## Decision
 
 Jeremy, 2026-12-18: "A". Option A, the expected-starts decay for the 2nd
 and later backups, goes ahead. The implementation is a separate engine change
 under the next steps below.
+
+Jeremy, 2026-12-23: "A", snake drafts only. On real 2026 inputs the decay cut the simulated
+auction roster's realized value by $24.2 ± 2.7 (300 paired drafts), so auctions keep 0.5.
+
+Jeremy, 2026-12-23: "A", merge it for snake, after seeing mixed results on real inputs: the
+weekly lineup's actual points rose 0.9% to 1.1%, while the whole roster's realized value fell
+1.6% to 6.1%. The numbers are on JEG-1990.
 
 ## Mechanism
 
@@ -185,7 +197,7 @@ B's cap as a hard stop (QB and TE at most 1 backup in a 1-QB league). It
 would likely match B here and keep A's behaviour elsewhere. That variant was
 not run.
 
-## Next steps (after Jeremy picks)
+## Next steps (as written 2026-12-17; closed by PR 2747)
 
 - One change to `needFactor` for our team (roster-aware bench factor), with
   the Python reference if it touches published draft values. Pair it with a
