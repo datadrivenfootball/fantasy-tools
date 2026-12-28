@@ -8,7 +8,8 @@ build_position_tiers, calibrate_position, price_for_projection,
 bench_mix_for_teams). Only the INPUT layer differs:
 
   - CBS reads data/raw/sources/cbsros/<date>/snapshot.json (ROS totals +
-    per-player gp; per-game = ROS / gp). Razzball reads
+    per-player gp; per-game = ROS / the games the team has left,
+    lib/cbsros_games.py, JEG-2192). Razzball reads
     data/raw/sources/razzball/<date>/snapshot.json, which already carries
     published per-game PPG columns (rz_std_ppg / rz_half_ppr_ppg /
     rz_ppr_ppg) -- the leg uses the published PPG directly (the doubling

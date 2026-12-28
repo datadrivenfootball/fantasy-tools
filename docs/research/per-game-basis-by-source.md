@@ -26,12 +26,26 @@
 > cut for ESPN or CBS. For the few players Razzball lowers itself, Razzball does not say what its cut contains, so an
 > overlap can be neither shown nor ruled out.
 >
-> **What is counted twice is the absence against the waiver line.** Value is `(1 - m) x (q X - w)`, with `w` the waiver
-> level. In a week he misses, his team starts someone else, so he should be worth 0 above waivers that week. The formula
-> takes off `w` for that week too, so the right amount is `(1 - m) x q x (X - w)`. Example, saves of 2026-12-27, full
-> PPR, 12 teams: CBS gives Drake London 16.0 points a game in 2 of 3 games, so 10.67 per team game, against a waiver
-> line of 7.4 for receivers. His points above waivers from CBS are 1.8 a game; counted game by game they would be 5.1.
-> DDF Value: 22.9 now, 27.8 game by game. Five players change by 1.8 to 5.1, all among those CBS expects to miss a game.
+> **What is counted twice is the absence itself, in two places.**
+>
+> 1. *The waiver line.* Value above waivers is `(1 - m) x (q X - w)`, with `w` the waiver level. In a week he misses,
+>    his team starts someone else, so he should be worth 0 above waivers that week. The formula takes off `w` for that
+>    week too. Counted game by game it is `(1 - m) x q x (X - w)`.
+> 2. *The chance to start.* That amount is then multiplied by his chance of being good enough to start, and the chance
+>    is read at the lowered rate `q X`, not at the `X` he scores when he plays.
+>
+> Example, saves of 2026-12-27, full PPR, 12 teams. CBS gives Drake London 16.0 points a game in 2 of 3 games, so 10.67
+> per team game, against a waiver line of 7.4 for receivers. The formula in 1 gives 2.9 now and 5.1 game by game. With
+> the chance to start, the 2.9 becomes 1.8 and the 5.1 stays 5.1. DDF Value is 22.9 now and 27.8 game by game. The
+> waiver line alone explains 2.0 of that 4.9; the rest comes from the chance to start. This is an estimate: the other
+> players' lines were left where they are.
+>
+> Five players change by 1.8 to 5.1 in DDF Value: London, Carnell Tate, Mike Evans, Deebo Samuel Sr. and Bijan Robinson.
+> The game CBS had each of them missing was Week 16, now played. **Expected, not yet seen:** the effect clears for these
+> five once a CBS save drops that game. With the same points a game and nothing else changed, DDF Value would be about
+> 31.2 for London, 30.3 for Tate, 23.3 for Evans, 20.7 for Samuel and 59.5 for Robinson. It comes back for any player
+> CBS expects to miss one of the games left.
+>
 > The same holds for ESPN whenever a player misses some of the weeks through Week 17; with one week left, nobody does.
 > It follows from the per-team-game basis Jeremy chose for both sources, so changing it is a value decision of its own.
 

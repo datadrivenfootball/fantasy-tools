@@ -7,8 +7,9 @@ build_ddf_two_tier_leg (softplus, slice_exposures, solve_tier_prices,
 build_position_tiers, calibrate_position, price_for_projection,
 bench_mix_for_teams). Only the INPUT layer differs:
 
-  - ESPN reads data/inputs/espn_projections.csv (ROS components, fixed
-    divisor 16). CBS reads data/raw/sources/cbsros/<date>/snapshot.json
+  - ESPN reads data/inputs/espn_projections.csv (ROS components
+    through Week 17; per-game = ROS / the team's games in those weeks,
+    lib/games_remaining.py). CBS reads data/raw/sources/cbsros/<date>/snapshot.json
     (ROS totals + CBS's own gp). Per-game = ROS / the games the team has
     left, as players.json records it (lib/cbsros_games.py, JEG-2192).
   - CBS publishes nonppr totals only; half_ppr/ppr are CBS fpts + 0.5/1.0
