@@ -25,6 +25,27 @@ Read = Callable[[str], list[dict[str, Any]]]  # one request, no paging
 # cbs_trade_values has no such index and needs none (8,047 rows, 169 pages, 4 ms).
 INDEXED_TABLE = "source_trade_values"
 PAGE = 1000  # PostgREST's own cap
+SAVE_SIZE = re.compile(r"_n(\d+)$")
+
+
+def _one_qb(rows: list[dict[str, Any]]) -> int:
+    return sum(int(r.get("qb_slots") or 1) == 1 for r in rows)
+
+
+def sized_bake_id(bake_id: str, rows: list[dict[str, Any]]) -> str:
+    """`bake_id` ending in the number of 1-QB rows of the save: ..._v1_n565.
+
+    A save takes several requests, so a reader can meet half of one (JEG-2258). The saver
+    posts the superflex rows first: once every 1-QB row is there, the whole save is.
+    """
+    return f"{bake_id}_n{_one_qb(rows)}"
+
+
+def is_unfinished(bake_id: Any, rows: list[dict[str, Any]]) -> bool:
+    """True when `rows`, all that was read of this save, are fewer 1-QB rows than it has.
+    A bake_id without a count says nothing, so that save counts as it always did."""
+    size = SAVE_SIZE.search(str(bake_id or ""))
+    return bool(size) and _one_qb(rows) < int(size.group(1))
 
 
 def _selecting(params: str, *columns: str) -> str:

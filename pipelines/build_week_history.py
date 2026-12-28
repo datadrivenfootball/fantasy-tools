@@ -74,7 +74,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 from nfl_week import content_week_start, current_nfl_week, today_ny  # noqa: E402
-from lib import final_week  # noqa: E402
+from lib import final_week, trade_value_reads  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
@@ -289,6 +289,11 @@ def published_entries_from_rows(rows: list[dict]) -> list[dict]:
     rows = [r for r in rows if r.get("source") in PUBLISHED and r.get("week") is not None
             and int(r.get("qb_slots") or 1) == 1 and int(r.get("league_teams") or 12) == 12
             and (r.get("variant") or "as_published") == "as_published"]
+    # JEG-2258: half of a save is no version of the week, and a frozen week would keep it.
+    saves: dict = {}
+    for r in rows:
+        saves.setdefault(r.get("bake_id"), []).append(r)
+    rows = [r for r in rows if not trade_value_reads.is_unfinished(r.get("bake_id"), saves[r.get("bake_id")])]
     # Validate the original label before any int() grouping can truncate it.
     for row in rows:
         if row["source"] == "fantasycalc":
