@@ -201,6 +201,72 @@ test("a name that starts with a number, where every roster opens with another po
   const want = names.map((n, t) => { const mine = PLAYERS.slice(t * 8, t * 8 + 8), at = mine.findIndex(p => p.pos === opens[t]); return [n, [...mine.splice(at, 1), ...mine]]; });
   both({ text: want.map(([n, mine]) => [n, ...mine.flatMap((p, k) => [k < 6 ? p.pos : "BN", p.name, SITES.Yahoo.cell(p)])].join("\n")).join("\n"), want: want.map(([n, mine]) => [n, mine.map(p => p.name).sort()]) }, "Yahoo");
 });
+// the page prints a number before every player's name: a place in the list, a jersey or points
+const NUMBERS = { "1 ": k => `${k + 1} `, "1 and a tab": k => `${k + 1}\t`, "#12 ": k => `#${(k * 7) % 99 + 1} `, "points": k => `${(k * 1.7).toFixed(1)} `, "1. ": k => `${k + 1}. `, "1) ": k => `${k + 1}) ` };
+const isPlayer = new Set([...PLAYERS.map(p => p.name), ...KICKERS]);
+const isDefense = new Set(DEFENSES.flatMap(d => [d.nick, d.city, `${d.city} ${d.nick}`, d.nick + " D/ST"]));
+const counted = (page, number, defenses) => { let k = 0; return { text: page.text.split("\n").map((l, i, all) => (isPlayer.has(l) || (defenses && (isDefense.has(l) || (/^[A-Z]{2,3}$/.test(l) && isDefense.has(all[i + 1])))) ? NUMBERS[number](k++) + l : l)).join("\n"), want: page.want }; };
+for (const number of Object.keys(NUMBERS)) {
+  test(`players with a number before their names: ${number}`, () => {
+    for (const site of ["Yahoo", "ESPN", "Sleeper", "no slot labels"]) for (const head of Object.keys(HEADS)) for (const kicker of [true, false]) for (const names of [TEAMS, NUMBERED]) {
+      const form = Object.keys(SITES[site].defense)[0];
+      both(counted(league(site, head, form, "above", { teams: 3, kicker, names }), number, false), `${site}; ${head}; kicker ${kicker}; ${names[1]}`);
+    }
+  });
+}
+test("players with a number before their names on a page that prints no team or position under them", () => {
+  for (const number of Object.keys(NUMBERS)) for (const head of ["a record beside it", "a manager", "a heading"]) for (const order of ["name", "name, slot", "slot, name"]) for (const names of [TEAMS, NUMBERED]) {
+    const want = names.map((n, t) => [n, PLAYERS.slice(t * 8, t * 8 + 8)]);
+    const text = want.map(([n, mine], t) => [...HEADS[head](n, t), ...mine.flatMap((p, k) => { const name = NUMBERS[number](k) + p.name; return order === "name" ? [name] : order === "slot, name" ? [p.pos, name] : [name, p.pos]; })].join("\n")).join("\n");
+    both({ text, want: want.map(([n, mine]) => [n, mine.map(p => p.name).sort()]) }, `${number}; ${head}; ${order}; ${names[1]}`);
+  }
+});
+test("a player no list has, in a plain list with a number before every player", () => {
+  for (const number of ["1 ", "1 and a tab", "#12 ", "points"]) for (const head of ["a record beside it", "nothing"]) {   // "1. Name" can be a ranked team too: read as before
+    const want = TEAMS.map((n, t) => [n, PLAYERS.filter((_, i) => i % 11 !== 3).slice(t * 8, t * 8 + 8).map(p => p.name)]);
+    const text = want.map(([n, mine], t) => [...HEADS[head](n, t), ...[...mine.slice(0, 5), ...(t % 4 === 1 ? ["Zebedee Nobody"] : []), ...mine.slice(5)].map((p, k) => NUMBERS[number](k) + p)].join("\n")).join("\n");
+    assert.deepEqual(onSite(text), want.map(([n, mine]) => [n, mine.slice().sort()]), `${number}; ${head}`);
+  }
+});
+test("a player no list has, with a number before his name and the slot SF under it", () => {
+  for (const number of ["1 ", "#12 ", "points"]) {
+    const want = TEAMS.map((n, t) => [n, PLAYERS.filter((_, i) => i % 11 !== 3).slice(t * 8, t * 8 + 8)]);
+    const text = want.map(([n, mine], t) => [n, ...[...mine, { name: t === 3 ? "Zebedee Nobody" : PLAYERS[150 + t].name, pos: "SF" }].flatMap((p, k) => [NUMBERS[number](k) + p.name, p.pos]), `${DEFENSES[t].code} DEF`].join("\n")).join("\n");
+    assert.deepEqual(onSite(text), want.map(([n, mine], t) => [n, mine.map(p => p.name).concat(t === 3 ? [] : [PLAYERS[150 + t].name]).sort()]), number);
+  }
+});
+test("the page's only defense, a city with a number before it, in a roster twice as deep as the others", () => {
+  for (const number of Object.keys(NUMBERS)) {
+    const want = TEAMS.slice(0, 3).map((n, t) => [n, PLAYERS.slice([0, 8, 24][t], [8, 24, 32][t])]);
+    const text = want.map(([n, mine], t) => [`${n} (${t}-${9 - t})`, ...mine.flatMap((p, k) => [NUMBERS[number](k) + p.name, SITES.ESPN.cell(p), ...(t === 1 && k === 5 ? [NUMBERS[number](k) + "Denver"] : [])])].join("\n")).join("\n");
+    both({ text, want: want.map(([n, mine]) => [n, mine.map(p => p.name).sort()]) }, number);
+  }
+});
+test("a team called BN with a record, in a list of names with numbers", () => {
+  for (const number of ["", ...Object.keys(NUMBERS)]) {
+    const page = league("labels only", "a record under it", "full name", "above", { names: ["Alpha Dogs", "Beta Blockers", "BN", ...TEAMS.slice(3)] }), labels = new Set(["QB", "RB", "WR", "TE", "K", "DEF"]);
+    const lines = page.text.split("\n").filter((l, i, all) => !labels.has(l) && (l !== "BN" || /^\d-\d$/.test(all[i + 1])));
+    const list = { text: lines.join("\n"), want: page.want };
+    both(number ? counted(list, number, false) : list, number);
+  }
+});
+test("a defense with a number before its name", () => {
+  for (const number of ["1 ", "#12 ", "points", "1) "]) for (const site of ["Yahoo", "Sleeper", "no slot labels"]) for (const form of Object.keys(SITES[site].defense)) for (const head of ["a record beside it", "a manager", "nothing"]) {
+    if (unclear(site, head, form) || (number === "1) " && site === "Sleeper" && form === "nickname only" && head === "nothing")) continue;   // the last one is not read, as before
+    both(counted(league(site, head, form, "above"), number, true), `${number}; ${site}; ${form}; ${head}`);
+  }
+  for (const number of ["1 ", "#12 ", "points", "1) "]) for (const head of ["a record beside it", "a table"]) both(counted(league("ESPN", head, "city only", "above"), number, true), `${number}; ESPN; city only; ${head}`);
+});
+test("a line with each player's bye week is no team", () => {
+  for (const bye of ["Bye 11", "BYE: 7", "Bye Week 5", "Bye wk 9", "bye"]) for (const site of ["Yahoo", "ESPN", "Sleeper", "no slot labels"]) for (const head of ["a record beside it", "a manager", "nothing"]) for (const names of [TEAMS, NUMBERED]) {
+    const cells = new Set(PLAYERS.map(SITES[site].cell)), page = league(site, head, Object.keys(SITES[site].defense)[0], "above", { names });
+    both({ text: page.text.split("\n").flatMap((l, i, all) => (cells.has(site === "ESPN" ? all[i - 1] : l) ? [l, bye] : [l])).join("\n"), want: page.want }, `${bye}; ${site}; ${head}; ${names[1]}`);
+  }
+});
+test("a team that starts with a number stays a team when four counts stand between its name and its first player", () => {
+  const page = league("Yahoo", "nothing", "nickname", "above", { names: NUMBERED });
+  both({ text: page.text.replace("1st and Ten\n", "1st and Ten\n3rd\n12 weeks\n5 days ago\n8th\n"), want: page.want }, "Yahoo");
+});
 test("a count over the first team is not its name", () => {
   for (const site of ["Yahoo", "Sleeper"]) { const page = league(site, "nothing", "full name", "above"); both({ text: "2 transactions\n" + page.text, want: page.want }, site); }
 });

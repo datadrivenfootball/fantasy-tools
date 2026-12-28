@@ -316,6 +316,9 @@ seeded and two real league rosters (PR for JEG-1639).
   number, so "1st and Ten" or "12 Monkeys" was looked up as "st and Ten", never found, and its players joined the team above
   (JEG-2261). A fix that lets the second reader find more teams also lets its wrong names win: that lost name had kept pages
   with a stray "98% rostered" right by luck. Put stray lines in the made-up leagues when you change what counts as a name.
+- A page can print a number before every player ("1 Josh Allen", "#17 Josh Allen", "24.5 Josh Allen"). A player looked up by his
+  whole line is then not found, so `pricedLines`, `markPlayers` and the defense checks look without it (`unnumbered`). Test such
+  pages without kickers: one known kicker shows the chat reader, which has no player table, how the page prints a player.
 - Sending the connector more names switches `rosterparse.js` on for pages it could not read before, so check any change here
   through `supabase/functions/mcp/league.ts readLeague` too. It loads these files from the live site: they ship at publish.
 - Test a change here with players and kickers in no list. The site prices about 770 and knows about 490 more; a page has others,

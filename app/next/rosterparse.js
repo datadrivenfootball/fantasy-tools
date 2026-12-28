@@ -16,7 +16,7 @@
   var POS = new RegExp('(^|[\\s\\-·|,(])(' + SLOT + ')([\\s\\-·|,)]|$)');
   var SLOT_ONLY = new RegExp('^\\|?\\s*(' + SLOT + ')\\s*(\\||$)', 'i');
   var STOP = /^((team )?rosters?( list)?|team list|starting rosters?|league|team|teams|pos(ition)?|player|players|starters?|bench|reserve|taxi( squad)?|ir|total|proj(ected)?|opp|week \d+|bye|status|slot|name|rank|record|standings|matchup|schedule|scoreboard|home|sleeper|espn|yahoo( sports)?|cbs( sports)?|nfl|fantasy( football)?|my team|all teams|view|edit|trade|add|drop|waivers?|free agents?|transactions?|settings|owners?|managers?|fpts|avg|last|next|rost|%|stats|news|overview|draft|research|stattracker|league chat|email league|trading list|record book|dues|search|menu|log ?in|sign ?in|more|share|print|notes?|videos?|forecast|injuries|points|projected points|actual|rk|ros|pts|bye week|depth chart)$/i;
-  var GAMEY = /^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+\d{1,2}(:\d{2})?\s*(am|pm)\b|\b\d{1,2}:\d{2}\s*(am|pm)\b|^final\s+[wlt]\b|^bye$|^(postponed|in progress)$|^(vs\.?|@)\s|^(week|wk)\s*\d+$/i;
+  var GAMEY = /^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+\d{1,2}(:\d{2})?\s*(am|pm)\b|\b\d{1,2}:\d{2}\s*(am|pm)\b|^final\s+[wlt]\b|^bye((\s+(week|wk))?\s*:?\s*\d{1,2})?$|^(postponed|in progress)$|^(vs\.?|@)\s|^(week|wk)\s*\d+$/i;
 
   function words(s){ return String(s).toLowerCase().replace(/[^a-z0-9' .-]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
@@ -53,6 +53,7 @@
      and "2 Legit" keep their number, or the lookup never finds them (JEG-2261). */
   var RANKED = /^(?:[.)\s:-]|#(?!\d)|#?\d{1,2}[.)]\s+)+(?=[#\dA-Za-z])/, NUMBERED = /^[#\d.)\s:-]+(?=[A-Za-z])/;
   var COUNT = /^#?\d[\d.,]*\s*(st|nd|rd|th|%)?(\s+(rostered|started|owned|place|overall|seed|of|in|vs\.?|pts?|points?|proj\w*|teams?|players?|days?|hours?|hrs?|min\w*|weeks?|wks?|years?|yrs?|ago)\b.*)?$/i;   /* "3rd", "12 pts", "98% rostered": no name */
+  function unnumbered(s){ return String(s).replace(/^[#\d.)\s:-]*\s(?=\d*[A-Za-z])/, ''); }   /* "1 Josh Allen", "#17 Josh Allen", "24.5 Josh Allen", "10) 49ers" */
   function clean(s){ return String(s).replace(/\s+/g, ' ').replace(RANKED, '').replace(/\s*[\-–—|·:]\s*$/, '').replace(/^\|\s*|\s*\|$/g, '').trim(); }
   function isRow(line){ return POS.test(line); }
   /* A line that is only an NFL defense ("Lions", "Detroit Lions", "Lions D/ST") is a roster row, not a team name.
@@ -87,7 +88,8 @@
     });
     return fits.length === 1;
   }
-  function isDefenseLine(s){ return DEFENSE_LINE.test(String(s).toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\/ ]/g, '').trim()); }
+  /* also after a number, "10 Ravens"; "49ers" as it is */
+  function isDefenseLine(s){ return [String(s), unnumbered(s)].some(function(t){ return DEFENSE_LINE.test(t.toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\/ ]/g, '').trim()); }); }
   /* JEG-2229: a defense printed under its slot label, as Sleeper does: "DEF", "NYJ", "Jets" (or "DEF", "New York Jets",
      "DEF - NYJ"). Read alone, the code looks like the next team's name. Both lines must name the same NFL team, and the
      page must print its players that way too ("QB", "Josh Allen", "QB - BUF"): where a label is under its player, a "KC"
@@ -125,7 +127,7 @@
     for (var k = 0; k + 2 < at.length; k++) {
       if (!DEF_LABEL.test(at[k].t)) continue;
       var a = at[k + 1], b = at[k + 2];
-      if (isDefenseOf(b.t, a.t)) { out[a.i] = out[b.i] = 1; k += 2; }
+      if (isDefenseOf(b.t, unnumbered(a.t))) { out[a.i] = out[b.i] = 1; k += 2; }
     }
     return out;
   }
@@ -139,9 +141,9 @@
     denver: 'DEN', detroit: 'DET', 'green bay': 'GB', houston: 'HOU', indianapolis: 'IND', jacksonville: 'JAX|JAC', 'kansas city': 'KC', 'las vegas': 'LV', 'los angeles': 'LAR|LA|LAC',
     miami: 'MIA', minnesota: 'MIN', 'new england': 'NE', 'new orleans': 'NO', 'new york': 'NYG|NYJ', philadelphia: 'PHI', pittsburgh: 'PIT', 'san francisco': 'SF',
     seattle: 'SEA', 'tampa bay': 'TB', tennessee: 'TEN', washington: 'WAS|WSH'};
-  function isDefenseOrCity(line){ return isDefenseLine(line) || !!CITY_CODES[String(line).toLowerCase()]; }
+  function isDefenseOrCity(line){ return isDefenseLine(line) || !!CITY_CODES[unnumbered(line).toLowerCase()]; }
   function isCityOf(line, code){
-    var t = String(line).toLowerCase();
+    var t = unnumbered(line).toLowerCase();
     return t === code.toLowerCase() || (CITY_CODES[t] || '').split('|').indexOf(code) >= 0;
   }
   /* JEG-2251, JEG-2252: is line i marked as a team's name? Its record on the line ("SF (5-1)") or under it, a "#" heading, a
@@ -155,10 +157,10 @@
     return /^@\S/.test(n) && (RECORD_ALONE.test(m) || TABLE_HEAD.test(m) || isRow(m) || player(i + 2));
   }
   /* Which side of its player a page prints a slot label on: 'over' ("QB", "Josh Allen"), 'under', or '' when it shows neither.
-     A defense's label is left out: the line by it is no player. */
+     A defense's label is left out: the line by it is no player. So is a marked team called "BN". */
   function labelSide(lines, player){
     var over = 0, under = 0;
-    lines.forEach(function(l, i){ if (LABEL_ALONE.test(l) && !DEF_ONLY.test(l)) { if (player(i + 1)) over++; if (player(i - 1)) under++; } });
+    lines.forEach(function(l, i){ if (LABEL_ALONE.test(l) && !DEF_ONLY.test(l) && !headerMark(lines, i, player)) { if (player(i + 1)) over++; if (player(i - 1)) under++; } });
     return over > under ? 'over' : under > over ? 'under' : '';
   }
   /* "SF" alone is a superflex slot when it sits where the page prints its labels, right by a player; else it can be a team
@@ -199,9 +201,9 @@
   function markPlayers(L, set, priced){
     var lines = L.map(function(o){ return o.raw.trim(); }), plain = L.map(function(o){ return o.t; }), at = {};
     (priced || []).forEach(function(n){ n = words(n); if (n && !hasKnownPlayer(n, set)) at[n] = []; });
-    plain.forEach(function(l, i){ var w = words(l); if (at[w]) at[w].push(i); });
+    plain.forEach(function(l, i){ var w = words(unnumbered(l)); if (at[w]) at[w].push(i); });
     var names = Object.keys(at).filter(function(n){ return at[n].length; });
-    var known = plain.map(function(l){ return hasKnownPlayer(l, set); }), player = function(i){ return !!known[i] || !!(plain[i] && at[words(plain[i])]); };
+    var known = plain.map(function(l){ return hasKnownPlayer(l, set); }), player = function(i){ return !!known[i] || !!(plain[i] && at[words(unnumbered(plain[i]))]); };
     var cells = 0, alone = 0, inRow = 0, cell = function(i){ return PLAYER_CELL.test(plain[HURT.test(plain[i + 1] || '') ? i + 2 : i + 1] || ''); }, side = labelSide(plain, player);
     var label = function(l){ return LABEL_ALONE.test(l || '') || l === 'SF'; };
     var empty = plain.some(function(l, i){ return label(l) && label(plain[i + 1]) || EMPTY.test(l); });
@@ -229,7 +231,7 @@
   }
   /* The first line of each team when the lines in `known` are players, and whether every one is marked */
   function startsOf(L, set, known, lines, player){
-    var others = byBlocks(L.map(function(o){ return known[words(o.t)] ? {t: o.t, h: o.h, raw: o.raw, player: true} : o; }), set, true), first = {};
+    var others = byBlocks(L.map(function(o){ return known[words(unnumbered(o.t))] ? {t: o.t, h: o.h, raw: o.raw, player: true} : o; }), set, true), first = {};
     L.forEach(function(o, i){ var n = clean(o.t), m = headerMark(lines, i, player); if (!first[n] || m && !first[n].m) first[n] = {i: i, m: m}; });
     return {at: others.map(function(t){ return first[t.name]; }).filter(Boolean).map(function(f){ return f.i; }).sort(function(a, b){ return a - b; }),
       marked: others.length > 1 && others.every(function(t){ return t.mark; })};
@@ -264,7 +266,7 @@
   function candidate(line, set, strong){
     var s = clean(line), rest = s.replace(NUMBERED, '');   /* "12 Players", "2 QB": judged without the number too */
     if (s.length < 2 || s.length > 42) return '';
-    if (rest !== s && (STOP.test(rest) || GAMEY.test(rest) || isRow(rest) || isKickerInitial(rest) || (set && hasKnownPlayer(rest, set)))) return '';
+    if (rest !== s && (STOP.test(rest) || GAMEY.test(rest) || isRow(rest) || isKickerInitial(rest))) return '';
     if (!/[A-Za-z]/.test(s)) return '';
     if (STOP.test(s) || GAMEY.test(s)) return '';
     if (isRow(s)) return '';
@@ -357,10 +359,12 @@
       if (c && !mark && COUNT.test(line)) return;
       if (c) { run.push({name: c, h: o.h, mark: mark, team: o.team, row: o.row, d: isDefenseLine(line), i: i}); if (run.length > 4) run.shift(); } else run = [];
     });
-    /* "2 trades" between two rows is no team: one that starts with a number opens its roster as the others do (JEG-2261) */
+    /* "2 trades" between two rows is no team: one that starts with a number opens its roster as the others do (JEG-2261). Nor is
+       "64 DJ Rogers" in a plain list with a number before every player, or with his slot label by it. */
+    var counted = function(l){ return /^#?\d+([.,]\d+)?\s/.test(l); }, list = plain.filter(counted).length > plain.length / 2;
     var plainAt = out.filter(function(t){ return !NUMBERED.test(t.name); }).map(function(t){ return t.i; });
     out = out.filter(function(t, i){
-      if (!i || t.mark || !NUMBERED.test(t.name) || !insideRoster(L, set, t.i, plainAt, true)) return true;
+      if (!i || t.mark || !NUMBERED.test(t.name) || !((list || t.row) && counted(t.name) || insideRoster(L, set, t.i, plainAt, true))) return true;
       out[i - 1].players += t.players;
       return false;
     });
