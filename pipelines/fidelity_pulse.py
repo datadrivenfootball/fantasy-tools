@@ -1567,9 +1567,12 @@ def rank_guard_inversions(doc: dict | None, source: str) -> int | None:
 # JEG-807 (2026-10-22, Jeremy decision): derive the floor and ceiling from the OTHER current projection
 # sources' half-PPR per-game value for the same sentinel player, instead of fixed constants. Razzball QBs
 # run about 0.83x ESPN as a systematic model difference (stdev 0.10); Mahomes at 0.72x is not an outlier.
-# The fixed 15.0 floor (set 2026-10-12) held Razzball when the number was correct. The derived band uses
-# the mean of the other projection sources multiplied by SENTINEL_LOW_RATIO / SENTINEL_HIGH_RATIO. When
-# no other source has a value for the player, the fallback band is used.
+# The fixed 15.0 floor (set 2026-10-12) held Razzball when the number was correct. The floor is
+# SENTINEL_LOW_RATIO times the mean of the other projection sources; the ceiling is SENTINEL_HIGH_RATIO times
+# the highest of them. When no other source has a value for the player, the fallback band is used.
+#
+# The ceiling used the mean until 2026-12-28, when Razzball's low Allen (17.5, ESPN 24.78) set it at 31.71 and
+# held all of CBS for a real 31.75. A number is too high only when it is far above every other source.
 #
 # SENTINEL_LOW_RATIO = 0.55: Mahomes 13.7 / mean(ESPN 19.22, CBS 22.65) = 0.655, passes with margin.
 # Catches: value 0, column shifts (280 total points in a PPG field), wrong player.
@@ -1646,7 +1649,7 @@ def _derive_sentinel_band(name: str, source: str, players_data: list | None) -> 
     if not values:
         return None
     reference = sum(values) / len(values)
-    return (round(reference * SENTINEL_LOW_RATIO, 2), round(reference * SENTINEL_HIGH_RATIO, 2))
+    return (round(reference * SENTINEL_LOW_RATIO, 2), round(max(values) * SENTINEL_HIGH_RATIO, 2))
 
 
 def _sentinel_injury(name: str, players_data: list | None) -> str | None:
