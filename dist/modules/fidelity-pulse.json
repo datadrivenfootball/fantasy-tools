@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-28T12:30:05.438931Z",
- "run_id": "d6a37b95-2d6c-4e77-aa4f-0bdf76438ccc",
+ "checked_at": "2026-12-28T12:40:30.991892Z",
+ "run_id": "5cb8dd81-8459-4b51-88a6-4e7962a6f352",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -36,18 +36,6 @@
    "since": "2026-12-28T09:40:32.444560Z",
    "summary": "1932/1932 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 17-17 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]); 335 players without 2026 weekly projection bloc"
   },
-  "cbsros": {
-   "stage": "publisher_vs_stored",
-   "stages": [
-    "publisher_vs_stored"
-   ],
-   "hold_level": "amber",
-   "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-28@2026-12-28T07:26:43.695595Z",
-   "measured_site": "2026-12-28",
-   "since": "2026-12-28T09:40:32.444560Z",
-   "summary": "1053/1053 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 30 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Carter Runyon, Colson Yankoff, Dallen Bentley, E.J. Jenkins, Foster Moreau, George Holani, Harr"
-  },
   "razzball": {
    "stage": "publisher_vs_stored",
    "stages": [
@@ -69,7 +57,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-28T12:30:05.438931Z",
+   "since": "2026-12-28T12:40:30.991892Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -81,7 +69,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-27@2026-12-27T16:48:30.377989Z",
    "measured_site": null,
-   "since": "2026-12-28T12:30:05.438931Z",
+   "since": "2026-12-28T12:40:30.991892Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -1319,17 +1307,17 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "1053/1053 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 30 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Carter Runyon, Colson Yankoff, Dallen Bentley, E.J. Jenkins, Foster Moreau, George Holani, Harrison Bryant, Hayden Rucci, Isaiah Davis, Ja'Tavion Sanders, Jack Stoll, Jack Westover, J); parse notes: RB: 2 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)']; TE: 2 players listed with another position in the cell (kept as TE): ['Max Bredeson (FB)', 'Connor Heyward (FB)']",
+     "summary": "982/1050 values match exactly across 3 columns; 68 value mismatches, 0 publisher players not stored, 1 stored players not on the page; daily update, ingest pending: the publisher changed since the save (fingerprint a7db6527ab36d6efac70a714 at the save, 45d3096cc30d969a9e394937 now); 2 publisher names do not resolve to a canonical player; 31 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Carter Runyon, Colson Yankoff, Dallen Bentley, E.J. Jenkins, Foster Moreau, George Holani, Harrison Bryant, Hayden Rucci, Isaiah Davis, Ja'Tavion Sanders, Jack Stoll, Jack Westover, J); parse notes: RB: 2 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)']; TE: 2 players listed with another position in the cell (kept as TE): ['Max Bredeson (FB)', 'Connor Heyward (FB)']",
      "counts": {
       "publisher_players": 365,
       "stored_players": 367,
-      "compared": 1053,
-      "matched": 1053,
-      "mismatched": 0,
+      "compared": 1050,
+      "matched": 982,
+      "mismatched": 68,
       "missing_in_stored": 0,
-      "extra_in_stored": 0,
+      "extra_in_stored": 1,
       "outside_universe": 0,
-      "list_churn": 30,
+      "list_churn": 31,
       "unresolved_names": 2
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
@@ -1340,28 +1328,106 @@
       "full|1": {
        "left": 365,
        "right": 367,
-       "mismatched": 0,
-       "missing": 14,
-       "extra": 16
+       "mismatched": 23,
+       "missing": 15,
+       "extra": 17
       },
       "half|1": {
        "left": 365,
        "right": 367,
-       "mismatched": 0,
-       "missing": 14,
-       "extra": 16
+       "mismatched": 23,
+       "missing": 15,
+       "extra": 17
       },
       "std|1": {
        "left": 365,
        "right": 367,
-       "mismatched": 0,
-       "missing": 14,
-       "extra": 16
+       "mismatched": 22,
+       "missing": 15,
+       "extra": 17
       }
      },
-     "publisher_version": null,
+     "publisher_version": "changed",
      "resync": null,
-     "examples": [],
+     "examples": [
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 785,
+       "name": "Kenneth Gainwell",
+       "pos": "RB",
+       "left": "1.1",
+       "right": 11.6,
+       "delta": 10.5
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 785,
+       "name": "Kenneth Gainwell",
+       "pos": "RB",
+       "left": "0.6",
+       "right": 9.1,
+       "delta": 8.5
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "std|1",
+       "player_key": 785,
+       "name": "Kenneth Gainwell",
+       "pos": "RB",
+       "left": "0.1",
+       "right": 6.6,
+       "delta": 6.5
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|1",
+       "player_key": 3225,
+       "name": "Trevor Lawrence",
+       "pos": "QB",
+       "left": "41.7",
+       "right": 48.1,
+       "delta": 6.4
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|1",
+       "player_key": 3225,
+       "name": "Trevor Lawrence",
+       "pos": "QB",
+       "left": "41.7",
+       "right": 48.1,
+       "delta": 6.4
+      },
+      {
+       "type": "extra",
+       "grain": "full|1",
+       "player_key": 1179,
+       "name": "Luke Schoonmaker",
+       "pos": "TE",
+       "left": null,
+       "right": 1.1
+      },
+      {
+       "type": "extra",
+       "grain": "half|1",
+       "player_key": 1179,
+       "name": "Luke Schoonmaker",
+       "pos": "TE",
+       "left": null,
+       "right": 0.6
+      },
+      {
+       "type": "extra",
+       "grain": "std|1",
+       "player_key": 1179,
+       "name": "Luke Schoonmaker",
+       "pos": "TE",
+       "left": null,
+       "right": 0.1
+      }
+     ],
      "outside_universe": [],
      "unresolved": [
       {
@@ -1491,7 +1557,93 @@
      }
     }
    },
-   "worst_examples": [],
+   "worst_examples": [
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 785,
+     "name": "Kenneth Gainwell",
+     "pos": "RB",
+     "left": "1.1",
+     "right": 11.6,
+     "delta": 10.5
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 785,
+     "name": "Kenneth Gainwell",
+     "pos": "RB",
+     "left": "0.6",
+     "right": 9.1,
+     "delta": 8.5
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "std|1",
+     "player_key": 785,
+     "name": "Kenneth Gainwell",
+     "pos": "RB",
+     "left": "0.1",
+     "right": 6.6,
+     "delta": 6.5
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|1",
+     "player_key": 3225,
+     "name": "Trevor Lawrence",
+     "pos": "QB",
+     "left": "41.7",
+     "right": 48.1,
+     "delta": 6.4
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|1",
+     "player_key": 3225,
+     "name": "Trevor Lawrence",
+     "pos": "QB",
+     "left": "41.7",
+     "right": 48.1,
+     "delta": 6.4
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "full|1",
+     "player_key": 1179,
+     "name": "Luke Schoonmaker",
+     "pos": "TE",
+     "left": null,
+     "right": 1.1
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "half|1",
+     "player_key": 1179,
+     "name": "Luke Schoonmaker",
+     "pos": "TE",
+     "left": null,
+     "right": 0.6
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "extra",
+     "grain": "std|1",
+     "player_key": 1179,
+     "name": "Luke Schoonmaker",
+     "pos": "TE",
+     "left": null,
+     "right": 0.1
+    }
+   ],
    "held": {
     "hold_level": "amber",
     "identity": "2026-12-28@2026-12-28T07:26:43.695595Z",
@@ -1501,18 +1653,7 @@
     "stage": "publisher_vs_stored",
     "week": 16
    },
-   "hold": {
-    "stage": "publisher_vs_stored",
-    "stages": [
-     "publisher_vs_stored"
-    ],
-    "hold_level": "amber",
-    "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-28@2026-12-28T07:26:43.695595Z",
-    "measured_site": "2026-12-28",
-    "since": "2026-12-28T09:40:32.444560Z",
-    "summary": "1053/1053 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 30 players at the page's last listed value swapped in or out (ties at the row cap: Andrew Ogletree, Carter Runyon, Colson Yankoff, Dallen Bentley, E.J. Jenkins, Foster Moreau, George Holani, Harr"
-   }
+   "hold": null
   },
   {
    "source": "razzball",
@@ -1776,7 +1917,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-28T12:30:05.438931Z",
+    "since": "2026-12-28T12:40:30.991892Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1845,7 +1986,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-27@2026-12-27T16:48:30.377989Z",
     "measured_site": null,
-    "since": "2026-12-28T12:30:05.438931Z",
+    "since": "2026-12-28T12:40:30.991892Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
@@ -1877,11 +2018,11 @@
   "fantasypros": "2026-12-28T11:49:25.243888+00:00",
   "cbs": "2026-12-28T11:49:25.243888+00:00",
   "espn": "2026-12-28T06:03:14.698566+00:00",
-  "cbsros": "2026-12-28T06:03:14.698566+00:00",
+  "cbsros": "2026-12-28T11:49:25.243888+00:00",
   "razzball": "2026-12-27T04:10:13.462356+00:00",
   "draftsharks": "2026-10-16T07:19:25.781124+00:00",
   "fantasysharks": "2026-10-16T07:19:25.781124+00:00"
  },
  "resyncs": {},
- "holds_changed": false
+ "holds_changed": true
 }
