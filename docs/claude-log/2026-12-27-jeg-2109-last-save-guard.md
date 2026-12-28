@@ -52,6 +52,14 @@ Follow-up to `2026-12-26-jeg2109-final-week-17.md` (PR 2858). The rule is unchan
 - **23 of them, and the new file, with the clock on 2027-01-02:** the same as main (one error, in `test_supabase_import`, is on main too).
 - **`actionlint`** gives the same two notes on the ESPN workflow as on main, and `act` reads the workflow.
 
+### Follow-up: three tests the review asked for (tests only)
+The review of PR 2871 planted 20 faults, and three were not caught. `test_jeg2109_last_save` now has 17 tests, and each fault turns one red:
+- **CBS's trade chart must still be saved after the cutoff.** The same script saves it, and it is not a projection.
+- **The upload condition must name the step that pulls.** On the runner an id that names no step is an empty output, so the condition always holds.
+- **A comparison that can't be read is not a match.** Tested with the rows or the date unreadable, or no date, while the save's time is known.
+
+Verified: the 17 tests pass with the clock at today and at 2027-01-02, in UTC and in Tokyo.
+
 ### Claimed, not confirmed
 - No workflow was run. The skipped upload is checked from the workflow's text and the job's output, not on a runner.
 - The full merge gate was not run.
