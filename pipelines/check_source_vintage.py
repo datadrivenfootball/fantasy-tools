@@ -173,10 +173,11 @@ def get_current_vintage(source):
 
     if source in ("fantasycalc", "usatoday", "fantasypros"):
         # These use source_trade_values with source + variant filters, plus week + bake scoping
-        # qb_slots=eq.1: superflex rows (qb_slots = 2) never pick the vintage.
-        params = f"{base_params}&source=eq.{source}&variant=eq.as_published&qb_slots=eq.1"
+        # ONE_QB: superflex rows (qb_slots = 2) never pick the vintage. Not qb_slots=eq.1,
+        # which made every page walk the source's whole season (JEG-2047).
+        params = f"{base_params}&source=eq.{source}&variant=eq.as_published{trade_value_reads.ONE_QB}"
         params += _latest_week_param(table, params)
-        rows = trade_value_reads.read_rows(lambda p: _get_supabase_page(table, p), params)
+        rows = trade_value_reads.newest_save_rows(lambda p: _get_supabase_page(table, p), params)
         if not rows:
             raise SystemExit(f"Fail closed: source {source} returned zero rows")
         rows, _ = _select_latest_week(rows)
