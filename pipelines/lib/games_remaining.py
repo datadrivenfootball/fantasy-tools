@@ -35,8 +35,9 @@ from derive_lineup_parameters import DEFAULT_LEAGUE_WEEKS  # noqa: E402
 
 # The last NFL week DDF Value counts (JEG-2109, Jeremy 2026-12-24, "A"): the
 # engine's own season window ends with the fantasy playoffs, and ESPN's
-# rest-of-season average now ends there too. CBS and Razzball publish one
-# rest-of-season rate and stay as they are.
+# rest-of-season average now ends there too. CBS and Razzball still count
+# Week 18: CBS's total is over all the team's games left (cbsros_games.py,
+# JEG-2192), and Razzball publishes one per-game number.
 LAST_COUNTED_WEEK = DEFAULT_LEAGUE_WEEKS["playoff_weeks"][1]
 # The last NFL regular-season week. The stored weekly rows run through it, and
 # so did every ESPN average saved before JEG-2109.

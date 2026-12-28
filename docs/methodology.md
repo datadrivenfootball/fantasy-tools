@@ -117,7 +117,13 @@ implementation follows the rule as written.
   total, ES-15.1); reader position shares (default: none).
 - **Sources and natives.**
   - *Projections* (`espn`, `cbsros`, `razzball`). Native = the source's own
-    projected points per game at the scoring, at full stored precision: the
+    projection as points per game at the scoring, at full stored precision.
+    Per game means, by source (JEG-1830, pinned by
+    `tests/test_jeg1830_source_basis.py`): ESPN = its total through Week 17 /
+    the team's games in those weeks (JEG-702, JEG-2109); CBS = its total / all
+    the games the team has left, Week 18 counted (JEG-2192); Razzball = its
+    own per-game number, unchanged, or no number when the 60% rule holds it
+    back (JEG-555). A bye is never a game. The values are the
     per-player bake `players.json` fields `espn_ppg`, `cbsros_ppg`, `rz_ppg`
     at the scoring. The projection sections' `combos[...].native` values in
     `comparison-sources-data.json` are display-rounded copies (2-3 dp) and
@@ -1334,12 +1340,17 @@ value per point above waivers, starters over bench tier, QB / RB / WR / TE).
    scope per JEG-521.
 4. *Known absences.* `m_p` is the forward hazard of a healthy player. A player
    already out is priced by the projections: ESPN's per-game number is per
-   team game (rest-of-season total over the team's remaining games), so it
-   already carries his known absence. Since JEG-2192 (2026-12-24) CBS rest of
-   season is on the same basis. Razzball publishes only a per-game number,
-   which usually carries the absence but is held when it is far below the
-   other two (JEG-555). What is left of the source-neutrality gap in VP-0
-   (MR-20) is Razzball's, not something this section fixes.
+   team game (its total through Week 17 over the team's games in those weeks),
+   so it already carries his known absence. Since JEG-2192 (2026-12-24) CBS
+   rest of season is per team game too, over all the team's games left.
+   Razzball publishes only a per-game number. It is per game played for most
+   players, so it usually does not carry the absence; for a few it does, and
+   it is held when it is far below the other two (JEG-555). What is left of
+   the source-neutrality gap in VP-0 (MR-20) is Razzball's, not something this
+   section fixes. Evidence: `docs/research/per-game-basis-by-source.md`
+   (JEG-1830). `m_p` on top of a known absence is not a second cut: it scales
+   the games he is expected to play. The waiver line is another matter: it is
+   subtracted for the missed games as well (same doc, "Since then").
 
 **ES-9 Options for the glide (JEG-521 G1), argued.**
 
@@ -1749,7 +1760,7 @@ The same transformation rules apply to every source within a family:
 
 | Family | Sources | Native input | Derived output |
 | --- | --- | --- | --- |
-| Projection-derived | ESPN, CBS ROS, Razzball | The publisher's own projections, per game: ESPN's and CBS's totals over the team's games left, Razzball's own per-game number | DDF value above waivers, priced with starter/bench utilization under the active league settings |
+| Projection-derived | ESPN, CBS ROS, Razzball | The publisher's own projections, per game: ESPN's total through Week 17 and CBS's whole total, each over the team's games in those weeks, and Razzball's own per-game number | DDF value above waivers, priced with starter/bench utilization under the active league settings |
 | Published trade charts | CBS, FantasyCalc, FantasyPros, USA Today | The publisher's own trade values | Published/common-scale comparison plus a derived estimate under our valuation assumptions |
 
 > **Superseded (JEG-508)**: the `*_adjusted` series and their fit

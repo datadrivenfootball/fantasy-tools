@@ -156,11 +156,15 @@ RZ_LEGS = (("rz_std_ppg", "standard"),
            ("rz_half_ppr_ppg", "half_ppr"),
            ("rz_ppr_ppg", "ppr"))
 
-# JEG-555: Razzball's per-game number is an expected value over the games it
-# thinks the player plays, so a player it expects to miss time (Lamar Jackson
-# "O", Mahomes' snaps/game down to 45) carries a missed-games discount. The
-# ESPN reference here is ESPN per game PLAYED (ROS / espn_expected_games), not
-# the per-team-game rate ESPN publishes since JEG-702. The CBS reference is
+# JEG-555: Razzball publishes only a per-game number, and we publish it as it
+# is. For most players it is per game PLAYED: it hardly moves when a player is
+# newly expected to miss games. For a few it also carries a cut for games
+# Razzball expects them to miss (Lamar Jackson "O", Mahomes' snaps/game down to
+# 45). This hold is for those few (JEG-1830, docs/research/
+# per-game-basis-by-source.md). The ESPN reference here is ESPN per game PLAYED
+# through Week 18 (espn_hold_ppg), not the rate we publish for ESPN, which is
+# its total through Week 17 over the team's games (JEG-702, JEG-2109). The CBS
+# reference is
 # the rate the site uses, CBS's total over the team's games (JEG-2192): with
 # CBS's own per-game number Davante Adams (CBS 14.4 in 1 of 3 games) stayed
 # held, and Jeremy approved the value without that hold. A Razzball
