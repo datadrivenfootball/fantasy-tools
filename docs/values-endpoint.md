@@ -84,7 +84,9 @@ that can be asked for), `sources_included`, `missing_sources` (DDF Value sources
 at this setting that have not published this week). Tests:
 `tests/node/get_values_week_check.mjs` (the handler on the built `dist/`,
 synthetic transitions), `tests/test_endpoint_parity.py test_week_parity` (page
-parity per week).
+parity per week). The transitions, and the connector's analyses tests, run on
+sources built for the test (`tests/_current_sources.py`, JEG-2272), so a late or
+held chart in the day's data cannot stop them.
 
 ### Value basis and player overrides from a share link (JEG-1225)
 
