@@ -138,7 +138,8 @@ jobs:
   # (validate-base, data-gate, rendered gate), which never applies it.
   validate-shard:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # JEG-2273: 45 stopped two runs on 2026-12-28 on slow GitHub machines; same limit as preview-shard.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

@@ -214,10 +214,11 @@ class CiSpeedupTest(unittest.TestCase):
             self.assertRegex(block, r"pip install [^\n]*\bpyyaml==[0-9.]+", name)
 
     def test_real_timeouts(self):
-        # JEG-1170: preview-build carries the ~45-minute budget; each test-core shard
-        # and the aggregate `preview` check have their own, shorter one.
+        # JEG-1170: preview-build, each test-core shard and the aggregate `preview` check have their own limit.
+        # JEG-2273: 60 for a shard, because one takes up to 44 minutes on a slow GitHub machine.
         self.assertTrue(45 < (job_timeout(read("preview.yml"), "preview-build") or 0) <= 90)
-        self.assertTrue(15 < (job_timeout(read("preview.yml"), "preview-shard") or 0) <= 45)
+        self.assertTrue(15 < (job_timeout(read("preview.yml"), "preview-shard") or 0) <= 60)
+        self.assertEqual(job_timeout(read("pages.yml"), "validate-shard"), job_timeout(read("preview.yml"), "preview-shard"))
         self.assertIsNotNone(job_timeout(read("preview.yml"), "preview"))
         self.assertGreaterEqual(job_timeout(read("v2-render-test.yml"), "render-tests") or 0, 25)
         self.assertIsNotNone(job_timeout(read("v2-render-test.yml"), "v2-render"))
@@ -249,7 +250,7 @@ class CiSpeedupTest(unittest.TestCase):
         self.assertTrue(any("one browser build" in p for p in browser_problems("v2-render-test.yml", text)))
 
     def test_missing_preview_timeout_is_caught(self):
-        for job, minutes in (("preview-build", 60), ("preview-shard", 45), ("preview", 5)):
+        for job, minutes in (("preview-build", 60), ("preview-shard", 60), ("preview", 5)):
             text = re.sub(rf"    timeout-minutes: {minutes}\n", "", read("preview.yml"))
             self.assertIsNone(job_timeout(text, job), job)
 
