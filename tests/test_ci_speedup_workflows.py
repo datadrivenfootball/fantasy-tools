@@ -218,6 +218,7 @@ class CiSpeedupTest(unittest.TestCase):
         # JEG-2273: 60 for a shard, because one takes up to 44 minutes on a slow GitHub machine.
         self.assertTrue(45 < (job_timeout(read("preview.yml"), "preview-build") or 0) <= 90)
         self.assertTrue(15 < (job_timeout(read("preview.yml"), "preview-shard") or 0) <= 60)
+        self.assertEqual(job_timeout(read("pages.yml"), "validate-shard"), job_timeout(read("preview.yml"), "preview-shard"))
         self.assertIsNotNone(job_timeout(read("preview.yml"), "preview"))
         self.assertGreaterEqual(job_timeout(read("v2-render-test.yml"), "render-tests") or 0, 25)
         self.assertIsNotNone(job_timeout(read("v2-render-test.yml"), "v2-render"))
