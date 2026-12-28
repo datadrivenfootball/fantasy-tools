@@ -23,8 +23,15 @@ What changed:
 * The week test moves sources back on that dist. Its rule counts from the weeks the test set. Three new cases have the
   expected week written out: exactly half on the newest week, charts weeks late, and held sources behind.
 * `test_a_wrong_week_rule_fails` breaks the site's rule four ways. The check must fail on each.
-* `test_late_and_held_sources_stay_out` compares the connector with the Python reference with two charts late and a
-  projection held, with most sources a week behind, and on the day's own data as it is.
+* `test_late_and_held_sources_stay_out` compares the connector with the Python reference, and the compare tool with the
+  page module, in four states: two charts late and a projection held; three charts late (the site's state on this day, so
+  DDF Value is on the projections); most sources a week behind; and the day's own data. A source with no column must have
+  an empty net. It does not use `tool_errors`: for a source with no values the test driver reports page totals of 0, and
+  the page shows a line instead.
+* `run_edge` and `run_reference` now make the caller name the build. Review of the first version of this change (f0eacd4c7) found that
+  `tests/test_build_waiver_board.py` also imports `run_edge`: it silently got the made-up data and compared it with the
+  real build, so `test_matches_get_values_at_12_team_half_ppr` failed. It is the only other file that imports from the
+  changed test files (`git grep` for each file's name).
 
 ### Verified (check named)
 - Before: both files fail on main (e5f935efa) with the errors in the ticket, on its own data and on the pinned data
@@ -34,10 +41,15 @@ What changed:
   on 17 with ESPN held; FantasyCalc on 18 and held; ESPN and FantasyCalc on 17 with Razzball held. 9 of 9 pass each time.
 - Faults planted in the product code, on both data sets. Each makes at least one of the two files fail: prior week read
   from two weeks back, a chart read as Adjusted, a held source shown, the newest week always priced, a held source counted
-  in the week rule, a late chart carried forward.
+  in the week rule, a late chart carried forward, an empty net read as 0 in the compare tool or in the page's `trade.js`,
+  and the under-two-charts fallback switched off.
 - The carried-forward fault needs both of its guards in `pipeline.ts` removed. With one removed the other still leaves the
   chart out, so nothing changes and the tests pass.
 - The site's own week rule broken four ways fails for the right reason each time (assertion read in the output).
+- `tests.test_build_waiver_board`, on both data sets: 84 of 87 pass with main's files and with these, and
+  `test_matches_get_values_at_12_team_half_ppr` is one of them. The same three fail with main's files:
+  `test_board_on_reference_values`, `test_week_is_the_served_week_not_the_build_day` (its board is for Week 8, the data is
+  for Week 16 or 13) and `test_cli_output_matches_the_committed_board_byte_for_byte`. They are not fixed here.
 
 ### Claimed, not confirmed
-- The full nightly suite was not run. Both files were run on their own, in throwaway copies.
+- The full nightly suite was not run. The three files were run in throwaway copies.

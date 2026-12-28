@@ -655,7 +655,7 @@ class FromReference(unittest.TestCase):
         cls.history = comparable_history(ROOT / "dist")   # the change needs two comparable weeks (JEG-2109)
         cls.snap = bwb.values_from_reference(SETTING, cls.today, history=cls.history)
         from tests.test_connector_analyses import run_edge
-        cls.edge = run_edge(("half_ppr", 12, 0))   # get-values' own pipeline.ts, the engine's twin
+        cls.edge = run_edge(("half_ppr", 12, 0), ROOT / "dist")   # get-values' own pipeline.ts, the engine's twin
 
     def test_matches_get_values_at_12_team_half_ppr(self):
         # An independent read-back: get-values (TypeScript) serves the same week and the same prior pair.
