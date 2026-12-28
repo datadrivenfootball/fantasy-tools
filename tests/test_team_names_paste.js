@@ -1,6 +1,7 @@
 // test_team_names_paste.js: JEG-2251 and JEG-2252. In a pasted league, a team called what a roster slot or an NFL team is
 // ("SF", "K", "Bench", "Special K") keeps its roster, and a priced player the player table lacks is never a team.
 // Run: node tests/test_team_names_paste.js
+// JEG-2261, JEG-2262: names that start with a number and very deep rosters are in test_defense_above_bench_paste.mjs.
 // Before: a slot's name was never a team's, even with the team's record beside it; "SF" as a slot label was read as a team; and
 // rosterparse.js knew the players of the published table only, so any other priced player's line could start a new team.
 // Rules held here: only a mark (a record, an "@handle", a heading, a table under it) makes a slot's name a team; a name in
@@ -110,6 +111,7 @@ test("a team with a priced player's name and no mark, where the other teams are 
   each(["a record beside it", "a record under it", "a manager", "a heading"], Object.keys(ROW), (h, r, msg) => LATE.forEach(him => [false, true].forEach(small => {
     if (small && r === "names only") return;   // a short list of names with no marks can be one roster
     read(without(h, r, {name: him.name, small}), `${him.name}: ${msg}; small ${small}`, {table: TABLE});
+    if (r === "slot, name" && !small) read(without(h, r, {name: him.name, small}), `${him.name}, no table: ${msg}`, {});   // the last player over his line is no team either
   })));
 });
 
