@@ -16,6 +16,11 @@ engine):
    The audit tools are checked against audit-pie.js / audit-source.js on the same inspection; the
    reference side of the audit is the diagnostics comparison in 1.
 
+Data (JEG-2272): all of it runs on a dist whose seven sources all serve the newest week with three weeks saved
+(tests/_current_sources.py), because a late or held chart in the day's data has no column to compare.
+test_late_and_held_sources_stay_out runs half 1 with two charts weeks late and a projection held, with most sources a
+week behind, and on the day's own data as it is.
+
 The page half (the live page's getPriorWeek, Compare rows and audit models against the edge runner) is
 tests/test_connector_analyses_page.py, which needs a browser.
 
@@ -41,13 +46,15 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pipelines"))
 
 from tests import _render_env  # noqa: E402
+from tests._current_sources import DETAIL, current_dist  # noqa: E402
 from tests._window_change import comparable_history  # noqa: E402
 from tests.test_week_history import _fixture_today  # noqa: E402
 
 RUNNER = ROOT / "tests" / "_edge_pipeline_runner.cjs"
 DRIVER = ROOT / "tests" / "node" / "connector_analyses_driver.mjs"
 NODE = ["node", "--experimental-strip-types", "--no-warnings"]
-HISTORY = ROOT / "dist" / "assets" / "history"
+DIST = ROOT / "dist"
+HISTORY = DIST / "assets" / "history"
 SENTINELS = ROOT / "tests" / "fixtures" / "get_values_pairing_sentinels.json"
 
 SETTINGS = [("ppr", 12, 0), ("half_ppr", 10, 1), ("standard", 14, 0)]
@@ -59,10 +66,10 @@ TOL = 1e-6
 
 
 def edited_history(tmp, edit):
-    """A copy of dist's week history with its index edited (JEG-1390 sentinels): fixture_built_at replaces the
+    """A copy of the built week history with its index edited (JEG-1390 sentinels): fixture_built_at replaces the
     build stamp; served_null sets that source's served week to null (no saved week matches what it serves)."""
     out = Path(tmp) / "history"
-    shutil.copytree(comparable_history(ROOT / "dist"), out)
+    shutil.copytree(comparable_history(current_dist(DIST)), out)
     index = json.loads((out / "index.json").read_text(encoding="utf-8"))
     if "fixture_built_at" in edit:
         index["fixture_built_at"] = edit["fixture_built_at"]
@@ -72,43 +79,51 @@ def edited_history(tmp, edit):
     return out
 
 
-def run_edge(setting, mutate=None, drop_entry=None, history=None):
+def data_day(dist):
+    return _fixture_today(json.loads((dist / DETAIL).read_text(encoding="utf-8")))
+
+
+def run_edge(setting, mutate=None, drop_entry=None, history=None, dist=None):
     """drop_entry: (week, source), that week's saved entry for that source left out of the history.
-    history: an edited_history() directory whose index replaces dist's. Both sides read two comparable weeks
-    (tests/_window_change.py): the blank of a recorded window change is tests.test_jeg2109_week17_cap's check."""
+    history: an edited_history() directory whose index replaces dist's. dist: default current_dist(DIST).
+    Both sides read two comparable weeks (tests/_window_change.py): the blank of a recorded window change is
+    tests.test_jeg2109_week17_cap's check."""
+    dist = dist or current_dist(DIST)
     scoring, teams, sf = setting
     args = NODE + [str(RUNNER), "--scoring", scoring, "--teams", str(teams), "--superflex", str(sf),
-                   "--dist", str(ROOT / "dist"), "--include", "series,prior,audit"]
+                   "--dist", str(dist), "--include", "series,prior,audit"]
     if mutate:
         args += ["--mutate", mutate]
-    args += ["--history-index", str(Path(history or comparable_history(ROOT / "dist")) / "index.json")]
+    args += ["--history-index", str(Path(history or comparable_history(dist)) / "index.json")]
     if drop_entry:
         args += ["--drop-entry", f"{drop_entry[0]}:{drop_entry[1]}"]
-    env = {**os.environ, "TRADE_VALUE_TODAY": _fixture_today()}
+    env = {**os.environ, "TRADE_VALUE_TODAY": data_day(dist)}
     out = subprocess.run(args, capture_output=True, text=True, timeout=120, env=env)
     if out.returncode != 0:
         raise RuntimeError(f"edge runner failed: {out.stderr}")
     return json.loads(out.stdout)
 
 
-def run_reference(setting, drop_entry=None, history=None):
+def run_reference(setting, drop_entry=None, history=None, dist=None):
     """The reference's page rows (Indexed tab), its prior week per series, and its diagnostics.
-    drop_entry, history: as run_edge's."""
+    drop_entry, history, dist: as run_edge's. A held source is priced but not shown, so it is left out here."""
     import value_reference as ref
-    today = date.fromisoformat(_fixture_today())
-    inp = ref.Inputs.load(today=today)
-    hist = ref.History(Path(history or comparable_history(ROOT / "dist")))
+    dist = dist or current_dist(DIST)
+    inp = ref.Inputs.load(dist / DETAIL, today=date.fromisoformat(data_day(dist)))
+    hist = ref.History(Path(history or comparable_history(dist)))
     if drop_entry:
         week, key = drop_entry
         del hist.week_doc(week)["sources"][key]
-    div = ref.load_divergence_exclusions(week=ref.freshness(inp)["current_week"])
+    # current_dist() takes the day's exclusions out, so the reference must not read them back from the repo.
+    div = ref.load_divergence_exclusions(week=ref.freshness(inp)["current_week"]) if dist == DIST else set()
     scoring, teams, sf = setting
     out = ref.compute(inp, {"scoring": scoring, "teams": teams, "superflex": sf}, views=("indexed",), hist=hist,
                       divergence_exclusions=div)
     s = ref.Setting(inp, scoring, teams, sf, hist=hist, divergence_exclusions=div)
     prior_rows = (s.prior_result() or {}).get("rows") or {}
     st = s.state()
-    rows = {str(k): {key: v.get(key) for key in SERIES} for k, v in out["views"]["indexed"].items()}
+    shown = [key for key in SERIES if key not in st["hidden"]]
+    rows = {str(k): {key: v.get(key) for key in shown} for k, v in out["views"]["indexed"].items()}
     prior = {}
     for key in DDF:
         entry = out["prior"]["indexed"][key]
@@ -121,7 +136,10 @@ def run_reference(setting, drop_entry=None, history=None):
         if key in DDF:
             continue
         field = "indexed" if key in CHARTS else "adjusted"
-        values = {str(k): r[field].get(key) for k, r in prior_rows.items() if r[field].get(key) is not None}
+        values = {str(k): r[field].get(key) for k, r in prior_rows.items()
+                  if key in shown and r[field].get(key) is not None}
+        if (hist.served(key) or {}).get("week") != week:
+            values = {}     # a source's own change is against the week before the one IT serves, so not in this view
         prior[key] = ({"available": True, "values": values, "currentWeek": week, "priorWeek": week - 1}
                       if values else {"available": False, "reason": "no prior week" if week is None
                                                   else f"not priced in Week {week - 1}"})
@@ -170,7 +188,8 @@ def block_errors(edge: dict, reference: dict) -> list[str]:
     elif prior["current_week"] != reference["week"] or prior["prior_week"] != reference["week"] - 1:
         errors.append(f"prior pair {prior['prior_week']}->{prior['current_week']}, reference week {reference['week']}")
     for key in SERIES:
-        got, want = prior["series"][key], reference["prior"][key]
+        # A source this week does not price or show has no entry in the block: nothing to compare, on both sides.
+        got, want = prior["series"].get(key, {"available": False}), reference["prior"][key]
         if got["available"] != want["available"]:
             errors.append(f"prior {key}: available {got['available']} vs {want['available']}")
             continue
@@ -182,8 +201,12 @@ def block_errors(edge: dict, reference: dict) -> list[str]:
     if sorted(diag["included"]) != sorted(want["included"]):
         errors.append(f"included {diag['included']} vs {want['included']}")
     for src, s in want["sources"].items():
+        if src not in diag["sources"]:      # left out of this week: right only when the reference lists nobody for it
+            if any(p["listed"] for p in s["positions"].values()):
+                errors.append(f"audit {src}: missing, the reference lists players")
+            continue
         for pos, p in s["positions"].items():
-            g = ((diag["sources"].get(src) or {}).get("positions") or {}).get(pos) or {}
+            g = (diag["sources"][src].get("positions") or {}).get(pos) or {}
             for f in ("listed", "starters", "rostered", "nEstimated"):
                 if g.get(f) != p[f]:
                     errors.append(f"audit {src} {pos} {f}: edge {g.get(f)}, reference {p[f]}")
@@ -218,6 +241,7 @@ class ConnectorAnalysesParity(unittest.TestCase):
         for setting, (edge, reference) in self.cases.items():
             with self.subTest(setting=setting):
                 self.assertGreater(len(edge["series"]), 500)
+                self.assertEqual(sorted(edge["prior"]["series"]), sorted(SERIES), "every source is compared")
                 self.assertTrue(edge["prior"]["available"], edge["prior"]["reason"])
                 self.assertGreater(len(edge["prior"]["series"]["ddf_value"]["values"]), 500)
                 errors = block_errors(edge, reference)
@@ -240,6 +264,31 @@ class ConnectorAnalysesParity(unittest.TestCase):
                     self.assertFalse(e["available"], src)
                 errors = tool_errors(out)
                 self.assertEqual(errors, [], f"{len(errors)} mismatches: {errors[:5]}")
+
+    def test_late_and_held_sources_stay_out(self):
+        out = ("usatoday", "cbs", "razzball")
+        behind = ("espn", "razzball", "usatoday", "cbs")
+        ahead = set(SERIES) - {*DDF, *behind}
+        for name, dist, shown, paired in (
+                ("two charts weeks late, a projection held", current_dist(DIST, {"usatoday": 3, "cbs": 3}, ("razzball",)),
+                 set(SERIES) - {*out}, set(SERIES) - {*out}),
+                ("most sources a week behind", current_dist(DIST, dict.fromkeys(behind, 1)), set(SERIES), set(SERIES) - ahead),
+                ("the day's own data", DIST, None, None)):
+            for setting in SETTINGS:
+                with self.subTest(data=name, setting=setting):
+                    edge, reference = run_edge(setting, dist=dist), run_reference(setting, dist=dist)
+                    errors = block_errors(edge, reference)
+                    self.assertEqual(errors, [], f"{len(errors)} mismatches: {errors[:10]}")
+                    if shown is None:
+                        continue
+                    prior = edge["prior"]["series"]
+                    self.assertEqual(set(prior), shown)
+                    self.assertEqual({key for key in prior if prior[key]["available"]}, paired)
+                    # The check is not blind to a source that should have stayed out: one shown anyway is an error.
+                    for key in set(SERIES) - paired:
+                        leaked = copy.deepcopy(edge)
+                        leaked["prior"]["series"][key] = leaked["prior"]["series"]["ddf_value"]
+                        self.assertIn(f"prior {key}: available True vs False", block_errors(leaked, reference))
 
     def test_unpaired_source_prior_pairs_on_included_set(self):
         # JEG-1029 review (P2): an included source with no Week N-1 snapshot. VP-1.2: I is the sources
