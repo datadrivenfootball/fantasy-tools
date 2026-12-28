@@ -1,8 +1,8 @@
 {
- "run_at": "2026-12-27T16:21:00+00:00",
+ "run_at": "2026-12-28T12:41:20+00:00",
  "season": 2026,
  "dry_run": false,
- "pulled_at": "2026-12-27T16:20:30+00:00",
+ "pulled_at": "2026-12-28T12:40:29+00:00",
  "played_weeks": [
   1,
   2,
@@ -18,7 +18,8 @@
   12,
   13,
   14,
-  15
+  15,
+  16
  ],
  "actual_weeks": [
   1,
@@ -39,14 +40,14 @@
   16
  ],
  "actuals": {
-  "rows_in": 6101,
-  "resolved": 6092,
+  "rows_in": 6339,
+  "resolved": 6328,
   "resolved_by": {
-   "espn_id->gsis_id": 884,
-   "espn_id->name": 669,
-   "name": 4539
+   "espn_id->gsis_id": 909,
+   "espn_id->name": 688,
+   "name": 4731
   },
-  "n_unresolved": 9,
+  "n_unresolved": 11,
   "unresolved": [
    {
     "espn_id": "4694237",
@@ -105,17 +106,31 @@
     "why": "name: inactive"
    },
    {
+    "espn_id": "4361100",
+    "name": "Jack Westover",
+    "pos": "RB",
+    "week": 16,
+    "why": "name: position_conflict"
+   },
+   {
     "espn_id": "4379769",
     "name": "Qadir Ismail",
     "pos": "TE",
     "week": 16,
     "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 16,
+    "why": "name: inactive"
    }
   ],
   "n_no_game": 0,
   "no_game": [],
-  "to_upsert": 3213,
-  "no_offensive_line_skipped": 1424,
+  "to_upsert": 3384,
+  "no_offensive_line_skipped": 1489,
   "comparison_with_existing": {
    "by_position": {
     "QB": {
@@ -270,30 +285,30 @@
    13,
    14,
    15,
-   16
+   16,
+   17
   ],
-  "rows_written": 0,
-  "unchanged_skipped": 25032,
-  "unresolved_rows": 7,
-  "no_game_skipped": 1227
+  "rows_written": 1908,
+  "unchanged_skipped": 24957,
+  "unresolved_rows": 9,
+  "no_game_skipped": 1260
  },
  "captures": {
   "target_weeks": [
-   16,
    17,
    18
   ],
-  "rows": 5796,
-  "unresolved_rows": 6,
+  "rows": 3864,
+  "unresolved_rows": 4,
   "source_week": 16,
-  "phase": "sunday",
+  "phase": "midweek",
   "written": 0,
   "note": "capture for this content week and phase already stored; first one wins"
  },
- "resolved_share": 0.9985,
+ "resolved_share": 0.9983,
  "written": {
-  "player_game_stats": 3213,
-  "projection_snapshots": 0
+  "player_game_stats": 3384,
+  "projection_snapshots": 1908
  },
  "warehouse": {
   "unresolved_rows": 6,
