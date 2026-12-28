@@ -172,6 +172,8 @@ def query(tables, table, params):
             rows = [r for r in rows if r.get(k) is not None]
         elif v.startswith("eq."):
             rows = [r for r in rows if str(r.get(k)) == v[3:]]
+        elif v.startswith("isdistinct."):  # like "not equal", but NULL is a value too
+            rows = [r for r in rows if r.get(k) is None or str(r[k]) != v[11:]]
         elif v.startswith("gte."):
             rows = [r for r in rows if str(r.get(k)) >= v[4:]]
         elif v.startswith("lt."):

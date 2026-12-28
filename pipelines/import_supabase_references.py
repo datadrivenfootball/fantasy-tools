@@ -577,7 +577,7 @@ def build_source_trade_values_snapshot(source: str) -> tuple[dict[str, Any], dic
     """The big three: public.source_trade_values, variant='as_published' only."""
     params = f"?select=*&source=eq.{source}&variant=eq.as_published" + final_week.stopped_chart_cap(source)
     params += latest_week_param("source_trade_values", params)
-    raw_rows = trade_value_reads.read_rows(lambda p: fetch_supabase_rows("source_trade_values", p), params)
+    raw_rows = trade_value_reads.newest_save_rows(lambda p: fetch_supabase_rows("source_trade_values", p), params)
 
     # ECR backstop: the SQL filter names the source, but even if it is widened
     # later, anything ECR-flavored is dropped here and can never be imported.
