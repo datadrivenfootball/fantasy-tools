@@ -204,6 +204,15 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   limit. Use `pipelines/lib/trade_value_reads.py`, which orders by scoring
   first so `source_trade_values_lookup_idx` (source, scoring, season, week,
   variant) answers. The `[sbclient-retry]` log line names the request.
+- PostgREST reuses one plan for every value, and a plain `qb_slots=eq.1` or
+  `bake_id=eq.X` makes that plan use `source_trade_values_bake_version_uidx`,
+  which walks the source's whole season per page (21,337 pages against 1,359;
+  the hourly vintage check timed out on it). Ask with `ONE_QB`, and for the
+  newest save with `newest_save_rows`: it looks the save up, reads only its
+  rows, and goes on to the one before while a save is unfinished. The importer
+  and the vintage check use it. The fidelity pulse and week history need the
+  older saves too and read them all. To judge a read, EXPLAIN the reused plan
+  (`explain (generic_plan)`), not only the one for fixed values.
 
 ## 8. Import health gates fixture updates
 

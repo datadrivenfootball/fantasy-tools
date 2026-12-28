@@ -386,7 +386,8 @@ class OneQbReaders(unittest.TestCase):
                     pass
         finally:
             vintage_mod._get_supabase_rows, vintage_mod._get_supabase_page = saved
-        self.assertTrue(seen and all("qb_slots=eq.1" in p for p in seen), seen)
+        # JEG-2047: source_trade_values gets it inside or=(), cbs_trade_values as before.
+        self.assertTrue(seen and all("or=(qb_slots.is.null,qb_slots.eq.1)" in p or "&qb_slots=eq.1" in p for p in seen), seen)
 
 
 # ---------------------------------------------------------------- 7. engine
