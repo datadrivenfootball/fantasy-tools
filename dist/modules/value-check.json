@@ -1,6 +1,6 @@
 {
  "schema": "value-check/2",
- "generated_at": "2026-12-28T20:01:34.006021+00:00",
+ "generated_at": "2026-12-28T21:54:45.531081+00:00",
  "reference_version": "value-reference-002/2",
  "pipeline_version": "value-pipeline/2",
  "tolerance": 0.05,
@@ -137,7 +137,7 @@
     "indexed": {
      "compared": 19175,
      "mismatches": 0,
-     "max_abs_diff": 5.684341886080802e-14
+     "max_abs_diff": 2.842170943040401e-14
     },
     "vorp": {
      "compared": 19175,
@@ -888,7 +888,7 @@
   "half_ppr/12/sf1": {
    "compared": 30367,
    "mismatches": 0,
-   "max_abs_diff": 3.552713678800501e-14,
+   "max_abs_diff": 2.842170943040401e-14,
    "series": {}
   },
   "half_ppr/14/sf1": {
@@ -912,7 +912,7 @@
   "ppr/12/sf1": {
    "compared": 30364,
    "mismatches": 0,
-   "max_abs_diff": 4.263256414560601e-14,
+   "max_abs_diff": 2.1316282072803006e-14,
    "series": {}
   },
   "ppr/14/sf1": {
@@ -966,12 +966,21 @@
    "week": 16
   },
   "cbsros": {
-   "reason": "fidelity: publisher_vs_stored",
+   "reason": "fidelity: scrape_validity",
    "week": 16,
    "root": "cbsros",
-   "stage": "publisher_vs_stored",
+   "stage": "scrape_validity",
    "identity": "2026-12-28@2026-12-28T15:26:30.295957Z",
-   "since": "2026-12-28T15:40:30.285085Z",
+   "since": "2026-12-28T21:40:30.788012Z",
+   "hold_level": "red"
+  },
+  "espn": {
+   "reason": "fidelity: publisher_vs_stored",
+   "week": 16,
+   "root": "espn",
+   "stage": "publisher_vs_stored",
+   "identity": "2026-12-28@2026-12-28T18:42:42.535218Z",
+   "since": "2026-12-28T21:40:30.788012Z",
    "hold_level": "amber"
   },
   "fantasypros": {
@@ -979,6 +988,15 @@
    "root": "fantasypros",
    "stage": "promote",
    "week": 16
+  },
+  "razzball": {
+   "reason": "fidelity: publisher_vs_stored",
+   "week": 16,
+   "root": "razzball",
+   "stage": "publisher_vs_stored",
+   "identity": "2026-12-27@2026-12-28T19:26:11.119461Z",
+   "since": "2026-12-28T21:40:30.788012Z",
+   "hold_level": "amber"
   },
   "usatoday": {
    "reason": "chain hold: failed at stage 'promote'",
@@ -994,8 +1012,8 @@
   "note": "Clean-room reference written from the methodology text only; it never holds a source. Disagreements are classified in docs/math-review-agenda.md MR-18.",
   "tolerance": 0.05,
   "values_compared": 87472,
-  "mismatches": 61564,
-  "agreement": 0.2961862081580392,
+  "mismatches": 61550,
+  "agreement": 0.2963462593744284,
   "by_series": {
    "indexed:espn": {
     "compared": 7728,
@@ -1027,9 +1045,9 @@
    },
    "indexed:fantasycalc": {
     "compared": 9204,
-    "mismatches": 8662,
+    "mismatches": 8648,
     "no_engine_row": 0,
-    "max_abs_diff": 9.39675075102025,
+    "max_abs_diff": 9.50718649982636,
     "cells_disagreeing": 12
    },
    "indexed:fantasypros": {
@@ -1313,10 +1331,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 767,
-    "mismatches": 730,
+    "mismatches": 729,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 3.3464369623782275,
+    "max_abs_diff": 3.1707811532180017,
     "examples": [
      {
       "player_key": 17,
@@ -2094,10 +2112,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 767,
-    "mismatches": 701,
+    "mismatches": 699,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 1.288269335830151,
+    "max_abs_diff": 1.0644452251629843,
     "examples": [
      {
       "player_key": 17,
@@ -2113,7 +2131,7 @@
      },
      {
       "player_key": 30,
-      "engine": 0.01520579719270718,
+      "engine": 0.01526969825209065,
       "spec": null,
       "kind": "presence"
      },
@@ -2875,10 +2893,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 767,
-    "mismatches": 689,
+    "mismatches": 681,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 0.8169438366977957,
+    "max_abs_diff": 0.5741579393736771,
     "examples": [
      {
       "player_key": 17,
@@ -2894,7 +2912,7 @@
      },
      {
       "player_key": 30,
-      "engine": 0.01825180298849105,
+      "engine": 0.018321117576611753,
       "spec": null,
       "kind": "presence"
      },
@@ -3659,7 +3677,7 @@
     "mismatches": 748,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 9.39675075102025,
+    "max_abs_diff": 9.50718649982636,
     "examples": [
      {
       "player_key": 17,
@@ -3675,13 +3693,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.02121162238705776,
+      "engine": 0.021243151436012683,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.02828216318274368,
+      "engine": 0.028324201914683576,
       "spec": null,
       "kind": "presence"
      },
@@ -4437,10 +4455,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 767,
-    "mismatches": 681,
+    "mismatches": 678,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 0.5735769473441081,
+    "max_abs_diff": 0.46564534562605076,
     "examples": [
      {
       "player_key": 17,
@@ -5218,10 +5236,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 767,
-    "mismatches": 700,
+    "mismatches": 701,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 1.1666847823812034,
+    "max_abs_diff": 1.2508759046546913,
     "examples": [
      {
       "player_key": 17,
@@ -5237,7 +5255,7 @@
      },
      {
       "player_key": 30,
-      "engine": 0.010142776204835455,
+      "engine": 0.010158901683148707,
       "spec": null,
       "kind": "presence"
      },
@@ -6002,7 +6020,7 @@
     "mismatches": 735,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 4.48135984215061,
+    "max_abs_diff": 4.577392269686861,
     "examples": [
      {
       "player_key": 17,
@@ -6018,7 +6036,7 @@
      },
      {
       "player_key": 30,
-      "engine": 0.012170474786264167,
+      "engine": 0.01218886827937588,
       "spec": null,
       "kind": "presence"
      },
@@ -6783,7 +6801,7 @@
     "mismatches": 728,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 3.127380619089408,
+    "max_abs_diff": 3.1326359472607237,
     "examples": [
      {
       "player_key": 17,
@@ -6799,13 +6817,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.014146318304772174,
+      "engine": 0.014147324879790622,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.02829263660954435,
+      "engine": 0.028294649759581243,
       "spec": null,
       "kind": "presence"
      },
@@ -7564,7 +7582,7 @@
     "mismatches": 720,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 2.0963931672496443,
+    "max_abs_diff": 2.0862363619427313,
     "examples": [
      {
       "player_key": 17,
@@ -8345,7 +8363,7 @@
     "mismatches": 748,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 9.20105077148169,
+    "max_abs_diff": 9.207732985415767,
     "examples": [
      {
       "player_key": 17,
@@ -9126,7 +9144,7 @@
     "mismatches": 740,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 6.760476190317405,
+    "max_abs_diff": 6.75430690819136,
     "examples": [
      {
       "player_key": 17,
@@ -9142,13 +9160,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.01819868435151391,
+      "engine": 0.01819691292670743,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.03033114058585652,
+      "engine": 0.030328188211179045,
       "spec": null,
       "kind": "presence"
      },
@@ -9904,10 +9922,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 767,
-    "mismatches": 742,
+    "mismatches": 741,
     "presence": 579,
     "no_engine_row": 0,
-    "max_abs_diff": 7.165445040477735,
+    "max_abs_diff": 7.103864608143823,
     "examples": [
      {
       "player_key": 17,
@@ -9923,13 +9941,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.021133118806810902,
+      "engine": 0.021115436829685925,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.03522186467801817,
+      "engine": 0.03519239471614321,
       "spec": null,
       "kind": "presence"
      },
