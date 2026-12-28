@@ -57,6 +57,7 @@ READ = """() => {
       versions: b.dataset.k === 'ddf' ? [...tables.find(t => t.innerText.includes('Version')).tBodies[0].rows].map(r => r.innerText) : [],
       mix: mix ? [...mix.tBodies[0].rows].map(r => [...r.cells].map(c => c.innerText)) : []}; });
   return out; }"""
+FINAL = "() => { const p = document.getElementById('finalNote'); return p.offsetParent === null ? null : p.innerText; }"
 TRACE = """names => names.map(n => {
   const o = [...document.querySelectorAll('#playerList option')].find(o => o.value.startsWith(n + ' ('));
   const i = document.querySelector('#playerSearch'); i.value = o.value; i.dispatchEvent(new Event('change'));
@@ -99,7 +100,7 @@ class ValueLogicStates(unittest.TestCase):
             raise _render_env.unavailable(f"playwright not installed: {error}")
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        cls.root, cls.data, cls.read, cls.trace = Path(tmp.name), {}, {}, {}
+        cls.root, cls.data, cls.read, cls.trace, cls.final = Path(tmp.name), {}, {}, {}, {}
         cls.week = newest_served_week(json.loads((DIST / INDEX).read_text(encoding="utf-8")))
         for state in STATES:
             cls.data[state] = cls.build(state)
@@ -115,6 +116,18 @@ class ValueLogicStates(unittest.TestCase):
                 frame.wait_for_selector("#prov p")
                 cls.read[state] = frame.evaluate(READ)
                 cls.trace[state] = frame.evaluate(TRACE, cls.players(state))
+                cls.final[state] = frame.evaluate(FINAL)
+            # JEG-2109: the same page once the values are final (when that is: tests/test_jeg2109_final_week.py).
+            pages = cls.root / "pages"
+            text, n = re.subn(r'"final":(null|\{[^}]*\})', '"final":{"week":17,"cutoff":"2027-01-01T01:15:00+00:00"}', (pages / "one.html").read_text(encoding="utf-8"))
+            assert n == 1
+            (pages / "final.html").write_text(text, encoding="utf-8")
+            (pages / "host-final.html").write_text((pages / "host-one.html").read_text(encoding="utf-8").replace("one.html", "final.html"),
+                                                   encoding="utf-8")
+            page.goto(f"{base.rstrip('/')}/host-final.html")
+            frame = page.wait_for_selector("iframe").content_frame()
+            frame.wait_for_selector("#prov p")
+            cls.final["final"] = frame.evaluate(FINAL)
             browser.close()
         assert not errors, errors
 
@@ -213,6 +226,14 @@ class ValueLogicStates(unittest.TestCase):
         self.assertEqual(data["vp"]["ddfBasis"], "projections" if self.on_projections(state) else "charts")
         self.assertEqual({k for k in data["vp"]["sources"] if k in CHARTS}, set(STATES[state][0]))
         self.assertEqual([h["key"] for h in data["hidden"]], [STATES[state][1]] if STATES[state][1] else [])
+
+    def test_the_final_sentence_shows_only_once_the_values_are_final(self):
+        shown = self.final.pop("final")
+        self.assertEqual(shown, "DDF Value is final for the season. It uses the projections saved before the first Week 17 kickoff "
+                                "(Thursday, December 31, 7:15 PM CT).")
+        for state in STATES:
+            if not self.data[state]["final"]:
+                self.assertIsNone(self.final[state], state)
 
     @each_state
     def test_every_projection_rate_shows_its_division(self, state, data, read):

@@ -10,8 +10,8 @@
     var f = location.pathname.split('/').pop() || 'index.html';
     return f.indexOf('.') < 0 ? f + '.html' : f;
   };
-  /* JEG-2109: lib/final_week.py's week and cutoff (rewritten at publish). Final = data built after it. */
-  var LAST_WEEK = 17, FINAL_AT = '2027-01-01T01:15:00Z';
+  /* JEG-2109: lib/final_week.py, set at publish. Final = data built after it. */
+  var LAST_WEEK = 17, FINAL_AT = '2027-01-01T01:15:00Z'; window.DDF.finalAt = FINAL_AT;
   window.DDF.weekLabel = function(week, builtAt){
     return (week === LAST_WEEK && new Date(builtAt) >= new Date(FINAL_AT) ? 'Final: ' : '') + 'Week ' + week;
   };
