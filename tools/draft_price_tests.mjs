@@ -2,7 +2,8 @@
 // docs/draft-tool/learnings/2026-12-29-jeg-2290-price-tests-plan.md.
 //
 //   node tools/draft_price_tests.mjs replay uso26|uso25|uso26espn|keeper   (one each, side by side; about a minute)
-//   node tools/draft_price_tests.mjs score                                 (prints the numbers)
+//   node tools/draft_price_tests.mjs score                                 (writes scores.json)
+//   node tools/draft_price_tests.mjs after                                 (checks added after the scores were seen)
 //
 // Reads data/private/jeg2290/auctions.json (draft_price_prep.mjs) and writes
 // beside it. Prints counts and averages only.
@@ -318,12 +319,46 @@ function startShares(rows, books) {
         SKILL.forEach(pos => { const L = mine.filter(r => r.pos === pos && p(r) > 0).sort((x, y) => p(y) - p(x)); L.slice(0, S[pos]).forEach(r => { r.starts += 1; }); if (pos !== "QB") flex.push(...L.slice(S[pos])); });
         flex.sort((x, y) => p(y) - p(x)).slice(0, S.FLEX).forEach(r => { r.starts += 1; });
       }
-      mine.forEach(r => { const c = r.teams.find(x => x.id === t).c; const id = c === 3 ? "to start" : "bench only"; ((by[id] ||= {})[r.pos] ||= []).push(r.starts / weeks); ((by[id].all ||= [])).push(r.starts / weeks); });
+      mine.forEach(r => { const c = (r.teams.find(x => x.id === t) || {}).c; if (c == null) return; const id = c === 3 ? "to start" : "bench only"; ((by[id] ||= {})[r.pos] ||= []).push(r.starts / weeks); ((by[id].all ||= [])).push(r.starts / weeks); });
     }
   }
   const show = o => Object.fromEntries(["all", ...SKILL].filter(p => o[p]).map(p => [p, [o[p].length, round(mean(o[p]))]]));
   const s = show(by["to start"]), b = show(by["bench only"]);
   return { toStart: s, benchOnly: b, ratio: Object.fromEntries(Object.keys(b).filter(p => s[p]).map(p => [p, round(b[p][1] / s[p][1])])), planned: CHANCE };
+}
+
+// Added after the scores were seen, so it explains them and decides nothing:
+// the same prices without live inflation (fixed at the draft's start), and
+// how far each seat gets through the squeeze's conditions.
+function afterwards(auctions) {
+  const steps = ["seats", "limit of $1+", "price over our limit", "a rival can pay past it", "exactly one can", "the rest stop at or under it", "we could use him", "money still covers the plan"];
+  const walk = (a, name) => {
+    const room = new Room(a), rows = [], funnel = steps.map(() => 0);
+    let at = null;
+    a.sales.forEach(s => {
+      const k = s.key;
+      if (!s.keeper && SKILL.includes(s.pos)) {
+        at ||= { ...room.state(null).c };
+        const pre = (map, f) => 1 + Math.max(0, (map[k] ?? 1) - 1) * f, m = pre(room.prices.market, at.market.factor), p = pre(room.prices.platform, at.platform.factor), r = room.row(k, null);
+        const now = v => room.clearing(k, (t, q) => v * (q.c === 3 ? 1 : 0.6));
+        rows.push({ auction: name, buyer: s.buyer, price: s.price, live: Math.max(1, r.clr), fixed: now((m + p) / 2), fixedLower: now(Math.min(m, p)), fixedConsensus: m, fixedSite: p, liveLower: now(Math.min(r.mkt, r.plt)) });
+        room.teams.filter(t => t.mb >= 1 && room.canRoster(t, s.pos)).forEach(t => {
+          const c = room.card(k, t.id), V = c.V, past = V.filter(v => v.mb > c.b).length;
+          const pass = [true, c.b >= 1, Math.min(c.r.mkt, c.r.plt) - 1 > c.b, past >= 1, past === 1, (V[1] ? V[1].mb : 0) + 1 <= c.b, room.role(t, k, true).c > 0, !!c.squeeze];
+          for (let i = 0; i < pass.length && pass[i]; i += 1) funnel[i] += 1;
+        });
+      }
+      room.sell(s);
+    });
+    return { rows, funnel };
+  };
+  const got = ["uso25", "uso26"].map(n => walk(auctions[n], n)), rows = got.flatMap(g => g.rows);
+  const deals = Array.from({ length: 20 }, (_, i) => walk(deal(auctions.keeper, 100 + i), "keeper"));
+  const F = ["live", "fixed", "fixedLower", "fixedConsensus", "fixedSite", "liveLower"], gap = (a, b) => x => Math.sqrt(mean(x.map(r => (r[a] - r.price) ** 2))) - Math.sqrt(mean(x.map(r => (r[b] - r.price) ** 2)));
+  return { rmseAndBias: Object.fromEntries(F.map(f => [f, { ...each(rows, x => [rmse(r => r[f])(x), bias(r => r[f])(x)]), keeper: [0, 1].map(i => round(mean(deals.map(d => [rmse, bias][i](r => r[f])(d.rows))))) }])),
+    "fixed minus live": { ...each(rows, x => round(gap("fixed", "live")(x))), ci: interval(rows, gap("fixed", "live")) },
+    "lower minus average, both fixed": { ...each(rows, x => round(gap("fixedLower", "fixed")(x))), ci: interval(rows, gap("fixedLower", "fixed")) },
+    squeeze: { steps, uso25: got[0].funnel, uso26: got[1].funnel, keeperAverage: steps.map((_, i) => round(mean(deals.map(d => d.funnel[i])), 1)) } };
 }
 
 function book22(rows) {
@@ -351,6 +386,8 @@ if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url
     out.book22 = book22(auctions.book22);
     fs.writeFileSync(path.join(DIR, "scores.json"), JSON.stringify(out, null, 1));
     console.log("scored", main.length, "sales; see data/private/jeg2290/scores.json");
-  } else throw new Error("replay <auction> or score");
+  } else if (cmd === "after") {
+    console.log(JSON.stringify(afterwards(auctions), null, 1));
+  } else throw new Error("replay <auction>, score or after");
 }
 export { deal, fit, interval, lifts, replay, scoreA, scoreB, scoreC, scoreD, scoreE, scoreF, squeezeCase };
