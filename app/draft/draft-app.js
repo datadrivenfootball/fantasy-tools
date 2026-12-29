@@ -1435,20 +1435,22 @@
   var auctionFrame = null;
   function drawSnakeFrame() {
     snakeScrollGrid();
-    var snake = isSnakeDraft(), brand = doc.querySelector(".brand small"), help = $("help");
+    var snake = isSnakeDraft(), brand = doc.querySelector(".brand small"), help = $("help"), soldTab = doc.querySelector(".tabs [data-view=sold]");
     if (snake === !!auctionFrame || !brand || !help) return;
     var keys = help.querySelector(".keys"), note = help.querySelector("p");
     if (!snake) {
       doc.title = auctionFrame.title; brand.textContent = auctionFrame.brand; keys.innerHTML = auctionFrame.keys; note.textContent = auctionFrame.note;
+      if (soldTab) soldTab.textContent = "Sold";
       auctionFrame = null;
       return;
     }
     auctionFrame = { title: doc.title, brand: brand.textContent, keys: keys.innerHTML, note: note.textContent };
     doc.title = "DDF · Snake draft"; brand.textContent = "SNAKE DRAFT";
+    if (soldTab) soldTab.textContent = "Drafted";
     keys.innerHTML = [["<kbd>↑</kbd> <kbd>↓</kbd>", "Move through players (<kbd>PgUp</kbd> <kbd>PgDn</kbd> by ten)"],
       ["<kbd>/</kbd>", "Search by name; <kbd>Enter</kbd> selects the first match, <kbd>Esc</kbd> clears"],
       ["<kbd>Enter</kbd>", "Pick the selected player for the team on the clock"], ["<kbd>U</kbd>", "Undo the last pick"],
-      ["<kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>L</kbd>", "Board, Values, My roster, Sold log, Setup (league)"], ["<kbd>?</kbd>", "This help"]]
+      ["<kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>L</kbd>", "Board, Values, My roster, Drafted, Setup (league)"], ["<kbd>?</kbd>", "This help"]]
       .map(function (k) { return "<span>" + k[0] + "</span><span>" + k[1] + "</span>"; }).join("");
     note.textContent = "Every pick goes to the team on the clock. Set the order in Setup.";
   }
