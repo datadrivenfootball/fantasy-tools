@@ -31,8 +31,8 @@ export function walk(auction, id, { cost, top, site = "platform" }) {
     const has = SOURCES.filter(x => m0[x][k] != null), use = has.length ? has : SOURCES;
     RULES.forEach(rule => {
       const f = Object.fromEntries(SOURCES.map(x => [x, pricer(rule, st, m0[x], { held: held[x], cost: cost[x], published: pub[x].map })]));
-      // As the engine: the average, or the one source that has him.
-      const v = mean(use.map(x => f[x](k) ?? 1));
+      // As the engine: the average, or the one source that has a price for him now.
+      const got = use.map(x => f[x](k)).filter(v => v != null), v = got.length ? mean(got) : 1;
       row[rule] = Math.max(1, r.clearing(k, (t, q) => v * (q.c === 3 ? 1 : 0.6)));
       if (rule === "D") row.add = mean(use.map(x => f[x].add));
       const left = money(st, m0.market), sum = st.available.map(x => (f.market(x) ?? 1) - 1).sort((a, b) => b - a).slice(0, left.openValuedSlots).reduce((t, x) => t + x, 0);
