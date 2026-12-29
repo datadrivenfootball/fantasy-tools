@@ -142,6 +142,10 @@ class TestBuildRows(unittest.TestCase):
         result = node_eval("DraftSold._surplus(30, 15)")
         self.assertEqual(result, "+$15")
 
+    def test_surplus_that_rounds_to_zero_has_no_sign(self):
+        self.assertEqual(node_eval("DraftSold._surplus(9.4, 9)"), "$0")
+        self.assertEqual(node_eval("DraftSold._surplus(8.6, 9)"), "$0")
+
     def test_surplus_function_negative(self):
         result = node_eval("DraftSold._surplus(10, 20)")
         self.assertEqual(result, "\u2212$10")
@@ -366,13 +370,12 @@ class TestSoldHtmlContent(unittest.TestCase):
         )
 
     def test_auction_table_has_header_columns(self):
-        """Auction headers: Price, ours, market, platform (Vs prefix collapses at phone via .wide span)."""
+        """Auction headers: Price, ours, market, platform ("Vs" sits on its own line on a phone)."""
         state = auction_state([["P1", 0, 15]])
         html = self.html(state, model())
         self.assertIn("Price", html)
-        self.assertIn("ours", html)
-        self.assertIn("market", html)
-        self.assertIn("platform", html)
+        for name in ("ours", "market", "platform"):
+            self.assertIn('<span class="sold-vs">Vs </span>' + name, html)
 
     def test_snake_table_has_vs_rank_column(self):
         """Without ADP fmt, snake shows 'Vs rank' column."""

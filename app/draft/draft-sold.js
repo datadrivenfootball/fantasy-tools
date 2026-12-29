@@ -23,13 +23,14 @@
   function surplus(value, price) {
     if (value == null || !isFinite(value) || price == null || !isFinite(price)) return "\u2013";
     var d = Math.round(value - price);
-    return (d >= 0 ? "+$" : "\u2212$") + Math.abs(d);
+    return d === 0 ? "$0" : (d > 0 ? "+$" : "\u2212$") + Math.abs(d);
   }
 
   // CSS class for a surplus: positive = sold for less than value = good = "up".
   function surplusClass(value, price) {
     if (value == null || !isFinite(value) || price == null || !isFinite(price)) return "";
-    return value - price >= 0 ? "up" : "dn";
+    var d = Math.round(value - price);
+    return d > 0 ? "up" : d < 0 ? "dn" : "";
   }
 
   // "round.pick" label for a 1-based overall pick n with t teams.
@@ -207,7 +208,7 @@
             h += "<tr>" +
               "<td class=\"num\">" + esc(r.label) + "</td>" +
               "<td class=\"nm\"><b>" + esc(r.name) + "</b> <span class=\"pos\">" + esc(r.pos) + "</span>" +
-              "<span class=\"small muted sold-team-inline\"> \u00b7 " + esc(r.teamName) + "</span></td>" +
+              "<span class=\"small muted sold-team-inline\">" + esc(r.teamName) + "</span></td>" +
               "<td class=\"r sold-buyer-col\">" + esc(r.teamName) + "</td>" +
               "<td class=\"r num\">" + rankVal + "</td>" +
               "<td class=\"r num" + (vsClass ? " " + vsClass : "") + "\">" + vsVal + "</td>" +
@@ -215,13 +216,13 @@
           });
         }
       } else {
-        // Auction: "Vs ours" etc. — prefix collapses at phone via .wide span.
+        // Auction: "Vs ours" etc. — "Vs" goes on its own line on a phone (.sold-vs).
         h += "<thead><tr><th>#</th><th>Player</th>" +
           "<th class=\"r sold-buyer-col\">Bought by</th>" +
           "<th class=\"r\">Price</th>" +
-          "<th class=\"r\"><span class=\"wide\">Vs\u00a0</span>ours</th>" +
-          "<th class=\"r\"><span class=\"wide\">Vs\u00a0</span>market</th>" +
-          "<th class=\"r\"><span class=\"wide\">Vs\u00a0</span>platform</th>" +
+          "<th class=\"r\"><span class=\"sold-vs\">Vs </span>ours</th>" +
+          "<th class=\"r\"><span class=\"sold-vs\">Vs </span>market</th>" +
+          "<th class=\"r\"><span class=\"sold-vs\">Vs </span>platform</th>" +
           "</tr></thead><tbody>";
         if (!visible.length) {
           h += '<tr><td colspan="7" class="muted" id="sold-no-match">No ' + (pos !== "ALL" ? pos + " " : "") + "sales match.</td></tr>";
@@ -233,7 +234,7 @@
             h += "<tr>" +
               "<td class=\"num\">" + esc(r.label) + "</td>" +
               "<td class=\"nm\"><b>" + esc(r.name) + "</b> <span class=\"pos\">" + esc(r.pos) + "</span>" +
-              "<span class=\"small muted sold-team-inline\"> \u00b7 " + esc(r.teamName) + "</span></td>" +
+              "<span class=\"small muted sold-team-inline\">" + esc(r.teamName) + "</span></td>" +
               "<td class=\"r sold-buyer-col\">" + esc(r.teamName) + "</td>" +
               "<td class=\"r num\">" + (r.price != null ? "$" + r.price : "\u2013") + "</td>" +
               "<td class=\"r num" + (oursClass ? " " + oursClass : "") + "\">" + surplus(r.ours, r.price) + "</td>" +
