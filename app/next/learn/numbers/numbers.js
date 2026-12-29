@@ -681,11 +681,13 @@
     var own = rows.map(function (r) { var m = LE().fillMethods(snap, r.src, ALL_POS); return m && m.curve ? label(r.src) + ' ' + m.curve : null; }).filter(Boolean);
     return own.length ? ' This week ' + own.join(', ') + ' came from the chart’s own values; the rest from the other charts.' : ' This week every one came from the other charts.';
   }
+  /* R4-OP-03: why a rate's single formula comes out close to, not equal to, the rate shown. */
   function rateNote(w) {
     return w.allocations > 1
       ? 'Averaged rate = Σ allocation weight × that allocation’s rate, over the ' + w.allocations + ' league allocations the seat counts produce; the ≈ figure divides the averaged budget by the averaged total, so it is close to the averaged rate, not equal; see Full value logic §5'
       : 'One league allocation at these settings, so the formula gives the rate shown';
   }
+  /* R4-OP-06: an engine hold reason in plain words; an unknown code is shown as it is. */
   var HOLD_WORDS = {
     'fidelity: scrape_validity': 'its latest scrape failed validation',
     'fidelity: freshness': 'the publisher has a newer week than the chart shows',
@@ -697,9 +699,7 @@
   function statusNote(status, chart) {
     var out = chart || onProj() ? 'DDF Value' : 'DDF Value · projections';
     if (!/^held:\s*/.test(status)) return ' Left out of ' + out + ' this week: ' + status + '.';
-    var vp = snap.inspection && snap.inspection.valuePipeline;
-    var end = chart ? 'the DDF weights and the pie.' : vp && vp.ddfSplit === 'charts' ? 'the league allocation and the projections\u2019 own weights.' : 'the league allocation and the DDF weights.';
-    return ' Held this week (' + holdWords(status) + '): left out of ' + out + ', but still counted in ' + end;
+    return ' Held this week (' + holdWords(status) + '): left out of ' + out + ', but still counted in the league allocation and the DDF weights.';
   }
   function partsNote() {
     return 'The parts and rates shown are the engine’s parts at the averaged rates: it runs each league allocation the seat counts can produce and restates each part at the averaged rate, so one allocation’s formula (the ≈ figures) gives a close but not identical number. ' +

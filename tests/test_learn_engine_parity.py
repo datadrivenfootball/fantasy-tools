@@ -412,7 +412,7 @@ class LearnEngineParity(unittest.TestCase):
     def test_round4_notes(self):
         """R4-OP-03 (superflex: the trace says the ≈ rate is not the averaged rate and why), R4-OP-06 (a held source's
         note in plain words: a held projection is left out of DDF Value · projections, a held chart out of DDF Value,
-        both still counted in the allocation and the weights) and R4-OP-01 (glossary Bench weight is not the bench
+        each still counted in what its kind feeds, JEG-2263) and R4-OP-01 (glossary Bench weight is not the bench
         share of the pie). The test holds one projection and one chart itself (scrape_hold), so the held path is checked
         whatever the fidelity pulse held that day (2026-11-22: FantasyCalc held, a chart, turned the projection-only
         wording red; with nothing held the note loop checked nothing)."""
@@ -422,10 +422,11 @@ class LearnEngineParity(unittest.TestCase):
         self.assertNotIn("averaged over the allocations:", trace)
         self.assertEqual(sorted(snap["held"]), sorted([HELD_PROJECTION, HELD_CHART]),
                          "the engine does not report the test's holds; the note checks would prove nothing")
-        for src, out in ((HELD_PROJECTION, "DDF Value · projections"), (HELD_CHART, "DDF Value")):
+        for src, out, still in ((HELD_PROJECTION, "DDF Value · projections", "the league allocation and the projections’ own weights."),
+                                (HELD_CHART, "DDF Value", "the DDF weights and the pie.")):
             self.assertNotIn("held: fidelity", notes[src], src)
             self.assertIn(f"Held this week (its latest scrape failed validation): left out of {out}, but still "
-                          "counted in the league allocation and the DDF weights.", notes[src], src)
+                          f"counted in {still}", notes[src], src)
         for src in set(SOURCES) - {HELD_PROJECTION, HELD_CHART}:
             self.assertNotIn("Held this week", notes[src], src)
         self.assertIn("It is not the bench share of the pie shown on Full value logic", gloss)
