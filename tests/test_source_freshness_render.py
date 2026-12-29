@@ -306,9 +306,7 @@ class SourceFreshnessTest(unittest.TestCase):
     def test_red_held_source_excluded_changes_result(self):
         """JEG-2278 case 3: a red-equivalent hold excludes a source from the eligible count.
         Without exclusion: 2 of 4 (=half) → stay on 16 → no sentence.
-        With exclusion (chain-held cbs, usatoday, fantasypros): 2 of 4 → 2/4 at half → old week. Wait—
-        Hold 5 sources as red-equivalent to leave 2 eligible: espn+cbsros on 17 = 2/2 → shows 17 → razzball gets sentence."""
-        # 5 red-held chart sources → eligible: espn=17, cbsros=17, razzball=16
+        All four charts red-held: 2 of 3 on Week 17, so the site shows 17 and Razzball gets the sentence."""
         body = status({"espn": 17, "cbsros": 17, "razzball": 16,
                        "cbs": 16, "usatoday": 16, "fantasypros": 16, "fantasycalc": 16},
                       held=("cbs", "usatoday", "fantasypros", "fantasycalc"), expected=17)
@@ -328,15 +326,16 @@ class SourceFreshnessTest(unittest.TestCase):
         body = status({"espn": 17, "cbsros": 17, "cbs": 17, "usatoday": 17,
                        "razzball": 16, "fantasycalc": 16, "fantasypros": 16},
                       held=("cbsros",), expected=17)
-        for severity, detail, says_so in (
+        for severity, reason, says_so in (
             ("red", "chain hold", False),                # not fidelity: → excluded → 3/6=half → no sentence
+            ("red", "fidelity: scrape_validity", False),  # CBS, 2026-12-29: a red fidelity hold is excluded too
             ("amber", "fidelity: scrape_validity", True) # amber fidelity → included → 4/7 → sentence
         ):
-            body["held_detail"]["cbsros"] = {"week": 17, "hold_severity": severity, "detail": detail}
+            body["held_detail"]["cbsros"] = {"week": 17, "hold_severity": severity, "reason": reason}
             page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
             text = page.locator('.fresh-item[data-source="razzball"]').inner_text()
             self.assertEqual("Not in DDF Value right now." in text, says_so,
-                             f"severity={severity} detail={detail!r}")
+                             f"severity={severity} reason={reason!r}")
 
     def test_final_proj_sources_still_count_in_week_state(self):
         """JEG-2278 case 3: after kickoff ESPN/CBS (chart) are final; engine still counts ESPN in week state.
@@ -360,7 +359,8 @@ class SourceFreshnessTest(unittest.TestCase):
         # cbs/usatoday/fantasypros: amber fidelity holds → NOT red-equiv → included in eligible
         for src in ("cbs", "usatoday", "fantasypros"):
             body["held_detail"][src] = {"week": 17, "hold_severity": "amber",
-                                        "detail": "fidelity: scrape_validity"}
+                                        "reason": "fidelity: publisher_vs_stored",
+                                        "detail": "1659/1659 values match exactly"}
         # fantasycalc: amber chain hold (has stage, not fidelity: prefix) → red-equiv → excluded
         body["held_detail"]["fantasycalc"] = {"week": 17, "hold_severity": "amber",
                                               "stage": "comparison", "detail": "chain: stale"}

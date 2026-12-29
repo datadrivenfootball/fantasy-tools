@@ -24,9 +24,9 @@ behind the site's shown week now get "Not in DDF Value right now." The shown wee
 the engine's weekState rule: newer week is used when `>half` of ALL eligible sources serve
 it (not projections only); otherwise the page is still on the older week and no sentence is added.
 
-A source is red-equivalent (excluded from the eligible count) when it is in the held list
-and its `hold_severity` detail does NOT start with `fidelity:`. Amber-fidelity holds keep
-the source eligible (matching value_reference.py's section_hold_level rule). Final sources
+A held source leaves the count unless its hold is amber and its `reason` starts with
+`fidelity:` (the engine's rule: an amber accuracy label keeps the source in DDF Value, every
+other hold takes it out). Final sources
 are included; in practice final chart sources also carry a red hold, so they leave through that.
 
 `summarize()` now emits `iH` (source is in the held list regardless of freshness) and
