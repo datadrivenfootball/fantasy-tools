@@ -15,6 +15,7 @@
   <nav class="tabs" aria-label="Draft tool screens">
     <button type="button" data-view="board" aria-pressed="true">Board</button>
     <button type="button" data-view="roster" aria-pressed="false">My roster</button>
+    <button type="button" data-view="sold" aria-pressed="false">Sold</button>
     <div class="tabs-setup" role="group" aria-label="Draft setup">
       <button type="button" data-view="setup" aria-pressed="false">Setup</button>
       <button type="button" data-view="values" aria-pressed="false">Values</button>
@@ -40,7 +41,7 @@
     <span><kbd>0</kbd>-<kbd>9</kbd>, <kbd>Backspace</kbd></span><span>Type the sale price (digits update the Sold for field)</span>
     <span><kbd>Enter</kbd> in Sold for</span><span>Move focus to Sold to; <kbd>Enter</kbd> in Sold to saves the sale</span>
     <span><kbd>U</kbd></span><span>Undo the last sale</span>
-    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Setup (league)</span>
+    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Sold, Setup (league)</span>
     <span><kbd>?</kbd></span><span>This help</span>
   </div>
   <p class="small muted">Bid to is what this player is worth to your roster as it stands. Should sell is the price rivals are likely to push to. Use Nominate buttons on the board or type in "Who is nominated" to select a player.</p>
@@ -61,6 +62,7 @@
 <script src="draft-flags.js"></script>
 <script src="draft-nominations.js"></script>
 <script src="draft-card.js"></script>
+<script src="draft-sold.js"></script>
 <script src="draft-app.js"></script>
 <script>DraftApp.init();</script>
 </body>
