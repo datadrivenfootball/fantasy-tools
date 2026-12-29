@@ -23,7 +23,8 @@ can-be-wrong world. Planner: passes the first part, fails the second, so it fail
 
 **Which version is "the planner"?** The ticket quotes 241.1 vs 225.6, which was the half-bench version (2026-11-28). Later that
 day the prototype moved to full bench value, and that is the code that exists. Commit f70c07495 named full bench the main test
-and half bench a second look before any full run, so half bench is reported beside the verdict and does not change it.
+and half bench a second look before any full run (a 4-draft smoke test of each had run, and half bench looked better in it). So
+half bench is reported beside the verdict and does not change it. The choice of main version was the builder's, not the ticket's.
 
 ## What to remember
 
