@@ -1965,9 +1965,9 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var cutoff = e.stale_after ? Date.parse(e.stale_after) : NaN;
       var stale = finalWeek === null && !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
       var isHeld = finalWeek === null && held.indexOf(k) >= 0 && !fresh;
-      /* JEG-2139, JEG-2277: the new week arrived and a chain stage held it back. Not so for a hold on the week shown (no
-         stage), nor when nothing newer was published (STALE_VINTAGE, MISSED_WINDOW). */
-      var d = detail[k] || {}, newWeekHeld = isHeld && Boolean(d.stage) && !/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail || '');
+      /* JEG-2139/2277: stage hold=new week. Not so without stage, STALE_VINTAGE/MISSED_WINDOW, or (JEG-2278) content_week<=served. */
+      var d=detail[k]||{},cvW=((status.source_vintages||{})[k]||{}).content_week;
+      var newWeekHeld=isHeld&&Boolean(d.stage)&&!/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail||'')&&(cvW==null||cvW>served);
       var reason = '';
       if(fresh) reason = '';
       else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + (ORDER.indexOf(k) < 4 /* a chart */ ? '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.'

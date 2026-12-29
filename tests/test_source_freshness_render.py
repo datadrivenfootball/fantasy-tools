@@ -237,5 +237,52 @@ class SourceFreshnessTest(unittest.TestCase):
         self.assertIn("Stale", self.open("freshness", stray).locator('.fresh-item[data-source="usatoday"] .fresh-chip').inner_text())
 
 
+    def test_new_week_held_requires_content_week_proof(self):
+        """JEG-2278 case 1: a chain stage hold only says 'Week N arrived' when source_vintages[k].content_week > served.
+        Uses a real past fixture shape: stage='promote' but content_week == served (no proof a newer week arrived)."""
+        body = {**status({"fantasycalc": 10}, held=["fantasycalc"], expected=11),
+                "held_detail": {"fantasycalc": {"stage": "validate", "detail": "fantasycalc-full-12-section: too few rows",
+                                                "hold_severity": "red"}},
+                "source_vintages": {"fantasycalc": {"content_week": 10, "health_status": "ok", "lagging_one_week": False}}}
+        page = self.open("freshness", body)
+        item = page.locator('.fresh-item[data-source="fantasycalc"]')
+        self.assertNotIn("arrived", item.inner_text())
+        self.assertIn("Not yet published for Week 11.", item.inner_text())
+        # With content_week > served, the stage holds and "arrived" should appear.
+        body2 = dict(body)
+        body2["source_vintages"] = {"fantasycalc": {"content_week": 11, "health_status": "ok", "lagging_one_week": False}}
+        page2 = self.open("freshness", body2)
+        self.assertIn("arrived", page2.locator('.fresh-item[data-source="fantasycalc"]').inner_text())
+
+    def test_proj_behind_on_projections_basis_says_not_in_ddf_value(self):
+        """JEG-2278 case 3: a projection source behind the shown week gets 'Not in DDF Value right now.'
+        when DDF Value is on projections mode and >half the projection sources are on the newer week."""
+        # razzball on week 16, espn and cbsros on week 17 → majority on 17 → razzball is missing
+        body = status({"razzball": 16}, expected=17)
+        page = self.open("freshness", body)
+        # Route grid.json to return projections basis
+        page.route("**/answers/data/grid.json",
+                   lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}'))
+        page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        rz = page.locator('.fresh-item[data-source="razzball"]')
+        self.assertIn("Not in DDF Value right now.", rz.inner_text())
+        # espn is on week 17 (majority week), so it should NOT get the sentence
+        self.assertNotIn("Not in DDF Value right now.",
+                         page.locator('.fresh-item[data-source="espn"]').inner_text())
+
+    def test_proj_behind_when_site_on_old_week_no_not_in_ddf(self):
+        """JEG-2278 case 3: when the site is still showing the older week (<=half projections on newer),
+        do NOT show 'Not in DDF Value right now.' for a lagging projection source."""
+        # only cbsros on week 17, espn and razzball on 16 → majority still on 16
+        body = status({"cbsros": 17, "espn": 16, "razzball": 16}, expected=17)
+        page = self.open("freshness", body)
+        page.route("**/answers/data/grid.json",
+                   lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}'))
+        page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        for src in ("espn", "razzball"):
+            self.assertNotIn("Not in DDF Value right now.",
+                             page.locator(f'.fresh-item[data-source="{src}"]').inner_text())
+
+
 if __name__ == "__main__":
     unittest.main()
