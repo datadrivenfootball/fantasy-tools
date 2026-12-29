@@ -49,8 +49,8 @@ A source that loses its date fails the check inside those dates ("content date m
 
 Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary, content age, ESPN comparison, ADP dates).
 
-This tool runs by hand and records nothing, so the monitor does not yet prove that the pull ran. A daily check is
-proposed, not applied: `supabase/migrations/draft_pull_check_20261226.sql` (JEG-1603).
+This tool runs by hand and records nothing. The monitor proves the pull ran with its own check, `draft_pull`, daily at
+11:45 UTC: `supabase/migrations/draft_pull_check_20261226.sql` (JEG-1603, applied 2026-12-29). A miss is a warning.
 
 ## The pull components
 

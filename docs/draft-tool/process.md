@@ -39,7 +39,8 @@ fixes and backtests.
 
 - **One lead session** grooms Linear, starts builders, reviews, merges, checks
   pull health and writes the digest. A scheduled task on the Mac wakes the
-  lead every 4 hours. The lead rotates at about 200k context: first it writes
+  lead every 4 hours until 2027-01-14, then weekly until June 1, then daily
+  (Jeremy, 2026-12-29). The lead rotates at about 200k context: first it writes
   a handoff on JEG-1667, the draft parent ticket (state, open PRs, next
   step, pending decisions), then it ends.
 - **Up to three builders** run at once as cloud sessions, each owning one

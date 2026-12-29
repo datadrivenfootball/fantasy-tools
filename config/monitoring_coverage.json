@@ -88,7 +88,10 @@
   ],
   "pg_cron_sql_jobs": [
     {"jobname": "cron-retention-30d", "check_id": "pgcron_retention"},
-    {"jobname": "weekly-fantasypros-daily-check", "check_id": "weekly_fantasypros_pull"}
+    {"jobname": "weekly-fantasypros-daily-check", "check_id": "weekly_fantasypros_pull"},
+    {"jobname": "draft-pull-daily", "check_id": "draft_pull"},
+    {"jobname": "draft-pull-weekly", "check_id": "draft_pull"},
+    {"jobname": "draft-pull-check", "check_id": "draft_pull"}
   ],
   "unmonitored_workflows": {
     "chain-run-feedback.yml": "event-driven workflow_run latency attribution for completed rebuild-chain runs; writes an Actions summary and artifact, not a scheduled producer or monitored-check recorder; no cadence to miss",
