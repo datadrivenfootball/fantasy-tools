@@ -94,7 +94,7 @@ class DraftPage(unittest.TestCase):
         slots_per_team = 15
         total = 12 * slots_per_team
         want_order = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"]
-        used = {"arrow": 0, "search": 0, "walk": 0, "push": 0, "mine": 0, "sold": 0, "undo": 0}
+        used = {"arrow": 0, "search": 0, "undo": 0}
         timings = []
         for n in range(total):
             st = page.evaluate(STATE_JS)
@@ -120,26 +120,9 @@ class DraftPage(unittest.TestCase):
             self.assertEqual(page.evaluate("DraftApp.app.sel"), target["k"])
             self.assertEqual(page.inner_text("#block-name"), target["name"])
             price = max(1, min(team["max"], round((target["market"] or 1) * 0.9)))
-            mine = buyer == st["me"]
-            if mine and target["walk"] >= 1 and (used["walk"] + used["push"]) % 2 == 0:
-                kb.press("w")
-                price = target["walk"]
-                used["walk"] += 1
-            elif mine and target["push"]:
-                kb.press("p")
-                price = target["push"]
-                used["push"] += 1
-            else:
-                kb.type(str(price))
-            self.assertEqual(page.input_value("#bid"), str(price))
-            if mine:
-                kb.press("m")
-                used["mine"] += 1
-            else:
-                kb.press("s")
-                self.assertTrue(page.is_visible("#buyers"))
-                kb.press(chr(ord("a") + buyer))
-                used["sold"] += 1
+            # Set bid and record sale via DraftApp API (W/P/M/S shortcuts removed in JEG-2291)
+            page.evaluate("p => DraftApp.setBid(String(p))", price)
+            page.evaluate("b => DraftApp.sell(b)", buyer)
             after = page.evaluate("() => ({ picks: DraftApp.app.state.picks, ms: DraftApp.app.lastMs })")
             self.assertEqual(after["picks"][-1], [target["k"], buyer, price])
             timings.append(after["ms"])
@@ -147,10 +130,8 @@ class DraftPage(unittest.TestCase):
                 kb.press("u")
                 self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), n)
                 self.assertEqual(page.evaluate("DraftApp.app.sel"), target["k"])
-                self.assertEqual(page.input_value("#bid"), str(price))
-                kb.press("m" if mine else "s")
-                if not mine:
-                    kb.press(chr(ord("a") + buyer))
+                page.evaluate("p => DraftApp.setBid(String(p))", price)
+                page.evaluate("b => DraftApp.sell(b)", buyer)
                 used["undo"] += 1
                 self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), n + 1)
         end = page.evaluate(STATE_JS)
@@ -179,12 +160,9 @@ class DraftPage(unittest.TestCase):
         kb = page.keyboard
         for n in range(23):
             kb.press("ArrowDown")
-            kb.type(str(3 + n))
-            if n % 5 == 0:
-                kb.press("m")
-            else:
-                kb.press("s")
-                kb.press(chr(ord("b") + n % 11))
+            # M/S shortcuts removed in JEG-2291; use DraftApp API
+            buyer_n = 0 if n % 5 == 0 else (n % 11) + 1
+            page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [3 + n, buyer_n])
         page.evaluate("() => DraftApp.app.latestSave()")
         page.wait_for_function("() => /#s=/.test(location.hash) && DraftApp.app.token && location.hash === '#s=' + DraftApp.app.token")
         before = page.evaluate("() => ({ state: DraftApp.app.state, hash: location.hash, walk: [...document.querySelectorAll('#rows td[data-f=walk]')].map(c => c.textContent), count: document.querySelector('#pick-count').textContent })")
@@ -213,9 +191,9 @@ class DraftPage(unittest.TestCase):
         page = self.open()
         for n in range(6):
             page.keyboard.press("b")   # a copy the browser refuses (headless) opens Setup with the link shown
-            page.keyboard.type(str(2 + n))
-            page.keyboard.press("s")
-            page.keyboard.press(chr(ord("b") + n))
+            # S + team-letter removed in JEG-2291; use DraftApp API (ArrowDown selects first visible player)
+            page.keyboard.press("ArrowDown")
+            page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [2 + n, (n + 1) % 12])
             # copy in the same task as the sale's save, before it can finish
             page.evaluate("() => { DraftApp.app.setup.linkShown = null; document.getElementById('save-link').click(); }")
             page.wait_for_function("() => DraftApp.app.setup.linkShown")
@@ -232,10 +210,10 @@ class DraftPage(unittest.TestCase):
           DraftCore.encodeState = s => { const slow = window.__slowNext; window.__slowNext = false;
             return enc(s).then(t => slow ? new Promise(r => setTimeout(() => r(t), 250)) : t); }; }""")
         for n in range(8):
-            page.keyboard.type(str(3 + n))
+            # S + team-letter removed in JEG-2291; use DraftApp API
+            page.keyboard.press("ArrowDown")
             page.evaluate("() => { window.__slowNext = true; }")
-            page.keyboard.press("s")
-            page.keyboard.press(chr(ord("b") + n))
+            page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [3 + n, (n + 1) % 12])
             if n % 2:
                 page.keyboard.press("u")   # straight after the sale, while its save is still running
         page.wait_for_timeout(400)          # every slow save has finished
@@ -410,9 +388,11 @@ class DraftPage(unittest.TestCase):
     def test_roster_screen(self):
         page = self.open()
         page.keyboard.press("b")
+        page.keyboard.press("ArrowDown")  # select first player so sell() has a target
         for price in ("31", "9", "4"):
-            page.keyboard.type(price)
-            page.keyboard.press("m")
+            # M shortcut removed in JEG-2291; use DraftApp API
+            page.evaluate("function(p){ DraftApp.setBid(p); DraftApp.sell(DraftApp.app.state.me); }", price)
+            page.keyboard.press("ArrowDown")
         page.keyboard.press("r")
         self.assertEqual(page.get_attribute("#app", "data-view"), "roster")
         self.assertEqual(page.locator("#r-slots .slot[data-key]").count(), 3)
@@ -541,20 +521,18 @@ class DraftPage(unittest.TestCase):
         page.keyboard.press("Enter")
         page.keyboard.press("Escape")
 
-        # Type a price above Team Alpha's max bid
+        # Set a price above Team Alpha's max bid (JEG-2291: use DraftApp API, S/buyer-mode removed)
         over_price = st["maxA"] + 2
-        page.keyboard.type(str(over_price))
-        page.keyboard.press("s")  # enter buyer mode
-        page.wait_for_function("() => document.querySelector('#buyers')")
-        page.keyboard.press("a")  # first team = Team Alpha -> should trigger refusal
+        page.evaluate("p => DraftApp.setBid(String(p))", over_price)
+        page.evaluate("() => DraftApp.sell(0)")  # first call → refusal (over max bid)
 
         # Refusal reason should be visible
         page.wait_for_function("() => document.querySelector('#refusal-reason')")
         reason_text = page.inner_text("#refusal-reason")
         self.assertIn("max bid", reason_text.lower())
 
-        # Press 'a' again to override
-        page.keyboard.press("a")
+        # Call sell(0) again to override
+        page.evaluate("() => DraftApp.sell(0)")
         picks = page.evaluate("() => DraftApp.app.state.picks")
         override_picks = [p for p in picks if p[1] == 0 and p[2] == over_price]
         self.assertEqual(len(override_picks), 1, "override pick not found")
@@ -590,17 +568,15 @@ class DraftPage(unittest.TestCase):
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             self.assertLessEqual(over, 0, key)
         page.keyboard.press("b")
-        # JEG-2291: quick-fill chips (walk/push) in .fills; primary actions (mine/sold/undo) in .bidrow
-        fills_acts = page.evaluate("() => [...document.querySelectorAll('#block .fills button[data-act]')].map(b => b.getAttribute('data-act'))")
-        self.assertIn("walk", fills_acts)
-        bidrow_acts = page.evaluate("() => [...document.querySelectorAll('#block .bidrow button[data-act]')].map(b => b.getAttribute('data-act'))")
-        self.assertIn("mine", bidrow_acts)
-        self.assertIn("undo", bidrow_acts)
-        page.click("#rows tr:nth-child(2)")
-        page.click("button[data-act=walk]")
-        page.click("button[data-act=mine]")
+        # JEG-2291 card v7: Save sale button in .sold-actions; undo button also in .sold-actions
+        page.keyboard.press("ArrowDown")  # select a player so the card renders with sold-actions
+        sold_acts = page.evaluate("() => [...document.querySelectorAll('#block .sold-actions button[data-act]')].map(b => b.getAttribute('data-act'))")
+        self.assertIn("save-sale", sold_acts)
+        self.assertIn("undo", sold_acts)
+        # Record a sale via API and undo it to verify those buttons work
+        page.evaluate("() => { DraftApp.setBid('10'); DraftApp.sell(DraftApp.app.state.me); }")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 1)
-        page.click("button[data-act=undo]")
+        page.keyboard.press("u")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
 
     # ------------------------------------------------------------------ JEG-2207

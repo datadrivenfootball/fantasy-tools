@@ -244,3 +244,54 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .infl-line .mono,.mono{font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tog{display:inline-flex;align-items:center;justify-content:center;min-height:0;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 11px var(--mono);cursor:pointer;vertical-align:middle;white-space:nowrap}
 .tog:hover{border-color:var(--primary-hover);color:var(--primary-hover)}
+/* JEG-2291 auction card v7 */
+.nomi{margin-bottom:10px}
+.nomi label{display:block;margin-bottom:4px}
+.ac-wrap{position:relative}
+.ac-wrap input{width:100%}
+.ac-list{position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:6px;z-index:200;max-height:200px;overflow-y:auto;list-style:none;margin:2px 0 0;padding:4px 0;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.ac-list li{padding:6px 10px;cursor:pointer;font-size:13px}
+.ac-list li:hover{background:var(--selected)}
+#nom-hint{margin-bottom:0}
+.pbar{position:relative;height:44px;margin:10px 0 24px}
+.pbar-track{position:absolute;top:50%;left:0;right:0;height:3px;background:var(--border);transform:translateY(-50%)}
+.pbar-mark{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%);z-index:1}
+.pbar-clr{background:var(--attention-text)}
+.pbar-buy{background:var(--primary-hover)}
+.pbar-lbl{position:absolute;font-size:11px;font-weight:600;white-space:nowrap;transform:translateX(-50%)}
+.pbar-lbl b{font-family:var(--mono);font-size:12px}
+.pbar-lbl-a{top:1px}
+.pbar-lbl-b{bottom:1px}
+.pfacts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin:4px 0 10px}
+.pfacts b{color:var(--text)}
+.what{border-top:1px solid var(--border);padding-top:12px;margin-top:4px}
+.what h4{margin:0 0 10px;font-size:14px;font-weight:700}
+.sold-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sold-row label{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;min-width:68px}
+.sold-row .ac-wrap{flex:1;min-width:0}
+#sold-price{width:80px;font:600 18px var(--mono);text-align:center;min-height:40px}
+.sold-actions{display:flex;gap:6px;margin-top:10px}
+.sold-actions .go.primary{flex:1}
+.riv{margin:10px 0 4px}
+.riv p{margin:0 0 6px;font-size:13px}
+.rchips{display:flex;flex-wrap:wrap;gap:4px}
+.riv-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:600;background:var(--surface)}
+.riv-chip b{font-family:var(--mono)}
+#up-now-hdr{font-size:12px;padding:4px 10px;min-height:0;white-space:nowrap}
+.nom-row-btn{font-size:11px;padding:2px 6px;min-height:0;border-radius:4px;font-weight:600}
+.say{margin:0 0 8px;font-size:14px;font-weight:500}
+.nom-drafted{color:var(--muted);cursor:default;pointer-events:none;font-style:italic}
+.nom-drafted b{font-weight:400}
+/* Rivals bar (JEG-2291) */
+.ctx{margin:10px 0 8px}
+.ctx h3{margin:0 0 5px;font-size:13px;font-weight:600}
+.ctx h3 small{color:var(--muted);font-weight:400;font-size:12px;margin-left:4px}
+.cb{position:relative;height:28px;border-radius:6px;background:var(--surface);border:1px solid var(--border);overflow:hidden}
+.cb i{position:absolute;top:0;bottom:0;font-style:normal;font-size:12px;font-weight:700;line-height:26px;text-align:center;overflow:hidden;white-space:nowrap;border-right:1px solid var(--surface)}
+.cb .rc0{color:var(--muted);font-weight:600}
+.cb .rc1{background:color-mix(in srgb,var(--fg) 10%,var(--surface))}
+.cb .rc2{background:color-mix(in srgb,var(--fg) 28%,var(--surface))}
+.cb .rc3{background:color-mix(in srgb,var(--fg) 72%,var(--surface));color:var(--surface)}
+.cb-buy{position:absolute;top:0;bottom:0;width:2px;background:var(--accent, #2563eb);transform:translateX(-50%)}
+.cs{margin:4px 0 0;font-size:13px;font-weight:600}
+.cn{margin:2px 0 0;font-size:12px;color:var(--muted)}

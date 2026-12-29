@@ -81,9 +81,9 @@ class NominationsPage(unittest.TestCase):
 
     def sell_selected(self, page, price=7, team="b"):
         n = page.evaluate("DraftApp.app.state.picks.length")
-        page.keyboard.type(str(price))
-        page.keyboard.press("s")
-        page.keyboard.press(team)
+        # S + team-letter removed in JEG-2291; use DraftApp API
+        team_idx = ord(team) - ord("a")
+        page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function("(n) => DraftApp.app.state.picks.length === n + 1 && DraftApp.app.token", arg=n)
 
     # -------------------------------------------------------------------- 1

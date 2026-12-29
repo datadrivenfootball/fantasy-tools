@@ -31,7 +31,9 @@
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
-    snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null };
+    snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null,
+    // JEG-2291: new card state
+    soldTmQ: "", nomQ: "" };
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -297,6 +299,7 @@
   function select(key, scroll) {
     if (!key || key === app.sel) return;
     app.sel = key; app.bid = ""; app.buyerMode = false; app.toast = null; app.refusal = null;
+    app.nomQ = ""; app.soldTmQ = "";
     var rows = doc.querySelectorAll("#rows tr[aria-selected=true]");
     for (var i = 0; i < rows.length; i += 1) rows[i].setAttribute("aria-selected", "false");
     var row = rowEl(key);
@@ -334,7 +337,7 @@
 
   function bidPrice() {
     var price = Number(app.bid);
-    if (app.bid === "" || !(price >= minBid())) { app.toast = "Type the price first (or press W or P)."; drawBlock(); return null; }
+    if (app.bid === "" || !(price >= minBid())) { app.toast = "Type the sale price first."; drawBlock(); return null; }
     return price;
   }
 
@@ -362,7 +365,7 @@
     var pick = isOverride ? [app.sel, teamIndex, price, true] : [app.sel, teamIndex, price];
     app.state.picks.push(pick);
     var next = nextAfter(app.sel);
-    app.bid = ""; app.buyerMode = false; app.q = ""; app.sel = next;
+    app.bid = ""; app.buyerMode = false; app.q = ""; app.soldTmQ = ""; app.nomQ = ""; app.sel = next;
     return commit((teamIndex === app.state.me ? "Bought " : "Sold ") + name + " for $" + price +
       (teamIndex === app.state.me ? "." : " to " + app.calc.derived.teams[teamIndex].name + ".") +
       (isOverride ? " (override)" : ""));
@@ -454,113 +457,278 @@
     return '<div class="status">' + inner + "</div>";
   }
 
+  // JEG-2291: helpers for the new auction card (v7).
+  function getOpponentData(key) {
+    if (!key || !E()) return null;
+    try {
+      var es = C.engineState(app.state, app.model, app.calc.derived);
+      var opts = {};
+      if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
+      return E().opponentModel(es, key, opts);
+    } catch (ex) { return null; }
+  }
+
+  function rivalSlot(teamId, pos) {
+    var teams = app.calc.derived.teams;
+    var t = null;
+    for (var ri = 0; ri < teams.length; ri += 1) if (teams[ri].id === teamId) { t = teams[ri]; break; }
+    if (!t) return "";
+    var open = t.open;
+    if ((open[pos] || 0) > 0) return pos;
+    if (["RB", "WR", "TE"].indexOf(pos) !== -1 && (open["FLEX"] || 0) > 0) return "Flex";
+    if ((open["SUPERFLEX"] || 0) > 0 && ["QB", "RB", "WR", "TE"].indexOf(pos) !== -1) return "SF";
+    return "";
+  }
+
+  function rivalCardHtml(oppData) {
+    if (!oppData || !oppData.rivals) return "";
+    var rivals = oppData.rivals.filter(function (rv) { return rv.need >= 1; });
+    var clearing = oppData.clearing;
+    var atStr = clearing != null ? " and can pay $" + Math.round(clearing) : "";
+    var summary;
+    if (rivals.length === 0) summary = "No rivals can start him.";
+    else if (rivals.length === 1) summary = "1 rival could start him" + atStr + ".";
+    else summary = rivals.length + " rivals could start him" + atStr + ".";
+    var teams = app.calc.derived.teams;
+    var maxBidsRiv = app.calc.board.maxBids;
+    var chips = rivals.slice(0, 5).map(function (rv) {
+      var t = null;
+      for (var ci = 0; ci < teams.length; ci += 1) if (teams[ci].id === rv.id) { t = teams[ci]; break; }
+      var slot = rivalSlot(rv.id, oppData.pos);
+      var mb = Math.max(0, maxBidsRiv[rv.id]);
+      return '<span class="riv-chip">' + esc(t ? t.name : String(rv.id)) + (slot ? " \u00b7 " + slot : "") + " <b>$" + mb + "</b></span>";
+    }).join("");
+    return '<div class="riv"><p class="small">' + esc(summary) + '</p>' +
+      (chips ? '<div class="rchips">' + chips + '</div>' : '') + '</div>';
+  }
+
   function blockHtml() {
     if (isSnakeDraft()) return snakeBlockHtml();
-    if (!app.sel) return '<p class="muted">No players left on the board.</p>';
-    var r = app.calc.rows[app.sel], p = player(app.sel), s = app.state;
-    var tier = app.model.tiers[app.sel];
-    var DC = root.DraftCard;
-    var iBtn = DC ? DC.iBtn : function () { return ""; };
 
-    // Verdict: Buy / Push / Pass (JEG-2291)
-    var drainFlag = app.opp && app.opp[app.sel] ? !!app.opp[app.sel].flags.drain : false;
-    var verdict = DC ? DC.boardVerdict(r, Number(app.bid) || 0, drainFlag) : "pass";
-    var verdictLabels = { buy: "Buy", push: "Push", pass: "Pass" };
+    var DC = root.DraftCard, iBtn = DC ? DC.iBtn : function () { return ""; };
 
-    // Edge: difference between our inflated value and market inflated value
-    var edge = (r.oursInflated != null && r.marketInflated != null)
-      ? Math.round(r.oursInflated) - Math.round(r.marketInflated) : null;
-    var edgeText = edge == null ? "No market price"
-      : edge === 0 ? "Market matches our value"
-      : "Market is $" + Math.abs(edge) + (edge > 0 ? " under" : " over") + " our value";
+    // "Who is nominated" player search combobox
+    var nomAvail = [], nomDrafted = [];
+    var nomVal = app.nomQ;
+    if (app.sel) {
+      nomVal = player(app.sel).name;
+    } else if (app.nomQ) {
+      var nomQ2 = app.nomQ.toLowerCase();
+      var allKeys = app.model && app.model.order ? app.model.order : [];
+      var availSet = {};
+      var avail2 = app.calc ? app.calc.derived.available : [];
+      for (var xi = 0; xi < avail2.length; xi += 1) availSet[avail2[xi]] = true;
+      // Available matches: up to 4
+      for (var ai = 0; ai < avail2.length && nomAvail.length < 4; ai += 1) {
+        var ak = avail2[ai], ap2 = player(ak);
+        if (ap2 && ap2.name && ap2.name.toLowerCase().indexOf(nomQ2) !== -1) nomAvail.push(ak);
+      }
+      // Drafted matches: up to 2 (shown below available, grayed, non-selectable)
+      var picksMap = {};
+      if (app.state && app.state.picks) {
+        app.state.picks.forEach(function (pk) {
+          if (!picksMap[pk[0]]) picksMap[pk[0]] = { teamIndex: pk[1], price: pk[2] };
+        });
+      }
+      for (var di = 0; di < allKeys.length && nomDrafted.length < 2; di += 1) {
+        var dk = allKeys[di], dp = player(dk);
+        if (!availSet[dk] && dp && dp.name && dp.name.toLowerCase().indexOf(nomQ2) !== -1) nomDrafted.push(dk);
+      }
+    }
+    var h = '<div class="nomi"><label class="small muted" for="nom-pl">Who is nominated</label>' +
+      '<div class="ac-wrap"><input type="text" id="nom-pl" placeholder="Search by name\u2026" autocomplete="off" value="' + esc(nomVal) + '" aria-label="Who is nominated">';
+    if (nomAvail.length || nomDrafted.length) {
+      h += '<ul class="ac-list" id="nom-pl-list" role="listbox">';
+      for (var ni = 0; ni < nomAvail.length; ni += 1) {
+        var nk = nomAvail[ni], np2 = player(nk);
+        h += '<li role="option" data-nom="' + esc(nk) + '"><b>' + esc(np2.name) + '</b> <span class="pos">' + esc(np2.pos) + '</span>' +
+          (np2.team ? ' <span class="src muted">' + esc(np2.team) + '</span>' : '') + '</li>';
+      }
+      // Drafted players: grayed, non-selectable (aria-disabled)
+      if (nomDrafted.length) {
+        var picksMapRef = {};
+        if (app.state && app.state.picks) {
+          app.state.picks.forEach(function (pk) { if (!picksMapRef[pk[0]]) picksMapRef[pk[0]] = pk; });
+        }
+        var teamNames = app.calc && app.calc.derived ? app.calc.derived.teams : [];
+        for (var gi = 0; gi < nomDrafted.length; gi += 1) {
+          var gk = nomDrafted[gi], gp = player(gk), gpick = picksMapRef[gk];
+          var gTeamName = gpick && teamNames[gpick[1]] ? teamNames[gpick[1]].name : "";
+          var gPrice = gpick && !isSnakeDraft() ? " $" + gpick[2] : "";
+          var gByMe = gpick && gpick[1] === (app.state ? app.state.me : -1);
+          var gLabel = esc(gp.name) + ' <span class="pos">' + esc(gp.pos) + '</span>' +
+            (gp.team ? ' <span class="src muted">' + esc(gp.team) + '</span>' : '') +
+            ' <span class="muted">\u00b7 drafted by ' + esc(gByMe ? "you" : gTeamName) + gPrice + '</span>';
+          h += '<li role="option" aria-disabled="true" class="nom-drafted">' + gLabel + '</li>';
+        }
+      }
+      h += '</ul>';
+    }
+    h += '</div></div>';
 
-    // Player name + position info + tier (top row)
-    var h = '<div class="card-top"><span class="name" id="block-name">' + esc(p.name) + '</span>' +
-      '<span class="small muted"><span class="pos">' + esc(r.pos) + "</span> " +
-      esc(p.team || "") + (p.bye ? " · bye " + p.bye : "") +
-      ' · <span id="block-source">' + esc(r.source) + "</span></span>" +
-      (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</div>";
-
-    // Verdict chip + bold reason on same line (JEG-2291 gap 2)
-    h += '<div class="card-top"><span class="v ' + verdict + '">' + verdictLabels[verdict] + '</span>' +
-      ' <b class="reason">' + edgeText + "</b></div>";
-
-    // Bid to — normal 15px label + big mono number (JEG-2291 gap 2)
-    h += '<div class="head">Bid to <b class="bignum" id="block-buy">' + bidCell(r.buyLimit) + "</b> " + iBtn("buy") + "</div>";
-
-    // Push rivals to — only when pushFloor < buyLimit AND pushFloor < walkAway (JEG-2291 gap 3)
-    if (r.pushFloor != null && r.pushFloor < r.buyLimit && r.pushFloor < r.walkAway) {
-      var pushing = verdict === "push";
-      h += '<div class="pushto' + (pushing ? " on" : "") +
-        '"><span>Not buying? Push rivals to</span>' +
-        '<b id="block-push">' + bidCell(r.pushFloor) + "</b>" + iBtn("push") + "</div>";
-    } else {
-      // keep a hidden span so tests can still target block-push if needed
-      h += '<span id="block-push" hidden>' + bidCell(r.pushFloor) + "</span>";
+    if (!app.sel) {
+      return h + '<p class="small muted" role="status" id="nom-hint">Type a name above, or use a Nominate button on the board.</p>';
     }
 
-    // Prices: Ours · Market · Platform with diff chip (JEG-2291)
-    var diff = edge != null && edge !== 0
-      ? '<span class="diff' + (edge < 0 ? " neg" : "") + '">' + (edge > 0 ? "+$" : "\u2212$") + Math.abs(edge) + "</span>"
-      : "";
-    h += '<div class="prices"><span>Ours ' +
-      (r.ourFactor === "personal" ? "(personal) " : "") +
-      '<b id="block-ours">' + money1(r.oursInflated) + "</b> " + iBtn("ours") + "</span>" +
-      '<span>Market <b id="block-market">' + money1(r.marketInflated) + "</b> " + iBtn("market") + "</span>" +
-      '<span>Platform <b id="block-platform">' + money1(r.platformInflated) + "</b> " + iBtn("platform") + "</span>" +
-      diff + "</div>";
+    var r = app.calc.rows[app.sel], p = player(app.sel);
+    var oppData = getOpponentData(app.sel);
+    var clearing = oppData ? oppData.clearing : null;
+    var buyLimit = r.buyLimit;
 
-    // Note about no-slot / bench-only situations (compact)
-    var note = "";
-    if (r.walkAway === 0) note = r.myMaxBid < minBid() ? "No money left for another player." : "No open slot for a " + esc(r.pos) + ".";
-    else if (r.buyLimit < r.walkAway && r.ours > 0) note = "Only your bench has room: Bid to is half his price.";
-    if (note) h += '<p class="small" id="block-why" style="margin-top:4px" role="status"><b>' + note + "</b></p>";
+    // Visible player name heading (id="block-name", readable via inner_text in tests)
+    h += '<div class="card-top">' +
+      '<span class="name" id="block-name">' + esc(p.name) + '</span>' +
+      '<span class="small muted"><span class="pos">' + esc(r.pos) + '</span>' +
+      (p.team ? ' ' + esc(p.team) : '') +
+      (p.bye ? ' \u00b7 bye ' + p.bye : '') + '</span>' +
+      (app.model.tiers[app.sel] ? '<span class="tier">T' + app.model.tiers[app.sel] + '</span>' : '') + '</div>';
 
-    // League tendencies line (unchanged)
+    // One-sentence advice
+    var advice;
+    if (buyLimit < 1) {
+      var myMaxN = app.calc.board.maxBids[app.state.me];
+      advice = myMaxN < minBid() ? "No money left for another player." : "No open slot for a " + esc(r.pos) + ".";
+    } else if (clearing == null) {
+      advice = "No rivals in view \u2014 bid to $" + buyLimit + ".";
+    } else if (Math.round(clearing) <= buyLimit) {
+      advice = "He should sell near $" + Math.round(clearing) + ", under your Bid to of $" + buyLimit + ".";
+    } else {
+      advice = "He may go for $" + Math.round(clearing) + ", above your Bid to of $" + buyLimit + ".";
+    }
+    h += '<p class="say" id="ans" role="status">' + esc(advice) + '</p>';
+
+    // Price bar + rivals bar: share the same dollar scale
+    var pbarPct = null;
+    if (buyLimit >= 1) {
+      var pbarPrices = [];
+      if (clearing != null) pbarPrices.push({ label: "Should sell", val: Math.round(clearing), cls: "clr" });
+      pbarPrices.push({ label: "Bid to", val: buyLimit, cls: "buy" });
+      var pbarLo = pbarPrices[0].val, pbarHi = pbarPrices[pbarPrices.length - 1].val;
+      if (pbarPrices.length === 2 && pbarPrices[0].val > pbarPrices[1].val) { pbarLo = pbarPrices[1].val; pbarHi = pbarPrices[0].val; }
+      var pbarSpan = Math.max(pbarHi - pbarLo, 4);
+      var pbarMn = pbarLo - pbarSpan * 0.15, pbarMx = pbarHi + pbarSpan * 0.25;
+      pbarPct = function (n) { return Math.max(2, Math.min(97, (n - pbarMn) / (pbarMx - pbarMn) * 100)).toFixed(1); };
+      h += '<div class="pbar" role="img" aria-label="' + esc(pbarPrices.map(function (x) { return x.label + " $" + x.val; }).join(", ")) + '">' +
+        '<div class="pbar-track"></div>';
+      for (var pbi = 0; pbi < pbarPrices.length; pbi += 1) {
+        var pbp = pbarPrices[pbi], pbx = pbarPct(pbp.val);
+        h += '<span class="pbar-mark pbar-' + pbp.cls + '" style="left:' + pbx + '%"></span>' +
+          '<span class="pbar-lbl ' + (pbarPrices.length > 1 && pbi === 0 ? "pbar-lbl-a" : "pbar-lbl-b") + '" style="left:' + pbx + '%">' +
+          esc(pbp.label) + ' <b>$' + pbp.val + '</b></span>';
+      }
+      h += '</div>';
+
+      // Rivals bar: same scale, counts rivals with open starting slot by their max bid
+      if (oppData && oppData.rivals) {
+        var rivMaxBids = oppData.rivals
+          .filter(function (rv) { return rv.need >= 1; })
+          .map(function (rv) { return Math.max(0, app.calc.board.maxBids[rv.id]); })
+          .sort(function (a, b) { return a - b; });
+        // Build bar segments by walking rivMaxBids (sorted ascending)
+        var rivSeg = "", from2 = 2, iRiv = 0;
+        while (from2 < 97) {
+          var cnt = rivMaxBids.length - iRiv; // rivals who can still pay at this price
+          var to2 = iRiv < rivMaxBids.length ? Math.min(97, Number(pbarPct(rivMaxBids[iRiv]))) : 97;
+          while (iRiv < rivMaxBids.length && Number(pbarPct(rivMaxBids[iRiv])) <= to2) iRiv += 1;
+          if (to2 > from2) {
+            var w2 = (to2 - from2).toFixed(1);
+            var cls2 = cnt > 5 ? "rc3" : cnt > 2 ? "rc2" : cnt > 0 ? "rc1" : "rc0";
+            var lbl2 = (to2 - from2) > 24 ? (cnt ? cnt + " can pay" : "") : (to2 - from2) > 7 ? String(cnt || "") : "";
+            rivSeg += '<i class="' + cls2 + '" style="left:' + from2 + '%;width:' + w2 + '%">' + lbl2 + '</i>';
+            from2 = to2;
+          } else { break; }
+        }
+        // "Bid to" marker on rivals bar
+        var rivBuyX = pbarPct(buyLimit);
+        // Summary sentence: how many rivals with need can go past our limit
+        var pastLimit = rivMaxBids.filter(function (mb) { return mb > buyLimit; });
+        var allTeams = app.calc.derived.teams;
+        var rivSentence = pastLimit.length === 0
+          ? "No rival who needs him can go past your limit of $" + buyLimit + "."
+          : (pastLimit.length === 1 ? "1 rival" : pastLimit.length + " rivals") + " who need" + (pastLimit.length === 1 ? "s" : "") + " him can go past your $" + buyLimit + ".";
+        // Up to 3 names from rivals above limit
+        var rivNames = oppData.rivals.filter(function (rv) { return rv.need >= 1 && app.calc.board.maxBids[rv.id] > buyLimit; });
+        rivNames = rivNames.slice(0, 3).map(function (rv) {
+          var t = allTeams[rv.id]; return t ? esc(t.name) : "";
+        }).filter(Boolean);
+        // Bench-only teams (can pay but no starting slot)
+        var benchOnly = oppData.rivals ? oppData.rivals.filter(function (rv) {
+          return rv.need < 1 && app.calc.board.maxBids[rv.id] >= Math.max(buyLimit, 1);
+        }).length : 0;
+        var rivLabel = "Rivals who need him (same dollar scale)";
+        h += '<div class="ctx" role="img" aria-label="' + esc(rivLabel) + '">' +
+          '<h3>Rivals who need him <small>same dollar scale</small></h3>' +
+          '<div class="cb">' + rivSeg +
+          '<span class="cb-buy" style="left:' + rivBuyX + '%"></span>' +
+          '</div>' +
+          '<p class="cs">' + esc(rivSentence) + '</p>' +
+          (rivNames.length ? '<p class="cn">' + rivNames.join(", ") + (benchOnly ? "; " + benchOnly + " other" + (benchOnly > 1 ? "s" : "") + " bench-only" : "") + '</p>' : '') +
+          '</div>';
+      }
+    }
+
+    // Player facts (source, market, platform)
+    h += '<div class="pfacts"><span>Source: <b id="block-source">' + esc(r.source) + '</b></span>';
+    if (r.marketInflated != null) h += '<span>Market <b>$' + Math.round(r.marketInflated) + '</b> ' + iBtn("market") + '</span>';
+    if (r.platformInflated != null) h += '<span>Platform <b>$' + Math.round(r.platformInflated) + '</b> ' + iBtn("platform") + '</span>';
+    h += '</div>';
+
+    // Tendency line (unchanged)
     h += tendLineHtml(app.sel);
 
-    // Bid row: step−, input, step+, My buy (primary), Sold, Undo
-    // Hidden block-walk span preserves the ID for keyboard shortcut bidTo("walkAway")
-    h += '<span id="block-walk" hidden>' + bidCell(r.walkAway) + "</span>";
-    h += '<div class="bidrow">' +
-      '<button type="button" class="step" data-act="bid-down" aria-label="Bid down">\u2212</button>' +
-      '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$ bid" value="' + esc(app.bid) + '">' +
-      '<button type="button" class="step" data-act="bid-up" aria-label="Bid up">+</button>' +
-      '<button type="button" class="go primary" data-act="mine">My buy <kbd>M</kbd></button>' +
-      '<button type="button" class="go" data-act="sold"' + (app.buyerMode ? ' aria-pressed="true"' : "") + ">Sold <kbd>S</kbd></button>" +
-      '<button type="button" class="go" data-act="undo">Undo <kbd>U</kbd></button></div>';
+    // "What happened": Sold for + Sold to + Save sale + Undo
+    var soldTeams = app.calc.derived.teams;
+    var soldFiltered = app.soldTmQ
+      ? soldTeams.filter(function (t) { return t.name.toLowerCase().indexOf(app.soldTmQ.toLowerCase()) !== -1; })
+      : soldTeams.slice();
+    var maxBidsCard = app.calc.board.maxBids;
 
-    // Quick-fill chips: Your max (walk-away) and Push (push floor)
-    // Quick-fill chips: solid background, key after a gap (JEG-2291 gap 5)
-    h += '<div class="fills">' +
-      '<span><button type="button" class="fill" data-act="walk">Your max <b>' + bidCell(r.walkAway) + "</b> <kbd>W</kbd></button> " + iBtn("max") + "</span>";
-    // Only show Push chip when pushFloor is meaningfully below Your max (walk-away)
-    if (r.pushFloor != null && r.pushFloor < r.walkAway) {
-      h += '<span><button type="button" class="fill" data-act="push">Push <b>' + bidCell(r.pushFloor) + "</b><kbd>P</kbd></button></span>";
+    h += '<div class="what"><h4>What happened</h4>' +
+      '<div class="sold-row"><label class="small" for="sold-price">Sold for</label>' +
+      '<input type="text" inputmode="numeric" id="sold-price" placeholder="$" value="' + esc(app.bid) + '" autocomplete="off" aria-label="Sale price"></div>' +
+      '<div class="sold-row"><label class="small" for="sold-tm">Sold to</label>' +
+      '<div class="ac-wrap"><input type="text" id="sold-tm" placeholder="Winning team\u2026" autocomplete="off" value="' + esc(app.soldTmQ) + '" aria-label="Sold to team">';
+    if (soldFiltered.length) {
+      h += '<ul class="ac-list" id="sold-tm-list" role="listbox">';
+      soldFiltered.forEach(function (t) {
+        var mb = Math.max(0, maxBidsCard[t.id]);
+        h += '<li role="option" data-buyer="' + t.id + '">' + esc(t.name) + (t.id === app.state.me ? " (me)" : "") +
+          ' <span class="muted">max $' + mb + '</span></li>';
+      });
+      h += '</ul>';
     }
-    h += "</div>";
+    h += '</div></div>' +
+      '<div class="sold-actions">' +
+      '<button type="button" class="go primary" data-act="save-sale">Save sale</button>' +
+      '<button type="button" class="go" data-act="undo">Undo <kbd>U</kbd></button></div>';
 
     if (app.refusal) {
       h += '<p class="warn small" id="refusal-reason" style="margin-top:8px">' + esc(app.refusal.reason) +
-        " Press the same team letter (or tap the team) again to override.</p>";
+        " Tap the team again to override.</p>";
     }
-    if (app.buyerMode) {
-      h += '<p class="small" style="margin-top:8px"><b>Who bought him for $' + esc(app.bid) + "?</b> Tap a team or press its letter. <kbd>Esc</kbd> cancels.</p><div class=\"buyers\" id=\"buyers\">";
-      app.calc.derived.teams.forEach(function (t, i) {
-        h += '<button type="button" data-buyer="' + i + '"><kbd>' + teamLetter(i) + "</kbd> " + esc(t.name) + (i === s.me ? " (me)" : "") +
-          '<br><span class="small muted num">max $' + Math.max(0, app.calc.board.maxBids[i]) + "</span></button>";
-      });
-      h += "</div>";
-    }
-    if (app.toast) h += '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>";
+    h += '</div>'; // end .what
+
+    // (Rivals bar is now above player facts, inline with the price bar scale)
+
+    if (app.toast) h += '<p class="note toast" id="toast" role="status">' + esc(app.toast) + '</p>';
+
+    // Hidden spans for test compatibility (block-buy: buyLimit, block-walk: walkAway, block-push: pushFloor)
+    h += '<span id="block-buy" hidden>' + bidCell(r.buyLimit) + '</span>';
+    h += '<span id="block-walk" hidden>' + bidCell(r.walkAway) + '</span>';
+    h += '<span id="block-push" hidden>' + bidCell(r.pushFloor) + '</span>';
     return h;
   }
+
   function drawBlock() {
     var el = $("block");
     if (!el) return;
-    var hadFocus = doc.activeElement && doc.activeElement.id === "bid";
+    var focusId = doc.activeElement ? doc.activeElement.id : null;
     el.innerHTML = blockHtml();
-    if (hadFocus && $("bid")) { $("bid").focus(); $("bid").setSelectionRange(app.bid.length, app.bid.length); }
+    // Restore focus to the active input if it still exists after re-render
+    var restore = focusId === "sold-price" ? $("sold-price") :
+      focusId === "sold-tm" ? $("sold-tm") :
+      focusId === "nom-pl" ? $("nom-pl") : null;
+    if (restore) { restore.focus(); if (restore.setSelectionRange) restore.setSelectionRange(restore.value.length, restore.value.length); }
   }
 
   function rowsHtml() {
@@ -574,6 +742,7 @@
       var tfCell = sig === "target" ? '<span class="tf-t" title="Target: we rank them higher">▲T</span>'
         : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
+        '<td><button type="button" class="nom-row-btn" data-nom="' + esc(k) + '" title="Nominate ' + esc(p.name) + '">\u25b6</button></td>' +
         '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
@@ -683,7 +852,7 @@
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
     var DC = root.DraftCard, iBtn = DC ? DC.iBtn : function () { return ""; };
-    h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th>Player</th><th class="r">Bid to ' + iBtn("buy") + '</th><th class="r">Push to ' + iBtn("push") + '</th>' +
+    h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th style="width:36px"></th><th>Player</th><th class="r">Bid to ' + iBtn("buy") + '</th><th class="r">Push to ' + iBtn("push") + '</th>' +
       '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
       (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
       '</tr></thead>' +
@@ -1054,7 +1223,8 @@
       h += '<li data-play="' + x.play + '">' +
         '<div class="row between" style="align-items:center;margin-bottom:4px"><span class="play">' + esc(x.label) + '</span>' + iBtn3("nom-" + x.play) + '</div>' +
         '<button type="button" class="nom" data-nom="' + esc(x.key) + '"><b>' + esc(player(x.key).name) + '</b>' +
-        ' <span class="muted">' + esc(x.pos) + '</span> open ' + money(x.open) + " · stop " + money(x.stopAt) + "</button>" +
+        ' <span class="muted">' + esc(x.pos) + '</span> open ' + money(x.open) + " \u00b7 stop " + money(x.stopAt) +
+        ' <span class="nom-row-btn" style="margin-left:auto">Nominate</span></button>' +
         '<div class="small muted">' + esc(x.reason) + "</div></li>";
     });
     return h + "</ol></div>";
@@ -1554,6 +1724,17 @@
       if (bp) bp.textContent = pickNum + "/" + total;
       if (hp) hp.textContent = "Pick " + pickNum + " of " + total;
     }
+    // JEG-2291: "Up now" header button — shows selected player + bid-to on every tab
+    var upNowBtn = $("up-now-hdr");
+    if (upNowBtn) {
+      if (!isSnakeDraft() && app.sel && app.calc && app.calc.rows && app.calc.rows[app.sel]) {
+        var upR = app.calc.rows[app.sel];
+        upNowBtn.textContent = "Up now: " + player(app.sel).name + " \u00b7 $" + upR.buyLimit;
+        upNowBtn.hidden = false;
+      } else {
+        upNowBtn.hidden = true;
+      }
+    }
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
@@ -1657,14 +1838,14 @@
   }
 
   function onClick(e) {
-    var t = e.target.closest ? e.target.closest("button, tr[data-key], [data-buyer]") : null;
+    var t = e.target.closest ? e.target.closest("button, tr[data-key], [data-buyer], [data-nom], li[data-nom]") : null;
     if (!t) return;
     if (t.getAttribute("data-view")) return setView(t.getAttribute("data-view"));
     if (t.id === "save-link") return copyLink();
     if (t.id === "help-open") return $("help").showModal();
     if (t.id === "help-close") return $("help").close();
     if (t.hasAttribute("data-buyer")) return sell(Number(t.getAttribute("data-buyer")));
-    if (t.hasAttribute("data-nom")) return select(t.getAttribute("data-nom"), true);
+    if (t.hasAttribute("data-nom") && t.getAttribute("aria-disabled") !== "true") return select(t.getAttribute("data-nom"), true);
     // The second click of a double-click lands on whatever moved under the
     // pointer: another player's Pick button, or a confirm nobody read.
     if (e.detail > 1 && (t.hasAttribute("data-pick") || /^snake-(type|trim|sure)/.test(t.id))) return;
@@ -1695,13 +1876,19 @@
     if (act === "snake-trim") return snakeTrim();
     if (act === "snake-enable") return snakeEnable();
     if (act === "toggle-infl") { app.inflOpen = app.inflOpen === true ? false : true; return render(); }
-    if (act === "walk") return bidTo("walkAway", "walk-away");
-    if (act === "push") return bidTo("pushFloor", "push floor");
-    if (act === "mine") return myBuy();
-    if (act === "sold") return app.buyerMode ? (app.buyerMode = false, drawBlock()) : startSold();
+    if (act === "save-sale") {
+      // Save sale from "What happened" section: price from #sold-price, team from sold-tm list first item or refusal override
+      var spEl = $("sold-price"), stEl = $("sold-tm-list");
+      if (spEl) app.bid = spEl.value.replace(/[^0-9]/g, "");
+      if (stEl && stEl.firstElementChild) {
+        var firstLi = stEl.firstElementChild;
+        sell(Number(firstLi.getAttribute("data-buyer")));
+      } else if (!app.soldTmQ) {
+        app.toast = "Pick a team first."; drawBlock();
+      }
+      return;
+    }
     if (act === "undo") return undo();
-    if (act === "bid-up") return stepBid(1);
-    if (act === "bid-down") return stepBid(-1);
     if (act === "show-all") { app.showAll = true; return render(); }
     if (act === "v-all") { app.vAll = true; return render(); }
     if (act === "reset-overrides") { app.state.overrides = {}; rebuild(); return commit(); }
@@ -1742,7 +1929,16 @@
     var t = e.target;
     if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (keys.indexOf(app.sel) === -1) app.sel = keys[0] || app.sel; $("rows").innerHTML = rowsHtml(); drawBlock(); }
     else if (t.id === "vq") { app.vq = t.value; render(); }
-    else if (t.id === "bid") { app.bid = t.value.replace(/\D/g, "").slice(0, 5); if (t.value !== app.bid) t.value = app.bid; }
+    else if (t.id === "nom-pl") {
+      app.nomQ = t.value; app.sel = null; app.soldTmQ = ""; drawBlock();
+    }
+    else if (t.id === "sold-price") {
+      var cleaned = t.value.replace(/[^0-9]/g, "").slice(0, 5);
+      app.bid = cleaned; if (t.value !== cleaned) t.value = cleaned;
+    }
+    else if (t.id === "sold-tm") {
+      app.soldTmQ = t.value; drawBlock();
+    }
     else if (t.id === "league-ref") app.setup.ref = t.value;
     else if (t.id === "league-paste") app.setup.paste = t.value;
     else if (t.id === "open-link") app.setup.link = t.value;
@@ -1812,8 +2008,27 @@
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); }
         else if (e.key === "Enter") { e.preventDefault(); var first = visibleKeys()[0]; if (first) { app.sel = null; select(first, true); } t.blur(); }
         else if (e.key === "Escape") { e.preventDefault(); app.q = ""; t.blur(); recompute(); render(); }
-      } else if (t.id === "bid" && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); t.blur(); drawBlock(); }
-      else if (t.id === "league-ref" && e.key === "Enter") { e.preventDefault(); fetchLeague(); }
+      } else if (t.id === "nom-pl") {
+        if (e.key === "Enter" || e.key === "Tab") {
+          e.preventDefault();
+          var list = $("nom-pl-list");
+          // Skip aria-disabled (drafted) items; find first selectable li
+          var first = list ? list.querySelector("li:not([aria-disabled])") : null;
+          if (first) { select(first.getAttribute("data-nom"), true); t.blur(); }
+        } else if (e.key === "Escape") { e.preventDefault(); app.nomQ = ""; recompute(); render(); }
+      } else if (t.id === "sold-price") {
+        if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); var stm = $("sold-tm"); if (stm) stm.focus(); }
+        else if (e.key === "Escape") { e.preventDefault(); t.blur(); }
+      } else if (t.id === "sold-tm") {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          var spEl2 = $("sold-price");
+          if (spEl2) app.bid = spEl2.value.replace(/[^0-9]/g, "");
+          var tmList = $("sold-tm-list");
+          if (tmList && tmList.firstElementChild) sell(Number(tmList.firstElementChild.getAttribute("data-buyer")));
+          else { app.toast = "Pick a team."; drawBlock(); }
+        } else if (e.key === "Escape") { e.preventDefault(); app.soldTmQ = ""; drawBlock(); }
+      } else if (t.id === "league-ref" && e.key === "Enter") { e.preventDefault(); fetchLeague(); }
       else if (t.id === "open-link" && e.key === "Enter") { e.preventDefault(); openLink(t.value); }
       return;
     }
@@ -1824,24 +2039,6 @@
     var snake = isSnakeDraft();
     // A held Enter must not press a snake button (or confirm) over and over.
     if (e.repeat && k === "Enter" && (snake || (t && /^snake-/.test(t.id)))) { e.preventDefault(); return; }
-    if (!snake && app.view === "board" && app.buyerMode) {
-      if (k === "Escape") { app.buyerMode = false; app.refusal = null; return drawBlock(); }
-      if (lower === "o" && app.refusal) { e.preventDefault(); return sell(app.refusal.teamIndex); }
-      if (/^[a-z]$/.test(lower)) {
-        var idx = lower.charCodeAt(0) - 97;
-        if (idx < app.state.league.teams.length) { e.preventDefault(); return sell(idx); }
-      }
-      return;
-    }
-    // Allow override press outside buyerMode if refusal pending
-    if (!snake && app.view === "board" && app.refusal) {
-      if (k === "Escape") { app.refusal = null; return drawBlock(); }
-      if (lower === "o") { e.preventDefault(); return sell(app.refusal.teamIndex); }
-      if (/^[a-z]$/.test(lower)) {
-        var ridx = lower.charCodeAt(0) - 97;
-        if (ridx < app.state.league.teams.length && ridx === app.refusal.teamIndex) { e.preventDefault(); return sell(ridx); }
-      }
-    }
     if (lower === "b") return setView("board");
     if (lower === "v") return setView("values");
     if (lower === "r") return setView("roster");
@@ -1855,14 +2052,6 @@
     if (k === "End") { e.preventDefault(); return move(100000); }
     if (k === "/") { e.preventDefault(); var q = $("q"); if (q) { q.focus(); q.select(); } return; }
     if (snake) return snakeKey(e, tag, lower);
-    if (/^\d$/.test(k)) { e.preventDefault(); return setBid(app.bid + k); }
-    if (k === "Backspace") { e.preventDefault(); return setBid(app.bid.slice(0, -1)); }
-    if (k === "+" || k === "=") { e.preventDefault(); return stepBid(1); }
-    if (k === "-" || k === "_") { e.preventDefault(); return stepBid(-1); }
-    if (lower === "w") return bidTo("walkAway", "walk-away");
-    if (lower === "p") return bidTo("pushFloor", "push floor");
-    if (lower === "m") return myBuy();
-    if (lower === "s") return startSold();
     if (lower === "u") return undo();
   }
 
@@ -1905,7 +2094,9 @@
   var DraftApp = { init: init, app: app, ready: null, select: function (key) { app.sel = null; select(key, true); },
     openLink: openLink, linkUrl: linkUrl,
     // Exposed for unit tests (JEG-2131).
-    migrateStateKeys: migrateStateKeys };
+    migrateStateKeys: migrateStateKeys,
+    // Exposed for unit tests (JEG-2291): sell(teamIndex) and setBid(str).
+    sell: sell, setBid: setBid };
   root.DraftApp = DraftApp;
   if (typeof module !== "undefined" && module.exports) module.exports = { migrateStateKeys: migrateStateKeys };
 })(typeof globalThis !== "undefined" ? globalThis : this);
