@@ -147,20 +147,36 @@
 
     // Market rows: FantasyPros ECR (rank, tier, bye) and ESPN (dollars, AAV).
     var orphans = {}; // market players with no projection, by source id
+    // Sources can disagree on a fringe player's position (a fullback listed at
+    // RB and TE), which made him two players (JEG-2304). A skill row with no
+    // exact match joins the one player with that name on that team, unless this
+    // source lists that name at both positions: then they are two people.
+    var sourceRows = {};
+    (raw.market || []).forEach(function (m) { sourceRows[m.source + "|" + normName(m.player_name) + "|" + normPos(m.pos)] = true; });
+    function sameNameAndTeam(m, pos) {
+      if (SKILL.indexOf(pos) === -1 || !m.team) return null;
+      var nn = normName(m.player_name);
+      var hits = SKILL.map(function (o) { return byName[nn + "|" + o]; }).filter(function (o) {
+        return o && o.pos !== pos && o.team && normTeam(o.team) === normTeam(m.team);
+      });
+      return hits.length === 1 && !sourceRows[m.source + "|" + nn + "|" + hits[0].pos] ? hits[0] : null;
+    }
     (raw.market || []).forEach(function (m) {
       var pos = normPos(m.pos);
       if (SKILL.concat(["K", "DST"]).indexOf(pos) === -1) return;
       var p = byName[normName(m.player_name) + "|" + pos];
+      var joined = false; // found some other way than name and position
       // DST: when names differ (ESPN "Bills D/ST" vs FP "Buffalo Bills"), join on
       // team code instead. FantasyPros uses JAC; ESPN uses JAX; normTeam aligns them.
-      if (!p && pos === "DST" && m.team) {
-        p = byTeam[normTeam(m.team) + "|DST"] || null;
-        if (p) {
-          // Record the alias so a link saved before this fix (with the old source
-          // key) still resolves: draft-app.js moves its saved keys (migrateStateKeys).
-          var aliasKey = (m.source === "espn" ? "espn:" : "fp:") + m.source_player_id;
-          if (aliasKey !== p.key) { byKey[aliasKey] = p; keyAliases[aliasKey] = p.key; }
-        }
+      if (!p) {
+        p = pos === "DST" ? (m.team && byTeam[normTeam(m.team) + "|DST"]) || null : sameNameAndTeam(m, pos);
+        joined = !!p;
+      }
+      if (joined) {
+        // Record the alias so a link saved before this fix (with the old source
+        // key) still resolves: draft-app.js moves its saved keys (migrateStateKeys).
+        var aliasKey = (m.source === "espn" ? "espn:" : "fp:") + m.source_player_id;
+        if (aliasKey !== p.key) { byKey[aliasKey] = p; keyAliases[aliasKey] = p.key; }
       }
       if (!p) {
         var prefix = m.source === "espn" ? "espn:" : "fp:";
