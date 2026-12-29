@@ -32,11 +32,14 @@
 //   A         walk-away on targets and neutrals, push floor A on fades
 //   B         our roster value (buy limit) on everyone
 //   C         B on targets; B plus bounded overreach (push floor C) otherwise
+//   plan      the roster planner's breakeven (draft_planner.mjs, JEG-2288);
+//             our nominations stay the engine's, so only the bid differs
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { buildPrices, ecrRanks, espnTable } from "./draft_backtest.mjs";
 import { realizedPoints } from "./draft_outcome.mjs";
+import { createPlanner } from "./draft_planner.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -249,6 +252,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const rivalSales = [];
   const sales = [];
   const maxBids = {};
+  const planner = policy === "plan" ? createPlanner(prices, pos, { benchWeight: pol.benchWeight }) : null;
   const reserves = state.teams.map(t => rivalReserve(uniform(seed, draft, t.id, "reserve"), rivalBids));
   let nominator = Math.floor(uniform(seed, draft, "first") * teams);
   const openTotal = t => Object.values(t.open).reduce((a, b) => a + b, 0);
@@ -308,6 +312,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         if (policy === "walkaway") limit = row.walkAway;
         else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : row.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
         else if (policy === "B") limit = pf.buyLimit;
+        else if (policy === "plan") limit = planner.breakeven(state, key, cache);
         else { limit = pf.classification === "target" ? pf.buyLimit : (pf.pushFloor.C || 0); mode = (pf.pushFloor.C || 0) > pf.buyLimit ? "push" : "buy"; }
         // Bid level (JEG-2284): our limit times pol.scale, never past our max bid.
         if (pol.scale != null && pol.scale !== 1) limit = Math.min(mb, Math.round((limit || 0) * pol.scale));
@@ -341,6 +346,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     const price = Math.max(simLeague.minBid, Math.min(win.limit, second + simLeague.minBid));
     const team = state.teams[win.id];
     const slot = slotFor(team.open, pos[key]);
+    if (planner) planner.record(state, key, price, cache);
     team.open[slot] -= 1;
     team.budgetLeft -= price;
     rosters[win.id].push(key);
