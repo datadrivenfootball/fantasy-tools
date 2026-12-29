@@ -309,6 +309,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : row.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
         else if (policy === "B") limit = pf.buyLimit;
         else { limit = pf.classification === "target" ? pf.buyLimit : (pf.pushFloor.C || 0); mode = (pf.pushFloor.C || 0) > pf.buyLimit ? "push" : "buy"; }
+        // Bid level (JEG-2284): our limit times pol.scale, never past our max bid.
+        if (pol.scale != null && pol.scale !== 1) limit = Math.min(mb, Math.round((limit || 0) * pol.scale));
         bids.push({ id: t.id, limit: Math.max(0, limit), mode, value: pf.rosterValue, walkAway: pf.walkAway });
       } else {
         const need = E.needFactor(t, pos[key]);
@@ -387,7 +389,10 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     aboveWalkAway: ours.aboveWalkAway,
     filled: openTotal(state.teams[me]) === 0,
     openLeft: Object.fromEntries(Object.entries(state.teams[me].open).filter(([, v]) => v > 0)),
-    maxBids, saleLog: sales.map(({ key, price }) => ({ key, price })),
+    // Every team's starters under each judge, for our rank in the room (JEG-2284).
+    me, room: rosters.map(x => ({ ours: starterValue(x, pos, vals), market: starterValue(x, pos, marketVals),
+      truth: starterValue(x, pos, truthVals), realized: starterValue(x, pos, realVals) })),
+    maxBids, saleLog: sales.map(({ key, price, ours: mine }) => ({ key, price, mine })),
     sales: guard, poolLeft: state.available.length,
     // Cheap-end diagnostics by real market band: players sold, dollars paid,
     // mean position in the sale order (0 = first sale, 1 = last), our buys.
