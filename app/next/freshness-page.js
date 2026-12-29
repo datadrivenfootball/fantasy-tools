@@ -20,15 +20,17 @@
   var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
   var PROJ = ['espn', 'cbsros', 'razzball'];
   /* JEG-2278: projection sources missing from DDF Value's shown week when on projections mode.
-     Mirrors weekState: default = newer week when >half the projection sources have it. */
+     Mirrors weekState: all non-final non-red-held rows count toward the majority (not projections only);
+     only projection sources are flagged. A source with no known week counts in total but not on newest. */
   function projMissing(sum){
     if(!sum) return [];
-    var active = sum.rows.filter(function(r){ return PROJ.indexOf(r.key) >= 0 && !r.final && r.served !== null; });
-    if(!active.length) return [];
-    var newest = active.reduce(function(m,r){ return r.served > m ? r.served : m; }, 0);
-    var onNewest = active.filter(function(r){ return r.served === newest; }).length;
-    if(onNewest * 2 <= active.length) return []; /* still on older week; don't flag */
-    return active.filter(function(r){ return r.served < newest; }).map(function(r){ return r.key; });
+    var eligible = sum.rows.filter(function(r){ return !r.final && !r.redHeld; });
+    if(!eligible.length) return [];
+    var newest = eligible.reduce(function(m,r){ return r.served !== null && r.served > m ? r.served : m; }, 0);
+    if(!newest) return [];
+    var onNewest = eligible.filter(function(r){ return r.served === newest; }).length;
+    if(onNewest * 2 <= eligible.length) return []; /* <=half on newer: site still on old week */
+    return eligible.filter(function(r){ return PROJ.indexOf(r.key) >= 0 && r.served !== null && r.served !== newest; }).map(function(r){ return r.key; });
   }
   function renderBasis(basis, sum){
     var on = basis === 'projections', line = document.getElementById('fresh-basis');
