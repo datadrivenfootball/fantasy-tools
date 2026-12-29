@@ -218,7 +218,7 @@
     if (snake) app.calc.derived.available.sort(snakeListOrder());
     app.snakeCalc = snake && snakeOn() ? snakeRecompute() : null;
     var avail = app.calc.derived.available;
-    if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = visibleKeys()[0] || avail[0] || null;
+    if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) setUp(visibleKeys()[0] || avail[0] || null);
     app.analystSignals = computeAnalystSignals();
   }
 
@@ -296,10 +296,14 @@
     return q || app.showAll ? keys : keys.slice(0, ROW_LIMIT);
   }
 
+  // A typed price and team belong to one player: they never carry to another.
+  function setUp(key) {
+    if (key === app.sel) return;
+    app.sel = key; app.bid = ""; app.buyer = null; app.refusal = null;
+  }
   function select(key, scroll) {
     if (!key || key === app.sel) return;
-    app.sel = key; app.bid = ""; app.toast = null; app.refusal = null;
-    app.buyer = null;
+    setUp(key); app.toast = null;
     var rows = doc.querySelectorAll("#rows tr[aria-selected=true]");
     for (var i = 0; i < rows.length; i += 1) rows[i].setAttribute("aria-selected", "false");
     var row = rowEl(key);
@@ -1812,7 +1816,7 @@
 
   function onInput(e) {
     var t = e.target;
-    if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (keys.indexOf(app.sel) === -1) app.sel = keys[0] || app.sel; $("rows").innerHTML = rowsHtml(); drawBlock(); }
+    if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (keys.indexOf(app.sel) === -1) setUp(keys[0] || app.sel); $("rows").innerHTML = rowsHtml(); drawBlock(); }
     else if (t.id === "vq") { app.vq = t.value; render(); }
     else if (t.id === "sold-price") {
       app.bid = cleanBid(t.value);
