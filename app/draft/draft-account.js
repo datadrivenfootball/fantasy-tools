@@ -10,7 +10,7 @@
 //   createSaver(account, league) -> saver (one save at a time, newest wins)
 //
 // Every account call resolves to {ok: true, ...} or {ok: false, error, message};
-// none rejects. error: signed_out | expired | offline | busy | confirm |
+// none rejects. error: signed_out | switched | expired | offline | busy | confirm |
 // link_expired | link_bad | bad_email | conflict | gone | limit | too_big |
 // unreadable | refused | server.
 //
@@ -33,6 +33,7 @@
 
   var SAY = {
     signed_out: "Sign in to use saved leagues.",
+    switched: "Another account is now signed in, so nothing was changed. Try again.",
     expired: "Your sign-in has run out. Sign in again. This draft is still saved in this browser.",
     offline: "The server could not be reached. This draft is still saved in this browser.",
     busy: "Too many tries just now. Wait a minute and try again.",
@@ -168,24 +169,30 @@
     var doFetch = o.fetch || function (u, i) { return root.fetch(u, i); };
     var now = o.now || Date.now;
     var locks = o.locks === undefined ? root.navigator && root.navigator.locks : o.locks;
-    var memory = {}; // used when the browser refuses storage
+    // What storage refused to keep, for this page only: {over, text}. It counts
+    // while storage still holds `over`; a later change by another tab wins.
+    var memory = {};
     var held = null; // tokens from a sign-in link, not accepted yet
     var refreshing = null;
 
+    function stored(k) {
+      try { var raw = o.storage ? o.storage.getItem(k) : null; return raw == null ? null : raw; } catch (e) { return null; }
+    }
     function read(k) {
-      var raw = null;
-      try { raw = o.storage ? o.storage.getItem(k) : null; } catch (e) { raw = null; }
-      if (raw == null) raw = memory[k];
-      if (raw == null) return null;
+      var raw = stored(k), m = memory[k];
+      if (m && m.over === raw) raw = m.text;
+      if (raw === null) return null;
       try { return JSON.parse(raw); } catch (e) { return null; }
     }
     function write(k, value) {
+      var text = value === null ? null : JSON.stringify(value);
       delete memory[k];
       try {
-        if (value === null) { if (o.storage) o.storage.removeItem(k); return; }
-        if (o.storage) { o.storage.setItem(k, JSON.stringify(value)); return; }
-      } catch (e) { /* storage refused: keep it for this page only */ }
-      if (value !== null) memory[k] = JSON.stringify(value);
+        if (o.storage && text === null) o.storage.removeItem(k);
+        else if (o.storage) o.storage.setItem(k, text);
+      } catch (e) { /* refused: the check below keeps it for this page only */ }
+      var kept = stored(k);
+      if (kept !== text) memory[k] = { over: kept, text: text };
     }
 
     // Read each time: another tab may have refreshed it or signed out.
@@ -302,16 +309,20 @@
     }
 
     // A signed-in request: refreshes first when the session is about to end,
-    // and once more when the server says it already has.
-    function signedIn(method, path, body, headers) {
+    // and once more when the server says it already has. Another tab can change
+    // the account meanwhile, so the request goes out only as the person who
+    // started it: userId, or whoever is signed in now.
+    function signedIn(method, path, body, headers, userId) {
       var s = session();
       if (!s) return Promise.resolve(fail("signed_out"));
+      var who = userId || s.userId;
+      var same = function (got) { return got.ok && got.session.userId !== who ? fail("switched") : got; };
       var ready = s.expiresAt - now() < REFRESH_EARLY_MS ? refresh(s.access) : Promise.resolve({ ok: true, session: s });
-      return ready.then(function (got) {
+      return ready.then(same).then(function (got) {
         if (!got.ok) return got;
         return send(method, path, got.session.access, body, headers).then(function (r) {
           if (r.status !== 401) return r;
-          return refresh(got.session.access).then(function (again) {
+          return refresh(got.session.access).then(same).then(function (again) {
             if (!again.ok) return again;
             return send(method, path, again.session.access, body, headers).then(function (r2) {
               if (r2.status !== 401) return r2;
@@ -351,26 +362,27 @@
       return league ? { ok: true, league: league } : fail("unreadable");
     }
 
-    function get(id) {
+    // userId: set when this is one step of a longer action (see signedIn).
+    function get(id, userId) {
       if (!UUID.test(String(id))) return Promise.resolve(fail("gone"));
-      return signedIn("GET", TABLE + "?id=eq." + id + "&select=" + FULL).then(function (r) { return one(r, "gone"); });
+      return signedIn("GET", TABLE + "?id=eq." + id + "&select=" + FULL, undefined, undefined, userId).then(function (r) { return one(r, "gone"); });
     }
 
     // The row's name is always the league's name.
     function payload(state) { var s = stateForServer(state); return { name: s.league.name, state: s }; }
 
-    function add(state) {
-      return signedIn("POST", TABLE + "?select=" + FULL, payload(state), RETURN).then(function (r) { return one(r, "server"); });
+    function add(state, userId) {
+      return signedIn("POST", TABLE + "?select=" + FULL, payload(state), RETURN, userId).then(function (r) { return one(r, "server"); });
     }
 
     // version: the one this copy was loaded or last saved at. A conflict
     // returns `current`, the league as the other device left it.
     function save(id, version, state) {
       if (!UUID.test(String(id)) || !Number.isInteger(version)) return Promise.resolve(fail("gone"));
-      var body = payload(state);
-      return signedIn("PATCH", TABLE + "?id=eq." + id + "&version=eq." + version + "&select=" + FULL, body, RETURN).then(function (r) {
+      var body = payload(state), who = (user() || {}).id;
+      return signedIn("PATCH", TABLE + "?id=eq." + id + "&version=eq." + version + "&select=" + FULL, body, RETURN, who).then(function (r) {
         if (!r.ok || r.rows.length) return one(r, "server");
-        return get(id).then(function (cur) {
+        return get(id, who).then(function (cur) {
           if (!cur.ok) return cur;
           // Our own save whose answer was lost: nothing to report.
           if (sameState(cur.league.state, body.state)) return cur;
@@ -381,21 +393,23 @@
 
     // Copies the league as saved on the server, not as another tab shows it.
     function duplicate(id, name) {
-      return get(id).then(function (r) { return r.ok ? add(duplicateState(r.league.state, name)) : r; });
+      var who = (user() || {}).id;
+      return get(id, who).then(function (r) { return r.ok ? add(duplicateState(r.league.state, name), who) : r; });
     }
 
     // Deletes only the version the person saw.
     function remove(id, version) {
       if (!UUID.test(String(id)) || !Number.isInteger(version)) return Promise.resolve(fail("gone"));
-      return signedIn("DELETE", TABLE + "?id=eq." + id + "&version=eq." + version + "&select=id", undefined, RETURN).then(function (r) {
+      var who = (user() || {}).id;
+      return signedIn("DELETE", TABLE + "?id=eq." + id + "&version=eq." + version + "&select=id", undefined, RETURN, who).then(function (r) {
         if (!r.ok) return r;
         if (r.rows.length) return { ok: true };
-        return get(id).then(function (cur) { return cur.ok ? fail("conflict", { current: cur.league }) : cur; });
+        return get(id, who).then(function (cur) { return cur.ok ? fail("conflict", { current: cur.league }) : cur; });
       });
     }
 
     return { user: user, requestLink: requestLink, takeRedirect: takeRedirect, finishSignIn: finishSignIn, dropSignIn: dropSignIn,
-      signOut: signOut, list: list, get: get, add: add, save: save, duplicate: duplicate, remove: remove };
+      signOut: signOut, list: list, get: function (id) { return get(id); }, add: function (state) { return add(state); }, save: save, duplicate: duplicate, remove: remove };
   }
 
   // ------------------------------------------------------------------ saver

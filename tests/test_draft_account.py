@@ -278,6 +278,44 @@ class SessionTest(unittest.TestCase):
             return [(await p).error, acct.user()];""")
         self.assertEqual(["signed_out", None], r)
 
+    def test_a_request_never_moves_to_another_account(self):
+        r = run("""const out = {}, U9 = '99999999-9999-4999-8999-999999999999';
+            // Another tab signs in as someone else while `when` is being answered.
+            const start = async (when, act, clockMs = 0) => {
+              const s = server(), { acct, storage, clock } = await signedIn(s), made = await acct.add(fullState());
+              const other = s.issue(U9, 'other@example.com');
+              const swap = () => storage.setItem(A.SESSION_KEY, JSON.stringify({ access: other.access_token, refresh: other.refresh_token,
+                expiresAt: clock.t + 3600e3, userId: U9, email: 'other@example.com' }));
+              clock.t += clockMs; let done = false;
+              const real = s.fetch, hook = async (u, i) => { const x = await real(u, i); if (!done && when(new URL(u), i)) { done = true; swap(); } return x; };
+              const a = A.create({ url: 'https://db.test', key: 'k', fetch: hook, storage, now: () => clock.t, locks: null });
+              const got = await act(a, made.league, s);
+              return [got.error, s.rows.filter(x => x.user_id === U9).length, s.rows.length, a.user().email];
+            };
+            const token = u => u.pathname === '/auth/v1/token';
+            out.add = await start(token, a => a.add(fullState()), 3600e3);
+            out.retry = await start(token, (a, l, s) => { s.expire('ACCESSTOKEN1'); return a.add(fullState()); });
+            out.duplicate = await start((u, i) => i.method === 'GET', (a, l) => a.duplicate(l.id, 'Copy'));
+            return out;""")
+        for step, got in r.items():
+            with self.subTest(step=step):
+                self.assertEqual(["switched", 0, 1, "other@example.com"], got)
+
+    def test_full_storage_does_not_bring_an_old_session_back(self):
+        r = run("""const s = server(), { storage, clock } = await signedIn(s);
+            let full = true;
+            const st = { getItem: storage.getItem, setItem: (k, v) => { if (full) throw new Error('quota'); storage.setItem(k, v); },
+              removeItem: k => { if (full) throw new Error('quota'); storage.removeItem(k); } };
+            const a = client(s, st, clock);
+            clock.t += 3600e3;
+            const listed = (await a.list()).ok, again = (await a.list()).ok;
+            const refreshes = s.calls.filter(c => c.url.includes('/token')).length;
+            await a.signOut(); const out = a.user();
+            full = false; // another tab signs in: its session is newer than ours
+            storage.setItem(A.SESSION_KEY, JSON.stringify({ access: 'ACCESSTOKEN77', refresh: 'REFRESHTOKEN77', expiresAt: clock.t + 1, userId: U1, email: 'new@example.com' }));
+            return [listed, again, refreshes, out, a.user().email];""")
+        self.assertEqual([True, True, 1, None, "new@example.com"], r)
+
     def test_storage_that_refuses_still_works_for_the_page(self):
         r = run("""const s = server(), no = () => { throw new Error('denied'); };
             const a = client(s, { getItem: no, setItem: no, removeItem: no }, { t: 1e12 });
