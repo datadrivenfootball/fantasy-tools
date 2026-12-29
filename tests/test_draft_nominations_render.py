@@ -83,7 +83,7 @@ class NominationsPage(unittest.TestCase):
         n = page.evaluate("DraftApp.app.state.picks.length")
         # S + team-letter removed in JEG-2291; use DraftApp API
         team_idx = ord(team) - ord("a")
-        page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
+        page.evaluate("function(args){ if (!DraftApp.app.sel) DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function("(n) => DraftApp.app.state.picks.length === n + 1 && DraftApp.app.token", arg=n)
 
     # -------------------------------------------------------------------- 1

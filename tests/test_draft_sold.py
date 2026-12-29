@@ -2,7 +2,7 @@
 
 Gates covered here:
 1. buildRows returns one row per pick with correct fields (auction + snake).
-2. Surplus math: ours-price, market-price, platform-price; dash when missing.
+2. Rows carry our, market and platform value; null when missing (the auction page draws them, test_draft_drafted.py).
 3. Filters: pos and team reduce rows; order toggle reverses.
 4. Undo: removing the last pick removes its row.
 5. Snake rows show pick label and vs-our-rank / vs-ADP diff (positive = good = went later).
@@ -128,36 +128,14 @@ class TestBuildRows(unittest.TestCase):
 
     # 2 -------------------------------------------------------------------- surplus math
     def test_ours_surplus(self):
-        # P1: ours=30, price=15 → surplus = +15
+        # the page subtracts; the row carries both numbers
         state = auction_state([["P1", 0, 15]])
         rows = self.call(state, model())
-        # surplus is computed in soldHtml, but ours/price/market are on the row
         r = rows[0]
         self.assertEqual(r["ours"], 30)
         self.assertEqual(r["price"], 15)
         self.assertEqual(r["market"], 28)
         self.assertEqual(r["platform"], 32)
-
-    def test_surplus_function_positive(self):
-        result = node_eval("DraftSold._surplus(30, 15)")
-        self.assertEqual(result, "+$15")
-
-    def test_surplus_that_rounds_to_zero_has_no_sign(self):
-        self.assertEqual(node_eval("DraftSold._surplus(9.4, 9)"), "$0")
-        self.assertEqual(node_eval("DraftSold._surplus(8.6, 9)"), "$0")
-
-    def test_surplus_function_negative(self):
-        result = node_eval("DraftSold._surplus(10, 20)")
-        self.assertEqual(result, "\u2212$10")
-
-    def test_surplus_missing_value(self):
-        # None/missing value → dash
-        result = node_eval("DraftSold._surplus(null, 15)")
-        self.assertEqual(result, "\u2013")
-
-    def test_surplus_missing_price(self):
-        result = node_eval("DraftSold._surplus(30, null)")
-        self.assertEqual(result, "\u2013")
 
     def test_missing_market_shows_dash(self):
         """Player not in market prices → market field is null, surplus shows dash."""
@@ -301,11 +279,6 @@ class TestBuildRows(unittest.TestCase):
         self.assertIsNone(rows[0]["vsOurRank"])
 
     # 6 -------------------------------------------------------------------- missing values never 0 or NaN
-    def test_surplus_never_nan(self):
-        result = node_eval("DraftSold._surplus(NaN, 10)")
-        self.assertNotIn("NaN", result)
-        self.assertNotEqual(result, "0")
-
     def test_vsDiff_never_nan(self):
         result = node_eval("DraftSold._vsDiff(NaN, false)")
         self.assertNotIn("NaN", result)
@@ -340,16 +313,6 @@ class TestBuildRows(unittest.TestCase):
 
 
 class TestSoldHtmlEmpty(unittest.TestCase):
-    def test_empty_auction_shows_message(self):
-        state = auction_state()
-        mdl = model()
-        html = node_eval(
-            "DraftSold.soldHtml(%s, %s, {pos:'ALL',team:'ALL',newest:true})"
-            % (json.dumps(state), json.dumps(mdl))
-        )
-        self.assertIn("No sales recorded yet", html)
-        self.assertNotIn("<table", html)
-
     def test_empty_snake_shows_message(self):
         state = snake_state()
         mdl = model()
@@ -369,14 +332,6 @@ class TestSoldHtmlContent(unittest.TestCase):
             % (json.dumps(state), json.dumps(mdl), json.dumps(f), fmt_js)
         )
 
-    def test_auction_table_has_header_columns(self):
-        """Auction headers: Price, ours, market, platform ("Vs" sits on its own line on a phone)."""
-        state = auction_state([["P1", 0, 15]])
-        html = self.html(state, model())
-        self.assertIn("Price", html)
-        for name in ("ours", "market", "platform"):
-            self.assertIn('<span class="sold-vs">Vs </span>' + name, html)
-
     def test_snake_table_has_vs_rank_column(self):
         """Without ADP fmt, snake shows 'Vs rank' column."""
         state = snake_state([["P1", 0]])
@@ -392,21 +347,15 @@ class TestSoldHtmlContent(unittest.TestCase):
         self.assertIn("Vs\u00a0ADP", html)
         self.assertIn("ADP", html)
 
-    def test_auction_note_text_present(self):
-        """Auction note says 'Value before the draft'."""
-        state = auction_state([["P1", 0, 10]])
-        html = self.html(state, model())
-        self.assertIn("Value before the draft", html)
-
     def test_no_match_message_when_filtered_empty(self):
-        state = auction_state([["P1", 0, 10]])  # P1 is RB
+        state = snake_state([["P1", 0]])  # P1 is RB
         html = self.html(state, model(), {"pos": "QB", "team": "ALL", "newest": True})
         self.assertIn("No", html)
         self.assertIn("match", html)
 
     def test_team_filter_select_present(self):
         """Team filter uses a <select> element (not chip buttons)."""
-        state = auction_state([["P1", 0, 10]])
+        state = snake_state([["P1", 0]])
         html = self.html(state, model())
         self.assertIn("sold-team-sel", html)
         self.assertIn("Team A", html)
@@ -415,21 +364,12 @@ class TestSoldHtmlContent(unittest.TestCase):
 
     def test_sort_button_not_chip(self):
         """Sort button is a plain button, not styled as a chip."""
-        state = auction_state([["P1", 0, 10]])
+        state = snake_state([["P1", 0]])
         html = self.html(state, model())
         self.assertIn("data-sold-order", html)
         self.assertIn("Newest first", html)
         # Must NOT have chip class on the sort button
         self.assertNotIn('class="chip"', html.split("data-sold-order")[1][:60])
-
-    def test_missing_market_shows_dash_in_html(self):
-        mdl = model(prices={
-            "ours": {"P1": 30}, "market": {}, "platform": {"P1": 32}, "source": {}
-        })
-        state = auction_state([["P1", 0, 15]])
-        html = self.html(state, mdl)
-        # Surplus cell for market will be "–"
-        self.assertIn("\u2013", html)
 
 
 if __name__ == "__main__":
