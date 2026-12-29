@@ -32,8 +32,8 @@ against their Analyst charts, the real find.html before and after.
 ### Not changed
 - FantasyCalc is not an analyst chart, so its estimate still counts here. Team and Trading Partners count it 0.
 - Buy / Sell's natural-fit tag and the connector's fit still read the raw rows.
-- `row.estimated` misses estimates made only in a lighter slot allocation (docs/engineering-notes.md): 5 players in the real
-  league. Counting those as 0 too gives 1,637 natural fits instead of 1,649. The gap is in the engine's label, so Team has it too.
+- `row.estimated` misses estimates made only in a lighter slot allocation (docs/engineering-notes.md): 5 players at the
+  real league's settings, 2 of them on a roster. Counting those as 0 too gives 1,637 natural fits instead of 1,649. The gap is in the engine's label, so Team has it too.
 
 ### Verified (check named)
 - `test_jeg2143_fit_missing_price_zero`: 7 of 7 pass on today's data and on the gate snapshot. On main's sources 5 of the 7 fail;
