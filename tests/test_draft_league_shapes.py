@@ -873,6 +873,194 @@ class YahooPasteShapes(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# Missing slot names reported in `missing`
+# ---------------------------------------------------------------------------
+
+class MissingSlotNames(unittest.TestCase):
+    """JEG-2293: when some slots are read but specific rows are absent,
+    _buildPasteResult must name the defaulted slots in `missing`.
+    These tests FAIL without the slot-missing fix in _buildPasteResult."""
+
+    def test_espn_paste_absent_k_named_in_missing(self):
+        """ESPN tab paste with no Kicker row: 'K (assumed 1)' must appear in missing."""
+        slots = (
+            "Quarterback (QB)\t1\n"
+            "Running Back (RB)\t2\n"
+            "Wide Receiver (WR)\t2\n"
+            "Tight End (TE)\t1\n"
+            "Flex (W/R/T)\t1\n"
+            "Defense/Special Teams\t1\n"
+            # Kicker row intentionally absent
+            "Bench\t6\n"
+        )
+        r = _parse_paste(_espn_tab_paste(slots, teams=10))
+        self.assertIn("K (assumed 1)", r["missing"], r["missing"])
+        # Value is still 1 (the default is applied)
+        self.assertEqual(r["league"]["slots"]["K"], 1)
+
+    def test_espn_paste_absent_dst_named_in_missing(self):
+        """ESPN tab paste with no D/ST row: 'DST (assumed 1)' must appear in missing."""
+        slots = (
+            "Quarterback (QB)\t1\n"
+            "Running Back (RB)\t2\n"
+            "Wide Receiver (WR)\t2\n"
+            "Tight End (TE)\t1\n"
+            "Flex (W/R/T)\t1\n"
+            # Defense/Special Teams row intentionally absent
+            "Kicker\t1\n"
+            "Bench\t6\n"
+        )
+        r = _parse_paste(_espn_tab_paste(slots, teams=10))
+        self.assertIn("DST (assumed 1)", r["missing"], r["missing"])
+        self.assertEqual(r["league"]["slots"]["DST"], 1)
+
+    def test_espn_tab_paste_absent_rbs_named_in_missing(self):
+        """ESPN tab paste with no RB row: 'RB (assumed 2)' must appear in missing.
+        Note: Sleeper and Yahoo parsers count ALL positions (absent = explicit 0,
+        provenance 'imported'). Only ESPN tab-format paste has absent-row-gets-default
+        behavior. This test specifically checks the ESPN tab-format path."""
+        slots = (
+            "Quarterback (QB)\t1\n"
+            # Running Back intentionally absent
+            "Wide Receiver (WR)\t2\n"
+            "Tight End (TE)\t1\n"
+            "Flex (W/R/T)\t1\n"
+            "Defense/Special Teams\t1\n"
+            "Kicker\t1\n"
+            "Bench\t6\n"
+        )
+        r = _parse_paste(_espn_tab_paste(slots, teams=10))
+        self.assertIn("RB (assumed 2)", r["missing"], r["missing"])
+        self.assertEqual(r["league"]["slots"]["RB"], 2)
+
+    def test_sleeper_paste_absent_k_gives_zero_not_default(self):
+        """Sleeper counts positions: absent K → K=0 (not DEFAULT=1). No 'K (assumed...)' in missing.
+        Contrast with ESPN tab-format where absent row triggers DEFAULT_SLOTS fallback."""
+        positions = "QB, RB, RB, WR, WR, TE, FLEX, DEF, BN, BN, BN, BN, BN, BN"
+        r = _parse_paste(_sleeper_paste(positions, teams=10))
+        self.assertEqual(r["league"]["slots"]["K"], 0)
+        for m in r["missing"]:
+            self.assertFalse(m.startswith("K "), f"K should be explicit-0, not in missing: {r['missing']}")
+
+    def test_yahoo_paste_absent_dst_gives_zero_not_default(self):
+        """Yahoo counts positions: absent DEF → DST=0 (not DEFAULT=1). No 'DST (assumed...)' in missing."""
+        r = _parse_paste(_yahoo_paste("QB, WR, WR, RB, RB, TE, W/R/T, K, BN, BN, BN, BN, BN, BN", teams=10))
+        self.assertEqual(r["league"]["slots"]["DST"], 0)
+        for m in r["missing"]:
+            self.assertFalse(m.startswith("DST "), f"DST should be explicit-0, not in missing: {r['missing']}")
+
+    def test_explicit_zero_not_reported_as_missing(self):
+        """When a slot row is present with count 0, it must NOT appear in missing."""
+        slots = (
+            "Quarterback (QB)\t1\n"
+            "Running Back (RB)\t2\n"
+            "Wide Receiver (WR)\t2\n"
+            "Tight End (TE)\t1\n"
+            "Flex (W/R/T)\t1\n"
+            "Defense/Special Teams\t1\n"
+            "Kicker\t0\n"  # explicit 0
+            "Bench\t6\n"
+        )
+        r = _parse_paste(_espn_tab_paste(slots, teams=10))
+        for m in r["missing"]:
+            self.assertFalse(m.startswith("K "), f"K should not be in missing when explicit 0: {r['missing']}")
+        self.assertEqual(r["league"]["slots"]["K"], 0)
+
+
+# ---------------------------------------------------------------------------
+# Extra ESPN paste shapes (10/14 teams, 3WR, two flex, IR, snake)
+# ---------------------------------------------------------------------------
+
+class EspnPasteExtraShapes(unittest.TestCase):
+    """Additional ESPN settings-page paste shapes. All synthetic."""
+
+    def test_settings_page_10teams_3wr_two_flex(self):
+        slots = (
+            "Quarterback (QB)\n1\n16\n"
+            "Running Back (RB)\n2\n8\n"
+            "Wide Receiver (WR)\n3\n8\n"
+            "Tight End (TE)\n1\n4\n"
+            "Flex (FLEX)\n1\nN/A\n"
+            "Flex (FLEX)\n1\nN/A\n"
+            "Team Defense/Special Teams (D/ST)\n1\n3\n"
+            "Place Kicker (K)\n1\n3\n"
+            "Bench (BE)\n6\nN/A\n"
+        )
+        r = _parse_paste(_espn_settings_page(slots, teams=10))
+        self.assertTrue(r["ok"])
+        self.assertEqual(len(r["league"]["teams"]), 10)
+        self.assertEqual(r["league"]["slots"]["WR"], 3)
+        self.assertEqual(r["league"]["slots"]["FLEX"], 2)
+
+    def test_settings_page_14teams_halfppr(self):
+        slots = (
+            "Quarterback (QB)\n1\n16\n"
+            "Running Back (RB)\n2\n8\n"
+            "Wide Receiver (WR)\n2\n8\n"
+            "Tight End (TE)\n1\n4\n"
+            "Flex (FLEX)\n1\nN/A\n"
+            "Team Defense/Special Teams (D/ST)\n1\n3\n"
+            "Place Kicker (K)\n1\n3\n"
+            "Bench (BE)\n6\nN/A\n"
+        )
+        r = _parse_paste(_espn_settings_page(slots, teams=14, rec=0.5))
+        self.assertTrue(r["ok"])
+        self.assertEqual(len(r["league"]["teams"]), 14)
+        self.assertEqual(r["league"]["scoringLabel"], "Half PPR")
+
+    def test_settings_page_ir_slot_ignored(self):
+        """IR slot row in settings page is not counted in BN or other slots."""
+        slots = (
+            "Quarterback (QB)\n1\n16\n"
+            "Running Back (RB)\n2\n8\n"
+            "Wide Receiver (WR)\n2\n8\n"
+            "Tight End (TE)\n1\n4\n"
+            "Flex (FLEX)\n1\nN/A\n"
+            "Team Defense/Special Teams (D/ST)\n1\n3\n"
+            "Place Kicker (K)\n1\n3\n"
+            "Bench (BE)\n6\nN/A\n"
+            "Injured Reserve (IR)\n2\nN/A\n"
+        )
+        r = _parse_paste(_espn_settings_page(slots, teams=10))
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["league"]["slots"]["BN"], 6)
+        for k, v in r["league"]["slots"].items():
+            self.assertIn(k, ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"])
+
+
+# ---------------------------------------------------------------------------
+# ESPN fromEspn older/missing season shape
+# ---------------------------------------------------------------------------
+
+class EspnOlderSeasonShapes(unittest.TestCase):
+    """ESPN API shapes for older or unavailable seasons. All synthetic."""
+
+    def test_older_season_id_still_parses(self):
+        """An ESPN payload with an older season's data should parse without error."""
+        r = _from_espn(_espn_json(teams=10))
+        self.assertTrue(len(r["teams"]) > 0)
+        self.assertIn("slots", r)
+
+    def test_missing_season_load_error(self):
+        """ESPN load with 404 (season not found) returns ok=False."""
+        fetch_js = (
+            "function(url){return Promise.resolve({ok:false,status:404,"
+            "json:function(){return Promise.resolve({})}})}"
+        )
+        js = (
+            "const ref={platform:'espn',id:'99998',season:2019};"
+            f"const f={fetch_js};"
+            "DL.load(ref,{fetch:f}).then(function(r){"
+            "process.stdout.write(JSON.stringify(r));process.exit(0);"
+            "}).catch(function(e){"
+            "process.stdout.write(JSON.stringify({ok:false,err:String(e)}));"
+            "process.exit(0);});"
+        )
+        r = _run(js)
+        self.assertFalse(r["ok"])
+
+
+# ---------------------------------------------------------------------------
 # Private league message check
 # ---------------------------------------------------------------------------
 

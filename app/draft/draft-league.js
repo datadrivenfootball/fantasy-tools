@@ -1180,6 +1180,16 @@
       p["slot." + k] = !slotsMissing && Number.isFinite(slots[k]) && slots[k] >= 0 && slots[k] <= 30
         ? "imported" : "default";
     });
+    // JEG-2293: when some slots were read but specific slot rows were absent,
+    // _mergeSlots silently applies DEFAULT_SLOTS. Name them in `missing` so the
+    // user can verify the assumption. Skip SUPERFLEX (default is 0, nothing assumed).
+    if (!slotsMissing) {
+      Object.keys(DEFAULT_SLOTS).forEach(function (k) {
+        if (p["slot." + k] === "default" && DEFAULT_SLOTS[k] > 0) {
+          missing.push(k + " (assumed " + DEFAULT_SLOTS[k] + ")");
+        }
+      });
+    }
     Object.keys(DEFAULT_SCORING).forEach(function (k) {
       p["scoring." + k] = Number.isFinite(scoring[k]) ? "imported" : "default";
     });
