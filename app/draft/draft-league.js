@@ -689,7 +689,10 @@
           continue;
         }
       }
-      var kv = tabPair(line);
+      // JEG-2293: tabPair must use the raw line because norm() converts tabs to
+      // spaces and tabPair splits on \t. The raw line keeps the original tab
+      // separators for "Label\tValue" pairs (teams, budget, league name).
+      var kv = tabPair(lines[i]);
       if (kv && /^league name$/i.test(kv.label)) {
         leagueName = kv.val; found.push("name"); continue;
       }
@@ -707,15 +710,18 @@
       }
 
       // Roster positions (sequential "Position (CODE)\tCount" pairs)
-      var rosterM = /^(Quarterback|Running Back|Wide Receiver|Tight End|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)\s*(?:\([A-Z/]+\))?\s*([\t ]+(\d+))?$/i.exec(line);
+      // JEG-2293: add Offensive Player (OP) and Superflex to all three slot
+      // matchers so "Offensive Player (OP)\t1" and "Superflex\t1" are
+      // recognised as SUPERFLEX rather than dropped or mapped to FLEX.
+      var rosterM = /^(Quarterback|Running Back|Wide Receiver|Tight End|Offensive Player|Superflex|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)\s*(?:\([A-Z/]+\))?\s*([\t ]+(\d+))?$/i.exec(line);
       if (!rosterM) {
-        rosterM = line.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Flex|Kicker|Defense\/Special Teams)[^\t]*\t(\d+)/i);
+        rosterM = line.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Offensive Player|Superflex|Flex|Kicker|Defense\/Special Teams)[^\t]*\t(\d+)/i);
       }
       if (!rosterM) {
         // Handle "Position (CODE)  N" after tab
-        var kv2 = tabPair(line);
+        var kv2 = tabPair(lines[i]);
         if (kv2) {
-          var slotM = kv2.label.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)/i);
+          var slotM = kv2.label.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Offensive Player|Superflex|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)/i);
           if (slotM && /^\d+$/.test(kv2.val)) {
             rosterM = { 1: kv2.label, 2: kv2.val };
           }
@@ -791,6 +797,9 @@
     if (/running back/i.test(l))   return "RB";
     if (/wide receiver/i.test(l))  return "WR";
     if (/tight end/i.test(l))      return "TE";
+    // JEG-2293: check superflex/OP before the generic flex check so that
+    // "Superflex" and "Offensive Player" are not silently mapped to FLEX.
+    if (/super\s*flex|offensive\s+player/i.test(l)) return "SUPERFLEX";
     if (/flex/i.test(l))           return "FLEX";
     if (/bench/i.test(l))          return "BN";
     if (/kicker/i.test(l))         return "K";
