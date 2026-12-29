@@ -33,7 +33,7 @@ def status(served, held=(), stale_after=NOT_YET_STALE, expected=11):
         weeks[key] = {"served_week": week, "expected_week": expected, "published_at": "2026-11-17",
                       "stale_after": None if week >= expected else stale_after}
     return {"run_at": "2026-11-18T00:43:23+00:00", "nfl_week": expected, "source_weeks": weeks,
-            "held": list(held), "held_detail": {k: {"week": expected} for k in held}}
+            "held": list(held), "held_detail": {k: {"week": expected, "stage": "review"} for k in held}}
 
 
 class SourceFreshnessTest(unittest.TestCase):
@@ -181,6 +181,24 @@ class SourceFreshnessTest(unittest.TestCase):
         item = after.locator('.fresh-item[data-source="razzball"]')
         self.assertIn("Stale", item.inner_text())
         self.assertIn("Still on Week 10 after Thursday 12:00 CT.", item.inner_text())
+
+    def test_only_a_new_week_that_a_check_stopped_is_called_held_back(self):
+        """JEG-2277: a hold on the week already shown says nothing about the next one (2026-12-29: three projections had
+        such holds, and the page said Week 17 "arrived")."""
+        behind = {"espn": 10, "cbsros": 10, "razzball": 10, "fantasycalc": 10}
+        details = {"espn": {"week": 11, "reason": "fidelity: publisher_vs_stored", "hold_severity": "amber"},
+                   "cbsros": {"week": 11, "reason": "fidelity: scrape_validity", "hold_severity": "red"},
+                   "razzball": {"stage": "promote", "detail": "STALE_VINTAGE: content vintage Week 10 != current Week 11"},
+                   "fantasycalc": {"stage": "validate", "detail": "fantasycalc-full-12-section: too few rows"}}
+        for stale_after, waiting in ((NOT_YET_STALE, "Not yet published for Week 11."),
+                                     (ALREADY_STALE, "Still on Week 10 after Thursday 12:00 CT.")):
+            page = self.open("freshness", {**status(behind, held=behind, stale_after=stale_after), "held_detail": details})
+            for key in ("espn", "cbsros", "razzball"):
+                text = page.locator(f'.fresh-item[data-source="{key}"]').inner_text()
+                self.assertIn(waiting, text, key)
+                self.assertNotIn("arrived", text, key)
+            self.assertIn("Week 11 arrived but is held back until it passes our checks.",
+                          page.locator('.fresh-item[data-source="fantasycalc"]').inner_text())
 
     def test_a_source_final_for_the_season_is_neither_stale_nor_held(self):
         """JEG-1930 (Jeremy 2026-12-11, A: "Mark both final at Week 12 on the site"): a publisher that stopped
