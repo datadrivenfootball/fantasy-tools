@@ -95,3 +95,13 @@ the site). The closest (smallest squared gap, weighted by USO sales) is the main
   averages 0 or better over the real seasons; and keeps its sign in the other two rooms.
 - **No fault worth fixing:** the gain plus 2 SE is under 1.0. **Unclear:** the rest. 1.0 is JEG-2288's bar.
 - **Limits known now:** five seasons can only catch a large loss, and the made-up worlds met 7 of 10 realism targets.
+
+## Amendment 1 (2026-12-29, after the section 4 scores, before these two)
+
+The scores for A to E are in. Pass marks do not move. Two additions, neither of which can change a section 4 verdict:
+
+1. **What makes E work.** Score its parts alone: published prices with nothing added; those plus the opening dollars per spot, then held.
+2. **The starting-price fault on a room of another size.** The 2022 league has 14 teams, so its ESPN list is stretched by 50%. Its 80 sales have no
+   order, so only starting prices can be scored: stretched, against published plus the same dollars per spot. JEG-2290 scored the stretched version
+   there (RMSE 16.60); the published version is unscored. **Supports E** if squared error is lower with the interval, by buying team, below 0.
+   The workbook marks no keepers, but the league's name suggests it has some, and only the dearer sales were typed in.

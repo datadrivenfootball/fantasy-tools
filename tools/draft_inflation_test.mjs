@@ -1,12 +1,13 @@
 // Scores the live-inflation candidates on real auctions (JEG-2311).
 //   node tools/draft_inflation_test.mjs score      prints averages, writes data/private/jeg2311/scores.json
+//   node tools/draft_inflation_test.mjs after      amendment 1's two checks
 // Reads data/private/jeg2290/ (auctions.json, raw.json) and the 2026 bundle of
 // JEG-2288 (BUNDLE_2026=<path>). Prints counts and averages only.
 import fs from "node:fs";
 import path from "node:path";
 import { Room, SKILL } from "./draft_price_rules.mjs";
 import { deal, interval } from "./draft_price_tests.mjs";
-import { asPublished, pricer, RULES, room as money } from "./draft_inflation_rules.mjs";
+import { asPublished, perSpot, pricer, RULES, room as money } from "./draft_inflation_rules.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const DATA = path.join(ROOT, "data", "private"), read = f => JSON.parse(fs.readFileSync(f, "utf8"));
@@ -82,7 +83,36 @@ function score() {
   fs.writeFileSync(path.join(DATA, "jeg2311", "scores.json"), JSON.stringify(out, null, 1));
   console.log(JSON.stringify(out, null, 1).replace(/\[\s+([^\[\]]+?)\s+\]/g, (_, x) => `[${x.replace(/\s+/g, " ")}]`));
 }
+// Amendment 1: E's parts, and the starting-price fault in a 14-team room.
+function after() {
+  const A = read(path.join(DATA, "jeg2290", "auctions.json")), raw = read(path.join(DATA, "jeg2290", "raw.json"));
+  const bundle = read(process.env.BUNDLE_2026 || path.join(DATA, "jeg2288", "bundle_2026.json"));
+  const espn = Math.max(...bundle.players.filter(p => SKILL.includes(p.pos)).map(p => p.espn.PPR || 0));
+  const site = k => Math.max(...raw[k].filter(r => SKILL.includes(r.pos)).map(r => r.site));
+  const rows = [["uso25", "site25"], ["uso26", "yahoo26"]].flatMap(([id, s]) => {
+    const r = new Room(A[id]), pub = { market: asPublished(r.prices.market, espn), platform: asPublished(r.prices.platform, site(s)) };
+    const add = Object.fromEntries(SOURCES.map(x => { const m = money(r.state(null).s, pub[x].map); return [x, perSpot(m.prices, m.surplusLeft)]; }));
+    console.log(id, "stretch", SOURCES.map(x => round(pub[x].scale, 3)), "opening dollars per spot", SOURCES.map(x => round(add[x])));
+    return A[id].sales.flatMap(x => {
+      const k = x.key, use = SOURCES.filter(z => r.prices[z][k] != null), u = use.length ? use : SOURCES;
+      const row = { auction: id, buyer: x.buyer, price: x.price, plain: mean(u.map(z => pub[z].map[k] ?? 1)), opening: mean(u.map(z => (pub[z].map[k] ?? 1) + add[z])) };
+      if (SKILL.includes(x.pos)) ["plain", "opening"].forEach(f => { const v = row[f]; row[f] = Math.max(1, r.clearing(k, (t, q) => v * (q.c === 3 ? 1 : 0.6))); });
+      r.sell(x);
+      return SKILL.includes(x.pos) ? [row] : [];
+    });
+  });
+  const show = (x, fs) => Object.fromEntries(fs.map(f => [f, [round(rmse(f)(x)), round(bias(f)(x))]]));
+  console.log("parts of E, rmse and bias", show(rows, ["plain", "opening"]));
+  const book = raw.book22.filter(r => SKILL.includes(r.pos)), list = book.map(r => Number(r.site) || 0), spots = 14 * 14, surplus = 14 * 200 - 14 * 16;
+  const over = list.map(v => Math.max(0, v - 1)), k = surplus / over.reduce((t, v) => t + v, 0);
+  const add = perSpot([...list.map(v => Math.max(1, v)).sort((a, b) => b - a), ...Array(spots).fill(1)].slice(0, spots), surplus);
+  const sold = book.map((r, i) => ({ auction: "book22", buyer: r.buyer, price: r.price, stretched: 1 + over[i] * k, published: 1 + over[i] + add, plain: 1 + over[i] })).filter(r => r.price);
+  const F = ["stretched", "published", "plain"], gap = x => mean(x.map(r => (r.published - r.price) ** 2 - (r.stretched - r.price) ** 2));
+  console.log("2022, 14 teams:", sold.length, "sales, stretch", round(k), "dollars per spot", round(add), show(sold, F), "squared error, published minus stretched", round(gap(sold)), interval(sold, gap, 2311));
+  [["$30+", 30, 1e9], ["$10-29", 10, 30], ["under $10", 0, 10]].forEach(([n, lo, hi]) => { const x = sold.filter(r => r.plain >= lo && r.plain < hi); console.log(" published at", n, x.length, "paid", round(mean(x.map(r => r.price))), show(x, F)); });
+}
 if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url).pathname)) {
-  if (process.argv[2] !== "score") throw new Error("score");
-  score();
+  const run = { score, after }[process.argv[2]];
+  if (!run) throw new Error("score or after");
+  run();
 }
