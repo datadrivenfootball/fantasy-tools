@@ -1965,8 +1965,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var cutoff = e.stale_after ? Date.parse(e.stale_after) : NaN;
       var stale = finalWeek === null && !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
       var isHeld = finalWeek === null && held.indexOf(k) >= 0 && !fresh;
-      /* JEG-2139: the new week arrived and a chain stage held it back, not only "nothing newer published" (the import
-         health codes STALE_VINTAGE and MISSED_WINDOW, which the chain also records as a hold). */
+      /* JEG-2139, JEG-2277: the new week arrived and a chain stage held it back. Not so for a hold on the week shown (no
+         stage), nor when nothing newer was published (STALE_VINTAGE, MISSED_WINDOW). */
       var d = detail[k] || {}, newWeekHeld = isHeld && Boolean(d.stage) && !/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail || '');
       var reason = '';
       if(fresh) reason = '';
@@ -1974,7 +1974,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
         : held.indexOf(k) >= 0 && d.hold_severity === 'red' ? ', but held: its last numbers did not pass our checks, so DDF Value leaves it out.'
         : '. DDF Value keeps the projections from ' + LABELS[k] + ' saved before the first Week ' + finalWeek + ' kickoff.');
       else if(served === null) reason = 'No week reported for this source.';
-      else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
+      else if(newWeekHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
       else reason = 'Not yet published for Week ' + expected + '.';
       return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld, newWeekHeld:newWeekHeld,
