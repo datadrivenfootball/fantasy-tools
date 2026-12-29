@@ -547,8 +547,8 @@ class SnakeBoardPage(unittest.TestCase):
         page.keyboard.press("b")
         page.click("[data-act=snake-enable]")
         self.assertEqual((page.inner_text("#snake-now"), self.saved(page)), ("2.02", saved))
-        # after enable: defaults are restored, beta=none is gone, URL is clean
-        self.assertNotIn("beta=none", page.url)
+        # after enable: only snake comes back on, and the link says so
+        self.assertIn("beta=none,snake", page.url.replace("%2C", ","))
         self.assertNotIn("beta=snake", page.url)  # snake is now DEFAULT_ON
 
     def test_link_whose_picks_do_not_match_its_order(self):

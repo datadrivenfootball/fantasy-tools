@@ -227,6 +227,16 @@ class EncodeDecodeRoundTrip(unittest.TestCase):
         self.assertEqual(result["str"], "")
         self.assertEqual(sorted(result["on"]), ["nominations", "opponents", "snake"])
 
+    def test_partly_off_flags_stay_off_after_a_save(self):
+        for beta in ("none", "none,snake", "none,nominations,opponents", "none,news,snake"):
+            with self.subTest(beta=beta):
+                result = run("""
+                    const before = F.fromQuery(%r), str = F.encode(before), after = F.decode(str);
+                    return { str: str, before: Array.from(before.on).sort(), after: Array.from(after.on).sort() };
+                """ % beta)
+                self.assertEqual(result["str"], beta)
+                self.assertEqual(result["after"], result["before"])
+
     def test_encode_null_flags_gives_empty_string(self):
         """null beta -> DEFAULT_ON flags on; encode returns '' (all defaults, nothing non-default)."""
         result = run(r"""

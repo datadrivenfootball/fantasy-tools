@@ -544,7 +544,7 @@
     var roomNoSpare = inf.openSlots > 0 && inf.surplusLeft <= 0;
     var showNoSpare = usingPersonal ? myNoSpare : roomNoSpare;
     var inflMainHtml = showNoSpare
-      ? '<div id="infl-main">No spare money</div>'
+      ? '<div class="big" id="infl-main">No spare money</div>'
       : '<div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' + pct(usingPersonal ? inf.personal : inf.room) + '</div>';
     var inflRoomText = roomNoSpare ? 'No spare money' : pct(inf.room);
     var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
@@ -1225,10 +1225,7 @@
   }
   function snakeEnable() {
     if (!F) return;
-    // If currently all-off (?beta=none), drop the none sentinel before adding snake.
-    // snake is DEFAULT_ON, so fromQuery('snake') restores the default set.
-    var base = currentBeta() === 'none' ? '' : currentBeta();
-    app.flags = F.fromQuery((base ? base + "," : "") + "snake");
+    app.flags = F.fromQuery((currentBeta() ? currentBeta() + "," : "") + "snake");
     return commit(null);
   }
 

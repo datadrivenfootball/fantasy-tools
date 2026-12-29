@@ -94,7 +94,8 @@
    * Encode a Flags object to a string suitable for ?beta= or the save link.
    *
    * Rules:
-   * - If flags.none is true, returns 'none' so the kill-switch survives a save.
+   * - When a DEFAULT_ON flag is off, returns 'none' and every flag that is on
+   *   ('none', 'none,snake'), so what is off stays off after a save.
    * - Otherwise, only flags NOT in DEFAULT_ON are written (default-on flags are
    *   implicit and kept out of links to stay clean).
    * - Returns '' when every on flag is a default.
@@ -104,7 +105,7 @@
    */
   function encode(flags) {
     if (!flags || !flags.on) return '';
-    if (flags.none) return 'none';
+    if (DEFAULT_ON.some(function (n) { return !flags.on.has(n); })) return ['none'].concat(Array.from(flags.on).sort()).join(',');
     // Only encode non-default extras; sort for a stable, canonical string.
     var extras = Array.from(flags.on).filter(function (n) { return !DEFAULT_ON_SET.has(n); }).sort();
     return extras.join(',');
