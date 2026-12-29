@@ -556,10 +556,72 @@
       var myOpen = openCount(mine.open), myValued = myOpen - openMinBidSlots(mine.open);
       var mySurplus = mine.budgetLeft - myOpen * minBid;
       personal = myValued > 0 && openValued > 0 ? mySurplus / (valueLeft * myValued / openValued) : null;
+      if (state.budgetRule === "need" && personal != null) {
+        var plan = plannedValue(state, mine, priceMap, avail.slice(0, openValued));
+        if (plan > 0) personal = mySurplus / plan;
+      }
     }
     return { moneyLeft: moneyLeft, openSlots: openTotal, openValuedSlots: openValued,
       surplusLeft: surplusLeft, valueLeft: valueLeft, factor: factor,
       inflation: factor == null ? null : factor - 1, personalFactor: personal };
+  }
+
+  // JEG-2287 options, all off unless the state sets them (no board does yet):
+  //   upgradeRule: true     a player better than one of our starters is worth
+  //     what he adds to our lineup, not a flat bench share (needs myRoster).
+  //   budgetRule: "need"    the personal factor plans bench slots at the bench
+  //     share the buy limit really pays, starting slots at starter value.
+  //   benchWeight: number   the bench share itself (default benchStuckFactor).
+  var STARTING_SLOTS = SKILL_POSITIONS.concat(["FLEX", "SUPERFLEX"]);
+  function benchWeightOf(state) {
+    return state.benchWeight == null ? OPPONENT_DEFAULTS.benchStuckFactor : state.benchWeight;
+  }
+
+  // Value above the minimum we plan to buy: our share of the league's open
+  // starting slots (the best players left), plus benchWeight x our share of
+  // its open bench slots (the next best). pool: best first, one per open slot.
+  function plannedValue(state, mine, priceMap, pool) {
+    var minBid = leagueShape(state.league).minBid;
+    var sum = function (keys) { return keys.reduce(function (t, k) { return t + Math.max(0, priceMap[k] - minBid); }, 0); };
+    var starts = state.teams.reduce(function (t, x) { return t + slotCount(x.open, STARTING_SLOTS); }, 0);
+    var bench = state.teams.reduce(function (t, x) { return t + slotCount(x.open, ["BN"]); }, 0);
+    return (starts > 0 ? sum(pool.slice(0, starts)) * slotCount(mine.open, STARTING_SLOTS) / starts : 0) +
+      (bench > 0 ? benchWeightOf(state) * sum(pool.slice(starts)) * slotCount(mine.open, ["BN"]) / bench : 0);
+  }
+
+  // Best-lineup total of [{pos, price}] in the league's starting slots.
+  function lineupTotal(players, slots) {
+    var left = players.slice().sort(function (a, b) { return b.price - a.price; }), total = 0;
+    var fill = function (slot, fits) {
+      var n = Math.max(0, Math.floor(Number(slots[slot]) || 0));
+      left = left.filter(function (p) {
+        if (n <= 0 || !fits(p.pos)) return true;
+        n -= 1; total += p.price; return false;
+      });
+    };
+    SKILL_POSITIONS.forEach(function (s) { fill(s, function (p) { return p === s; }); });
+    fill("FLEX", function (p) { return ["RB", "WR", "TE"].indexOf(p) !== -1; });
+    fill("SUPERFLEX", function (p) { return SKILL_POSITIONS.indexOf(p) !== -1; });
+    return total;
+  }
+
+  // What a player at this inflated price is worth to our roster: all of it in
+  // an open starting slot, benchWeight of it when only the bench fits. With
+  // upgradeRule he also counts in full for what he adds to our best lineup, so
+  // the player he pushes to the bench is the one valued at benchWeight.
+  function ownRosterValue(state, me, key, price, factor) {
+    if (price == null || !canRoster(me, state.pos[key])) return 0;
+    var weight = benchWeightOf(state), minBid = leagueShape(state.league).minBid;
+    var need = needFactor(me, state.pos[key], { benchNeed: weight });
+    var benchOnly = needFactor(me, state.pos[key], { benchNeed: -1 }) === -1;
+    if (!benchOnly || state.upgradeRule !== true) return price * need;
+    var mine = (state.myRoster || []).map(function (k) {
+      var p = inflatedPrice(state.prices.ours[k], factor, minBid);
+      return { pos: state.pos[k], price: p == null ? minBid : p };
+    });
+    var gain = lineupTotal(mine.concat([{ pos: state.pos[key], price: price }]), state.league.slots) -
+      lineupTotal(mine, state.league.slots);
+    return weight * price + (1 - weight) * Math.max(0, gain);
   }
 
   function inflatedPrice(price, factor, minBid) {
@@ -579,7 +641,8 @@
   //     outside our priced pool but we have a slot; 0 when we have no slot.
   //   buyLimit: what he is worth to our roster as it stands: walk-away when
   //     he fills an open starting slot, half his inflated price
-  //     (benchStuckFactor) when only the bench fits, 0 with no slot or no price.
+  //     (benchStuckFactor) when only the bench fits, 0 with no slot or no price
+  //     (ownRosterValue; state.upgradeRule adds what he improves our lineup by).
   //   pushFloor (rule B, Jeremy 2026-11-27: "Roster value (Recommended)"):
   //     the buy limit capped at the best rival max bid - $1 (above that no
   //     rival can top us, so the bid is a purchase, not a push); null below
@@ -614,8 +677,7 @@
       var own = oursInfl != null ? Math.floor(oursInfl + EPS) : minBid;
       walkAway = Math.max(minBid, Math.min(myMax, own, rivalCeiling + minBid));
     }
-    var myNeed = canRoster(me, pos) ? needFactor(me, pos, { benchNeed: OPPONENT_DEFAULTS.benchStuckFactor }) : 0;
-    var rosterVal = oursInfl == null ? 0 : oursInfl * myNeed;
+    var rosterVal = ownRosterValue(state, me, key, oursInfl, ourFactor);
     var buyLimit = Math.max(0, Math.min(walkAway, Math.floor(rosterVal + EPS)));
     var pushFloor = null;
     if (buyLimit >= minBid) {
@@ -737,11 +799,9 @@
   // Our value of him to our roster as it stands: his inflated price when he
   // starts for us, benchStuckFactor of it when only the bench fits, 0 when
   // nothing fits.
-  function rosterValue(state, key, model, cache) {
-    var me = teamById(state, state.me);
+  function rosterValue(state, key, _model, cache) {
     var row = boardRow(state, key, cache);
-    var need = needFactor(me, state.pos[key], { benchNeed: model.opts.benchStuckFactor });
-    var v = row.oursInflated == null ? 0 : row.oursInflated * need;
+    var v = row.rosterValue;
     return { value: v, buyLimit: Math.max(0, Math.min(row.walkAway, Math.floor(v + EPS))), row: row };
   }
 

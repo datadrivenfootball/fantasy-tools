@@ -67,6 +67,11 @@ const ALL = [
   ...[0.8, 0.9, 1, 1.1, 1.2, 1.3].map(s => ({ name: `B x${s.toFixed(1)}`, rule: "B", factor: "personal", scale: s })),
   { name: "walkaway-room", rule: "walkaway", factor: "room" },
   { name: "A", rule: "A", factor: "personal" },
+  // JEG-2287 candidates: no bid scale, only how the buy limit values our roster.
+  { name: "B need-budget", rule: "B", factor: "personal", budgetRule: "need" },
+  { name: "B upgrade", rule: "B", factor: "personal", upgradeRule: true },
+  { name: "B upgrade+need", rule: "B", factor: "personal", upgradeRule: true, budgetRule: "need" },
+  { name: "B upgrade+need bench 0.25", rule: "B", factor: "personal", upgradeRule: true, budgetRule: "need", benchWeight: 0.25 },
 ];
 const want = a.variants ? a.variants.split(",") : null;
 const variants = ALL.filter(v => !want || want.includes(v.name));
