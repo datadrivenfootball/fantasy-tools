@@ -535,13 +535,24 @@
   function sideHtml() {
     var inf = app.calc.inflation, s = app.state, teams = app.calc.derived.teams, maxBids = app.calc.board.maxBids;
     var usingPersonal = s.ourFactor !== "room" && inf.personal != null;
-    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div><div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' +
-      pct(usingPersonal ? inf.personal : inf.room) + '</div><div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
+    var minBidVal = minBid();
+    // "No spare money": shown when my team (personal view) or the room (room view) has no
+    // budget above the minimum per open slot. Display only; math is unchanged (JEG-1960).
+    var myTeam = s.me != null ? teams.find(function (t) { return t.id === s.me; }) : null;
+    var myOpenCount = myTeam ? C.SLOT_KEYS.reduce(function (acc, k) { return acc + (myTeam.open[k] || 0); }, 0) : 0;
+    var myNoSpare = myOpenCount > 0 && maxBids[s.me] <= minBidVal;
+    var roomNoSpare = inf.openSlots > 0 && app.calc.board.inflation.ours.surplusLeft <= 0;
+    var showNoSpare = usingPersonal ? myNoSpare : roomNoSpare;
+    var inflMainHtml = showNoSpare
+      ? '<div class="big" id="infl-main">No spare money</div>'
+      : '<div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' + pct(usingPersonal ? inf.personal : inf.room) + '</div>';
+    var inflRoomText = roomNoSpare ? 'No spare money' : pct(inf.room);
+    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
       '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
       '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
-      '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + pct(inf.room) + '</span> · market <span id="infl-market">' + pct(inf.market) +
+      '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
       "</span> · platform " + pct(inf.platform) + "</p>" +
-      '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBid() + " · " + inf.openSlots + " open slots</p></div>";
+      '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p></div>";
 
     var top = Math.max.apply(null, teams.map(function (t) { return maxBids[t.id]; }).concat([1]));
     var selRow = app.sel ? app.calc.rows[app.sel] : null;
@@ -1221,7 +1232,7 @@
   // ---- board
   function snakeFlagOffHtml() {
     return '<div class="card stack" id="snake-off" style="max-width:580px"><h2>This is a snake draft</h2>' +
-      "<p>The snake board is still in testing, so it is off by default. All " + plural(app.state.picks.length, "pick") + " in this link are kept.</p>" +
+      "<p>The snake board is currently off. All " + plural(app.state.picks.length, "pick") + " in this link are kept.</p>" +
       '<div class="row"><button type="button" class="primary" data-act="snake-enable">Open the snake board</button></div>' +
       '<p class="small muted">For an auction instead, go to Setup and choose Auction.</p></div>';
   }

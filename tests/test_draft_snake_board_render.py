@@ -134,8 +134,10 @@ class SnakeBoardPage(unittest.TestCase):
         return {k: TIMER.sub("_", v) if isinstance(v, str) else v for k, v in page.evaluate(self.SCREENS).items()}
 
     def test_auction_is_unchanged_apart_from_the_draft_type_card(self):
-        off, on = self.open("", state=self.AUCTION), self.open(state=self.AUCTION)
-        bare = self.open("", state=self.AUCTION, blank=["draft-snake.js"])
+        # snake is DEFAULT_ON (JEG-1960): compare with opponents+nominations on but snake off,
+        # so the only difference is the snake Draft type card.
+        off, on = self.open("?beta=none,opponents,nominations", state=self.AUCTION), self.open(state=self.AUCTION)
+        bare = self.open("?beta=none,opponents,nominations", state=self.AUCTION, blank=["draft-snake.js"])
         for page_round in range(2):
             a, b, c = self.screens(off), self.screens(on), self.screens(bare)
             self.assertEqual((a.pop("cards"), b.pop("cards"), c.pop("cards")), (0, 1, 0))
@@ -516,16 +518,20 @@ class SnakeBoardPage(unittest.TestCase):
         for _ in range(6):
             page.keyboard.press("Enter")
         saved = self.saved(page)
-        self.assertIn("beta=snake", page.url)
+        # snake is DEFAULT_ON (JEG-1960): save link has no beta param (clean URL)
+        self.assertIn("#s=", page.url)
+        self.assertNotIn("beta=snake", page.url)
         again = self.open(fragment=page.evaluate("location.hash"))
         self.assertEqual((self.state(again), self.state(page)), (saved, saved))
         self.assertEqual(again.inner_text("#snake-now"), "2.03")
         self.assertEqual(again.inner_text(".snake-grid"), page.inner_text(".snake-grid"))
 
     def test_flag_off_snake_link(self):
+        """?beta=none is the flag-off state; snake picks in a fragment are preserved (JEG-1960)."""
         src = self.open(state=snake_state(KEYS["RB"][:5]))
         saved, fragment = self.saved(src), src.evaluate("location.hash")
-        page = self.open("", fragment=fragment)
+        # ?beta=none turns off the snake board; the fragment's picks are kept
+        page = self.open("?beta=none", fragment=fragment)
         self.assertIn("This is a snake draft", page.inner_text("#snake-off"))
         self.assertIn("5 picks", page.inner_text("#snake-off"))
         for sel in ("#rows", "#sales", "#last-sale", "#infl-main", "#maxbids", "#block"):
@@ -541,7 +547,9 @@ class SnakeBoardPage(unittest.TestCase):
         page.keyboard.press("b")
         page.click("[data-act=snake-enable]")
         self.assertEqual((page.inner_text("#snake-now"), self.saved(page)), ("2.02", saved))
-        self.assertIn("beta=snake", page.url)
+        # after enable: only snake comes back on, and the link says so
+        self.assertIn("beta=none,snake", page.url.replace("%2C", ","))
+        self.assertNotIn("beta=snake", page.url)  # snake is now DEFAULT_ON
 
     def test_link_whose_picks_do_not_match_its_order(self):
         bad = snake_state([[KEYS["RB"][0], 0, 0], [KEYS["RB"][1], 2, 0], [KEYS["RB"][2], 1, 0]])  # the order says 0, 1, 2

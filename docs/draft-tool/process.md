@@ -73,8 +73,10 @@ fixes and backtests.
 
 - One ticket, one branch `claude/JEG-xxxx-slug` off `origin/main`, one
   small PR. Merge within a day or two. No phase branches.
-- Unfinished Phase 2 and Phase 3 features ship behind a flag, off by
-  default. A milestone's last ticket turns the flag on.
+- Phase 2 and Phase 3 features (snake, opponents, nominations) are on by
+  default (DEFAULT_ON in `draft-flags.js`, JEG-1960, 2026-12-29). New
+  experimental features start off by default; a milestone ticket moves them
+  to DEFAULT_ON. `?beta=none` turns all DEFAULT_ON features off (kill-switch).
 - Update a branch by merging `origin/main` into it. Never rebase or
   force-push a pushed branch.
 - Run `bash ci/local/pr-overlap.sh` before starting and before asking for
