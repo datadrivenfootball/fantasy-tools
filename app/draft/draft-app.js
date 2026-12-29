@@ -221,7 +221,7 @@
     app.snakeCalc = snake && snakeOn() ? snakeRecompute() : null;
     var avail = app.calc.derived.available;
     // Snake marks the next player on the list. In an auction nobody is up until someone is nominated.
-    if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) app.sel = snake ? visibleKeys()[0] || avail[0] || null : null;
+    if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) setUp(snake ? visibleKeys()[0] || avail[0] || null : null);
     app.analystSignals = computeAnalystSignals();
   }
 
@@ -299,10 +299,14 @@
     return q || app.showAll ? keys : keys.slice(0, ROW_LIMIT);
   }
 
+  // A typed price and team belong to one player: they never carry to another.
+  function setUp(key) {
+    if (key === app.sel) return;
+    app.sel = key; app.bid = ""; app.buyer = null; app.refusal = null;
+  }
   function select(key, scroll) {
     if (!key || key === app.sel) return;
-    app.sel = key; app.bid = ""; app.toast = null; app.refusal = null;
-    app.buyer = null;
+    setUp(key); app.toast = null;
     var rows = doc.querySelectorAll("#rows tr[aria-selected=true]");
     for (var i = 0; i < rows.length; i += 1) rows[i].setAttribute("aria-selected", "false");
     var row = rowEl(key);
@@ -369,7 +373,7 @@
     var name = player(app.sel).name;
     var pick = isOverride ? [app.sel, teamIndex, price, true] : [app.sel, teamIndex, price];
     app.state.picks.push(pick);
-    app.bid = ""; app.q = ""; app.buyer = null; app.sel = null;
+    app.q = ""; setUp(null);
     return commit((teamIndex === app.state.me ? "Bought " : "Sold ") + name + " for $" + price +
       (teamIndex === app.state.me ? "." : " to " + app.calc.derived.teams[teamIndex].name + ".") +
       (isOverride ? " (override)" : ""));
@@ -383,7 +387,7 @@
     var last = app.state.picks.splice(lastSaleAt(), lastSaleAt() < 0 ? 0 : 1)[0];
     if (!last) { app.toast = "Nothing to undo."; drawBlock(); return; }
     if (isSnakeDraft()) return snakeUndone(last);
-    app.sel = last[0]; app.bid = String(last[2]); app.buyer = null; app.q = ""; app.refusal = null;
+    setUp(last[0]); app.bid = String(last[2]); app.q = "";
     return commit("Undid " + player(last[0]).name + " for $" + last[2] + ".");
   }
 
@@ -408,7 +412,7 @@
     if (tend) app.state.tend = tend; // league history stays with a new league (JEG-1838)
     app.leagueDraft = league.draft ? { draft: league.draft, names: teamNames(app.state.league) } : null;
     if (old.snake) snakeAfterLeague(old);
-    app.sel = null;
+    setUp(null);
     rebuild();
     return commit(message);
   }
@@ -1636,7 +1640,9 @@
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
+    app.drawing = true; // a cell taken off the page may still report its typed text: not an edit
     main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (!isSnakeDraft() ? Dr.html() : So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
+    app.drawing = false;
     if (focusId && /^snake-/.test(focusId) && $(focusId)) $(focusId).focus();
     drawSnakeFrame();
     if (focusId && (focusId === "q" || focusId === "vq") && $(focusId)) {
@@ -1687,7 +1693,7 @@
       }
       var beta = F ? F.betaFromLink(text) : null;
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
-      app.state = st; app.sel = null; app.bid = ""; app.linkError = null;
+      app.state = st; setUp(null); app.linkError = null;
       app.leagueDraft = null; app.snakeMsg = null; // both were about the draft this one replaces
       app.setup.linkMsg = "Draft restored: " + st.picks.length + (st.snake ? " pick" : " sale") + (st.picks.length === 1 ? "" : "s") + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
@@ -1789,7 +1795,7 @@
     if (act === "tend-read") return tendRead();
     if (t.hasAttribute("data-tend-drop")) return tendDrop(Number(t.getAttribute("data-tend-drop")));
     if (act === "reset-draft") {
-      if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + (isSnakeDraft() ? " picks." : " sales."))) { app.state.picks = []; app.sel = null; app.setup.msg = null; return commit(isSnakeDraft() ? "Picks cleared." : "Sales cleared."); }
+      if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + (isSnakeDraft() ? " picks." : " sales."))) { app.state.picks = []; setUp(null); app.setup.msg = null; return commit(isSnakeDraft() ? "Picks cleared." : "Sales cleared."); }
       return;
     }
     if (act === "analyst-clear") { app.state.analystRanksPaste = ""; return commit(); }
@@ -1817,7 +1823,7 @@
 
   function onInput(e) {
     var t = e.target;
-    if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (isSnakeDraft() && keys.indexOf(app.sel) === -1) app.sel = keys[0] || app.sel; $("rows").innerHTML = rowsHtml(); drawBlock(); }
+    if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (isSnakeDraft() && keys.indexOf(app.sel) === -1) setUp(keys[0] || app.sel); $("rows").innerHTML = rowsHtml(); drawBlock(); }
     else if (t.id === "vq") { app.vq = t.value; render(); }
     else if (t.id === "sold-price") {
       app.bid = cleanBid(t.value);
@@ -1892,7 +1898,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
       if (t.id === "q") {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); }
-        else if (e.key === "Enter") { e.preventDefault(); var first = visibleKeys()[0]; if (first) { app.sel = null; select(first, true); } t.blur(); }
+        else if (e.key === "Enter") { e.preventDefault(); var first = visibleKeys()[0]; if (first) { setUp(null); select(first, true); } t.blur(); }
         else if (e.key === "Escape") { e.preventDefault(); app.q = ""; t.blur(); recompute(); render(); }
       } else if (t.id === "sold-price") {
         if (e.key === "Enter") { e.preventDefault(); if (e.repeat) return; if (app.buyer == null) focusField("sold-tm"); else saveSale(); }

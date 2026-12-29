@@ -360,6 +360,21 @@ class NewCardPage(unittest.TestCase):
         self.assertEqual(page.input_value("#sold-tm"), "")
         self.assertEqual(self.errors, [])
 
+    def test_price_and_team_never_carry_to_another_player(self):
+        """Searching the board moves the nomination without a click on a player."""
+        page = self.mid_draft()
+        state = lambda: page.evaluate("[DraftApp.app.sel, DraftApp.app.bid, DraftApp.app.buyer]")
+        page.click("#rows tr:nth-child(2) .nom-row-btn")
+        page.fill("#sold-tm", page.evaluate("DraftApp.app.state.league.teams[4].name"))
+        page.keyboard.press("Tab")
+        page.fill("#sold-price", "12")
+        before = state()
+        self.assertEqual(before[1:], ["12", 4])
+        page.fill("#q", page.evaluate("(() => { const a = DraftApp.app; return a.model.players[a.calc.derived.available.at(-1)].name; })()"))
+        self.assertNotEqual(state()[0], before[0])
+        self.assertEqual(state()[1:], ["", None])
+        self.assertEqual(self.errors, [])
+
     def test_only_whole_dollar_prices_are_saved(self):
         """4.5 used to be saved as $45, and -3 as $3."""
         page = self.mid_draft()

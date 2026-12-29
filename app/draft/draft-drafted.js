@@ -19,13 +19,31 @@
     var unsaved = false, pressing = false, asking = null;
 
     function $(id) { return doc.getElementById(id); }
-    function reset() { form = { key: null, team: null, price: "", keeper: false }; msg = gone = null; }
+    // Another league, or its settings changed: whatever was half typed, asked or
+    // just deleted was about the old one. Runs before the redraw.
+    function reset() {
+      var at = doc.activeElement;
+      form = { key: null, team: null, price: "", keeper: false };
+      msg = gone = asking = null; unsaved = false;
+      if ($("del") && $("del").open) $("del").close();
+      if (at && at.closest && at.closest("#drafted")) { app.drawing = true; at.blur(); app.drawing = false; }
+    }
     reset();
 
     function here() { return app.view === "sold" && app.state && !app.state.snake; }
     function teamName(i) { return i === app.state.me ? "You" : app.state.league.teams[i].name; }
     function indexOf(key) { return app.state.picks.map(function (p) { return p[0]; }).indexOf(key); }
-    function pending() { return form.key != null && app.model.pos[form.key] != null && indexOf(form.key) === -1 ? form.key : null; }
+    // A typed price and team belong to one player; only keepers hold on to the team.
+    function setPlayer(key) {
+      if (key === form.key) return;
+      if (form.key != null) { form.price = ""; if (!form.keeper) form.team = null; }
+      form.key = key;
+    }
+    // The player in the entry row, dropped if he was sold some other way meanwhile.
+    function pending() {
+      if (form.key != null && (app.model.pos[form.key] == null || indexOf(form.key) !== -1)) setPlayer(null);
+      return form.key;
+    }
     function filterTeam() { return So._safeTeam(String(app.soldTeam), app.state.league.teams); }
 
     // ---- what a team can pay
@@ -102,8 +120,7 @@
       if (why) return stop(why, "add-price");
       var team = form.team;
       app.state.picks.push(C.makePick(key, team, price, false, form.keeper));
-      form.key = null; form.price = "";
-      if (!form.keeper) form.team = null; // keepers come team by team
+      setPlayer(null);
       save("add-pl");
       if (sayIfHidden(key, "Added " + player(key).name + ", " + teamName(team) + ", $" + price + ".")) focus("add-pl");
     }
@@ -147,7 +164,7 @@
     function place(value) { return function (items, el) { return items.map(function (o) { return o.value; }).indexOf(value(el)); }; }
     var fields = {
       "add-pl": { items: function (q) { return host.playerItems(q); },
-        pick: function (key) { form.key = key; clearNotes(); host.render(); $("add-tm").focus({ preventScroll: true }); },
+        pick: function (key) { setPlayer(key); clearNotes(); host.render(); $("add-tm").focus({ preventScroll: true }); },
         leave: function (el) { el.value = pending() ? player(form.key).name : ""; } },
       "add-tm": { items: function (q) { return teamItems(room(-1), dollars(form.price), q); },
         start: function (items) { return Math.max(0, items.map(function (o) { return o.value; }).indexOf(form.team)); },
@@ -264,7 +281,7 @@
       });
       doc.addEventListener("change", function (e) {
         if (e.target.id === "add-keeper") setKeeper(e.target.checked);
-        else if (e.target.hasAttribute("data-price") && e.target.isConnected && editPrice(e.target)) saveSoon();
+        else if (e.target.hasAttribute("data-price") && !app.drawing && editPrice(e.target)) saveSoon();
       });
       doc.addEventListener("input", function (e) {
         var t = e.target;
