@@ -17,6 +17,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Attribute completed run latency
+        shell: bash  # adds pipefail, so a failed report is not hidden by tee
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -24,7 +25,9 @@ jobs:
         run: |
           mkdir -p output
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT" > output/feedback-run.json
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" --jq '[.[].jobs[]]' > output/feedback-jobs.json
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" > output/job-pages.json
+          # gh refuses --slurp together with --jq, so flatten the pages here (JEG-2242).
+          jq '[.[].jobs[]]' output/job-pages.json > output/feedback-jobs.json
           python3 -m pipelines.chain_run_feedback --run output/feedback-run.json --jobs output/feedback-jobs.json --output output/chain-run-feedback.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

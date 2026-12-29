@@ -76,7 +76,8 @@ class HeldText(unittest.TestCase):
         fx = json.loads(FIXTURE.read_text(encoding="utf-8"))
         s = fx["setting"]
         league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
-                            bench=s["bench_per_team"], bench_share=s["bench_share"])
+                            bench=s["bench_per_team"], bench_share=s["bench_share"],
+                            pie_basis=s.get("pie_basis") or ref.DEFAULT_PIE_BASIS)
         sources = {k: ref.SourceInput(k, v["family"], {int(i): float(x) for i, x in v["values"].items()},
                                       held=None if held is None or k != "p2" else frozenset(held))
                    for k, v in fx["inputs"].items()}

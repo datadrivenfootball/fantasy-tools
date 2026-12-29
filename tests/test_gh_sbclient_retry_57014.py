@@ -46,7 +46,7 @@ def _make_http_error(code, body_bytes):
     return err
 
 
-def _run(urlopen_side_effect):
+def _run(urlopen_side_effect, params=""):
     """Call sb.get with a fake urlopen list and return (result, stderr, sleep_calls)."""
     sb._BYTES.clear()
     sleep_calls = []
@@ -70,7 +70,7 @@ def _run(urlopen_side_effect):
          mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), \
          mock.patch("time.sleep", side_effect=sleep_calls.append), \
          redirect_stderr(buf):
-        result = sb.get("source_trade_values")
+        result = sb.get("source_trade_values", params)
     return result, buf.getvalue(), sleep_calls
 
 
@@ -88,6 +88,22 @@ class RetryOnTimeoutTest(unittest.TestCase):
         # Must not leak URL or key
         self.assertNotIn("example.invalid", stderr)
         self.assertNotIn("TESTKEY", stderr)
+
+    def test_the_retry_line_says_which_request_it_was(self):
+        _, stderr, _ = _run(
+            [_make_http_error(500, _57014_BODY), b"[]"],
+            "?select=week,note&source=eq.usatoday&week=eq.12&note=eq.PRIVATE&apikey=TESTKEY"
+            "&or=(scoring.lt.std,and(scoring.eq.std,id.gt.SOMEID))&order=scoring.desc,id&limit=1000")
+        self.assertIn("57014 on GET source_trade_values (select source=eq.usatoday week=eq.12 note apikey or"
+                      " order=scoring.desc,id limit=1000) attempt=1/3 ", stderr)
+        for hidden in ("PRIVATE", "TESTKEY", "SOMEID", "example.invalid"):
+            self.assertNotIn(hidden, stderr)
+
+    def test_a_value_cannot_start_a_new_log_line(self):
+        _, stderr, _ = _run([_make_http_error(500, _57014_BODY), b"[]"], "?source=eq.x\n::error::y" + "z" * 99)
+        self.assertEqual(stderr.count("\n"), 1)
+        self.assertNotIn("::", stderr)
+        self.assertLess(len(stderr), 200)
 
     def test_persistent_57014_raises_after_bounded_attempts(self):
         """3 retries = 4 total attempts; raises SupabaseError on the 4th."""

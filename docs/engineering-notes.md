@@ -136,6 +136,68 @@ Older briefs cite `AGENTS.md:<line>` for these sections; the content is here now
 - The JEG-1539 swap dropped the K/DEF steppers; JEG-1632 restored them on settings.html. Link format: `settings.kdef: [k, def]` in the JSON body, written only when not [1, 1] (absent = 1 and 1), so old links and 1/1 leagues keep their exact token. `DDF.link.kdefSlots(settings)` -> `{K, DST}` is the one mapping; every adapter (ddf-league.js toEngine, ddf-engine.js chat league, connect-entry.js, legacy-routes.js, team.html) uses it. Sleeper imports `K` and `DEF` roster positions.
 - A whole league's settings (a link) with no kdef means 1 K and 1 DEF, so a link league resets K/DST; a partial engine apply without K/DST leaves them alone.
 
+## Kickers and defenses in waiver pickups (2026-12-26, JEG-1867)
+
+- They are never an add: only players with a DDF Value are judged. They could be the drop: one past the league's K / DST slots
+  is worth 0, so it wins every tie in `v2/waivers.js dropRanking`. Hiding those pickups after the ranking hides all of them on
+  a full roster, so the drop itself has to pass over kickers and defenses.
+- `DDF.find.teamPickups` (`app/next/find-engine.js`) does that for find.html and waivers.html by marking them `offSpot`, the
+  same mark as IR, unless the page's box is checked. `DDF.find.pickups` itself has no such rule, so
+  Team's best move (`ddf-opportunity.js`) still counts a spare kicker or defense as the drop. It shows a gain and no name.
+- "Past the league's slots" counts active players only (`isRequiredSpecial`): a second kicker on IR cannot fill the slot, so
+  the active one is still needed.
+- Where they are held: a saved league or a link has them among `team.players`; a pasted league keeps them in
+  `team.unmatched`, and `team.kdef` (`ddf-league.js`) lists the ones that hold a spot, read only when the box is checked.
+- Dropping one (JEG-2237): the move's `drop` is his `x:POS:name` or line key, and `ddf-league.js dropSpecial` takes out the
+  player entry or the line (`team.kdef` and `team.unmatched` both, so the open spots stay right). He leaves only when the add
+  joins. Moves are a layer in `ddf:moves` (sessionStorage); the saved or pasted league itself is never written.
+- Build a Trade lists no kicker or defense in My league, except the one a pickup link names (`KD` in `build-trade.js`), with no
+  value and never as the suggested drop.
+- A team's player count (JEG-2238) is `DDF.rosterCount(team)` (`site.js`) on a kept league, and `team.rostered` on
+  `DDF.league` teams (after roster moves). Both include every kicker and defense line, on IR too; never `players.length`.
+  Connect uses `league-paste.js teamCount`, the same rule, because that file also runs without `site.js`; a test compares them.
+- Build a Trade keeps its own roster and available list (`ddf:waivers`) after "Confirm roster move". Waivers' moves
+  (`ddf:moves`) and Build's don't know of each other; Build only says so when a link's drop is not on its roster.
+- The trade search's waiver comparison reads `teamPickups().all`, the pickups as before this rule, so the box changes no trade.
+
+## Open roster spots: who holds one, and who gave the roster size (2026-12-24, JEG-1759 / JEG-2167 / JEG-2141)
+- `DDF.find.openSpots` (`app/next/find-engine.js`) = roster size less the lines my team holds. `team.notHeld`
+  (`ddf-league.js`) takes out IR and taxi players and kicker lines read twice. Nothing else on a page reads `slot`: values,
+  starters, totals and tiers count IR and taxi players like any other.
+- `notHeld` is worked out last, in `ddf-league.js build()`: the players still on the team that are in `team.offSpot`, plus the
+  unmatched lines that hold no spot. A roster move changes the players only, so the lines are counted as read. A move that
+  drops an IR or taxi player also takes them off `offSpot`: added back later, they hold a spot (JEG-1773).
+- `DDF.league.current().sizeKnown` says whether the league (an import's lineup, or a paste that showed the whole lineup) or
+  the reader (a changed spot count) gave the size. It is false for the standard 16 spots nobody changed, even after the
+  reader confirms them with "Looks right" (a 15-spot reader clicks through too), and for a link, even one with its own
+  settings (its teams carry no K or DEF). Then an open spot shows only when my roster is smaller than the one at least a quarter of the teams stay
+  at or under. Counts alone cannot tell a full 15 beside rivals with an IR player from a 15 in a 16-spot league, so the
+  card names a drop (kept on purpose, 2026-12-25).
+- What that costs when `sizeKnown` is false: some real open spots are hidden. In the review's simulation of PR #2807, 3 to
+  30% of them with 5% of teams a player short and no IR players (27 to 70% with IR players in a 15-spot league), and 48 to
+  82% in 15-spot leagues with 20% of teams short. A full roster read as open falls from up to 48% to at most 7%.
+- The saved copy keeps the spot counts the import or paste gave as `rosterRead` (`setup-entry.js bridge`), so a returning
+  reader gets the same `sizeKnown`. A league saved before that has none and is judged on its settings: at the standard 16
+  spots it takes the strict rule until it is entered again. It also holds no IR or taxi marks until then.
+- Who is on IR or taxi (`slot` on a stored player) comes from the Sleeper import (`reserve`, `taxi`), the ESPN import
+  (lineup slot 21) and, since JEG-2198, a pasted page whose rows print labels: `league-paste.js markReserve`, run after the
+  match. The shared `roster-paste.js extractPlayers` still gives every player `slot: ""`; it is not the place to change this,
+  the old shell and the one-team reader use it too. "IR" is also an injury status, so a team is marked only when every player
+  read on it has a label on its own line or on the line right above, and IR or NA right under a player's own line is that
+  player's status, never the next row's label. A paste without labels marks nobody.
+- A player on IR or taxi is never the drop of a pickup, because dropping one frees no spot (JEG-2196): `team.offSpot` ->
+  `entriesOf` -> `pickups` -> `waivers.js dropRanking`, and the suggested drop in Build a Trade. With no spot free and nobody
+  else to drop, the pickup is left out of the results.
+- Nor is one a trade's throw-in (JEG-2200): `DDF.find.offSpotKeys(teams)` -> `searchPartner` opts -> `finder.js findTrades`
+  `opts.offSpot`. The team that receives more players adds its cheapest active bench player instead, and an IR player worth
+  0.0 everywhere is no package's extra player. One with a value is still offered as a player to trade, although sending them
+  frees no spot. Callers that pass no `offSpot` (connector, league view) get the same results as before.
+- The saved copy keeps the lines that matched no player as `unlisted` (JEG-2197); each holds a spot. A league saved before
+  that uses the paste's `provenance.unresolved`, or none. On Edit teams, a player added by hand takes over the line that has
+  their full name. Adding anyone else, or editing a league that only has the count, leaves it alone: "added the missing
+  player, dropped another" and "dropped one, added another" leave the same roster size, so the page may hide a real open spot
+  but never shows one on a full roster. A new paste clears it.
+
 ## Build a Trade must read the league and the waiver list the workspace pages read (2026-11-13, JEG-1633)
 
 - Symptom (Jeremy, live, phone): "Evaluate pickup" on a Waivers Best add card opened Build a Trade in Add from waivers + My league showing "No rosters entered yet" and the "Add your roster" lock card.
@@ -230,6 +292,37 @@ seeded and two real league rosters (PR for JEG-1639).
   and not sit next to an initial, so the slot label "K Jason Sanders" stays a tag. A city alone ("Washington",
   "Dallas") is a defense only when no player's name holds that word. Otherwise it is ambiguous, listing those players
   and the defense as an option. A paste also reads spaced initials ("J. K. Dobbins" as J.K. Dobbins).
+- Sleeper prints a defense on three lines ("DEF", "NYJ", "Jets"), and the code alone looks like a team's name (JEG-2229).
+  `rosterparse.js defenseRows` marks the two lines under a DEF or bench label when both name the same NFL team, only on a
+  page that prints players the same way ("QB", "Josh Allen", "QB - BUF"); `league-paste.js blocks` skips them too, so a
+  team really called "KC" is not cut at another team's Chiefs. Test paste readers with a player table: without one,
+  `rosterparse.js` finds no team on such a page, and `league-paste.js` never gets a second reading to choose.
+- A team can be called what a slot is ("SF", "K", "Bench", "Special K") or have a player's name, so a line alone does not say
+  which it is (JEG-2251, JEG-2252). A mark makes it the team: a record beside or under it, an "@handle" under it, a "#"
+  heading, or a "Pos Player" table under it (`rosterparse.js headerMark`; over a table, or as the whole heading, only "SF"
+  and "OP" count, because "K" or "Bench" can title a section). "SF" beside a player, where the page prints its labels, is a slot.
+- The player table lacks some priced players, and the chat connector passes no table. `league-paste.js pricedLines` sends their
+  lines along, and `markPlayers` takes one for a player only when the page prints it as a player's row. Do not add those names
+  to the known players: a team that has one of them would be lost. A list of bare names stays as it was (JEG-2230).
+- `league-paste.js read` keeps the reading with the most teams, so one line `rosterparse.js` wrongly takes for a team beats a
+  right reading. A page's own lines are ruled out by what is beside them, not by a list of names (JEG-2260): a nickname, city
+  or code over its "Kc - DEF" cell, any case (`defenseRows`); any line over a "Tb - RB" cell, also a player in no list
+  (`markPlayers`); "Empty", "Pos Kickers", ESPN's "Free Agency" under a player, "SF Josh Allen BUF" (`rowText`). Where the teams
+  are marked, a name with no mark is a roster line unless it splits a roster half again as long as the others (`byBlocks`).
+- A deep roster is that long on its own (JEG-2262). Rosters open the same way, mostly with a QB, so a line with another
+  position after it is inside a roster however deep that is (`insideRoster`). It is used where players have no cells.
+  A stray "2 trades" is told from a team called "2 Legit" the same way, but only where three in four rosters open alike.
+- `rosterparse.js clean` may cut from a name only what `league-paste.js nameKey` cuts, "1. " or "1) ". It cut every leading
+  number, so "1st and Ten" or "12 Monkeys" was looked up as "st and Ten", never found, and its players joined the team above
+  (JEG-2261). A fix that lets the second reader find more teams also lets its wrong names win: that lost name had kept pages
+  with a stray "98% rostered" right by luck. Put stray lines in the made-up leagues when you change what counts as a name.
+- A page can print a number before every player ("1 Josh Allen", "#17 Josh Allen", "24.5 Josh Allen"). A player looked up by his
+  whole line is then not found, so `pricedLines`, `markPlayers` and the defense checks look without it (`unnumbered`). Test such
+  pages without kickers: one known kicker shows the chat reader, which has no player table, how the page prints a player.
+- Sending the connector more names switches `rosterparse.js` on for pages it could not read before, so check any change here
+  through `supabase/functions/mcp/league.ts readLeague` too. It loads these files from the live site: they ship at publish.
+- Test a change here with players and kickers in no list. The site prices about 770 and knows about 490 more; a page has others,
+  and each one read as a team is a wrong league. Fixtures and made-up leagues with only known names miss this.
 
 ## Connector league entry (2026-11-21, connector walkthrough)
 - Jeremy, 2026-11-21: "Do all recommendations" on the walkthrough page (decisions 2-5 took the recommended option).
@@ -287,6 +380,50 @@ seeded and two real league rosters (PR for JEG-1639).
 - **claude.ai connector caches its tool list.** After a deploy, reconnect the connector in the claude.ai interface
   to force it to re-fetch the latest tool definitions; stale caches will show the old fields until reconnected.
 
+## A data file that hangs: who waits for what (2026-12-25, JEG-2201 / JEG-2205)
+
+- `FETCH_SHARE_SHIM` (`pipelines/build_v2_page.py`) holds the only connection for every `.json` file on an engine page, on the
+  private and the public site. Readers get clones, so a reader can neither see nor stop a request. That is why the hang is
+  caught there: no bytes for 15 s (then 30 s, then 60 s) for this file or any other ends each request in turn, three in all. A slow file
+  that keeps arriving gets 3 minutes. `fetch()` answers only when the whole file is in.
+- The engine reads the history index and weeks and the lineup files before its first build (`curve-widget.js init`), with no
+  limit or retry of its own. Only the shim protects those.
+- An error with `stalled: true` means the retries are used up: do not retry it (`product-data.js fetchAsset`).
+- `ddf-engine.js` rejects `ready` after a minute, but not while `DDFFilesLoading()` is above 0 nor for 15 s after. An engine that
+  comes later still starts. `DDF.engine.arrived`, `DDF.league.arrived` and `DDFValues.arrived` resolve then and never reject: use
+  them for "start the page", and `ready.catch` for "say it did not load". Values and Learn > Numbers do. The other pages use
+  `ready` only, so they need a reload after an error.
+- Measured with Chrome slowed to 6 times less CPU and 400 ms latency: 16 KB/s without compression loads in about 4 minutes with
+  no file asked for twice.
+
+## Players no source prices: who sees them (2026-12-25, JEG-1505)
+- `DDF.engine.players()`, `player()` and `getAllRows()` hold priced players only. Ranks, value lists, league totals, trade
+  offers and waiver adds read those, so a player no source prices must never be added to them.
+- `DDF.engine.unpriced()` (both builds) is the separate list for search boxes and pick lists: DDF Value 0, no source number,
+  `why` = the reason (empty on the public build, which shows only the status). Put it after the priced hits; a priced
+  player wins a shared name.
+- On a roster such a player holds a spot and shows as "Not priced". `ddf-league.js` resolves the entry by key first.
+- `ddf-league.js` keeps `key: null` for such a player, so nothing that values a team counts them, and puts the real key in
+  `heldKey` (JEG-2218). Build a Trade's Add from waivers reads it to offer the player as a drop, never one on IR or taxi.
+- League paste and the Sleeper/ESPN import read the list since JEG-2216, as `opts.others`, and only for lines that reached no
+  priced player. `extractPlayers` (`app/v2/roster-paste.js`) reads the text as before; `secondLook` then reads what is left.
+  - A pasted row joins the team when it is the player's whole name with only roster cells around it and says QB, RB, WR or TE
+    itself: on the line, or on the "ATL RB" line under it.
+  - The line under a name counts only when the page prints its players that way (`nameOverPosition`: two or more priced players
+    have their own position and team under them, and three times as many as have it over them). Where "RB - ATL" is over the
+    name, the line under a team's name is its first player's, and a team named like an unpriced player would be lost.
+  - A pasted line that is only a name is never a player and never listed: it can be a team or its manager. It reads as it does
+    without the list. A first version read bare names too, and a team named like an unpriced player lost its whole roster
+    (review of #2837). Players in a bare-name list are JEG-2230.
+  - A row with a position that names nobody is listed with the page's own "Not found". It never changes the lineup or bench
+    that `inferSettings` reads. On an import every line is one player, so every line left over is listed.
+  - The finds wait in `extra` until `league-paste.js` has chosen the teams (`addExtra`), so they never decide how a paste is cut.
+  - `rosterparse.js` can take his row on a Sleeper page for a team's name. `teamNames` drops that name only when it is an
+    unpriced player's and every line with it has "RB - ATL" under it.
+  - Without `opts.others` (the draft tool, the chat connector) both readers answer exactly as before.
+  - Not covered: an unpriced player whose full name shortens to a priced one's initial form is still read as the priced
+    player in a paste ("Tyler Johnson" as Ty Johnson). Imports, which carry the position, get it right.
+
 ## Shared machine: stop only your own test processes (JEG-1882, 2026-12-06)
 - Several lanes run render tests on the same Mac at once. `pkill -f "unittest tests.test_"` (or any kill by pattern)
   also kills other lanes' runs: on 2026-12-06 it ended a step of PR #1804's gate (Terminated: 15). Record the PIDs
@@ -294,3 +431,11 @@ seeded and two real league rosters (PR for JEG-1639).
 - Under heavy load (load average 60 to 120 that morning) render tests fail on timing, not on the product: the sync's
   values-explainer build hits its 120 s limit, and pages read after a fixed 1.2 s wait come back unrendered. Check
   `uptime` before calling a red render test a regression, and rerun when the load drops.
+
+## Full value logic page: a new engine key must be added to the builder (JEG-2110, 2026-12-27)
+- `build_values_explainer.py` copies a fixed list of pipeline keys (`trim_pipeline`). A key left out reads as undefined on
+  the page, which then picks the wrong text without an error: `ddfSplit` was missing from 2026-11-11, so the page
+  described the retired all-source split until 2026-12-27. `tests/test_jeg1393_values_explainer_logic.py` now fails when
+  the template reads a `VP.` key the builder drops.
+- To review the page: rebuild it on a synced tree with `--skip-sync --out <file> --data-out <file>`, and compare each
+  player's shown average with `players[*].ddf` in the data file.

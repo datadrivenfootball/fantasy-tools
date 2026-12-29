@@ -6,7 +6,7 @@
 // API:
 //   parseRef(text)             -> {platform, id, season?} or null
 //   settingsUrl(ref)           -> string URL for the platform settings page
-//   load(ref, {fetch, season}) -> Promise<{ok, league} | {ok:false, code, settingsUrl, message}>
+//   load(ref, {fetch, season}) -> Promise<{ok, league, season?} | {ok:false, code, settingsUrl, message}>
 //   fromSleeper(lg, users, drafts, rosters) -> league (pure converter)
 //   fromEspn(json)             -> league (pure converter)
 //   parsePaste(text)           -> {ok, platform, league, found, missing, unread}
@@ -15,7 +15,10 @@
 //   {platform, leagueId, name, teams:[{name, budget}], budget, minBid,
 //    slots:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN},
 //    scoring:{pass_yds,pass_tds,ints,rush_yds,rush_tds,rec,rec_yds,rec_tds,fum_lost},
-//    scoringLabel, notes:[]}
+//    scoringLabel, notes:[],
+//    draft (fromSleeper, fromEspn): {type: "snake"|"linear"|"auction"|"", order:
+//      [team index per round-1 pick] or null, reversal: third round reversed,
+//      note: why there is no order, or what to check}}
 //
 // Plain GETs only: no cookies, tokens, or custom auth headers are ever sent.
 (function (root) {
@@ -58,7 +61,7 @@
     if (m) return { platform: "sleeper", id: m[1] };
 
     // ESPN URL: fantasy.espn.com/football/...?leagueId=<id>[&seasonId=<year>]
-    m = /fantasy\.espn\.com\/football\/[^?#]*[?&]leagueId=(\d+)/i.exec(t);
+    m = /fantasy\.espn\.com\/football\/[^#]*?[?&]leagueId=(\d+)/i.exec(t);
     if (m) {
       var ref = { platform: "espn", id: m[1] };
       var sy = /[?&]seasonId=(\d{4})/i.exec(t);
@@ -86,7 +89,7 @@
     if (!ref) return null;
     var id = String(ref.id || "");
     switch (ref.platform) {
-      case "espn":    return "https://fantasy.espn.com/football/league/settings?leagueId=" + id;
+      case "espn":    return "https://fantasy.espn.com/football/league/settings?leagueId=" + id + (ref.season ? "&seasonId=" + ref.season : "");
       case "yahoo":   return "https://football.fantasysports.yahoo.com/f1/" + id + "/settings";
       case "sleeper": return "https://sleeper.com/leagues/" + id + "/settings";
     }
@@ -97,7 +100,8 @@
 
   // Fetches league settings from the platform's public read API.
   // opts.fetch: injectable fetch (required for Node; default globalThis.fetch)
-  // opts.season: year string for ESPN (default current year from Date)
+  // opts.season: year string for ESPN. Default: the link's season; with none, the
+  // calendar year, then the year before when ESPN has no such league yet (JEG-2250).
   // Plain GETs only; no credentials, cookies or custom headers are sent.
   function load(ref, opts) {
     opts = opts || {};
@@ -154,21 +158,29 @@
     });
   }
 
+  // ESPN answers 404 for a league its owner has not renewed for that season, and
+  // 401 for a private one (checked live 2026-12-27), so only a 404 tries the next.
   function _loadEspn(ref, fetch, su, opts) {
-    var season = opts.season || String(new Date().getFullYear());
-    var url = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/" +
-      season + "/segments/0/leagues/" + ref.id + "?view=mSettings&view=mTeam";
+    var year = new Date().getFullYear(), named = opts.season || ref.season;
+    var seasons = named ? [String(named)] : [String(year), String(year - 1)];
 
-    return _get(fetch, url).then(function (r) {
-      if (r.status === 401 || r.status === 403) return { ok: false, code: "private", settingsUrl: su, message: "ESPN league is private; paste your league settings instead." };
-      if (r.status === 404) return { ok: false, code: "notfound", settingsUrl: su, message: "ESPN league not found." };
-      if (r.status !== 200) return { ok: false, code: "network",  settingsUrl: su, message: "ESPN returned HTTP " + r.status };
+    function read(i) {
+      var season = seasons[i];
+      var url = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/" +
+        season + "/segments/0/leagues/" + ref.id + "?view=mSettings&view=mTeam";
+      return _get(fetch, url).then(function (r) {
+        if (r.status === 404 && i + 1 < seasons.length) return read(i + 1);
+        if (r.status === 401 || r.status === 403) return { ok: false, code: "private", settingsUrl: settingsUrl({ platform: "espn", id: ref.id, season: season }), message: "ESPN league is private; paste your league settings instead." };
+        if (r.status === 404) return { ok: false, code: "notfound", settingsUrl: su, message: "ESPN league not found for " + seasons.join(" or ") + "." };
+        if (r.status !== 200) return { ok: false, code: "network",  settingsUrl: su, message: "ESPN returned HTTP " + r.status };
 
-      return r.json().then(function (json) {
-        var league = fromEspn(json);
-        return { ok: true, league: league };
+        return r.json().then(function (json) {
+          return { ok: true, league: fromEspn(json), season: season };
+        });
       });
-    }).catch(function (e) {
+    }
+
+    return read(0).catch(function (e) {
       return { ok: false, code: "network", settingsUrl: su, message: "Network error: " + (e && e.message || e) };
     });
   }
@@ -211,6 +223,55 @@
       // IR ignored per spec
     });
     return slots;
+  }
+
+  // An order is used only when it names every team exactly once.
+  function _fullOrder(order, n) {
+    var seen = {};
+    return n > 0 && order.length === n && order.every(function (t) {
+      if (!(t >= 0 && t < n) || seen[t]) return false;
+      return (seen[t] = true);
+    }) ? order : null;
+  }
+
+  // Sleeper's draft: draft_order is {user id: slot}; slot_to_roster_id, when
+  // the answer has it, also covers rosters nobody has claimed. teams[i] is
+  // rosterList[i]. reversal_round 3 is third-round reversal.
+  function _sleeperDraft(draft, rosterList, n) {
+    var d = draft || {}, set = d.settings || {}, order = [], reversal = Number(set.reversal_round) || 0;
+    var out = { type: String(d.type || ""), order: null, reversal: reversal === 3, note: "" };
+    if (out.type !== "snake") {
+      if (out.type === "linear") out.note = "Sleeper has this as a linear draft (the same order every round), which this board does not do.";
+      return out;
+    }
+    var bySlot = {}, byUser = d.draft_order || {}, bySlotRoster = d.slot_to_roster_id || {};
+    rosterList.forEach(function (r, i) {
+      [r.owner_id].concat(Array.isArray(r.co_owners) ? r.co_owners : []).forEach(function (u) {
+        var slot = u == null ? 0 : Number(byUser[String(u)]);
+        if (slot > 0 && bySlot[slot] === undefined) bySlot[slot] = i;
+      });
+    });
+    Object.keys(bySlotRoster).forEach(function (slot) {
+      rosterList.forEach(function (r, i) { if (String(r.roster_id) === String(bySlotRoster[slot])) bySlot[slot] = i; });
+    });
+    for (var s = 1; s <= n; s++) order.push(bySlot[s] === undefined ? -1 : bySlot[s]);
+    out.order = _fullOrder(order, n);
+    if (!out.order) out.note = Object.keys(bySlot).length ? "Sleeper's draft order does not cover every team yet." : "The draft order is not set on Sleeper yet.";
+    else if (reversal && reversal !== 3) out.note = "Sleeper reverses round " + reversal + ", which this board does not do.";
+    return out;
+  }
+
+  // ESPN's draft: pickOrder lists team ids. With orderType DRAFT_START the
+  // order is drawn when the draft begins, so until then pickOrder is a
+  // placeholder and is not used.
+  function _espnDraft(draftS, jsonTeams) {
+    var type = String(draftS.type || "").toLowerCase(), out = { type: type, order: null, reversal: false, note: "" };
+    if (type !== "snake") return out;
+    if (draftS.orderType === "DRAFT_START") { out.note = "ESPN draws this league's order when the draft starts."; return out; }
+    var ids = jsonTeams.map(function (t) { return String(t && t.id); });
+    out.order = _fullOrder((Array.isArray(draftS.pickOrder) ? draftS.pickOrder : []).map(function (id) { return ids.indexOf(String(id)); }), ids.length);
+    if (!out.order) out.note = "The draft order is not set on ESPN yet.";
+    return out;
   }
 
   // Convert Sleeper API responses to the league shape.
@@ -285,6 +346,7 @@
 
     return {
       platform: "sleeper",
+      draft: _sleeperDraft(draftArr[0], rosterList, n),
       leagueId: String(lg.league_id || ""),
       name: lg.name || "",
       teams: teams,
@@ -395,6 +457,7 @@
 
     return {
       platform: "espn",
+      draft: _espnDraft(draftS, Array.isArray(json.teams) ? json.teams : []),
       leagueId: json.id !== undefined ? String(json.id) : null,
       name: settings.name || "",
       teams: teams,

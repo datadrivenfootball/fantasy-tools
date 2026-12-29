@@ -111,6 +111,11 @@ def check(waivers_js: Path) -> list[str]:
     say = errors.append
     r = node(waivers_js, RUN, PAYLOAD)
     pick, skip = "Pick up", "Skip"
+    # 0. The view ids. When these are wrong every view below is judged on the wrong column, so stop here.
+    v = r["viewFor"]
+    if v != {"unknown": "ddf", "srcBad": "ddf", "key": "fantasycalc", "proj": "ddf_value_projections", "market": "chart_avg", "basis": "ddf_value"}:
+        say(f"viewFor {v}")
+        return errors
     # 1. The disagreement flips verdicts both ways: the selector changes the answer.
     if r["ddf"]["verdicts"]["Cdd"] != pick or r["projections"]["verdicts"]["Cdd"] == pick:
         say(f"Cdd (DDF 40, proj 3): DDF Value {r['ddf']['verdicts']['Cdd']}, projections {r['projections']['verdicts']['Cdd']}; want Pick up then not")
@@ -164,9 +169,6 @@ def check(waivers_js: Path) -> list[str]:
     # 5. The default view is the old behaviour byte for byte; unknown ids fall back to it.
     if not r["plainSame"]:
         say("evaluateAll with no view differs from the DDF Value view")
-    v = r["viewFor"]
-    if v != {"unknown": "ddf", "srcBad": "ddf", "key": "fantasycalc", "proj": "ddf_value_projections", "market": "chart_avg", "basis": "ddf_value"}:
-        say(f"viewFor {v}")
     # 6. Basis: DDF Value's key, said in the reason and headline; headline and views carry through.
     if r["basis"]["verdicts"] != r["ddf"]["verdicts"] or "Overrides basis (FantasyCalc)" not in r["basis"]["reasons"]["Both"] or "Overrides basis" not in r["basis"]["headline"]:
         say(f"basis view: {r['basis']['headline']!r} {r['basis']['reasons']['Both'][:120]!r}")
@@ -190,7 +192,7 @@ MUTANTS = {
     "no market price read as a price": ("return finite(v) && (key !== MARKET_KEY || v >= USABLE_MIN) ? v : null;", "return finite(v) ? v : null;"),
     "view ignored in the swap": ("const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, key);", "const impact = rosterImpact(roster, leaving, [candidate], ctx.shape, OUR_KEY);"),
     "view ignored in the fit": ("z: FIT_Z}, key);", "z: FIT_Z}, OUR_KEY);"),
-    "view ignored in the drop": ("dropRanking(roster, ctx.shape, key, weights)[0]", "dropRanking(roster, ctx.shape, OUR_KEY, weights)[0]"),
+    "view ignored in the drop": ("dropRanking(roster, ctx.shape, key, weights, ctx.offSpot)[0]", "dropRanking(roster, ctx.shape, OUR_KEY, weights, ctx.offSpot)[0]"),
     "no value in the view read as a value": ("if (viewValueOf(candidate, key) === null) {", "if (false) {"),
     "context includes the deciding view": ("v.key !== view.key && (v.key", "(v.key"),
     "context reads the wrong view": ("worthChange(roster, leaving, candidate, ctx.shape, v.key, weights)", "worthChange(roster, leaving, candidate, ctx.shape, OUR_KEY, weights)"),
@@ -205,20 +207,27 @@ class WaiversViewTests(unittest.TestCase):
     def test_rules(self):
         self.assertEqual(check(WAIVERS_JS), [])
 
+    def _copy(self, tmp, changed=None):
+        """app/v2's scripts in tmp, with `changed` ({name: text}) in place of the originals: a copy missing one of the
+        files waivers.js requires crashes, and a crash says nothing about the change under test (JEG-2203)."""
+        for source in WAIVERS_JS.parent.glob("*.js"):
+            (Path(tmp) / source.name).write_text((changed or {}).get(source.name) or source.read_text(encoding="utf-8"), encoding="utf-8")
+        return Path(tmp) / "waivers.js"
+
+    def test_checks_pass_on_an_unchanged_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(check(self._copy(tmp)), [])
+
     def test_checks_fail_on_broken_builds(self):
-        files = {name: (WAIVERS_JS.parent / name).read_text(encoding="utf-8") for name in ("waivers.js", "finder.js")}
         for name, (old, new) in MUTANTS.items():
             with self.subTest(name):
                 target = "finder.js" if "one source" in old else "waivers.js"
-                self.assertIn(old, files[target], f"mutant {name!r} no longer applies")
+                text = (WAIVERS_JS.parent / target).read_text(encoding="utf-8")
+                self.assertIn(old, text, f"mutant {name!r} no longer applies")
                 with tempfile.TemporaryDirectory() as tmp:
-                    for fname, text in files.items():
-                        (Path(tmp) / fname).write_text(text.replace(old, new, 1) if fname == target else text, encoding="utf-8")
-                    try:
-                        caught = check(Path(tmp) / "waivers.js")
-                    except (subprocess.CalledProcessError, KeyError, TypeError, ValueError):
-                        caught = ["the broken build crashed"]
-                    self.assertTrue(caught, f"checks passed on a build with: {name}")
+                    # A crash is an error here, not a catch: the checks themselves must name what is wrong.
+                    caught = check(self._copy(tmp, {target: text.replace(old, new, 1)}))
+                self.assertTrue(caught, f"checks passed on a build with: {name}")
 
 
 if __name__ == "__main__":

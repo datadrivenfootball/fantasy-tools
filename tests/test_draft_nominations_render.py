@@ -93,7 +93,7 @@ class NominationsPage(unittest.TestCase):
             self.sell_selected(page)
             return first, page.evaluate(GRAB)
         before = snap(self.open(without_modules=True))
-        for query in ("", "?beta=opponents", "?beta=nonsense"):
+        for query in ("", "?beta=nonsense"):
             page = self.open(query)
             self.assertFalse(page.evaluate("DraftApp.app.flags.isOn('nominations')"))
             got = snap(page)

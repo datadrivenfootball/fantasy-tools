@@ -54,20 +54,25 @@ READ_JS = r"""([give, get]) => {
     'FantasyPros': r => listed(r, 'fantasypros'), 'USA Today': r => listed(r, 'usatoday'), 'Analyst charts': analyst,
     'Live market (FantasyCalc)': r => listed(r, 'fantasycalc')};
   const sum = (keys, f) => { let t = 0; for (const k of keys) { const v = f(rows.get(String(k))); if (v === null) return null; t += v; } return t; };
+  // JEG-1815 (Jeremy, 2026-12-11: A): the result is worked out from the two totals as shown (two decimals), so it always
+  // matches the screen. The totals themselves are still checked against the engine's sums.
+  const shown = v => Number(v.toFixed(2));
   const expected = {};
-  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: r - g}; });
-  const num = t => Number(String(t).replace('−', '-').replace('+', '').trim());
+  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: shown(shown(r) - shown(g))}; });
+  // JEG-1912: a DDF row's numbers carry the DD unit and a trade chart's do not; either mistake reads as NaN.
+  const num = (t, ddf) => { const m = /^(.*?)(\u202FDD)?$/.exec(String(t).trim()); return Boolean(m[2]) === ddf ? Number(m[1].replace('−', '-').replace('+', '')) : NaN; };
   const page = {};
   document.querySelectorAll('#charts .tc-row').forEach(row => {
-    page[row.querySelector('.tc-src strong').textContent] = {give: num(row.querySelector('.tc-c-give').textContent),
-      recv: num(row.querySelector('.tc-c-recv').textContent), net: num(row.querySelector('.tc-net b').textContent)};
+    const name = row.querySelector('.tc-src strong').textContent, ddf = name.startsWith('DDF');
+    page[name] = {give: num(row.querySelector('.tc-c-give').textContent, ddf),
+      recv: num(row.querySelector('.tc-c-recv').textContent, ddf), net: num(row.querySelector('.tc-net b').textContent, ddf)};
   });
   const big = document.querySelector('.tc-big');
   const cells = [];
   document.querySelectorAll('#give-picker tr[data-key], #get-picker tr[data-key]').forEach(tr => {
     const r = rows.get(tr.dataset.key), td = tr.querySelectorAll('td');
     const f = v => v === null ? '—' : v.toFixed(2);
-    cells.push({key: tr.dataset.key, ddf: td[2].textContent, ddfEng: f(VAL['DDF Value'](r)), an: td[3].textContent, anEng: f(analyst(r))});
+    cells.push({key: tr.dataset.key, ddf: td[2].textContent.replace(/^(\d.*) DD$/, '$1'), ddfEng: f(VAL['DDF Value'](r)), an: td[3].textContent, anEng: f(analyst(r))});
   });
   const ins = C.getInspection();
   const pub = (k, keys) => { let t = 0; for (const key of keys) { const p = ins.players[k] && ins.players[k][String(key)]; if (!p || p.estimated || !finite(p.native)) return null; t += p.native; } return t; };

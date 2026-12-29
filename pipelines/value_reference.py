@@ -69,6 +69,19 @@ PLAYERS = REPO / "data" / "fixtures" / "current" / "players.json"
 HISTORY = REPO / "dist" / "assets" / "history"
 DIVERGENCE_RESOLUTIONS = REPO / "data" / "source-divergence-resolutions.json"
 
+
+def sum(values):  # noqa: A001 - on purpose, so every total in this module adds the way the page does
+    """Left to right, one rounding per step: the additions value-model.js makes.
+
+    From Python 3.12 the built-in sum() carries the rounding error along, so its last bit can differ from the page's.
+    That bit decides an exact tie: two players on the same projected points swapped places here only, and the last
+    rosterable spot went to another player than on the page (JEG-2109, tests/test_value_reference_ties.py)."""
+    total = 0
+    for v in values:
+        total += v
+    return total
+
+
 # ---------------------------------------------------------------------------
 # VP-0 definitions and constants
 # ---------------------------------------------------------------------------
@@ -81,6 +94,16 @@ IMPUTE_MIN_FIT = 3
 ESTIMATE_FIT_N = 10
 DEFAULT_BENCH_SHARE = 0.15
 PIE_PER_STARTING_SLOT = 28.0
+# The pie's total basis (JEG-1745). "per_team" = budget_per_team x teams, so a
+# league's values sum to its budget; the default since Jeremy, 2026-12-09: "in
+# a 12 team league, the whole pie is 12 x 200". "per_slot_28" = the old OC-1
+# total, 28 x teams x starting slots, kept to reproduce earlier results. The
+# pipeline is linear in the pie, so the two differ by 200 / (28 x starters).
+PIE_BASIS_PER_SLOT = "per_slot_28"
+PIE_BASIS_PER_TEAM = "per_team"
+PIE_BASES = (PIE_BASIS_PER_SLOT, PIE_BASIS_PER_TEAM)
+DEFAULT_PIE_BASIS = PIE_BASIS_PER_TEAM
+BUDGET_PER_TEAM = 200.0
 GROUPS = tuple(f"{p}|{r}" for p in POSITIONS for r in ("starter", "bench"))
 
 # The page's sources (VP-0) and series (VP-11).
@@ -254,6 +277,12 @@ def setting_id(s: dict) -> str:
         keys = basis.get("sources") or ([basis["source"]] if basis.get("source") else sorted(w))
         base += "/basis:" + basis["mode"] + ":" + "+".join(
             f"{k}.{w[k]}" if k in w and basis["mode"] == "blend" else str(k) for k in keys)
+    # JEG-1745: a non-default pie basis or budget is part of the setting's
+    # identity (the default, $200 per team, adds nothing).
+    if s.get("pie_basis") not in (None, DEFAULT_PIE_BASIS):
+        base += f"/pie:{s['pie_basis']}"
+    elif s.get("budget_per_team") not in (None, BUDGET_PER_TEAM):
+        base += f"/pie:{DEFAULT_PIE_BASIS}{s['budget_per_team']:g}"
     lineup = s.get("lineup")
     if not lineup:
         return base
@@ -314,6 +343,9 @@ class League:
     # projections their own split; live since the flip). Setting resolves it (argument, then the DDF_VALUE_SPLIT
     # environment variable); a League built directly takes this default.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
+    # JEG-1745: the pie's total basis (PIE_BASES); default $200 per team.
+    pie_basis: str = DEFAULT_PIE_BASIS
+    budget_per_team: float = BUDGET_PER_TEAM
 
     @property
     def starting_slots(self) -> int:
@@ -321,8 +353,18 @@ class League:
 
     @property
     def pie(self) -> float:
-        """VP-5.1 (OC-1): 28 per starting slot."""
-        return PIE_PER_STARTING_SLOT * self.teams * self.starting_slots
+        """VP-5.1: budget x teams (per_team, the default); per_slot_28: 28 per starting slot."""
+        return pie_total(self.teams, self.starting_slots, self.pie_basis, self.budget_per_team)
+
+
+def pie_total(teams: int, starting_slots: int, basis: str = DEFAULT_PIE_BASIS,
+              budget_per_team: float = BUDGET_PER_TEAM) -> float:
+    """VP-5.1: the league's value total under the chosen basis (JEG-1745)."""
+    if basis == PIE_BASIS_PER_SLOT:
+        return PIE_PER_STARTING_SLOT * teams * starting_slots
+    if basis == PIE_BASIS_PER_TEAM:
+        return float(budget_per_team) * teams
+    raise ValueError(f"unknown pie basis {basis!r}; expected one of {PIE_BASES}")
 
 
 @dataclass
@@ -2065,8 +2107,11 @@ class Setting:
                  promotion_model: bool = True, flex_bench_seats: bool = True,
                  basis: dict | None = None, week: int | None = None,
                  league_rostered=None, bench_level: str = "ddf", league_reserve=(),
-                 ddf_split: str | None = None):
-        """league_rostered / bench_level / league_reserve: JEG-1188, a loaded
+                 ddf_split: str | None = None, pie_basis: str = DEFAULT_PIE_BASIS,
+                 budget_per_team: float = BUDGET_PER_TEAM):
+        """pie_basis / budget_per_team: JEG-1745, the pie's total basis
+        (League fields; the default is $200 per team).
+        league_rostered / bench_level / league_reserve: JEG-1188, a loaded
         league's rostered keys, the bench level to price at and the keys in
         IR or taxi slots (League fields).
         basis: JEG-1044, the reader's value basis (None = default).
@@ -2105,7 +2150,9 @@ class Setting:
             position_shares=position_shares, bench_share_override=bench_share_override,
             league_rostered=tuple(league_rostered) if league_rostered is not None else None,
             bench_level=bench_level, league_reserve=tuple(league_reserve or ()),
-            ddf_split=resolve_ddf_split(ddf_split))
+            ddf_split=resolve_ddf_split(ddf_split),
+            pie_basis=pie_basis,
+            budget_per_team=BUDGET_PER_TEAM if budget_per_team is None else float(budget_per_team))
         self.pos_of = {k: p["pos"] for k, p in inp.players.items()}
         self._current = None
         self._prior = None
@@ -2327,10 +2374,17 @@ class Setting:
                                          flex_bench_seats=self.flex_bench_seats, basis=self.basis)
         return self._current
 
+    def window_change(self) -> str | None:
+        """JEG-2109: why this week shows no change (a source in I averages through another NFL week than the week
+        before did), or None. I itself does not change."""
+        from build_week_history import window_change_reason  # noqa: PLC0415
+        st = self.state()
+        return window_change_reason(self.hist.index, st["current_week"], st["included"]) if st["prior"] else None
+
     def prior_result(self) -> dict | None:
         """VP-8: the same L, I and pie on the prior week's inputs."""
         st = self.state()
-        if not st["prior"]:
+        if not st["prior"] or self.window_change():
             return None
         if self._prior is None:
             now = self._sources(st["current"], st["saved_held"])
@@ -2422,7 +2476,10 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
                 # JEG-1188: a loaded league (absent = the modeled bench).
                 league_rostered=setting_spec.get("league_rostered"),
                 bench_level=setting_spec.get("bench_level", "ddf"),
-                league_reserve=setting_spec.get("league_reserve", ()))
+                league_reserve=setting_spec.get("league_reserve", ()),
+                # JEG-1745: the pie's total basis (absent = $200 per team).
+                pie_basis=setting_spec.get("pie_basis") or DEFAULT_PIE_BASIS,
+                budget_per_team=setting_spec.get("budget_per_team", BUDGET_PER_TEAM))
     res, st = s.result(), s.state()
     prior = s.prior_result()
     out = {"setting": setting_spec, "views": {}, "prior": {}, "composite": {}}
@@ -2451,7 +2508,7 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
                      "values": {i: v for i, v in pv.items() if v is not None},
                      "currentValues": {i: v for i, v in cv.items() if v is not None}}
         else:
-            entry = {"available": False, "sources": []}
+            entry = {"available": False, "sources": [], "reason": s.window_change()}
         for view in views:
             out["prior"].setdefault(view, {})[version] = entry
     out["composite_inputs"] = list(st["included"])

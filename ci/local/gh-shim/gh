@@ -3,6 +3,7 @@
 # GitHub Actions is down for the flagged org, so `gh workflow run <file> -f k=v ...`
 # (used by source-probe, fidelity-pulse and pages.yml) starts the workflow locally
 # through run-workflow.sh instead. Every other gh command goes to the real gh.
+# With data jobs off (JEG-2083) a workflow this Mac does not keep starts on GitHub.
 
 set -euo pipefail
 
@@ -14,16 +15,20 @@ if [ "${1:-}" != "workflow" ] || [ "${2:-}" != "run" ]; then
   exec "${REAL_GH}" "$@"
 fi
 
+original=("$@")
 shift 2
 workflow=""
+repo_given=0
 fields=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -f|-F|--field|--raw-field) fields+=("$2"); shift 2 ;;
     -f*|-F*) fields+=("${1:2}"); shift ;;
     --field=*|--raw-field=*) fields+=("${1#*=}"); shift ;;
-    -R|--repo|-r|--ref) shift 2 ;;
-    --repo=*|--ref=*) shift ;;
+    -R|--repo) repo_given=1; shift 2 ;;
+    -r|--ref) shift 2 ;;
+    -R*|--repo=*) repo_given=1; shift ;;
+    --ref=*) shift ;;
     -*) shift ;;
     *) if [ -z "${workflow}" ]; then workflow="$1"; fi; shift ;;
   esac
@@ -32,6 +37,13 @@ done
 if [ -z "${workflow}" ]; then
   echo "gh-shim: no workflow given" >&2
   exit 1
+fi
+
+# shellcheck source=ci/local/data-jobs.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/data-jobs.sh"
+if data_jobs_off && ! mac_keeps "${workflow}"; then
+  [ "${repo_given}" -eq 1 ] || original+=(--repo datadrivenfootball/fantasy-tools)
+  exec "${REAL_GH}" "${original[@]}"
 fi
 
 inputs_json="$(python3 -c 'import json, sys; print(json.dumps(dict(a.split("=", 1) for a in sys.argv[1:])))' "${fields[@]+"${fields[@]}"}")"

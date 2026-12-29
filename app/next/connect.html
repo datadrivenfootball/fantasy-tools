@@ -255,8 +255,9 @@ header :focus-visible,.entry-head :focus-visible{outline-color:#fff}
 <div class="ai-in">
 <h2>Take DDF into your AI chat</h2>
 <p>Copy a ready-to-paste prompt for your preferred AI chatbot.</p>
-<span><button class="copybtn" id="copy-prompt" type="button">⧉ Copy AI prompt</button><span id="copy-status" role="status"></span></span>
+<span><button class="copybtn" id="copy-ai-line" type="button">⧉ Copy AI prompt</button><span id="copy-status" role="status"></span></span>
 </div>
+<p class="muted copy-full-note">Chatbot can't open links? <button class="copy-full" id="copy-prompt" type="button">Copy the full prompt</button> instead.</p>
 <script type="text/plain" id="prompt-text">You are my Data Driven Football (DDF) trade assistant. These instructions work in any AI app (Claude, ChatGPT, Codex, Gemini, Grok, Muse, others); adapt wording to the tools you actually have. Your job: get the DDF tool connected in this chat, then walk me through the same steps as the DDF website, one step at a time, in plain language. DDF shows every serious value view of a player on one scale, priced for my league. Never tell me what to do; make the evidence legible and let me make my own call.
 
 STEP 0 - CONNECT THE DDF TOOL (works in any AI app; do this first)
@@ -393,9 +394,6 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
   btn.addEventListener('click',function(){
     var phone=window.matchMedia('(pointer: coarse)').matches||window.matchMedia('(max-width: 768px)').matches;
     var src=document.getElementById(phone?'prompt-text-short':'prompt-text').textContent;
-    // JEG-1649: the default roster comes from the engine, the same source as the settings and team pages.
-    var E=window.DDF&&window.DDF.engine, std=E&&E.defaultRoster&&E.defaultRoster();
-    src=src.split('{{DEFAULT_ROSTER}}').join(std?E.rosterText(std):"the site's standard roster");
     if(window.DDF&&window.DDF.copyText) window.DDF.copyText(src,document.getElementById('copy-status'),'Prompt copied.');
   });
 })();
@@ -524,7 +522,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
 </script><script>
 (function(){
   var ta=document.getElementById('rosters'),manual=document.getElementById('manual'),linked=false;
-  try{linked=!!(window.DDF&&DDF.state&&DDF.state.get('league',null))}catch(e){}
+  try{linked=!!(window.DDF&&DDF.state&&DDF.state.get('league',null)&&!DDF.settingsOnly())}catch(e){}
   function ddfGate(btns,ok,reason,rid){
     var r=document.getElementById(rid);if(r)r.textContent=ok?'':reason;
     btns.forEach(function(b){
@@ -537,12 +535,18 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
   }
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('a[aria-disabled="true"][data-href]');if(b){e.preventDefault();e.stopImmediatePropagation()}},true);
   
+  /* JEG-1815 (Jeremy's A, Dec 11): Sleeper needs only a username, so its Next asks for that; ESPN and Yahoo keep the paste line */
+  function noLeagueReason(){
+    var b=document.querySelector('[data-provider][aria-pressed="true"]');
+    return b&&b.getAttribute('data-provider')==='sleeper'?'Enter your Sleeper username to continue.':'Paste your rosters to continue.';
+  }
   function upd(){
-    var kept=null;try{kept=DDF.state.get('pasted',null)}catch(e){}
-    try{linked=!!DDF.state.get('league',null)}catch(e){}
-    var has=!!(linked||(kept&&Array.isArray(kept.teams)&&kept.teams.length>1));
+    /* JEG-1806: setup.html needs two teams, so one typed team does not move on (DDF.pastedReady, site.js) */
+    var kept=false;try{kept=DDF.pastedReady()}catch(e){}
+    try{linked=!!DDF.state.get('league',null)&&!DDF.settingsOnly()}catch(e){}
+    var has=!!(linked||kept);
     /* JEG-1696: a league kept from an earlier visit (the saved league) moves on too */
-    if(!has){try{has=!!(DDF.leagueMeta&&DDF.leagueMeta.info())}catch(e){}}
+    if(!has){try{var lg=DDF.leagueMeta&&DDF.leagueMeta.info();has=!!(lg&&lg.source!=='pasted')}catch(e){}}
     /* a paste asks its scoring on the read card: Next waits for it (connect-entry.js scoringChoice) */
     var sc=has&&window.DDF&&DDF.connectEntry&&DDF.connectEntry.scoringChoice?DDF.connectEntry.scoringChoice():'n/a';
     var ok=has&&sc!==null;
@@ -550,7 +554,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
     var nx=document.getElementById('connect-next'),pick=has&&window.DDF&&DDF.connectEntry&&DDF.connectEntry.teamChoice?DDF.connectEntry.teamChoice():null;
     var toSettings=!!(pick&&!pick.askReplace);
     if(nx){nx.setAttribute('data-href',toSettings?'settings.html':'setup.html');nx.setAttribute('data-next-label',toSettings?'Next: league settings':'Next: confirm your team');nx.textContent=nx.getAttribute('data-next-label')}
-    ddfGate([nx],ok,has?'Pick your league\'s scoring to continue.':'Paste your rosters to continue.','gate-reason');
+    ddfGate([nx],ok,has?'Pick your league\'s scoring to continue.':noLeagueReason(),'gate-reason');
     if(window.DDF&&DDF.actionBar&&ok)DDF.actionBar.setSummary(toSettings?'Your team: '+pick.name+'. Next: check your league settings.':pick?'Your team: '+pick.name+'. Next: confirm your team':'Rosters added. Pick your team above, or on the next page.');
   }
   if(ta)ta.addEventListener('input',upd);
@@ -558,6 +562,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
   if(manual)new MutationObserver(upd).observe(manual,{attributes:true,attributeFilter:['hidden']});
   document.addEventListener('ddf:pasted',upd);
   document.addEventListener('ddf-teampick',upd);
+  document.querySelectorAll('[data-provider]').forEach(function(b){b.addEventListener('click',function(){setTimeout(upd,0)})});
   document.addEventListener('ddf-scoringpick',upd);
   upd();
 })();
@@ -667,8 +672,8 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && wr
     document.addEventListener('visibilitychange',function(){
       if(document.visibilityState!=='visible'||!opened) return;
       opened=false;
-      var kept=null; try{ kept=DDF.state.get('pasted',null); }catch(e){}
-      if(kept&&Array.isArray(kept.teams)&&kept.teams.length>1) return;
+      var kept=false; try{ kept=DDF.pastedReady(); }catch(e){}
+      if(kept) return;
       help.textContent='Welcome back. Copied it? Tap Use what I copied.';
       pb.scrollIntoView({block:'center'});
       try{ pb.focus({preventScroll:true}); }catch(e){}

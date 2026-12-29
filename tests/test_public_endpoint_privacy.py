@@ -12,6 +12,8 @@ how it is built: docs/public-endpoint.md.
   cells), and the fresh replies must pass both checks.
 - On request (PRIVATE_ENDPOINT_BASE=<git ref>), the private get-values and mcp answers are unchanged against that
   commit (tests/node/private_endpoint_unchanged_check.mjs).
+- The op=cell replies (cell_*.json, JEG-2161) pass the public data files' own schema (public_data_schema.table_findings)
+  instead of the field allowlist; the fresh ones also pass its fingerprint checks (no column is one source's column).
 - Seeded bad variants: an extra key, a source name and a private host each fail.
 
 Refresh the fixtures: node --experimental-strip-types --no-warnings tests/node/public_endpoint_check.mjs dist \
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,7 +34,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
+import public_data_schema  # noqa: E402
 import public_privacy  # noqa: E402
+from build_public_data import source_columns  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "public_endpoint"
 DIST = Path(os.environ.get("DDF_DIST") or ROOT / "dist")
@@ -175,12 +180,32 @@ def reply_errors(name: str, body) -> list[str]:
         if tools is not None and [t.get("name") for t in tools] != PUBLIC_TOOLS:
             errors.append(f"{name}: tools/list is {[t.get('name') for t in tools]}, not the public tools")
         return errors
-    return [f"{name}: not a recorded reply (values_* or mcp_*)"]
+    if name.startswith("cell_"):
+        if isinstance(body, dict) and "error" in body:
+            return [f"{name}: {e}" for e in allowlist_errors(body, VALUES_ERROR)]
+        return (public_data_schema.table_findings(name, body, cell_id=public_data_schema.SERVED_CELL_ID)
+                + public_data_schema.text_findings(name, json.dumps(body)))
+    return [f"{name}: not a recorded reply (values_*, cell_* or mcp_*)"]
+
+
+def scan_copy(name: str, body):
+    """A cell table's ddf and prior ship at full precision, as in data/ (Q8 A; table_findings checks the precision of
+    every column). The denylist's 3-decimal rule is for text, so it reads them at 1 dp."""
+    if not name.startswith("cell_") or not isinstance(body, dict) or not isinstance(body.get("rows"), list):
+        return body
+    full = [i for i, f in enumerate(public_data_schema.ROW_FIELDS) if f in public_data_schema.FULL_PRECISION]
+    return {**body, "rows": [[round(v, 1) if i in full and isinstance(v, float) else v for i, v in enumerate(r)]
+                             for r in body["rows"]]}
 
 
 def dir_errors(root: Path) -> list[str]:
     """Denylist findings (public_privacy.check_dir) plus allowlist errors for every reply in `root`."""
-    findings = list(public_privacy.check_dir(root))
+    with tempfile.TemporaryDirectory() as tmp:
+        for path in sorted(root.glob("*.json")):
+            body = json.loads(path.read_text(encoding="utf-8"))
+            Path(tmp, path.name).write_text(json.dumps(scan_copy(path.stem, body)) if path.stem.startswith("cell_")
+                                            else path.read_text(encoding="utf-8"), encoding="utf-8")
+        findings = list(public_privacy.check_dir(Path(tmp)))
     for path in sorted(root.glob("*.json")):
         findings += reply_errors(path.stem, json.loads(path.read_text(encoding="utf-8")))
     return findings
@@ -199,6 +224,9 @@ EXPECTED_FIXTURES = {
     "values_err_week_unavailable", "values_err_week_invalid", "values_err_scoring", "values_err_teams",
     "values_err_ov_unreadable", "values_err_internal", "values_err_league_split",
     "values_err_league_split_charts", "values_err_league_basis", "values_err_league_split_query",
+    "cell_three_qb", "cell_other_rb_te", "cell_smallest", "cell_largest",
+    *(f"cell_err_{e}" for e in ("week_differs", "basis_differs", "teams", "no_flex", "six_qb", "scoring", "fraction", "negative",
+                                "superflex", "missing", "twice", "unknown", "long", "not_ready", "not_priced")),
     "mcp_initialize", "mcp_tools_list", "mcp_make_state", "mcp_get_values", "mcp_get_values_wr_week",
     "mcp_get_values_week_unavailable", "mcp_get_player_value", "mcp_trade_targets", "mcp_trade_targets_league",
     "mcp_compare_trade", "mcp_compare_trade_lineup", "mcp_compare_trade_by_source", "mcp_read_state",
@@ -228,7 +256,11 @@ class PublicEndpointFixtures(unittest.TestCase):
     def test_seeded_bad_variants_fail(self):
         values = json.loads((FIXTURES / "values_default.json").read_text(encoding="utf-8"))
         call = json.loads((FIXTURES / "mcp_get_values.json").read_text(encoding="utf-8"))
+        cell = json.loads((FIXTURES / "cell_three_qb.json").read_text(encoding="utf-8"))
         cases = {
+            "extra cell key": ("cell_x", {**cell, "sources": []}, "schema"),
+            "cell column at full precision": ("cell_x", {**cell, "rows": [[*cell["rows"][0][:5], 12.345, *cell["rows"][0][6:]]]}, "schema"),
+            "source name in a cell": ("cell_x", {**cell, "build": "tv-razzball"}, "denylist"),
             "extra top-level key": ("values_x", {**values, "sources_included": []}, "allowlist"),
             "extra player key": ("values_x", {**values, "players": [{**values["players"][0], "chart_values": {}}]}, "allowlist"),
             "extra structured key": ("mcp_x", {**call, "result": {**call["result"], "structuredContent": {
@@ -257,6 +289,18 @@ class PublicEndpointLive(unittest.TestCase):
             self.assertTrue(out.stdout.strip().endswith("ok"))
             self.assertEqual({p.stem for p in Path(tmp).glob("*.json")}, EXPECTED_FIXTURES)
             self.assertEqual(dir_errors(Path(tmp)), [])
+            # The grid build's own source checks (build_public_data.py), on leagues outside the grid.
+            bundle = json.loads((DIST / "assets" / "comparison-sources-data.json").read_text(encoding="utf-8"))
+            page = (DIST / "index.html").read_text(encoding="utf-8")
+            players = json.loads(re.search(r'id="players-data"[^>]*>(.*?)</script>', page, re.S).group(1))["players"]
+            pos_of = {int(p["player_key"]): p["pos"] for p in players}
+            tables = [p for p in sorted(Path(tmp).glob("cell_*.json")) if not p.stem.startswith("cell_err_")]
+            self.assertEqual(len(tables), 4)
+            for path in tables:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+                self.assertGreater(len(doc["rows"]), 200, path.stem)
+                self.assertEqual(public_data_schema.fingerprint_findings(path.stem, doc, source_columns(bundle)), [])
+                self.assertEqual(public_data_schema.linear_fit_findings(path.stem, doc, source_columns(bundle, digits=None), pos_of), [])
 
     # Not a default check: a later PR may change the private answers on purpose, and CI checkouts are shallow.
     @unittest.skipUnless(os.environ.get("PRIVATE_ENDPOINT_BASE"), "set PRIVATE_ENDPOINT_BASE=<git ref> to compare with it")

@@ -143,7 +143,9 @@ class NightlyShardingTest(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
 
     def test_workflow_keeps_all_shards_and_one_baseline_writer(self):
-        text = (ROOT / ".github/workflows/full-suite.yml").read_text()
+        whole = (ROOT / ".github/workflows/full-suite.yml").read_text()
+        # JEG-1882: this job's own text; test-core-live repeats several of these lines.
+        text = whole[whole.index("\n  full-suite:\n"):whole.index("\n  test-core-live:\n")]
         self.assertIn("shard: [1, 2, 3, 4, 5, 6]", text)
         self.assertIn("fail-fast: false", text)
         self.assertIn("continue-on-error: true", text)
@@ -152,7 +154,7 @@ class NightlyShardingTest(unittest.TestCase):
         self.assertIn("RUN_SUITE_SHARD_INDEX: ${{ matrix.shard }}", text)
         self.assertIn("RUN_SUITE_SHARD_COUNT: 6", text)
         self.assertIn("          make test-unit\n", text)
-        self.assertIn("BASH_ENV:", text)
+        self.assertIn("BASH_ENV:", whole)
         self.assertEqual(text.count("matrix.shard == 1"), 3)
         self.assertEqual(text.count("uses: actions/cache/save@v4"), 1)
         self.assertIn("name: full-suite-shard-${{ matrix.shard }}", text)

@@ -47,6 +47,19 @@ for (const [fn, ...args] of input.fns) out.push(await (async () => {
     delete globalThis.DDF;
     return res.reason;
   }
+  if (fn === '__computeTeamOpen') {
+    // JEG-2167: the pickup search must be given the open spots DDF.find.openSpots counts (a full roster: 0, so a drop costs 5)
+    const [open] = args, P = (k, pos, v) => ({player_key: k, name: k, pos, values: {ddf_value: v}});
+    const mine = {index: 0, name: 'Mine', rows: [P('a', 'QB', 30), P('b', 'RB', 40), P('c', 'WR', 40)]}, seen = [];
+    globalThis.TradeValueWaivers = {};
+    globalThis.DDF = {engine: {settings: () => ({}), players: () => []}, league: {skipped: () => [], held: () => []},
+      find: {context: () => ({shape: {QB: 1, RB: 1, WR: 1, TE: 0, FLEX: 0, SUPERFLEX: 0, BENCH: 1}, weights: {}, gate: [], analyst: null, expected: null}),
+        rowsOf: t => t.rows, entriesOf: () => [], openSpots: (cur, me, shape) => { seen.push([cur.teams.length, me.name, shape.BENCH]); return open; },
+        pickups: (ctx, my, cand, token, o) => ({results: [{totalDelta: o === 0 ? 7 : 12, tau: 1}]})}};
+    const res = await O.computeTeam({teams: [mine], waivers: [{key: 'w', n: 'W', pos: 'RB', team: 'X'}]}, mine);
+    delete globalThis.DDF; delete globalThis.TradeValueWaivers;
+    return {gain: res.waiver && res.waiver.gain, seen};
+  }
   if (fn === '__change') { const [roster, leaving, arriving, ctx, key] = args; return F.rosterChangePct(roster, leaving, arriving, ctx, key); }
   if (fn === '__consts') return {o: [O.MIN_BASE, O.BANDS], f: [F.PCT_MIN_BASE, F.PCT_BANDS]};
   if (fn === '__netOf') { const [rows, shape, key, weights] = args; return extra.netOf(F.lineupValue(rows, shape, key), key, weights); }
@@ -134,6 +147,23 @@ class Tiers(unittest.TestCase):
     def test_unjudged_search_is_not_called_sharp(self):
         # No fit label was possible (charts or expected depth missing): nothing was checked, so never "already sharp".
         self.assertEqual(run(("__computeTeamJudged", False), ("__computeTeamJudged", True)), ["unchecked", "sharp"])
+
+    def test_pickups_are_sized_on_the_open_spots_counted(self):
+        # JEG-2167: without the open argument a full roster's best pickup was sized as if no player had to be dropped. The
+        # second call is the same team with a spot open: the kept result of the first must not be served for it.
+        full, spot = run(("__computeTeamOpen", 0), ("__computeTeamOpen", 1))
+        self.assertEqual(full, {"gain": 7, "seen": [[1, "Mine", 1]]})
+        self.assertEqual(spot["gain"], 12)
+
+    def test_open_spots_check_fails_without_the_argument(self):
+        src, call = MODULE.read_text(), 'cand, "DDF", open)'
+        self.assertIn(call, src)
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(ROOT / "app" / "v2", Path(d) / "v2", ignore=lambda _, names: [n for n in names if n not in ("finder.js", "trade.js")])
+            (Path(d) / "next").mkdir()
+            bad = Path(d) / "next" / "ddf-opportunity.js"
+            bad.write_text(src.replace(call, 'cand, "DDF")'))
+            self.assertEqual(run(("__computeTeamOpen", 0), module=bad)[0]["gain"], 12)
 
     def test_compute_team_never_hangs_on_error(self):
         self.assertEqual(run(("__computeTeamSettles",)), ["rejected"])

@@ -16,9 +16,13 @@
 //      wrapper and check; format version 2 = a draft-tool state).
 //
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
-//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room",
+//   price]], overrides: {playerKey: DDF Value}, pie: "per_team" (the unit the
+//   overrides are in, JEG-1745), ourFactor: "personal"|"room",
 //   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
-//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
+//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js),
+//   snake (only in a snake draft, JEG-1959): {draftType: "snake", draftOrder:
+//   [team index per round-1 slot], thirdRoundReversal}; picks then run in
+//   draft order with price 0}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
 //   scoringLabel, notes}
@@ -190,9 +194,32 @@
   }
 
   // ------------------------------------------------------------------ state
+  // DDF Value's total is $200 per team (JEG-1745). States saved before that
+  // carry no `pie` and hold overrides in the old unit, 28 per starting slot, so
+  // they are scaled once on load; otherwise the overridden players would move
+  // against everyone else.
+  var PIE_UNIT = "per_team";
+  function overrideScale(s, league) {
+    if (s && s.pie === PIE_UNIT) return 1;
+    var starters = SKILL.concat(["FLEX", "SUPERFLEX"]).reduce(function (n, k) { return n + (league.slots[k] || 0); }, 0);
+    return starters > 0 ? 200 / (28 * starters) : 1;
+  }
+
   function newState(league) {
-    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, ourFactor: "personal",
+    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, pie: PIE_UNIT, ourFactor: "personal",
       analystRanksPaste: "", manualTargets: {}, manualFades: {} };
+  }
+
+  // Round-1 order: team indices, each team once. Anything else becomes the
+  // order of the team list.
+  function normalizeDraftOrder(order, nTeams) {
+    var list = [], seen = {};
+    for (var i = 0; i < nTeams; i += 1) list.push(i);
+    var ok = Array.isArray(order) && order.length === nTeams && order.every(function (t) {
+      if (list.indexOf(t) === -1 || seen[t]) return false;
+      return (seen[t] = true);
+    });
+    return ok ? order.slice() : list;
   }
 
   function normalizeState(s) {
@@ -205,10 +232,10 @@
       var override = p[3] === true || p[3] === 1;
       seen[key] = 1; picks.push(override ? [key, team, price, true] : [key, team, price]);
     });
-    var overrides = {};
+    var overrides = {}, scale = overrideScale(s, league);
     Object.keys((s && s.overrides) || {}).sort().forEach(function (k) {
       var v = Number(s.overrides[k]);
-      if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.round(v * 10) / 10;
+      if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.min(200, Math.round(v * scale * 10) / 10);
     });
     // Normalize manual targets/fades: keys must be non-empty strings.
     function normKeySet(src) {
@@ -217,7 +244,7 @@
       return out;
     }
     var out = { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
-      overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal",
+      overrides: overrides, pie: PIE_UNIT, ourFactor: s && s.ourFactor === "room" ? "room" : "personal",
       analystRanksPaste: String((s && s.analystRanksPaste) || ""),
       manualTargets: normKeySet(s && s.manualTargets),
       manualFades: normKeySet(s && s.manualFades) };
@@ -228,6 +255,15 @@
       if (!T && typeof require === "function") T = require("./draft-tendencies.js");
       var tend = T ? T.normalizeDrafts(s.tend) : [];
       if (tend.length) out.tend = tend;
+    }
+    // Snake draft (JEG-1959): kept only when draftType is "snake", so an
+    // auction state is exactly what it was before. The field survives a link
+    // round trip whether the snake flag is on or off (the flag gates the
+    // board display, not the state). Picks still use [key, team, price]
+    // shape with price 0; the team is set by pick order, not by the user.
+    if (s && s.snake && s.snake.draftType === "snake") {
+      out.snake = { draftType: "snake", draftOrder: normalizeDraftOrder(s.snake.draftOrder, league.teams.length),
+        thirdRoundReversal: !!s.snake.thirdRoundReversal };
     }
     return out;
   }

@@ -49,7 +49,11 @@ The page reads, client side and read only: `draft_pulls`,
   else to the one market-only player of the same position and team, else it
   is left out and counted.
 - Stale: the warning shows when the oldest of the sources' latest ok pulls is
-  more than 25 hours old (a day, plus an hour for the daily job).
+  more than 25 hours old (a day, plus an hour for the daily job). January to
+  May, when the pull is weekly, the limit is 8 days (JEG-2247).
+- One season: the board uses the newest season that both FantasyPros and ESPN
+  have pulled. Until both have moved to a new season it stays on the old one,
+  and average draft position from another season is left out (JEG-2247).
 
 ## Board
 
@@ -142,6 +146,12 @@ and the board byte-identical to a session with no history.
 
 History is kept when a league is re-read; every past sale counts for the
 settled rule; past prices are checked against the richest team's budget.
+
+**Position money share (JEG-2239):** Setup section 6 shows a compact `#tend-share`
+table (Position / Room / Market / Gap in pp) under the drafts chips, using
+`positionShare(pr, drafts)` from `draft-tendencies.js`. With two or more drafts
+each position row also shows per-draft room shares in a small muted style.
+Display only; heat, hookFor, prior factors and board numbers are unaffected.
 
 ### Stale-banner fix (390px)
 

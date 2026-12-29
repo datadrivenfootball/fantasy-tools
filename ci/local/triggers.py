@@ -21,6 +21,8 @@ other triggers. Jeremy, 2026-11-30: "get more feature parity to GitHub".
   Heads already open when automatic gating began are not gated (GitHub runs
   pull_request checks on open and push, not on old heads).
   Touch ~/ddf-runner/auto-gate.off to pause automatic gates.
+- data jobs: with ~/ddf-runner/data-jobs.off present GitHub runs the data jobs
+  (JEG-2083), so pushes start only MAC_KEEPS here and schedules MAC_KEEPS_SCHEDULED.
 
 Usage: triggers.py tick [--pgcron a.yml,b.yml]
 State: ~/Library/Application Support/ddf-runner/triggers.json
@@ -55,6 +57,10 @@ MIN_INTERVAL_MIN = {"pages.yml": 30, "v2-render-test.yml": 120}
 GATE_SETTLE_MIN = 10
 GATE_MIN_FREE_MB = 4096
 SCHEDULE_CATCHUP_MIN = 15
+# Same list as mac_keeps in data-jobs.sh: what this Mac runs while data jobs are off.
+MAC_KEEPS = ("pages.yml", "fantasysharks-supabase-sync.yml")
+# GitHub starts this hourly watchdog only every 5 to 6 hours (28 runs, Dec 18-24).
+MAC_KEEPS_SCHEDULED = ("source-lateness.yml",)
 BOT_EMAILS = ("41898282+github-actions[bot]@users.noreply.github.com", "github-actions[bot]@users.noreply.github.com")
 CLEAN_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -104,6 +110,10 @@ class DirLock:
 
     def __exit__(self, *exc):
         shutil.rmtree(self.path, ignore_errors=True)
+
+
+def data_jobs_off():
+    return (RUNNER / "data-jobs.off").exists()
 
 
 def running(workflow):
@@ -216,6 +226,8 @@ def push_tick(state):
         for name, trigger in candidates:
             if not paths_selected(trigger, changed):
                 continue
+            if data_jobs_off() and name not in MAC_KEEPS:
+                continue  # GitHub runs it
             key = f"{name}@{branch}"
             entry = pending.setdefault(key, {"workflow": name, "branch": branch, "before": old or ""})
             entry["urgent"] = entry.get("urgent", False) or human
@@ -229,6 +241,10 @@ def run_pending(state, heads):
     now = time.time()
     for key, entry in list(pending.items()):
         workflow, branch = entry["workflow"], entry["branch"]
+        if data_jobs_off() and workflow not in MAC_KEEPS:
+            log(f"push: {workflow} on {branch} was queued before data jobs went off; left to GitHub")
+            del pending[key]
+            continue
         sha = heads.get(branch)
         if not sha:
             log(f"push: {branch} was deleted; dropping pending {workflow}")
@@ -299,6 +315,8 @@ def schedule_tick(state, pgcron):
         crons, present = trigger_of(doc, "schedule")
         if not present or name in pgcron or not isinstance(crons, list):
             continue
+        if data_jobs_off() and name not in MAC_KEEPS_SCHEDULED:
+            continue  # GitHub's own scheduler runs it
         for item in crons:
             expr = str(item.get("cron", "")) if isinstance(item, dict) else ""
             if expr and any(cron_matches(expr, m) for m in minutes):

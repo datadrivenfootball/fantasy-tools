@@ -24,6 +24,7 @@ now unknown records nothing:
 """
 import csv
 import io
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -39,6 +40,19 @@ from pipelines import monitor_alerts as ma
 
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
 OWNER = "rebuild-chain.yml"
+
+
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = mock.patch("lib.final_week.is_final", lambda now=None: False)
+
+
+def setUpModule():
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
 
 
 def _make_csv(snapshot_date: str) -> str:
@@ -432,6 +446,147 @@ class SameDateNumbersDifferTest(unittest.TestCase):
                                  "--espn-csv", str(path)])
         self.assertEqual(rc, 0)
         self.assertEqual(sent, [])
+
+
+# =====================================================================
+# JEG-2148: an unreadable date, a result that stays unknown, a CSV that never reached main
+# =====================================================================
+
+class _Table:
+    """espn_season_projections as the Supabase client reads it."""
+
+    def __init__(self, dates, saved=()):
+        self.dates, self.saved = dates, list(saved)
+
+    def get(self, table, query):
+        if "player_norm" in query:
+            return self.saved
+        dates = [d for d in self.dates if d is not None or "not.is.null" not in query]
+        # Postgres puts missing dates first in a descending order.
+        return [{"espn_snapshot_date": d} for d in sorted(dates, key=lambda d: (d is None, d or ""), reverse=True)][:1]
+
+    get_all = get
+
+
+def _record_with(table, *args):
+    sent = []
+    fake_rpc = mock.Mock(rpc=lambda name, payload: sent.append(payload))
+    with mock.patch.dict(sys.modules, {"gh_sbclient": fake_rpc, "sbclient": table}):
+        rc = rbsf.main(["--owner", OWNER, "--chain-outcome", "success", *args])
+    return rc, sent
+
+
+class UnreadableDateTest(unittest.TestCase):
+
+    def _record(self, dates, csv_date="2026-11-28"):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "espn.csv"
+            path.write_text(_make_csv(csv_date), encoding="utf-8")
+            return _record_with(_Table(dates, _matching_saved_rows()), "--espn-csv", str(path))
+
+    def test_a_row_without_a_date_does_not_hide_a_stale_file(self):
+        rc, sent = self._record([None, "2026-12-02"])
+        self.assertEqual((rc, [p["p_ok"] for p in sent]), (0, [False]))
+        self.assertIn("latest=2026-12-02,days=4", sent[0]["p_error_code"])
+
+    def test_a_date_that_cannot_be_read_is_unknown(self):
+        for dates, csv_date in (([None], "2026-11-28"), (["None"], "2026-11-28"), (["12/02/2026"], "2026-11-28"),
+                                (["2026-12-02"], "11/28/2026"), (["soon"], "soon")):
+            self.assertEqual(self._record(dates, csv_date), (0, []), (dates, csv_date))
+        self.assertIsNone(rbsf.stale_fallback_entry("2026-11-28", "soon"))
+
+
+class UnknownKeepsTheAlertTest(unittest.TestCase):
+    """An unknown result is not recorded, so 6.5 h after the last one the check reads "missed"."""
+
+    CODE = "STALE_FALLBACK_ESPN:anchor=2026-11-28,latest=2026-12-02,days=4"
+
+    def _alerts(self, obs_ok, last_ok_hours):
+        summary = _summary_with_check("missed", last_ok_hours)
+        summary["checks"][0].update(reason="no run recorded since 2026-12-02 04:00 UTC", obs_ok=obs_ok,
+                                    obs_run_at="2026-12-02T04:00:00+00:00", obs_error_code=None if obs_ok else self.CODE)
+        return ma.evaluate(summary, {}, NOW)
+
+    def test_an_open_issue_stays_open_and_says_so(self):
+        alerts = self._alerts(obs_ok=False, last_ok_hours=40)
+        self.assertEqual([a.key for a in alerts], ["stale-bake-fallback-espn"])
+        self.assertIn(self.CODE, alerts[0].body)
+        self.assertIn("No run since 2026-12-02 04:00 UTC could tell", alerts[0].body)
+        issue = {"number": 7, "body": ma.render_body(alerts[0], NOW, None)}
+        opened, updated, closed = ma.plan(alerts, [issue])
+        self.assertEqual((opened, [i["number"] for i, _ in updated], closed), ([], [7], []))
+
+    def test_a_check_last_seen_ok_or_failing_under_24h_does_not_alert(self):
+        self.assertEqual(self._alerts(obs_ok=True, last_ok_hours=40), [])
+        self.assertEqual(self._alerts(obs_ok=False, last_ok_hours=10), [])
+
+
+class NeverReachedMainTest(unittest.TestCase):
+    """The job's checkout holds the newest CSV; main may not. Real repositories, as the publish step uses them."""
+
+    OLD, NEW = "2026-12-01", "2026-12-02"
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def write(self, text):
+        path = self.repo / rbsf.ESPN_CSV
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.main = Path(tmp.name) / "main.git"
+        self.repo = Path(tmp.name) / "job"
+        subprocess.run(["git", "init", "-q", "--bare", str(self.main)], check=True)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.git("remote", "add", "origin", str(self.main))
+        self.write(_make_csv(self.OLD))
+        self.commit_and_push()
+        root = mock.patch.object(rbsf, "ROOT", self.repo)
+        root.start()
+        self.addCleanup(root.stop)
+
+    def commit_and_push(self):
+        self.git("add", rbsf.ESPN_CSV)
+        self.git("commit", "-qm", "csv")
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+
+    def codes(self, saved=None):
+        rc, sent = _record_with(_Table([self.NEW], _matching_saved_rows() if saved is None else saved))
+        self.assertEqual(rc, 0)
+        return [p["p_error_code"] or "ok" for p in sent]
+
+    def test_a_new_csv_that_was_not_published_is_stale_until_it_is(self):
+        self.write(_make_csv(self.NEW))
+        stale = [f"STALE_FALLBACK_ESPN:anchor={self.OLD},latest={self.NEW},days=1"]
+        self.assertEqual(self.codes(), stale)          # the chain failed: baked, never committed
+        self.git("commit", "-qam", "candidate")
+        self.assertEqual(self.codes(), stale)          # paused or handed on: committed in the job only
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        self.assertEqual(self.codes(), ["ok"])
+
+    def test_the_same_date_with_older_numbers_on_main_is_stale(self):
+        self.write(_make_csv(self.NEW).replace("25.0", "24.0"))
+        self.commit_and_push()
+        self.write(_make_csv(self.NEW))
+        self.assertEqual(self.codes(), [f"STALE_FALLBACK_ESPN:anchor={self.NEW},numbers_differ=true"])
+
+    def test_a_csv_another_run_published_counts(self):
+        self.write(_make_csv(self.NEW))
+        self.commit_and_push()
+        self.git("reset", "-q", "--hard", "HEAD^")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual(self.codes(), ["ok"])
+
+    def test_main_not_reachable(self):
+        self.write(_make_csv(self.NEW))
+        self.git("remote", "set-url", "origin", str(self.main) + "-gone")
+        self.assertEqual(self.codes(), [f"STALE_FALLBACK_ESPN:anchor={self.OLD},latest={self.NEW},days=1"])
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.assertEqual(self.codes(), [])             # nothing to compare: unknown
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ default); the export file and the share link carry the kind.
 
 JEG-1059: everywhere an overridden player's DDF Value appears, the value carries
 a badge whose tooltip is the spec's sentence ("You set this player's value to
-58.0 (was 53.0 from DDF Value). Reset on the Overrides tab."), and the player
+58.0 (was 53.0 DD from DDF Value). Reset on the Overrides tab."), and the player
 detail panel says "Your override: 58.0" above the source breakdown, with a note
 that the individual source values are unchanged.
 
@@ -308,7 +308,7 @@ class FlagTest(unittest.TestCase):
                              star["key"])
             self.assertIsNotNone(badge, "no badge on the overridden player's DDF Value")
             self.assertIn(f"You set this player's value to {round(star['value'] + 3, 1):.1f}", badge["title"])
-            self.assertIn(f"(was {star['value']:.1f} from DDF Value)", badge["title"])
+            self.assertIn(f"(was {star['value']:.1f} DD from DDF Value)", badge["title"])
             self.assertIn("Reset on the Overrides tab.", badge["title"])
             self.assertEqual(badge["label"], badge["title"])
             self.assertNotEqual(badge["text"], "", "the badge says nothing")

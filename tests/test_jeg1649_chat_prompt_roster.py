@@ -1,4 +1,5 @@
-"""JEG-1649: the connect.html chat prompts take their default roster from the engine, not typed text.
+"""JEG-1649: the connect.html chat prompts state the engine's default roster, not typed text. Since JEG-1812 the build
+writes it from config/roster.json; the browser check here holds it equal to the engine's.
 
 Pinned here: the copied prompt (desktop and phone versions) names the engine's standard roster (the same text the
 settings page shows), never the old hard-coded "WR 3, bench 6", and the page source holds no typed roster default.

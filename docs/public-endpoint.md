@@ -14,7 +14,8 @@ any message. The private functions answer exactly as before.
 | `supabase/functions/get-values/handler.ts` | The shared core (was `index.ts`): `createHandler(profile)`. Each call keeps its own bundle cache, rate buckets and answer cache, as one import of the old `index.ts` did, so tests that import `index.ts?copy=N` still get a fresh instance. |
 | `supabase/functions/get-values/index.ts` | `Deno.serve(createHandler("private"))`. |
 | `supabase/functions/get-values-public/index.ts` | `Deno.serve(createHandler("public"))`. |
-| `supabase/functions/get-values/public-profile.ts` | The public field projection, refusals and error text, and the TS port of the grid's Agreement and Market Consensus rules. |
+| `supabase/functions/get-values/public-profile.ts` | The public field projection, refusals and error text, and the Agreement and Market Consensus rules the grid uses too. |
+| `supabase/functions/get-values/public-cell.ts` | One public table (the grid's files and `op=cell`) and the `op=cell` request reader. |
 | `supabase/functions/mcp/server.ts` | The shared MCP server (was `index.ts`): `createMcpHandler(profile)`. |
 | `supabase/functions/mcp/index.ts`, `supabase/functions/mcp-public/index.ts` | The two entries. |
 | `supabase/functions/mcp/public-text.ts` | The public tool names, explain topics and server instructions. |
@@ -41,8 +42,8 @@ caller overrides him), `injury{status, label, level, body}`, `agreement` (`high`
   public site's own sentence (or, for a week asked for that is not the default, one about that week) and the AI tool prints it under the settings line; otherwise it is null. The private
   `ddf_sources` never ships.
 - `attribution` is "Data Driven Football values", plus the public site's address once `DDF_PUBLIC_SITE_URL` is set.
-- Agreement and Market Consensus use the public grid's rules (`pipelines/answer_tables.cjs` `agreement`,
-  `marketConsensus`; `docs/public-data.md`). The node check holds the endpoint equal to `publicTable` at three cells:
+- Agreement and Market Consensus are the public grid's own functions (`public-profile.ts`, which `answer_tables.cjs`
+  imports; `docs/public-data.md`). The node check holds the endpoint equal to `publicTable` at three cells:
   DDF Value, tier, Agreement, Market Consensus, prior and bench share, player for player.
 - `bench_share` is a percent at 1 dp, as the grid ships it (`docs/public-data.md`, call 3), not the private share.
 - Refused (400) before anything loads: `basis`, `split`, and any `include` but `series` and `prior`. `league.split`
@@ -53,8 +54,41 @@ caller overrides him), `injury{status, label, level, body}`, `agreement` (`high`
   inside the function is `{"error": "internal error"}` with no message.
 - CORS is `*` with no credentials. Rate limits and the answer cache are the private ones; log events are
   `get_values_public.compute` and `get_values_public.rate_limited`.
+- `op=cell` is a separate answer: next section.
 - Data path: it reads the private site (`DDF_SITE_ORIGIN`) like `get-values`, never the public site. Q6 A (a private
   storage bucket) replaces this for both functions later.
+
+## op=cell: one league outside the grid (JEG-2161)
+
+`GET ?op=cell&scoring=ppr&teams=12&qb=3&rb=2&wr=2&te=1&flex=1&superflex=0&bench=7[&week=15][&ddf_basis=charts]`
+
+The reply is the public site's `data/<cell>.json` document (`docs/public-data.md`), same keys, fields and rounding.
+`supabase/functions/get-values/public-cell.ts` makes it, and `pipelines/answer_tables.cjs` writes the grid's files with the
+same function, so for a league inside the grid the reply is the shipped file byte for byte. `cell` is the grid id; with RB
+or TE spots other than 2 and 1 it names them (`ppr-12-sf0-q1r3w2t2f1-b7`), so it is never a grid id.
+
+| Status | `code` | When | The page |
+|---|---|---|---|
+| 200 | | the table; `Cache-Control: public, max-age=300` | its values |
+| 400 | `invalid_request` | a parameter is missing, repeated, unknown, or out of range | no values for this league |
+| 422 | `league_not_priced` | the pipeline threw, gave an odd table, or priced nobody above 0 | no values for this league |
+| 409 | `week_differs`, `basis_differs` | the endpoint is on another week or DDF Value basis than the page's `grid.json` | did not load |
+| 429 | | over 30 requests, or 10 new leagues, a minute | did not load |
+| 503 | `not_ready` | a site file the values depend on did not load | did not load |
+
+- **Ranges are the pipeline's own** (`league.ts`: 8, 10, 12 or 14 teams; QB, RB, WR, TE and FLEX 1 to 5; SUPERFLEX 0 to 2;
+  BENCH 0 to 14). `mapLeague` moves anything else to the nearest league it knows (16 teams to 12, no FLEX to 1), which would
+  be another league's values under this one's name, so it is refused before anything loads.
+- **Extreme lineups inside the ranges are priced.** More starters than priced players at a position is not an error: the
+  grid already has it (14 teams, 2 QB, 2 superflex). 170 leagues across the ranges passed the schema, fingerprint and
+  linear-fit checks on both bases (2026-12-24).
+- **Week and basis.** The site is rebuilt on its own schedule, so it can be on another build than the endpoint. The same
+  week on another build is accepted: the values are for the right week and at most a build newer. Another week, or the other
+  basis (the page's notice would be wrong), is refused; the page also compares the reply's `week` itself.
+- **Missing files.** Lineup parameters, the week history, or a saved week the run reads: without one the values would come
+  out different and look fine, so the answer is 503.
+- GET only, no request body. A priced league is kept 5 minutes (6 per instance), a failed one too, so repeats cost no run.
+- The page's side is in `docs/public-build.md`, "A league with no values".
 
 ## mcp-public
 
@@ -76,11 +110,11 @@ These read per-input numbers and need a public version first. Each is a follow-u
 
 - `find_trades`, `find_trades_league`: the public finder judges the other team on Market Consensus (`finder.js`
   public fences, `MARKET_KEY = "perceived"`), and the trade Agreement band needs `op=agreement`.
-- `op=agreement` (trade Agreement labels) and `op=cell` (one off-grid cell), spec section 6.
+- `op=agreement` (trade Agreement labels), spec section 6 (JEG-1993).
 - `risers_fallers` (DDF Value series only, no disagreements) and `audit_values` (stays private).
 
-The public AI prompt (`config/public_build/prompts/`) lists `find_trades` among the tools; it answers "unknown tool"
-until the finder follow-up ships.
+The public AI prompts (`config/public_build/prompts/`) name only the tools in `PUBLIC_TOOL_NAMES`
+(`tests/test_public_tool_names.py`, JEG-2163). Put a tool's name back when it ships here.
 
 ## Checks
 
