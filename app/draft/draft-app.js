@@ -1816,7 +1816,13 @@
 
   function onInput(e) {
     var t = e.target;
-    if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (keys.indexOf(app.sel) === -1) setUp(keys[0] || app.sel); $("rows").innerHTML = rowsHtml(); drawBlock(); }
+    if (t.id === "q") {
+      app.q = t.value; recompute();
+      // Snake: Enter picks the selection, so it follows the list. Auction: looking
+      // someone up never replaces the player who is up; Enter or Nominate does.
+      if (isSnakeDraft()) { var keys = visibleKeys(); if (keys.indexOf(app.sel) === -1) setUp(keys[0] || app.sel); }
+      $("rows").innerHTML = rowsHtml(); drawBlock();
+    }
     else if (t.id === "vq") { app.vq = t.value; render(); }
     else if (t.id === "sold-price") {
       app.bid = cleanBid(t.value);

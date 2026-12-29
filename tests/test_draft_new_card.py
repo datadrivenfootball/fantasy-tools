@@ -361,18 +361,24 @@ class NewCardPage(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_price_and_team_never_carry_to_another_player(self):
-        """Searching the board moves the nomination without a click on a player."""
+        """Searching only filters the list. Enter nominates the match, with a clean price and team."""
         page = self.mid_draft()
         state = lambda: page.evaluate("[DraftApp.app.sel, DraftApp.app.bid, DraftApp.app.buyer]")
+        up = lambda: page.inner_text("#up-now-hdr")
         page.click("#rows tr:nth-child(2) .nom-row-btn")
         page.fill("#sold-tm", page.evaluate("DraftApp.app.state.league.teams[4].name"))
         page.keyboard.press("Tab")
         page.fill("#sold-price", "12")
-        before = state()
+        before, header = state(), up()
         self.assertEqual(before[1:], ["12", 4])
-        page.fill("#q", page.evaluate("(() => { const a = DraftApp.app; return a.model.players[a.calc.derived.available.at(-1)].name; })()"))
-        self.assertNotEqual(state()[0], before[0])
-        self.assertEqual(state()[1:], ["", None])
+        key, name = page.evaluate("(() => { const a = DraftApp.app, k = a.calc.derived.available.at(-1); return [k, a.model.players[k].name]; })()")
+        page.fill("#q", name)
+        self.assertEqual(page.locator("#rows tr[data-key]").count(), 1)
+        self.assertEqual((state(), up()), (before, header))
+        page.press("#q", "Enter")
+        self.assertEqual(state(), [key, "", None])
+        self.assertIn(name, up())
+        self.assertEqual(page.input_value("#nom-pl"), name)
         self.assertEqual(self.errors, [])
 
     def test_only_whole_dollar_prices_are_saved(self):
