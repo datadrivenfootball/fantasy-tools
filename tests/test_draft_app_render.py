@@ -367,7 +367,8 @@ class DraftPage(unittest.TestCase):
         fresh = self.open(script=preview_script(hours_after_pull=20))
         fresh.keyboard.press("b")
         self.assertEqual(fresh.locator("#stale").count(), 0)
-        self.assertEqual(fresh.inner_text("#updated"), "Updated 2026-11-28")
+        # JEG-2291: status strip only shows when last-sale or stale; #updated not shown pre-draft
+        self.assertEqual(fresh.locator("#updated").count(), 0)
         fresh.keyboard.press("v")
         self.assertEqual(fresh.inner_text("#v-updated"), "Updated 2026-11-28")
         self.assertEqual(fresh.locator("#v-stale").count(), 0)

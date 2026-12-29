@@ -431,21 +431,27 @@
     var st = D.staleness(app.bundle, app.now);
     var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
     var last = app.state.picks[app.state.picks.length - 1];
-    var h = '<div class="status">';
     var snake = isSnakeDraft();
-    if (snake) h += snakeStatusTags(total);
-    else h += '<span class="tag" id="pick-count">Pick ' + (app.state.picks.length + 1) + " of " + total + "</span>";
-    if (last && !snake) h += '<span class="tag" id="last-sale">Last sale: ' + esc(player(last[0]).name) + " $" + last[2] + " · " + esc(app.state.league.teams[last[1]].name) + "</span>";
-    if (app.bundle.season) h += '<span class="tag phone-hide">' + esc(app.bundle.season) + " data</span>";
-    if (app.bundle.asOf && app.bundle.asOf.pullDate) h += '<span class="tag phone-hide" id="updated">Updated ' + esc(app.bundle.asOf.pullDate) + "</span>";
-    if (st.stale && !app.fixedModel) {
-      h += '<span class="tag warn" id="stale" role="status">' + (st.pullDate
+    // Pick count is shown in header-right on desktop (#pick-count) and in brand on phone (#brand-pick).
+    // Status bar only renders when there is dynamic content: last sale, stale warning, or snake tags.
+    // Season/updated tags are included when the bar is already showing (last sale or stale present).
+    var hasLastSale = !!(last && !snake);
+    var hasStale = !!(st.stale && !app.fixedModel);
+    var inner = "";
+    if (snake) inner += snakeStatusTags(total);
+    if (hasLastSale) inner += '<span class="tag" id="last-sale">Last sale: ' + esc(player(last[0]).name) + " $" + last[2] + " · " + esc(app.state.league.teams[last[1]].name) + "</span>";
+    if (hasStale) {
+      inner += '<span class="tag warn" id="stale" role="status">' + (st.pullDate
         ? "Stale: last pull " + esc(st.pullDate) + ", " + Math.floor(st.hours / 24) + " day" + (Math.floor(st.hours / 24) === 1 ? "" : "s") + " old"
         : "Stale: no pull found") + "</span>";
     }
-    h += '<span class="tag" id="recompute-ms"' + (app.lastMs == null ? " hidden" : "") + ">" + (app.lastMs == null ? "" : "Recomputed in " + app.lastMs.toFixed(0) + " ms") + "</span>";
-    h += "</div>";
-    return h;
+    // Add data freshness tags only when the bar is already needed
+    if (inner && app.bundle.season) inner += '<span class="tag phone-hide">' + esc(app.bundle.season) + " data</span>";
+    if (inner && app.bundle.asOf && app.bundle.asOf.pullDate) inner += '<span class="tag phone-hide" id="updated">Updated ' + esc(app.bundle.asOf.pullDate) + "</span>";
+    // Recompute timing (always hidden until timed; only shown when bar is open)
+    if (inner || app.lastMs != null) inner += '<span class="tag" id="recompute-ms"' + (app.lastMs == null ? " hidden" : "") + ">" + (app.lastMs == null ? "" : "Recomputed in " + app.lastMs.toFixed(0) + " ms") + "</span>";
+    if (!inner) return "";
+    return '<div class="status">' + inner + "</div>";
   }
 
   function blockHtml() {
@@ -475,16 +481,15 @@
       ' · <span id="block-source">' + esc(r.source) + "</span></span>" +
       (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</div>";
 
-    // Verdict chip + edge text
-    h += '<div class="vline"><span class="v ' + verdict + '">' + verdictLabels[verdict] + '</span>' +
-      '<span class="edge">' + edgeText + "</span></div>";
+    // Verdict chip + bold reason on same line (JEG-2291 gap 2)
+    h += '<div class="card-top"><span class="v ' + verdict + '">' + verdictLabels[verdict] + '</span>' +
+      ' <b class="reason">' + edgeText + "</b></div>";
 
-    // Bid to (buy limit) — the main headline number
-    h += '<div class="head"><div class="bidto"><span>Bid to</span>' +
-      '<b id="block-buy">' + bidCell(r.buyLimit) + "</b>" + iBtn("buy") + "</div></div>";
+    // Bid to — normal 15px label + big mono number (JEG-2291 gap 2)
+    h += '<div class="head">Bid to <b class="bignum" id="block-buy">' + bidCell(r.buyLimit) + "</b> " + iBtn("buy") + "</div>";
 
-    // Push rivals to — only when push floor is valid and differs from buy limit
-    if (r.pushFloor != null && r.pushFloor < r.buyLimit) {
+    // Push rivals to — only when pushFloor < buyLimit AND pushFloor < walkAway (JEG-2291 gap 3)
+    if (r.pushFloor != null && r.pushFloor < r.buyLimit && r.pushFloor < r.walkAway) {
       var pushing = verdict === "push";
       h += '<div class="pushto' + (pushing ? " on" : "") +
         '"><span>Not buying? Push rivals to</span>' +
@@ -498,20 +503,12 @@
     var diff = edge != null && edge !== 0
       ? '<span class="diff' + (edge < 0 ? " neg" : "") + '">' + (edge > 0 ? "+$" : "\u2212$") + Math.abs(edge) + "</span>"
       : "";
-    // Show pre-draft values only when they differ from inflated
-    var predraftChanged = (Math.round(r.ours || 0) !== Math.round(r.oursInflated || 0)) ||
-      (Math.round(r.market || 0) !== Math.round(r.marketInflated || 0)) ||
-      (Math.round(r.platform || 0) !== Math.round(r.platformInflated || 0));
     h += '<div class="prices"><span>Ours ' +
       (r.ourFactor === "personal" ? "(personal) " : "") +
       '<b id="block-ours">' + money1(r.oursInflated) + "</b> " + iBtn("ours") + "</span>" +
       '<span>Market <b id="block-market">' + money1(r.marketInflated) + "</b> " + iBtn("market") + "</span>" +
       '<span>Platform <b id="block-platform">' + money1(r.platformInflated) + "</b> " + iBtn("platform") + "</span>" +
-      diff +
-      (predraftChanged
-        ? '<span class="small muted">Pre-draft: ours ' + money1(r.ours) + " · market " + money1(r.market) + " · platform " + money1(r.platform) + "</span>"
-        : "") +
-      "</div>";
+      diff + "</div>";
 
     // Note about no-slot / bench-only situations (compact)
     var note = "";
@@ -529,13 +526,14 @@
       '<button type="button" class="step" data-act="bid-down" aria-label="Bid down">\u2212</button>' +
       '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$ bid" value="' + esc(app.bid) + '">' +
       '<button type="button" class="step" data-act="bid-up" aria-label="Bid up">+</button>' +
-      '<button type="button" class="go primary" data-act="mine">My buy<kbd>M</kbd></button>' +
-      '<button type="button" class="go" data-act="sold"' + (app.buyerMode ? ' aria-pressed="true"' : "") + ">Sold<kbd>S</kbd></button>" +
-      '<button type="button" class="go" data-act="undo">Undo<kbd>U</kbd></button></div>';
+      '<button type="button" class="go primary" data-act="mine">My buy <kbd>M</kbd></button>' +
+      '<button type="button" class="go" data-act="sold"' + (app.buyerMode ? ' aria-pressed="true"' : "") + ">Sold <kbd>S</kbd></button>" +
+      '<button type="button" class="go" data-act="undo">Undo <kbd>U</kbd></button></div>';
 
     // Quick-fill chips: Your max (walk-away) and Push (push floor)
+    // Quick-fill chips: solid background, key after a gap (JEG-2291 gap 5)
     h += '<div class="fills">' +
-      '<span><button type="button" class="fill" data-act="walk">Your max <b>' + bidCell(r.walkAway) + "</b><kbd>W</kbd></button>&nbsp;" + iBtn("max") + "</span>";
+      '<span><button type="button" class="fill" data-act="walk">Your max <b>' + bidCell(r.walkAway) + "</b> <kbd>W</kbd></button> " + iBtn("max") + "</span>";
     // Only show Push chip when pushFloor is meaningfully below Your max (walk-away)
     if (r.pushFloor != null && r.pushFloor < r.walkAway) {
       h += '<span><button type="button" class="fill" data-act="push">Push <b>' + bidCell(r.pushFloor) + "</b><kbd>P</kbd></button></span>";
@@ -1549,11 +1547,13 @@
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
     main.setAttribute("data-view", app.view);
-    // JEG-2291: phone header pick counter in brand area (hides on desktop via CSS).
-    var bp = $("brand-pick");
-    if (bp && app.state && !isSnakeDraft()) {
+    // JEG-2291: pick counter in brand (phone, #brand-pick) and header-right (#pick-count, desktop).
+    var bp = $("brand-pick"), hp = $("pick-count");
+    if (app.state && !isSnakeDraft()) {
       var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
-      bp.textContent = (app.state.picks.length + 1) + "/" + total;
+      var pickNum = app.state.picks.length + 1;
+      if (bp) bp.textContent = pickNum + "/" + total;
+      if (hp) hp.textContent = "Pick " + pickNum + " of " + total;
     }
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
