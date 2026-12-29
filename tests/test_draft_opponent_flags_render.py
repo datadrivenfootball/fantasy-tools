@@ -149,13 +149,16 @@ class OpponentFlagsPage(unittest.TestCase):
     def test_walk_push_buy_identical_flag_on_and_off(self):
         """Walk-away, push floor, buy limit are the same with the flag on and off."""
         def walk_push_buy(page):
-            return page.evaluate("""() => {
-              return [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => ({
-                walk: tr.querySelector('[data-f=walk]').textContent,
-                push: tr.querySelector('[data-f=push]').textContent,
-                buy:  tr.querySelector('[data-f=buy]').textContent,
-              }));
-            }""")
+            # Every player's three calculated prices, plus what the first 15 table rows print.
+            got = page.evaluate("""() => ({
+              calc: Object.entries(DraftApp.app.calc.rows).map(([k, r]) => [k, r.walkAway, r.pushFloor, r.buyLimit]),
+              shown: [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => [tr.dataset.key,
+                tr.querySelector('[data-f=walk]').textContent, tr.querySelector('[data-f=push]').textContent]),
+            })""")
+            self.assertGreater(len(got["calc"]), 100)
+            self.assertEqual(len(got["shown"]), 15)
+            self.assertTrue(all(isinstance(v, (int, float)) for v in got["calc"][0][1:]), got["calc"][0])
+            return got
         off = walk_push_buy(self.open(""))
         on  = walk_push_buy(self.open("?beta=opponents"))
         self.assertEqual(off, on)
@@ -163,13 +166,16 @@ class OpponentFlagsPage(unittest.TestCase):
     def test_walk_push_buy_identical_with_past_auctions(self):
         """Walk-away, push floor, buy limit do not change when past auctions are loaded."""
         def walk_push_buy(page):
-            return page.evaluate("""() => {
-              return [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => ({
-                walk: tr.querySelector('[data-f=walk]').textContent,
-                push: tr.querySelector('[data-f=push]').textContent,
-                buy:  tr.querySelector('[data-f=buy]').textContent,
-              }));
-            }""")
+            # Every player's three calculated prices, plus what the first 15 table rows print.
+            got = page.evaluate("""() => ({
+              calc: Object.entries(DraftApp.app.calc.rows).map(([k, r]) => [k, r.walkAway, r.pushFloor, r.buyLimit]),
+              shown: [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => [tr.dataset.key,
+                tr.querySelector('[data-f=walk]').textContent, tr.querySelector('[data-f=push]').textContent]),
+            })""")
+            self.assertGreater(len(got["calc"]), 100)
+            self.assertEqual(len(got["shown"]), 15)
+            self.assertTrue(all(isinstance(v, (int, float)) for v in got["calc"][0][1:]), got["calc"][0])
+            return got
         page_on   = self.open("?beta=opponents")
         page_heat = self.open("?beta=opponents")
         self.load_uso_paste(page_heat)

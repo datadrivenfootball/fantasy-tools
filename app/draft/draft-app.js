@@ -1045,15 +1045,14 @@
   function nominationsHtml() {
     if (!app.noms) return "";
     var r = app.noms;
-    // JEG-2291 gap 7: reason as heading left, play chip + (i) right, then player row, then short text.
+    // Play name and its (i), then the player, then why.
     var DC3 = root.DraftCard, iBtn3 = DC3 ? DC3.iBtn : function () { return ""; };
     var h = '<div class="card" id="nominations"><h3>Nominate next</h3>';
     if (!r.suggestions.length) return h + '<p class="small muted" id="nom-none">No play fits now.</p></div>';
     h += '<ol class="noms">';
     r.suggestions.forEach(function (x) {
       h += '<li data-play="' + x.play + '">' +
-        '<div class="row between" style="align-items:center;margin-bottom:4px"><b class="nom-label">' + esc(x.label) + '</b>' +
-        '<span style="display:flex;gap:4px;align-items:center"><span class="play">' + esc(x.play) + '</span>' + iBtn3("nom") + '</span></div>' +
+        '<div class="row between" style="align-items:center;margin-bottom:4px"><span class="play">' + esc(x.label) + '</span>' + iBtn3("nom-" + x.play) + '</div>' +
         '<button type="button" class="nom" data-nom="' + esc(x.key) + '"><b>' + esc(player(x.key).name) + '</b>' +
         ' <span class="muted">' + esc(x.pos) + '</span> open ' + money(x.open) + " · stop " + money(x.stopAt) + "</button>" +
         '<div class="small muted">' + esc(x.reason) + "</div></li>";

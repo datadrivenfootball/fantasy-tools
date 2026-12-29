@@ -13,7 +13,13 @@
     market:   ["Market", "What drafters in general would pay for him now, from expert ranks and average auction prices, adjusted for the money left in the room. Use it to guess where bidding will end."],
     platform: ["Platform", "The price your draft site shows for him, adjusted for the money left in the room. Rivals often follow it, so a gap from Market tells you which way they may lean."],
     infl:     ["Inflation", "Your spare money against your share of the value still on the board. Above 0% you can pay more than the pre-draft price; below 0% you should pay less. Our prices already include it."],
-    mb:       ["Max bid", "The most a team can bid and still fill its other open spots at $1 each. An orange bar can\u2019t reach this player\u2019s market price, so don\u2019t expect that team to chase him."]
+    mb:       ["Max bid", "The most a team can bid and still fill its other open spots at $1 each. An orange bar can\u2019t reach this player\u2019s market price, so don\u2019t expect that team to chase him."],
+    // Nomination plays, keyed "nom-" + the play id from draft-nominations.js.
+    "nom-drain":       ["Drain", "At least two rivals who need a starter look willing to pay more than Your max. Nominate him so they spend their money, and stop bidding at the stop price."],
+    "nom-discovery":   ["Price discovery", "A mid-priced player you don\u2019t need, at a position two or more rivals must fill. His price shows how freely the room is spending before your targets come up."],
+    "nom-tierCliff":   ["Tier cliff", "More rivals need this position than there are players left in its best tier, and you are already set there. Nominate one and let them overpay."],
+    "nom-uncontested": ["Uncontested buy", "He is worth at least $2 more to you than it should take to win him, and at most one rival has the need and the money. Nominate him and buy."],
+    "nom-endgame":     ["Endgame", "Every rival who could take him is down to a bid of $2 or less. Open $1 above the best of them and he is yours."]
   };
 
   // ---- Pure verdict function (JEG-2291) ----
