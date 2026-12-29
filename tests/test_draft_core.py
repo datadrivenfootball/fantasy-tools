@@ -414,6 +414,57 @@ def _dst_raw(espn_team: str = "BUF", fp_team: str = "BUF", extra_market: list | 
     return {"pulls": [], "projections": [], "market": market, "vegas": []}
 
 
+class OnePlayerTwoPositions(unittest.TestCase):
+    """JEG-2304: sources that disagree on position must not make one person two players."""
+
+    @staticmethod
+    def _row(source, sid, name, pos, team, **kw):
+        return dict({"source": source, "scoring": "STD", "source_player_id": sid, "player_name": name, "pos": pos, "team": team}, **kw)
+
+    def _players(self, rows, name, projections=()):
+        b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "market": rows, "projections": list(projections)})
+        return [p for p in b["players"] if p["name"] == name], b
+
+    def test_joins_on_name_and_team(self):
+        got, b = self._players([self._row("espn", "5", "Connor Heyward", "TE", "JAX", dollars=1, aav=0.2),
+                                self._row("fantasypros_ecr", "9", "Connor Heyward", "RB", "JAC", rank_overall=300, tier=12)], "Connor Heyward")
+        self.assertEqual([(p["key"], p["pos"]) for p in got], [("espn:5", "TE")])
+        self.assertEqual((got[0]["espn"]["STD"], got[0]["ecr"]["STD"]["rank"]), (1, 300))
+        self.assertEqual(b["keyAliases"], {"fp:9": "espn:5"})  # an old link to the other copy still opens
+
+    def test_projection_position_wins(self):
+        proj = {"player_key": "77", "player_name": "Connor Heyward", "position": "TE", "team": "LV"}
+        got, _ = self._players([self._row("espn", "5", "Connor Heyward", "RB", "LV", dollars=1)], "Connor Heyward", [proj])
+        self.assertEqual([(p["key"], p["pos"], p["espn"]["STD"]) for p in got], [("77", "TE", 1)])
+
+    HEYWARD = [dict(source="espn", scoring="STD", source_player_id="5", player_name="Connor Heyward", pos="TE", team="LV"),
+               dict(source="fantasypros_ecr", scoring="STD", source_player_id="9", player_name="Connor Heyward", pos="RB", team="LV", rank_overall=300)]
+
+    def test_draft_position_joins_at_either_position(self):
+        for pos in ("TE", "RB"):
+            b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "projections": [], "market": self.HEYWARD,
+                                                  "adp": [{"scoring": "HALF", "teams": 12, "player_name": "Connor Heyward", "pos": pos, "team": "LV", "adp": 180.5}]})
+            self.assertEqual([p.get("adp") for p in b["players"]], [{"HALF": 180.5}])
+
+    def test_alias_follows_a_later_projection_key(self):
+        proj = {"player_key": "77", "position": "TE", "team": "LV"}  # no name: takes over the market player's key
+        got, b = self._players(self.HEYWARD, "Connor Heyward", [proj])
+        self.assertEqual(([p["key"] for p in got], b["keyAliases"]), (["77"], {"fp:9": "77"}))
+
+    def test_three_positions_are_one_player(self):
+        third = dict(self.HEYWARD[1], source="other", source_player_id="3", pos="WR")
+        self.assertEqual(len(self._players(self.HEYWARD + [third], "Connor Heyward")[0]), 1)
+
+    def test_two_people_stay_two(self):
+        other_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "SEA", rank_overall=9)]
+        no_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", None, rank_overall=9)]
+        same_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "LV", rank_overall=9),
+                     self._row("fantasypros_ecr", "8", "Sam Same", "TE", "LV", rank_overall=50)]
+        for rows in (other_team, no_team, same_team):
+            got, b = self._players(rows, "Sam Same")
+            self.assertEqual((len(got), b["keyAliases"]), (2, {}))
+
+
 class AdpJoin(unittest.TestCase):
     """JEG-1959: average draft position joins by name and position, defenses by team, and changes nothing else."""
 
