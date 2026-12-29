@@ -25,6 +25,7 @@ import unittest
 from pathlib import Path
 
 import pipelines.build_values_explainer as bve
+from pipelines import bake_players
 from tests import _render_env
 from tests._dist_server import DIST, serve
 from tests._served_weeks import DETAIL, INDEX, newest_served_week
@@ -465,6 +466,8 @@ class ValueLogicStates(unittest.TestCase):
                           f"state {state}, source {k}")
             self.assertIn("It is skipped, not counted as 0", card_text,
                           f"state {state}, source {k}")
+            self.assertIn(f"average under {bake_players.RZ_OUTLIER_MIN_REF:g} points a game are exempt", card_text,
+                          f"state {state}, source {k}")
 
     # JEG-2110 Q6: Fixed league pie step mentions DD and the dollar amount.
     @each_state
@@ -480,8 +483,8 @@ class OpenMathReviewQuestions(unittest.TestCase):
 
     def test_only_open_questions_are_listed(self):
         ids = {item["id"] for item in bve.math_review_items()}
-        self.assertTrue({"MR-13", "MR-14", "MR-20", "MR-21", "MR-22", "MR-24", "MR-26", "MR-29", "MR-31"} <= ids, ids)
-        self.assertFalse({"MR-01", "MR-07", "MR-12", "MR-15", "MR-17", "MR-18", "MR-19", "MR-23"} & ids, ids)
+        self.assertTrue({"MR-20", "MR-26", "MR-27", "MR-28", "MR-31", "MR-32", "MR-34"} <= ids, ids)
+        self.assertFalse({f"MR-{n:02d}" for n in (*range(1, 20), 21, 22, 23, 24, 25, 29, 30)} & ids, ids)
 
     def test_the_status_table_decides(self):
         text = ("## Disposition of every item\n\n| Item | Disposition | Where |\n| --- | --- | --- |\n"

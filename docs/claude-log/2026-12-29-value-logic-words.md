@@ -28,6 +28,10 @@ of the other projections, most likely because it assumes missed games. It is
 skipped, not counted as 0." — Verified accurate against bake_players.py
 (RZ_OUTLIER_RATIO = 0.60, reference = mean of ESPN and CBS).
 
+One sentence is added to the approved text, because the rule skips low scorers
+(`RZ_OUTLIER_MIN_REF`): "Players the other projections average under 3 points a game are
+exempt."
+
 **Q6 (DD units):** Added "Values are in DD: $200 per team, 2,400 in a 12-team
 league." at the end of the Fixed league pie step description. Verified: Pie(L)
 = 200 × T per methodology.md VP-5.1.
@@ -39,9 +43,12 @@ closed." is now "Only questions that are still open are listed."
 
 **Q7 (math review list):** `math_review_items()` leaves out what the status table in
 `docs/math-review-agenda.md` marks Closed or Decided, so the list follows that file.
-Off the page: MR-01 to MR-12, MR-15 to MR-19 and MR-23. Still listed: MR-13, MR-14,
-MR-20 to MR-22, MR-24 to MR-32. MR-28 to MR-32 have no row in the status table, so
-they count as open; the agenda calls MR-30 "likely moot", which is not a decision.
+Still listed: MR-20, MR-26, MR-27, MR-28, MR-31, MR-32 and MR-34.
+
+The table was out of date, so it now records answers already given: MR-13 and MR-14
+(JEG-450), MR-21 and MR-22 (Jeremy, 2026-10-12), MR-24 and MR-25 (JEG-533), MR-29 (moot
+since the $200 pie, JEG-1745) and MR-30 (Jeremy, 2026-10-22). MR-34's heading was
+missing its dash, so the page never listed it.
 
 ### app/values-explainer/reviewed.json
 

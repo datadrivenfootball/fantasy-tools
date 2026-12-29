@@ -85,7 +85,7 @@ def build_tag() -> str:
 
 def closed_math_review_ids(text: str) -> set[str]:
     """The items the agenda's status table marks Closed or Decided. An item with no row there is still open."""
-    table = text.split("## Disposition of every item", 1)[1].split("\n## ", 1)[0]
+    table = text.partition("## Disposition of every item")[2].partition("\n## ")[0]
     closed: set[str] = set()
     for item, status in re.findall(r"^\| ([^|]*MR-\d[^|]*) \| ([^|]+) \|", table, re.M):
         if not re.match(r"Closed|Decided", status):
