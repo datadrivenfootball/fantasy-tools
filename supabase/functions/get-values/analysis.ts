@@ -89,6 +89,19 @@ export interface PriorBlock {
 }
 
 /**
+ * JEG-2109: why `week` shows no change from the week before, or null (curve-widget.js windowChangeReason, same words):
+ * the history index says where a counted projection's average ends at another NFL week than the week before's.
+ */
+export function windowChangeReason(bundle: Bundle, week: number, keys: string[]): string | null {
+  const changes = ((bundle.history?.index as Any)?.window_changes ?? {})[String(week)] ?? {};
+  const key = PIPELINE_SOURCE_KEYS.find((source) => changes[source] && keys.includes(source));
+  return key
+    ? `some projections behind the Week ${week} values end at Week ${changes[key].to}, but for Week ${week - 1} they ` +
+      `ended at Week ${changes[key].from}, so a change would not be player news`
+    : null;
+}
+
+/**
  * include=prior: the VP-8 prior week. input: buildPipelineInput's result (the run that priced `result`).
  * week: the week priced (null without a week history). served: each source's served week.
  * The page's composite pair needs at least one included source with Week N-1 saved (VP-1.2); a source
@@ -122,6 +135,9 @@ export function priorBlock(bundle: Bundle, input: Any, result: Any, week: number
     const why = (input.included as string[]).map((key) => `${key}: ${reasons[key] ?? "not run"}`).join("; ");
     return none(`no source has a prior week at this setting (${why})`);
   }
+  // JEG-2109: no pair when the two weeks' projections end at different NFL weeks.
+  const windowChange = windowChangeReason(bundle, week, included);
+  if (windowChange) return none(windowChange);
   // This week on I: `result` when every included source has Week N-1; else the same input with the
   // unpaired sources shown, never counted, and its own pie (the page's runPipeline(natives, I)).
   const paired = included.length === (input.included as string[]).length;

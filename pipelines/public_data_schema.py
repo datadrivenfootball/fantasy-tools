@@ -22,11 +22,14 @@ from pathlib import Path
 
 # Section 4, then mkt_basis and notice (Jeremy, 2026-12-11: Market Consensus from projections, the switch said on the site).
 # Then ddf_basis (JEG-2063, Jeremy 2026-12-22: DDF Value on the projections under 2 current trade charts).
-GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice", "ddf_basis"]
+GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice", "ddf_basis",
+             "prior_note"]
 MARKET_BASES = frozenset({"projections"})
 DDF_BASES = frozenset({"charts", "projections"})
 PLAYERS_KEYS = ["v", "build", "fields", "rows"]
-PLAYER_FIELDS = ["key", "name", "pos", "team"]
+# Then status (JEG-1814): the roster status a card may name, or null for an active or unknown one. Never an inferred one.
+PLAYER_FIELDS = ["key", "name", "pos", "team", "status"]
+PLAYER_STATUSES = frozenset({"Practice squad", "Injured reserve", "Physically unable to perform list", "Reserve list", "Free agent"})
 TABLE_KEYS = ["v", "cell", "build", "as_of", "week", "fields", "alloc", "bench_share", "rows"]
 # Section 4's row fields, then Q7 A's market noise column (docs/public-data.md, "Market noise").
 ROW_FIELDS = ["key", "ddf", "tier", "prior", "agr", "mkt", "vaw", "sd", "low", "mkt_sd"]
@@ -39,6 +42,8 @@ TIERS = frozenset({"starter", "bench", "waiver"})
 AGREEMENT = frozenset({"h", "m", "l"})
 POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
 CELL_ID = re.compile(r"^(standard|half_ppr|ppr)-\d+-sf\d-q\dw\df\d-b\d+$")
+# The public endpoint's op=cell (JEG-2161) also names RB and TE spots when they are not the grid's 2 and 1.
+SERVED_CELL_ID = re.compile(r"^(standard|half_ppr|ppr)-\d+-sf\d-q\d(r\dw\dt\d|w\d)f\d-b\d+$")
 
 # Source and publisher names, league platforms (banned in data/*, spec section 7) and per-source field names.
 SOURCE_TERMS = [
@@ -84,7 +89,7 @@ def grid_findings(name: str, doc) -> list[str]:
     for k in ("week", "prior_week"):
         if not (doc[k] is None or isinstance(doc[k], int)):
             out.append(f"{name}: {k} is not a week")
-    for k in ("stamp", "notice"):
+    for k in ("stamp", "notice", "prior_note"):
         if not (doc[k] is None or isinstance(doc[k], str)):
             out.append(f"{name}: {k} is not text")
     if doc["mkt_basis"] not in MARKET_BASES:
@@ -104,8 +109,9 @@ def players_findings(name: str, doc) -> list[str]:
     if doc["fields"] != PLAYER_FIELDS:
         return [f"{name}: fields {doc['fields']} != {PLAYER_FIELDS}"]
     for r in doc["rows"]:
-        if not (isinstance(r, list) and len(r) == 4 and isinstance(r[0], int) and not isinstance(r[0], bool)
-                and isinstance(r[1], str) and r[2] in POSITIONS and isinstance(r[3], str)):
+        if not (isinstance(r, list) and len(r) == 5 and isinstance(r[0], int) and not isinstance(r[0], bool)
+                and isinstance(r[1], str) and r[2] in POSITIONS and isinstance(r[3], str)
+                and (r[4] is None or r[4] in PLAYER_STATUSES)):
             return [f"{name}: bad player row {r!r}"]
     return out
 
@@ -132,13 +138,13 @@ def _row_problem(r) -> str | None:
     return None
 
 
-def table_findings(name: str, doc, cell: str | None = None) -> list[str]:
+def table_findings(name: str, doc, cell: str | None = None, cell_id: re.Pattern = CELL_ID) -> list[str]:
     out = _keys(name, doc, TABLE_KEYS)
     if out:
         return out
     if doc["fields"] != ROW_FIELDS:
         out.append(f"{name}: fields {doc['fields']} != {ROW_FIELDS}")
-    if not isinstance(doc["cell"], str) or not CELL_ID.match(doc["cell"]) or (cell and doc["cell"] != cell):
+    if not isinstance(doc["cell"], str) or not cell_id.match(doc["cell"]) or (cell and doc["cell"] != cell):
         out.append(f"{name}: bad cell id {doc['cell']!r}")
     if not (doc["week"] is None or isinstance(doc["week"], int)):
         out.append(f"{name}: week is not a week")
@@ -304,7 +310,7 @@ def check_data_dir(data: Path, columns: dict[str, dict[int, float]] | None = Non
     listed = set(cells)
     index = column_index(columns) if columns and fingerprint_every else None
     fit_columns = raw_columns if raw_columns is not None else columns
-    pos_of = {r[0]: r[2] for r in players.get("rows", []) if isinstance(r, list) and len(r) == 4} \
+    pos_of = {r[0]: r[2] for r in players.get("rows", []) if isinstance(r, list) and len(r) == len(PLAYER_FIELDS)} \
         if isinstance(players, dict) else {}
     fit_index = linear_index(fit_columns, pos_of) if fit_columns and fingerprint_every else None
     for n, (base, doc) in enumerate(sorted(docs.items())):

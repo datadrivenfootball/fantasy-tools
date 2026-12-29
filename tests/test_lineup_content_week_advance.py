@@ -64,6 +64,15 @@ class AdvanceContentWeek(unittest.TestCase):
         self.assertEqual(6, week)
         self.assertEqual(before, after)
 
+    def test_a_week_18_chart_does_not_empty_the_season_window(self):
+        """JEG-2109: Week 17 is the last counted week. FantasyCalc's Week 18 chart moved 73 final values by up to 0.4."""
+        week, before, after = self.run_with(16, 17, 18)
+        self.assertEqual(16, week)
+        self.assertEqual(before, after)
+        week, _, after = self.run_with(15, 17, 18)
+        self.assertEqual(16, week)
+        self.assertEqual([17, 17], json.loads(after)["resolved_default"]["window"])
+
     def test_never_moves_back(self):
         week, before, after = self.run_with(9, 7)
         self.assertEqual(9, week)
@@ -81,7 +90,9 @@ class CommittedConfigIsCurrent(unittest.TestCase):
         served = [s["week"] for s in json.loads(INDEX.read_text(encoding="utf-8"))["served"].values()
                   if isinstance(s.get("week"), int)]
         cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-        self.assertGreaterEqual(cfg["content_week"], max(served) - 1,
+        # JEG-2109: never past the season window's last week (a Week 18 chart leaves no counted week).
+        last_week = cfg["defaults"]["league_weeks"]["playoff_weeks"][1]
+        self.assertGreaterEqual(cfg["content_week"], min(max(served), last_week) - 1,
                                 "config content_week is behind the served data; run make sync")
 
 

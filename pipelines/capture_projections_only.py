@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Capture CBS and Razzball projections into source_projection_captures, nothing else (JEG-944).
 
-The Sunday pre-kickoff copy (Jeremy 2026-10-23). Reads the snapshots the pull scripts wrote
-(pull_cbs_ros_projections.py -> snapshot.json + weekly_snapshot.json,
+The Sunday pre-kickoff copy (Jeremy 2026-10-23), and the only writer of it for these two
+sources: the regular syncs skip Sundays (JEG-2270, Jeremy 2026-12-29). Reads the snapshots
+the pull scripts wrote (pull_cbs_ros_projections.py -> snapshot.json + weekly_snapshot.json,
 pull_razzball_ros.py -> snapshot.json) and runs the same capture step the savers run,
 without upserting cbs_ros_projections or razzball_projections, so it cannot move a published
 value or start a rebuild. Phase is derived from the clock (Sunday -> sunday); the first
@@ -102,9 +103,9 @@ def main(argv=None) -> int:
     buf = io.StringIO()
     with redirect_stdout(buf):
         if cbs_snap is not None:
-            sc.save_captures(cbs_snap, cbs_vintage)
+            sc.save_captures(cbs_snap, cbs_vintage, sunday_copy=True)
         if clean is not None:
-            sr.save_captures(clean, rz_vintage)
+            sr.save_captures(clean, rz_vintage, sunday_copy=True)
     out = buf.getvalue()
     print(out, end="")
     return 1 if lost or "::error" in out else 0

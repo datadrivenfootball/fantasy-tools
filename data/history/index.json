@@ -1,6 +1,6 @@
 {
- "content_week": 16,
- "fixture_built_at": "2026-12-24T12:08:41.635065+00:00",
+ "content_week": 17,
+ "fixture_built_at": "2026-12-29T17:07:02.447895+00:00",
  "schema": "week-history-index/1",
  "season": 2026,
  "served": {
@@ -11,23 +11,24 @@
    "week": 13
   },
   "cbsros": {
-   "fingerprint": "sha256:d31df4cde80ab0c8d775008b5a77814e77a04effb5bf5d92466a85d6bc7cef53",
-   "label_week": 16,
+   "fingerprint": "sha256:8021ed452f82a42299276482d5ba4995ef2b3f61bac733faf157b5854558653b",
+   "label_week": 17,
    "version": "snapshot",
-   "week": 16
+   "week": 17
   },
   "espn": {
-   "fingerprint": "sha256:bfdbe60105a593c04b491400d6bee0ee39646e00dfd7459269ca70739ba270a6",
+   "fingerprint": "sha256:c3c383fb9f3287ffc672c2ee79afccd1f06900c63110ad2912e42214811f3674",
    "label_week": null,
    "version": "snapshot",
-   "week": 16
+   "week": 17,
+   "weeks_covered": "17-17"
   },
   "fantasycalc": {
-   "entry_fingerprint": "sha256:4a5662db198e09cb8bf394d954bb6bb330368e19b9c3548d56b020981f563b8c",
-   "fingerprint": "sha256:4a5662db198e09cb8bf394d954bb6bb330368e19b9c3548d56b020981f563b8c",
-   "label_week": 16,
+   "entry_fingerprint": "sha256:235c9172049360a153c5ffeba9762d20e2fa96dce330fc4eaa858b78bd26c8c8",
+   "fingerprint": "sha256:235c9172049360a153c5ffeba9762d20e2fa96dce330fc4eaa858b78bd26c8c8",
+   "label_week": 17,
    "version": "superseded",
-   "week": 16
+   "week": 17
   },
   "fantasypros": {
    "fingerprint": "sha256:86d367d606ea792c90e263fa1811ead6e3f65b0a74b73d9a2db00f8c50156d98",
@@ -36,9 +37,10 @@
    "week": 12
   },
   "razzball": {
-   "fingerprint": "sha256:38e6b990becad1bf64bcb82fe6084324d57a0dfefe1a34dc67657ce1f97437bc",
+   "entry_fingerprint": "sha256:e33c8156e098e4554ffa6c384ad637e59bdbb2bc39cf19a86dfdaca302eb8484",
+   "fingerprint": "sha256:e33c8156e098e4554ffa6c384ad637e59bdbb2bc39cf19a86dfdaca302eb8484",
    "label_week": 16,
-   "version": "snapshot",
+   "version": "superseded",
    "week": 16
   },
   "usatoday": {
@@ -297,18 +299,18 @@
   },
   "16": {
    "file": "assets/history/week-16.json",
-   "frozen": false,
+   "frozen": true,
    "sources": {
     "cbsros": {
      "complete": true,
-     "content_date": "2026-12-24",
-     "fingerprint": "sha256:d31df4cde80ab0c8d775008b5a77814e77a04effb5bf5d92466a85d6bc7cef53",
-     "origin": "supabase:public.cbs_ros_projections snapshot 2026-12-24 (per_game_*, rounded to 6 dp as bake_players)"
+     "content_date": "2026-12-28",
+     "fingerprint": "sha256:68acb8936c6e0e9daff7f0ca8939a9906bdc76acea63f8826c16ed7cc20e85b8",
+     "origin": "players.json (served)"
     },
     "espn": {
      "complete": true,
-     "content_date": "2026-12-24",
-     "fingerprint": "sha256:bfdbe60105a593c04b491400d6bee0ee39646e00dfd7459269ca70739ba270a6",
+     "content_date": "2026-12-28",
+     "fingerprint": "sha256:c3c383fb9f3287ffc672c2ee79afccd1f06900c63110ad2912e42214811f3674",
      "origin": "players.json (served)"
     },
     "fantasycalc": {
@@ -319,9 +321,33 @@
     },
     "razzball": {
      "complete": true,
-     "content_date": "2026-12-23",
-     "fingerprint": "sha256:38e6b990becad1bf64bcb82fe6084324d57a0dfefe1a34dc67657ce1f97437bc",
+     "content_date": "2026-12-27",
+     "fingerprint": "sha256:022032795443fc33329b866a88711c6722e895455507b9e49664765572623c13",
      "origin": "players.json (served)"
+    }
+   }
+  },
+  "17": {
+   "file": "assets/history/week-17.json",
+   "frozen": false,
+   "sources": {
+    "cbsros": {
+     "complete": true,
+     "content_date": "2026-12-29",
+     "fingerprint": "sha256:8021ed452f82a42299276482d5ba4995ef2b3f61bac733faf157b5854558653b",
+     "origin": "players.json (served)"
+    },
+    "espn": {
+     "complete": true,
+     "content_date": "2026-12-29",
+     "fingerprint": "sha256:c3c383fb9f3287ffc672c2ee79afccd1f06900c63110ad2912e42214811f3674",
+     "origin": "players.json (served)"
+    },
+    "fantasycalc": {
+     "complete": true,
+     "fingerprint": "sha256:5dcae723100a6ac14686a3fe0ee222b74acfb17e393ff306cd0fcf7a5fec298f",
+     "origin": "supabase:public.source_trade_values bake fcwk17_2026-12-29t1205_v1_n564 (12 teams, 1 QB, as published)",
+     "pulled_at": "2026-12-29T12:05:46+00:00"
     }
    }
   },
@@ -705,6 +731,14 @@
      "origin": "supabase:public.source_trade_values bake usatwk9_2026-11-04t0036_v1 (12 teams, 1 QB, as published)",
      "pulled_at": "2026-11-04T00:00:00+00:00"
     }
+   }
+  }
+ },
+ "window_changes": {
+  "16": {
+   "espn": {
+    "from": 18,
+    "to": 17
    }
   }
  }

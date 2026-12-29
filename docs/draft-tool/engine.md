@@ -74,6 +74,11 @@ the existing value build once, as one projection source in points per game
 build's DDF Value, projections version: with no chart source the blended
 version is empty. No math is forked.
 
+DDF Values already sum to $200 x teams (JEG-1745): the old fixed conversion,
+x 200 / (28 x starting slots), is inside the value build now. Never apply it
+again here. Prices do not depend on the build's total: `pricesFromWeights`
+splits the league's own spare budget by share of DDF Value.
+
 Every priced board row carries its price source: `board()` throws when a
 priced player has none, so prices must come from `boardPrices` (fourth
 review: rows built without it carried null). A row with no price reads
@@ -88,7 +93,10 @@ projection uses the market; Vegas lines equal to the projection price exactly
 like the projection alone (max difference 0); a stale or rejected snapshot
 falls back to the projection.
 
-Overrides replace a player's DDF Value after the build.
+Overrides replace a player's DDF Value after the build. A saved draft marks
+its overrides' unit with `pie: "per_team"`; one saved before the $200-per-team
+pie (JEG-1745) has no mark, and `draft-core.js` scales its overrides by
+200 / (28 x starters) once, on load.
 
 ### Dollars and snake rank
 
@@ -387,7 +395,221 @@ What it shows:
    noise is too narrow for cheap players. Giving rivals their own personal
    factor was tried (20 drafts). It spent their cash but put it on $35+
    players ($53.3), not on the cheap end ($2.62), so it was dropped. The
-   follow-up is JEG-1979.
+   follow-up, JEG-1979, found the cause was rival cash, not noise (next
+   section).
+
+## Rival cash reserve: the cheap end at real prices (JEG-1979, 2026-12-23)
+
+**Cause.** Rivals ran out of cash; their noise was not too narrow. When most
+$1-5 players came up (sales 82-108), the median rival's max bid was $1.80,
+so no noise could lift the price. After 54 sales every USO team could still
+bid $12 or more; in the old simulator half the teams were at $19 or less,
+three of them at $6 or less.
+
+**Change** (`EVEN_RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
+each other open slot (`reserve: 4`). When he is short of that, he spreads what
+is left evenly (`rivalCap`, whole dollars only). The lognormal +/-20% is unchanged. `--rivals old`
+runs the previous behavior (identical to main's simulator on 32 drafts).
+
+**Fit** (`tools/draft_noise_calibrate.mjs`, policy B, 40 drafts, seed 101).
+One parameter, fitted to the unpriced, $1-5 and $5-15 bands (109 USO sales).
+The score is the sum of squared band errors in units of USO's own standard
+error. The $15+ bands (50 sales) are never scored.
+
+| Rival model | Score | Unpriced | $1-5 | $5-15 |
+| --- | --- | --- | --- | --- |
+| Old | 31.1 | $1.04 | $2.55 | $9.04 |
+| Dollar noise only, SD $3 | 25.3 | $1.04 | $2.93 | $9.21 |
+| Dollar noise only, SD $6 (unpriced $0) | 21.5 | $1.05 | $3.18 | $9.72 |
+| Reserve $3 | 4.8 | $1.48 | $3.98 | $8.78 |
+| Reserve $3.75 | 2.2 | $1.62 | $4.66 | $8.67 |
+| **Reserve $4** | **2.1** | $1.66 | $4.83 | $8.69 |
+| Reserve $4 + dollar noise SD $1.5 | 2.6 | $1.69 | $4.99 | $8.62 |
+| Reserve $4.50 | 4.2 | $1.77 | $5.31 | $8.54 |
+
+The dollar noise in those rows was not applied to players with no price. A
+separate $1 SD for them moved the unpriced band to $1.18 at most. It was
+dropped, so a `--dollar` rerun today also applies to unpriced players.
+
+**Price by band** (policy B, 300 drafts, seed 2, same inputs before and after):
+
+| Market band | Before | After | USO 2026 (+/- SE) | USO sales | Sim sales per draft |
+| --- | --- | --- | --- | --- | --- |
+| Unpriced | $1.05 | $1.67 | $1.74 +/- 0.19 | 39 | 36.5 |
+| $1-5 | $2.59 | $4.81 | $4.58 +/- 0.51 | 43 | 42.5 |
+| $5-15 | $9.01 | $8.74 | $10.00 +/- 1.01 | 27 | 27.0 |
+| $15-35 (held out) | $22.86 | $21.05 | $22.30 +/- 1.83 | 23 | 23.0 |
+| $35+ (held out) | $50.71 | $49.25 | $47.41 +/- 2.74 | 27 | 27.0 |
+
+The before column reproduces the 2026-12-16 table within $0.02 per band.
+
+**Each policy minus B** (300 drafts, paired, mean +/- SE; "old" = `--rivals old`):
+
+| Policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| **A, personal** | +0.7 +/- 0.7 (old +4.9 +/- 0.6) | +11.3 +/- 0.9 (+14.5 +/- 0.8) | -3.8 +/- 0.5 (-2.4 +/- 0.4) | -32.0 +/- 3.3 (-7.5 +/- 3.2) | 1.6 |
+| Walk-away, room | -32.1 +/- 1.2 | -44.3 +/- 1.6 | -13.7 +/- 1.0 | -34.2 +/- 3.9 | 66.1 |
+| Walk-away, personal | -4.8 +/- 0.9 | +0.7 +/- 1.1 | -4.4 +/- 0.6 | -37.9 +/- 3.2 | 1.4 |
+| Walk-away, spend-down | -9.4 +/- 1.0 | -5.3 +/- 1.2 | -11.3 +/- 1.0 | -43.9 +/- 3.8 | 2.6 |
+| B, room | -35.0 +/- 1.1 | -47.2 +/- 1.5 | -10.6 +/- 0.9 | -39.6 +/- 3.9 | 92.1 |
+| B, spend-down | -10.5 +/- 1.1 | -12.6 +/- 1.4 | -6.9 +/- 1.0 | -34.9 +/- 3.7 | 15.7 |
+| C, personal | -0.4 +/- 0.2 | -0.5 +/- 0.3 | -1.6 +/- 0.3 | -2.0 +/- 1.1 | 5.3 |
+
+B means per draft: 208.8 (ours), 150.0 (market), 219.8 (truth), 273.3
+(realized roster; 236.4 for starters). B leaves $5.5 unspent.
+
+What it shows:
+
+1. **A no longer wins.** B beats A on the truth and realized judges, ours is
+   a tie, and A keeps the market judge. The default stays B with personal
+   inflation (Jeremy, 2026-12-22). At reserves of $3, $3.75 and $5 (100
+   drafts each) B also wins truth (3.6 to 4.9) and realized (18.7 to 32.8),
+   and A wins market (5.1 to 13.7).
+2. **Personal inflation still beats room inflation under B** on all four
+   judges (+35.0, +47.2, +10.6, +39.6). Under the plain walk-away the realized
+   judge is now a tie (-3.8 +/- 4.0; old +20.1 +/- 3.7).
+3. **Spend-down still trails personal** under both rules, though the
+   walk-away realized gap is within two SEs (-6.0 +/- 3.5).
+
+Limits:
+
+- **The $15-35 band got worse:** $0.56 over USO before, $1.25 under now
+  (0.7 of USO's SE). $35+ improved from $3.30 over to $1.84 over. $5-15, a
+  fitted band, slipped from $0.99 under to $1.26 under.
+- **The unpriced mean matches for the wrong reason.** The five or so with an
+  ESPN value sell for $5.16 (USO $2.60, 5 sales). Those with no price anywhere
+  still go for $1.01 (USO $1.62, 34 sales).
+- **Rival cash is too even, and lasts too long.** Every rival keeps the same
+  $4. After 135 sales the sim's top max bids are $16, $15 and $13; USO's were
+  $4, $4 and $2. A reserve that varies by rival fixes this (next section).
+- One league, one season. Fitted and tested on the same auction; only the
+  $15+ bands were held out.
+
+## Reserves that vary by rival (JEG-2111, 2026-12-26)
+
+**Status: the simulator's default since 2026-12-26** (Jeremy, 2026-12-26: "A",
+make varied rivals the default). It passed the acceptance rule below.
+`--rivals calibrated` runs $4 for all (`EVEN_RIVAL_BIDS`), `--rivals old` the
+rule before JEG-1979. Nothing on the draft page reads the simulator.
+
+**Change** (`VARIED_RIVAL_BIDS` in `tools/draft_sim.mjs`), two parts:
+
+1. Each rival draws his own reserve per draft, exponential with the same $4
+   mean. Many keep little, a few keep a lot. This adds no fitted number.
+2. With chance 0.3 a rival likes a player and will pay up to what he set aside
+   for one slot, whatever the published price (`like`, one fitted number).
+
+**Set before any candidate ran.** Fit on 40 drafts, seed 101. Pick the lowest
+sum of squared errors over both unpriced groups, $1-5 and $5-15 (in USO
+standard errors) plus late max bids (in $2 units), among rules that worsen
+neither $15+ band by over 0.1 USO SE. Accept if, over 300 drafts at each of
+seeds 2 and 3, the late max bids and both unpriced groups move closer to USO
+by over 2 paired SEs, the $15+ limit holds, the JEG-1979 score rises by at most
+1, and a second real auction fits no worse (at most +1).
+
+**USO 2026** (policy B, 300 drafts; simulation SE $0.14 or less):
+
+| Measure | USO (+/- SE) | $4 for all, seeds 2 / 3 | Varied, seeds 2 / 3 |
+| --- | --- | --- | --- |
+| Mean of top 3 max bids after 135 sales | $3.33 | $15.50 / $15.19 | **$3.81 / $3.34** |
+| Unpriced, ESPN lists a value (5 sales) | $2.60 +/- 0.93 | $5.30 / $5.29 | **$2.75 / $2.58** |
+| Unpriced, no price anywhere (34) | $1.62 +/- 0.16 | $1.02 / $1.01 | **$1.66 / $1.63** |
+| $1-5 (43) | $4.58 +/- 0.51 | $4.81 / $4.79 | $4.46 / $4.35 |
+| $5-15 (27) | $10.00 +/- 1.01 | $8.74 / $8.76 | $9.88 / $9.88 |
+| $15-35 (23) | $22.30 +/- 1.83 | $21.05 / $21.10 | $21.15 / $21.17 |
+| $35+ (27) | $47.41 +/- 2.74 | $49.25 / $49.24 | $48.44 / $48.61 |
+
+$15-35 did not really move: the gap shrinks by $0.10 +/- 0.07 and $0.07 +/-
+0.06. The JEG-1979 score goes from 1.9 to 0.3 and 0.2.
+
+Top-3 max bids at earlier points, never fitted (40 drafts, seed 101): after 54
+sales USO $69, $4 for all $63, varied $86; after 81, $42 / $29 / $40; after
+108, $20 / $22 / $16.
+
+**Hold-out: the 12-team ESPN keeper room** ([backtest.md](backtest.md)),
+standard scoring, 27 keepers on rosters at the start. Its file has no sale
+order, so only prices can be compared. Total squared error over the six groups
+falls from 14.5 to 4.4 (seed 2) and 14.8 to 4.6 (seed 3).
+
+| Band | Room (+/- SE) | $4 for all | Varied |
+| --- | --- | --- | --- |
+| Unpriced, ESPN lists a value (9) | $4.89 +/- 2.78 | $4.09 | $2.44 (worse) |
+| Unpriced, no price anywhere (17) | $1.76 +/- 0.25 | $1.03 | $1.94 |
+| $1-5 (38) | $4.26 +/- 0.55 | $4.93 | $4.52 |
+| $5-15 (19) | $12.32 +/- 1.36 | $9.56 | $10.04 |
+| $15-35 (17) | $21.53 +/- 2.47 | $21.57 | $21.39 |
+| $35+ (16) | $51.56 +/- 2.84 | $53.13 | $52.46 |
+
+**Every candidate** (40 drafts, seed 101; lower is better; "no" = a $15+ band
+got worse by more than the limit):
+
+| Rule | Score | $15+ limit |
+| --- | --- | --- |
+| $4 for all (default until 2026-12-26) | 62.6 | - |
+| Uniform, mean $4, half / full spread | 52.8 / 28.8 | no / no |
+| Uniform, full spread, mean $3 / $5 / $6 | 19.5 / 47.2 / 66.1 | no / no / no |
+| 25% / 50% of rivals keep nothing, mean $4 | 49.8 / 15.0 | no / no |
+| Exponential, mean $3 / $4 / $5 / $6 | 15.4 / 15.5 / 18.7 / 26.4 | yes / yes / no / no |
+| $4 for all; no market price counts as $1 in a rival's blend | 59.7 | yes |
+| $4 for all, like 0.1 / 0.2 / 0.3 / 0.4 | 45.4 / 65.9 / 96.0 / 133.9 | yes / no / no / no |
+| Uniform, mean $3, like 0.1 to 0.4 | 6.1 / 3.2 / 3.5 / 5.5 | no |
+| Uniform, mean $4, like 0.1 to 0.4 | 11.4 / 8.5 / 12.2 / 17.8 | no |
+| Uniform, mean $5, like 0.1 to 0.4 | 23.5 / 22.2 / 31.6 / 43.7 | no |
+| Exponential, mean $3, like 0.1 to 0.4 | 8.5 / 4.5 / 2.8 / 2.1 | yes |
+| **Exponential, mean $4, like** 0.1 / 0.2 / **0.3** / 0.4 | 4.5 / 1.0 / **0.6** / 2.1 | yes |
+| Exponential, mean $5, like 0.1 to 0.4 | 4.8 / 2.8 / 4.6 / 11.0 | no |
+
+The last six rows were also run with the $1 blend rule. It moved the score by
+3 or less and never beat 0.6 (best 0.7), so it was left out.
+
+**Each policy minus B under varied rivals** (300 drafts, seed 2, paired, mean
++/- SE; in brackets $4 for all, re-run on the same code):
+
+| Policy | Ours judge | Market judge | Truth judge | Realized judge | Unspent $ |
+| --- | --- | --- | --- | --- | --- |
+| **A, personal** | -2.1 +/- 0.8 (+0.6) | +8.5 +/- 1.0 (+11.3) | -3.6 +/- 0.5 (-3.8) | -18.1 +/- 3.3 (-28.6) | 0.7 |
+| Walk-away, room | -23.9 +/- 1.1 (-28.7) | -33.8 +/- 1.9 (-44.3) | -14.1 +/- 1.0 (-13.7) | -10.0 +/- 3.5 (-30.5) | 46.8 |
+| Walk-away, personal | -6.2 +/- 0.8 (-4.3) | -1.3 +/- 1.1 (+0.7) | -4.5 +/- 0.5 (-4.4) | -19.7 +/- 3.3 (-33.9) | 0.8 |
+| Walk-away, spend-down | -11.0 +/- 0.9 (-8.4) | -8.1 +/- 1.3 (-5.3) | -10.5 +/- 1.1 (-11.3) | -27.8 +/- 3.7 (-39.2) | 1.2 |
+| B, room | -36.4 +/- 1.1 (-31.2) | -58.3 +/- 1.7 (-47.2) | -11.0 +/- 0.9 (-10.6) | -42.4 +/- 3.5 (-35.3) | 82.7 |
+| B, spend-down | -8.0 +/- 0.9 (-9.4) | -9.1 +/- 1.6 (-12.6) | -6.9 +/- 1.0 (-6.9) | -15.6 +/- 3.5 (-31.2) | 11.3 |
+| C, personal | -0.3 +/- 0.2 (-0.3) | +0.1 +/- 0.3 (-0.5) | -3.4 +/- 0.4 (-1.6) | +0.5 +/- 1.1 (-1.8) | 2.9 |
+
+B means per draft, varied (bracket: $4 for all): 187.8 (186.5) ours, 151.5
+(150.0) market, 222.4 (219.8) truth, 236.0 (244.0) realized. The bracket
+differs from the JEG-1979 table on the ours, truth and realized judges, though
+the sale prices are the same to the cent: the judges' DDF values come from
+today's code and actuals file.
+
+**No policy conclusion changes.** B still beats A on truth and realized, now
+also on ours, and A keeps the market judge. Personal inflation still beats
+room inflation under B on all four judges.
+
+**The test that held it back.** `test_cheap_players_sell_above_market_by_default`
+needs $1-5 players to sell above 1.2x market. On its first made-up pool varied
+rivals paid $3.7 to $3.8 (1.0x; 60 drafts at each of 3 seeds) and failed; $4
+for all paid $4.4. That pool did not look like a real room: 30 players at $1-5
+and 41 at $5-15, where USO sold 43 and 27. The pool now has USO's count in
+every band, its $68.50 top price and its $3 mean for $1-5 players. The shape
+was fixed before any result was seen, and the 1.2x bar did not change. There,
+30 drafts at each of seeds 1, 5 and 9:
+
+| Rule | $1-5 (market $3) | Unpriced |
+| --- | --- | --- |
+| Old | $2.22 to $2.31 | $1.06 to $1.10 |
+| $4 for all | $4.43 to $4.51 | $1.57 to $1.61 |
+| Varied (default) | $3.67 to $3.87 | $1.62 to $1.75 |
+
+Varied clears the bar only narrowly on this pool. On USO's own prices it pays
+$4.35 to $4.46 against the room's $4.58.
+
+Limits:
+
+- Two rooms, one season. `like` was fitted to USO only.
+- The ESPN-value group is 5 sales in USO and 9 in the keeper room, and the two
+  rooms disagree about it ($2.60 and $4.89).
+- Teams leave too much unspent: rivals $56 in total against $35 for all of
+  USO (no change from $4 for all), and $62 in the keeper room ($41 before).
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 
@@ -474,14 +696,40 @@ auction loaded nothing changes (state, link and board are byte-identical;
 `tests/test_draft_tendencies.py`, `tests/test_draft_tendencies_render.py`).
 
 - **Read:** a past results page (Yahoo, ESPN, Sleeper) through
-  `auction-paste.js`. Keepers and K/DEF are left out; a player the list does
-  not know counts by the position on his line. Saved in the link as each
-  position's prices (`state.tend`), at most 5 drafts.
+  `auction-paste.js`. Keeper and K/DEF prices are not compared; a player the list
+  does not know counts by the position on his line. Saved in the link as each
+  position's prices (`state.tend`), at most 5 drafts. An auction with keepers
+  also saves `keep: [[player key, cost]]` and, when the page lists them,
+  `teams`; one without has the old shape.
 - **Prior:** each past price against this season's market price at the same
   position rank, grouped in bands (QB/TE 1-3, 4-6, 7-12, 13+; RB/WR 1-6,
   7-12, 13-24, 25+). raw = paid / market; f = 1 + (raw - 1) x n / (n + 4).
   Prices beyond the end of the market list are left out. Past prices are put
   on this league's budget (x budget / past budget).
+- **Keepers (JEG-2147):**
+  - *Rank slot.* A keeper holds the slot this season's market ranks him at,
+    and the sales fill the slots left open: with the top three RBs kept, the
+    first RB sold is compared with the market's RB4. His cost never sets his
+    rank. A keeper with no market price this season holds no slot.
+  - *Money.* The budget scale is also multiplied by (1 - the kept players'
+    market value / this league's total budget) / (1 - keeper costs / the past
+    league's total budget). Keepers at market cost change nothing. Bargain
+    keepers leave the room extra money; that is taken out, because the
+    opponent model already inflates prices for money left. If a keeper's cost
+    or market price is unknown, the known side stands for both.
+  - *Kept K or DEF (JEG-2206).* Saved as `["", cost]`. It holds no slot, and
+    its cost comes off both sides of the money, because K/DEF have no market
+    price here. A K or DEF that was sold, not kept, stays out entirely.
+  - *Listed budgets.* When sales plus keepers come to more than the page's
+    starting budgets, those budgets already had keeper costs taken out, so
+    the costs are added back. A team listed at $0 shows the same,
+    and it still counts in the league's size.
+  - *Limits.* The rank is this season's, not the past year's, so a keeper
+    whose value has since moved sits in the wrong slot. With no team count on
+    the page, the past league is taken to be this league's size. Links saved
+    before this change hold no keepers and read as they did: paste the
+    auction again to correct them. No real keeper page has been read yet, so
+    the platforms' keeper marks and budget column are unconfirmed.
 - **Heat:** this draft's sales against the opponent model's clearing price
   just before each sale, with no tendency in it (no compounding). Position
   layer hp = f + (ratio - f) x n / (n + 3); tier layer on top with the
@@ -498,6 +746,15 @@ auction loaded nothing changes (state, link and board are byte-identical;
   and room heat"); the board passes it once the Phase 2 wiring lands.
   The note goes once the draft settles: 36 sales of any position (K/DEF
   included), or 6 at his position.
+- **Position money share (JEG-2239):** `positionShare(pr, drafts)` takes the
+  output of `prior()` and returns `{pos: {room, market}, per}` where `room`
+  and `market` are each position's fraction of total skill-player (QB/RB/WR/TE)
+  paid and market dollars. `per` holds per-draft room shares when two or more
+  drafts are loaded (empty array for one draft). All fractions are null, not
+  zero, when the total is 0. `heat()` exposes the result as `posShare`.
+  Rendered as `#tend-share` (Position / Room / Market / Gap in pp) in
+  `tendHtml()`; display only — heat, hookFor, prior factors and board numbers
+  are unaffected.
 - **Fixtures:** Yahoo is real (USO XVIII 2026). No real ESPN or Sleeper
   auction results page yet.
 
@@ -562,14 +819,16 @@ off nothing is computed and the board is byte-identical (pinned in
 
 Decisions (Jeremy, 2026-12-14, on JEG-1668): N1 automatic mix, N2 buy as soon
 as a target shows Uncontested and, past a third of the room's money spent,
-drain only when it does not delay a target, N3 drain = clearing >= walk-away
-+ $3 with two or more rivals with a starting need who can pay it, N4 top
-three, one per play where possible.
+drain only when it does not delay a target, N4 top three, one per play where
+possible. N3 was changed by Jeremy on 2026-12-26 (JEG-1676, option C): a
+drain is two or more rivals with a starting need who look willing to pay over
+our walk-away, the board's own Drain flag. It replaced clearing >= walk-away
++ $3 with two such rivals whose max bid reaches the clearing price.
 
 | Play | Fires when (we can roster him; QB/RB/WR/TE only) | Pick | Stop at |
 | --- | --- | --- | --- |
 | Uncontested buy | A target (worth to our roster >= cost to win + $2, buy limit >= cost to win) with the Uncontested flag | Most worth over cost to win | Buy limit |
-| Drain | Not a target; clearing >= walk-away + $3; two or more rivals with an open starting slot and max bid >= clearing | Most clearing over walk-away | Push floor |
+| Drain | Not a target; the Drain flag (two or more rivals with an open starting slot willing to pay over our walk-away) | Most clearing over walk-away | Push floor |
 | Tier cliff | Past a third; Scarcity > 1.0 at a position where we have no open starting slot; the room's clearing >= our buy limit + $1 | Second-to-last player left in the best tier by our price (the last when one is left) | Push floor |
 | Price discovery | Under a third; not a target; room-price rank in the middle half of the room's open starting slots; two or more rivals with a starting need | Most rivals needing him, then closest to the band's middle | Push floor |
 | Endgame | Every rival who can roster him has max bid <= $2; our buy limit >= that + $1 | Most worth over the winning bid | Opens at the winning bid |
@@ -581,11 +840,10 @@ cliff, and Drain only when no Uncontested buy is waiting. Each play takes its
 best player not already taken, in that order; then the list fills to three
 from the same order. A player qualifying for Endgame is left to Endgame.
 
-**Readings to confirm (questions on the PR):** "can pay it" in N3 is max bid
->= the clearing price, so a runner-up bidding his whole max bid (clearing =
-his max + $1) does not count; "early" for Price discovery is the same third
-as N2; Tier cliff skips a player the room would sell below our buy limit (he
-is a buy for us, not an overpay).
+**Confirmed readings (Jeremy, 2026-12-26, JEG-1676):** "delay a target" in N2
+is an Uncontested buy waiting; "early" for Price discovery is the same third
+as N2; Tier cliff skips a player the room would sell below our buy limit + $1
+(he is a buy for us, not an overpay).
 
 **Mock auction.** `tests/test_draft_nominations.py` runs a whole auction in
 the USO XVIII room (12 teams, $200, its nomination order and the order its

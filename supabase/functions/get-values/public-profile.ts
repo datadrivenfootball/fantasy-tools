@@ -3,7 +3,7 @@
 //
 // The public answer is a field projection of the private one: the same pipeline run, the same DDF Value, tier,
 // overrides and injury flag, plus the two public fields the public site's grid ships (Agreement and Market
-// Consensus, pipelines/answer_tables.cjs public profile). Nothing here names an input: no source keys, counts,
+// Consensus, public-cell.ts). Nothing here names an input: no source keys, counts,
 // families, reasons or published numbers, in a field or in any message.
 
 // deno-lint-ignore no-explicit-any
@@ -13,8 +13,7 @@ type Any = any;
 export const PUBLIC_INCLUDES = ["series", "prior"];
 
 // Player Agreement cutoffs on the coefficient of variation (Jeremy, 2026-11-27): under 0.09 High, under 0.16 Medium.
-// Same rule and cutoffs as pipelines/answer_tables.cjs agreement(); tests/node/public_fields_parity_check.mjs holds
-// the two equal on every row of a real run.
+// pipelines/answer_tables.cjs prices the public grid with this function too (public-cell.ts).
 const AGREEMENT_HIGH = 0.09;
 const AGREEMENT_MEDIUM = 0.16;
 const AGREEMENT_WORD: Record<string, string> = { h: "high", m: "medium", l: "low" };
@@ -40,15 +39,23 @@ export function agreementOf(r: Any): "h" | "m" | "l" {
 }
 
 /**
- * Market Consensus (Jeremy, 2026-12-11): the mean of the projection inputs' league-adjusted values, the inputs of the
- * projections version of DDF Value, only those in this week's run, listed only. null with fewer than 2, because one
- * input's value would ship as it is. Unrounded; the answer rounds it to 1 dp.
+ * The inputs Market Consensus averages: the projections version of DDF Value's own, only those in this week's run,
+ * listed only (unlike DDF Value, JEG-2081, an unlisted one is skipped, not 0), at their league-adjusted values.
  */
-export function marketConsensusOf(r: Any, included: string[]): number | null {
+export function projectionInputsOf(r: Any, included: string[]): number[] {
   const proj = (r && r.ddfByVersion && r.ddfByVersion.projections) || {};
   const est = (r && r.estimated) || {}, adjusted = (r && r.adjusted) || {};
-  const vals = ((proj.sources || []) as string[])
+  return ((proj.sources || []) as string[])
     .filter((k) => included.includes(k) && !est[k] && finite(adjusted[k])).map((k) => adjusted[k] as number);
+}
+
+/**
+ * Market Consensus (Jeremy, 2026-12-11: "use the projection sources instead of the trade value chart avg"): the mean of
+ * projectionInputsOf. null with fewer than 2, because one input's value would ship as it is. Unrounded; the answer
+ * rounds it to 1 dp.
+ */
+export function marketConsensusOf(r: Any, included: string[]): number | null {
+  const vals = projectionInputsOf(r, included);
   return vals.length < 2 ? null : mean(vals);
 }
 

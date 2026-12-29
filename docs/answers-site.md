@@ -20,9 +20,10 @@ server; connector answers mode by default plus a full URL for Jeremy; full site 
   from a cell is priced at 0 there.
 - `pipelines/build_answers_pages.py` copies `app/answers/` (pages, `answers-engine.js`, `answers.css`), stamps the
   build tag, writes the tables and runs `pipelines/answers_privacy.py` over every file and every table. On any
-  failure (a finding, or node that cannot load the edge function's .ts modules) the sync removes `dist/answers` and
+  failure (a finding, tables that run past 40 minutes, or node that cannot load the edge function's .ts modules) the sync removes `dist/answers` and
   warns, so nothing unchecked is published and the full site still deploys; `tests/test_answers_site.py` then fails
-  where the tree is required (CI). noindex comes from sync's last step and from the pages' own robots meta.
+  where the tree is required (CI; the live deploy does not run it). After a timeout, later syncs of the same build in
+  that checkout skip the tables for 2 hours, so one deploy waits once (JEG-2122). noindex comes from sync's last step and from the pages' own robots meta.
 - The pages read the full site's stores read-only (`ddf.v2.league-settings`, `ddf-v2-value-overrides`). Overrides
   follow `value-model.js` normalizeOverride / applyDdfOverride exactly (tested against ValueModel). A saved
   non-default basis is ignored with a notice. Settings off the grid (other counts, season weeks, advanced, position

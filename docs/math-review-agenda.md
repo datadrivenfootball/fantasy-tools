@@ -74,7 +74,7 @@ Each item is closed (answered by a decision and live code) or carried (still wai
 | MR-19 (VP slices imply 39% to 49% bench) | Closed, moot | The slices are replaced by expected starts. |
 | GAP-ADJ-CLIP-ZERO | Closed | Retired with the live cells (VP-10) and the fit (PR 532). |
 | MR-13, MR-14 (deploy gate after review; consumers comparing across views) | Carried | Pin the VP invariants once the review settles them. Owner JEG-450. |
-| MR-20 (per-game basis differs across projection sources) | Carried | JEG-535 (wave 4). |
+| MR-20 (per-game basis differs across projection sources) | Razzball only since 2026-12-24 | JEG-535 (wave 4), then JEG-702 and JEG-2192: see the note in MR-20. |
 | MR-21 (option value) | Carried | JEG-530 (parked, BE: Later). The waiver-upside bar (JEG-529) is built display-only in `pipelines/stash_signals.py`. |
 | MR-22 (bench value through the season) | Carried | JEG-528 (parked, BE: Later). |
 | MR-23 (matchups and weekly variance) | Decided 2026-10-16 | Lineup hint only, values untouched (option a, confirmed by Jeremy 2026-10-16). JEG-534. |
@@ -1240,6 +1240,15 @@ blocks (count non-zero ROS weeks as the denominator); CBS and Razzball stay
 as-is. Keep `games_remaining` as team games for backward compatibility and
 add `espn_expected_games` as the new field. Emit `espn_projected_games` (the
 count) from the ESPN pull in `espn_projections.csv`. Implemented: JEG-535.
+
+**Since then (note of 2026-12-27, JEG-1830; the text above is the record of
+2026-10-12).** Jeremy undid the ESPN half on 2026-10-16 (JEG-702, "Undo ESPN
+only"): ESPN is per team game again, now through Week 17 (JEG-2109).
+`espn_expected_games` is only read by Razzball's hold. On 2026-12-24 Jeremy put
+CBS on the same basis (JEG-2192): its total over all the team's games left. So
+option (b) holds for CBS, and only Razzball is per game played, with the 60%
+hold. Evidence: `docs/research/per-game-basis-by-source.md`. Test:
+`tests/test_jeg1830_source_basis.py`.
 
 **Depends on:** G4 (b) and (c) of JEG-521. Ticket: JEG-535.
 **Sources:** `pipelines/derive_lineup_parameters.py` (`UNAVAILABLE` exclusion),

@@ -28,6 +28,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "pipelines"))
+from lib import final_week  # noqa: E402
+
 SOURCE = ROOT / "app" / "next"
 DIST = ROOT / "dist"
 OUTPUT = "next"
@@ -82,6 +85,8 @@ def build(dist: Path = DIST, tag: str | None = None, source: Path = SOURCE, outp
     if source.resolve() == SOURCE.resolve():
         for name in PUBLIC_ONLY:
             (out / name).unlink(missing_ok=True)
+        site = out / "site.js"
+        site.write_text(final_week.page_text(site.read_text(encoding="utf-8")), encoding="utf-8")
     for page in out.rglob("*.html"):
         name = str(page.relative_to(out))
         page.write_text(preview_html(page.read_text(encoding="utf-8"), tag, name), encoding="utf-8")

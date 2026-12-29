@@ -86,28 +86,109 @@ ROOT_LINK_SHIM = """  <script>
 # (comparison-sources-data.json is 2.3 MB and was downloaded and parsed three
 # times). Share one network request per URL; every caller gets its own clone of
 # the response, and a caller's own abort signal still rejects that caller.
+# JEG-2205: this is the only place that holds the connection, so it is also where a file that hangs is noticed, for every
+# .json file: no bytes for STALLS[0..2] (15 s, 30 s, 60 s), for it or any other, ends each request in turn, TRIES (3) requests
+# in all. A slow file that keeps arriving is never cut off before LIMIT_MS (3 minutes). The error of a file given up on
+# carries `stalled`, so a caller with retries of its own (product-data.js) does not start over. DDFFilesLoading() says how
+# many files are on their way; ddf-engine.js waits for them.
 FETCH_SHARE_SHIM = r"""  <script>
   (function () {
     var nativeFetch = window.fetch && window.fetch.bind(window);
     if (!nativeFetch) return;
-    var shared = new Map();
+    var STALLS = [15000, 30000, 60000], TRIES = 3, LIMIT_MS = 180000;
+    var shared = new Map();  // key: {p: Promise<Response>}
+    var failed = {};         // keys whose last request broke: the next one skips the browser cache
+    var loading = 0, heard = 0;   // files on their way; pieces of any file received
+    window.DDFFilesLoading = function () { return loading; };
+    // A broken request must not answer the next caller: drop it, unless a newer one already took its place.
+    function forget(key, entry) {
+      if (shared.get(key) !== entry) return;
+      shared.delete(key);
+      failed[key] = true;
+    }
+    // One request, read to its end here. A caller gets the whole file or an error, never a body that can still stop.
+    function request(key, fresh, until, stall) {
+      return new Promise(function (resolve, reject) {
+        var ctrl = window.AbortController ? new AbortController() : null;
+        var step = Math.min(1000, stall / 5), quiet = 0, last = Date.now(), before = heard;
+        // Counts time the page is awake: a phone that slept, or a busy script, is not a stalled file.
+        var timer = setInterval(function () {
+          var now = Date.now(), awake = Math.max(0, Math.min(now - last, step * 2));
+          last = now; until.left -= awake;
+          // While another file is arriving, this one may only be waiting its turn on a slow connection.
+          if (heard === before) quiet += awake; else { quiet = 0; before = heard; }
+          if (quiet < stall && until.left > 0) return;
+          end();
+          var error = new Error(key + (until.left > 0 ? ": no data for " + stall + " ms" : ": not complete after " + LIMIT_MS + " ms"));
+          error.stalled = true;
+          reject(error);
+          if (ctrl) ctrl.abort();
+        }, step);
+        function end() { clearInterval(timer); }
+        var init = {};
+        // "reload": Chrome holds a second request for an address while the first one still hangs, unless it skips the cache.
+        if (fresh) init.cache = "reload";
+        if (ctrl) init.signal = ctrl.signal;
+        nativeFetch(key, init).then(function (response) {
+          heard += 1;
+          if (!response.ok || !response.body || !response.body.getReader) return response;
+          var reader = response.body.getReader(), parts = [];
+          return reader.read().then(function next(part) {
+            if (part.done) return new Response(new Blob(parts), { status: response.status, statusText: response.statusText, headers: response.headers });
+            heard += 1;
+            parts.push(part.value);
+            return reader.read().then(next);
+          });
+        }).then(function (whole) { end(); resolve(whole); }, function (error) { end(); reject(error); });
+      });
+    }
+    function download(key) {
+      var until = { left: LIMIT_MS }, tries = 1;
+      return request(key, failed[key], until, STALLS[0]).catch(function again(error) {
+        if (!error.stalled || until.left <= 0 || tries >= TRIES) throw error;
+        var stall = tries < STALLS.length ? STALLS[tries] : STALLS[STALLS.length - 1];
+        tries += 1;
+        return request(key, true, until, stall).catch(again);
+      });
+    }
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       if (method !== "GET" || !/\.json(\?|$)/.test(url)) return nativeFetch(input, init);
       var key = new URL(url, document.baseURI).href;
       if (!shared.has(key)) {
-        var request = nativeFetch(key).catch(function (error) { shared.delete(key); throw error; });
-        shared.set(key, request);
+        var fresh = { p: null };
+        loading += 1;
+        fresh.p = download(key).then(
+          function (response) {
+            loading -= 1;
+            if (response.ok) delete failed[key]; else forget(key, fresh);
+            return response;
+          },
+          function (error) { loading -= 1; forget(key, fresh); throw error; }
+        );
+        shared.set(key, fresh);
       }
+      var entry = shared.get(key);
       var signal = init && init.signal;
-      var mine = shared.get(key).then(function (response) { return response.clone(); });
+      var mine = entry.p.then(function (response) { return response.clone(); });
       if (!signal) return mine;
       return new Promise(function (resolve, reject) {
-        var abort = function () { reject(new DOMException("The operation was aborted.", "AbortError")); };
+        var done = false;
+        var abort = function () {
+          // Before the done check: a caller may give up while it is still reading its copy.
+          // Callers already waiting on this request keep it; only later calls make a new one.
+          forget(key, entry);
+          if (done) return;
+          done = true;
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        };
         if (signal.aborted) return abort();
-        signal.addEventListener("abort", abort, {once: true});
-        mine.then(resolve, reject);
+        signal.addEventListener("abort", abort, { once: true });
+        mine.then(
+          function (r) { if (!done) { done = true; resolve(r); } },
+          function (e) { if (!done) { done = true; reject(e); } }
+        );
       });
     };
   })();
@@ -432,7 +513,9 @@ def build(dist: Path = DIST, engine_page: Path = ENGINE_PAGE, research_dir: Path
     (out_dir / "nfl-byes.js").write_text(nfl_byes_js(), encoding="utf-8")
     (out_dir / "player-status.js").write_text(player_status_js(), encoding="utf-8")
     for name in ("v2.css", "namesearch.js", "source-views.js", "targets.js", "trade.js", "movers.js", "roster-paste.js", "roster-provenance-transitions.js", "workspace.js", "table-sort.js", "team-summary.js", "opportunities.js", "simplified-site.js", "simplified-site.css", "finder.js", "lineup-comparison.js", "opponent-inclusion.js", "opponent-inclusion.css", "trade-readout.js", "league.js", "modules.js",
-                 "audit-core.js", "audit-pie.js", "audit-source.js", "audit-pie.css", "audit-source.css", "ddf-value-link.js", "overrides.js", "overrides.css", "inputs-status.js", "name-format.js", "ddf-state.js", "trade-context.js", "ddf-assist.js", "player-status-rule.js", "waivers.js", "waivers.css", "player-flags.js", "design-flag.js", "v2.js"):
+                 "audit-core.js", "audit-pie.js", "audit-source.js", "audit-pie.css", "audit-source.css", "ddf-value-link.js", "overrides.js", "overrides.css", "inputs-status.js", "name-format.js", "ddf-state.js", "trade-context.js", "ddf-assist.js", "player-status-rule.js", "waivers.js", "waivers.css", "player-flags.js", "design-flag.js",
+                 "qb-pool-note.js",  # JEG-1622: the QB pool note, read by app/next/settings.html and app/next/values.html
+                 "v2.js"):
         shutil.copy2(APP_V2 / name, out_dir / name)
     # JEG-1137: self-hosted Fraunces (SIL OFL 1.1, license kept beside it), read by v2.css as fonts/fraunces.woff2.
     (out_dir / "fonts").mkdir(exist_ok=True)

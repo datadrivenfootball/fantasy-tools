@@ -10,7 +10,7 @@ Jeremy, 2026-10-08:
 
 JEG-508 (docs/methodology.md "Value Pipeline", VP-5 / VP-6.4) makes all three
 exact for every source, with no anchor: the fixed league pie is
-28 x teams x starting slots (OC-1), and
+200 x teams (OC-1, JEG-1745 since 2026-12-09), and
   * VORP vs waivers: every source's values (charts and the projections'
     *_vorp series) total the pie;
   * Adjusted values: every source's values total the pie (less any budget a
@@ -164,11 +164,6 @@ def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
 PROJECTIONS = ("espn", "cbsros", "razzball")
 
 
-def starting_slots(roster):
-    shape = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, **(roster or {})}
-    return shape["QB"] + shape["RB"] + shape["WR"] + shape["TE"] + shape["FLEX"]
-
-
 def verify(swept):
     """(problems, measured): each tab's invariant recomputed from the plotted
     maps, the rows and the page's pipeline result."""
@@ -180,7 +175,7 @@ def verify(swept):
         parts = label.split("/")
         teams = int(parts[1])
         roster = CUSTOM_ROSTER if "custom" in parts else None
-        pie = 28 * teams * starting_slots(roster)
+        pie = 200 * teams   # JEG-1745: $200 per team, any roster shape
         for view, res in views.items():
             maps = {k: {int(pk): v for pk, v in m.items()} for k, m in res["maps"].items()}
             vi = res["viewInvariants"]

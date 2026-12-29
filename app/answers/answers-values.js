@@ -42,7 +42,7 @@
     var frag = document.createDocumentFragment();
     shown.forEach(function (p, i) {
       var tr = document.createElement("tr");
-      var cells = [String(i + 1), p.n, p.pos, p.team || "FA", fmt(p.ddf)];
+      var cells = [String(i + 1), p.n, p.pos, p.team || "—", fmt(p.ddf)];
       cells.forEach(function (text, c) {
         var td = document.createElement(c === 1 ? "th" : "td");
         if (c === 1) td.scope = "row";

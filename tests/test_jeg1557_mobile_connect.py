@@ -148,7 +148,7 @@ class MobileConnectTest(_RenderBase):
     def test_footer_links_and_menu_button_meet_44px(self):
         page = self.page(390)
         self.go(page, "learn.html")
-        heights = page.eval_on_selector_all(".sitemap a", "els => els.map(e => e.getBoundingClientRect().height)")
+        heights = page.eval_on_selector_all(".sitemap a", "els => els.filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().height)")   # JEG-1765: a link hidden by league state is no tap target
         self.assertTrue(heights)
         self.assertGreaterEqual(min(heights), 44)
         self.assertGreaterEqual(page.eval_on_selector("header .morewrap > button", "e => e.getBoundingClientRect().height"), 44)

@@ -19,6 +19,7 @@ Boston for Cook and Henry), what we guard:
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -79,6 +80,25 @@ INDEPENDENT = r"""([mineKeys, theirKeys, give, get]) => {
   return {you: side(mineKeys, give, get, val.ddf), them: side(theirKeys, get, give, val.an), shape: {K: shape.K, DST: shape.DST}};
 }"""
 
+# JEG-1961: site.js adds the Sources dot (span.ddf-fresh-hdr) only after an async status fetch. Wait for the
+# fetch to settle and for the header to reflect it, so both pages being compared are in their final state.
+FRESH_SETTLED = """() => {
+  const f = window.DDF && window.DDF.freshness;
+  if (!f) return false;
+  if (!window.__freshSum) { window.__freshSum = {done: false}; f.load().then(sum => { window.__freshSum = {done: true, has: !!sum}; }); }
+  if (!window.__freshSum.done) return false;
+  return !!document.querySelector('header .ddf-fresh-hdr') === window.__freshSum.has;
+}"""
+# JEG-1961: site.js and nav.apply() both append before .morewrap, so the dot can appear before or after the nav
+# links. Its markup is compared whole; only its place among the links is left free.
+_DOT_RE = re.compile(r'<span class="ddf-fresh-hdr">.*?</span></a></span>', re.S)
+
+
+def _split_fresh_dot(header_html: str):
+    """Return (header without the Sources dot, [dot markup]). JEG-1961."""
+    return _DOT_RE.sub("", header_html), _DOT_RE.findall(header_html)
+
+
 READ = r"""() => {
   const card = document.getElementById('lineup-card'), box = el => el ? el.getBoundingClientRect() : null;
   const shown = n => Math.abs(n) < 0.05 ? '0.0' : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(1);
@@ -97,13 +117,16 @@ READ = r"""() => {
       unvalued: [...el.querySelectorAll('[data-unvalued]')].map(r => ({slot: r.dataset.slot, text: r.textContent.replace(/\s+/g, ' ').trim(), visible: r.checkVisibility()}))}; };
   const offer = box(document.querySelector('.offer-boxes')), checks = document.querySelector('.trade-checks');
   const header = document.querySelector('body > header');
+  // JEG-1836: .ddf-bm-hint and .ddf-bm-pop are fixed-position overlays that close themselves on a timer.
+  // Whether they are still open depends on how long the page took to load. Strip them before comparing.
+  const headerHtml = header ? (() => { const c = header.cloneNode(true); c.querySelectorAll('.ddf-bm-hint, .ddf-bm-pop').forEach(n => n.remove()); return c.outerHTML; })() : null;
   return {hidden: card.hidden, title: document.getElementById('lineup-title').textContent, cardTop: box(card).top, cardBottom: box(card).bottom,
     offerBottom: offer.bottom, checksTop: checks && !checks.hidden ? box(checks).top : null,
     sums: {you: sum('you'), them: sum('them')}, sides: {you: side('you'), them: side('them')},
     foot: (card.querySelector('.lu-foot') || {}).textContent || null,
     whyPanel: !!document.querySelector('#build-why details.why'), whyTables: document.querySelectorAll('#build-why .why-lus, #build-why .why-lt').length,
     noLeague: (() => { const c = document.querySelector('.lock-card[data-only=any-noleague]'); return c && !c.hidden && c.offsetParent !== null ? c.querySelectorAll('.lu-ghost span').length : null; })(),
-    header: header ? header.outerHTML : null, headerBox: header ? [box(header).height, box(header).width] : null,
+    header: headerHtml, headerBox: header ? [box(header).height, box(header).width] : null,
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || document.body.scrollWidth > document.documentElement.clientWidth + 1};
 }"""
 
@@ -141,17 +164,19 @@ class BuildLineupCardRenderTest(unittest.TestCase):
         page.add_init_script(seed(with_league, partial))
         page.goto(f"{self.base}/build.html?{query}", wait_until="load", timeout=60000)
         page.wait_for_function(LIVE, timeout=60000)
+        # JEG-1961: wait for the async Sources-dot fetch to settle so both compared pages are in their final state.
+        page.wait_for_function(FRESH_SETTLED, timeout=60000)
         page.evaluate(APPLY)
         page.wait_for_timeout(600)
         return page, errors
 
-    def assert_side_matches(self, label, got_sum, got_side, want):
+    def assert_side_matches(self, label, got_sum, got_side, want, dd=""):
         self.assertEqual((got_sum["before"], got_sum["after"]), (want["before"], want["after"]), f"{label}: totals vs the independent lineup")
         # The change is the unrounded difference shown to one decimal, as on the Find card and in the Why.
         self.assertEqual(got_sum["delta"], want["delta"], label)
         # JEG-1718: the data attributes alone can be right while the card draws something else; check what is drawn.
         drawn = got_sum["drawn"]
-        self.assertEqual({k: v["text"] for k, v in drawn.items()}, {k: want[k] for k in ("before", "after", "delta")}, f"{label}: drawn totals vs the independent lineup")
+        self.assertEqual({k: v["text"] for k, v in drawn.items()}, {"before": want["before"], "after": want["after"] + dd, "delta": want["delta"] + dd}, f"{label}: drawn totals vs the independent lineup")
         self.assertTrue(all(v["seen"] for v in drawn.values()), f"{label}: a total is hidden or drawn outside the card: {drawn}")
         changed = [r["name"] for r in got_side["changed"]]
         for name in want["into"]:
@@ -178,7 +203,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 self.assertIn("on DDF Value", you["text"])
                 self.assertIn("Team 9 starters", them["text"])
                 self.assertIn("on Analyst charts", them["text"])
-                self.assert_side_matches(f"{label} you", you, got["sides"]["you"], want["you"])
+                self.assert_side_matches(f"{label} you", you, got["sides"]["you"], want["you"], dd=" DD")   # JEG-1912: your side is on DDF Value
                 self.assert_side_matches(f"{label} them", them, got["sides"]["them"], want["them"])
                 self.assertTrue(want["you"]["into"] and want["them"]["into"], f"{label}: the fixture trade changes no lineup")
                 # Folded by default: unchanged starters and the bench, one line each.
@@ -186,7 +211,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                     s = got["sides"][who]
                     self.assertEqual((s["same"]["open"], s["bench"]["open"]), (False, False), f"{label} {who}: folds open by default")
                     self.assertRegex(s["same"]["summary"], r"^\d starters? unchanged, plus K and DEF$", f"{label} {who}")
-                    self.assertRegex(s["bench"]["summary"], r"^Bench · .+?\s*\d+\.\d → to \d+\.\d$", f"{label} {who}")
+                    self.assertRegex(s["bench"]["summary"], r"^Bench · .+?\s*\d+\.\d → to \d+\.\d" + (" DD$" if who == "you" else "$"), f"{label} {who}")
                     # K and DEF rows, marked not valued (inside the unchanged fold).
                     self.assertEqual([r["slot"] for r in s["unvalued"]], ["K", "DEF"], f"{label} {who}")
                     self.assertTrue(all("not valued" in r["text"] and not r["visible"] for r in s["unvalued"]), f"{label} {who}: {s['unvalued']}")
@@ -204,7 +229,11 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 bare, _ = self.open(width, "mode=league")
                 ref = bare.evaluate(READ)
                 self.assertTrue(ref["hidden"], f"{label}: card shows with no players picked")
-                self.assertEqual((got["header"], got["headerBox"]), (ref["header"], ref["headerBox"]), f"{label}: header changed")
+                # JEG-1961: Sources dot position in the nav is non-deterministic (see _split_fresh_dot).
+                # Assert the dot is present, compare its markup whole, and compare the rest of the header.
+                self.assertEqual(len(_split_fresh_dot(got["header"])[1]), 1, f"{label}: Sources dot missing from header")
+                self.assertEqual((_split_fresh_dot(got["header"]), got["headerBox"]),
+                                 (_split_fresh_dot(ref["header"]), ref["headerBox"]), f"{label}: header changed")
                 ref_header = ref_header or got["header"]
 
     def test_shop_any_and_no_league_states(self):
@@ -218,7 +247,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 self.assertFalse(got["hidden"], f"{label}: shop")
                 self.assertEqual(got["title"], "Your lineup without Denzel Boston")
                 self.assertIsNone(got["sums"]["them"], label)
-                self.assert_side_matches(f"{label} shop", got["sums"]["you"], got["sides"]["you"], want["you"])
+                self.assert_side_matches(f"{label} shop", got["sums"]["you"], got["sides"]["you"], want["you"], dd=" DD")   # JEG-1912: your side is on DDF Value
                 self.assertEqual(got["foot"], "Add a player to receive to see the full trade.")
                 self.assertFalse(got["overflow"], label)
                 self.assertEqual(errors, [])
@@ -227,7 +256,7 @@ class BuildLineupCardRenderTest(unittest.TestCase):
                 got = page.evaluate(READ)
                 want = page.evaluate(INDEPENDENT, [team_keys("3"), team_keys("9"), GIVE, GET])
                 self.assertFalse(got["hidden"], f"{label}: any players")
-                self.assert_side_matches(f"{label} any", got["sums"]["you"], got["sides"]["you"], want["you"])
+                self.assert_side_matches(f"{label} any", got["sums"]["you"], got["sides"]["you"], want["you"], dd=" DD")   # JEG-1912: your side is on DDF Value
                 self.assertTrue(got["sums"]["them"]["missing"], f"{label}: {got['sums']} {got['title']}")
                 self.assertIn("Pick a team in My league to see their lineup too.", got["sums"]["them"]["text"])
                 self.assertIsNone(got["sides"]["them"], label)

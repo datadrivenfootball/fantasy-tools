@@ -569,7 +569,8 @@ cbs_adjusted` (a chart input is the chart's Adjusted values, series `<chart>_adj
   cell), `Adjustment data failed to load` (every `*_adjusted` null when `getLoadStatus()` reports the
   adjustment inputs failed), `<ESPN | CBS rest of season | Razzball> doesn't project this player`, `Razzball projects this player,
   but we hold its number back: ...` with why (JEG-555's hold; JEG-2098, 2026-12-23), without the why for a player held only in
-  the saved week shown (JEG-2105),
+  the saved week shown (JEG-2105), and `Razzball last projected this player on <date>, but we hold that number back: ...` for a held
+  number kept after Razzball dropped him (JEG-2174),
   `No adjustment for this player's group`, `Missing from this build`, `Paused while it waits on
   fresh adjustment inputs`, `Not available for <scoring> / <teams> teams`, and for the three DDF
   keys "No source prices this player". A held or not-yet-published series keeps its kept section's

@@ -144,21 +144,21 @@ class WriteRuleTests(unittest.TestCase):
 
     def test_stored_horizon_is_not_rewritten_and_short_capture_is_flagged(self):
         sb = FakeSb(stored={("espn", 7, "midweek", "week")})
-        out = pc.save_capture_or_flag(sb, self.rows(3500), "espn", 2026, 7, "midweek", ("week",))
+        out = pc.save_capture_or_flag(sb, self.rows(16500), "espn", 2026, 7, "midweek", ("week",))
         self.assertIn("already stored", out[0])
         self.assertEqual(sb.posts, [])
         sb = FakeSb()
         out = pc.save_capture_or_flag(sb, self.rows(10), "espn", 2026, 7, "midweek", ("week",))
         self.assertTrue(out[0].startswith("::error"))
         self.assertEqual(sb.posts, [])
-        out = pc.save_capture_or_flag(sb, self.rows(3500), "espn", 2026, 7, "midweek", ("week",))
-        self.assertIn("3500 rows written", out[0])
+        out = pc.save_capture_or_flag(sb, self.rows(16500), "espn", 2026, 7, "midweek", ("week",))
+        self.assertIn("16500 rows written", out[0])
 
     def test_a_fault_is_returned_not_raised(self):
         class Boom(FakeSb):
             def post(self, *a, **k):
                 raise RuntimeError("HTTP 500")
-        out = pc.save_capture_or_flag(Boom(), self.rows(3500), "espn", 2026, 7, "midweek", ("week",))
+        out = pc.save_capture_or_flag(Boom(), self.rows(16500), "espn", 2026, 7, "midweek", ("week",))
         self.assertTrue(out[0].startswith("::error") and "HTTP 500" in out[0])
 
 
@@ -208,7 +208,7 @@ class CompletenessTests(unittest.TestCase):
         for wk, ph in cells:
             for s_, hs in pc.REQUIRED_HORIZONS.items():
                 for h in hs:
-                    out[s_][(wk, ph, h)] = pc.MIN_ROWS[(s_, h)]
+                    out[s_][(wk, ph, h)] = pc.min_rows(s_, h, wk)
         return out
 
     def test_cells_midweek_then_sunday_with_grace(self):
@@ -266,11 +266,11 @@ class CompletenessTests(unittest.TestCase):
                 ph = re.search(r"capture_phase=eq\.(\w+)", params).group(1)
                 hz = re.search(r"horizon=eq\.(\w+)", params).group(1)
                 off = int(re.search(r"offset=(\d+)", params).group(1))
-                have = {("espn", 7, "midweek", "week"): 5000,
+                have = {("espn", 7, "midweek", "week"): 21312,
                         ("cbs", 7, "midweek", "week"): 100}.get((src, wk, ph, hz), 0)
                 return [{"id": 1}] if off < have else []
         c = pc.fetch_capture_counts(Probe(), 2026, [(7, "midweek"), (7, "sunday")])
-        self.assertEqual(c["espn"][(7, "midweek", "week")], pc.MIN_ROWS[("espn", "week")])
+        self.assertEqual(c["espn"][(7, "midweek", "week")], 16500)
         self.assertEqual(c["cbs"][(7, "midweek", "week")], 1)
         self.assertNotIn((7, "midweek", "ros"), c["cbs"])
         self.assertNotIn((7, "sunday", "week"), c["espn"])
@@ -670,7 +670,7 @@ class SaverHookTests(unittest.TestCase):
                 snap_path.write_text(json.dumps(snap))
                 if weekly is not None:
                     (Path(t) / "weekly_snapshot.json").write_text(json.dumps(weekly))
-                sc.save_captures(snap_path, "2026-10-27")
+                sc.save_captures(snap_path, "2026-10-27", sunday_copy=True)  # any day this test runs
         finally:
             sc._sb, sc.fetch_players = saved[0], saved[1]
             pc.MIN_ROWS.clear(); pc.MIN_ROWS.update(saved[2])
@@ -706,8 +706,8 @@ class SundayCaptureOnlyTests(unittest.TestCase):
                  sc.save_captures, sr.save_captures)
         sc.upsert_rows = sr.upsert_rows = sc.delete_rows = boom
         sr.build_razzball_rows = lambda path: ([{"player_key": 1}], [], "2026-11-01")
-        sc.save_captures = lambda path, vintage: calls.append(("cbs", vintage))
-        sr.save_captures = lambda clean, vintage: calls.append(("razzball", vintage))
+        sc.save_captures = lambda path, vintage, *, sunday_copy: calls.append(("cbs", vintage, sunday_copy))
+        sr.save_captures = lambda clean, vintage, *, sunday_copy: calls.append(("razzball", vintage, sunday_copy))
         try:
             with tempfile.TemporaryDirectory() as t:
                 cbs, rz = Path(t) / "cbs", Path(t) / "rz"
@@ -719,7 +719,7 @@ class SundayCaptureOnlyTests(unittest.TestCase):
             (sc.upsert_rows, sr.upsert_rows, sc.delete_rows, sr.build_razzball_rows,
              sc.save_captures, sr.save_captures) = saved
         self.assertEqual(rc, 0)
-        self.assertEqual(calls, [("cbs", "2026-11-01"), ("razzball", "2026-11-01")])
+        self.assertEqual(calls, [("cbs", "2026-11-01", True), ("razzball", "2026-11-01", True)])
 
     def test_workflow_runs_the_capture_only_script_and_no_saver(self):
         wf = (ROOT / ".github/workflows/projection-capture-sunday.yml").read_text()

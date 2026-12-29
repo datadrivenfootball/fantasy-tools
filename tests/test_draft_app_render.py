@@ -343,8 +343,27 @@ class DraftPage(unittest.TestCase):
         self.assertIn("$44 spent · $156 left", page.inner_text("#r-money"))
         self.assertTrue(page.is_visible("#r-open"))
         self.assertTrue(page.is_visible("#r-byes"))
-        self.assertGreater(float(page.inner_text("#r-roster-value")), 0)
-        self.assertGreaterEqual(float(page.inner_text("#r-roster-value")), float(page.inner_text("#r-starter-value")))
+        def ddf(selector):   # "123.4 DD": the number and its unit (JEG-1912)
+            text = page.inner_text(selector)
+            self.assertRegex(text, r"^\d+\.\d\s*DD$")
+            return float(text[:-2])
+        self.assertGreater(ddf("#r-roster-value"), 0)
+        self.assertGreaterEqual(ddf("#r-roster-value"), ddf("#r-starter-value"))
+
+    def test_espn_league_from_another_season_says_so(self):
+        body = (LEAGUE_FX / "espn_league.json").read_text()
+        asked = []
+
+        def espn(route):
+            asked.append(route.request.url)
+            route.fulfill(status=200, content_type="application/json", body=body, headers={"access-control-allow-origin": "*"})
+
+        page = self.open(routes={"**/lm-api-reads.fantasy.espn.com/**": espn})
+        page.fill("#league-ref", "https://fantasy.espn.com/football/league?leagueId=123456&seasonId=2024")
+        page.click("button[data-act=fetch-league]")
+        page.wait_for_function("() => DraftApp.app.state.league.platform === 'espn'")
+        self.assertIn("/seasons/2024/", asked[0])
+        self.assertIn("These are its 2024 settings.", page.inner_text("#league-msg"))
 
     def test_league_id_import_and_paste_fallback(self):
         if not (ROOT / "app" / "draft" / "draft-league.js").exists():
@@ -503,6 +522,213 @@ class DraftPage(unittest.TestCase):
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 1)
         page.click("button[data-act=undo]")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
+
+    # ------------------------------------------------------------------ JEG-2207
+    def test_unconfirmed_paste_does_not_change_my_team_in_auction(self):
+        """Pasting a same-named league with a different me index must not apply
+        res.me (or any change) until the user confirms.  JEG-2207."""
+        b = bundle()
+        # 3-team auction state: me=2, one sale already recorded.
+        scoring = {"rec": 0.5, "pass_yds": 0.04, "pass_tds": 4, "ints": -2,
+                   "rush_yds": 0.1, "rush_tds": 6, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
+        league_name = "JEG-2207 Paste Guard Test"
+        injected_state = {
+            "v": 1,
+            "league": {
+                "platform": "manual", "leagueId": None, "name": league_name,
+                "teams": [{"name": "Team Alpha", "budget": 200},
+                           {"name": "Team Beta", "budget": 200},
+                           {"name": "Team Gamma", "budget": 200}],
+                "budget": 200, "minBid": 1,
+                "slots": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1,
+                          "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 6},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": []
+            },
+            "me": 2,  # I am Team Gamma
+            "picks": [["1001", 0, 50]],  # one sale: player 1001 to Team Alpha for $50
+            "overrides": {},
+            "ourFactor": "personal"
+        }
+        script = ("window.DRAFT_PREVIEW = { bundle: %s, lineup: %s, now: %s + 2 * 3600000, state: %s };"
+                  % (json.dumps(b), json.dumps(LINEUP), PULL_MS, json.dumps(injected_state)))
+        page = self.open(script=script)
+
+        # Patch parsePaste to return a controlled result: same league name, me=0.
+        # This simulates the paste detecting a different "my team" index.
+        paste_result = {
+            "ok": True,
+            "platform": "espn",
+            "source": "settings",
+            "found": ["name", "teams", "my team"],
+            "missing": [],
+            "unread": [],
+            "me": 0,  # paste says I am Team Alpha — different from current me=2
+            "league": {
+                "platform": "espn", "leagueId": None, "name": league_name,
+                "teams": [{"name": "Team Alpha", "budget": 200},
+                           {"name": "Team Beta", "budget": 200},
+                           {"name": "Team Gamma", "budget": 200}],
+                "budget": 200, "minBid": 1,
+                "slots": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1,
+                          "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 6},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": [],
+                "provenance": {}
+            }
+        }
+        page.evaluate("(r) => { window.DraftLeague.parsePaste = function() { return r; }; }",
+                      paste_result)
+
+        # Navigate to setup (league) view where the paste box lives.
+        page.keyboard.press("l")
+        page.wait_for_function("() => document.querySelector('#app[data-view=\"setup\"]')", timeout=3000)
+        page.fill("#league-paste", "fake paste text")
+
+        # First click: unconfirmed.  applyLeague returns undefined because
+        # picks.length > 0 and confirmed() returns false on first call.
+        page.click("button[data-act=read-paste]")
+        page.wait_for_function("() => DraftApp.app.setup.msg && DraftApp.app.setup.msg.includes('confirm')",
+                               timeout=3000)
+
+        state_before = page.evaluate("""() => ({
+            me: DraftApp.app.state.me,
+            picks: DraftApp.app.state.picks.length,
+            leagueName: DraftApp.app.state.league.name
+        })""")
+        self.assertEqual(state_before["me"], 2, "me must be unchanged before confirm")
+        self.assertEqual(state_before["picks"], 1, "sales must be unchanged before confirm")
+        self.assertEqual(state_before["leagueName"], league_name, "league name must be unchanged before confirm")
+
+        # Second click: confirmed.  applyLeague proceeds; res.me is applied.
+        page.click("button[data-act=read-paste]")
+        page.wait_for_function("() => DraftApp.app.state.picks.length === 0", timeout=3000)
+
+        state_after = page.evaluate("""() => ({
+            me: DraftApp.app.state.me,
+            picks: DraftApp.app.state.picks.length,
+            leagueName: DraftApp.app.state.league.name
+        })""")
+        self.assertEqual(state_after["me"], 0, "me must be updated to 0 after confirm")
+        self.assertEqual(state_after["picks"], 0, "sales must be cleared after confirm")
+        self.assertEqual(state_after["leagueName"], league_name, "league name must match paste")
+        self.assertEqual(self.errors, [])
+
+
+class DstKeyMigrationRender(unittest.TestCase):
+    """JEG-2131: a link saved before the DST join fix (defense under fp:8030) is correctly
+    shown as sold (once, with its cost counted) after the fix migrates the key."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            raise _render_env.unavailable("playwright is not installed")
+        cls._server = serve(ROOT)
+        cls.base = cls._server.__enter__()
+        cls._pwcm = sync_playwright()
+        cls.pw = cls._pwcm.__enter__()
+        try:
+            cls.browser = cls.pw.chromium.launch(
+                args=_render_env.HERMETIC_ARGS,
+                executable_path=_render_env.chromium_executable())
+        except Exception as exc:
+            cls._pwcm.__exit__(None, None, None)
+            cls._server.__exit__(None, None, None)
+            raise _render_env.unavailable(f"chromium could not start: {exc}")
+
+        # Generate an old-style link with fp:8030 sold at $10, using the default league.
+        # This simulates a link saved before JEG-2131 when DST appeared twice and
+        # a user could sell the FantasyPros-keyed copy.
+        import shutil
+        node = shutil.which("node")
+        if not node:
+            cls._pwcm.__exit__(None, None, None)
+            cls._server.__exit__(None, None, None)
+            raise _render_env.unavailable("node is not installed")
+        js = ("const C = require('./app/draft/draft-core.js');"
+              "(async () => {"
+              "  const league = C.defaultLeague();"
+              "  const state = C.newState(league);"
+              "  state.picks = [['fp:8030', 0, 10]];"
+              "  const token = await C.encodeState(state);"
+              "  process.stdout.write('#s=' + token);"
+              "})();")
+        import subprocess
+        proc = subprocess.run([node, "-e", js], capture_output=True, text=True, cwd=str(ROOT), timeout=30)
+        if proc.returncode != 0:
+            cls._pwcm.__exit__(None, None, None)
+            cls._server.__exit__(None, None, None)
+            raise unittest.SkipTest("could not generate old-style link: " + proc.stderr[:500])
+        cls.old_link_fragment = proc.stdout.strip()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls._pwcm.__exit__(None, None, None)
+        cls._server.__exit__(None, None, None)
+
+    def _bundle_with_dst_alias(self):
+        """Return the standard fixture bundle, plus a canonical DST player (espn:-16002)
+        and keyAliases mapping fp:8030 -> espn:-16002."""
+        import copy
+        b = bundle()
+        b = copy.deepcopy(b)
+        # Replace the first DST player with a canonical key so the migration has a target.
+        for p in b["players"]:
+            if p["pos"] == "DST":
+                p["key"] = "espn:-16002"
+                p["name"] = "Bills D/ST"
+                p["team"] = "BUF"
+                break
+        b["keyAliases"] = {"fp:8030": "espn:-16002"}
+        return b
+
+    def test_old_fp_key_link_shows_defense_sold(self):
+        """A link with fp:8030 sold opens with the defense shown as sold exactly once."""
+        b = self._bundle_with_dst_alias()
+        script = ("window.DRAFT_PREVIEW = { bundle: %s, lineup: %s, now: %s + 2 * 3600000 };"
+                  % (json.dumps(b), json.dumps(LINEUP), PULL_MS))
+        ctx = self.browser.new_context(viewport={"width": 1280, "height": 900})
+        self.addCleanup(ctx.close)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.add_init_script(script)
+        page.goto(self.base.rstrip("/") + "/" + PAGE + self.old_link_fragment)
+        page.wait_for_function(
+            "() => window.DraftApp && DraftApp.app.calc && document.querySelector('#app[data-view]')")
+        # Navigate to the board.
+        page.keyboard.press("b")
+        page.wait_for_function("() => document.querySelector('#app[data-view=\"board\"]')")
+
+        # The state must have exactly 1 pick.
+        picks = page.evaluate("DraftApp.app.state.picks")
+        self.assertEqual(len(picks), 1, f"expected 1 pick, got {picks}")
+
+        # That pick must be under the canonical ESPN key (migration happened).
+        self.assertEqual(picks[0][0], "espn:-16002",
+                         f"pick should be migrated to espn:-16002, got {picks[0][0]}")
+        self.assertEqual(picks[0][2], 10, "pick price should be $10")
+
+        # The defense is in the sold dict (not in available).
+        sold = page.evaluate("DraftApp.app.calc.derived.sold['espn:-16002']")
+        self.assertIsNotNone(sold, "espn:-16002 must appear in calc.derived.sold after migration")
+        fp_in_sold = page.evaluate("DraftApp.app.calc.derived.sold['fp:8030']")
+        self.assertIsNone(fp_in_sold, "fp:8030 must NOT appear as a separate sold entry")
+
+        # The sold defense must not appear as an available player.
+        available = page.evaluate("DraftApp.app.calc.derived.available")
+        self.assertNotIn("espn:-16002", available, "defense should not be in available after being sold")
+        self.assertNotIn("fp:8030", available, "old fp key should not appear in available")
+
+        # Total number of DST entries in the model is exactly the number in the bundle
+        # (no phantom duplicate from the old key).
+        dst_count = page.evaluate(
+            "Object.values(DraftApp.app.model.pos).filter(p => p === 'DST').length")
+        # The fixture bundle has 16 DST players, one of which got key espn:-16002.
+        self.assertEqual(dst_count, 16, f"expected 16 DSTs, got {dst_count}")
+
+        self.assertEqual(errors, [], f"page errors: {errors}")
 
 
 if __name__ == "__main__":

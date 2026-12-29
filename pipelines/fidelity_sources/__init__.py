@@ -50,6 +50,15 @@ Module contract (module-level names):
         CHART_DECIMALS. ctx = {"ident": fidelity_pulse.Identity, "now":
         datetime, "season": int}; use it for lookups such as a player's team.
 
+Optional, for a source whose chart section drops stored players by rule (Razzball's missed-games guard):
+
+    def chart_drops(rows, players_path=None, refs=None) -> dict[int, str]:
+        {player_key: reason} of the stored rows the rule drops, by players.json's reference rates or by `refs`.
+    GUARD_REFERENCES, chart_guard_refs(grains)
+        The chart sections that print those reference rates, and the reader that turns them into `refs`. The live
+        chart is older than main's players.json between a data update and its deploy, so the pulse also runs the
+        rule on the live chart's own rates (JEG-2150, fidelity_pulse.split_guard_lag).
+
 Tests: tests/test_fidelity_<source>.py, hermetic (synthetic HTML/JSON
 snippets, a fake fetch), proving the parser reads every scoring, skips
 non-numeric cells, and fails loudly (error set) on a page without the

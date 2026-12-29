@@ -32,8 +32,8 @@ const CELLS = ["ppr-12-sf0-q1w2f1-b7", "half_ppr-10-sf2-q2w3f2-b5", "standard-14
 // The contract: v9's window.DDF.engine (app/public-preview/engine/ddf-engine-public.js) without position emphasis
 // (emphasis, defaultEmphasis, emphasisBounds, setEmphasis), with the spec's tradeAgreement for v9's tradeConsensus, and
 // status() for the Q2 A working state.
-const CONTRACT = ["ready", "controls", "players", "player", "settings", "defaultRoster", "defaultTeams", "rosterText",
-  "isStandardRoster", "apply", "applyVisit", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
+const CONTRACT = ["ready", "arrived", "controls", "players", "player", "unpriced", "settings", "defaultRoster", "defaultTeams", "rosterText",
+  "isStandardRoster", "apply", "applyVisit", "endVisit", "leagueReady", "meta", "status", "league", "on", "overrides", "basis", "basisInfo",
   "setBasis", "priorWeek", "tradeAgreement", "buildHref", "PERCEIVED", "SOURCES"];
 const OVERRIDES = ["all", "get", "set", "remove", "clear", "replaceAll", "count", "session"];
 
@@ -59,14 +59,14 @@ function privateRows(cell) {
   const doc = JSON.parse(out);
   const series = doc.prior && doc.prior.series && doc.prior.series.ddf_value;
   const prior = doc.prior && doc.prior.available && series && series.available ? series.values : {};
-  return { values: doc.values, tiers: doc.tiers, prior };
+  return { values: doc.values, tiers: doc.tiers, prior, reason: doc.prior && !doc.prior.available ? doc.prior.reason : null };
 }
 
 // A browser-like context with the adapter loaded over the data directory.
 function loadAdapter(source, dataDir, server) {
   const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
   const ctx = {
-    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout,
+    console, Promise, Map, Set, JSON, Math, Object, Number, String, Array, Error, Date, isFinite, URLSearchParams, setTimeout, clearTimeout, AbortController,
     localStorage: store(), sessionStorage: store(),
     location: { hash: "", pathname: "/values.html", search: "" },
     history: { state: null, replaceState() {} },
@@ -92,11 +92,14 @@ const settle = async (E) => {
   return E.status();
 };
 
+const noteOf = (dataDir) => JSON.parse(fs.readFileSync(path.join(dataDir, "grid.json"), "utf8")).prior_note;
+
 async function parityMismatches(source, dataDir, expected) {
   const ctx = loadAdapter(source, dataDir);
   const E = ctx.window.DDF.engine;
   await E.ready;
   const bad = [];
+  const note = noteOf(dataDir);
   for (const cell of CELLS) {
     E.apply(cellLeague(cell));
     const st = await settle(E);
@@ -104,6 +107,13 @@ async function parityMismatches(source, dataDir, expected) {
     if (st.state !== "ready" || st.cell !== cell) { bad.push(`${cell}: status ${JSON.stringify(st)}`); continue; }
     const got = new Map(E.players().map((p) => [p.key, p]));
     const keys = Object.keys(want.values);
+    // JEG-2109: a prior week blank for a recorded window change says so on both sides, in the same words.
+    if (note) {
+      const shown = await E.priorWeek();
+      if (shown.available || shown.reason !== note || want.reason !== note) {
+        bad.push(`${cell}: prior note ${note} but the page says ${shown.reason} and the private engine ${want.reason}`);
+      }
+    }
     if (got.size !== keys.length) bad.push(`${cell}: ${got.size} public players vs ${keys.length} priced privately`);
     for (const k of keys) {
       const p = got.get(k);
@@ -127,7 +137,12 @@ async function main() {
     const expected = Object.fromEntries(CELLS.map((c) => [c, privateRows(c)]));
     report.priced = Object.fromEntries(CELLS.map((c) => [c, Object.keys(expected[c].values).length]));
     report.with_prior = Object.fromEntries(CELLS.map((c) => [c, Object.keys(expected[c].prior).length]));
-    for (const c of CELLS) if (!report.priced[c] || !report.with_prior[c]) fail(`${c}: nothing to compare (priced or prior empty)`);
+    // JEG-2109: only the change the history index records for this week may leave the prior week empty.
+    const index = JSON.parse(fs.readFileSync(path.join(dist, "assets", "history", "index.json"), "utf8"));
+    const grid = JSON.parse(fs.readFileSync(path.join(dataDir, "grid.json"), "utf8"));
+    const blank = Boolean(grid.prior_note && (index.window_changes || {})[String(grid.week)]);
+    if (Boolean(grid.prior_note) !== blank) fail(`prior_note without a recorded window change: ${grid.prior_note}`);
+    for (const c of CELLS) if (!report.priced[c] || Boolean(report.with_prior[c]) === blank) fail(`${c}: nothing to compare (priced or prior empty), or a change shown across two windows`);
 
     // 1. Parity.
     const bad = await parityMismatches(source, dataDir, expected);
@@ -160,9 +175,14 @@ async function main() {
     if (info.length !== 1 || info[0].key !== "perceived") fail(`getValueInfo ${JSON.stringify(info)}`);
     const rec = E.players()[0];
     for (const k of ["cbs", "usat", "fp", "fc", "espn", "cbsros", "razzball", "count", "vawN"]) if (k in rec) fail(`record carries ${k}`);
+    // JEG-1505: the players no source prices are a separate list, at 0.0, with no reason text (it could name a source).
+    const held = E.unpriced(), priced = new Set(E.players().map(p => p.key));
+    if (!held.length) fail("unpriced() is empty");
+    if (held.some(p => priced.has(p.key) || E.player(p.key) || p.ddf !== 0 || p.perceived !== null || p.why !== "")) fail("unpriced() overlaps players(), or carries a value or a reason");
     const m = E.meta();
-    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
-      "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // the last two: JEG-2102
+    if (JSON.stringify(Object.keys(m)) !== JSON.stringify(["buildTag", "builtAt", "asOf", "week", "priorWeek", "stamp", "held", "mktBasis", "notice",
+      "ddfBasis", "ddfNotice", "ddfLabel", "ddfText"])) fail(`meta keys ${Object.keys(m)}`);   // builtAt: JEG-1809; the last two: JEG-2102
+    if (typeof m.builtAt !== "string" || !/T.*(Z|[+-]\d\d:\d\d)$/.test(m.builtAt) || m.builtAt.slice(0, 10) !== m.asOf) fail(`meta builtAt ${m.builtAt} asOf ${m.asOf}`);
     const basis = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "public_build", "market_basis.json"), "utf8"));
     if (m.mktBasis !== "projections" || m.notice !== basis.notice) fail(`meta basis/notice ${m.mktBasis} ${m.notice}`);
     // JEG-2063: DDF Value's basis follows the grid, and its notice shows only on "projections".
@@ -183,12 +203,16 @@ async function main() {
     if (T.marketConsensus({ ...row, estimated: { cbsros: "x", razzball: "y" } }, all3) !== null) fail("estimated inputs count");
 
     // 3c. A real cell where only 1 projection source is current ships mkt (and mkt_sd) null for every player: the other
-    // two have no served week, so the week rule leaves them out of the run.
+    // two have no served week, so the week rule leaves them out of the run. No other source is on a later week than
+    // ESPN: with FantasyCalc on Week 18 the default view would leave out ESPN, still on 16 (JEG-2116).
     const { todayIso } = require(path.join(ROOT, "supabase", "functions", "get-values", "pipeline.ts"));
     const today = process.env.TRADE_VALUE_TODAY || todayIso();
     const loaded = T.loadBundle(dist);
     const served = loaded.bundle.history.index.served;
-    for (const k of ["cbsros", "razzball"]) served[k] = { ...served[k], week: null };
+    for (const k of Object.keys(served)) {
+      if (k === "cbsros" || k === "razzball") served[k] = { ...served[k], week: null };
+      else if (served[k].week > served.espn.week) served[k] = { ...served[k], week: served.espn.week };
+    }
     const thin = T.parseCell(CELLS[0]);
     const included = T.runCell(loaded, thin, today).pipeline.included;
     const projIn = ["espn", "cbsros", "razzball"].filter((k) => included.includes(k));

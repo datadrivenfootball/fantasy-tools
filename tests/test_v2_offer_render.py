@@ -317,10 +317,11 @@ def run_checks(v2_js=None, trade_js=None, viewports=((1440, 1000), (390, 844))) 
                       .map(p => ({{key: p.dataset.playerKey, text: p.textContent}}))""")
                     if {line["key"] for line in lines} != set(pick["give"] + pick["receive"]):
                         errors.append(tag + f"breakdown lists {lines}")
+                    unit = " DD" if first["key"].startswith("ddf_") else ""  # JEG-1912: DDF numbers carry the unit
                     for line in lines:
                         v = snap["engine"][line["key"]].get(first["key"])
-                        if finite(v) and not line["text"].endswith(fmt(v)):
-                            errors.append(tag + f"breakdown {line} != engine {fmt(v)}")
+                        if finite(v) and not line["text"].endswith(" " + fmt(v) + unit):
+                            errors.append(tag + f"breakdown {line} != engine {fmt(v)}{unit}")
                     net_text = page.evaluate(f"() => document.querySelector('#v2CTable tr[data-breakdown=\"{first['key']}\"] .v2-cbreak-net').textContent")
                     if first["net"] not in net_text:
                         errors.append(tag + f"breakdown net {net_text!r} != row net {first['net']!r}")

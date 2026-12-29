@@ -32,11 +32,19 @@ Roster status (one code per player, first match wins):
                    (suspended, non-football injury, exempt)
   active_roster    on a team, status Active, with a depth-chart slot
   free_agent       no team (rule 2)
+  (none)           player_status.json, pulled after the base, has him on
+                   another club (with_newer_clubs): the club is known, his
+                   place on its roster is not
 """
 
 from __future__ import annotations
 
 from datetime import date
+
+try:
+    from .timestamps import parse_iso_timestamp  # any package path: lib.x or pipelines.lib.x
+except ImportError:  # pipelines/lib itself on sys.path (flat import)
+    from timestamps import parse_iso_timestamp
 
 UNIVERSE_POSITIONS = ("QB", "RB", "WR", "TE")
 RECENT_NEWS_DAYS = 365
@@ -44,6 +52,15 @@ RECENT_NEWS_DAYS = 365
 # long-gone names (Antonio Brown, T.Y. Hilton) drop out of search.
 FREE_AGENT_NEWS_DAYS = 90
 PLACEHOLDER_NAMES = {"duplicate player"}
+# JEG-1505 (Jeremy, 2026-11-04): "including all unretired players in the
+# universe as there will always be a few per season that reenter the picture."
+# Sleeper marks almost nobody retired, so the evidence is an NFL game this
+# season or in the three before it. That covers 142 of the 145 players who came
+# back in 2024-2026 after more than a year between games.
+PLAYED_SEASONS = 4
+# JEG-2169: 21% of Sleeper's fantasy-position players were on a club in every
+# pull from November to Christmas 2026. Well below that, the pull lost its teams.
+MIN_CLUB_SHARE = 0.15
 
 # Sleeper team codes that differ from the board's (games_remaining aliases).
 _TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS"}
@@ -148,6 +165,79 @@ def active_universe(base: dict) -> dict[str, dict]:
     return out
 
 
+def with_newer_clubs(universe: dict, base: dict, status: dict | None) -> dict:
+    """The universe's records, on the club player_status.json gives when it is newer.
+
+    The base is pulled Tuesday and Thursday, player_status.json twice a day,
+    both from Sleeper /players/nfl (JEG-2166: Darius Slayton signed with MIN and
+    was still a free agent in the base). The status file holds only players on a
+    club, so a player missing from it proves nothing and keeps the base's club
+    and status. A player on a new club drops the base's roster status and depth
+    slot, which describe the old one. Who is in the universe, and each player's
+    key, come from the base alone.
+    """
+    if not status or parse_iso_timestamp(status["as_of"]) <= parse_iso_timestamp(
+            base["meta"]["pulled_at"]):
+        return dict(universe)
+    out = {}
+    for key, rec in universe.items():
+        entry = status["by_sleeper_id"].get(rec["sleeper_id"]) or {}
+        club = board_team(entry.get("team"))
+        if club and club != rec["team"]:
+            rec = {**rec, "team": club, "roster_status": None, "roster_status_label": None,
+                   "roster_status_inferred": False, "injury_status": entry.get("injury_status"),
+                   "depth_chart_position": None, "depth_chart_order": None}
+        out[key] = rec
+    return out
+
+
+def lost_its_clubs(base: dict) -> bool:
+    """True when too few players in the base are on a club for "no club" to mean released."""
+    entries = (base.get("by_sleeper_id") or {}).values()
+    return sum(1 for e in entries if e.get("team")) < MIN_CLUB_SHARE * len(entries)
+
+
+def without_free_agents(universe: dict, table_team) -> dict:
+    """The universe when the base lost its clubs: nobody is a free agent on its
+    word. table_team(key) fills the club; the roster status is unknown."""
+    return {key: rec if rec["team"] else {
+        **rec, "team": table_team(key), "roster_status": None,
+        "roster_status_label": None, "roster_status_inferred": False}
+        for key, rec in universe.items()}
+
+
+def listed_clubs(base: dict, status: dict | None, resolve_key, min_players: int) -> dict[int, str]:
+    """{player_key: Sleeper's club, "" when Sleeper lists him with none}, for
+    every QB/RB/WR/TE in the base, also those outside the universe (JEG-2169:
+    Tyler Lockett, LV on the players table, no club at Sleeper, last news in July).
+
+    A player Sleeper does not list is left out: that is no proof either way. So
+    is a key whose Sleeper records disagree. The club in player_status.json wins
+    when that file is newer. {} when the base is too small or lost its clubs.
+    """
+    entries = base.get("by_sleeper_id") or {}
+    if len(entries) < min_players or lost_its_clubs(base):
+        return {}
+    newer = status["by_sleeper_id"] if status and parse_iso_timestamp(
+        status["as_of"]) > parse_iso_timestamp(base["meta"]["pulled_at"]) else {}
+    clubs: dict[int, set[str]] = {}
+    for sid, entry in entries.items():
+        if entry.get("pos") not in UNIVERSE_POSITIONS:
+            continue
+        key = resolve_key(entry["name"], entry["pos"])
+        if key is not None:
+            club = (newer.get(sid) or {}).get("team") or entry.get("team")
+            clubs.setdefault(int(key), set()).add(board_team(club))
+    return {key: found.pop() for key, found in clubs.items() if len(found) == 1}
+
+
+def played_recently(last_season: dict[int, int]) -> set[int]:
+    """The player_keys with a game in the last PLAYED_SEASONS seasons, counted
+    from the newest season in the data. last_season is {player_key: season}."""
+    newest = max(last_season.values(), default=0)
+    return {key for key, season in last_season.items() if season > newest - PLAYED_SEASONS}
+
+
 def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
     """{sleeper_id: player_key}.
 
@@ -175,6 +265,8 @@ def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
 
 def unpriced_reason(rec: dict) -> str:
     """Why a universe player has a row but no source prices him."""
+    if not rec["roster_status_label"]:
+        return "No chart or projection prices this player."
     where = f" ({rec['team']})" if rec.get("team") else ""
     return f"{rec['roster_status_label']}{where}. No chart or projection prices this player."
 
@@ -182,11 +274,13 @@ def unpriced_reason(rec: dict) -> str:
 def summary(players: list[dict], base: dict, unkeyed: list[dict] | None = None) -> dict:
     """meta.universe counts for players.json and the fidelity pulse."""
     by_status = {code: 0 for code in STATUS_ORDER}
-    n_unknown = 0
+    n_unknown = n_new_club = 0
     for p in players:
         code = p.get("roster_status")
         if code in by_status:
             by_status[code] += 1
+        elif p.get("sleeper_id"):  # in the universe, on a club newer than the base
+            n_new_club += 1
         else:
             n_unknown += 1
     return {
@@ -196,6 +290,7 @@ def summary(players: list[dict], base: dict, unkeyed: list[dict] | None = None) 
         "n_nfl_active": sum(by_status.values()),
         "by_roster_status": by_status,
         "n_not_in_nfl_active": n_unknown,
+        "n_new_club_since_identity_pull": n_new_club,
         "n_practice_squad_inferred": sum(1 for p in players if p.get("roster_status_inferred")),
         "n_universe_only": sum(1 for p in players if p.get("universe_only")),
         # Universe players with no players-table row yet (no row this bake).

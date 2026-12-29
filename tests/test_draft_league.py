@@ -74,6 +74,10 @@ class ParseRef(unittest.TestCase):
         self.assertEqual(r["id"], "12345")
         self.assertNotIn("season", r or {})
 
+    def test_espn_url_with_season_before_league(self):
+        r = self._ref("https://fantasy.espn.com/football/league?seasonId=2026&leagueId=336358")
+        self.assertEqual(r, {"platform": "espn", "id": "336358", "season": "2026"})
+
     def test_yahoo_url(self):
         r = self._ref("https://football.fantasysports.yahoo.com/f1/848938")
         self.assertEqual(r["platform"], "yahoo")
@@ -544,6 +548,59 @@ class Load(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertEqual(r["code"], "notfound")
 
+    def _espn_in_january(self, ref: dict, status_by_season: dict) -> dict:
+        """load() with the clock in January 2027; ESPN answers by season (404 if unlisted)."""
+        espn_fix = json.loads((FIX / "espn_league.json").read_text())
+        return _run(
+            "Date.prototype.getFullYear=function(){return 2027};"
+            f"const body={json.dumps(espn_fix)},by={json.dumps(status_by_season)},asked=[];"
+            "const f=function(url){const y=url.split('/seasons/')[1].slice(0,4);asked.push(y);"
+            "return Promise.resolve({status:by[y]||404,json:function(){return Promise.resolve(body)}})};"
+            f"DL.load({json.dumps(ref)},{{fetch:f}}).then(function(r){{"
+            "process.stdout.write(JSON.stringify({asked:asked,r:r}))});"
+        )
+
+    def test_espn_uses_the_season_in_the_link(self):
+        ref = _run("process.stdout.write(JSON.stringify(DL.parseRef("
+                   "'https://fantasy.espn.com/football/league?leagueId=12345&seasonId=2026')))")
+        out = self._espn_in_january(ref, {"2026": 200, "2027": 200})
+        self.assertEqual(out["asked"], ["2026"])
+        self.assertTrue(out["r"]["ok"], out)
+        self.assertEqual(out["r"]["season"], "2026")
+
+    def test_espn_link_season_not_found_does_not_try_another(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345", "season": "2025"}, {"2026": 200, "2027": 200})
+        self.assertEqual(out["asked"], ["2025"])
+        self.assertEqual(out["r"]["code"], "notfound")
+
+    def test_espn_without_a_season_falls_back_a_year_in_january(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2026": 200})
+        self.assertEqual(out["asked"], ["2027", "2026"])
+        self.assertTrue(out["r"]["ok"], out)
+        self.assertEqual(out["r"]["season"], "2026")
+
+    def test_espn_without_a_season_takes_the_renewed_league(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2026": 200, "2027": 200})
+        self.assertEqual(out["asked"], ["2027"])
+        self.assertEqual(out["r"]["season"], "2027")
+
+    def test_espn_missing_in_both_seasons(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {})
+        self.assertEqual(out["asked"], ["2027", "2026"])
+        self.assertEqual(out["r"]["code"], "notfound")
+        self.assertIn("2027 or 2026", out["r"]["message"])
+
+    def test_espn_private_last_season_links_that_season(self):
+        out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2026": 401})
+        self.assertEqual(out["r"]["code"], "private")
+        self.assertIn("seasonId=2026", out["r"]["settingsUrl"])
+
+    def test_espn_private_or_down_this_season_does_not_fall_back(self):
+        for status, code in ((401, "private"), (500, "network")):
+            out = self._espn_in_january({"platform": "espn", "id": "12345"}, {"2027": status, "2026": 200})
+            self.assertEqual(out["asked"], ["2027"])
+            self.assertEqual(out["r"]["code"], code)
+
     def test_no_credentials_sent_to_sleeper(self):
         """The injected fetch must receive no authorization/cookie headers."""
         js = (
@@ -995,6 +1052,54 @@ class SleeperTeamsFromRosters(unittest.TestCase):
 
     def test_without_rosters_members_do_not_name_mismatched_teams(self):
         self.assertEqual([t["name"] for t in self.out["noRosters"]["teams"]], [f"Team {i}" for i in range(1, 13)])
+
+
+class DraftOrderImport(unittest.TestCase):
+    """JEG-1959: the snake order is used only when it covers every team; otherwise the note says why."""
+
+    ROSTERS = [{"roster_id": 3, "owner_id": "u3"}, {"roster_id": 1, "owner_id": "u1", "co_owners": ["c1"]}, {"roster_id": 2, "owner_id": None}]
+
+    def sleeper(self, draft, rosters=None):
+        lg = {"league_id": "1", "total_rosters": 3, "roster_positions": ["QB"], "scoring_settings": {}}
+        return _run(f"process.stdout.write(JSON.stringify(DL.fromSleeper({json.dumps(lg)},[],{json.dumps([draft] if draft else [])},"
+                    f"{json.dumps(self.ROSTERS if rosters is None else rosters)}).draft))")
+
+    def test_sleeper_order_by_user_and_roster(self):
+        # teams are in roster order (1, 2, 3); roster 2 has no owner, so only slot_to_roster_id places it
+        full = self.sleeper({"type": "snake", "settings": {"reversal_round": 3}, "draft_order": {"u3": 1, "u1": 2}, "slot_to_roster_id": {"1": 3, "2": 1, "3": 2}})
+        self.assertEqual(full, {"type": "snake", "order": [2, 0, 1], "reversal": True, "note": ""})
+        co = self.sleeper({"type": "snake", "settings": {}, "draft_order": {"c1": 1, "u3": 2, "u2": 3}},
+                          [{"roster_id": 1, "owner_id": "u1", "co_owners": ["c1"]}, {"roster_id": 2, "owner_id": "u2"}, {"roster_id": 3, "owner_id": "u3"}])
+        self.assertEqual((co["order"], co["reversal"]), ([0, 2, 1], False))
+
+    def test_sleeper_without_a_usable_order(self):
+        for draft, note in (({"type": "snake", "settings": {}, "draft_order": None}, "not set on Sleeper yet"),
+                            ({"type": "snake", "settings": {}, "draft_order": {"u3": 1, "u1": 2}}, "does not cover every team"),
+                            ({"type": "snake", "settings": {}, "draft_order": {"u3": 1, "u1": 1}, "slot_to_roster_id": {"2": 1, "3": 1}}, "does not cover every team"),
+                            ({"type": "linear", "settings": {}, "draft_order": {"u3": 1}}, "linear draft"),
+                            ({"type": "auction", "settings": {"budget": 200}}, ""), (None, "")):
+            with self.subTest(note=note):
+                got = self.sleeper(draft)
+                self.assertIsNone(got["order"])
+                self.assertIn(note, got["note"])
+        odd = self.sleeper({"type": "snake", "settings": {"reversal_round": 5}, "slot_to_roster_id": {"1": 1, "2": 2, "3": 3}})
+        self.assertEqual((odd["order"], odd["reversal"]), ([0, 1, 2], False))
+        self.assertIn("reverses round 5", odd["note"])
+
+    def espn(self, draft):
+        js = {"id": 9, "settings": {"draftSettings": draft}, "teams": [{"id": 4, "location": "A"}, {"id": 7, "location": "B"}, {"id": 1, "location": "C"}]}
+        return _run(f"process.stdout.write(JSON.stringify(DL.fromEspn({json.dumps(js)}).draft))")
+
+    def test_espn_order(self):
+        self.assertEqual(self.espn({"type": "SNAKE", "orderType": "MANUAL", "pickOrder": [1, 4, 7]}), {"type": "snake", "order": [2, 0, 1], "reversal": False, "note": ""})
+        # drawn when the draft starts: until then pickOrder is a placeholder
+        drawn = self.espn({"type": "SNAKE", "orderType": "DRAFT_START", "pickOrder": [1, 4, 7]})
+        self.assertIsNone(drawn["order"])
+        self.assertIn("when the draft starts", drawn["note"])
+        for bad in ([], [1, 4], [1, 4, 4], [1, 4, 99], None):
+            got = self.espn({"type": "SNAKE", "orderType": "MANUAL", "pickOrder": bad})
+            self.assertEqual((got["order"], got["note"]), (None, "The draft order is not set on ESPN yet."), bad)
+        self.assertEqual(self.espn({"type": "AUCTION"}), {"type": "auction", "order": None, "reversal": False, "note": ""})
 
 
 class UnappliedScoringIsListed(unittest.TestCase):

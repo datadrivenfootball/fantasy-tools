@@ -414,6 +414,27 @@ def chart_team_of(rows: list[dict], snapshot: str | None, csv_path: Path = ESPN_
     return team_of
 
 
+def site_rows(rows: list[dict], ident, csv_path: Path | None = None) -> tuple[list[dict], str | None]:
+    """(the committed CSV's players as stored rows, its date): what the site keeps once the season's values are
+    final (JEG-2109, lib/final_week.py). `rows` name the keys (as chart_team_of)."""
+    import csv  # noqa: PLC0415
+    with Path(csv_path or ESPN_CSV).open(newline="", encoding="utf-8") as handle:
+        csv_rows = [r for r in csv.DictReader(handle)
+                    if str(r.get("has_espn_projection")).strip().lower() in ("true", "1", "yes")]
+    keys: dict[str, set[int]] = {}
+    for r in rows:
+        if r.get("player_key") is not None and r.get("player_norm"):
+            keys.setdefault(str(r["player_norm"]), set()).add(int(r["player_key"]))
+    out = []
+    for r in csv_rows:
+        known = keys.get(r["player_norm"]) or set()
+        key = next(iter(known)) if len(known) == 1 else ident.resolve(r["player"], r["pos"])[0]
+        if key is not None:
+            out.append({"player_key": int(key), "player_norm": r["player_norm"], "scoring": "half_ppr", "team": r.get("team"),
+                        **{c: _float(r.get(c)) for c in ("ros_half_ppr", "r_receptions")}, "weeks_covered": r["weeks_covered"], SNAPSHOT_COLUMN: r["espn_snapshot_date"]})
+    return out, (csv_rows[0]["espn_snapshot_date"] if csv_rows else None)
+
+
 def games_remaining(key, window: tuple[int, int], ctx: dict) -> int | None:
     known, team = _team_of(key, ctx)
     if not known:

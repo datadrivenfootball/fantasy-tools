@@ -39,7 +39,8 @@ fixes and backtests.
 
 - **One lead session** grooms Linear, starts builders, reviews, merges, checks
   pull health and writes the digest. A scheduled task on the Mac wakes the
-  lead every 4 hours. The lead rotates at about 200k context: first it writes
+  lead every 4 hours until 2027-01-14, then weekly until June 1, then daily
+  (Jeremy, 2026-12-29). The lead rotates at about 200k context: first it writes
   a handoff on JEG-1667, the draft parent ticket (state, open PRs, next
   step, pending decisions), then it ends.
 - **Up to three builders** run at once as cloud sessions, each owning one
@@ -128,11 +129,14 @@ outside `draft_`.
   `supabase/rollbacks/draft_<what>_<yyyymmdd>.sql`.
 - **Pull cadence:** weekly from January to May, daily from June to December.
 - **Pull health:** before claiming a draft ticket, a session checks the
-  newest `draft_pulls` row for each source (today `fantasypros_ecr` and
-  `espn`). If any source's newest pull is older than 8 days (January to May)
+  newest pull of each source (today `fantasypros_ecr`, `espn` and `ffc_adp`)
+  with `node tools/draft_pull_health.mjs`. If any source's newest pull is older than 8 days (January to May)
   or 36 hours (June to December), or failed, it files a Bug in Draft Tool.
-- **User data:** all state lives in links; no user input is stored server
-  side, through August 2027.
+- **User data:** signed out, all state lives in links and the browser. Signed
+  in, a person's leagues are stored in `draft_leagues`, readable only by them
+  (Jeremy, 2026-12-29: "the tool requires the ability to login, have multiple
+  leagues"). This replaces the rule that nothing is stored server side through
+  August 2027. See [saved-leagues.md](saved-leagues.md).
 - `.claude/settings.json` asks before `apply_migration` and function
   deploys. An unattended session stops at that prompt. Only Jeremy changes
   that setting.
