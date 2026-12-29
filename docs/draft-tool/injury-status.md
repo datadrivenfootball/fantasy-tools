@@ -1,0 +1,66 @@
+# Draft tool: injury status view and change check (JEG-1675)
+
+Part 1 of 2 for the curated news feed. The data layer: a Supabase view and a
+JS module that detects when a player's injury status changed after the date his
+price inputs were pulled. It never changes prices; the flag is display-only.
+
+## Supabase view: `public.draft_injury_status`
+
+Migration: `supabase/migrations/draft_injury_status_20261229.sql`
+Rollback:  `supabase/rollbacks/draft_injury_status_20261229.sql`
+
+Three columns: `player_key` (bigint), `snapshot_date` (date),
+`injury_status` (text, nullable).
+
+Grants: `anon` and `authenticated` SELECT only. Owner's rights (not
+security_invoker) because anon cannot read `public.player_status_history`.
+
+**What it returns.** To keep downloads small, the view returns only:
+- each player's first row,
+- rows where `injury_status` differs from the previous row,
+- each player's latest row.
+
+Rows with null `player_key` are excluded.
+
+**Tie-breaking.** Two `sleeper_id` values may share a `player_key`. The view
+picks the smallest `sleeper_id` on ties so the selection is deterministic.
+
+## JS module: `app/draft/draft-news.js`
+
+Not wired to the page yet (part 2 wires it in).
+
+### `loadInjuryStatus({fetch})`
+
+Fetches all rows from the view with auto-paging (1000 rows per page, same
+pattern as `draft-data.js` `getAll`). Returns a `Map<player_key, entry>` where
+each entry has `{key, rows}` and rows are sorted ascending by `snapshotDate`.
+
+### `checkInjuryChange(rows, pricingDate)`
+
+Pure; no network. `rows` is an entry's `.rows` array (or `null` / `[]`).
+`pricingDate` is `"YYYY-MM-DD"`.
+
+Returns `{result, before, after, changeDate}`:
+
+| result      | meaning |
+|-------------|---------|
+| `changed`   | Status changed after `pricingDate`; `before`, `after`, `changeDate` set |
+| `unchanged` | Rows exist, no change since `pricingDate` |
+| `unknown`   | No rows for this player, or `pricingDate` is earlier than the player's first row |
+
+**Same-day policy.** A row dated the same day as `pricingDate` is treated as
+"before" (part of the pricing snapshot, not after it).
+
+**Recovery counts as a change.** `Out -> null` is "changed"; `null` means
+"healthy / not listed", not "no data".
+
+**History starts 2026-10-09.** The season projections were pulled 2026-09-11.
+Any pricing date before a player's first row returns `"unknown"` — the history
+does not cover the pricing window, so a change cannot be asserted.
+
+## Tests
+
+`tests/test_draft_news.py` — 20 pure-function tests (no network).
+Registry: `tests/registry/draft_news.txt`, shard 3.
+
+Run: `python3 -m unittest tests.test_draft_news`
