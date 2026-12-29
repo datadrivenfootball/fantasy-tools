@@ -297,7 +297,6 @@ class DraftPage(unittest.TestCase):
         broke_room ("room" or "personal", the rate in use): nothing sold and every team has $1 per slot.
         """
         price_p5 = 13 - extra_dollars
-        base_script = self.worked_script("personal")
         # Inject P5 at the right price for team A into the state's picks.
         # worked_script builds a state string; we patch it via DRAFT_PREVIEW overwrite.
         ids = ["A", "B", "C"]
