@@ -10,7 +10,7 @@ The note text: "Trades aren't counted right now, because fewer than two trade ch
 
 States: loading = hidden, error = hidden, no league = section hidden, no move found = shown if basis is projections, move found = same.
 
-Public build: opportunity section is not in a private block; `ddf-engine-public.js` exposes the same `meta().ddfBasis` signal; the text names no sources.
+Public build: the line is private-only. The public build check refuses the words "trade charts" and "charts", and it stopped the first version (preview-build, 2026-12-29).
 
 ## Tests
 

@@ -399,9 +399,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
         : o.source === 'waiver' ? '' : `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} DD value, less than the trade.`;
       wv.textContent = wvText; wv.hidden = !wvText;
       if (o.skipped > 0 || o.held > 0) line.insertAdjacentHTML('beforeend', ` <span class="opp-note">Teams you skipped on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations.</span>`);
-      const metaInfo = DDF.engine && DDF.engine.meta ? DDF.engine.meta() : {};
-      note.textContent = "Trades aren\u2019t counted right now, because fewer than two trade charts are current.";
-      note.hidden = metaInfo.ddfBasis !== 'projections';
+      /*<private>*/note.textContent = 'Trades aren\u2019t counted right now, because fewer than two trade charts are current.';   // JEG-2195
+      note.hidden = DDF.engine.meta().ddfBasis !== 'projections';/*</private>*/
     }, e => { console.error(e); if (run === oppRun) tier.textContent = 'Your best move could not be sized here.'; });
   }
 
