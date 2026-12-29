@@ -14,7 +14,8 @@ import json
 import unittest
 
 from tests.draft_app_fixture import bundle
-from tests.test_draft_new_card import NewCardPage as Card, preview_script
+from tests import test_draft_new_card as new_card
+from tests.test_draft_new_card import preview_script
 
 NAMES = ["Us", "Bravo", "Charlie", "<b>Delta</b>"]
 SLOTS = {"QB": 1, "RB": 1, "WR": 1, "TE": 0, "FLEX": 0, "SUPERFLEX": 0, "K": 1, "DST": 0, "BN": 1}  # five spots
@@ -35,9 +36,9 @@ MONEY = """() => { const a = DraftApp.app, d = a.calc.derived.teams; return d.ma
 
 
 class DraftedPage(unittest.TestCase):
-    setUpClass = classmethod(Card.setUpClass.__func__)
-    tearDownClass = classmethod(Card.tearDownClass.__func__)
-    open_page = Card.open
+    setUpClass = classmethod(new_card.NewCardPage.setUpClass.__func__)
+    tearDownClass = classmethod(new_card.NewCardPage.tearDownClass.__func__)
+    open_page = new_card.NewCardPage.open
 
     def drafted(self, picks=SALES, query="", more=None, **size):
         page = self.open_page(preview_script(", state: " + json.dumps(state(picks, **(more or {})))), query=query, **size)
