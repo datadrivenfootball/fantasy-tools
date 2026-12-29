@@ -151,13 +151,14 @@
     // RB and TE), which made him two players (JEG-2304). A skill row with no
     // exact match joins the one player with that name on that team, unless this
     // source lists that name at both positions: then they are two people.
+    // The first row seen keeps its key and position; the query sorts by source.
     var sourceRows = {};
     (raw.market || []).forEach(function (m) { sourceRows[m.source + "|" + normName(m.player_name) + "|" + normPos(m.pos)] = true; });
     function sameNameAndTeam(m, pos) {
       if (SKILL.indexOf(pos) === -1 || !m.team) return null;
       var nn = normName(m.player_name);
-      var hits = SKILL.map(function (o) { return byName[nn + "|" + o]; }).filter(function (o) {
-        return o && o.pos !== pos && o.team && normTeam(o.team) === normTeam(m.team);
+      var hits = SKILL.map(function (o) { return byName[nn + "|" + o]; }).filter(function (o, i, all) {
+        return o && all.indexOf(o) === i && o.pos !== pos && o.team && normTeam(o.team) === normTeam(m.team);
       });
       return hits.length === 1 && !sourceRows[m.source + "|" + nn + "|" + hits[0].pos] ? hits[0] : null;
     }
@@ -173,6 +174,8 @@
         joined = !!p;
       }
       if (joined) {
+        // Later joins (draft position) may use the other position too.
+        if (pos !== "DST") byName[normName(m.player_name) + "|" + pos] = p;
         // Record the alias so a link saved before this fix (with the old source
         // key) still resolves: draft-app.js moves its saved keys (migrateStateKeys).
         var aliasKey = (m.source === "espn" ? "espn:" : "fp:") + m.source_player_id;
@@ -220,6 +223,7 @@
       if (fits.length !== 1) { droppedUnnamed += 1; return; }
       var o = fits[0];
       delete byKey[o.key]; delete orphans[o.key];
+      Object.keys(keyAliases).forEach(function (a) { if (keyAliases[a] === o.key) keyAliases[a] = u.key; });
       o.key = u.key; o.proj = u.proj; byKey[o.key] = o;
     });
 

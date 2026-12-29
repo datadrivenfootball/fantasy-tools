@@ -437,6 +437,24 @@ class OnePlayerTwoPositions(unittest.TestCase):
         got, _ = self._players([self._row("espn", "5", "Connor Heyward", "RB", "LV", dollars=1)], "Connor Heyward", [proj])
         self.assertEqual([(p["key"], p["pos"], p["espn"]["STD"]) for p in got], [("77", "TE", 1)])
 
+    HEYWARD = [dict(source="espn", scoring="STD", source_player_id="5", player_name="Connor Heyward", pos="TE", team="LV"),
+               dict(source="fantasypros_ecr", scoring="STD", source_player_id="9", player_name="Connor Heyward", pos="RB", team="LV", rank_overall=300)]
+
+    def test_draft_position_joins_at_either_position(self):
+        for pos in ("TE", "RB"):
+            b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "projections": [], "market": self.HEYWARD,
+                                                  "adp": [{"scoring": "HALF", "teams": 12, "player_name": "Connor Heyward", "pos": pos, "team": "LV", "adp": 180.5}]})
+            self.assertEqual([p.get("adp") for p in b["players"]], [{"HALF": 180.5}])
+
+    def test_alias_follows_a_later_projection_key(self):
+        proj = {"player_key": "77", "position": "TE", "team": "LV"}  # no name: takes over the market player's key
+        got, b = self._players(self.HEYWARD, "Connor Heyward", [proj])
+        self.assertEqual(([p["key"] for p in got], b["keyAliases"]), (["77"], {"fp:9": "77"}))
+
+    def test_three_positions_are_one_player(self):
+        third = dict(self.HEYWARD[1], source="other", source_player_id="3", pos="WR")
+        self.assertEqual(len(self._players(self.HEYWARD + [third], "Connor Heyward")[0]), 1)
+
     def test_two_people_stay_two(self):
         other_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "SEA", rank_overall=9)]
         no_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", None, rank_overall=9)]
