@@ -122,7 +122,7 @@ def main(argv=None) -> int:
     today = date.today()
     try:
         roster = read_roster(args.roster, today)
-    except (OSError, ValueError) as e:
+    except Exception as e:  # noqa: BLE001 -- a truncated download raises IncompleteRead, not OSError
         # The rest of the refresh does not depend on this check.
         print(f"::warning title=Player positions not checked::{type(e).__name__}: {e}")
         return 0

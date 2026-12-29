@@ -115,6 +115,19 @@ class OutOfDatePositions(unittest.TestCase):
         self.assertIn("::warning title=Player positions not checked", out.getvalue())
         sb.patch.assert_not_called()
 
+    def test_a_truncated_roster_download_does_not_fail_the_refresh(self):
+        from http.client import IncompleteRead  # noqa: PLC0415
+        import sync_players_position as spp  # noqa: PLC0415
+        sb, resp, out = mock.Mock(), mock.MagicMock(), io.StringIO()
+        resp.__enter__.return_value.read.side_effect = IncompleteRead(b"gsis_id")
+        with mock.patch.dict(sys.modules, {"sbclient": sb}), \
+                mock.patch.object(spp.urllib.request, "urlopen", return_value=resp), \
+                contextlib.redirect_stdout(out):
+            code = spp.main([])
+        self.assertEqual(0, code)
+        self.assertIn("::warning title=Player positions not checked::IncompleteRead", out.getvalue())
+        sb.patch.assert_not_called()
+
     def test_supabase_500_does_not_fail_the_refresh(self):
         from urllib.error import HTTPError  # noqa: PLC0415
         import sync_players_position as spp  # noqa: PLC0415
