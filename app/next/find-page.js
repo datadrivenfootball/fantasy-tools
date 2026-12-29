@@ -310,10 +310,10 @@
   // JEG-1560 (Jeremy 2026-11-07): the chart count is a link to Build a Trade for this trade, scrolled to its charts
   // (build.html?give=..&get=..#trade-charts, the anchor JEG-1559 adds). Same count: charts even or better for them.
   /*<private>*/function chartsHref(t, partner) { return hrefFor(t, partner) + "#trade-charts"; }
-  var CHARTS_TITLE = "A chart that doesn’t list a player prices them at zero, below the waiver line. Where the engine fills in their value for that chart from the other charts, that estimate counts here.";
+  var CHARTS_TITLE = "A chart that doesn’t list a player prices them at zero, below the waiver line. For FantasyCalc only, where the engine fills in their value, that estimate counts here.";
   function chartsLink(t, partner) {
-    // JEG-1393 decision 4 (2026-11-08): the title says how an unlisted player is priced. Find reads the engine rows, so a
-    // player the engine fills in for a chart counts at that estimate here (unlike Buy / Sell, which leaves it out).
+    // JEG-1393 decision 4 (2026-11-08): the title says how an unlisted player is priced. A current analyst chart counts him at
+    // 0 here (JEG-2143); FantasyCalc is not an analyst chart and still counts at the engine's estimate (Buy / Sell leaves it out).
     var ca = DDF.find.chartAgreement(t);
     return '<a class="charts-link" data-charts href="' + esc(chartsHref(t, partner)) + '" title="' + esc(CHARTS_TITLE) + '" aria-label="See the ' + ca.agree + " of " + ca.total
       + ' public trade charts for this trade">' + ca.agree + "/" + ca.total + " public trade charts</a>";

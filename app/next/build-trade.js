@@ -328,14 +328,15 @@
       ['QB', 'RB', 'WR', 'TE'].forEach(pos => { if (readout && finite(readout[pos])) weights[pos] = readout[pos]; });
       if (!shape || !expected) return null;
       // Analyst charts = the mean of the analyst charts that run (finder.js withChartAverage), when at least two of the three do.
-      /*<private>*/const rows = new Map(Fd.withChartAverage([...ROWS.values()], analyst.length >= MIN_ANALYST ? analyst : []).map(r => [String(r.player_key), r]));
+      /*<private>*/// JEG-2143: a current analyst chart that does not price a player counts 0 in the checks (DDF.league.fitRows), as in the ANALYST column.
+      const rows = new Map(Fd.withChartAverage(DDF.league.fitRows([...ROWS.values()]), analyst.length >= MIN_ANALYST ? analyst : []).map(r => [String(r.player_key), r]));
       FX = {Fd, shape, expected, weights, analyst, avail, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};/*</private>*//*<public>const rows = new Map(Fd.withChartAverage([...ROWS.values()], mkt.length >= MIN_MKT ? mkt : []).map(r => [String(r.player_key), r]));
       FX = {Fd, shape, expected, weights, mkt, market: market.length >= Fd.MIN_CHARTS ? market : null, gate: market, rows};</public>*/
     } catch (err) { console.warn('Build a Trade: no fit context', err); FX = false; }
     return FX || null;
   }
   const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k)) || (OTHERS.has(String(k)) ? otherRow(X, String(k)) : null)).filter(Boolean) : []; };
-  const otherRow = (X, k) => X.Fd.withChartAverage([OTHERS.get(k).row], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
+  const otherRow = (X, k) => X.Fd.withChartAverage(/*<private>*/DDF.league.fitRows([OTHERS.get(k).row])/*</private>*//*<public>[OTHERS.get(k).row]</public>*/, /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
   // Add from waivers: a dropped or added player no source prices is worth 0.0 here, as shown; the public X.rows hold him without a value.
   // The kicker or defense a pickup drops (KD) has no value at all: he frees his spot and changes no number.
   const waiverRow = (X, k) => (KD && String(k) === KD.key ? {player_key: KD.key, name: KD.name, pos: KD.pos, team: '', values: {}} : OTHERS.has(String(k)) ? otherRow(X, String(k)) : X.rows.get(String(k)));
@@ -954,7 +955,7 @@
   function sharedInputs() {
     const X = fitBase(), f = F();
     if (!X || !(S.mode === 'league' && L.available) || S.partner < 0) return null;
-    const raw = keys => keys.map(k => rowAny(String(k))).filter(Boolean);
+    const raw = keys => /*<private>*/DDF.league.fitRows(/*</private>*/keys.map(k => rowAny(String(k))).filter(Boolean)/*<private>*/)/*</private>*/;
     const ui = f && f.ui, depth = ui && ui.depthContext ? ui.depthContext() : null;
     /*<private>*/const analyst = X.analyst.length >= MIN_ANALYST ? X.analyst : null;
     // JEG-1642: the Why and the roster % judge with the same valuations as tradeFit() above (the two selects), so the
