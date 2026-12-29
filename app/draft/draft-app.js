@@ -541,7 +541,7 @@
     var myTeam = s.me != null ? teams.find(function (t) { return t.id === s.me; }) : null;
     var myOpenCount = myTeam ? C.SLOT_KEYS.reduce(function (acc, k) { return acc + (myTeam.open[k] || 0); }, 0) : 0;
     var myNoSpare = myOpenCount > 0 && maxBids[s.me] <= minBidVal;
-    var roomNoSpare = inf.openSlots > 0 && inf.surplusLeft <= 0;
+    var roomNoSpare = inf.openSlots > 0 && app.calc.board.inflation.ours.surplusLeft <= 0;
     var showNoSpare = usingPersonal ? myNoSpare : roomNoSpare;
     var inflMainHtml = showNoSpare
       ? '<div class="big" id="infl-main">No spare money</div>'

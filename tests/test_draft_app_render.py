@@ -287,13 +287,14 @@ class DraftPage(unittest.TestCase):
             self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 4b  No spare money (JEG-1960)
-    def _no_spare_script(self, extra_dollars: int = 0):
+    def _no_spare_script(self, extra_dollars: int = 0, broke_room: str = ""):
         """Worked-example state where my team (A, me=0) has minBid * openSlots + extra_dollars left.
 
         Base: team A bought P1 (RB, $15). Open = QB, WR, TE = 3 slots. Budget left = 15.
         Add a QB buy at price that leaves exactly 2 open slots with (2*minBid + extra_dollars) dollars.
         P5 is QB, minBid=1, so price = 15 - (2 + extra_dollars) = 13 - extra_dollars.
         Result: open={WR, TE} (2 slots), budgetLeft = 2 + extra_dollars, maxBid = 1 + extra_dollars.
+        broke_room ("room" or "personal", the rate in use): nothing sold and every team has $1 per slot.
         """
         price_p5 = 13 - extra_dollars
         base_script = self.worked_script("personal")
@@ -323,6 +324,9 @@ class DraftPage(unittest.TestCase):
         picks = [[s["key"], ids.index(s["team"]), s["price"]] for s in WORKED["sold"]]
         picks.append(["P5", 0, price_p5])  # team A buys P5 (QB)
         state = {"v": 1, "league": league, "me": 0, "ourFactor": "personal", "overrides": {}, "picks": picks}
+        if broke_room:
+            league.update(budget=sum(slots.values()), teams=[{"name": i, "budget": sum(slots.values())} for i in ids])
+            state.update(picks=[], ourFactor=broke_room)
         return "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (json.dumps(model), json.dumps(state))
 
     def test_no_spare_money_shows_text(self):
@@ -336,6 +340,14 @@ class DraftPage(unittest.TestCase):
         self.assertNotEqual(page.inner_text("#infl-room"), "No spare money")
         self.assertRegex(page.inner_text("#infl-room"), r"[+−−][\d.]+%")
         self.assertEqual(self.errors, [])
+
+    def test_a_room_with_no_spare_money_says_so(self):
+        for factor in ("room", "personal"):
+            with self.subTest(factor=factor):
+                page = self.open(script=self._no_spare_script(broke_room=factor))
+                page.keyboard.press("b")
+                self.assertEqual((page.inner_text("#infl-main"), page.inner_text("#infl-room")), ("No spare money",) * 2)
+                self.assertEqual(self.errors, [])
 
     def test_one_dollar_spare_shows_percentage(self):
         """$1 above the per-slot minimum => infl-main shows a percentage, not 'No spare money' (JEG-1960)."""
