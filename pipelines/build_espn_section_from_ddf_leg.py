@@ -149,9 +149,6 @@ def main() -> int:
         if pos:
             slug_to_pos[slug] = pos
 
-    hold_ppg = {p["player_key"]: p["espn_hold_ppg"] for p in players.get("players", [])
-                if p.get("espn_hold_ppg")}
-
     # Load fresh legs.
     legs = {}
     leg_ppgs = {}
@@ -228,13 +225,10 @@ def main() -> int:
                     fresh_native[slug] = round(ddf_ppg[pkey], 2)
             combo["values"] = fresh_vals
             combo["native"] = fresh_native
-            # JEG-2109: ESPN through Week 18 as the bake held Razzball against
-            # it, printed like the natives. The fidelity pulse rebuilds the
-            # live chart's own hold list from it (JEG-2150); no page reads it.
+            # JEG-2098: Razzball is held against the published rate, which is
+            # `native`. An earlier chart's separate reference must not outlive
+            # it: the fidelity pulse reads hold_native first (JEG-2150).
             combo.pop("hold_native", None)
-            if teams == 12 and hold_ppg:
-                combo["hold_native"] = {key_to_slug[k]: round(v[scoring], 2)
-                                        for k, v in hold_ppg.items() if k in key_to_slug}
             combo["player_keys"] = fresh_keys
             # ESPN is the anchor: reindexed == values. Refresh it too; a stale
             # "reindexed" from a previous leg would shadow the fresh values in

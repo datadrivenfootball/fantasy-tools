@@ -1,0 +1,123 @@
+"""JEG-2098: a low Razzball number is held against ESPN's published rate (Jeremy, 2026-12-29: "A: ESPN's published
+rate"), not ESPN per game played through Week 18 (his 2026-10-16 choice, JEG-702).
+
+The real bake runs on seven players whose two ESPN rates give different answers. The Razzball leg and the fidelity
+pulse must then hold exactly the players the bake holds (JEG-611), also when there is nothing to compare with.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(REPO), str(REPO / "pipelines"), str(REPO / "pipelines" / "lib"), str(REPO / "tests")]
+
+import bake_players  # noqa: E402
+import build_razzball_ddf_leg as leg  # noqa: E402
+import fidelity_pulse  # noqa: E402
+from test_jeg1830_source_basis import SCORINGS, bake_rows  # noqa: E402
+
+PULSE = fidelity_pulse.projection_module("razzball")
+
+
+def player(name, espn, espn_18, cbs, razzball):
+    """espn, espn_18, cbs: (points, receptions, games he is projected in). The team plays 11 games through Week 17 and
+    12 through Week 18; ESPN's published rate is over the 11, CBS's over the 12."""
+    return {"name": name, "espn": espn, "espn_18": espn_18, "cbs": cbs, "razzball": (razzball,) * 3}
+
+
+NONE = (0.0, 0, 0)
+RELEASED, NEWLY_HELD, HELD, WEEK_18_ONLY, NOTHING, CBS_ONLY, FLOOR = range(1, 8)
+PLAYERS = {
+    # ESPN 88 / 11 = 8 published, 100 / 5 = 20 per game played; CBS 5. The line is 3.9, and was 7.5.
+    RELEASED: player("Misses Games", (88.0, 0, 4), (100.0, 0, 5), (60.0, 0, 6), 5.0),
+    HELD: player("Low Either Way", (88.0, 0, 4), (100.0, 0, 5), (60.0, 0, 6), 3.0),
+    # ESPN 10 published, 111 / 12 = 9.25 with a poor Week 18. The line is 6, and was 5.55.
+    NEWLY_HELD: player("Poor Week 18", (110.0, 0, 11), (111.0, 0, 12), None, 5.8),
+    # ESPN publishes no rate for the next three. The first was compared with his Week 18 alone (20).
+    WEEK_18_ONLY: player("Back In Week 18", NONE, (20.0, 0, 1), None, 5.0),
+    NOTHING: player("No Other Number", NONE, NONE, None, 5.0),
+    CBS_ONLY: player("Only On CBS", NONE, NONE, (120.0, 0, 12), 5.0),
+    # The mean, 2.9, is under the 3-point floor.
+    FLOOR: player("Fringe", (31.9, 0, 11), (31.9, 0, 11), None, 0.1),
+}
+WANT = {HELD, NEWLY_HELD, CBS_ONLY}
+
+
+def razzball_row(key):
+    rate = PLAYERS[key]["razzball"][0]
+    return {"player_key": key, "player_name": PLAYERS[key]["name"], "player_norm": PLAYERS[key]["name"].lower(),
+            "pos": "WR", "team": "BUF",
+            **dict.fromkeys([*leg.SCORING_PG.values(), *PULSE.GUARD_SCORINGS.values()], rate)}
+
+
+class HoldReadsThePublishedRate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = bake_rows(PLAYERS)
+
+    def reason(self, key, espn):
+        rates = dict(zip(SCORINGS, PLAYERS[key]["razzball"]))
+        return bake_players.razzball_outlier_reason(rates, espn, self.rows[key].get("cbsros_ppg"))
+
+    def test_the_two_espn_rates_differ_here(self):
+        """Without this the tests below would pass on either rate."""
+        played = {k: dict.fromkeys(SCORINGS, PLAYERS[k]["espn_18"][0] / PLAYERS[k]["espn_18"][2])
+                  for k in (RELEASED, NEWLY_HELD, WEEK_18_ONLY)}
+        self.assertEqual({RELEASED: 8.0, NEWLY_HELD: 10.0}, {k: self.rows[k]["espn_ppg"]["ppr"] for k in (RELEASED, NEWLY_HELD)})
+        self.assertEqual({RELEASED: True, NEWLY_HELD: False, WEEK_18_ONLY: True},
+                         {k: bool(self.reason(k, espn)) for k, espn in played.items()})
+
+    def test_the_bake_holds_against_the_published_rate(self):
+        self.assertEqual(WANT, {k for k in PLAYERS if self.rows[k].get("rz_held")})
+        self.assertIn("46% of the ESPN/CBS mean 6.5", self.rows[HELD]["rz_held"])
+        self.assertIn("58% of the ESPN/CBS mean 10.0", self.rows[NEWLY_HELD]["rz_held"])
+        self.assertIn("50% of the ESPN/CBS mean 10.0", self.rows[CBS_ONLY]["rz_held"])   # ESPN is no 0 in the mean
+
+    def test_held_is_dropped_and_the_rest_keep_their_own_number(self):
+        for k in PLAYERS:
+            own = None if k in WANT else dict(zip(SCORINGS, PLAYERS[k]["razzball"]))
+            self.assertEqual(own, self.rows[k].get("rz_ppg"), PLAYERS[k]["name"])
+
+    def test_the_leg_and_the_pulse_give_the_bakes_reasons(self):
+        want = {k: self.rows[k]["rz_held"] for k in WANT}
+        stored = [razzball_row(k) for k in PLAYERS]
+        self.assertEqual(want, {r["player_key"]: why for r in stored
+                                if (why := leg.hold_reason(r, self.rows[r["player_key"]]))})
+        self.assertEqual(want, PULSE.chart_drops(stored, refs=self.rows))
+
+    def test_the_leg_prices_everyone_the_bake_does_not_hold(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = {"snapshot": {"vintage_date": "2026-10-14", "rows": [razzball_row(k) for k in PLAYERS], "row_count": len(PLAYERS)},
+                     "fixture": {"player_keys": {p["name"].lower(): k for k, p in PLAYERS.items()}},
+                     "players": {"players": list(self.rows.values())}}
+            paths = {}
+            for name, doc in files.items():
+                paths[name] = Path(d) / f"{name}.json"
+                paths[name].write_text(json.dumps(doc), encoding="utf-8")
+            resolved, review, _, _ = leg.load_razzball_lists(paths["snapshot"], "ppr", paths["fixture"], paths["players"])
+        self.assertEqual(WANT, {r["player_key"] for r in review if r["reason"] == "rz_held"})
+        self.assertEqual(set(PLAYERS) - WANT, {r["player_key"] for r in resolved["WR"]})
+
+    def test_nothing_to_compare_with_is_never_a_hold(self):
+        """Irving and Osborn on 2026-12-29: Razzball has a number, ESPN and CBS have none."""
+        row = self.rows[NOTHING]
+        self.assertEqual((None, None), (row.get("espn_ppg"), row.get("cbsros_ppg")))
+        for ref in (row, {}, {"espn_ppg": None, "cbsros_ppg": None}, {"espn_ppg": dict.fromkeys(SCORINGS, 0.0)}):
+            self.assertIsNone(self.reason(NOTHING, bake_players.hold_espn_ppg(ref)))
+            self.assertIsNone(leg.hold_reason(razzball_row(NOTHING), ref))
+            self.assertEqual({}, PULSE.chart_drops([razzball_row(NOTHING)], refs={NOTHING: ref}))
+
+    def test_a_row_baked_before_the_change_is_read_with_its_own_rate(self):
+        """Until the first rebuild, the leg and the pulse must agree with the players.json they read."""
+        before = {**self.rows[RELEASED], "espn_hold_ppg": dict.fromkeys(SCORINGS, 20.0)}
+        self.assertNotIn("espn_hold_ppg", self.rows[RELEASED])
+        self.assertIn("40% of the ESPN/CBS mean 12.5", leg.hold_reason(razzball_row(RELEASED), before))
+        self.assertEqual({RELEASED}, set(PULSE.chart_drops([razzball_row(RELEASED)], refs={RELEASED: before})))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2289,8 +2289,8 @@ def live_chart_drops(mod, rows: list[dict], site_doc: dict, ident: Identity | No
     for section in mod.GUARD_REFERENCES:
         if (site_section(site_doc, section).get("validationHold") or {}).get("restored_from"):
             return None
-        # JEG-2109: the guard compares with ESPN through Week 18, which a chart whose average ends at Week 17
-        # prints as hold_native. An older chart's native is that rate.
+        # JEG-2098: the guard compares with the published rate, the section's native. A chart built from 2026-12-24
+        # until then was held against another ESPN rate and prints it as hold_native.
         grains[section] = projection_chart_grains(site_doc, section, ident, field="hold_native")[0]
         if not grains[section]:
             return None
