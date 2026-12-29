@@ -15,7 +15,7 @@
   function create(host) {
     var C = root.DraftCore, E = root.DraftEngine, So = root.DraftSold, DC = root.DraftCard, doc = root.document;
     var app = host.app, esc = host.esc, player = host.player;
-    var form, msg = null, gone = null; // gone: {pick, at}, the sale just deleted, for Undo
+    var form, msg = null, wrong = null, gone = null; // wrong: why the entry row was refused; gone: {pick, at}, the sale just deleted, for Undo
     var unsaved = false, pressing = false, asking = null;
 
     function $(id) { return doc.getElementById(id); }
@@ -24,7 +24,7 @@
     function reset() {
       var at = doc.activeElement;
       form = { key: null, team: null, price: "", keeper: false };
-      msg = gone = asking = null; unsaved = false;
+      msg = wrong = gone = asking = null; unsaved = false;
       if ($("del") && $("del").open) $("del").close();
       if (at && at.closest && at.closest("#drafted")) { app.drawing = true; at.blur(); app.drawing = false; }
     }
@@ -72,7 +72,7 @@
 
     // ---- changes
     // A refusal the user has not seen yet stays up through the click that caused it.
-    function clearNotes() { if (!unsaved) msg = null; gone = null; }
+    function clearNotes() { if (!unsaved) msg = null; wrong = gone = null; }
     function save(focusId) { unsaved = false; host.commit(); focus(focusId); }
     function focus(id) { if (id && $(id)) DC.focusQuietly($(id)); }
     // A row the filters now hide would just vanish, so say where it went.
@@ -111,11 +111,11 @@
     function add() {
       clearNotes();
       var key = pending(), price;
-      var stop = function (text, id) { msg = text; host.render(); focus(id); };
+      var stop = function (text, id) { wrong = text; host.render(); focus(id); };
       if (!key) return stop("Pick a player.", "add-pl");
       if (form.team == null) return stop("Pick his team.", "add-tm");
       price = readPrice(form.price);
-      if (price === null) return stop(msg, "add-price");
+      if (price === null) { var text = msg; msg = null; return stop(text, "add-price"); }
       var why = refusal(room(-1), key, form.team, price, form.keeper);
       if (why) return stop(why, "add-price");
       var team = form.team;
@@ -211,6 +211,7 @@
         '<div class="f"><label for="add-tm">Team</label>' + combo("add-tm", "add-tm", form.team == null ? "" : teamName(form.team), 'placeholder="Team"') + "</div>" +
         '<div class="f money"><label for="add-price">Price</label><input type="text" id="add-price" inputmode="' + (root.innerWidth < 900 ? "numeric" : "text") + '" autocomplete="off" value="' + esc(form.price) + '"></div>' +
         '<button type="button" class="primary save" id="add-save">' + (form.keeper ? "Add keeper" : "Add player") + "</button></div>" +
+        (wrong ? '<p class="warn small" id="add-wrong" role="status">' + esc(wrong) + "</p>" : "") +
         '<p class="hint"><kbd>Enter</kbd> or <kbd>Tab</kbd> picks the name and moves on. <kbd>Enter</kbd> on the price saves. <kbd>K</kbd> on a price marks keepers, and the team then stays filled. ' +
         "In the list, <kbd>\u2191</kbd> <kbd>\u2193</kbd> move between prices.</p></div>";
     }
@@ -312,7 +313,7 @@
     }
 
     // Leaving the screen: a refusal nobody saw goes with them to the board.
-    function leave() { if (unsaved && msg) app.toast = msg; msg = gone = null; }
+    function leave() { if (unsaved && msg) app.toast = msg; msg = wrong = gone = null; }
 
     return { html: html, fields: fields, bind: bind, reset: reset, leave: leave };
   }

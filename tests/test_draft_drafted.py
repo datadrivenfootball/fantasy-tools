@@ -59,7 +59,8 @@ class DraftedPage(unittest.TestCase):
         return page.evaluate("document.activeElement.id")
 
     def note(self, page):
-        return page.inner_text(".dmsg span") if page.locator(".dmsg").count() else ""
+        at = page.locator("#add-wrong, .dmsg span")
+        return at.first.inner_text() if at.count() else ""
 
     def type_over(self, page, selector, text, key="Enter"):
         page.click(selector)
@@ -352,6 +353,12 @@ class DraftedPage(unittest.TestCase):
         self.assertEqual([p[0] for p in self.picks(page)], [KEY["RB Player 01"], KEY["WR Player 01"], KEY["TE Player 01"]])
 
     # ------------------------------------------------------------------ as drawn
+    def test_a_refusal_shows_beside_the_entry_row_on_a_phone(self):
+        page = self.drafted(width=320, height=700)
+        page.click("#add-save")
+        self.assertEqual(self.note(page), "Pick a player.")
+        self.assertLess(page.locator("#add-wrong").bounding_box()["y"], 500)
+
     def test_nothing_past_the_edge_or_on_top_of_a_neighbour(self):
         for w, h in ((1300, 900), (1040, 800), (768, 900), (390, 844), (320, 700)):
             page = self.drafted(SALES + [["TE Player 01", 3, 5, 2]], width=w, height=h)
