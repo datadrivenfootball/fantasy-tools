@@ -1,5 +1,6 @@
 // DDF draft tool: JEG-2291 auction board card redesign.
-// Pure verdict function + (i) explainer button infrastructure.
+// The price bar, the rivals picture, the two type-to-find fields and the (i)
+// explainers. No pricing here: every number comes in from draft-app.js.
 // Loaded before draft-app.js; exposes window.DraftCard.
 (function (root) {
   "use strict";
@@ -9,7 +10,7 @@
     max:      ["Your max", "The most you would pay if he starts for you: our price for him now, rounded down, and never more than you can afford or need to beat the richest rival. When Bid to is lower, go by Bid to."],
     buy:      ["Bid to", "Your limit. The most he is worth to your team right now, given our value for him, your open spots and your money. Stop bidding here."],
     clr:      ["Should sell", "Where we expect bidding to end, based on each team\u2019s needs and remaining money. It is about $1 over what the second-keenest rival should pay."],
-    rivals:   ["Rivals who need him", "Teams with an open starting spot he fits. The bar shows how many of them can still pay at each price. Darker means more teams."],
+    rivals:   ["Rivals still in", "Each line is a rival with a roster spot and money for him, on the same dollar scale as the bar above. Green has an open starting spot he fits. Gold could only put him on the bench. The number under a price is how many of them can still pay it."],
     push:     ["Push rivals to", "How high to bid on a player you don\u2019t want, so a rival pays more. Stop here, because any higher and you could be stuck with him."],
     ours:     ["Ours", "Our own price for him, from DDF value, adjusted for the money you have left. When it is above Consensus, the room may let him go for less than he is worth."],
     consensus: ["Consensus", "What expert rankings say he is worth in dollars for your league. Use it to guess where bidding will end."],
@@ -42,22 +43,166 @@
     return "pass";
   }
 
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
   // Returns HTML for an (i) explainer button.
   function iBtn(key) {
     var label = TEXTS[key] ? TEXTS[key][0] : key;
-    return '<button type="button" class="i" data-info="' + key +
-      '" aria-expanded="false" aria-label="About ' + label +
-      '" aria-describedby="info-sr-' + key + '">i</button>';
+    return '<button type="button" class="i" data-info="' + key + '" aria-expanded="false" aria-label="What ' + label + ' means">i</button>';
   }
 
-  // Hidden <span> elements for screen readers (aria-describedby targets).
-  function srTexts() {
+  // ---- The card's two pictures (mockup v21), on one dollar scale ----
+  // limit: Bid to. sell: Should sell, whole dollars, or null when no rival can
+  // bid. x(dollars) is the place on the scale, in percent of the width.
+  function priceBar(limit, sell) {
+    var prices = [{ id: "buy", label: "Bid to", val: limit }];
+    if (sell != null) prices.unshift({ id: "clr", label: "Should sell", val: sell });
+    prices.sort(function (a, b) { return a.val - b.val; }); // equal prices: Bid to stays last
+    var lo = prices[0].val, hi = prices[prices.length - 1].val, span = Math.max(hi - lo, 4);
+    var min = lo - span * 0.14, max = hi + span * 0.16;
+    return { limit: limit, sell: sell, prices: prices, x: function (n) { return Math.max(0, (n - min) / (max - min) * 100); } };
+  }
+  function pc(n) { return n.toFixed(2) + "%"; }
+
+  function priceBarHtml(bar) {
+    var x = bar.x, first = bar.sell == null ? bar.limit : Math.min(bar.sell, bar.limit);
+    return '<div class="dbar" role="group" aria-label="' + bar.prices.map(function (p) { return p.label + " $" + p.val; }).join(", ") + '">' +
+      '<div class="track"><i class="g" style="width:' + pc(x(first)) + '"></i><i class="h" style="width:' + pc(x(bar.limit) - x(first)) + '"></i></div>' +
+      bar.prices.map(function (p, n) {
+        return '<span class="ln ' + p.id + '" style="left:' + pc(x(p.val)) + '"></span>' +
+          '<span class="dl ' + p.id + (n ? " below" : " above") + '" style="--x:' + pc(x(p.val)) + '"><span>' + p.label + " " + iBtn(p.id) + "</span><b>$" + p.val + "</b></span>";
+      }).join("") + "</div>";
+  }
+
+  // The same two prices as a plan, lowest first.
+  function stepsHtml(bar) {
+    if (bar.limit < 1) return "";
     var h = "";
-    Object.keys(TEXTS).forEach(function (key) {
-      h += '<span id="info-sr-' + key + '" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">' +
-        TEXTS[key][1] + "</span>";
+    if (bar.sell != null && bar.sell < bar.limit) h += "<li><b>$" + bar.sell + "</b><span>Bidding should end about here.</span></li>";
+    h += "<li><b>$" + bar.limit + "</b><span>Stop here. " + (bar.sell != null && bar.sell > bar.limit ? "Let a rival have him." : "He isn't worth more to you.") + "</span></li>";
+    return '<ol class="stp" aria-label="How to bid">' + h + "</ol>";
+  }
+
+  // rivals: [{name, max: max bid, starts: he fits an open starting spot}], every
+  // rival with a spot and the money for him (DraftEngine.opponentModel).
+  function rivalsHtml(bar, rivals) {
+    var b = bar.limit, past = rivals.filter(function (r) { return r.max > b; }).sort(function (a, c) { return c.max - a.max; });
+    var names = past.map(function (r) { return r.name; }), n = past.length;
+    var who = n > 1 ? names.slice(0, -1).join(", ") + " and " + names[n - 1] : names[0];
+    var act = b < 1 ? " can bid on him." : " can go past your $" + b + ".";
+    var head = (!n ? "No rival" : n > 3 ? n + " rivals" : (n === 1 ? "Only " : "") + who) + act;
+    var h = '<div class="ctx"><h3 class="cs">' + esc(head) + " " + iBtn("rivals") + "</h3>";
+    // Nobody runs out on this scale: lines of equal length would say nothing.
+    if (rivals.length > 3 && n === rivals.length) {
+      return h + '<p class="cn">' + (b < 1 ? "" : "None of them runs out of money before that. ") +
+        (bar.sell > b ? "Expect one of them to take him near $" + bar.sell + "." : "Bidding should still end near $" + bar.sell + ".") + "</p></div>";
+    }
+    if (!rivals.length) return h + '<p class="cn">None of them has both a roster spot and the money for him.</p></div>';
+    var at = [];
+    bar.prices.forEach(function (p) {
+      if (at.some(function (a) { return a.val === p.val; })) return;
+      at.push({ val: p.val, x: bar.x(p.val), limit: p.val === b, n: rivals.filter(function (r) { return r.max >= p.val; }).length });
     });
-    return h;
+    if (at.length > 1 && at[1].x - at[0].x < 6) at = at.filter(function (a) { return a.limit; }); // the two numbers would touch
+    var lines = rivals.slice().sort(function (a, c) { return a.max - c.max || a.starts - c.starts; });
+    var some = function (starts) { return lines.some(function (r) { return r.starts === starts; }); };
+    return h + '<div class="cr" role="img" aria-label="' + at.map(function (a) { return a.n + " can pay $" + a.val; }).join(", ") + '">' +
+      lines.map(function (r) { return '<i class="' + (r.starts ? "s" : "k") + '" style="width:' + pc(Math.min(100, bar.x(r.max))) + '"></i>'; }).join("") +
+      '<span class="ln buy" style="left:' + pc(bar.x(b)) + '"></span></div>' +
+      '<div class="cx" aria-hidden="true">' + at.map(function (a) { return "<span" + (a.limit ? ' class="b"' : "") + ' style="left:' + pc(a.x) + '">' + a.n + "</span>"; }).join("") + "</div>" +
+      '<p class="cn ck">' + (some(true) ? '<span><i class="s"></i>Would start him</span>' : "") + (some(false) ? '<span><i class="k"></i>Bench spot only</span>' : "") +
+      "<span>Each line ends where a rival's money runs out.</span></p></div>";
+  }
+
+  // ---- Type-to-find fields ----
+  // fields: {inputId: {items(query) -> [{value, name, note, dim, gone}],
+  // pick(value), leave(input)}}. The list is added when its field gets focus or
+  // text and removed when it loses either, so a redraw never opens one.
+  function initFields(doc, fields) {
+    var open = null; // {el, list, items, at}
+
+    function close() {
+      if (!open) return; // also when a redraw already dropped the list with its field
+      open.list.remove();
+      open.el.setAttribute("aria-expanded", "false");
+      open.el.removeAttribute("aria-activedescendant");
+      open.el.removeAttribute("aria-controls");
+      open = null;
+    }
+    function paint() {
+      var id = open.list.id;
+      open.list.innerHTML = open.items.length ? open.items.map(function (o, n) {
+        return '<li role="option" id="' + id + "-" + n + '" data-n="' + n + '" aria-selected="' + (n === open.at) + '"' +
+          (o.gone ? ' class="nom-drafted" aria-disabled="true"' : o.dim ? ' class="dim"' : "") + "><b>" + esc(o.name) + "</b><small>" + esc(o.note) + "</small></li>";
+      }).join("") : '<li aria-disabled="true"><small>No match</small></li>';
+      if (open.at < 0) open.el.removeAttribute("aria-activedescendant");
+      else {
+        open.el.setAttribute("aria-activedescendant", id + "-" + open.at);
+        var li = open.list.children[open.at], list = open.list;
+        if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight;
+        else if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop;
+      }
+    }
+    function show(el, query) {
+      close();
+      var items = fields[el.id].items(query.trim().toLowerCase()), list = doc.createElement("ul");
+      list.className = "ac-list"; list.id = el.id + "-list"; list.setAttribute("role", "listbox");
+      open = { el: el, list: list, items: items, at: items.length && !items[0].gone ? 0 : -1 };
+      paint();
+      el.parentNode.appendChild(list);
+      el.setAttribute("aria-expanded", "true");
+      el.setAttribute("aria-controls", list.id);
+    }
+    function pick(n) {
+      var o = open.items[n], field = fields[open.el.id];
+      if (!o || o.gone) return;
+      close();
+      field.pick(o.value);
+    }
+
+    doc.addEventListener("focusin", function (e) {
+      if (fields[e.target.id]) { e.target.select(); show(e.target, ""); } else close();
+    });
+    doc.addEventListener("focusout", function (e) {
+      var el = e.target;
+      if (!fields[el.id]) return;
+      // After this turn: a redraw also takes the focus, from a field that is then gone.
+      root.setTimeout(function () {
+        if (!el.isConnected || doc.activeElement === el) return;
+        if (open && open.el === el) close();
+        fields[el.id].leave(el);
+      }, 0);
+    });
+    doc.addEventListener("input", function (e) { if (fields[e.target.id]) show(e.target, e.target.value); });
+    doc.addEventListener("pointerdown", function (e) { // keep the focus in the field while its list is tapped
+      if (open && open.list.contains(e.target)) e.preventDefault();
+    });
+    doc.addEventListener("mousedown", function (e) {
+      if (open && open.list.contains(e.target)) e.preventDefault();
+    });
+    doc.addEventListener("click", function (e) {
+      if (open && open.list.contains(e.target)) { var li = e.target.closest("[data-n]"); if (li) pick(Number(li.getAttribute("data-n"))); }
+      else if (fields[e.target.id] && !open) show(e.target, "");
+    });
+    doc.addEventListener("keydown", function (e) {
+      var el = e.target;
+      if (!fields[el.id]) return;
+      if (e.key === "Escape") { e.preventDefault(); if (open) close(); else el.blur(); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!open) return show(el, "");
+        var live = open.items.filter(function (o) { return !o.gone; }).length;
+        if (live) { open.at = (open.at + (e.key === "ArrowDown" ? 1 : -1) + live) % live; paint(); }
+        return;
+      }
+      if (!open || open.at < 0) return;
+      var typed = el.value.trim() && el.value !== el.defaultValue;
+      if (e.key === "Enter" && !e.repeat || e.key === "Tab" && !e.shiftKey && typed) { e.preventDefault(); pick(open.at); }
+    });
   }
 
   // Initializes the floating (i) popup. Called once after DOM ready.
@@ -67,12 +212,6 @@
     if (!pop) return;
     var openBtn = null;
 
-    function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-      });
-    }
-
     function show(btn) {
       if (openBtn && openBtn !== btn) hide();
       var key = btn.getAttribute("data-info");
@@ -80,6 +219,7 @@
       if (!t) return;
       openBtn = btn;
       btn.setAttribute("aria-expanded", "true");
+      btn.setAttribute("aria-describedby", "pop");
       pop.innerHTML = "<b>" + esc(t[0]) + "</b> " + esc(t[1]);
       pop.hidden = false;
       var r = btn.getBoundingClientRect();
@@ -94,7 +234,7 @@
     }
 
     function hide() {
-      if (openBtn) openBtn.setAttribute("aria-expanded", "false");
+      if (openBtn) { openBtn.setAttribute("aria-expanded", "false"); openBtn.removeAttribute("aria-describedby"); }
       openBtn = null;
       pop.hidden = true;
     }
@@ -129,8 +269,12 @@
   root.DraftCard = {
     boardVerdict: boardVerdict,
     iBtn: iBtn,
-    srTexts: srTexts,
+    priceBar: priceBar,
+    priceBarHtml: priceBarHtml,
+    stepsHtml: stepsHtml,
+    rivalsHtml: rivalsHtml,
     initInfoPop: initInfoPop,
+    initFields: initFields,
     TEXTS: TEXTS
   };
 

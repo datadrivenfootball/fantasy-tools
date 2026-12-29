@@ -541,10 +541,11 @@ class DraftPage(unittest.TestCase):
         self.assertIsNone(page.query_selector("#refusal-reason"))
 
     def test_stale_banner_fits_390_and_guard_fails_on_old_css(self):
-        """JEG-1838: .warn's 13px font overrode .tag's 11px and pushed the stale banner 14px past 390px."""
+        """JEG-1838: .warn's 13px font overrode .tag's 11px and pushed the stale banner 14px past 390px.
+        Measured at 375 since JEG-2291: the page margins on a phone are 12px narrower in all, so 390 has room to spare."""
         probe = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
         stale = preview_script(hours_after_pull=50)
-        page = self.open(script=stale, width=390)
+        page = self.open(script=stale, width=375)
         for key, banner in (("b", "#stale"), ("v", "#v-stale")):
             page.keyboard.press(key)
             self.assertTrue(page.is_visible(banner), banner)
@@ -552,7 +553,7 @@ class DraftPage(unittest.TestCase):
         css = (ROOT / "app" / "draft" / "draft.css").read_text(encoding="utf-8")
         fixed = ".tag.warn{font-size:11px}"
         self.assertIn(fixed, css, "stale mutation anchor")
-        old = self.open(script=stale, width=390, routes={
+        old = self.open(script=stale, width=375, routes={
             "**/draft.css*": lambda route: route.fulfill(status=200, content_type="text/css", body=css.replace(fixed, ""))})
         over = []
         for key in ("b", "v"):
@@ -567,15 +568,12 @@ class DraftPage(unittest.TestCase):
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             self.assertLessEqual(over, 0, key)
         page.keyboard.press("b")
-        # JEG-2291 card v7: Save sale button in .sold-actions; undo button also in .sold-actions
-        page.keyboard.press("ArrowDown")  # select a player so the card renders with sold-actions
-        sold_acts = page.evaluate("() => [...document.querySelectorAll('#block .sold-actions button[data-act]')].map(b => b.getAttribute('data-act'))")
-        self.assertIn("save-sale", sold_acts)
-        self.assertIn("undo", sold_acts)
-        # Record a sale via API and undo it to verify those buttons work
+        # JEG-2291: the card saves a sale; Undo sits with the last sale under it
+        page.keyboard.press("ArrowDown")
+        self.assertTrue(page.is_visible("#block [data-act=save-sale]"))
         page.evaluate("() => { DraftApp.setBid('10'); DraftApp.sell(DraftApp.app.state.me); }")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 1)
-        page.keyboard.press("u")
+        page.click("button[data-act=undo]")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
 
     # ------------------------------------------------------------------ JEG-2207

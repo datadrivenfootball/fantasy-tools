@@ -9,10 +9,12 @@ Gates covered:
 6. Nominate from board row button sets app.sel.
 7. "Up now" header shows on every tab when a player is selected.
 8. Whole dollars: every price in block is an integer.
-9. Rivals bar: correct counts on a small made-up room including full roster, FLEX-only need,
-   and a rival whose max bid equals the price.
+9. Rivals: one line per rival who can roster him, as long as his max bid on the price bar's scale; full roster
+   left out, FLEX-only counts as a starter, bench-only gold, and a rival whose max bid equals the limit.
 10. Verdict line: "want", "only want", "don't want" cases.
 11. Reason line: starts at pos, fills flex, bench (WR), full roster, superflex.
+13. The page as drawn (faults found in review, 2026-12-29): no list opens by itself, one row for the sale, Save on the
+    first screen, nothing past the edge on a phone, a plain card, his name once, and no untested price.
 12. (i) explainer buttons present, open popup, Escape closes, no board shortcuts, 320px fits.
 """
 from __future__ import annotations
@@ -63,8 +65,8 @@ class NewCardPage(unittest.TestCase):
         cls._pwcm.__exit__(None, None, None)
         cls._server.__exit__(None, None, None)
 
-    def open(self, script=None, width=1280):
-        ctx = self.browser.new_context(viewport={"width": width, "height": 900})
+    def open(self, script=None, width=1280, height=900):
+        ctx = self.browser.new_context(viewport={"width": width, "height": height})
         self.addCleanup(ctx.close)
         page = ctx.new_page()
         self.errors = []
@@ -200,104 +202,199 @@ class NewCardPage(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     # ------------------------------------------------------------------ 9
-    def test_rivals_bar_counts(self):
-        """Rivals bar shows correct counts: full-roster rival excluded, FLEX-only included, equal-bid at boundary."""
-        WORKED = json.loads(
-            (ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text()
-        )["auction"]
-        ids = ["A", "B", "C", "D"]
-        pos_map, ours_map, market_map, source_map, players_map = {}, {}, {}, {}, {}
-        for k, p in WORKED["players"].items():
-            pos_map[k] = p["pos"]
-            ours_map[k] = p["ours"]
-            market_map[k] = p["market"]
-            source_map[k] = "proj"
-            players_map[k] = {"key": k, "name": k, "pos": p["pos"], "team": ""}
-        for s in WORKED["sold"]:
-            pos_map[s["key"]] = s["pos"]
-            players_map[s["key"]] = {"key": s["key"], "name": s["key"], "pos": s["pos"], "team": ""}
-        # Set up a 4-team league:
-        # Team A (us, me=0): 1 open RB slot, $20 left
-        # Team B: 1 open RB slot (FLEX only), $12 left  -> needs him via FLEX
-        # Team C: 1 open RB slot, $10 left               -> needs him, can pay up to $10
-        # Team D: 0 open slots (full roster), $15 left   -> does NOT need him
-        base_slots = {k: 0 for k in ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"]}
-        league = {
-            "name": "Rivals test", "budget": 20, "minBid": 1,
-            "teams": [{"name": n, "budget": 20} for n in ids],
-            "slots": {**base_slots, "RB": 1, "BN": 2},
-            "scoring": {
-                "pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
-                "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
-        }
-        # Find an available RB key to test with
-        rb_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "RB"]
-        self.assertGreater(len(rb_keys), 0, "need an available RB in worked example")
-        target_key = rb_keys[0]
+    ROOM_SLOTS = {"QB": 0, "RB": 1, "WR": 1, "TE": 0, "FLEX": 1, "SUPERFLEX": 0, "K": 0, "DST": 0, "BN": 2}
 
-        # Build picks that give each team a roster state:
-        # Team D (index 3): fill all slots (RB + 2 BN) = 3 slots each at $1
-        # We'll just use 3 different available players for team D
-        fill_keys = [k for k in rb_keys if k != target_key][:2] + \
-                    [k for k in WORKED["players"] if WORKED["players"][k]["pos"] == "WR"][:1]
-        picks = []
-        for fk in fill_keys[:3]:
-            if fk not in players_map:
-                players_map[fk] = {"key": fk, "name": fk, "pos": WORKED["players"].get(fk, {}).get("pos", "RB"), "team": ""}
-                pos_map[fk] = WORKED["players"].get(fk, {}).get("pos", "RB")
-                ours_map[fk] = 5
-                market_map[fk] = 5
-                source_map[fk] = "proj"
-            picks.append([fk, 3, 1])  # team D (index 3) buys each
-        # Team B needs FLEX (not direct RB slot)
-        league_b = {**base_slots, "FLEX": 1, "BN": 2}  # Team B: FLEX only, no direct RB slot
-        # Actually we can't set per-team slots in the league object easily; use a simple league
-        # and just rely on the standard FLEX logic from rivalSlot. Set league to have both RB and FLEX.
-        simple_slots = {**base_slots, "RB": 1, "FLEX": 1, "BN": 2}
-        league["slots"] = simple_slots
-        scoring = {"pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
-                   "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
-        model_obj = {
-            "league": {"teams": 4, "budget": 20, "minBid": 1, "slots": simple_slots,
-                       "scoring": scoring},
-            "players": players_map, "pos": pos_map,
-            "prices": {"ours": ours_map, "market": market_map, "source": source_map},
-            "values": {}, "tiers": {},
-            "order": list(WORKED["players"]) + [s["key"] for s in WORKED["sold"]],
-            "counts": {}
-        }
-        state_obj = {
-            "v": 1, "league": league, "me": 0, "ourFactor": "room", "overrides": {},
-            "picks": picks  # team D has 3 picks, filling its RB + 2 BN
-        }
-        script = "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (
-            json.dumps(model_obj), json.dumps(state_obj))
-        page = self.open(script=script)
-        page.evaluate("k => DraftApp.select(k)", target_key)
+    def room(self, max_bids, sales, **size):
+        """A room on the shared test players. max_bids: each team's max bid after its sales (ours first);
+        sales: [(player name, team)], $1 each. Five roster spots a team, so budget = max bid + 4."""
+        keys = {p["name"]: p["key"] for p in bundle()["players"]}
+        state = {"v": 1, "me": 0, "ourFactor": "room", "overrides": {}, "picks": [[keys[n], t, 1] for n, t in sales],
+                 "league": {"name": "Room", "budget": 200, "minBid": 1, "slots": self.ROOM_SLOTS,
+                            "teams": [{"name": "Team %s" % chr(65 + i), "budget": mb + 4} for i, mb in enumerate(max_bids)]}}
+        page = self.open(preview_script(", state: " + json.dumps(state)), **size)
+        page.evaluate("k => DraftApp.select(k)", keys["RB Player 10"])
+        return page
 
-        # The rivals bar (.ctx .cb) should be present in the block
-        page.wait_for_function("() => document.querySelector('#block .ctx')")
+    CARD_JS = """() => {
+      const a = DraftApp.app, q = s => document.querySelector('#block ' + s), all = s => [...document.querySelectorAll('#block ' + s)];
+      const model = DraftEngine.opponentModel(DraftCore.engineState(a.state, a.model, a.calc.derived), a.sel, {});
+      return { limit: a.calc.rows[a.sel].buyLimit, sell: model.clearing == null ? null : Math.round(model.clearing),
+        rivals: model.rivals.map(r => ({ team: r.id, max: r.maxBid, starts: r.need >= 1 })), maxBids: a.calc.board.maxBids,
+        head: q('.ctx h3').firstChild.textContent.trim(), picture: !!q('.cr'), width: q('.cr') ? q('.cr').clientWidth : 0,
+        lines: all('.cr i').map(i => ({ w: i.getBoundingClientRect().width, starts: i.className === 's' })),
+        counts: Object.fromEntries(all('.cx span').map(s => [s.style.left, Number(s.textContent)])),
+        marks: Object.fromEntries(all('.dbar .ln').map(l => [l.className.replace('ln ', ''), l.style.left])),
+        limitOnLines: q('.cr .ln') ? q('.cr .ln').style.left : null }; }"""
 
-        # The sentence should describe the rival situation
-        sentence = page.inner_text("#block .ctx .cs")
-        self.assertIsNotNone(sentence)
-        self.assertGreater(len(sentence), 5, "rivals sentence should be non-empty")
-        # Sentence should mention either "rival" or "No rival"
-        self.assertRegex(sentence.lower(), r"rival")
+    # B can only start him at FLEX, C has bench spots only, D is full, E and F are open.
+    ROOM_SALES = [("RB Player 20", 1), ("RB Player 21", 2), ("RB Player 22", 2), ("RB Player 23", 3), ("RB Player 24", 3),
+                  ("WR Player 30", 3), ("WR Player 31", 3), ("WR Player 32", 3)]
 
-        # The bar should have segments (.rc0, .rc1, .rc2, or .rc3)
-        seg_count = page.evaluate(
-            "() => document.querySelectorAll('#block .ctx .cb i').length"
-        )
-        self.assertGreater(seg_count, 0, "rivals bar should have at least one segment")
-
-        # Team D filled all slots (RB + FLEX + 2 BN = 4), so has 0 open starting slots.
-        # The rivals bar should NOT count team D as a "who needs him" rival.
-        # The sentence should not say 3 or more rivals (teams B, C, D) need him — only B and C do.
-        self.assertNotRegex(sentence, r"\b3\b.*rival", "full-roster team should not count as needing him")
-
+    def test_rival_lines_match_the_model(self):
+        # The limit does not depend on what these rivals can pay above it, so read it first, then seat them around it.
+        limit = self.room([150, 90, 90, 90, 90, 90], self.ROOM_SALES).evaluate(self.CARD_JS)["limit"]
+        self.assertGreater(limit, 12)
+        for _ in range(4):  # the room rate moves a little with the money in the room
+            page = self.room([150, limit - 3, limit, 90, limit + 40, limit - 6], self.ROOM_SALES)
+            got = page.evaluate(self.CARD_JS)
+            if got["limit"] == limit:
+                break
+            limit = got["limit"]
+        self.assertEqual(got["limit"], limit)
+        self.assertEqual({k: v for k, v in got["maxBids"].items() if k in "1245"},
+                         {"1": limit - 3, "2": limit, "4": limit + 40, "5": limit - 6})
+        # D's roster is full: four lines, and only C is gold.
+        self.assertEqual(sorted((r["team"], r["starts"]) for r in got["rivals"]), [(1, True), (2, False), (4, True), (5, True)])
+        self.assertEqual([x["starts"] for x in got["lines"]], [True, True, False, True])  # shortest first: F, B, C, E
+        # Same scale as the price bar, worked out here from the two prices.
+        lo, hi = sorted((limit, got["sell"]))
+        span = max(hi - lo, 4)
+        at = lambda n: min(1, max(0, (n - (lo - span * 0.14)) / (span * 1.30 if hi - lo >= 4 else (hi - lo) + span * 0.30)))
+        for line, mb in zip(got["lines"], sorted(r["max"] for r in got["rivals"])):
+            self.assertAlmostEqual(line["w"], max(3, at(mb) * got["width"]), delta=1.5, msg=str(mb))
+        self.assertEqual(got["limitOnLines"], got["marks"]["buy"])
+        # At the limit C can still pay but not go past it: two can pay it, one can beat it.
+        self.assertEqual(got["counts"][got["marks"]["buy"]], 2)
+        if got["marks"]["clr"] in got["counts"]:
+            self.assertEqual(got["counts"][got["marks"]["clr"]], sum(r["max"] >= got["sell"] for r in got["rivals"]))
+        self.assertEqual(got["head"], "Only Team E can go past your $%d." % limit)
         self.assertEqual(self.errors, [])
 
+    def test_rivals_who_can_all_go_past_the_limit_are_a_sentence(self):
+        page = self.room([150, 90, 90, 90, 90, 90], self.ROOM_SALES)
+        got = page.evaluate(self.CARD_JS)
+        self.assertEqual(got["head"], "4 rivals can go past your $%d." % got["limit"])
+        self.assertFalse(got["picture"])
+        self.assertIn("None of them runs out of money before that.", page.inner_text("#block .ctx"))
+        # three or fewer are named
+        page = self.room([150, 90, 1, 90, 90, 90], self.ROOM_SALES)
+        got = page.evaluate(self.CARD_JS)
+        self.assertRegex(got["head"], r"^Team \w, Team \w and Team \w can go past your \$%d\.$" % got["limit"])
+        self.assertEqual(len(got["lines"]), 4)
+        # nobody left with a spot
+        full = [("WR Player %d" % (40 + 4 * t + n), t) for t in range(1, 6) for n in range(4)] + [("RB Player %d" % (40 + t), t) for t in range(1, 6)]
+        page = self.room([150, 90, 90, 90, 90, 90], full)
+        got = page.evaluate(self.CARD_JS)
+        self.assertEqual((got["head"], got["lines"], got["sell"]), ("No rival can go past your $%d." % got["limit"], [], None))
+        self.assertEqual(self.errors, [])
+
+    # ----------------------------------------------------------------- 13
+    def mid_draft(self, **size):
+        page = self.open(**size)
+        page.evaluate("""() => { for (let i = 0; i < 24; i += 1) {
+          DraftApp.select(DraftApp.app.calc.derived.available[i % 3]); DraftApp.setBid(String(60 - 2 * i)); DraftApp.sell(i % 12); } }""")
+        page.evaluate("() => scrollTo(0, 0)")
+        return page
+
+    def test_no_list_opens_until_its_field_is_used(self):
+        page = self.mid_draft()
+        lists = lambda: page.evaluate("() => [...document.querySelectorAll('.ac-list')].filter(l => l.getClientRects().length).map(l => l.id)")
+        focus = lambda: page.evaluate("() => document.activeElement.id")
+        self.assertEqual(lists(), [])
+        page.click("#rows tr:nth-child(4) .nom-row-btn")      # from the table
+        self.assertEqual((lists(), focus() == "sold-tm"), ([], False))
+        page.click("#nominations [data-nom]:not([aria-pressed])")  # from Nominate next
+        self.assertEqual((lists(), focus() == "sold-tm"), ([], False))
+        page.fill("#nom-pl", "WR Player 2")                    # by typing
+        self.assertEqual(lists(), ["nom-pl-list"])
+        page.keyboard.press("Enter")
+        self.assertEqual((lists(), focus()), ([], "sold-price"))
+        page.click("#sold-tm")
+        self.assertEqual(lists(), ["sold-tm-list"])
+        page.click("#sold-price")
+        self.assertEqual(lists(), [])
+        self.assertEqual(self.errors, [])
+
+    def test_sale_recorded_from_the_card(self):
+        """Price, Enter, a few letters of the team, Enter; and Save never guesses a team."""
+        page = self.mid_draft()
+        picks = lambda: page.evaluate("DraftApp.app.state.picks")
+        page.click("#rows tr:nth-child(2) .nom-row-btn")
+        key, before = page.evaluate("DraftApp.app.sel"), len(picks())
+        page.keyboard.type("17")  # digits go to Sold for
+        self.assertEqual(page.input_value("#sold-price"), "17")
+        page.click("[data-act=save-sale]")
+        self.assertEqual(len(picks()), before)  # no team yet
+        self.assertIn("Pick the team", page.inner_text("#toast"))
+        page.click("#sold-price")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("document.activeElement.id"), "sold-tm")
+        name = page.evaluate("DraftApp.app.state.league.teams[4].name")
+        page.keyboard.type(name)
+        page.keyboard.press("Enter")
+        self.assertEqual(picks()[-1], [key, 4, 17])
+        # the same with the mouse: team typed in full, then Save
+        page.click("#rows tr:nth-child(3) .nom-row-btn")
+        key = page.evaluate("DraftApp.app.sel")
+        page.fill("#sold-price", "9")
+        page.fill("#sold-tm", name)
+        page.click("[data-act=save-sale]")
+        self.assertEqual(picks()[-1], [key, 4, 9])
+        page.click(".status.last [data-act=undo]")
+        self.assertEqual(len(picks()), before + 1)
+        self.assertEqual(self.errors, [])
+
+    def test_sale_a_team_cannot_afford_needs_a_second_save(self):
+        page = self.room([150, 9, 90, 90, 90, 90], self.ROOM_SALES)
+        n = page.evaluate("DraftApp.app.state.picks.length")
+        page.fill("#sold-price", "30")
+        page.click("#sold-tm")
+        page.click("#sold-tm-list li:has-text('Team B')")
+        self.assertIn("max bid", page.inner_text("#refusal-reason").lower())
+        self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), n)
+        page.click("[data-act=save-sale]")
+        self.assertEqual(page.evaluate("DraftApp.app.state.picks.at(-1).slice(1)"), [1, 30, True])
+
+    def test_save_is_on_the_first_screen_in_one_row(self):
+        for w, h in ((1300, 900), (1040, 800)):
+            for page in (self.mid_draft(width=w, height=h), self.room([150, 20, 20, 90, 60, 14], self.ROOM_SALES, width=w, height=h)):
+                page.evaluate("() => scrollTo(0, 0)")
+                box = page.evaluate("""() => ['#sold-price', '#sold-tm', '[data-act=save-sale]'].map(s => { const r = document.querySelector(s).getBoundingClientRect();
+                  return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; })""")
+                self.assertLessEqual(box[2]["bottom"], h, (w, h))
+                self.assertTrue(all(abs(b["bottom"] - box[0]["bottom"]) < 2 for b in box), box)
+                self.assertTrue(box[0]["right"] < box[1]["left"] and box[1]["right"] < box[2]["left"], box)
+
+    def test_nothing_past_the_edge_on_a_phone(self):
+        for w, h in ((390, 844), (320, 700)):
+            page = self.mid_draft(width=w, height=h)
+            for tab in ("b", "r", "z", "l", "v"):
+                page.keyboard.press(tab)
+                with self.subTest(width=w, tab=tab):
+                    self.assertLessEqual(page.evaluate("() => document.documentElement.scrollWidth"), w)
+                    out = page.evaluate("""(w) => [...document.querySelectorAll('header *, #block *')].filter(e => { const r = e.getBoundingClientRect();
+                      return r.width > 1 && (r.right > w + 0.5 || r.left < -0.5) && !e.closest('.ac-list'); }).map(e => e.id || e.className || e.textContent)""", w)
+                    self.assertEqual(out, [])
+                    tops = page.evaluate("() => [...document.querySelectorAll('nav.tabs button')].map(b => Math.round(b.getBoundingClientRect().top))")
+                    self.assertLessEqual(max(tops) - min(tops), 2, "tabs on one row")
+
+    def test_card_is_plain_and_names_him_once(self):
+        page = self.mid_draft()
+        look = page.evaluate("""() => { const b = document.querySelector('#block'), c = getComputedStyle(b), d = getComputedStyle(document.querySelector('.side .card'));
+          const name = DraftApp.app.model.players[DraftApp.app.sel].name;
+          return { same: [c.backgroundColor === d.backgroundColor, c.borderTopColor === d.borderTopColor, c.borderTopWidth === d.borderTopWidth],
+            field: document.querySelector('#nom-pl').value === name,
+            again: [...b.querySelectorAll('*')].filter(e => !e.children.length && e.textContent === name && e.getBoundingClientRect().width > 1).length }; }""")
+        self.assertEqual(look, {"same": [True, True, True], "field": True, "again": 0})
+
+    def test_only_two_prices_and_no_untested_ones(self):
+        """Opening, floor, squeeze and rivals-left prices are untested, so they stay off the card (Jeremy, 2026-12-29)."""
+        page = self.mid_draft()
+        for key in page.evaluate("() => DraftApp.app.calc.derived.available.slice(0, 60)"):
+            page.evaluate("k => DraftApp.select(k)", key)
+            text = page.inner_text("#block")
+            for word in ("open at", "open here", "floor", "squeeze", "rival left", "rivals left", "chance for value", "same dollar scale", "push", "walk-away"):
+                self.assertNotIn(word, text.lower())
+            labels = page.evaluate("() => [...document.querySelectorAll('#block .dl > span')].map(s => s.firstChild.textContent.trim()).sort()")
+            self.assertIn(labels, (["Bid to", "Should sell"], ["Bid to"]))
+            self.assertEqual(page.evaluate("() => document.querySelectorAll('#block .dbar .ln').length"), len(labels))
+
+    def test_header_follows_the_nomination(self):
+        page = self.mid_draft()
+        page.click("#rows tr:nth-child(5) .nom-row-btn")
+        name, limit = page.evaluate("() => [DraftApp.app.model.players[DraftApp.app.sel].name, DraftApp.app.calc.rows[DraftApp.app.sel].buyLimit]")
+        self.assertEqual(page.inner_text("#up-now-hdr"), "Up now: %s \u00b7 bid to $%d" % (name, limit))
+        self.assertEqual(page.inner_text("#pick-count"), "Pick 25 of 180")
 
     # ---------------------------------------------------------------- helpers
     def _open_with_state(self, picks, league_slots, me=0, budget=50):

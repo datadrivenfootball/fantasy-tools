@@ -610,7 +610,7 @@ class SnakeBoardPage(unittest.TestCase):
         before = self.state(page)
         for key in ("7", "+", "-", "Backspace", "w", "p", "m", "s", "a", "b", "o"):
             page.keyboard.press(key)
-        self.assertEqual((self.state(page), page.evaluate("DraftApp.app.bid"), page.evaluate("DraftApp.app.buyerMode")), (before, "", False))
+        self.assertEqual((self.state(page), page.evaluate("DraftApp.app.bid"), page.evaluate("DraftApp.app.buyer")), (before, "", None))
 
     def test_undo(self):
         page = self.open(state=snake_state())
