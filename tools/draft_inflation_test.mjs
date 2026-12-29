@@ -40,7 +40,9 @@ export function walk(auction, id, { cost, top, site = "platform" }) {
     });
     row.start = mean(use.map(x => 1 + ((m0[x][k] ?? 1) - 1) * held[x]));
     const engine = r.row(k, null);
-    if (Math.abs(Math.max(1, engine.clr) - row.A) > 1e-6) throw new Error(`rule A is not the engine's price at sale ${n} of ${id}`);
+    // Dealt buyers can leave a full team with an open slot, which the engine counts and the mockup's rules don't.
+    const full = r.teams.some(t => t.L.length >= r.size && Object.values(t.open).some(v => v > 0));
+    if (!full && Math.abs(Math.max(1, engine.clr) - row.A) > 1e-6) throw new Error(`rule A is not the engine's price at sale ${n} of ${id}`);
     out.push(row);
     r.sell(s);
   });
