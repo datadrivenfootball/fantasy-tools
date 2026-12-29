@@ -83,13 +83,18 @@ def build_tag() -> str:
     return ""
 
 
+_OPEN_MR = frozenset({"MR-13", "MR-14", "MR-20", "MR-21", "MR-22",
+                       "MR-24", "MR-25", "MR-26", "MR-27"})
+
+
 def math_review_items() -> list[dict]:
     path = ROOT / "docs" / "math-review-agenda.md"
     if not path.exists():
         return []
     items = []
     for m in re.finditer(r"^## (MR-\d+) - (.+)$", path.read_text(), re.M):
-        items.append({"id": m.group(1), "title": m.group(2).strip()})
+        if m.group(1) in _OPEN_MR:
+            items.append({"id": m.group(1), "title": m.group(2).strip()})
     return items
 
 

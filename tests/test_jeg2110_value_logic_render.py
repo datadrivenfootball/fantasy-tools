@@ -429,5 +429,68 @@ class ValueLogicStates(unittest.TestCase):
         self.assertNotRegex(everything, r"NaN|undefined|\b0 charts|\b0 ranked pairs|\(\s*\)")
 
 
+    # JEG-2110 Q2: Projections' own average row in the weights table (charts-split mode only).
+    @each_state
+    def test_projections_own_average_row_in_weights(self, state, data, read):
+        has_wp = not self.on_projections(state)
+        labels = [row[0] for row in read["weights"]]
+        if has_wp:
+            self.assertTrue(any("Projections' own average" in lab for lab in labels),
+                            f"state {state}: expected 'Projections' own average' row in weights table")
+        else:
+            self.assertFalse(any("Projections' own average" in lab for lab in labels),
+                             f"state {state}: unexpected 'Projections' own average' row in weights table")
+
+    # JEG-2110 Q3: DDF Value fallback text (no ticket numbers, correct new wording).
+    @each_state
+    def test_ddf_value_fallback_text(self, state, data, read):
+        step = read["steps"]["DDF Value"]
+        self.assertIn("fewer than two current trade charts, DDF Value is the average of the projections", step)
+        self.assertNotIn("JEG-2063", step)
+        self.assertNotIn("never a projection fallback", step)
+
+    # JEG-2110 Q4+Q5: Projection source step says ESPN/CBS/Razzball and 60% rule.
+    @each_state
+    def test_per_game_projection_step_descriptions(self, state, data, read):
+        for k in ("espn", "cbsros", "razzball"):
+            card_text = read["cards"][k]["text"]
+            self.assertIn("ESPN: the average of its weekly projections through Week 17", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("CBS: its rest-of-season total spread over all the games the team has left", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("Razzball: its own per-game number, which can include Week 18", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("under 60% of the average of the other projections", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("It is skipped, not counted as 0", card_text,
+                          f"state {state}, source {k}")
+
+    # JEG-2110 Q6: Fixed league pie step mentions DD and the dollar amount.
+    @each_state
+    def test_fixed_league_pie_step_mentions_dd(self, state, data, read):
+        pie_key = next((k for k in read["steps"] if k.startswith("Fixed league pie")), None)
+        self.assertIsNotNone(pie_key, f"state {state}: no Fixed league pie step found")
+        step = read["steps"][pie_key]
+        self.assertIn("Values are in DD: $200 per team, 2,400 in a 12-team league", step)
+
+
+class TestMathReviewItemsFilter(unittest.TestCase):
+    """JEG-2110 Q7: math_review_items() returns only the open items."""
+
+    _OPEN = frozenset({"MR-13", "MR-14", "MR-20", "MR-21", "MR-22",
+                       "MR-24", "MR-25", "MR-26", "MR-27"})
+    _CLOSED = frozenset({"MR-01", "MR-02", "MR-03", "MR-04", "MR-05",
+                         "MR-06", "MR-07", "MR-08", "MR-09", "MR-10",
+                         "MR-11", "MR-12", "MR-15", "MR-16", "MR-17",
+                         "MR-18", "MR-19", "MR-23"})
+
+    def test_only_open_items_returned(self):
+        items = bve.math_review_items()
+        ids = {item["id"] for item in items}
+        self.assertEqual(ids, self._OPEN)
+        for closed in self._CLOSED:
+            self.assertNotIn(closed, ids, f"{closed} should not appear in math_review_items()")
+
+
 if __name__ == "__main__":
     unittest.main()
