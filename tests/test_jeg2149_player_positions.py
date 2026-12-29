@@ -100,6 +100,36 @@ class OutOfDatePositions(unittest.TestCase):
         self.assertIn("::warning title=Player positions not checked", out)
         sb.patch.assert_not_called()
 
+    def test_incomplete_read_from_supabase_does_not_fail_the_refresh(self):
+        from http.client import IncompleteRead  # noqa: PLC0415
+        import sync_players_position as spp  # noqa: PLC0415
+        sb = mock.Mock()
+        sb.get_all.side_effect = IncompleteRead(b"")
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(sys.modules, {"sbclient": sb}):
+            (Path(tmp) / "base.json").write_text(json.dumps(self.BASE), encoding="utf-8")
+            (Path(tmp) / "roster.csv").write_text("gsis_id,sleeper_id,position\ng-ismail,12267,TE\n", encoding="utf-8")
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = spp.main(["--base", f"{tmp}/base.json", "--roster", f"{tmp}/roster.csv"])
+        self.assertEqual(0, code)
+        self.assertIn("::warning title=Player positions not checked", out.getvalue())
+        sb.patch.assert_not_called()
+
+    def test_supabase_500_does_not_fail_the_refresh(self):
+        from urllib.error import HTTPError  # noqa: PLC0415
+        import sync_players_position as spp  # noqa: PLC0415
+        sb = mock.Mock()
+        sb.get_all.side_effect = HTTPError("url", 500, "Internal Server Error", {}, None)
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(sys.modules, {"sbclient": sb}):
+            (Path(tmp) / "base.json").write_text(json.dumps(self.BASE), encoding="utf-8")
+            (Path(tmp) / "roster.csv").write_text("gsis_id,sleeper_id,position\ng-ismail,12267,TE\n", encoding="utf-8")
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = spp.main(["--base", f"{tmp}/base.json", "--roster", f"{tmp}/roster.csv"])
+        self.assertEqual(0, code)
+        self.assertIn("::warning title=Player positions not checked", out.getvalue())
+        sb.patch.assert_not_called()
+
     def test_the_workflow_writes_only_with_the_repository_variable(self):
         text = (ROOT / ".github/workflows/sleeper-identity-refresh.yml").read_text(encoding="utf-8")
         self.assertIn('[ "${GITHUB_REF}" = "refs/heads/main" ] && [ "${PLAYERS_POSITION_SYNC}" = "write" ] '

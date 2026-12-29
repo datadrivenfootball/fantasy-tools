@@ -9,7 +9,10 @@
 --   ESPN roster 4379769                    CHI TE, active
 -- DDF Value: he goes from no value to 0; nobody else moves.
 --
--- Data only (no schema change), one row. NOT APPLIED: needs Jeremy's yes.
+-- Data only (no schema change), one row.
+-- Not applied. Right after applying it, run razzball-supabase-sync with
+-- mode=write, or the next pulse puts a red hold on Razzball.
+-- Needs Jeremy's yes for this exact SQL.
 -- Test: tests/test_jeg2149_player_positions.py.
 
 BEGIN;

@@ -128,7 +128,12 @@ def main(argv=None) -> int:
         return 0
     import sbclient  # noqa: PLC0415 -- gh_sbclient shim in CI
     base = json.loads(args.base.read_text(encoding="utf-8"))
-    players = sbclient.get_all("players", "?select=player_key,full_name,position,active,metadata")
+    try:
+        players = sbclient.get_all("players", "?select=player_key,full_name,position,active,metadata")
+    except Exception as exc:  # noqa: BLE001 -- IncompleteRead, HTTP 500, etc.
+        # The rest of the refresh does not depend on this check.
+        print(f"::warning title=Player positions not checked::{type(exc).__name__}: {exc}")
+        return 0
     result = plan(base, roster, players)
     change = result["change"]
     print(f"players tied by id {result['n_tied']}; position out of date {len(change)}, "
