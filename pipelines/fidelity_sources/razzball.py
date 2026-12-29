@@ -201,8 +201,8 @@ def stored_chart_values(row: dict, ctx: dict) -> dict[str, float]:
 
 GUARD_SCORINGS = {"standard": "per_game_standard", "half_ppr": "per_game_half_ppr", "ppr": "per_game_ppr"}
 # The guard's reference rates: the chart section that prints them -> the players.json field the bake holds them in.
-# ESPN's are its rates through Week 18 (JEG-2109): the section's hold_native, or its native on a chart built before
-# the average ended at Week 17 (fidelity_pulse.live_chart_drops).
+# ESPN's are its published rates (JEG-2098): the section's native. A chart built from 2026-12-24 until then prints the
+# rate its own bake held against as hold_native (fidelity_pulse.live_chart_drops).
 GUARD_REFERENCES = {"espn": "espn_ppg", "cbsros": "cbsros_ppg"}
 
 

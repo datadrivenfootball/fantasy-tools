@@ -18,7 +18,7 @@
   var C = root.DraftCore, D = root.DraftData, T = root.DraftTendencies, A = root.AnalystPaste;
   // Phase 2 flags (JEG-1958): ?beta=nominations shows the nomination panel
   // (JEG-1676). With the flag off nothing below draws or computes.
-  var F = root.DraftFlags, N = root.DraftNominations;
+  var F = root.DraftFlags, N = root.DraftNominations, So = root.DraftSold;
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -28,7 +28,8 @@
 
   var app = { bundle: null, lineup: null, model: null, fixedModel: false, state: null, calc: null, sel: null, bid: "",
     view: "board", pos: "ALL", q: "", showAll: false, buyerMode: false, toast: null, lastMs: null, maxMs: 0,
-    vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
+    vpos: "ALL", vq: "", vAll: false, soldPos: "ALL", soldTeam: "ALL", soldNewest: true,
+    setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
     snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null };
@@ -535,13 +536,24 @@
   function sideHtml() {
     var inf = app.calc.inflation, s = app.state, teams = app.calc.derived.teams, maxBids = app.calc.board.maxBids;
     var usingPersonal = s.ourFactor !== "room" && inf.personal != null;
-    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div><div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' +
-      pct(usingPersonal ? inf.personal : inf.room) + '</div><div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
+    var minBidVal = minBid();
+    // "No spare money": shown when my team (personal view) or the room (room view) has no
+    // budget above the minimum per open slot. Display only; math is unchanged (JEG-1960).
+    var myTeam = s.me != null ? teams.find(function (t) { return t.id === s.me; }) : null;
+    var myOpenCount = myTeam ? C.SLOT_KEYS.reduce(function (acc, k) { return acc + (myTeam.open[k] || 0); }, 0) : 0;
+    var myNoSpare = myOpenCount > 0 && maxBids[s.me] <= minBidVal;
+    var roomNoSpare = inf.openSlots > 0 && app.calc.board.inflation.ours.surplusLeft <= 0;
+    var showNoSpare = usingPersonal ? myNoSpare : roomNoSpare;
+    var inflMainHtml = showNoSpare
+      ? '<div class="big" id="infl-main">No spare money</div>'
+      : '<div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' + pct(usingPersonal ? inf.personal : inf.room) + '</div>';
+    var inflRoomText = roomNoSpare ? 'No spare money' : pct(inf.room);
+    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
       '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
       '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
-      '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + pct(inf.room) + '</span> · market <span id="infl-market">' + pct(inf.market) +
+      '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
       "</span> · platform " + pct(inf.platform) + "</p>" +
-      '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBid() + " · " + inf.openSlots + " open slots</p></div>";
+      '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p></div>";
 
     var top = Math.max.apply(null, teams.map(function (t) { return maxBids[t.id]; }).concat([1]));
     var selRow = app.sel ? app.calc.rows[app.sel] : null;
@@ -1221,7 +1233,7 @@
   // ---- board
   function snakeFlagOffHtml() {
     return '<div class="card stack" id="snake-off" style="max-width:580px"><h2>This is a snake draft</h2>' +
-      "<p>The snake board is still in testing, so it is off by default. All " + plural(app.state.picks.length, "pick") + " in this link are kept.</p>" +
+      "<p>The snake board is currently off. All " + plural(app.state.picks.length, "pick") + " in this link are kept.</p>" +
       '<div class="row"><button type="button" class="primary" data-act="snake-enable">Open the snake board</button></div>' +
       '<p class="small muted">For an auction instead, go to Setup and choose Auction.</p></div>';
   }
@@ -1423,20 +1435,22 @@
   var auctionFrame = null;
   function drawSnakeFrame() {
     snakeScrollGrid();
-    var snake = isSnakeDraft(), brand = doc.querySelector(".brand small"), help = $("help");
+    var snake = isSnakeDraft(), brand = doc.querySelector(".brand small"), help = $("help"), soldTab = doc.querySelector(".tabs [data-view=sold]");
     if (snake === !!auctionFrame || !brand || !help) return;
     var keys = help.querySelector(".keys"), note = help.querySelector("p");
     if (!snake) {
       doc.title = auctionFrame.title; brand.textContent = auctionFrame.brand; keys.innerHTML = auctionFrame.keys; note.textContent = auctionFrame.note;
+      if (soldTab) soldTab.textContent = "Sold";
       auctionFrame = null;
       return;
     }
     auctionFrame = { title: doc.title, brand: brand.textContent, keys: keys.innerHTML, note: note.textContent };
     doc.title = "DDF · Snake draft"; brand.textContent = "SNAKE DRAFT";
+    if (soldTab) soldTab.textContent = "Drafted";
     keys.innerHTML = [["<kbd>↑</kbd> <kbd>↓</kbd>", "Move through players (<kbd>PgUp</kbd> <kbd>PgDn</kbd> by ten)"],
       ["<kbd>/</kbd>", "Search by name; <kbd>Enter</kbd> selects the first match, <kbd>Esc</kbd> clears"],
       ["<kbd>Enter</kbd>", "Pick the selected player for the team on the clock"], ["<kbd>U</kbd>", "Undo the last pick"],
-      ["<kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>L</kbd>", "Board, Values, My roster, Setup (league)"], ["<kbd>?</kbd>", "This help"]]
+      ["<kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>L</kbd>", "Board, Values, My roster, Drafted, Setup (league)"], ["<kbd>?</kbd>", "This help"]]
       .map(function (k) { return "<span>" + k[0] + "</span><span>" + k[1] + "</span>"; }).join("");
     note.textContent = "Every pick goes to the team on the clock. Set the order in Setup.";
   }
@@ -1453,12 +1467,13 @@
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
-    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : boardHtml());
+    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
     if (focusId && /^snake-/.test(focusId) && $(focusId)) $(focusId).focus();
     drawSnakeFrame();
     if (focusId && (focusId === "q" || focusId === "vq") && $(focusId)) {
       var el = $(focusId); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
     }
+    if (focusId === "sold-team-sel" && $(focusId)) $(focusId).focus();
     var credits = $("credits");
     if (credits) {
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
@@ -1571,6 +1586,8 @@
       recompute(); return render();
     }
     if (t.hasAttribute("data-vpos")) { app.vpos = t.getAttribute("data-vpos"); return render(); }
+    if (t.hasAttribute("data-sold-pos")) { app.soldPos = t.getAttribute("data-sold-pos"); return render(); }
+    if (t.hasAttribute("data-sold-order")) { app.soldNewest = !app.soldNewest; return render(); }
     if (t.hasAttribute("data-factor")) { app.state.ourFactor = t.getAttribute("data-factor"); return commit(); }
     if (t.hasAttribute("data-ovr") || t.hasAttribute("data-ovr-reset")) {
       var key = t.closest("tr").getAttribute("data-key");
@@ -1648,6 +1665,7 @@
 
   function onChange(e) {
     var t = e.target, v = t.value;
+    if (t.id === "sold-team-sel") { app.soldTeam = v; return render(); }
     if (t.hasAttribute("data-snake-slot")) return snakeMoveUs(Number(v) - 1);
     if (t.hasAttribute("data-snake-at")) return snakePutTeam(Number(t.getAttribute("data-snake-at")), Number(v));
     if (t.hasAttribute("data-ovr-input")) {
@@ -1740,6 +1758,7 @@
     if (lower === "b") return setView("board");
     if (lower === "v") return setView("values");
     if (lower === "r") return setView("roster");
+    if (lower === "z") return setView("sold");
     if (lower === "l") return setView("setup");
     if (app.view !== "board") return;
     if (k === "ArrowDown") { e.preventDefault(); return move(1); }

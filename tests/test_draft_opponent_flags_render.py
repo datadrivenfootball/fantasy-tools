@@ -96,16 +96,21 @@ class OpponentFlagsPage(unittest.TestCase):
 
     # -------------------------------------------------------------------- 1
     def test_flag_off_is_byte_identical(self):
-        """Board HTML is byte-identical with and without the flag (flag off)."""
-        ref = board(self.open("").evaluate(BOARD_HTML))
-        self.sell_one(ref_page := self.open(""))
+        """?beta=none (flag off) board HTML is byte-identical before and after a sale (JEG-1960).
+        Also asserts that app.opp is null under ?beta=none (JEG-2289)."""
+        pg_none = self.open("?beta=none")
+        # Opponent data must be absent when the flag is off (JEG-2289).
+        self.assertIsNone(pg_none.evaluate("DraftApp.app.opp"), "app.opp should be null under ?beta=none")
+
+        ref = board(pg_none.evaluate(BOARD_HTML))
+        self.sell_one(ref_page := self.open("?beta=none"))
         ref_after = board(ref_page.evaluate(BOARD_HTML))
 
-        for query in ("?beta=nonsense",):
-            pg = self.open(query)
-            self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref, query)
-            self.sell_one(pg)
-            self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref_after, query + " after sale")
+        # A second ?beta=none page should give the same HTML (flag off is deterministic).
+        pg = self.open("?beta=none")
+        self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref, "?beta=none")
+        self.sell_one(pg)
+        self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref_after, "?beta=none after sale")
 
     # -------------------------------------------------------------------- 2
     def test_flag_on_shows_room_price_matching_engine(self):

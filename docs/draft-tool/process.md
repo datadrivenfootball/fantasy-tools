@@ -73,8 +73,10 @@ fixes and backtests.
 
 - One ticket, one branch `claude/JEG-xxxx-slug` off `origin/main`, one
   small PR. Merge within a day or two. No phase branches.
-- Unfinished Phase 2 and Phase 3 features ship behind a flag, off by
-  default. A milestone's last ticket turns the flag on.
+- Phase 2 and Phase 3 features (snake, opponents, nominations) are on by
+  default (DEFAULT_ON in `draft-flags.js`, JEG-1960, 2026-12-29). New
+  experimental features start off by default; a milestone ticket moves them
+  to DEFAULT_ON. `?beta=none` turns all DEFAULT_ON features off (kill-switch).
 - Update a branch by merging `origin/main` into it. Never rebase or
   force-push a pushed branch.
 - Run `bash ci/local/pr-overlap.sh` before starting and before asking for
@@ -132,8 +134,11 @@ outside `draft_`.
   newest pull of each source (today `fantasypros_ecr`, `espn` and `ffc_adp`)
   with `node tools/draft_pull_health.mjs`. If any source's newest pull is older than 8 days (January to May)
   or 36 hours (June to December), or failed, it files a Bug in Draft Tool.
-- **User data:** all state lives in links; no user input is stored server
-  side, through August 2027.
+- **User data:** signed out, all state lives in links and the browser. Signed
+  in, a person's leagues are stored in `draft_leagues`, readable only by them
+  (Jeremy, 2026-12-29: "the tool requires the ability to login, have multiple
+  leagues"). This replaces the rule that nothing is stored server side through
+  August 2027. See [saved-leagues.md](saved-leagues.md).
 - `.claude/settings.json` asks before `apply_migration` and function
   deploys. An unattended session stops at that prompt. Only Jeremy changes
   that setting.

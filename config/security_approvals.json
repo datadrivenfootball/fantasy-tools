@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "rule": "Findings of public.monitoring_security_posture() that Jeremy approved. pipelines/monitor_alerts.py leaves out exactly these names and alerts on every other finding. Only public_definer_views can be approved, by exact name. files holds every SQL file that names the view (in supabase/, sql/ and pipelines/sql/, also one that only mentions it), each with its shasum -a 256; defined_in is the one that creates it now. If a listed file changes or another file names the view, no approval counts. To approve again, review the view, then update files, defined_in and the date.",
+  "approved": [
+    {
+      "kind": "public_definer_views",
+      "object": "public.draft_projections_latest",
+      "approved_on": "2026-11-28",
+      "approved_by": "Jeremy (\"A to all\")",
+      "reason": "The draft page needs player names, and readers can't read public.players. The view adds only the name to projections that are already public.",
+      "defined_in": "supabase/migrations/draft_projections_latest_20261128.sql",
+      "files": {
+        "supabase/migrations/draft_projections_latest_20261128.sql": "f5a210deff9eba527e442890b291f72ec4577fc99c2b55136f3dfb5d9b14196a"
+      }
+    }
+  ]
+}

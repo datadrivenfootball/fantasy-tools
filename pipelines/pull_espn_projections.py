@@ -40,8 +40,8 @@ METHODOLOGY (empirically determined 2026-09-16, see pull log):
     SUM of weekly projection blocks (source=1, split=1, seasonId=2026)
     over weeks not yet played, through Week 17 (LAST_COUNTED_WEEK, JEG-2109:
     fantasy seasons end there). The stored weekly rows still run through Week
-    18, and the hold_* columns carry the sum through Week 18 for the Razzball
-    hold only. Played weeks are detected empirically from
+    18, and so do the hold_* columns, which nothing has read since JEG-2098.
+    Played weeks are detected empirically from
     actuals blocks (source=0); the season block is stored as the
     season_block_half_ppr diagnostic column so drift stays auditable.
   - No duplicate (source, period, split, seasonId) blocks observed for
@@ -466,7 +466,7 @@ def main():
 
     # JEG-2109 (Jeremy, 2026-12-24, "A"): the average ends at the last counted
     # week. ros_weeks stays every unplayed week: the stored weekly rows above
-    # and the Razzball hold's reference (hold_*) still run through Week 18.
+    # and the hold_* columns still run through Week 18.
     counted_weeks = [w for w in ros_weeks if w <= LAST_COUNTED_WEEK]
 
     # ---- 2. parse + identity (fail closed) ----
@@ -578,9 +578,8 @@ def main():
                for c in rcols}
         p["ros"] = ros
         p["ros_half_ppr"] = round(sum(ros[c] * W[c] for c in rcols), 2)
-        # JEG-2109: ESPN over every unplayed week, summed the same way. Only
-        # the Razzball hold (JEG-555) reads it: Razzball's rate still covers
-        # Week 18, so it is compared with an ESPN rate that does too.
+        # JEG-2109: ESPN over every unplayed week, summed the same way. It was
+        # the Razzball hold's reference until JEG-2098; nothing reads it now.
         hold = {c: round(sum(p["weeks"][w][c] for w in ros_weeks), 1) for c in rcols}
         p["hold_half_ppr"] = round(sum(hold[c] * W[c] for c in rcols), 2)
         p["hold_receptions"] = hold["r_receptions"]
@@ -593,7 +592,7 @@ def main():
         p["eligible"] = espn_eligible(ros)
         # JEG-535 (MR-20 option a): count of ROS weeks where ESPN projects
         # any scoring stat. This is the number of games ESPN expects the
-        # player to play -- the per-game-played denominator.
+        # player to play. No published rate divides by it (JEG-702, JEG-2098).
         p["espn_projected_games"] = sum(
             1 for w in p["ros_weeks"]
             if any(p["weeks"][w][c] != 0 for c in rcols))

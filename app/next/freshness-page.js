@@ -18,13 +18,31 @@
       .then(function(j){ return (j && j.ddf_basis) || null; }).catch(function(){ return null; });
   }
   var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
-  function renderBasis(basis){
+  var PROJ = ['espn', 'cbsros', 'razzball'];
+  /* JEG-2278: projection sources missing from DDF Value's shown week when on projections mode.
+     Mirrors weekState: every row still in DDF Value counts toward the majority (final sources
+     included; final charts leave through their red holds). Only projection sources are flagged.
+     A source with no known week counts in total but not on newest. */
+  function projMissing(sum){
+    if(!sum) return [];
+    /* Only an amber fidelity hold keeps a source in DDF Value; every other hold takes it out. */
+    var eligible = sum.rows.filter(function(r){ return !r.iH || (r.hd.hold_severity === 'amber' && /^fidelity:/.test(r.hd.reason || '')); });
+    if(!eligible.length) return [];
+    var newest = eligible.reduce(function(m,r){ return r.served !== null && r.served > m ? r.served : m; }, 0);
+    if(!newest) return [];
+    var onNewest = eligible.filter(function(r){ return r.served === newest; }).length;
+    if(onNewest * 2 <= eligible.length) return []; /* <=half on newer: site still on old week */
+    return eligible.filter(function(r){ return PROJ.indexOf(r.key) >= 0 && r.served !== null && r.served !== newest; }).map(function(r){ return r.key; });
+  }
+  function renderBasis(basis, sum){
     var on = basis === 'projections', line = document.getElementById('fresh-basis');
     line.textContent = on ? 'Right now DDF Value uses only the projections, because too few trade charts are still publishing.' : '';
     line.hidden = !on;
     if(!on) return;
+    var missing = projMissing(sum);
     Array.prototype.forEach.call(document.querySelectorAll('#fresh-list .fresh-item'), function(li){
-      if(CHARTS.indexOf(li.getAttribute('data-source')) >= 0) li.appendChild(el('p', 'fresh-reason', 'Not in DDF Value right now.'));
+      var src = li.getAttribute('data-source');
+      if(CHARTS.indexOf(src) >= 0 || missing.indexOf(src) >= 0) li.appendChild(el('p', 'fresh-reason', 'Not in DDF Value right now.'));
     });
   }
   function render(sum){
@@ -62,6 +80,6 @@
     });
     checked.textContent = sum.runAt ? 'Status checked ' + fmt(sum.runAt, true) + '. It refreshes whenever the site data updates.' : '';
   }
-  function go(){ DDF.freshness.load().then(function(sum){ render(sum); return loadBasis(); }).then(renderBasis); }
+  function go(){ DDF.freshness.load().then(function(sum){ render(sum); return loadBasis().then(function(basis){ renderBasis(basis, sum); }); }); }
   if(window.DDF && DDF.freshness) go(); else window.addEventListener('load', go);
 })();

@@ -10,8 +10,9 @@ all phases by 2027-01-14. Last updated 2026-12-26.
 | --- | --- |
 | [process.md](process.md) | Development process: autonomy, lanes, git, gates, review tiers, Supabase, Linear, milestones, digest |
 | [maintenance.md](maintenance.md) | What to do and when, January to August 2027: season rollover, projections, Vegas lines, dress rehearsal, backtests |
+| [saved-leagues.md](saved-leagues.md) | JEG-2283: sign-in, saved leagues, duplicate: design, field list, security, what is left to switch on |
 | [accounts.md](accounts.md) | Accounts and credentials inventory (names only) |
-| [engine.md](engine.md) | Price engine: ours, market, platform; inflation, max bid, walk-away; the push floor thought through with the opponent model and the 300-draft simulation (`tools/draft_sim.mjs`); the hand-checked worked example |
+| [engine.md](engine.md) | Price engine: ours, market, platform; inflation, max bid, walk-away; the push floor thought through with the opponent model and the 300-draft simulation (`tools/draft_sim.mjs`; our team against the room: `tools/draft_sim_room.mjs`); the hand-checked worked example |
 | [data-sources.md](data-sources.md) | The daily pull (live in Supabase since 2026-11-27, `draft_` objects), every source and when it publishes, licensed odds feeds and the Vegas paste path |
 | [backtest.md](backtest.md) | Price error by position against two real 2026 auctions |
 | [research-nominations-opponents.md](research-nominations-opponents.md) | JEG-1668: opponent model and nomination plays, options A/B/C |

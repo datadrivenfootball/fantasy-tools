@@ -47,6 +47,7 @@ def run(body: str, payload=None):
 
 class Parse(unittest.TestCase):
     def test_known_names_are_on(self):
+        # snake is in DEFAULT_ON so it is on even when not listed explicitly.
         result = run(r"""
             const flags = F.fromQuery('opponents,nominations');
             return { opponents: flags.isOn('opponents'),
@@ -57,17 +58,20 @@ class Parse(unittest.TestCase):
         """)
         self.assertTrue(result["opponents"])
         self.assertTrue(result["nominations"])
-        self.assertFalse(result["snake"])
+        self.assertTrue(result["snake"])   # DEFAULT_ON
         self.assertFalse(result["news"])
-        self.assertEqual(result["on"], ["nominations", "opponents"])
+        self.assertEqual(result["on"], ["nominations", "opponents", "snake"])
 
     def test_single_flag(self):
+        # opponents is DEFAULT_ON, so it's on even when only snake is listed.
         result = run(r"""
             const flags = F.fromQuery('snake');
-            return { snake: flags.isOn('snake'), opponents: flags.isOn('opponents') };
+            return { snake: flags.isOn('snake'), opponents: flags.isOn('opponents'),
+                     news: flags.isOn('news') };
         """)
         self.assertTrue(result["snake"])
-        self.assertFalse(result["opponents"])
+        self.assertTrue(result["opponents"])   # DEFAULT_ON
+        self.assertFalse(result["news"])
 
     def test_all_known_flags(self):
         result = run(r"""
@@ -92,45 +96,110 @@ class UnknownNames(unittest.TestCase):
         self.assertEqual(sorted(result["unknowns"]), ["INVALID", "bogus"])
 
     def test_all_unknown(self):
+        # Unknown flags are ignored; DEFAULT_ON flags still apply.
         result = run(r"""
             const flags = F.fromQuery('alpha,beta_feature');
-            return { on: Array.from(flags.on), unknowns: flags.unknowns.sort() };
+            return { on: Array.from(flags.on).sort(), unknowns: flags.unknowns.sort() };
         """)
-        self.assertEqual(result["on"], [])
+        self.assertEqual(sorted(result["on"]), ["nominations", "opponents", "snake"])
         self.assertEqual(sorted(result["unknowns"]), ["alpha", "beta_feature"])
 
 
 class Defaults(unittest.TestCase):
-    def test_empty_beta_all_off(self):
+    """JEG-1960: opponents, nominations and snake are on by default.
+    Empty / null / undefined beta => DEFAULT_ON flags are on.
+    ?beta=none turns everything off (emergency kill-switch).
+    """
+
+    def test_empty_beta_gives_default_on_flags(self):
         result = run(r"""
             const flags = F.fromQuery('');
-            return { any: flags.on.size > 0 };
+            return { opponents: flags.isOn('opponents'), nominations: flags.isOn('nominations'),
+                     snake: flags.isOn('snake'), news: flags.isOn('news'), none: flags.none };
         """)
-        self.assertFalse(result["any"])
+        self.assertTrue(result["opponents"])
+        self.assertTrue(result["nominations"])
+        self.assertTrue(result["snake"])
+        self.assertFalse(result["news"])
+        self.assertFalse(result["none"])
 
-    def test_null_beta_all_off(self):
+    def test_null_beta_gives_default_on_flags(self):
         result = run(r"""
             const flags = F.fromQuery(null);
-            return { any: flags.on.size > 0 };
+            return { opponents: flags.isOn('opponents'), nominations: flags.isOn('nominations'),
+                     snake: flags.isOn('snake'), news: flags.isOn('news'), none: flags.none };
         """)
-        self.assertFalse(result["any"])
+        self.assertTrue(result["opponents"])
+        self.assertTrue(result["nominations"])
+        self.assertTrue(result["snake"])
+        self.assertFalse(result["news"])
+        self.assertFalse(result["none"])
 
-    def test_undefined_beta_all_off(self):
+    def test_undefined_beta_gives_default_on_flags(self):
         result = run(r"""
             const flags = F.fromQuery(undefined);
-            return { any: flags.on.size > 0 };
+            return { opponents: flags.isOn('opponents'), nominations: flags.isOn('nominations'),
+                     snake: flags.isOn('snake') };
         """)
-        self.assertFalse(result["any"])
+        self.assertTrue(result["opponents"])
+        self.assertTrue(result["nominations"])
+        self.assertTrue(result["snake"])
 
-    def test_default_on_list_is_empty(self):
+    def test_default_on_list_has_three_features(self):
         result = run(r"""
-            return { count: F.DEFAULT_ON.length };
+            return { count: F.DEFAULT_ON.length, names: F.DEFAULT_ON.slice().sort() };
         """)
-        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(sorted(result["names"]), ["nominations", "opponents", "snake"])
+
+    def test_beta_none_turns_all_off(self):
+        result = run(r"""
+            const flags = F.fromQuery('none');
+            return { opponents: flags.isOn('opponents'), nominations: flags.isOn('nominations'),
+                     snake: flags.isOn('snake'), news: flags.isOn('news'),
+                     none: flags.none, size: flags.on.size };
+        """)
+        self.assertFalse(result["opponents"])
+        self.assertFalse(result["nominations"])
+        self.assertFalse(result["snake"])
+        self.assertFalse(result["news"])
+        self.assertTrue(result["none"])
+        self.assertEqual(result["size"], 0)
+
+    def test_beta_none_encode_returns_none(self):
+        result = run(r"""
+            const flags = F.fromQuery('none');
+            return { encoded: F.encode(flags) };
+        """)
+        self.assertEqual(result["encoded"], "none")
+
+    def test_beta_none_survives_round_trip(self):
+        result = run(r"""
+            const f1 = F.fromQuery('none');
+            const str = F.encode(f1);
+            const f2 = F.decode(str);
+            return { encoded: str, none: f2.none, opponents: f2.isOn('opponents') };
+        """)
+        self.assertEqual(result["encoded"], "none")
+        self.assertTrue(result["none"])
+        self.assertFalse(result["opponents"])
+
+    def test_beta_none_with_added_flag_is_not_none(self):
+        """'none,snake' clears defaults then adds snake back; none is false."""
+        result = run(r"""
+            const flags = F.fromQuery('none,snake');
+            return { snake: flags.isOn('snake'), opponents: flags.isOn('opponents'),
+                     none: flags.none, encoded: F.encode(flags) };
+        """)
+        self.assertTrue(result["snake"])
+        self.assertFalse(result["opponents"])
+        self.assertFalse(result["none"])
 
 
 class EncodeDecodeRoundTrip(unittest.TestCase):
     def test_round_trip_known_flags(self):
+        # snake and opponents are DEFAULT_ON; encode returns '' (no non-default extras).
+        # Decoding '' gives DEFAULT_ON back, so all three default flags are on.
         result = run(r"""
             const flags = F.fromQuery('snake,opponents');
             const str = F.encode(flags);
@@ -143,34 +212,66 @@ class EncodeDecodeRoundTrip(unittest.TestCase):
               unknowns: flags2.unknowns
             };
         """)
-        self.assertIn("opponents", result["str"])
-        self.assertIn("snake", result["str"])
+        self.assertEqual(result["str"], "")   # all DEFAULT_ON, nothing non-default
         self.assertTrue(result["opponents"])
         self.assertTrue(result["snake"])
-        self.assertFalse(result["nominations"])
+        self.assertTrue(result["nominations"])  # DEFAULT_ON
         self.assertEqual(result["unknowns"], [])
 
-    def test_encode_empty_flags_gives_empty_string(self):
+    def test_encode_default_on_flags_gives_empty_string(self):
+        """Default-on flags (opponents, nominations, snake) are not written into save links."""
         result = run(r"""
             const flags = F.fromQuery('');
+            return { str: F.encode(flags), on: Array.from(flags.on).sort() };
+        """)
+        self.assertEqual(result["str"], "")
+        self.assertEqual(sorted(result["on"]), ["nominations", "opponents", "snake"])
+
+    def test_partly_off_flags_stay_off_after_a_save(self):
+        for beta in ("none", "none,snake", "none,nominations,opponents", "none,news,snake"):
+            with self.subTest(beta=beta):
+                result = run("""
+                    const before = F.fromQuery(%r), str = F.encode(before), after = F.decode(str);
+                    return { str: str, before: Array.from(before.on).sort(), after: Array.from(after.on).sort() };
+                """ % beta)
+                self.assertEqual(result["str"], beta)
+                self.assertEqual(result["after"], result["before"])
+
+    def test_encode_null_flags_gives_empty_string(self):
+        """null beta -> DEFAULT_ON flags on; encode returns '' (all defaults, nothing non-default)."""
+        result = run(r"""
+            const flags = F.fromQuery(null);
             return { str: F.encode(flags) };
         """)
         self.assertEqual(result["str"], "")
 
+    def test_encode_news_added_gives_news_only(self):
+        """news is not in DEFAULT_ON; it appears in the encode output."""
+        result = run(r"""
+            const flags = F.fromQuery('news');
+            return { str: F.encode(flags) };
+        """)
+        self.assertEqual(result["str"], "news")
+
     def test_decode_empty_string(self):
         result = run(r"""
             const flags = F.decode('');
-            return { any: flags.on.size > 0, unknowns: flags.unknowns };
+            return { opponents: flags.isOn('opponents'), nominations: flags.isOn('nominations'),
+                     snake: flags.isOn('snake'), unknowns: flags.unknowns };
         """)
-        self.assertFalse(result["any"])
+        # Empty string -> DEFAULT_ON flags are on
+        self.assertTrue(result["opponents"])
+        self.assertTrue(result["nominations"])
+        self.assertTrue(result["snake"])
         self.assertEqual(result["unknowns"], [])
 
-    def test_encode_is_sorted(self):
+    def test_encode_is_sorted_extras_only(self):
+        """Only non-default extras appear, sorted."""
         result = run(r"""
             const flags = F.fromQuery('news,opponents,nominations,snake');
             return { str: F.encode(flags) };
         """)
-        self.assertEqual(result["str"], "news,nominations,opponents,snake")
+        self.assertEqual(result["str"], "news")
 
     def test_full_round_trip_all_known(self):
         result = run(r"""
@@ -228,7 +329,8 @@ class BetaFromLink(unittest.TestCase):
         self.assertEqual(result, "snake")
 
     def test_unknown_flag_name_in_link(self):
-        # betaFromLink returns the raw string; fromQuery filters unknowns
+        # betaFromLink returns the raw string; fromQuery filters unknowns.
+        # DEFAULT_ON flags are still on even when the beta value is unknown.
         raw = run(r"""
             return F.betaFromLink('https://example.com/?beta=xyzzy');
         """)
@@ -236,19 +338,20 @@ class BetaFromLink(unittest.TestCase):
         decoded = run(r"""
             var raw = F.betaFromLink('https://example.com/?beta=xyzzy');
             var flags = F.fromQuery(raw);
-            return { on: Array.from(flags.on), unknowns: flags.unknowns };
+            return { on: Array.from(flags.on).sort(), unknowns: flags.unknowns };
         """)
-        self.assertEqual(decoded["on"], [])
+        self.assertEqual(sorted(decoded["on"]), ["nominations", "opponents", "snake"])
         self.assertEqual(decoded["unknowns"], ["xyzzy"])
 
     def test_xss_value_not_carried_through_fromquery(self):
-        # XSS-style value should end up in unknowns and not in on
+        # XSS-style value should end up in unknowns and not in on (beyond DEFAULT_ON).
         result = run(r"""
             var raw = F.betaFromLink('https://example.com/?beta=%3Cscript%3E');
             var flags = F.fromQuery(raw);
-            return { on: Array.from(flags.on), unknowns: flags.unknowns };
+            return { on: Array.from(flags.on).sort(), unknowns: flags.unknowns };
         """)
-        self.assertEqual(result["on"], [])
+        # DEFAULT_ON flags are still on; the XSS is in unknowns, not on
+        self.assertEqual(sorted(result["on"]), ["nominations", "opponents", "snake"])
         # The decoded value is in unknowns but never echoed into links
         self.assertIn("<script>", result["unknowns"])
 
@@ -258,32 +361,36 @@ class BetaFromLink(unittest.TestCase):
         """)
         self.assertIsNone(result)
 
-    def test_flags_off_encode_gives_empty_string_no_beta(self):
-        # When flags are off, encode() returns '' and no beta param should appear in links.
+    def test_default_flags_encode_gives_empty_string_no_beta(self):
+        # DEFAULT_ON flags encode to '' so save links stay clean.
         result = run(r"""
             var flags = F.fromQuery(null);
-            return { encoded: F.encode(flags), on: Array.from(flags.on) };
+            return { encoded: F.encode(flags), on: Array.from(flags.on).sort() };
         """)
         self.assertEqual(result["encoded"], "")
-        self.assertEqual(result["on"], [])
+        self.assertEqual(sorted(result["on"]), ["nominations", "opponents", "snake"])
 
     def test_link_flags_round_trip(self):
-        # Simulate: encode flags -> build a link fragment -> betaFromLink -> fromQuery -> same flags.
+        # nominations and opponents are DEFAULT_ON; encode returns '' so the
+        # fragment has no beta key; betaFromLink returns null; fromQuery(null)
+        # restores DEFAULT_ON. snake is therefore on too.
         result = run(r"""
             var original = F.fromQuery('nominations,opponents');
             var encoded = F.encode(original);
-            var fragment = '#s=FAKETOKEN+AB&beta=' + encoded;
+            var fragment = encoded ? '#s=FAKETOKEN+AB&beta=' + encoded : '#s=FAKETOKEN+AB';
             var raw = F.betaFromLink(fragment);
             var restored = F.fromQuery(raw);
             return {
               nominations: restored.isOn('nominations'),
               opponents: restored.isOn('opponents'),
-              snake: restored.isOn('snake')
+              snake: restored.isOn('snake'),
+              encoded: encoded
             };
         """)
+        self.assertEqual(result["encoded"], "")   # all DEFAULT_ON
         self.assertTrue(result["nominations"])
         self.assertTrue(result["opponents"])
-        self.assertFalse(result["snake"])
+        self.assertTrue(result["snake"])           # also DEFAULT_ON
 
 
 if __name__ == '__main__':

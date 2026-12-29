@@ -300,8 +300,7 @@ class Bake(harness.BakeTodayUnboundLocalTest):
         base = {"pos": "RB", "espn_snapshot_date": today, "weeks_covered": window, "hold_weeks_covered": "16-18",
                 "hold_receptions": "0.0", "has_espn_projection": "True"}
         data = [
-            # Plays Week 17 (8 points) and Week 18 (20): 14 a game played. Razzball's 8 is 57% of that, and 100% of
-            # his counted week alone.
+            # Plays Week 17 (8 points) and Week 18 (20).
             {**base, "player": "Test Player", "pos": "QB", "team": "BUF", "eligible": "True", "r_pass_yds": "200.0",
              "ros_half_ppr": "8.00", "espn_projected_games": "1", "hold_half_ppr": "28.00", "hold_projected_games": "2"},
             # ESPN projects him only in Week 18.
@@ -341,51 +340,21 @@ class Bake(harness.BakeTodayUnboundLocalTest):
         self.assertEqual(rows["Test Player"]["espn_ppg"]["half_ppr"], 4.0)       # 8 / 2, not 8 / 3
         self.assertEqual(rows["Free Agent RB"]["espn_ppg"]["half_ppr"], 10.0)    # 20 / 2, the window's length
 
-    def test_razzball_is_held_against_espn_through_week_18(self):
+    def test_razzball_is_held_against_the_published_rate(self):
+        """JEG-2098. The CSV's hold_* columns (28 in 2 games, 20 in Week 18 alone) are not read."""
         rows = self.rows()
-        self.assertIn("57% of the ESPN/CBS mean 14.0", rows["Test Player"]["rz_held"])
-        self.assertIsNone(rows["Test Player"].get("rz_ppg"))
-        self.assertIn("40% of the ESPN/CBS mean 20.0", rows["Other Player"]["rz_held"])   # ESPN counts him 0
-        self.assertNotIn("rz_held", rows["Free Agent RB"])                       # 8 against 30 / 3
-        self.assertEqual(rows["Test Player"]["espn_hold_ppg"]["half_ppr"], 14.0)   # 28 / 2 played
+        self.assertEqual(rows["Test Player"]["rz_ppg"]["half_ppr"], 8.0)         # 8 against 4.0, was 57% of 14.0
+        self.assertEqual(rows["Other Player"]["rz_ppg"]["half_ppr"], 8.0)        # no ESPN rate, was 40% of 20.0
+        self.assertEqual(rows["Free Agent RB"]["rz_ppg"]["half_ppr"], 8.0)       # 8 against 10.0
+        self.assertEqual([n for n, p in rows.items() if p.get("rz_held") or "espn_hold_ppg" in p], [])
 
-    def test_the_leg_and_the_pulse_hold_the_players_the_bake_holds(self):
-        """JEG-2181: Test Player's 8 is under 60% of ESPN per game played (14) and over it per team game (28 / 3)."""
-        rows = self.rows()
-        by_key = {p["player_key"]: p for p in rows.values()}
-        eight = dict.fromkeys(("standard", "half_ppr", "ppr"), 8.0)
-        self.assertIsNone(bake_players.razzball_outlier_reason(eight, dict.fromkeys(eight, 28 / 3), None))
-        columns = [*rz_leg.SCORING_PG.values(), *fp.projection_module("razzball").GUARD_SCORINGS.values()]
-        stored = [{"player_key": k, **dict.fromkeys(columns, 8.0)} for k in by_key]
-        want = {k: p["rz_held"] for k, p in by_key.items() if p.get("rz_held")}
-        self.assertEqual(set(want), {777, 888})
-        leg = {r["player_key"]: rz_leg.hold_reason(r, by_key[r["player_key"]]) for r in stored}
-        self.assertEqual({k: why for k, why in leg.items() if why}, want)
-        self.assertEqual(fp.projection_module("razzball").chart_drops(stored, refs=by_key), want)
-
-    def test_the_leg_reads_the_same_reference(self):
-        # Per game played: 28 / 2 = 14, of which 5 is 36%. ESPN's counted rate (4.0) would release him.
-        ref = self.rows()["Test Player"]
-        self.assertEqual(bake_players.hold_espn_ppg(ref), ref["espn_hold_ppg"])
-        self.assertEqual(bake_players.hold_espn_ppg({"espn_ppg": {"ppr": 3.0}}), {"ppr": 3.0})   # an older bake
-        five = dict.fromkeys(("standard", "half_ppr", "ppr"), 5.0)
-        self.assertIsNotNone(bake_players.razzball_outlier_reason(five, bake_players.hold_espn_ppg(ref), None))
-        self.assertIsNone(bake_players.razzball_outlier_reason(five, ref["espn_ppg"], None))
-        for path in (rz_leg.__file__, fp.projection_module("razzball").__file__):
-            self.assertIn("hold_espn_ppg(ref)", Path(path).read_text(encoding="utf-8"))
-
-    def test_a_shorter_window_without_hold_columns_fails_closed(self):
-        with self.assertRaises(SystemExit) as cm:
-            self.rows(cols=ESPN_COLS)
-        self.assertIn("hold_", str(cm.exception))
-
-    def test_an_older_csv_is_its_own_hold_reference(self):
-        row = self.rows(cols=ESPN_COLS, window="16-18")["Test Player"]
-        self.assertEqual(row["espn_hold_ppg"], row["espn_ros"])      # one projected game: his total is the rate
+    def test_a_csv_without_the_hold_columns_bakes_the_same_rows(self):
+        self.assertEqual(self.rows(cols=ESPN_COLS), self.rows())
 
 
 class Pulse(unittest.TestCase):
     def test_guard_reads_the_charts_own_hold_reference(self):
+        """hold_native: only on a chart built from 2026-12-24 until JEG-2098."""
         class Ident:
             @staticmethod
             def resolve(name, pos):
@@ -402,7 +371,7 @@ class Pulse(unittest.TestCase):
         number = lambda vals: [float(v if not isinstance(v, dict) else v["value"]) for v in vals]
         self.assertEqual(number(read(doc(hold_native={"test-player": 9.33}), field="hold_native")), [9.33])
         self.assertEqual(number(read(doc(hold_native={"test-player": 9.33}))), [4.0])      # the page's own numbers
-        self.assertEqual(number(read(doc(), field="hold_native")), [4.0])                  # an older chart
+        self.assertEqual(number(read(doc(), field="hold_native")), [4.0])                  # any other chart
 
 
 class Windows(unittest.TestCase):

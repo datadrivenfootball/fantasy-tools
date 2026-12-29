@@ -286,6 +286,77 @@ class DraftPage(unittest.TestCase):
             self.assertEqual(lead, ["Walk-away$%d" % p5["walkAway"], "Push floor$%d" % p5["pushFloor"], "Buy limit$%d" % p5["buyLimit"]])
             self.assertEqual(self.errors, [])
 
+    # --------------------------------------------------------------------- 4b  No spare money (JEG-1960)
+    def _no_spare_script(self, extra_dollars: int = 0, broke_room: str = ""):
+        """Worked-example state where my team (A, me=0) has minBid * openSlots + extra_dollars left.
+
+        Base: team A bought P1 (RB, $15). Open = QB, WR, TE = 3 slots. Budget left = 15.
+        Add a QB buy at price that leaves exactly 2 open slots with (2*minBid + extra_dollars) dollars.
+        P5 is QB, minBid=1, so price = 15 - (2 + extra_dollars) = 13 - extra_dollars.
+        Result: open={WR, TE} (2 slots), budgetLeft = 2 + extra_dollars, maxBid = 1 + extra_dollars.
+        broke_room ("room" or "personal", the rate in use): nothing sold and every team has $1 per slot.
+        """
+        price_p5 = 13 - extra_dollars
+        # Inject P5 at the right price for team A into the state's picks.
+        # worked_script builds a state string; we patch it via DRAFT_PREVIEW overwrite.
+        ids = ["A", "B", "C"]
+        pos, ours, market, source, players = {}, {}, {}, {}, {}
+        for k, p in WORKED["players"].items():
+            pos[k], ours[k], market[k], source[k] = p["pos"], p["ours"], p["market"], "proj"
+            players[k] = {"key": k, "name": k, "pos": p["pos"], "team": ""}
+        for s in WORKED["sold"]:
+            pos[s["key"]] = s["pos"]
+            players[s["key"]] = {"key": s["key"], "name": s["key"], "pos": s["pos"], "team": ""}
+        # Also record P5 as sold
+        players["P5"] = {"key": "P5", "name": "P5", "pos": "QB", "team": ""}
+        pos["P5"] = "QB"
+        slots = {**dict(QB=0, RB=0, WR=0, TE=0, FLEX=0, SUPERFLEX=0, K=0, DST=0, BN=0), **WORKED["league"]["slots"]}
+        league = {"name": "Worked example", "teams": [{"name": i, "budget": 30} for i in ids],
+                  "budget": 30, "minBid": 1, "slots": slots,
+                  "scoring": {"pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
+                              "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}}
+        model = {"league": {"teams": 3, "budget": 30, "minBid": 1, "slots": slots, "scoring": league["scoring"]},
+                 "players": players, "pos": pos, "prices": {"ours": ours, "market": market, "source": source},
+                 "values": {}, "tiers": {},
+                 "order": list(WORKED["players"]) + [s["key"] for s in WORKED["sold"]] + ["P5"],
+                 "counts": {}}
+        picks = [[s["key"], ids.index(s["team"]), s["price"]] for s in WORKED["sold"]]
+        picks.append(["P5", 0, price_p5])  # team A buys P5 (QB)
+        state = {"v": 1, "league": league, "me": 0, "ourFactor": "personal", "overrides": {}, "picks": picks}
+        if broke_room:
+            league.update(budget=sum(slots.values()), teams=[{"name": i, "budget": sum(slots.values())} for i in ids])
+            state.update(picks=[], ourFactor=broke_room)
+        return "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (json.dumps(model), json.dumps(state))
+
+    def test_no_spare_money_shows_text(self):
+        """When my team has only minBid per open slot left, infl-main shows 'No spare money' (JEG-1960).
+        The room-rate reference (infl-room) still shows a percentage (room has spare money).
+        """
+        page = self.open(script=self._no_spare_script(extra_dollars=0))
+        page.keyboard.press("b")  # board view
+        self.assertEqual(page.inner_text("#infl-main"), "No spare money")
+        # infl-room (room reference) still shows a rate; room surplus is positive
+        self.assertNotEqual(page.inner_text("#infl-room"), "No spare money")
+        self.assertRegex(page.inner_text("#infl-room"), r"[+−−][\d.]+%")
+        self.assertEqual(self.errors, [])
+
+    def test_a_room_with_no_spare_money_says_so(self):
+        for factor in ("room", "personal"):
+            with self.subTest(factor=factor):
+                page = self.open(script=self._no_spare_script(broke_room=factor))
+                page.keyboard.press("b")
+                self.assertEqual((page.inner_text("#infl-main"), page.inner_text("#infl-room")), ("No spare money",) * 2)
+                self.assertEqual(self.errors, [])
+
+    def test_one_dollar_spare_shows_percentage(self):
+        """$1 above the per-slot minimum => infl-main shows a percentage, not 'No spare money' (JEG-1960)."""
+        page = self.open(script=self._no_spare_script(extra_dollars=1))
+        page.keyboard.press("b")
+        infl = page.inner_text("#infl-main")
+        self.assertNotEqual(infl, "No spare money")
+        self.assertRegex(infl, r"[+−−][\d.]+%", f"Expected a percentage, got: {infl!r}")
+        self.assertEqual(self.errors, [])
+
     # --------------------------------------------------------------------- 5
     def test_stale_warning(self):
         fresh = self.open(script=preview_script(hours_after_pull=20))

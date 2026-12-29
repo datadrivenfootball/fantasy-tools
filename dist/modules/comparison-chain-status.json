@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-29T17:07:48.424553+00:00",
+  "run_at": "2026-12-29T22:03:29.296982+00:00",
   "nfl_week": 17,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 5 weeks behind current Week 17. usatoday publishes on Tue.)\n",
@@ -15,6 +15,8 @@
   "outcome": "published_with_holds",
   "held": [
     "cbs",
+    "cbsros",
+    "espn",
     "fantasypros",
     "razzball",
     "usatoday"
@@ -63,6 +65,32 @@
       "weeks_behind": 5,
       "hold_severity": "red",
       "rolled_back": 0
+    },
+    "espn": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "espn",
+        "espn_vorp"
+      ],
+      "sections": [
+        "espn"
+      ],
+      "detail": "1932/1932 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 17-17 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]); 336 players without 2026 weekly projection bloc",
+      "hold_severity": "amber",
+      "week": 17
+    },
+    "cbsros": {
+      "reason": "fidelity: publisher_vs_stored",
+      "held_series": [
+        "cbsros",
+        "cbsros_vorp"
+      ],
+      "sections": [
+        "cbsros"
+      ],
+      "detail": "1050/1050 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; 29 players at the page's last listed value swapped in or out (ties at the row cap: Blake Whiteheart, British Brooks, Cade Stover, Devin Culp, E.J. Jenkins, Evan Hull, Foster Moreau, Grant Calcate",
+      "hold_severity": "amber",
+      "week": 17
     },
     "razzball": {
       "reason": "fidelity: publisher_vs_stored",
@@ -167,7 +195,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-29 -> 12 DDF legs -> section; review passed (4380 values)",
+      "detail": "snapshot 2026-12-29 -> 12 DDF legs -> section; review passed (4368 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -175,7 +203,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-27 -> 12 DDF legs -> section; review passed (7632 values)",
+      "detail": "snapshot 2026-12-27 -> 12 DDF legs -> section; review passed (7656 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -266,7 +294,7 @@
     "fantasycalc": {
       "served_week": 17,
       "label_week": 17,
-      "published_at": "2026-12-29T13:07:23+00:00",
+      "published_at": "2026-12-29T18:28:43+00:00",
       "basis": "section_label",
       "expected_week": 17,
       "weeks_behind": 0,
@@ -321,6 +349,8 @@
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
+    "espn": "fidelity: publisher_vs_stored",
+    "cbsros": "fidelity: publisher_vs_stored",
     "razzball": "fidelity: publisher_vs_stored"
   }
 }

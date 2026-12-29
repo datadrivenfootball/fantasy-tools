@@ -3,10 +3,13 @@
 Code: [`app/draft/draft-snake.js`](../../app/draft/draft-snake.js). Tests:
 [`tests/test_draft_snake.py`](../../tests/test_draft_snake.py) with the driver
 [`tests/draft_snake_driver.js`](../../tests/draft_snake_driver.js). Board wiring:
-[`app/draft/draft-app.js`](../../app/draft/draft-app.js) under `?beta=snake`.
+[`app/draft/draft-app.js`](../../app/draft/draft-app.js).
 State: `snake` in `app/draft/draft-core.js` `normalizeState`.
 
-## The board (`?beta=snake`)
+Snake is on by default (DEFAULT_ON, JEG-1960, 2026-12-29). Use `?beta=none` to
+turn all DEFAULT_ON features off; `?beta=none,snake` turns only snake back on.
+
+## The board
 
 **State.** `state.snake = {draftType: "snake", draftOrder, thirdRoundReversal}`,
 present only in a snake draft, so auction states and links are unchanged.

@@ -32,16 +32,16 @@ TEAM_GAMES_17, WEEKS_17 = 11, 12      # Weeks 6-17, bye in Week 7
 TEAM_GAMES_18, WEEKS_18 = 12, 13      # Weeks 6-18
 
 # ESPN and CBS: (points before receptions, receptions, games the source expects the player in).
-# `espn_18` is ESPN with Week 18 added, which only Razzball's hold reads.
+# `espn_18` is ESPN with Week 18 added, which no rate reads (Razzball's hold did until JEG-2098).
 HURT, HELD, KEPT = 1, 2, 3
 PLAYERS = {
     HURT: {"name": "Hurt Receiver", "espn": (112.0, 44, 8), "espn_18": (126.0, 49, 9), "cbs": (108.0, 45, 9),
            "razzball": (10.5, 12.8, 15.1)},
-    # The hold's mean is (100 / 5 + 60 / 12) / 2 = 12.5 a game, so its line is 7.5.
+    # The hold's mean is (88 / 11 + 60 / 12) / 2 = 6.5 a game, so its line is 3.9.
     HELD: {"name": "Held Receiver", "espn": (88.0, 0, 4), "espn_18": (100.0, 0, 5), "cbs": (60.0, 0, 6),
-           "razzball": (7.4, 7.4, 7.4)},
+           "razzball": (3.8, 3.8, 3.8)},
     KEPT: {"name": "Kept Receiver", "espn": (88.0, 0, 4), "espn_18": (100.0, 0, 5), "cbs": (60.0, 0, 6),
-           "razzball": (7.6, 7.6, 7.6)},
+           "razzball": (3.95, 3.95, 3.95)},
 }
 HEALTHY = {k: f"Healthy {k}" for k in range(11, 16)}    # CBS expects them in every game: they show it the team's count
 
@@ -58,11 +58,11 @@ def times(rates, factor):
     return {s: round(v * factor, bake_players.PPG_DECIMALS) for s, v in rates.items()}
 
 
-def write_espn(path):
+def write_espn(path, players):
     rows = []
-    for p in PLAYERS.values():
+    for p in players.values():
         (points, rec, games), (points_18, rec_18, games_18) = p["espn"], p["espn_18"]
-        rows.append({"player": p["name"], "pos": "WR", "team": "BUF", "eligible": "True", "espn_snapshot_date": DAY,
+        rows.append({"player": p["name"], "pos": "WR", "team": "BUF", "eligible": str(points > 0), "espn_snapshot_date": DAY,
                      "r_rec_yds": points * 10, "r_receptions": rec, "weeks_covered": "6-17",
                      "ros_half_ppr": points + rec / 2, "espn_projected_games": games, "has_espn_projection": "True",
                      "hold_half_ppr": points_18 + rec_18 / 2, "hold_receptions": rec_18,
@@ -81,21 +81,19 @@ def cbs_row(key, name, points, rec, games):
             **{f"per_game_{s}": round(v / games, 3) for s, v in total.items()}}
 
 
-class SourceBasis(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        tmp = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(tmp.cleanup)
-        d = Path(tmp.name)
+def bake_rows(players):
+    """{player_key: players.json row}: the real bake, on these players and fixed files only."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
         for name in ("snapshots", "current", "raw"):
             (d / name).mkdir()
-        args = harness._args(tmp.name)
-        write_espn(args.espn_csv)
-        cbs = [cbs_row(k, p["name"], *p["cbs"]) for k, p in PLAYERS.items()]
+        args = harness._args(tmp)
+        write_espn(args.espn_csv, players)
+        cbs = [cbs_row(k, p["name"], *p["cbs"]) for k, p in players.items() if p["cbs"]]
         cbs += [cbs_row(k, name, 120.0, 0, TEAM_GAMES_18) for k, name in HEALTHY.items()]
         razzball = [{"player_key": k, "player_name": p["name"], "player_norm": p["name"].lower(), "pos": "WR",
                      "team": "BUF", **dict(zip(("rz_std_ppg", "rz_half_ppr_ppg", "rz_ppr_ppg"), p["razzball"]))}
-                    for k, p in PLAYERS.items()]
+                    for k, p in players.items()]
         # The bake's other inputs, fixed too: no charts, nobody else in the league, no charted player list.
         files = {"cbsros_snapshot": {"vintage_date": DAY, "rows": cbs},
                  "razzball_snapshot": {"vintage_date": DAY, "rows": razzball},
@@ -106,7 +104,7 @@ class SourceBasis(unittest.TestCase):
             (d / f"{name}.json").write_text(json.dumps(doc), encoding="utf-8")
             setattr(args, name, str(d / f"{name}.json"))
         args.raw_sources_dir = str(d / "raw")
-        names = {**{k: p["name"] for k, p in PLAYERS.items()}, **HEALTHY}
+        names = {**{k: p["name"] for k, p in players.items()}, **HEALTHY}
         buffalo = next(t["id"] for t in harness._schedule_from_bye_table()[0] if t["abbreviation"] == "BUF")
         registry = Registry([{"player_key": k, "full_name": n, "position": "WR", "active": True, "team_id": buffalo}
                              for k, n in names.items()])
@@ -120,7 +118,13 @@ class SourceBasis(unittest.TestCase):
              patch.object(bake_players, "build_dataset_status", side_effect=harness._stub_dataset_status):
             bake_players.bake(args)
         doc = json.loads((d / "current" / "players.json").read_text(encoding="utf-8"))
-        cls.rows = {p["player_key"]: p for p in doc["players"]}
+        return {p["player_key"]: p for p in doc["players"]}
+
+
+class SourceBasis(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = bake_rows(PLAYERS)
 
     def assert_basis(self, published, documented, others):
         self.assertEqual(documented, published)
@@ -154,13 +158,14 @@ class SourceBasis(unittest.TestCase):
             "per calendar week": times(own, played / WEEKS_18)})
 
     def test_razzball_is_held_under_60_percent_of_the_other_two(self):
-        """7.4 is under the line of 7.5 and 7.6 is over it. The line moves past one of them on any other reading:
-        3.9 with ESPN per team game, 8.1 with ESPN through Week 17, 9.0 with CBS per game played."""
+        """3.8 is under the line of 3.9 and 3.95 is over it. The line moves past one of them on any other reading:
+        7.5 with ESPN per game played through Week 18 (the rule until JEG-2098), 4.0 with ESPN per team game through
+        Week 18, 5.4 with CBS per game played."""
         held, kept = self.rows[HELD], self.rows[KEPT]
-        self.assertIn("59% of the ESPN/CBS mean 12.5", held["rz_held"])
+        self.assertIn("58% of the ESPN/CBS mean 6.5", held["rz_held"])
         self.assertNotIn("rz_ppg", held)
         self.assertNotIn("rz_held", kept)
-        self.assertEqual({s: 7.6 for s in SCORINGS}, kept["rz_ppg"])
+        self.assertEqual({s: 3.95 for s in SCORINGS}, kept["rz_ppg"])
 
 
 if __name__ == "__main__":
