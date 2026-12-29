@@ -15,7 +15,7 @@ draft-core.js, draft-flags.js, draft-data.js, index.html or draft-account.js.
 - `app/draft/draft-news.js`: UMD module. `loadInjuryStatus` pages the view;
   `checkInjuryChange` is pure and returns `changed / unchanged / unknown`.
   NOT wired to the page (part 2 does that).
-- `tests/test_draft_news.py`: 20 pure-function tests (no network).
+- `tests/test_draft_news.py`: 24 tests (no network).
 - `tests/registry/draft_news.txt`: shard 3.
 - `docs/draft-tool/injury-status.md`: doc page.
 - `docs/draft-tool/learnings/2026-12-29-jeg-1675-injury-status.md`: learnings.
@@ -27,9 +27,12 @@ draft-core.js, draft-flags.js, draft-data.js, index.html or draft-account.js.
 - `pricingDate` before player's first row -> `"unknown"`, not `"new"`.
 - Recovery (`Out -> null`) counts as a change.
 - Duplicate `sleeper_id` -> `player_key` resolved by smallest `sleeper_id`.
-- SQL was NOT executed (no local Postgres installed; migration file only).
+- The view is NOT applied. Its select was run read-only on production by the
+  lead (4,712 rows, 919 players); the create, revoke and grant were not run.
+- Lead's corrections: compare with the latest status, revoke the default
+  grants of `anon` and `authenticated`, header no longer says "Applied".
 
 ### Tests run
 
-`python3 -m unittest tests.test_draft_news` — 20/20 passed.
+`python3 -m unittest tests.test_draft_news` — 24/24 passed.
 `bash ci/local/pr-overlap.sh` — exit 0.

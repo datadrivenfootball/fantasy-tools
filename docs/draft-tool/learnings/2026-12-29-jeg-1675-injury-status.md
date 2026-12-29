@@ -27,10 +27,14 @@ this with `distinct on (player_key, snapshot_date) order by player_key,
 snapshot_date, sleeper_id`, picking the smallest `sleeper_id` on ties.
 The JS never sees `sleeper_id`; it only groups by `player_key`.
 
+## Compare with the status now, not the first change
+
+The first version returned the first change after pricing, so a player who went
+Out and came back still read as Out. The check now compares his latest status
+with his status on the pricing date.
+
 ## Paging
 
-The view returns all rows (not just current-season). With ~950 rows/day since
-2026-10-09 (~80 days at time of writing = ~8k rows, compressed by the
-first/change/latest filter to a fraction), a single page is likely enough for
-the 2026 season, but the loader pages at 1000 rows like `draft-data.js` for
-correctness in future seasons.
+Run read-only on production data 2026-12-29, the view's query returns 4,712
+rows for 919 players (the full history is about 75,000), so the loader needs
+five pages. No `player_key` had two `sleeper_id` values that day.

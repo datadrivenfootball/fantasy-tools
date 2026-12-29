@@ -1,8 +1,8 @@
 -- JEG-1675 Draft tool: injury status view for the curated news feed.
 -- Exposes a read-only public view of player injury status changes so the
 -- draft page can flag players whose status changed after their pricing date.
--- Applied 2026-12-29 on Jeremy's approval (2026-12-29): "Yes read a small
--- public view of injury history."
+-- NOT applied yet. Jeremy approved it 2026-12-29: "Yes read a small public
+-- view of injury history." Apply only after an independent high-risk review.
 -- New object only; no table, policy or function is touched.
 --
 -- The view runs with its owner's rights (not security_invoker) on purpose:
@@ -14,7 +14,7 @@
 --   - Returns only the first row per player, rows where status changed from
 --     the previous row, and the latest row, to keep downloads small.
 --   - Two sleeper_ids may share a player_key; we pick deterministically by
---     taking the row for the numerically smallest sleeper_id on ties.
+--     taking the row whose sleeper_id sorts first as text.
 --   - null injury_status means "no injury listed" (healthy/not restricted);
 --     it is kept and treated as a valid status value, not filtered out.
 --   - Rows with null player_key are excluded entirely.
@@ -53,7 +53,9 @@ where
 order by player_key, snapshot_date;
 
 -- Restrict to anon and authenticated; no other role may read this view.
-revoke all on public.draft_injury_status from public;
+-- Supabase's default privileges give new objects more than select, so clear
+-- the two public roles by name first.
+revoke all on public.draft_injury_status from public, anon, authenticated;
 grant select on public.draft_injury_status to anon, authenticated;
 
 comment on view public.draft_injury_status is

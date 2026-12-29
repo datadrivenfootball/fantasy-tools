@@ -44,8 +44,8 @@ Returns `{result, before, after, changeDate}`:
 
 | result      | meaning |
 |-------------|---------|
-| `changed`   | Status changed after `pricingDate`; `before`, `after`, `changeDate` set |
-| `unchanged` | Rows exist, no change since `pricingDate` |
+| `changed`   | His latest status differs from his status on `pricingDate`; `after` is the latest status and `changeDate` the day it began |
+| `unchanged` | His latest status is the one he had on `pricingDate`, even if it moved and came back |
 | `unknown`   | No rows for this player, or `pricingDate` is earlier than the player's first row |
 
 **Same-day policy.** A row dated the same day as `pricingDate` is treated as
@@ -60,7 +60,7 @@ does not cover the pricing window, so a change cannot be asserted.
 
 ## Tests
 
-`tests/test_draft_news.py` — 20 pure-function tests (no network).
+`tests/test_draft_news.py` — 24 tests (no network).
 Registry: `tests/registry/draft_news.txt`, shard 3.
 
 Run: `python3 -m unittest tests.test_draft_news`

@@ -16,8 +16,10 @@
 //     rows        - the array from the Map entry above (or [] / null for no data)
 //     pricingDate - ISO date string "YYYY-MM-DD" (or falsy -> result: "unknown")
 //     result values:
-//       "changed"   - status changed after pricingDate; before/after/changeDate set
-//       "unchanged" - rows exist and no change since pricingDate
+//       "changed"   - his latest status differs from his status on pricingDate.
+//                     after = the latest status; changeDate = the day it began
+//       "unchanged" - his latest status is the one he had on pricingDate, even
+//                     if it moved and came back in between
 //       "unknown"   - no rows for this player, OR pricingDate is earlier than the
 //                     player's first row (history does not cover the pricing date)
 //     Same-day policy: a row dated the same day as pricingDate is treated as
@@ -34,7 +36,7 @@
 //   - The season projections were pulled 2026-09-11, before the history starts
 //     (first row: 2026-10-09). pricingDate before the player's first row ->
 //     result "unknown" (not "new"; we cannot prove a change, only an absence).
-//   - The module is loaded but NOT wired to the page yet (part 1 of 2).
+//   - The page does NOT load this module yet (part 1 of 2).
 (function (root) {
   "use strict";
 
@@ -134,21 +136,16 @@
 
     if (!foundPricing) return EMPTY;
 
-    // Find the first row strictly after pricingDate with a different status.
-    for (var j = 0; j < sorted.length; j++) {
-      if (sorted[j].snapshotDate <= pricingDate) continue;
-      if (sorted[j].injuryStatus !== statusAtPricing) {
-        return {
-          result: "changed",
-          before: statusAtPricing,
-          after: sorted[j].injuryStatus,
-          changeDate: sorted[j].snapshotDate
-        };
-      }
+    // Compare with the latest row, not the first change: a player who went Out
+    // and is back must not still read as Out.
+    var last = sorted.length - 1;
+    var now = sorted[last].injuryStatus;
+    if (now === statusAtPricing) {
+      return { result: "unchanged", before: statusAtPricing, after: now, changeDate: null };
     }
-
-    // Rows exist past pricingDate, but status has not changed.
-    return { result: "unchanged", before: statusAtPricing, after: statusAtPricing, changeDate: null };
+    // Walk back to the day the latest status began.
+    while (last > 0 && sorted[last - 1].injuryStatus === now) last--;
+    return { result: "changed", before: statusAtPricing, after: now, changeDate: sorted[last].snapshotDate };
   }
 
   var DraftNews = {

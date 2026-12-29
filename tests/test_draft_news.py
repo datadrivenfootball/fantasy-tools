@@ -3,9 +3,7 @@
 Gate: python3 -m unittest tests.test_draft_news
 
 Tests the pure checkInjuryChange function and the buildMap helper via
-Node subprocess. Network is never hit; loadInjuryStatus is not tested here
-(it uses real Supabase credentials). An integration test skeleton for the
-loader is in test_draft_news_loader.py (skipped without network).
+Node subprocess, and the loader with a fake fetch. Network is never hit.
 """
 from __future__ import annotations
 
@@ -166,15 +164,58 @@ class CheckInjuryChangeChanged(unittest.TestCase):
         self.assertEqual(r["before"], "Questionable")
         self.assertEqual(r["after"], "IR")
 
-    def test_first_change_wins_over_later_changes(self):
-        # Multiple rows after pricing: first different row is the change.
+    def test_latest_status_wins_over_first_change(self):
         rows = '[{"snapshotDate":"2026-10-10","injuryStatus":null},' \
                '{"snapshotDate":"2026-10-18","injuryStatus":"Doubtful"},' \
-               '{"snapshotDate":"2026-10-25","injuryStatus":"Out"}]'
+               '{"snapshotDate":"2026-10-25","injuryStatus":"Out"},' \
+               '{"snapshotDate":"2026-10-30","injuryStatus":"Out"}]'
         r = _check(rows, "2026-10-15")
         self.assertEqual(r["result"], "changed")
-        self.assertEqual(r["after"], "Doubtful")
-        self.assertEqual(r["changeDate"], "2026-10-18")
+        self.assertIsNone(r["before"])
+        self.assertEqual(r["after"], "Out")
+        self.assertEqual(r["changeDate"], "2026-10-25")
+
+    def test_hurt_and_recovered_since_pricing_is_unchanged(self):
+        rows = '[{"snapshotDate":"2026-10-10","injuryStatus":null},' \
+               '{"snapshotDate":"2026-10-18","injuryStatus":"Out"},' \
+               '{"snapshotDate":"2026-10-25","injuryStatus":null}]'
+        r = _check(rows, "2026-10-15")
+        self.assertEqual(r["result"], "unchanged")
+        self.assertIsNone(r["after"])
+        self.assertIsNone(r["changeDate"])
+
+
+class Loader(unittest.TestCase):
+
+    def test_reads_every_page(self):
+        r = _run("""
+          const all = Array.from({length: 1001}, (_, i) => ({player_key: i + 1,
+            snapshot_date: '2026-10-10', injury_status: null}));
+          let calls = 0;
+          const fetch = u => { calls++; const o = Number(new URL(u).searchParams.get('offset'));
+            return Promise.resolve({ok: true, json: () => Promise.resolve(all.slice(o, o + 1000))}); };
+          DN.loadInjuryStatus({fetch}).then(m => process.stdout.write(
+            JSON.stringify({size: m.size, calls})));
+        """)
+        self.assertEqual(r, {"size": 1001, "calls": 2})
+
+    def test_http_error_rejects(self):
+        r = _run("""
+          DN.loadInjuryStatus({fetch: () => Promise.resolve({ok: false, status: 401})})
+            .catch(e => process.stdout.write(JSON.stringify(e.message)));
+        """)
+        self.assertIn("401", r)
+
+
+class MigrationAccess(unittest.TestCase):
+
+    def test_public_roles_are_cleared_then_given_select_only(self):
+        sql = (ROOT / "supabase/migrations/draft_injury_status_20261229.sql").read_text()
+        revoke = "revoke all on public.draft_injury_status from public, anon, authenticated;"
+        grant = "grant select on public.draft_injury_status to anon, authenticated;"
+        self.assertIn(revoke, sql)
+        self.assertLess(sql.index(revoke), sql.index(grant))
+        self.assertEqual(sql.count("\ngrant "), 1)
 
 
 # ---------------------------------------------------------------------------
