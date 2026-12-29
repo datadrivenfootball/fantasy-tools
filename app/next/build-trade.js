@@ -336,7 +336,7 @@
     return FX || null;
   }
   const rowsOf = keys => { const X = fitBase(); return X ? keys.map(k => X.rows.get(String(k)) || (OTHERS.has(String(k)) ? otherRow(X, String(k)) : null)).filter(Boolean) : []; };
-  const otherRow = (X, k) => X.Fd.withChartAverage(/*<private>*/DDF.league.fitRows([OTHERS.get(k).row])/*</private>*//*<public>[OTHERS.get(k).row]</public>*/, /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
+  const otherRow = (X, k) => X.Fd.withChartAverage([OTHERS.get(k).row], /*<private>*/X.analyst.length >= MIN_ANALYST ? X.analyst : []/*</private>*//*<public>X.mkt.length >= MIN_MKT ? X.mkt : []</public>*/)[0];
   // Add from waivers: a dropped or added player no source prices is worth 0.0 here, as shown; the public X.rows hold him without a value.
   // The kicker or defense a pickup drops (KD) has no value at all: he frees his spot and changes no number.
   const waiverRow = (X, k) => (KD && String(k) === KD.key ? {player_key: KD.key, name: KD.name, pos: KD.pos, team: '', values: {}} : OTHERS.has(String(k)) ? otherRow(X, String(k)) : X.rows.get(String(k)));

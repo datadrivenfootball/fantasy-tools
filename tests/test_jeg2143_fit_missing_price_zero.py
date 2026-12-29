@@ -13,6 +13,10 @@ with each missing price as an estimate, as a plain 0, and as if the chart had pu
 - waiver pickups judged on the analyst charts follow it;
 - build.html: the fit check and the Why give a suggested trade the same numbers as Trade & Waiver Recommendations;
 - an estimate on a chart that is not current (late, held, failed) changes nothing, and FantasyCalc's still counts.
+
+On the engine's own numbers, with the charts pinned to the served week, over several leagues: every value the engine
+estimated is marked on the row (JEG-2306: one made only in a lighter slot allocation was not), so both helpers count it 0;
+and no player without an engine row, the only kind Build a Trade's otherRow gets, carries an estimate.
 """
 from __future__ import annotations
 
@@ -20,6 +24,7 @@ import unittest
 
 from tests import _render_env
 from tests._dist_server import DIST, serve
+from tests._served_weeks import route_pinned_weeks
 from tests.test_team_engine_parity import _browser, seed_script, seeded_league
 
 ALL = ["cbs", "usatoday", "fantasypros"]
@@ -41,7 +46,7 @@ PATCH = r"""(o) => {
   const at = new Map(C.__order2143.map((k, i) => [k, i]));
   const jitter = (i, s) => 0.7 + ((i * 37 + s * 53) % 61) / 100;   // each chart ranks the players a little differently
   C.getSourceInfo = x => C.__info2143(x).filter(i => !CH.includes(i.key))
-    .concat(CH.map(key => ({key, available: key === 'fantasycalc' || o.current.includes(key)})));
+    .concat(CH.map(key => ({key, available: key === 'fantasycalc' ? o.live !== false : o.current.includes(key)})));
   C.getAllRows = x => C.__rows2143(x).map(r => {
     const i = at.get(String(r.player_key)), values = {...r.values}, estimated = {};
     const ddf = i === undefined ? 0 : 70 * Math.pow(0.982, i);
@@ -82,6 +87,24 @@ BUILD = r"""() => { const f = DDFBuild.state().fit, r = n => Math.round(n * 1e6)
     checks: [shown(f.us.starterDelta), shown(f.them.starterDelta)], why: row ? [row.cells[1].textContent, row.cells[2].textContent] : null}; }"""
 
 
+# One league on the engine's own rows: each chart's estimates (its records), the rows' marks, and what the two helpers read.
+MARKS = r"""(settings) => {
+  DDF.engine.applyVisit(settings);
+  const C = TradeValueCurveControls, CH = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'], rows = C.getAllRows(), players = C.getInspection().players;
+  const on = CH.filter(k => C.getSourceInfo().some(i => i.key === k && i.available)), fit = DDF.league.fitRows(rows), chart = DDF.league.chartRows(rows);
+  const out = {on, estimates: [], marks: [], fit: [], chart: [], others: DDF.engine.unpriced().filter(p => Object.keys(p.row.estimated || {}).length).length};
+  rows.forEach((r, i) => CH.forEach(k => {
+    const p = players[k] && players[k][r.player_key], id = r.name + '|' + k;
+    if ((r.estimated || {})[k]) out.marks.push(id);
+    if (!p || !p.estimated) return;
+    out.estimates.push(id);
+    if (k !== 'fantasycalc' && on.includes(k)) out.fit.push(fit[i].values[k]);
+    out.chart.push(chart[i].values[k]);
+  }));
+  return out;
+}"""
+
+
 def naturals(got: dict) -> set[str]:
     return {k for k, t in got["trades"].items() if t["cls"] == "natural"}
 
@@ -102,21 +125,23 @@ class MissingPriceTest(unittest.TestCase):
         cls.addClassCleanup(cls.playwright.__exit__, None, None, None)
         cls.addClassCleanup(cls.browser.close)
 
-    def open(self, path: str, ready: str):
+    def open(self, path: str, ready: str, pinned: bool = False):
         page = self.browser.new_page(viewport={"width": 1440, "height": 900})
         self.addCleanup(page.close)
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         self.addCleanup(lambda: self.assertEqual(errors, [], path))
         page.route(lambda u: not u.startswith(self.base), lambda route: route.abort())
+        if pinned:
+            route_pinned_weeks(page, DIST)
         page.add_init_script(seed_script(seeded_league()))
         page.goto(f"{self.base}/{path}", wait_until="load", timeout=60000)
         page.wait_for_function(ready, timeout=60000)
         return page
 
-    def find_page(self):
+    def find_page(self, pinned: bool = False):
         return self.open("find.html", "() => window.DDF && DDF.findPage && DDF.findPage.state.sig && !DDF.findPage.state.running"
-                                      " && DDF.league.current() !== null")
+                                      " && DDF.league.current() !== null", pinned)
 
     def search(self, page, mode, current, on, your="DDF", their="Market"):
         page.evaluate(PATCH, {"current": current, "mode": mode, "on": on, "settings": SETTINGS})
@@ -194,13 +219,37 @@ class MissingPriceTest(unittest.TestCase):
                 self.assertEqual(got["why"], got["checks"], "the Why reads other numbers than the fit check")
 
 
+    def test_every_estimate_in_a_row_is_marked_and_counts_zero(self):
+        page = self.find_page(pinned=True)
+        lineup = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "K": 1, "DST": 1, "BENCH": 6}
+        analyst = 0
+        for scoring in ("half_ppr", "ppr"):
+            for roster in (lineup, {**lineup, "WR": 3, "BENCH": 5}, {**lineup, "FLEX": 2}, {**lineup, "SUPERFLEX": 1}):
+                with self.subTest(scoring=scoring, roster=roster):
+                    got = page.evaluate(MARKS, {"scoring": scoring, "teams": 12, "roster": roster})
+                    self.assertTrue(got["estimates"], "vacuous: the engine estimated nobody")
+                    self.assertEqual(sorted(got["marks"]), sorted(got["estimates"]))
+                    self.assertEqual(set(got["fit"]) | set(got["chart"]), {0})
+                    self.assertEqual(got["others"], 0, "a player with no engine row carries an estimate: otherRow needs the rule")
+                    analyst += len(got["fit"])
+        self.assertTrue(analyst or not set(ALL) & set(got["on"]), "vacuous: no estimate on a current analyst chart")
+
+    def test_the_chart_count_tooltip_names_fantasycalc_only_while_it_counts(self):
+        page = self.find_page()
+        title = "() => [...new Set([...document.querySelectorAll('a.charts-link')].map(a => a.title))]"
+        first = "A chart that doesn’t list a player prices them at zero, below the waiver line."
+        for live, want in ((True, first + " FantasyCalc is the exception: where the engine fills in their value, that estimate counts here."), (False, first)):
+            page.evaluate(PATCH, {"current": ALL, "mode": "estimate", "on": ["cbs"], "settings": SETTINGS, "live": live})
+            page.evaluate(SEARCH, ["DDF", "Market"])
+            self.assertEqual(page.evaluate(title), [want])
+
+
 class WordingTest(unittest.TestCase):
     def test_no_page_says_the_fit_check_uses_an_analyst_estimate(self):
         _render_env.ensure_built()
         learn = (DIST / "learn.html").read_text(encoding="utf-8")
         self.assertNotIn("as they are do count the estimate", learn)
         self.assertIn("count an analyst chart at zero the same way", learn)
-        self.assertIn("For FantasyCalc only, where the engine fills in their value", (DIST / "find-page.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

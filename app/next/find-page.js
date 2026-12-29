@@ -310,12 +310,14 @@
   // JEG-1560 (Jeremy 2026-11-07): the chart count is a link to Build a Trade for this trade, scrolled to its charts
   // (build.html?give=..&get=..#trade-charts, the anchor JEG-1559 adds). Same count: charts even or better for them.
   /*<private>*/function chartsHref(t, partner) { return hrefFor(t, partner) + "#trade-charts"; }
-  var CHARTS_TITLE = "A chart that doesn’t list a player prices them at zero, below the waiver line. For FantasyCalc only, where the engine fills in their value, that estimate counts here.";
+  var CHARTS_TITLE = "A chart that doesn’t list a player prices them at zero, below the waiver line.";
+  var LIVE_TITLE = " FantasyCalc is the exception: where the engine fills in their value, that estimate counts here.";
+  function chartsTitle() { return CHARTS_TITLE + (S.ctx && S.ctx.gate.indexOf("fantasycalc") >= 0 ? LIVE_TITLE : ""); }
   function chartsLink(t, partner) {
     // JEG-1393 decision 4 (2026-11-08): the title says how an unlisted player is priced. A current analyst chart counts him at
-    // 0 here (JEG-2143); FantasyCalc is not an analyst chart and still counts at the engine's estimate (Buy / Sell leaves it out).
+    // 0 here (JEG-2143). FantasyCalc is not an analyst chart: while it is current and counted, the engine's estimate counts.
     var ca = DDF.find.chartAgreement(t);
-    return '<a class="charts-link" data-charts href="' + esc(chartsHref(t, partner)) + '" title="' + esc(CHARTS_TITLE) + '" aria-label="See the ' + ca.agree + " of " + ca.total
+    return '<a class="charts-link" data-charts href="' + esc(chartsHref(t, partner)) + '" title="' + esc(chartsTitle()) + '" aria-label="See the ' + ca.agree + " of " + ca.total
       + ' public trade charts for this trade">' + ca.agree + "/" + ca.total + " public trade charts</a>";
   }/*</private>*//*<public>var AGREEMENT_WORD = {high: "High", medium: "Medium", low: "Low"};
   function consensusBand(t) { return t.consensus && AGREEMENT_WORD[t.consensus] ? '<span class="fit" data-consensus="' + t.consensus + '" title="How fair the offer looks to the other manager.">Agreement ' + AGREEMENT_WORD[t.consensus] + "</span>" : ""; }</public>*/

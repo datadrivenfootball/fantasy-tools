@@ -336,8 +336,10 @@ chart DDF Value").
      rest renormalized). The pipeline runs once per allocation and every
      number is weight-averaged; counts and labels come from the heaviest
      allocation, and tiers and the default ranking are recomputed on the
-     blended values. A row's estimate and reason labels are the heaviest
-     allocation's. Each source's per-player records keep its pie: a player
+     blended values. A row is marked as an estimate on a chart when any
+     allocation estimated him there, with the heaviest such allocation's
+     label; its other reason labels are the heaviest allocation's. Each
+     source's per-player records keep its pie: a player
      off the source's work list in one allocation counts 0 there, each
      slice is restated at the blended rate (Σ w·rate·slice / blended rate,
      so rate × slice is the player's value; value above waivers likewise

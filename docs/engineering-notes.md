@@ -223,9 +223,12 @@ seeded and two real league rosters (PR for JEG-1639).
   charts that are current. A late, held or failed chart is never in `fitRows`' list, so it never counts 0.
 - Pages must pass engine rows through one of the two before `tradeFit` or `withChartAverage`. Still on the raw rows: Buy /
   Sell's natural-fit tag (`values-buysell.js fitCtx`) and the connector (`supabase/functions/mcp/fit.ts`).
-- `row.estimated` misses some estimates. With a flex league the engine blends several slot allocations, and `vpBlendRuns`
-  (`value-model.js`) keeps only the heaviest one's labels. A player estimated only in a lighter allocation has a value above 0 on
-  a chart that does not list him and no label. `getInspection().players[chart][key].estimated` does show him.
+- `row.estimated` marks a player on a chart when any slot allocation estimated him there (JEG-2306). The engine blends several
+  allocations in a flex league, and `vpBlendRuns` (`value-model.js`) used to keep only the heaviest one's marks, so a player
+  estimated only in a lighter one had a value above 0 on a chart that does not list him, and no mark. The row's marks now equal
+  `getInspection().players[chart][key].estimated`. Both Python references carry the same rule: `value_check.py` compares the
+  marks pair by pair and holds a source when they differ, so change all three together.
+- Build a Trade's `otherRow` needs no rule: it only gets players with no engine row, who never carry an estimate.
 - To stage a league's roster, pass it to `DDF.engine.apply({..., roster})`. A bare `TradeValueCurveControls.setLeague` after
   `apply` leaves the page's league rows on the old settings.
 
