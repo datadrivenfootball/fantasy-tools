@@ -584,19 +584,54 @@
       (p.bye ? ' \u00b7 bye ' + p.bye : '') + '</span>' +
       (app.model.tiers[app.sel] ? '<span class="tier">T' + app.model.tiers[app.sel] + '</span>' : '') + '</div>';
 
-    // One-sentence advice
-    var advice;
+    // Two-line headline: verdict + reason (card v7, mockup v18)
+    // Line 1 — verdict: based on buyLimit vs clearing only
+    var verdict;
+    var clrRnd = clearing != null ? Math.round(clearing) : null;
     if (buyLimit < 1) {
-      var myMaxN = app.calc.board.maxBids[app.state.me];
-      advice = myMaxN < minBid() ? "No money left for another player." : "No open slot for a " + esc(r.pos) + ".";
-    } else if (clearing == null) {
-      advice = "No rivals in view \u2014 bid to $" + buyLimit + ".";
-    } else if (Math.round(clearing) <= buyLimit) {
-      advice = "He should sell near $" + Math.round(clearing) + ", under your Bid to of $" + buyLimit + ".";
+      verdict = clrRnd != null
+        ? "You don't want him. Let a rival take him near $" + clrRnd + "."
+        : "You don't want him.";
+    } else if (clrRnd != null && clrRnd > buyLimit) {
+      verdict = "You only want him at $" + buyLimit + " or less. A rival should take him near $" + clrRnd + ".";
+    } else if (clrRnd != null) {
+      verdict = "You want him, up to $" + buyLimit + ". He should sell near $" + clrRnd + ".";
     } else {
-      advice = "He may go for $" + Math.round(clearing) + ", above your Bid to of $" + buyLimit + ".";
+      verdict = "You want him, up to $" + buyLimit + ".";
     }
-    h += '<p class="say" id="ans" role="status">' + esc(advice) + '</p>';
+    // Line 2 — reason: which slot he fills for our team
+    var meTeam = app.calc.derived.teams[app.state.me];
+    var meOpen = meTeam ? meTeam.open : {};
+    var meTotal = meTeam ? meTeam.roster.length : 0;
+    var league = app.state.league || {};
+    var slots = league.slots || {};
+    var totalSlots = ["QB","RB","WR","TE","FLEX","SUPERFLEX","K","DST","BN"].reduce(function(n,k){return n+(Math.floor(Number(slots[k])||0));},0);
+    var reason;
+    if (meTotal >= totalSlots && totalSlots > 0) {
+      reason = "Your roster is full.";
+    } else if ((meOpen["QB"] || 0) > 0 && r.pos === "QB") {
+      reason = "He would start for you at QB.";
+    } else if ((meOpen["RB"] || 0) > 0 && r.pos === "RB") {
+      reason = "He would start for you at RB.";
+    } else if ((meOpen["WR"] || 0) > 0 && r.pos === "WR") {
+      reason = "He would start for you at WR.";
+    } else if ((meOpen["TE"] || 0) > 0 && r.pos === "TE") {
+      reason = "He would start for you at TE.";
+    } else if ((meOpen["K"] || 0) > 0 && r.pos === "K") {
+      reason = "He would start for you at K.";
+    } else if ((meOpen["DST"] || 0) > 0 && r.pos === "DST") {
+      reason = "He would start for you at DST.";
+    } else if ((meOpen["SUPERFLEX"] || 0) > 0 && (r.pos === "QB" || r.pos === "RB" || r.pos === "WR" || r.pos === "TE")) {
+      reason = "He would fill your superflex spot.";
+    } else if ((meOpen["FLEX"] || 0) > 0 && (r.pos === "RB" || r.pos === "WR" || r.pos === "TE")) {
+      reason = "He would fill your flex spot.";
+    } else if (r.pos === "RB" || r.pos === "WR") {
+      reason = "Your " + r.pos + " starters are set, so he would sit on your bench.";
+    } else {
+      reason = "You already have a starting " + r.pos + ", so he would sit on your bench.";
+    }
+    h += '<p class="say" id="ans" role="status">' + esc(verdict) + '</p>' +
+         '<p class="why" id="why">' + esc(reason) + '</p>';
 
     // Price bar + rivals bar: share the same dollar scale
     var pbarPct = null;
@@ -613,9 +648,10 @@
         '<div class="pbar-track"></div>';
       for (var pbi = 0; pbi < pbarPrices.length; pbi += 1) {
         var pbp = pbarPrices[pbi], pbx = pbarPct(pbp.val);
+        var pbiKey = pbp.cls === "clr" ? "clr" : "buy";
         h += '<span class="pbar-mark pbar-' + pbp.cls + '" style="left:' + pbx + '%"></span>' +
           '<span class="pbar-lbl ' + (pbarPrices.length > 1 && pbi === 0 ? "pbar-lbl-a" : "pbar-lbl-b") + '" style="left:' + pbx + '%">' +
-          esc(pbp.label) + ' <b>$' + pbp.val + '</b></span>';
+          esc(pbp.label) + ' ' + iBtn(pbiKey) + ' <b>$' + pbp.val + '</b></span>';
       }
       h += '</div>';
 
@@ -658,7 +694,7 @@
         }).length : 0;
         var rivLabel = "Rivals who need him (same dollar scale)";
         h += '<div class="ctx" role="img" aria-label="' + esc(rivLabel) + '">' +
-          '<h3>Rivals who need him <small>same dollar scale</small></h3>' +
+          '<h3>Rivals who need him ' + iBtn("rivals") + ' <small>same dollar scale</small></h3>' +
           '<div class="cb">' + rivSeg +
           '<span class="cb-buy" style="left:' + rivBuyX + '%"></span>' +
           '</div>' +
@@ -668,10 +704,13 @@
       }
     }
 
-    // Player facts (source, market, platform)
+    // Player facts (source, consensus/market, draft-site/platform, most you can bid, tier)
     h += '<div class="pfacts"><span>Source: <b id="block-source">' + esc(r.source) + '</b></span>';
-    if (r.marketInflated != null) h += '<span>Market <b>$' + Math.round(r.marketInflated) + '</b> ' + iBtn("market") + '</span>';
-    if (r.platformInflated != null) h += '<span>Platform <b>$' + Math.round(r.platformInflated) + '</b> ' + iBtn("platform") + '</span>';
+    if (r.marketInflated != null) h += '<span>Consensus <b>$' + Math.round(r.marketInflated) + '</b> ' + iBtn("consensus") + '</span>';
+    if (r.platformInflated != null) h += '<span>Draft site <b>$' + Math.round(r.platformInflated) + '</b> ' + iBtn("draft-site") + '</span>';
+    var myMaxBid = app.calc.board.maxBids[app.state.me];
+    if (myMaxBid != null) h += '<span>Most you can bid <b>$' + Math.max(0, Math.round(myMaxBid)) + '</b> ' + iBtn("max-bid") + '</span>';
+    if (app.model.tiers[app.sel]) h += '<span>Tier <b>' + app.model.tiers[app.sel] + '</b> ' + iBtn("tier") + '</span>';
     h += '</div>';
 
     // Tendency line (unchanged)

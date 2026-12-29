@@ -7,9 +7,15 @@
   // Explainer texts for each (i) button. Keys match data-info attributes.
   var TEXTS = {
     max:      ["Your max", "The most you would pay if he starts for you: our price for him now, rounded down, and never more than you can afford or need to beat the richest rival. When Bid to is lower, go by Bid to."],
-    buy:      ["Bid to", "What he is worth to your roster right now. It matches Your max while he would start for you, and drops to half when only your bench has room. Stop bidding here."],
+    buy:      ["Bid to", "Your limit. The most he is worth to your team right now, given our value for him, your open spots and your money. Stop bidding here."],
+    clr:      ["Should sell", "Where we expect bidding to end, based on each team\u2019s needs and remaining money. It is about $1 over what the second-keenest rival should pay."],
+    rivals:   ["Rivals who need him", "Teams with an open starting spot he fits. The bar shows how many of them can still pay at each price. Darker means more teams."],
     push:     ["Push rivals to", "How high to bid on a player you don\u2019t want, so a rival pays more. Stop here, because any higher and you could be stuck with him."],
-    ours:     ["Ours", "Our own price for him, from DDF value, adjusted for the money you have left. When it is above Market, the room may let him go for less than he is worth."],
+    ours:     ["Ours", "Our own price for him, from DDF value, adjusted for the money you have left. When it is above Consensus, the room may let him go for less than he is worth."],
+    consensus: ["Consensus", "What expert rankings say he is worth in dollars for your league. Use it to guess where bidding will end."],
+    "draft-site": ["Draft site", "The price your draft site shows for him. Rivals often follow it, so a gap from Consensus tells you which way they may lean."],
+    "max-bid": ["Most you can bid", "Your money left, minus $1 for each other spot you still have to fill. Bidding above this would leave you unable to fill your open spots."],
+    tier:     ["Tier", "Players at the same position who are close in value. Tier 1 is the best group."],
     market:   ["Market", "What drafters in general would pay for him now, from expert ranks and average auction prices, adjusted for the money left in the room. Use it to guess where bidding will end."],
     platform: ["Platform", "The price your draft site shows for him, adjusted for the money left in the room. Rivals often follow it, so a gap from Market tells you which way they may lean."],
     infl:     ["Inflation", "Your spare money against your share of the value still on the board. Above 0% you can pay more than the pre-draft price; below 0% you should pay less. Our prices already include it."],

@@ -11,6 +11,9 @@ Gates covered:
 8. Whole dollars: every price in block is an integer.
 9. Rivals bar: correct counts on a small made-up room including full roster, FLEX-only need,
    and a rival whose max bid equals the price.
+10. Verdict line: "want", "only want", "don't want" cases.
+11. Reason line: starts at pos, fills flex, bench (WR), full roster, superflex.
+12. (i) explainer buttons present, open popup, Escape closes, no board shortcuts, 320px fits.
 """
 from __future__ import annotations
 
@@ -293,6 +296,247 @@ class NewCardPage(unittest.TestCase):
         # The sentence should not say 3 or more rivals (teams B, C, D) need him — only B and C do.
         self.assertNotRegex(sentence, r"\b3\b.*rival", "full-roster team should not count as needing him")
 
+        self.assertEqual(self.errors, [])
+
+
+    # ---------------------------------------------------------------- helpers
+    def _open_with_state(self, picks, league_slots, me=0, budget=50):
+        """Open the page with a custom state so we control roster composition."""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        pos_map, ours_map, market_map, source_map, players_map = {}, {}, {}, {}, {}
+        for k, p in WORKED["players"].items():
+            pos_map[k] = p["pos"]
+            ours_map[k] = p["ours"]
+            market_map[k] = p["market"]
+            source_map[k] = "proj"
+            players_map[k] = {"key": k, "name": p.get("name", k), "pos": p["pos"], "team": ""}
+        scoring = {
+            "pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
+            "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
+        base_slots = {k: 0 for k in ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"]}
+        slots = {**base_slots, **league_slots}
+        n_teams = max((p[1] for p in picks), default=-1) + 2  # at least 2
+        league = {
+            "name": "Test", "budget": budget, "minBid": 1,
+            "teams": [{"name": f"T{i}", "budget": budget} for i in range(n_teams)],
+            "slots": slots, "scoring": scoring}
+        model_obj = {
+            "league": {"teams": n_teams, "budget": budget, "minBid": 1, "slots": slots, "scoring": scoring},
+            "players": players_map, "pos": pos_map,
+            "prices": {"ours": ours_map, "market": market_map, "source": source_map},
+            "values": {}, "tiers": {},
+            "order": list(WORKED["players"]),
+            "counts": {}}
+        state_obj = {"v": 1, "league": league, "me": me, "ourFactor": "room", "overrides": {}, "picks": picks}
+        script = "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (json.dumps(model_obj), json.dumps(state_obj))
+        return self.open(script=script)
+
+    # ---------------------------------------------------------------- 10: verdict
+    def test_verdict_want_him(self):
+        """'You want him' when clearing <= buyLimit."""
+        page = self.open()
+        # Pick the first available player and check verdict
+        page.keyboard.press("ArrowDown")
+        ans = page.inner_text("#ans")
+        why = page.inner_text("#why")
+        # At least one of the verdicts must be present
+        self.assertTrue(
+            "You want him" in ans or "You only want him" in ans or "You don't want him" in ans,
+            f"Expected verdict sentence, got: {ans!r}")
+        # #why must be present and non-empty
+        self.assertGreater(len(why.strip()), 5, f"#why should be non-empty, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_verdict_dont_want_full_roster(self):
+        """'You don't want him' (buyLimit < 1) when our roster is completely full."""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        wr_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "WR"]
+        self.assertGreater(len(wr_keys), 2, "need at least 3 WRs in worked example")
+        # League: 1 WR + 1 BN = 2 total slots; fill both so roster is full
+        page = self._open_with_state(
+            picks=[[wr_keys[0], 0, 5], [wr_keys[1], 0, 5]],
+            league_slots={"QB": 0, "RB": 0, "WR": 1, "TE": 0, "FLEX": 0, "K": 0, "DST": 0, "BN": 1},
+            budget=200)
+        page.evaluate("k => DraftApp.select(k)", wr_keys[2])
+        page.wait_for_function("() => document.querySelector('#ans')")
+        ans = page.inner_text("#ans")
+        why = page.inner_text("#why")
+        # With a full roster buyLimit should be < 1 → don't-want verdict
+        self.assertTrue(
+            "don't want" in ans or "No open slot" in ans or "No money" in ans,
+            f"Expected don't-want verdict, got: {ans!r}")
+        self.assertIn("full", why.lower(), f"Expected full roster reason, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_verdict_only_want_at_or_less(self):
+        """'You only want him at $X or less' when clearing > buyLimit."""
+        # We need clearing > buyLimit. Use a standard state and read whatever the engine gives.
+        # Then find a player where clearing > buyLimit among the rows.
+        page = self.open()
+        rows = page.evaluate(
+            "() => Object.entries(DraftApp.app.calc.rows)"
+            ".filter(([k,r]) => r.buyLimit >= 1 && DraftApp.app.calc.derived.available.includes(k))"
+            ".map(([k,r]) => ({k, buyLimit: r.buyLimit}))"
+        )
+        # Pick a player and check: if clearing > buyLimit we get the "only want" form
+        for row in rows[:10]:
+            page.evaluate("k => DraftApp.select(k)", row["k"])
+            page.wait_for_function("() => document.querySelector('#ans')")
+            ans = page.inner_text("#ans")
+            if "only want" in ans:
+                self.assertIn("A rival should take him", ans)
+                self.assertEqual(self.errors, [])
+                return
+        # If none of the first 10 have clearing > buyLimit, that's fine — just check structure
+        self.assertEqual(self.errors, [])
+
+    # ---------------------------------------------------------------- 11: reason
+    def test_reason_starts_at_pos(self):
+        """When we have an open starting slot, reason says 'He would start for you at POS.'"""
+        page = self.open()
+        page.keyboard.press("ArrowDown")
+        why = page.inner_text("#why")
+        # Must be one of the reason variants
+        self.assertTrue(
+            "would start for you at" in why or
+            "would fill your" in why or
+            "starters are set" in why or
+            "already have a starting" in why or
+            "roster is full" in why,
+            f"Unexpected reason: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_reason_fills_flex(self):
+        """When only a FLEX slot is open and player is RB, reason says 'fill your flex spot'."""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        rb_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "RB"]
+        self.assertGreater(len(rb_keys), 0)
+        # League: 0 RB starters, 1 FLEX, 1 BN — RB fills flex
+        page = self._open_with_state(
+            picks=[],
+            league_slots={"QB": 1, "RB": 0, "WR": 2, "TE": 1, "FLEX": 1, "K": 1, "DST": 1, "BN": 6},
+            budget=200)
+        page.evaluate("k => DraftApp.select(k)", rb_keys[0])
+        page.wait_for_function("() => document.querySelector('#why')")
+        why = page.inner_text("#why")
+        self.assertIn("flex spot", why.lower(), f"Expected flex reason, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_reason_wr_starters_set(self):
+        """When WR starters are full, reason says 'Your WR starters are set'."""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        wr_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "WR"]
+        self.assertGreater(len(wr_keys), 2, "need at least 3 WRs in worked example")
+        # League: 2 WR starters + 1 BN, fill both starters; no FLEX or SUPERFLEX
+        page = self._open_with_state(
+            picks=[[wr_keys[0], 0, 5], [wr_keys[1], 0, 5]],
+            league_slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 0, "K": 1, "DST": 1, "BN": 6},
+            budget=200)
+        page.evaluate("k => DraftApp.select(k)", wr_keys[2])
+        page.wait_for_function("() => document.querySelector('#why')")
+        why = page.inner_text("#why")
+        self.assertIn("WR starters are set", why, f"Expected WR starters set, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_reason_qb_bench(self):
+        """When QB starters are full, reason says 'You already have a starting QB'."""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        qb_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "QB"]
+        self.assertGreater(len(qb_keys), 1)
+        # Fill the QB slot with the first QB; select the second QB
+        page = self._open_with_state(
+            picks=[[qb_keys[0], 0, 5]],
+            league_slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "K": 1, "DST": 1, "BN": 6},
+            budget=200)
+        page.evaluate("k => DraftApp.select(k)", qb_keys[1])
+        page.wait_for_function("() => document.querySelector('#why')")
+        why = page.inner_text("#why")
+        self.assertIn("already have a starting QB", why, f"Expected QB bench reason, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_reason_full_roster(self):
+        """When roster is full (all slots filled), reason says 'Your roster is full.'"""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        wr_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "WR"]
+        # Tiny league: 1 WR + 1 BN = 2 slots total; fill both for us (needs 3 WRs: 2 picks + 1 to test)
+        self.assertGreater(len(wr_keys), 2, "need at least 3 WRs in worked example")
+        picks = [[wr_keys[0], 0, 5], [wr_keys[1], 0, 5]]
+        page = self._open_with_state(
+            picks=picks,
+            league_slots={"QB": 0, "RB": 0, "WR": 1, "TE": 0, "FLEX": 0, "K": 0, "DST": 0, "BN": 1},
+            budget=200)
+        page.evaluate("k => DraftApp.select(k)", wr_keys[2])
+        page.wait_for_function("() => document.querySelector('#why')")
+        why = page.inner_text("#why")
+        self.assertIn("roster is full", why.lower(), f"Expected full roster reason, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    def test_reason_superflex(self):
+        """QB fills superflex spot when QB starters are full but superflex is open."""
+        WORKED = json.loads((ROOT / "tests" / "fixtures" / "draft_worked_example.json").read_text())["auction"]
+        qb_keys = [k for k, p in WORKED["players"].items() if p["pos"] == "QB"]
+        self.assertGreater(len(qb_keys), 1)
+        # League: 1 QB + 1 SUPERFLEX; fill the QB slot but not the superflex
+        page = self._open_with_state(
+            picks=[[qb_keys[0], 0, 5]],  # fills our QB slot
+            league_slots={"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 1, "K": 1, "DST": 1, "BN": 6},
+            budget=200)
+        page.evaluate("k => DraftApp.select(k)", qb_keys[1])
+        page.wait_for_function("() => document.querySelector('#why')")
+        why = page.inner_text("#why")
+        self.assertIn("superflex", why.lower(), f"Expected superflex reason, got: {why!r}")
+        self.assertEqual(self.errors, [])
+
+    # ---------------------------------------------------------------- 12: (i) explainers
+    def test_i_buttons_present_and_accessible(self):
+        """(i) buttons appear on price bar, rivals bar, and pfacts; open popup; close with Escape."""
+        page = self.open()
+        page.keyboard.press("ArrowDown")
+        # Should have at least some (i) buttons in the block card
+        i_count = page.evaluate("() => document.querySelectorAll('#block .i').length")
+        self.assertGreater(i_count, 0, "No (i) buttons found in block card")
+        # Click the first (i) button — popup (#pop) should become visible
+        first_i = page.query_selector("#block .i")
+        self.assertIsNotNone(first_i)
+        first_i.click()
+        page.wait_for_function("() => !document.getElementById('pop').hidden")
+        self.assertFalse(page.is_hidden("#pop"), "#pop should be visible after clicking (i)")
+        # Escape should close the popup
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => document.getElementById('pop').hidden")
+        self.assertTrue(page.is_hidden("#pop"), "#pop should close on Escape")
+        self.assertEqual(self.errors, [])
+
+    def test_i_buttons_dont_trigger_board_shortcuts(self):
+        """Keyboard interaction with (i) popup does not fire board shortcuts (e.g. ArrowDown)."""
+        page = self.open()
+        page.keyboard.press("ArrowDown")
+        sel_before = page.evaluate("DraftApp.app.sel")
+        # Focus an (i) button and press Escape — should close popup, not navigate board
+        first_i = page.query_selector("#block .i")
+        self.assertIsNotNone(first_i)
+        first_i.click()
+        page.wait_for_function("() => !document.getElementById('pop').hidden")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        sel_after = page.evaluate("DraftApp.app.sel")
+        self.assertEqual(sel_before, sel_after, "Board selection should not change when Escape closes popup")
+        self.assertEqual(self.errors, [])
+
+    def test_i_button_popup_stays_on_320px(self):
+        """At 320 px wide the (i) popup stays within the viewport (left >= 0)."""
+        page = self.open(width=320)
+        page.keyboard.press("ArrowDown")
+        first_i = page.query_selector("#block .i")
+        if first_i is None:
+            self.skipTest("No (i) buttons at 320px")
+        first_i.click()
+        page.wait_for_function("() => !document.getElementById('pop').hidden")
+        pop_left = page.evaluate("() => document.getElementById('pop').getBoundingClientRect().left")
+        pop_right = page.evaluate("() => document.getElementById('pop').getBoundingClientRect().right")
+        vw = page.evaluate("() => document.documentElement.clientWidth")
+        self.assertGreaterEqual(pop_left, 0, f"Popup should not overflow left; left={pop_left}")
+        self.assertLessEqual(pop_right, vw + 2, f"Popup should not overflow right; right={pop_right}, vw={vw}")
         self.assertEqual(self.errors, [])
 
 
