@@ -73,8 +73,8 @@ export function draftSeasons(world, seed, d) {
   const m = market(2026), w = world === "right" ? { ours: m.prices.ours, truth: m.prices.ours } : truthWorld(m.prices, seed, d);
   const points = worldPoints(m, w.ours, w.truth);
   return Array.from({ length: PLAN.seasons }, (_, s) => {
-    const made = breakouts => prepareSeason(madeUpSeason(m, points, { breakouts }, seed, d, s)), season = made(true);
-    return { season, old: made(false), order: claimOrder(season.weeks, LEAGUE.teams, seed, d, s) };
+    const made = setting => prepareSeason(madeUpSeason(m, points, setting, seed, d, s)), season = made({});
+    return { season, old: made({ breakouts: false }), flat: made({ played: false }), order: claimOrder(season.weeks, LEAGUE.teams, seed, d, s) };
   });
 }
 export function draftRoom(world, seed, d, arm) {
@@ -96,8 +96,9 @@ export function scoreRoom(room, seasons) {
     });
     out[`claims${claims}`] = mine;
   });
-  // Sensitivity only (amendment 1): the same rosters with no breakouts.
-  out.noBreakouts = seasons.reduce((t, { season, old, order }) => t + playSeason(old || season, room.rosters, order).perWeek[room.me], 0) / seasons.length;
+  // Sensitivity only (amendments 1 and 2): the same rosters in other settings.
+  const under = setting => seasons.reduce((t, s) => t + playSeason(s[setting] || s.season, room.rosters, s.order).perWeek[room.me], 0) / seasons.length;
+  out.noBreakouts = under("old"); out.noPlayedLevel = under("flat");
   return out;
 }
 export function runChunk({ world, seed, from, arms }, drafts = PLAN.chunk) {
@@ -157,7 +158,7 @@ function save(file, data) { fs.writeFileSync(`${file}.tmp`, JSON.stringify(data)
 
 const dryRows = c => Array.from({ length: PLAN.chunk }, (_, i) => ({ draft: c.from + i, ...Object.fromEntries(c.arms.map((a, j) => {
   const x = 95 + 3 * j + (j ? DRY * Math.sqrt(12) * (uniform(c.id, i, a) - 0.5) : 0);
-  return [a, { filled: 1, unspent: 0, holes: 0, finish: 3, pickupStarts: 2, pickupPoints: 16, claims0: x, claims1: x, claims2: x, noBreakouts: x }];
+  return [a, { filled: 1, unspent: 0, holes: 0, finish: 3, pickupStarts: 2, pickupPoints: 16, claims0: x, claims1: x, claims2: x, noBreakouts: x, noPlayedLevel: x }];
 })) }));
 function chunk(id) {
   const c = (SMOKE ? smokeList() : chunkList(PLAN.maxPerSeed)).find(x => x.id === id);
@@ -253,8 +254,10 @@ function summary() {
   console.log(`Older rivals keep the gain's sign (${f(d.old)}): ${yes(v.pass.rivals)}`);
   console.log(`Fail rules met: ${Object.entries(v.fail).filter(([, x]) => x).map(([k]) => ({ small: "gain too small to matter", right: "clearly worse when our values are right", real: "clearly worse in real seasons" }[k])).join("; ") || "none"}`);
   console.log(`\nVERDICT: ${v.result}`);
-  const plain = w => stats(rows(w).map(r => r.set.noBreakouts - r.buy.noBreakouts));
-  console.log(`\nSensitivity, not part of the verdict. With no breakouts (the setting before amendment 1): values wrong ${show(plain("wrong"))}, values right ${show(plain("right"))}.`);
+  const other = (w, key) => show(stats(rows(w).map(r => r.set[key] - r.buy[key])));
+  console.log("\nSensitivity, not part of the verdict:");
+  [["noBreakouts", "The setting before amendment 1, no breakouts"], ["noPlayedLevel", "Everything except step 4, the points-when-playing curve"]]
+    .forEach(([key, name]) => console.log(`  ${name}: values wrong ${other("wrong", key)}, values right ${other("right", key)}`));
   const late = stats([2019, 2021].map(y => d.real[REAL.indexOf(y)])).mean, rest = stats([2022, 2023, 2025].map(y => d.real[REAL.indexOf(y)])).mean;
   console.log(`Seasons with some July projections (2019, 2021): ${f(late)}. The others: ${f(rest)}.`);
   console.log("How far prices were from what players were worth (root mean squared dollars), ours / market:");

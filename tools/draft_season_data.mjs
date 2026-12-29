@@ -292,19 +292,20 @@ export function worldPoints(m, estimate, truth) {
 // A 2026 season (Weeks 1-17) drawn from one real player's pattern per player.
 // The projection moves from the preseason number to the true one over 6 weeks.
 // breakouts (amendment 1, the main setting): unlisted players get a real
-// unlisted player's season instead, or never play. false is the old setting.
+// unlisted player's season instead, or never play, and listed players'
+// projections move as their donors' did. false is the old setting.
+// played: preseason and true points go through playedLevel; needs breakouts.
 export const LEARN_WEEKS = 6;
-export function madeUpSeason(m, { pre, real }, { breakouts = true }, ...seedParts) {
+export function madeUpSeason(m, { pre, real }, { breakouts = true, played = true }, ...seedParts) {
   const pool = donors(breakouts), dealt = breakouts ? dealBreakouts(m, ...seedParts) : null, weeks = 17, keys = Object.keys(m.pos).sort();
   const proj = Array.from({ length: weeks }, () => new Float64Array(keys.length)), act = proj.map(() => new Float64Array(keys.length));
-  const level = keys.map(k => pre[k] ?? NaN);
+  const level = keys.map(k => pre[k] ?? NaN), at = (k, x) => (breakouts && played ? playedLevel(m.pos[k], x) : x);
   keys.forEach((k, i) => {
-    let games, perGame = 1;
+    let games, from = 0, to = 0;
     if (dealt && !isListed(m, k)) games = dealt.get(k);
     else if (real[k] > 0 || pre[k] > 0) {
       const band = bandOf(m.pos[k], m.rank[k]), list = pool[m.pos[k]][band];
-      if (breakouts) perGame = levelFactor(m, m.pos[k], band);
-      level[i] *= perGame;
+      from = at(k, pre[k]); to = at(k, real[k]); level[i] = from;
       games = list[Math.floor(uniform(...seedParts, k, "donor") * list.length)];
     }
     if (!games) return; // never plays
@@ -315,22 +316,36 @@ export function madeUpSeason(m, { pre, real }, { breakouts = true }, ...seedPart
       g += 1;
       if (x === null) continue;
       if (Array.isArray(x)) { [proj[w][i], act[w][i]] = x; continue; }
-      proj[w][i] = (pre[k] + (real[k] - pre[k]) * Math.min(1, w / LEARN_WEEKS)) * perGame * (breakouts ? x.shape : 1);
-      act[w][i] = real[k] * perGame * x.points;
+      proj[w][i] = (from + (to - from) * Math.min(1, w / LEARN_WEEKS)) * (breakouts ? x.shape : 1);
+      act[w][i] = to * x.points;
     }
   });
   return { weeks, keys, pos: keys.map(k => m.pos[k]), proj, act, pre: level };
 }
 
-// Points per game played by a band's donors, over the same band's preseason
-// points per game in 2026. A projection is a season total over 17 games, and a
-// late player's is low because he may not play; when he does play he scores
-// more than that. Near 1 for starters.
-export function levelFactor(m, pos, band) {
-  return once(`level${pos}${band}`, () => {
-    const games = donors(true)[pos][band].flat().filter(x => x !== null), mine = Object.keys(m.ppg).filter(k => m.pos[k] === pos && isListed(m, k) && bandOf(pos, m.rank[k]) === band);
-    return (games.reduce((t, x) => t + x.raw, 0) / games.length) / (mine.reduce((t, k) => t + m.ppg[k], 0) / mine.length);
+// What a preseason number is worth in the games a player plays. A projection is
+// a season total over 17 games, and a late player's is low because he may not
+// play; when he does play he scores more than that. A rising line at each
+// position through one point per band: listed players' average preseason points
+// per game in 2026, and what the same band's donors averaged when they played.
+// Straight between points, in proportion below the first and above the last, so
+// it never jumps and never swaps two players at a position (amendment 2).
+export function levelPoints(pos) {
+  return once(`level${pos}`, () => {
+    const m = market(2026), mean = xs => xs.reduce((t, x) => t + x, 0) / xs.length;
+    const at = donors(true)[pos].map((list, band) => [
+      mean(Object.keys(m.ppg).filter(k => m.pos[k] === pos && isListed(m, k) && bandOf(pos, m.rank[k]) === band).map(k => m.ppg[k])),
+      mean(list.flat().filter(x => x !== null).map(x => x.raw))]).sort((a, b) => a[0] - b[0]);
+    at.forEach(([x, y], i) => { if (!(x > (i ? at[i - 1][0] : 0) && y > (i ? at[i - 1][1] : 0))) throw new Error(`${pos}: the level line does not rise`); });
+    return [[0, 0], ...at];
   });
+}
+export function playedLevel(pos, x) {
+  const at = levelPoints(pos), last = at[at.length - 1];
+  if (!(x > 0)) return x;
+  if (x >= last[0]) return x * last[1] / last[0];
+  const i = at.findIndex(([a]) => a > x), [x0, y0] = at[i - 1], [x1, y1] = at[i];
+  return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
 }
 
 // The week's claim order: from the seed only, so every arm gets the same one.

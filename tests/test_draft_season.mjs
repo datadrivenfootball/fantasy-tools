@@ -218,6 +218,30 @@ test("the old setting is unchanged by the amendment", { skip }, () => {
   const m = D.market(2026), p = D.worldPoints(m, m.prices.ours, m.prices.ours), s = D.madeUpSeason(m, p, { breakouts: false }, 1, 0, 0);
   s.keys.forEach((k, i) => { const level = [...new Set(s.proj.map(w => w[i]).filter(Boolean))]; assert.ok(level.length <= 1 && (!level.length || level[0] === m.ppg[k])); });
 });
+test("step 4 keeps every position in points order, with no jump", { skip }, () => {
+  const m = D.market(2026), s = D.madeUpSeason(m, D.worldPoints(m, m.prices.ours, m.prices.ours), {}, 1, 0, 0), at = new Map(s.keys.map((k, i) => [k, i]));
+  D.SKILL.forEach(p => {
+    const list = Object.keys(m.ppg).filter(k => m.pos[k] === p && D.isListed(m, k) && m.ppg[k] > 0).sort((a, b) => m.ppg[a] - m.ppg[b]);
+    assert.ok(list.length >= 25);
+    list.forEach((k, i) => {
+      assert.equal(s.pre[at.get(k)], D.playedLevel(p, m.ppg[k]));
+      if (i && m.ppg[k] > m.ppg[list[i - 1]]) assert.ok(s.pre[at.get(k)] > s.pre[at.get(list[i - 1])], `${p}: order swapped`);
+    });
+    D.levelPoints(p).forEach(([x, y]) => near(D.playedLevel(p, x), y)); // through the band averages
+    for (let x = 0; x < 45; x += 0.01) { const step = D.playedLevel(p, x + 0.01) - D.playedLevel(p, x); assert.ok(step > 0 && step < 0.03, `${p} at ${x}: ${step}`); }
+  });
+});
+test("step 4 is applied to preseason and true points separately", { skip }, () => {
+  const m = D.market(2026), k = Object.keys(m.rank).find(x => m.pos[x] === "RB" && m.rank[x] === 30), points = { pre: { [k]: 8 }, real: { [k]: 14 } };
+  let checked = 0;
+  for (let d = 0; d < 20; d += 1) {
+    const [on, off] = [{}, { played: false }].map(o => D.madeUpSeason(m, points, o, 1, d)), i = on.keys.indexOf(k);
+    near(on.pre[i], D.playedLevel("RB", 8)); assert.equal(off.pre[i], 8);
+    [[0, 8], [16, 14]].forEach(([w, x]) => { if (off.proj[w][i] > 0) { near(on.proj[w][i] / off.proj[w][i], D.playedLevel("RB", x) / x); checked += 1; } });
+    on.act.forEach((row, w) => near(row[i], off.act[w][i] * D.playedLevel("RB", 14) / 14));
+  }
+  assert.ok(checked > 10);
+});
 test("calibration reads the donor seasons only and drafts listed players at random", { skip }, () => {
   D.REAL.concat(2026).forEach(y => assert.throws(() => D.donorMarket(y), /not a donor/));
   const m = D.donorMarket(2020), r = randomRosters(m, "t", 1), all = r.flat();
