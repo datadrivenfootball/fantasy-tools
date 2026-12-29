@@ -327,12 +327,16 @@
     select(keys[next], true);
   }
 
+  // "." and "-" stay in the box so Save can refuse them: dropping them turned
+  // 4.5 into a $45 sale.
+  function cleanBid(text) { return String(text).replace(/[^\d.-]/g, "").replace(/^0+(?=\d)/, "").slice(0, 5); }
   function setBid(text) {
-    app.bid = String(text).replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 5);
+    app.bid = cleanBid(text);
     app.toast = null; app.refusal = null;
     drawBlock();
   }
   function bidPrice() {
+    if (/[.-]/.test(app.bid)) { app.toast = "Whole dollars only."; drawBlock(); return null; }
     var price = Number(app.bid);
     if (app.bid === "" || !(price >= minBid())) { app.toast = "Type the sale price first."; drawBlock(); return null; }
     return price;
@@ -452,7 +456,7 @@
 
   // JEG-2291: helpers for the new auction card (v7).
   function getOpponentData(key) {
-    if (!key || !E()) return null;
+    if (!key || !E() || !opponentsOn()) return null; // ?beta=none turns the rival model off
     try {
       var es = C.engineState(app.state, app.model, app.calc.derived);
       var opts = {};
@@ -532,9 +536,9 @@
     var bar = DC.priceBar(buyLimit, clrRnd);
     var teams = app.calc.derived.teams;
     h += DC.priceBarHtml(bar) + DC.stepsHtml(bar) +
-      DC.rivalsHtml(bar, (oppData ? oppData.rivals : []).map(function (rv) {
+      (!oppData ? "" : DC.rivalsHtml(bar, oppData.rivals.map(function (rv) {
         return { name: teams.filter(function (t) { return t.id === rv.id; })[0].name, max: rv.maxBid, starts: rv.need >= 1 };
-      }));
+      })));
 
     h += '<div class="facts"><span><b>' + esc(p.pos + (p.team ? " " + p.team : "")) + "</b>" + (p.bye ? " \u00b7 bye " + p.bye : "") +
       (tier ? " \u00b7 tier " + tier + " " + iBtn("tier") : "") + "</span>" +
@@ -1810,7 +1814,7 @@
     if (t.id === "q") { app.q = t.value; recompute(); var keys = visibleKeys(); if (keys.indexOf(app.sel) === -1) app.sel = keys[0] || app.sel; $("rows").innerHTML = rowsHtml(); drawBlock(); }
     else if (t.id === "vq") { app.vq = t.value; render(); }
     else if (t.id === "sold-price") {
-      app.bid = t.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 5);
+      app.bid = cleanBid(t.value);
       if (t.value !== app.bid) t.value = app.bid;
       app.refusal = null;
     }

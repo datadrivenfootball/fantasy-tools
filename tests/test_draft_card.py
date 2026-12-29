@@ -6,6 +6,9 @@ dependency. Tests the pure function only; rendering is in test_draft_app_render.
 import subprocess
 import textwrap
 import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 HARNESS = textwrap.dedent(r"""
@@ -79,27 +82,10 @@ console.log('OK: 8 assertions passed');
 
 class TestDraftCard(unittest.TestCase):
 
-    def _run(self):
-        import tempfile, os
-        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as f:
-            f.write(HARNESS)
-            harness_path = f.name
-        try:
-            card_path = "app/draft/draft-card.js"
-            result = subprocess.run(
-                ["node", "--input-type=module", harness_path, card_path],
-                capture_output=True, text=True,
-                cwd="/Users/botcomp/code/wt/jeg2291",
-                timeout=15
-            )
-            return result
-        finally:
-            os.unlink(harness_path)
-
     def test_board_verdict_cases(self):
         # Rewrite harness to use stdin for node --input-type=module
         import tempfile, os
-        card_path = "/Users/botcomp/code/wt/jeg2291/app/draft/draft-card.js"
+        card_path = str(ROOT / "app" / "draft" / "draft-card.js")
         # Build the harness as a module-compatible script.
         script = (
             "const { readFileSync } = require('fs');\n"

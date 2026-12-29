@@ -65,14 +65,14 @@ class NewCardPage(unittest.TestCase):
         cls._pwcm.__exit__(None, None, None)
         cls._server.__exit__(None, None, None)
 
-    def open(self, script=None, width=1280, height=900):
+    def open(self, script=None, width=1280, height=900, query=""):
         ctx = self.browser.new_context(viewport={"width": width, "height": height})
         self.addCleanup(ctx.close)
         page = ctx.new_page()
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.add_init_script(script if script is not None else preview_script())
-        page.goto(self.base.rstrip("/") + "/" + PAGE)
+        page.goto(self.base.rstrip("/") + "/" + PAGE + query)
         page.wait_for_function(
             "() => window.DraftApp && DraftApp.app.calc && document.querySelector('#app[data-view]')"
         )
@@ -286,6 +286,18 @@ class NewCardPage(unittest.TestCase):
         page.evaluate("() => scrollTo(0, 0)")
         return page
 
+    def test_kill_switch_takes_the_rival_model_off_the_card(self):
+        """?beta=none: no Should sell and no rivals; Bid to and the sale entry stay."""
+        for query, shown in (("", True), ("?beta=none", False)):
+            page = self.open(query=query)
+            page.keyboard.press("ArrowDown")
+            self.assertEqual(page.locator("#block .ctx").count() > 0, shown, query)
+            self.assertEqual("Should sell" in page.inner_text("#block"), shown, query)
+            self.assertEqual("near $" in page.inner_text("#ans"), shown, query)
+            self.assertIn("Bid to", page.inner_text("#block"))
+            self.assertTrue(page.is_visible("#sold-price"))
+            self.assertEqual(self.errors, [])
+
     def test_no_list_opens_until_its_field_is_used(self):
         page = self.mid_draft()
         lists = lambda: page.evaluate("() => [...document.querySelectorAll('.ac-list')].filter(l => l.getClientRects().length).map(l => l.id)")
@@ -332,6 +344,23 @@ class NewCardPage(unittest.TestCase):
         self.assertEqual(picks()[-1], [key, 4, 9])
         page.click(".status.last [data-act=undo]")
         self.assertEqual(len(picks()), before + 1)
+        self.assertEqual(self.errors, [])
+
+    def test_only_whole_dollar_prices_are_saved(self):
+        """4.5 used to be saved as $45, and -3 as $3."""
+        page = self.mid_draft()
+        n = page.evaluate("DraftApp.app.state.picks.length")
+        page.click("#rows tr:nth-child(2) .nom-row-btn")
+        page.fill("#sold-tm", page.evaluate("DraftApp.app.state.league.teams[4].name"))
+        for typed in ("4.5", "-3"):
+            page.fill("#sold-price", "")
+            page.type("#sold-price", typed)
+            page.click("[data-act=save-sale]")
+            self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), n, typed)
+            self.assertIn("Whole dollars", page.inner_text("#toast"))
+        page.fill("#sold-price", "$4")
+        page.click("[data-act=save-sale]")
+        self.assertEqual(page.evaluate("DraftApp.app.state.picks.at(-1)[2]"), 4)
         self.assertEqual(self.errors, [])
 
     def test_sale_a_team_cannot_afford_needs_a_second_save(self):
