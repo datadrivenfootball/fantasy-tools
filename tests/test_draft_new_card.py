@@ -346,6 +346,20 @@ class NewCardPage(unittest.TestCase):
         self.assertEqual(len(picks()), before + 1)
         self.assertEqual(self.errors, [])
 
+    def test_a_picked_team_does_not_outlive_its_league(self):
+        """Team 12 picked in Sold to, then the league drops to 10 teams: the board used to crash."""
+        page = self.open()
+        page.keyboard.press("ArrowDown")
+        page.fill("#sold-tm", page.evaluate("DraftApp.app.state.league.teams[11].name"))
+        page.keyboard.press("Tab")
+        self.assertEqual(page.evaluate("DraftApp.app.buyer"), 11)
+        page.click("nav button:has-text('Setup')")
+        page.evaluate("""() => { const f = document.querySelector('[data-lg=\"teamCount\"]'); f.value = "10"; f.dispatchEvent(new Event("change", { bubbles: true })); }""")
+        self.assertEqual(page.evaluate("DraftApp.app.state.league.teams.length"), 10)
+        page.click("nav button:has-text('Board')")
+        self.assertEqual(page.input_value("#sold-tm"), "")
+        self.assertEqual(self.errors, [])
+
     def test_only_whole_dollar_prices_are_saved(self):
         """4.5 used to be saved as $45, and -3 as $3."""
         page = self.mid_draft()
