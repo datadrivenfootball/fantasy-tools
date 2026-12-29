@@ -1,7 +1,7 @@
 {
  "schema": "fidelity-pulse/1",
- "checked_at": "2026-12-29T00:40:31.760203Z",
- "run_id": "79e3617e-d0e0-4ad9-bb19-f949c4d24329",
+ "checked_at": "2026-12-29T03:40:29.565071Z",
+ "run_id": "c273e589-ea48-44f4-8d65-726b3024152f",
  "overall": "red",
  "site": {
   "url": "https://ddf.galleryparkholdings.com/assets/comparison-sources-data.json",
@@ -56,7 +56,7 @@
    ],
    "hold_level": "amber",
    "reason": "fidelity: publisher_vs_stored",
-   "identity": "2026-12-27@2026-12-28T23:26:11.102195Z",
+   "identity": "2026-12-27@2026-12-29T03:26:10.196991Z",
    "measured_site": "2026-12-27",
    "since": "2026-12-28T21:40:30.788012Z",
    "summary": "1962/1962 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
@@ -70,7 +70,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
    "measured_site": null,
-   "since": "2026-12-29T00:40:31.760203Z",
+   "since": "2026-12-29T03:40:29.565071Z",
    "summary": "Draft Sharks is not in the live chart file"
   },
   "fantasysharks": {
@@ -82,7 +82,7 @@
    "reason": "fidelity: stored_vs_chart",
    "identity": "2026-12-28@2026-12-28T16:46:27.604881Z",
    "measured_site": null,
-   "since": "2026-12-29T00:40:31.760203Z",
+   "since": "2026-12-29T03:40:29.565071Z",
    "summary": "Fantasy Sharks is not in the live chart file"
   }
  },
@@ -301,13 +301,13 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "amber",
-     "summary": "270/1128 values match exactly across 6 columns; 858 of 1128 values moved since the save at 2026-12-28T22:05:57.623571Z (largest 6%; 0 outside the max(25%, 50) band: none)",
+     "summary": "241/1128 values match exactly across 6 columns; 887 of 1128 values moved since the save at 2026-12-28T22:05:57.623571Z (largest 18%; 0 outside the max(25%, 50) band: none)",
      "counts": {
       "publisher_players": 188,
       "stored_players": 188,
       "compared": 1128,
-      "matched": 270,
-      "mismatched": 858,
+      "matched": 241,
+      "mismatched": 887,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
@@ -323,42 +323,42 @@
       "full|1": {
        "left": 188,
        "right": 188,
-       "mismatched": 152,
+       "mismatched": 139,
        "missing": 0,
        "extra": 0
       },
       "full|2": {
        "left": 188,
        "right": 188,
-       "mismatched": 134,
+       "mismatched": 157,
        "missing": 0,
        "extra": 0
       },
       "half|1": {
        "left": 188,
        "right": 188,
-       "mismatched": 152,
+       "mismatched": 139,
        "missing": 0,
        "extra": 0
       },
       "half|2": {
        "left": 188,
        "right": 188,
-       "mismatched": 134,
+       "mismatched": 157,
        "missing": 0,
        "extra": 0
       },
       "std|1": {
        "left": 188,
        "right": 188,
-       "mismatched": 152,
+       "mismatched": 138,
        "missing": 0,
        "extra": 0
       },
       "std|2": {
        "left": 188,
        "right": 188,
-       "mismatched": 134,
+       "mismatched": 157,
        "missing": 0,
        "extra": 0
       }
@@ -367,82 +367,82 @@
       {
        "type": "value_mismatch",
        "grain": "full|2",
-       "player_key": 319,
-       "name": "Bhayshul Tuten",
-       "pos": "RB",
-       "left": "3145",
-       "right": 3184.0,
-       "delta": 39.0
+       "player_key": 3993,
+       "name": "Chris Olave",
+       "pos": "WR",
+       "left": "4118",
+       "right": 4195.0,
+       "delta": 77.0
       },
       {
        "type": "value_mismatch",
        "grain": "half|2",
-       "player_key": 319,
-       "name": "Bhayshul Tuten",
-       "pos": "RB",
-       "left": "3143",
-       "right": 3182.0,
-       "delta": 39.0
+       "player_key": 3993,
+       "name": "Chris Olave",
+       "pos": "WR",
+       "left": "4090",
+       "right": 4166.0,
+       "delta": 76.0
       },
       {
        "type": "value_mismatch",
        "grain": "std|2",
-       "player_key": 319,
-       "name": "Bhayshul Tuten",
-       "pos": "RB",
-       "left": "3163",
-       "right": 3202.0,
-       "delta": 39.0
+       "player_key": 3993,
+       "name": "Chris Olave",
+       "pos": "WR",
+       "left": "4046",
+       "right": 4121.0,
+       "delta": 75.0
       },
       {
        "type": "value_mismatch",
        "grain": "full|1",
-       "player_key": 471,
-       "name": "Drake London",
+       "player_key": 764,
+       "name": "DeVonta Smith",
        "pos": "WR",
-       "left": "5376",
-       "right": 5338.0,
-       "delta": -38.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "full|1",
-       "player_key": 1381,
-       "name": "Zay Flowers",
-       "pos": "WR",
-       "left": "4939",
-       "right": 4901.0,
-       "delta": -38.0
+       "left": "4268",
+       "right": 4194.0,
+       "delta": -74.0
       },
       {
        "type": "value_mismatch",
        "grain": "half|1",
-       "player_key": 471,
-       "name": "Drake London",
+       "player_key": 764,
+       "name": "DeVonta Smith",
        "pos": "WR",
-       "left": "5339",
-       "right": 5301.0,
-       "delta": -38.0
-      },
-      {
-       "type": "value_mismatch",
-       "grain": "half|1",
-       "player_key": 1381,
-       "name": "Zay Flowers",
-       "pos": "WR",
-       "left": "4905",
-       "right": 4867.0,
-       "delta": -38.0
+       "left": "4239",
+       "right": 4165.0,
+       "delta": -74.0
       },
       {
        "type": "value_mismatch",
        "grain": "std|1",
-       "player_key": 471,
-       "name": "Drake London",
+       "player_key": 764,
+       "name": "DeVonta Smith",
        "pos": "WR",
-       "left": "5282",
-       "right": 5244.0,
-       "delta": -38.0
+       "left": "4193",
+       "right": 4120.0,
+       "delta": -73.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "full|2",
+       "player_key": 3247,
+       "name": "Jaxon Smith-Njigba",
+       "pos": "WR",
+       "left": "10209",
+       "right": 10279.0,
+       "delta": 70.0
+      },
+      {
+       "type": "value_mismatch",
+       "grain": "half|2",
+       "player_key": 3247,
+       "name": "Jaxon Smith-Njigba",
+       "pos": "WR",
+       "left": "10139",
+       "right": 10209.0,
+       "delta": 70.0
       }
      ],
      "outside_universe": [],
@@ -517,7 +517,7 @@
     },
     "freshness": {
      "status": "amber",
-     "summary": "content week 17 opened -11 h ago; chart still shows FantasyCalc week 16",
+     "summary": "content week 17 opened -8 h ago; chart still shows FantasyCalc week 16",
      "chart_week": 16,
      "publisher_week": 17
     },
@@ -576,89 +576,89 @@
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "full|2",
-     "player_key": 319,
-     "name": "Bhayshul Tuten",
-     "pos": "RB",
-     "left": "3145",
-     "right": 3184.0,
-     "delta": 39.0
+     "player_key": 3993,
+     "name": "Chris Olave",
+     "pos": "WR",
+     "left": "4118",
+     "right": 4195.0,
+     "delta": 77.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "half|2",
-     "player_key": 319,
-     "name": "Bhayshul Tuten",
-     "pos": "RB",
-     "left": "3143",
-     "right": 3182.0,
-     "delta": 39.0
+     "player_key": 3993,
+     "name": "Chris Olave",
+     "pos": "WR",
+     "left": "4090",
+     "right": 4166.0,
+     "delta": 76.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "std|2",
-     "player_key": 319,
-     "name": "Bhayshul Tuten",
-     "pos": "RB",
-     "left": "3163",
-     "right": 3202.0,
-     "delta": 39.0
+     "player_key": 3993,
+     "name": "Chris Olave",
+     "pos": "WR",
+     "left": "4046",
+     "right": 4121.0,
+     "delta": 75.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "full|1",
-     "player_key": 471,
-     "name": "Drake London",
+     "player_key": 764,
+     "name": "DeVonta Smith",
      "pos": "WR",
-     "left": "5376",
-     "right": 5338.0,
-     "delta": -38.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "full|1",
-     "player_key": 1381,
-     "name": "Zay Flowers",
-     "pos": "WR",
-     "left": "4939",
-     "right": 4901.0,
-     "delta": -38.0
+     "left": "4268",
+     "right": 4194.0,
+     "delta": -74.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "half|1",
-     "player_key": 471,
-     "name": "Drake London",
+     "player_key": 764,
+     "name": "DeVonta Smith",
      "pos": "WR",
-     "left": "5339",
-     "right": 5301.0,
-     "delta": -38.0
-    },
-    {
-     "stage": "publisher_vs_stored",
-     "type": "value_mismatch",
-     "grain": "half|1",
-     "player_key": 1381,
-     "name": "Zay Flowers",
-     "pos": "WR",
-     "left": "4905",
-     "right": 4867.0,
-     "delta": -38.0
+     "left": "4239",
+     "right": 4165.0,
+     "delta": -74.0
     },
     {
      "stage": "publisher_vs_stored",
      "type": "value_mismatch",
      "grain": "std|1",
-     "player_key": 471,
-     "name": "Drake London",
+     "player_key": 764,
+     "name": "DeVonta Smith",
      "pos": "WR",
-     "left": "5282",
-     "right": 5244.0,
-     "delta": -38.0
+     "left": "4193",
+     "right": 4120.0,
+     "delta": -73.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "full|2",
+     "player_key": 3247,
+     "name": "Jaxon Smith-Njigba",
+     "pos": "WR",
+     "left": "10209",
+     "right": 10279.0,
+     "delta": 70.0
+    },
+    {
+     "stage": "publisher_vs_stored",
+     "type": "value_mismatch",
+     "grain": "half|2",
+     "player_key": 3247,
+     "name": "Jaxon Smith-Njigba",
+     "pos": "WR",
+     "left": "10139",
+     "right": 10209.0,
+     "delta": 70.0
     }
    ],
    "held": null,
@@ -1319,19 +1319,19 @@
    "stored_bake": "2026-12-28",
    "stages": {
     "publisher_vs_stored": {
-     "status": "amber",
-     "summary": "1050/1050 values match exactly across 3 columns; 2 publisher names do not resolve to a canonical player; 31 players at the page's last listed value swapped in or out (ties at the row cap: Adam Trautman, Bauer Sharp, Blake Whiteheart, Brashard Smith, Demond Claiborne, Devin Culp, Harrison Bryant, Hunter Long, Hunter Luepke, Ian Thomas, Isaiah Davis, Jack Stoll, Jacob Saylors, Jake Brini); parse notes: RB: 2 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)']; TE: 2 players listed with another position in the cell (kept as TE): ['Max Bredeson (FB)', 'Riley Nowakowski (FB)']",
+     "status": "green",
+     "summary": "1056/1056 values match exactly across 3 columns; 29 players at the page's last listed value swapped in or out (ties at the row cap: Adam Prentice, Adam Trautman, Andrew Ogletree, Blake Whiteheart, Cade Stover, Colson Yankoff, Dare Ogunbowale, Demond Claiborne, Devin Culp, E.J. Jenkins, Grant Calcaterra, Harrison Bryant, Hunter Lon); parse notes: RB: 3 players listed with another position in the cell (kept as RB): ['Kyle Juszczyk (FB)', 'Max Hurleman (WR)', 'Adam Prentice (FB)']",
      "counts": {
-      "publisher_players": 365,
+      "publisher_players": 367,
       "stored_players": 366,
-      "compared": 1050,
-      "matched": 1050,
+      "compared": 1056,
+      "matched": 1056,
       "mismatched": 0,
       "missing_in_stored": 0,
       "extra_in_stored": 0,
       "outside_universe": 0,
-      "list_churn": 31,
-      "unresolved_names": 2
+      "list_churn": 29,
+      "unresolved_names": 0
      },
      "url": "https://www.cbssports.com/fantasy/football/stats/QB/2026/restofseason/projections/nonppr/",
      "publisher_vintage": null,
@@ -1339,55 +1339,32 @@
      "stored_saved_at": "2026-12-28T15:26:30.295957Z",
      "grains": {
       "full|1": {
-       "left": 365,
+       "left": 367,
        "right": 366,
        "mismatched": 0,
        "missing": 15,
-       "extra": 16
+       "extra": 14
       },
       "half|1": {
-       "left": 365,
+       "left": 367,
        "right": 366,
        "mismatched": 0,
        "missing": 15,
-       "extra": 16
+       "extra": 14
       },
       "std|1": {
-       "left": 365,
+       "left": 367,
        "right": 366,
        "mismatched": 0,
        "missing": 15,
-       "extra": 16
+       "extra": 14
       }
      },
      "publisher_version": null,
      "resync": null,
      "examples": [],
      "outside_universe": [],
-     "unresolved": [
-      {
-       "name": "Max Bredeson",
-       "pos": "TE",
-       "team": "MIN",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "0",
-        "half|1": "0.0",
-        "std|1": "0"
-       }
-      },
-      {
-       "name": "Riley Nowakowski",
-       "pos": "TE",
-       "team": "PIT",
-       "reason": "position_conflict",
-       "values": {
-        "full|1": "0",
-        "half|1": "0.0",
-        "std|1": "0"
-       }
-      }
-     ]
+     "unresolved": []
     },
     "stored_vs_chart": {
      "status": "green",
@@ -1457,7 +1434,7 @@
         "QB": 67,
         "RB": 100,
         "WR": 100,
-        "TE": 98
+        "TE": 100
        },
        "stored": {
         "QB": 67,
@@ -1556,7 +1533,7 @@
      "url": "https://football.razzball.com/projections-qb-restofseason/",
      "publisher_vintage": "2026-12-27",
      "stored_snapshot": "2026-12-27",
-     "stored_saved_at": "2026-12-28T23:26:11.102195Z",
+     "stored_saved_at": "2026-12-29T03:26:10.196991Z",
      "grains": {
       "full|1": {
        "left": 654,
@@ -1718,7 +1695,7 @@
     ],
     "hold_level": "amber",
     "reason": "fidelity: publisher_vs_stored",
-    "identity": "2026-12-27@2026-12-28T23:26:11.102195Z",
+    "identity": "2026-12-27@2026-12-29T03:26:10.196991Z",
     "measured_site": "2026-12-27",
     "since": "2026-12-28T21:40:30.788012Z",
     "summary": "1962/1962 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player"
@@ -1737,7 +1714,7 @@
    "stages": {
     "publisher_vs_stored": {
      "status": "unknown",
-     "summary": "publisher not read: Draft Sharks page is 266466 bytes (< 1000000): bot wall or truncated",
+     "summary": "publisher not read: Draft Sharks page is 251325 bytes (< 1000000): bot wall or truncated",
      "url": "https://www.draftsharks.com/trade-value-chart"
     },
     "stored_vs_chart": {
@@ -1789,7 +1766,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-02@2026-12-02T16:46:09.492571Z",
     "measured_site": null,
-    "since": "2026-12-29T00:40:31.760203Z",
+    "since": "2026-12-29T03:40:29.565071Z",
     "summary": "Draft Sharks is not in the live chart file"
    }
   },
@@ -1858,7 +1835,7 @@
     "reason": "fidelity: stored_vs_chart",
     "identity": "2026-12-28@2026-12-28T16:46:27.604881Z",
     "measured_site": null,
-    "since": "2026-12-29T00:40:31.760203Z",
+    "since": "2026-12-29T03:40:29.565071Z",
     "summary": "Fantasy Sharks is not in the live chart file"
    }
   }
