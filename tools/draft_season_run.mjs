@@ -5,6 +5,7 @@
 //   node tools/draft_season_run.mjs status    chunks done; never shows a score
 //   node tools/draft_season_run.mjs summary   the verdict; refuses until every chunk is in
 //   node tools/draft_season_run.mjs time --world wrong --arm buy --drafts 3    speed of ONE arm
+//   DRAFT_SEASON_SMOKE=1 node tools/draft_season_run.mjs start    proves start, stop and resume; saves no scores
 //   node tools/draft_season_run.mjs repeat --seed 2 --from 0    buy limit against round 1's saved drafts
 // Stop with Ctrl-C and start again: finished chunks are kept. At most 2
 // processes at nice 19, and a chunk starts only when the 1-minute load is
@@ -29,7 +30,10 @@ export const PLAN = { gain: 1, seasons: 10, chunk: 25, perSeed: 300, perReal: 15
 // DRAFT_SEASON_DRY=<spread> tests the scheduler: made-up scores, no drafts, its
 // own folder, no waiting on load.
 const DRY = Number(process.env.DRAFT_SEASON_DRY || 0);
-const RUNS = path.join(PRIVATE, DRY ? "dry" : "runs"), SELF = new URL(import.meta.url).pathname;
+// DRAFT_SEASON_SMOKE=1 runs a few real drafts of the buy limit alone, on seeds
+// that are not in the test, and saves only that the rosters were filled.
+const SMOKE = !!process.env.DRAFT_SEASON_SMOKE;
+const RUNS = path.join(PRIVATE, SMOKE ? "smoke" : DRY ? "dry" : "runs"), SELF = new URL(import.meta.url).pathname;
 const CODE = ["tools/draft_season_run.mjs", "tools/draft_season_data.mjs", "tools/draft_season_judge.mjs", "tools/draft_sim.mjs", "tools/draft_planner.mjs",
   "app/draft/draft-engine.js", "app/draft/draft-core.js", "config/lineup_parameters.json", "data/inputs/weekly_projections_sleeper.csv.gz",
   "data/inputs/weekly_actuals_nflverse_2015_2025.csv.gz", "data/inputs/weekly_actuals_2024_2026.csv", "data/inputs/espn_weekly_projections_2026.csv",
@@ -55,7 +59,11 @@ export function chunkList(perSeed = PLAN.perSeed) {
 }
 const early = c => Number(c.world === "wrong" && c.from < PLAN.spreadAfter);
 
-// The seasons one draft is scored on: the same ones for every arm.
+const smokeList = () => [["wrong", 0], ["wrong", 20], ["right", 0], ["right", 20]].map(([world, from]) => ({ id: `${world}_1_${from}`, world, seed: 1, from, arms: ["buy"] }));
+const chunksNow = () => (SMOKE ? smokeList() : chunkList(perSeed()));
+
+// The seasons one draft is scored on: the same ones for every arm. They are
+// drawn from the seed and draft alone, before any roster is known.
 export function draftSeasons(world, seed, d) {
   if (world.startsWith("real")) {
     const s = realSeason(Number(world.slice(4)));
@@ -65,8 +73,8 @@ export function draftSeasons(world, seed, d) {
   const m = market(2026), w = world === "right" ? { ours: m.prices.ours, truth: m.prices.ours } : truthWorld(m.prices, seed, d);
   const points = worldPoints(m, w.ours, w.truth);
   return Array.from({ length: PLAN.seasons }, (_, s) => {
-    const season = prepareSeason(madeUpSeason(m, points, seed, d, s));
-    return { season, order: claimOrder(season.weeks, LEAGUE.teams, seed, d, s) };
+    const made = breakouts => prepareSeason(madeUpSeason(m, points, { breakouts }, seed, d, s)), season = made(true);
+    return { season, old: made(false), order: claimOrder(season.weeks, LEAGUE.teams, seed, d, s) };
   });
 }
 export function draftRoom(world, seed, d, arm) {
@@ -88,6 +96,8 @@ export function scoreRoom(room, seasons) {
     });
     out[`claims${claims}`] = mine;
   });
+  // Sensitivity only (amendment 1): the same rosters with no breakouts.
+  out.noBreakouts = seasons.reduce((t, { season, old, order }) => t + playSeason(old || season, room.rosters, order).perWeek[room.me], 0) / seasons.length;
   return out;
 }
 export function runChunk({ world, seed, from, arms }, drafts = PLAN.chunk) {
@@ -147,18 +157,19 @@ function save(file, data) { fs.writeFileSync(`${file}.tmp`, JSON.stringify(data)
 
 const dryRows = c => Array.from({ length: PLAN.chunk }, (_, i) => ({ draft: c.from + i, ...Object.fromEntries(c.arms.map((a, j) => {
   const x = 95 + 3 * j + (j ? DRY * Math.sqrt(12) * (uniform(c.id, i, a) - 0.5) : 0);
-  return [a, { filled: 1, unspent: 0, holes: 0, finish: 3, pickupStarts: 2, pickupPoints: 16, claims0: x, claims1: x, claims2: x }];
+  return [a, { filled: 1, unspent: 0, holes: 0, finish: 3, pickupStarts: 2, pickupPoints: 16, claims0: x, claims1: x, claims2: x, noBreakouts: x }];
 })) }));
 function chunk(id) {
-  const c = chunkList(PLAN.maxPerSeed).find(x => x.id === id);
+  const c = (SMOKE ? smokeList() : chunkList(PLAN.maxPerSeed)).find(x => x.id === id);
   if (!c) throw new Error(`no chunk ${id}`);
   if (!isIgnored(fileOf(id))) throw new Error("the run folder is not git-ignored; refusing to write");
-  const rows = DRY ? dryRows(c) : runChunk(c);
+  const rows = SMOKE ? runChunk(c, 4).map(r => ({ draft: r.draft, filled: r.buy.filled })) : DRY ? dryRows(c) : runChunk(c);
   if (!numbersOnly(rows)) throw new Error("a row holds something other than numbers; refusing to write");
   save(fileOf(id), { id, code: codeHash(), rows });
 }
 // Spread only. The mean is never printed or saved.
 function spreadCheck() {
+  if (SMOKE) return;
   const first = chunkList().filter(early);
   if (fs.existsSync(sizeFile) || !first.every(have)) return;
   const { sd } = stats(first.flatMap(c => load(c).rows.map(r => r.set.claims1 - r.buy.claims1)));
@@ -166,9 +177,9 @@ function spreadCheck() {
   console.log(`Spread after ${first.length * PLAN.chunk} drafts: ${sd.toFixed(1)} points a week. Values-wrong drafts per seed: ${sizeFor(sd)}.`);
 }
 function status() {
-  const all = chunkList(perSeed()), done = all.filter(have);
+  const all = chunksNow(), done = all.filter(have);
   console.log(`${done.length} of ${all.length} chunks done. 1-minute load ${os.loadavg()[0].toFixed(0)}.`);
-  return done.length === all.length && fs.existsSync(sizeFile);
+  return done.length === all.length && (SMOKE || fs.existsSync(sizeFile));
 }
 async function start() {
   const bad = inputProblems();
@@ -194,7 +205,7 @@ async function start() {
     for (;;) {
       spreadCheck();
       // Until the size is set, only the drafts the spread check needs.
-      const left = chunkList(perSeed()).filter(c => !have(c) && !running.has(c.id) && (failed[c.id] || 0) < 3 && (fs.existsSync(sizeFile) || early(c)));
+      const left = chunksNow().filter(c => !have(c) && !running.has(c.id) && (failed[c.id] || 0) < 3 && (SMOKE || fs.existsSync(sizeFile) || early(c)));
       if (!left.length && !running.size) break;
       if (left.length && running.size < PLAN.processes && (DRY || os.loadavg()[0] < PLAN.maxLoad)) {
         const { id } = left[0];
@@ -207,14 +218,15 @@ async function start() {
         });
         running.set(id, p);
       }
-      await new Promise(r => setTimeout(r, DRY ? 20 : 15000)); // lets the load average see the last start
+      await new Promise(r => setTimeout(r, DRY ? 20 : SMOKE ? 1000 : 15000)); // lets the load average see the last start
     }
   } finally { stop(); }
   if (!status()) throw new Error("some chunks failed; fix the cause and start again");
-  summary();
+  if (SMOKE) console.log("Smoke run done. No scores were saved."); else summary();
 }
 
 function summary() {
+  if (SMOKE) throw new Error("a smoke run has no scores");
   if (!status()) { console.log("No summary until every chunk is in."); return; }
   const chunks = chunkList(perSeed()).map(c => ({ ...c, ...load(c) })), codes = new Set(chunks.map(c => c.code));
   if (codes.size !== 1 || !codes.has(codeHash())) throw new Error("chunks come from different code; clear the run folder and start again");
@@ -241,8 +253,10 @@ function summary() {
   console.log(`Older rivals keep the gain's sign (${f(d.old)}): ${yes(v.pass.rivals)}`);
   console.log(`Fail rules met: ${Object.entries(v.fail).filter(([, x]) => x).map(([k]) => ({ small: "gain too small to matter", right: "clearly worse when our values are right", real: "clearly worse in real seasons" }[k])).join("; ") || "none"}`);
   console.log(`\nVERDICT: ${v.result}`);
+  const plain = w => stats(rows(w).map(r => r.set.noBreakouts - r.buy.noBreakouts));
+  console.log(`\nSensitivity, not part of the verdict. With no breakouts (the setting before amendment 1): values wrong ${show(plain("wrong"))}, values right ${show(plain("right"))}.`);
   const late = stats([2019, 2021].map(y => d.real[REAL.indexOf(y)])).mean, rest = stats([2022, 2023, 2025].map(y => d.real[REAL.indexOf(y)])).mean;
-  console.log(`\nSeasons with some July projections (2019, 2021): ${f(late)}. The others: ${f(rest)}.`);
+  console.log(`Seasons with some July projections (2019, 2021): ${f(late)}. The others: ${f(rest)}.`);
   console.log("How far prices were from what players were worth (root mean squared dollars), ours / market:");
   [...REAL, 2026].forEach(y => { const e = priceErrors(y); console.log(`  ${y}: ${e.ours.toFixed(1)} / ${e.market.toFixed(1)} (${e.players} players)`); });
 }

@@ -6,7 +6,7 @@
 import path from "node:path";
 import { claimOrder, DONOR, donorMarket, isListed, madeUpSeason, market, realSeason, SKILL, worldPoints } from "./draft_season_data.mjs";
 import { HOLD, playSeason, prepareSeason, ROSTER, START } from "./draft_season_judge.mjs";
-import { uniform } from "./draft_sim.mjs";
+import { truthWorld, uniform } from "./draft_sim.mjs";
 
 // Weekly starters in a 12-team league, FLEX split between RB and WR.
 export const STARTERS = { QB: 12, RB: 30, WR: 42, TE: 12 };
@@ -54,9 +54,9 @@ export function donorYear(year) {
   const m = donorMarket(year), season = prepareSeason(realSeason(year));
   return freeAgents(Array.from({ length: DRAFTS }, (_, d) => ({ season, m, tag: ["calibrate", year, d] })));
 }
-export function madeUp(breakouts, seasons = 120) {
-  const m = market(2026), points = worldPoints(m, m.prices.ours, m.prices.ours);
-  return freeAgents(Array.from({ length: seasons }, (_, d) => ({ season: prepareSeason(madeUpSeason(m, points, { breakouts }, "calibrate", d)), m, tag: ["calibrate", 2026, d] })));
+export function madeUp(breakouts, { wrong = false, seasons = 120 } = {}) {
+  const m = market(2026), world = d => { const t = wrong ? truthWorld(m.prices, "calibrate", d) : { ours: m.prices.ours, truth: m.prices.ours }; return worldPoints(m, t.ours, t.truth); };
+  return freeAgents(Array.from({ length: seasons }, (_, d) => ({ season: prepareSeason(madeUpSeason(m, world(d), { breakouts }, "calibrate", d)), m, tag: ["calibrate", 2026, d] })));
 }
 const f = x => x.toFixed(2), at = o => SKILL.map(p => `${p} ${f(o[p])}`).join(", ");
 const line = (name, x) => `${name}: pickup starts a week ${f(x.starts)} (${at(x.startsAt)}); points each ${at(x.points)}; new starters ${f(x.risers)} (${at(x.risersAt)})`;
@@ -67,5 +67,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const years = DONOR.map(donorYear);
   DONOR.forEach((y, i) => console.log(line(y, years[i])));
   console.log(line("TARGET", average(years)));
-  if (process.argv[2] === "fit") { console.log(line("Breakouts on", madeUp(true))); console.log(line("Breakouts off", madeUp(false))); }
+  if (process.argv[2] === "fit") { console.log(line("Values right, breakouts", madeUp(true))); console.log(line("Values wrong, breakouts (not fitted)", madeUp(true, { wrong: true }))); console.log(line("Values right, no breakouts", madeUp(false))); }
 }

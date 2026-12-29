@@ -221,24 +221,59 @@ export function gamePattern(points, gameWeeks) {
   const mean = Math.max(2, played.reduce((t, x) => t + x, 0) / Math.max(1, played.length));
   return gameWeeks.map(w => (points[w] === undefined ? null : points[w] / mean));
 }
-export function donors() {
-  return once("donors", () => {
+// The weeks of a player's first 16 team games through Week 17, by the team he
+// played most games for.
+function teamGames(w, schedule, k) {
+  const n = {};
+  Object.values(w.team[k] || {}).forEach(t => { if (schedule[t]) n[t] = (n[t] || 0) + 1; });
+  const team = Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0];
+  return team ? schedule[team].filter(x => x <= 17).slice(0, 16) : Array.from({ length: 16 }, (_, i) => i + 1);
+}
+// listedOnly: the amended setting, where unlisted players have their own pool.
+export function donors(listedOnly) {
+  return once(`donors${!!listedOnly}`, () => {
     const schedule = json(path.join(IN, "nfl_schedule_2015_2025.json")).seasons, out = {};
     SKILL.forEach(p => { out[p] = Array.from({ length: BANDS[p].length + 1 }, () => []); });
     DONOR.forEach(year => {
       const w = weekly(year), listed = new Set(), seen = { QB: 0, RB: 0, WR: 0, TE: 0 };
       const add = (k, pos, band) => {
-        const n = {};
-        Object.entries(w.team[k] || {}).forEach(([wk, t]) => { if (schedule[year][t]) n[t] = (n[t] || 0) + 1; });
-        const team = Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0];
-        const games = team ? schedule[year][team].filter(x => x <= 17).slice(0, 16) : Array.from({ length: 16 }, (_, i) => i + 1);
-        out[pos][band].push(gamePattern(w.act[k] || {}, games));
+        const games = teamGames(w, schedule[year], k), acts = w.act[k] || {}, seen = Object.fromEntries(Object.entries(w.proj[k] || {}).filter(([g]) => acts[g] !== undefined));
+        const points = gamePattern(acts, games), shape = gamePattern(seen, games);
+        out[pos][band].push(points.map((x, i) => (x === null ? null : { points: x, shape: shape[i] ?? 1, raw: acts[games[i]] })));
       };
       adpList(year).forEach(a => { listed.add(a.gsis); seen[a.pos] += 1; add(a.gsis, a.pos, bandOf(a.pos, seen[a.pos])); });
-      Object.keys(w.proj).sort().forEach(k => { if (!listed.has(k) && Object.keys(w.act[k] || {}).length >= 3) add(k, w.pos[k], BANDS[w.pos[k]].length); });
+      if (!listedOnly) Object.keys(w.proj).sort().forEach(k => { if (!listed.has(k) && Object.keys(w.act[k] || {}).length >= 3) add(k, w.pos[k], BANDS[w.pos[k]].length); });
     });
     return out;
   });
+}
+
+// The donor years' unlisted players by position: each team game's projection
+// and points (null = no projection that week, so not startable).
+export function unlistedDonors() {
+  return once("unlistedDonors", () => {
+    const schedule = json(path.join(IN, "nfl_schedule_2015_2025.json")).seasons, out = { QB: [], RB: [], WR: [], TE: [] };
+    DONOR.forEach(year => {
+      const w = weekly(year), listed = donorMarket(year).overall;
+      Object.keys(w.proj).sort().forEach(k => { if (!listed[k]) out[w.pos[k]].push(teamGames(w, schedule[year], k).map(g => (w.proj[k][g] ? [w.proj[k][g], w.act[k]?.[g] || 0] : null))); });
+    });
+    // Made-up projections are right on average for listed players, so these are
+    // put on the same footing: real ones ran 24% high for unlisted QBs.
+    SKILL.forEach(p => {
+      const all = out[p].flat().filter(Boolean), scale = all.reduce((t, x) => t + x[1], 0) / all.reduce((t, x) => t + x[0], 0);
+      all.forEach(x => { x[0] *= scale; });
+    });
+    return out;
+  });
+}
+// One season's worth of them, dealt to this season's unlisted players.
+export function dealBreakouts(m, ...seedParts) {
+  const pool = unlistedDonors(), out = new Map(), shuffle = (list, tag) => list.map((x, i) => [uniform(...seedParts, tag, i), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  SKILL.forEach(p => {
+    const takers = shuffle(Object.keys(m.pos).filter(k => m.pos[k] === p && !isListed(m, k)).sort(), `${p} taker`);
+    shuffle(pool[p], `${p} donor`).slice(0, Math.round(pool[p].length / DONOR.length)).forEach((games, i) => { if (takers[i]) out.set(takers[i], games); });
+  });
+  return out;
 }
 
 // True and preseason points per game for a world. estimate and truth are
@@ -256,24 +291,46 @@ export function worldPoints(m, estimate, truth) {
 
 // A 2026 season (Weeks 1-17) drawn from one real player's pattern per player.
 // The projection moves from the preseason number to the true one over 6 weeks.
+// breakouts (amendment 1, the main setting): unlisted players get a real
+// unlisted player's season instead, or never play. false is the old setting.
 export const LEARN_WEEKS = 6;
-export function madeUpSeason(m, { pre, real }, ...seedParts) {
-  const pool = donors(), weeks = 17, keys = Object.keys(m.pos).sort();
+export function madeUpSeason(m, { pre, real }, { breakouts = true }, ...seedParts) {
+  const pool = donors(breakouts), dealt = breakouts ? dealBreakouts(m, ...seedParts) : null, weeks = 17, keys = Object.keys(m.pos).sort();
   const proj = Array.from({ length: weeks }, () => new Float64Array(keys.length)), act = proj.map(() => new Float64Array(keys.length));
+  const level = keys.map(k => pre[k] ?? NaN);
   keys.forEach((k, i) => {
-    if (!(real[k] > 0 || pre[k] > 0)) return; // nobody projects him: never plays
-    const list = pool[m.pos[k]][bandOf(m.pos[k], m.rank[k])], pattern = list[Math.floor(uniform(...seedParts, k, "donor") * list.length)];
+    let games, perGame = 1;
+    if (dealt && !isListed(m, k)) games = dealt.get(k);
+    else if (real[k] > 0 || pre[k] > 0) {
+      const band = bandOf(m.pos[k], m.rank[k]), list = pool[m.pos[k]][band];
+      if (breakouts) perGame = levelFactor(m, m.pos[k], band);
+      level[i] *= perGame;
+      games = list[Math.floor(uniform(...seedParts, k, "donor") * list.length)];
+    }
+    if (!games) return; // never plays
     let g = 0;
-    for (let w = 0; w < weeks && g < pattern.length; w += 1) {
+    for (let w = 0; w < weeks && g < games.length; w += 1) {
       if (w + 1 === m.bye[k]) continue;
-      const x = pattern[g];
+      const x = games[g];
       g += 1;
       if (x === null) continue;
-      proj[w][i] = pre[k] + (real[k] - pre[k]) * Math.min(1, w / LEARN_WEEKS);
-      act[w][i] = real[k] * x;
+      if (Array.isArray(x)) { [proj[w][i], act[w][i]] = x; continue; }
+      proj[w][i] = (pre[k] + (real[k] - pre[k]) * Math.min(1, w / LEARN_WEEKS)) * perGame * (breakouts ? x.shape : 1);
+      act[w][i] = real[k] * perGame * x.points;
     }
   });
-  return { weeks, keys, pos: keys.map(k => m.pos[k]), proj, act, pre: keys.map(k => pre[k] ?? NaN) };
+  return { weeks, keys, pos: keys.map(k => m.pos[k]), proj, act, pre: level };
+}
+
+// Points per game played by a band's donors, over the same band's preseason
+// points per game in 2026. A projection is a season total over 17 games, and a
+// late player's is low because he may not play; when he does play he scores
+// more than that. Near 1 for starters.
+export function levelFactor(m, pos, band) {
+  return once(`level${pos}${band}`, () => {
+    const games = donors(true)[pos][band].flat().filter(x => x !== null), mine = Object.keys(m.ppg).filter(k => m.pos[k] === pos && isListed(m, k) && bandOf(pos, m.rank[k]) === band);
+    return (games.reduce((t, x) => t + x.raw, 0) / games.length) / (mine.reduce((t, k) => t + m.ppg[k], 0) / mine.length);
+  });
 }
 
 // The week's claim order: from the seed only, so every arm gets the same one.

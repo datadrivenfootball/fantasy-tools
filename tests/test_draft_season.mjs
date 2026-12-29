@@ -10,6 +10,7 @@ import { uniform } from "../tools/draft_sim.mjs";
 import * as D from "../tools/draft_season_data.mjs";
 import { playSeason, prepareSeason, ROSTER } from "../tools/draft_season_judge.mjs";
 import * as R from "../tools/draft_season_run.mjs";
+import { randomRosters } from "../tools/draft_season_calibrate.mjs";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 const git = (...a) => execFileSync("git", ["-C", D.ROOT, ...a], { encoding: "utf8", maxBuffer: 1 << 28 });
@@ -167,6 +168,20 @@ test("private data stays out of git", () => {
 });
 
 const missing = D.inputProblems(), skip = missing.length ? `private inputs not here: ${missing[0]}` : false;
+// Private player names a text holds, whatever its format or word order.
+const letters = s => s.toLowerCase().replace(/[^a-z]/g, "");
+const namesIn = (text, names) => { const t = letters(text); return names.filter(n => t.includes(letters(n)) || t.includes(letters(n.split(" ").slice(1).join("") + n.split(" ")[0]))); };
+test("no file in this work holds a table of private player names", { skip }, () => {
+  const names = [...new Set([...D.REAL, 2026].flatMap(y => Object.values(D.market(y).prices.players).map(p => p.name)))].filter(n => letters(n).length >= 9);
+  assert.ok(names.length > 1000);
+  const some = names.slice(100, 120), last = some.map(n => `${n.split(" ").slice(1).join(" ")}, ${n.split(" ")[0]}`);
+  for (const table of [some.map(n => `${n},12.5`).join("\n"), JSON.stringify(some.map(n => n.toUpperCase())), last.join(";")]) assert.ok(namesIn(table, names).length >= 20);
+  let changed = [];
+  try { changed = git("diff", "--cached", "--name-only", "--diff-filter=d", git("merge-base", "origin/main", "HEAD").trim()).trim().split("\n"); } catch { /* no origin/main here */ }
+  const files = [...new Set([...changed, ...git("ls-files").trim().split("\n").filter(f => /draft_season|jeg-2288/.test(f))])].filter(Boolean);
+  assert.ok(files.length >= 7);
+  files.forEach(f => { const found = namesIn(git("show", `:${f}`), names); assert.ok(found.length <= 5, `${f} names ${found.length} players from the private data`); });
+});
 test("real seasons: every counted season loads, and stars nobody projected are filled", { skip }, () => {
   [...D.REAL, 2026].forEach(y => {
     const m = D.market(y), s = D.realSeason(y), at = new Map(s.keys.map((k, i) => [k, i]));
@@ -179,9 +194,35 @@ test("real seasons: every counted season loads, and stars nobody projected are f
 test("values right: true points equal the projection; byes and misses never score", { skip }, () => {
   const m = D.market(2026), p = D.worldPoints(m, m.prices.ours, m.prices.ours);
   assert.deepEqual(p.pre, p.real);
-  const s = D.madeUpSeason(m, p, 1, 0, 0);
-  assert.deepEqual(s, D.madeUpSeason(m, p, 1, 0, 0));
+  const s = D.madeUpSeason(m, p, {}, 1, 0, 0);
+  assert.deepEqual(s, D.madeUpSeason(m, p, {}, 1, 0, 0));
   s.keys.forEach((k, i) => s.proj.forEach((w, n) => { if (n + 1 === m.bye[k]) assert.equal(w[i], 0); if (!(w[i] > 0)) assert.equal(s.act[n][i], 0); }));
+});
+test("breakouts: unlisted players only, the same deal every time, and prices never hint at them", { skip }, () => {
+  const m = D.market(2026), p = D.worldPoints(m, m.prices.ours, m.prices.ours), deal = D.dealBreakouts(m, 1, 0, 0), before = JSON.stringify([m.prices, m.ppg]);
+  assert.ok(deal.size > 60);
+  [...deal.keys()].forEach(k => assert.ok(!D.isListed(m, k) && !(m.prices.ours[k] > 0) && !(m.overall[k] <= D.LISTED)));
+  assert.deepEqual([...D.dealBreakouts(m, 1, 0, 0)], [...deal]);
+  assert.notDeepEqual([...D.dealBreakouts(m, 1, 0, 1).keys()], [...deal.keys()]);
+  // The deal ignores what anyone projected, and dealing changes no price or projection.
+  assert.deepEqual([...D.dealBreakouts({ ...m, ppg: {} }, 1, 0, 0)], [...deal]);
+  const s = D.madeUpSeason(m, p, {}, 1, 0, 0), at = new Map(s.keys.map((k, i) => [k, i]));
+  assert.equal(JSON.stringify([m.prices, m.ppg]), before);
+  Object.keys(m.pos).filter(k => !D.isListed(m, k) && !deal.has(k)).forEach(k => assert.ok(s.proj.every(w => w[at.get(k)] === 0)));
+  // Preseason, a dealt player looks like any other unlisted one: his own number.
+  [...deal.keys()].forEach(k => assert.equal(s.pre[at.get(k)], p.pre[k] ?? NaN));
+  // Every arm is scored on these seasons: they are built from seed and draft only.
+  assert.deepEqual(R.draftSeasons("wrong", 1, 0), R.draftSeasons("wrong", 1, 0));
+});
+test("the old setting is unchanged by the amendment", { skip }, () => {
+  const m = D.market(2026), p = D.worldPoints(m, m.prices.ours, m.prices.ours), s = D.madeUpSeason(m, p, { breakouts: false }, 1, 0, 0);
+  s.keys.forEach((k, i) => { const level = [...new Set(s.proj.map(w => w[i]).filter(Boolean))]; assert.ok(level.length <= 1 && (!level.length || level[0] === m.ppg[k])); });
+});
+test("calibration reads the donor seasons only and drafts listed players at random", { skip }, () => {
+  D.REAL.concat(2026).forEach(y => assert.throws(() => D.donorMarket(y), /not a donor/));
+  const m = D.donorMarket(2020), r = randomRosters(m, "t", 1), all = r.flat();
+  assert.equal(new Set(all).size, 12 * ROSTER);
+  assert.ok(all.every(k => D.isListed(m, k)));
 });
 test("one arm twice scores a 0 difference in every world", { skip }, () => {
   ["wrong", "right", "old", "real2019", "real2026"].forEach(w => {
