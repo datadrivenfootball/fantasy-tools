@@ -1,11 +1,13 @@
 """Sold tab (JEG-2289): Chromium render tests at desktop and phone.
 
 Gates covered here:
-1. Desktop (1280 px): Sold tab renders with 15 sales; table, filter chips, and
-   pre-draft note are present.
-2. Phone (390 px): no horizontal page overflow; table rows visible.
+1. Desktop (1280 px): Sold tab renders with 15 sales; table, pos chips, team
+   select, and note text are present.
+2. Phone (390 px): no horizontal page overflow; table wrapper has no sideways
+   scroll; team column hidden, inline team label visible; all data columns fit.
 3. Sold view survives a Z key press and is accessible by keyboard.
 4. Empty draft shows the placeholder text, no table.
+5. Dark mode: table rows remain visible.
 """
 from __future__ import annotations
 
@@ -22,12 +24,37 @@ ROOT = Path(__file__).resolve().parents[1]
 LINEUP = json.loads((ROOT / "config" / "lineup_parameters.json").read_text())
 PULL_MS = "Date.parse(%s)" % json.dumps(PULLED_AT)
 
-# Fixture: 15 sales spread across 4 teams.  Picks are [playerKey, teamIndex, price].
-# Keys from draft_app_fixture players start at 1001.
-SALE_KEYS = [str(1000 + i) for i in range(1, 16)]
+# ---------------------------------------------------------------------------
+# Mixed-position picks so the sold tab shows QB/RB/WR/TE/K in the same table.
+# Keys discovered from the fixture: QB starts at 1001, RB at 1033, WR at 1105,
+# TE at 1195, K at 1231.  Assign to 4 teams (teamIdx 0-3), prices 5-44.
+# ---------------------------------------------------------------------------
+SALE_KEYS = (
+    ["1001", "1002", "1003"]    # QB Player 01-03
+    + ["1033", "1034", "1035", "1036", "1037"]  # RB Player 01-05
+    + ["1105", "1106", "1107", "1108"]           # WR Player 01-04
+    + ["1195", "1196"]                           # TE Player 01-02
+    + ["1231"]                                   # K Player 01
+)
+assert len(SALE_KEYS) == 15
+
 PICKS = [[k, i % 4, 5 + (i * 7) % 40] for i, k in enumerate(SALE_KEYS)]
+
+# Long team names exercise the phone layout where the buyer column collapses.
+LONG_TEAMS = [
+    {"name": "Philadelphia Eagles Dynasty", "budget": 200},
+    {"name": "San Francisco Forty-Niners", "budget": 200},
+    {"name": "New England Patriots Select",  "budget": 200},
+    {"name": "Green Bay Packers Premium",   "budget": 200},
+]
+
 STATE_EXTRA = ", state: " + json.dumps({
     "v": 1, "me": 0,
+    "league": {
+        "name": "Test League",
+        "teams": LONG_TEAMS,
+        "budget": 200, "minBid": 1,
+    },
     "picks": PICKS,
 })
 
@@ -61,15 +88,19 @@ class SoldRenderBase(unittest.TestCase):
         cls._pwcm.__exit__(None, None, None)
         cls._server.__exit__(None, None, None)
 
-    def open(self, width=1280, query=""):
-        ctx = self.browser.new_context(viewport={"width": width, "height": 900})
+    def open(self, width=1280, query="", dark=False, extra=None):
+        scheme = "dark" if dark else "light"
+        ctx = self.browser.new_context(
+            viewport={"width": width, "height": 900},
+            color_scheme=scheme,
+        )
         self.addCleanup(ctx.close)
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         self.addCleanup(lambda: self.assertEqual(errors, []))
         page.on("dialog", lambda d: d.accept())
-        page.add_init_script(preview_script(STATE_EXTRA))
+        page.add_init_script(preview_script(extra if extra is not None else STATE_EXTRA))
         page.goto(self.base.rstrip("/") + "/" + PAGE + query)
         page.wait_for_function(WAIT)
         return page
@@ -92,23 +123,33 @@ class TestSoldDesktop(SoldRenderBase):
         rows = page.locator("#sold-table tbody tr").count()
         self.assertEqual(rows, 15, f"expected 15 rows, got {rows}")
 
-    def test_sold_tab_has_pre_draft_note(self):
+    def test_sold_tab_has_note_text(self):
+        """Auction sold tab shows the 'Value before the draft' note."""
         page = self.open(width=1280)
         page.keyboard.press("b")
         self.go_sold(page)
         body = page.inner_text("#app")
-        self.assertIn("pre-draft", body)
+        self.assertIn("Value before the draft", body)
 
-    def test_sold_tab_filter_chips(self):
-        """Position and team filter chips are present on the Sold tab."""
+    def test_sold_tab_pos_filter_chips_present(self):
+        """Position filter chips are present on the Sold tab."""
         page = self.open(width=1280)
         page.keyboard.press("b")
         self.go_sold(page)
-        # At least the ALL chip and at least one position chip.
         chips = page.locator("[data-sold-pos]").count()
         self.assertGreater(chips, 1, "expected position filter chips")
-        team_chips = page.locator("[data-sold-team]").count()
-        self.assertGreater(team_chips, 1, "expected team filter chips")
+
+    def test_sold_tab_team_filter_is_select(self):
+        """Team filter is a <select> (not chip buttons) on the Sold tab."""
+        page = self.open(width=1280)
+        page.keyboard.press("b")
+        self.go_sold(page)
+        # The select element must be present.
+        self.assertEqual(page.locator("#sold-team-sel").count(), 1)
+        # No chip buttons with data-sold-team.
+        self.assertEqual(page.locator("[data-sold-team]").count(), 0)
+        body = page.inner_text("#app")
+        self.assertIn("Philadelphia Eagles Dynasty", body)
 
     def test_sold_tab_order_toggle(self):
         """Clicking the order toggle reverses the row order."""
@@ -125,10 +166,19 @@ class TestSoldDesktop(SoldRenderBase):
         page = self.open(width=1280)
         page.keyboard.press("b")
         self.go_sold(page)
-        # Click QB filter — may result in 0 or more rows, but no error.
-        page.locator("[data-sold-pos=QB]").click()
-        # No JS error (checked in teardown).
+        page.locator("[data-sold-pos=RB]").click()
         body = page.inner_text("#app")
+        self.assertIn("RB", body)
+
+    def test_sold_mixed_positions_in_table(self):
+        """Table has rows from multiple positions (not all QB)."""
+        page = self.open(width=1280)
+        page.keyboard.press("b")
+        self.go_sold(page)
+        body = page.inner_text("#app")
+        # fixture names: "RB Player 01", "WR Player 01", "QB Player 01"
+        self.assertIn("RB", body)
+        self.assertIn("WR", body)
         self.assertIn("QB", body)
 
     def test_sold_button_in_nav(self):
@@ -163,6 +213,44 @@ class TestSoldPhone(SoldRenderBase):
         overflow = page.evaluate("document.documentElement.scrollWidth")
         self.assertLessEqual(overflow, 395, f"horizontal overflow at 390 px: scrollWidth={overflow}")
 
+    def test_table_wrapper_no_sideways_scroll_at_390(self):
+        """The .tw table wrapper itself has no sideways scroll at 390 px."""
+        page = self.open(width=390)
+        page.keyboard.press("b")
+        self.go_sold(page)
+        result = page.evaluate(
+            "() => { var tw = document.querySelector('.tw'); "
+            "return tw ? { sw: tw.scrollWidth, cw: tw.clientWidth } : null; }"
+        )
+        self.assertIsNotNone(result, ".tw not found")
+        self.assertLessEqual(
+            result["sw"], result["cw"] + 1,
+            f"table wrapper scrollWidth {result['sw']} > clientWidth {result['cw']}"
+        )
+
+    def test_buyer_column_hidden_at_phone(self):
+        """The 'Bought by' column is hidden at 390 px (sold-buyer-col is display:none)."""
+        page = self.open(width=390)
+        page.keyboard.press("b")
+        self.go_sold(page)
+        visible = page.evaluate(
+            "() => { var col = document.querySelector('.sold-buyer-col'); "
+            "return col ? getComputedStyle(col).display : 'missing'; }"
+        )
+        self.assertEqual(visible, "none", f"sold-buyer-col should be hidden at 390px, got display={visible!r}")
+
+    def test_inline_team_label_visible_at_phone(self):
+        """The inline team label (.sold-team-inline) is visible at 390 px."""
+        page = self.open(width=390)
+        page.keyboard.press("b")
+        self.go_sold(page)
+        visible = page.evaluate(
+            "() => { var el = document.querySelector('.sold-team-inline'); "
+            "return el ? getComputedStyle(el).display : 'missing'; }"
+        )
+        self.assertNotEqual(visible, "none", f"sold-team-inline should be visible at 390px")
+        self.assertNotEqual(visible, "missing", ".sold-team-inline not found in DOM")
+
     def test_sold_rows_visible_at_phone_width(self):
         """Sales rows are visible at 390 px (no display:none on the whole table)."""
         page = self.open(width=390)
@@ -170,6 +258,14 @@ class TestSoldPhone(SoldRenderBase):
         self.go_sold(page)
         rows = page.locator("#sold-table tbody tr").count()
         self.assertGreater(rows, 0, "no rows at 390 px")
+
+    def test_no_horizontal_overflow_dark_at_390(self):
+        """No sideways scroll at 390 px in dark mode."""
+        page = self.open(width=390, dark=True)
+        page.keyboard.press("b")
+        self.go_sold(page)
+        overflow = page.evaluate("document.documentElement.scrollWidth")
+        self.assertLessEqual(overflow, 395, f"horizontal overflow in dark mode at 390 px: {overflow}")
 
 
 class TestSoldEmpty(SoldRenderBase):

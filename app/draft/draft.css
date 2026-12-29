@@ -95,6 +95,11 @@ td.nm b{font-weight:600}
 .tf-t{color:var(--primary-hover);font:700 11px var(--mono);white-space:nowrap}
 .tf-f{color:var(--attention-text);font:700 11px var(--mono);white-space:nowrap}
 @media(max-width:700px){.wide{display:none}td,th{padding:7px 6px}}
+/* Sold tab phone layout: hide buyer column, show team inline under player name. */
+.sold-team-inline{display:none}
+@media(max-width:700px){.sold-buyer-col{display:none}.sold-team-inline{display:inline}#sold-table td.nm{min-width:90px}}
+/* Sort button: plain text, no chip look. */
+.sold-sort-btn{background:none;border:none;padding:2px 4px;font:inherit;cursor:pointer;color:var(--label);white-space:nowrap}
 
 .mb{display:grid;grid-template-columns:minmax(70px,1.2fr) 2fr 56px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
 .mb.me{font-weight:700}

@@ -5,8 +5,9 @@ Gates covered here:
 2. Surplus math: ours-price, market-price, platform-price; dash when missing.
 3. Filters: pos and team reduce rows; order toggle reverses.
 4. Undo: removing the last pick removes its row.
-5. Snake rows show pick label and vs-slot diff.
+5. Snake rows show pick label and vs-our-rank / vs-ADP diff (positive = good = went later).
 6. Missing price or value shows as dash, never 0 or NaN.
+7. safeTeam falls back to ALL when team index out of range.
 """
 from __future__ import annotations
 
@@ -93,8 +94,9 @@ def model(players=None, order=None, prices=None):
 
 # ---------------------------------------------------------------------------
 class TestBuildRows(unittest.TestCase):
-    def call(self, state, mdl):
-        expr = "DraftSold.buildRows(%s, %s)" % (json.dumps(state), json.dumps(mdl))
+    def call(self, state, mdl, fmt=None):
+        fmt_js = "null" if fmt is None else json.dumps(fmt)
+        expr = "DraftSold.buildRows(%s, %s, %s)" % (json.dumps(state), json.dumps(mdl), fmt_js)
         return node_eval(expr)
 
     # 1 -------------------------------------------------------------------- rows / auction
@@ -237,30 +239,62 @@ class TestBuildRows(unittest.TestCase):
         self.assertEqual(rows[1]["label"], "1.02")
         self.assertIsNone(rows[0]["price"])
 
-    def test_snake_vs_slot_positive(self):
-        # P2 has DDF rank 2 in order=[P1,P2,...], picked at slot 3 → vsSlotDiff = 3-2 = +1
+    def test_snake_vs_our_rank_positive(self):
+        """P2 DDF rank=2, picked 3rd → vsOurRank = 3-2 = +1 (went later = good value)."""
         picks = [["P1", 0], ["P3", 1], ["P2", 2]]  # P2 picked 3rd
         state = snake_state(picks)
         rows = self.call(state, model())
         p2_row = next(r for r in rows if r["key"] == "P2")
         # ourRank = model.order.indexOf("P2") + 1 = 2
         self.assertEqual(p2_row["ourRank"], 2)
-        # vsSlotDiff = pickNum - ourRank = 3 - 2 = 1
-        self.assertEqual(p2_row["vsSlotDiff"], 1)
+        # vsOurRank = pickNum - ourRank = 3 - 2 = +1
+        self.assertEqual(p2_row["vsOurRank"], 1)
 
-    def test_snake_vs_slot_negative(self):
-        # P3 DDF rank=3, picked at slot 2 → vsSlotDiff = 2-3 = -1 (picked early = good)
+    def test_snake_vs_our_rank_negative(self):
+        """P3 DDF rank=3, picked 2nd → vsOurRank = 2-3 = -1 (went earlier = paid up)."""
         picks = [["P1", 0], ["P3", 1]]
         state = snake_state(picks)
         rows = self.call(state, model())
         p3_row = next(r for r in rows if r["key"] == "P3")
-        self.assertEqual(p3_row["vsSlotDiff"], -1)
+        self.assertEqual(p3_row["vsOurRank"], -1)
 
-    def test_snake_vsSlot_function(self):
-        self.assertEqual(node_eval("DraftSold._vsSlot(3)"), "+3")
-        self.assertEqual(node_eval("DraftSold._vsSlot(-2)"), "\u22122")
-        self.assertEqual(node_eval("DraftSold._vsSlot(0)"), "\u00b10")
-        self.assertEqual(node_eval("DraftSold._vsSlot(null)"), "\u2013")
+    def test_snake_vs_diff_function(self):
+        """_vsDiff: positive = good value, integer mode."""
+        self.assertEqual(node_eval("DraftSold._vsDiff(3, false)"), "+3")
+        self.assertEqual(node_eval("DraftSold._vsDiff(-2, false)"), "\u22122")
+        self.assertEqual(node_eval("DraftSold._vsDiff(0, false)"), "\u00b10")
+        self.assertEqual(node_eval("DraftSold._vsDiff(null, false)"), "\u2013")
+
+    def test_snake_vs_diff_decimal_mode(self):
+        """_vsDiff decimal mode (ADP): one decimal place."""
+        self.assertEqual(node_eval("DraftSold._vsDiff(2.5, true)"), "+2.5")
+        self.assertEqual(node_eval("DraftSold._vsDiff(-1.3, true)"), "\u22121.3")
+
+    def test_snake_adp_row_with_fmt(self):
+        """When fmt provided, row uses player.adp[fmt] and vsAdp = pickNum - adp."""
+        # P1 ADP=5.0, picked 8th → vsAdp = 8-5 = +3 (good value)
+        players = {
+            "P1": {"name": "Alpha", "pos": "RB", "team": "KC", "adp": {"HALF": 5.0}},
+        }
+        mdl = model(players=players, order=["P1"])
+        picks = [["P1", 0], ["P1", 1], ["P1", 2], ["P1", 0],
+                 ["P1", 1], ["P1", 2], ["P1", 0], ["P1", 1]]  # P1 at pick 8
+        state = snake_state(picks)
+        rows = self.call(state, mdl, fmt="HALF")
+        p1_last = rows[-1]
+        self.assertAlmostEqual(p1_last["adp"], 5.0)
+        self.assertAlmostEqual(p1_last["vsAdp"], 3.0)
+
+    def test_snake_k_dst_no_rank(self):
+        """K and DST have no DDF rank; ourRank/vsOurRank should be null."""
+        players = {
+            "K1": {"name": "Tucker", "pos": "K", "team": "BAL"},
+        }
+        mdl = model(players=players, order=[])
+        state = snake_state([["K1", 0]])
+        rows = self.call(state, mdl)
+        self.assertIsNone(rows[0]["ourRank"])
+        self.assertIsNone(rows[0]["vsOurRank"])
 
     # 6 -------------------------------------------------------------------- missing values never 0 or NaN
     def test_surplus_never_nan(self):
@@ -268,18 +302,37 @@ class TestBuildRows(unittest.TestCase):
         self.assertNotIn("NaN", result)
         self.assertNotEqual(result, "0")
 
-    def test_vsSlot_never_nan(self):
-        result = node_eval("DraftSold._vsSlot(NaN)")
+    def test_vsDiff_never_nan(self):
+        result = node_eval("DraftSold._vsDiff(NaN, false)")
         self.assertNotIn("NaN", result)
 
     def test_money_missing_shows_dash(self):
         # soldHtml uses money() internally; test via row ours=null
         mdl = model(prices={"ours": {}, "market": {}, "platform": {}, "source": {}})
         state = auction_state([["P1", 0, 10]])
-        rows = self.call(state, mdl)
+        expr = "DraftSold.buildRows(%s, %s, null)" % (json.dumps(state), json.dumps(mdl))
+        rows = node_eval(expr)
         self.assertIsNone(rows[0]["ours"])
         self.assertIsNone(rows[0]["market"])
         self.assertIsNone(rows[0]["platform"])
+
+    # 7 -------------------------------------------------------------------- safeTeam
+    def test_safe_team_all_passthrough(self):
+        result = node_eval("DraftSold._safeTeam('ALL', [{name:'A'},{name:'B'}])")
+        self.assertEqual(result, "ALL")
+
+    def test_safe_team_valid_index(self):
+        result = node_eval("DraftSold._safeTeam('1', [{name:'A'},{name:'B'}])")
+        self.assertEqual(result, "1")
+
+    def test_safe_team_out_of_range_fallback(self):
+        """Index 5 with only 2 teams → fall back to ALL."""
+        result = node_eval("DraftSold._safeTeam('5', [{name:'A'},{name:'B'}])")
+        self.assertEqual(result, "ALL")
+
+    def test_safe_team_negative_fallback(self):
+        result = node_eval("DraftSold._safeTeam('-1', [{name:'A'}])")
+        self.assertEqual(result, "ALL")
 
 
 class TestSoldHtmlEmpty(unittest.TestCase):
@@ -304,29 +357,43 @@ class TestSoldHtmlEmpty(unittest.TestCase):
 
 
 class TestSoldHtmlContent(unittest.TestCase):
-    def html(self, state, mdl, filters=None):
+    def html(self, state, mdl, filters=None, fmt=None):
         f = filters or {"pos": "ALL", "team": "ALL", "newest": True}
+        fmt_js = "null" if fmt is None else json.dumps(fmt)
         return node_eval(
-            "DraftSold.soldHtml(%s, %s, %s)" % (json.dumps(state), json.dumps(mdl), json.dumps(f))
+            "DraftSold.soldHtml(%s, %s, %s, %s)"
+            % (json.dumps(state), json.dumps(mdl), json.dumps(f), fmt_js)
         )
 
     def test_auction_table_has_header_columns(self):
+        """Auction headers: Price, ours, market, platform (Vs prefix collapses at phone via .wide span)."""
         state = auction_state([["P1", 0, 15]])
         html = self.html(state, model())
         self.assertIn("Price", html)
-        self.assertIn("Ours", html)
-        self.assertIn("Market", html)
-        self.assertIn("Platform", html)
+        self.assertIn("ours", html)
+        self.assertIn("market", html)
+        self.assertIn("platform", html)
 
-    def test_snake_table_has_vs_slot_column(self):
+    def test_snake_table_has_vs_rank_column(self):
+        """Without ADP fmt, snake shows 'Vs rank' column."""
         state = snake_state([["P1", 0]])
         html = self.html(state, model())
-        self.assertIn("Vs slot", html)
+        self.assertIn("Vs\u00a0rank", html)
 
-    def test_pre_draft_note_present(self):
+    def test_snake_table_has_vs_adp_when_fmt(self):
+        """With ADP fmt, snake shows 'Vs ADP' and 'ADP' columns."""
+        players = {"P1": {"name": "Alpha", "pos": "RB", "adp": {"HALF": 3.0}}}
+        mdl = model(players=players, order=["P1"])
+        state = snake_state([["P1", 0]])
+        html = self.html(state, mdl, fmt="HALF")
+        self.assertIn("Vs\u00a0ADP", html)
+        self.assertIn("ADP", html)
+
+    def test_auction_note_text_present(self):
+        """Auction note says 'Value before the draft'."""
         state = auction_state([["P1", 0, 10]])
         html = self.html(state, model())
-        self.assertIn("pre-draft", html)
+        self.assertIn("Value before the draft", html)
 
     def test_no_match_message_when_filtered_empty(self):
         state = auction_state([["P1", 0, 10]])  # P1 is RB
@@ -334,11 +401,23 @@ class TestSoldHtmlContent(unittest.TestCase):
         self.assertIn("No", html)
         self.assertIn("match", html)
 
-    def test_team_filter_chips_present(self):
+    def test_team_filter_select_present(self):
+        """Team filter uses a <select> element (not chip buttons)."""
         state = auction_state([["P1", 0, 10]])
         html = self.html(state, model())
+        self.assertIn("sold-team-sel", html)
         self.assertIn("Team A", html)
         self.assertIn("Team B", html)
+        self.assertNotIn("data-sold-team", html)
+
+    def test_sort_button_not_chip(self):
+        """Sort button is a plain button, not styled as a chip."""
+        state = auction_state([["P1", 0, 10]])
+        html = self.html(state, model())
+        self.assertIn("data-sold-order", html)
+        self.assertIn("Newest first", html)
+        # Must NOT have chip class on the sort button
+        self.assertNotIn('class="chip"', html.split("data-sold-order")[1][:60])
 
     def test_missing_market_shows_dash_in_html(self):
         mdl = model(prices={

@@ -1,11 +1,14 @@
 // Sold tab (JEG-2289): row builder and HTML for the sales log.
 // Receives state/model from DraftApp; no globals or app state read directly.
-// Auction: pick #, player, pos, team, price, surplus vs ours/market/platform (pre-draft).
-// Snake: pick label, player, pos, team, our pre-draft value, vs slot (PickSlot - OurRank).
+// Auction: pick #, player, pos, buying team, price, surplus vs ours/market/platform (pre-draft).
+// Snake: pick label, player, pos, team, ADP (when available) or our rank, vs ADP / vs our rank.
+//   Positive vs value = player went later than expected = good value.
+//   K and DST have no DDF value of their own; show dash for Vs our rank.
 (function (root) {
   "use strict";
 
-  var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
+  // Positions with a DDF pre-draft value (SKILL positions only).
+  var SKILL = { QB: 1, RB: 1, WR: 1, TE: 1 };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -16,14 +19,14 @@
   // Format as $X (integer) or dash when missing/non-finite.
   function money(v) { return v == null || !isFinite(v) ? "\u2013" : "$" + Math.round(v); }
 
-  // Format surplus: signed $X, dash when either input missing.
+  // Format surplus: signed $X, dash when either input missing/non-finite.
   function surplus(value, price) {
     if (value == null || !isFinite(value) || price == null || !isFinite(price)) return "\u2013";
     var d = Math.round(value - price);
     return (d >= 0 ? "+$" : "\u2212$") + Math.abs(d);
   }
 
-  // CSS class for a surplus value (positive = good).
+  // CSS class for a surplus: positive = sold for less than value = good = "up".
   function surplusClass(value, price) {
     if (value == null || !isFinite(value) || price == null || !isFinite(price)) return "";
     return value - price >= 0 ? "up" : "dn";
@@ -35,22 +38,34 @@
     return Math.ceil(n / teams) + "." + (at < 10 ? "0" : "") + at;
   }
 
-  // Format a vs-slot diff: positive = picked before DDF rank = good value.
-  function vsSlot(diff) {
+  // Format vs-ADP or vs-our-rank diff (positive = went later than expected = good value).
+  // oneDecimal: true for ADP (e.g. "+2.5"), false for rank diff (integer).
+  function vsDiff(diff, oneDecimal) {
     if (diff == null || !isFinite(diff)) return "\u2013";
-    if (diff === 0) return "\u00b10";
-    return (diff > 0 ? "+" : "\u2212") + Math.abs(diff);
+    var abs = oneDecimal ? Math.abs(diff).toFixed(1) : String(Math.abs(Math.round(diff)));
+    if (diff > 0) return "+" + abs;
+    if (diff < 0) return "\u2212" + abs;
+    return "\u00b10";
   }
 
-  function vsSlotClass(diff) {
+  function vsDiffClass(diff) {
     if (diff == null || !isFinite(diff)) return "";
     return diff > 0 ? "up" : diff < 0 ? "dn" : "";
   }
 
+  // Sanitize team filter: if the saved team index is out of range, fall back to ALL.
+  function safeTeam(team, teams) {
+    if (team === "ALL") return "ALL";
+    var idx = Number(team);
+    if (!isFinite(idx) || idx < 0 || idx >= (teams ? teams.length : 0)) return "ALL";
+    return team;
+  }
+
   // Build an array of row objects from state.picks and model.
-  // snake: each pick = [playerKey, teamIdx] with no price.
+  // snake: each pick = [playerKey, teamIdx] (no price).
   // auction: each pick = [playerKey, teamIdx, price, ?override].
-  function buildRows(state, model) {
+  // fmt: ADP format key (e.g. "HALF"), or null when not available.
+  function buildRows(state, model, fmt) {
     var picks = state.picks || [];
     var snake = !!(state.snake);
     var teams = (state.league && state.league.teams) || [];
@@ -64,16 +79,31 @@
       var teamIdx = p[1];
       var price = snake ? null : (p[2] != null ? p[2] : null);
       var pl = model.players[key] || {};
-      var pos = model.pos[key] || "";
+      var pos = model.pos[key] || pl.pos || "";
       var teamName = (teams[teamIdx] && teams[teamIdx].name) ? teams[teamIdx].name : "Team " + (teamIdx + 1);
       var ours = prices.ours ? prices.ours[key] : undefined;
       var market = prices.market ? prices.market[key] : undefined;
       var platform = prices.platform ? prices.platform[key] : undefined;
       var pickNum = i + 1;
       var label = snake ? pickLabel(pickNum, teams.length || 12) : String(pickNum);
-      // For snake, rank = position in model.order (1-based, 0 means not found).
-      var ourRank = snake ? (order.indexOf(key) + 1) : null; // 0 when not found
-      var vsSlotDiff = snake && ourRank > 0 ? pickNum - ourRank : null;
+
+      // Snake: ADP and our rank.
+      var adp = null, vsAdp = null, ourRank = null, vsOurRank = null;
+      if (snake) {
+        // ADP: from player data when fmt is available.
+        if (fmt && pl.adp && pl.adp[fmt] != null) {
+          adp = Number(pl.adp[fmt]);
+          if (isFinite(adp)) vsAdp = pickNum - adp; // positive = went later than ADP = good
+        }
+        // Our rank: position in model.order. Dash for K/DST (no DDF value, order arbitrary).
+        if (SKILL[pos]) {
+          var idx = order.indexOf(key);
+          if (idx !== -1) {
+            ourRank = idx + 1;
+            vsOurRank = pickNum - ourRank; // positive = went later than DDF rank = good
+          }
+        }
+      }
 
       rows.push({
         pickNum: pickNum,
@@ -87,8 +117,11 @@
         ours: ours != null ? Number(ours) : null,
         market: market != null ? Number(market) : null,
         platform: platform != null ? Number(platform) : null,
+        adp: adp,
+        vsAdp: vsAdp,
         ourRank: ourRank,
-        vsSlotDiff: vsSlotDiff,
+        vsOurRank: vsOurRank,
+        hasAdp: !!(fmt),
         snake: snake
       });
     }
@@ -106,86 +139,107 @@
     return out;
   }
 
-  // Chip buttons for a filter group.
-  function chipGroup(attr, options, active) {
-    return options.map(function (opt) {
-      var label = opt.label !== undefined ? opt.label : opt.value;
-      var value = opt.value !== undefined ? opt.value : opt;
-      if (typeof opt === "string") label = value = opt;
-      var pressed = String(value) === String(active);
-      return '<button type="button" ' + attr + '="' + esc(value) + '"' +
-        (pressed ? ' aria-pressed="true" class="chip on"' : ' class="chip"') + '>' + esc(label) + '</button>';
-    }).join("");
-  }
-
   // Build the full Sold view HTML.
   // filters: { pos, team, newest }  (all from app state)
-  function soldHtml(state, model, filters) {
+  // fmt: ADP format key from snakeAdp(), or null.
+  function soldHtml(state, model, filters, fmt) {
+    var teams = (state.league && state.league.teams) || [];
     var pos = filters.pos || "ALL";
-    var team = filters.team !== undefined ? String(filters.team) : "ALL";
+    var team = safeTeam(filters.team !== undefined ? String(filters.team) : "ALL", teams);
     var newest = filters.newest !== false;
     var snake = !!(state.snake);
-    var teams = (state.league && state.league.teams) || [];
-    var allRows = buildRows(state, model);
+    var allRows = buildRows(state, model, fmt || null);
+
+    // Note about value source.
+    var vsWhat = fmt ? "vs\u00a0ADP" : "vs\u00a0our\u00a0rank";
+    var note = snake
+      ? "Values are pre-draft (before any pick); they do not change as the draft goes on. Positive " + vsWhat + " means he went later than expected\u2014good value."
+      : "Value before the draft minus the price paid. Plus means he sold for less than he was worth. These don\u2019t change as the draft goes on.";
 
     var h = "<div>";
-    h += '<p class="small muted" style="margin-bottom:8px">Values are pre-draft (before any ' + (snake ? "pick" : "sale") + '); surplus does not shift as inflation moves.</p>';
+    h += '<p class="small muted" style="margin-bottom:8px" id="sold-note">' + esc(note) + "</p>";
 
-    // Filter bar: position chips, team chips, order toggle.
-    var posOpts = POSITIONS;
-    var teamOpts = [{ value: "ALL", label: "All teams" }].concat(teams.map(function (t, i) {
-      return { value: String(i), label: t.name };
-    }));
-    h += '<div class="filters" role="group" aria-label="Filter sales">';
-    h += chipGroup("data-sold-pos", posOpts, pos);
+    // Position filter chips.
+    var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
+    h += '<div class="filters" role="group" aria-label="Filter by position">';
+    POSITIONS.forEach(function (p2) {
+      var on = p2 === pos;
+      h += '<button type="button" data-sold-pos="' + esc(p2) + '" class="chip' + (on ? " on" : "") + '"' +
+        (on ? ' aria-pressed="true"' : "") + ">" + esc(p2) + "</button>";
+    });
     h += "</div>";
-    h += '<div class="filters" style="margin-top:4px" role="group" aria-label="Filter by team">';
-    h += chipGroup("data-sold-team", teamOpts, team);
-    h += '<button type="button" class="chip' + (newest ? " on" : "") + '" data-sold-order="newest" aria-pressed="' + (newest ? "true" : "false") + '">' +
-      (newest ? "Newest first" : "Oldest first") + '</button>';
+
+    // Team filter: a <select> for compactness + sort button.
+    h += '<div class="filters" style="margin-top:4px;gap:8px" role="group" aria-label="Filter and sort">';
+    h += '<select id="sold-team-sel" aria-label="Filter by team">';
+    h += '<option value="ALL"' + (team === "ALL" ? " selected" : "") + ">All teams</option>";
+    teams.forEach(function (t, i) {
+      h += '<option value="' + i + '"' + (String(i) === team ? " selected" : "") + ">" + esc(t.name) + "</option>";
+    });
+    h += "</select>";
+    // Sort: plain button, no chip/pressed look.
+    h += '<button type="button" data-sold-order="toggle" class="sold-sort-btn">' +
+      (newest ? "Newest first" : "Oldest first") + " \u25be</button>";
     h += "</div>";
 
     var visible = filterRows(allRows, pos, team, newest);
 
     if (!allRows.length) {
-      h += '<p class="muted" style="margin-top:16px" id="sold-empty">No ' + (snake ? "picks" : "sales") + ' recorded yet.</p>';
+      h += '<p class="muted" style="margin-top:16px" id="sold-empty">No ' + (snake ? "picks" : "sales") + " recorded yet.</p>";
     } else {
       h += '<div class="tw" style="margin-top:8px"><table id="sold-table" aria-label="' + (snake ? "Picks" : "Sales") + ' log">';
       if (snake) {
-        h += '<thead><tr><th>#</th><th>Player</th><th class="r">Drafted by</th><th class="r">Our value</th><th class="r">Vs slot</th></tr></thead><tbody>';
+        var rankHead = fmt ? "ADP" : "Our rank";
+        var vsHead = fmt ? "Vs\u00a0ADP" : "Vs\u00a0rank";
+        h += "<thead><tr><th>#</th><th>Player</th>" +
+          "<th class=\"r sold-buyer-col\">Drafted by</th>" +
+          "<th class=\"r\">" + esc(rankHead) + "</th>" +
+          "<th class=\"r\">" + esc(vsHead) + "</th></tr></thead><tbody>";
         if (!visible.length) {
-          h += '<tr><td colspan="5" class="muted" id="sold-no-match">No ' + (pos !== "ALL" ? pos + " " : "") + (snake ? "picks" : "sales") + ' match.</td></tr>';
+          h += '<tr><td colspan="5" class="muted" id="sold-no-match">No ' + (pos !== "ALL" ? pos + " " : "") + "picks match.</td></tr>";
         } else {
           visible.forEach(function (r) {
-            var vsClass = vsSlotClass(r.vsSlotDiff);
-            h += '<tr>' +
-              '<td class="num">' + esc(r.label) + '</td>' +
-              '<td class="nm"><b>' + esc(r.name) + '</b> <span class="pos">' + esc(r.pos) + '</span>' +
-              (r.teamName ? ' <span class="small muted">' + esc(r.snake ? "" : r.teamName) + '</span>' : "") + '</td>' +
-              '<td class="r">' + esc(r.teamName) + '</td>' +
-              '<td class="r num">' + money(r.ours) + '</td>' +
-              '<td class="r num' + (vsClass ? " " + vsClass : "") + '">' + vsSlot(r.vsSlotDiff) + '</td>' +
-              '</tr>';
+            var rankVal = fmt
+              ? (r.adp != null ? r.adp.toFixed(1) : "\u2013")
+              : (r.ourRank != null ? String(r.ourRank) : "\u2013");
+            var vsVal = fmt ? vsDiff(r.vsAdp, true) : vsDiff(r.vsOurRank, false);
+            var vsClass = fmt ? vsDiffClass(r.vsAdp) : vsDiffClass(r.vsOurRank);
+            h += "<tr>" +
+              "<td class=\"num\">" + esc(r.label) + "</td>" +
+              "<td class=\"nm\"><b>" + esc(r.name) + "</b> <span class=\"pos\">" + esc(r.pos) + "</span>" +
+              "<span class=\"small muted sold-team-inline\"> \u00b7 " + esc(r.teamName) + "</span></td>" +
+              "<td class=\"r sold-buyer-col\">" + esc(r.teamName) + "</td>" +
+              "<td class=\"r num\">" + rankVal + "</td>" +
+              "<td class=\"r num" + (vsClass ? " " + vsClass : "") + "\">" + vsVal + "</td>" +
+              "</tr>";
           });
         }
       } else {
-        h += '<thead><tr><th>#</th><th>Player</th><th class="r">Bought by</th><th class="r">Price</th><th class="r">Ours</th><th class="r">Market</th><th class="r">Platform</th></tr></thead><tbody>';
+        // Auction: "Vs ours" etc. — prefix collapses at phone via .wide span.
+        h += "<thead><tr><th>#</th><th>Player</th>" +
+          "<th class=\"r sold-buyer-col\">Bought by</th>" +
+          "<th class=\"r\">Price</th>" +
+          "<th class=\"r\"><span class=\"wide\">Vs\u00a0</span>ours</th>" +
+          "<th class=\"r\"><span class=\"wide\">Vs\u00a0</span>market</th>" +
+          "<th class=\"r\"><span class=\"wide\">Vs\u00a0</span>platform</th>" +
+          "</tr></thead><tbody>";
         if (!visible.length) {
-          h += '<tr><td colspan="7" class="muted" id="sold-no-match">No ' + (pos !== "ALL" ? pos + " " : "") + 'sales match.</td></tr>';
+          h += '<tr><td colspan="7" class="muted" id="sold-no-match">No ' + (pos !== "ALL" ? pos + " " : "") + "sales match.</td></tr>";
         } else {
           visible.forEach(function (r) {
             var oursClass = surplusClass(r.ours, r.price);
             var mktClass = surplusClass(r.market, r.price);
             var platClass = surplusClass(r.platform, r.price);
-            h += '<tr>' +
-              '<td class="num">' + esc(r.label) + '</td>' +
-              '<td class="nm"><b>' + esc(r.name) + '</b> <span class="pos">' + esc(r.pos) + '</span></td>' +
-              '<td class="r">' + esc(r.teamName) + '</td>' +
-              '<td class="r num">' + (r.price != null ? "$" + r.price : "\u2013") + '</td>' +
-              '<td class="r num' + (oursClass ? " " + oursClass : "") + '">' + surplus(r.ours, r.price) + '</td>' +
-              '<td class="r num' + (mktClass ? " " + mktClass : "") + '">' + surplus(r.market, r.price) + '</td>' +
-              '<td class="r num' + (platClass ? " " + platClass : "") + '">' + surplus(r.platform, r.price) + '</td>' +
-              '</tr>';
+            h += "<tr>" +
+              "<td class=\"num\">" + esc(r.label) + "</td>" +
+              "<td class=\"nm\"><b>" + esc(r.name) + "</b> <span class=\"pos\">" + esc(r.pos) + "</span>" +
+              "<span class=\"small muted sold-team-inline\"> \u00b7 " + esc(r.teamName) + "</span></td>" +
+              "<td class=\"r sold-buyer-col\">" + esc(r.teamName) + "</td>" +
+              "<td class=\"r num\">" + (r.price != null ? "$" + r.price : "\u2013") + "</td>" +
+              "<td class=\"r num" + (oursClass ? " " + oursClass : "") + "\">" + surplus(r.ours, r.price) + "</td>" +
+              "<td class=\"r num" + (mktClass ? " " + mktClass : "") + "\">" + surplus(r.market, r.price) + "</td>" +
+              "<td class=\"r num" + (platClass ? " " + platClass : "") + "\">" + surplus(r.platform, r.price) + "</td>" +
+              "</tr>";
           });
         }
       }
@@ -195,9 +249,11 @@
     return h;
   }
 
-  var DraftSold = { buildRows: buildRows, filterRows: filterRows, soldHtml: soldHtml,
+  var DraftSold = {
+    buildRows: buildRows, filterRows: filterRows, soldHtml: soldHtml,
     // Exposed for unit tests.
-    _surplus: surplus, _vsSlot: vsSlot, _pickLabel: pickLabel };
+    _surplus: surplus, _vsDiff: vsDiff, _pickLabel: pickLabel, _safeTeam: safeTeam
+  };
   root.DraftSold = DraftSold;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftSold;
 })(typeof globalThis !== "undefined" ? globalThis : this);

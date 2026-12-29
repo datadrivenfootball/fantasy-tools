@@ -1465,12 +1465,13 @@
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
-    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }) : "") : boardHtml());
+    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
     if (focusId && /^snake-/.test(focusId) && $(focusId)) $(focusId).focus();
     drawSnakeFrame();
     if (focusId && (focusId === "q" || focusId === "vq") && $(focusId)) {
       var el = $(focusId); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
     }
+    if (focusId === "sold-team-sel" && $(focusId)) $(focusId).focus();
     var credits = $("credits");
     if (credits) {
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
@@ -1584,7 +1585,6 @@
     }
     if (t.hasAttribute("data-vpos")) { app.vpos = t.getAttribute("data-vpos"); return render(); }
     if (t.hasAttribute("data-sold-pos")) { app.soldPos = t.getAttribute("data-sold-pos"); return render(); }
-    if (t.hasAttribute("data-sold-team")) { app.soldTeam = t.getAttribute("data-sold-team"); return render(); }
     if (t.hasAttribute("data-sold-order")) { app.soldNewest = !app.soldNewest; return render(); }
     if (t.hasAttribute("data-factor")) { app.state.ourFactor = t.getAttribute("data-factor"); return commit(); }
     if (t.hasAttribute("data-ovr") || t.hasAttribute("data-ovr-reset")) {
@@ -1663,6 +1663,7 @@
 
   function onChange(e) {
     var t = e.target, v = t.value;
+    if (t.id === "sold-team-sel") { app.soldTeam = v; return render(); }
     if (t.hasAttribute("data-snake-slot")) return snakeMoveUs(Number(v) - 1);
     if (t.hasAttribute("data-snake-at")) return snakePutTeam(Number(t.getAttribute("data-snake-at")), Number(v));
     if (t.hasAttribute("data-ovr-input")) {
