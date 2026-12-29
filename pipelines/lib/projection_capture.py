@@ -77,6 +77,17 @@ def capture_phase(now: datetime) -> str:
     return "sunday" if now.astimezone(NEW_YORK).weekday() == 6 else "midweek"
 
 
+def skips_sunday(phase: str, sunday_copy: bool, source: str) -> bool:
+    """True, with a line in the log, when a regular CBS or Razzball sync runs on a Sunday
+    (JEG-2270; Jeremy 2026-12-29: "Use 9:30 AM copy"). Only capture_projections_only.py
+    (the 15:30 UTC job and its 16:20 UTC backstop) passes sunday_copy=True. The first copy
+    wins, so an overnight sync's copy would keep the morning one, with its late news, out."""
+    if phase != "sunday" or sunday_copy:
+        return False
+    print(f"capture {source} sunday: not saved by the regular sync; the Sunday pre-kickoff job saves it")
+    return True
+
+
 def capture_week(now: datetime) -> int:
     """The content week a capture made at `now` is filed under: the New York day's
     content week (JEG-2044/JEG-2045). The UTC day filed a Monday-night capture

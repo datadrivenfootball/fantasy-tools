@@ -247,13 +247,16 @@ def capture_calendar(now: datetime) -> tuple[int, int]:
     return season_for_vintage(today), current_nfl_week(today)
 
 
-def save_captures(clean: list[dict[str, Any]], vintage: str) -> None:
-    """JEG-944: append Razzball's ROS rows to source_projection_captures. Never raises."""
+def save_captures(clean: list[dict[str, Any]], vintage: str, *, sunday_copy: bool = False) -> None:
+    """JEG-944: append Razzball's ROS rows to source_projection_captures. Never raises.
+    Saves nothing on a Sunday unless sunday_copy (see pc.skips_sunday)."""
     if upsert_rows is not _default_upsert:
         return  # the writer is stubbed (tests): never open a live client from here
     try:
         now = datetime.now(timezone.utc)
         (season, source_week), phase = capture_calendar(now), pc.capture_phase(now)
+        if pc.skips_sunday(phase, sunday_copy, "razzball"):
+            return
         rows = pc.razzball_capture_rows(clean, season=season, source_week=source_week,
                                         capture_at=utc_now(), phase=phase,
                                         batch_id=pc.new_batch(), vintage=vintage)
