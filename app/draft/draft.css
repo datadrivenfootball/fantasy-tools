@@ -184,3 +184,39 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 /* JEG-1912: DD unit caption in draft header */
 .ddf-dd-caption{font-size:12px;color:#8a9b8e;padding:2px 16px;background:transparent}
 .ddf-dd-caption abbr{text-decoration:underline dotted;cursor:help;font-style:normal}
+/* JEG-2291: auction board card redesign */
+.card-top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:6px}
+.card-top .name{font-size:var(--text-section);font-weight:700;line-height:1.15}
+.vline{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.v{display:inline-flex;align-items:center;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:99px;background:var(--selected);color:var(--primary-hover);border:1px solid var(--selected-border)}
+.v.push{background:var(--attention);color:var(--attention-text);border-color:var(--attention-text)}
+.v.pass{background:var(--neutral);color:var(--muted);border-color:var(--border)}
+.edge{font-size:12px;color:var(--muted)}
+.head{display:flex;align-items:baseline;gap:6px;margin-bottom:4px;flex-wrap:wrap}
+.bidto{display:flex;align-items:baseline;gap:4px}
+.bidto span{font:600 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bidto b{font:600 34px/1.1 var(--mono)}
+.pushto{display:flex;align-items:baseline;gap:4px;font-size:14px;color:var(--muted);margin-bottom:4px}
+.pushto b{font:600 18px/1 var(--mono);color:var(--text)}
+.pushto.on{color:var(--attention-text)}
+.pushto.on b{color:var(--attention-text)}
+.prices{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:13px;margin:6px 0;border-top:1px solid var(--border);padding-top:6px}
+.prices b{font-family:var(--mono);font-size:13px;font-weight:600}
+.prices .diff{font:600 11px var(--mono);padding:1px 6px;border-radius:4px;background:var(--selected);color:var(--primary-hover)}
+.prices .diff.neg{background:var(--attention);color:var(--attention-text)}
+.fills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.fills span{display:flex;align-items:center;gap:4px}
+.fill{padding:5px 10px;min-height:36px;font-size:13px;border-style:dashed}
+.fill b{font-family:var(--mono);font-size:13px}
+.go{padding:6px 10px;min-height:48px;font-size:13px;line-height:1.15}
+.go kbd{display:block;margin:2px auto 0;width:max-content}
+.bidrow{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.bidrow input{width:92px;font:600 22px var(--mono);text-align:center;min-height:48px}
+.bidrow .step{width:44px;min-height:48px;padding:0;font-size:20px}
+/* (i) info button */
+.i{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--muted);background:transparent;color:var(--muted);font:700 10px var(--sans);cursor:pointer;vertical-align:middle;line-height:1}
+.i:hover,.i[aria-expanded=true]{border-color:var(--primary-hover);color:var(--primary-hover)}
+/* Inflation collapsing */
+.infl-line{font-size:12px;color:var(--muted)}
+.tog{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;min-height:0;padding:0;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;cursor:pointer;vertical-align:middle}
+.tog:hover{border-color:var(--primary-hover);color:var(--primary-hover)}

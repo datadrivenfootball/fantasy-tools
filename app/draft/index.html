@@ -28,6 +28,7 @@
 <!-- JEG-1912: DD unit caption -->
 <p class="ddf-dd-caption">DDF value, worth $1 per <abbr title="1 DD = $1 of a $200 draft budget">DD</abbr> of a $200 draft budget</p></header>
 <main id="app" aria-live="polite"><p class="muted">Loading draft data…</p></main>
+<div id="pop" role="tooltip" hidden style="position:absolute;z-index:9999;max-width:280px;padding:8px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:13px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.18)"></div>
 <footer class="credits" id="credits"></footer>
 <dialog id="help">
   <h2>Keyboard</h2>
@@ -35,15 +36,15 @@
     <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Move through players (<kbd>PgUp</kbd> <kbd>PgDn</kbd> by ten)</span>
     <span><kbd>/</kbd></span><span>Search by name; <kbd>Enter</kbd> picks the first match, <kbd>Esc</kbd> clears</span>
     <span><kbd>0</kbd>-<kbd>9</kbd></span><span>Type the current bid (<kbd>+</kbd> <kbd>-</kbd> step it, <kbd>Backspace</kbd> erases)</span>
-    <span><kbd>W</kbd></span><span>Bid walk-away</span>
-    <span><kbd>P</kbd></span><span>Bid push floor</span>
+    <span><kbd>W</kbd></span><span>Fill bid: Your max (walk-away)</span>
+    <span><kbd>P</kbd></span><span>Fill bid: Push rivals to (push floor)</span>
     <span><kbd>M</kbd></span><span>My buy at the current bid</span>
     <span><kbd>S</kbd></span><span>Sold at the current bid, then the buyer's letter</span>
     <span><kbd>U</kbd></span><span>Undo the last sale</span>
     <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Setup (league)</span>
     <span><kbd>?</kbd></span><span>This help</span>
   </div>
-  <p class="small muted">Walk-away is the most we pay. Push floor is as high as we bid to make a rival pay; above it no rival can top us. Buy limit is what he is worth to our roster as it stands.</p>
+  <p class="small muted">Your max (walk-away) is the most we pay. Push rivals to (push floor) is as high as we bid to make a rival pay; above it no rival can top us. Bid to (buy limit) is what he is worth to our roster as it stands.</p>
   <div class="row" style="margin-top:12px"><button type="button" class="primary" id="help-close">Close</button></div>
 </dialog>
 <script src="../trade-value-chart/assets/value-model.js"></script>
@@ -60,6 +61,7 @@
 <script src="draft-tendencies.js"></script>
 <script src="draft-flags.js"></script>
 <script src="draft-nominations.js"></script>
+<script src="draft-card.js"></script>
 <script src="draft-app.js"></script>
 <script>DraftApp.init();</script>
 </body>

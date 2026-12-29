@@ -31,7 +31,7 @@
     vpos: "ALL", vq: "", vAll: false, setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
-    snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null };
+    snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null };
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -453,38 +453,97 @@
     if (!app.sel) return '<p class="muted">No players left on the board.</p>';
     var r = app.calc.rows[app.sel], p = player(app.sel), s = app.state;
     var tier = app.model.tiers[app.sel];
-    var h = '<div class="row between"><div><div class="name" id="block-name">' + esc(p.name) + '</div><div class="small muted"><span class="pos">' + esc(r.pos) + "</span> " +
-      esc(p.team || "") + (p.bye ? " · bye " + p.bye : "") + ' · <span id="block-source">' + esc(r.source) + "</span></div></div>" +
+    var DC = root.DraftCard;
+    var iBtn = DC ? DC.iBtn : function () { return ""; };
+
+    // Verdict: Buy / Push / Pass (JEG-2291)
+    var drainFlag = app.opp && app.opp[app.sel] ? !!app.opp[app.sel].flags.drain : false;
+    var verdict = DC ? DC.boardVerdict(r, Number(app.bid) || 0, drainFlag) : "pass";
+    var verdictLabels = { buy: "Buy", push: "Push", pass: "Pass" };
+
+    // Edge: difference between our inflated value and market inflated value
+    var edge = (r.oursInflated != null && r.marketInflated != null)
+      ? Math.round(r.oursInflated) - Math.round(r.marketInflated) : null;
+    var edgeText = edge == null ? "No market price"
+      : edge === 0 ? "Market matches our value"
+      : "Market is $" + Math.abs(edge) + (edge > 0 ? " under" : " over") + " our value";
+
+    // Player name + position info + tier (top row)
+    var h = '<div class="card-top"><span class="name" id="block-name">' + esc(p.name) + '</span>' +
+      '<span class="small muted"><span class="pos">' + esc(r.pos) + "</span> " +
+      esc(p.team || "") + (p.bye ? " · bye " + p.bye : "") +
+      ' · <span id="block-source">' + esc(r.source) + "</span></span>" +
       (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</div>";
-    h += '<div class="lead"><div class="walk"><span>Walk-away</span><b id="block-walk">' + bidCell(r.walkAway) + "</b></div>" +
-      '<div><span>Push floor</span><b id="block-push">' + bidCell(r.pushFloor) + "</b></div>" +
-      '<div><span>Buy limit</span><b id="block-buy">' + bidCell(r.buyLimit) + "</b></div></div>";
-    var why = [];
-    if (r.walkAway === 0) why.push(r.myMaxBid < minBid() ? "No money left for another player." : "No open slot for a " + esc(r.pos) + ".");
-    else if (r.buyLimit < r.walkAway && r.ours > 0) why.push("Only the bench fits him: buy limit is half his price.");
-    if (r.pushFloor != null && r.pushFloor < r.buyLimit) why.push("Above $" + r.pushFloor + " no rival can top us: a higher bid is a purchase.");
-    if (r.buyLimit >= minBid() && r.pushFloor == null) why.push("No rival can bid against us here.");
-    if (why.length) h += '<p class="small muted" id="block-why">' + why.join(" ") + "</p>";
-    h += '<div class="three" style="margin-top:8px">' +
-      "<div><span>Ours " + (r.ourFactor === "personal" ? "(personal)" : "(room)") + '</span><b id="block-ours">' + money1(r.oursInflated) + "</b></div>" +
-      '<div><span>Market now</span><b id="block-market">' + money1(r.marketInflated) + "</b></div>" +
-      '<div><span>Platform now</span><b id="block-platform">' + money1(r.platformInflated) + "</b></div></div>";
-    h += '<p class="small muted" style="margin-top:6px">Pre-draft: ours ' + money1(r.ours) + ", market " + money1(r.market) + ", platform " + money1(r.platform) +
-      ". Ours at the room rate " + money1(r.oursInflatedRoom) + ". My max bid $" + Math.max(0, r.myMaxBid) + ", best rival max $" + r.rivalCeiling + ".</p>";
+
+    // Verdict chip + edge text
+    h += '<div class="vline"><span class="v ' + verdict + '">' + verdictLabels[verdict] + '</span>' +
+      '<span class="edge">' + edgeText + "</span></div>";
+
+    // Bid to (buy limit) — the main headline number
+    h += '<div class="head"><div class="bidto"><span>Bid to</span>' +
+      '<b id="block-buy">' + bidCell(r.buyLimit) + "</b>" + iBtn("buy") + "</div></div>";
+
+    // Push rivals to — only when push floor is valid and differs from buy limit
+    if (r.pushFloor != null && r.pushFloor < r.buyLimit) {
+      var pushing = verdict === "push";
+      h += '<div class="pushto' + (pushing ? " on" : "") +
+        '"><span>Not buying? Push rivals to</span>' +
+        '<b id="block-push">' + bidCell(r.pushFloor) + "</b>" + iBtn("push") + "</div>";
+    } else {
+      // keep a hidden span so tests can still target block-push if needed
+      h += '<span id="block-push" hidden>' + bidCell(r.pushFloor) + "</span>";
+    }
+
+    // Prices: Ours · Market · Platform with diff chip (JEG-2291)
+    var diff = edge != null && edge !== 0
+      ? '<span class="diff' + (edge < 0 ? " neg" : "") + '">' + (edge > 0 ? "+$" : "\u2212$") + Math.abs(edge) + "</span>"
+      : "";
+    // Show pre-draft values only when they differ from inflated
+    var predraftChanged = (Math.round(r.ours || 0) !== Math.round(r.oursInflated || 0)) ||
+      (Math.round(r.market || 0) !== Math.round(r.marketInflated || 0)) ||
+      (Math.round(r.platform || 0) !== Math.round(r.platformInflated || 0));
+    h += '<div class="prices"><span>Ours ' +
+      (r.ourFactor === "personal" ? "(personal) " : "") +
+      '<b id="block-ours">' + money1(r.oursInflated) + "</b> " + iBtn("ours") + "</span>" +
+      '<span>Market <b id="block-market">' + money1(r.marketInflated) + "</b> " + iBtn("market") + "</span>" +
+      '<span>Platform <b id="block-platform">' + money1(r.platformInflated) + "</b> " + iBtn("platform") + "</span>" +
+      diff +
+      (predraftChanged
+        ? '<span class="small muted">Pre-draft: ours ' + money1(r.ours) + " · market " + money1(r.market) + " · platform " + money1(r.platform) + "</span>"
+        : "") +
+      "</div>";
+
+    // Note about no-slot / bench-only situations (compact)
+    var note = "";
+    if (r.walkAway === 0) note = r.myMaxBid < minBid() ? "No money left for another player." : "No open slot for a " + esc(r.pos) + ".";
+    else if (r.buyLimit < r.walkAway && r.ours > 0) note = "Only your bench has room: Bid to is half his price.";
+    if (note) h += '<p class="small" id="block-why" style="margin-top:4px" role="status"><b>' + note + "</b></p>";
+
+    // League tendencies line (unchanged)
     h += tendLineHtml(app.sel);
-    h += '<div class="bidrow"><button type="button" class="step" data-act="bid-down" aria-label="Bid down">−</button>' +
-      '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$" value="' + esc(app.bid) + '">' +
+
+    // Bid row: step−, input, step+, My buy (primary), Sold, Undo
+    // Hidden block-walk span preserves the ID for keyboard shortcut bidTo("walkAway")
+    h += '<span id="block-walk" hidden>' + bidCell(r.walkAway) + "</span>";
+    h += '<div class="bidrow">' +
+      '<button type="button" class="step" data-act="bid-down" aria-label="Bid down">\u2212</button>' +
+      '<input id="bid" inputmode="numeric" aria-label="Current bid" placeholder="$ bid" value="' + esc(app.bid) + '">' +
       '<button type="button" class="step" data-act="bid-up" aria-label="Bid up">+</button>' +
-      '<span class="small muted">Current bid</span></div>';
-    h += '<div class="actions">' +
-      '<button type="button" data-act="walk">Bid walk-away<kbd>W</kbd></button>' +
-      '<button type="button" data-act="push">Bid push floor<kbd>P</kbd></button>' +
-      '<button type="button" class="primary" data-act="mine">My buy<kbd>M</kbd></button>' +
-      '<button type="button" data-act="sold"' + (app.buyerMode ? ' aria-pressed="true"' : "") + ">Sold<kbd>S</kbd></button>" +
-      '<button type="button" data-act="undo">Undo<kbd>U</kbd></button></div>';
+      '<button type="button" class="go primary" data-act="mine">My buy<kbd>M</kbd></button>' +
+      '<button type="button" class="go" data-act="sold"' + (app.buyerMode ? ' aria-pressed="true"' : "") + ">Sold<kbd>S</kbd></button>" +
+      '<button type="button" class="go" data-act="undo">Undo<kbd>U</kbd></button></div>';
+
+    // Quick-fill chips: Your max (walk-away) and Push (push floor)
+    h += '<div class="fills">' +
+      '<span><button type="button" class="fill" data-act="walk">Your max <b>' + bidCell(r.walkAway) + "</b><kbd>W</kbd></button>&nbsp;" + iBtn("max") + "</span>";
+    if (r.pushFloor != null) {
+      h += '<span><button type="button" class="fill" data-act="push">Push <b>' + bidCell(r.pushFloor) + "</b><kbd>P</kbd></button></span>";
+    }
+    h += "</div>";
+
     if (app.refusal) {
       h += '<p class="warn small" id="refusal-reason" style="margin-top:8px">' + esc(app.refusal.reason) +
-        ' Press the same team letter (or tap the team) again to override.</p>';
+        " Press the same team letter (or tap the team) again to override.</p>";
     }
     if (app.buyerMode) {
       h += '<p class="small" style="margin-top:8px"><b>Who bought him for $' + esc(app.bid) + "?</b> Tap a team or press its letter. <kbd>Esc</kbd> cancels.</p><div class=\"buyers\" id=\"buyers\">";
@@ -509,7 +568,7 @@
     if (isSnakeDraft()) return snakeRowsHtml();
     var keys = visibleKeys(), h = "";
     var withOpp = opponentsOn();
-    var cols = withOpp ? 12 : 10;
+    var cols = withOpp ? 11 : 9;
     keys.forEach(function (k) {
       var r = app.calc.rows[k], p = player(k), tier = app.model.tiers[k];
       var sig = app.analystSignals[k];
@@ -517,9 +576,8 @@
         : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
         '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
-        '<td class="r walk" data-f="walk">' + bidCell(r.walkAway) + "</td>" +
+        '<td class="r walk" data-f="walk">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
-        '<td class="r num" data-f="buy">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num wide" data-f="ours">' + money(r.oursInflated) + "</td>" +
         '<td class="r num wide" data-f="market">' + money(r.marketInflated) + "</td>" +
         '<td class="r num wide" data-f="platform">' + money(r.platformInflated) + "</td>" +
@@ -547,17 +605,40 @@
       ? '<div class="big" id="infl-main">No spare money</div>'
       : '<div class="big ' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '" id="infl-main">' + pct(usingPersonal ? inf.personal : inf.room) + '</div>';
     var inflRoomText = roomNoSpare ? 'No spare money' : pct(inf.room);
-    var h = nominationsHtml() + '<div class="card"><h3>Inflation</h3><div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
-      '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
-      '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
-      '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
-      "</span> · platform " + pct(inf.platform) + "</p>" +
-      '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p></div>";
+    // Inflation: auto-collapsed when at +0.0%, expanded when it moves or user toggled open
+    var inflPctMain = pct(usingPersonal ? inf.personal : inf.room);
+    var inflAtZero = inflPctMain === "+0.0%";
+    var inflExpanded = app.inflOpen === true || (app.inflOpen === null && !inflAtZero);
+    var inflLine = '<span class="infl-line">Inflation: ours <span id="infl-room">' + inflPctMain + '</span> · market ' +
+      pct(inf.market) + ' · platform ' + pct(inf.platform) + " · $" + Math.round(inf.moneyLeft) + " left · " + inf.openSlots + " open slots" +
+      ' <button type="button" class="tog" data-act="toggle-infl" aria-expanded="' + inflExpanded + '" aria-label="' + (inflExpanded ? "Collapse" : "Expand") + ' inflation">' +
+      (inflExpanded ? "▲" : "▼") + "</button></span>";
+    var h = nominationsHtml() + '<div class="card">' +
+      (inflExpanded
+        ? '<h3>Inflation</h3><div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
+          '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
+          '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
+          '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
+          "</span> · platform " + pct(inf.platform) + "</p>" +
+          '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p>" +
+          '<p class="small muted">' + inflLine + "</p>"
+        : '<p class="small muted" style="margin:8px 0">' + inflLine + "</p>") +
+      "</div>";
 
     var top = Math.max.apply(null, teams.map(function (t) { return maxBids[t.id]; }).concat([1]));
     var selRow = app.sel ? app.calc.rows[app.sel] : null;
     var reach = selRow && selRow.marketInflated != null ? selRow.marketInflated : null;
-    h += '<div class="card"><h3>Max bid by team</h3><div id="maxbids">';
+    // Max bid card: show my max + best rival max summary at top (JEG-2291)
+    var myMaxBid = s.me != null ? Math.max(0, maxBids[s.me]) : null;
+    var rivalMax = s.me != null
+      ? Math.max.apply(null, teams.filter(function (t) { return t.id !== s.me; }).map(function (t) { return Math.max(0, maxBids[t.id]); }).concat([0]))
+      : null;
+    var DC2 = root.DraftCard, iBtn2 = DC2 ? DC2.iBtn : function () { return ""; };
+    h += '<div class="card"><h3>Max bid by team ' + iBtn2("mb") + '</h3>';
+    if (myMaxBid !== null) {
+      h += '<p class="small muted" style="margin-top:4px">You $' + myMaxBid + ' · best rival $' + rivalMax + "</p>";
+    }
+    h += '<div id="maxbids">';
     teams.slice().sort(function (a, b) { return maxBids[b.id] - maxBids[a.id] || a.id - b.id; }).forEach(function (t) {
       var mb = Math.max(0, maxBids[t.id]);
       var low = reach != null && mb < reach;
@@ -601,7 +682,8 @@
     POSITIONS.forEach(function (ps) {
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
     });
-    h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th>Player</th><th class="r">Walk-away</th><th class="r">Push floor</th><th class="r">Buy limit</th>' +
+    var DC = root.DraftCard, iBtn = DC ? DC.iBtn : function () { return ""; };
+    h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th>Player</th><th class="r">Bid to ' + iBtn("buy") + '</th><th class="r">Push to ' + iBtn("push") + '</th>' +
       '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
       (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
       '</tr></thead>' +
@@ -1601,6 +1683,7 @@
     if (act === "snake-keep") { app.snakeAsk = null; return render(); }
     if (act === "snake-trim") return snakeTrim();
     if (act === "snake-enable") return snakeEnable();
+    if (act === "toggle-infl") { app.inflOpen = app.inflOpen === true ? false : true; return render(); }
     if (act === "walk") return bidTo("walkAway", "walk-away");
     if (act === "push") return bidTo("pushFloor", "push floor");
     if (act === "mine") return myBuy();
@@ -1775,6 +1858,7 @@
   function bind() {
     if (app.bound) return;
     app.bound = true;
+    if (root.DraftCard) root.DraftCard.initInfoPop(doc);
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);

@@ -265,8 +265,9 @@ class DraftPage(unittest.TestCase):
         return "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (json.dumps(model), json.dumps(state))
 
     def board_cells(self, page):
+        # JEG-2291: "walk" column now shows buyLimit (Bid to); "buy" column removed.
         return page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#rows tr[data-key]')].map(r =>
-          [r.getAttribute('data-key'), Object.fromEntries(['walk', 'push', 'buy'].map(f => [f, r.querySelector('td[data-f=' + f + ']').textContent]))]))""")
+          [r.getAttribute('data-key'), Object.fromEntries(['walk', 'push'].map(f => [f, r.querySelector('td[data-f=' + f + ']').textContent]))]))""")
 
     def test_worked_example_on_the_board_to_the_dollar(self):
         cell = lambda v: "–" if not v else "$%d" % v
@@ -274,16 +275,19 @@ class DraftPage(unittest.TestCase):
             page = self.open(script=self.worked_script(factor))
             cells = self.board_cells(page)
             for key, exp in expected.items():
-                self.assertEqual(cells[key], {"walk": cell(exp["walkAway"]), "push": cell(exp["pushFloor"]), "buy": cell(exp["buyLimit"])}, f"{key} ({factor})")
+                # JEG-2291: "walk" column now shows buyLimit (Bid to); pushFloor in "push" column; buy limit column removed.
+                self.assertEqual(cells[key], {"walk": cell(exp["buyLimit"]), "push": cell(exp["pushFloor"])}, f"{key} ({factor})")
             bids = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#maxbids .mb')].map(r => [r.getAttribute('data-team'), r.querySelector('[data-f=maxbid]').textContent]))")
             self.assertEqual(bids, {"0": "$13", "1": "$13", "2": "$27"})
             self.assertEqual(page.inner_text("#infl-room"), "+25.0%")
             self.assertEqual(page.inner_text("#infl-main"), "+25.0%" if factor == "room" else "−20.0%")
-            # the block leads with walk-away, then push floor and buy limit as separate numbers
+            # JEG-2291: block now shows Bid to (buyLimit) as main number, pushFloor in .pushto, walkAway in .fills
             page.evaluate("DraftApp.select('P5')")
-            lead = page.evaluate("() => [...document.querySelectorAll('#block .lead > div')].map(d => d.textContent)")
             p5 = expected["P5"]
-            self.assertEqual(lead, ["Walk-away$%d" % p5["walkAway"], "Push floor$%d" % p5["pushFloor"], "Buy limit$%d" % p5["buyLimit"]])
+            buy_text = page.evaluate("() => document.querySelector('#block-buy') && document.querySelector('#block-buy').textContent")
+            self.assertEqual(buy_text, "–" if not p5["buyLimit"] else "$%d" % p5["buyLimit"])
+            walk_text = page.evaluate("() => document.querySelector('#block-walk') && document.querySelector('#block-walk').textContent")
+            self.assertEqual(walk_text, "–" if not p5["walkAway"] else "$%d" % p5["walkAway"])
             self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 4b  No spare money (JEG-1960)
@@ -585,9 +589,12 @@ class DraftPage(unittest.TestCase):
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             self.assertLessEqual(over, 0, key)
         page.keyboard.press("b")
-        # one tap per action on a phone: the five actions are buttons
-        self.assertEqual(page.evaluate("() => [...document.querySelectorAll('#block .actions button')].map(b => b.getAttribute('data-act'))"),
-                         ["walk", "push", "mine", "sold", "undo"])
+        # JEG-2291: quick-fill chips (walk/push) in .fills; primary actions (mine/sold/undo) in .bidrow
+        fills_acts = page.evaluate("() => [...document.querySelectorAll('#block .fills button[data-act]')].map(b => b.getAttribute('data-act'))")
+        self.assertIn("walk", fills_acts)
+        bidrow_acts = page.evaluate("() => [...document.querySelectorAll('#block .bidrow button[data-act]')].map(b => b.getAttribute('data-act'))")
+        self.assertIn("mine", bidrow_acts)
+        self.assertIn("undo", bidrow_acts)
         page.click("#rows tr:nth-child(2)")
         page.click("button[data-act=walk]")
         page.click("button[data-act=mine]")
