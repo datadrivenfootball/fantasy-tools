@@ -20,11 +20,12 @@
   var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
   var PROJ = ['espn', 'cbsros', 'razzball'];
   /* JEG-2278: projection sources missing from DDF Value's shown week when on projections mode.
-     Mirrors weekState: all non-final non-red-held rows count toward the majority (not projections only);
-     only projection sources are flagged. A source with no known week counts in total but not on newest. */
+     Mirrors weekState: all rows not on a non-fidelity hold count toward the majority (final sources
+     included; final charts leave through their red holds). Only projection sources are flagged.
+     A source with no known week counts in total but not on newest. */
   function projMissing(sum){
     if(!sum) return [];
-    var eligible = sum.rows.filter(function(r){ return !r.final && !r.redHeld; });
+    var eligible = sum.rows.filter(function(r){ return !(r.iH && !r.fid); });
     if(!eligible.length) return [];
     var newest = eligible.reduce(function(m,r){ return r.served !== null && r.served > m ? r.served : m; }, 0);
     if(!newest) return [];

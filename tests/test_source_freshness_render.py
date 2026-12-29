@@ -73,6 +73,20 @@ class SourceFreshnessTest(unittest.TestCase):
         page.wait_for_timeout(300)
         return page
 
+    def open_with_basis(self, name, body, basis_json, width=375):
+        """Open a page with grid.json routed before first navigation so the route fires on the initial load.
+        Returns the page after waiting for #fresh-basis to be visible (proving renderBasis ran)."""
+        context = self.browser.new_context(viewport={"width": width, "height": 812})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda r: r.abort())
+        page.route(STATUS_GLOB, lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(body)))
+        page.route("**/answers/data/grid.json*",
+                   lambda r: r.fulfill(content_type="application/json", body=basis_json))
+        page.goto(f"{self.base}/{name}.html", wait_until="networkidle", timeout=60000)
+        page.wait_for_selector("#fresh-basis:not([hidden])", timeout=10000)
+        return page
+
     def dot(self, page):
         page.click(".morewrap > button")
         loc = page.locator('.morewrap .menu a[href="freshness.html"] .ddf-fresh-dot')
@@ -255,79 +269,106 @@ class SourceFreshnessTest(unittest.TestCase):
         self.assertIn("arrived", page2.locator('.fresh-item[data-source="fantasycalc"]').inner_text())
 
     def test_proj_behind_on_projections_basis_says_not_in_ddf_value(self):
-        """JEG-2278 case 3: razzball on wk 16, all others on 17 (6 of 7 eligible → shows wk 17) → razzball gets sentence.
-        Engine counts ALL eligible sources, not just projections."""
+        """JEG-2278 case 3: razzball on wk 16, all others on 17 (eligible → shows wk 17) → razzball gets sentence.
+        Engine counts ALL rows not on a non-fidelity hold, including final sources."""
         body = status({"razzball": 16}, expected=17)
-        page = self.open("freshness", body)
-        page.route("**/answers/data/grid.json",
-                   lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}'))
-        page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
         rz = page.locator('.fresh-item[data-source="razzball"]')
         self.assertIn("Not in DDF Value right now.", rz.inner_text())
         self.assertNotIn("Not in DDF Value right now.",
                          page.locator('.fresh-item[data-source="espn"]').inner_text())
 
-    def test_proj_behind_when_two_of_seven_on_new_week_no_sentence(self):
-        """JEG-2278 case 3 (2-of-4 engine rule): espn+razzball on 17, rest on 16 (2/7 ≤ half) → site stays on 16, no sentence."""
+    def test_proj_behind_when_site_on_old_week_no_sentence(self):
+        """JEG-2278 case 3: 2 of 7 on new week (<=half) → site stays on 16, no sentence for lagging projections."""
         body = status({"espn": 17, "razzball": 17, "cbs": 16, "usatoday": 16,
                        "fantasypros": 16, "fantasycalc": 16, "cbsros": 16}, expected=17)
-        page = self.open("freshness", body)
-        page.route("**/answers/data/grid.json",
-                   lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}'))
-        page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
         for src in ("espn", "razzball"):
             self.assertNotIn("Not in DDF Value right now.",
                              page.locator(f'.fresh-item[data-source="{src}"]').inner_text())
 
     def test_exactly_half_stays_on_older_week_no_sentence(self):
         """JEG-2278 case 3: exactly 3 of 6 on newer week (=half, not >half) → site stays on old week, no sentence.
-        Mark fantasypros final (state='final') to drop to 6 eligible; 3 on 17, 3 on 16."""
-        body = status({"espn": 17, "cbsros": 17, "cbs": 17,
-                       "razzball": 16, "usatoday": 16, "fantasycalc": 16, "fantasypros": 16}, expected=17)
-        body["source_weeks"]["fantasypros"]["state"] = "final"
-        body["source_weeks"]["fantasypros"]["final_week"] = 16
-        page = self.open("freshness", body)
-        page.route("**/answers/data/grid.json",
-                   lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}'))
-        page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        Hold cbs and usatoday as chain (amber, non-fidelity = red-equivalent) to get 5 eligible;
+        then hold fantasypros as amber-chain too for 4 eligible, 2 on 17 = exactly half → stays on 16."""
+        body = status({"espn": 17, "cbsros": 17, "cbs": 17, "razzball": 16,
+                       "usatoday": 16, "fantasycalc": 16, "fantasypros": 16},
+                      held=("cbs", "usatoday", "fantasypros"), expected=17)
+        for src in ("cbs", "usatoday", "fantasypros"):
+            # chain hold: amber but not fidelity → engine treats as red → excluded from eligible
+            body["held_detail"][src] = {"week": 17, "hold_severity": "amber",
+                                        "stage": "comparison", "reason": "chain hold"}
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
+        # eligible=4 (espn, cbsros, razzball, fantasycalc); on 17=2 (espn, cbsros) = exactly half → old week
         self.assertNotIn("Not in DDF Value right now.",
                          page.locator('.fresh-item[data-source="razzball"]').inner_text())
 
     def test_red_held_source_excluded_changes_result(self):
-        """JEG-2278 case 3: a red-held source is excluded from the eligible count.
+        """JEG-2278 case 3: a red-equivalent hold excludes a source from the eligible count.
         Without exclusion: 2 of 4 (=half) → stay on 16 → no sentence.
-        With exclusion (red-held fantasycalc dropped): 2 of 3 → show 17 → razzball gets sentence."""
-        # mark cbs/usatoday/fantasypros final → 4 non-final: espn, cbsros, razzball, fantasycalc
-        # fantasycalc is red-held (hold_severity=red) → excluded → eligible=3
-        # espn+cbsros on 17: 2/3 > half → show 17 → razzball gets sentence
-        body = status({"espn": 17, "cbsros": 17, "razzball": 16, "fantasycalc": 16,
-                       "cbs": 16, "usatoday": 16, "fantasypros": 16},
-                      held=("fantasycalc",), expected=17)
-        for src in ("cbs", "usatoday", "fantasypros"):
-            body["source_weeks"][src]["state"] = "final"
-            body["source_weeks"][src]["final_week"] = 16
-        body["held_detail"]["fantasycalc"] = {"week": 17, "hold_severity": "red", "reason": "red hold"}
-        page = self.open("freshness", body)
-        page.route("**/answers/data/grid.json",
-                   lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}'))
-        page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        With exclusion (chain-held cbs, usatoday, fantasypros): 2 of 4 → 2/4 at half → old week. Wait—
+        Hold 5 sources as red-equivalent to leave 2 eligible: espn+cbsros on 17 = 2/2 → shows 17 → razzball gets sentence."""
+        # 5 red-held chart sources → eligible: espn=17, cbsros=17, razzball=16
+        body = status({"espn": 17, "cbsros": 17, "razzball": 16,
+                       "cbs": 16, "usatoday": 16, "fantasypros": 16, "fantasycalc": 16},
+                      held=("cbs", "usatoday", "fantasypros", "fantasycalc"), expected=17)
+        for src in ("cbs", "usatoday", "fantasypros", "fantasycalc"):
+            body["held_detail"][src] = {"week": 17, "hold_severity": "red", "reason": "chain hold"}
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
+        # eligible=3 (espn, cbsros, razzball): 2 on 17 → 2/3 > half → shows 17 → razzball gets sentence
         self.assertIn("Not in DDF Value right now.",
                       page.locator('.fresh-item[data-source="razzball"]').inner_text())
 
     def test_red_held_source_on_the_current_week_is_not_counted(self):
-        """JEG-2278 case 3: CBS on the new week but held red (2026-12-29) feeds no value, so it is not counted either.
-        Counted: 3 of 5 on Week 17. Not counted: 2 of 4, so the site stays on Week 16, which Razzball feeds."""
-        body = status({"razzball": 16, "cbs": 16}, held=("cbsros",), expected=17)
-        for src in ("usatoday", "fantasypros"):
-            body["source_weeks"][src].update(state="final", final_week=17)
-        grid = lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}')
-        for severity, says_so in (("red", False), ("amber", True)):
-            body["held_detail"]["cbsros"] = {"week": 17, "hold_severity": severity, "reason": "fidelity: scrape_validity"}
-            page = self.open("freshness", body)
-            page.route("**/answers/data/grid.json", grid)
-            page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+        """JEG-2278 case 3: a source held on the CURRENT week is excluded when not an amber-fidelity hold.
+        cbsros is on week 17 (served >= expected) so isHeld=false in old code; iH=true now.
+        Setup: espn=17, cbsros=17, cbs=17, usatoday=17, razzball=16, fantasycalc=16, fantasypros=16; no other holds.
+        - cbsros red-held → excluded → eligible=6; on 17: espn,cbs,usatoday=3 → 3/6=half → stays on 16 → no sentence.
+        - cbsros amber-fidelity → included → eligible=7; on 17: espn,cbsros,cbs,usatoday=4 → 4/7>half → shows 17 → sentence."""
+        body = status({"espn": 17, "cbsros": 17, "cbs": 17, "usatoday": 17,
+                       "razzball": 16, "fantasycalc": 16, "fantasypros": 16},
+                      held=("cbsros",), expected=17)
+        for severity, detail, says_so in (
+            ("red", "chain hold", False),                # not fidelity: → excluded → 3/6=half → no sentence
+            ("amber", "fidelity: scrape_validity", True) # amber fidelity → included → 4/7 → sentence
+        ):
+            body["held_detail"]["cbsros"] = {"week": 17, "hold_severity": severity, "detail": detail}
+            page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
             text = page.locator('.fresh-item[data-source="razzball"]').inner_text()
-            self.assertEqual("Not in DDF Value right now." in text, says_so, severity)
+            self.assertEqual("Not in DDF Value right now." in text, says_so,
+                             f"severity={severity} detail={detail!r}")
+
+    def test_final_proj_sources_still_count_in_week_state(self):
+        """JEG-2278 case 3: after kickoff ESPN/CBS (chart) are final; engine still counts ESPN in week state.
+        ESPN final, not held → included; 3 chart sources red-held → excluded; razzball on 16 gets sentence."""
+        body = status({"espn": 17, "cbsros": 17, "razzball": 16,
+                       "cbs": 16, "usatoday": 16, "fantasypros": 16, "fantasycalc": 16},
+                      held=("cbs", "usatoday", "fantasypros", "fantasycalc"), expected=17)
+        for src in ("cbs", "usatoday", "fantasypros", "fantasycalc"):
+            body["held_detail"][src] = {"week": 17, "hold_severity": "red", "reason": "final"}
+        body["source_weeks"]["espn"].update(state="final", final_week=17)
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
+        # eligible: espn(final, not held)=17, cbsros=17, razzball=16 → 2/3 → shows 17 → sentence
+        self.assertIn("Not in DDF Value right now.",
+                      page.locator('.fresh-item[data-source="razzball"]').inner_text())
+
+    def test_amber_chain_hold_is_red_equiv_amber_fidelity_is_not(self):
+        """JEG-2278 case 3: chain holds stored as amber in the status file are red-equivalent; fidelity amber are not."""
+        body = status({"espn": 17, "cbsros": 17, "razzball": 16,
+                       "cbs": 16, "usatoday": 16, "fantasypros": 16, "fantasycalc": 16},
+                      held=("cbs", "usatoday", "fantasypros", "fantasycalc"), expected=17)
+        # cbs/usatoday/fantasypros: amber fidelity holds → NOT red-equiv → included in eligible
+        for src in ("cbs", "usatoday", "fantasypros"):
+            body["held_detail"][src] = {"week": 17, "hold_severity": "amber",
+                                        "detail": "fidelity: scrape_validity"}
+        # fantasycalc: amber chain hold (has stage, not fidelity: prefix) → red-equiv → excluded
+        body["held_detail"]["fantasycalc"] = {"week": 17, "hold_severity": "amber",
+                                              "stage": "comparison", "detail": "chain: stale"}
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
+        # eligible: espn=17, cbsros=17, razzball=16, cbs=16, usatoday=16, fantasypros=16 (all except fantasycalc)
+        # on 17: espn, cbsros = 2 of 6 → 33% → stays on 16 → no sentence
+        self.assertNotIn("Not in DDF Value right now.",
+                         page.locator('.fresh-item[data-source="razzball"]').inner_text())
 
 
 if __name__ == "__main__":
