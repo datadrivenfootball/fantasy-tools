@@ -167,7 +167,7 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const uniform = (...parts) => mulberry32(hash32(parts.join("|")))();
+export const uniform = (...parts) => mulberry32(hash32(parts.join("|")))();
 function gauss(...parts) {
   const u1 = Math.max(1e-12, uniform(...parts, "a")), u2 = uniform(...parts, "b");
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
@@ -396,6 +396,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     filled: openTotal(state.teams[me]) === 0,
     openLeft: Object.fromEntries(Object.entries(state.teams[me].open).filter(([, v]) => v > 0)),
     // Every team's starters under each judge, for our rank in the room (JEG-2284).
+    // rosters: every team's players, for the season judge (JEG-2288).
+    rosters,
     me, room: rosters.map(x => ({ ours: starterValue(x, pos, vals), market: starterValue(x, pos, marketVals),
       truth: starterValue(x, pos, truthVals), realized: starterValue(x, pos, realVals) })),
     maxBids, saleLog: sales.map(({ key, price, ours: mine }) => ({ key, price, mine })),
