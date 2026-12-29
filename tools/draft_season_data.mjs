@@ -167,16 +167,35 @@ export function market(year) {
     const curve = Object.fromEntries(SKILL.map(s => [s, dollarCurve(skill.filter(k => model.pos[k] === s && prices.ours[k] && ppg[k] > 0).map(k => [prices.ours[k], ppg[k]]))]));
     skill.forEach(k => { if (ppg[k] === undefined && prices.market[k]) ppg[k] = curve[model.pos[k]](prices.market[k]); });
     const rank = {};
+    const overall = Object.fromEntries(skill.filter(k => rankOf(k) != null).sort((a, b) => rankOf(a) - rankOf(b)).map((k, i) => [k, i + 1]));
     SKILL.forEach(s => skill.filter(k => model.pos[k] === s && rankOf(k) != null).sort((a, b) => rankOf(a) - rankOf(b)).forEach((k, i) => { rank[k] = i + 1; }));
-    return { prices, pos: Object.fromEntries(skill.map(k => [k, model.pos[k]])), ppg, curve, rank,
+    return { prices, pos: Object.fromEntries(skill.map(k => [k, model.pos[k]])), ppg, curve, rank, overall,
       bye: Object.fromEntries(skill.map(k => [k, model.players[k].bye])) };
   });
 }
 
+// A donor year has no full set of preseason projections, so only its draft
+// positions are used: each listed player's price and points per game are
+// those of 2026's player at the same rank. For calibration only (amendment 1).
+export function donorMarket(year) {
+  if (!DONOR.includes(year)) throw new Error(`${year} is not a donor season`);
+  const { curve, prices } = market(2026), dollars = Object.values(prices.market).sort((a, b) => b - a), list = adpList(year);
+  const m = { pos: {}, ppg: {}, overall: {}, prices: { ours: {}, market: {} } };
+  list.forEach((a, i) => {
+    m.pos[a.gsis] = a.pos; m.overall[a.gsis] = i + 1; m.ppg[a.gsis] = curve[a.pos](dollars[i] || 0);
+    if (dollars[i]) m.prices.market[a.gsis] = dollars[i];
+  });
+  return m;
+}
+// Listed = in the donor years' draft lists (221, 232 and 211 players), so the
+// top 221 by market rank in 2026, or anyone our own values price.
+export const LISTED = 221;
+export const isListed = (m, k) => m.overall[k] <= LISTED || m.prices.ours[k] > 0;
+
 // ---------------------------------------------------------------- real season
 export function realSeason(year) {
   return once(`real${year}`, () => {
-    const m = market(year), w = weekly(year), weeks = weeksOf(year);
+    const m = DONOR.includes(year) ? donorMarket(year) : market(year), w = weekly(year), weeks = weeksOf(year);
     const keys = [...new Set([...Object.keys(m.pos), ...Object.keys(w.proj)])].sort(), proj = { ...w.proj };
     let filled = 0;
     Object.keys(m.ppg).forEach(k => {
