@@ -2170,8 +2170,13 @@ def stage_projection_publisher(source, mod, pub, rows, snapshot, saved_at, ident
         return stage("red", f"no stored {LABEL[source]} rows"), {}
     stored_ident = StoredRowIdentity(ident, rows)
     left, unresolved = publisher_grains(pub.get("rows") or [], stored_ident)
-    import reviewed_positions  # noqa: PLC0415
-    unresolved, reviewed = reviewed_positions.split(source, unresolved, ident.reg)
+    try:
+        import reviewed_positions  # noqa: PLC0415
+        unresolved, reviewed = reviewed_positions.split(source, unresolved, ident.reg)
+    except Exception as _rp_exc:  # noqa: BLE001 -- config error must not change another row's result or a red hold
+        import logging as _log  # noqa: PLC0415
+        _log.warning("reviewed_positions: error loading exceptions (%s): all unresolved rows kept", _rp_exc)
+        reviewed = []
     right = projection_grains(rows, mod.stored_publisher_values, ident=ident)
     cmp = compare(left, right, printed=True)
     outside = split_universe(cmp, "missing", universe)

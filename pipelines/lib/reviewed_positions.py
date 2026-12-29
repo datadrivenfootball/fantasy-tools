@@ -22,15 +22,49 @@ back) when:
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 from canonical_players import norm_player_name
 
 PATH = Path(__file__).resolve().parents[2] / "config" / "reviewed_position_exceptions.json"
 
+_REQUIRED_KEYS = {"source", "name", "listed_position", "player_key", "our_position", "max_points_per_game"}
 
-def load(path: Path = PATH) -> list[dict]:
-    return json.loads(path.read_text(encoding="utf-8"))["exceptions"]
+
+def load(path: Path | None = None) -> list[dict]:
+    """Return validated entries from the config file.
+
+    On any config error (missing file, invalid JSON, wrong structure, or an
+    entry missing a required key) the error is logged as a warning and the
+    function returns an empty list so that no exceptions are silenced.
+    """
+    if path is None:
+        path = PATH
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        logging.warning("reviewed_positions: config file not readable (%s): no exceptions apply", exc)
+        return []
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        logging.warning("reviewed_positions: config file is not valid JSON (%s): no exceptions apply", exc)
+        return []
+    if not isinstance(data, dict) or not isinstance(data.get("exceptions"), list):
+        logging.warning("reviewed_positions: config file has wrong top-level structure: no exceptions apply")
+        return []
+    entries = []
+    for i, entry in enumerate(data["exceptions"]):
+        missing = _REQUIRED_KEYS - set(entry if isinstance(entry, dict) else {})
+        if missing:
+            logging.warning(
+                "reviewed_positions: entry %d missing keys %s: entry skipped, no exception applies for it",
+                i, sorted(missing),
+            )
+            continue
+        entries.append(entry)
+    return entries
 
 
 def applies(entry: dict, source: str, row: dict, registry) -> bool:
@@ -48,9 +82,18 @@ def applies(entry: dict, source: str, row: dict, registry) -> bool:
 
 
 def split(source: str, unresolved: list[dict], registry, entries: list[dict] | None = None) -> tuple[list, list]:
-    """(rows still unresolved, reviewed rows)."""
-    entries = load() if entries is None else entries
-    still, reviewed = [], []
-    for row in unresolved:
-        (reviewed if any(applies(e, source, row, registry) for e in entries) else still).append(row)
-    return still, reviewed
+    """(rows still unresolved, reviewed rows).
+
+    On any unexpected error (e.g. a malformed entry that slipped past load())
+    the error is logged and all unresolved rows are returned unchanged so that
+    no hold is silently removed.
+    """
+    try:
+        entries = load() if entries is None else entries
+        still, reviewed = [], []
+        for row in unresolved:
+            (reviewed if any(applies(e, source, row, registry) for e in entries) else still).append(row)
+        return still, reviewed
+    except Exception as exc:  # noqa: BLE001
+        logging.warning("reviewed_positions: unexpected error in split (%s): all unresolved rows kept", exc)
+        return list(unresolved), []

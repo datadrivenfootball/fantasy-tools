@@ -1,6 +1,7 @@
 """JEG-2149: CBS prints fullbacks Connor Heyward and Max Bredeson in its TE table (RB here, at ESPN and at Sleeper).
 
 That conflict is reviewed: the pulse lists it, not amber, and the row is still never stored.
+Config errors must never silence a hold: a missing/malformed file or a bad entry leaves the row amber.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import types
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
@@ -103,6 +105,112 @@ class ReviewedPositionConflicts(unittest.TestCase):
                 self.assertEqual(1, len(ids))
                 self.assertEqual(e["our_position"], base["by_sleeper_id"][ids[0]]["pos"])
                 self.assertNotEqual(e["our_position"], e["listed_position"])
+
+
+class CommittedFileIsValid(unittest.TestCase):
+    """Every entry in the committed file must have all required keys and sane values."""
+
+    def test_every_entry_has_all_required_keys(self):
+        import reviewed_positions  # noqa: PLC0415
+        required = reviewed_positions._REQUIRED_KEYS
+        for entry in json.loads(
+                (ROOT / "config" / "reviewed_position_exceptions.json").read_text(encoding="utf-8")
+        )["exceptions"]:
+            with self.subTest(entry.get("name", entry)):
+                self.assertEqual(set(), required - set(entry), f"missing keys in {entry}")
+
+    def test_no_riley_nowakowski(self):
+        """Jeremy's yes covers only Heyward and Bredeson (2026-12-29)."""
+        data = json.loads(
+            (ROOT / "config" / "reviewed_position_exceptions.json").read_text(encoding="utf-8")
+        )
+        names = [e.get("name") for e in data["exceptions"]]
+        self.assertNotIn("Riley Nowakowski", names)
+
+
+class ConfigErrorsNeverSilenceAHold(unittest.TestCase):
+    """When the config file is broken, unresolved rows stay unresolved and red stays red."""
+
+    def _heyward_row(self):
+        return {"name": "Connor Heyward", "pos": "TE", "reason": "position_conflict",
+                "gp": "3", "values": {"std|1": "2.1"}}
+
+    def _split(self, entries_or_path, row=None):
+        """Call reviewed_positions.split() with a mock registry (one active Heyward at RB)."""
+        import reviewed_positions  # noqa: PLC0415
+        reg = canonical_players.Registry([HEYWARD])
+        row = row or self._heyward_row()
+        if isinstance(entries_or_path, Path):
+            with mock.patch.object(reviewed_positions, "PATH", entries_or_path):
+                return reviewed_positions.split(CBS, [row], reg)
+        return reviewed_positions.split(CBS, [row], reg, entries=entries_or_path)
+
+    # --- load() path errors ---
+
+    def test_missing_file_means_no_exceptions(self):
+        import reviewed_positions  # noqa: PLC0415
+        with mock.patch.object(reviewed_positions, "PATH", Path("/no/such/file.json")):
+            still, reviewed = reviewed_positions.split(CBS, [self._heyward_row()],
+                                                       canonical_players.Registry([HEYWARD]))
+        self.assertEqual(1, len(still))
+        self.assertEqual([], reviewed)
+
+    def test_invalid_json_means_no_exceptions(self):
+        import tempfile, reviewed_positions  # noqa: PLC0415,E401
+        with tempfile.NamedTemporaryFile(suffix=".json", mode="w", delete=False) as f:
+            f.write("not json {{{")
+            bad = Path(f.name)
+        still, reviewed = self._split(bad)
+        self.assertEqual(1, len(still))
+        self.assertEqual([], reviewed)
+
+    def test_wrong_top_level_type_means_no_exceptions(self):
+        import tempfile, reviewed_positions  # noqa: PLC0415,E401
+        with tempfile.NamedTemporaryFile(suffix=".json", mode="w", delete=False) as f:
+            f.write('["not", "a", "dict"]')
+            bad = Path(f.name)
+        still, reviewed = self._split(bad)
+        self.assertEqual(1, len(still))
+        self.assertEqual([], reviewed)
+
+    def test_entry_missing_each_required_key_is_skipped(self):
+        import reviewed_positions  # noqa: PLC0415
+        required = reviewed_positions._REQUIRED_KEYS
+        good_entry = {"source": "cbsros", "name": "Connor Heyward", "listed_position": "TE",
+                      "player_key": 914, "our_position": "RB", "max_points_per_game": 1.0}
+        for missing_key in sorted(required):
+            with self.subTest(missing_key=missing_key):
+                bad_entry = {k: v for k, v in good_entry.items() if k != missing_key}
+                still, reviewed = self._split([bad_entry])
+                self.assertEqual(1, len(still), f"row was wrongly reviewed when {missing_key!r} was missing")
+                self.assertEqual([], reviewed)
+
+    # --- config error must not move a row from unresolved to reviewed ---
+
+    def _stage_with_heyward(self, entries_path):
+        """stage_projection_publisher with Heyward in the publisher rows and a broken config."""
+        import reviewed_positions  # noqa: PLC0415
+        with mock.patch.object(reviewed_positions, "PATH", entries_path):
+            st = pulse_stage(CBS, [("Connor Heyward", "TE", "2.1")])
+        return st
+
+    def test_broken_config_does_not_move_heyward_to_reviewed_file_missing(self):
+        st = self._stage_with_heyward(Path("/no/such/file.json"))
+        self.assertNotEqual("green", st["status"], "broken config must not green-light a conflict")
+        self.assertEqual(["Connor Heyward"], [u["name"] for u in st.get("unresolved", [])],
+                         "Heyward must stay in unresolved, not reviewed")
+        self.assertEqual([], st.get("reviewed_positions", []))
+
+    def test_broken_config_does_not_move_heyward_to_reviewed_bad_json(self):
+        import tempfile  # noqa: PLC0415
+        with tempfile.NamedTemporaryFile(suffix=".json", mode="w", delete=False) as f:
+            f.write("not json at all")
+            bad = Path(f.name)
+        st = self._stage_with_heyward(bad)
+        self.assertNotEqual("green", st["status"], "broken config must not green-light a conflict")
+        self.assertEqual(["Connor Heyward"], [u["name"] for u in st.get("unresolved", [])],
+                         "Heyward must stay in unresolved, not reviewed")
+        self.assertEqual([], st.get("reviewed_positions", []))
 
 
 if __name__ == "__main__":
