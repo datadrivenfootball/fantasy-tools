@@ -530,10 +530,9 @@ class Text(unittest.TestCase):
         self.assertIn("espn_weeks: playersPayload?.meta?.ros_weeks",
                       (REPO / "app/trade-value-chart/assets/product-data.js").read_text(encoding="utf-8"))
 
-    def test_the_section_drops_an_earlier_charts_hold_reference(self):
+    def test_the_section_writes_the_hold_reference_on_12_team_combos_only(self):
         src = Path(section.__file__).read_text(encoding="utf-8")
-        self.assertIn('combo.pop("hold_native", None)', src)
-        self.assertNotIn('combo["hold_native"] =', src)
+        self.assertIn('if teams == 12 and hold_ppg:', src)
 
 
 if __name__ == "__main__":

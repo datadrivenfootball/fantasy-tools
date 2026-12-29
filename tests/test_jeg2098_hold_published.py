@@ -11,11 +11,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO), str(REPO / "pipelines"), str(REPO / "pipelines" / "lib"), str(REPO / "tests")]
 
 import bake_players  # noqa: E402
+import build_espn_section_from_ddf_leg as section  # noqa: E402
 import build_razzball_ddf_leg as leg  # noqa: E402
 import fidelity_pulse  # noqa: E402
 from test_jeg1830_source_basis import SCORINGS, bake_rows  # noqa: E402
@@ -117,6 +119,87 @@ class HoldReadsThePublishedRate(unittest.TestCase):
         self.assertNotIn("espn_hold_ppg", self.rows[RELEASED])
         self.assertIn("40% of the ESPN/CBS mean 12.5", leg.hold_reason(razzball_row(RELEASED), before))
         self.assertEqual({RELEASED}, set(PULSE.chart_drops([razzball_row(RELEASED)], refs={RELEASED: before})))
+
+
+class FirstRebuilds(unittest.TestCase):
+    """The hourly rebuild runs without a bake, so a chart can be built by the new code from a players.json of the old
+    one. The bake then lands on main before the next chart, and the pulse compares the two."""
+
+    DAY = "2026-10-14"
+    WORD = {"standard": "standard", "half_ppr": "half", "ppr": "full"}
+
+    @classmethod
+    def setUpClass(cls):
+        rows = bake_rows(PLAYERS)
+        cls.baked = {k: rows[k] for k in PLAYERS}
+        cls.old = {}
+        for k, row in cls.baked.items():
+            points, _, games = PLAYERS[k]["espn_18"]
+            cls.old[k] = {**row, "espn_hold_ppg": dict.fromkeys(SCORINGS, points / games)} if games else row
+        cls.slug = {k: p["name"].lower() for k, p in PLAYERS.items()}
+
+    def chart(self, rows):
+        """The ESPN section by its own builder, and Razzball's as its leg fills it. The chart before it carried a
+        hold_native."""
+        combos = {f"{word}_{t}": {"hold_native": {"stale": 1.0}} for word in self.WORD.values() for t in section.TEAM_COUNTS}
+        natives = lambda field: {f"{w}_12": {"native": {self.slug[k]: r[field][s] for k, r in rows.items() if r.get(field)}}
+                                 for s, w in self.WORD.items()}
+        held = {k for k, r in rows.items() if leg.hold_reason(razzball_row(k), r)}
+        razzball = {f"{w}_12": {"native": {self.slug[k]: PLAYERS[k]["razzball"][0] for k in PLAYERS if k not in held}}
+                    for w in self.WORD.values()}
+        doc = {"player_keys": {s: k for k, s in self.slug.items()},
+               "sources": {"espn": {"combos": combos}, "cbsros": {"combos": natives("cbsros_ppg")},
+                           "razzball": {"vintage": self.DAY, "combos": razzball}}}
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for s in SCORINGS:
+                (d / s).mkdir()
+                (d / s / "ddf_leg.json").write_text(json.dumps({
+                    "bake_id": f"ddf-20261014-espn-{s}-12t-0p15", "generated_at": f"{self.DAY}T12:00:00Z",
+                    "inputs": {"espn_snapshot_date": self.DAY, "espn_csv_sha256": "a" * 64},
+                    "values": [{"player_key": k, "value": 1.0, "ppg": r["espn_ppg"][s]}
+                               for k, r in rows.items() if r.get("espn_ppg")]}), encoding="utf-8")
+            (d / "chart.json").write_text(json.dumps(doc), encoding="utf-8")
+            (d / "players.json").write_text(json.dumps({"players": list(rows.values())}), encoding="utf-8")
+            argv = ["section", "--fixture", str(d / "chart.json"), "--players", str(d / "players.json")]
+            with mock.patch.object(section, "LEG_DIR", d), mock.patch.object(sys, "argv", argv), \
+                    mock.patch("builtins.print"):
+                section.main()
+            return json.loads((d / "chart.json").read_text(encoding="utf-8")), held
+
+    def pulse(self, chart, main_rows):
+        class Ident:
+            reg = None
+
+            def __getattr__(self, _attr):
+                return lambda *a, **k: None
+        rows = [{**razzball_row(k), "pulled_at": f"{self.DAY}T07:00:00Z"} for k in PLAYERS]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "players.json"
+            path.write_text(json.dumps({"players": list(main_rows.values())}), encoding="utf-8")
+            with mock.patch.object(fidelity_pulse, "PLAYERS_FIXTURE", path):
+                return fidelity_pulse.stage_projection_chart(
+                    "razzball", PULSE, chart, None, None, Ident(), fidelity_pulse.parse_ts(f"{self.DAY}T13:40:00Z"),
+                    self.DAY, rows, verified_keys=set(PLAYERS))[0]
+
+    def with_hold_native(self, chart):
+        return {name for name, c in chart["sources"]["espn"]["combos"].items() if "hold_native" in c}
+
+    def test_new_code_on_an_old_players_json_is_never_red(self):
+        chart, held = self.chart(self.old)
+        self.assertEqual({RELEASED, HELD, WEEK_18_ONLY, CBS_ONLY}, held)
+        self.assertEqual("green", self.pulse(chart, self.old)["status"])
+        after_the_bake = self.pulse(chart, self.baked)
+        self.assertEqual("amber", after_the_bake["status"], after_the_bake["summary"])
+        self.assertEqual(({RELEASED, WEEK_18_ONLY}, {NEWLY_HELD}),
+                         (set(after_the_bake["guard_lag"]["lifted"]), set(after_the_bake["guard_lag"]["newly_held"])))
+        self.assertEqual({f"{w}_12" for w in self.WORD.values()}, self.with_hold_native(chart))
+
+    def test_after_the_bake_the_reference_is_gone(self):
+        chart, held = self.chart(self.baked)
+        self.assertEqual(WANT, held)
+        self.assertEqual(set(), self.with_hold_native(chart))
+        self.assertEqual("green", self.pulse(chart, self.baked)["status"])
 
 
 if __name__ == "__main__":
