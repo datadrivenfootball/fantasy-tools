@@ -596,7 +596,76 @@
       bench_share: benchShareOverride ?? DEFAULT_BENCH_SHARE,
       bench_share_override: benchShareOverride,
       position_shares: positionWeights ? {...positionWeights} : null,
+      // JEG-1188: a loaded league's own rosters set the bench (DDF level).
+      ...(leagueRosterCheck?.ok ? {league_rostered: leagueRosterCheck.rostered,
+        league_reserve: leagueRosterCheck.reserve, bench_level: "ddf"} : {}),
     };
+  }
+
+  // JEG-1188 (Jeremy, 2026-12-29: "B: Yes, now"): the league whose rosters
+  // set the bench on every read of this engine, or null. As given: {teams:
+  // [{id, unresolved, loadedAt, players: [{key, slot?}]}], now, off?}, valued
+  // positions only; now: the caller's clock (ms), which the rosters' age is
+  // judged by (none: too old); off: the reader's switch, judged but not used. ValueModel.leagueCompleteness judges it at every rebuild, so a
+  // league that stops fitting the settings goes back to the modeled bench.
+  // While it holds: DDF Value, the projections, value above waivers, the
+  // bench-share readout and saved weeks are the DDF level; the published
+  // charts' values and the allocation in getAdjustmentWeights() (what the
+  // other side accepts) are the market level. With none given, nothing here
+  // changes a number.
+  let leagueRosters = null;
+  let leagueRostersOff = false;
+  let leagueRostersNow = Infinity;
+  let leagueRosterCheck = null;
+  let leagueMarketAllocation = null;
+  function checkLeagueRosters() {
+    if (!leagueRosters) return null;
+    const starting = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"].reduce((n, key) => n + (Number(rosterShape[key]) || 0), 0);
+    const check = ValueModel.leagueCompleteness({teamsExpected: teams, startingSlotsPerTeam: starting, now: leagueRostersNow, teams: leagueRosters});
+    return {...check, complete: check.ok, ok: check.ok && !leagueRostersOff};
+  }
+  // Replaces the league (null clears it). Rebuilds, and returns true, only
+  // when the players that set the bench changed.
+  function setLeagueRosters(next, publish = true) {
+    const used = check => (check?.ok ? JSON.stringify([check.rostered, check.reserve]) : null);
+    leagueRosters = next && Array.isArray(next.teams)
+      ? next.teams.map(team => ({...team, players: (team.players || []).map(player => ({...player}))})) : null;
+    leagueRostersOff = Boolean(next && next.off);
+    leagueRostersNow = next && Number.isFinite(next.now) ? next.now : Infinity;
+    const check = checkLeagueRosters();
+    if (used(check) === used(leagueRosterCheck)) {
+      leagueRosterCheck = check;
+      return false;
+    }
+    crossRank = null;
+    rebuildDomain();
+    makeLockControl();
+    renderAdjustmentWeights();
+    resetZoom();
+    runRegressionGuards();
+    draw();
+    syncCurveStatus();
+    if (publish) publishShared();
+    return true;
+  }
+  // The published charts at the market level, on rows built at the DDF level.
+  function applyLeagueMarket(rows) {
+    leagueMarketAllocation = null;
+    if (!leagueRosterCheck?.ok) return;
+    const market = leagueLevel(leagueRosterCheck.rostered, leagueRosterCheck.reserve, "market");
+    const byKey = new Map(market.rows.map(row => [row.player_key, row]));
+    leagueMarketAllocation = market.allocation;
+    rows.forEach(row => {
+      const other = byKey.get(row.player_key);
+      if (!other) return;
+      AS_PUBLISHED_KEYS.forEach(key => {
+        row.values[key] = other.values[key];
+        ["estimated", "missingReasons"].forEach(field => {
+          if (other[field][key] === undefined) delete row[field][key];
+          else row[field][key] = other[field][key];
+        });
+      });
+    });
   }
 
   // ES-14: the reader's settings as derive_lineup_parameters.resolve()
@@ -1550,6 +1619,7 @@
 
   function rebuildDomain() {
     leagueLevelCache = new Map();
+    leagueRosterCheck = checkLeagueRosters();
     computePipeline();
     sourceMaps = new Map();
     visibleSourceKeys().forEach(key => sourceMaps.set(key, seriesValuesFrom(pipeline, key)));
@@ -1563,6 +1633,7 @@
       .filter(Boolean)
       .map(player => buildRow(player));
     applyComposite(universe);
+    applyLeagueMarket(universe);
     orderedRows = universe.filter(row => isPosition(row)).sort(orderComparator);
     syncPlayerOptions();
     syncContext();
@@ -3382,6 +3453,13 @@
     // JEG-1188: one level priced with a loaded league's rosters
     // ({rostered, reserve, level: "ddf" | "market"}): {rows, allocation,
     // counts, readout} from the same run; null before the first build.
+    // JEG-1188: price every read of this engine with a loaded league's own
+    // rosters (setLeagueRosters above). getLeagueRosters() = {given, on,
+    // complete (on unless switched off), reasons: leagueCompleteness's}.
+    setLeagueRosters,
+    getLeagueRosters: () => ({given: Boolean(leagueRosters), on: Boolean(leagueRosterCheck?.ok),
+      complete: Boolean(leagueRosterCheck?.complete),
+      reasons: [...(leagueRosterCheck?.reasons || [])]}),
     getLeagueLevel: ({rostered, reserve, level} = {}) => leagueLevel(rostered, reserve, level || "ddf"),
     // JEG-502 (read-only, lazy): search every player in players.json, the
     // whole active NFL universe included, and get any one player's row. A
@@ -3542,7 +3620,7 @@
     getLoadStatus: () => productLoadStatus(),
     setCompositeInputs,
     resetCompositeInputs: (publish = true) => setCompositeInputs(null, publish),
-    getAdjustmentWeights: () => ({allocation: adjustmentAllocationRows(), cells: adjustmentWeightRows()}),
+    getAdjustmentWeights: () => ({allocation: leagueMarketAllocation?.map(row => ({...row})) || adjustmentAllocationRows(), cells: adjustmentWeightRows()}),
     getZones: () => Object.fromEntries(boundaryMarkers().map(marker => [marker.key, marker.value])),
     // v2 tier labels (read-only, 2026-10-08): the roster-zone cutoffs getZones()
     // would give if the list were ranked by `key` in position `pos` (default:

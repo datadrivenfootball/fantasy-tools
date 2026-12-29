@@ -277,7 +277,8 @@
   function changed() {
     cache = null;
     if (!started) return;
-    var cur = build();
+    /*<private>*/if (DDF.engine.syncRosters && DDF.engine.syncRosters()) return;   // JEG-1188: new values, so the engine calls this again
+    /*</private>*/var cur = build();
     syncNav(cur);
     listeners.slice().forEach(function (fn) { try { fn(cur); } catch (e) { console.error(e); } });
   }

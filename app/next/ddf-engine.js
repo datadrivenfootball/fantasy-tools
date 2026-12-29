@@ -15,6 +15,8 @@
  * v2/ddf-value-link.js) applies for the visit and is saved only when the reader changes something.
  *
  * API: window.DDF.engine
+ *   rosterState()         {state: none | on | off | blocked, reasons, text}: whether the league's own rosters set the bench (JEG-1188)
+ *   setRostersOn(bool)    the reader's switch for it; syncRosters() re-reads the league after it changed
  *   ready                 Promise<controls>, after the first build and the saved settings/overrides are applied
  *   arrived               the same for a page that has shown its error already: resolves whenever the engine comes, never rejects
  *   controls()            window.TradeValueCurveControls (read-only use; settings go through apply)
@@ -137,6 +139,7 @@
   }
   function changed() {
     cache = null;
+    rosterNote();
     listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
   }
 
@@ -229,8 +232,9 @@
   function saveSettings() {
     var text = JSON.stringify(snapshot());
     try {
-      if (text === defaults) localStorage.removeItem(LEAGUE_KEY);
-      else localStorage.setItem(LEAGUE_KEY, JSON.stringify(Object.assign(JSON.parse(text), {savedAt: Date.now()})));
+      var off = rostersOff() ? {rosters: "off"} : null;   // JEG-1188: the bench switch stays with the league
+      if (text === defaults && !off) localStorage.removeItem(LEAGUE_KEY);
+      else localStorage.setItem(LEAGUE_KEY, JSON.stringify(Object.assign(JSON.parse(text), {savedAt: Date.now()}, off)));
     } catch (e) { /* the settings still apply for this visit */ }
   }
   // JEG-1571: QB-eligible flex (superflex) slots per team, 0-2. superflexSlots (a count) wins over the superflex
@@ -493,6 +497,117 @@
     return {name: String(ws.name || "Your league"), teams: teams, mine: mine};
   }
 
+  /* ---- the league's own rosters set the bench (JEG-1188) ----
+     Jeremy, 2026-10-29 ("we focus on vorp, let other managers make stupid decisions and capitalize") and 2026-12-29 ("B: Yes,
+     now"). The league in use (the order of ddf-league.js: chat link, pasted, saved) goes to the engine, which judges it at every
+     rebuild (curve-widget.js setLeagueRosters, ValueModel.leagueCompleteness) and then prices every read with it: DDF Value
+     against the best player nobody in the league has, the trade charts at the depth the league really holds. A league that does
+     not qualify keeps the standard bench, and the page says why.
+     A roster counts when it was read from the league (a paste or an import; not typed by hand, not a chat link) in the last 7
+     days, and every line of it matched a player. The day it was read is enteredAt, never a later edit. */
+  // The reader's switch (settings.html) is saved with the league settings, as rosters: "off", so Start fresh clears it too.
+  var NOT_VALUED = /^(?:K|DEF|DST)$/;
+  function rostersOff() { var rec = readJSON("localStorage", LEAGUE_KEY); return !!rec && rec.rosters === "off"; }
+  function dayStart(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null;
+  }
+  // One team for the engine. list: its players; missed: roster lines that matched nobody (null = unknown).
+  function rosterFor(id, list, missed, loadedAt) {
+    var players = (Array.isArray(list) ? list : []).filter(function (p) { return p && !NOT_VALUED.test(p.pos || ""); });
+    var keyed = players.filter(function (p) { return p.key !== undefined && p.key !== null && p.key !== ""; });
+    return {id: String(id), unresolved: missed === null ? null : missed + players.length - keyed.length, loadedAt: loadedAt,
+      players: keyed.map(function (p) { return {key: String(p.key), slot: p.slot}; })};
+  }
+  // -> {source, me, teams} or null (no league with two teams)
+  function rosterLeague() {
+    var link = null;
+    try { link = DDF.link && DDF.link.current ? DDF.link.current() : null; } catch (e) { link = null; }
+    if (link && Array.isArray(link.teams) && link.teams.some(function (t) { return t && Array.isArray(t.players) && t.players.length; })) return {source: "link", teams: null};
+    var rec = DDF.pastedLeague ? DDF.pastedLeague() : null, ws = !rec && DDF.leagueMeta ? DDF.leagueMeta.savedLeague() : null, out = null;
+    if (rec) {
+      var read = rec.source === "manual" ? null : dayStart(rec.enteredAt);
+      out = {source: "pasted", me: rec.me, teams: rec.teams.map(function (t, i) {
+        var list = Array.isArray(t && t.players) ? t.players : [], lines = {};
+        list.forEach(function (p) { if (p && p.line) lines[p.line] = 1; });
+        var missed = (Array.isArray(t && t.unmatched) ? t.unmatched : []).filter(function (u) { return u && u.reason !== "kdef" && !(u.line && lines[u.line]); }).length;
+        return rosterFor(i, list, missed, read);
+      })};
+    } else if (ws) {
+      out = {source: "saved", me: ws.teams.findIndex(function (t) { return t && t.id && String(t.id) === String(ws.myTeamId); }), teams: ws.teams.map(function (t, i) {
+        var pv = (t && t.provenance) || {}, unresolved = Number.isInteger(pv.unresolved) && pv.coverage !== "bench_omitted" ? pv.unresolved : null;
+        // unlisted loses a line the reader has added by hand since; unresolved does not. unreadReserve: such lines on IR or taxi.
+        if (Array.isArray(t && t.unlisted) && Number.isInteger(pv.unreadReserve)) unresolved = t.unlisted.length + pv.unreadReserve;
+        return rosterFor(i, t && t.entries, unresolved, finite(pv.observedAt) ? dayStart(ws.enteredAt) || pv.observedAt : null);
+      })};
+    }
+    if (!out || out.teams.length < 2) return null;
+    applyRosterMoves(out);
+    return out;
+  }
+  // The roster moves confirmed on the Waivers page (ddf:moves), on the team in view: the rule of ddf-league.js applyMoves.
+  function applyRosterMoves(lg) {
+    var moves = DDF.state ? DDF.state.get("moves", []) : [], mine = lg.teams[lg.me];
+    if (!mine || !Array.isArray(moves)) return;
+    moves.forEach(function (mv) {
+      if (!mv || mv.add === undefined || mv.add === null) return;
+      var add = String(mv.add), drop = mv.drop === undefined || mv.drop === null ? null : String(mv.drop);
+      if (drop !== null) mine.players = mine.players.filter(function (p) { return p.key !== drop; });
+      if (C.getPlayer(Number(add)) && !lg.teams.some(function (t) { return t.players.some(function (p) { return p.key === add; }); })) mine.players.push({key: add});
+    });
+  }
+  // Hands the league in use to the engine. true when the values changed (every listener has then been told).
+  // Learn explains the standard bench step by step, so it keeps it and says so.
+  var rosterSource = null, onLearn = !!document.getElementById("learn-main");
+  function setRosters() {
+    if (!C || !C.setLeagueRosters) return false;
+    var lg = rosterLeague();
+    rosterSource = lg ? lg.source : null;
+    try { return C.setLeagueRosters(lg && lg.teams ? {teams: lg.teams, now: Date.now(), off: onLearn || rostersOff()} : null, false); }
+    catch (e) { console.error(e); return C.setLeagueRosters(null, false); }
+  }
+  function syncRosters() {
+    var moved = setRosters();
+    if (moved) { changed(); mirror(); } else rosterNote();
+    return moved;
+  }
+  function setRostersOn(on) {
+    var rec = readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults);
+    if (on) delete rec.rosters; else rec.rosters = "off";
+    try { localStorage.setItem(LEAGUE_KEY, JSON.stringify(rec)); } catch (e) { return false; }
+    syncRosters();
+    return true;
+  }
+  var ROSTER_WHY = {team_count: "the number of teams does not match your settings", empty_team: "a team has no players",
+    short_roster: "a team has fewer players than starting spots", duplicate_owner: "a player is on two teams",
+    unresolved: "some roster lines did not match a player", no_timestamp: "the rosters were not read from your league’s site",
+    stale: "the rosters are a week old or more"};
+  // {state: none | on | off | blocked, reasons, text}: none = no league of two teams or more; off = the reader's switch.
+  function rosterState() {
+    var s = C && C.getLeagueRosters ? C.getLeagueRosters() : null;
+    if (!rosterSource || !s) return {state: "none", reasons: [], text: ""};
+    if (rosterSource === "link") return {state: "blocked", reasons: ["link"], text: "Bench values use a standard bench, not your league’s rosters, because this league came from a link."};
+    if (s.on) return {state: "on", reasons: [], text: "Bench values use your league’s own rosters: a player counts for what he adds over the best player nobody has."};
+    if (s.complete) return {state: onLearn && !rostersOff() ? "on" : "off", reasons: [], text: "Bench values use a standard bench, because your league’s rosters are switched off."};
+    return {state: "blocked", reasons: s.reasons, text: "Bench values use a standard bench, not your league’s rosters, because " + s.reasons.map(function (r) { return ROSTER_WHY[r] || r; }).join(", and ") + "."};
+  }
+  // One line under the page's basis notice, on every page that has one.
+  function rosterNote() {
+    var at = document.querySelector('p[data-ddf-basis-notice="page"]');
+    if (!at) return;
+    var st = rosterState(), p = document.getElementById("league-bench-note");
+    if (!p) {
+      if (st.state === "none") return;
+      p = document.createElement("p"); p.id = "league-bench-note"; p.className = "muted";
+      at.after(p);
+    }
+    p.hidden = st.state === "none";
+    p.dataset.state = st.state;
+    var a = document.createElement("a");
+    a.href = "settings.html#league-rosters"; a.textContent = "League settings";
+    p.replaceChildren(st.text + " ", a);
+  }
+
   // Build a Trade link for players ({give:[record], get:[record]}): build.html?give=<name>&get=<name> (JEG-1537). The
   // key form (a hash route: ?give=<keys>) is kept for a BUILD_PAGE that names one.
   var BUILD_PAGE = 'build.html';
@@ -542,6 +657,8 @@
     // said about why one is missing (JEG-2102).
     var earlier = !!(view && Number.isInteger(view.week) && Number.isInteger(view.default_week) && view.week < view.default_week);
     var text = basisText(ddfBasis, readerBasis, earlier);
+    // JEG-1188: Learn keeps the standard bench, so its numbers can differ from the other pages'.
+    if (onLearn && rosterState().state === "on") text.learn = (text.learn ? text.learn + " " : "") + "Your league’s own rosters set bench values on the other pages. The numbers here use the standard bench, so they can differ.";
     // JEG-1809: when the data was built (the published sources file's own built_at), not the page's build tag.
     var builtAt = null;
     try { builtAt = window.TradeValueProductData.getSnapshot().built_at || null; } catch (e) { builtAt = null; }
@@ -620,19 +737,24 @@
     if (LINK_TOKEN.test(location.hash)) importLinked();
     C.setBasis(engineBasis(), false);
     if (Object.keys(state.values).length) C.setValueOverrides(state.values);
+    setRosters();
     cache = null;
     window.addEventListener("trade-value-rows-change", function () { cache = null; });
     document.addEventListener("ddf:link", function () {
       var arrived = chatLeague();
       if (arrived) applyVisit(arrived);
       if (LINK_TOKEN.test(location.hash) && importLinked()) push();
+      syncRosters();
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults)); changed(); }
+      if (e.key === WS_KEY) syncRosters();
+      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults)); if (!syncRosters()) changed(); }
     });
+    document.addEventListener("ddf:pasted", syncRosters);
     build();
     mirror();
+    rosterNote();
     return c;
   });
   var ready = Promise.race([begun, late]);
@@ -651,6 +773,7 @@
     basis: function () { return JSON.parse(JSON.stringify(state.basis)); },
     basisInfo: function () { return C && C.getBasis ? C.getBasis() : null; },
     setBasis: setBasis,
+    syncRosters: syncRosters, rosterState: rosterState, setRostersOn: setRostersOn,
     priorWeek: function () { return C.getPriorWeek("ddf_value"); },
     buildHref: buildHref,
     CHARTS: CHARTS, SOURCES: SOURCES

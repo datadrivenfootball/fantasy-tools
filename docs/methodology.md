@@ -312,7 +312,19 @@ chart DDF Value").
      Compare a trade (which prices with d) and says why.
      Contract: DDF Value and the bench-share weights come from the ddf level;
      the four trade charts and the expected depth that judges acceptance
-     come from the market level. Compare a trade and the pair finder keep d.
+     come from the market level. The retired v2 Compare a trade and pair
+     finder keep d.
+     **Live pages (JEG-1188, Jeremy, 2026-12-29: "B: Yes, now").** On
+     `app/next` the engine itself carries the league (`setLeagueRosters` in
+     curve-widget.js, fed by ddf-engine.js), so Values, Build a Trade, Find,
+     Team, Waivers, Buy / Sell and saved weeks all price at these levels and
+     show one number per player. The same completeness rule applies at every
+     rebuild; a chat link, a team typed by hand and an unread line count as
+     not read, and the page says why it stays on d. The switch is on League
+     settings. Learn (which explains d), the chat connector and the public
+     build keep d. By construction the best free agent prices at about zero,
+     and one strong free agent moves every value at his position
+     (docs/claude-log/2026-12-29-league-bench-levels.md).
      `roster_convention.league_depth` and the engine's `vpLeagueDepth` (and
      `league_completeness` / `vpLeagueCompleteness`) are the one rule.
    - e. Starters `S_p = d_p + sf_p + fx_p`. Rostered `N_p = S_p + b_p`. If the

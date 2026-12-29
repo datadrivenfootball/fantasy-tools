@@ -543,6 +543,7 @@ test-unit-modules:
 	python3 -m unittest tests.test_v2_league_units
 	# JEG-1188: the two league bench levels (rule, real USO/Charlotte leagues, completeness, sweep).
 	python3 -m unittest tests.test_league_bench_levels
+	python3 -m unittest tests.test_jeg1188_live_league_bench
 	python3 -m unittest tests.test_league_levels_real
 	python3 -m unittest tests.test_league_levels_trades
 	python3 -m unittest tests.test_jeg1249_bench_corrections

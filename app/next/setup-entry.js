@@ -82,7 +82,9 @@
         var same = oldTeams[i] && oldTeams[i].name === String(t.name).slice(0, 40) ? oldTeams[i] : null;
         var out = {id: same ? same.id : newId("team"), name: String(t.name).slice(0, 40), sourceText: "", sourceTeam: null, removed: [], entries: entries, unlisted: unlisted,
           createdAt: same ? same.createdAt : now, updatedAt: now,
-          provenance: rec.source === "paste" ? {unresolved: unresolved, observedAt: now, editedAt: null} : {unresolved: 0, editedAt: now}};
+          /*<private>*/// JEG-1188: an import is a read of the league too. unreadReserve: lines on IR or taxi that matched nobody (unlisted leaves them out).
+          provenance: rec.source !== "manual" ? {unresolved: unresolved, observedAt: now, editedAt: null,
+            unreadReserve: (t.unmatched || []).filter(function (u) { return u.reason !== "kdef" && /^(?:IR|TAXI)/i.test(u.slot || "") && !(u.line && read[u.line]); }).length} : {unresolved: 0, editedAt: now}};/*</private>*//*<public>provenance: rec.source === "paste" ? {unresolved: unresolved, observedAt: now, editedAt: null} : {unresolved: 0, editedAt: now}};</public>*/
         /* JEG-1742: the platform's name for a team renamed on Edit teams, so a returning visitor's next paste finds it */
         if (t.pastedAs) out.pastedAs = String(t.pastedAs).slice(0, 40);
         return out;
