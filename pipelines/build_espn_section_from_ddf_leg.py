@@ -149,6 +149,7 @@ def main() -> int:
         if pos:
             slug_to_pos[slug] = pos
 
+    # Only a players.json baked from 2026-12-24 until JEG-2098 has it.
     hold_ppg = {p["player_key"]: p["espn_hold_ppg"] for p in players.get("players", [])
                 if p.get("espn_hold_ppg")}
 
@@ -228,9 +229,11 @@ def main() -> int:
                     fresh_native[slug] = round(ddf_ppg[pkey], 2)
             combo["values"] = fresh_vals
             combo["native"] = fresh_native
-            # JEG-2109: ESPN through Week 18 as the bake held Razzball against
-            # it, printed like the natives. The fidelity pulse rebuilds the
-            # live chart's own hold list from it (JEG-2150); no page reads it.
+            # The ESPN rate the Razzball section is held against, when it is
+            # not `native` (JEG-2098): while players.json still carries the
+            # older rate, the Razzball leg reads it, so the chart prints it and
+            # the fidelity pulse can rebuild this chart's own hold list
+            # (JEG-2150). It ends with the first bake that no longer has it.
             combo.pop("hold_native", None)
             if teams == 12 and hold_ppg:
                 combo["hold_native"] = {key_to_slug[k]: round(v[scoring], 2)

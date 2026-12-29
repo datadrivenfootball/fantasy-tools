@@ -1,22 +1,21 @@
-"""JEG-702 Q3: ESPN's per-game rate is per TEAM game again; the JEG-555
-Razzball hold still compares against ESPN per game PLAYED.
+"""JEG-702 Q3: ESPN's per-game rate is per TEAM game again, and since
+JEG-2098 the JEG-555 Razzball hold compares against that same rate.
 
 Jeremy, 2026-10-16: "Undo the per-game change (JEG-535) for ESPN." Follow-up,
 same day: "Undo ESPN only; hold keeps comparing per game played
-(Recommended)".
+(Recommended)". 2026-12-29, on the hold: "A: ESPN's published rate".
 
 - The bake publishes espn_ppg / blend_ppg = ROS / games_remaining (the team's
   games inside ESPN's ROS window, bye excluded), never ROS /
   espn_expected_games. A 1-game backup no longer shows a starter's rate.
 - The ESPN DDF leg divides by the same team games, so the chart's ESPN pool
   and players.json agree.
-- The Razzball hold reads ESPN per game played, so Razzball's held set (and
-  therefore its published values) does not move with the ESPN undo.
+- The Razzball hold reads the published rate (JEG-2098).
 
 Fails without the change: on the JEG-535 code the part-timer's espn_ppg is
-ROS / 1 and the leg's x is ROS / 1 (the first two tests); and if the hold were
-switched to the published per-team-game rate, the part-timer's Razzball rate
-would be priced instead of held (the third test).
+ROS / 1 and the leg's x is ROS / 1 (the first two tests); and with
+the hold on ESPN per game played, the part-timer's Razzball rate is held
+instead of priced (the third test).
 """
 import csv
 import sys
@@ -150,11 +149,12 @@ class EspnPerTeamGameBake(harness.BakeTodayUnboundLocalTest):
             want = round(fa["espn_ros"][s] / 14, bake_players.PPG_DECIMALS)
             self.assertEqual(fa["espn_ppg"][s], want, s)
 
-    def test_razzball_hold_still_reads_espn_per_game_played(self):
+    def test_razzball_hold_reads_the_same_published_rate(self):
+        """JEG-2098 (Jeremy, 2026-12-29), replacing "hold keeps comparing per game played" (20 ppg)."""
         qb = self._bake_rows()["Test Player"]
-        self.assertIn("rz_held", qb, "held against ESPN per game played (20 ppg)")
-        self.assertNotIn("rz_ppg", qb)
-        self.assertFalse(qb["rz_complete"])
+        self.assertNotIn("rz_held", qb)
+        self.assertIn("rz_ppg", qb)
+        self.assertTrue(qb["rz_complete"])
 
     # The setUp/tearDown of the harness class are reused; its own tests are
     # not re-run here.
