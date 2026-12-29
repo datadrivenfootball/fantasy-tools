@@ -132,7 +132,7 @@ td.nm b{font-weight:600}
 .nom .muted{font-weight:400}
 .nom .play{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--selected);border-radius:99px;padding:2px 8px}
 /* Opponent flags (JEG-1980, ?beta=opponents only). */
-.opp-flags{white-space:nowrap}
+.opp-flags{white-space:nowrap;min-width:120px}
 /* The extra columns make the table scroll sideways: keep the name in view. */
 .opp-on th:first-child,.opp-on td.nm{position:sticky;left:0;z-index:1}
 .opp-on td.nm{background:var(--surface)}
@@ -232,7 +232,10 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 /* (i) info button */
 .i{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--muted);background:transparent;color:var(--muted);font:700 10px var(--sans);cursor:pointer;vertical-align:middle;line-height:1}
 .i:hover,.i[aria-expanded=true]{border-color:var(--primary-hover);color:var(--primary-hover)}
-/* Inflation collapsing */
-.infl-line{font-size:12px;color:var(--muted)}
-.tog{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;min-height:0;padding:0;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;cursor:pointer;vertical-align:middle}
+/* JEG-2291 gap 7: nominations label (reason as heading) */
+.nom-label{font-size:var(--text-body,14px)}
+/* JEG-2291 gap 8: inflation collapsed line and show/hide toggle */
+.infl-line{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.infl-line .mono,.mono{font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tog{display:inline-flex;align-items:center;justify-content:center;min-height:0;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 11px var(--mono);cursor:pointer;vertical-align:middle;white-space:nowrap}
 .tog:hover{border-color:var(--primary-hover);color:var(--primary-hover)}

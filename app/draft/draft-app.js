@@ -610,20 +610,21 @@
     var inflPctMain = pct(usingPersonal ? inf.personal : inf.room);
     var inflAtZero = inflPctMain === "+0.0%";
     var inflExpanded = app.inflOpen === true || (app.inflOpen === null && !inflAtZero);
-    var inflLine = '<span class="infl-line">Inflation: ours <span id="infl-room">' + inflPctMain + '</span> · market ' +
-      pct(inf.market) + ' · platform ' + pct(inf.platform) + " · $" + Math.round(inf.moneyLeft) + " left · " + inf.openSlots + " open slots" +
-      ' <button type="button" class="tog" data-act="toggle-infl" aria-expanded="' + inflExpanded + '" aria-label="' + (inflExpanded ? "Collapse" : "Expand") + ' inflation">' +
-      (inflExpanded ? "▲" : "▼") + "</button></span>";
+    // JEG-2291 gap 8: collapsed shows "INFLATION (i) +X% [Show]"; expanded shows detail once (no duplicate).
+    var DC2 = root.DraftCard, iBtn2 = DC2 ? DC2.iBtn : function () { return ""; };
+    var inflTogBtn = '<button type="button" class="tog" data-act="toggle-infl" aria-expanded="' + inflExpanded + '" aria-label="' + (inflExpanded ? "Collapse" : "Expand") + ' inflation">' +
+      (inflExpanded ? "Hide ▲" : "Show ▼") + "</button>";
     var h = nominationsHtml() + '<div class="card">' +
       (inflExpanded
-        ? '<h3>Inflation</h3><div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
+        ? '<div class="row between" style="align-items:center;margin-bottom:8px"><h3 style="margin:0">Inflation ' + iBtn2("infl") + '</h3>' + inflTogBtn + '</div>' +
+          '<div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
           '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
           '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
           '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
           "</span> · platform " + pct(inf.platform) + "</p>" +
-          '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p>" +
-          '<p class="small muted">' + inflLine + "</p>"
-        : '<p class="small muted" style="margin:8px 0">' + inflLine + "</p>") +
+          '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p>"
+        : '<div class="row between" style="align-items:center"><span class="infl-line"><b class="mono">INFLATION</b> ' + iBtn2("infl") + ' <span id="infl-room" class="' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '">' + inflPctMain + '</span>' +
+          (inflAtZero ? ' <span class="muted">No change yet</span>' : "") + '</span>' + inflTogBtn + '</div>') +
       "</div>";
 
     var top = Math.max.apply(null, teams.map(function (t) { return maxBids[t.id]; }).concat([1]));
@@ -1046,14 +1047,18 @@
   function nominationsHtml() {
     if (!app.noms) return "";
     var r = app.noms;
-    var h = '<div class="card" id="nominations"><h3>Nominate next</h3><p class="small muted num">' + Math.round(r.spentShare * 100) + "% of the room's money spent · " +
-      (r.early ? "early: drain and price discovery" : "buys first; drain only with no buy waiting") + "</p>";
+    // JEG-2291 gap 7: reason as heading left, play chip + (i) right, then player row, then short text.
+    var DC3 = root.DraftCard, iBtn3 = DC3 ? DC3.iBtn : function () { return ""; };
+    var h = '<div class="card" id="nominations"><h3>Nominate next</h3>';
     if (!r.suggestions.length) return h + '<p class="small muted" id="nom-none">No play fits now.</p></div>';
     h += '<ol class="noms">';
     r.suggestions.forEach(function (x) {
-      h += '<li data-play="' + x.play + '"><button type="button" class="nom" data-nom="' + esc(x.key) + '"><span class="play">' + esc(x.label) + "</span> <b>" +
-        esc(player(x.key).name) + '</b> <span class="muted">' + esc(x.pos) + '</span> <span class="num muted">open ' + money(x.open) + " · stop " + money(x.stopAt) + "</span></button>" +
-        '<div class="small">' + esc(x.reason) + "</div></li>";
+      h += '<li data-play="' + x.play + '">' +
+        '<div class="row between" style="align-items:center;margin-bottom:4px"><b class="nom-label">' + esc(x.label) + '</b>' +
+        '<span style="display:flex;gap:4px;align-items:center"><span class="play">' + esc(x.play) + '</span>' + iBtn3("nom") + '</span></div>' +
+        '<button type="button" class="nom" data-nom="' + esc(x.key) + '"><b>' + esc(player(x.key).name) + '</b>' +
+        ' <span class="muted">' + esc(x.pos) + '</span> open ' + money(x.open) + " · stop " + money(x.stopAt) + "</button>" +
+        '<div class="small muted">' + esc(x.reason) + "</div></li>";
     });
     return h + "</ol></div>";
   }
