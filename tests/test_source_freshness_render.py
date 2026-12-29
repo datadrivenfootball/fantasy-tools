@@ -314,6 +314,21 @@ class SourceFreshnessTest(unittest.TestCase):
         self.assertIn("Not in DDF Value right now.",
                       page.locator('.fresh-item[data-source="razzball"]').inner_text())
 
+    def test_red_held_source_on_the_current_week_is_not_counted(self):
+        """JEG-2278 case 3: CBS on the new week but held red (2026-12-29) feeds no value, so it is not counted either.
+        Counted: 3 of 5 on Week 17. Not counted: 2 of 4, so the site stays on Week 16, which Razzball feeds."""
+        body = status({"razzball": 16, "cbs": 16}, held=("cbsros",), expected=17)
+        for src in ("usatoday", "fantasypros"):
+            body["source_weeks"][src].update(state="final", final_week=17)
+        grid = lambda r: r.fulfill(content_type="application/json", body='{"ddf_basis":"projections"}')
+        for severity, says_so in (("red", False), ("amber", True)):
+            body["held_detail"]["cbsros"] = {"week": 17, "hold_severity": severity, "reason": "fidelity: scrape_validity"}
+            page = self.open("freshness", body)
+            page.route("**/answers/data/grid.json", grid)
+            page.reload(wait_until="networkidle"); page.wait_for_timeout(300)
+            text = page.locator('.fresh-item[data-source="razzball"]').inner_text()
+            self.assertEqual("Not in DDF Value right now." in text, says_so, severity)
+
 
 if __name__ == "__main__":
     unittest.main()

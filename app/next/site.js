@@ -1978,7 +1978,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
       else reason = 'Not yet published for Week ' + expected + '.';
       return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld, newWeekHeld:newWeekHeld,
-        final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null, redHeld:isHeld&&d.hold_severity==='red'};
+        final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null, redHeld:held.indexOf(k)>=0&&d.hold_severity==='red'};
     });
     /* Fresh is counted over the sources still publishing; final ones are named apart (JEG-1930). */
     var active = rows.filter(function(r){ return !r.final; });
