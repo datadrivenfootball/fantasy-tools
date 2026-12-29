@@ -37,8 +37,8 @@ nav.tabs button[aria-pressed=true]{background:var(--selected);color:var(--text);
 .header-right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .header-right button{background:transparent;color:var(--hdr-text);border-color:var(--hdr-text)}
 
-main{max-width:1320px;margin:auto;padding-block:14px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.status{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:12px}
+main{max-width:1320px;margin:auto;padding-block:8px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.status{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:6px}
 .values-flow{margin-block:0 12px}
 .values-flow ol{display:flex;flex-wrap:wrap;gap:4px 28px;margin:0;padding-left:24px}
 .values-flow li::marker{color:var(--muted);font-weight:600}
@@ -94,6 +94,22 @@ td.nm b{font-weight:600}
 .zero{color:var(--muted)}
 .tf-t{color:var(--primary-hover);font:700 11px var(--mono);white-space:nowrap}
 .tf-f{color:var(--attention-text);font:700 11px var(--mono);white-space:nowrap}
+/* JEG-2291: phone header — single row, card starts near 67 px */
+.brand-pick{display:none!important;font-size:10px;font-weight:600;letter-spacing:.04em;color:rgba(255,255,255,.75)}
+@media(max-width:700px){
+  .header-inner{flex-wrap:nowrap;padding-block:8px;gap:8px 12px;overflow:hidden}
+  .brand small:not(.brand-pick){display:none}
+  .brand-pick{display:block!important}
+  #save-link{display:none!important}
+  .ddf-dd-caption{display:none}
+  #pick-count{display:none}
+  .phone-hide{display:none}
+  nav.tabs{flex-wrap:nowrap;gap:0}
+  nav.tabs button{padding:6px 8px;font-size:13px;white-space:nowrap}
+  .tabs-setup{gap:0;border:none}
+  main{padding-block-start:6px}
+  .status{margin-bottom:4px}
+}
 @media(max-width:700px){.wide{display:none}td,th{padding:7px 6px}}
 
 .mb{display:grid;grid-template-columns:minmax(70px,1.2fr) 2fr 56px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
@@ -181,8 +197,8 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .snake-order button{padding:0;width:40px}
 .snake-order>div:first-child{padding-right:48px}
 @media(max-width:700px){.snake-there{display:block;width:max-content;margin-left:auto}}
-/* JEG-1912: DD unit caption in draft header */
-.ddf-dd-caption{font-size:12px;color:#8a9b8e;padding:2px 16px;background:transparent}
+/* JEG-1912: DD unit caption — JEG-2291: moved to help dialog, hidden from header */
+.ddf-dd-caption{display:none}
 .ddf-dd-caption abbr{text-decoration:underline dotted;cursor:help;font-style:normal}
 /* JEG-2291: auction board card redesign */
 .card-top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:6px}

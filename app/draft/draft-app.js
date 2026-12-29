@@ -436,8 +436,8 @@
     if (snake) h += snakeStatusTags(total);
     else h += '<span class="tag" id="pick-count">Pick ' + (app.state.picks.length + 1) + " of " + total + "</span>";
     if (last && !snake) h += '<span class="tag" id="last-sale">Last sale: ' + esc(player(last[0]).name) + " $" + last[2] + " · " + esc(app.state.league.teams[last[1]].name) + "</span>";
-    if (app.bundle.season) h += '<span class="tag">' + esc(app.bundle.season) + " data</span>";
-    if (app.bundle.asOf && app.bundle.asOf.pullDate) h += '<span class="tag" id="updated">Updated ' + esc(app.bundle.asOf.pullDate) + "</span>";
+    if (app.bundle.season) h += '<span class="tag phone-hide">' + esc(app.bundle.season) + " data</span>";
+    if (app.bundle.asOf && app.bundle.asOf.pullDate) h += '<span class="tag phone-hide" id="updated">Updated ' + esc(app.bundle.asOf.pullDate) + "</span>";
     if (st.stale && !app.fixedModel) {
       h += '<span class="tag warn" id="stale" role="status">' + (st.pullDate
         ? "Stale: last pull " + esc(st.pullDate) + ", " + Math.floor(st.hours / 24) + " day" + (Math.floor(st.hours / 24) === 1 ? "" : "s") + " old"
@@ -536,7 +536,8 @@
     // Quick-fill chips: Your max (walk-away) and Push (push floor)
     h += '<div class="fills">' +
       '<span><button type="button" class="fill" data-act="walk">Your max <b>' + bidCell(r.walkAway) + "</b><kbd>W</kbd></button>&nbsp;" + iBtn("max") + "</span>";
-    if (r.pushFloor != null) {
+    // Only show Push chip when pushFloor is meaningfully below Your max (walk-away)
+    if (r.pushFloor != null && r.pushFloor < r.walkAway) {
       h += '<span><button type="button" class="fill" data-act="push">Push <b>' + bidCell(r.pushFloor) + "</b><kbd>P</kbd></button></span>";
     }
     h += "</div>";
@@ -1543,6 +1544,12 @@
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
     main.setAttribute("data-view", app.view);
+    // JEG-2291: phone header pick counter in brand area (hides on desktop via CSS).
+    var bp = $("brand-pick");
+    if (bp && app.state && !isSnakeDraft()) {
+      var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
+      bp.textContent = (app.state.picks.length + 1) + "/" + total;
+    }
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
