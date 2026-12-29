@@ -1244,7 +1244,7 @@ count) from the ESPN pull in `espn_projections.csv`. Implemented: JEG-535.
 **Since then (note of 2026-12-27, JEG-1830; the text above is the record of
 2026-10-12).** Jeremy undid the ESPN half on 2026-10-16 (JEG-702, "Undo ESPN
 only"): ESPN is per team game again, now through Week 17 (JEG-2109).
-`espn_expected_games` is only read by Razzball's hold. On 2026-12-24 Jeremy put
+Razzball's hold read `espn_expected_games` until 2026-12-29 (JEG-2098). On 2026-12-24 Jeremy put
 CBS on the same basis (JEG-2192): its total over all the team's games left. So
 option (b) holds for CBS, and only Razzball is per game played, with the 60%
 hold. Evidence: `docs/research/per-game-basis-by-source.md`. Test:

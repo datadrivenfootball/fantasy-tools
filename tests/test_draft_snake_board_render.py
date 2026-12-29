@@ -638,7 +638,8 @@ class SnakeBoardPage(unittest.TestCase):
         got = page.evaluate("() => [DraftApp.app.heat, DraftApp.app.noms, DraftApp.app.opp]")
         self.assertEqual(got, [None, None, None])
         self.assertEqual(len(self.state(page)["tend"]), 1)  # league history is kept for an auction
-        for view in ("b", "r", "v", "l"):
+        self.assertEqual(page.inner_text(".tabs [data-view=sold]"), "Drafted")
+        for view in ("b", "r", "v", "z", "l"):
             page.keyboard.press(view)
             text = page.inner_text("#app")
             self.assertNotRegex(text, r"(?i)\$0\b|\bsales?\b|\bsold\b|max bid|inflation|walk-away|push floor|minimum bid|budget|spent|nominat", view)

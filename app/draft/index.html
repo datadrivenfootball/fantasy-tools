@@ -15,6 +15,7 @@
   <nav class="tabs" aria-label="Draft tool screens">
     <button type="button" data-view="board" aria-pressed="true">Board</button>
     <button type="button" data-view="roster" aria-pressed="false">My roster</button>
+    <button type="button" data-view="sold" aria-pressed="false">Sold</button>
     <div class="tabs-setup" role="group" aria-label="Draft setup">
       <button type="button" data-view="setup" aria-pressed="false">Setup</button>
       <button type="button" data-view="values" aria-pressed="false">Values</button>
@@ -40,7 +41,7 @@
     <span><kbd>M</kbd></span><span>My buy at the current bid</span>
     <span><kbd>S</kbd></span><span>Sold at the current bid, then the buyer's letter</span>
     <span><kbd>U</kbd></span><span>Undo the last sale</span>
-    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Setup (league)</span>
+    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Sold, Setup (league)</span>
     <span><kbd>?</kbd></span><span>This help</span>
   </div>
   <p class="small muted">Walk-away is the most we pay. Push floor is as high as we bid to make a rival pay; above it no rival can top us. Buy limit is what he is worth to our roster as it stands.</p>
@@ -60,6 +61,7 @@
 <script src="draft-tendencies.js"></script>
 <script src="draft-flags.js"></script>
 <script src="draft-nominations.js"></script>
+<script src="draft-sold.js"></script>
 <script src="draft-app.js"></script>
 <script>DraftApp.init();</script>
 </body>
