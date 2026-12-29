@@ -429,17 +429,18 @@ class ValueLogicStates(unittest.TestCase):
         self.assertNotRegex(everything, r"NaN|undefined|\b0 charts|\b0 ranked pairs|\(\s*\)")
 
 
-    # JEG-2110 Q2: Projections' own average row in the weights table (charts-split mode only).
+    # JEG-2110 Q2: the weights every projection is paid on have their own row whenever a trade chart is shown.
     @each_state
     def test_projections_own_average_row_in_weights(self, state, data, read):
-        has_wp = not self.on_projections(state)
-        labels = [row[0] for row in read["weights"]]
-        if has_wp:
-            self.assertTrue(any("Projections' own average" in lab for lab in labels),
-                            f"state {state}: expected 'Projections' own average' row in weights table")
-        else:
-            self.assertFalse(any("Projections' own average" in lab for lab in labels),
-                             f"state {state}: unexpected 'Projections' own average' row in weights table")
+        rows = [r for r in read["weights"] if r[0].startswith("Projections' own average")]
+        if not STATES[state][0]:  # no chart: the DDF weights row already is the projections' average
+            self.assertEqual(rows, [])
+            return
+        self.assertEqual(len(rows), 1, [r[0] for r in read["weights"]])
+        want = self.paid_on(state, "espn")
+        self.assertEqual(len(rows[0]) - 1, len(GROUPS))
+        for group, cell in zip(GROUPS, rows[0][1:], strict=True):
+            self.assertAlmostEqual(number(cell.rstrip("%")), want[group] * 100, delta=0.051, msg=group)
 
     # JEG-2110 Q3: DDF Value fallback text (no ticket numbers, correct new wording).
     @each_state
@@ -474,22 +475,19 @@ class ValueLogicStates(unittest.TestCase):
         self.assertIn("Values are in DD: $200 per team, 2,400 in a 12-team league", step)
 
 
-class TestMathReviewItemsFilter(unittest.TestCase):
-    """JEG-2110 Q7: math_review_items() returns only the open items."""
+class OpenMathReviewQuestions(unittest.TestCase):
+    """JEG-2110 Q7: the page lists only the questions the agenda's status table has not closed or decided."""
 
-    _OPEN = frozenset({"MR-13", "MR-14", "MR-20", "MR-21", "MR-22",
-                       "MR-24", "MR-25", "MR-26", "MR-27"})
-    _CLOSED = frozenset({"MR-01", "MR-02", "MR-03", "MR-04", "MR-05",
-                         "MR-06", "MR-07", "MR-08", "MR-09", "MR-10",
-                         "MR-11", "MR-12", "MR-15", "MR-16", "MR-17",
-                         "MR-18", "MR-19", "MR-23"})
+    def test_only_open_questions_are_listed(self):
+        ids = {item["id"] for item in bve.math_review_items()}
+        self.assertTrue({"MR-13", "MR-14", "MR-20", "MR-21", "MR-22", "MR-24", "MR-26", "MR-29", "MR-31"} <= ids, ids)
+        self.assertFalse({"MR-01", "MR-07", "MR-12", "MR-15", "MR-17", "MR-18", "MR-19", "MR-23"} & ids, ids)
 
-    def test_only_open_items_returned(self):
-        items = bve.math_review_items()
-        ids = {item["id"] for item in items}
-        self.assertEqual(ids, self._OPEN)
-        for closed in self._CLOSED:
-            self.assertNotIn(closed, ids, f"{closed} should not appear in math_review_items()")
+    def test_the_status_table_decides(self):
+        text = ("## Disposition of every item\n\n| Item | Disposition | Where |\n| --- | --- | --- |\n"
+                "| MR-01 to MR-03, MR-05 | Closed as questions | x |\n| MR-06 (a) | Decided 2026-10-16 | x |\n"
+                "| MR-07 | Carried | closed later, see MR-08 |\n\n## Next\n| MR-09 | Closed | x |\n")
+        self.assertEqual(bve.closed_math_review_ids(text), {"MR-01", "MR-02", "MR-03", "MR-05", "MR-06"})
 
 
 if __name__ == "__main__":

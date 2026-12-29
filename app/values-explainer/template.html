@@ -400,7 +400,7 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
     </header>
     <div class="obs" id="obsList"></div>
     <h3>Open questions in the math review</h3>
-    <p class="muted small">These are the questions waiting for the coordinated review.</p>
+    <p class="muted small">Only questions that are still open are listed.</p>
     <div class="mr" id="mrList"></div>
   </div>
 
@@ -945,8 +945,8 @@ const ORDER = (() => {
   const prior = D.prior?.ddfWeights;
   const body = [
     row(`<b>DDF weights</b> <span class="muted small">(${WP ? "the trade charts' average, used by every trade chart" : "the average, used by every source"})</span>`, W, "anchor", false),
-    WP ? row(`<span class="muted">Projections' own average (used by every projection)</span>`, WP, "", true) : "",
     `<tr><td><span class="muted">Budget (pie × weight)</span></td>${GROUPS.map(g => `<td class="r num">${fmt(PIE * (W[g] || 0), 1)}</td>`).join("")}</tr>`,
+    WP ? row(`<span class="muted">Projections' own average (used by every projection)</span>`, WP, "", true) : "",
     prior ? row(`<span class="muted">DDF weights, prior week</span>`, prior, "", true) : "",
     `<tr class="groupline"><td colspan="${GROUPS.length + 1}">${ES ? "Each source's own weights (bench share from its parts)" : `Each source's own weights (bench normalized to ${pct(BS, 0)})`}</td></tr>`,
     ...SRC_KEYS.map(k => row(label(k) + (VP.sources[k].included ? "" : ` <span class="pill none">not in the average</span>`), VP.sources[k].weights, "", true, paidOn(k))),

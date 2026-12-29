@@ -83,19 +83,27 @@ def build_tag() -> str:
     return ""
 
 
-_OPEN_MR = frozenset({"MR-13", "MR-14", "MR-20", "MR-21", "MR-22",
-                       "MR-24", "MR-25", "MR-26", "MR-27"})
+def closed_math_review_ids(text: str) -> set[str]:
+    """The items the agenda's status table marks Closed or Decided. An item with no row there is still open."""
+    table = text.split("## Disposition of every item", 1)[1].split("\n## ", 1)[0]
+    closed: set[str] = set()
+    for item, status in re.findall(r"^\| ([^|]*MR-\d[^|]*) \| ([^|]+) \|", table, re.M):
+        if not re.match(r"Closed|Decided", status):
+            continue
+        for first, last in re.findall(r"MR-(\d+)(?: to MR-(\d+))?", item):
+            closed |= {f"MR-{n:02d}" for n in range(int(first), int(last or first) + 1)}
+    return closed
 
 
 def math_review_items() -> list[dict]:
+    """The questions in the math review that are still open."""
     path = ROOT / "docs" / "math-review-agenda.md"
     if not path.exists():
         return []
-    items = []
-    for m in re.finditer(r"^## (MR-\d+) - (.+)$", path.read_text(), re.M):
-        if m.group(1) in _OPEN_MR:
-            items.append({"id": m.group(1), "title": m.group(2).strip()})
-    return items
+    text = path.read_text()
+    closed = closed_math_review_ids(text)
+    return [{"id": m.group(1), "title": m.group(2).strip()}
+            for m in re.finditer(r"^## (MR-\d+) - (.+)$", text, re.M) if m.group(1) not in closed]
 
 
 # Read after extract.js has put the page back at the default setting (JEG-1393):
