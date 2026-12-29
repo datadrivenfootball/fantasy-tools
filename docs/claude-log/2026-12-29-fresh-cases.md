@@ -30,7 +30,7 @@ other hold takes it out). Final sources
 are included; in practice final chart sources also carry a red hold, so they leave through that.
 
 `summarize()` now emits `iH` (source is in the held list regardless of freshness) and
-`fid` (hold detail starts with "fidelity:") instead of the earlier `redHeld` boolean, so
+`hd` (its hold record from the status file) instead of the earlier `redHeld` boolean, so
 `freshness-page.js` can apply the full rule at the page layer.
 
 `renderBasis` now takes `sum` as a second argument; `go()` passes it via a closure.

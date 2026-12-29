@@ -370,6 +370,17 @@ class SourceFreshnessTest(unittest.TestCase):
         self.assertNotIn("Not in DDF Value right now.",
                          page.locator('.fresh-item[data-source="razzball"]').inner_text())
 
+    def test_amber_chain_holds_on_every_chart_take_them_out_of_the_count(self):
+        """JEG-2278 case 3: all four charts on an amber chain hold leave 2 of 3 on Week 17, so Razzball gets the sentence.
+        Counting them would make it 2 of 7: no sentence."""
+        charts = ("cbs", "usatoday", "fantasypros", "fantasycalc")
+        body = status({"espn": 17, "cbsros": 17, "razzball": 16, **{k: 16 for k in charts}}, held=charts, expected=17)
+        for src in charts:
+            body["held_detail"][src] = {"stage": "review", "hold_severity": "amber", "reason": "review hold"}
+        page = self.open_with_basis("freshness", body, '{"ddf_basis":"projections"}')
+        self.assertIn("Not in DDF Value right now.",
+                      page.locator('.fresh-item[data-source="razzball"]').inner_text())
+
 
 if __name__ == "__main__":
     unittest.main()
