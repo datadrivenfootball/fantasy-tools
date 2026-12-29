@@ -2967,7 +2967,7 @@ def history_rows(doc: dict, divergences: dict, ident: Identity | None = None) ->
         for d in ranked[:MAX_DIVERGENCE_ROWS]:
             divs.append({
                 "run_id": run_id, "check_name": CHECK_NAME, "source": r["source"], "stage": d["stage"],
-                "season": SEASON, "week": r.get("chart_week") or r.get("stored_week"), "scoring_format": d["grain"],
+                "season": SEASON, "week": r.get("chart_week") or r.get("stored_week") or r.get("content_week"), "scoring_format": d["grain"],
                 "player_key": d["player_key"], "player_id": ident.uuid(d["player_key"]) if ident else None,
                 "player_name": d.get("name"), "canonical_name": ident.name(d["player_key"]) if ident else None,
                 "position": d.get("pos"),
