@@ -11,6 +11,8 @@ stalled it that afternoon is not known. The Mac was busy with other browser test
 **Fix.** A setting that times out is read once more in a new browser, and the retry is printed. Two
 timeouts still fail the check, and the settings after that get one try. A page that draws wrong numbers,
 or says its curves are unavailable, fails on the first read as before.
+If the new browser does not start, the check fails. It never skips, because a skip would publish with
+nothing checked (found in review).
 
-**Checks.** The whole file passes (4 tests, 215 s; 193 s before). The publish gate's own part is unchanged in time
+**Checks.** The whole file passes (5 tests, 244 s; 193 s before), and five planted faults in the retry are caught. The publish gate's own part is unchanged in time
 when nothing stalls (about 36 s).

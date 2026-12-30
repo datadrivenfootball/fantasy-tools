@@ -32,6 +32,7 @@ starter slice at the bench rate must fail.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import unittest
 from unittest import mock
@@ -167,12 +168,12 @@ def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
     out, errors = {"_lagging": {}}, []
     with _server() as url, sync_playwright() as playwright:
         def launch():
-            try:
-                return playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium(playwright))
-            except PlaywrightError as exc:
-                raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+            return playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium(playwright))
 
-        browser, retry = launch(), True
+        try:
+            browser, retry = launch(), True
+        except PlaywrightError as exc:
+            raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
         try:
             for setting in settings:
                 for last in ((False, True) if retry else (True,)):
@@ -182,7 +183,7 @@ def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
                     except PlaywrightTimeout as exc:
                         why = str(exc).splitlines()[0]
                         browser.close()
-                        browser = launch()
+                        browser = launch()  # it started once, so a failure here fails the check: never a skip
                         if last:
                             retry, got = False, {"_lagging": {}}
                             errors.append(f"{_label(*setting)}: timed out: {why}")
@@ -312,14 +313,47 @@ class ViewInvariants(unittest.TestCase):
             swept = _sweep([setting])
         self.assertEqual(swept["_errors"], [])
         self.assertEqual(swept[_label(*setting)], self.swept[_label(*setting)])
-        # Two stalls fail the setting, and the settings after it get one try each.
+        # Two stalls fail the setting, and the settings after it get one try each. Every retry has its own browser, and
+        # a page error from the read that stalled still counts.
         a, b, c = (_label(*s) for s in SETTINGS[:3])
-        reads = mock.Mock(side_effect=[stall, stall, stall, {c: {}, "_lagging": {}}])
-        with mock.patch(f"{__name__}._read_setting", reads):
+        browsers = []
+
+        def read(browser, _url, setting, _overrides, _views, errors):
+            browsers.append(browser)
+            if setting == SETTINGS[2]:
+                return {c: {}, "_lagging": {}}
+            errors.append(f"script error {len(browsers)}")
+            raise stall
+
+        with mock.patch(f"{__name__}._read_setting", read):
             swept = _sweep(SETTINGS[:3])
-        self.assertEqual(swept["_errors"], [f"{label}: timed out: {stall}" for label in (a, b)])
-        self.assertEqual((reads.call_count, c in swept), (4, True))
-        self.assertEqual(len(verify({"_errors": swept["_errors"]})[0]), 2)
+        self.assertEqual(swept["_errors"], ["script error 1", "script error 2", f"{a}: timed out: {stall}",
+                                            "script error 3", f"{b}: timed out: {stall}"])
+        self.assertEqual((len(browsers), len({id(x) for x in browsers}), c in swept), (4, 4, True))
+
+    def test_a_browser_that_does_not_come_back_fails_and_never_skips(self):
+        from playwright.sync_api import BrowserType
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        launch, launches = BrowserType.launch, []
+
+        def once(browser_type, *args, **kwargs):
+            launches.append(1)
+            if len(launches) > 1:
+                raise PlaywrightError("BrowserType.launch: failed")
+            return launch(browser_type, *args, **kwargs)
+
+        with mock.patch.dict(os.environ), mock.patch.object(BrowserType, "launch", once), \
+                mock.patch(f"{__name__}._read_setting", side_effect=PlaywrightTimeout("stalled")):
+            os.environ.pop("RENDER_TESTS_REQUIRED", None)
+            try:
+                _sweep(SETTINGS[:1])
+            except PlaywrightError as exc:
+                self.assertIn("BrowserType.launch: failed", str(exc))
+            except unittest.SkipTest:
+                self.fail("the publish gate would pass with nothing checked")
+            else:
+                self.fail("a browser that did not come back went unnoticed")
 
     def test_guard_fails_on_broken_engines(self):
         from tests.test_published_league_settings_render import APP as _APP
@@ -335,7 +369,9 @@ class ViewInvariants(unittest.TestCase):
         settings = [("ppr", 12, None, None), ("standard", 10, None, None)]
         for name, body in broken.items():
             self.assertNotEqual(body, model, f"mutation anchor for {name} moved")
-            problems, _ = verify(_sweep(settings, {"**/assets/value-model.js*": body}))
+            with mock.patch(f"{__name__}._read_setting", wraps=_read_setting) as reads:
+                problems, _ = verify(_sweep(settings, {"**/assets/value-model.js*": body}))
+            self.assertEqual(reads.call_count, len(settings), "a page that refuses to draw is not read again")
             print(f"\n[views-audit negative test] {name}: {len(problems)} problems, e.g. {problems[:1]}")
             self.assertGreater(len(problems), 0, f"broken engine {name} was NOT caught")
 
