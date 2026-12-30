@@ -56,7 +56,7 @@ latest row, or null with no rows:
 **Recovery counts as a change.** `Out -> null` is "changed"; `null` means
 "healthy / not listed", not "no data".
 
-**History starts 2026-10-09.** The season projections were pulled 2026-09-11.
+**History starts 2026-10-09.** Today's inputs are older: projections 2026-10-05, Vegas lines 2026-09-12.
 Any pricing date before a player's first row returns `"unknown"` — the history
 does not cover the pricing window, so a change cannot be asserted.
 
@@ -74,13 +74,15 @@ model's source field for each player key:
 
 | `prices.source[key]` | pricing date used |
 |----------------------|-------------------|
-| `"vegas"` or `"vegas+proj"` | `bundle.asOf.vegas` |
+| `"vegas"` | `bundle.asOf.vegas` |
+| `"vegas+proj"` | the older of the Vegas and projections dates; `null` if either is missing |
 | `"proj"` | `bundle.asOf.projections` |
 | `"market"` | `bundle.asOf.pullDate` |
 | anything else / null | `null` → `"unknown"` |
 
 Non-numeric player keys (e.g. `fp:xxx`, `espn:xxx`) are skipped because the
-injury DB uses bigint.
+injury DB uses bigint. Players priced from `"market"` have those keys today, so
+they never show a flag.
 
 ## Flag display (part 2)
 
@@ -97,9 +99,9 @@ The flag is placed inline after the player name in every rendering surface
 values table). It follows the page's current flags, so a saved link can turn it
 on or off; the history loads once per page. Load is non-blocking: `board` is usable before data arrives;
 a failed or slow load leaves the board working with no flags and no uncaught
-error. The re-render after load preserves `sold-price` input focus and value.
-If another field has focus when the data arrives, there is no re-render, so
-typed text is not lost; the flags appear with the next redraw.
+error. When the data arrives the flags are filled in where each name already
+is, with no redraw, so typed text, focus and scroll stay as they are. A long
+label wraps, so it never pushes the bid columns off a phone.
 
 ## Tests
 

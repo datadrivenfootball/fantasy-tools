@@ -366,7 +366,7 @@ class CheckInjuryChangeDisplayReadiness(unittest.TestCase):
 
     def test_recovery_after_is_null(self):
         """A recovery (Out -> null) gives result 'changed' with after: null so
-        the page can render 'Off IR since <date>'."""
+        the page can render 'No longer Out since <date>'."""
         rows = json.dumps([
             {"snapshotDate": "2026-10-15", "injuryStatus": "Out"},
             {"snapshotDate": "2026-10-20", "injuryStatus": None},

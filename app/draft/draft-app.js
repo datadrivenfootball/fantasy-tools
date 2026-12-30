@@ -527,7 +527,7 @@
     // The field above already shows his name; this heading is for screen readers.
     var injCard = injuryFlagHtml(app.sel);
     h += '<div class="ans"><h2 class="sr" id="block-name">' + esc(p.name) + "</h2>" +
-      (injCard ? '<p style="margin:0 0 8px">' + injCard + "</p>" : "");
+      (injCard ? '<p class="inj-line">' + injCard + "</p>" : "");
 
     // Line 1, the verdict: Bid to against Should sell.
     var verdict;
@@ -1272,7 +1272,9 @@
   function pricingDateFor(key) {
     var src = app.model && app.model.prices && app.model.prices.source && app.model.prices.source[key];
     var asOf = (app.bundle && app.bundle.asOf) || {};
-    if (src === "vegas" || src === "vegas+proj") return asOf.vegas || null;
+    if (src === "vegas") return asOf.vegas || null;
+    // Two inputs price him: the older one decides, as in D.staleness().
+    if (src === "vegas+proj") return asOf.vegas && asOf.projections ? (asOf.vegas < asOf.projections ? asOf.vegas : asOf.projections) : null;
     if (src === "proj") return asOf.projections || null;
     if (src === "market") return asOf.pullDate || null;
     return null;
@@ -1292,21 +1294,16 @@
   // Loads the injury history once, the first time the page is drawn with the
   // news flag on: at start, or when a saved link turns it on. A failed or slow
   // load leaves the board working with no flags and no uncaught error.
-  // Redraws once on arrival, unless someone is typing in a field a redraw would
-  // clear: the flags then show with the next redraw.
+  // On arrival it fills the places injuryFlagHtml() held open instead of
+  // redrawing, so typed text, focus and scroll stay as they are.
   function loadInjuries() {
     if (app.injuryAsked || !newsOn()) return;
     app.injuryAsked = true;
     root.DraftNews.loadInjuryStatus().then(function (map) {
       app.injuryStatus = map;
-      var active = doc.activeElement, focusedId = active && active.id;
-      if (active && focusedId !== "sold-price" && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-      render();
-      // restore sold-price focus and cursor (render() does not handle it)
-      if (focusedId === "sold-price") {
-        var el = $("sold-price");
-        if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }
-      }
+      Array.prototype.forEach.call(doc.querySelectorAll("[data-inj]"), function (el) {
+        el.outerHTML = injuryFlagHtml(el.getAttribute("data-inj"));
+      });
     }).catch(function (err) {
       if (root.console) root.console.warn("[draft-news] injury load failed:", err);
     });
@@ -1317,9 +1314,10 @@
   // Keys that are not pure integers (fp:xxx, espn:xxx) can't match the injury
   // DB (bigint player_key) and also return "".
   function injuryFlagHtml(key) {
-    if (!app.injuryStatus || !newsOn()) return "";
+    if (!newsOn()) return "";
     var numKey = Number(key);
     if (!isFinite(numKey) || String(numKey) !== String(key)) return "";
+    if (!app.injuryStatus) return '<span data-inj="' + numKey + '"></span>'; // filled by loadInjuries()
     var entry = app.injuryStatus.get(numKey);
     var rows = entry ? entry.rows : null;
     var pd = pricingDateFor(key);

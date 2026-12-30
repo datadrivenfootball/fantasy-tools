@@ -1,7 +1,7 @@
 """Headless render tests for the injury flag display (JEG-1675 Part 2).
 
 Gates covered here:
-1. Flag off (?beta= without 'news'): no request to draft_injury_status, page output identical.
+1. Flag off (?beta= without 'news'): no request to draft_injury_status, no flags.
 2. Flag on + changed status: flag appears next to player name in board row and card.
 3. Recovery (Out -> null): "No longer Out since <date>" appears.
 4. Unknown and unchanged: no flag shown.
@@ -184,7 +184,7 @@ class InjuryFlagRender(unittest.TestCase):
         return page
 
     # ------------------------------------------------------------------ 1
-    def test_flag_off_no_request_and_identical_output(self):
+    def test_flag_off_no_request_and_no_flags(self):
         """Without ?beta=news, no request to draft_injury_status is made and
         the board renders normally (no flags, no errors)."""
         requests = []
@@ -357,7 +357,7 @@ class InjuryFlagRender(unittest.TestCase):
     # ------------------------------------------------------------------ 9
     def test_typing_in_another_field_survives_late_load(self):
         """A half-typed player name or league paste is not cleared when the
-        injury data arrives, and the flags show with the next redraw."""
+        injury data arrives."""
         for view, field in (("board", "nom-pl"), ("setup", "league-paste")):
             with self.subTest(field=field):
                 held = []
@@ -371,8 +371,8 @@ class InjuryFlagRender(unittest.TestCase):
                 self.assertEqual(
                     page.evaluate("[document.activeElement.id, document.activeElement.value]"),
                     [field, "ab1"])
-                page.click("nav.tabs button[data-view='values']")
-                page.click("nav.tabs button[data-view='board']")
+                if view == "setup":
+                    page.click("nav.tabs button[data-view='board']")
                 page.wait_for_selector("tr[data-key='9001'] .inj-flag")
                 self.assertEqual(self.errors, [])
 
@@ -406,6 +406,81 @@ class InjuryFlagRender(unittest.TestCase):
         page.wait_for_selector("tr[data-key='9001'] .inj-flag")
         self.assertEqual(len(calls), 1, "the history is asked for once per page")
         self.assertEqual(self.errors, [])
+
+    # ------------------------------------------------------------------ 9c
+    def test_late_load_does_not_redraw_the_page(self):
+        """The flags are filled in place: a focused Nominate button keeps focus
+        and the rest of the page is the same elements as before."""
+        held = []
+        page = self._open(beta="news", routes={"**/draft_injury_status**": lambda route: held.append(route)})
+        page.evaluate("DraftApp.select('9002')")
+        self.assertFalse(page.evaluate(
+            "[...document.querySelectorAll('.inj-line')].some(e => e.offsetHeight > 0)"), "empty line takes no room")
+        page.evaluate("""() => { window.kept = document.querySelector("#rows [data-nom='9001']");
+            window.main = document.querySelector('#app').firstElementChild; kept.focus(); }""")
+        _inj_route_ok(_ROWS_CHANGED)(held[0])
+        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+        self.assertTrue(page.evaluate("document.activeElement === kept && kept.isConnected && main.isConnected"))
+        self.assertEqual(page.query_selector_all("[data-inj]"), [])
+        self.assertEqual(self.errors, [])
+
+    # ------------------------------------------------------------------ 9d
+    def test_each_price_source_uses_its_own_date(self):
+        """9001 was hurt Nov 5. The flag shows only when the input that priced
+        him is older; a mixed price goes by its older input."""
+        old, new = "2026-11-01", "2026-11-06"
+        rows = _ROWS_CHANGED + [{"player_key": 9001, "snapshot_date": "2026-11-07", "injury_status": "Out"}]
+        page = self._open(beta="news", routes={"**/draft_injury_status**": _inj_route_ok(rows)})
+        page.wait_for_function(INJ_LOADED)
+        cases = [  # source, vegas, projections, pullDate, flag?
+            ("vegas", old, new, new, True), ("vegas", new, old, old, False),
+            ("proj", new, old, new, True), ("proj", old, new, old, False),
+            ("market", new, new, old, True), ("market", old, old, new, False),
+            ("vegas+proj", new, old, new, True), ("vegas+proj", old, new, new, True),
+            ("vegas+proj", new, new, old, False),
+            ("vegas+proj", old, None, old, False), ("vegas+proj", None, old, old, False),
+        ]
+        for source, vegas, proj, pull, flag in cases:
+            with self.subTest(source=source, vegas=vegas, proj=proj, pull=pull):
+                page.evaluate("""([s, v, p, d]) => { const a = DraftApp.app;
+                    a.model.prices.source['9001'] = s; Object.assign(a.bundle.asOf, {vegas: v, projections: p, pullDate: d}); }""",
+                              [source, vegas, proj, pull])
+                page.click("nav.tabs button[data-view='values']")
+                self.assertEqual(page.evaluate("DraftApp.app.model.prices.source['9001']"), source)
+                self.assertEqual(page.query_selector("tr[data-key='9001'] .inj-flag") is not None, flag)
+
+    # ------------------------------------------------------------------ 9e
+    def test_flag_shows_on_every_surface(self):
+        """Values, nominations, and the snake row, card and suggestions."""
+        page = self._open(beta="news,nominations,snake", routes={"**/draft_injury_status**": _inj_route_ok(_ROWS_CHANGED)})
+        page.wait_for_function(INJ_LOADED)
+        page.wait_for_selector(".noms .inj-flag")
+        page.click("nav.tabs button[data-view='values']")
+        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+        page.click("nav.tabs button[data-view='setup']")
+        page.click("#snake-type-snake")
+        page.click("nav.tabs button[data-view='board']")
+        page.evaluate("DraftApp.select('9001')")
+        for where in ("tr[data-key='9001'] .inj-flag", "#block .inj-flag", "button.nom .inj-flag"):
+            page.wait_for_selector(where)
+        self.assertEqual(self.errors, [])
+
+    # ------------------------------------------------------------------ 9f
+    def test_longest_label_keeps_the_bid_columns_on_a_phone(self):
+        """A long flag wraps; it must not push Bid to or Should sell off the
+        table on any common phone width."""
+        rows = [{"player_key": 9001, "snapshot_date": _PULL_DATE, "injury_status": "Questionable"},
+                {"player_key": 9001, "snapshot_date": "2026-11-25", "injury_status": None}]
+        for width in (360, 375, 390, 430):
+            with self.subTest(width=width):
+                page = self._open(beta="news", width=width, routes={"**/draft_injury_status**": _inj_route_ok(rows)})
+                page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+                self.assertEqual(page.inner_text("tr[data-key='9001'] .inj-flag"), "No longer Questionable since Nov 25")
+                over = page.evaluate("""() => { const row = document.querySelector("tr[data-key='9001']");
+                    let box = row.closest('table').parentElement; const edge = Math.min(box.getBoundingClientRect().right, innerWidth);
+                    return [...row.querySelectorAll('td')].filter(c => c.offsetWidth && c.getBoundingClientRect().right > edge + 1)
+                      .map(c => c.dataset.f || c.className); }""")
+                self.assertEqual(over, [])
 
     # ------------------------------------------------------------------ 10
     def test_date_is_the_stored_day_in_every_time_zone(self):
