@@ -178,8 +178,8 @@ league with none has the same prices, link and saved state as before.
 | First downs, 300-yard passing, 100-yard rushing and receiving games, 2-point play | `scoring.pass_fd`, `rush_fd`, `rec_fd`, `pass_300`, `rush_100`, `rec_100`, `two_pt` | Saved and marked "not in our values yet". They change no number: we load no projection of them |
 
 - **Read slots as `slots[k] || 0`:** the new keys can be missing.
-- **Carries need `rush_att` in `draft_projections_latest`:** `supabase/migrations/draft_projections_carries_20261230.sql`,
-  not applied. The page reads every column the view has, so it works either way. Until then Setup says our projections don't
+- **Carries need `rush_att` in `draft_projections_latest`:** the migration is on branch
+  `claude/JEG-2305-carries-view`, not applied. The page reads every column the view has, so it works either way. Until then Setup says our projections don't
   list carries. After it, Setup names the positions with none (tight ends), and Values marks any other player without them.
 - **Yards per point** is how Setup shows `pass_yds`, `rush_yds` and `rec_yds`; the league still keeps points per yard.
 - **2-point play is one field.** A platform that scores the passer, runner and receiver differently has its rows listed

@@ -322,7 +322,7 @@
     }).then(function (market) {
       raw.market = market;
       // Every column the view has: naming rush_att would fail (HTTP 400) until
-      // draft_projections_carries_20261230.sql has added it.
+      // a migration has added it (JEG-2305).
       return getAll(f, "draft_projections_latest?select=*&season=eq." + raw.season + "&order=player_key");
     }).then(function (proj) {
       raw.projections = proj;
