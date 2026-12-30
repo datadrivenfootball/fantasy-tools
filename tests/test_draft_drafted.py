@@ -83,6 +83,19 @@ class DraftedPage(unittest.TestCase):
         self.assertNotIn("Fix", page.inner_text("#drafted"))
         self.assertEqual(page.inner_text(".tabs [data-view=sold]"), "Drafted")
 
+    def test_a_missing_value_is_never_a_zero(self):
+        page = self.drafted(SALES + [["K Player 01", 3, 2]])
+        text = lambda: page.inner_text("#drafted-sum")
+        self.assertIsNone(page.evaluate("k => { const v = DraftApp.app.model.prices.ours[k]; return v == null ? null : v; }", KEY["K Player 01"]))
+        self.assertIn("Not counted: 1 with no value of ours", text())
+        self.assertRegex(text(), r"vs ours [+\u2212]?\d")
+        page.click("#show-K")
+        self.assertIn("1 player for $2 \u00b7 vs ours \u2013 \u00b7", text())
+        page.click("#show-RB")
+        self.assertNotIn("Not counted", text())
+        page.click("#show-TE")  # nobody at all is a real nothing, not a missing value
+        self.assertIn("0 players for $0 \u00b7 vs ours 0 \u00b7 vs consensus 0", text())
+
     def test_team_names_are_escaped(self):
         page = self.drafted(SALES + [["TE Player 01", 3, 5]])
         self.assertEqual(self.rows(page)[0][1], "<b>Delta</b>")

@@ -11,6 +11,18 @@
     return m ? Number(m[1]) : null;
   }
 
+  // Gaps added up. A player with no value is counted as missing, never as 0; when nobody has one there is no total.
+  function total(gaps) {
+    var known = gaps.filter(function (d) { return d != null; });
+    return { sum: gaps.length && !known.length ? null : known.reduce(function (a, d) { return a + d; }, 0), missing: gaps.length - known.length };
+  }
+  function leftOut(ours, cons) {
+    var parts = [];
+    if (ours) parts.push(ours + " with no value of ours");
+    if (cons) parts.push(cons + " with no consensus value");
+    return parts.length ? "Not counted: " + parts.join(", ") : "";
+  }
+
   // host: {app, esc, player, commit, render, playerItems(query, ownKey)}
   function create(host) {
     var C = root.DraftCore, E = root.DraftEngine, So = root.DraftSold, DC = root.DraftCard, doc = root.document;
@@ -239,12 +251,14 @@
       var rows = So.filterRows(all, pos, team, app.soldNewest), i = DC.iBtn;
       var n = 0;
       all.forEach(function (r) { r.label = r.keeper ? "\u2013" : String(n += 1); }); // keepers are not picks
-      var paid = 0, ours = 0, cons = 0, kept = 0;
-      rows.forEach(function (r) { paid += r.price; ours += gap(r.ours, r.price) || 0; cons += gap(r.market, r.price) || 0; if (r.keeper) kept += 1; });
+      var paid = 0, kept = 0;
+      rows.forEach(function (r) { paid += r.price; if (r.keeper) kept += 1; });
+      var ours = total(rows.map(function (r) { return gap(r.ours, r.price); })), cons = total(rows.map(function (r) { return gap(r.market, r.price); }));
+      var out = leftOut(ours.missing, cons.missing);
       var h = '<div id="drafted"><button type="button" class="what-all" data-info="paid|vs-ours|vs-cons|vs-site" aria-expanded="false"><span class="i" aria-hidden="true">i</span> What these numbers mean</button>' + addHtml() +
         '<div class="show"><div class="f"><label for="show-tm">Show one team</label>' + combo("show-tm", "show-tm", team === "ALL" ? "" : teamName(Number(team)), 'placeholder="All teams"') + "</div>" +
-        '<span class="sum" id="drafted-sum">' + rows.length + (rows.length === 1 ? " player" : " players") + " for $" + paid + " \u00b7 vs ours " + gapHtml(ours) + " \u00b7 vs consensus " + gapHtml(cons) +
-        (kept ? " \u00b7 " + kept + (kept === 1 ? " keeper" : " keepers") : "") + "</span>" +
+        '<span class="sum" id="drafted-sum">' + rows.length + (rows.length === 1 ? " player" : " players") + " for $" + paid + " \u00b7 vs ours " + gapHtml(ours.sum) + " \u00b7 vs consensus " + gapHtml(cons.sum) +
+        (kept ? " \u00b7 " + kept + (kept === 1 ? " keeper" : " keepers") : "") + (out ? " \u00b7 " + out : "") + "</span>" +
         '<div class="show-pos" role="group" aria-label="Filter by position">' + ["ALL", "QB", "RB", "WR", "TE", "K", "DST"].map(function (p) {
           return '<button type="button" id="show-' + p + '" data-sold-pos="' + p + '" class="chip' + (p === pos ? " on" : "") + '" aria-pressed="' + (p === pos) + '">' + (p === "ALL" ? "All" : p) + "</button>";
         }).join("") + '<button type="button" id="show-order" data-sold-order="toggle" class="sold-sort-btn">' + (app.soldNewest ? "Newest first" : "Oldest first") + " \u25be</button></div></div>" + noteHtml();
@@ -318,7 +332,7 @@
     return { html: html, fields: fields, bind: bind, reset: reset, leave: leave };
   }
 
-  var DraftDrafted = { create: create, dollars: dollars };
+  var DraftDrafted = { create: create, dollars: dollars, total: total, leftOut: leftOut };
   root.DraftDrafted = DraftDrafted;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftDrafted;
 })(typeof globalThis !== "undefined" ? globalThis : this);
