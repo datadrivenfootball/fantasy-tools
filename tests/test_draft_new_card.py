@@ -430,7 +430,20 @@ class NewCardPage(unittest.TestCase):
                       return r.width > 1 && (r.right > w + 0.5 || r.left < -0.5) && !e.closest('.ac-list'); }).map(e => e.id || e.className || e.textContent)""", w)
                     self.assertEqual(out, [])
                     tops = page.evaluate("() => [...document.querySelectorAll('nav.tabs button')].map(b => Math.round(b.getBoundingClientRect().top))")
-                    self.assertLessEqual(max(tops) - min(tops), 2, "tabs on one row")
+                    self.assertLessEqual(len(set(tops)), 2, "tabs on one row, or two in a wide font")
+
+    def test_tabs_fit_a_phone_in_any_font(self):
+        """The gate's Linux font is wider than a Mac's: the last tab ran off the edge at 320px there."""
+        page = self.mid_draft(width=320, height=700)
+        page.add_style_tag(content="nav.tabs button{letter-spacing:2px !important}")
+        box = page.evaluate("""() => [...document.querySelectorAll('nav.tabs button')].filter(b => !b.hidden).map(b => {
+          const r = b.getBoundingClientRect(); return [r.left, r.right, r.height]; })""")
+        self.assertGreaterEqual(len(box), 5)
+        for left, right, height in box:
+            self.assertGreaterEqual(left, 0)
+            self.assertLessEqual(right, 320)
+            self.assertGreaterEqual(height, 44)
+        self.assertLessEqual(page.evaluate("() => document.documentElement.scrollWidth"), 320)
 
     def test_card_is_plain_and_names_him_once(self):
         page = self.mid_draft()
