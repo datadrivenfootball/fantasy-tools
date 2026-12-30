@@ -471,7 +471,7 @@ class NewCardPage(unittest.TestCase):
         page = self.mid_draft()
         page.click("#rows tr:nth-child(5) .nom-row-btn")
         name, limit = page.evaluate("() => [DraftApp.app.model.players[DraftApp.app.sel].name, DraftApp.app.calc.rows[DraftApp.app.sel].buyLimit]")
-        self.assertEqual(page.inner_text("#up-now-hdr"), "Up now: %s \u00b7 bid to $%d" % (name, limit))
+        self.assertEqual(page.inner_text("#up-now-hdr"), "Up now: %s \u00b7 Bid to $%d" % (name, limit))
         self.assertEqual(page.inner_text("#pick-count"), "Pick 25 of 180")
 
     # ---------------------------------------------------------------- helpers

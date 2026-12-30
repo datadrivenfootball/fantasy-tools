@@ -137,7 +137,7 @@
       if (!target && f.flags.drain) {
         var stop = row.pushFloor != null ? row.pushFloor : minBid;
         cands.drain.push({ key: k, pos: pos, play: "drain", score: f.clearing - row.walkAway, open: minBid, stopAt: stop, facts: facts,
-          reason: plural(f.willingOverWalkAway, "rival", "rivals") + " with an open starter look willing to pay over our walk-away of " +
+          reason: plural(f.willingOverWalkAway, "rival", "rivals") + " with an open starter look willing to pay over our Bid to of " +
             dollars(row.walkAway) + "; he should sell for about " + dollars(f.clearing) + ". Push to " + dollars(stop) + " at most." });
       }
 

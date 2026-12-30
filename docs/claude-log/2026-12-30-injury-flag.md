@@ -16,7 +16,7 @@ default). No prices, rankings, bids, or saved state were changed.
 - `app/draft/draft-app.js` — added `pricingDateFor`, `fmtMonthDay`, `injuryFlagHtml`
   helpers; flag in board row, nominations, snake row, snake recs, auction card,
   values table; non-blocking `loadInjuries()` call in `render()`
-- `app/draft/draft.css` — `.inj-flag { vertical-align: middle; margin-left: 3px }`
+- `app/draft/draft.css` — `.inj-flag { vertical-align: middle; margin-left: 3px; white-space: normal; border-radius: 8px; padding: 2px 6px }`
 - `docs/draft-tool/injury-status.md` — added Part 2 sections
 - `tests/test_draft_news.py` — 5 new pure-logic tests for display readiness
 - `tests/test_draft_injury_flag_render.py` — new headless browser test module (16 tests)
@@ -47,7 +47,7 @@ players `source="proj"` and a valid pricing date.
 
 - `tests.test_draft_news` (32 tests): OK
 - `tests.test_draft_injury_flag_render` (16 tests): OK
-- `tests.test_draft_flags` (16 tests): OK
+- `tests.test_draft_flags` (32 tests): OK
 - `tests.test_draft_app_render`: OK
 - `tests.test_draft_nominations_render`: OK
 - `tests.test_draft_opponent_flags_render`: OK
