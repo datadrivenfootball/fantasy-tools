@@ -368,10 +368,16 @@ class DraftedPage(unittest.TestCase):
 
     # ------------------------------------------------------------------ as drawn
     def test_a_refusal_shows_beside_the_entry_row_on_a_phone(self):
-        page = self.drafted(width=320, height=700)
-        page.click("#add-save")
-        self.assertEqual(self.note(page), "Pick a player.")
-        self.assertLess(page.locator("#add-wrong").bounding_box()["y"], 500)
+        for wide in (False, True):  # the gate's Linux font is wider and takes a second row of tabs
+            page = self.drafted(width=320, height=700)
+            if wide:
+                page.add_style_tag(content="nav.tabs button{letter-spacing:2px !important}")
+            page.click("#add-save")
+            self.assertEqual(self.note(page), "Pick a player.")
+            note, save = page.locator("#add-wrong").bounding_box(), page.locator("#add-save").bounding_box()
+            self.assertLess(max(note["y"] - save["y"] - save["height"], save["y"] - note["y"] - note["height"]), 24, "right beside the entry row")
+            self.assertGreaterEqual(note["y"], 0)
+            self.assertLessEqual(note["y"] + note["height"], 700, "on screen without scrolling")
 
     def test_nothing_past_the_edge_or_on_top_of_a_neighbour(self):
         for w, h in ((1300, 900), (1040, 800), (768, 900), (390, 844), (320, 700)):
