@@ -468,6 +468,8 @@ class SnakeBoardPage(unittest.TestCase):
     def set_field(self, page, selector, value):
         page.fill(selector, str(value))
         page.press(selector, "Tab")
+        page.wait_for_timeout(50)  # redrawn once the focus has moved on
+        page.evaluate("document.activeElement.blur()")  # Tab lands in the next field, where a shortcut key would be typed
 
     def test_team_count(self):
         page = self.open(state=snake_state(KEYS["RB"][:2], order=[2, 0, 3, 1]))

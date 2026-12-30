@@ -31,7 +31,7 @@
     var C = root.DraftCore, E = root.DraftEngine, So = root.DraftSold, DC = root.DraftCard, DT = root.DraftTeams, doc = root.document;
     var app = host.app, esc = host.esc, player = host.player;
     var form, msg = null, wrong = null, gone = null; // wrong: why the entry row was refused; gone: {pick, at}, the sale just deleted, for Undo
-    var unsaved = false, pressing = false, asking = null, afterDelete = null;
+    var unsaved = false, pressing = false, asking = null, afterDelete = null, before = null;
 
     function $(id) { return doc.getElementById(id); }
     // Another league, or its settings changed: whatever was half typed, asked or
@@ -39,7 +39,7 @@
     function reset() {
       var at = doc.activeElement;
       form = { key: null, team: null, price: "", keeper: false };
-      msg = wrong = gone = asking = null; unsaved = false;
+      msg = wrong = gone = asking = before = null; unsaved = false;
       if ($("del") && $("del").open) $("del").close();
       if (at && at.closest && at.closest("#drafted")) { app.drawing = true; at.blur(); app.drawing = false; }
     }
@@ -80,9 +80,9 @@
     function full(r, team) { var open = r.derived.teams[team].open; return !C.SLOT_KEYS.some(function (k) { return open[k] > 0; }); }
     // Why he doesn't fit the team's open spots, or "".
     function noSpot(r, key, team) {
-      var open = r.derived.teams[team].open, name = teamName(team), pos = app.model.pos[key];
+      var name = teamName(team), pos = app.model.pos[key];
       if (full(r, team)) return (name === "You" ? "Your" : name + "\u2019s") + " roster is full.";
-      return C.SLOT_KEYS.some(function (k) { return open[k] > 0 && C.posInSlot(pos, k); }) ? "" : name + (name === "You" ? " have" : " has") + " no open spot for a " + pos + ".";
+      return C.hasSpot(r.derived.teams[team], pos) ? "" : name + (name === "You" ? " have" : " has") + " no open spot for a " + pos + ".";
     }
     // The typed price, or null with the reason in msg.
     function readPrice(text) {
@@ -293,8 +293,15 @@
     }
     // A price is saved as its cell is left. The redraw waits until the press
     // that left it is over: redrawing in between would remove its button.
-    function saveSoon() { unsaved = true; if (!pressing) root.setTimeout(flush, 0); }
-    function flush() { if (unsaved && !pressing) save(); }
+    // first: what to do before that redraw (Setup rebuilds the values).
+    function saveSoon(first) { unsaved = true; before = first || before; if (!pressing) root.setTimeout(flush, 0); }
+    function flush() {
+      if (!unsaved || pressing) return;
+      var first = before;
+      before = null;
+      if (first) first();
+      save();
+    }
 
     function bind() {
       doc.addEventListener("pointerdown", function () { pressing = true; }, true);

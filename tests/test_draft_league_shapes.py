@@ -198,17 +198,17 @@ class EspnFromApiShapes(unittest.TestCase):
         """Two flex slots (using different flex slot IDs)."""
         slots = {"0": 1, "2": 2, "4": 2, "6": 1, "3": 1, "23": 1, "17": 1, "16": 1, "20": 6}
         r = _from_espn(_espn_json(slot_counts=slots))
-        self.assertEqual(r["slots"]["FLEX"], 2)
+        self.assertEqual((r["slots"]["FLEX"], r["slots"]["RBWR"]), (1, 1))
 
-    def test_ir_slots_ignored(self):
-        """IR slot (21) is not counted in any slot."""
+    def test_ir_slots_kept_apart(self):
+        """IR slot (21) is kept as IR and counted in no slot that is drafted."""
         slots = {"0": 1, "2": 2, "4": 2, "6": 1, "23": 1, "17": 1, "16": 1, "20": 6, "21": 2}
         r = _from_espn(_espn_json(slot_counts=slots))
         # Total starters stays the same (IR not in BN or any starter slot)
         self.assertEqual(r["slots"]["BN"], 6)
-        # Verify no key for IR was added
+        self.assertEqual(r["slots"]["IR"], 2)
         for k, v in r["slots"].items():
-            self.assertIn(k, ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"])
+            self.assertIn(k, ["IR", "QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"])
 
     def test_varied_bench_14(self):
         slots = {"0": 1, "2": 2, "4": 2, "6": 1, "23": 1, "17": 1, "16": 1, "20": 14}
@@ -1008,7 +1008,7 @@ class EspnPasteExtraShapes(unittest.TestCase):
         self.assertEqual(len(r["league"]["teams"]), 14)
         self.assertEqual(r["league"]["scoringLabel"], "Half PPR")
 
-    def test_settings_page_ir_slot_ignored(self):
+    def test_settings_page_ir_slot_kept_apart(self):
         """IR slot row in settings page is not counted in BN or other slots."""
         slots = (
             "Quarterback (QB)\n1\n16\n"
@@ -1024,8 +1024,9 @@ class EspnPasteExtraShapes(unittest.TestCase):
         r = _parse_paste(_espn_settings_page(slots, teams=10))
         self.assertTrue(r["ok"])
         self.assertEqual(r["league"]["slots"]["BN"], 6)
+        self.assertEqual(r["league"]["slots"]["IR"], 2)
         for k, v in r["league"]["slots"].items():
-            self.assertIn(k, ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"])
+            self.assertIn(k, ["IR", "QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"])
 
 
 # ---------------------------------------------------------------------------

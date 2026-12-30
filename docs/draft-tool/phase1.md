@@ -64,15 +64,16 @@ default; the room rate is shown beside it and a toggle switches. Max bid per
 team, tier cliffs and the last sales sit beside the list.
 
 - Slots: a team's players fill their own position's slots best first (by our
-  pre-draft price), then FLEX, then SUPERFLEX, then the bench.
+  pre-draft price), then the flex slots, then the bench. Who starts is the
+  exact best lineup (`DraftEngine.fillLineup`; see "More league settings").
 - Tiers are bands of our pre-draft prices: a tier holds every player at the
   position within the larger of $3 and 20% of its best player. A cliff is the
   count left in the best remaining tier and the dollar drop to the next.
 - A sale recomputes and redraws in about 6 ms on 2026 data (1,035 players).
 - Sale refusal: `checkSale` (pure function in `draft-core.js`) blocks a sale
   when the price exceeds the buyer's max bid or when the buyer has no open slot
-  that fits the player's position (own slot, FLEX for RB/WR/TE, SUPERFLEX for
-  SKILL, or bench). The board shows the reason in plain words. A deliberate
+  for him (`C.hasSpot`: own slot, a flex slot that takes him, one that opens
+  when a starter moves over, or bench). The board shows the reason in plain words. A deliberate
   override is recorded with `override: true` in the state and shown in the
   sales list; it survives the link round trip.
 
@@ -114,7 +115,8 @@ price.
 
 ### 2-point conversion guard
 
-Yahoo and Sleeper paste lines that contain a 2-point conversion label are
+A 2-point row on one line fills the 2-point field (JEG-2305, below). Any other
+Yahoo and Sleeper paste line with a 2-point conversion label is
 listed as read but not applied. The guard is `_unappliedPasteSetting`, which
 runs a regex `/\b(?:2|two)[ -]?(?:pt|point)s?\b/i` against the label text
 (trailing point values stripped): it catches labels such as `2 Pt`,
@@ -162,6 +164,42 @@ written from what the pages are known to list. A list of bare names
 can't show whether it is 8 teams or 4 teams with their managers, so it is read as whichever fits the league; check the list shown.
 
 Tests: `tests/test_draft_teams_paste.py` (shard 4).
+
+### More league settings (JEG-2305)
+
+Setup's settings are in the groups Jeremy approved (mockup 17). A league keeps each of these only when it has it, so a
+league with none has the same prices, link and saved state as before.
+
+| Setting | Key | What it does |
+| --- | --- | --- |
+| Flex: RB, WR and Flex: WR, TE | `slots.RBWR`, `slots.WRTE` | Starting slots everywhere: lineups, values, needs, max bids, snake, `tools/draft_sim.mjs` |
+| IR | `slots.IR` | Shown. Not in `C.SLOT_KEYS`, so never a spot to draft and no money held back |
+| Carry | `scoring.rush_att` | Priced, from the projection (also for players priced from Vegas lines: books post no carries) |
+| First downs, 300-yard passing, 100-yard rushing and receiving games, 2-point play | `scoring.pass_fd`, `rush_fd`, `rec_fd`, `pass_300`, `rush_100`, `rec_100`, `two_pt` | Saved and marked "not in our values yet". They change no number: we load no projection of them |
+
+- **Read slots as `slots[k] || 0`:** the new keys can be missing.
+- **Carries need `rush_att` in `draft_projections_latest`:** the migration is on branch
+  `claude/JEG-2305-carries-view`, not applied. The page reads every column the view has, so it works either way. Until then Setup says our projections don't
+  list carries. After it, Setup names the positions with none (tight ends), and Values marks any other player without them.
+- **Yards per point** is how Setup shows `pass_yds`, `rush_yds` and `rec_yds`; the league still keeps points per yard.
+- **2-point play is one field.** A platform that scores the passer, runner and receiver differently has its rows listed
+  instead. Thresholds with no field (400 and 200 yards) are listed too.
+- **By link, managers come along:** Sleeper's `display_name`, ESPN's `members` (first and last name, else display name).
+  Emails are dropped.
+
+Where each importer code comes from:
+
+| Site | Seen in a real league or page | Not seen in one |
+| --- | --- | --- |
+| Sleeper link | all ten scoring keys, `reserve_slots` | `WRRB_FLEX` (RB/WR) and `REC_FLEX` (WR/TE), known only from other projects; `WRTE_FLEX`; `RBTE_FLEX`, which has no slot here and counts as FLEX with a note |
+| ESPN link | slots 3, 5, 21; `members` | stats 23, 211 to 213, 17, 37, 56, 19, 26, 44, 62: from the espn-api project |
+| ESPN page | RB/WR, WR/TE, IR, 2PC, 2PR, 2PRE | RA, PFD, RFD, REFD, P300, RY100, REY100: espn-api's names |
+| Yahoo page | the scoring rows and "5 points at 300 yards"; IR | W/R and W/T, from Yahoo's help page |
+| Sleeper page | nothing: the paste is a reconstruction | flex names as in the link; scoring rows are read with Yahoo's labels |
+
+A rosters page still counts every flex as FLEX: the site's reader does not tell them apart.
+
+Tests: `tests/test_draft_league_settings.py` (shard 4).
 
 ### Keepers (JEG-2296)
 
@@ -235,8 +273,11 @@ narrow screens. Fixed by adding `.tag.warn { font-size: 11px }` after
 - The ESPN league endpoint is tested against a reconstructed response only.
 - Platform prices are ESPN's for every league; Yahoo and Sleeper draft-room
   values are not loaded.
-- TE premium is now priced (JEG-1838). Other bonuses and scoring keys the
-  engine has no slot for are still read, listed, and not applied.
+- TE premium and points per carry are priced. First downs, yardage-game
+  bonuses and 2-point plays are saved but not priced (JEG-2305); anything else
+  is read, listed, and not applied.
+- Market and platform prices come from standard leagues: they know nothing of
+  points per carry, RB/WR or WR/TE slots.
 - A Sleeper league's team count is its roster count (`total_rosters`), not
   its members; unclaimed rosters import as "Team N". A paste with no team
   count lists "teams (assumed 12)" as not found.

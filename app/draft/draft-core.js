@@ -25,7 +25,8 @@
 //   draft order with price 0, and a keeper holds his round there instead
 //   (snakeSeats, JEG-2296)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
-//   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
+//   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN, and RBWR,WRTE,IR when it has them},
+//   scoring: {per-stat points, and EXTRA_SCORING when set},
 //   scoringLabel, notes}
 (function (root) {
   "use strict";
@@ -34,12 +35,23 @@
   if (!E && typeof require === "function") E = require("./draft-engine.js");
 
   var SKILL = ["QB", "RB", "WR", "TE"];
-  var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"];
-  var STARTER_SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST"];
+  // Every spot that is drafted. RBWR and WRTE (JEG-2305) are kept in a league only
+  // when it has them, so league.slots[k] can be missing; IR is kept the same way
+  // and is never in this list, because nobody drafts for it.
+  var STARTER_SLOTS = E.STARTING_SLOTS.concat(["K", "DST"]);
+  var SLOT_KEYS = STARTER_SLOTS.concat(["BN"]);
+  var EXTRA_SLOTS = { RBWR: 1, WRTE: 1, IR: 1 };
   var SCORING_KEYS = ["pass_yds", "pass_tds", "ints", "rush_yds", "rush_tds", "rec", "rec_yds", "rec_tds", "fum_lost"];
   // TE premium (extra points per TE reception) is kept only when it is not 0,
   // so a league without one keeps the exact shape (and link) it had before.
   var TE_PREMIUM_KEY = E.TE_PREMIUM_KEY;
+  // Kept the same way (JEG-2305). Points per carry is priced. The rest are saved
+  // and shown but change no number: first downs, a 300-yard passing game, a
+  // 100-yard rushing or receiving game, and any 2-point play. No source we load
+  // projects them.
+  var NOT_IN_VALUES = ["pass_fd", "rush_fd", "rec_fd", "pass_300", "rush_100", "rec_100", "two_pt"];
+  var EXTRA_SCORING = [E.CARRY_KEY].concat(NOT_IN_VALUES);
+  function extraLimit(k) { return k === E.CARRY_KEY ? 10 : 100; } // more than this either way is a typing slip
   // A tier is a price band: it holds every player at the position priced
   // within the larger of $3 and 20% of the tier's best player.
   var TIER_GAP_DOLLARS = 3, TIER_GAP_SHARE = 0.2;
@@ -71,7 +83,10 @@
       return out;
     });
     var slots = {};
-    SLOT_KEYS.forEach(function (k) { slots[k] = int(l.slots && l.slots[k], 0, 30, l.slots ? 0 : d.slots[k]); });
+    SLOT_KEYS.concat(["IR"]).forEach(function (k) {
+      var n = int(l.slots && l.slots[k], 0, 30, l.slots ? 0 : d.slots[k] || 0);
+      if (n || !EXTRA_SLOTS[k]) slots[k] = n;
+    });
     var scoring = {};
     SCORING_KEYS.forEach(function (k) {
       var v = Number(l.scoring && l.scoring[k]);
@@ -79,9 +94,13 @@
     });
     var tePremium = Number(l.scoring && l.scoring[TE_PREMIUM_KEY]);
     if (isFinite(tePremium) && tePremium !== 0 && Math.abs(tePremium) <= 10) scoring[TE_PREMIUM_KEY] = tePremium;
+    EXTRA_SCORING.forEach(function (k) {
+      var v = Number(l.scoring && l.scoring[k]);
+      if (isFinite(v) && v !== 0 && Math.abs(v) <= extraLimit(k)) scoring[k] = v;
+    });
     var p = {};
-    ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.map(function (k) { return "slot." + k; }),
-      SCORING_KEYS.concat([TE_PREMIUM_KEY]).map(function (k) { return "scoring." + k; })).forEach(function (k) {
+    ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.concat(["IR"]).map(function (k) { return "slot." + k; }),
+      SCORING_KEYS.concat([TE_PREMIUM_KEY], EXTRA_SCORING).map(function (k) { return "scoring." + k; })).forEach(function (k) {
       var source = l.provenance && l.provenance[k];
       if (["imported", "assumed", "default", "edited"].indexOf(source) >= 0) p[k] = source;
     });
@@ -164,6 +183,14 @@
     var model = { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
       order: order, counts: build.counts, vegasUsed: build.vegasUsed, formats: { ecr: fmt, espn: efmt } };
     if (build.tePremiumMissed) model.tePremiumMissed = build.tePremiumMissed;
+    if (build.carryMissed) {
+      model.carryMissed = build.carryMissed;
+      // Positions with no projected carries at all: tight ends, or every one when
+      // the projections came without the column.
+      model.noCarries = SKILL.filter(function (ps) {
+        return !Object.keys(proj).some(function (k) { return pos[k] === ps && proj[k] && typeof proj[k][E.CARRY_KEY] === "number"; });
+      });
+    }
     return model;
   }
 
@@ -186,10 +213,14 @@
   // Does a player's position fit in a roster slot?
   function posInSlot(pos, slot) {
     if (slot === pos) return true;
-    if (slot === "FLEX") return pos === "RB" || pos === "WR" || pos === "TE";
-    if (slot === "SUPERFLEX") return SKILL.indexOf(pos) !== -1;
-    if (slot === "BN") return true;
-    return false;
+    if (E.FLEX_ELIGIBLE[slot]) return E.FLEX_ELIGIBLE[slot].indexOf(pos) !== -1;
+    return slot === "BN";
+  }
+
+  // Has this team (from derive) a spot for a player at pos? With RB/WR or WR/TE
+  // slots it also says yes when moving a WR it already has makes one.
+  function hasSpot(team, pos) {
+    return !!(team.starts && team.starts[pos]) || SLOT_KEYS.some(function (k) { return team.open[k] > 0 && posInSlot(pos, k); });
   }
 
   // Can the buyer at sale.teamIndex buy sale.pos for sale.price?
@@ -203,12 +234,7 @@
     if (sale.price > mb) {
       return { ok: false, reason: "Over " + team.name + "’s max bid of $" + mb + "." };
     }
-    var open = team.open;
-    for (var i = 0; i < SLOT_KEYS.length; i += 1) {
-      if ((open[SLOT_KEYS[i]] || 0) > 0 && posInSlot(sale.pos, SLOT_KEYS[i])) {
-        return { ok: true };
-      }
-    }
+    if (hasSpot(team, sale.pos)) return { ok: true };
     return { ok: false, reason: team.name + " has no open slot for a " + sale.pos + "." };
   }
 
@@ -333,34 +359,34 @@
       now: live.length < open.length ? open[live.length] : order.length + 1, last: live.length ? open[live.length - 1] : 0 };
   }
 
-  // Fill a team's slots with the players it owns: each position's own slots
-  // take its best players, then FLEX (RB/WR/TE), then SUPERFLEX, then the
-  // bench. rank(key) orders "best" (our pre-draft price, else the price paid).
-  // -> {assigned: [{key, slot, price}], open: {slot: n}, overflow: n}
+  // Fill a team's slots with the players it owns: the best lineup starts
+  // (DraftEngine.fillLineup), each position's own slots taking its best players,
+  // and the rest go to the bench. rank(key) orders "best" (our pre-draft price,
+  // else the price paid).
+  // -> {assigned: [{key, slot, price}], open: {slot: n}, overflow: n, starts:
+  //    {pos: true when one more player there would start}}
   function assignSlots(slots, owned, pos, rank) {
     var open = {};
     SLOT_KEYS.forEach(function (k) { open[k] = Math.max(0, Math.floor(Number(slots[k]) || 0)); });
     var sorted = owned.slice().sort(function (a, b) { return rank(b) - rank(a) || (a.key < b.key ? -1 : 1); });
+    var line = E.fillLineup(slots, sorted.map(function (o) { return pos[o.key]; }));
     var slotOf = {};
-    function place(filter, slot) {
-      sorted.forEach(function (o) {
-        if (slotOf[o.key] || open[slot] <= 0 || !filter(pos[o.key])) return;
-        slotOf[o.key] = slot; open[slot] -= 1;
-      });
-    }
-    SKILL.concat(["K", "DST"]).forEach(function (ps) { place(function (p) { return p === ps; }, ps); });
-    place(function (p) { return p === "RB" || p === "WR" || p === "TE"; }, "FLEX");
-    place(function (p) { return SKILL.indexOf(p) !== -1; }, "SUPERFLEX");
-    place(function () { return true; }, "BN");
+    function take(o, slot) { slotOf[o.key] = slot; open[slot] -= 1; }
+    sorted.forEach(function (o, i) {
+      if (line.slots[i]) take(o, line.slots[i]);
+      else if ((pos[o.key] === "K" || pos[o.key] === "DST") && open[pos[o.key]] > 0) take(o, pos[o.key]);
+    });
+    sorted.forEach(function (o) { if (!slotOf[o.key] && open.BN > 0) take(o, "BN"); });
     var overflow = 0;
     var assigned = owned.map(function (o) {
       if (!slotOf[o.key]) overflow += 1;
       return { key: o.key, slot: slotOf[o.key] || "OVER", price: o.price };
     });
-    return { assigned: assigned, open: open, overflow: overflow };
+    return { assigned: assigned, open: open, overflow: overflow, starts: line.starts };
   }
 
-  // -> {teams: [{id, name, budget, spent, budgetLeft, open, roster, overflow}],
+  // -> {teams: [{id, name, budget, spent, budgetLeft, open, roster, overflow,
+  //    starts (only in a league with RB/WR or WR/TE slots)}],
   //    available: [keys in board order], sold: {key: [teamIndex, price]}}
   // A snake draft has no money: a keeper's round is not a price.
   function derive(state, model) {
@@ -371,11 +397,14 @@
       owned[p[1]].push({ key: p[0], price: price });
     });
     var rank = function (o) { var v = model.prices.ours[o.key]; return isFinite(v) ? v : 0; };
+    var narrow = E.hasNarrowFlex(state.league.slots);
     var teams = state.league.teams.map(function (t, i) {
       var a = assignSlots(state.league.slots, owned[i], model.pos, rank);
       var spent = owned[i].reduce(function (s, o) { return s + o.price; }, 0);
-      return { id: i, name: teamLabel(state.league, i), budget: t.budget, spent: spent, budgetLeft: t.budget - spent,
+      var team = { id: i, name: teamLabel(state.league, i), budget: t.budget, spent: spent, budgetLeft: t.budget - spent,
         open: a.open, roster: a.assigned, overflow: a.overflow };
+      if (narrow) team.starts = a.starts;
+      return team;
     });
     return { teams: teams, sold: sold, available: model.order.filter(function (k) { return !sold[k]; }) };
   }
@@ -383,7 +412,7 @@
   function engineState(state, model, derived) {
     return { league: model.league, me: state.me, ourFactor: state.ourFactor,
       myRoster: state.picks.filter(function (p) { return p[1] === state.me; }).map(function (p) { return p[0]; }),
-      teams: derived.teams.map(function (t) { return { id: t.id, budgetLeft: t.budgetLeft, open: t.open }; }),
+      teams: derived.teams.map(function (t) { return Object.assign({ id: t.id, budgetLeft: t.budgetLeft, open: t.open }, t.starts && { starts: t.starts }); }),
       available: derived.available, pos: model.pos, prices: model.prices };
   }
 
@@ -548,11 +577,12 @@
 
   var DraftCore = {
     SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS, TE_PREMIUM_KEY: TE_PREMIUM_KEY,
+    EXTRA_SCORING: EXTRA_SCORING, NOT_IN_VALUES: NOT_IN_VALUES, extraLimit: extraLimit, rosterSpots: rosterSpots,
     TIER_GAP_DOLLARS: TIER_GAP_DOLLARS, TIER_GAP_SHARE: TIER_GAP_SHARE,
     defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, teamLabel: teamLabel, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
     buildModel: buildModel, tiersOf: tiersOf,
-    posInSlot: posInSlot, checkSale: checkSale, makePick: makePick, isOverride: isOverride, isKeeper: isKeeper,
+    posInSlot: posInSlot, hasSpot: hasSpot, checkSale: checkSale, makePick: makePick, isOverride: isOverride, isKeeper: isKeeper,
     snakeSeats: snakeSeats, newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
     engineState: engineState, board: board, tierCliffs: tierCliffs, rosterSummary: rosterSummary,
     encodeState: encodeState, decodeLink: decodeLink, checkChars: checkChars, crc16: crc16,

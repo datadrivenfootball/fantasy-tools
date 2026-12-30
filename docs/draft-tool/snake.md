@@ -175,7 +175,7 @@ For a window of `m` rival picks:
    faller moves up, a reach moves everyone else up.
 3. **Need.** Each window pick's need for his position, from
    `DraftEngine.needFactor`, as in the auction model: 1 for an open starting
-   slot (his position, FLEX, SUPERFLEX), 0.6 when only the bench fits, 0 when
+   slot (his position or a flex slot that takes him), 0.6 when only the bench fits, 0 when
    nothing fits. A team picking twice at the turn counts twice. `need` is the
    mean over the window.
 4. **Hazard and total.** `hazard = -ln(1 - base)`. P(gone) =
@@ -238,8 +238,8 @@ Our k-th backup at a position needs `0.5 x P(X >= k) / P(X1 >= 1)`: his weekly
 start chance relative to the first backup, who keeps 0.5.
 
 - `X ~ Binomial(s + k - 1, q)` and `X1 ~ Binomial(s, q)`. `s` is the starters
-  he covers: the league's slots at his position, plus FLEX for RB/WR/TE, plus
-  SUPERFLEX for QB. `q` is his weekly out chance plus 1/17 for the bye.
+  he covers: the league's slots at his position, plus every flex
+  that takes him, plus SUPERFLEX for QB only. `q` is his weekly out chance plus 1/17 for the bye.
 - `WEEKLY_OUT_CHANCE`: QB 6%, RB 14%, WR 10%, TE 10%, K 2%, DST 5%. These are
   assumptions from `docs/research/jeg1990-backup-bench-value.md` (branch
   `claude/jeg-1990-backup-bench-research`), not fitted to data.

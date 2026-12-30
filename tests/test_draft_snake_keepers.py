@@ -482,7 +482,7 @@ class SnakeKeepers(unittest.TestCase):
 
     def test_fewer_rounds_keep_him_and_say_so(self):
         page = self.setup_page(make(4, [(RB[0], 1, 12), (WR[0], 0, 11)]))
-        page.fill("[data-slot=BN]", "4"); page.keyboard.press("Tab")
+        page.fill("[data-slot=BN]", "4"); page.keyboard.press("Tab"); page.wait_for_timeout(50)
         self.assertIn("The draft has 11 rounds, so he uses up no pick. Change his round.", page.inner_text(".kp-row[data-key='%s']" % RB[0]))
         self.assertEqual(page.locator(".kp-loose").count(), 1)
         page.click("nav [data-view=board]")
@@ -494,15 +494,15 @@ class SnakeKeepers(unittest.TestCase):
         page.click("nav [data-view=setup]")
         page.fill("#kpc-" + RB[0], "10"); page.keyboard.press("Enter")
         self.assertEqual((self.kept(page)[0], page.locator(".kp-loose").count()), ([RB[0], 1, 10], 0))
-        page.fill("[data-slot=BN]", "2"); page.keyboard.press("Tab")
-        page.fill("[data-slot=BN]", "5"); page.keyboard.press("Tab")
+        page.fill("[data-slot=BN]", "2"); page.keyboard.press("Tab"); page.wait_for_timeout(50)
+        page.fill("[data-slot=BN]", "5"); page.keyboard.press("Tab"); page.wait_for_timeout(50)
         self.assertEqual((len(self.kept(page)), page.locator(".kp-loose").count()), (2, 0))  # the rounds came back, and so did his pick
 
     def test_fewer_rounds_after_the_draft_got_there(self):
         # A finished draft with a keeper in the last round, then a slot fewer: every pick stays where it was made.
         slots = {k: 0 for k in SLOTS} | {"RB": 1, "WR": 2}
         page = self.setup_page(make(2, [(RB[0], 1, 3)], live=5, slots=slots))
-        page.fill("[data-slot=WR]", "1"); page.keyboard.press("Tab")
+        page.fill("[data-slot=WR]", "1"); page.keyboard.press("Tab"); page.wait_for_timeout(50)
         page.click("nav [data-view=board]")
         self.assertEqual(page.locator("#snake-clash").count(), 0)
         self.assertEqual([page.inner_text("td[data-no='%d'] .sg-name" % no) for no in (5, 6)], [NAME[self.live(page)[4][0]], NAME[RB[0]]])
